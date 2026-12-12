@@ -28,7 +28,7 @@ trap 'chmod -R u+rwX "$root" 2>/dev/null; rm -rf "$root"' EXIT
 fehler=0
 faelle=0
 
-# Legt die Attrappe frisch an: identische Baeume in allen sechs Kontrakten.
+# Legt die Attrappe frisch an: identische Baeume in allen sieben Kontrakten.
 attrappe() {
     rm -rf "$root/ws" && mkdir -p "$root/ws" || exit 2
     local q="$root/ws/QTmux" h="$root/ws/MacPCAN" d
@@ -69,6 +69,14 @@ attrappe() {
         printf 'print("minos")\n' > "$d/dmg_minos.py"
         printf 'print("min")\n' > "$d/macos_min_version.py"
     done
+    # Kontrakt 7: explizite Liste unter tools/tls-probe/; UPSTREAM.md ist QTmux-eigen
+    for d in "$q/tools/tls-probe" "$h/tools/tls-probe"; do
+        mkdir -p "$d"
+        printf 'add_executable(tls-probe main.cpp)\n' > "$d/CMakeLists.txt"
+        printf 'int main() {}\n' > "$d/main.cpp"
+        printf 'print("check")\n' > "$d/check_package.py"
+    done
+    printf 'QTmux-eigen\n' > "$q/tools/tls-probe/UPSTREAM.md"
 }
 
 # fall <name> <erwarteter Exit> <Muster, das in der Ausgabe stehen MUSS>
@@ -114,6 +122,8 @@ fall "identisch, Kontrakt 5 gemessen" 0 "macOS-DMG, 1 Datei verglichen" "WERKZEU
     lauf_in "$(Q)" --
 fall "identisch, Kontrakt 6 gemessen" 0 "macOS-Untergrenze, 2 Dateien verglichen" "WERKZEUGFEHLER" -- \
     lauf_in "$(Q)" --
+fall "identisch, Kontrakt 7 gemessen" 0 "TLS-Sonde, 3 Dateien verglichen" "WERKZEUGFEHLER" -- \
+    lauf_in "$(Q)" --
 
 # 3. Relativer MACPCAN_DIR aus einem ANDEREN Verzeichnis, mit Koeder-CDPATH
 mkdir -p "$root/koeder/MacPCAN/src/update"
@@ -142,7 +152,8 @@ fall "Standardort ohne Hub -> Banner" 0 "NICHTS GEPRUEFT" "byte-identisch" -- \
 for ziel in third_party/updater/update/Checker.hpp plugins/macpcan/vendor/core/Frame.hpp \
             installer/smoke/marker.txt installer/macos/sign-bundle.sh \
             installer/macos/dmg-image.sh tools/ci/dmg_minos.py \
-            tools/ci/macos_min_version.py; do
+            tools/ci/macos_min_version.py tools/tls-probe/CMakeLists.txt \
+            tools/tls-probe/main.cpp tools/tls-probe/check_package.py; do
     attrappe
     printf 'verfaelscht\n' >> "$root/ws/QTmux/$ziel"
     fall "verfaelscht: $ziel" 1 "ABWEICHUNG" "byte-identisch" -- \
@@ -227,6 +238,24 @@ fall "--update uebernimmt macos_min_version.py" 0 "Dateien uebernommen" "" -- \
     lauf_in "$(Q)" -- --update
 fall "danach Kontrakt 6 identisch" 0 "macOS-Untergrenze, 2 Dateien verglichen" "" -- \
     lauf_in "$(Q)" --
+
+# 17. Kontrakt 7: Hub ohne bzw. QTmux ohne eine Datei der TLS-Sonde -> Drift;
+#     --update uebernimmt die fehlende, danach gruen mit 3 Dateien. Die
+#     QTmux-eigene UPSTREAM.md zaehlt nicht mit und bleibt unberuehrt.
+attrappe
+rm "$root/ws/MacPCAN/tools/tls-probe/main.cpp"
+fall "Hub ohne tls-probe/main.cpp -> Drift" 1 "TLS NUR VENDIERT (upstream geloescht?): *tools/tls-probe/main.cpp" "byte-identisch" -- \
+    lauf_in "$(Q)" --
+attrappe
+rm "$root/ws/QTmux/tools/tls-probe/check_package.py"
+fall "QTmux ohne tls-probe/check_package.py -> Drift" 1 "TLS FEHLT VENDIERT: *tools/tls-probe/check_package.py" "byte-identisch" -- \
+    lauf_in "$(Q)" --
+fall "--update uebernimmt check_package.py" 0 "Dateien uebernommen" "" -- \
+    lauf_in "$(Q)" -- --update
+fall "danach Kontrakt 7 identisch" 0 "TLS-Sonde, 3 Dateien verglichen" "" -- \
+    lauf_in "$(Q)" --
+fall "UPSTREAM.md der Sonde unberuehrt" 0 "^QTmux-eigen$" "" -- \
+    cat "$root/ws/QTmux/tools/tls-probe/UPSTREAM.md"
 
 echo "----"
 echo "$((faelle - fehler))/$faelle Faelle bestanden"

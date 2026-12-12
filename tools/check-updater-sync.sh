@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prueft, ob die aus MacPCAN vendierten Baeume noch byte-identisch zur
-# kanonischen Quelle sind. Sechs Kontrakte:
+# kanonischen Quelle sind. Sieben Kontrakte:
 #   1. third_party/updater/update/  <->  MacPCAN/src/update/   (QTMUX-125, Paket E1)
 #   2. plugins/macpcan/vendor/      <->  MacPCAN/src/          (Auswahl, s. unten)
 #   3. installer/{msiexec-path-smoke.ps1,msi-shortcut-icon-check.ps1,smoke/}
@@ -12,6 +12,9 @@
 #      (DMG per diskutil image mit gezielter Wiederholung, seit 2026-11-20)
 #   6. tools/ci/{dmg_minos.py,macos_min_version.py} <-> MacPCAN/tools/ci/
 #      (macOS-Untergrenze am Bau-Baum und am fertigen DMG, seit 2026-11-25)
+#   7. tools/tls-probe/{CMakeLists.txt,main.cpp,check_package.py}
+#      <-> MacPCAN/tools/tls-probe/ (TLS-Sonde und Paket-Nachweis TLS 1.3,
+#      seit 2026-12-12, QTMUX-163; Herkunft in tools/tls-probe/UPSTREAM.md)
 #
 # 🔑 Warum ein Skript und kein ctest: Die Pruefung braucht einen MacPCAN-Checkout
 # neben QTmux. Auf CI-Runnern und Build-Maschinen gibt es den nicht — ein Test,
@@ -47,7 +50,7 @@
 # absoluten Pfad uebersetzt; alles danach arbeitet nur mit absoluten Pfaden.
 #
 # Exit-Codes — jeder Fall hat seinen eigenen, ein Werkzeugfehler ist NIE gruen:
-#   0  alle sechs Kontrakte gemessen und byte-identisch (je Kontrakt >= 1 Datei
+#   0  alle sieben Kontrakte gemessen und byte-identisch (je Kontrakt >= 1 Datei
 #      verglichen) — oder: Hub am Standardort fehlt (Banner "NICHTS GEPRUEFT")
 #   1  Befund: Drift oder Fremd-Include
 #   2  Werkzeugfehler: MACPCAN_DIR gesetzt, aber unbrauchbar; Verzeichnis oder
@@ -109,7 +112,7 @@ else
             echo "  Das Verzeichnis existiert, enthaelt aber keine Quellen — liegt dort"
             echo "  wirklich der Hub? (~/Projects/GitHub/MacPCAN z. B. enthaelt NUR build/.)"
         fi
-        echo "Alle SECHS Vendoring-Kontrakte bleiben damit UNGEPRUEFT:"
+        echo "Alle SIEBEN Vendoring-Kontrakte bleiben damit UNGEPRUEFT:"
         echo "  1. third_party/updater/update/               (Updater-Kern)"
         echo "  2. plugins/macpcan/vendor/                   (CAN-Plugin-Auswahl)"
         echo "  3. installer/msiexec-path-smoke.ps1 + smoke/ (1619-Riegel)"
@@ -117,6 +120,7 @@ else
         echo "  4. installer/macos/sign-bundle.sh            (macOS-Signatur)"
         echo "  5. installer/macos/dmg-image.sh              (macOS-DMG)"
         echo "  6. tools/ci/dmg_minos.py + macos_min_version.py (macOS-Untergrenze)"
+        echo "  7. tools/tls-probe/                          (TLS-Sonde, Paket-Nachweis)"
         echo "Dieser Lauf ist KEIN Nachweis von Synchronitaet. Auf einer Maschine mit"
         echo "Hub-Checkout wiederholen oder MACPCAN_DIR=/pfad/zum/Hub setzen."
         exit 0
@@ -428,8 +432,40 @@ for f in dmg_minos.py macos_min_version.py; do
     fi
 done
 
+# --- Siebter Kontrakt: TLS-Sonde <-> MacPCAN/tools/tls-probe/ ---------------
+#
+# Das Messgeraet fuer TLS 1.3 im Paket (Hub 0.8.2, MAC-139): tls-probe misst
+# Backend, geladene OpenSSL-Dateien und den Handshake, check_package.py startet
+# einen Server nur fuer TLS 1.3 und fuehrt den Paket-Nachweis samt
+# Negativkontrolle. QTmux baut die Sonde (CMakeLists.txt) und ruft den Nachweis
+# im ctest und in allen drei Paketskripten auf. Byte-gleich, damit QTmux genau
+# so misst wie der Hub und die anderen Apps (eine eigene, unbewachte Kopie koennte still
+# anders messen). Explizite Liste wie Kontrakt 6: tools/tls-probe/UPSTREAM.md
+# ist QTmux-eigen.
+tp_drift=0
+n7=0
+for f in CMakeLists.txt main.cpp check_package.py; do
+    tp_a="$macpcan_root/tools/tls-probe/$f"
+    tp_b="$here/tools/tls-probe/$f"
+    if [ ! -f "$tp_a" ]; then
+        echo "  TLS NUR VENDIERT (upstream geloescht?):   tools/tls-probe/$f"; tp_drift=1
+    elif [ ! -f "$tp_b" ]; then
+        echo "  TLS FEHLT VENDIERT:                       tools/tls-probe/$f"; tp_drift=1
+        [ "$mode" = "update" ] && uebernehmen "$tp_a" "$tp_b" -p
+    else
+        n7=$((n7 + 1))
+        if ! gleich "$tp_a" "$tp_b"; then
+            echo "  TLS ABWEICHUNG:                           tools/tls-probe/$f"
+            echo "      upstream $(hash_of "$tp_a")"
+            echo "      vendiert $(hash_of "$tp_b")"
+            tp_drift=1
+            [ "$mode" = "update" ] && uebernehmen "$tp_a" "$tp_b" -p
+        fi
+    fi
+done
+
 if [ "$mode" = "update" ]; then
-    if [ "$drift" = "1" ] || [ "$mp_drift" = "1" ] || [ "$sm_drift" = "1" ] || [ "$sg_drift" = "1" ] || [ "$dm_drift" = "1" ] || [ "$mm_drift" = "1" ]; then
+    if [ "$drift" = "1" ] || [ "$mp_drift" = "1" ] || [ "$sm_drift" = "1" ] || [ "$sg_drift" = "1" ] || [ "$dm_drift" = "1" ] || [ "$mm_drift" = "1" ] || [ "$tp_drift" = "1" ]; then
         echo "check-updater-sync: Dateien uebernommen. UPSTREAM.md-Commit nachziehen:"
         ( cd "$macpcan_root" && git rev-parse HEAD 2>/dev/null ) \
             || echo "  (Hub-Commit nicht lesbar — in $macpcan_root von Hand nachsehen)"
@@ -439,7 +475,7 @@ if [ "$mode" = "update" ]; then
     exit 0
 fi
 
-if [ "$drift" = "1" ] || [ "$mp_drift" = "1" ] || [ "$sm_drift" = "1" ] || [ "$sg_drift" = "1" ] || [ "$dm_drift" = "1" ] || [ "$mm_drift" = "1" ]; then
+if [ "$drift" = "1" ] || [ "$mp_drift" = "1" ] || [ "$sm_drift" = "1" ] || [ "$sg_drift" = "1" ] || [ "$dm_drift" = "1" ] || [ "$mm_drift" = "1" ] || [ "$tp_drift" = "1" ]; then
     echo "check-updater-sync: DRIFT gegenueber MacPCAN. Beheben mit:"
     echo "  tools/check-updater-sync.sh --update"
     exit 1
@@ -448,7 +484,7 @@ fi
 # Positivkontrolle: "byte-identisch" nur, wenn je Kontrakt wirklich Dateien
 # gelesen und verglichen wurden. Ein leerer Baum hiesse sonst "gruen, weil
 # nichts zu vergleichen war".
-for k in "1:$n1" "2:$n2" "3:$n3" "4:$n4" "5:$n5" "6:$n6"; do
+for k in "1:$n1" "2:$n2" "3:$n3" "4:$n4" "5:$n5" "6:$n6" "7:$n7"; do
     [ "${k#*:}" -gt 0 ] \
         || werkzeugfehler "Kontrakt ${k%%:*}: 0 Dateien verglichen — der Waechter hat nichts gemessen"
 done
@@ -459,4 +495,5 @@ echo "check-updater-sync: byte-identisch zu $sm_upstream (msiexec-Pfad-Smoke, $n
 echo "check-updater-sync: byte-identisch zu $sg_a (macOS-Signatur, $n4 Datei verglichen)"
 echo "check-updater-sync: byte-identisch zu $dm_a (macOS-DMG, $n5 Datei verglichen)"
 echo "check-updater-sync: byte-identisch zu $macpcan_root/tools/ci (macOS-Untergrenze, $n6 Dateien verglichen)"
+echo "check-updater-sync: byte-identisch zu $macpcan_root/tools/tls-probe (TLS-Sonde, $n7 Dateien verglichen)"
 exit 0
