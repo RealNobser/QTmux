@@ -47,7 +47,10 @@ Instanz als Linker-Sperre und der Qt-Pfad des `windows`-Presets):
   CAN-Plugin-Auswahl `plugins/macpcan/vendor/`, msiexec-Smoke `installer/…smoke…`; seit
   2026-10-07 die macOS-Signatur `installer/macos/sign-bundle.sh`) jeweils
   auf Byte-Identität zum Hub **und** auf Fremd-`#include`s, die den Kontrakt-Umfang
-  verlassen.
+  verlassen. ⚠️ Die Zahl „vier“ ist überholt: Seit QTMUX-163 (2026-12-12) sind es **sieben**;
+  Kontrakt 7 ist die TLS-Sonde `tools/tls-probe/{CMakeLists.txt,main.cpp,check_package.py}`
+  (byte-gleich zu MacPCAN `tools/tls-probe/`, Herkunft in `tools/tls-probe/UPSTREAM.md`).
+  Die vollständige Liste steht im Kopf des Skripts; die Exit-Regeln unten gelten für alle.
   ⚠️ **Warum die Include-Prüfung nötig wurde:** Der Datei-Abgleich allein bemerkt eine neue
   Abhängigkeit nach außen **nicht** — er meldet nur „ABWEICHUNG", man zieht nach, und der
   Compiler sagt dann „file not found", ohne dass jemand den Kontrakt als Ursache erkennt.

@@ -63,8 +63,15 @@ abschaltbar) sowie auf Wunsch über *Hilfe → Nach Updates suchen …* nach neu
 Manifest und Paket werden mit **Ed25519** und **SHA-256** geprüft, bevor irgendetwas
 startet; installiert wird **geführt** — QTmux ersetzt sich nie unbemerkt selbst.
 
-**Ohne Fremdabhängigkeiten** — kein vcpkg, kein OpenSSL/libssh2. libvterm liegt im Repo,
-alles andere kommt von Qt oder dem System.
+Der Update-Server spricht nur TLS 1.3; dafür liegt jedem Paket eine eigene **OpenSSL 3**
+bei (ab 1.11.1). *Hilfe → Über QTmux* zeigt, welche Verschlüsselung Qt tatsächlich geladen hat.
+Unter macOS erreichen QTmux 1.11.0 und älter den Server nicht mehr: 1.11.1 dort einmal von Hand
+aus dem [GitHub-Release](https://github.com/RealNobser/QTmux/releases) installieren. Unter
+Windows 10 dürfte dasselbe gelten (nicht geprüft).
+
+**Ohne Fremdabhängigkeiten** — kein vcpkg, kein libssh2 (SSH/SFTP über die System-Programme).
+libvterm liegt im Repo, OpenSSL 3 lädt der Bau als gepinntes Paket (SHA-256) und legt es
+nur ins App-Paket, alles andere kommt von Qt oder dem System.
 
 ### Status
 
@@ -132,7 +139,8 @@ Vollständige Werkzeug-Referenz: **[`docs/MCP.md`](docs/MCP.md)**.
 - **Backend-Abstraktion `ITerminalBackend`:** lokale Shell, SSH, Serial und Plugin-Backends
   sind austauschbar — Sidebar, Layout und Rendering funktionieren für alle gleich.
 - **Lizenz:** [Apache-2.0](LICENSE) für QTmux selbst; Qt unter LGPLv3 (dynamisch
-  gelinkt), libvterm MIT — Einzelheiten in [NOTICE](NOTICE).
+  gelinkt), libvterm MIT, die mitgelieferte OpenSSL 3 Apache-2.0 — Einzelheiten in
+  [NOTICE](NOTICE).
 
 ### Build
 
@@ -263,8 +271,15 @@ silently, and switchable) and on demand via *Help → Check for Updates …*. Ma
 package are verified with **Ed25519** and **SHA-256** before anything is launched, and
 installation is **guided** — QTmux never silently replaces itself.
 
-**No third-party dependencies** — no vcpkg, no OpenSSL/libssh2. libvterm lives in the repo,
-everything else comes from Qt or the system.
+The update server speaks TLS 1.3 only; every package therefore ships its own **OpenSSL 3**
+(since 1.11.1). *Help → About QTmux* shows which encryption Qt actually loaded.
+On macOS, QTmux 1.11.0 and older can no longer reach the server: install 1.11.1 there once by
+hand from the [GitHub release](https://github.com/RealNobser/QTmux/releases). The same
+probably applies on Windows 10 (not tested).
+
+**No third-party dependencies** — no vcpkg, no libssh2 (SSH/SFTP through the system programs).
+libvterm lives in the repo, the build fetches OpenSSL 3 as a pinned package (SHA-256) and puts
+it into the app package only, everything else comes from Qt or the system.
 
 ### Status
 
@@ -331,7 +346,7 @@ Full tool reference: **[`docs/MCP.md`](docs/MCP.md)**.
 - **`ITerminalBackend` abstraction:** local shell, SSH, serial and plugin backends are
   interchangeable — sidebar, layout and rendering work the same for all of them.
 - **License:** [Apache-2.0](LICENSE) for QTmux itself; Qt under LGPLv3 (dynamically
-  linked), libvterm MIT — details in [NOTICE](NOTICE).
+  linked), libvterm MIT, the bundled OpenSSL 3 Apache-2.0 — details in [NOTICE](NOTICE).
 
 ### Building
 

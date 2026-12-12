@@ -22,6 +22,17 @@ libvterm — Copyright (c) 2008 Paul Evans <leonerd@leonerd.org.uk>
     additively (all changes are marked with a "QTMUX:" comment).
     License: MIT — see third_party/libvterm/LICENSE
 
+OpenSSL 3 — Copyright The OpenSSL Project Authors
+    The distributed packages (DMG / MSI / ZIP / AppImage) bundle the libssl and
+    libcrypto libraries of OpenSSL 3, unmodified, so that Qt can speak TLS 1.3
+    on every system. They are not part of this repository: the build fetches a
+    pinned package (SHA-256) when it is configured. The license text ships with
+    every package (macOS: QTmux.app/Contents/Resources/OpenSSL-LICENSE.txt;
+    Windows: OpenSSL-LICENSE.txt beside qtmux.exe; AppImage:
+    usr/share/doc/openssl/LICENSE.txt).
+    License: Apache License 2.0 — https://www.openssl.org/source/license.html
+    Sources: https://www.openssl.org/source/
+
 Phosphor Icons — Copyright (c) 2023 Phosphor Icons
     Icon set used in the user interface (resources/icons/).
     License: MIT — https://github.com/phosphor-icons/homepage
