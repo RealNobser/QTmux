@@ -359,6 +359,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/ThemedMenu.qml
         qml/Ui/AppComboBox.qml
         qml/Ui/AppDialog.qml
+        qml/Ui/AboutTlsLines.qml
         qml/Ui/AppToolTip.qml
         qml/Ui/SectionLabel.qml
         qml/Ui/PrefRow.qml
@@ -664,9 +665,14 @@ if(WIN32)
     if(NOT TARGET Qt6::windeployqt)
         message(WARNING "Qt6::windeployqt nicht gefunden — qtmux.exe braucht Qt-bin im PATH.")
     else()
+        # --force-openssl (QTMUX-163): ohne den Schalter lässt windeployqt
+        # tls\qopensslbackend.dll weg (nur ein Hinweis, Exit 0), und die
+        # mitgelieferten OpenSSL-DLLs (appupdate_bundle_openssl unten) lägen
+        # nutzlos daneben. installer/build-msi.ps1 übergibt ihn ebenso.
         add_custom_command(TARGET qtmux POST_BUILD
             COMMAND Qt6::windeployqt
                     --no-translations --no-system-d3d-compiler --no-opengl-sw
+                    --force-openssl
                     --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/qml"
                     "$<TARGET_FILE:qtmux>"
             COMMENT "windeployqt: Qt-Laufzeit neben qtmux.exe legen"
@@ -714,6 +720,47 @@ if(QTMUX_BUILD_TESTS)
         ${qtmux_helper_buildid})
 else()
     appupdate_embed_install_helpers(qtmux ${qtmux_helper_buildid})
+endif()
+
+# OpenSSL 3 in der App (TLS 1.3, QTMUX-163) ------------------------------------
+# Der Update-Server nimmt nur noch TLS 1.3 an. Qt wählt sein TLS-Backend zur
+# Laufzeit: Unter macOS ist das ohne ladbares OpenSSL 3 Secure Transport, und
+# das endet bei TLS 1.2 (Handshake-Fehler -9836) — QTmux 1.11.0 findet dort kein
+# Update mehr. Der Baustein aus dem vendierten Hub-Kern holt beim Konfigurieren
+# das gepinnte Paket vom Spiegel (sha256-Pflicht, keine zweite Quelle) und legt
+# nach jedem Bau beide Bibliotheken samt Lizenztext dorthin, wo Qt sucht:
+# QTmux.app/Contents/Frameworks (macOS), neben qtmux.exe (Windows),
+# <build>/openssl/ für den AppImage-Schritt (Linux; der Bauordner selbst nutzt
+# dort weiter die OpenSSL des Systems). Vertrag: MacPCAN docs/SHARED.md,
+# „TLS 1.3: OpenSSL 3 in jeder App“, Konsumenten-Checkliste Punkt 11.
+# QTMUX_BUNDLE_OPENSSL=OFF nur für einen Entwicklerbau ohne Netz: Jedes
+# Paketskript bricht ohne <build>/qtmux-openssl.txt ab, das nur der ON-Zweig
+# schreibt.
+#
+# tls-probe (tools/tls-probe/, aus dem Hub vendiert, Kontrakt 7 des
+# Sync-Wächters) ist das Messgerät des Paket-Nachweises: gegen dasselbe Qt wie
+# QTmux gebaut, wird es neben das Programm einer Paketkopie gelegt. Es entsteht
+# auch ohne Tests (der Release-Job der CI baut mit QTMUX_BUILD_TESTS=OFF und
+# packt danach). macOS/Linux: <build>/tools/tls-probe/tls-probe; Windows:
+# <build>\tls-probe.exe (qt_standard_project_setup legt dort jedes Programm in
+# den Bauordner, neben qtmux.exe und dessen Qt-Laufzeit).
+include("${CMAKE_CURRENT_SOURCE_DIR}/third_party/updater/update/openssl-bundle.cmake")
+option(QTMUX_BUNDLE_OPENSSL "OpenSSL 3 (gepinnt, beim Konfigurieren geladen) in die App legen" ON)
+if(QTMUX_BUNDLE_OPENSSL)
+    if(QTMUX_BUILD_TESTS)
+        appupdate_bundle_openssl(qtmux CHECK_TEST test_openssl_bundle)
+    else()
+        appupdate_bundle_openssl(qtmux)
+    endif()
+    add_subdirectory(tools/tls-probe "${CMAKE_BINARY_DIR}/tools/tls-probe")
+    set_target_properties(tls-probe PROPERTIES QT_EXCLUDE_FROM_TRANSLATION ON)
+    # Mit qtmux gebaut, nicht für sich: Die Paketskripte erwarten die Sonde im
+    # selben Bauordner.
+    add_dependencies(qtmux tls-probe)
+else()
+    # OFF nach ON im selben Bauordner: Die Kopien eines früheren Baus bleiben
+    # liegen, aber die Paketskripte lesen diese Datei und brechen ohne sie ab.
+    file(REMOVE "${CMAKE_BINARY_DIR}/qtmux-openssl.txt")
 endif()
 
 # Tests ----------------------------------------------------------------------

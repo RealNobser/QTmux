@@ -11,7 +11,9 @@
 #      auf ein fertiges Build (die CI reicht ihr vorhandenes build/ herein).
 #   2. AppDir aufbauen: qtmux-Binary + Echo-Plugin (PluginHost sucht <App>/plugins).
 #   3. linuxdeploy mit dem Qt-Plugin laufen lassen (Qt-Frameworks + QML-Module +
-#      Plattform-/Image-Plugins) und ein AppImage erzeugen.
+#      Plattform-/Image-Plugins), das AppDir prüfen (OpenSSL 3 und Qts Plugin,
+#      Paket-Nachweis TLS 1.3, QTMUX-163) und erst dann das AppImage erzeugen;
+#      danach derselbe Nachweis am ausgepackten AppImage.
 #
 # Ergebnis: dist/QTmux-<Version>-x86_64.AppImage  (dist/ ist git-ignoriert).
 #
@@ -59,6 +61,10 @@ echo "    qmake: $QMAKE"
 
 echo "==> 2/4  AppDir aufbauen"
 APPDIR="$REPO/dist/AppDir"
+# Ein AppImage derselben Version aus einem früheren Lauf sofort weg: Scheitert dieser Lauf
+# an einer Prüfung (OpenSSL, Paket-Nachweis TLS 1.3), darf kein altes Image in dist/
+# liegen bleiben, wo das Release-Rezept sucht.
+rm -f "$OUT"
 rm -rf "$APPDIR"; mkdir -p "$APPDIR/usr/bin"
 cp "$BUILD_DIR/qtmux" "$APPDIR/usr/bin/qtmux"
 # Echo-Plugin mitliefern (MacPCAN ist macOS-only → auf Linux nicht vorhanden).
@@ -68,6 +74,30 @@ if [[ -f "$BUILD_DIR/plugins/libqtmux_echo_plugin.so" ]]; then
     cp "$BUILD_DIR/plugins/libqtmux_echo_plugin.so" "$APPDIR/usr/bin/plugins/"
     echo "    Echo-Plugin übernommen"
 fi
+# OpenSSL 3 (TLS 1.3, QTMUX-163; Hub docs/SHARED.md „TLS 1.3: OpenSSL 3 in jeder App“):
+# appupdate_bundle_openssl() legt beide Bibliotheken und den Lizenztext nach
+# <build>/openssl/. In usr/lib findet Qt sie über den RUNPATH der mitgelieferten
+# Qt-Bibliotheken, vor der Kopie des Systems. PFLICHT: Ein System ohne libssl.so.3
+# ließe die App sonst ohne jedes TLS-Backend, und der Update-Server nimmt nur TLS 1.3.
+mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/share/doc/openssl"
+for ossl in libssl.so.3 libcrypto.so.3 LICENSE.txt; do
+    [[ -f "$BUILD_DIR/openssl/$ossl" ]] || {
+        echo "FEHLER: $BUILD_DIR/openssl/$ossl fehlt — der Bau muss appupdate_bundle_openssl() rufen (QTMUX_BUNDLE_OPENSSL=ON)." >&2
+        exit 1
+    }
+done
+cp -f "$BUILD_DIR/openssl/libssl.so.3" "$BUILD_DIR/openssl/libcrypto.so.3" "$APPDIR/usr/lib/"
+cp -f "$BUILD_DIR/openssl/LICENSE.txt" "$APPDIR/usr/share/doc/openssl/LICENSE.txt"
+echo "    OpenSSL 3 und Lizenztext übernommen"
+# Sonde und OpenSSL-Paket für den Paket-Nachweis kommen aus DEMSELBEN Bauordner.
+OSSL_INFO="$BUILD_DIR/qtmux-openssl.txt"
+[[ -f "$OSSL_INFO" ]] || { echo "FEHLER: $OSSL_INFO fehlt (appupdate_bundle_openssl, QTMUX_BUNDLE_OPENSSL=ON)." >&2; exit 1; }
+OSSL_DIR="$(sed -n 's/^dir=//p' "$OSSL_INFO")"
+OSSL_VERSION="$(sed -n 's/^version=//p' "$OSSL_INFO")"
+[[ -n "$OSSL_DIR" && -n "$OSSL_VERSION" ]] || { echo "FEHLER: $OSSL_INFO ohne dir= oder version=." >&2; exit 1; }
+TLS_PROBE="$BUILD_DIR/tools/tls-probe/tls-probe"
+[[ -x "$TLS_PROBE" ]] || { echo "FEHLER: $TLS_PROBE fehlt (Ziel tls-probe)." >&2; exit 1; }
+PY="${PYTHON:-python3}"
 
 echo "==> 3/4  linuxdeploy + Qt-Plugin holen (gepinnt, SHA256-verifiziert)"
 mkdir -p "$TOOLS"
@@ -127,17 +157,60 @@ export OUTPUT="QTmux-$VERSION-x86_64.AppImage"
 
 echo "==> 4/4  AppImage bauen"
 mkdir -p "$REPO/dist"; rm -f "$OUT"
+# Zwei Schritte, damit das AppDir vor dem Packen geprüft werden kann.
 ( cd "$REPO/dist" && "$TOOLS/linuxdeploy-x86_64.AppImage" \
     --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/qtmux" \
     --desktop-file "$REPO/installer/qtmux.desktop" \
     --icon-file "$REPO/resources/appicon/qtmux.png" \
-    --plugin qt \
+    --plugin qt )
+
+# Qts OpenSSL-Plugin muss im AppDir liegen, sonst sind die beiden Bibliotheken totes
+# Gewicht. Ob linuxdeploy-plugin-qt die tls-Plugins mitnimmt, wird bei jedem Bau
+# geprüft statt angenommen; ebenso, dass usr/lib die beiden Bibliotheken behielt.
+[[ -f "$APPDIR/usr/plugins/tls/libqopensslbackend.so" ]] || {
+    echo "FEHLER: linuxdeploy-plugin-qt hat usr/plugins/tls/libqopensslbackend.so nicht abgelegt." >&2
+    ls -la "$APPDIR/usr/plugins" >&2 || true
+    exit 1
+}
+for ossl in libssl.so.3 libcrypto.so.3; do
+    [[ -f "$APPDIR/usr/lib/$ossl" ]] || { echo "FEHLER: usr/lib/$ossl ist verschwunden." >&2; exit 1; }
+done
+
+# Paket-Nachweis (TLS 1.3, Hub-Checkliste Punkt 11) am AppDir: Es muss mit seiner
+# eigenen OpenSSL gegen einen lokalen Server, der nur TLS 1.3 annimmt, TLS 1.3
+# sprechen; die Negativkontrolle ohne die beiden Bibliotheken muss ein anderes
+# Backend oder die OpenSSL des Systems zeigen. PFLICHT, auch im CI-Weg.
+echo "    Paket-Nachweis TLS 1.3 am AppDir …"
+"$PY" -I "$REPO/tools/tls-probe/check_package.py" --app "$APPDIR" --probe "$TLS_PROBE" \
+    --openssl "$OSSL_DIR" --expect-version "$OSSL_VERSION" \
+    || { echo "FEHLER: Paket-Nachweis TLS 1.3 am AppDir gescheitert." >&2; exit 1; }
+
+( cd "$REPO/dist" && "$TOOLS/linuxdeploy-x86_64.AppImage" \
+    --appdir "$APPDIR" \
     --output appimage )
 
 # linuxdeploy legt die AppImage im CWD (dist/) unter $OUTPUT ab.
 [[ -f "$REPO/dist/$OUTPUT" ]] && mv -f "$REPO/dist/$OUTPUT" "$OUT" 2>/dev/null || true
 [[ -f "$OUT" ]] || { echo "FEHLER: AppImage nicht erzeugt." >&2; exit 1; }
 chmod +x "$OUT"
+
+# Derselbe Paket-Nachweis noch einmal am ausgelieferten Inhalt: das fertige AppImage
+# ausgepackt (--appimage-extract braucht kein FUSE). Fängt einen Fehler zwischen
+# geprüftem AppDir und Image; ein rotes Image bleibt nicht in dist/ liegen.
+XDIR="$(mktemp -d "${TMPDIR:-/tmp}/qtmux-appimage-check.XXXXXX")"
+if ! ( cd "$XDIR" && env -u APPIMAGE_EXTRACT_AND_RUN "$OUT" --appimage-extract >/dev/null ); then
+    rm -rf "$XDIR" "$OUT"
+    echo "FEHLER: Das fertige AppImage ließ sich nicht auspacken — AppImage gelöscht." >&2
+    exit 1
+fi
+echo "    Paket-Nachweis TLS 1.3 am ausgepackten AppImage …"
+if ! "$PY" -I "$REPO/tools/tls-probe/check_package.py" --app "$XDIR/squashfs-root" \
+        --probe "$TLS_PROBE" --openssl "$OSSL_DIR" --expect-version "$OSSL_VERSION"; then
+    rm -rf "$XDIR" "$OUT"
+    echo "FEHLER: Paket-Nachweis TLS 1.3 am ausgepackten AppImage gescheitert — AppImage gelöscht." >&2
+    exit 1
+fi
+rm -rf "$XDIR"
 echo "Fertig: $OUT"
 du -h "$OUT" | cut -f1 | xargs -I{} echo "  Größe: {}"

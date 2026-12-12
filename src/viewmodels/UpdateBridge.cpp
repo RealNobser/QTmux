@@ -137,6 +137,13 @@ QString UpdateBridge::windowsUpgradeCode() { return QString::fromLatin1(kWindows
 
 void UpdateBridge::start(const QStringList &arguments)
 {
+    // Einmal je Start ins Protokoll, welches TLS-Backend Qt geladen hat (Hub
+    // TlsStatus, Konsumenten-Checkliste Punkt 11): Ohne die mitgelieferte OpenSSL 3
+    // ist der Update-Server, der nur TLS 1.3 annimmt, unter macOS unerreichbar, und
+    // die Zeile sagt das, statt später nur „handshake failed“. qInfo, wenn es die
+    // eigene OpenSSL ist, sonst qWarning mit Grund. Der Über-Dialog liest denselben
+    // Stand.
+    m_tls = appupdate::logTlsStatus();
     m_flow->applyStartOptions(arguments);
     m_flow->start();
     // start() übernimmt alte QTmux-Schlüssel (UpdateSettings::migrate) — die
@@ -257,6 +264,23 @@ void UpdateBridge::setRunningSessions(int n)
 }
 
 QString UpdateBridge::notesHighlight() const { return m_flow->releaseNotes().highlightHtml; }
+
+const appupdate::TlsStatus &UpdateBridge::tlsStatus() const
+{
+    if (!m_tls) m_tls = appupdate::currentTlsStatus();
+    return *m_tls;
+}
+
+QString UpdateBridge::tlsLine() const
+{
+    return m_flow->texts().get("x.tls.line",
+                               {{QStringLiteral("tls"), appupdate::tlsStatusShort(tlsStatus())}});
+}
+
+QString UpdateBridge::tlsWarning() const
+{
+    return tlsStatus().expected() ? QString() : m_flow->texts().get("x.tls.missing");
+}
 
 QString UpdateBridge::text(const QString &key, const QVariantMap &args) const
 {

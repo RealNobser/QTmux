@@ -27,7 +27,9 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
+#include "update/TlsStatus.hpp"
 #include "update/UpdateFlow.hpp"
 
 namespace qtmux {
@@ -70,6 +72,14 @@ class UpdateBridge : public QObject {
     /// Zählt bei jedem Sprachwechsel hoch. QML liest ihn in Bindungen an
     /// `text()` und `flow.view` mit, damit sie neu ausgewertet werden.
     Q_PROPERTY(int textRevision READ textRevision NOTIFY textsChanged)
+    /// Über-Dialog: welches TLS-Backend Qt WIRKLICH geladen hat (QTMUX-163). Der Satz
+    /// kommt aus dem Hub-Katalog (`x.tls.line`, „Sichere Verbindungen: {tls}“), {tls}
+    /// aus `appupdate::tlsStatusShort()`; folgt der Sprache des Ablaufs.
+    Q_PROPERTY(QString tlsLine READ tlsLine NOTIFY textsChanged)
+    /// Warnsatz des Hub-Katalogs (`x.tls.missing`), wenn Qt NICHT die eigene OpenSSL 3
+    /// mit TLS 1.3 nutzt (`TlsStatus::expected()`): dann ist der Update-Server, der nur
+    /// TLS 1.3 annimmt, womöglich unerreichbar. Sonst leer.
+    Q_PROPERTY(QString tlsWarning READ tlsWarning NOTIFY textsChanged)
 
 public:
     struct Wiring {
@@ -121,6 +131,8 @@ public:
     void setRunningSessions(int n);
     [[nodiscard]] QString notesHighlight() const;
     [[nodiscard]] int textRevision() const { return m_textRevision; }
+    [[nodiscard]] QString tlsLine() const;
+    [[nodiscard]] QString tlsWarning() const;
 
     /// Satz des Hub-Katalogs (Vertrag V2 §4.5) — QTmux führt keinen eigenen
     /// Wortlaut für den Update-Weg. `args` füllt die Platzhalter ({neu}, {n} …).
@@ -171,6 +183,9 @@ signals:
 
 private:
     void setProxy(const std::function<void(appupdate::ProxyConfig &)> &change);
+    /// Fragt Qt beim ersten Lesen (lädt die TLS-Plugins), danach aus dem Speicher:
+    /// Das Backend wechselt während eines Laufs nicht.
+    const appupdate::TlsStatus &tlsStatus() const;
 
     QSettings m_settings;
     std::unique_ptr<appupdate::UpdateFlow> m_ownFlow;  // leer, wenn externalFlow gilt
@@ -179,6 +194,7 @@ private:
     int m_sessionsAtConsent = -1;   // Zahl beim Klick auf „Beenden und aktualisieren“
     int m_textRevision = 0;
     bool m_selfTest = false;
+    mutable std::optional<appupdate::TlsStatus> m_tls;
 };
 
 } // namespace qtmux

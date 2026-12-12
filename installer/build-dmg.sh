@@ -11,6 +11,8 @@
 #      unseres Echo-Plugins in Contents/PlugIns) werden hineinkopiert und die
 #      rpaths umgeschrieben. -qmldir=qml lässt macdeployqt die genutzten
 #      QML-Importe (QtQuick, Controls, …) auflösen.
+#      Danach: OpenSSL 3 im Bundle verlangt, Signatur, Paket-Nachweis TLS 1.3 am
+#      signierten Bundle (tools/tls-probe/check_package.py, QTMUX-163).
 #   3. Ein „Drag-to-Applications"-DMG per diskutil image bauen
 #      (installer/macos/dmg-image.sh, kein Zusatztool nötig):
 #      Inhalt = QTmux.app + Symlink auf /Applications.
@@ -41,6 +43,10 @@ APP_SRC="$BUILD_DIR/qtmux.app"
 STAGE="$REPO/dist/stage-mac"
 APP="$STAGE/QTmux.app"           # Anzeigename im Finder/Applications
 DMG="$REPO/dist/QTmux-$VERSION-macos.dmg"
+# Ein DMG derselben Version aus einem früheren Lauf sofort weg: Scheitert dieser Lauf an
+# einer Prüfung (Paket-Nachweis TLS 1.3, CAN-Plugin, Signatur), darf dort, wo das
+# Release-Rezept sucht, kein ungeprüftes altes Image liegen bleiben.
+rm -f "$DMG"
 
 # Das Qt des Pakets: der offizielle Bau in der Version der CI (env.QT_VERSION in
 # .github/workflows/ci.yml, Familienregel „Qt 6.10.3 überall“), mit den Modulen,
@@ -118,6 +124,36 @@ if [[ "${FAMILY_CODESIGN:-}" == "require" ]]; then
     done
 fi
 
+# OpenSSL 3 (TLS 1.3, QTMUX-163; Hub docs/SHARED.md „TLS 1.3: OpenSSL 3 in jeder App“):
+# appupdate_bundle_openssl() legt beide Bibliotheken nach Contents/Frameworks und den
+# Lizenztext nach Contents/Resources, macdeployqt das Plugin nach PlugIns/tls. Fehlt
+# eines davon, nimmt Qt Secure Transport (nur bis TLS 1.2), und der Update-Server (nur
+# TLS 1.3) ist unerreichbar. Die beiden Bibliotheken bleiben universal wie das
+# gepinnte Paket (nicht ausgedünnt; die Signatur unten ändert ihre Bytes trotzdem).
+for f in Frameworks/libssl.3.dylib Frameworks/libcrypto.3.dylib \
+         PlugIns/tls/libqopensslbackend.dylib Resources/OpenSSL-LICENSE.txt; do
+    [[ -f "$APP/Contents/$f" ]] || { echo "FEHLER: Contents/$f fehlt im gestagten Bundle (QTMUX_BUNDLE_OPENSSL=ON?)." >&2; exit 1; }
+done
+# Sonde und OpenSSL-Paket für den Paket-Nachweis kommen aus DEMSELBEN Bauordner
+# (qtmux-openssl.txt schreibt appupdate_bundle_openssl beim Konfigurieren).
+OSSL_INFO="$BUILD_DIR/qtmux-openssl.txt"
+[[ -f "$OSSL_INFO" ]] || { echo "FEHLER: $OSSL_INFO fehlt (appupdate_bundle_openssl, QTMUX_BUNDLE_OPENSSL=ON)." >&2; exit 1; }
+OSSL_DIR="$(sed -n 's/^dir=//p' "$OSSL_INFO")"
+OSSL_VERSION="$(sed -n 's/^version=//p' "$OSSL_INFO")"
+[[ -n "$OSSL_DIR" && -n "$OSSL_VERSION" ]] || { echo "FEHLER: $OSSL_INFO ohne dir= oder version=." >&2; exit 1; }
+TLS_PROBE="$BUILD_DIR/tools/tls-probe/tls-probe"
+[[ -x "$TLS_PROBE" ]] || { echo "FEHLER: $TLS_PROBE fehlt (Ziel tls-probe)." >&2; exit 1; }
+# Ein Python mit TLS 1.3 im ssl-Modul; /usr/bin/python3 (LibreSSL 2.8) hat keins,
+# check_package.py meldet das dann selbst mit Exit 3.
+PY="${PYTHON:-python3}"
+paket_nachweis() {  # $1 = .app, $2 = Ort für die Meldung
+    if ! "$PY" -I "$REPO/tools/tls-probe/check_package.py" --app "$1" --probe "$TLS_PROBE" \
+            --openssl "$OSSL_DIR" --expect-version "$OSSL_VERSION"; then
+        echo "FEHLER: Paket-Nachweis TLS 1.3 $2 gescheitert." >&2
+        return 1
+    fi
+}
+
 # macdeployqt schreibt rpaths NACH seiner internen Ad-hoc-Signatur um → die Signatur
 # einzelner mitkopierter dylibs (z. B. libbrotlicommon) wird ungültig, und auf Apple
 # Silicon startet ein Bundle ohne gültige Signatur nicht. Daher das gesamte Bundle neu
@@ -129,6 +165,14 @@ fi
 # KEINE Notarisierung, keine Hardened Runtime (Shells/PTYs laufen wie bisher).
 echo "    Signatur (Familien-Identität, sonst ad-hoc mit Warnung) …"
 "$REPO/installer/macos/sign-bundle.sh" "$APP"
+
+# Paket-Nachweis (TLS 1.3, Hub-Checkliste Punkt 11) am SIGNIERTEN Bundle: Es muss mit
+# seiner eigenen OpenSSL gegen einen lokalen Server, der nur TLS 1.3 annimmt, TLS 1.3
+# sprechen; die Negativkontrolle ohne die beiden Bibliotheken muss an Secure Transport
+# mit -9836 scheitern. Pflicht: Eine Prüfung, die nur im Bauordner läuft, träfe das
+# fertige Paket erst nach dem Tag.
+echo "    Paket-Nachweis TLS 1.3 am signierten Bundle …"
+paket_nachweis "$APP" "am signierten Bundle" || exit 1
 
 echo "==> 4/4  DMG bauen (diskutil image, Drag-to-Applications)"
 mkdir -p "$REPO/dist"
@@ -216,6 +260,14 @@ if [[ -z "$DMG_FAIL" ]]; then
         fi
     fi
 fi
+# Derselbe Paket-Nachweis noch einmal am ausgelieferten Inhalt, der QTmux.app im
+# EINGEHÄNGTEN Image (check_package.py arbeitet auf einer Kopie; das schreibgeschützte
+# Volume stört nicht). Fängt einen Fehler zwischen signiertem Stage-Bundle und Image.
+if [[ -z "$DMG_FAIL" ]]; then
+    echo "    Paket-Nachweis TLS 1.3 am eingehängten Image …"
+    paket_nachweis "$DMG_MP/QTmux.app" "am eingehängten Image" \
+        || DMG_FAIL="Paket-Nachweis TLS 1.3 am eingehängten Image gescheitert (s. o.)."
+fi
 "$REPO/installer/macos/dmg-image.sh" eject "$DMG_MP"
 rmdir "$DMG_MP"
 if [[ -n "$DMG_FAIL" ]]; then
@@ -223,7 +275,7 @@ if [[ -n "$DMG_FAIL" ]]; then
     echo "FEHLER: $DMG_FAIL DMG gelöscht." >&2
     exit 1
 fi
-echo "    Tauschhelfer im Bundle, kein Szenen-Baustein in der App, Untergrenze macOS $MIN_TARGET (arm64)."
+echo "    Tauschhelfer im Bundle, kein Szenen-Baustein in der App, Untergrenze macOS $MIN_TARGET (arm64), TLS 1.3 mit OpenSSL $OSSL_VERSION."
 DMG_CHECKED=1
 
 echo "Fertig: $DMG"

@@ -84,8 +84,21 @@ $build = Join-Path $repo "build\windows-release"
 $stage = Join-Path $repo "dist\QTmux"
 $wix   = Join-Path $env:USERPROFILE ".dotnet\tools\wix.exe"
 
+# MSI und ZIP derselben Version aus einem frueheren Lauf sofort weg: Scheitert dieser Lauf
+# an einer Pruefung (Paket-Nachweis TLS 1.3, File-Tabelle), darf dort, wo das
+# Release-Rezept sucht, kein ungeprueftes altes Paket liegen bleiben.
+foreach ($old in @("dist\QTmux-$Version-win64.msi", "dist\QTmux-$Version-win64-portable.zip")) {
+    $oldPath = Join-Path $repo $old
+    if (Test-Path -LiteralPath $oldPath) { Remove-Item -LiteralPath $oldPath -Force }
+}
+
 Write-Host "==> 1/3 Release-Build (Preset windows-release)" -ForegroundColor Cyan
-& cmd /c "`"$VcVars`" >nul 2>&1 && cmake --preset windows-release >nul 2>&1 && cmake --build --preset windows-release"
+# Konfigurieren mit sichtbarer Ausgabe: Es laedt seit QTMUX-163 das gepinnte OpenSSL-Paket
+# vom Spiegel (sha256-Pflicht). Scheitert das (Netz, Hash, TLS), stand vorher nur
+# "Build fehlgeschlagen" da, ohne Grund (dieselbe Falle wie beim 1.9.3-Fernbau).
+& cmd /c "`"$VcVars`" >nul 2>&1 && cmake --preset windows-release"
+if ($LASTEXITCODE -ne 0) { throw "Konfigurieren fehlgeschlagen ($LASTEXITCODE), Ausgabe oben" }
+& cmd /c "`"$VcVars`" >nul 2>&1 && cmake --build --preset windows-release"
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 Write-Host "==> 2/3 Laufzeit deployen (windeployqt + VC-Runtime)" -ForegroundColor Cyan
@@ -101,7 +114,26 @@ if (-not (Test-Path $helper -PathType Leaf)) {
     throw "update-helper.exe fehlt neben qtmux.exe ('$helper'). Ziel update-helper bauen."
 }
 Copy-Item $helper $stage
-& cmd /c "`"$VcVars`" >nul 2>&1 && `"$QtDir\bin\windeployqt.exe`" --release --no-translations --no-system-d3d-compiler --no-opengl-sw --qmldir `"$repo\qml`" `"$stage\qtmux.exe`""
+# OpenSSL 3 (TLS 1.3 auf jedem Windows, QTMUX-163; MacPCAN docs/SHARED.md, "TLS 1.3:
+# OpenSSL 3 in jeder App"): appupdate_bundle_openssl() legt beide DLLs und den
+# Lizenztext im selben Bau neben qtmux.exe. PFLICHT: Ohne sie nimmt Qt Schannel, das vor
+# Windows 11 kein TLS 1.3 kann, und der Update-Server nimmt nur TLS 1.3 an. Das Plugin
+# legt windeployqt unten dazu (--force-openssl); der Paket-Nachweis vor WiX und die
+# File-Tabelle danach pruefen das Ergebnis.
+foreach ($ossl in @('libssl-3-x64.dll', 'libcrypto-3-x64.dll', 'OpenSSL-LICENSE.txt')) {
+    $osslPath = Join-Path $build $ossl
+    if (-not (Test-Path -LiteralPath $osslPath -PathType Leaf)) {
+        throw "$ossl fehlt neben qtmux.exe ('$osslPath'). Der Bau muss appupdate_bundle_openssl() rufen (QTMUX_BUNDLE_OPENSSL=ON). Kein MSI gebaut."
+    }
+    Copy-Item -LiteralPath $osslPath $stage
+}
+# --force-openssl: ohne den Schalter laesst windeployqt tls\qopensslbackend.dll weg (nur
+# ein Hinweis "Skipping plugin", Exit 0), und die DLLs oben laegen nutzlos im Paket
+# (vom Hub gefunden, 2026-12-11).
+& cmd /c "`"$VcVars`" >nul 2>&1 && `"$QtDir\bin\windeployqt.exe`" --release --no-translations --no-system-d3d-compiler --no-opengl-sw --force-openssl --qmldir `"$repo\qml`" `"$stage\qtmux.exe`""
+if (-not (Test-Path -LiteralPath (Join-Path $stage "tls\qopensslbackend.dll") -PathType Leaf)) {
+    throw "windeployqt hat tls\qopensslbackend.dll nicht abgelegt (--force-openssl noch gesetzt?). Kein MSI gebaut."
+}
 # Offscreen-Plattform-Plugin mitliefern. windeployqt legt nur qwindows.dll ins Paket;
 # setzt jemand QT_QPA_PLATFORM=offscreen (Skripte, CI, Fernwartung), beendet Qt den Prozess
 # mit qFatal - in einer GUI-App also ein Absturz ohne sichtbare Meldung (Release 0xC0000409).
@@ -138,6 +170,44 @@ $crt = Get-ChildItem $VcRedistRoot -Directory | ForEach-Object { Get-ChildItem (
 Copy-Item (Join-Path $crt.FullName "*.dll") $stage -Force
 Remove-Item (Join-Path $stage "vc_redist.x64.exe") -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $PSScriptRoot "LIESMICH.txt") $stage -Force
+
+# Paket-Nachweis (TLS 1.3, QTMUX-163; Hub-Checkliste Punkt 11) am Stage-Ordner, also
+# genau an dem, was MSI und ZIP tragen: Er muss mit seiner eigenen OpenSSL gegen einen
+# lokalen Server, der nur TLS 1.3 annimmt, TLS 1.3 sprechen; die Negativkontrolle ohne
+# die beiden DLLs muss ein anderes Backend zeigen (Windows 11: Schannel) oder eine
+# OpenSSL von ausserhalb der Kopie. PFLICHT hier und nicht nur in der CI: Eine Pruefung,
+# die nur im Bauordner laeuft, traefe das fertige Paket erst nach dem Tag. Sonde und
+# OpenSSL-Paket kommen aus demselben Bau (qtmux-openssl.txt, beim Konfigurieren
+# geschrieben); tools\tls-probe\check_package.py ist aus dem Hub vendiert (Kontrakt 7).
+Write-Host "==> Paket-Nachweis TLS 1.3 (Stage)" -ForegroundColor Cyan
+$osslInfo = Join-Path $build "qtmux-openssl.txt"
+if (-not (Test-Path -LiteralPath $osslInfo -PathType Leaf)) {
+    throw "$osslInfo fehlt: Der Bau muss appupdate_bundle_openssl() rufen (QTMUX_BUNDLE_OPENSSL=ON). Kein MSI gebaut."
+}
+$osslKv = @{}
+foreach ($l in Get-Content -LiteralPath $osslInfo) {
+    if ($l -match '^([a-z]+)=(.*)$') { $osslKv[$Matches[1]] = $Matches[2] }
+}
+if (-not $osslKv.ContainsKey('dir') -or -not $osslKv.ContainsKey('version')) {
+    throw "$osslInfo ohne dir= oder version=. Kein MSI gebaut."
+}
+# qt_standard_project_setup legt unter Windows jedes Programm in den Bauordner selbst
+# (neben qtmux.exe); der Unterordner bleibt als letzter Ort.
+$tlsProbe = $null
+foreach ($cand in @((Join-Path $build "tls-probe.exe"),
+                    (Join-Path $build "tools\tls-probe\tls-probe.exe"))) {
+    if (Test-Path -LiteralPath $cand -PathType Leaf) { $tlsProbe = $cand; break }
+}
+if ($null -eq $tlsProbe) {
+    throw "tls-probe.exe fehlt in $build (Ziel tls-probe, QTMUX_BUNDLE_OPENSSL=ON). Kein MSI gebaut."
+}
+$checkPackage = Join-Path $repo "tools\tls-probe\check_package.py"
+$python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
+Write-Host ("    OpenSSL {0}, Sonde {1}" -f $osslKv['version'], $tlsProbe)
+& $python -I $checkPackage --app $stage --probe $tlsProbe --openssl $osslKv['dir'] --expect-version $osslKv['version']
+if ($LASTEXITCODE -ne 0) {
+    throw "Paket-Nachweis TLS 1.3 fehlgeschlagen (Exit $LASTEXITCODE). Kein MSI gebaut."
+}
 
 Write-Host "==> 3/3 MSI + portable ZIP bauen" -ForegroundColor Cyan
 $msi = Join-Path $repo "dist\QTmux-$Version-win64.msi"
@@ -222,7 +292,12 @@ if ($names.Count -lt 2) {
 foreach ($need in @("qtmux.exe", "update-helper.exe")) {
     if (-not ($names -contains $need)) { Remove-BadMsi "$need fehlt in der File-Tabelle von $msi" }
 }
-Write-Host "  File-Tabelle: $($names.Count) Dateien, qtmux.exe und update-helper.exe vorhanden"
+# Dazu die TLS-1.3-Teile (QTMUX-163): beide OpenSSL-DLLs, Qts OpenSSL-Plugin und der
+# Lizenztext. Der Paket-Nachweis oben mass den Stage, das hier misst das Paket.
+foreach ($need in @("libssl-3-x64.dll", "libcrypto-3-x64.dll", "qopensslbackend.dll", "OpenSSL-LICENSE.txt")) {
+    if (-not ($names -contains $need)) { Remove-BadMsi "$need fehlt in der File-Tabelle von $msi" }
+}
+Write-Host "  File-Tabelle: $($names.Count) Dateien, qtmux.exe, update-helper.exe und die OpenSSL-Teile vorhanden"
 
 # Portable Variante (ZIP) aus demselben Staging — installationsfrei, wie in der
 # LIESMICH.txt beschrieben (entpacken + qtmux.exe starten).

@@ -4524,13 +4524,20 @@ ApplicationWindow {
         width: 420
         title: qsTr("Über QTmux")
         standardButtons: Dialog.Ok
-        Label {
+        Column {
             width: 380
-            wrapMode: Text.WordWrap
-            color: Theme.textBright
-            // Qt.application.version ist die APP-Version (setApplicationVersion) —
-            // nicht die Qt-Bibliotheksversion; Label entsprechend "Version".
-            text: qsTr("QTmux — plattformübergreifender Multi-KI-Agenten-Terminal.\nVersion %1").arg(Qt.application.version || "1.0")
+            spacing: 10
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.textBright
+                // Qt.application.version ist die APP-Version (setApplicationVersion) —
+                // nicht die Qt-Bibliotheksversion; Label entsprechend "Version".
+                text: qsTr("QTmux — plattformübergreifender Multi-KI-Agenten-Terminal.\nVersion %1").arg(Qt.application.version || "1.0")
+            }
+            // Welches TLS-Backend Qt wirklich geladen hat (QTMUX-163); Sätze aus dem
+            // Hub-Katalog, Wächter test_abouttls.
+            AboutTlsLines { width: parent.width }
         }
     }
 
