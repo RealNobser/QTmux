@@ -892,37 +892,49 @@
         <translation>Die gespeicherte Update-Seriennummer ist unlesbar. {product} prüft Angebote weiter, kann ein älteres aber nicht sicher erkennen.</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="209"/>
+        <location filename="../UpdateTexts.cpp" line="210"/>
+        <source>Secure connections: {tls}</source>
+        <comment>x.tls.line</comment>
+        <translation>Sichere Verbindungen: {tls}</translation>
+    </message>
+    <message>
+        <location filename="../UpdateTexts.cpp" line="211"/>
+        <source>{product} couldn’t load its OpenSSL libraries, so it may not reach servers that only accept TLS 1.3, the update server included. Installing {product} again usually fixes this.</source>
+        <comment>x.tls.missing</comment>
+        <translation>{product} konnte seine OpenSSL-Bibliotheken nicht laden und erreicht deshalb Server, die nur TLS 1.3 annehmen, womöglich nicht, auch den Update-Server nicht. Eine erneute Installation von {product} behebt das in der Regel.</translation>
+    </message>
+    <message>
+        <location filename="../UpdateTexts.cpp" line="213"/>
         <source>macOS</source>
         <comment>x.sys.macos</comment>
         <translation>macOS</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="210"/>
+        <location filename="../UpdateTexts.cpp" line="214"/>
         <source>Windows (x86, 64 Bit)</source>
         <comment>x.sys.win.x64</comment>
         <translation>Windows (x86, 64 Bit)</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="211"/>
+        <location filename="../UpdateTexts.cpp" line="215"/>
         <source>Windows on ARM</source>
         <comment>x.sys.win.arm</comment>
         <translation>Windows auf ARM</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="212"/>
+        <location filename="../UpdateTexts.cpp" line="216"/>
         <source>Linux (x86, 64 Bit)</source>
         <comment>x.sys.linux.x64</comment>
         <translation>Linux (x86, 64 Bit)</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="213"/>
+        <location filename="../UpdateTexts.cpp" line="217"/>
         <source>Linux on ARM</source>
         <comment>x.sys.linux.arm</comment>
         <translation>Linux auf ARM</translation>
     </message>
     <message>
-        <location filename="../UpdateTexts.cpp" line="214"/>
+        <location filename="../UpdateTexts.cpp" line="218"/>
         <source>this system</source>
         <comment>x.sys.other</comment>
         <translation>dieses System</translation>

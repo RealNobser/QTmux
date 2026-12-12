@@ -205,6 +205,10 @@ constexpr Entry kTable[] = {
     QT_TRANSLATE_NOOP3("UpdateTexts", "The update server didn’t deliver the file. Try again later.", "x.s12.server"),
     // Loud notice for an unreadable stored serial.
     QT_TRANSLATE_NOOP3("UpdateTexts", "The stored update serial number can’t be read. {product} keeps checking offers but can’t reliably recognise an older one.", "x.serial"),
+    // About box: the TLS backend in use ({tls} is technical and stays as Qt
+    // reports it, see TlsStatus.hpp), and the warning when OpenSSL is missing.
+    QT_TRANSLATE_NOOP3("UpdateTexts", "Secure connections: {tls}", "x.tls.line"),
+    QT_TRANSLATE_NOOP3("UpdateTexts", "{product} couldn’t load its OpenSSL libraries, so it may not reach servers that only accept TLS 1.3, the update server included. Installing {product} again usually fixes this.", "x.tls.missing"),
     // Systems in words (the design, s8.lead).
     QT_TRANSLATE_NOOP3("UpdateTexts", "macOS", "x.sys.macos"),
     QT_TRANSLATE_NOOP3("UpdateTexts", "Windows (x86, 64 Bit)", "x.sys.win.x64"),

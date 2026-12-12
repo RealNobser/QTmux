@@ -9,11 +9,27 @@ Vendoring-Weg — dasselbe Muster wie bei `third_party/libvterm`.
 | | |
 |---|---|
 | Repository | `MacPCAN` (privat; abgeglichen gegen einen Checkout neben QTmux bzw. `MACPCAN_DIR`) |
-| Commit | `8d060c3231c3edf798739ee27986e45b58ca8b87` (MacPCAN 0.8.1, Tag `v0.8.1`) |
-| Datum | 2026-11-25 |
-| Betreff | `Version 0.8.1 (macOS-Untergrenze 13.0, Haertungen des Selbst-Ersetzens)` |
+| Commit | `e8605ade5ab846268a2ff1fc67ae300cd7e5374f` (MacPCAN 0.8.2, Tag `v0.8.2`) |
+| Datum | 2026-12-12 |
+| Betreff | `Version 0.8.2 (TLS 1.3 über ein mitgeliefertes OpenSSL 3, MAC-139)` |
 
-Pin 2026-11-25 auf den Versions-Commit von MacPCAN 0.8.1 (QTmux 1.10.1). `git log
+Pin 2026-12-12 auf den Versions-Commit von MacPCAN 0.8.2 (QTmux 1.11.1). Der Update-Server
+nimmt nur noch TLS 1.3 an; Qt nimmt unter macOS ohne ladbares OpenSSL 3 Secure Transport
+(höchstens TLS 1.2). `git log 8d060c3..e8605ad -- src/update/` nennt **4** Commits
+(`b429b79`, `ea66be4`, `5509de0`, `fbd9907`). Neu sind drei Dateien: `openssl-bundle.cmake`
+(`appupdate_bundle_openssl()`: OpenSSL 3.5.10 vom Spiegel, sha256-gepinnt, ohne Rückfall)
+und `TlsStatus.{hpp,cpp}` (Backend, Fassung, TLS 1.3 und Herkunft der geladenen `libssl`
+für Protokoll und Über-Dialog). Geändert sind `UpdateTexts.cpp` und beide Kataloge
+(`x.tls.line`, `x.tls.missing`). Die Kontrakte 2 bis 6 sind unverändert. Gemessen gegen einen
+`git archive` von `e8605ad` (`src`, `platform`, `tools/ci`): vorher Exit 1 (drei „FEHLT
+VENDIERT“, drei „ABWEICHUNG“), nach `--update` Exit 0 mit 49/8/5/1/1/2 verglichenen Dateien;
+`git ls-tree -r e8605ad src/update/` gegen `git hash-object` der vendierten Dateien
+blob-gleich (49/49). Die hinzugekommenen Zeilen tragen außer der Spiegel-URL
+(`https://nobser.de/updates/tools/openssl`, so öffentlich wie die Update-URL) keine
+internen Namen (am Diff gesucht). Die TLS-Sonde des Hubs (`tools/tls-probe/`) liegt außerhalb
+von `src/update/` und ist NICHT Teil dieses Kontrakts.
+
+Davor: Pin 2026-11-25 auf den Versions-Commit von MacPCAN 0.8.1 (QTmux 1.10.1). `git log
 9533474..8d060c3 -- src/update/` nennt **5** Commits (`faff4a6`, `9172074`, `7831b72`,
 `a1d5e1b`, `ee54c66`); keine neue Datei, geändert sind acht: `InstallBackend.hpp` (Aufräumen
 alter Reste auch beim normalen Start, `CleanupScope`), `SelfInstallMac.cpp`, `UpdateFlow.cpp`,
