@@ -406,6 +406,37 @@ private slots:
         QVERIFY(bridge.iconSource(QStringLiteral("not-an-icon")).isEmpty());
     }
 
+    // QTMUX-163: Der Über-Dialog nennt das TLS-Backend, das Qt WIRKLICH geladen hat,
+    // mit dem Satz des Hub-Katalogs, und warnt genau dann, wenn es nicht die eigene
+    // OpenSSL 3 mit TLS 1.3 ist. Im Testprogramm liegt meist keine eigene OpenSSL
+    // daneben (Warnung da), unter Windows im Bauordner schon (Warnung weg); der Test
+    // hält beides am Hub-Urteil fest statt an einer Plattform-Annahme. Der Erwartungswert
+    // kommt aus denselben Hub-Funktionen: belegt sind Schlüssel, Platzhalter und
+    // Sprachwechsel, nicht das TLS-Urteil selbst (das belegt test_tls_package_build_tree).
+    void tlsLineNamesTheLoadedBackendAndWarnsOnlyWithoutOwnOpenSsl()
+    {
+        qtmux::UpdateBridge bridge(wiring());
+        bridge.start(noNetwork());
+        const appupdate::TlsStatus tls = appupdate::currentTlsStatus();
+        const QString shortForm = appupdate::tlsStatusShort(tls);
+        QVERIFY(!shortForm.isEmpty());
+        QCOMPARE(bridge.tlsLine(), QStringLiteral("Secure connections: ") + shortForm);
+        QCOMPARE(bridge.tlsWarning().isEmpty(), tls.expected());
+        if (!tls.expected()) {
+            QVERIFY2(bridge.tlsWarning().contains(QStringLiteral("QTmux")), qPrintable(bridge.tlsWarning()));
+            QVERIFY2(bridge.tlsWarning().contains(QStringLiteral("TLS 1.3")), qPrintable(bridge.tlsWarning()));
+        }
+
+        QSignalSpy texts(&bridge, &qtmux::UpdateBridge::textsChanged);
+        bridge.setLanguage(QStringLiteral("de"));
+        QVERIFY(texts.count() >= 1);
+        QCOMPARE(bridge.tlsLine(), QStringLiteral("Sichere Verbindungen: ") + shortForm);
+        QCOMPARE(bridge.tlsWarning().isEmpty(), tls.expected());
+        if (!tls.expected())
+            QVERIFY2(bridge.tlsWarning().contains(QStringLiteral("OpenSSL-Bibliotheken")),
+                     qPrintable(bridge.tlsWarning()));
+    }
+
     void upgradeCodeMatchesTheInstaller()
     {
         QFile wxs(QStringLiteral(QTMUX_WXS_FILE));

@@ -406,6 +406,22 @@ add_dependencies(test_updatebridge qtmux_buildid)
 target_link_libraries(test_updatebridge PRIVATE qtmux_core qtmux_updater Qt6::Test)
 add_test(NAME test_updatebridge COMMAND test_updatebridge)
 
+# QTMUX-163: die TLS-Zeilen des Über-Dialogs (qml/Ui/AboutTlsLines.qml, echte Datei im
+# Attrappen-Modul wie test_execopendialog) mit der echten UpdateBridge, Englisch und
+# Deutsch. QTMUX_ABOUT_SHOT_DIR=<ordner> legt je Sprache ein Bild ab.
+qt_add_executable(test_abouttls tst_abouttls.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/UpdateBridge.cpp)
+target_include_directories(test_abouttls PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/core
+    ${CMAKE_BINARY_DIR}/generated)
+target_compile_definitions(test_abouttls PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_dependencies(test_abouttls qtmux_buildid)
+target_link_libraries(test_abouttls PRIVATE qtmux_core qtmux_updater
+    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+add_test(NAME test_abouttls COMMAND test_abouttls)
+
 # K2 (Vertrag V2 §4.3, §8): „Beenden und aktualisieren“ am ECHTEN Programm. Der Test
 # startet qtmux als Kindprozess im Selbsttest (`--selftest-update`, eigenes Profil,
 # Quelle = committetes Fixture, jede Installation ein Trockenlauf) und prüft, dass
@@ -597,6 +613,60 @@ if(APPLE AND Python3_Interpreter_FOUND)
                 --expect "${CMAKE_OSX_DEPLOYMENT_TARGET}")
     set_tests_properties(test_macos_min_version_swap_tool PROPERTIES
         PASS_REGULAR_EXPRESSION "MACOS-MIN OK: " TIMEOUT 60)
+endif()
+
+# --- TLS 1.3 mit der eigenen OpenSSL 3 im Bauordner (QTMUX-163) -------------
+# Derselbe Paket-Nachweis wie in den drei Paketskripten (tools/tls-probe/
+# check_package.py, aus dem Hub vendiert, Kontrakt 7), hier am Bauordner: Die
+# Sonde neben qtmux spricht mit einem lokalen Server, der nur TLS 1.3 annimmt, und
+# muss das Backend „openssl“ mit QTmux' eigenen Bibliotheken bekommen; die
+# Negativkontrolle ohne sie muss ein anderes Backend zeigen (macOS: Secure
+# Transport mit -9836) oder unter Linux die OpenSSL des Systems. Unter Linux hat
+# der Bauordner keinen RUNPATH zu den Bibliotheken, der Positivlauf bekommt sie
+# über LD_LIBRARY_PATH: Das belegt, dass Qt mit genau diesen Bibliotheken TLS 1.3
+# spricht; wo das AppImage sie ablegt, belegt installer/build-appimage.sh.
+# Ohne Python 3 mit TLS 1.3 im ssl-Modul (macOS /usr/bin/python3 hat LibreSSL
+# 2.8) läuft der Nachweis nicht: Der Test existiert dann trotzdem und SCHEITERT
+# mit Klartext, nie ein stilles „ein Test weniger“.
+# ⚠️ Nicht in einem Windows-DEBUG-Bauordner: windeployqt legt dort das Debug-Plugin
+# tls\qopensslbackendd.dll ab, die Sonde des Hubs sucht qopensslbackend.dll und meldete
+# den Bauordner dauerhaft rot. Laut statt still: die STATUS-Zeile beim Konfigurieren.
+if(QTMUX_BUNDLE_OPENSSL AND WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message(STATUS "test_tls_package_build_tree entfaellt im Windows-Debug-Bau "
+                   "(Debug-Plugin qopensslbackendd.dll); Nachweis im Release-Bau und in build-msi.ps1")
+elseif(QTMUX_BUNDLE_OPENSSL)
+    set(_qtmux_tls_python_ok FALSE)
+    if(Python3_Interpreter_FOUND)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -I -c
+                            "import ssl,sys; sys.exit(0 if getattr(ssl,'HAS_TLSv1_3',False) else 1)"
+                        RESULT_VARIABLE _qtmux_tls_py_rc)
+        if(_qtmux_tls_py_rc EQUAL 0)
+            set(_qtmux_tls_python_ok TRUE)
+        endif()
+    endif()
+    if(NOT _qtmux_tls_python_ok)
+        message(WARNING "Kein Python 3 mit TLS 1.3 im ssl-Modul (gefunden: '${Python3_EXECUTABLE}'): "
+                        "test_tls_package_build_tree wird scheitern. Python3_EXECUTABLE auf ein "
+                        "Python mit OpenSSL 1.1.1 oder neuer setzen.")
+        add_test(NAME test_tls_package_build_tree
+            COMMAND ${CMAKE_COMMAND} -E echo
+                "Kein Python 3 mit TLS 1.3 beim Konfigurieren: der Paket-Nachweis TLS 1.3 lief nicht")
+    else()
+        get_target_property(_qtmux_ossl_dir qtmux APPUPDATE_OPENSSL_DIR)
+        get_target_property(_qtmux_ossl_version qtmux APPUPDATE_OPENSSL_VERSION)
+        if(APPLE)
+            set(_qtmux_tls_app "$<TARGET_BUNDLE_DIR:qtmux>")
+        else()
+            set(_qtmux_tls_app "$<TARGET_FILE_DIR:qtmux>")
+        endif()
+        add_test(NAME test_tls_package_build_tree
+            COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/tls-probe/check_package.py"
+                    --app "${_qtmux_tls_app}" --probe "$<TARGET_FILE:tls-probe>"
+                    --openssl "${_qtmux_ossl_dir}" --expect-version "${_qtmux_ossl_version}"
+                    --build-tree)
+    endif()
+    set_tests_properties(test_tls_package_build_tree PROPERTIES
+        PASS_REGULAR_EXPRESSION "PACKAGE-CHECK OK" TIMEOUT 300)
 endif()
 
 # --- Doku-Wächter (QTMUX-34) ------------------------------------------------
