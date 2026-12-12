@@ -5,6 +5,41 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.11.1 (2026-12-12)
+
+**Inhalt:** QTMUX-163, TLS 1.3 über ein mitgeliefertes OpenSSL 3.
+- Der Update-Server nimmt seit Anfang Dezember 2026 nur noch TLS 1.3 an. Qt unter macOS wählte
+  ohne ladbares OpenSSL Secure Transport, das bei TLS 1.2 endet (`-9836`): QTmux 1.11.0 und
+  älter finden dort kein Update mehr und brauchen 1.11.1 einmal von Hand. Unter Windows 10
+  dürfte dasselbe gelten (Schannel ohne TLS 1.3, kein OpenSSL-Plugin im 1.11.0-Paket; nicht
+  geprüft).
+- Update-Kern auf Hub-Stand MacPCAN 0.8.2 (`e8605ad`): `appupdate_bundle_openssl()` legt das
+  gepinnte OpenSSL 3.5.10 (sha256, keine zweite Quelle) samt Lizenztext ins Paket;
+  `TlsStatus` und die Katalogsätze `x.tls.line`/`x.tls.missing`.
+- Kontrakt 7 des Sync-Wächters: die TLS-Sonde `tools/tls-probe/` byte-gleich zum Hub.
+- Paket-Nachweis TLS 1.3 mit Negativkontrolle ist Pflichtschritt aller drei Paketwege: DMG am
+  signierten Bundle und am eingehängten Image, AppImage am AppDir und am ausgepackten Image,
+  MSI/ZIP am Stage vor WiX (dazu die OpenSSL-Teile in der File-Tabelle). ctest
+  `test_tls_package_build_tree` am Bauordner. windeployqt mit `--force-openssl`.
+- Über-Dialog: „Sichere Verbindungen: …“ und bei fremder oder fehlender OpenSSL eine Warnung,
+  beide Sätze aus dem Hub-Katalog (bewusst keine zweite Fassung in den QTmux-`.ts`);
+  `logTlsStatus()` einmal je Start. Wächter `test_abouttls`.
+- Mehrgröße des DMG laut Dateiliste gegen 1.11.0: +12 600 431 B, genau `libcrypto.3.dylib`,
+  `libssl.3.dylib` (beide universal) und `OpenSSL-LICENSE.txt`.
+
+**Commits:** Stapel QTMUX-163 per Fast-Forward nach `main` (`4598942..a1f6689`, fünf Commits),
+darauf der Versions-Commit „Release 1.11.1“; Tag `v1.11.1` (annotiert) auf diesem Commit.
+
+**CI vor dem Release:**
+- Messlauf 48933849830 (`workflow_dispatch`, Zweig `rel-1.11.1` auf `a1f6689`): macOS 78/78,
+  Linux 72/72, Windows 73/73; je Job `test_tls_package_build_tree`, `test_abouttls` und die drei
+  `test_openssl_bundle.*` gelaufen; Paket-Nachweis im CI-AppImage zweimal `PACKAGE-CHECK OK`.
+- main-Lauf 48934908321 (`a1f6689`).
+
+**Wege:** wie 1.11.0 — DMG am Mac (`FAMILY_CODESIGN=require`, Qt aus `QTMUX_QT_MAC`, Python mit
+TLS 1.3 für den Paket-Nachweis), MSI und ZIP auf dem Windows-Bau-Rechner aus einem frischen
+Klon, AppImage aus dem Tag-Lauf (Draft-Asset).
+
 ## Release v1.11.0 (2026-11-28)
 
 **Inhalt:** QTMUX-162 (Abschnitt darunter).
