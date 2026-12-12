@@ -35,10 +35,69 @@ darauf der Versions-Commit „Release 1.11.1“; Tag `v1.11.1` (annotiert) auf d
   Linux 72/72, Windows 73/73; je Job `test_tls_package_build_tree`, `test_abouttls` und die drei
   `test_openssl_bundle.*` gelaufen; Paket-Nachweis im CI-AppImage zweimal `PACKAGE-CHECK OK`.
 - main-Lauf 48934908321 (`a1f6689`).
+- main-Lauf 48938205524 (`5926ad8`, Versions-Commit) und Tag-Lauf 48939089946: je macOS 78/78,
+  Windows 73/73, Linux 72/72, alle drei TLS-Tests je Job gelaufen. Der Tag-Lauf war diesmal im
+  ERSTEN Versuch grün (bei 1.10.1 und 1.11.0 scheiterte je Versuch 1).
+
+**Artefakte:**
+
+| Artefakt | Bytes | SHA256 | Build-ID |
+|---|---|---|---|
+| `QTmux-1.11.1-macos.dmg` | 60 689 408 | `b1869f915f2f75a1d04ee0f6d62889e1ac98b2cad939e0a6bbbd36867c18eb85` | `1.11.1+5926ad8` |
+| `QTmux-1.11.1-win64.msi` | 34 700 912 | `74bfbc25a813e5631c269febdda3d0a301fc7161f58678d464bd43f79d6d1c4b` | `1.11.1+5926ad8` |
+| `QTmux-1.11.1-win64-portable.zip` | 42 471 360 | `b40d7bf30bfd520b0d48edd6b7e54c8d42c40341554e34a831875d423f7ca2e4` | `1.11.1+5926ad8` |
+| `QTmux-1.11.1-x86_64.AppImage` | 48 142 840 | `063478905eb1845183a7e88ad1af6bf27557ecba539e4466a3d26ffe14d01d2d` | `1.11.1+5926ad8` |
 
 **Wege:** wie 1.11.0 — DMG am Mac (`FAMILY_CODESIGN=require`, Qt aus `QTMUX_QT_MAC`, Python mit
 TLS 1.3 für den Paket-Nachweis), MSI und ZIP auf dem Windows-Bau-Rechner aus einem frischen
 Klon, AppImage aus dem Tag-Lauf (Draft-Asset).
+- ⚠️ Der erste MSI-Bau wurde verworfen: Das eigene Wrapper-Skript lief unter PowerShell 5.1 mit
+  `$ErrorActionPreference = "Stop"` und leitete den Bau mit `2>&1` um. Die erste stderr-Zeile
+  des Configure wurde so zum abbrechenden `NativeCommandError`; der Bau lief im Kindprozess
+  weiter, aber ohne Urteil. Neuer Klon, `Continue` nur um diesen Aufruf, zweiter Bau sauber.
+  `build-msi.ps1` selbst leitet `cmd` nicht um und ist nicht betroffen.
+
+**Abnahme:**
+- DMG: DR der App und von `update-swap` gleich 1.11.0 (`certificate root`); 106/106 Mach-O
+  familien-signiert; `dmg_minos.py` OK; Build-ID einmal im Binary, `update-swap build
+  1.11.1+5926ad8`; Paket-Nachweis am eingehängten Image OK. HTTPS-Abruf des Live-Index NUR mit
+  den Frameworks des Bundles: 1.11.1 `openssl`, HTTP 200; zum Vergleich 1.11.0
+  `securetransport`, `-9836`.
+- MSI und ZIP: Build-ID in `qtmux.exe` und `update-helper.exe`; CRT zehn DLLs wie 1.11.0;
+  Paket-Nachweis am entpackten MSI und am ZIP OK (Negativlauf ohne OpenSSL: Schannel spricht
+  dort TLS 1.3, das Urteil trennt nach Herkunft). Das Qt-OpenSSL-Plugin fehlte im 1.11.0-Paket
+  unter Windows ganz.
+- AppImage: am Mac per `unsquashfs` entpackt, Build-ID in `usr/bin/qtmux`, nur `libqxcb`, glibc
+  höchstens 2.38; `libssl.so.3`/`libcrypto.so.3` mit RUNPATH `$ORIGIN`. Gestartet im
+  Linux-Container des Bau-Servers (Ubuntu 24.04, System-OpenSSL 3.0.13), normal unter Xvfb:
+  „TLS backend openssl (OpenSSL 3.5.10 …), TLS 1.3 yes, library …/usr/lib/libssl.so.3 (the
+  app's own)“ direkt und über `AppRun`; laut `LD_DEBUG` lädt `libQt6Core` beide Bibliotheken aus
+  dem Paket, `/proc/<pid>/maps` zeigt nur diese. Gegenprobe mit `LD_PRELOAD` der System-OpenSSL:
+  „(NOT the app's own)“ samt Warnung.
+- Größen über Dateilisten erklärt:
+  - DMG +12 600 431 B (s. o.), sonst nur `qtmux` +18 240 B und `CodeResources` +784 B.
+  - MSI 1424 → 1428, ZIP 1423 → 1427 Dateien, je +6 975 223 B: `libcrypto-3-x64.dll`,
+    `libssl-3-x64.dll`, `tls\qopensslbackend.dll`, `OpenSSL-LICENSE.txt`; `qtmux.exe` +19 968 B.
+  - AppImage 1672 → 1675 Dateien, Inhalt +8 642 807 B: `libssl.so.3` 1 300 320,
+    `libcrypto.so.3` 7 303 640, Lizenz 10 175, `usr/bin/qtmux` +28 672.
+
+**Live:**
+- serial `1797057261`, Publish 2026-12-12 07:34 (der Manifest-Vergleich von `publish.py`
+  brauchte Versuch 2).
+- Index 12 Produkte, geändert nur qtmux; DMG, MSI und AppImage `cmp`-gleich zurückgeladen.
+- Die Notes, im Dialog eines 1.11.0-Clients gerendert (de/en, hell/dunkel, offscreen):
+  vollständig.
+- Pflichtprobe aus dem Updater von 1.11.0: unverändert scheitert er unter macOS am Handshake
+  (rc 13, vor und nach dem Publish); mit OpenSSL 3.5.10 nachgerüstet vor dem Publish rc 20 (nicht
+  neuer, Replay-Gegenprobe rc 11), danach rc 0 mit dem macOS-Paket (60 689 408 B, `cmp`-gleich).
+  Belegt damit, was die Notes sagen: 1.11.0 braucht 1.11.1 einmal von Hand.
+- GitHub-Release `v1.11.1` mit vier Assets, je zurückgeladen und `cmp`-gleich, Latest.
+
+**Ungemessen:**
+- Windows 10 (die Vermutung in den Notes), der Start auf einem echten macOS 13, der Start auf
+  einem Linux-Desktop außerhalb des Containers.
+- Das fertige MSI installiert und gestartet (gemessen ist der entpackte Inhalt).
+- Das echte Selbst-Ersetzen von 1.11.0 auf 1.11.1 (unter macOS ohnehin nicht möglich, s. o.).
 
 ## Release v1.11.0 (2026-11-28)
 
