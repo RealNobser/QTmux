@@ -1,4 +1,5 @@
 #include "drivers/PcanDevice.hpp"
+#include "drivers/PcanReadStatus.hpp"
 
 // PEAK exposes an identical PCANBasic API across all three host platforms;
 // only the header name and the addressable channel count differ.
@@ -111,6 +112,17 @@ std::string errorText(unsigned long status) {
     }
     return "PCBUSB error";
 }
+
+// The read rule in PcanReadStatus.hpp is written without PEAK headers; pin its
+// values to the header this TU is compiled with (real SDK or pcan-stub).
+static_assert(pcanstatus::kOk         == PCAN_ERROR_OK);
+static_assert(pcanstatus::kBusLight   == PCAN_ERROR_BUSLIGHT);
+static_assert(pcanstatus::kBusHeavy   == PCAN_ERROR_BUSHEAVY);
+static_assert(pcanstatus::kBusOff     == PCAN_ERROR_BUSOFF);
+static_assert(pcanstatus::kQRcvEmpty  == PCAN_ERROR_QRCVEMPTY);
+static_assert(pcanstatus::kQOverrun   == PCAN_ERROR_QOVERRUN);
+static_assert(pcanstatus::kBusPassive == PCAN_ERROR_BUSPASSIVE);
+static_assert(pcanstatus::kAnyBusErr  == PCAN_ERROR_ANYBUSERR);
 
 }  // namespace
 
@@ -273,7 +285,9 @@ bool PcanDevice::read(core::CanFrame& out, std::chrono::milliseconds timeout) {
     }
 
     // Polled read with sub-millisecond sleeps until timeout. Selects the
-    // classic or FD path depending on how the channel was initialized.
+    // classic or FD path depending on how the channel was initialized; read
+    // once, so one call never mixes the two buffers.
+    const bool fd = isFd_.load();
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     TPCANMsg msg{};
     TPCANTimestamp ts{};
@@ -281,23 +295,46 @@ bool PcanDevice::read(core::CanFrame& out, std::chrono::milliseconds timeout) {
     TPCANTimestampFD tsFd{};
 
     for (;;) {
+        // An id no CAN frame can carry: if it is still there after the call,
+        // the driver handed out no message, whatever it returned.
+        msg.ID = pcanstatus::kUnwrittenId;
+        msg.MSGTYPE = 0;
+        msgFd.ID = pcanstatus::kUnwrittenId;
+        msgFd.MSGTYPE = 0;
         TPCANStatus status;
-        if (isFd_) {
+        if (fd) {
             status = CAN_ReadFD(channel_, &msgFd, &tsFd);
         } else {
             status = CAN_Read(channel_, &msg, &ts);
         }
-        if (status == PCAN_ERROR_OK) {
-            const std::uint32_t mtype = isFd_ ? msgFd.MSGTYPE : msg.MSGTYPE;
+        // Bus-state bits on the return value are not a read failure: the
+        // buffers hold a valid message and the state stays visible through
+        // busStatus(). See PcanReadStatus.hpp for what is measured and what
+        // is only read.
+        const auto outcome = pcanstatus::classifyRead(status);
+        const bool written = (fd ? msgFd.ID : msg.ID) != pcanstatus::kUnwrittenId;
+        if (pcanstatus::reportsQueueOverrun(status)) {
+            // Frames were lost before this read. Reported whatever follows:
+            // a kept message, a dropped status message or no message at all.
+            recordError(status, fd ? "CAN_ReadFD (receive queue overrun, frames lost)"
+                                   : "CAN_Read (receive queue overrun, frames lost)");
+        }
+        if (outcome == pcanstatus::ReadOutcome::Message && written) {
+            const std::uint32_t mtype = fd ? msgFd.MSGTYPE : msg.MSGTYPE;
             if (mtype & PCAN_MESSAGE_STATUS) {
                 // A PCAN status message is the DRIVER talking, not bus
                 // traffic — mapped as a data frame it would invent a frame
                 // with a garbage id in the trace. Bus state is polled via
-                // CAN_GetStatus in busStatus(); drop the message here.
+                // CAN_GetStatus in busStatus(); drop the message here,
+                // silently, whatever state bits came with it (measured: 0x8,
+                // 0x4 and 0x0; the PCAN-USB sent one every second while in
+                // warning, the PCAN-USB FD one per state change). The
+                // next round starts from kUnwrittenId again, so only a status
+                // message the driver really dequeued can bring us back here.
                 continue;
             }
             out = core::CanFrame{};
-            if (isFd_) {
+            if (fd) {
                 out.id  = msgFd.ID;
                 out.dlc = msgFd.DLC;
                 if (mtype & PCAN_MESSAGE_EXTENDED) out.flags |= core::CanFrame::Extended;
@@ -325,12 +362,14 @@ bool PcanDevice::read(core::CanFrame& out, std::chrono::milliseconds timeout) {
             }
             return true;
         }
-        if (status != PCAN_ERROR_QRCVEMPTY) {
-            // Bus error or other non-empty failure. Surface but don't
-            // tear the channel down — the worker decides what to do.
-            recordError(status, isFd_ ? "CAN_ReadFD" : "CAN_Read");
+        if (outcome == pcanstatus::ReadOutcome::Failure) {
+            // A real failure (no bus-state code, not exactly empty). Surface
+            // but don't tear the channel down — the worker decides.
+            recordError(status, fd ? "CAN_ReadFD" : "CAN_Read");
             return false;
         }
+        // Empty, or a state code that came without a message: nothing to
+        // hand out; the state stays visible through busStatus().
         if (std::chrono::steady_clock::now() >= deadline) {
             return false;
         }

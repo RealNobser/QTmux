@@ -10,9 +10,31 @@ Kanonische Quelle ist MacPCAN; dasselbe Einbahnstraßen-Muster wie bei
 | | |
 |---|---|
 | Repository | `MacPCAN` (Worker-Checkout `/Users/nobser/Projects/_ClaudeWorkspace/MacPCAN`) |
-| Commit | `8242342cfade722afdd66c670c0906ead5ab68ec` |
-| Datum | 2026-09-28 |
-| Betreff | `jira: MAC-66 guikit-instanzmasse + MAC-67 appbarchip-zeilenstil (done)` |
+| Commit | `6a46ffffcc21dc9080da1b660382f0dccca83da0` |
+| Datum | 2026-12-17 |
+| Betreff | `HISTORY und BACKLOG: PCAN-Adapter bei Warning nicht mehr taub (MAC-140)` |
+
+Nachzug 2026-12-18 (MAC-140, **PCAN-Adapter bei Buszustand „Warning“ nicht
+mehr taub**): PCBUSB 0.13 liefert in „Warning“ jeden empfangenen Frame mit
+gesetztem Busbit am Rückgabewert von `CAN_Read`/`CAN_ReadFD` (gemessen im Hub:
+0x8, auf dem Rückweg einmal 0x4), bei voll beschriebenem Puffer.
+`PcanDevice::read()` wertete jeden Wert ungleich 0 als Lesefehler und verwarf
+den Frame; ein Adapter an einem Bus in „Warning“ empfing nichts mehr. Ursache
+sind die Hub-Commits `9a8e4ea`, `178bc25` und `ed92f28`: Busbits sind kein
+Lesefehler mehr, ein Frame geht nur hinaus, wenn der Treiber die vorab
+eingetragene Kennung `kUnwrittenId` überschrieben hat, und ein Überlauf der
+Empfangsschlange (QOVERRUN) wird als Fehler gezählt, ohne den Frame zu
+verwerfen. Geändert ist `drivers/PcanDevice.cpp`; **neu im Kontrakt** ist
+`drivers/PcanReadStatus.hpp` (Leseregel ohne PEAK-Header, von
+`PcanDevice.cpp` inkludiert). Die Auswahl wächst damit von acht auf **neun**
+Dateien. Der Wächter meldete die neue Abhängigkeit als Fremd-Include;
+`--update` übernahm `PcanDevice.cpp`, die neue Datei wurde danach bewusst
+byte-gleich aus `MacPCAN/src/drivers/` mitvendiert. `git diff --stat 8242342
+6a46fff` über die neun Pfade: nur diese zwei Dateien (138 Zeilen hinzu,
+10 entfernt). Anders als bei den früheren Nachzügen ist das eine
+**Verhaltensänderung** im Lesepfad, den das Plugin über `CanService` nutzt;
+belegt ist sie durch die 27 Tests des Hubs (`test_PcanReadStatus`,
+`test_PcanDeviceRead`), die QTmux über die Byte-Gleichheit mit abdeckt.
 
 Abgleich 2026-09-28 (Release 1.9.4): Wächter 3/3 „byte-identisch" gegen
 `8242342`; `git diff --stat c40742c 8242342` über alle acht vendierten Pfade
@@ -68,9 +90,9 @@ selbst stammt aus MAC-44 und lag seit dem 19.08. unbemerkt. Wieder rein
 
 Vendiert ist **nur die Auswahl unter `vendor/`** (derzeit `core/CanFrame.hpp`,
 `core/CanService.{hpp,cpp}`, `core/ICanDevice.hpp`, `drivers/MockDevice.{hpp,cpp}`,
-`drivers/PcanDevice.{hpp,cpp}`) — **nicht** der ganze Hub-`src/`-Baum (gui/,
-specs/, TraceBuffer, SocketCanDevice … gehen QTmux nichts an). Jede vendierte
-Datei muss byte-identisch zu `MacPCAN/src/<pfad>` sein.
+`drivers/PcanDevice.{hpp,cpp}`, `drivers/PcanReadStatus.hpp`) — **nicht** der
+ganze Hub-`src/`-Baum (gui/, specs/, TraceBuffer, SocketCanDevice … gehen
+QTmux nichts an). Jede vendierte Datei muss byte-identisch zu `MacPCAN/src/<pfad>` sein.
 
 Der Wächter [`tools/check-updater-sync.sh`](../../tools/check-updater-sync.sh)
 prüft seit 2026-08-12 **auch dieses Verzeichnis** (SHA-256 je Datei + Fremd-
