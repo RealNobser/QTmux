@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -370,7 +371,20 @@ Evaluation evaluate(const Hierarchy &h, const Caller &caller, const QString &too
             break;
         case Resolved::Kind::Single: {
             const Decision d = roleaccess::decide(h, caller, c.action, r.target);
-            if (!d.allowed) ev.denials.append(denial(i, c, d, r.target.sessionUid));
+            if (!d.allowed) {
+                Denial x = denial(i, c, d, r.target.sessionUid);
+                // N7: Die Höchstzahl zählt auch Sitzungen, die gerade nicht laufen (eine
+                // Zugehörigkeit fällt nur beim Schließen weg). Der Eintrag nennt, wie viele.
+                if (d.reason == roleaccess::Reason::SessionLimitReached
+                    && r.target.kind == Target::Kind::Node) {
+                    QSet<QString> running;
+                    for (int id : w.allSessions()) running.insert(w.uidOf(id));
+                    x.notRunning = 0;
+                    for (const QString &uid : h.sessionsOf(r.target.node))
+                        if (!running.contains(uid)) ++x.notRunning;
+                }
+                ev.denials.append(x);
+            }
             break;
         }
         case Resolved::Kind::Each: {
@@ -421,7 +435,8 @@ QString Entry::identity() const
     // Zeit und Zähler gehören nicht dazu; die Entscheidung als kompaktes JSON.
     return QStringList{kind == Kind::Denied ? QStringLiteral("d") : QStringLiteral("e"), tool,
                        QString::number(check), action, targetKind, callerUid, callerRole,
-                       callerClaimed ? QStringLiteral("c") : QStringLiteral("r"), targetUid, QString::number(withheld), error, detail,
+                       callerClaimed ? QStringLiteral("c") : QStringLiteral("r"), targetUid, QString::number(withheld),
+                       QString::number(notRunning), error, detail,
                        QString::fromUtf8(QJsonDocument(decision).toJson(QJsonDocument::Compact))}
         .join(QChar(0x1f));
 }
@@ -451,6 +466,7 @@ QJsonObject Entry::toJson() const
     if (!targetKind.isEmpty()) o.insert("targetKind", targetKind);
     if (!targetUid.isEmpty()) o.insert("targetUid", targetUid);
     if (withheld > 0) o.insert("withheld", withheld);
+    if (notRunning >= 0) o.insert("notRunning", notRunning);
     if (kind == Kind::Denied) {
         o.insert("decision", decision);
     } else {
@@ -480,6 +496,7 @@ QList<Entry> entriesFor(const Hierarchy &h, const Caller &caller, const QString 
         e.callerClaimed = caller.source == Caller::Source::Claimed;
         e.targetUid = d.targetUid;
         e.withheld = d.withheld;
+        e.notRunning = d.notRunning;
         e.decision = d.decision.toJson();
         out.append(e);
     }

@@ -291,6 +291,32 @@ private slots:
         QVERIFY(judge("create_session", {}, w, Caller::session("c")).denials.isEmpty());
     }
 
+    /// N7: Die Ablehnung „Höchstzahl erreicht“ nennt, wie viele der gezählten Sitzungen gerade
+    /// nicht laufen (eine Zugehörigkeit fällt nur beim Schließen weg).
+    void sessionLimitNamesSessionsThatAreNotRunning()
+    {
+        Hierarchy h = bestand();
+        Project p1 = *h.project("P1");
+        p1.maxSessions = 4;
+        QVERIFY(h.upsertProject(p1));
+        QVERIFY(h.setMembership({"weg", {NodeKind::Project, "P1"}, Role::Worker, {}}));   // läuft nicht
+        FakeWorld w;
+        Evaluation ev = evaluate(h, Caller::session("c"), "create_session", {}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("session-limit-reached"));
+        QCOMPARE(ev.denials.first().notRunning, 1);
+        const QList<Entry> es = entriesFor(h, Caller::session("c"), "create_session", ev);
+        QCOMPARE(es.size(), 1);
+        QCOMPARE(es.first().toJson().value("notRunning").toInt(-1), 1);
+        // Läuft auch w2 nicht mehr: 2.
+        w.uids.remove(3);
+        QCOMPARE(evaluate(h, Caller::session("c"), "create_session", {}, w).denials.first().notRunning, 2);
+        // Andere Ablehnungen tragen das Feld nicht.
+        const Evaluation other = evaluate(h, Caller::session("w1"), "create_session", {}, w);
+        QCOMPARE(other.denials.first().notRunning, -1);
+        QVERIFY(!entriesFor(h, Caller::session("w1"), "create_session", other).first().toJson().contains("notRunning"));
+    }
+
     void listingsPerEntry()
     {
         FakeWorld w;

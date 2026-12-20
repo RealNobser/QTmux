@@ -1401,15 +1401,27 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Zugehörigkeit:** EINE Prozess-Instanz (`HierarchyStore::instance()`, angelegt in
   `main.cpp`), weil Server, Sitzungsmodell und Windows im QML entstehen. Endgültiges Schließen
   (`SessionModel::closeSession`, auch das Ende der Shell) nimmt die Zugehörigkeit; das Beenden
-  von QTmux nicht (`m_shuttingDown`), ein Neustart ändert also nichts. ⚠️ Eine Sitzung, die
-  nach einem Neustart nicht zurückkommt, behält ihre Zugehörigkeit (gesetzte Vorgabe) und
-  zählt weiter zur Höchstzahl ihres Projekts. Den Aufbau ändert kein MCP-Werkzeug.
+  von QTmux nicht (`m_shuttingDown`), ein Neustart ändert also nichts. ⚠️ **F18, offen beim
+  Owner:** Auf vier Wegen bleibt eine Zugehörigkeit für immer, obwohl die Sitzung nicht mehr
+  läuft: Wiederherstellung abgeschaltet · Sitzung entfällt beim Wiederherstellen · Absturz kurz
+  nach dem Schließen, vor dem verzögerten Speichern · Datei beim Schließen gesperrt oder nicht
+  schreibbar. Sie zählt dann weiter zur Höchstzahl, zu „mehrere Coordinators“ und als Stelle,
+  an die gemeldet wird. Gekennzeichnet, nicht gelöscht: `running` in `list_team` und `whoami`
+  (dort auch je `superior.sessions`), `notRunning` bei der Ablehnung `session-limit-reached` und
+  in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
+  `RunningCheck`, sonst -1). Ob QTmux beim Start abgleicht, entscheidet der Owner (Zielbild,
+  Abschnitt „Offen: F18“). Den Aufbau ändert kein MCP-Werkzeug.
 - **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
   vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
   `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
-  `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`, der dieselbe Folge in zwei
-  Kindprozessen ohne und mit ablehnendem Aufbau fährt und die Antworten byteweise vergleicht.
+  `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`: dieselbe Folge über alle Werkzeuge aus
+  `tools/list` beider Fassungen, über HTTP und aus drei Aufrufern (Worker, Coordinator, Sitzung
+  ohne Zugehörigkeit), je in einem Kindprozess mit abgeschalteter Prüfung und im
+  Protokollmodus, Antworten byteweise verglichen. Wartende Werkzeuge laufen mit kurzer Frist,
+  Tasks werden über `tasks/get` abgeholt. Fehlt ein gelistetes Werkzeug in der Folge, wird der
+  Test rot; Felder, die zwischen zwei gleichen Läufen wechseln, blendet er je Werkzeug und Feld
+  aus (Liste `volatileFields` mit Begründung).
   Schneller Weg ohne Aufbau: eine Abfrage, kein Eintrag. Aufrufe nicht erkannter Aufrufer
   zählt nur ein Zähler je Werkzeug. Ein Fehler in der Beurteilung (auch eine Ausnahme) lässt
   den Aufruf laufen und ergibt einen Eintrag `error`; aus einer Ausnahme wird nur der Typname
@@ -1417,8 +1429,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Protokoll:** Ring (512) plus `role-audit.jsonl` im selben Ordner, Zeilen-JSON, Obergrenze
   1 MiB, danach EINE Generation `.1` (die ältere fällt weg); eine Zeile über der Grenze wird nie
   geschrieben. Gleiche Einträge (Werkzeug, Prüfung, Aufrufer, Ziel, Grund) innerhalb von 10 s
-  werden zusammengefasst (`count`, `first`, `last`); fällt ein offener Eintrag aus dem Ring,
-  wird er vorher geschrieben. Zähler je Grund und Rolle in `AuditLog::counters()`. **Nie
+  **ab dem ersten** werden zusammengefasst (`count`, `first`, `last`); gemessen ab dem letzten
+  hätte eine Schleife gleicher Aufrufe die Datei nie erreicht. Die Summe der Zähler bleibt exakt.
+  Fällt ein offener Eintrag aus dem Ring, wird er vorher geschrieben. Liegt an der Stelle der
+  Datei oder ihrer Generation `.1` keine reguläre Datei (Verweis, FIFO, Verzeichnis), wird dort
+  weder geschrieben noch rotiert; unter POSIX öffnet QTmux mit `O_NOFOLLOW|O_NONBLOCK` und prüft
+  danach per `fstat`, ob es eine reguläre Datei ist. Werkzeugnamen, die QTmux nicht kennt,
+  gehen als `(unknown)` in Einträge und Zähler (sonst wüchse der Speicher mit jedem neuen
+  Namen). Eine nur behauptete Identität (Argument `sessionId` ohne erkannten Prozess) steht als
+  `caller.source: "claimed"` im Eintrag, als `<rolle>:claimed` in den Zählern und als
+  `callerSource` in `whoami`. Zähler je Grund und Rolle in `AuditLog::counters()`. **Nie
   Inhalte:** kein Text, kein Bildschirm, keine Nachricht, keine Titel, keine Gruppennamen; ein
   Fehlertext nennt nur Kennungen und Argumentnamen. Format und Beispiel: `docs/MCP.md`,
   Abschnitt „Rollen und Hierarchie“.

@@ -84,6 +84,9 @@ struct Denial {
     mcptoolroles::TargetKind targetKind = mcptoolroles::TargetKind::None;
     QString targetUid;                     ///< die abgelehnte Sitzung, sofern es eine gibt
     int withheld = 0;                      ///< Auflistung: wie viele Sitzungen der Eintrag verbürge
+    /// Bei `session-limit-reached`: wie viele der gezählten Sitzungen gerade nicht laufen (N7);
+    /// sonst -1.
+    int notRunning = -1;
     roleaccess::Decision decision;
 };
 
@@ -125,6 +128,7 @@ struct Entry {
     bool callerClaimed = false;   ///< Identität nur behauptet (Argument), nicht erkannt (N5)
     QString targetUid;
     int withheld = 0;
+    int notRunning = -1;   ///< bei `session-limit-reached`: nicht laufende unter den gezählten
     QString error;         ///< bei `Error`: Schlüssel
     QString detail;        ///< bei `Error`: Kennungen, nie Inhalte
     QJsonObject decision;  ///< bei `Denied`: `Decision::toJson()`

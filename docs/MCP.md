@@ -910,16 +910,20 @@ Argument wie bei den übrigen Werkzeugen; die Identität ist dann nur **behaupte
 ```
 
 Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `callerSource`
-(`detected` | `claimed`, nur bei `session`), `sessionId`, `member`,
+(`detected` | `claimed`, nur bei `session`), `sessionId`, `running`, `member`,
 `role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
 `superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
-role}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
+role, sessionId, running}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
 `general` und den Werten `yes`, `some`, `no`, `undetermined`.
 
 `list_team` nennt, wen die Session kennt: alle Sitzungen ihres Projekts (an einer Familie die
 Sitzungen dort), wen sie sehen darf und die Stellen, an die sie meldet. Je Eintrag `uid`,
-`sessionId` (-1 = gerade nicht offen), `role`, `node` {kind, id}, `visible` (sehen und lesen
-erlaubt), `superior` (dorthin melden, etwa mit `send_message`), `sameNode`. **Kennen ist kein
+`sessionId` (-1 = gerade nicht offen), `running`, `role`, `node` {kind, id}, `visible` (sehen und
+lesen erlaubt), `superior` (dorthin melden, etwa mit `send_message`), `sameNode`.
+`running: false` heißt: Die Sitzung steht im Aufbau, läuft aber gerade nicht. Eine Zugehörigkeit
+fällt nur beim endgültigen Schließen weg; eine Sitzung, die nach einem Neustart nicht
+zurückkam, bleibt darum stehen und zählt weiter mit (bei der Höchstzahl, bei „mehrere
+Coordinators“ und als Stelle, an die gemeldet wird). **Kennen ist kein
 Recht zum Lesen** und öffnet keinen Nachrichtenweg. Eine Session ohne Rolle bekommt alle
 Sitzungen mit Zugehörigkeit.
 
@@ -956,7 +960,9 @@ Werkzeug, Kennungen, Rolle und Grund. Beispiel:
 
 (Gemessen an einer Testinstanz: zweimal `send_text` eines Workers an seinen Coordinator, hier
 auf eine Zeile umbrochen und die Kennungen gekürzt; `caller.source` kam danach hinzu.
-`withheld` steht nur bei Listen da, aus denen Einträge entfallen wären.)
+`withheld` steht nur bei Listen da, aus denen Einträge entfallen wären. Bei
+`session-limit-reached` nennt `notRunning`, wie viele der gezählten Sitzungen gerade nicht
+laufen.)
 
 `caller.source` sagt, woher die Identität stammt: `detected` (über den Prozess der Verbindung
 erkannt) oder `claimed` (nur über das Argument `sessionId`, Verbindung ohne Sitzung). Die Zähler

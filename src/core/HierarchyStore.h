@@ -96,7 +96,8 @@ public:
 
     /// Eine Sitzung wurde ENDGÜLTIG geschlossen (nicht beim Beenden von QTmux): Ihre
     /// Zugehörigkeit fällt weg. Eine Sitzung, die nach einem Neustart nicht zurückkommt, behält
-    /// sie (VORGABE, Owner-Frage F18).
+    /// sie (VORGABE, Owner-Frage F18; die vier Wege, auf denen das geschieht, stehen im Zielbild,
+    /// Abschnitt „Offen: F18“). Gekennzeichnet wird das in `list_team`/`whoami` (`running`).
     void sessionClosed(const QString &sessionUid);
 
     // --- Schreiben ---

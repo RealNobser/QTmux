@@ -1670,18 +1670,30 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
                     if (x->uid() == uid) return x->id();
             return -1;
         };
+        // N7: `running` sagt ausdrücklich, ob die Sitzung gerade läuft. Eine Zugehörigkeit
+        // fällt nur beim Schließen weg; eine Sitzung, die nicht zurückkam, steht weiter im
+        // Bestand, und niemand soll das aus `sessionId: -1` deuten müssen.
+        auto withRun = [&liveId](QJsonObject e) {
+            const int id = liveId(e.value("uid").toString());
+            e.insert("sessionId", id);
+            e.insert("running", id > 0);
+            return e;
+        };
         if (name == "whoami") {
             QJsonObject o = roleaccess::whoAmI(h, rc);
-            o.insert("sessionId", rc.kind == roleaccess::Caller::Kind::Session ? liveId(rc.sessionUid) : -1);
+            const int own = rc.kind == roleaccess::Caller::Kind::Session ? liveId(rc.sessionUid) : -1;
+            o.insert("sessionId", own);
+            o.insert("running", own > 0);
+            QJsonObject sup = o.value("superior").toObject();
+            QJsonArray reports;
+            for (const QJsonValue &v : sup.value("sessions").toArray()) reports.append(withRun(v.toObject()));
+            sup.insert("sessions", reports);
+            o.insert("superior", sup);
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
             return {};
         }
         QJsonArray team;
-        for (const QJsonValue &v : roleaccess::teamOf(h, rc)) {
-            QJsonObject e = v.toObject();
-            e.insert("sessionId", liveId(e.value("uid").toString()));
-            team.append(e);
-        }
+        for (const QJsonValue &v : roleaccess::teamOf(h, rc)) team.append(withRun(v.toObject()));
         text = QString::fromUtf8(QJsonDocument(team).toJson(QJsonDocument::Compact));
         return {};
     }

@@ -111,6 +111,33 @@ Fn)“. Offen ist nur F1.
 | F16 | Auflistungen | Ein Eintrag erscheint ganz, wenn alle genannten Sitzungen sichtbar sind, sonst gekürzt, ohne sichtbare gar nicht. |
 | F17 | Gruppe eines Windows ändern | Geprüft werden das Window und die Zielgruppe. |
 
+### Offen: F18, Zugehörigkeiten ohne laufende Sitzung
+
+Befund (Stufe 2, gelesen am Code, nicht geändert): Eine Zugehörigkeit fällt nur weg, wenn eine
+Sitzung endgültig geschlossen wird (`SessionModel::closeSession` ruft
+`HierarchyStore::sessionClosed`). Auf vier Wegen bleibt sie für immer stehen, obwohl die Sitzung
+nicht mehr läuft:
+
+1. Die Wiederherstellung ist abgeschaltet: Beim Beenden wird nichts geschlossen, beim Start
+   kommt nichts zurück.
+2. Eine Sitzung entfällt beim Wiederherstellen (etwa ein Verzeichnis, das es nicht mehr gibt,
+   oder ein Backend, das nicht startet).
+3. QTmux stürzt kurz nach dem Schließen ab, vor dem verzögerten Speichern (2 s).
+4. Die Datei war beim Schließen gesperrt oder nicht schreibbar (Zustand „nie schreiben“ oder ein
+   gescheitertes Schreiben); die Änderung bleibt nur im Speicher.
+
+Solche Einträge zählen bei der Höchstzahl eines Projekts, beim Befund „mehrere Coordinators“
+und als Stelle, an die gemeldet wird. Seit der Nachbesserung zu Stufe 2 ist das sichtbar, aber
+nicht behoben: `list_team` und `whoami` nennen je Sitzung `running`, die Ablehnung
+`session-limit-reached` im Protokoll nennt `notRunning`, und `Hierarchy::check()` trägt bei
+beiden Befunden `notRunning`, wenn die Anbindung mitteilt, welche Sitzungen laufen. Gelöscht
+wird nichts von selbst.
+
+**Owner-Frage:** Soll QTmux beim Start abgleichen und Zugehörigkeiten von Sitzungen entfernen,
+die nicht zurückkamen? *Vorgabe: nein*, nur kennzeichnen. Ein Abgleich beim Start würde auch
+Sitzungen entfernen, die nur dieses eine Mal fehlen (Wiederherstellung kurz abgeschaltet,
+Verzeichnis vorübergehend nicht eingehängt).
+
 ## Befund am heutigen Stand
 
 Aus dem Code gelesen und in Stufe 0 nachgemessen (Nummern M… und C… im Messbericht).

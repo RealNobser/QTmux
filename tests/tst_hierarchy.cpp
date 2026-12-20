@@ -322,6 +322,38 @@ private slots:
         QCOMPARE(f[0].detail, QStringLiteral("3/2"));
     }
 
+    /// N7: Mit Laufzeitwissen nennen beide Befunde, wie viele der gezählten Sitzungen gerade
+    /// nicht laufen; ohne bleibt es bei -1 (unbekannt), nie bei einer geratenen 0.
+    void findingsCountSessionsThatAreNotRunning() {
+        Hierarchy h = fullCase();
+        h.setMembership(member("coord2", NodeKind::Project, "P", Role::Coordinator));
+        Project q = *h.project("Q");
+        q.maxSessions = 1;
+        h.upsertProject(q);
+        const QStringList qs = h.sessionsOf({NodeKind::Project, "Q"});
+        QVERIFY(qs.size() >= 2);
+        const auto running = [&qs](const QString &uid) { return uid != "coord2" && uid != qs.first(); };
+        bool sawCoord = false, sawLimit = false;
+        for (const Finding &f : h.check(lexicalNormalizer, running)) {
+            if (f.kind == Finding::Kind::SeveralCoordinators) {
+                sawCoord = true;
+                QCOMPARE(f.notRunning, 1);
+            } else if (f.kind == Finding::Kind::TooManySessions) {
+                sawLimit = true;
+                QCOMPARE(f.notRunning, 1);
+            } else {
+                QCOMPARE(f.notRunning, -1);
+            }
+        }
+        QVERIFY(sawCoord && sawLimit);
+        for (const Finding &f : h.check(lexicalNormalizer))
+            QCOMPARE(f.notRunning, -1);
+        // Alle laufen: 0, nicht -1.
+        for (const Finding &f : h.check(lexicalNormalizer, [](const QString &) { return true; }))
+            if (f.kind == Finding::Kind::SeveralCoordinators || f.kind == Finding::Kind::TooManySessions)
+                QCOMPARE(f.notRunning, 0);
+    }
+
     void findingUnknownNodeAndFamily() {
         Hierarchy h = fullCase();
         h.setMembership(member("lost", NodeKind::Family, "weg", Role::Tester));

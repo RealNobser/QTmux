@@ -155,8 +155,17 @@ struct Finding {
     QStringList sessionUids;       ///< betroffene Sitzungen, sortiert
     QStringList projectIds;        ///< bei SharedDirectory: alle beteiligten Projekte
     QString detail;                ///< Verzeichnis, Prüfprofil oder Zahl, je nach Art
+    /// Bei `SeveralCoordinators` und `TooManySessions`: wie viele der genannten Sitzungen gerade
+    /// nicht laufen (N7). Eine Zugehörigkeit fällt nur beim endgültigen Schließen weg; eine
+    /// Sitzung, die nicht zurückkam, zählt also weiter mit. -1 = ohne Laufzeitwissen geprüft
+    /// (`check()` ohne `isRunning`) und bei allen übrigen Arten.
+    int notRunning = -1;
     bool operator==(const Finding &) const = default;
 };
+
+/// Läuft die Sitzung mit dieser Kennung gerade? Liefert die Anbindung (der Kern kennt keine
+/// laufenden Sitzungen).
+using RunningCheck = std::function<bool(const QString &sessionUid)>;
 
 /// Bereitet einen Pfad für den Vergleich vor. Die Vorgabe (`diskNormalizer`) löst Symlinks auf
 /// und bereinigt; Tests ohne Platte nehmen `lexicalNormalizer`.
@@ -280,7 +289,9 @@ public:
     Superior superiorOf(const QString &sessionUid) const;
 
     /// Alle Befunde in fester Reihenfolge. `normalize` gilt für den Vergleich der Verzeichnisse.
-    QList<Finding> check(const PathNormalizer &normalize = diskNormalizer) const;
+    /// Mit `isRunning` tragen die Befunde zu Coordinators und Höchstzahl `notRunning`.
+    QList<Finding> check(const PathNormalizer &normalize = diskNormalizer,
+                         const RunningCheck &isRunning = {}) const;
 
     /// Kompaktes JSON. Was die Schnittstelle angenommen hat, liest `fromJson` wieder.
     QByteArray toJson() const;

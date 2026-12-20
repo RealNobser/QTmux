@@ -578,10 +578,18 @@ Superior Hierarchy::superiorOf(const QString &sessionUid) const
     return {};
 }
 
-QList<Finding> Hierarchy::check(const PathNormalizer &normalize) const
+QList<Finding> Hierarchy::check(const PathNormalizer &normalize, const RunningCheck &isRunning) const
 {
     using FK = Finding::Kind;
     QList<Finding> out;
+    // Wie viele der genannten Sitzungen gerade nicht laufen; -1 ohne Laufzeitwissen (N7).
+    const auto notRunning = [&isRunning](const QStringList &uids) {
+        if (!isRunning) return -1;
+        int n = 0;
+        for (const QString &uid : uids)
+            if (!isRunning(uid)) ++n;
+        return n;
+    };
 
     // 1. Je Zugehörigkeit: Knoten fehlt, Rolle am falschen Knoten.
     for (const Membership &m : m_members) {
@@ -617,11 +625,12 @@ QList<Finding> Hierarchy::check(const PathNormalizer &normalize) const
             out.append({FK::UnknownFamily, node, {}, {}, p.familyId});
         const QStringList coords = holders(node, Role::Coordinator);
         if (coords.size() > 1)
-            out.append({FK::SeveralCoordinators, node, coords, {}, QString()});
+            out.append({FK::SeveralCoordinators, node, coords, {}, QString(), notRunning(coords)});
         const QStringList members = sessionsOf(node);
         if (p.maxSessions > 0 && members.size() > p.maxSessions)
             out.append({FK::TooManySessions, node, members, {},
-                        QStringLiteral("%1/%2").arg(members.size()).arg(p.maxSessions)});
+                        QStringLiteral("%1/%2").arg(members.size()).arg(p.maxSessions),
+                        notRunning(members)});
         for (const QString &uid : members) {
             const Membership &m = m_members[uid];
             if (m.role == Role::Reviewer && !m.reviewProfile.isEmpty()

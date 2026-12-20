@@ -694,6 +694,47 @@ private slots:
         QCOMPARE(byRole.value("worker:claimed").toInt(), 1);
     }
 
+    /// N7: `list_team` und `whoami` sagen mit `running` ausdrücklich, ob eine Sitzung gerade
+    /// läuft; eine Zugehörigkeit ohne laufende Sitzung bleibt sichtbar, mit `sessionId` -1.
+    void teamMarksSessionsThatAreNotRunning()
+    {
+        Rig rig(true);
+        hierarchy::Hierarchy h = rig.store.hierarchy();
+        const QString gone = QStringLiteral("d0000000-0000-4000-8000-000000000009");
+        QVERIFY(h.setMembership({gone, {hierarchy::NodeKind::Project, "P1"}, hierarchy::Role::Coordinator, {}}));
+        rig.store.replace(h);
+        rig.setCaller(rig.ids.value("a1000000-0000-4000-8000-000000000002"));
+        const QJsonArray team = QJsonDocument::fromJson(rig.call(QStringLiteral("list_team"), {}).toUtf8()).array();
+        bool sawGone = false, sawLive = false;
+        for (const QJsonValue &v : team) {
+            const QJsonObject e = v.toObject();
+            QVERIFY2(e.contains("running"), "running fehlt");
+            if (e.value("uid").toString() == gone) {
+                sawGone = true;
+                QCOMPARE(e.value("running").toBool(true), false);
+                QCOMPARE(e.value("sessionId").toInt(), -1);
+            } else {
+                sawLive = true;
+                QCOMPARE(e.value("running").toBool(false), true);
+                QVERIFY(e.value("sessionId").toInt() > 0);
+            }
+        }
+        QVERIFY(sawGone && sawLive);
+        const QJsonObject me = rig.callJson(QStringLiteral("whoami"), {});
+        QCOMPARE(me.value("running").toBool(false), true);
+        bool goneReport = false;
+        for (const QJsonValue &v : me.value("superior").toObject().value("sessions").toArray()) {
+            const QJsonObject e = v.toObject();
+            QVERIFY2(e.contains("running"), "running fehlt in superior.sessions");
+            if (e.value("uid").toString() == gone) {
+                goneReport = true;
+                QCOMPARE(e.value("running").toBool(true), false);
+                QCOMPARE(e.value("sessionId").toInt(), -1);
+            }
+        }
+        QVERIFY2(goneReport, "der nicht laufende zweite Coordinator steht nicht unter superior.sessions");
+    }
+
     void whoamiCannotBeSpoofedByArgument()
     {
         Rig rig(true);
