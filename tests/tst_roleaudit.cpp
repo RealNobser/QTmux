@@ -1,0 +1,422 @@
+#include <QtTest>
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTemporaryDir>
+
+#include "RoleAudit.h"
+
+/// Rechte-Regel im Protokollmodus, Gui-frei (QTMUX-167, Stufe 2): Auflösung jeder Zielart
+/// über eine Attrappe der Laufzeit, Urteile, Fehler der Beurteilung, und das Protokoll (Ring,
+/// Datei mit Obergrenze, Zusammenfassen, Zähler, nie Inhalte).
+namespace qtmux {
+
+using namespace hierarchy;
+using namespace roleaudit;
+using roleaccess::Caller;
+using roleaccess::Reason;
+
+namespace {
+
+/// Laufzeit-Attrappe. Sitzungen 1–5 (Kennungen c, w1, w2, x, u); Windows 10 [1], 11 [2, 3],
+/// 12 [4], 13 [5]; Gruppen: 10 und 11 „A“, 12 und 13 ohne. Panes 100→1, 110→2, 111→3,
+/// 120→4, 130→5. Aktiv: Window 11, Pane 110.
+class FakeWorld final : public World {
+public:
+    QMap<int, QString> uids{{1, "c"}, {2, "w1"}, {3, "w2"}, {4, "x"}, {5, "u"}};
+    QList<int> order{10, 11, 12, 13};
+    QMap<int, QList<int>> windows{{10, {1}}, {11, {2, 3}}, {12, {4}}, {13, {5}}};
+    QMap<int, QString> groups{{10, "A"}, {11, "A"}};
+    QMap<int, QPair<int, int>> panes{{100, {10, 1}}, {110, {11, 2}}, {111, {11, 3}}, {120, {12, 4}}, {130, {13, 5}}};
+    int active = 11;
+    int activePaneId = 110;
+    QMap<int, QList<int>> senders;
+    QList<QList<int>> listing;
+    bool listingSet = false;
+
+    QString uidOf(int id) const override { return uids.value(id); }
+    QList<int> allSessions() const override { return uids.keys(); }
+    QList<int> windowOrder() const override { return order; }
+    std::optional<QList<int>> sessionsOfWindow(int w) const override
+    {
+        if (!windows.contains(w)) return std::nullopt;
+        return windows.value(w);
+    }
+    QString groupOfWindow(int w) const override { return groups.value(w); }
+    int windowOfSession(int s) const override
+    {
+        for (auto it = windows.cbegin(); it != windows.cend(); ++it)
+            if (it.value().contains(s)) return it.key();
+        return -1;
+    }
+    int windowOfPane(int p) const override { return panes.contains(p) ? panes.value(p).first : -1; }
+    int sessionOfPane(int p) const override { return panes.contains(p) ? panes.value(p).second : -1; }
+    int activeWindow() const override { return active; }
+    int activePane() const override { return activePaneId; }
+    QList<QList<int>> listingEntries(const QString &) const override
+    {
+        if (listingSet) return listing;
+        QList<QList<int>> out;
+        for (int id : uids.keys()) out.append({id});
+        return out;
+    }
+    QList<int> queueSenders(int s) const override { return senders.value(s); }
+};
+
+/// P1: Coordinator c, Worker w1 und w2. P2: Worker x. u ohne Zugehörigkeit.
+Hierarchy bestand()
+{
+    Hierarchy h;
+    Project p1;
+    p1.id = "P1";
+    p1.name = "Eins";
+    Project p2;
+    p2.id = "P2";
+    p2.name = "Zwei";
+    if (!h.upsertProject(p1) || !h.upsertProject(p2)) qFatal("upsertProject");
+    auto put = [&h](const char *uid, const char *node, Role r) {
+        if (!h.setMembership({uid, {NodeKind::Project, node}, r, {}})) qFatal("setMembership");
+    };
+    put("c", "P1", Role::Coordinator);
+    put("w1", "P1", Role::Worker);
+    put("w2", "P1", Role::Worker);
+    put("x", "P2", Role::Worker);
+    return h;
+}
+
+Evaluation judge(const QString &tool, const QJsonObject &args, const World &w,
+                const Caller &caller = Caller::session("w1"))
+{
+    return evaluate(bestand(), caller, tool, args, w);
+}
+
+QString reasonOf(const Denial &d) { return roleaccess::reasonKey(d.decision.reason); }
+
+}  // namespace
+
+class TestRoleAudit : public QObject {
+    Q_OBJECT
+
+private slots:
+    void modeKeys()
+    {
+        QCOMPARE(modeFromKey(""), Mode::Log);
+        QCOMPARE(modeFromKey(" OFF "), Mode::Off);
+        QCOMPARE(modeFromKey("log"), Mode::Log);
+        QCOMPARE(modeFromKey("enforce"), Mode::Enforce);
+        QCOMPARE(effective(Mode::Enforce), Mode::Log);
+        for (Mode m : {Mode::Off, Mode::Log, Mode::Enforce}) QCOMPARE(modeFromKey(modeKey(m)), m);
+    }
+
+    void callerFollowsTheDetectedProcess()
+    {
+        FakeWorld w;
+        QCOMPARE(callerFor(w, 2, false, 2).sessionUid, QStringLiteral("w1"));
+        // Widerspruch: Das Argument (1 = Coordinator) macht den Aufrufer nicht zum Coordinator.
+        const Caller c = callerFor(w, 1, true, 2);
+        QCOMPARE(c.kind, Caller::Kind::Session);
+        QCOMPARE(c.sessionUid, QStringLiteral("w1"));
+        QCOMPARE(callerFor(w, -1, false, -1).kind, Caller::Kind::Unrecognized);
+        QCOMPARE(callerFor(w, 77, false, -1).kind, Caller::Kind::Unrecognized);   // gibt es nicht
+    }
+
+    void ownSessionIsAllowed()
+    {
+        FakeWorld w;
+        for (const char *tool : {"read_screen", "send_text", "send_keys", "close_session"}) {
+            const Evaluation ev = judge(tool, {{"id", 2}}, w);
+            QVERIFY2(ev.denials.isEmpty() && ev.errors.isEmpty(), tool);
+        }
+        QVERIFY(judge("whoami", {}, w).denials.isEmpty());
+        QVERIFY(judge("list_team", {}, w).denials.isEmpty());
+        QVERIFY(judge("post_event", {{"text", "x"}}, w).denials.isEmpty());
+    }
+
+    void singleSessionDenied()
+    {
+        FakeWorld w;
+        const Evaluation ev = judge("read_screen", {{"id", 3}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("w2"));
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("not-visible"));
+        QCOMPARE(ev.denials.first().check, 0);
+    }
+
+    void notRestrictedCallersAreNeverDenied_data()
+    {
+        QTest::addColumn<int>("kind");
+        QTest::newRow("nicht erkannt") << int(Caller::Kind::Unrecognized);
+        QTest::newRow("ohne zugehörigkeit") << int(Caller::Kind::Session);
+        QTest::newRow("mensch") << int(Caller::Kind::Human);
+    }
+    void notRestrictedCallersAreNeverDenied()
+    {
+        QFETCH(int, kind);
+        FakeWorld w;
+        Caller c = kind == int(Caller::Kind::Unrecognized) ? Caller::unrecognized()
+                  : kind == int(Caller::Kind::Human)      ? Caller::human()
+                                                          : Caller::session("u");
+        for (const char *tool : {"read_screen", "send_text", "list_sessions", "set_theme", "create_session"})
+            QVERIFY2(judge(tool, {{"id", 3}, {"broadcast", true}}, w, c).denials.isEmpty(), tool);
+    }
+
+    void broadcastChecksEverySession()
+    {
+        FakeWorld w;
+        const Evaluation one = judge("send_text", {{"id", 2}, {"broadcast", false}}, w);
+        QVERIFY(one.denials.isEmpty());
+        const Evaluation all = judge("send_text", {{"id", 2}, {"broadcast", true}}, w);
+        QCOMPARE(all.denials.size(), 1);
+        QCOMPARE(all.denials.first().targetUid, QStringLiteral("c"));   // die erste fremde
+    }
+
+    void sourcesListOrFuture()
+    {
+        FakeWorld w;
+        Evaluation ev = judge("subscribe_events", {}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("unbounded-target"));
+        ev = judge("subscribe_events", {{"sources", QJsonArray{}}}, w);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("unbounded-target"));
+        QVERIFY(judge("subscribe_events", {{"sources", QJsonArray{2}}}, w).denials.isEmpty());
+        ev = judge("subscribe_events", {{"sources", QJsonArray{2, 3}}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("w2"));
+        // Ungültige Kennungen: ein Fehler der Beurteilung, nicht still gestrichen.
+        for (const QJsonValue &bad : {QJsonValue("2"), QJsonValue(0), QJsonValue(-1), QJsonValue(2.5), QJsonValue(99)}) {
+            ev = judge("subscribe_events", {{"sources", QJsonArray{2, bad}}}, w);
+            QVERIFY(ev.denials.isEmpty());
+            QCOMPARE(ev.errors.size(), 1);
+            QCOMPARE(ev.errors.first().key, QStringLiteral("target-unresolved"));
+            QCOMPARE(ev.errors.first().check, 1);
+        }
+    }
+
+    void windowsPanesAndActive()
+    {
+        FakeWorld w;
+        // focus_session auf die eigene Sitzung: Window 11 enthält auch w2 → abgelehnt; das
+        // aktive Window ebenfalls.
+        Evaluation ev = judge("focus_session", {{"id", 2}}, w);
+        QCOMPARE(ev.denials.size(), 2);
+        QCOMPARE(ev.denials.at(0).targetKind, mcptoolroles::TargetKind::SessionWindow);
+        QCOMPARE(ev.denials.at(1).targetKind, mcptoolroles::TargetKind::ActiveWindow);
+        // Ein Window nur mit sich selbst: erlaubt.
+        w.windows[11] = {2};
+        w.panes.remove(111);
+        QVERIFY(judge("focus_session", {{"id", 2}}, w).denials.isEmpty());
+        // Pane: mit und ohne paneId.
+        QVERIFY(judge("close_pane", {{"paneId", 110}}, w).denials.isEmpty());
+        QVERIFY(judge("close_pane", {}, w).denials.isEmpty());            // aktives Pane 110
+        ev = judge("close_pane", {{"paneId", 120}}, w);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("x"));
+        ev = judge("close_pane", {{"paneId", 999}}, w);
+        QCOMPARE(ev.errors.size(), 1);
+        QVERIFY(ev.errors.first().detail.contains(QStringLiteral("999")));
+        w.activePaneId = 120;
+        QCOMPARE(judge("close_pane", {}, w).denials.first().targetUid, QStringLiteral("x"));
+        // zoom_pane ohne paneId: das aktive Window.
+        w.active = 12;
+        QCOMPARE(judge("zoom_pane", {}, w).denials.first().targetUid, QStringLiteral("x"));
+        QVERIFY(judge("zoom_pane", {{"paneId", 110}}, w).denials.isEmpty());
+        // Window unbekannt: Fehler, kein Urteil.
+        ev = judge("close_window", {{"windowId", 77}}, w);
+        QVERIFY(ev.denials.isEmpty());
+        QCOMPARE(ev.errors.size(), 1);
+        // Kein aktives Window: leere Auflösung, für eine Rolle abgelehnt.
+        w.active = -1;
+        ev = judge("split_pane", {}, w);
+        QCOMPARE(reasonOf(ev.denials.last()), QStringLiteral("empty-target"));
+    }
+
+    void groupsAndNeighbourSection()
+    {
+        FakeWorld w;
+        // set_window_group ohne Zielgruppe: nur das Window (10 = Coordinator) zählt.
+        Evaluation ev = judge("set_window_group", {{"windowId", 10}, {"group", ""}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().check, 0);
+        // Zielgruppe A enthält fremde Sitzungen.
+        w.windows[10] = {2};
+        w.windows[11] = {2};
+        w.windows[13] = {2};
+        ev = judge("set_window_group", {{"windowId", 13}, {"group", "A"}}, w);
+        QVERIFY(ev.denials.isEmpty());
+        w.windows[11] = {2, 3};
+        ev = judge("set_window_group", {{"windowId", 13}, {"group", "A"}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().check, 1);
+        // move_group: übersprungene Sektion nach unten ist Window 12 (x).
+        w.windows[11] = {2};
+        ev = judge("move_group", {{"name", "A"}, {"direction", "down"}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("x"));
+        QCOMPARE(ev.denials.first().targetKind, mcptoolroles::TargetKind::NeighbourSection);
+        // Ganz oben, Richtung up: keine Nachbarsektion → leer → für die Rolle abgelehnt.
+        ev = judge("move_group", {{"name", "A"}, {"direction", "up"}}, w);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("empty-target"));
+        ev = judge("move_group", {{"name", "A"}, {"direction", "seitwärts"}}, w);
+        QCOMPARE(ev.errors.size(), 1);
+        // Der Gruppenname steht in keinem Fehlertext.
+        QVERIFY(!ev.errors.first().detail.contains(QStringLiteral("A")) || ev.errors.first().detail == QStringLiteral("direction"));
+    }
+
+    void createAndFocus()
+    {
+        FakeWorld w;
+        Evaluation ev = judge("create_session", {}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("create-not-permitted"));
+        ev = judge("create_session", {{"focus", true}}, w);
+        QCOMPARE(ev.denials.size(), 2);
+        // Der Coordinator darf an seinem Projekt erschaffen.
+        QVERIFY(judge("create_session", {}, w, Caller::session("c")).denials.isEmpty());
+    }
+
+    void listingsPerEntry()
+    {
+        FakeWorld w;
+        Evaluation ev = judge("list_sessions", {}, w);
+        // w1 sieht nur sich: c, w2, x, u erscheinen nicht.
+        QCOMPARE(ev.denials.size(), 4);
+        for (const Denial &d : ev.denials) QCOMPARE(d.withheld, 1);
+        w.listingSet = true;
+        w.listing = {{2, 3}, {2}, {}};          // gemischt, ganz, ohne Sitzung
+        ev = judge("list_windows", {}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("w2"));
+        QCOMPARE(ev.denials.first().withheld, 1);
+        // Der Coordinator sieht sein Projekt ganz.
+        w.listing = {{1, 2, 3}};
+        QVERIFY(judge("list_windows", {}, w, Caller::session("c")).denials.isEmpty());
+    }
+
+    void queueSenders()
+    {
+        FakeWorld w;
+        QVERIFY(judge("queue_text", {{"id", 2}}, w).denials.isEmpty());   // leer: nichts zu prüfen
+        w.senders[2] = {0, 3, 2};                                          // Mensch, w2, sich
+        Evaluation ev = judge("queue_text", {{"id", 2}}, w);
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(ev.denials.first().targetUid, QStringLiteral("w2"));
+        QCOMPARE(ev.denials.first().check, 1);
+    }
+
+    void unknownToolAndMissingArguments()
+    {
+        FakeWorld w;
+        Evaluation ev = judge("gibt_es_nicht", {{"id", 3}}, w);
+        QVERIFY(ev.denials.isEmpty() && ev.errors.isEmpty());
+        ev = judge("read_screen", {}, w);
+        QCOMPARE(ev.errors.size(), 1);
+        QCOMPARE(ev.errors.first().detail, QStringLiteral("id"));
+        ev = judge("read_screen", {{"id", "3"}}, w);
+        QCOMPARE(ev.errors.size(), 1);
+    }
+
+    // --- Protokoll ---
+
+    void entriesCarryNoContent()
+    {
+        FakeWorld w;
+        const QJsonObject args{{"id", 1}, {"text", "GEHEIMER-TEXT-4711"}, {"broadcast", true}};
+        const Evaluation ev = judge("send_text", args, w);
+        QVERIFY(!ev.denials.isEmpty());
+        const QList<Entry> es = entriesFor(bestand(), Caller::session("w1"), "send_text", ev);
+        QVERIFY(!es.isEmpty());
+        for (const Entry &e : es) {
+            const QByteArray line = QJsonDocument(e.toJson()).toJson(QJsonDocument::Compact);
+            QVERIFY2(!line.contains("GEHEIMER-TEXT"), line.constData());
+            QVERIFY(line.contains("\"tool\":\"send_text\""));
+            QVERIFY(line.contains("\"reason\":\"not-controllable\""));
+            QCOMPARE(e.callerRole, QStringLiteral("worker"));
+        }
+    }
+
+    void mergesEqualEntriesWithinTheWindow()
+    {
+        AuditLog log({}, AuditLimits{16, 1 << 20, 1000});
+        Entry e;
+        e.tool = "read_screen";
+        e.callerUid = "w1";
+        e.callerRole = "worker";
+        e.decision = QJsonObject{{"reason", "not-visible"}};
+        for (int i = 0; i < 50; ++i) log.record(e, 10'000 + i * 10);   // Schleife eines Agenten
+        QCOMPARE(log.recent().size(), 1);
+        QCOMPARE(log.recent().first().count, 50);
+        log.record(e, 10'000 + 49 * 10 + 1001);                          // Fenster vorbei
+        QCOMPARE(log.recent().size(), 2);
+        Entry other = e;
+        other.targetUid = "w2";
+        log.record(other, 20'000);
+        QCOMPARE(log.recent().size(), 3);
+        QCOMPARE(log.counters().value("not-visible").toObject().value("worker").toInt(), 52);
+    }
+
+    void fileIsBoundedAndRotates()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("role-audit.jsonl");
+        AuditLog log(path, AuditLimits{8, 2000, 0});
+        Entry e;
+        e.tool = "read_screen";
+        e.callerRole = "worker";
+        e.decision = QJsonObject{{"reason", "not-visible"}};
+        for (int i = 0; i < 200; ++i) {
+            e.targetUid = QStringLiteral("ziel-%1").arg(i);   // je ein eigener Eintrag
+            log.record(e, 1000 + i * 10);
+        }
+        log.flush(1'000'000, true);
+        QVERIFY(QFileInfo::exists(path));
+        QVERIFY(QFileInfo::exists(path + ".1"));
+        QVERIFY(!QFileInfo::exists(path + ".2"));
+        QVERIFY2(QFileInfo(path).size() <= 2000, qPrintable(QString::number(QFileInfo(path).size())));
+        QVERIFY(QFileInfo(path + ".1").size() <= 2000);
+        QCOMPARE(log.recent().size(), 8);                     // Ring begrenzt
+        // Die jüngsten Einträge stehen in der aktuellen Datei, jede Zeile ist JSON.
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QList<QByteArray> lines = f.readAll().trimmed().split('\n');
+        QVERIFY(!lines.isEmpty());
+        for (const QByteArray &l : lines) QVERIFY2(QJsonDocument::fromJson(l).isObject(), l.constData());
+        QVERIFY(lines.last().contains("ziel-199"));
+        QVERIFY(log.lastError().isEmpty());
+    }
+
+    /// Ein Eintrag, der aus dem Ring fällt, bevor sein Fenster vorbei ist, geht nicht verloren.
+    void evictedOpenEntryIsWritten()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("a.jsonl");
+        AuditLog log(path, AuditLimits{2, 1 << 20, 1'000'000});
+        Entry e;
+        e.tool = "t";
+        e.decision = QJsonObject{{"reason", "not-visible"}};
+        for (int i = 0; i < 3; ++i) {
+            e.targetUid = QString::number(i);
+            log.record(e, 1000 + i);
+        }
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray all = f.readAll();
+        QVERIFY2(all.contains("\"targetUid\":\"0\""), all.constData());
+        QVERIFY(log.hasPending());
+    }
+
+    void errorEntriesAreCountedSeparately()
+    {
+        FakeWorld w;
+        const Evaluation ev = judge("close_window", {{"windowId", 77}}, w);
+        const QList<Entry> es = entriesFor(bestand(), Caller::session("w1"), "close_window", ev);
+        QCOMPARE(es.size(), 1);
+        QCOMPARE(es.first().kind, Entry::Kind::Error);
+        QCOMPARE(es.first().counterKey(), QStringLiteral("error:target-unresolved"));
+        QCOMPARE(es.first().toJson().value("detail").toString(), QStringLiteral("window 77"));
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_GUILESS_MAIN(qtmux::TestRoleAudit)
+#include "tst_roleaudit.moc"

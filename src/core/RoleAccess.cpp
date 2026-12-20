@@ -197,6 +197,17 @@ QString reasonKey(Reason r)
     return {};
 }
 
+QJsonObject nodeJson(const Hierarchy &h, const NodeRef &node)
+{
+    QJsonObject n{{"kind", nodeKindKey(node.kind)}, {"id", node.id}, {"exists", h.hasNode(node)}};
+    if (node.kind == NodeKind::Project) {
+        if (const Project *p = h.project(node.id)) n.insert("name", p->name);
+    } else if (const auto *f = h.family(node.id)) {
+        n.insert("name", f->name);
+    }
+    return n;
+}
+
 QString irregularityKey(Superior::Irregularity i)
 {
     using I = Superior::Irregularity;
@@ -541,23 +552,18 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
 
     QJsonValue node = QJsonValue::Null, project = QJsonValue::Null, family = QJsonValue::Null;
     if (cm) {
-        QJsonObject n{{"kind", nodeKindKeyOf(cm->node)}, {"id", cm->node.id},
-                      {"exists", h.hasNode(cm->node)}};
         QString familyId;
         if (cm->node.kind == NodeKind::Project) {
             if (const Project *p = h.project(cm->node.id)) {
-                n.insert("name", p->name);
                 project = QJsonObject{{"id", p->id}, {"name", p->name}, {"shortName", p->shortName}};
                 familyId = p->familyId;
             }
         } else {
             familyId = cm->node.id;
-            if (const auto *f = h.family(familyId))
-                n.insert("name", f->name);
         }
         if (const auto *f = h.family(familyId))
             family = QJsonObject{{"id", f->id}, {"name", f->name}};
-        node = n;
+        node = nodeJson(h, cm->node);
     }
     o.insert("node", node);
     o.insert("project", project);

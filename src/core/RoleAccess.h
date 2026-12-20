@@ -197,6 +197,9 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller);
 /// Sitzungen hat, kennt der Bestand nicht.
 QJsonArray teamOf(const Hierarchy &h, const Caller &caller);
 
+/// Ein Knoten wie in `whoAmI` unter `node`: {kind, id, exists, name (sofern bekannt)}.
+QJsonObject nodeJson(const Hierarchy &h, const NodeRef &node);
+
 /// Schlüssel der Abweichung in der Befehlskette (`none`, `vacant`, `ambiguous`, …).
 QString irregularityKey(hierarchy::Superior::Irregularity i);
 

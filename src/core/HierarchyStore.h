@@ -1,0 +1,153 @@
+#pragma once
+
+#include "Hierarchy.h"
+#include "RoleAudit.h"
+
+#include <QJsonObject>
+#include <QObject>
+#include <QString>
+
+#include <functional>
+#include <memory>
+
+class QTimer;
+
+namespace qtmux {
+
+/// Die EINE Stelle, die zur Laufzeit den Bestand (`hierarchy::Hierarchy`) hält, ihn in einer
+/// eigenen Datei des Profils ablegt und das Protokoll der Rechte-Regel führt (QTMUX-167,
+/// Stufe 2). Server und (später) Oberfläche lesen hier; geändert wird der Aufbau nur über die
+/// Funktionen dieser Klasse, also durch die Anwendung, nie über MCP.
+///
+/// Gui-frei (QtCore). Eine Instanz je Prozess, angelegt in `main.cpp` (`setInstance`); Tests
+/// legen eigene an und reichen sie durch.
+///
+/// 🔑 Eigene Datei statt Einstellungen: Der Bestand hat seine eigene Größengrenze
+/// (`hierarchy::limits::kMaxJsonBytes`) und seine eigene Sicherung; in den Einstellungen
+/// gälten deren Regeln (Import, Export, Zurücksetzen), und ein Zurücksetzen der Einstellungen
+/// soll den Aufbau nicht wegwerfen.
+///
+/// Laden (`load`): über `safefile::read` mit der Grenze des Bestands, Urteil
+/// `LoadResult::overwrite()`:
+/// - `Allowed`: gelesen (oder keine Datei) — normales Schreiben.
+/// - `AfterBackup` (kaputt, fremd, ungültig): mit leerem Bestand weiterarbeiten; vor dem
+///   ersten Schreiben eine Sicherung `<datei>.bak-<zeitmarke>` anlegen, die nie überschrieben
+///   wird. Scheitert die Sicherung, wird nicht geschrieben.
+/// - `Never` (neuere Fassung, zu groß, keine reguläre Datei, nicht lesbar): mit leerem
+///   Bestand arbeiten und diese Datei in dieser Laufzeit NIE schreiben.
+/// In beiden Fällen ein Eintrag im Log und in `status()`.
+///
+/// Schreiben: atomar (`QSaveFile`), verzögert nach Änderungen (`saveDelayMs`) und beim
+/// Beenden (`saveNow`). Ein gescheitertes Schreiben lässt die alte Datei stehen.
+class HierarchyStore : public QObject {
+    Q_OBJECT
+public:
+    enum class LoadState {
+        NotLoaded,    ///< `load()` lief noch nicht
+        Missing,      ///< keine Datei: leerer Bestand
+        Loaded,       ///< gelesen
+        Unreadable,   ///< kaputt oder fremd: leerer Bestand, Sicherung vor dem ersten Schreiben
+        Refused       ///< neuer, zu groß oder keine Datei: leerer Bestand, nie schreiben
+    };
+    Q_ENUM(LoadState)
+
+    /// `filePath`: Datei des Bestands; `auditPath`: Protokolldatei (leer = nur im Speicher).
+    explicit HierarchyStore(const QString &filePath, const QString &auditPath = {},
+                            roleaudit::AuditLog::Limits auditLimits = {},
+                            QObject *parent = nullptr);
+    ~HierarchyStore() override;
+
+    /// Dateinamen im Datenordner des Profils.
+    static QString fileName() { return QStringLiteral("hierarchy.json"); }
+    static QString auditFileName() { return QStringLiteral("role-audit.jsonl"); }
+    /// Pfad einer Datei im Datenordner des laufenden Profils (`AppDataLocation`; der Name der
+    /// Anwendung trägt den Profil-Suffix, `QTMUX_PROFILE`). So berührt eine Testinstanz nie die
+    /// Datei eines anderen Profils.
+    static QString profileFilePath(const QString &fileName);
+
+    /// Prozessweite Instanz (nullptr, solange keine gesetzt ist).
+    static HierarchyStore *instance();
+    static void setInstance(HierarchyStore *store);
+
+    void load();
+    LoadState loadState() const { return m_state; }
+    /// Darf diese Datei in dieser Laufzeit geschrieben werden?
+    bool writable() const { return m_state != LoadState::Refused; }
+    QString filePath() const { return m_path; }
+    /// Angelegte Sicherung (leer = keine).
+    QString backupPath() const { return m_backupPath; }
+
+    /// Zustand für den Menschen und die spätere Oberfläche: {state, message, path, writable,
+    /// backup, lastWriteError, dirty, checkMode}.
+    Q_INVOKABLE QJsonObject status() const;
+
+    const hierarchy::Hierarchy &hierarchy() const { return m_h; }
+
+    // --- Ändern (nur die Anwendung; kein MCP-Werkzeug) ---
+    bool upsertFamily(const hierarchy::Family &f, QString *why = nullptr);
+    bool upsertProject(const hierarchy::Project &p, QString *why = nullptr);
+    bool removeProject(const QString &id);
+    bool removeFamily(const QString &id);
+    bool setMembership(const hierarchy::Membership &m, QString *why = nullptr);
+    bool clearMembership(const QString &sessionUid);
+    /// Ersetzt den ganzen Bestand (Tests, spätere Oberfläche).
+    void replace(const hierarchy::Hierarchy &h);
+
+    /// Eine Sitzung wurde ENDGÜLTIG geschlossen (nicht beim Beenden von QTmux): Ihre
+    /// Zugehörigkeit fällt weg. Eine Sitzung, die nach einem Neustart nicht zurückkommt, behält
+    /// sie (VORGABE, Owner-Frage F18).
+    void sessionClosed(const QString &sessionUid);
+
+    // --- Schreiben ---
+    void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }
+    int saveDelayMs() const { return m_saveDelayMs; }
+    /// Ungeschriebene Änderungen?
+    bool dirty() const { return m_dirty; }
+    /// Schreibt sofort, falls nötig. true = die Datei entspricht danach dem Bestand (oder es
+    /// gab nichts zu schreiben); false = nicht geschrieben (`Refused`, Sicherung oder
+    /// Schreiben gescheitert; die alte Datei steht unverändert).
+    bool saveNow();
+    QString lastWriteError() const { return m_lastWriteError; }
+
+    // --- Rechte-Regel ---
+    roleaudit::AuditLog &audit() { return *m_audit; }
+    const roleaudit::AuditLog &audit() const { return *m_audit; }
+    roleaudit::Mode checkMode() const { return m_mode; }
+    /// Liest den Modus aus der Einstellung `roleaudit::kSettingKey` neu.
+    void reloadSettings();
+    /// Für Tests; persistiert nicht.
+    void setCheckMode(roleaudit::Mode m) { m_mode = m; }
+    /// Nimmt die Einträge eines Urteils ins Protokoll und stellt das Schreiben der Datei ein.
+    void recordAudit(const QList<roleaudit::Entry> &entries);
+
+    /// Test-Naht: ersetzt das Schreiben der Datei (true = geschrieben). Nur für Tests.
+    void setWriterForTest(std::function<bool(const QString &, const QByteArray &, QString *)> w)
+    {
+        m_writerForTest = std::move(w);
+    }
+
+signals:
+    void changed();
+    void saveFailed(const QString &reason);
+
+private:
+    void touch();
+    bool makeBackup();
+    void scheduleAuditFlush();
+
+    QString m_path;
+    hierarchy::Hierarchy m_h;
+    LoadState m_state = LoadState::NotLoaded;
+    QString m_message;
+    QString m_backupPath;
+    QString m_lastWriteError;
+    bool m_dirty = false;
+    int m_saveDelayMs = 2000;
+    QTimer *m_saveTimer = nullptr;
+    QTimer *m_auditTimer = nullptr;
+    std::unique_ptr<roleaudit::AuditLog> m_audit;
+    roleaudit::Mode m_mode = roleaudit::Mode::Log;
+    std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
+};
+
+}  // namespace qtmux

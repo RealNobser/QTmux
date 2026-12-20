@@ -129,6 +129,18 @@ qt_add_executable(test_roleaccess tst_roleaccess.cpp)
 target_link_libraries(test_roleaccess PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_roleaccess COMMAND test_roleaccess)
 
+# QTMUX-167 (Stufe 2, Tranche 3): Ablage des Bestands (Laden aller Fehlerklassen, Sicherung,
+# kein Schreiben bei „nie“, verzögertes Schreiben, Trennung der Profile).
+qt_add_executable(test_hierarchystore tst_hierarchystore.cpp)
+target_link_libraries(test_hierarchystore PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_hierarchystore COMMAND test_hierarchystore)
+
+# QTMUX-167: Rechte-Regel im Protokollmodus, Gui-frei: Auflösung der Ziele über eine
+# Attrappe der Laufzeit, Protokoll (Ring, Datei mit Obergrenze, Zusammenfassen, Zähler).
+qt_add_executable(test_roleaudit tst_roleaudit.cpp)
+target_link_libraries(test_roleaudit PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleaudit COMMAND test_roleaudit)
+
 # QTMUX-167: Wächter der Zuordnung MCP-Werkzeug → Handlungsart (src/core/McpToolRoles) gegen
 # die tatsächliche Werkzeugliste des Servers. Der Server wird wie bei test_mcphttp mitkompiliert
 # und über die HTTP-Leitung gefragt (tools/list auf beiden Wegen); im Server ändert sich nichts.

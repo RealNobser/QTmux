@@ -98,6 +98,10 @@ add_library(qtmux_core STATIC
     src/core/RoleAccess.cpp
     src/core/McpToolRoles.h
     src/core/McpToolRoles.cpp
+    src/core/RoleAudit.h
+    src/core/RoleAudit.cpp
+    src/core/HierarchyStore.h
+    src/core/HierarchyStore.cpp
     src/core/RestoreMode.h
     src/core/AltScroll.h
     src/core/ShellIntegration.h

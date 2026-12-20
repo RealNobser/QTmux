@@ -1,0 +1,284 @@
+#include "HierarchyStore.h"
+
+#include "SafeFileRead.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QtDebug>
+
+namespace qtmux {
+
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("HierarchyStore", text);
+}
+
+HierarchyStore *&instanceSlot()
+{
+    static HierarchyStore *s = nullptr;
+    return s;
+}
+
+QString stateKey(HierarchyStore::LoadState s)
+{
+    switch (s) {
+    case HierarchyStore::LoadState::NotLoaded: return QStringLiteral("not-loaded");
+    case HierarchyStore::LoadState::Missing: return QStringLiteral("missing");
+    case HierarchyStore::LoadState::Loaded: return QStringLiteral("loaded");
+    case HierarchyStore::LoadState::Unreadable: return QStringLiteral("unreadable");
+    case HierarchyStore::LoadState::Refused: return QStringLiteral("refused");
+    }
+    return {};
+}
+
+}  // namespace
+
+HierarchyStore::HierarchyStore(const QString &filePath, const QString &auditPath,
+                               roleaudit::AuditLog::Limits auditLimits, QObject *parent)
+    : QObject(parent), m_path(filePath),
+      m_audit(std::make_unique<roleaudit::AuditLog>(auditPath, auditLimits))
+{
+    m_saveTimer = new QTimer(this);
+    m_saveTimer->setSingleShot(true);
+    connect(m_saveTimer, &QTimer::timeout, this, [this] { saveNow(); });
+    m_auditTimer = new QTimer(this);
+    m_auditTimer->setSingleShot(true);
+    connect(m_auditTimer, &QTimer::timeout, this, [this] {
+        m_audit->flush(QDateTime::currentMSecsSinceEpoch());
+        scheduleAuditFlush();
+    });
+    reloadSettings();
+}
+
+HierarchyStore::~HierarchyStore()
+{
+    if (instanceSlot() == this) instanceSlot() = nullptr;
+    if (m_audit) m_audit->flush(QDateTime::currentMSecsSinceEpoch(), true);
+}
+
+HierarchyStore *HierarchyStore::instance() { return instanceSlot(); }
+
+QString HierarchyStore::profileFilePath(const QString &fileName)
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1Char('/') + fileName;
+}
+void HierarchyStore::setInstance(HierarchyStore *store) { instanceSlot() = store; }
+
+void HierarchyStore::load()
+{
+    m_h = hierarchy::Hierarchy();
+    m_dirty = false;
+    m_message.clear();
+    const QFileInfo fi(m_path);
+    if (!fi.exists() && !fi.isSymLink()) {
+        m_state = LoadState::Missing;
+        return;
+    }
+    // Keine reguläre Datei (Verzeichnis, FIFO, Gerät, verwaister Link): nicht lesen und nie
+    // ersetzen. Ein QSaveFile an dieser Stelle verdrängte, was immer dort liegt.
+    if (!fi.isFile()) {
+        m_state = LoadState::Refused;
+        m_message = tr("„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau "
+                       "und schreibt diese Datei nicht.").arg(m_path);
+        qWarning("QTmux: %s", qPrintable(m_message));
+        return;
+    }
+    const safefile::Result rd = safefile::read(m_path, hierarchy::limits::kMaxJsonBytes);
+    if (!rd.ok) {
+        // Zu groß oder nicht lesbar: Was nicht gelesen ist, darf nicht überschrieben werden.
+        m_state = LoadState::Refused;
+        m_message = tr("Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die "
+                       "Datei in dieser Laufzeit nicht.").arg(rd.error);
+        qWarning("QTmux: %s", qPrintable(m_message));
+        return;
+    }
+    hierarchy::Hierarchy h;
+    const hierarchy::LoadResult lr = hierarchy::Hierarchy::fromJson(rd.data, &h);
+    switch (lr.overwrite()) {
+    case hierarchy::LoadResult::Overwrite::Allowed:
+        m_h = h;
+        m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
+        return;
+    case hierarchy::LoadResult::Overwrite::AfterBackup:
+        m_state = LoadState::Unreadable;
+        m_message = tr("Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn "
+                       "und legt vor dem ersten Schreiben eine Sicherung an.").arg(lr.message);
+        qWarning("QTmux: %s", qPrintable(m_message));
+        return;
+    case hierarchy::LoadResult::Overwrite::Never:
+        m_state = LoadState::Refused;
+        m_message = tr("Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die "
+                       "Datei in dieser Laufzeit nicht.").arg(lr.message);
+        qWarning("QTmux: %s", qPrintable(m_message));
+        return;
+    }
+}
+
+QJsonObject HierarchyStore::status() const
+{
+    return QJsonObject{{"state", stateKey(m_state)},
+                       {"message", m_message},
+                       {"path", m_path},
+                       {"writable", writable()},
+                       {"backup", m_backupPath},
+                       {"lastWriteError", m_lastWriteError},
+                       {"dirty", m_dirty},
+                       {"checkMode", roleaudit::modeKey(m_mode)}};
+}
+
+void HierarchyStore::touch()
+{
+    m_dirty = true;
+    emit changed();
+    if (!writable()) return;
+    if (m_saveDelayMs <= 0) {
+        saveNow();
+        return;
+    }
+    m_saveTimer->start(m_saveDelayMs);
+}
+
+bool HierarchyStore::upsertFamily(const hierarchy::Family &f, QString *why)
+{
+    if (!m_h.upsertFamily(f, why)) return false;
+    touch();
+    return true;
+}
+
+bool HierarchyStore::upsertProject(const hierarchy::Project &p, QString *why)
+{
+    if (!m_h.upsertProject(p, why)) return false;
+    touch();
+    return true;
+}
+
+bool HierarchyStore::removeProject(const QString &id)
+{
+    if (!m_h.removeProject(id)) return false;
+    touch();
+    return true;
+}
+
+bool HierarchyStore::removeFamily(const QString &id)
+{
+    if (!m_h.removeFamily(id)) return false;
+    touch();
+    return true;
+}
+
+bool HierarchyStore::setMembership(const hierarchy::Membership &m, QString *why)
+{
+    if (!m_h.setMembership(m, why)) return false;
+    touch();
+    return true;
+}
+
+bool HierarchyStore::clearMembership(const QString &sessionUid)
+{
+    if (!m_h.clearMembership(sessionUid)) return false;
+    touch();
+    return true;
+}
+
+void HierarchyStore::replace(const hierarchy::Hierarchy &h)
+{
+    m_h = h;
+    touch();
+}
+
+void HierarchyStore::sessionClosed(const QString &sessionUid)
+{
+    if (sessionUid.isEmpty() || !m_h.membershipOf(sessionUid)) return;
+    clearMembership(sessionUid);
+}
+
+bool HierarchyStore::makeBackup()
+{
+    if (!m_backupPath.isEmpty()) return true;
+    if (!QFileInfo::exists(m_path)) return true;   // nichts zu sichern
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+    QString target = m_path + QStringLiteral(".bak-") + stamp;
+    // Nie eine vorhandene Sicherung überschreiben: QFile::copy lehnt ein vorhandenes Ziel ab,
+    // dann ein Zähler dazu.
+    for (int n = 2; QFileInfo::exists(target) && n < 1000; ++n)
+        target = m_path + QStringLiteral(".bak-") + stamp + QStringLiteral("-%1").arg(n);
+    if (QFileInfo::exists(target) || !QFile::copy(m_path, target)) {
+        m_lastWriteError = tr("Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird "
+                              "nicht gespeichert.").arg(target);
+        return false;
+    }
+    m_backupPath = target;
+    qWarning("QTmux: Sicherung des unlesbaren Aufbaus angelegt: %s", qPrintable(target));
+    return true;
+}
+
+bool HierarchyStore::saveNow()
+{
+    m_saveTimer->stop();
+    if (!m_dirty) return true;
+    if (!writable()) return false;
+    if (m_state == LoadState::Unreadable && !makeBackup()) {
+        qWarning("QTmux: %s", qPrintable(m_lastWriteError));
+        emit saveFailed(m_lastWriteError);
+        return false;
+    }
+    const QByteArray data = m_h.toJson();
+    QString err;
+    bool ok = false;
+    if (m_writerForTest) {
+        ok = m_writerForTest(m_path, data, &err);
+    } else {
+        QDir().mkpath(QFileInfo(m_path).absolutePath());
+        QSaveFile f(m_path);
+        if (!f.open(QIODevice::WriteOnly)) {
+            err = f.errorString();
+        } else if (f.write(data) != data.size()) {
+            err = f.errorString();
+            f.cancelWriting();
+        } else if (!f.commit()) {
+            err = f.errorString();
+        } else {
+            ok = true;
+        }
+    }
+    if (!ok) {
+        m_lastWriteError = tr("Der Aufbau ließ sich nicht speichern: %1").arg(err);
+        qWarning("QTmux: %s", qPrintable(m_lastWriteError));
+        emit saveFailed(m_lastWriteError);
+        return false;
+    }
+    m_lastWriteError.clear();
+    m_dirty = false;
+    return true;
+}
+
+void HierarchyStore::reloadSettings()
+{
+    QSettings s;
+    m_mode = roleaudit::modeFromKey(s.value(QLatin1String(roleaudit::kSettingKey)).toString());
+}
+
+void HierarchyStore::recordAudit(const QList<roleaudit::Entry> &entries)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const roleaudit::Entry &e : entries) m_audit->record(e, now);
+    scheduleAuditFlush();
+}
+
+void HierarchyStore::scheduleAuditFlush()
+{
+    if (!m_audit->hasPending()) return;
+    if (!m_auditTimer->isActive())
+        m_auditTimer->start(static_cast<int>(m_audit->limits().mergeWindowMs) + 200);
+}
+
+}  // namespace qtmux

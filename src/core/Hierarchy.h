@@ -240,6 +240,8 @@ public:
     const QList<Project> &projects() const { return m_projects; }
     /// Zugehörigkeiten, nach Sitzungskennung sortiert.
     QList<Membership> memberships() const { return m_members.values(); }
+    /// Gibt es überhaupt eine Zugehörigkeit? (Schneller Weg der Rechte-Regel, ohne Kopie.)
+    bool hasMemberships() const { return !m_members.isEmpty(); }
 
     const Family *family(const QString &id) const;
     const Project *project(const QString &id) const;
