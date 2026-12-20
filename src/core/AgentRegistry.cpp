@@ -337,6 +337,78 @@ bool AgentRegistry::supportsStartId(const QString &commandLine) {
     return a && a->startIdArgs.contains(QLatin1String("{id}"));
 }
 
+RestorePlan AgentRegistry::restorePlan(const QString &storedLine, ResumeMode mode,
+                                       const QString &rawRef, const QString &newRef,
+                                       bool transition, bool aloneInDir) {
+    RestorePlan p;
+    const QString clean = cleanStartLine(storedLine.trimmed());
+    if (clean.isEmpty() || !detect(clean)) return p;
+    const QString ref = isSafeSessionRef(rawRef.trimmed()) ? rawRef.trimmed() : QString();
+    const bool canGiveId = supportsStartId(clean) && isSafeSessionRef(newRef);
+    // Hat die Vorlage des Modus etwas eingefügt? Sonst kann der Agent den Modus nicht.
+    auto resumed = [&](ResumeMode m, const QString &r) {
+        const QString cmd = resumeCommand(clean, m, r);
+        return cmd != clean ? cmd : QString();
+    };
+    auto fresh = [&] { p.kind = RestoreKind::Fresh; p.command = clean; };
+    auto freshWithId = [&] {
+        p.kind = RestoreKind::FreshWithId;
+        p.command = startCommandWithId(clean, newRef);
+        p.ref = newRef;
+    };
+
+    switch (mode) {
+    case ResumeMode::None:
+        fresh();
+        break;
+    case ResumeMode::Last:
+        if (const QString cmd = resumed(ResumeMode::Last, {}); !cmd.isEmpty()) {
+            p.kind = RestoreKind::ContinueLast;
+            p.command = cmd;
+            p.fallback = clean;   // dieser Modus führt keine Kennungen
+        } else fresh();
+        break;
+    case ResumeMode::Pick:
+        if (const QString cmd = resumed(ResumeMode::Pick, {}); !cmd.isEmpty()) {
+            p.kind = RestoreKind::Pick;
+            p.command = cmd;
+        } else fresh();
+        break;
+    case ResumeMode::Reported:
+        if (!ref.isEmpty()) {
+            if (const QString cmd = resumed(ResumeMode::Reported, ref); !cmd.isEmpty()) {
+                p.kind = RestoreKind::ResumeRef;
+                p.command = cmd;
+                p.ref = ref;
+                // Dieselbe Kennung wieder: Zu ihr gibt es dann kein Gespräch, sie ist frei.
+                const bool reuse = supportsStartId(clean);
+                p.fallback = reuse ? startCommandWithId(clean, ref) : clean;
+                p.fallbackRef = reuse ? ref : QString();
+            } else fresh();   // der Agent kann nicht gezielt fortsetzen
+            break;
+        }
+        if (transition && aloneInDir) {
+            if (const QString cmd = resumed(ResumeMode::Last, {}); !cmd.isEmpty()) {
+                p.kind = RestoreKind::ContinueLast;
+                p.command = cmd;
+                p.fallback = canGiveId ? startCommandWithId(clean, newRef) : clean;
+                p.fallbackRef = canGiveId ? newRef : QString();
+                break;
+            }
+        }
+        if (canGiveId) freshWithId();
+        else fresh();
+        break;
+    }
+    return p;
+}
+
+int AgentRegistry::migratedResumeMode(int storedMode, bool alreadyMigrated, bool *transition) {
+    const bool change = !alreadyMigrated && storedMode == static_cast<int>(ResumeMode::Last);
+    if (transition) *transition = change;
+    return change ? static_cast<int>(ResumeMode::Reported) : storedMode;
+}
+
 QString AgentRegistry::startCommandWithId(const QString &commandLine,
                                           const QString &sessionRef) {
     const QString clean = cleanStartLine(commandLine);

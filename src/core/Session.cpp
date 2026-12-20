@@ -502,7 +502,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
             m_commandRunning = false;
             raiseAttention();
         }
-        if (agentByMarkers && m_agentSeenRunning) endAgent();
+        if (agentByMarkers && m_agentSeenRunning) agentGone();
         break;
     case 'A':                       // neue Prompt
     case 'B':                       // Prompt bereit für Eingabe
@@ -531,11 +531,13 @@ void Session::start(int cols, int rows) {
     m_cols = cols;
     m_rows = rows;
     m_screen->setSize(rows, cols);
+    m_backendStart.restart();
     m_backend->start(cols, rows);
     if (changed) emit sizeChanged();   // QTMUX-120: Statusleiste zeigt das echte Raster
 }
 
 void Session::write(const QByteArray &data) {
+    if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
     if (m_backend) m_backend->write(data);
 }
@@ -718,6 +720,9 @@ void Session::noteAgentStart(const AgentInfo &agent, const QString &line, bool k
     const QString ref = AgentRegistry::sessionRefInLine(line);
     if (!ref.isEmpty() || !keepRef) m_agentSessionRef = ref;
     if (!keepRef) m_agentModel.clear();   // das Modell meldet der neue Start selbst
+    // Ein neuer Start ist keine Wiederherstellung: Der frische Versuch gehört nicht dazu.
+    m_resumeFallback.clear();
+    m_resumeFallbackRef.clear();
     m_titleFromAgent = true;
     setTitle(agent.displayName);
     markAgentLaunched();
@@ -732,6 +737,54 @@ void Session::markAgentLaunched() {
     m_promptForeign = pty && m_promptGroup > 0 && m_promptGroup != pty->processId()
                       && !isShellProcessName(Pty::processName(m_promptGroup));
     m_agentStart.restart();
+    m_inputSinceAgentLaunch = false;
+}
+
+void Session::setResumeFallback(const QString &line, const QString &ref) {
+    m_resumeFallback = line.trimmed();
+    m_resumeFallbackRef = m_resumeFallback.isEmpty() ? QString() : ref.trimmed();
+    // Ist der Agent das Programm der Sitzung, endet mit ihm das Backend: Dort muss der
+    // Versuch ansetzen, bevor die Sitzung als geschlossen gilt.
+    if (auto *pty = qobject_cast<PtyBackend *>(m_backend.get()); pty && m_programIsAgent)
+        pty->setRespawn([this] { return takeProgramRetry(); });
+}
+
+QString Session::takeProgramRetry() {
+    if (!m_programIsAgent) return {};
+    const qint64 age = m_agentStartAgeForTest >= 0 ? m_agentStartAgeForTest
+                       : (m_backendStart.isValid() ? m_backendStart.elapsed() : -1);
+    if (!mayRetryFresh(!m_resumeFallback.isEmpty(), age, m_inputSinceAgentLaunch)) return {};
+    const QString line = m_resumeFallback;
+    m_agentSessionRef = m_resumeFallbackRef;
+    m_resumeFallback.clear();          // verbraucht: kein zweiter Versuch
+    m_resumeFallbackRef.clear();
+    m_agentRestoreNote = 3;
+    m_agentStartAgeForTest = -1;
+    m_backendStart.restart();
+    emit agentResumeFailed();
+    return line;
+}
+
+void Session::agentGone() {
+    const qint64 age = m_agentStartAgeForTest >= 0 ? m_agentStartAgeForTest
+                       : (m_agentStart.isValid() ? m_agentStart.elapsed() : -1);
+    if (!m_programIsAgent && m_backend
+        && mayRetryFresh(!m_resumeFallback.isEmpty(), age, m_inputSinceAgentLaunch)) {
+        // Das Fortsetzen ist gescheitert (kein Gespräch zu dieser Kennung): EINMAL frisch
+        // starten, damit die Sitzung als Agent zurückkommt und nicht als nackte Shell.
+        // Die aufbewahrte Startzeile bleibt; es wechselt nur die Art des Starts.
+        const QString line = m_resumeFallback;
+        m_agentSessionRef = m_resumeFallbackRef;
+        m_resumeFallback.clear();          // verbraucht: kein zweiter Versuch
+        m_resumeFallbackRef.clear();
+        m_agentRestoreNote = 3;
+        m_agentStartAgeForTest = -1;
+        m_backend->write(line.toUtf8() + '\r');
+        markAgentLaunched();
+        emit agentResumeFailed();
+        return;
+    }
+    endAgent();
 }
 
 void Session::endAgent() {
@@ -742,6 +795,8 @@ void Session::endAgent() {
     m_agentSessionRef.clear();
     m_agentModel.clear();
     m_agentRestoreNote = 0;
+    m_resumeFallback.clear();
+    m_resumeFallbackRef.clear();
     m_agentSeenRunning = false;
     m_agentGroup = -1;
     m_promptGroup = -1;
@@ -834,7 +889,7 @@ void Session::refreshAgentPresence() {
         .msSinceStart    = m_agentStartAgeForTest >= 0 ? m_agentStartAgeForTest
                                                        : m_agentStart.elapsed(),
     };
-    if (agentPresence(probe) == Presence::Ended) endAgent();
+    if (agentPresence(probe) == Presence::Ended) agentGone();
 }
 
 void Session::setRestoredAgent(const QString &agentId, const QString &commandLine,

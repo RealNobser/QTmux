@@ -931,6 +931,36 @@ QString SessionModel::newAgentSessionRef() const {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+QVariantMap SessionModel::agentRestorePlan(const QString &storedLine, int mode,
+                                           const QString &ref, bool transition,
+                                           bool aloneInDir) const {
+    const RestorePlan p = AgentRegistry::restorePlan(
+        storedLine, static_cast<ResumeMode>(mode), ref, newAgentSessionRef(), transition,
+        aloneInDir);
+    return {{QStringLiteral("kind"), static_cast<int>(p.kind)},
+            {QStringLiteral("command"), p.command},
+            {QStringLiteral("ref"), p.ref},
+            {QStringLiteral("fallback"), p.fallback},
+            {QStringLiteral("fallbackRef"), p.fallbackRef},
+            {QStringLiteral("resuming"), p.resuming()}};
+}
+
+QString SessionModel::agentIdOfCommand(const QString &commandLine) const {
+    const AgentInfo *a = AgentRegistry::detect(commandLine);
+    return a ? a->id : QString();
+}
+
+void SessionModel::setResumeFallback(int row, const QString &line, const QString &ref) {
+    if (row < 0 || row >= m_sessions.size()) return;
+    m_sessions.at(row)->setResumeFallback(line, ref);
+}
+
+QVariantMap SessionModel::migratedResumeMode(int storedMode, bool alreadyMigrated) const {
+    bool transition = false;
+    const int mode = AgentRegistry::migratedResumeMode(storedMode, alreadyMigrated, &transition);
+    return {{QStringLiteral("mode"), mode}, {QStringLiteral("transition"), transition}};
+}
+
 void SessionModel::seedAgentConfig(int row, const QString &agentId,
                                    const QString &commandLine, const QString &sessionRef) {
     if (row < 0 || row >= m_configs.size()) return;

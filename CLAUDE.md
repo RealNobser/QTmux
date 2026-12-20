@@ -493,9 +493,11 @@ sie committet und gepusht ist, misst `git status --short` und `git log --oneline
 Windows und Linux sind damit weder gebaut noch gemessen. Zweite Tranche: Hook-Skript
 `shell-integration/qtmux-agent-session.sh` meldet Kennung und Modell über `set_agent_session`
 (am echten Claude Code 2.1.353 gemessen, auch über `/clear` hinweg); der Eintrag in die
-Einstellungen des Owners fehlt und braucht sein Wort. **Noch offen in Stufe 1:** dauerhafte
-Sitzungskennung im Pane-Eintrag · Steckbrief (Name, Farbe) · MCP-Identität nicht per
-`sessionId` überstimmbar · Vorgabe „gemeldete Sitzung“ samt Umstieg vorhandener Einstellungen ·
+Einstellungen des Owners kommt erst mit dem Release (Entscheid 4). Dritte Tranche: Vorgabe
+„gemeldete Sitzung“ mit einmaliger Umstellung und Übergangsregel, ein frischer Start nach
+gescheitertem Fortsetzen (`AgentRegistry::restorePlan`, auch für Programm-Agenten).
+**Noch offen in Stufe 1:** dauerhafte Sitzungskennung im Pane-Eintrag · Steckbrief (Name,
+Farbe) · MCP-Identität nicht per `sessionId` überstimmbar ·
 laufend speichern mit Versionsfeld und Sicherung · Anzeige „exakt wiederherstellbar“ und
 Bericht nach dem Start. Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer

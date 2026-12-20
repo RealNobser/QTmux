@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include <QFile>
 #include "AgentPresence.h"
+#include "ITerminalBackend.h"
 #include "PtyBackend.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -37,6 +38,14 @@ private slots:
     void loginScriptAgentIsNoted();
     void restoredAgentKeepsItsStoredLine();
     void markersEndTheAgentWhereForegroundIsUnknown();
+    // Fortsetzen gescheitert: einmal frisch
+    void retryRules();
+    void failedResumeStartsFreshOnce();
+    void noRetryAfterInputOrLate();
+    void typedStartDropsTheRetry();
+    void backendRespawnsOnceAndNotAfterTerminate();
+    void programAgentWithFailedResumeKeepsItsPane();
+    void programAgentIsNotRestartedAfterInputOrClose();
     // Modell
     void savedConfigForgetsAnEndedAgent();
     void programAgentIsStoredCleanWithItsRef();
@@ -197,6 +206,156 @@ void TestAgentPresence::programAgentNeverTakesInputAsStart() {
     QVERIFY(!plain.agentStateKnown());
 }
 
+// Fängt ab, was die Sitzung Richtung Terminal schreibt.
+class CaptureBackend final : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &d) override { captured += d; }
+    void resize(int, int) override {}
+    void terminate() override { setState(BackendState::Closed); }
+    void feed(const QByteArray &d) { emit dataReceived(d); }
+    QByteArray captured;
+};
+
+void TestAgentPresence::retryRules() {
+    QVERIFY(mayRetryFresh(true, 0, false));
+    QVERIFY(mayRetryFresh(true, kResumeFailWindowMs - 1, false));
+    QVERIFY(!mayRetryFresh(false, 100, false));                // kein Versuch hinterlegt
+    QVERIFY(!mayRetryFresh(true, 100, true));                  // jemand hat eingegeben
+    QVERIFY(!mayRetryFresh(true, kResumeFailWindowMs, false)); // zu spät: kein Fehlstart
+    QVERIFY(!mayRetryFresh(true, -1, false));                  // Startzeile nie abgesetzt
+    // Das Fenster muss das Erkennen nach der Anlauf-Frist einschließen.
+    QVERIFY(kResumeFailWindowMs > kAgentStartGraceMs + 2000);
+}
+
+// Ein wiederhergestellter Agent an einer Attrappe: Startskript abgesetzt, Uhr läuft.
+struct RestoredRig {
+    Session sess;
+    CaptureBackend *backend = new CaptureBackend;   // die Session besitzt ihn
+    explicit RestoredRig(const QString &fallback, const QString &fallbackRef) {
+        sess.setLoginScript(QStringLiteral("claude --resume REF-1 --model haiku"));
+        sess.attachBackend(backend, Session::Type::Shell, 80, 24);
+        sess.setPresenceProbeForTest(Foreground::Shell, false);
+        sess.setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude --model haiku"), true);
+        sess.setAgentSessionRef(QStringLiteral("REF-1"));
+        sess.setResumeFallback(fallback, fallbackRef);
+        sess.start(80, 24);
+        backend->feed("$ ");
+    }
+    bool launched() {
+        for (int i = 0; i < 50 && !backend->captured.contains("--resume REF-1"); ++i)
+            QTest::qWait(100);
+        return backend->captured.contains("claude --resume REF-1 --model haiku\r");
+    }
+};
+
+// Gemessen (C10, C11): `--resume` mit einer Kennung ohne Gespräch endet sofort an der
+// Shell. Die Sitzung kam dann als nackte Shell zurück.
+void TestAgentPresence::failedResumeStartsFreshOnce() {
+    RestoredRig r(QStringLiteral("claude --session-id REF-1 --model haiku"), QStringLiteral("REF-1"));
+    QVERIFY(r.launched());
+    QCOMPARE(r.sess.agentRestoreNote(), 2);
+    QSignalSpy failed(&r.sess, &Session::agentResumeFailed);
+    QSignalSpy ended(&r.sess, &Session::agentEnded);
+    r.backend->captured.clear();
+
+    // Der Agent lief kurz und ist fort: die Shell wartet wieder.
+    r.sess.setPresenceProbeForTest(Foreground::Other, true);
+    r.sess.refreshAgentPresence();
+    r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+    r.sess.refreshAgentPresence();
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(ended.count(), 0);
+    QCOMPARE(r.backend->captured, QByteArray("claude --session-id REF-1 --model haiku\r"));
+    QCOMPARE(r.sess.agentId(), QStringLiteral("claude"));
+    QCOMPARE(r.sess.agentCommand(), QStringLiteral("claude --model haiku"));   // aufbewahrt bleibt die Zeile
+    QCOMPARE(r.sess.agentSessionRef(), QStringLiteral("REF-1"));
+    QCOMPARE(r.sess.agentRestoreNote(), 3);
+    QVERIFY(!r.sess.hasResumeFallback());
+
+    // Endet auch der frische Start, gibt es KEINEN zweiten Versuch.
+    r.backend->captured.clear();
+    r.sess.setPresenceProbeForTest(Foreground::Other, true);
+    r.sess.refreshAgentPresence();
+    r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+    r.sess.refreshAgentPresence();
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(ended.count(), 1);
+    QCOMPARE(r.backend->captured, QByteArray());
+    QCOMPARE(r.sess.agentId(), QString());
+}
+
+void TestAgentPresence::noRetryAfterInputOrLate() {
+    {   // Der Mensch hat den Agenten selbst beendet (`/exit`): nicht wiederholen.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        QVERIFY(r.launched());
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.sess.write("/exit\r");
+        r.backend->captured.clear();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.backend->captured, QByteArray());
+        QCOMPARE(r.sess.agentId(), QString());
+        // Mit dem Agenten ist auch der hinterlegte Versuch fort.
+        QVERIFY(!r.sess.hasResumeFallback());
+    }
+    {   // Eine Eingabe VOR dem Absetzen der Startzeile (der Mensch tippt schon in die
+        // Shell) zählt nicht: Gemessen wird ab dem Start des Agenten.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        r.sess.write("ls\r");
+        QVERIFY(r.launched());
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.backend->captured.clear();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.backend->captured, QByteArray("claude --session-id REF-1\r"));
+    }
+    {   // Der Agent lief lange und endete dann: kein Fehlstart.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        QVERIFY(r.launched());
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.backend->captured.clear();
+        r.sess.setAgentStartAgeForTest(kResumeFailWindowMs);
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.backend->captured, QByteArray());
+        QCOMPARE(r.sess.agentId(), QString());
+    }
+    {   // Kein Versuch hinterlegt (frischer Start, Auswahl beim Start): wie bisher.
+        RestoredRig r(QString(), QStringLiteral("REF-1"));
+        QVERIFY(r.launched());
+        QVERIFY(!r.sess.hasResumeFallback());
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.backend->captured.clear();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.backend->captured, QByteArray());
+        QCOMPARE(r.sess.agentId(), QString());
+    }
+    {   // Der Agent kam nie hoch (Anlauf-Frist): auch das ist ein gescheitertes Fortsetzen.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        QVERIFY(r.launched());
+        r.backend->captured.clear();
+        r.sess.setAgentStartAgeForTest(kAgentStartGraceMs + 1);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.backend->captured, QByteArray("claude --session-id REF-1\r"));
+        QCOMPARE(r.sess.agentId(), QStringLiteral("claude"));
+    }
+}
+
+// Tippt der Mensch selbst einen neuen Start, gehört der hinterlegte Versuch nicht dazu.
+void TestAgentPresence::typedStartDropsTheRetry() {
+    RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+    QVERIFY(r.launched());
+    r.sess.write("claude --model opus\r");
+    QVERIFY(!r.sess.hasResumeFallback());
+    QCOMPARE(r.sess.agentCommand(), QStringLiteral("claude --model opus"));
+}
+
 #if defined(Q_OS_WIN)
 #define SKIP_WITHOUT_FOREGROUND() QSKIP("ConPTY kennt keine Vordergrund-Prozessgruppe")
 #else
@@ -322,6 +481,159 @@ void TestAgentPresence::restoredAgentKeepsItsStoredLine() {
     sess.setAgentStartAgeForTest(kAgentStartGraceMs + 1);
     sess.refreshAgentPresence();
     QCOMPARE(sess.agentId(), QString());
+}
+
+// Das Backend allein, auf jeder Plattform: Endet das Programm von selbst, wird einmal
+// nach einem Ersatz gefragt; nach terminate() nie.
+void TestAgentPresence::backendRespawnsOnceAndNotAfterTerminate() {
+#if defined(Q_OS_WIN)
+    const QString first = QStringLiteral("cmd.exe /c exit 1");
+    const QString second = QStringLiteral("cmd.exe /c \"echo ZWEITER-LAUF& ping -n 60 127.0.0.1 >nul\"");
+#else
+    const QString first = QStringLiteral("/bin/sh -c \"exit 1\"");
+    const QString second = QStringLiteral("/bin/sh -c \"echo ZWEITER-LAUF; sleep 60\"");
+#endif
+    {
+        PtyBackend pty;
+        QByteArray out;
+        QList<BackendState> states;
+        connect(&pty, &ITerminalBackend::dataReceived, this, [&](const QByteArray &d) { out += d; });
+        connect(&pty, &ITerminalBackend::stateChanged, this, [&](BackendState s) { states << s; });
+        int asked = 0;
+        pty.setProgram(first);
+        pty.setRespawn([&] { return ++asked == 1 ? second : QString(); });
+        QVERIFY(pty.start(80, 24));
+        QVERIFY(waitFor([&] { return out.contains("ZWEITER-LAUF"); }));
+        QCOMPARE(asked, 1);
+        QCOMPARE(pty.state(), BackendState::Running);
+        QVERIFY(!states.contains(BackendState::Closed));   // die Sitzung sah nie ein Ende
+        QVERIFY(pty.processId() > 0);
+        // Ein gewolltes Ende fragt nicht mehr.
+        pty.terminate();
+        QVERIFY(waitFor([&] { return pty.state() == BackendState::Closed; }));
+        QCOMPARE(asked, 1);
+    }
+    {   // Ohne Ersatz schließt das Backend wie immer — und fragt genau einmal.
+        PtyBackend pty;
+        int asked = 0;
+        pty.setProgram(first);
+        pty.setRespawn([&] { ++asked; return QString(); });
+        QVERIFY(pty.start(80, 24));
+        QVERIFY(waitFor([&] { return pty.state() == BackendState::Closed; }));
+        QCOMPARE(asked, 1);
+    }
+    {   // Wird das Backend zerstört, während das Programm läuft, fragt niemand mehr.
+        int asked = 0;
+        {
+            PtyBackend pty;
+            pty.setProgram(second);
+            pty.setRespawn([&] { ++asked; return second; });
+            QVERIFY(pty.start(80, 24));
+            QTest::qWait(300);
+        }
+        QTest::qWait(300);
+        QCOMPARE(asked, 0);
+    }
+}
+
+// Attrappe eines Agenten als PROGRAMM der Sitzung: `--resume` endet wie Claude Code bei
+// einer Kennung ohne Gespräch (gemessen, C10), jeder andere Start läuft und hinterlässt
+// eine Zeile in `log`.
+static QString resumeFailingStub(const QTemporaryDir &dir) {
+    const QString stub = dir.filePath(QStringLiteral("claude"));
+    QFile f(stub);
+    if (!f.open(QIODevice::WriteOnly)) return {};
+    f.write("#!/bin/sh\n"
+            "for a in \"$@\"; do\n"
+            "  if [ \"$a\" = \"--resume\" ]; then echo 'No conversation found'; exit 1; fi\n"
+            "done\n"
+            "echo \"LAEUFT $*\" >> \"$(dirname \"$0\")/log\"\n"
+            "echo \"STUB-LAEUFT $*\"\n"
+            "sleep 60\n");
+    f.close();
+    QFile::setPermissions(stub, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return stub;
+}
+static QByteArray stubLog(const QTemporaryDir &dir) {
+    QFile f(dir.filePath(QStringLiteral("log")));
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+// Gemessen 2026-12-20 in der Messinstanz: Scheiterte das Fortsetzen eines Agenten, der
+// das Programm der Sitzung ist, endete das Programm und der Pane verschwand ganz.
+void TestAgentPresence::programAgentWithFailedResumeKeepsItsPane() {
+    SKIP_WITHOUT_FOREGROUND();   // Attrappe ist ein Shell-Skript
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString stub = resumeFailingStub(dir);
+    QVERIFY(!stub.isEmpty());
+
+    SessionModel m;
+    const int row = m.createShellSession(QString(), stub + QStringLiteral(" --resume u-7 --model x"));
+    QVERIFY(row >= 0);
+    Session *s = m.sessions().at(row);
+    QSignalSpy failed(s, &Session::agentResumeFailed);
+    QCOMPARE(s->agentSessionRef(), QStringLiteral("u-7"));
+    // Die Ersatzzeile trägt hier eine ANDERE Kennung (so im Übergang): Sie gilt danach.
+    m.setResumeFallback(row, stub + QStringLiteral(" --session-id n-1 --model x"), QStringLiteral("n-1"));
+    QVERIFY(waitFor([&] { return s->screenText().contains(QStringLiteral("STUB-LAEUFT --session-id n-1")); }));
+    QCOMPARE(m.count(), 1);                       // der Pane ist geblieben
+    QCOMPARE(m.sessions().at(0), s);
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(s->agentRestoreNote(), 3);
+    QCOMPARE(s->agentSessionRef(), QStringLiteral("n-1"));
+    QCOMPARE(s->agentId(), QStringLiteral("claude"));
+    QVERIFY(!s->hasResumeFallback());
+    QCOMPARE(stubLog(dir), QByteArray("LAEUFT --session-id n-1 --model x\n"));
+
+    // Scheitert auch die Ersatzzeile, gibt es keinen zweiten Versuch: die Sitzung endet.
+    SessionModel m2;
+    const int r2 = m2.createShellSession(QString(), stub + QStringLiteral(" --resume u-8"));
+    m2.setResumeFallback(r2, stub + QStringLiteral(" --resume u-8 --zweitens"), QStringLiteral("u-8"));
+    QVERIFY(waitFor([&] { return m2.count() == 0; }));
+}
+
+void TestAgentPresence::programAgentIsNotRestartedAfterInputOrClose() {
+    SKIP_WITHOUT_FOREGROUND();
+    {   // Jemand hat etwas eingegeben: Das Ende ist dann kein Fehlstart.
+        QTemporaryDir dir;
+        const QString stub = resumeFailingStub(dir);
+        SessionModel m;
+        // Ein Programm, das die Eingabe abwartet und dann wie ein gescheitertes Fortsetzen endet.
+        const int row = m.createShellSession(
+            QString(), QStringLiteral("/bin/sh -c \"read x; exit 1\""));
+        m.sessions().at(row)->setProgramAgent(stub);   // gilt als Agent, ohne einer zu sein
+        m.setResumeFallback(row, stub + QStringLiteral(" --session-id u-9"), QStringLiteral("u-9"));
+        QTest::qWait(300);
+        m.sessions().at(row)->write("x\r");
+        QVERIFY(waitFor([&] { return m.count() == 0; }));
+        QTest::qWait(500);
+        QCOMPARE(stubLog(dir), QByteArray());
+    }
+    {   // Der Pane wird geschlossen, während der Agent läuft: kein Ersatz.
+        QTemporaryDir dir;
+        const QString stub = resumeFailingStub(dir);
+        SessionModel m;
+        const int row = m.createShellSession(QString(), stub + QStringLiteral(" --model lang"));
+        m.setResumeFallback(row, stub + QStringLiteral(" --session-id u-9"), QStringLiteral("u-9"));
+        QVERIFY(waitFor([&] { return stubLog(dir).contains("--model lang"); }));
+        m.closeSession(row);
+        QTest::qWait(1500);
+        QCOMPARE(stubLog(dir), QByteArray("LAEUFT --model lang\n"));
+    }
+    {   // Zu spät: Ein Agent, der lange lief, wird nicht neu gestartet.
+        QTemporaryDir dir;
+        const QString stub = resumeFailingStub(dir);
+        SessionModel m;
+        const int row = m.createShellSession(
+            QString(), QStringLiteral("/bin/sh -c \"sleep 1; exit 1\""));
+        Session *s = m.sessions().at(row);
+        s->setProgramAgent(stub);
+        m.setResumeFallback(row, stub + QStringLiteral(" --session-id u-9"), QStringLiteral("u-9"));
+        s->setAgentStartAgeForTest(kResumeFailWindowMs);
+        QVERIFY(waitFor([&] { return m.count() == 0; }));
+        QCOMPARE(stubLog(dir), QByteArray());
+    }
 }
 
 // Der Weg für ConPTY: kein Vordergrund, aber eine Shell, die ihren Zustand meldet.

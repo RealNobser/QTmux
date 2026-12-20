@@ -240,6 +240,19 @@ public:
     Q_INVOKABLE void setStoredProgram(int row, const QString &program);
     /// Eine neue Kennung für eine Unterhaltung (UUID ohne Klammern).
     Q_INVOKABLE QString newAgentSessionRef() const;
+    /// Wie der aufbewahrte Agent zurückkommt (`AgentRegistry::restorePlan`): Felder
+    /// `kind` (RestoreKind als Zahl), `command`, `ref`, `fallback`, `fallbackRef`,
+    /// `resuming`. Die Regel steht allein in der Registry.
+    Q_INVOKABLE QVariantMap agentRestorePlan(const QString &storedLine, int mode,
+                                             const QString &ref, bool transition,
+                                             bool aloneInDir) const;
+    /// Kennung des Agenten, den die Zeile startet, oder leer.
+    Q_INVOKABLE QString agentIdOfCommand(const QString &commandLine) const;
+    /// Den einen frischen Versuch nach einem gescheiterten Fortsetzen an `row` hinterlegen.
+    Q_INVOKABLE void setResumeFallback(int row, const QString &line, const QString &ref);
+    /// Einmalige Umstellung der Einstellung (`AgentRegistry::migratedResumeMode`):
+    /// Felder `mode` und `transition`.
+    Q_INVOKABLE QVariantMap migratedResumeMode(int storedMode, bool alreadyMigrated) const;
 
     /// Vermerkt den wiederhergestellten Agenten an `row`: setzt Kennung und Titel der
     /// Session (das Login-Script läuft an der Tipp-Beobachtung vorbei) und hält

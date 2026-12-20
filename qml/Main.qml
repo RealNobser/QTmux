@@ -558,15 +558,25 @@ ApplicationWindow {
     // unaufgefordert ein Programm los.
     property bool restoreAgents: false
     // Wie die Unterhaltung fortgesetzt wird (QTMUX-98, qtmux::ResumeMode):
-    // 0 gar nicht · 1 jüngste im Verzeichnis (Vorgabe seit Stufe 2b, Owner-Entscheid
-    // 2026-08-13: kein Kennungs-Handschlag nötig, deterministisch — und die bekannte
-    // Schwäche „mehrere Panes im selben Ordner bekommen dieselbe" trifft nur, wer so
-    // arbeitet; dann 2 oder 3 wählen) · 2 Auswahl beim Start · 3 die vom Agenten
-    // gemeldete Sitzung. Bewusst eine WAHL statt eines Schalters. Kann ein Agent den
-    // Modus nicht, startet er frisch — es wird NIE auf einen anderen Weg ausgewichen.
-    // ⚠️ Ein BEREITS GESPEICHERTER Wert gewinnt (auch eine gespeicherte 0) — die
-    // neue Vorgabe erreicht nur Profile ohne gespeicherten Wert.
-    property int resumeAgentMode: 1
+    // 0 gar nicht · 1 jüngste im Verzeichnis (Vorgabe von Stufe 2b bis QTMUX-166; die
+    // Schwäche „mehrere Panes im selben Ordner bekommen dieselbe" ist gemessen) ·
+    // 2 Auswahl beim Start · 3 die bekannte Sitzung (vom Agenten gemeldet oder von QTmux
+    // beim Start vorgegeben) — Vorgabe seit QTMUX-166. Bewusst eine WAHL statt eines
+    // Schalters. Kann ein Agent den Modus nicht, startet er frisch — es wird NIE auf
+    // einen anderen Weg ausgewichen; die einzige Ausnahme ist der einmalige Übergang
+    // unten. Die Regel steht in AgentRegistry::restorePlan.
+    property int resumeAgentMode: 3
+    // Einmalige Umstellung (Owner-Entscheid 2026-12-20): Ein GESPEICHERTES „jüngste im
+    // Verzeichnis“ wird beim ersten Start dieser Fassung „gemeldete Sitzung“
+    // (`resumeModeMigrated`). Weil dann noch keine Kennung bekannt ist, gilt für die
+    // erste Wiederherstellung MIT Agenten die Übergangsregel (`resumeTransition`): ein
+    // Agent, der allein in seinem Verzeichnis steht, bekommt noch einmal die jüngste
+    // Unterhaltung dort. Wer danach wieder 1 wählt, behält sie.
+    property bool resumeModeMigrated: false
+    property bool resumeTransition: false
+    // Nur während restoreWindows(): je Verzeichnis und Agent die Zahl der Agenten, die
+    // gerade zurückkommen (Schlüssel aus _agentDirKey). Außerhalb null.
+    property var _restoreAgentCounts: null
 
     // Beenden mit Rückfrage (QTMUX-41): Cmd+Q/Alt+F4 reißt sonst alle Sessions
     // samt laufender Prozesse ohne Vorwarnung mit. `quitConfirmed` schaltet die
@@ -1288,6 +1298,28 @@ ApplicationWindow {
         window.nextPaneId = Math.max(1, data.nextPaneId)
         const activeRow = data.activeRow
         let activeWid = -1
+        // QTMUX-166: zählen, wie viele Agenten je Verzeichnis zurückkommen — die
+        // Übergangsregel gilt nur für einen, der dort allein steht.
+        const counts = {}
+        let agentsToRestore = 0
+        const countLeaves = function(node) {
+            if (!node) return
+            if (node.children !== undefined) {
+                for (let k = 0; k < node.children.length; ++k) countLeaves(node.children[k])
+                return
+            }
+            const key = window._agentDirKey(node.cfg || {})
+            if (key === "") return
+            counts[key] = (counts[key] || 0) + 1
+            ++agentsToRestore
+        }
+        if (window.restoreAgents)
+            for (let i = 0; i < data.windows.length; ++i) {
+                let tree = null
+                try { tree = JSON.parse(data.windows[i].layoutJson || "null") } catch (e) {}
+                countLeaves(tree)
+            }
+        window._restoreAgentCounts = counts
         for (let i = 0; i < data.windows.length; ++i) {
             const pw = data.windows[i]
             let tree = null
@@ -1304,6 +1336,9 @@ ApplicationWindow {
         // gespeicherter Stand kann eine Gruppe verstreut tragen. Die aktive Zeile hängt an
         // der Window-ID (activeWid), nicht an der Zeilennummer, und verträgt das Umsortieren.
         windows.normalizeGroups()
+        window._restoreAgentCounts = null
+        // Der Übergang ist verbraucht, sobald einmal Agenten zurückgekommen sind.
+        if (window.resumeTransition && agentsToRestore > 0) window.resumeTransition = false
         if (windows.count === 0) { newSession(); return }
         if (activeWid < 0) {
             const r = Math.max(0, Math.min(activeRow, windows.count - 1))
@@ -1348,6 +1383,17 @@ ApplicationWindow {
         if (node.sizes && node.sizes.length === kids.length) o.sizes = node.sizes
         return o
     }
+    // Schlüssel „wo steht dieser Agent“ für die Übergangsregel: Art der Sitzung, Rechner,
+    // Verzeichnis, Agent. Leer, wenn der Pane-Eintrag keinen Agenten trägt.
+    function _agentDirKey(cfg) {
+        const t = cfg.type || 0
+        if (t !== 0 && t !== 1) return ""
+        const line = cfg.agentCommand
+                     || (t === 0 && sessions.isAgentCommand(cfg.program || "") ? cfg.program : "")
+        if (!line) return ""
+        return t + "|" + (cfg.host || "") + "|" + (cfg.user || "") + "|" + (cfg.workingDir || "")
+               + "|" + sessions.agentIdOfCommand(line)
+    }
     function _createSessionFromCfg(cfg) {
         const t = cfg.type || 0                   // Session::Type: 0 Shell,1 Ssh,2 Serial,3 App
         if (t === 2) return sessions.createSerialSession(cfg.serialPort || "", cfg.baud || 115200)
@@ -1366,17 +1412,18 @@ ApplicationWindow {
         // steuernder Agent seine Worker). Dann geht die Fortsetzung in die Programmzeile.
         const progAgent = t === 0 && window.restoreAgents && !cfg.agentCommand
                           && sessions.isAgentCommand(cfg.program || "")
-        // Frischer Start mit einer von QTmux vorgegebenen Kennung: im Modus „gemeldete
-        // Sitzung“, wenn keine Kennung bekannt ist und der Agent das kann. Ab dann ist
-        // die Unterhaltung dieses Panes bekannt, auch ohne jede Meldung des Agenten.
+        // Wie der Agent zurückkommt, entscheidet EINE Stelle (AgentRegistry::restorePlan):
+        // die bekannte Unterhaltung, ein frischer Start mit vorgegebener Kennung, im
+        // einmaligen Übergang die jüngste im Verzeichnis — und der eine frische Versuch,
+        // falls das Fortsetzen scheitert.
         const agentLine = progAgent ? cfg.program : (cfg.agentCommand || "")
-        const giveId = (wantsAgent || progAgent) && window.resumeAgentMode === 3 && ref === ""
-                       && sessions.agentSupportsStartId(agentLine)
-        if (giveId) ref = sessions.newAgentSessionRef()
-        const agentStart = function(line) {
-            return giveId ? sessions.agentStartCommandWithId(line, ref)
-                          : sessions.agentLaunchCommand(line, window.resumeAgentMode, ref)
-        }
+        const counts = window._restoreAgentCounts
+        const alone = !!counts && counts[window._agentDirKey(cfg)] === 1
+        const plan = (wantsAgent || progAgent)
+            ? sessions.agentRestorePlan(agentLine, window.resumeAgentMode, ref,
+                                        window.resumeTransition && !!counts, alone)
+            : null
+        if (plan) ref = plan.ref
         // REAKTIVIERT 2026-08-13 (Owner-Entscheid Stufe 2b, QTMUX-132): Der Riegel vom
         // 2026-08-07 („fest 0") ist zurückgenommen. Die Stufe-2-Messung zeigte die
         // Mechanik technisch intakt (Modus 3 tippte exakt `--resume <ref>`, echtes
@@ -1385,13 +1432,13 @@ ApplicationWindow {
         // Der Ehrlichkeits-Marker sagt jetzt sichtbar, ob eine Fortsetzung
         // angefordert wurde oder der Agent frisch startet (`resuming` unten) —
         // ein still scheiterndes Feature würde zu Recht ein zweites Mal abgeschaltet.
-        const launch = wantsAgent ? agentStart(cfg.agentCommand) : ""
-        // Fortsetzung angefordert = die Vorlage hat Argumente eingefügt. Bei Modus 0
-        // oder leerer Vorlage (Agent kann es nicht) ist launch die bereinigte Zeile; ein
+        // Kennt die Registry die aufbewahrte Zeile nicht (mehr), geht sie unverändert
+        // hinaus — wie bisher; fortsetzen lässt sich ein unbekannter Agent nicht.
+        const launch = !wantsAgent ? "" : (plan.kind === 0 ? cfg.agentCommand : plan.command)
+        // Fortsetzung angefordert = der Plan nimmt eine frühere Unterhaltung auf. Ein
         // Start mit vorgegebener Kennung ist ein FRISCHER Start.
-        const resuming = wantsAgent && !giveId && launch !== ""
-                         && launch !== sessions.agentCleanCommand(cfg.agentCommand)
-        const program = progAgent ? agentStart(cfg.program) : (cfg.program || "")
+        const resuming = wantsAgent && plan.resuming
+        const program = progAgent ? plan.command : (cfg.program || "")
         const row = (t === 1)
             ? sessions.createSshSession(cfg.host || "", cfg.sshPort || 22, cfg.user || "",
                                         cfg.identity || "", launch)
@@ -1401,12 +1448,21 @@ ApplicationWindow {
         if (row >= 0 && progAgent && ref !== "") sessions.setAgentSessionRef(row, ref)
         // … und aufbewahrt bleibt die Programmzeile OHNE die Argumente dieser
         // Fortsetzung, sonst hängte der nächste Start sie ein zweites Mal an.
-        if (row >= 0 && progAgent) sessions.setStoredProgram(row, cfg.program)
+        if (row >= 0 && progAgent) {
+            sessions.setStoredProgram(row, cfg.program)
+            // Scheitert das Fortsetzen, endet das Programm und mit ihm der Pane: Das
+            // Backend startet dann EINMAL die frische Zeile (PtyBackend::setRespawn).
+            sessions.setResumeFallback(row, plan.fallback, plan.fallbackRef)
+        }
         // Das gemeldete Modell bleibt als Auskunft am Pane, bis der Agent es neu meldet.
         if (row >= 0 && cfg.agentModel && (wantsAgent || progAgent || cfg.agentCommand))
             sessions.setAgentModel(row, cfg.agentModel)
         if (row >= 0 && cfg.agentCommand) {
-            if (wantsAgent) sessions.markRestoredAgent(row, cfg.agentId || "", cfg.agentCommand, ref, resuming)
+            if (wantsAgent) {
+                sessions.markRestoredAgent(row, cfg.agentId || "", cfg.agentCommand, ref, resuming)
+                // Der eine frische Versuch, falls es zu der Kennung kein Gespräch gibt.
+                sessions.setResumeFallback(row, plan.fallback, plan.fallbackRef)
+            }
             // Auch OHNE Wiederherstellung vormerken, sonst überschreibt das nächste
             // Beenden den gespeicherten Befehl mit Leer und ein späteres Einschalten
             // des Schalters fände nichts mehr vor.
@@ -1795,6 +1851,13 @@ ApplicationWindow {
         sessions.preventSleep = window.preventSleep
         sessions.announceHyperlinks = window.announceHyperlinks   // VOR restoreWindows: gilt ab Start
         sessions.stallMinutes = window.stallMinutes   // QTMUX-139, derselbe Grund
+        // QTMUX-166: Einstellung einmalig umstellen, VOR der Wiederherstellung.
+        if (!window.resumeModeMigrated) {
+            const mig = sessions.migratedResumeMode(window.resumeAgentMode, false)
+            window.resumeAgentMode = mig.mode
+            if (mig.transition) window.resumeTransition = true
+            window.resumeModeMigrated = true
+        }
         window.restoreWindows()
         window._starting = false   // ab jetzt darf ein leerer Fensterstand beenden
     }
@@ -1862,6 +1925,8 @@ ApplicationWindow {
         property alias stallMinutes: window.stallMinutes
         property alias restoreAgents: window.restoreAgents
         property alias resumeAgentMode: window.resumeAgentMode
+        property alias resumeModeMigrated: window.resumeModeMigrated
+        property alias resumeTransition: window.resumeTransition
         property alias collapsedGroups: window.collapsedGroupsJson
 
         // (paneLayout entfällt: das Split-Layout lebt jetzt je Window; die per-Window-
@@ -1929,7 +1994,7 @@ ApplicationWindow {
         case "window/altScrollMode":        window.altScrollMode = i(0); break
         case "window/appClipboardWrite":    window.appClipboardWrite = b(true); break
         case "window/restoreAgents":        window.restoreAgents = b(false); break
-        case "window/resumeAgentMode":      window.resumeAgentMode = i(1); break
+        case "window/resumeAgentMode":      window.resumeAgentMode = i(3); break
         }
     }
     Connections {

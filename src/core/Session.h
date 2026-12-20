@@ -266,6 +266,21 @@ public:
     void setPresenceProbeForTest(Foreground fg, bool agentGroupAlive);
     void setAgentStartAgeForTest(qint64 ms) { m_agentStartAgeForTest = ms; }
 
+    /// Der EINE frische Versuch für den Fall, dass das Fortsetzen der Unterhaltung
+    /// scheitert (QTMUX-166, `AgentRegistry::restorePlan`): Endet der wiederhergestellte
+    /// Agent gleich nach dem Start, ohne dass jemand etwas eingegeben hat, wird `line`
+    /// abgesetzt und `ref` gilt als seine Kennung. Danach ist der Versuch verbraucht.
+    /// Leere Zeile = kein Versuch.
+    void setResumeFallback(const QString &line, const QString &ref);
+    /// Für einen Agenten, der das PROGRAMM der Sitzung ist: die Zeile des einen frischen
+    /// Versuchs, wenn sein Ende ein gescheitertes Fortsetzen war (sonst leer). Verbraucht
+    /// den Versuch. Das Backend fragt danach, bevor es schließt (PtyBackend::setRespawn).
+    QString takeProgramRetry();
+    bool hasResumeFallback() const { return !m_resumeFallback.isEmpty(); }
+    /// 0 = nicht wiederhergestellt · 1 = frisch gestartet · 2 = Fortsetzung angefordert
+    /// · 3 = frisch gestartet, NACHDEM das Fortsetzen gescheitert war.
+    int agentRestoreNote() const { return m_agentRestoreNote; }
+
     /// Vermerkt einen beim Neustart wiederhergestellten Agenten (QTMUX-85): setzt
     /// Kennung, Sidebar-Titel und die gemerkte Kommandozeile.
     /// 🔑 Die Kennung MUSS explizit gesetzt werden: gestartet wird der Agent über das
@@ -464,6 +479,8 @@ signals:
     void agentChanged();
     /// Der vermerkte Agent ist beendet; die Sitzung ist wieder eine Shell.
     void agentEnded();
+    /// Das Fortsetzen der Unterhaltung ist gescheitert, der Agent wurde frisch gestartet.
+    void agentResumeFailed();
     void attentionChanged();
     void activityChanged();
     void backendTypeChanged();
@@ -496,6 +513,9 @@ private:
     /// festhalten, wer in diesem Augenblick das Terminal hält.
     void markAgentLaunched();
     void endAgent();
+    /// Der vermerkte Agent läuft nicht mehr: einmal frisch nachstarten, wenn das ein
+    /// gescheitertes Fortsetzen war, sonst `endAgent()`.
+    void agentGone();
     InputGate inputGate() const;
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
@@ -555,6 +575,10 @@ private:
     // Restore-Note für den Ehrlichkeits-Marker: 0 = kein wiederhergestellter Agent,
     // 1 = Agent startet frisch, 2 = Fortsetzung angefordert (Stufe 2b).
     int m_agentRestoreNote = 0;
+    QString m_resumeFallback;        // Zeile des einen frischen Versuchs (QTMUX-166)
+    QString m_resumeFallbackRef;
+    bool m_inputSinceAgentLaunch = false;   // seit markAgentLaunched() wurde etwas eingegeben
+    QElapsedTimer m_backendStart;           // Start des Programms der Sitzung
     QString m_agentSessionRef; // vom Agenten gemeldete Unterhaltungs-ID (QTMUX-98)
     QString m_agentModel;      // vom Agenten gemeldetes Modell (QTMUX-166)
     QString m_group;           // Sidebar-Gruppe (QTMUX-42), leer = ohne Gruppe

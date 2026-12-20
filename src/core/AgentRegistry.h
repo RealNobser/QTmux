@@ -74,6 +74,32 @@ enum class ResumeMode {
     Reported = 3 // exakt die vom Agenten gemeldete Sitzung (set_agent_session)
 };
 
+/// Was beim Wiederherstellen eines Agenten geschieht (QTMUX-166). Die Werte gehen als
+/// Zahl an die Oberfläche — nur anhängen.
+enum class RestoreKind {
+    NoAgent = 0,      // die Zeile startet keinen bekannten Agenten
+    Fresh = 1,        // frischer Start, die Unterhaltung ist danach nicht bekannt
+    FreshWithId = 2,  // frischer Start mit einer von QTmux vorgegebenen Kennung
+    ResumeRef = 3,    // genau die Unterhaltung mit der bekannten Kennung
+    ContinueLast = 4, // die jüngste Unterhaltung im Verzeichnis
+    Pick = 5          // der Agent zeigt seine Auswahl
+};
+
+/// Der Plan für EINEN Agenten: was abgesetzt wird, welche Kennung danach am Pane gilt
+/// und womit es EINMAL frisch weitergeht, wenn das Fortsetzen scheitert.
+struct RestorePlan {
+    RestoreKind kind = RestoreKind::NoAgent;
+    QString command;      // die abzusetzende Zeile
+    QString ref;          // Kennung der Unterhaltung danach (leer = nicht bekannt)
+    QString fallback;     // Zeile des einen frischen Versuchs; leer = es gibt keinen
+    QString fallbackRef;  // Kennung, die nach dem frischen Versuch gilt
+    /// Wurde eine frühere Unterhaltung angefordert (im Unterschied zum frischen Start)?
+    bool resuming() const {
+        return kind == RestoreKind::ResumeRef || kind == RestoreKind::ContinueLast
+               || kind == RestoreKind::Pick;
+    }
+};
+
 /// Registry bekannter Agenten-CLIs. Erweiterbar — neue Agenten hier eintragen.
 /// Erkennung erfolgt über den ersten Token einer getippten Kommandozeile.
 class AgentRegistry {
@@ -123,6 +149,35 @@ public:
 
     /// Kann der Agent dieser Zeile mit einer vorgegebenen Kennung starten?
     static bool supportsStartId(const QString &commandLine);
+
+    /// Die EINE Stelle, die entscheidet, wie ein aufbewahrter Agent zurückkommt
+    /// (QTMUX-166). `storedLine` ist die aufbewahrte Startzeile, `ref` die bekannte
+    /// Kennung (leer oder unsicher = keine), `newRef` eine frische Kennung für den Fall,
+    /// dass QTmux sie vorgibt.
+    ///
+    /// Im Modus „gemeldete Sitzung“ OHNE bekannte Kennung startet der Agent frisch mit
+    /// `newRef`, wenn er das kann — ab dann ist seine Unterhaltung bekannt. Einzige
+    /// Ausnahme ist der Übergang nach der einmaligen Umstellung der Einstellung
+    /// (`transition`): Steht der Agent ALLEIN in seinem Verzeichnis (`aloneInDir`), ist
+    /// „die jüngste dort“ eindeutig seine, und er bekommt sie noch einmal. Bei mehreren
+    /// wäre das geraten (zwei Agenten bekämen dieselbe Unterhaltung, gemessen): jeder
+    /// startet frisch.
+    ///
+    /// `fallback` ist der eine frische Versuch nach einem gescheiterten Fortsetzen:
+    /// Gemessen an Claude Code 2.1.353 endet `--resume` mit einer Kennung, zu der es kein
+    /// Gespräch gibt, sofort — auch für eine vorgegebene Kennung, unter der nie eine
+    /// Anfrage gestellt wurde. Der Versuch nimmt dieselbe Kennung wieder.
+    static RestorePlan restorePlan(const QString &storedLine, ResumeMode mode,
+                                   const QString &ref, const QString &newRef,
+                                   bool transition, bool aloneInDir);
+
+    /// Einmalige Umstellung der Einstellung beim ersten Start einer Fassung mit
+    /// QTMUX-166: Ein gespeichertes „jüngste im Verzeichnis“ wird „gemeldete Sitzung“
+    /// (Entscheid des Anwenders, 2026-12-20), und `*transition` sagt, dass für die
+    /// nächste Wiederherstellung die Übergangsregel aus `restorePlan` gilt. Jeder andere
+    /// Wert bleibt; nach der Umstellung (`alreadyMigrated`) bleibt auch eine 1 — dann hat
+    /// der Anwender sie gewählt.
+    static int migratedResumeMode(int storedMode, bool alreadyMigrated, bool *transition);
 
     /// Darf diese Kennung einer Unterhaltung in eine Startzeile? Sie kommt von außen
     /// (vom Agenten gemeldet, aus einer getippten Zeile, aus dem gespeicherten Stand) und

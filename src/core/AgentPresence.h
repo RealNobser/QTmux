@@ -49,6 +49,21 @@ bool inputMayStartAgent(const InputGate &gate);
 /// nicht „beendet“ heißt: Die Shell braucht einen Augenblick, bis der Agent läuft.
 constexpr qint64 kAgentStartGraceMs = 8000;
 
+/// So lange nach dem Absetzen einer Fortsetzung gilt ein Ende des Agenten als
+/// „Fortsetzen gescheitert“ (QTMUX-166). Gemessen endet der Agent dann sofort; erkannt
+/// wird es spätestens nach der Anlauf-Frist oben plus einem Prüftakt. Danach ist ein
+/// Ende eine Entscheidung des Menschen oder des Agenten und kein Fehlstart.
+constexpr qint64 kResumeFailWindowMs = 20000;
+
+/// Darf nach dem Ende des Agenten der EINE frische Versuch abgesetzt werden? Nur, wenn
+/// einer hinterlegt ist, das Ende ins Fenster oben fällt und seit dem Absetzen der
+/// Fortsetzung niemand etwas eingegeben hat — wer den Agenten selbst beendet (`/exit`,
+/// Strg+C), will ihn nicht sofort wiederhaben.
+inline bool mayRetryFresh(bool hasFallback, qint64 msSinceStart, bool inputSinceStart) {
+    return hasFallback && !inputSinceStart && msSinceStart >= 0
+           && msSinceStart < kResumeFailWindowMs;
+}
+
 struct PresenceProbe {
     Foreground foreground = Foreground::Unknown;
     /// Seit dem Start wurde mindestens einmal ein anderes Programm im Vordergrund gesehen.

@@ -11,11 +11,43 @@ namespace qtmux {
 // werden je nur auf einer Plattform gebaut, PtyBackend.cpp überall).
 bool Pty::s_quitting = false;
 
-PtyBackend::PtyBackend(QObject *parent) : ITerminalBackend(parent) {
-    connect(&m_pty, &Pty::readyRead, this, &PtyBackend::dataReceived);
-    connect(&m_pty, &Pty::finished, this, [this](int) {
-        setState(BackendState::Closed);
-    });
+PtyBackend::PtyBackend(QObject *parent)
+    : ITerminalBackend(parent), m_pty(std::make_unique<Pty>()) {
+    adoptPty();
+}
+
+PtyBackend::~PtyBackend() {
+    // Das Pty meldet beim Zerstören sein Ende. Dann darf kein Ersatzprogramm mehr
+    // gefragt werden (die Sitzung dahinter wird gerade abgebaut), und das Pty muss
+    // fort sein, bevor die übrigen Mitglieder es sind.
+    m_terminating = true;
+    m_respawn = nullptr;
+    m_pty.reset();
+}
+
+void PtyBackend::adoptPty() {
+    connect(m_pty.get(), &Pty::readyRead, this, &PtyBackend::dataReceived);
+    connect(m_pty.get(), &Pty::finished, this, [this](int) { onPtyFinished(); });
+}
+
+void PtyBackend::onPtyFinished() {
+    if (m_respawn && !m_terminating && !Pty::quitting()) {
+        const QString next = m_respawn();
+        if (!next.trimmed().isEmpty()) {
+            // Das alte Pty meldet gerade sein Ende: nicht aus dem eigenen Signal heraus
+            // zerstören, sondern abhängen und später löschen.
+            Pty *old = m_pty.release();
+            old->disconnect(this);
+            old->deleteLater();
+            m_pty = std::make_unique<Pty>();
+            adoptPty();
+            m_program = next.trimmed();
+            m_args.clear();
+            if (start(m_cols, m_rows)) return;
+            // Der Start des Ersatzprogramms ist gescheitert: schließen wie sonst auch.
+        }
+    }
+    setState(BackendState::Closed);
 }
 
 QString PtyBackend::defaultShell() {
@@ -65,8 +97,10 @@ bool PtyBackend::start(int cols, int rows) {
     if (m_loginShell && args.isEmpty())
         argv0 = QStringLiteral("-") + QFileInfo(program).fileName();
 
+    m_cols = cols;
+    m_rows = rows;
     setState(BackendState::Starting);
-    if (!m_pty.start(program, args, cols, rows, env, workingDir, argv0)) {
+    if (!m_pty->start(program, args, cols, rows, env, workingDir, argv0)) {
         setState(BackendState::Error);
         return false;
     }
@@ -74,8 +108,15 @@ bool PtyBackend::start(int cols, int rows) {
     return true;
 }
 
-void PtyBackend::write(const QByteArray &data) { m_pty.write(data); }
-void PtyBackend::resize(int cols, int rows) { m_pty.resize(cols, rows); }
-void PtyBackend::terminate() { m_pty.terminate(); }
+void PtyBackend::write(const QByteArray &data) { m_pty->write(data); }
+void PtyBackend::resize(int cols, int rows) {
+    m_cols = cols;
+    m_rows = rows;
+    m_pty->resize(cols, rows);
+}
+void PtyBackend::terminate() {
+    m_terminating = true;   // ein gewolltes Ende startet kein Ersatzprogramm
+    m_pty->terminate();
+}
 
 } // namespace qtmux

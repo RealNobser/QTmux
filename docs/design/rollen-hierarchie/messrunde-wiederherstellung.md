@@ -68,6 +68,8 @@ jeden Neustart unverändert.
 | C7 | Dieselbe Runde, Sitzung mit getipptem `--session-id` | `claude --continue --session-id …` endet mit „--session-id with --continue or --resume also needs --fork-session“. Die Sitzung blieb als Shell stehen. |
 | C8 | `--resume <kennung>` ohne `--model`, je Gespräch einzeln | Jede Sitzung bekam ihr eigenes Gespräch mit Namen. Das Modell kam zurück (Haiku bzw. Sonnet in der Kopfzeile). Der Hook meldet beim Fortsetzen `source = resume` ohne `model`. |
 | C9 | Farbe nach `--resume <kennung>` | Zurück: Die Linie der Eingabe trug je Gespräch eine eigene Farbe (Rohbytes mitgeschnitten: 256-Farben-Codes 110, 203 und 35 für Blau, Rot, Grün). |
+| C10 | `--resume` mit einer Kennung, die es nicht gibt (2026-12-20) | Eine Zeile „No conversation found with session ID: …“, Ende mit Rückgabewert 1, kein Hook. Die Sitzung steht wieder an der Shell. |
+| C11 | Start mit `--session-id <uuid>`, keine einzige Anfrage, `/exit`, dann `--resume <uuid>` (2026-12-20) | Es entsteht keine Gesprächsdatei; das Fortsetzen endet wie C10. Eine vorgegebene Kennung lässt sich also erst fortsetzen, wenn das Gespräch mindestens eine Anfrage trägt. |
 
 ## Nicht gemessen
 
@@ -146,6 +148,33 @@ QTmux (gespeichert wird weiter nur beim sauberen Beenden, M10).
 ⚠️ Falle der Messung: In einer Shell-Sitzung findet die Shell des Benutzers den echten Agenten,
 auch wenn die Attrappe im Suchpfad der Instanz vorn steht (die Startdateien der Shell ordnen
 den Pfad neu). Die Attrappe deshalb mit absolutem Pfad aufrufen.
+
+## Nachmessung: Umstellung der Einstellung und gescheitertes Fortsetzen (2026-12-20)
+
+Stand: Zweig `rollen-stufe1`, Arbeitsbaum auf `00ac16a` mit den Änderungen dazu (Build-ID der
+Messinstanz `1.11.1+00ac16a-dirty`), sonst wie oben. Die Attrappe endet auf Wunsch bei
+`--resume` wie Claude Code in C10 (eine Zeile, Rückgabewert 1).
+
+| Fall | Gemessen |
+|---|---|
+| Profil mit gespeichertem „jüngste im Verzeichnis“, erster Start | Einstellung steht danach auf „gemeldete Sitzung“, der Merker der Umstellung ist gesetzt |
+| Derselbe Start, ein Agent ohne Kennung allein in seinem Verzeichnis | startet mit `--continue` |
+| Derselbe Start, zwei Agenten ohne Kennung in einem Verzeichnis, in dem weitere stehen | jeder startet mit eigener `--session-id` |
+| Derselbe Start, Agent mit bekannter Kennung | startet mit `--resume` und seiner Kennung |
+| Nächster Start, der Agent von oben weiter ohne Kennung | Übergang verbraucht: startet mit `--session-id` |
+| Profil, das schon „gemeldete Sitzung“ trug | bleibt, kein Übergang |
+| Fortsetzen scheitert, Agent in der Shell gestartet (fünf Sitzungen) | je eine Zeile `--session-id` mit DERSELBEN Kennung, der Agent läuft, die Kennung steht weiter am Pane |
+| Fortsetzen scheitert, Agent ist das Programm der Sitzung | vor der Änderung: der Pane verschwand. Danach: der Pane bleibt, das Programm startet einmal mit `--session-id` und derselben Kennung |
+| Echtes Claude Code 2.1.353: Start getippt, Hook meldet die Kennung, keine Anfrage, QTmux neu gestartet | `--resume <kennung>` → „No conversation found with session ID“ → von QTmux abgesetzt `--session-id <kennung>`, Claude Code läuft; der Hook meldet dieselbe Kennung ein zweites Mal mit `source: startup` |
+| Danach `/exit` | Sitzung fällt auf die Shell zurück, kein weiterer Versuch |
+
+Gegenproben: 34 gezielte Verschlechterungen (Plan, Umstellung, Übergang, Versuch nach Eingabe
+oder zu spät, zweiter Versuch, Ersatzprogramm nach gewolltem Ende und beim Abbau), jede macht
+mindestens einen Test rot; drei davon erst, nachdem der fehlende Testfall ergänzt war.
+
+Nicht gemessen: das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
+CI) · der Fall, dass der Agent länger als 20 s braucht, bis er das gescheiterte Fortsetzen
+meldet (dann bleibt es bei der Shell) · Codex und andere Agenten.
 
 ## Nebenwirkungen der Messung
 

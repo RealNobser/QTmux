@@ -118,11 +118,11 @@ CatPage {
                     case 2: return qsTr("Der Agent öffnet beim Start seine eigene Auswahlliste; Sie entscheiden je "
                                       + "Pane. Es wird nichts geraten, kostet aber einen Klick. Derzeit bietet nur "
                                       + "Claude Code eine solche Liste an.")
-                    case 3: return qsTr("Genau die Unterhaltung, die der Agent zuletzt selbst gemeldet hat "
-                                      + "(MCP-Werkzeug set_agent_session) — auch bei mehreren Agenten im selben "
-                                      + "Ordner eindeutig. Meldet er nichts, startet er frisch. QTmux kann die "
-                                      + "Kennung nicht selbst ermitteln: sie entsteht im Agenten und ändert sich "
-                                      + "bei /resume oder /clear.")
+                    case 3: return qsTr("Genau die Unterhaltung dieses Panes, auch bei mehreren Agenten im "
+                                      + "selben Ordner eindeutig. QTmux gibt die Kennung beim Start vor, wo der "
+                                      + "Agent das kann (derzeit Claude Code). Ändert sie sich im Agenten "
+                                      + "(/resume, /clear), muss er sie melden (MCP-Werkzeug set_agent_session). "
+                                      + "Ohne bekannte Kennung startet der Agent frisch.")
                     default: return qsTr("Der Agent startet mit einer frischen Unterhaltung.")
                     }
                 }

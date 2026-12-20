@@ -833,9 +833,9 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   filtergleich, `stripRestoreMarkers` räumt auch sie). „Angefordert", nicht „fortgesetzt":
   ob der Agent fündig wird, zeigt seine Ausgabe direkt darunter — E2E-belegt steht bei
   leerem Verzeichnis „No conversation found to continue" unmittelbar unter der Note.
-  **Vorgabe ist jetzt Modus 1** (`--continue`, deterministisch, kein Kennungs-Handschlag);
-  ein bereits GESPEICHERTER Wert gewinnt — auch eine gespeicherte 0 (Settings-Alias
-  schreibt jeden Beenden-Stand, Bestandsprofile stellen einmal per Palette/Prefs um).
+  Vorgabe war von da an Modus 1 (`--continue`); seit QTMUX-166 ist sie Modus 3, und ein
+  gespeicherter Modus 1 wird einmal umgestellt (Absatz „Wie ein Agent zurückkommt“ unten).
+  Jeder andere gespeicherte Wert gewinnt weiter, auch eine gespeicherte 0.
   ⚠️ **Modus-1-Randbedingung, E2E real erwischt:** „Jüngste im Verzeichnis" greift sich
   auch die Konversation eines GERADE AKTIVEN fremden Claude im selben Ordner (die
   Messinstanz lud die laufende Unterhaltung der bauenden Session — zwei Instanzen auf
@@ -843,8 +843,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   jüngste die richtige; parallel arbeitende Zweit-Clauden im selben Verzeichnis sind mit
   Modus 1 tabu → dann Modus 3.
 - **Unterhaltung fortsetzen ist eine WAHL, kein Schalter (QTMUX-98):** `window/resumeAgentMode`
-  = `qtmux::ResumeMode` — 0 gar nicht (Vorgabe) · 1 **jüngste** im Verzeichnis · 2 **Auswahl**
-  beim Start · 3 die vom Agenten **gemeldete** Sitzung. Je Modus eine Argument-Vorlage in
+  = `qtmux::ResumeMode` — 0 gar nicht · 1 **jüngste** im Verzeichnis · 2 **Auswahl**
+  beim Start · 3 die vom Agenten **gemeldete** Sitzung (Vorgabe seit QTMUX-166). Je Modus eine Argument-Vorlage in
   `AgentInfo` (`resumeLastArgs`/`resumePickArgs`/`resumeIdArgs`, Letztere mit Platzhalter
   `{id}`); leer = der Agent kann das nicht → er startet frisch, es wird **nie** auf einen
   anderen Weg ausgewichen. Am `--help` verifiziert (2026-07-29): `--continue` für claude/agy/
@@ -878,7 +878,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   (`agentCommandLineIsRemembered`, `restoredAgentSetsIdentityAndRunsCommand`).
 - **Exakte Wiederherstellung, erste Tranche (QTMUX-166):** behebt, was die Messrunde vom
   2026-12-19 fand ([Messbericht](design/rollen-hierarchie/messrunde-wiederherstellung.md),
-  dort auch die Nachmessung). Vier Bausteine:
+  dort auch die Nachmessungen). Die Bausteine:
   - **Die aufbewahrte Zeile sagt, WIE der Agent startet, nicht WELCHE Unterhaltung.**
     `AgentRegistry::cleanStartLine` nimmt heraus, was nur eine Unterhaltung auswählt
     (`AgentInfo::sessionFlags`, `sessionValueFlags` samt Wert); `sessionRefInLine` liest eine
@@ -889,7 +889,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - **QTmux gibt die Kennung selbst vor.** Im Modus „gemeldete Sitzung“ ohne bekannte Kennung
     startet ein Agent mit `AgentInfo::startIdArgs` (Claude Code: `--session-id {id}`) frisch,
     und die Kennung steht ab da im Pane-Eintrag; beim nächsten Start heißt es `--resume <id>`.
-    Ohne Vorlage startet der Agent frisch ohne Kennung, wie bisher.
+    Ohne Vorlage startet der Agent frisch ohne Kennung, wie bisher. In den Modi 0, 1 und 2
+    gilt nach dem Start keine Kennung als bekannt (vorher blieb die alte stehen).
   - **Erkannt wird ein Agent nur dort, wo ein Prompt der Shell steht**, und sein Ende wird
     gesehen. Regeln Gui-frei in `src/core/AgentPresence.{h,cpp}`, Messwert ist die
     Vordergrund-Prozessgruppe des PTY (`Pty::foregroundProcessGroup`, `tcgetpgrp`): Hält die
@@ -925,6 +926,34 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     ⚠️ Der Hook steht nicht von selbst in den Einstellungen des Anwenders; QTmux trägt ihn
     (noch) nicht ein. Die Quelle (`startup`, `resume`, `clear`, `compact`) wird nicht
     übertragen: Die geänderte Kennung ist die Auskunft.
+  - **Wie ein Agent zurückkommt, entscheidet eine Stelle:** `AgentRegistry::restorePlan`
+    liefert aus aufbewahrter Zeile, Modus und Kennung die abzusetzende Zeile, die Kennung, die
+    danach am Pane gilt, und die Zeile eines einzigen frischen Versuchs. `Main.qml` fragt nur
+    noch (`sessions.agentRestorePlan`). Im Modus 3 heißt das: bekannte Kennung → gezielt
+    fortsetzen; keine Kennung → frisch mit vorgegebener Kennung, sonst frisch ohne.
+    **Vorgabe ist Modus 3.** Ein gespeicherter Modus 1 wird beim ersten Start einmal auf 3
+    gestellt (`migratedResumeMode`, Merker `window/resumeModeMigrated`); wer danach wieder 1
+    wählt, behält sie. Weil nach der Umstellung noch keine Kennung bekannt ist, gilt für die
+    erste Wiederherstellung mit Agenten eine **Übergangsregel** (`window/resumeTransition`):
+    Steht ein Agent allein in seinem Verzeichnis, bekommt er noch einmal die jüngste
+    Unterhaltung dort; stehen dort mehrere, startet jeder frisch mit eigener Kennung, denn
+    sonst bekämen alle dasselbe Gespräch (gemessen, C6). „Allein“ zählt die Agenten, die
+    gerade zurückkommen, je Sitzungsart, Rechner, Verzeichnis und Agent (`_agentDirKey`).
+  - **Scheitert das Fortsetzen, startet der Agent einmal frisch.** Gemessen an Claude Code
+    2.1.353 (C10, C11): `--resume` mit einer Kennung ohne Gespräch endet sofort, und unter
+    einer vorgegebenen Kennung entsteht erst mit der ersten Anfrage ein Gespräch. Die Sitzung
+    kam dann als nackte Shell zurück. Jetzt hinterlegt der Plan die frische Zeile
+    (`Session::setResumeFallback`; dieselbe Kennung wieder, wo der Agent sie annimmt). Endet
+    der Agent innerhalb von `kResumeFailWindowMs`, ohne dass jemand etwas eingegeben hat
+    (`mayRetryFresh`), setzt `Session::agentGone` sie ab: Signal `agentResumeFailed`,
+    `agentRestoreNote()` = 3. Einen zweiten Versuch gibt es nicht; wer den Agenten selbst
+    beendet, bekommt ihn nicht zurück. Im Modus „Auswahl beim Start“ ist kein Versuch
+    hinterlegt.
+    ⚠️ Ist der Agent das **Programm** der Sitzung, endet mit ihm das Backend und der Pane
+    verschwände ganz (so gemessen). Dort fragt `PtyBackend` vor dem Schließen nach einem
+    Ersatzprogramm (`setRespawn`, `Session::takeProgramRetry`) und startet es in einem
+    frischen Pty; die Sitzung sieht kein Ende. Nie nach `terminate()`, nie beim Beenden der
+    Anwendung, nie beim Abbau des Backends.
   🔑 `sessionConfig()` unterscheidet jetzt „die Sitzung weiß es“ (`agentStateKnown`: erkannt,
   wiederhergestellt oder beendet, dann gilt ihr Stand, auch der leere) von „nur vorgemerkt“
   (Rückfall aus Falle 3 oben, unverändert für den abgeschalteten Schalter).
