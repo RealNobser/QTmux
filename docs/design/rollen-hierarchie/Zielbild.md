@@ -85,6 +85,32 @@ Gespräch.“ fehlt in der Texttabelle. Von den fünf Farbnamen für die Eingabe
 nur `blue` gemessen; nach einem neuen Gespräch (`/clear`) muss die Rollenfarbe neu gesetzt
 werden.
 
+## Entscheide zur Rechte-Regel (2026-12-20)
+
+Der Anwender hat die offenen Fragen zur Rechte-Regel entschieden. Vier Punkte ändern die
+Regel, die übrigen bestätigen sie. Im Code tragen die Stellen „ENTSCHIEDEN (Owner 2026-12-20,
+Fn)“. Offen ist nur F1.
+
+| Nr. | Thema | Entscheid |
+|---|---|---|
+| F1 | Nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) | Offen bis zum Durchsetzen: Er darf alles wie heute. Das Protokoll zählt seine Aufrufe je Werkzeug, sobald der Aufbau nicht leer ist, damit die Entscheidung Zahlen hat. |
+| F2 | Globale Einstellungen (Design) | Nur der Mensch und Sitzungen ohne Rolle. |
+| F3 | Über sich selbst | Jede Sitzung verfügt über sich selbst (sehen, lesen, Eingabe, schließen, umbenennen), auch Reviewer und Tester. Ausgenommen ist der Fokus (F12). |
+| F4 | Ziel ohne Zugehörigkeit | Für jede Rolle fremd, auch für Nachrichten. |
+| F5 | Nachrichten zwischen Gleichgestellten | Keine; Befunde und Fragen gehen nach oben. |
+| F6 | Meta-Coordinator und Sitzungen an der Familie | Er schickt ihnen Nachrichten, steuert sie aber nicht. |
+| F7 | Reviewer und Tester an einer Familie | **Geändert:** Sie sehen und lesen die Sitzungen an der Familie und die der Projekte darin. Steuern weiterhin nichts. |
+| F8 | Mehrfach besetzte Stelle darüber | Meldung an jeden Inhaber. |
+| F9 | „Ohne Rolle“ an einem Projekt | Wie ohne Zugehörigkeit: alles erlaubt. |
+| F10 | Aufbau ändern | Nur der Mensch, auch gegenüber Sitzungen ohne Zugehörigkeit. |
+| F11 | Erschaffen | Nur der Coordinator, an seinem Projekt. |
+| F12 | Fokuswechsel | **Geändert:** Für Rollen ganz gesperrt, auch zur eigenen Sitzung: Fokus auf Window, Pane oder Sitzung, Zoom und „mit Fokus“ beim Erschaffen. Erschaffen ohne Fokus bleibt, Teilen bleibt bei der Regel für das aktive Window. Eigener Grund „der Fokus gehört dem Menschen“. |
+| F13 | Warteschlange abfragen | Zählt zum Eingabeweg. |
+| F14 | Zwei Coordinators eines Projekts | **Geändert:** Sie steuern einander nicht (Eingabe, schließen, umordnen), solange der Befund besteht. Sehen, lesen und Nachrichten bleiben; über die übrigen Sitzungen des Projekts verfügen beide. Eigener Grund. |
+| F15 | Wen eine Sitzung kennt | **Geändert und erweitert:** Jede Sitzung mit Rolle kennt Kennung und Rolle aller Sitzungen ihres Projekts (an einer Familie: der Sitzungen an der Familie, und über F7 die der Projekte), dazu die Stellen, an die sie meldet. Die Team-Liste nennt die laufende Sitzungsnummer. Kennen ist kein Recht zum Lesen und öffnet keinen Nachrichtenweg. |
+| F16 | Auflistungen | Ein Eintrag erscheint ganz, wenn alle genannten Sitzungen sichtbar sind, sonst gekürzt, ohne sichtbare gar nicht. |
+| F17 | Gruppe eines Windows ändern | Geprüft werden das Window und die Zielgruppe. |
+
 ## Befund am heutigen Stand
 
 Aus dem Code gelesen und in Stufe 0 nachgemessen (Nummern M… und C… im Messbericht).
@@ -150,13 +176,17 @@ wiederherstellbar ist; nach dem Neustart nennt ein Bericht, was exakt zurückkam
 
 Eine zentrale, Gui-freie Regel nach dem Muster von `src/server/McpAccess`:
 
-| Rolle | sieht und liest | steuert |
-|---|---|---|
-| Worker | sich selbst, den eigenen Auftrag | nur sich; meldet nach oben |
-| Reviewer, Tester | Sitzungen und Aufträge des eigenen Knotens | nichts; schreibt Befunde und Urteil |
-| Coordinator | sein Projekt | erschafft, startet, stoppt, löscht und beschreibt Sitzungen seines Projekts; vergibt Aufträge |
-| Meta-Coordinator | seine Familie | nur Projekt-Coordinatoren; gibt Auslieferung frei |
-| Mensch | alles | alles; der Vorrang der Eingabe bleibt |
+| Rolle | kennt | sieht und liest | steuert |
+|---|---|---|---|
+| Worker | alle Sitzungen seines Projekts und die Stelle darüber | sich selbst, den eigenen Auftrag | nur sich; meldet nach oben |
+| Reviewer, Tester | alle Sitzungen des eigenen Knotens | Sitzungen und Aufträge des eigenen Knotens; an einer Familie auch die der Projekte darin | nichts; schreibt Befunde und Urteil |
+| Coordinator | sein Projekt und die Stelle darüber | sein Projekt | erschafft, startet, stoppt, löscht und beschreibt Sitzungen seines Projekts; vergibt Aufträge; einen zweiten Coordinator desselben Projekts nicht |
+| Meta-Coordinator | seine Familie | seine Familie | nur Projekt-Coordinatoren; gibt Auslieferung frei |
+| Mensch | alles | alles | alles; der Vorrang der Eingabe bleibt |
+
+Den Fokus (aktives Window, Pane, Zoom) wechselt nur der Mensch; keine Rolle, auch nicht zur
+eigenen Sitzung. „Kennt“ heißt Kennung, Rolle und Sitzungsnummer, kein Recht zum Lesen.
+Einzelheiten: Abschnitt „Entscheide zur Rechte-Regel“.
 
 Grenze: QTmux setzt Rechte nur an seiner MCP-Schnittstelle durch. Dass ein Reviewer keine
 Dateien ändert, lässt sich nur über die Startoptionen des Agenten erreichen. Wo ein Agent das
