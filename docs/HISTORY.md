@@ -5,6 +5,84 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.12.0 (2026-12-20)
+
+**Inhalt:** QTMUX-166, exakte Wiederherstellung nach einem Neustart (Stufe 1 des Vorhabens
+„Rollen und Hierarchie“).
+- Jeder Agent kommt mit seinem eigenen Gespräch zurück, auch wenn mehrere im selben Verzeichnis
+  arbeiten: QTmux gibt die Kennung der Unterhaltung vor oder nimmt sie vom Agenten entgegen
+  (Hook `shell-integration/qtmux-agent-session.sh` über `set_agent_session`), Vorgabe „gemeldete
+  Sitzung“ mit einmaliger Umstellung, ein frischer Start nach gescheitertem Fortsetzen.
+- Erkennung nur am Prompt der Shell, Ende des Agenten, Starts über `program` und Startskript;
+  Gruppen bleiben beisammen; umbenannte Fenster behalten das Aktivitätszeichen.
+- Laufendes Speichern mit Versionsfeld und einmaliger Sicherung; Wiederherstellungsbericht
+  (Zeile über dem Terminal, Liste, Statusleiste, Befehlspalette; `restoreOutcome` in
+  `list_sessions`).
+- MCP-Identität: eine erkannte Sitzung schlägt das Argument `sessionId`; dauerhafte
+  Sitzungskennung `QTMUX_SESSION_UID`.
+- Umstieg: `shell-integration/qtmux-migrate-sessions.sh` meldet die Kennungen laufender
+  Claude-Code-Agenten an eine ältere Fassung, bevor sie beendet wird; Leitfaden
+  [umstieg-exakte-wiederherstellung.md](umstieg-exakte-wiederherstellung.md).
+- CAN-Bus-Plugin auf Hub-Stand `6a46fff` (PCAN empfängt wieder an einem Bus im Zustand
+  „Warning“); Updater-Kern unverändert auf Hub 0.8.2 (`e8605ad`).
+- Mechanik: Feature-Referenz („Exakte Wiederherstellung“); Messungen:
+  [messrunde-wiederherstellung.md](design/rollen-hierarchie/messrunde-wiederherstellung.md).
+
+**Commits:** Versions-Commit `453b820` („Version 1.12.0“), Tag `v1.12.0` (annotiert) auf diesem
+Commit; `main` liegt mit einem reinen Doku-Commit darüber.
+
+**CI vor dem Release:**
+- Messlauf 50659183400 (`workflow_dispatch`, Zweig `release-1.12.0` auf `453b820`), main-Lauf
+  50669610067 und Tag-Lauf 50670680419: je macOS 80/80, Windows 75/75, Linux 74/74, je Job
+  gelesen; `test_mcphttp` (mit dem Testfall zum Umstiegs-Skript) und `test_shellintegration` je
+  Job gelaufen; im Linux-Job zweimal `PACKAGE-CHECK OK` am CI-AppImage.
+- Der Tag-Lauf war im ERSTEN Versuch grün.
+
+**Artefakte:**
+
+| Artefakt | Bytes | SHA256 | Build-ID |
+|---|---|---|---|
+| `QTmux-1.12.0-macos.dmg` | 60 797 952 | `c4d4dfee35ff17a6b395a707f1cef140fabe3610a41516f2a97c7120335ca8c5` | `1.12.0+453b820` |
+| `QTmux-1.12.0-win64.msi` | 34 774 640 | `01d7b2aaf1c23307ec159f3c097d164210e1a11603f15a184d978055c08f57d0` | `1.12.0+453b820` |
+| `QTmux-1.12.0-win64-portable.zip` | 42 558 476 | `c43b6a95ca2309df87030670350938eca7b9f989fd602972c055e67e66ca7524` | `1.12.0+453b820` |
+| `QTmux-1.12.0-x86_64.AppImage` | 48 216 568 | `ce7aeb066967dec3a2a903ad110a9a30ece2f8c6298816f8a7754be2e52d483f` | `1.12.0+453b820` |
+
+**Abnahmen am Paket (je gegen 1.11.1):**
+- DMG: `codesign --verify --deep --strict` rc 0, Designated Requirement unverändert, 106 von 106
+  Mach-O mit der Familien-Signatur, arm64 ab macOS 13.0, Build-ID einmal im Programm und in
+  `update-swap`, Paket-Nachweis TLS 1.3 OK. Dateien 1793 = 1793, geändert nur das Programm
+  (+205 200 B) und die beiden Plugins (je +41 536 B).
+- MSI und ZIP (frischer Klon des Versions-Commits auf dem Windows-Bau-Rechner, `MSI_DONE exit=0`):
+  ProductVersion 1.12.0, UpgradeCode unverändert, Build-ID in `qtmux.exe` (ASCII und UTF-16) und
+  in `update-helper.exe`, 10 von 10 Laufzeit-DLLs, Paket-Nachweis TLS 1.3 am entpackten MSI und
+  ZIP je OK. ZIP-Dateiliste gleich lang, geändert nur `qtmux.exe` (+216 064 B) und
+  `qtmux_echo_plugin.dll` (+33 792 B).
+- AppImage (aus dem Draft-Release): sha256 dreifach gleich (Datei, `sha256sum`-Zeile im Job-Log,
+  `digest` des Assets), Build-ID im extrahierten Programm, GLIBC höchstens 2.38, Dateien
+  1675 = 1675, geändert nur das Programm (+253 952 B) und das Echo-Plugin (+54 888 B).
+
+**Publish und Abnahme am Server (2026-12-20):**
+- Vorschaubaum geprüft (Pakete byte-gleich, Manifest-Felder, Signatur mit zwei Gegentests, Index
+  nur im Eintrag `qtmux` und im Datum geändert), dann Upload; Serial 1797796419.
+- Live-Index hart gegen die Sicherung: nur `qtmux` 1.11.1 → 1.12.0 und das Datum, 12 Produkte.
+  DMG, MSI und AppImage vom Server zurückgeladen, je byte-gleich.
+- Pflichtprobe „Vorgänger-Client findet und lädt“ mit dem Updater von Tag `v1.11.1`: vor dem
+  Upload „nicht neuer“ (Exit 20) und die Replay-Gegenprobe abgelehnt (Exit 11), danach 1.12.0
+  gefunden und das DMG byte-gleich geladen (Exit 0).
+- GitHub-Release `v1.12.0`: vier Assets, je zurückgeladen und byte-gleich, veröffentlicht 20:56.
+
+**Umstieg am lebenden Objekt:** Eine Instanz mit 1.11.0 und elf laufenden Claude-Code-Agenten
+wurde vor dem Tag mit dem Umstiegs-Skript nachgemeldet und auf das DMG dieses Release gehoben:
+elf von elf Agenten kamen mit ihrem Gespräch zurück (`restoreOutcome` elfmal `exact`).
+
+**Nicht gemessen:** Windows und Linux zur Laufzeit (nur CI und Paketinhalt); installiertes MSI;
+das Selbst-Ersetzen 1.11.1 → 1.12.0 über den eingebauten Updater an einer echten Installation;
+ob der Hook nach `/clear` an einer Instanz aus dem Paket die neue Kennung meldet (belegt ist
+das an einer Testinstanz aus dem Bauordner); das Umstiegs-Skript unter Linux.
+
+**Nebenbefund:** Eine Startzeile mit Text hinter dem Programmnamen (`claude /resume`) bleibt beim
+Fortsetzen stehen; Kandidat für `AgentRegistry::cleanStartLine`.
+
 ## Release v1.11.1 (2026-12-12)
 
 **Inhalt:** QTMUX-163, TLS 1.3 über ein mitgeliefertes OpenSSL 3.

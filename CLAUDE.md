@@ -82,7 +82,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/StallDetector.{h,cpp}` | Gui-frei: Stillstand-Erkennung (QTMUX-139) — Agent zeigt „arbeitet" (Merkmal `AgentInfo::workingMarkers`), Bildschirm steht seit N min still → `needsAttention`; Mechanik in der Feature-Referenz |
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
-| `tests/` | **73** ctest-Tests auf macOS (Stand 1.11.0). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **80** ctest-Tests auf macOS (Stand 1.12.0). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -383,16 +383,15 @@ Standardweg für visuelle Abnahmen. ⚠️ Er setzt `QTMUX_NO_GPU=1` und fotogra
 **QPainter-Fallback**: Fehler im Glyph-Atlas (QTMUX-97) sind darauf **prinzipiell unsichtbar**.
 Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fallen, nicht hier.
 
-## Arbeitsstand & Wiedereinstieg (2026-11-28)
+## Arbeitsstand & Wiedereinstieg (2026-12-20)
 
 > Die EINE Stelle für den aktuellen Stand (Pflegeregeln 2–4 oben). Verlauf steht in
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
 > [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
 
-**Ausgeliefert: v1.11.0** (2026-11-28, QTMUX-162): Der MCP-Server spricht zusätzlich die
-Fassung 2026-07-28 mit Tasks (`await_events`, `await_message`; dazu `message_status` auf beiden
-Wegen), MCP-Anfragen nur noch per POST auf `/mcp` und `/`. Davor v1.10.1 (Hub 0.8.1, macOS ab
-13 mit dem Qt der CI, QTMUX-161).
+**Ausgeliefert: v1.12.0** (2026-12-20, QTMUX-166): exakte Wiederherstellung der Agenten nach
+einem Neustart, Wiederherstellungsbericht, laufendes Speichern, Umstiegs-Skript. Davor v1.11.1
+(OpenSSL 3 im Paket für TLS 1.3, QTMUX-163) und v1.11.0 (MCP-Tasks, QTMUX-162).
 Artefakte mit Größen und SHA256, CI-Läufe, Abnahme am Live-Manifest und die Release-Kette bis
 v1.9.0 stehen in [docs/HISTORY.md](docs/HISTORY.md). Den Stand nicht von hier ablesen, sondern
 messen (die Windows-Session pusht ebenfalls):
@@ -409,9 +408,9 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (1.11.0):** **73** auf macOS, CI-Linux **67**, CI-Windows **68** (ohne `test_pty`;
+**Teststände (1.12.0):** **80** auf macOS, CI-Linux **74**, CI-Windows **75** (ohne `test_pty`;
 welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows lokal
-mit 1.11.0 nicht gemessen. Der
+mit 1.12.0 nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
 Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
 lässt `test_pty` mitlaufen; Linux (Container des Bau-Servers) und Windows nehmen ihn per `-E` aus
@@ -503,11 +502,11 @@ und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
 **Stufe 1 ist im Code fertig:** Bedienung am echten Fenster unter macOS und die Texte des
-Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Release 1.12.0 ist
-vorbereitet (Versionssprung, Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh` mit
-Leitfaden [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md));
-Tag, Pakete und Publish erst auf Owner-Wort. Offen: Release
-(erst damit kommt der Hook in die Einstellungen des Anwenders), Probe mit echtem Claude Code. Steckbrief
+Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausgeliefert mit 1.12.0
+(Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh`, Leitfaden
+[docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md)).
+**Stufe 2 (QTMUX-167, QTMUX-172) läuft seit dem Owner-Wort vom 2026-12-20**, erste Tranche:
+Datenmodell (Familie, Projekt, Rolle) und Projektvorschlag aus Git, ohne Oberfläche. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
 und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
@@ -611,17 +610,12 @@ Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, p
    `Mode::System` an (`QLocale::system()`, EN/DE/SV); QTmux kann nur fest Deutsch/Englisch.
    RAFTNG nennt es ausdrücklich eine **Produktentscheidung**, keine technische, und liefert
    auf Zuruf. Nicht eigenmächtig übernommen.
-2. ✅ **Produktivinstanz ist auf 1.9.8** — der Owner hat über den eingebauten Updater
-   gehoben (DMG geladen 2026-10-11 11:12, Binary-ctime 11:13; s. „Zustand" unten). Offen
-   bleibt nur die Frage, ob dabei die TCC-Ordnerdialoge ausblieben — das weiß allein der
-   Owner (Erwartung: ja, die DR ist in 1.9.7 und 1.9.8 identisch gemessen).
 
 #### Zustand, der nicht aus Code/Git hervorgeht
 
 - ⚠️ **Die Produktivinstanz läuft aus `/Applications/QTmux.app`** (Port 7345,
-  **`1.9.8+58931b0`** — gemessen 2026-10-14 OHNE MCP-Zugriff: Binary per `strings`, und
-  der laufende Prozess hat per `lsof -p <pid>` genau dessen Inode geladen, Prozessstart
-  13.10. 10:33; der Anker „1.9.7" vom 10.10. war damit veraltet). Sie trägt
+  **`1.12.0+453b820`** seit 2026-12-20: Umstieg von 1.11.0 mit dem Umstiegs-Skript, elf von
+  elf Agenten kamen mit ihrem Gespräch zurück; die Zahl veraltet, darum messen). Sie trägt
   die laufende Orchestrierung — nie hineinbauen/updaten, ohne dass der Owner die
   Terminal-Sessions opfern will.
   🔑 Vor jeder Diagnose an ihr die Build-ID gegen `git log` halten; PID über
