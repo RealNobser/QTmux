@@ -15,12 +15,10 @@
 
 namespace qtmux {
 
-namespace {
+// Übersetzung: Alle Texte stehen in Memberfunktionen und nutzen `HierarchyStore::tr` (Q_OBJECT),
+// Kontext `qtmux::HierarchyStore` wie im Katalog. Wächter: `tests/tst_coretranslations.cpp`.
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("HierarchyStore", text);
-}
+namespace {
 
 HierarchyStore *&instanceSlot()
 {

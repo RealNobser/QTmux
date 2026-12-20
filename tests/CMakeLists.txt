@@ -135,6 +135,16 @@ qt_add_executable(test_hierarchystore tst_hierarchystore.cpp)
 target_link_libraries(test_hierarchystore PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_hierarchystore COMMAND test_hierarchystore)
 
+# QTMUX-167, Nachbesserung N1: Die Texte von Hierarchie, Ablage und Git-Suche kommen mit der
+# GEBAUTEN englischen Übersetzung englisch heraus (Kontext im Code = Kontext im Katalog).
+# Liest die .qm aus dem Bauordner; release_translations baut sie vorher.
+qt_add_executable(test_coretranslations tst_coretranslations.cpp)
+target_link_libraries(test_coretranslations PRIVATE qtmux_core Qt6::Test)
+target_compile_definitions(test_coretranslations PRIVATE
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_coretranslations release_translations)
+add_test(NAME test_coretranslations COMMAND test_coretranslations)
+
 # QTMUX-167: Rechte-Regel im Protokollmodus, Gui-frei: Auflösung der Ziele über eine
 # Attrappe der Laufzeit, Protokoll (Ring, Datei mit Obergrenze, Zusammenfassen, Zähler).
 qt_add_executable(test_roleaudit tst_roleaudit.cpp)

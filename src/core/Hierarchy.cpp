@@ -14,13 +14,13 @@
 #include <climits>
 #include <cmath>
 
+// Übersetzung: Jeder Text nennt seinen Kontext ausdrücklich (`QCoreApplication::translate("qtmux::hierarchy", …)`).
+// Ein `tr()` ohne Klasse ließe lupdate den Kontext aus der umgebenden Stelle ableiten (Namensraum,
+// Klasse oder Hilfs-Struct, je Aufruf verschieden), während der Aufruf zur Laufzeit einen
+// anderen nannte: Die Übersetzung stand dann im Katalog und griff nie. Wächter:
+// `tests/tst_coretranslations.cpp` gegen die gebaute englische Übersetzung.
 namespace qtmux::hierarchy {
 namespace {
-
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("Hierarchy", text);
-}
 
 /// Die Tabelle der Rollen. Reihenfolge = `enum class Role`.
 const RoleTraits kTraits[] = {
@@ -58,11 +58,11 @@ void setWhy(QString *why, const QString &text)
 bool checkId(const QString &v, const char *what, QString *why)
 {
     if (v.isEmpty()) {
-        setWhy(why, tr("Die Kennung „%1“ ist leer.").arg(QLatin1String(what)));
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Die Kennung „%1“ ist leer.").arg(QLatin1String(what)));
         return false;
     }
     if (v.size() > limits::kMaxTextLength) {
-        setWhy(why, tr("Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
                         .arg(QLatin1String(what)).arg(v.size()).arg(limits::kMaxTextLength));
         return false;
     }
@@ -73,7 +73,7 @@ bool checkId(const QString &v, const char *what, QString *why)
 bool checkText(const QString &v, const char *what, QString *why, int maxLen = limits::kMaxTextLength)
 {
     if (v.size() > maxLen) {
-        setWhy(why, tr("Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
                         .arg(QLatin1String(what)).arg(v.size()).arg(maxLen));
         return false;
     }
@@ -83,7 +83,7 @@ bool checkText(const QString &v, const char *what, QString *why, int maxLen = li
 bool checkCount(qsizetype n, int max, const char *what, QString *why)
 {
     if (n > max) {
-        setWhy(why, tr("Zu viele Einträge in „%1“ (%2, erlaubt sind %3).")
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Zu viele Einträge in „%1“ (%2, erlaubt sind %3).")
                         .arg(QLatin1String(what)).arg(n).arg(max));
         return false;
     }
@@ -105,7 +105,7 @@ bool validProject(const Project &p, QString *why)
         return false;
     for (const ProjectDir &d : p.dirs) {
         if (d.path.isEmpty()) {
-            setWhy(why, tr("Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.").arg(p.id));
+            setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.").arg(p.id));
             return false;
         }
         if (!checkText(d.path, "path", why, limits::kMaxPathLength))
@@ -120,7 +120,7 @@ bool validProject(const Project &p, QString *why)
             return false;
     }
     if (p.maxSessions < 0 || p.maxSessions > limits::kMaxMembers) {
-        setWhy(why, tr("Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.")
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.")
                         .arg(limits::kMaxMembers));
         return false;
     }
@@ -215,7 +215,7 @@ struct Reader {
         }
         if (!v.isString())
             return fail(LoadResult::Error::Invalid,
-                        tr("Feld „%1“ ist kein Text.").arg(QLatin1String(key)));
+                        QCoreApplication::translate("qtmux::hierarchy", "Feld „%1“ ist kein Text.").arg(QLatin1String(key)));
         *out = v.toString();
         return true;
     }
@@ -230,11 +230,11 @@ struct Reader {
         }
         if (!v.isArray())
             return fail(LoadResult::Error::Invalid,
-                        tr("Feld „%1“ ist keine Liste.").arg(QLatin1String(key)));
+                        QCoreApplication::translate("qtmux::hierarchy", "Feld „%1“ ist keine Liste.").arg(QLatin1String(key)));
         *out = v.toArray();
         if (out->size() > maxCount)
             return fail(LoadResult::Error::TooMany,
-                        tr("Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).")
+                        QCoreApplication::translate("qtmux::hierarchy", "Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).")
                             .arg(QLatin1String(key)).arg(out->size()).arg(maxCount));
         return true;
     }
@@ -243,7 +243,7 @@ struct Reader {
     {
         if (!v.isObject())
             return fail(LoadResult::Error::Invalid,
-                        tr("Ein Eintrag in „%1“ ist kein Objekt.").arg(QLatin1String(what)));
+                        QCoreApplication::translate("qtmux::hierarchy", "Ein Eintrag in „%1“ ist kein Objekt.").arg(QLatin1String(what)));
         *out = v.toObject();
         return true;
     }
@@ -267,7 +267,7 @@ struct Reader {
             }
         }
         return fail(LoadResult::Error::Invalid,
-                    tr("Feld „%1“ hat den unbekannten Wert „%2“.").arg(QLatin1String(key), s));
+                    QCoreApplication::translate("qtmux::hierarchy", "Feld „%1“ hat den unbekannten Wert „%2“.").arg(QLatin1String(key), s));
     }
 
     /// Gemeinsame Regel anwenden; ihr Grund wird zum Lesefehler.
@@ -373,7 +373,7 @@ bool Hierarchy::fitsAfter(qint64 delta, QString *why) const
 {
     const qint64 after = storedSize() + delta;
     if (after > limits::kMaxJsonBytes) {
-        setWhy(why, tr("Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).")
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).")
                         .arg(after).arg(limits::kMaxJsonBytes));
         return false;
     }
@@ -687,13 +687,13 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     Reader r;
 
     if (json.trimmed().isEmpty()) {
-        r.fail(E::Empty, tr("Es gibt keinen gespeicherten Aufbau."));
+        r.fail(E::Empty, QCoreApplication::translate("qtmux::hierarchy", "Es gibt keinen gespeicherten Aufbau."));
         return r.result;
     }
     if (json.size() > limits::kMaxJsonBytes) {
         // Nicht gelesen heißt nicht „darf überschrieben werden“: Eine so große Datei hat diese
         // Fassung nie geschrieben (`upsert*` lehnt es ab), sie stammt also von woanders.
-        r.fail(E::TooLarge, tr("Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). "
+        r.fail(E::TooLarge, QCoreApplication::translate("qtmux::hierarchy", "Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). "
                                "Er wird nicht gelesen und nicht überschrieben.")
                                 .arg(json.size()).arg(limits::kMaxJsonBytes));
         return r.result;
@@ -701,23 +701,23 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     QJsonParseError pe;
     const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
-        r.fail(E::NotJson, tr("Der gespeicherte Aufbau ist kein lesbares JSON-Objekt."));
+        r.fail(E::NotJson, QCoreApplication::translate("qtmux::hierarchy", "Der gespeicherte Aufbau ist kein lesbares JSON-Objekt."));
         return r.result;
     }
     const QJsonObject root = doc.object();
     if (root.value(QLatin1String("format")).toString() != QLatin1String(kFormatMarker)) {
-        r.fail(E::Foreign, tr("Die Daten sind kein gespeicherter Aufbau von QTmux."));
+        r.fail(E::Foreign, QCoreApplication::translate("qtmux::hierarchy", "Die Daten sind kein gespeicherter Aufbau von QTmux."));
         return r.result;
     }
     const QJsonValue vv = root.value(QLatin1String("version"));
     if (!vv.isDouble()) {
-        r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
+        r.fail(E::BadVersion, QCoreApplication::translate("qtmux::hierarchy", "Die Fassung des gespeicherten Aufbaus ist ungültig."));
         return r.result;
     }
     const double vd = vv.toDouble();
     if (vd != std::floor(vd)) {
         // Eine Bruchzahl hat keine Fassung je geschrieben: ungültig, nicht „neuer“.
-        r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
+        r.fail(E::BadVersion, QCoreApplication::translate("qtmux::hierarchy", "Die Fassung des gespeicherten Aufbaus ist ungültig."));
         return r.result;
     }
     if (vd > kFormatVersion) {
@@ -725,13 +725,13 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         // Nicht lesen und nicht überschreiben, sonst gingen Felder der neueren Fassung verloren.
         r.result.version = vd >= double(INT_MAX) ? INT_MAX : static_cast<int>(std::ceil(vd));
         r.fail(E::NewerVersion,
-               tr("Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, "
+               QCoreApplication::translate("qtmux::hierarchy", "Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, "
                   "bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.")
                    .arg(vv.toVariant().toString()).arg(kFormatVersion));
         return r.result;
     }
     if (vd < 1) {
-        r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
+        r.fail(E::BadVersion, QCoreApplication::translate("qtmux::hierarchy", "Die Fassung des gespeicherten Aufbaus ist ungültig."));
         return r.result;
     }
     r.result.version = static_cast<int>(vd);
@@ -750,7 +750,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             || !r.valid(validFamily, f))
             return r.result;
         if (famIds.contains(f.id)) {
-            r.fail(E::Invalid, tr("Die Familie „%1“ steht doppelt im Aufbau.").arg(f.id));
+            r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Familie „%1“ steht doppelt im Aufbau.").arg(f.id));
             return r.result;
         }
         famIds.insert(f.id);
@@ -796,7 +796,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             return r.result;
         for (const QJsonValue &pv : std::as_const(sub)) {
             if (!pv.isString()) {
-                r.fail(E::Invalid, tr("Ein Prüfprofil ist kein Text."));
+                r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Ein Prüfprofil ist kein Text."));
                 return r.result;
             }
             p.reviewProfiles.append(pv.toString());
@@ -805,7 +805,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         if (!mv.isUndefined() && !mv.isNull()) {
             const double md = mv.toDouble(-1);
             if (!mv.isDouble() || md != std::floor(md) || md < 0 || md > limits::kMaxMembers) {
-                r.fail(E::Invalid, tr("Die Höchstzahl an Sitzungen ist ungültig."));
+                r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Höchstzahl an Sitzungen ist ungültig."));
                 return r.result;
             }
             p.maxSessions = static_cast<int>(md);
@@ -816,7 +816,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             || !r.valid(validProject, p))
             return r.result;
         if (projIds.contains(p.id)) {
-            r.fail(E::Invalid, tr("Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
+            r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
             return r.result;
         }
         projIds.insert(p.id);
@@ -838,14 +838,14 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             return r.result;
         const auto role = roleText.isEmpty() ? std::optional<Role>(Role::None) : roleFromKey(roleText);
         if (!role) {
-            r.fail(E::Invalid, tr("Die Rolle „%1“ ist unbekannt.").arg(roleText));
+            r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Rolle „%1“ ist unbekannt.").arg(roleText));
             return r.result;
         }
         m.role = *role;
         if (h.m_members.contains(m.sessionUid)) {
             // Genau EIN Knoten je Sitzung: Ein doppelter Eintrag ist ein Widerspruch, den die
             // Ablage nicht still auflöst.
-            r.fail(E::Invalid, tr("Die Sitzung „%1“ steht doppelt im Aufbau.").arg(m.sessionUid));
+            r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Sitzung „%1“ steht doppelt im Aufbau.").arg(m.sessionUid));
             return r.result;
         }
         h.m_members.insert(m.sessionUid, m);

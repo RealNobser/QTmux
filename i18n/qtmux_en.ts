@@ -3979,32 +3979,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::HierarchyStore</name>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="90"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="88"/>
         <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. QTmux works without a saved structure and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="99"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="97"/>
         <source>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure was not read: %1 QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="113"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="111"/>
         <source>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</source>
         <translation>The saved structure cannot be read (%1). QTmux works without it and makes a backup before writing for the first time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="119"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="117"/>
         <source>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure is not used (%1). QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="215"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="213"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>The backup “%1” could not be created; the structure is not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="254"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="252"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
@@ -4289,9 +4289,6 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
         <translation>The maximum number of sessions must be between 0 and %1.</translation>
     </message>
-</context>
-<context>
-    <name>qtmux::hierarchy::Hierarchy</name>
     <message>
         <location filename="../src/core/Hierarchy.cpp" line="376"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
@@ -4359,9 +4356,6 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>
-</context>
-<context>
-    <name>qtmux::hierarchy::Reader</name>
     <message>
         <location filename="../src/core/Hierarchy.cpp" line="218"/>
         <source>Feld „%1“ ist kein Text.</source>

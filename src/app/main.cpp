@@ -472,7 +472,6 @@ int main(int argc, char *argv[])
     };
     qtmux::HierarchyStore hierarchyStore(roleFile(qtmux::HierarchyStore::fileName()),
                                          roleFile(qtmux::HierarchyStore::auditFileName()));
-    hierarchyStore.load();
     qtmux::HierarchyStore::setInstance(&hierarchyStore);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &hierarchyStore,
                      [&hierarchyStore] { hierarchyStore.saveNow(); });
@@ -538,6 +537,14 @@ int main(int argc, char *argv[])
     auto *appc = engine.singletonInstance<qtmux::AppController *>("QTmux", "App");
     if (appc)
         applyLanguage(app, engine, active, activeQt, appc->language());
+
+    // Den Bestand erst NACH der ersten Spracheinstellung laden (QTMUX-167, N1): Eine Meldung
+    // über eine unlesbare oder verweigerte Datei entsteht beim Laden (Log-Zeile und
+    // `status().message`) und soll in der eingestellten Sprache stehen. Bis zum Laden des QML
+    // unten liest niemand den Bestand. Ein späterer Sprachwechsel übersetzt die schon gebildete
+    // Meldung nicht nach, wie jede andere bereits ausgegebene Meldung; ihr Zustand steht
+    // sprachfrei in `status().state`.
+    hierarchyStore.load();
 
     // Online-Update, Vertrag V2 (K2): der gemeinsame Ablauf des Hubs mit QTmux'
     // Verdrahtung (UpdateBridge). Gleiche Context-Property-Brücke wie oben — bewusst

@@ -12,6 +12,11 @@
 
 #include <algorithm>
 
+// Übersetzung: Jeder Text nennt seinen Kontext ausdrücklich (`QCoreApplication::translate("qtmux::gitrepo", …)`).
+// Ein `tr()` ohne Klasse ließe lupdate den Kontext aus der umgebenden Stelle ableiten (Namensraum,
+// Klasse oder Hilfs-Struct, je Aufruf verschieden), während der Aufruf zur Laufzeit einen
+// anderen nannte: Die Übersetzung stand dann im Katalog und griff nie. Wächter:
+// `tests/tst_coretranslations.cpp` gegen die gebaute englische Übersetzung.
 namespace qtmux::gitrepo {
 namespace {
 
@@ -20,11 +25,6 @@ struct Pointer {
     QString path;
     QString error;
 };
-
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("GitWorktrees", text);
-}
 
 /// Erste Zeile einer kleinen Datei, über `safefile::read` (Gerät, FIFO, übergroß → Fehler).
 /// Leerraum und CR (Windows) am Rand fallen weg.
@@ -47,12 +47,12 @@ bool readFirstLine(const QString &path, qint64 limit, QString *line, QString *er
 Pointer resolvePointer(const QString &target, const QString &base)
 {
     if (target.isEmpty())
-        return {QString(), tr("Der Zeiger ist leer.")};
+        return {QString(), QCoreApplication::translate("qtmux::gitrepo", "Der Zeiger ist leer.")};
     if (LinkDetector::isNetworkPath(target))
-        return {QString(), tr("Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.")};
+        return {QString(), QCoreApplication::translate("qtmux::gitrepo", "Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.")};
     const QString resolved = QDir::cleanPath(QDir(base).absoluteFilePath(target));
     if (LinkDetector::isNetworkPath(resolved))
-        return {QString(), tr("Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.")};
+        return {QString(), QCoreApplication::translate("qtmux::gitrepo", "Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.")};
     return {resolved, QString()};
 }
 
@@ -65,7 +65,7 @@ Pointer readPointer(const QString &file, const QString &prefix)
         return {QString(), error};
     if (!prefix.isEmpty()) {
         if (!line.startsWith(prefix))
-            return {QString(), tr("Die Datei „%1“ ist kein Git-Zeiger.").arg(file)};
+            return {QString(), QCoreApplication::translate("qtmux::gitrepo", "Die Datei „%1“ ist kein Git-Zeiger.").arg(file)};
         line = line.mid(prefix.size()).trimmed();
     }
     return resolvePointer(line, QFileInfo(file).absolutePath());
@@ -179,7 +179,7 @@ void fillFromGitDir(Location &loc, const QString &gitDir, const QString &workTre
         // Ein Zeiger auf irgendeinen Ordner (die Wurzel, das eigene Verzeichnis) ist kein
         // Repository: Das Ziel braucht die drei Marken.
         if (!looksLikeGitDir(p.path)) {
-            loc.error = tr("Das gemeinsame Git-Verzeichnis „%1“ von „%2“ ist keines.")
+            loc.error = QCoreApplication::translate("qtmux::gitrepo", "Das gemeinsame Git-Verzeichnis „%1“ von „%2“ ist keines.")
                             .arg(p.path, loc.gitDir);
             return;
         }
@@ -263,7 +263,7 @@ Location locate(const QString &dir)
         if (fi.isDir()) {
             // Ein `.git`-Verzeichnis ohne die drei Marken ist kaputt, kein Grund weiterzusuchen.
             if (!looksLikeGitDir(dotGit)) {
-                loc.error = tr("„%1“ ist kein vollständiges Git-Verzeichnis.").arg(dotGit);
+                loc.error = QCoreApplication::translate("qtmux::gitrepo", "„%1“ ist kein vollständiges Git-Verzeichnis.").arg(dotGit);
                 return loc;
             }
             fillFromGitDir(loc, dotGit, cur);
@@ -281,7 +281,7 @@ Location locate(const QString &dir)
             // Das Ziel muss ein Git-Verzeichnis sein: das eines Submoduls (drei Marken) oder das
             // eines Worktrees (`HEAD` und `commondir`). Ein beliebiger Ordner ist keins.
             if (!looksLikeGitDir(p.path) && !looksLikeWorktreeGitDir(p.path)) {
-                loc.error = tr("„%1“ zeigt auf „%2“, und das ist kein Git-Verzeichnis.")
+                loc.error = QCoreApplication::translate("qtmux::gitrepo", "„%1“ zeigt auf „%2“, und das ist kein Git-Verzeichnis.")
                                 .arg(dotGit, p.path);
                 return loc;
             }
@@ -291,7 +291,7 @@ Location locate(const QString &dir)
         if (fi.exists() || fi.isSymLink()) {
             // Ein `.git`, das weder Datei noch Verzeichnis ist (Gerät, FIFO, toter Symlink):
             // nicht lesen, nicht weitersuchen.
-            loc.error = tr("„%1“ ist weder Datei noch Verzeichnis.").arg(dotGit);
+            loc.error = QCoreApplication::translate("qtmux::gitrepo", "„%1“ ist weder Datei noch Verzeichnis.").arg(dotGit);
             return loc;
         }
         if (looksLikeGitDir(cur)) {
@@ -309,7 +309,7 @@ Location locate(const QString &dir)
         cur = up;
     }
     // Tiefer als `kMaxDepth` Ebenen: nicht still „kein Repo“, sondern ein Grund.
-    loc.error = tr("Die Suche nach dem Git-Verzeichnis wurde nach %1 Ebenen abgebrochen.")
+    loc.error = QCoreApplication::translate("qtmux::gitrepo", "Die Suche nach dem Git-Verzeichnis wurde nach %1 Ebenen abgebrochen.")
                     .arg(limits::kMaxDepth);
     return loc;
 }
