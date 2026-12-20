@@ -1523,6 +1523,20 @@ ApplicationWindow {
     function dismissRestoreNotice() {
         window.restoreNoticeDismissed = true
         window.restoreNoticeForced = false
+        restoreNoticeTimer.stop()
+    }
+    // Den Bericht (wieder) zeigen: Zähler der Statusleiste und Befehlspalette — die
+    // Palette ist der Tastaturweg, weil Tab im Terminal landet.
+    function showRestoreReport() {
+        const n = window.restoreReport.notExact || 0
+        if (n === 0 && !window.restoreHardEnd) {
+            window.notifyToast(qsTr("Nichts zu berichten: Alle Agenten sind exakt zurück."))
+            return
+        }
+        window.restoreNoticeDismissed = false
+        window.restoreNoticeForced = n > 0
+        restoreNoticeTimer.stop()
+        if (n > 0) Qt.callLater(restoreNotice.openList)
     }
     function openSessionById(sid) {
         const row = window.rowForSessionId(sid)
@@ -1554,9 +1568,10 @@ ApplicationWindow {
         target: sessions
         function onRestoreReportChanged() { window.refreshRestoreReport() }
         function onCountChanged() { window.refreshRestoreReport() }
+        // 15 s nach der nächsten Eingabe verschwindet die Zeile — auch eine, die über
+        // den Zähler zurückgeholt wurde (am echten Fenster gemeldet: Sie blieb stehen).
         function onOwnerTyped() {
-            if (window.restoreNoticeShown && !window.restoreNoticeForced && !restoreNoticeTimer.running)
-                restoreNoticeTimer.start()
+            if (window.restoreNoticeShown && !restoreNoticeTimer.running) restoreNoticeTimer.start()
         }
     }
     onResumeAgentModeChanged: window.refreshRestoreReport()
@@ -2602,7 +2617,7 @@ ApplicationWindow {
                 label: qsTr("%1 nicht exakt").arg(window.restoreReport.notExact || 0)
                 labelColor: Theme.warn
                 tip: qsTr("Agenten, die nach dem Start nicht mit ihrem Gespräch zurück sind. Klick zeigt die Liste.")
-                onClicked: { window.restoreNoticeForced = true; restoreNotice.openList() }
+                onClicked: window.showRestoreReport()
             }
 
             // 3) Rastergröße des aktiven Panes (QTMUX-120). Verschwindet, wenn keine
@@ -2942,6 +2957,8 @@ ApplicationWindow {
                                   const d = window.currentWorkingDir()
                                   if (d.length === 0) { window.notifyToast(qsTr("Diese Session hat kein Arbeitsverzeichnis.")); return }
                                   App.copyToClipboard(d); window.notifyToast(qsTr("Pfad kopiert: %1").arg(d)) } },
+                            // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
+                            { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
                             { title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
                             // Seit 2026-08-13 wieder da (Stufe 2b, QTMUX-132): Das Fortsetzen
                             // wirkt wieder, also darf die Palette es wieder anbieten.
@@ -4269,6 +4286,7 @@ ApplicationWindow {
                 closeIcon: window.icon("x")
                 onDismissed: window.dismissRestoreNotice()
                 onSessionChosen: (sid) => window.openSessionById(sid)
+                onListClosed: window.focusActivePane()
             }
 
         // Rekursiver Split-Baum (QTMUX-3). Strukturänderungen bauen den Baum über

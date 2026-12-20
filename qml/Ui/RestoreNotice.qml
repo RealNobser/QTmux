@@ -33,6 +33,8 @@ Rectangle {
     property url closeIcon
     signal dismissed()
     signal sessionChosen(int sessionId)
+    /// Die Liste ist zu: Der Aufrufer gibt den Tastaturfokus ans Terminal zurück.
+    signal listClosed()
 
     function openList() { list.open() }
     function closeList() { list.close() }
@@ -125,6 +127,13 @@ Rectangle {
         padding: 10
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         background: AppPopupBg {}
+        // Tastatur: Die offene Liste nimmt den Fokus (Tab landete sonst im Terminal, das
+        // ihn selbst braucht). Pfeiltasten und Tab wandern durch die Einträge, Enter
+        // öffnet, Esc schließt; danach geht der Fokus zurück ans Terminal. Die
+        // Hinweiszeile selbst nimmt weiterhin nie den Fokus.
+        focus: true
+        onOpened: { const first = entries.itemAt(0); if (first) first.forceActiveFocus() }
+        onClosed: root.listClosed()
         contentItem: ColumnLayout {
             spacing: 6
             Text {
@@ -135,10 +144,12 @@ Rectangle {
                 Layout.fillWidth: true
             }
             Repeater {
+                id: entries
                 model: root.report.items || []
                 delegate: Rectangle {
                     id: entry
                     required property var modelData
+                    required property int index
                     readonly property string group: root.groupOf(modelData.sessionId)
                     Layout.fillWidth: true
                     implicitHeight: entryCol.implicitHeight + 10
@@ -149,6 +160,8 @@ Rectangle {
                     Accessible.name: modelData.title + " #" + modelData.sessionId
                     Keys.onReturnPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
                     Keys.onEnterPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
+                    Keys.onDownPressed: { const n = entries.itemAt(index + 1); if (n) n.forceActiveFocus() }
+                    Keys.onUpPressed: { const p = entries.itemAt(index - 1); if (p) p.forceActiveFocus() }
                     ColumnLayout {
                         id: entryCol
                         anchors.left: parent.left; anchors.right: parent.right
