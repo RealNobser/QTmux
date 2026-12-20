@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QByteArray>
 #include <QList>
 #include <QVariantList>
 #include <QVariantMap>
@@ -119,6 +120,28 @@ public:
     /// SessionConfig als `cfg` (damit die Sessions restaurierbar sind). Schreibt das
     /// `windows`-Array + activeRow + nextPaneId und entfernt das alte `sessions`-Schema.
     Q_INVOKABLE void writeWindows(const QVariantList &wins, int activeRow, int nextPaneId);
+
+    // --- Laufend speichern, Versionsfeld, Sicherung (QTMUX-166) -------------------
+    /// Fassung des gespeicherten Stands. 1 = ohne Feld (bis 1.11.x), 2 = Pane-Einträge
+    /// tragen `sessionUid`, geschrieben wird laufend. Zusätze im `cfg` eines Blatts sind
+    /// in beide Richtungen verträglich; die Zahl sagt, wer zuletzt geschrieben hat.
+    static constexpr int kWindowsSchema = 2;
+    /// Schreibt den Stand in `s` (wie writeWindows) samt `windows/schema`. Überschreibt
+    /// es dabei zum ersten Mal einen Stand ANDERER Fassung, legt es ihn vorher als
+    /// `restore-backup-schema<n>.json` in `backupDir` ab — einmal je Fassung, eine
+    /// vorhandene Sicherung bleibt stehen (sie ist der Stand vor der Umstellung).
+    /// Liefert den Pfad der eben geschriebenen Sicherung, sonst leer.
+    static QString storeWindows(QSettings &s, const QVariantList &wins, int activeRow,
+                                int nextPaneId, const QString &backupDir);
+    /// Liest den Stand aus `s` (wie readWindows), dazu `schema` (1, wenn das Feld fehlt).
+    static QVariantMap loadWindows(QSettings &s);
+    /// Wie writeWindows, schreibt aber nur, wenn sich der Stand seit dem letzten Schreiben
+    /// DIESER Instanz geändert hat. Liefert, ob geschrieben wurde. Für den Takt im
+    /// laufenden Betrieb: Der Vergleich hält die Einstellungsdatei ruhig, solange nichts
+    /// passiert.
+    Q_INVOKABLE bool writeWindowsIfChanged(const QVariantList &wins, int activeRow, int nextPaneId);
+    /// Darf jetzt laufend gespeichert werden? Regel: `persistsContinuously` in RestoreMode.h.
+    Q_INVOKABLE bool mayAutosave(int mode, bool starting, bool closing) const;
     /// Liest das persistierte Window-Layout zurück:
     /// {present:bool, windows:[{id,name,group,activePaneId,layoutJson}], activeRow, nextPaneId}.
     Q_INVOKABLE QVariantMap readWindows() const;
@@ -161,6 +184,8 @@ private:
 
     QList<Window *> m_windows;
     int m_activeRow = -1;
+    QByteArray m_lastWritten;   // Abdruck des zuletzt geschriebenen Stands (writeWindowsIfChanged)
+    bool m_hasWritten = false;
 };
 
 } // namespace qtmux

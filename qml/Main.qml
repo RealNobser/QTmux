@@ -1500,15 +1500,55 @@ ApplicationWindow {
         windows.writeWindows(wins, windows.activeRow, window.nextPaneId)
         sessions.pruneHistoryExcept(paneKeys)     // Dumps geschlossener Panes wegräumen
     }
-    // Persistierbaren Baum bauen: Blatt {paneId, cfg}; Scrollback je Pane sichern.
-    function _enrichTree(json, paneKeys) {
+    // QTMUX-166: Laufend speichern. Bisher schrieb nur das saubere Beenden; nach einem
+    // Absturz oder Stromausfall kam der Stand vom letzten Beenden zurück. Geschrieben wird
+    // die STRUKTUR (Windows, Panes, Sitzungs-Einträge), nicht der Verlauf: Die Dumps je
+    // Pane schreibt weiter nur das Beenden. Wann das erlaubt ist, entscheidet
+    // windows.mayAutosave (nie während des Starts, nie nach dem Beenden, nie ohne Window);
+    // ob sich etwas geändert hat, windows.writeWindowsIfChanged.
+    // ⚠️ Das aktive Window wird hier frisch aus `layout` gelesen, OHNE syncActiveTree():
+    // das zählte `windowsRevision` hoch und ließe alle Kacheln neu rechnen, im Takt.
+    function autosaveWindows() {
+        if (typeof qtmuxScreenshotMode !== "undefined" && qtmuxScreenshotMode) return false
+        if (!windows.mayAutosave(window.restoreSessionMode, window._starting, window._persisted)) return false
+        captureSplitStates()
+        const active = activeWindowObj()
+        const wins = []
+        for (let i = 0; i < windows.count; ++i) {
+            const w = windows.windowAt(i)
+            const isActive = (w === active)
+            const json = isActive ? JSON.stringify(serializeLayoutNode(window.layout)) : w.layoutJson
+            wins.push({ id: w.windowId, name: w.name || "", group: w.group || "",
+                        activePaneId: isActive ? window.activePaneId : w.activePaneId,
+                        layoutJson: window._enrichTree(json, [], false) })
+        }
+        return windows.writeWindowsIfChanged(wins, windows.activeRow, window.nextPaneId)
+    }
+    // Takt: spätestens alle 30 s, und 2 s nach einer Änderung an Windows oder Sitzungen.
+    Timer {
+        interval: 30000; repeat: true; running: !window._starting
+        onTriggered: window.autosaveWindows()
+    }
+    Timer { id: autosaveSoon; interval: 2000; onTriggered: window.autosaveWindows() }
+    Connections { target: windows; function onCountChanged() { autosaveSoon.restart() } }
+    Connections { target: sessions; function onCountChanged() { autosaveSoon.restart() } }
+    onWindowsRevisionChanged: autosaveSoon.restart()
+    on_StartingChanged: if (!window._starting) autosaveSoon.restart()
+
+    // Persistierbaren Baum bauen: Blatt {paneId, cfg}; Scrollback je Pane sichern
+    // (`withHistory` false = nur die Struktur, für das laufende Speichern).
+    function _enrichTree(json, paneKeys, withHistory) {
         let tree = null; try { tree = JSON.parse(json) } catch (e) { return "null" }
         const walk = function(n) {
             if (!n) return null
             if (n.children === undefined) {
                 const row = window.rowForSessionId(n.sessionId)
                 let cfg = {}
-                if (row >= 0) { cfg = sessions.sessionConfig(row); sessions.saveHistoryFor(row, n.paneId); paneKeys.push(n.paneId) }
+                if (row >= 0) {
+                    cfg = sessions.sessionConfig(row)
+                    if (withHistory !== false) sessions.saveHistoryFor(row, n.paneId)
+                    paneKeys.push(n.paneId)
+                }
                 return { paneId: n.paneId, cfg: cfg }
             }
             const kids = []

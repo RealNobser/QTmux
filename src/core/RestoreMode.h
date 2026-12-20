@@ -47,4 +47,17 @@ constexpr bool restoresHistory(RestoreMode mode) { return mode == RestoreMode::F
 /// Dieselbe Klasse Fehler wie `sessionConfig()` in QTMUX-85.
 constexpr bool persistsOnQuit(RestoreMode mode) { return mode != RestoreMode::None; }
 
+/// Darf der Stand JETZT, im laufenden Betrieb, gespeichert werden? (QTMUX-166)
+///
+/// Bis dahin schrieb QTmux nur beim sauberen Beenden; nach einem Absturz oder Stromausfall
+/// kam der Stand vom letzten Beenden zurück. Laufendes Speichern darf aber nie einen
+/// halben Stand über einen ganzen schreiben, darum drei Sperren neben `persistsOnQuit`:
+/// - `starting`: Die Wiederherstellung läuft noch — der Stand im Speicher ist unvollständig.
+/// - `closing`: Das Beenden hat schon gespeichert; danach leben die Sitzungen nicht mehr.
+/// - kein Window: Der Moment zwischen „letztes Window zu“ und dem Beenden. Ein leerer
+///   Stand wird nie laufend geschrieben; das Beenden entscheidet selbst, was es festhält.
+constexpr bool persistsContinuously(RestoreMode mode, bool starting, bool closing, int windowCount) {
+    return persistsOnQuit(mode) && !starting && !closing && windowCount > 0;
+}
+
 } // namespace qtmux

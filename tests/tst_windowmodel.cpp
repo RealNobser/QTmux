@@ -1,8 +1,12 @@
 #include <QtTest>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTemporaryDir>
+
+#include "RestoreMode.h"
 
 #include "Window.h"
 #include "WindowModel.h"
@@ -29,6 +33,9 @@ private slots:
     void normalizeGroupsMergesScatteredBlocks();
     void restoreModeGatesLayoutHistoryAndPersistence();
     void unknownRestoreModeFallsBackToFull();
+    void continuousSavingIsBlockedWhileStateIsIncomplete();
+    void storedStateCarriesSchemaAndOldStateIsBackedUpOnce();
+    void writesOnlyWhenTheStateChanged();
 
 private:
     /// Ein Split-Baum mit zwei Blättern (Format wie im QML-Layout-Baum).
@@ -433,6 +440,130 @@ void TestWindowModel::unknownRestoreModeFallsBackToFull() {
         QVERIFY2(m.restoresHistory(v), qPrintable(QStringLiteral("Modus %1").arg(v)));
         QVERIFY2(m.persistsOnQuit(v),  qPrintable(QStringLiteral("Modus %1").arg(v)));
     }
+}
+
+// QTMUX-166: Laufendes Speichern darf nie einen halben Stand über einen ganzen schreiben.
+void TestWindowModel::continuousSavingIsBlockedWhileStateIsIncomplete() {
+    using qtmux::persistsContinuously;
+    using qtmux::RestoreMode;
+    QVERIFY(persistsContinuously(RestoreMode::Full, false, false, 1));
+    QVERIFY(persistsContinuously(RestoreMode::WithoutHistory, false, false, 3));
+    // „Gar nicht wiederherstellen“ friert den Stand ein — auch im laufenden Betrieb.
+    QVERIFY(!persistsContinuously(RestoreMode::None, false, false, 1));
+    // Während der Wiederherstellung, nach dem Beenden, ohne Window: nie.
+    QVERIFY(!persistsContinuously(RestoreMode::Full, true, false, 1));
+    QVERIFY(!persistsContinuously(RestoreMode::Full, false, true, 1));
+    QVERIFY(!persistsContinuously(RestoreMode::Full, false, false, 0));
+    // Die QML-Brücke nimmt die Zahl der Windows aus dem Modell.
+    WindowModel m;
+    QVERIFY(!m.mayAutosave(2, false, false));
+    m.createWindow(QStringLiteral("A"));
+    QVERIFY(m.mayAutosave(2, false, false));
+    QVERIFY(!m.mayAutosave(2, true, false));
+    QVERIFY(!m.mayAutosave(2, false, true));
+    QVERIFY(!m.mayAutosave(0, false, false));
+}
+
+void TestWindowModel::storedStateCarriesSchemaAndOldStateIsBackedUpOnce() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString backupDir = dir.path() + QStringLiteral("/daten");
+    const QString backupFile = backupDir + QStringLiteral("/restore-backup-schema1.json");
+    QSettings s(dir.path() + QStringLiteral("/stand.ini"), QSettings::IniFormat);
+    auto win = [](int id, const QString &name, const QString &layout) {
+        return QVariantMap{{"id", id}, {"name", name}, {"group", QString()},
+                           {"activePaneId", 1}, {"layoutJson", layout}};
+    };
+
+    // Leerer Speicher: nichts zu sichern.
+    QCOMPARE(WindowModel::storeWindows(s, {win(1, "neu", onePaneLayout(1, 1))}, 0, 2, backupDir), QString());
+    QVERIFY(!QFile::exists(backupFile));
+    QCOMPARE(WindowModel::loadWindows(s).value("schema").toInt(), WindowModel::kWindowsSchema);
+
+    // Ein Stand der alten Fassung: wie ihn 1.11.x schrieb, ohne das Feld.
+    s.remove(QStringLiteral("windows"));
+    s.beginWriteArray(QStringLiteral("windows"), 2);
+    s.setArrayIndex(0); s.setValue("id", 7); s.setValue("name", "alt-a"); s.setValue("group", "g");
+    s.setValue("activePaneId", 3); s.setValue("layoutJson", onePaneLayout(3, 0));
+    s.setArrayIndex(1); s.setValue("id", 8); s.setValue("name", "alt-b"); s.setValue("group", "g");
+    s.setValue("activePaneId", 4); s.setValue("layoutJson", onePaneLayout(4, 0));
+    s.endArray();
+    s.setValue("windows/activeRow", 1);
+    s.setValue("windows/nextPaneId", 5);
+    // … bleibt lesbar und gilt als Fassung 1.
+    const QVariantMap old = WindowModel::loadWindows(s);
+    QVERIFY(old.value("present").toBool());
+    QCOMPARE(old.value("schema").toInt(), 1);
+    QCOMPARE(old.value("windows").toList().size(), 2);
+
+    // Das erste Überschreiben sichert ihn vorher, vollständig.
+    const QString written = WindowModel::storeWindows(s, {win(9, "neu", onePaneLayout(9, 1))}, 0, 10, backupDir);
+    QCOMPARE(written, backupFile);
+    QFile f(backupFile);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QJsonObject b = QJsonDocument::fromJson(f.readAll()).object();
+    f.close();
+    QCOMPARE(b.value("schema").toInt(), 1);
+    QCOMPARE(b.value("activeRow").toInt(), 1);
+    QCOMPARE(b.value("nextPaneId").toInt(), 5);
+    const QJsonArray bw = b.value("windows").toArray();
+    QCOMPARE(bw.size(), 2);
+    QCOMPARE(bw.at(0).toObject().value("name").toString(), QStringLiteral("alt-a"));
+    QCOMPARE(bw.at(1).toObject().value("id").toInt(), 8);
+    QCOMPARE(bw.at(1).toObject().value("layoutJson").toString(), onePaneLayout(4, 0));
+    // Der neue Stand liegt in den Einstellungen, mit Feld.
+    const QVariantMap now = WindowModel::loadWindows(s);
+    QCOMPARE(now.value("schema").toInt(), WindowModel::kWindowsSchema);
+    QCOMPARE(now.value("windows").toList().size(), 1);
+    QCOMPARE(now.value("nextPaneId").toInt(), 10);
+
+    // Jedes weitere Schreiben lässt die Sicherung in Ruhe (gleiche Fassung).
+    QCOMPARE(WindowModel::storeWindows(s, {win(9, "neuer", onePaneLayout(9, 1))}, 0, 11, backupDir), QString());
+    // Und selbst ein zweiter alter Stand überschreibt sie nicht: Sie ist der Stand vor der
+    // ERSTEN Umstellung.
+    s.remove(QStringLiteral("windows/schema"));
+    QCOMPARE(WindowModel::storeWindows(s, {win(9, "dritter", onePaneLayout(9, 1))}, 0, 12, backupDir), QString());
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    QCOMPARE(QJsonDocument::fromJson(f.readAll()).object().value("nextPaneId").toInt(), 5);
+}
+
+void TestWindowModel::writesOnlyWhenTheStateChanged() {
+    // Die Brücke schreibt in die Standard-Einstellungen: in einen Wegwerf-Ordner umlenken.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("qtmux-test"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_windowmodel-autosave"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+    { QSettings clean; clean.clear(); }
+
+    auto win = [](const QString &name, const QString &layout) {
+        return QVariantMap{{"id", 1}, {"name", name}, {"group", QString()},
+                           {"activePaneId", 1}, {"layoutJson", layout}};
+    };
+    WindowModel m;
+    QVERIFY(m.writeWindowsIfChanged({win("a", onePaneLayout(1, 1))}, 0, 2));    // erstes Mal: immer
+    QVERIFY(!m.writeWindowsIfChanged({win("a", onePaneLayout(1, 1))}, 0, 2));   // unverändert
+    // Zwischen zwei gleichen Aufrufen wird die Datei wirklich nicht angefasst: Ein Wert,
+    // den jemand anderes hineinschreibt, bleibt stehen.
+    { QSettings s; s.setValue(QStringLiteral("windows/1/name"), QStringLiteral("fremd")); }
+    QVERIFY(!m.writeWindowsIfChanged({win("a", onePaneLayout(1, 1))}, 0, 2));
+    QCOMPARE(m.readWindows().value("windows").toList().first().toMap().value("name").toString(), QStringLiteral("fremd"));
+    // Jede einzelne Größe zählt als Änderung.
+    QVERIFY(m.writeWindowsIfChanged({win("b", onePaneLayout(1, 1))}, 0, 2));
+    QVERIFY(m.writeWindowsIfChanged({win("b", onePaneLayout(1, 2))}, 0, 2));
+    QVERIFY(m.writeWindowsIfChanged({win("b", onePaneLayout(1, 2))}, 0, 3));
+    QVERIFY(m.writeWindowsIfChanged({win("b", onePaneLayout(1, 2))}, 1, 3));
+    QVERIFY(m.writeWindowsIfChanged({win("b", onePaneLayout(1, 2)), win("c", onePaneLayout(2, 3))}, 1, 3));
+    QVERIFY(!m.writeWindowsIfChanged({win("b", onePaneLayout(1, 2)), win("c", onePaneLayout(2, 3))}, 1, 3));
+    QCOMPARE(m.readWindows().value("windows").toList().size(), 2);
+    // Das Speichern beim Beenden (writeWindows) setzt denselben Merker.
+    m.writeWindows({win("z", onePaneLayout(1, 2))}, 0, 3);
+    QVERIFY(!m.writeWindowsIfChanged({win("z", onePaneLayout(1, 2))}, 0, 3));
+    // Eine zweite Instanz weiß nichts vom Merker der ersten und schreibt.
+    WindowModel other;
+    QVERIFY(other.writeWindowsIfChanged({win("z", onePaneLayout(1, 2))}, 0, 3));
 }
 
 QTEST_MAIN(TestWindowModel)

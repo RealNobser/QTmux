@@ -974,6 +974,26 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Eintrag, Duplikat eines Panes), bekommt die neue nicht. Ein Stand ohne `sessionUid` (aus
   einer älteren Version) ergibt beim ersten Start neue Kennungen, die ab dann bleiben.
   Tests in `tst_sessiongroups` (`uid…`, `storedUid…`), acht Gegenproben im Messbericht.
+- **Laufend speichern (QTMUX-166):** Bis dahin schrieb nur das saubere Beenden den Stand;
+  nach einem Absturz oder Stromausfall kam der vom letzten Beenden zurück. Jetzt schreibt
+  `autosaveWindows()` in `qml/Main.qml` ihn 2 s nach einer Änderung an Windows, Panes oder
+  Sitzungen und sonst alle 30 s — aber nur, wenn er sich geändert hat
+  (`WindowModel::writeWindowsIfChanged`, Abdruck des zuletzt Geschriebenen).
+  🔑 **Nie einen halben Stand über einen ganzen:** `persistsContinuously` (RestoreMode.h)
+  sperrt während des Starts (die Wiederherstellung läuft noch), nach dem Beenden, ohne
+  Window und im Modus „gar nicht wiederherstellen“.
+  ⚠️ Geschrieben wird die **Struktur**, nicht der Verlauf: Die Dumps je Pane schreibt weiter
+  nur das Beenden. Nach einem Absturz kommen Windows, Panes, Verzeichnisse und Agenten auf
+  dem Stand von höchstens 30 s davor zurück, der Verlauf auf dem des letzten Beendens.
+  ⚠️ Das aktive Window liest der Takt frisch aus `layout`, ohne `syncActiveTree()` — das
+  zählte `windowsRevision` hoch und ließe alle Kacheln im Takt neu rechnen.
+  **Versionsfeld und Sicherung:** `windows/schema` (`WindowModel::kWindowsSchema` = 2; ohne
+  Feld = 1, der Stand bis 1.11.x, bleibt lesbar). Überschreibt QTmux zum ersten Mal einen
+  Stand anderer Fassung, legt es ihn vorher als `restore-backup-schema<n>.json` im
+  Datenordner des Profils ab (neben `history/`); eine vorhandene Sicherung bleibt stehen.
+  Eine ältere Version liest den neuen Stand weiter (sie kennt das Feld nicht und ignoriert
+  die Zusätze im Pane-Eintrag). Tests in `tst_windowmodel`, siebzehn Gegenproben und die
+  Probe mit hartem Ende im Messbericht.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
   nachgestelltes Leerzeichen ergab eine zweite Gruppe gleichen Namens), und
   `WindowModel::normalizeGroups` zieht nach dem Wiederherstellen verstreute Mitglieder hinter

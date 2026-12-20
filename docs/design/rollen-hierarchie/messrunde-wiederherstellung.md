@@ -194,8 +194,27 @@ zu lasch, nicht verbraucht, doppelt vergeben, nicht gespeichert, nicht in der Um
 übernommen, leer ab Werk), jede rot; „nicht verbraucht“ erst, nachdem der Testfall dazu
 ergänzt war.
 
-Nicht gemessen: die Sitzungskennung unter Windows in einer echten Shell (der Test prüft dort
-nur die Regeln) · das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
+**Laufend speichern** (Arbeitsbaum auf `79fb7de` mit der Änderung dazu), Profil mit acht
+Windows, dessen Stand noch ohne Versionsfeld gespeichert war:
+
+| Schritt | Gemessen |
+|---|---|
+| 1 s nach dem Start | Stand unverändert, keine Sicherung |
+| 7 s nach dem Start | `windows/schema` = 2; Sicherung `restore-backup-schema1.json` mit acht Windows und dem alten `nextPaneId` |
+| neues Window, 4 s warten, hartes Ende (`SIGKILL`) | gespeichert sind neun Windows |
+| Neustart | neun Windows, alle Agenten mit ihrer Kennung, alle Sitzungskennungen wie zuvor |
+| Kennung einer Sitzung über MCP geändert, 34 s warten, hartes Ende, Neustart | der Agent startet mit der geänderten Kennung |
+| Attrappen der hart beendeten Instanz | keine mehr am Leben |
+
+Siebzehn Gegenproben (jede der vier Sperren der Regel, Zählung der Windows, Versionsfeld,
+Sicherung fehlt, immer, überschreibt, nach dem Schreiben, „schreibt immer“, „schreibt beim
+ersten Mal nicht“, drei Größen aus dem Abdruck entfernt, Merker beim Beenden, Vorgabe beim
+Lesen), jede rot. Den Takt selbst (2 s, 30 s) und die Sperren im Hauptfenster deckt kein
+Test, nur die Probe oben.
+
+Nicht gemessen: ein Absturz genau während des Schreibens · zwei Instanzen auf demselben Profil ·
+das laufende Speichern unter Windows und Linux am lebenden Objekt · die Sitzungskennung unter
+Windows in einer echten Shell (der Test prüft dort nur die Regeln) · das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
 CI) · der Fall, dass der Agent länger als 20 s braucht, bis er das gescheiterte Fortsetzen
 meldet (dann bleibt es bei der Shell) · Codex und andere Agenten.
 

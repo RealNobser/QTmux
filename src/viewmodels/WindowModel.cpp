@@ -3,7 +3,13 @@
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QSaveFile>
 #include <QSettings>
+#include <QStandardPaths>
 
 #include <algorithm>   // std::rotate, std::clamp
 
@@ -377,8 +383,76 @@ void WindowModel::runMigration() {
     migrateSessionsToWindows(s);
 }
 
+namespace {
+// Abdruck eines Stands: alles, was storeWindows schreibt, in fester Reihenfolge.
+QByteArray stateDigest(const QVariantList &wins, int activeRow, int nextPaneId) {
+    QCryptographicHash h(QCryptographicHash::Sha256);
+    auto add = [&h](const QString &v) {
+        const QByteArray b = v.toUtf8();
+        h.addData(QByteArray::number(b.size()) + ':');
+        h.addData(b);
+    };
+    add(QString::number(activeRow));
+    add(QString::number(nextPaneId));
+    add(QString::number(wins.size()));
+    for (const QVariant &v : wins) {
+        const QVariantMap w = v.toMap();
+        add(QString::number(w.value(QStringLiteral("id")).toInt()));
+        add(w.value(QStringLiteral("name")).toString());
+        add(w.value(QStringLiteral("group")).toString());
+        add(QString::number(w.value(QStringLiteral("activePaneId")).toInt()));
+        add(w.value(QStringLiteral("layoutJson")).toString());
+    }
+    return h.result();
+}
+
+// Den Stand, wie er in `s` liegt, als Datei ablegen. Liefert den Pfad oder leer.
+QString backupStoredWindows(QSettings &s, int storedSchema, const QString &backupDir) {
+    if (backupDir.isEmpty()) return {};
+    const QString path = backupDir + QStringLiteral("/restore-backup-schema%1.json").arg(storedSchema);
+    if (QFile::exists(path)) return {};   // der Stand VOR der Umstellung bleibt stehen
+    if (!QDir().mkpath(backupDir)) return {};
+    const QVariantMap data = WindowModel::loadWindows(s);
+    QJsonArray wins;
+    for (const QVariant &v : data.value(QStringLiteral("windows")).toList())
+        wins.append(QJsonObject::fromVariantMap(v.toMap()));
+    const QJsonObject root{{"schema", storedSchema},
+                           {"activeRow", data.value(QStringLiteral("activeRow")).toInt()},
+                           {"nextPaneId", data.value(QStringLiteral("nextPaneId")).toInt()},
+                           {"windows", wins}};
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return {};
+    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return f.commit() ? path : QString();
+}
+} // namespace
+
 void WindowModel::writeWindows(const QVariantList &wins, int activeRow, int nextPaneId) {
     QSettings s;
+    storeWindows(s, wins, activeRow, nextPaneId,
+                 QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+    m_lastWritten = stateDigest(wins, activeRow, nextPaneId);
+    m_hasWritten = true;
+}
+
+bool WindowModel::writeWindowsIfChanged(const QVariantList &wins, int activeRow, int nextPaneId) {
+    if (m_hasWritten && m_lastWritten == stateDigest(wins, activeRow, nextPaneId)) return false;
+    writeWindows(wins, activeRow, nextPaneId);
+    return true;
+}
+
+bool WindowModel::mayAutosave(int mode, bool starting, bool closing) const {
+    return qtmux::persistsContinuously(restoreModeFromInt(mode), starting, closing, count());
+}
+
+QString WindowModel::storeWindows(QSettings &s, const QVariantList &wins, int activeRow,
+                                  int nextPaneId, const QString &backupDir) {
+    // Vor dem ersten Überschreiben eines Stands anderer Fassung: Sicherung.
+    QString backup;
+    if (s.contains(QStringLiteral("windows/size"))) {
+        const int stored = s.value(QStringLiteral("windows/schema"), 1).toInt();
+        if (stored != kWindowsSchema) backup = backupStoredWindows(s, stored, backupDir);
+    }
     // Altes flaches Session-Schema entfernen — ab jetzt ist `windows` maßgeblich.
     s.remove(QStringLiteral("sessions"));
     s.remove(QStringLiteral("windows"));
@@ -395,10 +469,17 @@ void WindowModel::writeWindows(const QVariantList &wins, int activeRow, int next
     s.endArray();
     s.setValue(QStringLiteral("windows/activeRow"), activeRow);
     s.setValue(QStringLiteral("windows/nextPaneId"), nextPaneId);
+    s.setValue(QStringLiteral("windows/schema"), kWindowsSchema);
+    s.sync();
+    return backup;
 }
 
 QVariantMap WindowModel::readWindows() const {
     QSettings s;
+    return loadWindows(s);
+}
+
+QVariantMap WindowModel::loadWindows(QSettings &s) {
     QVariantMap out;
     out[QStringLiteral("present")] = s.contains(QStringLiteral("windows/size"));
     QVariantList list;
@@ -417,6 +498,7 @@ QVariantMap WindowModel::readWindows() const {
     out[QStringLiteral("windows")]    = list;
     out[QStringLiteral("activeRow")]  = s.value(QStringLiteral("windows/activeRow"), 0).toInt();
     out[QStringLiteral("nextPaneId")] = s.value(QStringLiteral("windows/nextPaneId"), 1).toInt();
+    out[QStringLiteral("schema")]     = s.value(QStringLiteral("windows/schema"), 1).toInt();
     return out;
 }
 
