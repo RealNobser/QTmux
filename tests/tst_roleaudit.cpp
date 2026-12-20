@@ -4,6 +4,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
+#include <optional>
+#include <utility>
 
 #include "RoleAudit.h"
 
@@ -63,7 +65,7 @@ public:
     {
         if (listingSet) return listing;
         QList<QList<int>> out;
-        for (int id : uids.keys()) out.append({id});
+        for (int id : uids.keys()) out.append(QList<int>{id});
         return out;
     }
     QList<int> queueSenders(int s) const override { return senders.value(s); }

@@ -2,6 +2,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <array>
+#include <utility>
 
 #include "Hierarchy.h"
 #include "RoleAccess.h"

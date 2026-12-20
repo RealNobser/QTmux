@@ -1,6 +1,7 @@
 #include "RoleAccess.h"
 
 #include <algorithm>
+#include <optional>
 
 namespace qtmux::roleaccess {
 

@@ -2,6 +2,8 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <initializer_list>
+#include <utility>
 
 #include "ProjectProposal.h"
 

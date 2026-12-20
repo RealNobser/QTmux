@@ -37,6 +37,8 @@
 #include <QTimeZone>
 
 #include <typeinfo>
+#include <exception>
+#include <optional>
 
 namespace qtmux {
 
