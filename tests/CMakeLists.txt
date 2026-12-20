@@ -114,6 +114,11 @@ add_test(NAME test_gitworktrees COMMAND test_gitworktrees)
 # Ein FIFO an der Stelle einer Zeigerdatei blockierte bei einem Fehler für immer: Zeitgrenze.
 set_tests_properties(test_gitworktrees PROPERTIES TIMEOUT 120)
 
+# QTMUX-167: Familien, Projekte, Rollen, Zugehörigkeit, Befehlskette, Bestandsprüfung, Ablage.
+qt_add_executable(test_hierarchy tst_hierarchy.cpp)
+target_link_libraries(test_hierarchy PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_hierarchy COMMAND test_hierarchy)
+
 qt_add_executable(test_terminalsearch tst_terminalsearch.cpp)
 target_link_libraries(test_terminalsearch PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_terminalsearch COMMAND test_terminalsearch)

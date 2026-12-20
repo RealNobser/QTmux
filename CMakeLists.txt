@@ -90,6 +90,8 @@ add_library(qtmux_core STATIC
     src/core/GitInfo.cpp
     src/core/GitWorktrees.h
     src/core/GitWorktrees.cpp
+    src/core/Hierarchy.h
+    src/core/Hierarchy.cpp
     src/core/RestoreMode.h
     src/core/AltScroll.h
     src/core/ShellIntegration.h
