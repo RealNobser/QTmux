@@ -130,6 +130,16 @@ public:
     bool conPtyHost() const { return m_conPtyHost; }
 
     int id() const { return m_id; }
+    /// Dauerhafte Kennung der Sitzung (QTMUX-166): eine UUID, die im Pane-Eintrag
+    /// gespeichert wird und einen Neustart übersteht. `id()` ist ein Zähler der laufenden
+    /// Anwendung und nach jedem Neustart neu vergeben; wer eine Sitzung über einen
+    /// Neustart hinweg wiederfinden will (Aufträge, Rollen), nimmt diese.
+    QString uid() const { return m_uid; }
+    /// Die gespeicherte Kennung übernehmen. Nur eine wohlgeformte UUID wird angenommen
+    /// (sie landet in einer Umgebungsvariable); sonst bleibt die eigene. Liefert, ob.
+    bool setUid(const QString &uid);
+    /// Ist `uid` eine wohlgeformte UUID (36 Zeichen, mit Bindestrichen, ohne Klammern)?
+    static bool isValidUid(const QString &uid);
     Type type() const { return m_type; }
     QString title() const { return m_title; }
     /// Sichtbarer Bildschirm als Klartext (für externe Steuerung / MCP).
@@ -640,6 +650,7 @@ private:
     int m_cols = 80;
     int m_rows = 24;
     int m_id = nextId();
+    QString m_uid;   // dauerhafte Kennung, s. uid()
     static int nextId();
 };
 

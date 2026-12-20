@@ -496,9 +496,9 @@ Windows und Linux sind damit weder gebaut noch gemessen. Zweite Tranche: Hook-Sk
 Einstellungen des Owners kommt erst mit dem Release (Entscheid 4). Dritte Tranche: Vorgabe
 „gemeldete Sitzung“ mit einmaliger Umstellung und Übergangsregel, ein frischer Start nach
 gescheitertem Fortsetzen (`AgentRegistry::restorePlan`, auch für Programm-Agenten), dazu
-die MCP-Identität (`mcpaccess::resolveCaller`: erkannte Sitzung schlägt `sessionId`).
-**Noch offen in Stufe 1:** dauerhafte Sitzungskennung im Pane-Eintrag · Steckbrief (Name,
-Farbe) · laufend speichern mit Versionsfeld und Sicherung · Anzeige „exakt wiederherstellbar“ und
+die MCP-Identität (`mcpaccess::resolveCaller`: erkannte Sitzung schlägt `sessionId`) und die
+dauerhafte Sitzungskennung (`Session::uid`, `QTMUX_SESSION_UID`).
+**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · laufend speichern mit Versionsfeld und Sicherung · Anzeige „exakt wiederherstellbar“ und
 Bericht nach dem Start. Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur

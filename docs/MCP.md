@@ -99,7 +99,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `list_sessions` | – | Alle Sessions (id, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen") |
+| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen") |
 | `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
 | `close_session` | `id` | Session schließen |
 | `set_session_group` | `id`, `group?` | Das **Window** dieser Session einer Sidebar-Gruppe zuordnen; leerer/fehlender `group` nimmt es heraus (Window-Modell) |
@@ -766,7 +766,9 @@ genau der Session zu, in deren Shell er läuft (Client → … → Shell-PID). E
 im Agenten nötig — der Connector allein genügt. (macOS/Linux; das Lesen fremder Umgebungen ist
 auf aktuellem macOS gesperrt, daher die Zuordnung über die Prozesshierarchie.)
 
-**Manuell (Fallback):** Jede Shell-Session erhält die Umgebungsvariable **`QTMUX_SESSION_ID`**.
+**Manuell (Fallback):** Jede Shell-Session erhält die Umgebungsvariable **`QTMUX_SESSION_ID`**
+(die Nummer gilt bis zum nächsten Neustart von QTmux; daneben steht seit QTMUX-166
+`QTMUX_SESSION_UID`, die Kennung, die den Neustart übersteht, in `list_sessions` als `uid`).
 Ein Agent kann sich auch explizit anmelden:
 
 ```bash

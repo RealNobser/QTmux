@@ -959,6 +959,21 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   (Rückfall aus Falle 3 oben, unverändert für den abgeschalteten Schalter).
   Tests: `tst_agentstartline`, `tst_agentpresence` (Regeln, echte `/bin/sh`, Modell); die
   Gegenproben je Stelle stehen im Messbericht.
+- **Dauerhafte Sitzungskennung (QTMUX-166):** `Session::id()` ist ein Zähler der laufenden
+  Anwendung, nach jedem Neustart neu vergeben. Daneben trägt jede Sitzung `Session::uid()`,
+  eine UUID, die `sessionConfig()` als `sessionUid` in den Pane-Eintrag schreibt und die beim
+  Wiederherstellen zurückkommt. Sie steht als `QTMUX_SESSION_UID` in der Umgebung der Shell
+  und als `uid` in MCP `list_sessions`. Wer eine Sitzung über einen Neustart hinweg meint
+  (später Rollen und Aufträge), nimmt sie; die Werkzeuge adressieren weiter über `id`.
+  🔑 Die Kennung muss **vor** dem Anlegen feststehen, weil sie in die Umgebung geht: Die
+  Wiederherstellung meldet sie mit `SessionModel::setNextSessionUid` an, die nächste
+  create-Methode verbraucht sie (`newSession`), und `_createSessionFromCfg` leert sie danach
+  in jedem Fall — sonst erbte nach einem gescheiterten Anlegen eine fremde Sitzung die
+  Kennung. Angenommen wird nur die eigene Schreibweise (`Session::isValidUid`: 36 Zeichen,
+  klein, ohne Klammern); eine Kennung, die schon eine laufende Sitzung trägt (doppelter
+  Eintrag, Duplikat eines Panes), bekommt die neue nicht. Ein Stand ohne `sessionUid` (aus
+  einer älteren Version) ergibt beim ersten Start neue Kennungen, die ab dann bleiben.
+  Tests in `tst_sessiongroups` (`uid…`, `storedUid…`), acht Gegenproben im Messbericht.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
   nachgestelltes Leerzeichen ergab eine zweite Gruppe gleichen Namens), und
   `WindowModel::normalizeGroups` zieht nach dem Wiederherstellen verstreute Mitglieder hinter

@@ -25,6 +25,9 @@ private slots:
     void renameMergesAndDissolves();
     void groupSurvivesSaveAndRestore();
     void hyperlinkAnnouncementIsOptIn();
+    void uidIsWellFormedAndValidated();
+    void storedUidComesBackOnceAndOnlyOnce();
+    void uidReachesTheShellEnvironment();
 
 private:
     /// Gruppen aller Zeilen in Sidebar-Reihenfolge — das ist die Größe, auf die
@@ -292,6 +295,90 @@ void TestSessionGroups::hyperlinkAnnouncementIsOptIn() {
     m.setAnnounceHyperlinks(true);
     QCOMPARE(changed.count(), 1);
     QVERIFY(m.announceHyperlinks());
+}
+
+// QTMUX-166: Die Sitzungsnummer ist ein Zähler der laufenden Anwendung; nach einem
+// Neustart trägt dieselbe Sitzung eine andere. Die dauerhafte Kennung bleibt.
+void TestSessionGroups::uidIsWellFormedAndValidated() {
+    Session a, b;
+    QVERIFY(Session::isValidUid(a.uid()));
+    QVERIFY(a.uid() != b.uid());
+    const QString own = a.uid();
+    const QString good = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    // Abgelehnt wird alles, was nicht genau die eigene Schreibweise ist — die Kennung
+    // kommt aus dem gespeicherten Stand und geht in eine Umgebungsvariable.
+    for (const QString &bad : {QString(), QStringLiteral("x"), QStringLiteral("{") + good + QStringLiteral("}"),
+                               good.toUpper(), good.left(35), good + QStringLiteral("0"),
+                               QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950;"),
+                               QStringLiteral("0f8fad5bd9cb-469f-a165-70867728950e0"),
+                               QStringLiteral("00000000-0000-0000-0000-000000000000")}) {
+        QVERIFY2(!Session::isValidUid(bad), qPrintable(bad));
+        QVERIFY2(!a.setUid(bad), qPrintable(bad));
+        QCOMPARE(a.uid(), own);
+    }
+    QVERIFY(a.setUid(good));
+    QCOMPARE(a.uid(), good);
+}
+
+void TestSessionGroups::storedUidComesBackOnceAndOnlyOnce() {
+    const QString stored = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    SessionModel m;
+    m.setNextSessionUid(stored);
+    const int first = m.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QVERIFY(first >= 0);
+    QCOMPARE(m.sessions().at(first)->uid(), stored);
+    QCOMPARE(m.sessionConfig(first).value(QStringLiteral("sessionUid")).toString(), stored);
+    // Verbraucht: Die nächste Sitzung erbt sie nicht.
+    const int second = m.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QVERIFY(second >= 0);
+    QVERIFY(m.sessions().at(second)->uid() != stored);
+    QVERIFY(Session::isValidUid(m.sessions().at(second)->uid()));
+    // Ein doppelter Eintrag im gespeicherten Stand: Die Kennung trägt schon eine
+    // laufende Sitzung, die zweite bekommt eine eigene.
+    m.setNextSessionUid(stored);
+    const int third = m.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QVERIFY(m.sessions().at(third)->uid() != stored);
+    // Unbrauchbares aus dem gespeicherten Stand: eigene, wohlgeformte Kennung.
+    m.setNextSessionUid(QStringLiteral("$(reboot)"));
+    const int fourth = m.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QVERIFY(Session::isValidUid(m.sessions().at(fourth)->uid()));
+    // Drei verschiedene neben der gespeicherten.
+    QSet<QString> all;
+    for (const Session *s : m.sessions()) all << s->uid();
+    QCOMPARE(all.size(), m.count());
+
+    // Verbraucht heißt verbraucht: Ist die Sitzung mit der gespeicherten Kennung wieder
+    // fort, erbt eine spätere, fremde sie nicht.
+    SessionModel m2;
+    m2.setNextSessionUid(stored);
+    const int only = m2.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QCOMPARE(m2.sessions().at(only)->uid(), stored);
+    m2.closeSession(only);
+    QCOMPARE(m2.count(), 0);
+    const int later = m2.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600);
+    QVERIFY(m2.sessions().at(later)->uid() != stored);
+}
+
+void TestSessionGroups::uidReachesTheShellEnvironment() {
+    QCOMPARE(SessionModel::shellEnvironment(7, false, QStringLiteral("u-1")),
+             (QStringList{QStringLiteral("QTMUX_SESSION_ID=7"), QStringLiteral("QTMUX_SESSION_UID=u-1")}));
+    QCOMPARE(SessionModel::shellEnvironment(7, true, QStringLiteral("u-1")).size(), 3);
+#if !defined(Q_OS_WIN)
+    // … und kommt in einer echten Shell an, VOR deren erstem Befehl.
+    const QString stored = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    SessionModel m;
+    m.setNextSessionUid(stored);
+    const int row = m.createShellSession(QString(), QStringLiteral("/bin/sh"));
+    QVERIFY(row >= 0);
+    Session *s = m.sessions().at(row);
+    s->write("echo \"KENNUNG=<$QTMUX_SESSION_UID>\"\r");
+    bool seen = false;
+    for (int i = 0; i < 100 && !seen; ++i) {
+        QTest::qWait(100);
+        seen = s->screenText().contains(QStringLiteral("KENNUNG=<") + stored + QStringLiteral(">"));
+    }
+    QVERIFY2(seen, qPrintable(s->screenText()));
+#endif
 }
 
 QTEST_MAIN(TestSessionGroups)

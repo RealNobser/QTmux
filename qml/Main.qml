@@ -1395,6 +1395,14 @@ ApplicationWindow {
                + "|" + sessions.agentIdOfCommand(line)
     }
     function _createSessionFromCfg(cfg) {
+        // QTMUX-166: Die dauerhafte Kennung der Sitzung muss VOR dem Anlegen feststehen
+        // (sie geht in die Umgebung der Shell). Danach in jedem Fall leeren: Scheitert
+        // das Anlegen, darf die nächste, fremde Sitzung sie nicht erben.
+        sessions.setNextSessionUid(cfg.sessionUid || "")
+        try { return window._createSessionFromCfgInner(cfg) }
+        finally { sessions.setNextSessionUid("") }
+    }
+    function _createSessionFromCfgInner(cfg) {
         const t = cfg.type || 0                   // Session::Type: 0 Shell,1 Ssh,2 Serial,3 App
         if (t === 2) return sessions.createSerialSession(cfg.serialPort || "", cfg.baud || 115200)
         if (t === 3) return sessions.createPluginSession(cfg.pluginId || "", cfg.pluginType || "")

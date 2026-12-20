@@ -6,6 +6,7 @@
 #include "AgentEventHub.h"
 #include "ColorScheme.h"
 
+#include <QUuid>
 #include <QCoreApplication>
 #include <QHash>
 #include <QTimer>
@@ -94,6 +95,7 @@ static_assert(int(Session::Activity::Closed)  == ActivityClosed);
 
 Session::Session(QObject *parent)
     : QObject(parent), m_queue(std::make_unique<PromptQueue>()) {
+    m_uid = QUuid::createUuid().toString(QUuid::WithoutBraces);
     // Der Abgabe-Versuch läuft getaktet, aber NUR solange etwas ansteht — sonst tickte
     // je Session dauerhaft ein Timer, auch wenn niemand die Warteschlange benutzt.
     m_dispatchTimer = new QTimer(this);
@@ -160,6 +162,28 @@ void Session::tryDispatchQueued() {
         const QByteArray bytes = next.toUtf8();
         writePastedWithEnter(bytes, pasteEnterDelayMs(bytes.size()));
     }
+}
+
+bool Session::isValidUid(const QString &uid) {
+    // Streng: genau die Form, die QTmux selbst schreibt. QUuid::fromString nähme auch
+    // Klammern und andere Schreibweisen an.
+    if (uid.size() != 36) return false;
+    for (int i = 0; i < 36; ++i) {
+        const QChar c = uid.at(i);
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != QLatin1Char('-')) return false;
+        } else if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9'))
+                     || (c >= QLatin1Char('a') && c <= QLatin1Char('f')))) {
+            return false;
+        }
+    }
+    return uid != QLatin1String("00000000-0000-0000-0000-000000000000");
+}
+
+bool Session::setUid(const QString &uid) {
+    if (!isValidUid(uid)) return false;
+    m_uid = uid;
+    return true;
 }
 
 int Session::nextId() {

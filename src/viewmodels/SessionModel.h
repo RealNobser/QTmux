@@ -280,6 +280,12 @@ public:
     /// QML die Windows wiederherstellt. Der Guard existierte bisher nur im
     /// (seit dem Window-Modell toten) restoreState()-Pfad.
     Q_INVOKABLE void setRestoring(bool on) { m_restoring = on; }
+    /// Die dauerhafte Kennung (`Session::uid`) für die NÄCHSTE Sitzung, die eine der
+    /// create*-Methoden anlegt — beim Wiederherstellen die gespeicherte. Sie muss vor dem
+    /// Anlegen feststehen, weil sie in die Umgebung der Shell geht. Wird beim Anlegen
+    /// verbraucht; leer = die Sitzung behält ihre neue. Nach dem Anlegen wieder leeren,
+    /// falls es scheiterte (sonst erbte eine spätere, fremde Sitzung die Kennung).
+    Q_INVOKABLE void setNextSessionUid(const QString &uid);
 
     // --- Hyperlinks ankündigen ----------------------------------------------------
     /// Anwender-Schalter, **Vorgabe AUS**. Ist er an, bekommt jede NEUE lokale Sitzung
@@ -292,7 +298,8 @@ public:
     bool announceHyperlinks() const { return m_announceHyperlinks; }
     void setAnnounceHyperlinks(bool on);
     /// Zusätzliche Umgebung einer lokalen Sitzung. Gui-frei und ohne Prozess prüfbar.
-    static QStringList shellEnvironment(int sessionId, bool announceHyperlinks);
+    static QStringList shellEnvironment(int sessionId, bool announceHyperlinks,
+                                        const QString &uid = {});
     /// Nur Selbsttest und Bildziel (main.cpp, `--selftest-update <ordner>`): Der
     /// Verlauf liegt dann unter `<dir>/history` statt im Datenordner des Benutzers,
     /// damit ein Probelauf unter ~/Library (bzw. AppData) nichts hinterlässt. Vor dem
@@ -398,6 +405,8 @@ private:
     bool m_announceHyperlinks = false; // Vorgabe AUS, s. announceHyperlinks()
     SleepInhibitor m_sleepInhibitor;
     int m_activeRow = -1;
+    Session *newSession();
+    QString m_nextUid;                // s. setNextSessionUid
     bool m_restoring = false;         // unterdrückt Persistierung während restoreState()
     bool m_shuttingDown = false;      // App-Quit: kein Auto-Remove/Save mehr (Zustand ist gesichert)
 };

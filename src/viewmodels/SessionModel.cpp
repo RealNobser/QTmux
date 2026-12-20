@@ -201,9 +201,26 @@ void SessionModel::wireSession(Session *s, int row) {
     Q_UNUSED(row);
 }
 
+void SessionModel::setNextSessionUid(const QString &uid) { m_nextUid = uid.trimmed(); }
+
+Session *SessionModel::newSession() {
+    auto *s = new Session(this);
+    // Die gespeicherte Kennung gehört genau EINER Sitzung: verbraucht wird sie hier, und
+    // eine, die schon eine laufende Sitzung trägt (doppelter Eintrag im gespeicherten
+    // Stand), bekommt die neue nicht — sie behält ihre frisch erzeugte.
+    const QString uid = m_nextUid;
+    m_nextUid.clear();
+    if (!uid.isEmpty()) {
+        bool taken = false;
+        for (const Session *o : m_sessions) taken = taken || o->uid() == uid;
+        if (!taken) s->setUid(uid);
+    }
+    return s;
+}
+
 int SessionModel::createShellSession(const QString &workingDir, const QString &program,
                                      const QString &loginScript) {
-    auto *s = new Session(this);
+    auto *s = newSession();
     auto *pty = new PtyBackend();
     // Startverzeichnis: ein explizit gewünschtes hat Vorrang. Sonst (neue Shell aus
     // der UI/MCP ohne Verzeichnis) das LIVE-Verzeichnis der zuletzt aktiven
@@ -224,7 +241,7 @@ int SessionModel::createShellSession(const QString &workingDir, const QString &p
     s->setLoginScript(loginScript);
     // Eigene Session-ID in die Shell-Umgebung legen: ein steuernder Agent liest
     // $QTMUX_SESSION_ID und meldet sich per MCP-Tool attach_controller(id) an.
-    pty->setExtraEnv(shellEnvironment(s->id(), m_announceHyperlinks));
+    pty->setExtraEnv(shellEnvironment(s->id(), m_announceHyperlinks, s->uid()));
     s->attachBackend(pty, Session::Type::Shell, 80, 24);
     // Initialtitel aus dem gestarteten Programm ableiten (z. B. "PowerShell",
     // "Eingabeaufforderung", "Bash") — Session::setTitle verschönert ihn. So zeigt
@@ -269,7 +286,7 @@ QVariantList SessionModel::availableShells() const {
 
 int SessionModel::createSerialSession(const QString &portName, int baud,
                                       const QString &loginScript) {
-    auto *s = new Session(this);
+    auto *s = newSession();
     auto *serial = new SerialBackend();
     serial->setPortName(portName);
     serial->setBaudRate(baud);
@@ -294,7 +311,7 @@ int SessionModel::createSerialSession(const QString &portName, int baud,
 int SessionModel::createSshSession(const QString &host, int port,
                                    const QString &user, const QString &identityFile,
                                    const QString &loginScript, const QString &password) {
-    auto *s = new Session(this);
+    auto *s = newSession();
     auto *ssh = new SshBackend();
     ssh->setHost(host);
     ssh->setPort(port > 0 ? port : 22);
@@ -331,7 +348,7 @@ int SessionModel::createPluginSession(const QString &pluginId, const QString &ty
     ITerminalBackend *backend = PluginHost::instance().createBackend(pluginId, typeId);
     if (!backend) return -1;
 
-    auto *s = new Session(this);
+    auto *s = newSession();
     s->attachBackend(backend, Session::Type::App, 80, 24);
     const QString name = PluginHost::instance().backendTypeName(pluginId, typeId);
     s->setTitle(name.isEmpty() ? pluginId : name);
@@ -845,6 +862,8 @@ QVariantMap SessionModel::sessionConfig(int row) const {
     if (row < 0 || row >= m_configs.size()) return m;
     const SessionConfig &cfg = m_configs.at(row);
     m[QStringLiteral("type")]       = cfg.type;
+    // Dauerhafte Kennung (QTMUX-166): steht an der Sitzung, nicht im Vormerk-Eintrag.
+    if (row < m_sessions.size()) m[QStringLiteral("sessionUid")] = m_sessions.at(row)->uid();
     m[QStringLiteral("serialPort")] = cfg.serialPort;
     m[QStringLiteral("baud")]       = cfg.baud;
     m[QStringLiteral("host")]       = cfg.host;
@@ -1045,8 +1064,12 @@ void SessionModel::setAnnounceHyperlinks(bool on) {
     emit announceHyperlinksChanged();
 }
 
-QStringList SessionModel::shellEnvironment(int sessionId, bool announceHyperlinks) {
+QStringList SessionModel::shellEnvironment(int sessionId, bool announceHyperlinks,
+                                           const QString &uid) {
     QStringList env{QStringLiteral("QTMUX_SESSION_ID=%1").arg(sessionId)};
+    // Die dauerhafte Kennung daneben (QTMUX-166): die Nummer oben gilt nur bis zum
+    // nächsten Neustart von QTmux.
+    if (!uid.isEmpty()) env << QStringLiteral("QTMUX_SESSION_UID=%1").arg(uid);
     if (announceHyperlinks) env << QStringLiteral("FORCE_HYPERLINK=1");
     return env;
 }

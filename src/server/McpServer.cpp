@@ -726,7 +726,8 @@ static QJsonObject tool(const QString &name, const QString &desc,
 QJsonObject McpServer::toolsList(bool modern) const {
     QJsonArray tools;
     tools.append(tool("list_sessions",
-                      "Listet alle offenen Sessions mit Status (id, title, type, activity, "
+                      "Listet alle offenen Sessions mit Status (id, uid — die Kennung, die einen "
+                      "Neustart von QTmux übersteht; id wird dabei neu vergeben —, title, type, activity, "
                       "agentId, agentSessionRef, agentModel, needsAttention, lastNotification, "
                       "mcpController, workingDir, group, "
                       "progress, stalled — bei stalled=true zusätzlich stalledForMs und stallNote: "
@@ -1264,6 +1265,7 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
             {"agentId", s->agentId()},
             {"agentSessionRef", s->agentSessionRef()},
             {"agentModel", s->agentModel()},
+            {"uid", s->uid()},
             {"needsAttention", s->needsAttention()},
             {"lastNotification", s->lastNotification()},
             {"mcpController", s->mcpController()},

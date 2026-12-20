@@ -185,7 +185,17 @@ Shell-Sitzung der Messinstanz heraus, per `curl`, `set_agent_session` gerufen.
 Sieben Gegenproben dazu (Regel, Ablehnung im Server, je ein vergessenes Werkzeug, der
 Long-Poll), jede rot.
 
-Nicht gemessen: das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
+**Dauerhafte Sitzungskennung** (Arbeitsbaum auf `6d065f2` mit der Änderung dazu): Profil mit
+acht Sitzungen aus einem Stand ohne `sessionUid`. Erster Start: acht verschiedene Kennungen.
+Zweiter und dritter Start: je Sitzung dieselbe Kennung wie im Lauf davor, keine doppelt. In
+der Shell von Sitzung 7 steht in beiden Läufen dieselbe `QTMUX_SESSION_UID`, wie
+`list_sessions` sie als `uid` nennt. Acht Gegenproben (Kennung ungeprüft übernommen, Prüfung
+zu lasch, nicht verbraucht, doppelt vergeben, nicht gespeichert, nicht in der Umgebung, nie
+übernommen, leer ab Werk), jede rot; „nicht verbraucht“ erst, nachdem der Testfall dazu
+ergänzt war.
+
+Nicht gemessen: die Sitzungskennung unter Windows in einer echten Shell (der Test prüft dort
+nur die Regeln) · das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
 CI) · der Fall, dass der Agent länger als 20 s braucht, bis er das gescheiterte Fortsetzen
 meldet (dann bleibt es bei der Shell) · Codex und andere Agenten.
 
