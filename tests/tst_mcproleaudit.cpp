@@ -450,6 +450,20 @@ private slots:
             if (e.value("uid").toString() == QLatin1String("a2000000-0000-4000-8000-000000000003")) sawW2 = true;
         }
         QVERIFY(sawW2);
+        // Ein Worker kennt die übrigen Sitzungen seines Projekts samt Nummer, um ihnen nicht zu
+        // schreiben, sondern seine Meldung an die richtige Stelle zu richten.
+        rig.setCaller(rig.ids.value("a1000000-0000-4000-8000-000000000002"));
+        const QJsonArray mine = QJsonDocument::fromJson(rig.call(QStringLiteral("list_team"), {}).toUtf8()).array();
+        QStringList known;
+        int superiorId = -1;
+        for (const QJsonValue &v : mine) {
+            known.append(v.toObject().value("uid").toString());
+            if (v.toObject().value("superior").toBool()) superiorId = v.toObject().value("sessionId").toInt();
+        }
+        QCOMPARE(known.size(), 3);
+        QVERIFY(known.contains(QStringLiteral("a2000000-0000-4000-8000-000000000003")));
+        QVERIFY(!known.contains(QStringLiteral("b0000000-0000-4000-8000-000000000004")));
+        QCOMPARE(superiorId, rig.ids.value("c0000000-0000-4000-8000-000000000001"));
     }
 
     void listSessionsCarriesRoleAndNode()

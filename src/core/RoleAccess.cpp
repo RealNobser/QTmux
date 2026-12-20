@@ -675,19 +675,29 @@ QJsonArray teamOf(const Hierarchy &h, const Caller &caller)
 {
     const QStringList reports = caller.kind == Caller::Kind::Session
                                     ? reportTargets(h, caller.sessionUid) : QStringList{};
+    // ENTSCHIEDEN (Owner 2026-12-20): Jede Sitzung mit Rolle kennt Kennung und Rolle aller
+    // Sitzungen ihres Knotens, „er muss ja wissen, an wen er die Fertigstellung und Fragen
+    // formulieren muss“. Das ist kein Recht zum Sehen oder Lesen (`visible` bleibt, wie es
+    // ist) und ändert die Regel für Nachrichten nicht.
+    std::optional<Membership> own;
+    if (caller.kind == Caller::Kind::Session)
+        own = h.membershipOf(caller.sessionUid);
+    const bool knowsNode = own && own->role != Role::None && placed(h, *own);
     QJsonArray out;
     for (const Membership &m : h.memberships()) {   // nach Kennung sortiert
         const bool visible =
             decide(h, caller, Action::View, Target::session(m.sessionUid)).allowed;
         const bool superior = reports.contains(m.sessionUid);
-        if (!visible && !superior)
+        const bool sameNode = knowsNode && m.node == own->node;
+        if (!visible && !superior && !sameNode)
             continue;
         out.append(QJsonObject{
             {"uid", m.sessionUid},
             {"role", hierarchy::roleKey(m.role)},
             {"node", QJsonObject{{"kind", nodeKindKeyOf(m.node)}, {"id", m.node.id}}},
             {"visible", visible},
-            {"superior", superior}});
+            {"superior", superior},
+            {"sameNode", sameNode}});
     }
     return out;
 }

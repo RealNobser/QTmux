@@ -1289,10 +1289,12 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       QJsonObject{{"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
     tools.append(tool("list_team",
-                      "Die Beteiligten, die Sie sehen dürfen, dazu die Stellen, an die Sie melden "
-                      "dürfen: je {uid, sessionId (-1 = gerade nicht offen), role, node {kind, id}, "
-                      "visible (sehen und lesen erlaubt), superior (Sie melden dorthin)}, die eigene "
-                      "Session eingeschlossen. Ohne Rolle: alle Sitzungen mit Zugehörigkeit.",
+                      "Die Beteiligten, die Sie kennen: alle Sitzungen Ihres Projekts (bzw. Ihrer "
+                      "Familie), wen Sie sehen dürfen und die Stellen, an die Sie melden: je {uid, "
+                      "sessionId (-1 = gerade nicht offen), role, node {kind, id}, visible (sehen "
+                      "und lesen erlaubt), superior (Sie melden dorthin, etwa mit send_message), "
+                      "sameNode (derselbe Knoten)}, die eigene Session eingeschlossen. Kennen ist "
+                      "kein Recht zum Lesen. Ohne Rolle: alle Sitzungen mit Zugehörigkeit.",
                       QJsonObject{{"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
     if (modern) {

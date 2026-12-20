@@ -604,21 +604,48 @@ private slots:
 
     // --- Team-Liste ---------------------------------------------------------
 
-    void teamWorkerSeesNoNeighbours() {
-        const QJsonArray t = teamOf(fixture(), Caller::session("w1"));
-        // Nur sich selbst und den Vorgesetzten (F15), den aber ohne Recht zum Sehen.
-        QCOMPARE(uids(t), (QStringList{"c1", "w1"}));
-        QCOMPARE(t.at(0).toObject().value("superior").toBool(), true);
-        QCOMPARE(t.at(0).toObject().value("visible").toBool(), false);
-        QCOMPARE(t.at(1).toObject().value("superior").toBool(), false);
-        QCOMPARE(t.at(1).toObject().value("visible").toBool(), true);
-        QVERIFY(!decide(fixture(), Caller::session("w1"), Action::ReadScreen,
-                        Target::session("c1")).allowed);
-        // Auch whoAmI nennt keinen Nachbarn: nur den Vorgesetzten.
-        const QJsonObject o = whoAmI(fixture(), Caller::session("w1"));
-        const QByteArray text = QJsonDocument(o).toJson();
+    /// Entschieden 2026-12-20: Ein Worker kennt Kennung und Rolle aller Sitzungen seines
+    /// Projekts, aber ohne Recht zum Sehen oder Lesen und ohne neuen Nachrichtenweg.
+    void teamWorkerKnowsHisProject() {
+        const Hierarchy h = fixture();
+        const QJsonArray t = teamOf(h, Caller::session("w1"));
+        QCOMPARE(uids(t), (QStringList{"c1", "n1", "r1", "t1", "w1", "w1b"}));
+        for (const QJsonValue &v : t) {
+            const QJsonObject e = v.toObject();
+            const QString uid = e.value("uid").toString();
+            QCOMPARE(e.value("sameNode").toBool(), true);
+            QCOMPARE(e.value("visible").toBool(), uid == QLatin1String("w1"));
+            QCOMPARE(e.value("superior").toBool(), uid == QLatin1String("c1"));
+        }
+        for (const char *other : {"w1b", "r1", "t1", "c1"}) {
+            QVERIFY(!decide(h, Caller::session("w1"), Action::ReadScreen, Target::session(other)).allowed);
+            QVERIFY(!decide(h, Caller::session("w1"), Action::View, Target::session(other)).allowed);
+        }
+        // Nachrichten weiter nur nach oben (F5).
+        QVERIFY(!decide(h, Caller::session("w1"), Action::SendMessage, Target::session("w1b")).allowed);
+        QVERIFY(!decide(h, Caller::session("w1"), Action::SendMessage, Target::session("r1")).allowed);
+        // Kein anderes Projekt: c2, w2 (P2), c3 (P3) erscheinen nicht.
+        for (const char *n : {"c2", "w2", "c3", "w3", "m1"}) QVERIFY2(!uids(t).contains(n), n);
+        // whoAmI nennt weiterhin keinen Nachbarn: nur den Vorgesetzten.
+        const QByteArray text = QJsonDocument(whoAmI(h, Caller::session("w1"))).toJson();
         for (const char *n : {"w1b", "r1", "t1", "n1", "c2", "w2"})
             QVERIFY2(!text.contains(QByteArray("\"") + n + "\""), n);
+        // Eine Sitzung „ohne Rolle“ kennt ohnehin alle (Bestandsschutz), aus eigenem Grund.
+        QCOMPARE(teamOf(h, Caller::session("n1")).size(), 14);
+    }
+
+    /// Wer an der Familie hängt, kennt die Sitzungen an der Familie; ein Coordinator kennt
+    /// seinen Meta-Coordinator nur als Vorgesetzten, nicht als „derselbe Knoten“.
+    void teamSameNodeFlag() {
+        const Hierarchy h = fixture();
+        for (const QJsonValue &v : teamOf(h, Caller::session("c1"))) {
+            const QJsonObject e = v.toObject();
+            QCOMPARE(e.value("sameNode").toBool(), e.value("node").toObject().value("id").toString() == "P1");
+        }
+        for (const QJsonValue &v : teamOf(h, Caller::session("ft"))) {
+            const QJsonObject e = v.toObject();
+            QCOMPARE(e.value("sameNode").toBool(), e.value("node").toObject().value("id").toString() == "F1");
+        }
     }
 
     void teamOfOtherRoles() {
@@ -746,7 +773,10 @@ private slots:
         QCOMPARE(sup.size(), 2);
         QCOMPARE(sup.at(1).toObject().value("uid").toString(), QStringLiteral("c1b"));
         QCOMPARE(sup.at(1).toObject().value("role").toString(), QStringLiteral("coordinator"));
-        QCOMPARE(uids(teamOf(h, Caller::session("w1"))), (QStringList{"c1", "c1b", "w1"}));
+        QStringList superiors;
+        for (const QJsonValue &v : teamOf(h, Caller::session("w1")))
+            if (v.toObject().value("superior").toBool()) superiors.append(v.toObject().value("uid").toString());
+        QCOMPARE(superiors, (QStringList{"c1", "c1b"}));
         // Jede genannte Stelle ist per Nachricht erreichbar, keine andere Sitzung.
         for (const Membership &m : h.memberships()) {
             if (m.sessionUid == QLatin1String("w1")) continue;

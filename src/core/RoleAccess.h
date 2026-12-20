@@ -144,8 +144,9 @@ Decision decideEach(const Hierarchy &h, const Caller &caller, Action action,
 /// Wem eine Sitzung nach oben melden darf: der Vorgesetzte laut `superiorOf`, bei mehrfach
 /// besetzter Stelle jeder ihrer Inhaber; sortiert. Leer, wenn die Kette beim Menschen endet,
 /// die Stelle unbesetzt ist oder die Sitzung in keiner Kette steht.
-/// VORGABE (Owner-Frage F15): Wem eine Sitzung melden darf, den darf sie auch mit Kennung und
-/// Rolle kennen (`whoAmI`, `teamOf`), ohne dass daraus ein Recht zum Sehen oder Lesen wird.
+/// ENTSCHIEDEN (Owner 2026-12-20, F15 geht in der Regel zu `teamOf` auf): Wem eine Sitzung
+/// melden darf, den darf sie auch mit Kennung und Rolle kennen (`whoAmI`, `teamOf`), ohne dass
+/// daraus ein Recht zum Sehen oder Lesen wird.
 QStringList reportTargets(const Hierarchy &h, const QString &sessionUid);
 
 // --- Auflistungen ------------------------------------------------------------
@@ -190,11 +191,13 @@ bool mayIdentify(const Hierarchy &h, const Caller &caller, const QString &sender
 /// zählt nicht: Die Angabe folgt dem tatsächlichen Bestand.
 QJsonObject whoAmI(const Hierarchy &h, const Caller &caller);
 
-/// Die Beteiligten, die der Aufrufer sehen darf (`View` erlaubt), dazu die Stellen, an die er
-/// melden darf (`reportTargets`, F15), je {uid, role, node {kind, id}, visible, superior},
-/// nach Kennung sortiert; die eigene Sitzung eingeschlossen. `visible` = darf sehen und lesen,
-/// `superior` = gehört zu `reportTargets`. Nur Sitzungen mit Zugehörigkeit: Was QTmux sonst an
-/// Sitzungen hat, kennt der Bestand nicht.
+/// Die Beteiligten, die der Aufrufer kennt: wen er sehen darf (`View` erlaubt), die Stellen,
+/// an die er melden darf (`reportTargets`), und als Sitzung mit Rolle alle Sitzungen seines
+/// Knotens (ENTSCHIEDEN, Owner 2026-12-20). Je {uid, role, node {kind, id}, visible, superior,
+/// sameNode}, nach Kennung sortiert; die eigene Sitzung eingeschlossen. `visible` = darf sehen
+/// und lesen, `superior` = gehört zu `reportTargets`, `sameNode` = derselbe Knoten. Kennen ist
+/// kein Recht zum Lesen und keins für Nachrichten. Nur Sitzungen mit Zugehörigkeit: Was QTmux
+/// sonst an Sitzungen hat, kennt der Bestand nicht.
 QJsonArray teamOf(const Hierarchy &h, const Caller &caller);
 
 /// Ein Knoten wie in `whoAmI` unter `node`: {kind, id, exists, name (sofern bekannt)}.

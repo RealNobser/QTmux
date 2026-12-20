@@ -110,7 +110,7 @@ QList<ToolRule> buildTable()
         {"list_sessions", {{A::View, T::AllSessions}}, "ein Eintrag nennt eine Sitzung"},
         {"list_shells", {{A::View, T::None}}},
         {"list_team", {{A::View, T::None}},
-         "teamOf nennt nur, wen der Aufrufer sehen oder an wen er melden darf"},
+         "teamOf nennt nur, wen der Aufrufer kennt (Projekt, Sicht, Meldeweg), ohne Inhalte"},
         {"list_subscriptions", {{A::View, T::AllSessions}},
          "ein Eintrag nennt Abonnent und Quellen"},
         {"list_windows", {{A::View, T::AllSessions}},
