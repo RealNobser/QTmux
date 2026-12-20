@@ -261,6 +261,10 @@ public:
     /// 0 = kein Agent, sonst der Grund). `restoreAgents` false = Agenten kommen gar nicht
     /// zurück: 7 (wie „nicht fortsetzen“), dort erscheint nichts.
     Q_INVOKABLE int restorePrediction(int row, int mode, bool restoreAgents) const;
+    /// Aktivitätszeichen am Anfang eines Terminaltitels (Regel: core/ActivityMark.h).
+    Q_INVOKABLE QString activityMark(const QString &title) const;
+    /// Titel einer Kachel mit eigenem Namen: der Name, davor das Aktivitätszeichen.
+    Q_INVOKABLE QString titleWithName(const QString &name, const QString &sessionTitle) const;
     /// Der Bericht: `agents`, `exact`, `notExact`, `surprises`, `showsNotice` und `items` —
     /// je nicht exakt zurückgekommenem Agenten {sessionId, title, outcome, surprise}.
     /// `affected` zählt davon die, die auch JETZT nicht exakt wiederherstellbar wären

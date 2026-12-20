@@ -914,15 +914,6 @@ ApplicationWindow {
         const ids = w.sessionIds()
         return ids.length ? ids[0] : -1
     }
-    // Führendes Aktivitäts-Indikator-Zeichen eines Session-Titels. Claude Code (und
-    // ähnliche Agenten) setzen es an den Anfang des OSC-Titels: ✳ (U+2733) im
-    // Ruhezustand, ein Braille-Spinner-Frame (U+2800–U+28FF) während der Arbeit. Leer,
-    // wenn der Titel mit keinem solchen Zeichen beginnt (z. B. reine Shell).
-    function activityIndicator(title) {
-        if (!title || title.length === 0) return ""
-        const c = title.charCodeAt(0)
-        return (c === 0x2733 || (c >= 0x2800 && c <= 0x28FF)) ? title.charAt(0) : ""
-    }
     function windowTitle(w) {
         if (!w) return qsTr("Fenster")
         // Aktive Session bestimmen — sie liefert den Auto-Titel UND den Aktivitäts-Indikator.
@@ -939,9 +930,7 @@ ApplicationWindow {
             // Arbeiten des Agenten aber trotzdem sehen. Bewusst NICHT statisch in w.name
             // gespeichert, damit der Indikator dem Wechsel ✳↔Spinner folgt. Enthält der Name
             // (etwa über MCP gesetzt) bereits einen Indikator, nicht doppeln.
-            if (window.activityIndicator(w.name).length) return w.name
-            const ind = window.activityIndicator(s ? s.title : "")
-            return ind.length ? ind + " " + w.name : w.name
+            return sessions.titleWithName(w.name, s ? s.title : "")
         }
         if (!s) return qsTr("Fenster %1").arg(w.windowId)
         return s.title

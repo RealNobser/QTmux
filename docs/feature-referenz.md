@@ -1320,7 +1320,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Anwender im Umbenennen-Dialog nicht tippen. `windowTitle` stellt den Indikator jetzt dem Namen
   **dynamisch** voran — aus dem aktuellen Session-Titel gelesen (`dispTitle` hängt an
   `sessionsRevision`), NICHT statisch in `w.name` gespeichert, damit er dem Wechsel `✳↔Spinner`
-  folgt; Hilfsfunktion `activityIndicator()`, Doppelungs-Schutz, wenn der Name schon einen trägt.
+  folgt; Doppelungs-Schutz, wenn der Name schon einen trägt.
+  ⚠️ **Die Erkennung war eine Zeichenliste und veraltete** (gemeldet 2026-12-20): Sie kannte nur
+  `✳` und Braille; neuere Fassungen von Claude Code drehen beim Arbeiten `◐ ◓ ◑ ◒`, und genau
+  dann ging das Zeichen an umbenannten Fenstern verloren. Die Regel steht seither Gui-frei in
+  [ActivityMark.h](../src/core/ActivityMark.h) und nennt die ART des Zeichens statt einzelner
+  Zeichen: ein führendes Symbol außerhalb von ASCII, optional mit U+FE0F, gefolgt von einem
+  Leerzeichen oder dem Titelende. ASCII (`~ projekt`, `$ make`), Buchstaben und Satzzeichen
+  gehören zum Titel. Tests in `tst_agentstartline`, neun Gegenproben; am lebenden Objekt:
+  `◐ Mein Name` beim Arbeiten, `✳ Mein Name` in Ruhe.
   🔑 **Der MCP-`rename_window`-Parameter heißt `name`, nicht `title`** — ein Aufruf mit `title`
   setzt still den leeren Namen (also gar keinen) und sieht dann wie „Rename wirkt nicht" aus.
 - **Arbeitsverzeichnis (QTMUX-103):** `windowWorkingDir(w)` liefert das CWD des **aktiven**

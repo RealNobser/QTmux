@@ -1,6 +1,7 @@
 #include <QtTest>
 #include "AgentRegistry.h"
 #include "RestoreReport.h"
+#include "ActivityMark.h"
 
 using namespace qtmux;
 
@@ -26,6 +27,8 @@ private slots:
     void restoreOutcomeFollowsThePlan();
     void predictionMatchesWhatTheNextStartDoes();
     void noticeOnlyWhenItCameOutDifferently();
+    void activityMarkIsRecognisedByKindNotByList();
+    void namedWindowKeepsTheActivityMark();
 };
 
 void TestAgentStartLine::cleanRemovesSessionSelection() {
@@ -381,4 +384,47 @@ void TestAgentStartLine::noticeOnlyWhenItCameOutDifferently() {
 }
 
 QTEST_MAIN(TestAgentStartLine)
+// Das Zeichen vor dem Titel eines Agenten. Die Regel kennt die ART des Zeichens, keine
+// Liste: Eine Liste kannte nur ✳ und Braille, und das Zeichen ging beim Umbenennen
+// verloren, sobald der Agent ◐ zeigte.
+void TestAgentStartLine::activityMarkIsRecognisedByKindNotByList() {
+    using activitymark::leading;
+    QCOMPARE(leading(QStringLiteral("\u2733 Claude Code")), QStringLiteral("\u2733"));      // ✳ Ruhe
+    QCOMPARE(leading(QStringLiteral("\u2810 Claude Code")), QStringLiteral("\u2810"));      // Braille
+    QCOMPARE(leading(QStringLiteral("\u25D0 Claude Code")), QStringLiteral("\u25D0"));      // ◐
+    QCOMPARE(leading(QStringLiteral("\u25D1 plan")), QStringLiteral("\u25D1"));             // ◑
+    QCOMPARE(leading(QStringLiteral("\u25D3 plan")), QStringLiteral("\u25D3"));             // ◓
+    QCOMPARE(leading(QStringLiteral("\u2733\uFE0F plan")), QStringLiteral("\u2733\uFE0F")); // Emoji-Form
+    QCOMPARE(leading(QStringLiteral("\U0001F916 bot")), QStringLiteral("\U0001F916"));      // außerhalb der BMP
+    QCOMPARE(leading(QStringLiteral("\u2733")), QStringLiteral("\u2733"));                  // nur das Zeichen
+    // Kein Aktivitätszeichen: Buchstaben, Ziffern, ASCII, Satzzeichen, Symbol ohne Abstand.
+    QCOMPARE(leading(QString()), QString());
+    QCOMPARE(leading(QStringLiteral("Zsh")), QString());
+    QCOMPARE(leading(QStringLiteral("~ projekt")), QString());
+    QCOMPARE(leading(QStringLiteral("$ make")), QString());
+    QCOMPARE(leading(QStringLiteral("* stern")), QString());
+    QCOMPARE(leading(QStringLiteral("+ plus")), QString());
+    QCOMPARE(leading(QStringLiteral("\u00DCbersicht")), QString());                          // Ü
+    QCOMPARE(leading(QStringLiteral("\u2014 Strich")), QString());                           // —
+    QCOMPARE(leading(QStringLiteral("\u201EName\u201C")), QString());                       // „Name“
+    QCOMPARE(leading(QStringLiteral("\u25D0plan")), QString());                              // ohne Abstand
+    QCOMPARE(leading(QString(QChar(0xD83E))), QString());                                    // halbes Paar
+}
+
+void TestAgentStartLine::namedWindowKeepsTheActivityMark() {
+    using activitymark::withName;
+    const QString name = QStringLiteral("Meine Sitzung");
+    // Ohne eigenen Namen gilt der Titel der Sitzung.
+    QCOMPARE(withName(QString(), QStringLiteral("\u25D0 Claude Code")), QStringLiteral("\u25D0 Claude Code"));
+    // Mit Namen: das Zeichen der Sitzung davor, und es folgt dem Zustand.
+    QCOMPARE(withName(name, QStringLiteral("\u2733 Claude Code")), QStringLiteral("\u2733 Meine Sitzung"));
+    QCOMPARE(withName(name, QStringLiteral("\u25D0 Claude Code")), QStringLiteral("\u25D0 Meine Sitzung"));
+    QCOMPARE(withName(name, QStringLiteral("\u25D1 Claude Code")), QStringLiteral("\u25D1 Meine Sitzung"));
+    // Sitzung ohne Zeichen (Shell): nur der Name.
+    QCOMPARE(withName(name, QStringLiteral("Zsh")), name);
+    QCOMPARE(withName(name, QString()), name);
+    // Trägt der Name selbst ein Zeichen, wird nicht gedoppelt.
+    QCOMPARE(withName(QStringLiteral("\u2733 Fest"), QStringLiteral("\u25D0 Claude Code")), QStringLiteral("\u2733 Fest"));
+}
+
 #include "tst_agentstartline.moc"

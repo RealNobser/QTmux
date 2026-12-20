@@ -1,4 +1,5 @@
 #include "RestoreReport.h"
+#include "ActivityMark.h"
 #include "SessionModel.h"
 #include "SafeFileRead.h"
 #include "HistoryDump.h"
@@ -982,6 +983,14 @@ QString SessionModel::agentIdOfCommand(const QString &commandLine) const {
 void SessionModel::setRestoreOutcome(int row, int outcome, int predicted) {
     if (row < 0 || row >= m_sessions.size()) return;
     m_sessions.at(row)->setRestoreOutcome(outcome, predicted);
+}
+
+QString SessionModel::activityMark(const QString &title) const {
+    return activitymark::leading(title);
+}
+
+QString SessionModel::titleWithName(const QString &name, const QString &sessionTitle) const {
+    return activitymark::withName(name, sessionTitle);
 }
 
 int SessionModel::restorePrediction(int row, int mode, bool restoreAgents) const {
