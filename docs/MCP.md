@@ -940,11 +940,17 @@ darin**: kein Text, kein Bildschirm, keine Nachricht, keine Titel und keine Grup
 Werkzeug, Kennungen, Rolle und Grund. Beispiel:
 
 ```json
-{"action":"send-input","caller":{"role":"worker","uid":"a1000000-…-000000000002"},"check":0,"count":3,
- "decision":{"allowed":false,"callerKind":"session","reason":"not-controllable",…},
- "first":"2026-12-21T00:10:02.114Z","kind":"denied","last":"2026-12-21T00:10:05.902Z",
- "targetKind":"session","targetUid":"a2000000-…-000000000003","tool":"send_text","withheld":0}
+{"action":"send-input","caller":{"role":"worker","uid":"65a8ea2f-…-3e5b33cd35a3"},"check":0,"count":2,
+ "decision":{"allowed":false,"caller":{"member":true,"node":{"id":"e2e","kind":"project"},"role":"worker"},
+   "callerKind":"session","reason":"not-controllable",
+   "target":{"member":true,"node":{"id":"e2e","kind":"project"},"role":"coordinator"}},
+ "first":"2026-12-20T22:44:23.942Z","kind":"denied","last":"2026-12-20T22:44:23.949Z",
+ "targetKind":"session-or-all","targetUid":"883d3e07-…-57e2fdda46a2","tool":"send_text"}
 ```
+
+(Gemessen an einer Testinstanz: zweimal `send_text` eines Workers an seinen Coordinator, hier
+auf eine Zeile umbrochen und die Kennungen gekürzt. `withheld` steht nur bei Listen da, aus
+denen Einträge entfallen wären.)
 
 Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
 `message-outside-chain`, `only-for-self`, `create-not-permitted`, `session-limit-reached`,
