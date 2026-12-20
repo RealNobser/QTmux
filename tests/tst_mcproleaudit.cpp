@@ -437,6 +437,26 @@ private slots:
         QCOMPARE(me.value("caller").toString(), QStringLiteral("unrecognized"));
     }
 
+    /// Auch die Beurteilung selbst folgt nicht dem Argument: Ein Worker, der sich per
+    /// `sessionId` als sein Coordinator ausgibt, wird als Worker beurteilt (und abgelehnt).
+    void auditCallerIgnoresClaimedSession()
+    {
+        Rig rig(true);
+        const int w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002");
+        const int c = rig.ids.value("c0000000-0000-4000-8000-000000000001");
+        const int w2 = rig.ids.value("a2000000-0000-4000-8000-000000000003");
+        rig.setCaller(w1);
+        rig.call(QStringLiteral("read_screen"), {{"id", w2}, {"sessionId", c}});
+        const QList<roleaudit::Entry> got = rig.store.audit().recent();
+        QCOMPARE(got.size(), 1);
+        QCOMPARE(got.first().callerUid, QStringLiteral("a1000000-0000-4000-8000-000000000002"));
+        QCOMPARE(got.first().callerRole, QStringLiteral("worker"));
+        // Gegenprobe: Der Coordinator selbst darf es, ohne Eintrag.
+        rig.setCaller(c);
+        rig.call(QStringLiteral("read_screen"), {{"id", w2}});
+        QCOMPARE(rig.store.audit().recent().size(), 1);
+    }
+
     void listTeamNamesLiveSessionIds()
     {
         Rig rig(true);
