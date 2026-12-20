@@ -45,7 +45,8 @@ enum class Action {
     Arrange,              ///< umordnen, umbenennen, fokussieren, beschreiben
     ChangeStructure,      ///< Aufbau ändern: Familien, Projekte, Rollen, Prüfkette
     ChangeGlobalSetting,  ///< globale Einstellung (Design …)
-    ReportSelf            ///< eigene Angaben melden (Ereignis, Zustand, Kennung, Posteingang)
+    ReportSelf,           ///< eigene Angaben melden (Ereignis, Zustand, Kennung, Posteingang)
+    Focus                 ///< Fokus wechseln: aktives Window, Pane, Zoom (Ziel: keins)
 };
 
 QString actionKey(Action a);
@@ -101,7 +102,8 @@ enum class Reason {
     SessionLimitReached,     ///< Höchstzahl an Sitzungen des Projekts erreicht
     UnboundedTarget,         ///< „alle, auch künftige“ ist für einen begrenzten Blick nicht prüfbar
     EmptyTarget,             ///< das Ziel (Window, Pane, Gruppe) löst sich in keine Sitzung auf
-    PeerCoordinator          ///< zwei Coordinators desselben Projekts steuern einander nicht
+    PeerCoordinator,         ///< zwei Coordinators desselben Projekts steuern einander nicht
+    FocusHumanOnly           ///< der Fokus gehört dem Menschen
 };
 
 QString reasonKey(Reason r);

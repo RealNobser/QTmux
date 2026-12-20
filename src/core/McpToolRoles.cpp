@@ -73,8 +73,10 @@ QList<ToolRule> buildTable()
 {
     // Eine Zeile je Werkzeug, alphabetisch. 🔑 Wer im Server ein Werkzeug hinzufügt, MUSS hier
     // eine Zeile ergänzen; der Wächter in tests/tst_mcptoolroles.cpp wird sonst rot.
-    // „Fokus“ (F12): Wer das aktive Window wechselt, ordnet die Ansicht des Menschen um; das
-    // ist die Prüfung „umordnen, aktives Window“.
+    // „Fokus“ (F12, ENTSCHIEDEN Owner 2026-12-20): Wer das aktive Window oder Pane wechselt
+    // oder zoomt, nimmt dem Menschen den Fokus; das ist für Rollen ganz gesperrt (`Focus`).
+    // Erschaffen ohne Fokus bleibt; `split_pane` baut in das aktive Window und bleibt bei
+    // „umordnen, aktives Window“.
     QList<ToolRule> t{
         {"assign_session", {{A::Arrange, T::Session, "id"}}, "veraltet, meldet nur einen Hinweis"},
         {"attach_controller", {{A::ReportSelf, T::Session, "id"}},
@@ -88,18 +90,14 @@ QList<ToolRule> buildTable()
         {"close_session", {{A::CloseSession, T::Session, "id"}}},
         {"close_window", {{A::CloseSession, T::Window, "windowId"}}},
         {"connect_profile",
-         {{A::CreateSession, T::CallerNode}, when(A::Arrange, T::ActiveWindow, "focus")},
-         "mit focus=true wechselt das aktive Window (F12)"},
+         {{A::CreateSession, T::CallerNode}, when(A::Focus, T::None, "focus")},
+         "mit focus=true wechselt das aktive Window: Fokus (F12)"},
         {"create_session",
-         {{A::CreateSession, T::CallerNode}, when(A::Arrange, T::ActiveWindow, "focus")},
-         "mit focus=true wechselt das aktive Window (F12)"},
-        {"focus_pane", {{A::Arrange, T::PaneWindow, "paneId"}, {A::Arrange, T::ActiveWindow}},
-         "Fokus (F12)"},
-        {"focus_session",
-         {{A::Arrange, T::SessionWindow, "id"}, {A::Arrange, T::ActiveWindow}},
-         "aktiviert das ganze Window der Sitzung (F12)"},
-        {"focus_window", {{A::Arrange, T::Window, "windowId"}, {A::Arrange, T::ActiveWindow}},
-         "Fokus (F12)"},
+         {{A::CreateSession, T::CallerNode}, when(A::Focus, T::None, "focus")},
+         "mit focus=true wechselt das aktive Window: Fokus (F12)"},
+        {"focus_pane", {{A::Focus, T::None}}, "Fokus (F12)"},
+        {"focus_session", {{A::Focus, T::None}}, "aktiviert das ganze Window der Sitzung: Fokus (F12)"},
+        {"focus_window", {{A::Focus, T::None}}, "Fokus (F12)"},
         {"get_layout",
          {{A::View, T::WindowOrActive, "windowId"}, {A::View, T::AllSessions}},
          "die Antwort listet zusätzlich alle Sitzungen samt Window"},
@@ -121,8 +119,8 @@ QList<ToolRule> buildTable()
          {{A::Arrange, T::Group, "name"}, {A::Arrange, T::NeighbourSection, "name", "direction"}},
          "verschiebt die übersprungene Sektion mit"},
         {"needs_attention", {{A::ReportSelf, T::Self}}},
-        {"new_window", {{A::CreateSession, T::CallerNode}, when(A::Arrange, T::ActiveWindow, "focus")},
-         "mit focus=true wechselt das aktive Window (F12)"},
+        {"new_window", {{A::CreateSession, T::CallerNode}, when(A::Focus, T::None, "focus")},
+         "mit focus=true wechselt das aktive Window: Fokus (F12)"},
         {"post_event", {{A::ReportSelf, T::Self}}},
         {"queue_text",
          {{A::SendInput, T::Session, "id"}, optionalCheck(A::View, T::Senders, nullptr)},
@@ -154,8 +152,8 @@ QList<ToolRule> buildTable()
         {"wait_for_events", {{A::ReportSelf, T::Self}},
          "zweigt im Server vor callTool ab; was ankommt, ist je Ereignis zu filtern"},
         {"whoami", {{A::ReportSelf, T::Self}}, "Auskunft nur über den Aufrufer selbst"},
-        {"zoom_pane", {{A::Arrange, T::PaneWindowOrActive, "paneId"}},
-         "ohne paneId wird der Zoom des aktiven Windows aufgehoben"},
+        {"zoom_pane", {{A::Focus, T::None}},
+         "Zoom ändert die Ansicht des Menschen: Fokus (F12); ohne paneId wird er aufgehoben"},
     };
     std::sort(t.begin(), t.end(), [](const ToolRule &a, const ToolRule &b) {
         return qstrcmp(a.tool, b.tool) < 0;

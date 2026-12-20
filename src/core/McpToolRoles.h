@@ -37,7 +37,8 @@
 ///   Sitzung zählt erst, wenn die Anbindung sie beim Erschaffen sofort dem Knoten zuordnet;
 ///   sonst erschafft ein Coordinator beliebig viele, bevor die erste zählt.
 /// - „Aktiv“ heißt: das Window bzw. Pane, das der Mensch gerade vor sich hat. Wer es trifft,
-///   ordnet die Ansicht des Menschen um (Owner-Frage F12).
+///   ordnet die Ansicht des Menschen um. Den Fokus selbst zu wechseln ist für Rollen ganz
+///   gesperrt (`Action::Focus`, ENTSCHIEDEN Owner 2026-12-20, F12).
 namespace qtmux::mcptoolroles {
 
 using roleaccess::Action;

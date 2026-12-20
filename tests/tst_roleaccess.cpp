@@ -309,6 +309,7 @@ private slots:
         const QList<Target> targets =
             a == Action::CreateSession
                 ? QList<Target>{Target::none(), Target::atNode({NodeKind::Project, "P1"})}
+            : a == Action::Focus ? QList<Target>{Target::none()}
             : (a == Action::ChangeStructure || a == Action::ChangeGlobalSetting
                || a == Action::View || a == Action::ReportSelf)
                 ? QList<Target>{Target::none(), Target::session("s2")}
@@ -329,7 +330,7 @@ private slots:
             }
             QVERIFY(decide(*h, Caller::human(), a,
                            a == Action::CreateSession ? Target::none()
-                           : (a == Action::View || a == Action::ReportSelf
+                           : (a == Action::View || a == Action::ReportSelf || a == Action::Focus
                               || a == Action::ChangeStructure || a == Action::ChangeGlobalSetting)
                                ? Target::none()
                                : Target::session("s2"))
@@ -934,12 +935,35 @@ private slots:
         QCOMPARE(right(fixture(), "c1"), QStringLiteral("yes"));
     }
 
+    /// Entschieden 2026-12-20 (F12): Der Fokus gehört dem Menschen. Jede Rolle, auch der
+    /// Coordinator und auch zur eigenen Sitzung, wird abgelehnt; ohne Rolle bleibt er frei.
+    void focusBelongsToTheHuman() {
+        const Hierarchy h = fixture();
+        for (const char *who : {"m1", "fr", "ft", "c1", "w1", "r1", "t1", "c2", "w3"}) {
+            const Decision d = decide(h, Caller::session(who), Action::Focus, Target::none());
+            QVERIFY2(!d.allowed, who);
+            QCOMPARE(reasonKey(d.reason), QStringLiteral("focus-human-only"));
+        }
+        for (const Caller &c : {Caller::human(), Caller::unrecognized(), Caller::session("u"),
+                                Caller::session("n1")})
+            QVERIFY(decide(h, c, Action::Focus, Target::none()).allowed);
+        // Nur ohne Ziel: ein Sitzungsziel ist ein Fehler der Anbindung.
+        QCOMPARE(decide(h, Caller::session("c1"), Action::Focus, Target::session("c1")).reason,
+                 Reason::BadTarget);
+        // whoAmI nennt es: „general“ = no für eine Rolle, yes ohne.
+        QCOMPARE(whoAmI(h, Caller::session("c1")).value("rights").toObject().value("focus")
+                     .toObject().value("general").toString(), QStringLiteral("no"));
+        QCOMPARE(whoAmI(h, Caller::session("n1")).value("rights").toObject().value("focus")
+                     .toObject().value("general").toString(), QStringLiteral("yes"));
+    }
+
     void keysAreStable() {
         QStringList keys;
         for (const Action a : allActions()) keys.append(actionKey(a));
         QCOMPARE(keys, (QStringList{"view", "read-screen", "send-input", "send-message",
                                     "create-session", "close-session", "arrange",
-                                    "change-structure", "change-global-setting", "report-self"}));
+                                    "change-structure", "change-global-setting", "report-self",
+                                    "focus"}));
     }
 };
 

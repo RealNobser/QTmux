@@ -169,6 +169,7 @@ QString actionKey(Action a)
     case Action::ChangeStructure: return QStringLiteral("change-structure");
     case Action::ChangeGlobalSetting: return QStringLiteral("change-global-setting");
     case Action::ReportSelf: return QStringLiteral("report-self");
+    case Action::Focus: return QStringLiteral("focus");
     }
     return {};
 }
@@ -178,7 +179,7 @@ QList<Action> allActions()
     return {Action::View,         Action::ReadScreen,      Action::SendInput,
             Action::SendMessage,  Action::CreateSession,   Action::CloseSession,
             Action::Arrange,      Action::ChangeStructure, Action::ChangeGlobalSetting,
-            Action::ReportSelf};
+            Action::ReportSelf,   Action::Focus};
 }
 
 QString reasonKey(Reason r)
@@ -198,6 +199,7 @@ QString reasonKey(Reason r)
     case Reason::UnboundedTarget: return QStringLiteral("unbounded-target");
     case Reason::EmptyTarget: return QStringLiteral("empty-target");
     case Reason::PeerCoordinator: return QStringLiteral("peer-coordinator");
+    case Reason::FocusHumanOnly: return QStringLiteral("focus-human-only");
     }
     return {};
 }
@@ -294,6 +296,10 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
         if (target.kind == Target::Kind::Node || target.kind == Target::Kind::Unbounded)
             return reject(Reason::BadTarget);
         break;
+    case Action::Focus:
+        if (target.kind != Target::Kind::None)
+            return reject(Reason::BadTarget);
+        break;
     default:
         if (target.kind != Target::Kind::Session)
             return reject(Reason::BadTarget);
@@ -338,6 +344,11 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
             return reject(Reason::SessionLimitReached);
         return d;
     }
+    case Action::Focus:
+        // ENTSCHIEDEN (Owner 2026-12-20, F12): Der Fokus gehört dem Menschen. Keine Rolle
+        // wechselt das aktive Window oder Pane oder zoomt, auch nicht zur eigenen Sitzung.
+        // Sitzungen ohne Rolle bleiben frei (oben, Bestandsschutz).
+        return reject(Reason::FocusHumanOnly);
     case Action::ReportSelf:
         return (target.kind == Target::Kind::None || targetIsSelf) ? d
                                                                      : reject(Reason::OnlyForSelf);

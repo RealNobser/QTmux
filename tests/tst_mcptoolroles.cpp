@@ -196,15 +196,15 @@ private slots:
         row("rename_group", "arrange/group arrange/group~");
         row("move_group", "arrange/group arrange/neighbour-section");
         row("split_pane", "create-session/caller-node arrange/active-window");
-        row("new_window", "create-session/caller-node arrange/active-window?focus");
-        row("create_session", "create-session/caller-node arrange/active-window?focus");
-        row("connect_profile", "create-session/caller-node arrange/active-window?focus");
-        row("focus_session", "arrange/session-window arrange/active-window");
-        row("focus_window", "arrange/window arrange/active-window");
-        row("focus_pane", "arrange/pane-window arrange/active-window");
+        row("new_window", "create-session/caller-node focus/none?focus");
+        row("create_session", "create-session/caller-node focus/none?focus");
+        row("connect_profile", "create-session/caller-node focus/none?focus");
+        row("focus_session", "focus/none");   // der Fokus gehört dem Menschen (F12)
+        row("focus_window", "focus/none");
+        row("focus_pane", "focus/none");
         row("queue_text", "send-input/session view/senders~");
         row("close_pane", "close-session/pane-or-active");
-        row("zoom_pane", "arrange/pane-window-or-active");
+        row("zoom_pane", "focus/none");
     }
 
     void effectsBeyondTheNamedTarget() {
@@ -246,7 +246,10 @@ private slots:
                  TargetKind::SessionListOrFuture);
         QCOMPARE(first("set_session_group").target, TargetKind::SessionWindow);
         QCOMPARE(first("close_pane").target, TargetKind::PaneOrActive);
-        QCOMPARE(first("zoom_pane").target, TargetKind::PaneWindowOrActive);
+        QCOMPARE(first("zoom_pane").action, Action::Focus);
+        QCOMPARE(first("zoom_pane").target, TargetKind::None);
+        QCOMPARE(first("split_pane").target, TargetKind::CallerNode);
+        QCOMPARE(ruleFor(QStringLiteral("split_pane"))->checks.at(1).action, Action::Arrange);
         QCOMPARE(first("get_layout").target, TargetKind::WindowOrActive);
         QVERIFY(!ruleFor(QStringLiteral("gibt_es_nicht")));
         QStringList sorted = toolNames();

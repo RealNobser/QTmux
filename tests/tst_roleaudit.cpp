@@ -196,16 +196,18 @@ private slots:
     void windowsPanesAndActive()
     {
         FakeWorld w;
-        // focus_session auf die eigene Sitzung: Window 11 enthält auch w2 → abgelehnt; das
-        // aktive Window ebenfalls.
+        // Fokus (entschieden F12): für eine Rolle immer abgelehnt, auch zur eigenen Sitzung,
+        // und ohne Ziel aufzulösen (ein Eintrag, kein Fehler).
+        for (const char *tool : {"focus_session", "focus_window", "focus_pane", "zoom_pane"}) {
+            const Evaluation ev = judge(tool, {{"id", 2}, {"windowId", 11}, {"paneId", 110}}, w);
+            QVERIFY2(ev.errors.isEmpty(), tool);
+            QCOMPARE(ev.denials.size(), 1);
+            QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("focus-human-only"));
+            QVERIFY(judge(tool, {{"id", 2}}, w, Caller::session("u")).denials.isEmpty());
+        }
         Evaluation ev = judge("focus_session", {{"id", 2}}, w);
-        QCOMPARE(ev.denials.size(), 2);
-        QCOMPARE(ev.denials.at(0).targetKind, mcptoolroles::TargetKind::SessionWindow);
-        QCOMPARE(ev.denials.at(1).targetKind, mcptoolroles::TargetKind::ActiveWindow);
-        // Ein Window nur mit sich selbst: erlaubt.
         w.windows[11] = {2};
         w.panes.remove(111);
-        QVERIFY(judge("focus_session", {{"id", 2}}, w).denials.isEmpty());
         // Pane: mit und ohne paneId.
         QVERIFY(judge("close_pane", {{"paneId", 110}}, w).denials.isEmpty());
         QVERIFY(judge("close_pane", {}, w).denials.isEmpty());            // aktives Pane 110
@@ -216,10 +218,12 @@ private slots:
         QVERIFY(ev.errors.first().detail.contains(QStringLiteral("999")));
         w.activePaneId = 120;
         QCOMPARE(judge("close_pane", {}, w).denials.first().targetUid, QStringLiteral("x"));
-        // zoom_pane ohne paneId: das aktive Window.
+        // Aktives Window als Ziel (split_pane bleibt bei „umordnen, aktives Window“).
         w.active = 12;
-        QCOMPARE(judge("zoom_pane", {}, w).denials.first().targetUid, QStringLiteral("x"));
-        QVERIFY(judge("zoom_pane", {{"paneId", 110}}, w).denials.isEmpty());
+        QCOMPARE(judge("split_pane", {}, w, Caller::session("c")).denials.first().targetUid, QStringLiteral("x"));
+        w.active = 10;
+        QVERIFY(judge("split_pane", {}, w, Caller::session("c")).denials.isEmpty());
+        w.active = 12;
         // Window unbekannt: Fehler, kein Urteil.
         ev = judge("close_window", {{"windowId", 77}}, w);
         QVERIFY(ev.denials.isEmpty());
@@ -270,6 +274,12 @@ private slots:
         QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("create-not-permitted"));
         ev = judge("create_session", {{"focus", true}}, w);
         QCOMPARE(ev.denials.size(), 2);
+        QCOMPARE(reasonOf(ev.denials.at(1)), QStringLiteral("focus-human-only"));
+        // Der Coordinator erschafft, aber nicht mit Fokus.
+        ev = judge("create_session", {{"focus", true}}, w, Caller::session("c"));
+        QCOMPARE(ev.denials.size(), 1);
+        QCOMPARE(reasonOf(ev.denials.first()), QStringLiteral("focus-human-only"));
+        QVERIFY(judge("create_session", {{"focus", false}}, w, Caller::session("c")).denials.isEmpty());
         // Der Coordinator darf an seinem Projekt erschaffen.
         QVERIFY(judge("create_session", {}, w, Caller::session("c")).denials.isEmpty());
     }
