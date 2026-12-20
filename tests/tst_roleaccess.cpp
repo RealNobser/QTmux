@@ -165,17 +165,17 @@ class TestRoleAccess : public QObject {
             {"m1",      "close-session","j..j.....j....."},
             {"m1",      "arrange",      "j..j.....j....."},
             {"m1",      "report-self",  "j.............."},
-            // Reviewer und Tester an der Familie: sehen die Familie selbst (Vorgabe F7),
-            // melden an m1.
-            {"fr",      "view",         "jjj............"},
-            {"fr",      "read-screen",  "jjj............"},
+            // Reviewer und Tester an der Familie: sehen die Familie und ihre Projekte P1, P2
+            // (entschieden F7), steuern nichts, melden an m1.
+            {"fr",      "view",         "jjjjjjjjjjj...."},
+            {"fr",      "read-screen",  "jjjjjjjjjjj...."},
             {"fr",      "send-input",   ".j............."},
             {"fr",      "send-message", "jj............."},
             {"fr",      "close-session",".j............."},
             {"fr",      "arrange",      ".j............."},
             {"fr",      "report-self",  ".j............."},
-            {"ft",      "view",         "jjj............"},
-            {"ft",      "read-screen",  "jjj............"},
+            {"ft",      "view",         "jjjjjjjjjjj...."},
+            {"ft",      "read-screen",  "jjjjjjjjjjj...."},
             {"ft",      "send-input",   "..j............"},
             {"ft",      "send-message", "j.j............"},
             {"ft",      "close-session","..j............"},
@@ -631,7 +631,10 @@ private slots:
         QVERIFY(!decide(h, Caller::session("c1"), Action::View, Target::session("m1")).allowed);
         QCOMPARE(uids(teamOf(h, Caller::session("m1"))),
                  (QStringList{"c1", "c2", "fr", "ft", "m1", "n1", "r1", "t1", "w1", "w1b", "w2"}));
-        QCOMPARE(uids(teamOf(h, Caller::session("fr"))), (QStringList{"fr", "ft", "m1"}));
+        // Gemeinsame Prüfer an der Familie kennen und sehen auch die Projekte darin (F7),
+        // nicht aber P3 (andere Familie) oder F2.
+        QCOMPARE(uids(teamOf(h, Caller::session("fr"))),
+                 (QStringList{"c1", "c2", "fr", "ft", "m1", "n1", "r1", "t1", "w1", "w1b", "w2"}));
         QCOMPARE(teamOf(h, Caller::session("u")).size(), 14);
         QCOMPARE(teamOf(h, Caller::human()).size(), 14);
         const QJsonObject first = teamOf(h, Caller::session("r1")).first().toObject();
@@ -793,7 +796,10 @@ private slots:
         row("meta sieht", Role::MetaCoordinator, true, "view", "yes", "some");
         row("meta steuert", Role::MetaCoordinator, true, "send-input", "no", "some");
         row("meta schreibt", Role::MetaCoordinator, true, "send-message", "yes", "some");
-        row("familienreviewer liest", Role::Reviewer, true, "read-screen", "yes", "no");
+        // Entschieden F7: an der Familie auch die Projekte darin (die Probe „Projekt in
+        // derselben Familie“), nicht die fremden.
+        row("familienreviewer liest", Role::Reviewer, true, "read-screen", "yes", "some");
+        row("familientester steuert", Role::Tester, true, "send-input", "no", "no");
         row("ohne rolle", Role::None, false, "send-input", "yes", "yes");
     }
 

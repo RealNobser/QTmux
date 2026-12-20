@@ -47,9 +47,13 @@ bool visible(const Hierarchy &h, const Membership &c, const Membership &t)
         return false;                       // sieht nur sich selbst
     case Role::Reviewer:
     case Role::Tester:
+        // ENTSCHIEDEN (Owner 2026-12-20, F7): Gemeinsame Reviewer und Tester an einer FAMILIE
+        // sehen und lesen die Sitzungen an der Familie UND die der Projekte darin (steuern
+        // weiterhin nichts). An einem Projekt: das Projekt.
+        if (c.node.kind == NodeKind::Family)
+            return nodeInFamily(h, t.node, c.node.id);
+        return t.node == c.node;
     case Role::Coordinator:
-        // VORGABE (Owner-Frage F7): Reviewer und Tester an einer FAMILIE sehen wörtlich „die
-        // Sitzungen des eigenen Knotens“, also die an der Familie, nicht die ihrer Projekte.
         return t.node == c.node;
     case Role::MetaCoordinator:
         return nodeInFamily(h, t.node, c.node.id);
