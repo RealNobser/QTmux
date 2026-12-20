@@ -203,8 +203,8 @@ wenn es Projekt und Rolle im Datenmodell gibt. Eine Vorstufe über Gruppen ist n
 | Stufe | Inhalt |
 |---|---|
 | 0 | Messrunde in einer isolierten Instanz: Abweichungen beim Neustart nachstellen, offene Fakten der Agenten messen. |
-| 1 | Fundament „exakte Wiederherstellung“ als eigenes Release: dauerhafte Sitzungskennung, Steckbrief, Vorlagen der Registry, reparierte Erkennung, Meldeweg per Hook, Identität im MCP-Server, laufendes Speichern, Wiederherstellungsbericht. |
-| 2 | Datenmodell Familie, Projekt, Rolle; Projektvorschlag aus Git; Umstieg der Gruppen; `whoami` und Listen; Rechte im Protokollmodus. Vorarbeit: Seitenleiste aus `qml/Main.qml` herauslösen. |
+| 1 | Fundament „exakte Wiederherstellung“ als eigenes Release: dauerhafte Sitzungskennung, Steckbrief (Agent, Startzeile, Kennung, Modell), Vorlagen der Registry, reparierte Erkennung, Meldeweg per Hook, Identität im MCP-Server, laufendes Speichern, Wiederherstellungsbericht. |
+| 2 | Datenmodell Familie, Projekt, Rolle; Projektvorschlag aus Git; Umstieg der Gruppen; `whoami` und Listen; Rechte im Protokollmodus. Steckbrief um Name und Farbe ergänzen (Entscheid vom 2026-12-20, aus Stufe 1 hierher verschoben: Mit der Kennung bringt der Agent beides selbst zurück, führen muss QTmux es erst, wenn die Rolle die Farbe vorgibt). Rollensatz für ein neues Projektverzeichnis (QTMUX-172). Vorarbeit: Seitenleiste aus `qml/Main.qml` herauslösen. |
 | 3 | Oberfläche nach Entwurf: Seitenleiste, Übersicht, Rollenfarben. |
 | 4 | Rechte durchsetzen, Handgriffe des Coordinators, Auftragsbuch, Prüfkette, Auslieferungsfreigabe. |
 | 5 | Familien-Ebene mit Meta-Coordinator und gemeinsamen Sitzungen. |

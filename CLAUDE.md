@@ -502,8 +502,9 @@ speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persist
 und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
-**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · Abnahme der neu vorgeschlagenen Texte
-des Berichts durch den Anwender (Entscheid 9). Wunsch vom 2026-12-20: Rollensatz für ein neues
+**Noch offen in Stufe 1:** Abnahme der neu vorgeschlagenen Texte des Berichts durch den
+Anwender (Entscheid 9) und die Bedienung am echten Fenster; der Code ist fertig. Steckbrief
+(Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
