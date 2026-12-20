@@ -189,6 +189,15 @@ Der Entwurf kommt vom Designer; fest steht der Rahmen:
   (Rollenfarben als eigene Rollen mit Hell-/Dunkel-Paar, nicht verwechselbar mit den
   Statusfarben), jede Zeichenkette in `qsTr`.
 
+### Wunsch: Rollensatz für ein neues Projektverzeichnis (2026-12-20)
+
+Für ein neues Projektverzeichnis soll ein Handgriff (Menü, Kontextmenü oder Ähnliches) den
+ganzen Satz passender Sitzungen mit ihren Modellen anlegen: Coordinator, Reviewer und Tester,
+je mit dem Modell, das zur Rolle gehört. Worker legt der Coordinator selbst an. Der Satz
+(welche Rollen, welcher Agent, welches Modell) ist eine Vorlage und nicht fest verdrahtet.
+Noch nicht eingeplant: Stufe und Zuschnitt sind offen (als Vorstufe über Gruppen möglich,
+vollständig erst mit Projekt und Rolle aus Stufe 2).
+
 ## Stufen
 
 | Stufe | Inhalt |

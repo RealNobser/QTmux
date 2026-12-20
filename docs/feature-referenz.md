@@ -1026,6 +1026,14 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Fortsetzen fehlte: Der frische Start bekommt seine Kennung von QTmux und wäre damit sofort
   wieder exakt wiederherstellbar, das alte Gespräch bleibt trotzdem verloren, und nach × gab
   es keinen Weg zurück zur Liste.
+  **Hartes Ende:** `storeWindows` schreibt `windows/clean` und `windows/savedAt` mit. Der Takt
+  im laufenden Betrieb vermerkt „nicht sauber“, das Speichern beim Beenden „sauber“; schon der
+  erste Takt nach dem Start nimmt den Vermerk des vorigen Endes zurück. Findet der Start
+  `clean == false` vor, zeigt die Hinweiszeile „Nicht sauber beendet. Stand von … wiederhergestellt;
+  der Verlauf im Terminal kann älter sein.“ (die Dumps je Pane schreibt nur das Beenden), auch
+  wenn alle Agenten exakt zurück sind. Fehlt das Feld (Stand einer älteren Fassung), gilt der
+  Stand als sauber. Grenze: Ein Ende in den ersten Sekunden nach dem Start, vor dem ersten
+  Takt, sieht sauber aus; der Stand ist dann aber auch derselbe.
   ⚠️ Als Ort je Eintrag steht der Gruppenname (Projekte gibt es noch nicht). Gezählt und
   genannt werden Agenten, nicht Sitzungen; der Entwurf schreibt „Sitzungen“.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein

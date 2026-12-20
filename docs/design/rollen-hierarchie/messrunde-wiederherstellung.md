@@ -235,6 +235,14 @@ ohne GPU, 14 s Wartezeit):
 | dasselbe mit offener Liste und Flyout, hell und dunkel | sechs Einträge mit Nummer und Grund, Fußzeile ohne den Satz über die übrigen (es gibt keine); Flyout „Exakt wiederherstellbar“; Statusleiste „6 nicht exakt“ |
 | normaler Start | keine Zeile, kein Zähler |
 
+| nach hartem Ende (`kill -9` der Messinstanz, 9 s nach ihrem Start) | im Stand `windows.clean = 0` mit Zeitpunkt; Zeile „Nicht sauber beendet. Stand von 20.12.26 16:47 wiederhergestellt; der Verlauf im Terminal kann älter sein.“, ohne „Welche?“ |
+| nach hartem Ende, Fortsetzen scheitert bei allen | Zahl zuerst, dahinter der Satz zum Ende, „Welche?“ |
+| nach sauberem Ende | `windows.clean = 1`, keine Zeile |
+
+Im ersten Anlauf war der Satz zum harten Ende abgeschnitten (Befund, gekürzt; die Zeile hat
+seither einen Tooltip mit dem vollen Text, am Bild nicht zu sehen). Sechs Gegenproben zum
+Vermerk, jede rot.
+
 Liste und Flyout waren für das Bild über einen vorübergehenden Haken geöffnet, der nicht im
 Stand ist. Nicht gesehen: ×, die 15 s nach der ersten Eingabe, der Klick auf den Zähler und auf
 einen Eintrag, die Bedienung per Tastatur, ein Eintrag mit Gruppenname, die übrigen sechs

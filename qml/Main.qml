@@ -1284,6 +1284,10 @@ ApplicationWindow {
         if (!windows.restoresLayout(window.restoreSessionMode)) { newSession(); return }
         const data = windows.readWindows()
         if (!data.present || !data.windows || data.windows.length === 0) { newSession(); return }
+        // QTMUX-166: Endete der Lauf davor hart, ist dies der Stand des letzten Takts —
+        // der Bericht sagt es und nennt den Zeitpunkt.
+        window.restoreHardEnd = data.clean === false
+        window.restoreSavedAt = data.savedAt || 0
         window.nextPaneId = Math.max(1, data.nextPaneId)
         const activeRow = data.activeRow
         let activeWid = -1
@@ -1504,9 +1508,14 @@ ApplicationWindow {
     property var restoreReport: ({})
     property bool restoreNoticeDismissed: false
     property bool restoreNoticeForced: false
+    // Der Lauf davor endete hart (kein sauberes Beenden): eigener Anlass für die Zeile.
+    property bool restoreHardEnd: false
+    property double restoreSavedAt: 0
     readonly property bool restoreNoticeShown:
-        !window._starting && (restoreReport.notExact || 0) > 0
-        && (restoreNoticeForced || (restoreReport.showsNotice === true && !restoreNoticeDismissed))
+        !window._starting
+        && (((restoreReport.notExact || 0) > 0
+             && (restoreNoticeForced || (restoreReport.showsNotice === true && !restoreNoticeDismissed)))
+            || (restoreHardEnd && !restoreNoticeDismissed))
     function refreshRestoreReport() {
         window.restoreReport = sessions.restoreReport(window.resumeAgentMode, window.restoreAgents)
         if ((window.restoreReport.notExact || 0) === 0) window.restoreNoticeForced = false
@@ -4252,6 +4261,9 @@ ApplicationWindow {
                 visible: window.restoreNoticeShown
                 Layout.fillWidth: true
                 report: window.restoreReport
+                hardEnd: window.restoreHardEnd
+                savedAtText: window.restoreSavedAt > 0
+                             ? new Date(window.restoreSavedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
                 groupOf: function(sid) { return window.groupOfSession(sid) }
                 monoFamily: window.terminalFontFamily
                 closeIcon: window.icon("x")

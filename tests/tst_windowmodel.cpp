@@ -36,6 +36,7 @@ private slots:
     void continuousSavingIsBlockedWhileStateIsIncomplete();
     void storedStateCarriesSchemaAndOldStateIsBackedUpOnce();
     void writesOnlyWhenTheStateChanged();
+    void hardEndIsVisibleAtTheNextStart();
 
 private:
     /// Ein Split-Baum mit zwei Blättern (Format wie im QML-Layout-Baum).
@@ -567,4 +568,50 @@ void TestWindowModel::writesOnlyWhenTheStateChanged() {
 }
 
 QTEST_MAIN(TestWindowModel)
+// Hartes Ende: Der Takt im laufenden Betrieb vermerkt „nicht sauber beendet“, das Speichern
+// beim Beenden nimmt den Vermerk zurück. Der nächste Start liest beides samt Zeitpunkt.
+void TestWindowModel::hardEndIsVisibleAtTheNextStart() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString backupDir = dir.path() + QStringLiteral("/daten");
+    QSettings s(dir.path() + QStringLiteral("/stand.ini"), QSettings::IniFormat);
+    const QVariantList wins{QVariantMap{{"id", 1}, {"name", "a"}, {"group", QString()},
+                                        {"activePaneId", 1}, {"layoutJson", onePaneLayout(1, 1)}}};
+    // Stand einer älteren Fassung (kein Feld): gilt als sauber, Zeitpunkt unbekannt.
+    s.beginWriteArray(QStringLiteral("windows"), 1);
+    s.setArrayIndex(0);
+    s.setValue(QStringLiteral("id"), 1);
+    s.endArray();
+    QCOMPARE(WindowModel::loadWindows(s).value("clean").toBool(), true);
+    QCOMPARE(WindowModel::loadWindows(s).value("savedAt").toLongLong(), 0);
+    // Takt im laufenden Betrieb.
+    WindowModel::storeWindows(s, wins, 0, 2, backupDir, false, 1234567890123);
+    QCOMPARE(WindowModel::loadWindows(s).value("clean").toBool(), false);
+    QCOMPARE(WindowModel::loadWindows(s).value("savedAt").toLongLong(), 1234567890123);
+    // Sauberes Beenden.
+    WindowModel::storeWindows(s, wins, 0, 2, backupDir, true, 1234567890999);
+    QCOMPARE(WindowModel::loadWindows(s).value("clean").toBool(), true);
+    QCOMPARE(WindowModel::loadWindows(s).value("savedAt").toLongLong(), 1234567890999);
+    // Ohne Zeitangabe steht die Uhrzeit des Schreibens.
+    const qint64 before = QDateTime::currentMSecsSinceEpoch();
+    WindowModel::storeWindows(s, wins, 0, 2, backupDir, false);
+    QVERIFY(WindowModel::loadWindows(s).value("savedAt").toLongLong() >= before);
+
+    // Am Modell: Der Takt vermerkt „nicht sauber“, das Beenden „sauber“ — und der erste
+    // Takt einer neuen Instanz nimmt den Vermerk des vorigen Endes zurück.
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("qtmux-test"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_windowmodel-hardend"));
+    { QSettings clear; clear.clear(); }
+    WindowModel m;
+    QVERIFY(m.writeWindowsIfChanged(wins, 0, 2));
+    QCOMPARE(m.readWindows().value("clean").toBool(), false);
+    m.writeWindows(wins, 0, 2);
+    QCOMPARE(m.readWindows().value("clean").toBool(), true);
+    WindowModel next;
+    QVERIFY(next.writeWindowsIfChanged(wins, 0, 2));
+    QCOMPARE(next.readWindows().value("clean").toBool(), false);
+    { QSettings clear; clear.clear(); }
+}
+
 #include "tst_windowmodel.moc"

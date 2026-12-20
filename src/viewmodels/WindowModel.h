@@ -131,9 +131,15 @@ public:
     /// `restore-backup-schema<n>.json` in `backupDir` ab — einmal je Fassung, eine
     /// vorhandene Sicherung bleibt stehen (sie ist der Stand vor der Umstellung).
     /// Liefert den Pfad der eben geschriebenen Sicherung, sonst leer.
+    /// `clean` sagt, ob dies das Speichern beim sauberen Beenden ist (true) oder der Takt
+    /// im laufenden Betrieb (false): Findet der nächste Start `clean == false` vor, endete
+    /// der Lauf davor hart. `savedAtMs` ist der Zeitpunkt (0 = jetzt).
     static QString storeWindows(QSettings &s, const QVariantList &wins, int activeRow,
-                                int nextPaneId, const QString &backupDir);
-    /// Liest den Stand aus `s` (wie readWindows), dazu `schema` (1, wenn das Feld fehlt).
+                                int nextPaneId, const QString &backupDir,
+                                bool clean = true, qint64 savedAtMs = 0);
+    /// Liest den Stand aus `s` (wie readWindows), dazu `schema` (1, wenn das Feld fehlt),
+    /// `clean` (true, wenn das Feld fehlt: Ältere Fassungen schrieben nur beim Beenden)
+    /// und `savedAt` (Millisekunden seit 1970, 0 = unbekannt).
     static QVariantMap loadWindows(QSettings &s);
     /// Wie writeWindows, schreibt aber nur, wenn sich der Stand seit dem letzten Schreiben
     /// DIESER Instanz geändert hat. Liefert, ob geschrieben wurde. Für den Takt im

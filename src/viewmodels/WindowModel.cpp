@@ -1,5 +1,6 @@
 #include "WindowModel.h"
 
+#include <QDateTime>
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -430,14 +431,21 @@ QString backupStoredWindows(QSettings &s, int storedSchema, const QString &backu
 void WindowModel::writeWindows(const QVariantList &wins, int activeRow, int nextPaneId) {
     QSettings s;
     storeWindows(s, wins, activeRow, nextPaneId,
-                 QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+                 QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), true);
     m_lastWritten = stateDigest(wins, activeRow, nextPaneId);
     m_hasWritten = true;
 }
 
 bool WindowModel::writeWindowsIfChanged(const QVariantList &wins, int activeRow, int nextPaneId) {
     if (m_hasWritten && m_lastWritten == stateDigest(wins, activeRow, nextPaneId)) return false;
-    writeWindows(wins, activeRow, nextPaneId);
+    // Der Takt im laufenden Betrieb: NICHT als sauberes Ende vermerken. Schon der erste
+    // Aufruf nach dem Start schreibt (m_hasWritten ist dann falsch) und nimmt damit den
+    // Vermerk des vorigen sauberen Endes zurück.
+    QSettings s;
+    storeWindows(s, wins, activeRow, nextPaneId,
+                 QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), false);
+    m_lastWritten = stateDigest(wins, activeRow, nextPaneId);
+    m_hasWritten = true;
     return true;
 }
 
@@ -446,7 +454,8 @@ bool WindowModel::mayAutosave(int mode, bool starting, bool closing) const {
 }
 
 QString WindowModel::storeWindows(QSettings &s, const QVariantList &wins, int activeRow,
-                                  int nextPaneId, const QString &backupDir) {
+                                  int nextPaneId, const QString &backupDir,
+                                  bool clean, qint64 savedAtMs) {
     // Vor dem ersten Überschreiben eines Stands anderer Fassung: Sicherung.
     QString backup;
     if (s.contains(QStringLiteral("windows/size"))) {
@@ -470,6 +479,12 @@ QString WindowModel::storeWindows(QSettings &s, const QVariantList &wins, int ac
     s.setValue(QStringLiteral("windows/activeRow"), activeRow);
     s.setValue(QStringLiteral("windows/nextPaneId"), nextPaneId);
     s.setValue(QStringLiteral("windows/schema"), kWindowsSchema);
+    // Für den Wiederherstellungsbericht: War dies das saubere Ende, und von wann ist der
+    // Stand? (`s.remove("windows")` oben nimmt beide Felder jedes Mal mit — auch eine
+    // ältere Fassung, die den Stand überschreibt, hinterlässt so keinen falschen Vermerk.)
+    s.setValue(QStringLiteral("windows/clean"), clean);
+    s.setValue(QStringLiteral("windows/savedAt"),
+               savedAtMs > 0 ? savedAtMs : QDateTime::currentMSecsSinceEpoch());
     s.sync();
     return backup;
 }
@@ -499,6 +514,8 @@ QVariantMap WindowModel::loadWindows(QSettings &s) {
     out[QStringLiteral("activeRow")]  = s.value(QStringLiteral("windows/activeRow"), 0).toInt();
     out[QStringLiteral("nextPaneId")] = s.value(QStringLiteral("windows/nextPaneId"), 1).toInt();
     out[QStringLiteral("schema")]     = s.value(QStringLiteral("windows/schema"), 1).toInt();
+    out[QStringLiteral("clean")]      = s.value(QStringLiteral("windows/clean"), true).toBool();
+    out[QStringLiteral("savedAt")]    = s.value(QStringLiteral("windows/savedAt"), 0).toLongLong();
     return out;
 }
 

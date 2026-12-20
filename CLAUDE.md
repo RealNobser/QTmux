@@ -503,7 +503,8 @@ und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
 **Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · Abnahme der neu vorgeschlagenen Texte
-des Berichts durch den Anwender (Entscheid 9) · der Fall „hartes Ende“ im Bericht. Reihenfolge: Fundament „exakte
+des Berichts durch den Anwender (Entscheid 9). Neuer Wunsch vom 2026-12-20, nicht eingeplant:
+Rollensatz für ein neues Projektverzeichnis (Zielbild, Abschnitt „Wunsch“). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst

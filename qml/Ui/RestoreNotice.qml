@@ -14,6 +14,17 @@ Rectangle {
 
     /// Der Bericht: {agents, exact, notExact, items:[{sessionId, title, outcome}]}.
     property var report: ({})
+    /// Der Lauf davor endete hart; `savedAtText` nennt, von wann der Stand ist (leer =
+    /// unbekannt).
+    property bool hardEnd: false
+    property string savedAtText: ""
+    readonly property string countText:
+        qsTr("%1 von %2 Agenten sind exakt zurück. %3 nicht.")
+            .arg(root.report.exact || 0).arg(root.report.agents || 0).arg(root.report.notExact || 0)
+    readonly property string hardEndText:
+        root.savedAtText.length > 0
+            ? qsTr("Nicht sauber beendet. Stand von %1 wiederhergestellt; der Verlauf im Terminal kann älter sein.").arg(root.savedAtText)
+            : qsTr("Nicht sauber beendet. Der Verlauf im Terminal kann älter sein.")
     /// Gruppe je Sitzung für die zweite Zeile eines Eintrags (leer = keine).
     property var groupOf: function(sessionId) { return "" }
     /// Schrift der Nummern (die Terminalschrift, wie in Seitenleiste und Statusleiste).
@@ -64,18 +75,23 @@ Rectangle {
         }
         Text {
             id: summary
-            text: qsTr("%1 von %2 Agenten sind exakt zurück. %3 nicht.")
-                      .arg(root.report.exact || 0).arg(root.report.agents || 0)
-                      .arg(root.report.notExact || 0)
+            text: !root.hardEnd ? root.countText
+                // Die Zahl zuerst: Sie ist der Teil, zu dem es etwas zu tun gibt; wird die
+                // Zeile zu lang, fällt das Ende weg (der Tooltip zeigt alles).
+                : (root.report.notExact || 0) > 0 ? root.countText + " " + root.hardEndText
+                : root.hardEndText
             color: Theme.textBright
             font.pixelSize: 12
             elide: Text.ElideRight
             Layout.fillWidth: false
-            Layout.maximumWidth: root.width - 160
+            Layout.maximumWidth: root.width - (link.visible ? 160 : 70)
+            HoverHandler { id: summaryHover }
+            AppToolTip { visible: summaryHover.hovered && summary.truncated; text: summary.text }
         }
         Text {
             id: link
             text: qsTr("Welche?")
+            visible: (root.report.notExact || 0) > 0
             color: Theme.accent
             font.pixelSize: 12
             font.underline: linkHover.hovered || link.activeFocus
