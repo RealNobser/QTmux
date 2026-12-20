@@ -475,7 +475,7 @@ Owner-Zuruf (Individual-Entwicklung).
 **Laufendes Vorhaben (Owner 2026-12-19): Rollen, Hierarchie und exakte Wiederherstellung.**
 Zielbild mit allen Owner-Entscheiden: [docs/design/rollen-hierarchie/Zielbild.md](docs/design/rollen-hierarchie/Zielbild.md);
 Messbericht Stufe 0: [messrunde-wiederherstellung.md](docs/design/rollen-hierarchie/messrunde-wiederherstellung.md).
-Jira QTMUX-165 (Stufe 0, erledigt) bis QTMUX-171 (Stufe 6). Die Designanfrage liegt
+Jira QTMUX-165 (Stufe 0, erledigt) bis QTMUX-171 (Stufe 6), dazu QTMUX-172 (Rollensatz). Die Designanfrage liegt
 außerhalb des Repos (Pfad in `CLAUDE.local.md`). **Der Entwurf des Designers liegt seit
 2026-12-20 vor:** [docs/design/rollen-hierarchie/README.md](docs/design/rollen-hierarchie/README.md)
 (Maße, Farbrollen, Verhalten, alle Texte DE/EN), Quellen der Tafeln in `referenz/*.dc.html`
@@ -503,8 +503,8 @@ und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
 **Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · Abnahme der neu vorgeschlagenen Texte
-des Berichts durch den Anwender (Entscheid 9). Neuer Wunsch vom 2026-12-20, nicht eingeplant:
-Rollensatz für ein neues Projektverzeichnis (Zielbild, Abschnitt „Wunsch“). Reihenfolge: Fundament „exakte
+des Berichts durch den Anwender (Entscheid 9). Wunsch vom 2026-12-20: Rollensatz für ein neues
+Projektverzeichnis mit einem Handgriff, QTMUX-172, Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
