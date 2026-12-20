@@ -1,7 +1,7 @@
 # QTmux
 
 [![CI](https://github.com/RealNobser/QTmux/actions/workflows/ci.yml/badge.svg)](https://github.com/RealNobser/QTmux/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.11.1-blue)
+![Version](https://img.shields.io/badge/version-1.12.0-blue)
 ![Plattformen](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-supported-success)
 [![Lizenz](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
@@ -77,7 +77,7 @@ nur ins App-Paket, alles andere kommt von Qt oder dem System.
 
 **Funktionsreich und in aktiver Entwicklung.** Die Kernphasen (Terminal-Kern, Sessions &
 Layout, Agent-Awareness, SSH/Serial, Plugin-System) sind abgeschlossen; aktuelle Version
-**1.11.1** mit Early-Adopter-Installern für **macOS, Windows und Linux**. Siehe [Roadmap](#roadmap).
+**1.12.0** mit Early-Adopter-Installern für **macOS, Windows und Linux**. Siehe [Roadmap](#roadmap).
 
 <a id="agenten-steuern-mcp"></a>
 ### Agenten steuern (MCP)
@@ -184,9 +184,9 @@ Early-Adopter-Stand.
 
 | Plattform | Befehl | Ergebnis |
 |---|---|---|
-| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.11.1` | `dist/QTmux-1.11.1-macos.dmg` |
-| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.11.1` | `dist\QTmux-1.11.1-win64.msi` (+ portables ZIP) |
-| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.11.1` | `dist/QTmux-1.11.1-x86_64.AppImage` |
+| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.0` | `dist/QTmux-1.12.0-macos.dmg` |
+| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.0` | `dist\QTmux-1.12.0-win64.msi` (+ portables ZIP) |
+| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.0` | `dist/QTmux-1.12.0-x86_64.AppImage` |
 
 **macOS (DMG):** Release-Build → `macdeployqt` → Signatur mit eigener Identität → `diskutil image`.
 Nicht notarisiert: Wurde das DMG per Browser geladen, lässt sich QTmux beim ersten Start erst
@@ -285,7 +285,7 @@ it into the app package only, everything else comes from Qt or the system.
 
 **Feature-rich and under active development.** The core phases (terminal core, sessions &
 layout, agent awareness, SSH/serial, plugin system) are complete; the current version is
-**1.11.1** with early-adopter installers for **macOS, Windows and Linux**. See the [Roadmap](#roadmap-1).
+**1.12.0** with early-adopter installers for **macOS, Windows and Linux**. See the [Roadmap](#roadmap-1).
 
 <a id="driving-agents-mcp"></a>
 ### Driving agents (MCP)
@@ -390,9 +390,9 @@ early-adopter state.
 
 | Platform | Command | Output |
 |---|---|---|
-| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.11.1` | `dist/QTmux-1.11.1-macos.dmg` |
-| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.11.1` | `dist\QTmux-1.11.1-win64.msi` (+ portable ZIP) |
-| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.11.1` | `dist/QTmux-1.11.1-x86_64.AppImage` |
+| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.0` | `dist/QTmux-1.12.0-macos.dmg` |
+| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.0` | `dist\QTmux-1.12.0-win64.msi` (+ portable ZIP) |
+| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.0` | `dist/QTmux-1.12.0-x86_64.AppImage` |
 
 **macOS (DMG):** release build → `macdeployqt` → signing with a self-issued identity →
 `diskutil image`. Not notarized: if the DMG was downloaded with a browser, the first launch needs

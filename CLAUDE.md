@@ -503,7 +503,10 @@ und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
 **Stufe 1 ist im Code fertig:** Bedienung am echten Fenster unter macOS und die Texte des
-Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Offen: Release
+Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Release 1.12.0 ist
+vorbereitet (Versionssprung, Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh` mit
+Leitfaden [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md));
+Tag, Pakete und Publish erst auf Owner-Wort. Offen: Release
 (erst damit kommt der Hook in die Einstellungen des Anwenders), Probe mit echtem Claude Code. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
