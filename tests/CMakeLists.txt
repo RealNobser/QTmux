@@ -124,6 +124,11 @@ qt_add_executable(test_projectproposal tst_projectproposal.cpp)
 target_link_libraries(test_projectproposal PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_projectproposal COMMAND test_projectproposal)
 
+# QTMUX-167: Rechte je Rolle als reine Regel, Auskunft „wer bin ich“ und Team-Liste.
+qt_add_executable(test_roleaccess tst_roleaccess.cpp)
+target_link_libraries(test_roleaccess PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleaccess COMMAND test_roleaccess)
+
 qt_add_executable(test_terminalsearch tst_terminalsearch.cpp)
 target_link_libraries(test_terminalsearch PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_terminalsearch COMMAND test_terminalsearch)
