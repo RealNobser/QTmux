@@ -440,9 +440,12 @@ Runtime und ist falsch („Can't find a valid SQUASHFS superblock").
 
 Davor: **v1.9.7** — Stillstand erkennen + feste macOS-Signatur QTMUX-139/140 (2026-10-07,
 `961d262`, Build-ID `1.9.7+961d262`; Artefakttabelle und Belege in der Git-Historie dieser
-Datei). Dauerhaft daraus: 🔑 **Agentenerkennung braucht GETIPPTE Eingabe**
-(`Session::observeInput`, erstes Wort) — `send_text` (Einfügung) und `cd …; ./claude` erkennt
-sie nicht. ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
+Datei). Dauerhaft daraus: 🔑 **Agentenerkennung hängt an der Eingabezeile**
+(`Session::observeInput`, erstes Wort) — `cd …; ./claude` erkennt sie nicht, ebenso wenig
+einen Start über `program` oder `loginScript`. ⚠️ Hier stand, `send_text` werde nicht erkannt;
+gemessen am 2026-12-19 an 1.11.1 wird es erkannt, und zwar auch im laufenden Agenten (eine
+Promptzeile, die mit einem Agentennamen beginnt, überschreibt die gespeicherte Startzeile;
+Messbericht unten, M3, M5, M6). ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
 (Werkzeug/OS, ~1,5 MB) — nur der Inhaltsvergleich trägt. ⚠️ **Windows-Bau-Rechner nur per
 `ssh -4`** (Einzelheiten in `CLAUDE.local.md`); `build_msi.cmd` ruft `-File` auf, für
 `$ProgressPreference` die Wrapper-Schritte in einer gehaltenen `-EncodedCommand`-Session
@@ -465,6 +468,17 @@ Zustand statt Kette. Die Absätze, aus denen diese Liste entstand, stehen wörtl
 **Rolle:** Standby-Worker des Orchestrators. Rückmeldungen als
 `MELDUNG QTMUX [FERTIG|FRAGE|ABBRUCH]: …` auf dem Weg, den der Auftrag nennt. Arbeit kommt per
 Owner-Zuruf (Individual-Entwicklung).
+
+**Laufendes Vorhaben (Owner 2026-12-19): Rollen, Hierarchie und exakte Wiederherstellung.**
+Zielbild mit allen Owner-Entscheiden: [docs/design/rollen-hierarchie/Zielbild.md](docs/design/rollen-hierarchie/Zielbild.md);
+Messbericht Stufe 0: [messrunde-wiederherstellung.md](docs/design/rollen-hierarchie/messrunde-wiederherstellung.md).
+Jira QTMUX-165 (Stufe 0, erledigt) bis QTMUX-171 (Stufe 6). Die Designanfrage liegt
+außerhalb des Repos (Pfad in `CLAUDE.local.md`) und ist seit 2026-12-20 beim Designer.
+**Stufe 1 (QTMUX-166) läuft seit dem Owner-Wort vom 2026-12-20.** Reihenfolge: Fundament „exakte
+Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
+parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
+in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
+verbindet es sich mit dem MCP-Server der Produktivinstanz.
 
 **Offen je Ticket.** Alle sind umgesetzt und selbst verifiziert; die Mechanik steht in der
 Feature-Referenz, die Rezepte in [docs/owner-abnahmen.md](docs/owner-abnahmen.md).

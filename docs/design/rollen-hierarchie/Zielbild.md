@@ -1,0 +1,183 @@
+# Rollen, Hierarchie und exakte Wiederherstellung — Zielbild
+
+Stand 2026-12-19. Abschnitt „Entscheide“ ist mit dem Anwender abgestimmt und verbindlich; der
+Rest leitet sich daraus ab. Umgesetzt ist davon noch nichts. Der Befund zur Wiederherstellung
+ist gemessen: [messrunde-wiederherstellung.md](messrunde-wiederherstellung.md).
+
+## Anlass
+
+QTmux behandelt alle Sitzungen gleich. Wer mit vielen Agenten arbeitet, arbeitet aber in einer
+Hierarchie: Einer koordiniert, mehrere führen aus, einer prüft, und über mehreren Projekten
+steht jemand, der sie auf gleichem Stand hält. Heute lebt das nur als Konvention in
+Auftragstexten. QTmux soll Familien, Projekte, Rollen und Aufträge kennen, sie deutlich und
+sparsam zeigen, sie grafisch festlegen lassen und jeder Rolle über MCP genau die Auskunft und
+die Handgriffe geben, die ihr zustehen.
+
+Voraussetzung ist ein Fundament, das heute fehlt: Nach einem Neustart kommt nicht jede Sitzung
+genau so zurück, wie sie verlassen wurde, vor allem nicht bei mehreren Agenten im selben
+Verzeichnis. In einer Hierarchie wäre das ein Durcheinander. Deshalb kommt zuerst die exakte
+Wiederherstellung.
+
+Nicht Ziel: Funktionen einer Entwicklungsumgebung (Editor, Symbole, Diff-Ansicht).
+
+## Entscheide
+
+| Thema | Entscheid |
+|---|---|
+| Hierarchie | Baum durch Zugehörigkeit: Familie ⊃ Projekt ⊃ Sitzung. Jede Sitzung hängt an genau einem Knoten; der Knoten darf auch die Familie sein (gemeinsame Reviewer, Tester, Server-Sitzungen). |
+| Rollen | Meta-Coordinator, Coordinator, Worker, Reviewer (mit Prüfprofilen, z. B. je Geheimhaltungsstufe oder Betriebsumgebung), Tester. Dazu „ohne Rolle“. Ein rein lesender Beobachter kommt später; Rollen sind intern Rechtebündel. |
+| Befehlskette | Strikt mit Einblick: Der Meta-Coordinator weist nur Projekt-Coordinatoren an, darf aber alles in seiner Familie sehen und lesen. |
+| Reviewer | Nur beanstanden: liest, schreibt Befunde, urteilt. Ändern muss der Worker. |
+| Rechte | Gestuft: erst protokollieren („wäre abgelehnt worden“), dann durchsetzen. Sitzungen außerhalb eines Projekts verhalten sich wie bisher. |
+| Erschaffen | Der Coordinator entscheidet frei über Agent, Modell, Verzeichnis und Optionen; begrenzt ist nur die Höchstzahl je Projekt. |
+| Aufträge | Kleines, dauerhaftes Auftragsbuch in QTmux; an der Kachel sichtbar, über MCP abfragbar. |
+| Prüfkette | Das Projekt legt die Tore fest (Test, Review je Prüfprofil). Der Coordinator kann sie nicht umgehen; Ausnahmen je Auftrag erteilt nur der Mensch in QTmux. |
+| Auslieferung | Eigener Schritt nach „freigegeben“; die Freigabe für Push, Tag, Release und Veröffentlichung gibt die nächsthöhere Stelle, je Projekt einstellbar „nur der Mensch“. |
+| Projekt | QTmux schlägt es aus Git-Wurzel und Worktrees vor, der Mensch bestätigt. Gruppen werden beim Umstieg zu Projekten. |
+| Farbe | Die Rolle gibt die Farbe vor, in allen Projekten gleich; QTmux setzt sie an der Kachel und, wo der Agent es kann, in dessen Prompt-Leiste. |
+| Bedienort | Seitenleiste für den Alltag plus eigene Übersicht (Organigramm) für Aufbau und Gesamtblick. |
+| Agenten | Technik agenten-neutral über Vorlagen in der Registry. Erstes Release: Claude Code voll belegt, andere soweit messbar; Lücken zeigt die Kachel an. |
+| Komfort | Als letzter Block: Bildvorschau für Pfade und Links, Bild aus der Zwischenablage einfügen, Dateien per Ziehen, Inline-Grafik (Kitty, iTerm2, Sixel). |
+| Zuschnitt | Fundament zuerst, Design parallel, Rollen in zwei weiteren Releases. |
+
+Vergleichbare Werkzeuge wurden angesehen (eine Aufgabenschlange als Agenten-Plugin, eine
+Agenten-Umgebung mit Coordinator und Postfächern). Keines hat eine Ebene über den Projekten oder
+ein grafisch festlegbares Rollenmodell. Übernommen sind drei Ideen: Der Prüfer prüft den
+gelieferten Commit und nicht den Bericht des Agenten, jede Meldung trägt die Kennung ihres
+Auftrags, und Koordinatoren werden geweckt statt zu pollen.
+
+## Befund am heutigen Stand
+
+Aus dem Code gelesen und in Stufe 0 nachgemessen (Nummern M… und C… im Messbericht).
+
+Wiederherstellung:
+
+1. Die Vorgabe „jüngste im Verzeichnis“ (`resumeAgentMode` in `qml/Main.qml`, Vorlage
+   `resumeLastArgs` in `src/core/AgentRegistry.cpp`) lässt alle Agenten eines Ordners dasselbe
+   Gespräch öffnen, samt dessen Farbe und Name.
+2. Die Unterhaltungs-Kennung meldet niemand. Der einzige Weg ist MCP `set_agent_session`; kein
+   Skript in `shell-integration/` ruft es auf.
+3. Ein Agent wird nur an einer getippten Zeile erkannt (`Session::observeInput`):
+   - Start über `program` oder über `create_session` mit Startskript wird nicht erkannt; so
+     gestartete Agenten kämen als nackte Shell zurück.
+   - Die Erkennung läuft auch, während der Agent schon läuft, und auf Text aus `send_text`: Eine
+     Promptzeile, die mit einem Agentennamen beginnt, überschreibt die gespeicherte Startzeile.
+   - Getippte Fortsetzungsargumente bleiben in der Startzeile stehen und werden beim Neustart
+     mit der Vorlage kombiniert.
+   - Ein beendeter Agent bleibt gespeichert und wird wieder gestartet.
+4. Gespeichert wird nur beim sauberen Beenden (`persistWindows` in `qml/Main.qml`).
+5. Das Modell kommt nur zurück, wenn es in der getippten Startzeile stand. Wechsel von Modell,
+   Farbe oder Name innerhalb des Agenten sieht QTmux nicht.
+6. Platz, Reihenfolge, Splits und Scrollback sind stabil (sie hängen an `windowId` und
+   `paneId`). Eine Gruppe ist nur ein Name am Window und wird über Nachbarschaft dargestellt;
+   liegen ihre Windows nicht beieinander, erscheint der Kopf doppelt.
+
+Fundament für Rollen:
+
+- Die Sitzungsnummer ist ein Laufzeitzähler und nach dem Neustart neu.
+- MCP erkennt den Aufrufer über den Prozessbaum (`McpServer::sessionIdForClient`), ein
+  `sessionId`-Argument überstimmt das aber bei mehreren Werkzeugen. Eine Rechteprüfung je
+  Aufrufer gibt es nicht. Die rote Markierung bedeutet „nutzt MCP“, nicht „koordiniert“.
+- Es gibt keinen Projektbegriff; `GitInfo::forDirectory` liefert die Repo-Wurzel nicht.
+- Die Seitenleiste steckt in `qml/Main.qml` und kann nicht verschachteln
+  (`docs/architektur-landkarte.md` empfiehlt, sie zuerst herauszulösen).
+
+## Zielbild
+
+### Datenmodell (Gui-frei in `src/core`)
+
+- **Familie:** Menge von Projekten; an ihr hängen der Meta-Coordinator und gemeinsame Sitzungen.
+- **Projekt:** Kennung, Name, Verzeichnisse (Git-Wurzel samt Worktrees), Prüfkette, Prüfprofile,
+  Höchstzahl an Sitzungen, Auslieferungsregel.
+- **Sitzung:** dauerhafte Kennung (übersteht den Neustart), Rolle, Steckbrief.
+- **Auftrag:** Kennung, Auftraggeber, Empfänger, Zustand, Prüfurteile, Bezug auf den geprüften
+  Commit.
+
+### Steckbrief je Sitzung
+
+Der Steckbrief ist der Soll-Zustand: Agent, bereinigte Startzeile, Unterhaltungs-Kennung, Modell,
+Optionen, Name, Farbe. Wiederherstellen heißt, den Steckbrief nachzufahren. Er speist sich aus
+drei Quellen:
+
+1. QTmux startet den Agenten selbst und gibt die Unterhaltungs-Kennung vor.
+2. Der Agent meldet per Hook (Start, Fortsetzen, neues Gespräch, Abzweig) Kennung und Modell.
+3. Getippte Startzeilen werden mitgelesen, aber nur am Shell-Prompt.
+
+Was ein Agent kann, steht als Vorlage in der `AgentRegistry`; eine leere Vorlage heißt „kann der
+Agent nicht“, und die Kachel zeigt das an. Vor dem Beenden ist je Sitzung sichtbar, ob sie exakt
+wiederherstellbar ist; nach dem Neustart nennt ein Bericht, was exakt zurückkam und was nicht.
+
+### Rechte je Rolle
+
+Eine zentrale, Gui-freie Regel nach dem Muster von `src/server/McpAccess`:
+
+| Rolle | sieht und liest | steuert |
+|---|---|---|
+| Worker | sich selbst, den eigenen Auftrag | nur sich; meldet nach oben |
+| Reviewer, Tester | Sitzungen und Aufträge des eigenen Knotens | nichts; schreibt Befunde und Urteil |
+| Coordinator | sein Projekt | erschafft, startet, stoppt, löscht und beschreibt Sitzungen seines Projekts; vergibt Aufträge |
+| Meta-Coordinator | seine Familie | nur Projekt-Coordinatoren; gibt Auslieferung frei |
+| Mensch | alles | alles; der Vorrang der Eingabe bleibt |
+
+Grenze: QTmux setzt Rechte nur an seiner MCP-Schnittstelle durch. Dass ein Reviewer keine
+Dateien ändert, lässt sich nur über die Startoptionen des Agenten erreichen. Wo ein Agent das
+nicht kann, bleibt es Konvention, und die Kachel zeigt es an. Ebenso kann QTmux einen Push nicht
+verhindern; es kann die Freigabe nur verlangen, festhalten und anzeigen.
+
+### Auftragsbuch
+
+Zustände: beauftragt → in Arbeit → zur Prüfung (Tore der Prüfkette) → Nachbesserung oder
+freigegeben → Auslieferung freigegeben → ausgeliefert. Jede Meldung trägt die Kennung des
+Auftrags. Das Buch übersteht den Neustart.
+
+### MCP
+
+- `whoami`: eigene Rolle, Knoten, vorgesetzte Stelle, Rechte.
+- Steckbrief-Meldung der Sitzung nach oben; Team- und Familien-Liste für Koordinatoren.
+- Auftrag vergeben, melden, urteilen, freigeben.
+- Die Identität des Aufrufers ist nicht mehr per Argument überstimmbar.
+
+### Oberfläche
+
+Der Entwurf kommt vom Designer; fest steht der Rahmen:
+
+- Seitenleiste: Familie, darunter Projekte, im Projekt der Coordinator oben und die übrigen
+  eingerückt. Die Rolle zeigt sich als Farbe und ein Zeichen, der Auftragsstand als kleines
+  Kennzeichen. Linien gibt es nur in der Übersicht.
+- Übersicht als Organigramm: Sitzungen per Ziehen zuordnen, Rolle vergeben, offene Aufträge,
+  Prüfungen und Freigaben sehen.
+- Randbedingungen aus `qml/CLAUDE.md`: Qt Quick Controls Basic, Farben nur über `Theme.*`
+  (Rollenfarben als eigene Rollen mit Hell-/Dunkel-Paar, nicht verwechselbar mit den
+  Statusfarben), jede Zeichenkette in `qsTr`.
+
+## Stufen
+
+| Stufe | Inhalt |
+|---|---|
+| 0 | Messrunde in einer isolierten Instanz: Abweichungen beim Neustart nachstellen, offene Fakten der Agenten messen. |
+| 1 | Fundament „exakte Wiederherstellung“ als eigenes Release: dauerhafte Sitzungskennung, Steckbrief, Vorlagen der Registry, reparierte Erkennung, Meldeweg per Hook, Identität im MCP-Server, laufendes Speichern, Wiederherstellungsbericht. |
+| 2 | Datenmodell Familie, Projekt, Rolle; Projektvorschlag aus Git; Umstieg der Gruppen; `whoami` und Listen; Rechte im Protokollmodus. Vorarbeit: Seitenleiste aus `qml/Main.qml` herauslösen. |
+| 3 | Oberfläche nach Entwurf: Seitenleiste, Übersicht, Rollenfarben. |
+| 4 | Rechte durchsetzen, Handgriffe des Coordinators, Auftragsbuch, Prüfkette, Auslieferungsfreigabe. |
+| 5 | Familien-Ebene mit Meta-Coordinator und gemeinsamen Sitzungen. |
+| 6 | Komfort: Vorschau, Einfügen, Ziehen, Inline-Grafik. |
+
+## Schutz laufender Sitzungen
+
+- Jede Messung läuft in einer isolierten Instanz (`QTMUX_PROFILE`, `QTMUX_MCP_PORT`), nie gegen
+  eine produktive.
+- Das Speicherformat bleibt rückwärts lesbar. Ein Update darf vorhandene Sitzungen nie
+  schlechter wiederherstellen als zuvor; das wird mit einer Kopie echter Einstellungen in einem
+  Testprofil gegengeprüft.
+
+## Verifikation
+
+- Gui-freie Kerne mit ctest in neuen Testdateien, je mit Gegentest (die alte Logik muss
+  nachweislich das falsche Ergebnis liefern).
+- Stufe 1 Ende-zu-Ende: drei Agenten im selben Ordner auf allen drei Startwegen (getippt,
+  `program`, Startskript über MCP), beenden und neu starten; je Sitzung Unterhaltungs-Kennung,
+  Modell, Name, Farbe und Platz mit dem Stand vor dem Beenden vergleichen; zusätzlich ein
+  hartes Ende statt eines sauberen.
+- MCP: Der Versuch, sich per Argument als fremde Sitzung auszugeben, muss scheitern; ab Stufe 2
+  das Protokoll der Rechteprüfung lesen, ab Stufe 4 die Ablehnung je Rolle messen.
+- Oberfläche: Bildbeleg in beiden Designs; Abnahme-Rezepte in `docs/owner-abnahmen.md`.
