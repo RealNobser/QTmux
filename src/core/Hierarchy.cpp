@@ -11,6 +11,7 @@
 #include <QSet>
 #include <QUuid>
 
+#include <climits>
 #include <cmath>
 
 namespace qtmux::hierarchy {
@@ -45,6 +46,150 @@ bool placementAllowed(Role role, NodeKind kind)
     return kind == NodeKind::Project ? t.atProject : t.atFamily;
 }
 
+void setWhy(QString *why, const QString &text)
+{
+    if (why)
+        *why = text;
+}
+
+// --- Prüfregeln: EINE Stelle für Eintragen und Lesen ----------------------
+
+/// Kennung: nicht leer, höchstens `kMaxTextLength` Zeichen.
+bool checkId(const QString &v, const char *what, QString *why)
+{
+    if (v.isEmpty()) {
+        setWhy(why, tr("Die Kennung „%1“ ist leer.").arg(QLatin1String(what)));
+        return false;
+    }
+    if (v.size() > limits::kMaxTextLength) {
+        setWhy(why, tr("Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
+                        .arg(QLatin1String(what)).arg(v.size()).arg(limits::kMaxTextLength));
+        return false;
+    }
+    return true;
+}
+
+/// Freier Text (darf leer sein), höchstens `maxLen` Zeichen.
+bool checkText(const QString &v, const char *what, QString *why, int maxLen = limits::kMaxTextLength)
+{
+    if (v.size() > maxLen) {
+        setWhy(why, tr("Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
+                        .arg(QLatin1String(what)).arg(v.size()).arg(maxLen));
+        return false;
+    }
+    return true;
+}
+
+bool checkCount(qsizetype n, int max, const char *what, QString *why)
+{
+    if (n > max) {
+        setWhy(why, tr("Zu viele Einträge in „%1“ (%2, erlaubt sind %3).")
+                        .arg(QLatin1String(what)).arg(n).arg(max));
+        return false;
+    }
+    return true;
+}
+
+bool validFamily(const Family &f, QString *why)
+{
+    return checkId(f.id, "id", why) && checkText(f.name, "name", why);
+}
+
+bool validProject(const Project &p, QString *why)
+{
+    if (!checkId(p.id, "id", why) || !checkText(p.name, "name", why)
+        || !checkText(p.shortName, "shortName", why) || !checkText(p.familyId, "family", why)
+        || !checkCount(p.dirs.size(), limits::kMaxDirsPerProject, "dirs", why)
+        || !checkCount(p.gates.size(), limits::kMaxGatesPerProject, "gates", why)
+        || !checkCount(p.reviewProfiles.size(), limits::kMaxReviewProfiles, "reviewProfiles", why))
+        return false;
+    for (const ProjectDir &d : p.dirs) {
+        if (d.path.isEmpty()) {
+            setWhy(why, tr("Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.").arg(p.id));
+            return false;
+        }
+        if (!checkText(d.path, "path", why, limits::kMaxPathLength))
+            return false;
+    }
+    for (const Gate &g : p.gates) {
+        if (!checkText(g.profile, "profile", why))
+            return false;
+    }
+    for (const QString &rp : p.reviewProfiles) {
+        if (!checkText(rp, "reviewProfiles", why))
+            return false;
+    }
+    if (p.maxSessions < 0 || p.maxSessions > limits::kMaxMembers) {
+        setWhy(why, tr("Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.")
+                        .arg(limits::kMaxMembers));
+        return false;
+    }
+    return true;
+}
+
+bool validMembership(const Membership &m, QString *why)
+{
+    return checkId(m.sessionUid, "session", why) && checkId(m.node.id, "nodeId", why)
+        && checkText(m.reviewProfile, "reviewProfile", why);
+}
+
+// --- Ablage: Objekte und ihre Größe ---------------------------------------
+
+QJsonObject familyObject(const Family &f)
+{
+    return QJsonObject{{"id", f.id}, {"name", f.name}};
+}
+
+QJsonObject projectObject(const Project &p)
+{
+    QJsonArray dirs;
+    for (const ProjectDir &d : p.dirs)
+        dirs.append(QJsonObject{{"path", d.path}, {"kind", dirKindKey(d.kind)}});
+    QJsonArray gates;
+    for (const Gate &g : p.gates) {
+        QJsonObject o{{"kind", gateKindKey(g.kind)}};
+        if (!g.profile.isEmpty())
+            o.insert("profile", g.profile);
+        gates.append(o);
+    }
+    QJsonObject o{{"id", p.id},
+                  {"name", p.name},
+                  {"shortName", p.shortName},
+                  {"dirs", dirs},
+                  {"gates", gates},
+                  {"reviewProfiles", QJsonArray::fromStringList(p.reviewProfiles)},
+                  {"maxSessions", p.maxSessions},
+                  {"release", releaseKey(p.release)}};
+    if (!p.familyId.isEmpty())
+        o.insert("family", p.familyId);
+    return o;
+}
+
+QJsonObject memberObject(const Membership &m)
+{
+    QJsonObject o{{"session", m.sessionUid},
+                  {"node", nodeKindKey(m.node.kind)},
+                  {"nodeId", m.node.id},
+                  {"role", roleKey(m.role)}};
+    if (!m.reviewProfile.isEmpty())
+        o.insert("reviewProfile", m.reviewProfile);
+    return o;
+}
+
+/// Größe eines Eintrags im kompakten JSON. Im kompakten Format ist die Größe des Ganzen genau
+/// die Summe der Teile plus Klammern und Kommas; darauf beruht `storedSize()`.
+qint64 compactSize(const QJsonObject &o)
+{
+    return QJsonDocument(o).toJson(QJsonDocument::Compact).size();
+}
+
+/// Mehr an Bytes, wenn ein Eintrag der Größe `size` an eine Liste mit `count` Einträgen kommt
+/// (ab dem zweiten mit einem Komma).
+qint64 appendDelta(qsizetype count, qint64 size)
+{
+    return size + (count > 0 ? 1 : 0);
+}
+
 // --- Lesen: kleine Helfer, die bei jedem Fehler einen Grund setzen ---------
 
 struct Reader {
@@ -59,30 +204,19 @@ struct Reader {
         return false;
     }
 
-    /// Text-Feld; fehlt es, gilt `fallback` (nur wenn `required` false).
-    bool text(const QJsonObject &o, const char *key, QString *out, bool required,
-              int maxLen = limits::kMaxTextLength)
+    /// Text-Feld; fehlt es, ist es leer. Typ und Länge prüft hier nur der Typ; die Länge prüfen
+    /// die gemeinsamen Regeln (`validFamily` usw.), damit Eintragen und Lesen gleich urteilen.
+    bool text(const QJsonObject &o, const char *key, QString *out)
     {
         const QJsonValue v = o.value(QLatin1String(key));
         if (v.isUndefined() || v.isNull()) {
-            if (required)
-                return fail(LoadResult::Error::Invalid,
-                            tr("Pflichtfeld „%1“ fehlt.").arg(QLatin1String(key)));
             out->clear();
             return true;
         }
         if (!v.isString())
             return fail(LoadResult::Error::Invalid,
                         tr("Feld „%1“ ist kein Text.").arg(QLatin1String(key)));
-        const QString s = v.toString();
-        if (s.size() > maxLen)
-            return fail(LoadResult::Error::Invalid,
-                        tr("Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).")
-                            .arg(QLatin1String(key)).arg(s.size()).arg(maxLen));
-        if (required && s.isEmpty())
-            return fail(LoadResult::Error::Invalid,
-                        tr("Pflichtfeld „%1“ ist leer.").arg(QLatin1String(key)));
-        *out = s;
+        *out = v.toString();
         return true;
     }
 
@@ -120,7 +254,7 @@ struct Reader {
                 E *out)
     {
         QString s;
-        if (!text(o, key, &s, false))
+        if (!text(o, key, &s))
             return false;
         if (s.isEmpty()) {
             *out = values.first().second;
@@ -134,6 +268,14 @@ struct Reader {
         }
         return fail(LoadResult::Error::Invalid,
                     tr("Feld „%1“ hat den unbekannten Wert „%2“.").arg(QLatin1String(key), s));
+    }
+
+    /// Gemeinsame Regel anwenden; ihr Grund wird zum Lesefehler.
+    template <typename T>
+    bool valid(bool (*rule)(const T &, QString *), const T &value)
+    {
+        QString why;
+        return rule(value, &why) || fail(LoadResult::Error::Invalid, why);
     }
 };
 
@@ -220,30 +362,70 @@ bool Hierarchy::hasNode(const NodeRef &node) const
                                           : family(node.id) != nullptr;
 }
 
-bool Hierarchy::upsertFamily(const Family &f)
+qint64 Hierarchy::storedSize() const
 {
-    if (f.id.isEmpty())
+    if (m_bytes < 0)
+        m_bytes = toJson().size();
+    return m_bytes;
+}
+
+bool Hierarchy::fitsAfter(qint64 delta, QString *why) const
+{
+    const qint64 after = storedSize() + delta;
+    if (after > limits::kMaxJsonBytes) {
+        setWhy(why, tr("Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).")
+                        .arg(after).arg(limits::kMaxJsonBytes));
         return false;
+    }
+    return true;
+}
+
+bool Hierarchy::upsertFamily(const Family &f, QString *why)
+{
+    if (!validFamily(f, why))
+        return false;
+    const qint64 size = compactSize(familyObject(f));
     for (Family &e : m_families) {
         if (e.id == f.id) {
+            const qint64 delta = size - compactSize(familyObject(e));
+            if (!fitsAfter(delta, why))
+                return false;
+            m_bytes = storedSize() + delta;
             e = f;
             return true;
         }
     }
+    if (!checkCount(m_families.size() + 1, limits::kMaxFamilies, "families", why))
+        return false;
+    const qint64 delta = appendDelta(m_families.size(), size);
+    if (!fitsAfter(delta, why))
+        return false;
+    m_bytes = storedSize() + delta;
     m_families.append(f);
     return true;
 }
 
-bool Hierarchy::upsertProject(const Project &p)
+bool Hierarchy::upsertProject(const Project &p, QString *why)
 {
-    if (p.id.isEmpty())
+    if (!validProject(p, why))
         return false;
+    const qint64 size = compactSize(projectObject(p));
     for (Project &e : m_projects) {
         if (e.id == p.id) {
+            const qint64 delta = size - compactSize(projectObject(e));
+            if (!fitsAfter(delta, why))
+                return false;
+            m_bytes = storedSize() + delta;
             e = p;
             return true;
         }
     }
+    if (!checkCount(m_projects.size() + 1, limits::kMaxProjects, "projects", why))
+        return false;
+    const qint64 delta = appendDelta(m_projects.size(), size);
+    if (!fitsAfter(delta, why))
+        return false;
+    m_bytes = storedSize() + delta;
     m_projects.append(p);
     return true;
 }
@@ -257,6 +439,7 @@ bool Hierarchy::removeProject(const QString &id)
     m_members.removeIf([&](const auto &it) {
         return it.value().node == NodeRef{NodeKind::Project, id};
     });
+    m_bytes = -1;
     return true;
 }
 
@@ -274,20 +457,37 @@ bool Hierarchy::removeFamily(const QString &id)
     m_members.removeIf([&](const auto &it) {
         return it.value().node == NodeRef{NodeKind::Family, id};
     });
+    m_bytes = -1;
     return true;
 }
 
-bool Hierarchy::setMembership(const Membership &m)
+bool Hierarchy::setMembership(const Membership &m, QString *why)
 {
-    if (m.sessionUid.isEmpty() || m.node.id.isEmpty())
+    if (!validMembership(m, why))
         return false;
+    const qint64 size = compactSize(memberObject(m));
+    const auto it = m_members.find(m.sessionUid);
+    qint64 delta = 0;
+    if (it != m_members.end()) {
+        delta = size - compactSize(memberObject(it.value()));
+    } else {
+        if (!checkCount(m_members.size() + 1, limits::kMaxMembers, "members", why))
+            return false;
+        delta = appendDelta(m_members.size(), size);
+    }
+    if (!fitsAfter(delta, why))
+        return false;
+    m_bytes = storedSize() + delta;
     m_members.insert(m.sessionUid, m);
     return true;
 }
 
 bool Hierarchy::clearMembership(const QString &sessionUid)
 {
-    return m_members.remove(sessionUid) > 0;
+    if (m_members.remove(sessionUid) == 0)
+        return false;
+    m_bytes = -1;
+    return true;
 }
 
 std::optional<Membership> Hierarchy::membershipOf(const QString &sessionUid) const
@@ -361,8 +561,10 @@ Superior Hierarchy::superiorOf(const QString &sessionUid) const
         return holderAt(m->node, Role::MetaCoordinator);
     case Role::Coordinator: {
         const Project *p = project(m->node.id);
-        if (p->familyId.isEmpty() || !family(p->familyId))
+        if (p->familyId.isEmpty())
             return {K::Human, QString(), I::None};   // ohne Familie: der Mensch, regulär
+        if (!family(p->familyId))
+            return {K::Human, QString(), I::UnknownFamily};   // wie `check()`: UnknownFamily
         Superior s = holderAt({NodeKind::Family, p->familyId}, Role::MetaCoordinator);
         if (s.irregularity == I::Vacant)
             s.irregularity = I::None;                 // Familie ohne Meta-Coordinator: regulär der Mensch
@@ -462,50 +664,21 @@ QByteArray Hierarchy::toJson() const
 {
     QJsonArray fams;
     for (const Family &f : m_families)
-        fams.append(QJsonObject{{"id", f.id}, {"name", f.name}});
-
+        fams.append(familyObject(f));
     QJsonArray projs;
-    for (const Project &p : m_projects) {
-        QJsonArray dirs;
-        for (const ProjectDir &d : p.dirs)
-            dirs.append(QJsonObject{{"path", d.path}, {"kind", dirKindKey(d.kind)}});
-        QJsonArray gates;
-        for (const Gate &g : p.gates) {
-            QJsonObject o{{"kind", gateKindKey(g.kind)}};
-            if (!g.profile.isEmpty())
-                o.insert("profile", g.profile);
-            gates.append(o);
-        }
-        QJsonObject o{{"id", p.id},
-                      {"name", p.name},
-                      {"shortName", p.shortName},
-                      {"dirs", dirs},
-                      {"gates", gates},
-                      {"reviewProfiles", QJsonArray::fromStringList(p.reviewProfiles)},
-                      {"maxSessions", p.maxSessions},
-                      {"release", releaseKey(p.release)}};
-        if (!p.familyId.isEmpty())
-            o.insert("family", p.familyId);
-        projs.append(o);
-    }
-
+    for (const Project &p : m_projects)
+        projs.append(projectObject(p));
     QJsonArray members;
-    for (const Membership &m : m_members) {
-        QJsonObject o{{"session", m.sessionUid},
-                      {"node", nodeKindKey(m.node.kind)},
-                      {"nodeId", m.node.id},
-                      {"role", roleKey(m.role)}};
-        if (!m.reviewProfile.isEmpty())
-            o.insert("reviewProfile", m.reviewProfile);
-        members.append(o);
-    }
+    for (const Membership &m : m_members)
+        members.append(memberObject(m));
 
     const QJsonObject root{{"format", QString::fromLatin1(kFormatMarker)},
                            {"version", kFormatVersion},
                            {"families", fams},
                            {"projects", projs},
                            {"members", members}};
-    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+    // Kompakt: Nur so ist die Größe genau die Summe der Teile (`storedSize`).
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
 LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
@@ -513,8 +686,15 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     using E = LoadResult::Error;
     Reader r;
 
+    if (json.trimmed().isEmpty()) {
+        r.fail(E::Empty, tr("Es gibt keinen gespeicherten Aufbau."));
+        return r.result;
+    }
     if (json.size() > limits::kMaxJsonBytes) {
-        r.fail(E::TooLarge, tr("Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2).")
+        // Nicht gelesen heißt nicht „darf überschrieben werden“: Eine so große Datei hat diese
+        // Fassung nie geschrieben (`upsert*` lehnt es ab), sie stammt also von woanders.
+        r.fail(E::TooLarge, tr("Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). "
+                               "Er wird nicht gelesen und nicht überschrieben.")
                                 .arg(json.size()).arg(limits::kMaxJsonBytes));
         return r.result;
     }
@@ -530,21 +710,31 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         return r.result;
     }
     const QJsonValue vv = root.value(QLatin1String("version"));
-    const double vd = vv.toDouble(-1);
-    if (!vv.isDouble() || vd != std::floor(vd) || vd < 1 || vd > 1e6) {
+    if (!vv.isDouble()) {
+        r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
+        return r.result;
+    }
+    const double vd = vv.toDouble();
+    if (vd != std::floor(vd)) {
+        // Eine Bruchzahl hat keine Fassung je geschrieben: ungültig, nicht „neuer“.
+        r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
+        return r.result;
+    }
+    if (vd > kFormatVersion) {
+        // 🔑 Jede ganze Zahl über der bekannten ist „neuer“, gleich wie groß (auch 1e300):
+        // Nicht lesen und nicht überschreiben, sonst gingen Felder der neueren Fassung verloren.
+        r.result.version = vd >= double(INT_MAX) ? INT_MAX : static_cast<int>(std::ceil(vd));
+        r.fail(E::NewerVersion,
+               tr("Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, "
+                  "bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.")
+                   .arg(vv.toVariant().toString()).arg(kFormatVersion));
+        return r.result;
+    }
+    if (vd < 1) {
         r.fail(E::BadVersion, tr("Die Fassung des gespeicherten Aufbaus ist ungültig."));
         return r.result;
     }
     r.result.version = static_cast<int>(vd);
-    if (r.result.version > kFormatVersion) {
-        // 🔑 Nicht lesen und nicht überschreiben: Eine neuere Fassung kann Felder tragen, die
-        // diese nicht kennt; beim Zurückschreiben gingen sie verloren.
-        r.fail(E::NewerVersion,
-               tr("Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, "
-                  "bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.")
-                   .arg(r.result.version).arg(kFormatVersion));
-        return r.result;
-    }
 
     Hierarchy h;
     QJsonArray arr;
@@ -556,8 +746,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const QJsonValue &v : std::as_const(arr)) {
         QJsonObject o;
         Family f;
-        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id, true)
-            || !r.text(o, "name", &f.name, false))
+        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id) || !r.text(o, "name", &f.name)
+            || !r.valid(validFamily, f))
             return r.result;
         if (famIds.contains(f.id)) {
             r.fail(E::Invalid, tr("Die Familie „%1“ steht doppelt im Aufbau.").arg(f.id));
@@ -574,15 +764,9 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const QJsonValue &v : std::as_const(arr)) {
         QJsonObject o;
         Project p;
-        if (!r.object(v, "projects", &o) || !r.text(o, "id", &p.id, true)
-            || !r.text(o, "name", &p.name, false) || !r.text(o, "shortName", &p.shortName, false)
-            || !r.text(o, "family", &p.familyId, false))
+        if (!r.object(v, "projects", &o) || !r.text(o, "id", &p.id) || !r.text(o, "name", &p.name)
+            || !r.text(o, "shortName", &p.shortName) || !r.text(o, "family", &p.familyId))
             return r.result;
-        if (projIds.contains(p.id)) {
-            r.fail(E::Invalid, tr("Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
-            return r.result;
-        }
-        projIds.insert(p.id);
 
         QJsonArray sub;
         if (!r.array(o, "dirs", &sub, limits::kMaxDirsPerProject))
@@ -590,7 +774,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         for (const QJsonValue &dv : std::as_const(sub)) {
             QJsonObject d;
             ProjectDir pd;
-            if (!r.object(dv, "dirs", &d) || !r.text(d, "path", &pd.path, true, limits::kMaxPathLength)
+            if (!r.object(dv, "dirs", &d) || !r.text(d, "path", &pd.path)
                 || !r.choice<DirKind>(d, "kind", {{"git-root", DirKind::GitRoot},
                                                   {"worktree", DirKind::Worktree}}, &pd.kind))
                 return r.result;
@@ -604,15 +788,15 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             if (!r.object(gv, "gates", &g)
                 || !r.choice<GateKind>(g, "kind", {{"test", GateKind::Test},
                                                    {"review", GateKind::Review}}, &gate.kind)
-                || !r.text(g, "profile", &gate.profile, false))
+                || !r.text(g, "profile", &gate.profile))
                 return r.result;
             p.gates.append(gate);
         }
         if (!r.array(o, "reviewProfiles", &sub, limits::kMaxReviewProfiles))
             return r.result;
         for (const QJsonValue &pv : std::as_const(sub)) {
-            if (!pv.isString() || pv.toString().size() > limits::kMaxTextLength) {
-                r.fail(E::Invalid, tr("Ein Prüfprofil ist kein gültiger Text."));
+            if (!pv.isString()) {
+                r.fail(E::Invalid, tr("Ein Prüfprofil ist kein Text."));
                 return r.result;
             }
             p.reviewProfiles.append(pv.toString());
@@ -628,8 +812,14 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         }
         if (!r.choice<ReleaseRule>(o, "release", {{"next-higher", ReleaseRule::NextHigher},
                                                   {"human-only", ReleaseRule::HumanOnly}},
-                                   &p.release))
+                                   &p.release)
+            || !r.valid(validProject, p))
             return r.result;
+        if (projIds.contains(p.id)) {
+            r.fail(E::Invalid, tr("Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
+            return r.result;
+        }
+        projIds.insert(p.id);
         h.m_projects.append(p);
     }
 
@@ -640,11 +830,11 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         QJsonObject o;
         Membership m;
         QString roleText;
-        if (!r.object(v, "members", &o) || !r.text(o, "session", &m.sessionUid, true)
+        if (!r.object(v, "members", &o) || !r.text(o, "session", &m.sessionUid)
             || !r.choice<NodeKind>(o, "node", {{"project", NodeKind::Project},
                                                {"family", NodeKind::Family}}, &m.node.kind)
-            || !r.text(o, "nodeId", &m.node.id, true) || !r.text(o, "role", &roleText, false)
-            || !r.text(o, "reviewProfile", &m.reviewProfile, false))
+            || !r.text(o, "nodeId", &m.node.id) || !r.text(o, "role", &roleText)
+            || !r.text(o, "reviewProfile", &m.reviewProfile) || !r.valid(validMembership, m))
             return r.result;
         const auto role = roleText.isEmpty() ? std::optional<Role>(Role::None) : roleFromKey(roleText);
         if (!role) {
@@ -661,6 +851,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         h.m_members.insert(m.sessionUid, m);
     }
 
+    h.m_bytes = -1;
     *out = h;
     return r.result;
 }

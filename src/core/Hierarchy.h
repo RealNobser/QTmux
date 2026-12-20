@@ -129,7 +129,8 @@ struct Superior {
         Vacant,        ///< die zuständige Stelle ist unbesetzt
         Ambiguous,     ///< die zuständige Stelle ist mehrfach besetzt (Befund in `check()`)
         Misplaced,     ///< die Rolle hängt an einem Knoten, an den sie nicht gehört
-        UnknownNode    ///< der Knoten der Zugehörigkeit existiert nicht
+        UnknownNode,   ///< der Knoten der Zugehörigkeit existiert nicht
+        UnknownFamily  ///< Coordinator eines Projekts, dessen Familie es nicht gibt (Befund in `check()`)
     };
     Kind kind = Kind::NotInChain;
     QString sessionUid;
@@ -191,6 +192,7 @@ class Hierarchy;
 struct LoadResult {
     enum class Error {
         None,
+        Empty,           ///< keine Daten (leere Eingabe): wie „keine Datei“
         TooLarge,
         NotJson,
         Foreign,         ///< kein Hierarchie-Dokument (Formatkennung fehlt oder falsch)
@@ -203,9 +205,28 @@ struct LoadResult {
     QString message;             ///< lesbarer Grund; leer bei Erfolg
     int version = 0;             ///< gelesene Fassung (auch bei NewerVersion)
     bool ok() const { return error == Error::None; }
-    /// Darf der Aufrufer den Bestand an dieser Stelle neu schreiben? Nicht, wenn die Datei
-    /// aus einer neueren Fassung stammt: Sonst gingen deren Felder verloren.
-    bool mayOverwrite() const { return error != Error::NewerVersion; }
+
+    /// Darf der Aufrufer die Quelle danach neu schreiben?
+    enum class Overwrite {
+        Allowed,       ///< gelesen, oder es gab nichts zu lesen (leere Eingabe)
+        AfterBackup,   ///< kaputt oder fremd: erst eine Sicherung der Quelle anlegen
+        Never          ///< neuere Fassung oder zu groß: nicht überschreiben, sonst gehen Daten verloren
+    };
+    Overwrite overwrite() const
+    {
+        switch (error) {
+        case Error::None:
+        case Error::Empty:
+            return Overwrite::Allowed;
+        case Error::NewerVersion:
+        case Error::TooLarge:
+            return Overwrite::Never;
+        default:
+            return Overwrite::AfterBackup;
+        }
+    }
+    /// Ohne Weiteres überschreiben? Nur bei `Overwrite::Allowed`.
+    bool mayOverwrite() const { return overwrite() == Overwrite::Allowed; }
 };
 
 // --- Bestand --------------------------------------------------------------
@@ -224,9 +245,12 @@ public:
     const Project *project(const QString &id) const;
     bool hasNode(const NodeRef &node) const;
 
-    /// Legt an oder ersetzt (gleiche Kennung). Leere Kennung → false, nichts geändert.
-    bool upsertFamily(const Family &f);
-    bool upsertProject(const Project &p);
+    /// Legt an oder ersetzt (gleiche Kennung). Abgelehnt (false, nichts geändert, `why` nennt
+    /// den Grund) wird, was `fromJson` nicht wieder läse: leere Kennung, Text über den Grenzen,
+    /// zu viele Einträge, ein leerer Verzeichnispfad, eine Höchstzahl außerhalb 0…kMaxMembers
+    /// und alles, was die Ablage über `kMaxJsonBytes` brächte.
+    bool upsertFamily(const Family &f, QString *why = nullptr);
+    bool upsertProject(const Project &p, QString *why = nullptr);
 
     /// Entfernt das Projekt; seine Sitzungen werden zu „ohne Rolle, ohne Knoten“.
     bool removeProject(const QString &id);
@@ -235,9 +259,9 @@ public:
     bool removeFamily(const QString &id);
 
     /// Setzt die Zugehörigkeit (ersetzt eine vorhandene: genau EIN Knoten je Sitzung).
-    /// Leere Sitzungs- oder Knotenkennung → false. Ob der Knoten existiert und die Rolle dort
-    /// passt, meldet `check()`, nicht diese Funktion.
-    bool setMembership(const Membership &m);
+    /// Abgelehnt wie bei `upsert*` (leere oder überlange Kennungen, zu viele Zugehörigkeiten,
+    /// Ablage zu groß). Ob der Knoten existiert und die Rolle dort passt, meldet `check()`.
+    bool setMembership(const Membership &m, QString *why = nullptr);
     /// Macht die Sitzung zu „ohne Rolle, ohne Knoten“.
     bool clearMembership(const QString &sessionUid);
 
@@ -256,16 +280,27 @@ public:
     /// Alle Befunde in fester Reihenfolge. `normalize` gilt für den Vergleich der Verzeichnisse.
     QList<Finding> check(const PathNormalizer &normalize = diskNormalizer) const;
 
+    /// Kompaktes JSON. Was die Schnittstelle angenommen hat, liest `fromJson` wieder.
     QByteArray toJson() const;
     /// Liest einen Bestand. Bei einem Fehler bleibt `*out` unverändert.
     static LoadResult fromJson(const QByteArray &json, Hierarchy *out);
 
-    bool operator==(const Hierarchy &) const = default;
+    /// Größe von `toJson()` in Bytes, ohne zu serialisieren (laufend mitgeführt).
+    qint64 storedSize() const;
+
+    bool operator==(const Hierarchy &o) const
+    {
+        return m_families == o.m_families && m_projects == o.m_projects && m_members == o.m_members;
+    }
 
 private:
+    /// Prüft, ob die Ablage mit `delta` Bytes mehr noch in `kMaxJsonBytes` passt.
+    bool fitsAfter(qint64 delta, QString *why) const;
+
     QList<Family> m_families;
     QList<Project> m_projects;
     QMap<QString, Membership> m_members;   // Schlüssel: sessionUid
+    mutable qint64 m_bytes = -1;           // Größe von toJson(); -1 = neu berechnen
 };
 
 }  // namespace qtmux::hierarchy

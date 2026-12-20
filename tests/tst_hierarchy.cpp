@@ -206,7 +206,20 @@ private slots:
         QVERIFY(h.projectForDirectory("/w", lexicalNormalizer).isEmpty());
     }
 
-    void directoryThroughSymlinkAndTrailingSlash() {
+    void directoryWithTrailingSlashOnDisk() {
+        QTemporaryDir tmp;
+        QVERIFY(QDir().mkpath(tmp.filePath("real/repo/src")));
+        Hierarchy h;
+        h.upsertProject(project("P", {}, {tmp.filePath("real/repo") + "/"}));
+        QCOMPARE(h.projectForDirectory(tmp.filePath("real/repo/src")), QStringLiteral("P"));
+        QCOMPARE(h.projectForDirectory(tmp.filePath("real/repo/src/")), QStringLiteral("P"));
+        QVERIFY(h.projectForDirectory(tmp.filePath("real")).isEmpty());
+    }
+
+    void directoryThroughSymlink() {
+#ifdef Q_OS_WIN
+        QSKIP("QFile::link erzeugt auf Windows eine .lnk-Verknuepfung, keinen Symlink");
+#else
         QTemporaryDir tmp;
         QVERIFY(QDir().mkpath(tmp.filePath("real/repo/src")));
         QVERIFY(QFile::link(tmp.filePath("real/repo"), tmp.filePath("link")));
@@ -216,6 +229,7 @@ private slots:
         QCOMPARE(h.projectForDirectory(tmp.filePath("real/repo/src")), QStringLiteral("P"));
         QCOMPARE(h.projectForDirectory(tmp.filePath("link/src/")), QStringLiteral("P"));
         QVERIFY(h.projectForDirectory(tmp.filePath("real")).isEmpty());
+#endif
     }
 
     // --- Befehlskette ----------------------------------------------------------
@@ -257,6 +271,18 @@ private slots:
         QCOMPARE(h.superiorOf("w2"), human(I::Misplaced));
         h.setMembership(member("lost", NodeKind::Project, "gibt-es-nicht", Role::Worker));
         QCOMPARE(h.superiorOf("lost"), human(I::UnknownNode));
+    }
+
+    void coordinatorOfProjectWithUnknownFamily() {
+        // Befund 12: wie `check()` (UnknownFamily), nicht stillschweigend „der Mensch“.
+        using I = Superior::Irregularity;
+        Hierarchy h;
+        h.upsertProject(project("P", "weg", {"/w/p"}));
+        h.setMembership(member("c", NodeKind::Project, "P", Role::Coordinator));
+        QCOMPARE(h.superiorOf("c"), human(I::UnknownFamily));
+        QCOMPARE(kinds(h.check(lexicalNormalizer)), QList<Finding::Kind>{Finding::Kind::UnknownFamily});
+        h.upsertFamily({"weg", "da"});
+        QCOMPARE(h.superiorOf("c"), human());                // Familie ohne Meta: regulär
     }
 
     // --- Bestandsprüfung ---------------------------------------------------------
@@ -333,6 +359,9 @@ private slots:
     }
 
     void findingSharedDirectoryThroughSymlink() {
+#ifdef Q_OS_WIN
+        QSKIP("QFile::link erzeugt auf Windows eine .lnk-Verknuepfung, keinen Symlink");
+#else
         QTemporaryDir tmp;
         QVERIFY(QDir().mkpath(tmp.filePath("real")));
         QVERIFY(QFile::link(tmp.filePath("real"), tmp.filePath("link")));
@@ -341,6 +370,7 @@ private slots:
         h.upsertProject(project("B", {}, {tmp.filePath("link")}));
         QVERIFY(h.check(lexicalNormalizer).isEmpty());          // ohne Auflösung verschieden
         QCOMPARE(kinds(h.check()), QList<Finding::Kind>{Finding::Kind::SharedDirectory});
+#endif
     }
 
     void findingUnknownReviewProfile() {
@@ -397,7 +427,11 @@ private slots:
         QTest::addColumn<int>("error");
         using E = LoadResult::Error;
         const auto e = [](E x) { return int(x); };
-        QTest::newRow("leer") << QByteArray() << e(E::NotJson);
+        QTest::newRow("leer") << QByteArray() << e(E::Empty);
+        QTest::newRow("nur-leerraum") << QByteArray(" \n\t") << e(E::Empty);
+        QTest::newRow("version-riesig") << j("{'format':'qtmux-hierarchy','version':1e300}") << e(E::NewerVersion);
+        QTest::newRow("version-ueber-int") << j("{'format':'qtmux-hierarchy','version':4294967296}") << e(E::NewerVersion);
+        QTest::newRow("version-2") << j("{'format':'qtmux-hierarchy','version':2}") << e(E::NewerVersion);
         QTest::newRow("kaputt") << QByteArray("{\"format\":") << e(E::NotJson);
         QTest::newRow("liste") << QByteArray("[]") << e(E::NotJson);
         QTest::newRow("fremd") << QByteArray("{\"version\":1}") << e(E::Foreign);
@@ -472,15 +506,162 @@ private slots:
                        {"families", QJsonArray{QJsonObject{{"id", "F"}, {"name", longName}}}}};
         QCOMPARE(Hierarchy::fromJson(QJsonDocument(r2).toJson(), &h).error, LoadResult::Error::Invalid);
 
-        // Tore: über der Schutzgrenze abgelehnt, darunter beliebig viele (mehr als vier).
-        QJsonArray gates;
-        for (int i = 0; i < 9; ++i)
-            gates.append(QJsonObject{{"kind", "test"}});
-        QJsonObject r3{{"format", "qtmux-hierarchy"}, {"version", 1},
-                       {"projects", QJsonArray{QJsonObject{{"id", "P"}, {"gates", gates}}}}};
+        // Tore: mehr als vier sind erlaubt (keine fachliche Grenze), bis zur Schutzgrenze;
+        // ein Tor darüber wird abgelehnt.
+        const auto withGates = [](int n) {
+            QJsonArray gates;
+            for (int i = 0; i < n; ++i)
+                gates.append(QJsonObject{{"kind", "test"}});
+            return QJsonDocument(QJsonObject{{"format", "qtmux-hierarchy"}, {"version", 1},
+                                             {"projects", QJsonArray{QJsonObject{{"id", "P"}, {"gates", gates}}}}})
+                .toJson();
+        };
         Hierarchy g;
-        QVERIFY(Hierarchy::fromJson(QJsonDocument(r3).toJson(), &g).ok());
+        QVERIFY(Hierarchy::fromJson(withGates(9), &g).ok());
         QCOMPARE(g.project("P")->gates.size(), 9);
+        QVERIFY(Hierarchy::fromJson(withGates(limits::kMaxGatesPerProject), &g).ok());
+        QCOMPARE(g.project("P")->gates.size(), limits::kMaxGatesPerProject);
+        Hierarchy g2;
+        QCOMPARE(Hierarchy::fromJson(withGates(limits::kMaxGatesPerProject + 1), &g2).error,
+                 LoadResult::Error::TooMany);
+    }
+
+    // --- Nachbesserung: Eintragen und Lesen passen zusammen ------------------------
+
+    void overwriteVerdicts() {
+        using E = LoadResult::Error;
+        using O = LoadResult::Overwrite;
+        const auto verdict = [](E e) { LoadResult r; r.error = e; return r.overwrite(); };
+        QCOMPARE(verdict(E::None), O::Allowed);
+        QCOMPARE(verdict(E::Empty), O::Allowed);
+        QCOMPARE(verdict(E::NewerVersion), O::Never);
+        QCOMPARE(verdict(E::TooLarge), O::Never);
+        for (E e : {E::NotJson, E::Foreign, E::BadVersion, E::Invalid, E::TooMany})
+            QCOMPARE(verdict(e), O::AfterBackup);
+        // Am echten Lesen: zu groß und riesige Fassung sind nie überschreibbar.
+        Hierarchy h;
+        QByteArray big(int(limits::kMaxJsonBytes) + 1, ' ');
+        big[0] = '{';
+        QCOMPARE(Hierarchy::fromJson(big, &h).overwrite(), O::Never);
+        QCOMPARE(Hierarchy::fromJson(j("{'format':'qtmux-hierarchy','version':1e300}"), &h).overwrite(), O::Never);
+        QVERIFY(!Hierarchy::fromJson(j("{'format':'qtmux-hierarchy','version':1e300}"), &h).mayOverwrite());
+        QCOMPARE(Hierarchy::fromJson("{kaputt", &h).overwrite(), O::AfterBackup);
+        QVERIFY(Hierarchy::fromJson(QByteArray(), &h).mayOverwrite());
+    }
+
+    /// Was die Schnittstelle annimmt, liest `fromJson(toJson())` wieder — und genau das.
+    static void roundTrips(const Hierarchy &h) {
+        Hierarchy back;
+        const QByteArray json = h.toJson();
+        QCOMPARE(h.storedSize(), qint64(json.size()));
+        const LoadResult r = Hierarchy::fromJson(json, &back);
+        QVERIFY2(r.ok(), qPrintable(r.message));
+        QVERIFY(back == h);
+    }
+
+    void acceptedValuesReadBack() {
+        const int T = limits::kMaxTextLength;
+        const QString atLimit(T, u'x');
+        const QString over(T + 1, u'x');
+        Hierarchy h;
+        QString why;
+
+        // Familie: Kennung und Name je knapp darunter und darüber.
+        QVERIFY(h.upsertFamily({atLimit, atLimit}, &why));
+        QVERIFY(!h.upsertFamily({over, "n"}, &why));
+        QVERIFY(!why.isEmpty());
+        QVERIFY(!h.upsertFamily({"f", over}));
+        QVERIFY(!h.upsertFamily({QString(), "n"}));
+        roundTrips(h);
+
+        // Projekt: jede Grenze einzeln.
+        Project p = project("P", {}, {"/w/p"});
+        QVERIFY(h.upsertProject(p));
+        const auto rejected = [&](auto change) {
+            Project q = p;
+            change(q);
+            QString w;
+            const bool ok = h.upsertProject(q, &w);
+            return !ok && !w.isEmpty();
+        };
+        QVERIFY(rejected([](Project &q) { q.dirs.append({QString(), DirKind::Worktree}); }));
+        QVERIFY(rejected([](Project &q) { q.dirs = {{QString(limits::kMaxPathLength + 1, u'p'), DirKind::GitRoot}}; }));
+        QVERIFY(rejected([&](Project &q) { q.name = over; }));
+        QVERIFY(rejected([&](Project &q) { q.shortName = over; }));
+        QVERIFY(rejected([&](Project &q) { q.familyId = over; }));
+        QVERIFY(rejected([](Project &q) { q.maxSessions = -1; }));
+        QVERIFY(rejected([](Project &q) { q.maxSessions = limits::kMaxMembers + 1; }));
+        QVERIFY(rejected([&](Project &q) { q.gates = {{GateKind::Review, over}}; }));
+        QVERIFY(rejected([&](Project &q) { q.reviewProfiles = {over}; }));
+        QVERIFY(rejected([](Project &q) { q.dirs = QList<ProjectDir>(limits::kMaxDirsPerProject + 1, {"/d", DirKind::Worktree}); }));
+        QVERIFY(rejected([](Project &q) { q.gates = QList<Gate>(limits::kMaxGatesPerProject + 1, {GateKind::Test, {}}); }));
+        QVERIFY(rejected([](Project &q) { q.reviewProfiles = QStringList(limits::kMaxReviewProfiles + 1, "r"); }));
+        QVERIFY(h.project("P")->dirs == p.dirs);                        // nichts geändert
+        // Knapp darunter: alles zugleich an der Grenze.
+        p.dirs = QList<ProjectDir>(limits::kMaxDirsPerProject, {QString(limits::kMaxPathLength, u'p'), DirKind::Worktree});
+        p.gates = QList<Gate>(limits::kMaxGatesPerProject, {GateKind::Review, atLimit});
+        p.reviewProfiles = QStringList(limits::kMaxReviewProfiles, atLimit);
+        p.name = p.shortName = atLimit;
+        p.maxSessions = limits::kMaxMembers;
+        QString w;
+        QVERIFY2(h.upsertProject(p, &w), qPrintable(w));
+        roundTrips(h);
+        p.maxSessions = 0;
+        QVERIFY(h.upsertProject(p));
+        roundTrips(h);
+
+        // Zugehörigkeit.
+        QVERIFY(h.setMembership(member(atLimit, NodeKind::Project, atLimit, Role::Reviewer)));
+        QVERIFY(!h.setMembership(member(over, NodeKind::Project, "P", Role::Worker)));
+        QVERIFY(!h.setMembership(member("s", NodeKind::Project, over, Role::Worker)));
+        Membership m = member("s", NodeKind::Project, "P", Role::Reviewer);
+        m.reviewProfile = over;
+        QVERIFY(!h.setMembership(m, &why));
+        QVERIFY(!why.isEmpty());
+        m.reviewProfile = atLimit;
+        QVERIFY(h.setMembership(m));
+        roundTrips(h);
+    }
+
+    void countLimitsWhenEntering() {
+        Hierarchy h;
+        for (int i = 0; i < limits::kMaxFamilies; ++i)
+            QVERIFY(h.upsertFamily({QString::number(i), {}}));
+        QString why;
+        QVERIFY(!h.upsertFamily({"eins-zu-viel", {}}, &why));
+        QVERIFY(!why.isEmpty());
+        QVERIFY(h.upsertFamily({"0", "ersetzt"}));                     // Ersetzen geht weiter
+        for (int i = 0; i < limits::kMaxProjects; ++i)
+            QVERIFY(h.upsertProject(project(QString::number(i), {}, {})));
+        QVERIFY(!h.upsertProject(project("eins-zu-viel", {}, {})));
+        for (int i = 0; i < limits::kMaxMembers; ++i)
+            QVERIFY(h.setMembership(member(QString::number(i), NodeKind::Project, "0", Role::Worker)));
+        QVERIFY(!h.setMembership(member("eins-zu-viel", NodeKind::Project, "0", Role::Worker)));
+        QVERIFY(h.setMembership(member("0", NodeKind::Family, "0", Role::Reviewer)));   // ersetzt
+        roundTrips(h);
+    }
+
+    void storedSizeIsBoundedWhenEntering() {
+        // Lange Kennungen bringen die Ablage vor der Anzahlgrenze an die Größengrenze.
+        Hierarchy h;
+        QString why;
+        int n = 0;
+        for (; n < limits::kMaxMembers; ++n) {
+            const QString uid = QString::number(n).rightJustified(limits::kMaxTextLength, u's');
+            if (!h.setMembership(member(uid, NodeKind::Project, QString(limits::kMaxTextLength, u'p'), Role::Worker), &why))
+                break;
+        }
+        QVERIFY2(n < limits::kMaxMembers, "die Größengrenze muss vor der Anzahlgrenze greifen");
+        QVERIFY(!why.isEmpty());
+        QVERIFY(h.storedSize() <= limits::kMaxJsonBytes);
+        roundTrips(h);
+        // Größenbuchführung nach Ersetzen und Entfernen.
+        h.clearMembership(h.memberships().first().sessionUid);
+        h.upsertFamily({"F", "f"});
+        h.upsertFamily({"F", "längerer Name"});
+        h.upsertProject(project("P", "F", {"/w/p"}));
+        h.removeFamily("F");
+        QCOMPARE(h.storedSize(), qint64(h.toJson().size()));
     }
 };
 
