@@ -3597,7 +3597,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <name>RestoreNotice</name>
     <message>
         <location filename="../qml/Ui/RestoreNotice.qml" line="45"/>
-        <source>Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</source>
+        <source>Der Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</source>
         <translation>The agent doesn&apos;t report its ID. A new conversation is running.</translation>
     </message>
     <message>

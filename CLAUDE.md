@@ -502,9 +502,9 @@ speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persist
 und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
 `list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
 nicht bedient).
-**Noch offen in Stufe 1:** Abnahme der neu vorgeschlagenen Texte des Berichts durch den
-Anwender (Entscheid 9); der Code ist fertig, die Bedienung am echten Fenster unter macOS am
-2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Steckbrief
+**Stufe 1 ist im Code fertig:** Bedienung am echten Fenster unter macOS und die Texte des
+Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Offen: Release
+(erst damit kommt der Hook in die Einstellungen des Anwenders), Probe mit echtem Claude Code. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer

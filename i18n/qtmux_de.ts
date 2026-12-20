@@ -3622,8 +3622,8 @@ ame</translation>
     <name>RestoreNotice</name>
     <message>
         <location filename="../qml/Ui/RestoreNotice.qml" line="45"/>
-        <source>Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</source>
-        <translation>Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</translation>
+        <source>Der Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</source>
+        <translation>Der Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.</translation>
     </message>
     <message>
         <location filename="../qml/Ui/RestoreNotice.qml" line="46"/>

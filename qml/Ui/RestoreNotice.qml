@@ -42,7 +42,7 @@ Rectangle {
     // Der eine Satz Grund je Ergebnis (`RestoreOutcome` als Zahl).
     function reasonText(outcome) {
         switch (outcome) {
-        case 2: return qsTr("Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.")
+        case 2: return qsTr("Der Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.")
         case 3: return qsTr("Mehrere Agenten in diesem Ordner, Kennung nicht bekannt. Es läuft ein neues Gespräch.")
         case 4: return qsTr("Einstellung „Jüngste im Verzeichnis“: Es läuft das jüngste Gespräch dieses Ordners.")
         case 5: return qsTr("Kennung nicht bekannt. Einmalig läuft das jüngste Gespräch dieses Ordners.")
