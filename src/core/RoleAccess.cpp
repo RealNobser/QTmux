@@ -229,6 +229,11 @@ QString irregularityKey(Superior::Irregularity i)
     return {};
 }
 
+QString callerSourceKey(Caller::Source s)
+{
+    return s == Caller::Source::Claimed ? QStringLiteral("claimed") : QStringLiteral("detected");
+}
+
 static QString callerKindKey(Caller::Kind k)
 {
     switch (k) {
@@ -568,6 +573,7 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
     if (caller.kind == Caller::Kind::Session) {
         cm = h.membershipOf(caller.sessionUid);
         o.insert("sessionUid", caller.sessionUid);
+        o.insert("callerSource", callerSourceKey(caller.source));
     }
     o.insert("member", bool(cm));
     o.insert("role", hierarchy::roleKey(cm ? cm->role : Role::None));

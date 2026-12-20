@@ -902,13 +902,15 @@ protokolliert.
 Beide nur lesend, beide auf beiden Wegen gelistet. Der Aufrufer ist immer die Session des
 aufrufenden Prozesses; ein `sessionId`-Argument, das eine **andere** Session nennt, ergibt einen
 Fehler statt einer fremden Auskunft. Ohne erkannten Prozess (Verbindung aus dem Netz) gilt das
-Argument wie bei den übrigen Werkzeugen.
+Argument wie bei den übrigen Werkzeugen; die Identität ist dann nur **behauptet**
+(`callerSource: "claimed"`), sonst erkannt (`"detected"`).
 
 ```json
 {"name":"whoami","arguments":{}}
 ```
 
-Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `sessionId`, `member`,
+Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `callerSource`
+(`detected` | `claimed`, nur bei `session`), `sessionId`, `member`,
 `role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
 `superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
 role}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
@@ -935,12 +937,16 @@ lässt den Aufruf laufen und wird als eigener Eintrag festgehalten.
 
 Je abgelehnter Prüfung entsteht ein Eintrag in `role-audit.jsonl` neben den übrigen Daten des
 Profils (eine Zeile JSON, Obergrenze 1 MiB, danach eine Generation `role-audit.jsonl.1`). Gleiche
-Einträge innerhalb von 10 s werden mit einem Zähler zusammengefasst. **Inhalte stehen nie
+Einträge innerhalb von 10 s ab dem ersten werden mit einem Zähler zusammengefasst; spätestens
+10 s nach seinem Beginn steht ein Eintrag in der Datei, auch wenn derselbe Aufruf weiter
+wiederholt wird. Liegt an der Stelle der Datei (oder ihrer Generation) etwas anderes als eine
+reguläre Datei, etwa ein Verweis, ein FIFO oder ein Verzeichnis, schreibt QTmux nicht dorthin;
+der Eintrag bleibt nur im Speicher. **Inhalte stehen nie
 darin**: kein Text, kein Bildschirm, keine Nachricht, keine Titel und keine Gruppennamen, nur
 Werkzeug, Kennungen, Rolle und Grund. Beispiel:
 
 ```json
-{"action":"send-input","caller":{"role":"worker","uid":"65a8ea2f-…-3e5b33cd35a3"},"check":0,"count":2,
+{"action":"send-input","caller":{"role":"worker","source":"detected","uid":"65a8ea2f-…-3e5b33cd35a3"},"check":0,"count":2,
  "decision":{"allowed":false,"caller":{"member":true,"node":{"id":"e2e","kind":"project"},"role":"worker"},
    "callerKind":"session","reason":"not-controllable",
    "target":{"member":true,"node":{"id":"e2e","kind":"project"},"role":"coordinator"}},
@@ -949,8 +955,13 @@ Werkzeug, Kennungen, Rolle und Grund. Beispiel:
 ```
 
 (Gemessen an einer Testinstanz: zweimal `send_text` eines Workers an seinen Coordinator, hier
-auf eine Zeile umbrochen und die Kennungen gekürzt. `withheld` steht nur bei Listen da, aus
-denen Einträge entfallen wären.)
+auf eine Zeile umbrochen und die Kennungen gekürzt; `caller.source` kam danach hinzu.
+`withheld` steht nur bei Listen da, aus denen Einträge entfallen wären.)
+
+`caller.source` sagt, woher die Identität stammt: `detected` (über den Prozess der Verbindung
+erkannt) oder `claimed` (nur über das Argument `sessionId`, Verbindung ohne Sitzung). Die Zähler
+je Grund und Rolle führen behauptete Identitäten getrennt (`worker:claimed`). Ein Werkzeugname,
+den QTmux nicht kennt, steht in Einträgen und Zählern als `(unknown)`, nie in voller Länge.
 
 Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
 `message-outside-chain`, `only-for-self`, `create-not-permitted`, `session-limit-reached`,

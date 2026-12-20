@@ -410,6 +410,40 @@ private slots:
         rig.mcp.stop();
     }
 
+    /// N5: Eine nur behauptete Identität (keine erkannte Sitzung, Argument `sessionId`) ist im
+    /// Protokoll, in den Zählern und in `whoami` von einer erkannten zu unterscheiden. Die
+    /// Regel selbst ändert sich nicht: beide werden gleich beurteilt.
+    void claimedCallersAreMarked()
+    {
+        Rig rig(true);
+        const int w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002");
+        const int w2 = rig.ids.value("a2000000-0000-4000-8000-000000000003");
+        // Erkannt.
+        rig.setCaller(w1);
+        rig.call(QStringLiteral("read_screen"), {{"id", w2}});
+        QCOMPARE(rig.callJson(QStringLiteral("whoami"), {}).value("callerSource").toString(),
+                 QStringLiteral("detected"));
+        // Behauptet: dieselbe Sitzung, nur über das Argument.
+        rig.setCaller(-1);
+        rig.call(QStringLiteral("read_screen"), {{"id", w2}, {"sessionId", w1}});
+        const QJsonObject me = rig.callJson(QStringLiteral("whoami"), {{"sessionId", w1}});
+        QCOMPARE(me.value("callerSource").toString(), QStringLiteral("claimed"));
+        QCOMPARE(me.value("role").toString(), QStringLiteral("worker"));   // Regel unverändert
+
+        const QList<roleaudit::Entry> got = rig.store.audit().recent();
+        QCOMPARE(got.size(), 2);                         // zwei Einträge, nicht zusammengefasst
+        QVERIFY(!got.at(0).callerClaimed);
+        QVERIFY(got.at(1).callerClaimed);
+        QCOMPARE(got.at(0).toJson().value("caller").toObject().value("source").toString(),
+                 QStringLiteral("detected"));
+        QCOMPARE(got.at(1).toJson().value("caller").toObject().value("source").toString(),
+                 QStringLiteral("claimed"));
+        QCOMPARE(got.at(0).decision, got.at(1).decision);   // gleiches Urteil
+        const QJsonObject byRole = rig.store.audit().counters().value("not-visible").toObject();
+        QCOMPARE(byRole.value("worker").toInt(), 1);
+        QCOMPARE(byRole.value("worker:claimed").toInt(), 1);
+    }
+
     void whoamiCannotBeSpoofedByArgument()
     {
         Rig rig(true);

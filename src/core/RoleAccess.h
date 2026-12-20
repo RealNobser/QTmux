@@ -61,13 +61,23 @@ struct Caller {
         Session,        ///< eine Sitzung, `sessionUid` = dauerhafte `Session::uid`
         Unrecognized    ///< nicht erkannt: aus dem Netz oder ein Prozess außerhalb jeder Sitzung
     };
+    /// Woher die Identität einer Sitzung stammt (N5). `Detected`: über den Prozessbaum der
+    /// Verbindung erkannt. `Claimed`: Die Verbindung gehört zu keiner Sitzung, und das Argument
+    /// `sessionId` nennt sie (F1, bis Stufe 4 so gewollt). Die Regeln lesen das Feld nicht; es
+    /// steht im Protokoll und in `whoami`, damit beides vor Stufe 4 unterscheidbar ist.
+    enum class Source { Detected, Claimed };
     Kind kind = Kind::Unrecognized;
     QString sessionUid;
+    Source source = Source::Detected;
 
     static Caller human() { return {Kind::Human, {}}; }
     static Caller session(const QString &uid) { return {Kind::Session, uid}; }
+    static Caller claimedSession(const QString &uid) { return {Kind::Session, uid, Source::Claimed}; }
     static Caller unrecognized() { return {Kind::Unrecognized, {}}; }
 };
+
+/// `detected` oder `claimed` (Schlüssel in Protokoll und `whoami`).
+QString callerSourceKey(Caller::Source s);
 
 /// Worauf zielt die Handlung? Ein Window, ein Pane oder eine Gruppe löst der Aufrufer in die
 /// Sitzungen darin auf und fragt je Sitzung (Zuordnung in `McpToolRoles.h`).

@@ -56,7 +56,8 @@ Caller callerFor(const World &w, int resolvedId, bool conflict, int detectedId)
     if (id <= 0) return Caller::unrecognized();
     const QString uid = w.uidOf(id);
     if (uid.isEmpty()) return Caller::unrecognized();
-    return Caller::session(uid);
+    // Ohne erkannten Prozess stammt die Sitzung aus dem Argument: behauptet (N5).
+    return detectedId > 0 ? Caller::session(uid) : Caller::claimedSession(uid);
 }
 
 // --- Auflösung der Ziele ----------------------------------------------------
@@ -420,7 +421,7 @@ QString Entry::identity() const
     // Zeit und Zähler gehören nicht dazu; die Entscheidung als kompaktes JSON.
     return QStringList{kind == Kind::Denied ? QStringLiteral("d") : QStringLiteral("e"), tool,
                        QString::number(check), action, targetKind, callerUid, callerRole,
-                       targetUid, QString::number(withheld), error, detail,
+                       callerClaimed ? QStringLiteral("c") : QStringLiteral("r"), targetUid, QString::number(withheld), error, detail,
                        QString::fromUtf8(QJsonDocument(decision).toJson(QJsonDocument::Compact))}
         .join(QChar(0x1f));
 }
@@ -439,7 +440,10 @@ QJsonObject Entry::toJson() const
     QJsonObject o{{"kind", kind == Kind::Denied ? QStringLiteral("denied") : QStringLiteral("error")},
                   {"tool", tool},
                   {"check", check},
-                  {"caller", QJsonObject{{"uid", callerUid}, {"role", callerRole}}},
+                  {"caller", QJsonObject{{"uid", callerUid},
+                                          {"role", callerRole},
+                                          {"source", callerClaimed ? QStringLiteral("claimed")
+                                                                   : QStringLiteral("detected")}}},
                   {"first", iso(firstMs)},
                   {"last", iso(lastMs)},
                   {"count", count}};
@@ -473,6 +477,7 @@ QList<Entry> entriesFor(const Hierarchy &h, const Caller &caller, const QString 
         e.targetKind = mcptoolroles::targetKindKey(d.targetKind);
         e.callerUid = caller.sessionUid;
         e.callerRole = role;
+        e.callerClaimed = caller.source == Caller::Source::Claimed;
         e.targetUid = d.targetUid;
         e.withheld = d.withheld;
         e.decision = d.decision.toJson();
@@ -489,6 +494,7 @@ QList<Entry> entriesFor(const Hierarchy &h, const Caller &caller, const QString 
         }
         e.callerUid = caller.sessionUid;
         e.callerRole = role;
+        e.callerClaimed = caller.source == Caller::Source::Claimed;
         e.error = x.key;
         e.detail = x.detail;
         out.append(e);
@@ -539,7 +545,9 @@ QString toolKey(const QString &tool)
 void AuditLog::record(Entry e, qint64 nowMs)
 {
     e.tool = toolKey(e.tool);   // nie ein fremder Name in voller Länge (N3)
-    m_counters[e.counterKey()][e.callerRole] += 1;
+    // Zähler je Grund und Rolle; eine nur behauptete Identität zählt getrennt (`<rolle>:claimed`).
+    m_counters[e.counterKey()][e.callerClaimed ? e.callerRole + QStringLiteral(":claimed")
+                                               : e.callerRole] += 1;
     const QString id = e.identity();
     const auto it = m_open.constFind(id);
     if (it != m_open.constEnd()) {

@@ -122,6 +122,7 @@ struct Entry {
     QString targetKind;    ///< `mcptoolroles::targetKindKey`
     QString callerUid;
     QString callerRole;    ///< `hierarchy::roleKey`
+    bool callerClaimed = false;   ///< Identität nur behauptet (Argument), nicht erkannt (N5)
     QString targetUid;
     int withheld = 0;
     QString error;         ///< bei `Error`: Schlüssel
