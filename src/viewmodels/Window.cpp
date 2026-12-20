@@ -91,4 +91,30 @@ QList<int> Window::sessionIds() const { return collectLeaves(true); }
 QList<int> Window::paneIds() const { return collectLeaves(false); }
 int Window::paneCount() const { return static_cast<int>(collectLeaves(false).size()); }
 
+namespace {
+/// Sucht das Blatt mit `paneId` und liefert dessen Sitzung (-1 = nicht gefunden).
+int findSessionOfPane(const QJsonValue &node, int paneId) {
+    if (!node.isObject()) return -1;
+    const QJsonObject obj = node.toObject();
+    if (isSplit(obj)) {
+        for (const QJsonValue &child : obj.value(QStringLiteral("children")).toArray()) {
+            const int s = findSessionOfPane(child, paneId);
+            if (s >= 0) return s;
+        }
+        return -1;
+    }
+    const QJsonValue p = obj.value(QStringLiteral("paneId"));
+    if (!p.isDouble() || p.toInt() != paneId) return -1;
+    const QJsonValue v = obj.value(QStringLiteral("sessionId"));
+    return v.isDouble() ? v.toInt() : -1;
+}
+} // namespace
+
+int Window::sessionOfPane(int paneId) const {
+    if (m_layoutJson.isEmpty()) return -1;
+    const QJsonDocument doc = QJsonDocument::fromJson(m_layoutJson.toUtf8());
+    if (!doc.isObject()) return -1;
+    return findSessionOfPane(doc.object(), paneId);
+}
+
 } // namespace qtmux

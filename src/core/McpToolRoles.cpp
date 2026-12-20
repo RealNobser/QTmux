@@ -109,6 +109,8 @@ QList<ToolRule> buildTable()
         {"list_serial_ports", {{A::View, T::None}}},
         {"list_sessions", {{A::View, T::AllSessions}}, "ein Eintrag nennt eine Sitzung"},
         {"list_shells", {{A::View, T::None}}},
+        {"list_team", {{A::View, T::None}},
+         "teamOf nennt nur, wen der Aufrufer sehen oder an wen er melden darf"},
         {"list_subscriptions", {{A::View, T::AllSessions}},
          "ein Eintrag nennt Abonnent und Quellen"},
         {"list_windows", {{A::View, T::AllSessions}},
@@ -151,6 +153,7 @@ QList<ToolRule> buildTable()
         {"unsubscribe_events", {{A::ReportSelf, T::Self}}},
         {"wait_for_events", {{A::ReportSelf, T::Self}},
          "zweigt im Server vor callTool ab; was ankommt, ist je Ereignis zu filtern"},
+        {"whoami", {{A::ReportSelf, T::Self}}, "Auskunft nur über den Aufrufer selbst"},
         {"zoom_pane", {{A::Arrange, T::PaneWindowOrActive, "paneId"}},
          "ohne paneId wird der Zoom des aktiven Windows aufgehoben"},
     };

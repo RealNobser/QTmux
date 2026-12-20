@@ -58,6 +58,8 @@ public:
     Q_INVOKABLE QList<int> paneIds() const;
     /// Zahl der Blätter im Baum.
     Q_INVOKABLE int paneCount() const;
+    /// Sitzung im Blatt des Panes `paneId`; -1 = kein solches Pane (QTMUX-167).
+    int sessionOfPane(int paneId) const;
 
     /// Monotoner Zähler für Window-IDs. Anders als `Session::nextId()` muss der Wert
     /// über Neustarts stabil bleiben — der Restore schreibt ihn deshalb mit

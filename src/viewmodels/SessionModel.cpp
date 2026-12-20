@@ -3,6 +3,7 @@
 #include "SessionModel.h"
 #include "SafeFileRead.h"
 #include "HistoryDump.h"
+#include "HierarchyStore.h"
 #include "AgentRegistry.h"
 #include "Session.h"
 #include "VtScreen.h"
@@ -432,6 +433,11 @@ void SessionModel::closeSession(int row) {
     Session *s = m_sessions.takeAt(row);
     m_configs.removeAt(row);
     endRemoveRows();
+    // QTMUX-167: Eine endgültig geschlossene Sitzung verliert ihre Zugehörigkeit. Beim
+    // Beenden von QTmux läuft dieser Weg nicht (shutdownAll entfernt keine Zeilen), die
+    // Kennung übersteht den Neustart samt Zugehörigkeit.
+    if (!m_shuttingDown)
+        if (HierarchyStore *st = HierarchyStore::instance()) st->sessionClosed(s->uid());
     s->deleteLater();
     emit countChanged();
     emit countersChanged();   // Statusleisten-Zaehler haengen an der Session-Menge

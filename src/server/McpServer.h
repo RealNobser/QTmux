@@ -13,6 +13,7 @@
 #include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
 #include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
 #include "TaskStore.h"
+#include "HierarchyStore.h"
 
 class QTcpServer;
 class QTcpSocket;
@@ -169,6 +170,7 @@ private:
     friend class TestMcpFocus;   // tests/tst_mcpfocus.cpp ruft callTool direkt
     friend class TestMcpMessage; // tests/tst_mcpmessage.cpp: callTool + Aufrufer-Session
     friend class TestMcpHttp;    // tests/tst_mcphttp.cpp: über die HTTP-Leitung
+    friend class TestMcpRoleAudit; // tests/tst_mcproleaudit.cpp: Rechte-Regel im Protokollmodus
 
     void onReadyRead(QTcpSocket *sock);
     void sendHttpJson(QTcpSocket *sock, const QByteArray &json, int status = 200,
@@ -233,6 +235,20 @@ private:
     /// Läuft in der Session nur noch die Shell (kein Kindprozess)? Dann wartet dort kein
     /// Agent, und eine Nachricht über die Eingabezeile würde als Befehl ausgeführt.
     static bool isBareShell(Session *target);
+    // --- Rollen und Hierarchie (QTMUX-167, Stufe 2) ---
+    /// Der Bestand: die Instanz der Anwendung (`HierarchyStore::instance()`), im Test die
+    /// eigene (`m_storeForTest`). nullptr = keine Hierarchie bekannt.
+    HierarchyStore *hierarchyStore() const;
+    /// Rechte-Regel im Protokollmodus: beurteilt den Aufruf VOR der Ausführung und hält
+    /// Ablehnungen fest. Ändert NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
+    /// Fehler der Beurteilung). Aufgerufen am Anfang von callTool und an den Abzweigen davor
+    /// (wait_for_events, await_events, await_message).
+    void auditCall(const QString &name, const QJsonObject &args);
+    /// Aufrufer im Sinn der Rechte-Regel (aus mcpaccess::resolveCaller über m_callerSessionId).
+    roleaccess::Caller roleCaller(const QJsonObject &args) const;
+    /// Rolle und Knoten einer Sitzung, Schlüssel wie in whoami: {role, node}.
+    QJsonObject placementFields(const Session *s) const;
+
     /// Aufrufer-Session des Sockets (Test-Naht m_callerResolverForTest, sonst Heuristik).
     int callerSessionFor(const QTcpSocket *sock) const;
 
@@ -316,6 +332,9 @@ private:
     std::function<int(const QTcpSocket *)> m_callerResolverForTest;
     std::function<bool(const QTcpSocket *, int ownerSessionId)> m_ownerCheckForTest;
     std::function<bool(const QTcpSocket *)> m_peerIsNetworkForTest;
+    // Rollen (QTMUX-167): eigener Bestand und eine Fehler-Naht für die Beurteilung.
+    HierarchyStore *m_storeForTest = nullptr;
+    std::function<void()> m_roleCheckFaultForTest;
 };
 
 } // namespace qtmux

@@ -49,6 +49,7 @@
 #include "UpdateQuit.h"
 #include "UpdateSelfTest.h"
 #include "GlobalHotkey.h"
+#include "HierarchyStore.h"
 
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -459,6 +460,23 @@ int main(int argc, char *argv[])
 
     QQuickStyle::setStyle("Basic");
 
+    // Rollen und Hierarchie (QTMUX-167, Stufe 2): der Bestand des Profils in einer eigenen
+    // Datei, dazu das Protokoll der Rechte-Regel. Angelegt VOR der Engine (der McpServer im
+    // QML liest ihn ab dem ersten Aufruf) und darum erst NACH ihr abgebaut. Im Selbsttest liegt
+    // beides im Selbsttest-Ordner wie der Verlauf, sonst im Datenordner des Profils
+    // (AppDataLocation trägt den Profil-Suffix des App-Namens).
+    auto roleFile = [&updateSelfTestDir](const QString &name) {
+        return updateSelfTestDir.isEmpty()
+                   ? qtmux::HierarchyStore::profileFilePath(name)
+                   : updateSelfTestDir + QStringLiteral("/data/") + name;
+    };
+    qtmux::HierarchyStore hierarchyStore(roleFile(qtmux::HierarchyStore::fileName()),
+                                         roleFile(qtmux::HierarchyStore::auditFileName()));
+    hierarchyStore.load();
+    qtmux::HierarchyStore::setInstance(&hierarchyStore);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &hierarchyStore,
+                     [&hierarchyStore] { hierarchyStore.saveNow(); });
+
     QQmlApplicationEngine engine;
     // Farbschema-Registry als globale Context-Property verfügbar machen (dieselbe
     // Instanz, die Core/Session nutzen) → QML wählt/importiert, Core wendet an.
@@ -712,5 +730,7 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    return app.exec();
+    const int rc = app.exec();
+    hierarchyStore.saveNow();
+    return rc;
 }

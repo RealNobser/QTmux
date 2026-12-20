@@ -250,8 +250,10 @@ private slots:
         // Begründet: message_status (Zustellbeleg, auch für alte Absender) am Ende,
         // send_message mit neuer Beschreibung (Rangfolge). Seit QTMUX-166 dazu:
         // list_sessions nennt agentSessionRef und agentModel, set_agent_session nimmt
-        // ein optionales `model` und beschreibt den Zeichenvorrat von `ref`. Sonst nichts.
-        QCOMPARE(after.size(), before.size() + 1);
+        // ein optionales `model` und beschreibt den Zeichenvorrat von `ref`. Seit QTMUX-167
+        // (Stufe 2): whoami und list_team nach message_status (Auskunft über Rolle und Team,
+        // nur lesend), list_sessions nennt role und node. Sonst nichts.
+        QCOMPARE(after.size(), before.size() + 3);
         for (int i = 0; i < before.size(); ++i) {
             QJsonObject b = before.at(i).toObject();
             QJsonObject a = after.at(i).toObject();
@@ -284,6 +286,7 @@ private slots:
             }
             if (b.value("name").toString() == QLatin1String("list_sessions")) {
                 QVERIFY(a.value("description").toString().contains(QLatin1String("agentSessionRef, agentModel")));
+                QVERIFY(a.value("description").toString().contains(QLatin1String("role und node")));
                 a.remove("description");
                 b.remove("description");
             }
@@ -302,7 +305,9 @@ private slots:
             }
             QVERIFY2(a == b, qPrintable(b.value("name").toString()));
         }
-        QCOMPARE(after.last().toObject().value("name").toString(), QStringLiteral("message_status"));
+        QCOMPARE(after.at(before.size()).toObject().value("name").toString(), QStringLiteral("message_status"));
+        QCOMPARE(after.at(before.size() + 1).toObject().value("name").toString(), QStringLiteral("whoami"));
+        QCOMPARE(after.at(before.size() + 2).toObject().value("name").toString(), QStringLiteral("list_team"));
         for (const QJsonValue &t : after)
             QVERIFY(!t.toObject().value("name").toString().startsWith(QLatin1String("await_")));
     }
