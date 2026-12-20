@@ -257,6 +257,69 @@ private slots:
         QCOMPARE(p[0].shortName, QStringLiteral("GM"));   // „GE“ ist vergeben
     }
 
+    void ungroupedSessionInTwoGroupProposals() {
+        // Befund 6: Zwei Gruppen teilen eine Wurzel, eine dritte Sitzung ohne Gruppe liegt darin.
+        // Vorgabe: Sie steht in beiden Vorschlägen, und beide tragen das Kennzeichen.
+        const FakeGit g = landscape();
+        const QList<SessionInfo> s{{"s1", "/w/alpha", "Eins"}, {"s2", "/w/alpha-wt", "Zwei"},
+                                   {"s3", "/w/alpha/doc", ""}};
+        const QList<Proposal> p = fromGroups(s, Hierarchy(), g.source());
+        QCOMPARE(p.size(), 2);
+        for (const Proposal &x : p) {
+            QCOMPARE(x.ungroupedSessionUids, QStringList{"s3"});
+            QVERIFY(x.occasions.testFlag(Occasion::UngroupedInSeveralGroups));
+            QVERIFY(x.occasions.testFlag(Occasion::RootSharedByGroups));
+        }
+        // Gegenprobe: nur eine Gruppe → kein Kennzeichen.
+        const QList<Proposal> one = fromGroups({s[0], s[2]}, Hierarchy(), g.source());
+        QCOMPARE(one.size(), 1);
+        QVERIFY(!one[0].occasions.testFlag(Occasion::UngroupedInSeveralGroups));
+    }
+
+    void neighbourRepositoryIsProposed() {
+        // Befund 7: `/a/b` ist Projekt, `/a/bc` ist ein anderes Repository und wird vorgeschlagen.
+        FakeGit g;
+        g.repos.append(FakeRepo{"/a/b", {}});
+        g.repos.append(FakeRepo{"/a/bc", {}});
+        Hierarchy h;
+        hierarchy::Project pr;
+        pr.id = "B";
+        pr.dirs = {{"/a/b", DirKind::GitRoot}};
+        QVERIFY(h.upsertProject(pr));
+        const QList<SessionInfo> s{{"s1", "/a/b/x", ""}, {"s2", "/a/bc/y", ""}};
+        const QList<Proposal> p = fromGitRoots(s, h, {}, g.source());
+        QCOMPARE(p.size(), 1);
+        QCOMPARE(p[0].repoRoots, QStringList{"/a/bc"});
+        QCOMPARE(p[0].sessionUids, QStringList{"s2"});
+        const QList<Proposal> pg = fromGroups({{"s1", "/a/b", "G"}, {"s2", "/a/bc", "G"}}, h, g.source());
+        QCOMPARE(pg.size(), 1);
+        QCOMPARE(pg[0].repoRoots, QStringList{"/a/bc"});
+    }
+
+    void rootAndHomeAreNeverProjects() {
+        // Befund 3: keine Wurzel `/`, kein Heimatverzeichnis, kein Vorschlag ohne Namen.
+        FakeGit g;
+        g.repos.append(FakeRepo{"/", {}});
+        g.repos.append(FakeRepo{"/home/u", {}});
+        g.repos.append(FakeRepo{"/home/u/code", {}});
+        GitSource src = g.source();
+        src.homeDir = "/home/u/";
+        const QList<SessionInfo> s{{"a", "/etc", ""}, {"b", "/home/u/notes", ""},
+                                   {"c", "/home/u/code/x", ""}};
+        const QList<Proposal> p = fromGitRoots(s, Hierarchy(), {}, src);
+        QCOMPARE(p.size(), 1);
+        QCOMPARE(p[0].repoRoots, QStringList{"/home/u/code"});
+        for (const Proposal &x : p)
+            QVERIFY(!x.name.isEmpty());
+        // In einer Gruppe zählt das Heimatverzeichnis als „kein Repository“.
+        const QList<Proposal> pg = fromGroups({{"b", "/home/u/notes", "G"}}, Hierarchy(), src);
+        QCOMPARE(pg.size(), 1);
+        QVERIFY(pg[0].repoRoots.isEmpty());
+        QVERIFY(pg[0].occasions.testFlag(Occasion::GroupWithoutRepo));
+        // Gegenprobe: ohne Heimatverzeichnis wäre `/home/u` ein Vorschlag.
+        QCOMPARE(fromGitRoots(s, Hierarchy(), {}, g.source()).size(), 2);
+    }
+
     // --- Zusammen ------------------------------------------------------------------
 
     void proposeAllPrefersGroups() {
@@ -292,6 +355,68 @@ private slots:
         QCOMPARE(p.size(), 2);
         QCOMPARE(p[0].shortName, QStringLiteral("AL"));
         QCOMPARE(p[1].shortName, QStringLiteral("AP"));
+    }
+
+    void shortNamesStayUnique() {
+        // Befund 5: viele gleichnamige Projekte — jedes Kürzel frei, nie doppelt.
+        QStringList taken;
+        for (int i = 0; i < 200; ++i) {
+            const QString k = suggestShortName("ab", taken);
+            QVERIFY2(!k.isEmpty(), qPrintable(QString::number(i)));
+            QVERIFY2(!taken.contains(k, Qt::CaseInsensitive), qPrintable(k));
+            taken.append(k);
+        }
+        // Alle 36×36 Paare vergeben: leer, „kein freies Kürzel“.
+        const QString alnum = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        QStringList all;
+        for (const QChar a : alnum)
+            for (const QChar b : alnum)
+                all.append(QString(a) + b);
+        QVERIFY(suggestShortName("ab", all).isEmpty());
+        // Im Vorschlag: 14 gleichnamige Wurzeln bekommen 14 verschiedene Kürzel.
+        FakeGit g;
+        QList<SessionInfo> s;
+        for (int i = 0; i < 14; ++i) {
+            const QString root = QStringLiteral("/w%1/ab").arg(i);
+            g.repos.append(FakeRepo{root, {}});
+            s.append({QString::number(i), root, ""});
+        }
+        const QList<Proposal> p = fromGitRoots(s, Hierarchy(), {}, g.source());
+        QCOMPARE(p.size(), 14);
+        QSet<QString> seen;
+        for (const Proposal &x : p) {
+            QVERIFY(!x.occasions.testFlag(Occasion::NoFreeShortName));
+            seen.insert(x.shortName.toUpper());
+        }
+        QCOMPARE(seen.size(), 14);
+        // Ist alles vergeben, trägt der Vorschlag das Kennzeichen: 1024 Projekte (die Grenze)
+        // belegen 1024 Paare, die übrigen 272 nehmen Vorschläge desselben Laufs; der 273. hat keins.
+        Hierarchy full;
+        for (int i = 0; i < hierarchy::limits::kMaxProjects; ++i) {
+            hierarchy::Project pr;
+            pr.id = all[i];
+            pr.shortName = all[i];
+            QVERIFY(full.upsertProject(pr));
+        }
+        const qsizetype rest = all.size() - hierarchy::limits::kMaxProjects;
+        FakeGit many;
+        QList<SessionInfo> ms;
+        for (qsizetype i = 0; i <= rest; ++i) {
+            const QString root = QStringLiteral("/m%1/ab").arg(i, 4, 10, QChar(u'0'));
+            many.repos.append(FakeRepo{root, {}});
+            ms.append({QString::number(i), root, ""});
+        }
+        const QList<Proposal> pm = fromGitRoots(ms, full, {}, many.source());
+        QCOMPARE(pm.size(), rest + 1);
+        QSet<QString> got;
+        for (qsizetype i = 0; i < rest; ++i) {
+            QVERIFY(!pm[i].shortName.isEmpty());
+            QVERIFY(!pm[i].occasions.testFlag(Occasion::NoFreeShortName));
+            got.insert(pm[i].shortName);
+        }
+        QCOMPARE(got.size(), rest);
+        QVERIFY(pm.last().shortName.isEmpty());
+        QVERIFY(pm.last().occasions.testFlag(Occasion::NoFreeShortName));
     }
 
     // --- Mit der echten Platte ----------------------------------------------------

@@ -1,5 +1,6 @@
 #include "ProjectProposal.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QHash>
 #include <QSet>
@@ -53,6 +54,11 @@ private:
             return cached.value();
         const gitrepo::Location loc = m_git.locate(dir);
         QString root = loc.valid ? loc.mainRoot : QString();
+        // Die Dateisystemwurzel und das Heimatverzeichnis sind nie ein Projekt.
+        if (!root.isEmpty()
+            && (QDir(root).isRoot() || (!m_git.homeDir.isEmpty()
+                                        && m_git.normalize(root) == m_git.normalize(m_git.homeDir))))
+            root.clear();
         if (!root.isEmpty() && !m_repos.contains(root))
             m_repos.insert(root, describe(loc));
         m_dirCache.insert(dir, root);
@@ -101,6 +107,16 @@ QString nameForRoot(const Repo &r)
     return name;
 }
 
+/// Kürzel setzen und als vergeben merken; ohne freies Kürzel bleibt es leer, mit Kennzeichen.
+void assignShortName(Proposal &p, QStringList *taken)
+{
+    p.shortName = suggestShortName(p.name, *taken);
+    if (p.shortName.isEmpty())
+        p.occasions |= Occasion::NoFreeShortName;
+    else
+        taken->append(p.shortName);
+}
+
 QStringList takenShortNames(const Hierarchy &existing)
 {
     QStringList taken;
@@ -119,7 +135,7 @@ QList<Proposal> gitRootProposals(const Survey &sv, const QStringList &rejectedRo
         rejected.insert(sv.normalize(r));
 
     QList<Proposal> out;
-    QHash<QString, int> index;   // Wurzel → Position in out
+    QHash<QString, qsizetype> index;   // Wurzel → Position in out
     for (const SessionInfo &s : sv.freeSessions()) {
         const QString root = sv.rootOf(s.uid);
         if (root.isEmpty() || rejected.contains(sv.normalize(root)) || skipRoots.contains(root))
@@ -132,12 +148,13 @@ QList<Proposal> gitRootProposals(const Survey &sv, const QStringList &rejectedRo
             Proposal p;
             p.source = Source::GitRoot;
             p.name = nameForRoot(repo);
-            p.shortName = suggestShortName(p.name, *taken);
-            taken->append(p.shortName);
+            if (p.name.isEmpty())
+                continue;   // ohne Namen kein Vorschlag
+            assignShortName(p, taken);
             p.repoRoots = {root};
             p.dirs = repo.dirs;
             out.append(p);
-            it = index.insert(root, int(out.size()) - 1);
+            it = index.insert(root, out.size() - 1);
         }
         out[it.value()].sessionUids.append(s.uid);
     }
@@ -204,9 +221,21 @@ QList<Proposal> groupProposals(const Survey &sv, QStringList *taken)
                 }
             }
         }
-        p.shortName = suggestShortName(p.name, *taken);
-        taken->append(p.shortName);
+        assignShortName(p, taken);
         out.append(p);
+    }
+
+    // Eine mitgenommene Sitzung ohne Gruppe in mehr als einem Vorschlag: kennzeichnen.
+    QHash<QString, int> ungroupedCount;
+    for (const Proposal &p : std::as_const(out)) {
+        for (const QString &uid : p.ungroupedSessionUids)
+            ++ungroupedCount[uid];
+    }
+    for (Proposal &p : out) {
+        for (const QString &uid : std::as_const(p.ungroupedSessionUids)) {
+            if (ungroupedCount.value(uid) > 1)
+                p.occasions |= Occasion::UngroupedInSeveralGroups;
+        }
     }
     return out;
 }
@@ -219,6 +248,7 @@ GitSource GitSource::disk()
     g.locate = [](const QString &dir) { return gitrepo::locate(dir); };
     g.workTrees = [](const gitrepo::Location &loc) { return gitrepo::workTrees(loc); };
     g.normalize = hierarchy::diskNormalizer;
+    g.homeDir = QDir::homePath();
     return g;
 }
 
@@ -274,15 +304,22 @@ QString suggestShortName(const QString &name, const QStringList &taken)
     QStringList candidates;
     if (letters.size() >= 2)
         candidates.append(letters.left(2));
-    for (int i = 2; i < letters.size(); ++i)
+    for (qsizetype i = 2; i < letters.size(); ++i)
         candidates.append(QString(letters[0]) + letters[i]);
     for (int d = 2; d <= 9; ++d)
         candidates.append(QString(letters[0]) + QString::number(d));
+    const QString alnum = QStringLiteral("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+    for (qsizetype i = 0; i < 26; ++i)
+        candidates.append(QString(letters[0]) + alnum[i]);
+    for (const QChar a : alnum) {
+        for (const QChar b : alnum)
+            candidates.append(QString(a) + b);
+    }
     for (const QString &c : std::as_const(candidates)) {
         if (!isTaken(c))
             return c;
     }
-    return candidates.first();   // alles vergeben: der Mensch ändert es im Dialog
+    return QString();   // alles vergeben: kein freies Kürzel, der Mensch setzt es im Dialog
 }
 
 }  // namespace qtmux::proposal

@@ -18,6 +18,8 @@
 ///
 /// Regeln, die für alle Vorschläge gelten:
 /// - Eine Sitzung, die schon eine Zugehörigkeit hat, wird nicht noch einmal vorgeschlagen.
+/// - Eine Wurzel, die die Dateisystemwurzel oder das Heimatverzeichnis ist, zählt nicht als
+///   Repository; ein Vorschlag ohne Namen entsteht nie.
 /// - Ein Repository gehört schon zu einem Projekt, wenn seine Hauptwurzel oder einer seiner
 ///   bestehenden Worktrees in einem Projektverzeichnis liegt (`projectForDirectory`).
 /// - Vorgeschlagen werden nur Verzeichnisse, die es gibt; ein fortgefallener Worktree nicht.
@@ -36,7 +38,11 @@ struct GitSource {
     std::function<gitrepo::Location(const QString &dir)> locate;
     std::function<gitrepo::WorkTreeList(const gitrepo::Location &)> workTrees;
     hierarchy::PathNormalizer normalize;
-    /// Der echte Zugang: `gitrepo::locate`, `gitrepo::workTrees`, `diskNormalizer`.
+    /// Heimatverzeichnis: Eine Wurzel dort (etwa ein Repository der Einstellungsdateien) wird
+    /// nie vorgeschlagen, sonst würde jede Sitzung unter dem Heimatverzeichnis dazugehören.
+    QString homeDir;
+    /// Der echte Zugang: `gitrepo::locate`, `gitrepo::workTrees`, `diskNormalizer`,
+    /// `QDir::homePath()`.
     static GitSource disk();
 };
 
@@ -64,6 +70,13 @@ enum class Occasion : unsigned {
     RepoSplitAcrossGroup = 1u << 3,
     /// Eine Wurzel der Gruppe gehört schon zu einem Projekt; sie fehlt im Vorschlag.
     RootAlreadyInProject = 1u << 4,
+    /// Eine mitgenommene Sitzung ohne Gruppe (`RepoSplitAcrossGroup`) steht auch in einem
+    /// anderen Gruppenvorschlag, weil zwei Gruppen ihre Wurzel teilen. Vorgabe: Sie steht in
+    /// beiden; wer sie bekommt, entscheidet der Mensch (Frage an den Owner).
+    UngroupedInSeveralGroups = 1u << 5,
+    /// Kein freies Kürzel mehr (alle zweistelligen vergeben); `shortName` ist leer und muss
+    /// im Dialog gesetzt werden.
+    NoFreeShortName = 1u << 6,
 };
 Q_DECLARE_FLAGS(Occasions, Occasion)
 
@@ -105,7 +118,9 @@ QList<Proposal> proposeAll(const QList<SessionInfo> &sessions,
 
 /// Kürzel-Vorschlag: die ersten zwei Buchstaben (oder Ziffern) des Namens, groß geschrieben.
 /// Ist das schon vergeben (`taken`, ohne Unterschied der Schreibung), dann der erste mit einem
-/// späteren Buchstaben, dann der erste mit einer Ziffer 2…9. Ohne Buchstaben: „PR“.
+/// späteren Buchstaben, dann der erste mit einer Ziffer 2…9, dann der erste mit einem
+/// beliebigen Buchstaben, dann jedes freie Paar aus A–Z und 0–9. Ohne Buchstaben: „PR“.
+/// 🔑 Das Ergebnis ist nie vergeben; ist alles vergeben, ist es LEER („kein freies Kürzel“).
 QString suggestShortName(const QString &name, const QStringList &taken);
 
 }  // namespace qtmux::proposal
