@@ -12,6 +12,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include <initializer_list>
 #include <stdexcept>
 
 #include "HierarchyStore.h"
@@ -65,6 +66,60 @@ Hierarchy bestand()
     put("b0000000-0000-4000-8000-000000000004", "P2", Role::Worker);
     return h;
 }
+
+/// Ein POST an den eigenen Server, Antwort samt Kopfzeilen (die Verbindung schließt der Server).
+QByteArray postRaw(quint16 port, const QByteArray &body, const QList<QPair<QByteArray, QByteArray>> &headers = {})
+{
+    QByteArray req = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                     "Accept: application/json, text/event-stream\r\n";
+    for (const auto &h : headers) req += h.first + ": " + h.second + "\r\n";
+    req += "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+    QTcpSocket sock;
+    sock.connectToHost(QHostAddress::LocalHost, port);
+    if (!sock.waitForConnected(2000)) return {};
+    QByteArray all;
+    QEventLoop loop;
+    QTimer guard;
+    guard.setSingleShot(true);
+    QObject::connect(&guard, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&sock, &QTcpSocket::readyRead, &loop, [&] { all += sock.readAll(); });
+    QObject::connect(&sock, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    sock.write(req);
+    guard.start(3000);
+    loop.exec();
+    return all + sock.readAll();
+}
+
+/// Kopf und Körper einer HTTP-Antwort trennen; der Körper als JSON.
+QJsonObject httpBody(const QByteArray &raw, int *status = nullptr)
+{
+    const int cut = raw.indexOf("\r\n\r\n");
+    if (status) *status = raw.mid(9, 3).toInt();
+    return QJsonDocument::fromJson(cut < 0 ? QByteArray() : raw.mid(cut + 4)).object();
+}
+
+QJsonObject modernMeta()
+{
+    return QJsonObject{
+        {QLatin1String(mcphttp::kMetaProtocolVersion), QLatin1String(mcphttp::kModernVersion)},
+        {"io.modelcontextprotocol/clientInfo", QJsonObject{{"name", "test"}, {"version", "1"}}},
+        {QLatin1String(mcphttp::kMetaClientCapabilities),
+         QJsonObject{{"extensions", QJsonObject{{QLatin1String(mcphttp::kTasksExtension), QJsonObject{}}}}}}};
+}
+
+QByteArray postModern(quint16 port, const QString &method, const QJsonObject &params, const QString &name = {})
+{
+    QJsonObject p = params;
+    p.insert("_meta", modernMeta());
+    const QJsonObject o{{"jsonrpc", "2.0"}, {"id", 7}, {"method", method}, {"params", p}};
+    QList<QPair<QByteArray, QByteArray>> h{{"MCP-Protocol-Version", mcphttp::kModernVersion},
+                                           {"Mcp-Method", method.toUtf8()}};
+    if (!name.isEmpty()) h.append({"Mcp-Name", name.toUtf8()});
+    return postRaw(port, QJsonDocument(o).toJson(QJsonDocument::Compact), h);
+}
+
+/// Wer gerade ruft (Test-Naht des Servers), für die Folge im Kindprozess.
+int g_seqCaller = -1;
 
 }  // namespace
 
@@ -148,64 +203,249 @@ public:
         }
     };
 
-    /// Dieselbe Folge von Aufrufen (aus Sitzung w1, Worker), Antworten als Zeilen-JSON.
-    /// Läuft in einem frischen Kindprozess, damit die Sitzungsnummern in beiden Läufen gleich
-    /// sind und der Vergleich byteweise gelingt.
-    static int runSequence(bool loaded)
+    /// Werkzeuge, die die Folge bewusst NICHT vergleicht, je mit Grund. Leer ist das Ziel; ein
+    /// Eintrag, der kein Werkzeug mehr nennt, macht den Test rot (veraltete Ausnahme).
+    static QMap<QString, QString> sequenceExceptions() { return {}; }
+
+    /// Felder, die zwischen zwei gleichen Läufen wechseln, je Werkzeug mit Grund. Ausgeblendet
+    /// wird nur das benannte Feld, nie die ganze Antwort.
+    static QMap<QString, QStringList> volatileFields()
     {
-        Rig rig(loaded);
-        const int c = rig.ids.value("c0000000-0000-4000-8000-000000000001"), w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002"), w2 = rig.ids.value("a2000000-0000-4000-8000-000000000003"),
-                  x = rig.ids.value("b0000000-0000-4000-8000-000000000004");
-        rig.setCaller(w1);
-        const QList<QPair<QString, QJsonObject>> seq{
-            {"list_sessions", {}},
-            {"read_screen", {{"id", w2}}},
-            {"read_screen", {{"id", w1}}},
-            {"send_text", {{"id", w2}, {"text", "GEHEIM-SEQ-1"}, {"enterDelayMs", 0}}},
-            {"send_text", {{"id", w1}, {"text", "eigen"}, {"enterDelayMs", 0}}},
-            {"queue_text", {{"id", w2}, {"text", "GEHEIM-SEQ-2"}}},
-            {"queue_text", {{"id", w2}}},
-            {"send_message", {{"id", c}, {"text", "GEHEIM-SEQ-3"}}},
-            {"send_message", {{"id", x}, {"text", "GEHEIM-SEQ-4"}}},
-            {"subscribe_events", {}},
-            {"list_subscriptions", {}},
-            {"unsubscribe_events", {}},
-            {"post_event", {{"kind", "info"}, {"text", "GEHEIM-SEQ-5"}}},
-            {"set_theme", {{"mode", 2}}},
-            {"get_layout", {{"windowId", 12}}},
-            {"list_windows", {}},
-            {"set_window_group", {{"windowId", 12}, {"group", "G"}}},
-            {"move_group", {{"name", "G"}, {"direction", "up"}}},
-            {"rename_window", {{"windowId", 10}, {"name", "GEHEIM-TITEL"}}},
-            {"focus_session", {{"id", x}}},
-            {"focus_window", {{"windowId", 11}}},
-            {"close_pane", {{"paneId", 999}}},
-            {"read_screen", {{"id", 99}}},
-            {"close_session", {{"id", x}}},
-            {"list_sessions", {}},
+        return {
+            // Der Kindprozess wählt seinen Port frei; er steht in der Auskunft.
+            {QStringLiteral("get_server_info"), {QStringLiteral("port")}},
+            // Kennung je Nachricht: zufällig erzeugt.
+            {QStringLiteral("send_message"), {QStringLiteral("messageId")}},
+            {QStringLiteral("message_status"), {QStringLiteral("messageId")}},
+            // Zeitstempel der Ereignisse: Uhrzeit des Laufs.
+            {QStringLiteral("wait_for_events"), {QStringLiteral("timestamp")}},
+            // Tasks: Kennung zufällig, Zeiten und Restlaufzeit (ttlMs) aus der Uhr.
+            {QStringLiteral("await_events"), {QStringLiteral("timestamp"), QStringLiteral("taskId"),
+                                              QStringLiteral("createdAt"), QStringLiteral("lastUpdatedAt"),
+                                              QStringLiteral("ttlMs")}},
+            {QStringLiteral("await_message"), {QStringLiteral("timestamp"), QStringLiteral("taskId"),
+                                               QStringLiteral("createdAt"), QStringLiteral("lastUpdatedAt"),
+                                               QStringLiteral("messageId"), QStringLiteral("ttlMs")}},
+            // Laufzeit-Messungen in list_sessions (Millisekunden seit …).
+            {QStringLiteral("list_sessions"), {QStringLiteral("ownerTypingForMs"), QStringLiteral("stalledForMs")}},
         };
-        QTextStream out(stdout);
-        for (const auto &step : seq) {
-            bool err = false;
-            QString text = rig.call(step.first, step.second, &err);
-            QJsonDocument d = QJsonDocument::fromJson(text.toUtf8());
-            // Felder, die ohnehin wechseln, und die neuen Felder aus Teil 2 (role, node).
-            auto scrub = [](QJsonObject o) {
-                for (const char *k : {"messageId", "timestamp", "ownerTypingForMs", "stalledForMs", "role", "node"})
-                    o.remove(QLatin1String(k));
-                return o;
-            };
-            if (d.isObject()) {
-                text = QString::fromUtf8(QJsonDocument(scrub(d.object())).toJson(QJsonDocument::Compact));
-            } else if (d.isArray()) {
-                QJsonArray a;
-                for (const QJsonValue &v : d.array()) a.append(v.isObject() ? QJsonValue(scrub(v.toObject())) : v);
-                text = QString::fromUtf8(QJsonDocument(a).toJson(QJsonDocument::Compact));
+    }
+
+    /// Die feste Belegschaft des Prüfstands; jede andere uid hat QTmux im Lauf zufällig erzeugt
+    /// (create_session). Nur solche ersetzt der Vergleich, die festen bleiben drin.
+    static bool isFixedUid(const QString &uid)
+    {
+        static const QStringList fixed{
+            QStringLiteral("c0000000-0000-4000-8000-000000000001"), QStringLiteral("a1000000-0000-4000-8000-000000000002"),
+            QStringLiteral("a2000000-0000-4000-8000-000000000003"), QStringLiteral("b0000000-0000-4000-8000-000000000004"),
+            QStringLiteral("f0000000-0000-4000-8000-000000000005")};
+        return fixed.contains(uid);
+    }
+
+    static QJsonValue scrubValue(const QJsonValue &v, const QStringList &fields)
+    {
+        if (v.isObject()) {
+            QJsonObject o = v.toObject();
+            for (const QString &k : fields) o.remove(k);
+            if (o.value("uid").isString() && !isFixedUid(o.value("uid").toString()))
+                o.insert("uid", QStringLiteral("(im Lauf erzeugt)"));
+            for (auto it = o.begin(); it != o.end(); ++it) it.value() = scrubValue(it.value(), fields);
+            return o;
+        }
+        if (v.isArray()) {
+            QJsonArray a = v.toArray();
+            for (qsizetype n = 0; n < a.size(); ++n) a[n] = scrubValue(a.at(n), fields);
+            return a;
+        }
+        if (v.isString()) {
+            // Werkzeugtext, der selbst JSON ist: auch darin ausblenden.
+            const QJsonDocument d = QJsonDocument::fromJson(v.toString().toUtf8());
+            if (d.isObject() || d.isArray()) {
+                const QJsonValue inner = d.isObject() ? QJsonValue(d.object()) : QJsonValue(d.array());
+                const QJsonValue s = scrubValue(inner, fields);
+                return QString::fromUtf8(s.isObject() ? QJsonDocument(s.toObject()).toJson(QJsonDocument::Compact)
+                                                      : QJsonDocument(s.toArray()).toJson(QJsonDocument::Compact));
             }
-            out << QJsonDocument(QJsonObject{{"tool", step.first}, {"isError", err}, {"text", text}})
+        }
+        return v;
+    }
+
+    /// N6: Dieselbe Folge über ALLE Werkzeuge, die `tools/list` nennt, über die echte
+    /// HTTP-Leitung (beide Fassungen, also auch die Abzweige vor callTool), aus drei Aufrufern:
+    /// Worker w1, Coordinator c, Sitzung f ohne Zugehörigkeit. Läuft in einem frischen
+    /// Kindprozess, damit Sitzungsnummern und Reihenfolgen in jedem Lauf gleich sind.
+    /// `mode`: `empty` (kein Bestand), `off` (Bestand, Prüfung aus), `log` (Bestand, Prüfung an).
+    static int runSequence(const QByteArray &mode)
+    {
+        Rig rig(mode != "empty");
+        if (mode == "off") rig.store.setCheckMode(roleaudit::Mode::Off);
+        const int f = rig.add(QStringLiteral("f0000000-0000-4000-8000-000000000005"));
+        if (Session *s = rig.sessions.sessionById(f)) s->setWindowId(12);
+        const int c = rig.ids.value("c0000000-0000-4000-8000-000000000001"), w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002"),
+                  w2 = rig.ids.value("a2000000-0000-4000-8000-000000000003"), x = rig.ids.value("b0000000-0000-4000-8000-000000000004");
+        quint16 port = 0;
+        for (int attempt = 0; attempt < 5 && !rig.mcp.listening(); ++attempt) {
+            QTcpServer probe;
+            if (!probe.listen(QHostAddress::LocalHost, 0)) continue;
+            port = probe.serverPort();
+            probe.close();
+            qputenv("QTMUX_MCP_PORT", QByteArray::number(port));
+            rig.mcp.reloadPort();
+            rig.mcp.m_callerResolverForTest = [](const QTcpSocket *) { return g_seqCaller; };
+            rig.mcp.m_ownerCheckForTest = [](const QTcpSocket *, int owner) { return owner == g_seqCaller; };
+            rig.mcp.start();
+        }
+        if (!rig.mcp.listening()) return 3;
+        port = quint16(rig.mcp.port());
+
+        struct Step {
+            int caller;
+            bool modern;
+            QString tool;
+            QJsonObject args;
+        };
+        QList<Step> seq;
+        auto add = [&seq](int who, const char *tool, const QJsonObject &args = {}, bool modern = false) {
+            seq.append(Step{who, modern, QString::fromLatin1(tool), args});
+        };
+        // Je Aufrufer derselbe Satz, der nichts schließt; Ziele quer über Rollen und Knoten.
+        // Die Fenster- und Pane-Werkzeuge gehen über die Brücke zum QML; ohne Oberfläche
+        // antworten sie gleichbleibend „UI nicht verbunden“. Hinter der Brücke liegt keine
+        // weitere Logik des Servers; am echten Fenster belegt sie der E2E-Lauf.
+        for (int who : {w1, c, f}) {
+            const int other = who == w1 ? w2 : w1;
+            add(who, "get_server_info");
+            add(who, "list_sessions");
+            add(who, "list_windows");
+            add(who, "get_layout", {{"windowId", 11}});
+            add(who, "list_shells");
+            add(who, "list_serial_ports");
+            add(who, "list_plugins");
+            add(who, "list_profiles");
+            add(who, "whoami");
+            add(who, "list_team");
+            add(who, "read_screen", {{"id", other}});
+            add(who, "read_screen", {{"id", x}, {"scrollback", true}});
+            add(who, "send_text", {{"id", other}, {"text", "GEHEIM-SEQ-1"}, {"enterDelayMs", 0}});
+            add(who, "send_text", {{"id", who}, {"text", "eigen"}, {"enterDelayMs", 0}});
+            add(who, "send_keys", {{"id", other}, {"keys", QJsonArray{"C-c"}}});
+            add(who, "queue_text", {{"id", other}, {"text", "GEHEIM-SEQ-2"}});
+            add(who, "queue_text", {{"id", other}});
+            add(who, "send_message", {{"id", c}, {"text", "GEHEIM-SEQ-3"}});
+            add(who, "send_message", {{"id", x}, {"text", "GEHEIM-SEQ-4"}});
+            add(who, "message_status", {{"messageId", "msg-unbekannt"}});
+            add(who, "set_session_group", {{"id", other}, {"group", "GEHEIM-GRUPPE"}});
+            add(who, "set_window_group", {{"windowId", 12}, {"group", "G"}});
+            add(who, "rename_group", {{"from", "G"}, {"to", "H"}});
+            add(who, "move_group", {{"name", "H"}, {"direction", "up"}});
+            add(who, "attach_controller", {{"id", other}});
+            add(who, "set_agent_inbox", {{"kind", "claude-code"}, {"address", "/nicht/da"}, {"sessionId", other}});
+            add(who, "set_agent_session", {{"ref", "GEHEIM-REF"}, {"sessionId", other}});
+            add(who, "needs_attention", {{"sessionId", other}, {"text", "GEHEIM-SEQ-5"}});
+            add(who, "clear_attention", {{"sessionId", other}});
+            add(who, "set_activity", {{"sessionId", other}, {"state", "busy"}});
+            // Dieselben ohne Argument: auf die eigene Sitzung.
+            add(who, "set_agent_session", {{"ref", "GEHEIM-REF"}, {"model", "m"}});
+            add(who, "needs_attention", {{"text", "GEHEIM-SEQ-8"}});
+            add(who, "clear_attention");
+            add(who, "set_activity", {{"state", "idle"}});
+            add(who, "subscribe_events", {{"sources", QJsonArray{other}}});
+            add(who, "list_subscriptions");
+            add(who, "post_event", {{"kind", "info"}, {"text", "GEHEIM-SEQ-6"}});
+            add(who, "wait_for_events", {{"afterSeq", 0}, {"timeoutMs", 50}});
+            add(who, "wait_for_events", {{"afterSeq", 0}, {"timeoutMs", 50}}, true);
+            add(who, "await_events", {{"afterSeq", 0}}, true);
+            add(who, "unsubscribe_events");
+            add(who, "set_theme", {{"mode", 2}});
+            add(who, "rename_window", {{"windowId", 10}, {"name", "GEHEIM-TITEL"}});
+            add(who, "focus_session", {{"id", x}});
+            add(who, "focus_window", {{"windowId", 11}});
+            add(who, "focus_pane", {{"paneId", 120}});
+            add(who, "zoom_pane", {{"paneId", 110}});
+            add(who, "split_pane", {{"orientation", "h"}});
+            add(who, "new_window", {{"focus", false}});
+            add(who, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}, {"baud", 9600}});
+            add(who, "connect_profile", {{"name", "gibt-es-nicht"}});
+            add(who, "assign_session", {{"id", other}, {"paneId", 120}});
+        }
+        // Posteingang: w1 stellt ihn, c schickt, w1 holt das Ergebnis (unten über tasks/get).
+        add(w1, "await_message", {}, true);
+        add(c, "send_message", {{"id", w1}, {"text", "GEHEIM-SEQ-7"}});
+        // Zuletzt, was schließt: ein Pane, ein Window, eine Sitzung, dann die Liste.
+        add(w1, "close_pane", {{"paneId", 999}});
+        add(w1, "close_window", {{"windowId", 12}});
+        add(w1, "close_session", {{"id", x}});
+        add(c, "close_session", {{"id", 99}});
+        add(f, "list_sessions");
+
+        QTextStream out(stdout);
+        QSet<QString> called;
+        QString inboxTask;
+        const QMap<QString, QStringList> vol = volatileFields();
+        for (const Step &st : seq) {
+            g_seqCaller = st.caller;
+            called.insert(st.tool);
+            int status = 0;
+            QJsonObject body;
+            if (st.modern) {
+                body = httpBody(postModern(port, QStringLiteral("tools/call"),
+                                           QJsonObject{{"name", st.tool}, {"arguments", st.args}}, st.tool), &status);
+                // Ein Task: sein Ergebnis gehört zur Antwort (kurze Frist, sonst „offen“).
+                const QString taskId = body.value("result").toObject().value("taskId").toString();
+                if (st.tool == QLatin1String("await_message")) inboxTask = taskId;
+                if (!taskId.isEmpty() && st.tool != QLatin1String("await_message")) {
+                    QJsonObject got;
+                    for (int n = 0; n < 20; ++n) {
+                        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+                        got = httpBody(postModern(port, QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId));
+                        got = scrubValue(got, vol.value(st.tool)).toObject();
+                        if (got.value("result").toObject().value("status").toString() != QLatin1String("working")) break;
+                    }
+                    body.insert("taskGet", got);
+                }
+            } else {
+                const QJsonObject o{{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/call"},
+                                    {"params", QJsonObject{{"name", st.tool}, {"arguments", st.args}}}};
+                body = httpBody(postRaw(port, QJsonDocument(o).toJson(QJsonDocument::Compact)), &status);
+            }
+            const QJsonValue scrubbed = scrubValue(body, vol.value(st.tool));
+            out << QJsonDocument(QJsonObject{{"caller", st.caller}, {"tool", st.tool}, {"modern", st.modern},
+                                             {"status", status}, {"body", scrubbed}})
                        .toJson(QJsonDocument::Compact)
                 << '\n';
         }
+        // Ergebnis des Posteingangs: die Nachricht von c an w1 (als verglichene Antwortzeile).
+        g_seqCaller = w1;
+        QJsonObject inbox;
+        for (int n = 0; n < 20 && !inboxTask.isEmpty(); ++n) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+            inbox = httpBody(postModern(port, QStringLiteral("tasks/get"), QJsonObject{{"taskId", inboxTask}}, inboxTask));
+            if (inbox.value("result").toObject().value("status").toString() != QLatin1String("working")) break;
+        }
+        out << QJsonDocument(QJsonObject{{"caller", w1}, {"tool", "await_message:tasks/get"},
+                                         {"body", scrubValue(inbox, vol.value(QStringLiteral("await_message")))}})
+                   .toJson(QJsonDocument::Compact)
+            << '\n';
+        out << "#INBOXTASKS " << (inboxTask.isEmpty() ? 0 : 1) << '\n';
+
+        // Abgleich gegen tools/list beider Fassungen: jedes Werkzeug kommt vor oder ist begründet ausgenommen.
+        QStringList listed;
+        for (const QJsonValue &t : httpBody(postRaw(port, R"({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}})"))
+                                       .value("result").toObject().value("tools").toArray())
+            listed.append(t.toObject().value("name").toString());
+        for (const QJsonValue &t : httpBody(postModern(port, QStringLiteral("tools/list"), {}))
+                                       .value("result").toObject().value("tools").toArray())
+            if (!listed.contains(t.toObject().value("name").toString())) listed.append(t.toObject().value("name").toString());
+        QStringList missing, stale;
+        const QMap<QString, QString> exc = sequenceExceptions();
+        for (const QString &t : listed)
+            if (!called.contains(t) && !exc.contains(t)) missing.append(t);
+        for (auto it = exc.cbegin(); it != exc.cend(); ++it)
+            if (!listed.contains(it.key())) stale.append(it.key());
+        out << "#TOOLS " << listed.size() << ' ' << (missing.isEmpty() ? QStringLiteral("-") : missing.join(','))
+            << ' ' << (stale.isEmpty() ? QStringLiteral("-") : stale.join(',')) << '\n';
+
+        rig.mcp.stop();
         const QByteArray audit = rig.auditText();
         int denied = 0;
         for (const roleaudit::Entry &e : rig.store.audit().recent())
@@ -222,6 +462,9 @@ private:
         int denied = -1;
         quint64 evaluated = 0;
         bool leak = true;
+        int listed = 0;
+        QString missing, stale;
+        int inboxTasks = -1;
     };
     SeqResult childRun(const char *mode)
     {
@@ -242,6 +485,13 @@ private:
                 r.denied = f.value(0).toInt();
                 r.evaluated = f.value(1).toULongLong();
                 r.leak = f.value(2).toInt() != 0;
+            } else if (line.startsWith("#TOOLS ")) {
+                const QList<QByteArray> f = line.mid(7).split(' ');
+                r.listed = f.value(0).toInt();
+                r.missing = QString::fromUtf8(f.value(1));
+                r.stale = QString::fromUtf8(f.value(2));
+            } else if (line.startsWith("#INBOXTASKS ")) {
+                r.inboxTasks = line.mid(12).toInt();
             } else if (!line.isEmpty()) {
                 r.answers += line + '\n';
             }
@@ -255,24 +505,7 @@ private:
 
     QByteArray rawPost(const QByteArray &body, const QList<QPair<QByteArray, QByteArray>> &headers = {})
     {
-        QByteArray req = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-                         "Accept: application/json, text/event-stream\r\n";
-        for (const auto &h : headers) req += h.first + ": " + h.second + "\r\n";
-        req += "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
-        QTcpSocket sock;
-        sock.connectToHost(QHostAddress::LocalHost, m_port);
-        if (!sock.waitForConnected(2000)) return {};
-        QByteArray all;
-        QEventLoop loop;
-        QTimer guard;
-        guard.setSingleShot(true);
-        connect(&guard, &QTimer::timeout, &loop, &QEventLoop::quit);
-        connect(&sock, &QTcpSocket::readyRead, &loop, [&] { all += sock.readAll(); });
-        connect(&sock, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
-        sock.write(req);
-        guard.start(3000);
-        loop.exec();
-        return all + sock.readAll();
+        return postRaw(m_port, body, headers);
     }
     QByteArray modernToolCall(const QString &tool, const QJsonObject &args)
     {
@@ -299,27 +532,44 @@ private slots:
         QSettings().clear();
     }
 
-    /// 🔑 Der Kern dieser Tranche: dieselbe Folge, einmal ohne Bestand und einmal mit einem
-    /// Bestand, der Ablehnungen erzeugt, ergibt byteweise gleiche Antworten.
+    /// 🔑 Der Kern dieser Tranche: dieselbe Folge über alle Werkzeuge, einmal mit Bestand und
+    /// abgeschalteter Prüfung, einmal mit Bestand und Protokollmodus, ergibt byteweise gleiche
+    /// Antworten. Ein dritter Lauf ohne Bestand belegt „kein Aufwand ohne Bestand“. Vor dem
+    /// Vergleich zwei gleiche Läufe: Was dort wechselt, steht in `volatileFields`, sonst ist der
+    /// Vergleich nicht deterministisch (N6).
     void sameAnswersWithAndWithoutDenials()
     {
+        const SeqResult off = childRun("off");
+        const SeqResult log = childRun("log");
+        const SeqResult log2 = childRun("log");
         const SeqResult empty = childRun("empty");
-        const SeqResult loaded = childRun("loaded");
-        QVERIFY2(!empty.answers.isEmpty() && empty.denied >= 0, "Kindprozess ohne Bestand lief nicht");
-        QVERIFY2(!loaded.answers.isEmpty() && loaded.denied >= 0, "Kindprozess mit Bestand lief nicht");
+        for (const SeqResult *r : {&off, &log, &log2, &empty})
+            QVERIFY2(!r->answers.isEmpty() && r->denied >= 0, "Kindprozess lief nicht");
+        // Alle Werkzeuge beider Fassungen kommen vor; keine veraltete Ausnahme.
+        QVERIFY2(log.listed >= 47, qPrintable(QString::number(log.listed)));
+        QVERIFY2(log.missing == QLatin1String("-"), qPrintable(QStringLiteral("fehlt in der Folge: ") + log.missing));
+        QVERIFY2(log.stale == QLatin1String("-"), qPrintable(QStringLiteral("veraltete Ausnahme: ") + log.stale));
+        QCOMPARE(log.inboxTasks, off.inboxTasks);
+        // Ohne Bestand und bei abgeschalteter Prüfung: nichts beurteilt.
         QCOMPARE(empty.denied, 0);
-        QCOMPARE(empty.evaluated, quint64(0));                 // ohne Bestand: kein Aufwand
-        QVERIFY2(loaded.denied >= 10, qPrintable(QString::number(loaded.denied)));
-        QVERIFY(loaded.evaluated >= 20);
-        QVERIFY2(!loaded.leak, "Inhalt im Protokoll");
-        if (empty.answers != loaded.answers) {
-            const QList<QByteArray> a = empty.answers.split('\n'), b = loaded.answers.split('\n');
+        QCOMPARE(empty.evaluated, quint64(0));
+        QCOMPARE(off.denied, 0);
+        QCOMPARE(off.evaluated, quint64(0));
+        QVERIFY2(log.denied >= 50, qPrintable(QString::number(log.denied)));
+        QVERIFY(log.evaluated >= 100);
+        QVERIFY2(!log.leak, "Inhalt im Protokoll");
+        auto diff = [](const QByteArray &x, const QByteArray &y) {
+            const QList<QByteArray> a = x.split('\n'), b = y.split('\n');
             for (int i = 0; i < qMax(a.size(), b.size()); ++i)
                 if (a.value(i) != b.value(i))
-                    qWarning().noquote() << "Schritt" << i << "\n ohne:" << a.value(i) << "\n mit: " << b.value(i);
-        }
-        QCOMPARE(loaded.answers, empty.answers);
-        QVERIFY(loaded.answers.contains("\"tool\":\"send_text\""));
+                    qWarning().noquote() << "Schritt" << i << "\n A:" << a.value(i) << "\n B:" << b.value(i);
+        };
+        if (log.answers != log2.answers) diff(log.answers, log2.answers);
+        QCOMPARE(log2.answers, log.answers);                 // deterministisch
+        if (off.answers != log.answers) diff(off.answers, log.answers);
+        QCOMPARE(log.answers, off.answers);                  // der Protokollmodus ändert nichts
+        QVERIFY(log.answers.contains("\"tool\":\"send_text\""));
+        QVERIFY(log.answers.contains("\"modern\":true"));
     }
 
     /// Gegenprobe zum Vergleich oben: Er erkennt eine Abweichung (sonst wäre „gleich“ wertlos).
@@ -643,7 +893,7 @@ int main(int argc, char **argv)
             QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
             QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpRoleAuditSeq"));
             QSettings().clear();
-            return qtmux::TestMcpRoleAudit::runSequence(qstrcmp(argv[i + 1], "loaded") == 0);
+            return qtmux::TestMcpRoleAudit::runSequence(QByteArray(argv[i + 1]));
         }
     }
     QCoreApplication app(argc, argv);
