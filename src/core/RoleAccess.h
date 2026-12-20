@@ -20,7 +20,7 @@
 /// (mit oder ohne Knoten) dürfen alles, was sie heute dürfen. Einzige Ausnahme ist der Aufbau
 /// selbst (`ChangeStructure`), den es heute nicht gibt: den ändert nur der Mensch.
 ///
-/// ⚠️ Wo das Zielbild schweigte, stand im Code „VORGABE (Owner-Frage Fn)“. Der Owner hat am
+/// ⚠️ Wo das Zielbild schwieg, stand im Code „VORGABE (Owner-Frage Fn)“. Der Owner hat am
 /// 2026-12-20 entschieden; diese Stellen tragen jetzt „ENTSCHIEDEN (Owner 2026-12-20, Fn)“ (Tabelle
 /// im Zielbild, Abschnitt „Entscheide zur Rechte-Regel“). Offen ist nur F1 (nicht erkannter
 /// Aufrufer, bis Stufe 4).
