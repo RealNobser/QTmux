@@ -233,26 +233,173 @@ private slots:
 
         const WorkTreeList w = workTrees(locate(main));
         QCOMPARE(w.trees.size(), 2);
-        QCOMPARE(w.trees[1].path, QDir::cleanPath(gone));
+        // Normalisiert wie die übrigen Pfade: der vorhandene Elternteil aufgelöst.
+        QCOMPARE(w.trees[1].path, canon(tmp.path()) + "/gone");
         QCOMPARE(w.trees[1].kind, TreeKind::Linked);
         QVERIFY(!w.trees[1].exists);
     }
 
-    void trailingSlashAndSymlink() {
+    void vanishedWorktreeBehindSymlinkedParent() {
+#ifdef Q_OS_WIN
+        QSKIP("QFile::link erzeugt auf Windows eine .lnk-Verknuepfung, keinen Symlink");
+#else
+        // Der Eintrag nennt den Pfad über einen Symlink (wie `/var` → `/private/var` unter macOS).
+        QTemporaryDir tmp;
+        QVERIFY(QDir().mkpath(tmp.filePath("real")));
+        QVERIFY(QFile::link(tmp.filePath("real"), tmp.filePath("link")));
+        const QString main = makeRepo(tmp.filePath("main"));
+        const QString entry = main + "/.git/worktrees/gone";
+        writeFile(entry + "/gitdir", (tmp.filePath("link") + "/gone/.git\n").toUtf8());
+        const WorkTreeList w = workTrees(locate(main));
+        QCOMPARE(w.trees.size(), 2);
+        QCOMPARE(w.trees[1].path, canon(tmp.filePath("real")) + "/gone");
+        QCOMPARE(normalizePath(tmp.filePath("link") + "/a/b/"), canon(tmp.filePath("real")) + "/a/b");
+#endif
+    }
+
+    void trailingSlash() {
         QTemporaryDir tmp;
         const QString root = makeRepo(tmp.filePath("repo"));
         QVERIFY(QDir().mkpath(root + "/sub"));
         QCOMPARE(locate(root + "/").mainRoot, canon(root));
         QCOMPARE(locate(root + "/sub/").workTreeRoot, canon(root));
+        QCOMPARE(normalizePath(root + "/sub/"), canon(root + "/sub"));
+    }
 
+    void symlinkIntoRepository() {
+#ifdef Q_OS_WIN
+        QSKIP("QFile::link erzeugt auf Windows eine .lnk-Verknuepfung, keinen Symlink");
+#else
         // 🔑 `link` liegt NEBEN dem Repo und zeigt hinein. Ohne Auflösung des Symlinks fände die
         // Aufwärtssuche von `link` aus nie `repo/.git`.
+        QTemporaryDir tmp;
+        const QString root = makeRepo(tmp.filePath("repo"));
+        QVERIFY(QDir().mkpath(root + "/sub"));
         const QString link = tmp.filePath("link");
         QVERIFY(QFile::link(root + "/sub", link));
         const Location l = locate(link);
         QVERIFY(l.valid);
         QCOMPARE(l.mainRoot, canon(root));
         QCOMPARE(normalizePath(link + "/"), canon(root + "/sub"));
+#endif
+    }
+
+    // --- Nachbesserung: Zeigerziele, core.worktree, Tiefe, Submodul im Worktree ---------
+
+    void pointerToArbitraryDirectoryIsNoRepository() {
+        // Befund 3: Ein Zeiger auf irgendeinen Ordner ergibt kein Repository.
+        QTemporaryDir tmp;
+        QVERIFY(QDir().mkpath(tmp.filePath("plain")));
+        const QString home = tmp.filePath("w");
+        writeFile(home + "/to-plain/.git", ("gitdir: " + tmp.filePath("plain") + "\n").toUtf8());
+        writeFile(home + "/to-self/.git", "gitdir: .\n");
+        writeFile(home + "/to-root/.git", "gitdir: /\n");
+        for (const char *sub : {"to-plain", "to-self", "to-root"}) {
+            const Location l = locate(home + "/" + sub);
+            QVERIFY2(!l.valid, sub);
+            QVERIFY2(!l.error.isEmpty(), sub);
+            QVERIFY2(l.mainRoot.isEmpty(), sub);
+        }
+        // `commondir` auf einen beliebigen Ordner: ebenso ungültig.
+        const QString main = makeRepo(tmp.filePath("main"));
+        const QString wt = tmp.filePath("wt");
+        addWorktree(main, wt, "wt");
+        QVERIFY(locate(wt).valid);                                // Gegenprobe
+        writeFile(main + "/.git/worktrees/wt/commondir", (tmp.filePath("plain") + "\n").toUtf8());
+        const Location l = locate(wt);
+        QVERIFY(!l.valid);
+        QVERIFY(!l.error.isEmpty());
+    }
+
+    void submoduleWorktreeUsesCoreWorktree() {
+        // Befund 4: Ein Worktree eines Submoduls kennt die Hauptwurzel nur über `core.worktree`
+        // (das gemeinsame Git-Verzeichnis heißt `…/modules/sub`, nicht `.git`).
+        QTemporaryDir tmp;
+        const QString super = makeRepo(tmp.filePath("super"));
+        const QString mod = super + "/.git/modules/sub";
+        makeGitDir(mod);
+        writeFile(mod + "/config", "[core]\n\tbare = false\n\tworktree = ../../../sub\n");
+        writeFile(super + "/sub/.git", "gitdir: ../.git/modules/sub\n");
+        const QString swt = tmp.filePath("sub-wt");
+        writeFile(mod + "/worktrees/sw/HEAD", "ref: refs/heads/x\n");
+        writeFile(mod + "/worktrees/sw/commondir", "../..\n");
+        writeFile(mod + "/worktrees/sw/gitdir", (swt + "/.git\n").toUtf8());
+        writeFile(swt + "/.git", ("gitdir: " + mod + "/worktrees/sw\n").toUtf8());
+
+        const Location l = locate(swt);
+        QVERIFY2(l.valid, qPrintable(l.error));
+        QCOMPARE(l.kind, TreeKind::Linked);
+        QVERIFY(l.submodule);
+        QCOMPARE(l.mainRoot, canon(super + "/sub"));
+        const WorkTreeList w = workTrees(l);
+        QCOMPARE(w.trees.size(), 2);
+        QCOMPARE(w.trees[0].path, canon(super + "/sub"));
+        QCOMPARE(w.trees[1].path, canon(swt));
+
+        // `config` zu groß: nicht gelesen, die Hauptwurzel ist unbekannt (kein stilles bare).
+        writeFile(mod + "/config", "[core]\n\tworktree = ../../../sub\n"
+                                       + QByteArray(int(limits::kConfigFile), '#'));
+        const Location big = locate(swt);
+        QVERIFY(!big.valid);
+        QVERIFY(!big.error.isEmpty());
+#ifdef Q_OS_UNIX
+        QFile::remove(mod + "/config");
+        QVERIFY(::mkfifo(QFile::encodeName(mod + "/config").constData(), 0600) == 0);
+        const Location fifo = locate(swt);
+        QVERIFY(!fifo.valid);
+        QVERIFY(!fifo.error.isEmpty());
+#endif
+    }
+
+    void searchDepthLimitGivesAReason() {
+        // Befund 9: tiefer als die Grenze → Fehlergrund, nicht still „kein Repo“.
+        QTemporaryDir tmp;
+        const QString root = makeRepo(tmp.filePath("r"));
+        QString deep = root;
+        for (int i = 0; i < limits::kMaxDepth; ++i)
+            deep += "/d";
+        QVERIFY(QDir().mkpath(deep));
+        const QString inside = deep.left(deep.size() - 2);       // kMaxDepth - 1 Ebenen tief
+        QVERIFY(locate(inside).valid);
+        const Location l = locate(deep);                          // kMaxDepth Ebenen tief
+        QVERIFY(!l.valid);
+        QVERIFY(!l.error.isEmpty());
+        // Ohne Repository irgendwo darüber endet die Suche an der Wurzel ohne Fehler.
+        QVERIFY(QDir().mkpath(tmp.filePath("flat/a")));
+        QVERIFY(locate(tmp.filePath("flat/a")).error.isEmpty());
+    }
+
+    void submoduleInsideLinkedWorktree() {
+        // Befund 10: In einem verlinkten Worktree liegt das Git-Verzeichnis eines Submoduls unter
+        // `<common>/worktrees/<n>/modules/<name>`.
+        QTemporaryDir tmp;
+        const QString super = makeRepo(tmp.filePath("super"));
+        const QString w = tmp.filePath("w");
+        addWorktree(super, w, "w");
+        const QString mod = super + "/.git/worktrees/w/modules/sub";
+        makeGitDir(mod);
+        writeFile(w + "/sub/.git", ("gitdir: " + mod + "\n").toUtf8());
+        const Location l = locate(w + "/sub");
+        QVERIFY2(l.valid, qPrintable(l.error));
+        QVERIFY(l.submodule);
+        QCOMPARE(l.mainRoot, canon(w + "/sub"));
+        QVERIFY(!locate(w).submodule);                            // der Worktree selbst nicht
+    }
+
+    void worktreeListCountsFilesAndDropsDuplicates() {
+        // Befund 11: Dateien unter `worktrees/` zählen zur Grenze, doppelte Ziele erscheinen einmal.
+        QTemporaryDir tmp;
+        const QString main = makeRepo(tmp.filePath("main"));
+        const QString wt = tmp.filePath("wt");
+        addWorktree(main, wt, "a");
+        writeFile(main + "/.git/worktrees/b/gitdir", (wt + "/.git\n").toUtf8());   // dasselbe Ziel
+        WorkTreeList w = workTrees(locate(main));
+        QCOMPARE(w.trees.size(), 2);
+        QVERIFY(!w.truncated);
+        for (int i = 0; i < limits::kMaxWorkTrees + 4; ++i)
+            writeFile(main + QStringLiteral("/.git/worktrees/f%1").arg(i), "x");
+        w = workTrees(locate(main));
+        QVERIFY(w.truncated);
     }
 
     void spacesAndUmlauts() {
@@ -423,6 +570,20 @@ private slots:
         QVERIFY(ls.submodule);
         QCOMPARE(ls.mainRoot, canon(main + "/sub"));
         QCOMPARE(workTrees(ls).trees.size(), 1);
+
+        // Worktree des Submoduls: git trägt `core.worktree` ein, darüber findet sich die Wurzel.
+        QVERIFY(run(main + "/sub", {"worktree", "add", "-q", "-b", "sb", tmp.filePath("sub wt")}));
+        QFile cfg(main + "/.git/modules/sub/config");
+        QVERIFY(cfg.open(QIODevice::ReadOnly));
+        QVERIFY(cfg.readAll().contains("worktree = "));
+        const Location lsw = locate(tmp.filePath("sub wt"));
+        QVERIFY2(lsw.valid, qPrintable(lsw.error));
+        QCOMPARE(lsw.kind, TreeKind::Linked);
+        QVERIFY(lsw.submodule);
+        QCOMPARE(lsw.mainRoot, canon(main + "/sub"));
+        const WorkTreeList wsub = workTrees(lsw);
+        QCOMPARE(wsub.trees.size(), 2);
+        QCOMPARE(wsub.trees[1].path, canon(tmp.filePath("sub wt")));
     }
 };
 

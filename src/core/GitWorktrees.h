@@ -41,7 +41,8 @@ inline constexpr qint64 kConfigFile = 1024 * 1024;
 /// Einträge unter `<common>/worktrees/`. Mehr als ein paar Dutzend hat niemand; die Grenze
 /// schützt vor einem Verzeichnis mit Millionen Einträgen (jeder kostet eine Dateilesung).
 inline constexpr int kMaxWorkTrees = 512;
-/// Aufwärtssuche, wie in `GitInfo` (Gürtel zum Hosenträger, darf nie greifen).
+/// Ebenen der Aufwärtssuche. Greift nur bei sehr tiefen Pfaden (oder einem Ring); dann meldet
+/// `locate` einen Fehlergrund statt still „kein Repository“.
 inline constexpr int kMaxDepth = 128;
 }  // namespace limits
 
@@ -57,7 +58,7 @@ struct Location {
     QString error;             ///< leer, wenn kein Repo gefunden wurde oder alles gut ist; sonst der Grund
     bool bare = false;         ///< bare-Repository: kein Arbeitsbaum, `workTreeRoot` leer
     TreeKind kind = TreeKind::Main;  ///< ist `workTreeRoot` die Hauptwurzel oder ein Worktree?
-    bool submodule = false;    ///< Git-Verzeichnis liegt unter `…/.git/modules/` (eigenes Repository)
+    bool submodule = false;    ///< Git-Verzeichnis unter `…/.git/modules/` oder `…/.git/worktrees/<n>/modules/`
     QString workTreeRoot;      ///< Arbeitsbaum, in dem das Verzeichnis liegt
     QString gitDir;            ///< eigenes Git-Verzeichnis (bei einem Worktree `<common>/worktrees/<n>`)
     QString commonDir;         ///< gemeinsames Git-Verzeichnis
@@ -80,8 +81,9 @@ struct WorkTreeList {
     bool truncated = false;    ///< `limits::kMaxWorkTrees` erreicht, weitere Einträge nicht gelesen
 };
 
-/// Normalisiert einen Pfad für Vergleiche: Symlinks aufgelöst, wenn es den Pfad gibt, sonst
-/// nur bereinigt (`QDir::cleanPath`); nie ein Schrägstrich am Ende (außer bei der Wurzel).
+/// Normalisiert einen Pfad für Vergleiche: Symlinks aufgelöst, wenn es den Pfad gibt; sonst wird
+/// der längste vorhandene Elternteil aufgelöst und der Rest angehängt. Nie ein Schrägstrich am
+/// Ende (außer bei der Wurzel).
 /// ⚠️ Groß- und Kleinschreibung bleibt, wie sie ist; auf einem Dateisystem, das sie nicht
 /// unterscheidet, können zwei Schreibweisen desselben Ordners verschieden aussehen.
 QString normalizePath(const QString &path);
@@ -92,7 +94,8 @@ Location locate(const QString &dir);
 
 /// Alle Arbeitsbäume des Repositories, zu dem `loc` gehört: die Hauptwurzel und jeder Eintrag
 /// unter `<commonDir>/worktrees/*/gitdir`, je mit der Angabe, ob es das Verzeichnis noch gibt.
-/// Ein Eintrag, dessen `gitdir` fehlt oder unlesbar ist, wird übersprungen.
+/// Ein Eintrag, dessen `gitdir` fehlt oder unlesbar ist, wird übersprungen; zwei Einträge mit
+/// demselben Ziel erscheinen einmal. Die Grenze `kMaxWorkTrees` zählt jeden Eintrag, auch Dateien.
 WorkTreeList workTrees(const Location &loc);
 
 }  // namespace qtmux::gitrepo
