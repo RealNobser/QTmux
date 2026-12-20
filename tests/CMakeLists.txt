@@ -119,6 +119,11 @@ qt_add_executable(test_hierarchy tst_hierarchy.cpp)
 target_link_libraries(test_hierarchy PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_hierarchy COMMAND test_hierarchy)
 
+# QTMUX-167: Projektvorschlag aus Git-Wurzeln und aus Gruppen, ohne Platte (GitSource-Attrappe).
+qt_add_executable(test_projectproposal tst_projectproposal.cpp)
+target_link_libraries(test_projectproposal PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_projectproposal COMMAND test_projectproposal)
+
 qt_add_executable(test_terminalsearch tst_terminalsearch.cpp)
 target_link_libraries(test_terminalsearch PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_terminalsearch COMMAND test_terminalsearch)
