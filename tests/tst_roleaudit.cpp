@@ -364,6 +364,48 @@ private slots:
         QCOMPARE(log.counters().value("not-visible").toObject().value("worker").toInt(), 52);
     }
 
+    /// N2: Eine Schleife, die schneller wiederholt als das Fenster, erreicht trotzdem die Datei,
+    /// spätestens ein Fenster nach dem Beginn eines Eintrags. Die Summe der Zähler in der Datei
+    /// ist am Ende genau die Zahl der Ablehnungen: nichts doppelt, nichts verloren.
+    void aLoopReachesTheFileWithinOneWindow()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("role-audit.jsonl");
+        AuditLog log(path, AuditLimits{512, 1 << 20, 10'000});
+        Entry e;
+        e.tool = "send_text";
+        e.callerUid = "w1";
+        e.callerRole = "worker";
+        e.decision = QJsonObject{{"reason", "not-controllable"}};
+        const auto fileCounts = [&path] {
+            QFile f(path);
+            qint64 sum = 0;
+            int lines = 0;
+            if (f.open(QIODevice::ReadOnly)) {
+                for (const QByteArray &l : f.readAll().split('\n')) {
+                    if (l.isEmpty()) continue;
+                    ++lines;
+                    sum += QJsonDocument::fromJson(l).object().value("count").toInteger();
+                }
+            }
+            return std::pair<int, qint64>{lines, sum};
+        };
+        for (int i = 0; i < 120; ++i) {
+            const qint64 now = 1'000'000 + qint64(i) * 5'000;   // alle fünf Sekunden
+            log.record(e, now);
+            log.flush(now);                                       // wie der Zeitgeber der Ablage
+            if (i == 3) QVERIFY2(fileCounts().first >= 1, "nach 15 s noch nichts in der Datei");
+        }
+        // Höchstens die letzten drei Aufrufe (ein Fenster) stehen noch offen.
+        const auto [linesBefore, sumBefore] = fileCounts();
+        QVERIFY2(sumBefore >= 117, qPrintable(QString::number(sumBefore)));
+        log.flush(0, true);
+        const auto [lines, sum] = fileCounts();
+        QCOMPARE(sum, qint64(120));
+        QVERIFY(lines > linesBefore || sumBefore == 120);
+        QVERIFY2(lines >= 40, qPrintable(QString::number(lines)));   // je höchstens drei zusammen
+    }
+
     void fileIsBoundedAndRotates()
     {
         QTemporaryDir d;

@@ -508,7 +508,11 @@ void AuditLog::record(Entry e, qint64 nowMs)
     const auto it = m_open.constFind(id);
     if (it != m_open.constEnd()) {
         Entry &open = m_ring[it.value()];
-        if (nowMs - open.lastMs <= m_limits.mergeWindowMs) {
+        // 🔑 Gemessen ab dem ERSTEN Auftreten, nicht ab dem letzten (N2): Sonst hielte eine
+        // Schleife, die schneller als das Fenster wiederholt, den Eintrag für immer offen, und
+        // die Datei sähe ihn nie (bei einem Absturz wäre er verloren). So steht jeder Eintrag
+        // spätestens ein Fenster nach seinem Beginn in der Datei; der nächste beginnt neu.
+        if (nowMs - open.firstMs <= m_limits.mergeWindowMs) {
             ++open.count;
             open.lastMs = nowMs;
             flush(nowMs);
@@ -539,7 +543,7 @@ void AuditLog::flush(qint64 nowMs, bool all)
     QList<int> done;
     for (auto o = m_open.cbegin(); o != m_open.cend(); ++o) {
         const Entry &e = m_ring.at(o.value());
-        if (all || nowMs - e.lastMs > m_limits.mergeWindowMs) done.append(o.value());
+        if (all || nowMs - e.firstMs > m_limits.mergeWindowMs) done.append(o.value());
     }
     std::sort(done.begin(), done.end());
     for (int idx : done) {
