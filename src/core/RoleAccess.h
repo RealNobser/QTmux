@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 /// Rechte je Rolle (QTMUX-167, Stufe 2): Darf dieser Aufrufer diese Handlung an diesem Ziel
 /// ausführen? Gui-frei, eine reine Funktion über dem Bestand aus `Hierarchy` — nach dem
@@ -72,7 +73,8 @@ struct Target {
         None,      ///< kein Ziel (allgemeine Auskunft, globale Einstellung, Aufbau; bei
                    ///< `ReportSelf` die eigene Sitzung; bei `CreateSession` „an keinem Knoten“)
         Session,   ///< eine Sitzung, `sessionUid`
-        Node       ///< ein Knoten (nur bei `CreateSession`)
+        Node,      ///< ein Knoten (nur bei `CreateSession`)
+        Unbounded  ///< alle Sitzungen, AUCH künftige (Abo ohne Quellenfilter); nur bei `View`
     };
     Kind kind = Kind::None;
     QString sessionUid;
@@ -81,6 +83,7 @@ struct Target {
     static Target none() { return {}; }
     static Target session(const QString &uid) { return {Kind::Session, uid, {}}; }
     static Target atNode(const NodeRef &n) { return {Kind::Node, {}, n}; }
+    static Target unbounded() { return {Kind::Unbounded, {}, {}}; }
 };
 
 /// Fester Grundschlüssel einer Ablehnung (für Protokoll und spätere Texte).
@@ -95,7 +98,9 @@ enum class Reason {
     MessageOutsideChain,     ///< Nachricht weder nach oben noch an eine geführte Sitzung
     OnlyForSelf,             ///< eigene Angaben nur für die eigene Sitzung
     CreateNotPermitted,      ///< diese Rolle erschafft hier keine Sitzungen
-    SessionLimitReached      ///< Höchstzahl an Sitzungen des Projekts erreicht
+    SessionLimitReached,     ///< Höchstzahl an Sitzungen des Projekts erreicht
+    UnboundedTarget,         ///< „alle, auch künftige“ ist für einen begrenzten Blick nicht prüfbar
+    EmptyTarget              ///< das Ziel (Window, Pane, Gruppe) löst sich in keine Sitzung auf
 };
 
 QString reasonKey(Reason r);
@@ -123,6 +128,48 @@ struct Decision {
 /// Das Urteil. Rein: liest nur `h`, ändert nichts.
 Decision decide(const Hierarchy &h, const Caller &caller, Action action, const Target &target);
 
+/// Hat der Aufrufer einen begrenzten Blick, also eine Sitzung mit Rolle? Der Mensch, ein nicht
+/// erkannter Aufrufer und Sitzungen ohne Rolle nicht (Bestandsschutz).
+bool restricted(const Hierarchy &h, const Caller &caller);
+
+/// Urteil über ein Ziel, das die Anbindung in Sitzungen aufgelöst hat (Window, Pane, Gruppe,
+/// alle): erlaubt nur, wenn es für JEDE erlaubt ist; das Ergebnis ist die erste Ablehnung.
+/// 🔑 Eine LEERE Auflösung ist für einen Aufrufer mit Rolle eine Ablehnung (`EmptyTarget`):
+/// null Prüfungen wären sonst still erlaubt. Ohne Rolle ist sie erlaubt wie heute.
+/// (Prüfungen, bei denen „leer“ „nichts zu prüfen“ heißt, kennzeichnet die Tabelle als
+/// `optional`; die Anbindung ruft diese Funktion dann gar nicht.)
+Decision decideEach(const Hierarchy &h, const Caller &caller, Action action,
+                    const QStringList &sessionUids);
+
+/// Wem eine Sitzung nach oben melden darf: der Vorgesetzte laut `superiorOf`, bei mehrfach
+/// besetzter Stelle jeder ihrer Inhaber; sortiert. Leer, wenn die Kette beim Menschen endet,
+/// die Stelle unbesetzt ist oder die Sitzung in keiner Kette steht.
+/// VORGABE (Owner-Frage F15): Wem eine Sitzung melden darf, den darf sie auch mit Kennung und
+/// Rolle kennen (`whoAmI`, `teamOf`), ohne dass daraus ein Recht zum Sehen oder Lesen wird.
+QStringList reportTargets(const Hierarchy &h, const QString &sessionUid);
+
+// --- Auflistungen ------------------------------------------------------------
+
+/// Wie ein Eintrag einer Auflistung erscheint, der mehrere Sitzungen nennt (ein Window mit
+/// seinen Panes, ein Abo mit Abonnent und Quellen).
+/// VORGABE (Owner-Frage F16, vom Koordinator gesetzt): Darf der Aufrufer ALLE genannten
+/// Sitzungen sehen, erscheint der Eintrag ganz. Sonst erscheint er gekürzt um die fremden;
+/// Angaben, die aus einer fremden Sitzung stammen (der Titel eines Windows folgt dem aktiven
+/// Pane), lässt die Anbindung dann weg. Sieht er keine, erscheint der Eintrag nicht. Ein
+/// Eintrag, der keine Sitzung nennt, erscheint ganz.
+struct EntryView {
+    enum class Mode { Full, Trimmed, Hidden };
+    Mode mode = Mode::Full;
+    QStringList shown;     ///< die sichtbaren genannten Sitzungen, in Eingabereihenfolge
+    int withheld = 0;      ///< wie viele weggelassen wurden
+};
+EntryView entryView(const Hierarchy &h, const Caller &caller, const QStringList &namedSessions);
+
+/// Darf ein Absender (etwa eines Eintrags in einer fremden Warteschlange) mit Kennung und Titel
+/// genannt werden? Nur, wenn der Aufrufer ihn sehen darf; sonst erscheint der Eintrag ohne
+/// beides. Ein leerer Absender (der Mensch, unbekannt) darf genannt werden.
+bool mayIdentify(const Hierarchy &h, const Caller &caller, const QString &senderUid);
+
 // --- Auskunft „wer bin ich“ und Team-Liste ---------------------------------
 
 /// Daten für ein späteres `whoami`, feste Schlüssel, keine Texte:
@@ -134,14 +181,20 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
 /// `self` (die eigene Sitzung), `node` (Sitzungen des eigenen Knotens bzw. bei
 /// `CreateSession` der eigene Knoten), `other` (alles andere), `general` (ohne Ziel). Wert
 /// je Bereich: `yes` (für jedes geprüfte Ziel), `some` (für manche, z. B. nur den
-/// Vorgesetzten), `no`.
+/// Vorgesetzten), `no`, `undetermined` (nicht bestimmbar: eine Probe ließ sich an einer
+/// Grenze des Bestands nicht anlegen, oder es gab kein Ziel — nie ein falsches Nein).
+/// `superior.sessions` nennt die Stellen aus `reportTargets` je {uid, role}.
 /// 🔑 Abgeleitet aus `decide()`, nicht von Hand: geprüft wird gegen die echten Sitzungen
-/// und gegen Proben je Rolle an jeder Art von Knoten (in einer Kopie des Bestands).
+/// und gegen Proben je Rolle an jeder Art von Knoten (in einer Kopie des Bestands). Eine Probe,
+/// die die eigene Befehlskette verändern würde (eine gedachte zweite oder erste Vorgesetzte),
+/// zählt nicht: Die Angabe folgt dem tatsächlichen Bestand.
 QJsonObject whoAmI(const Hierarchy &h, const Caller &caller);
 
-/// Die Beteiligten, die der Aufrufer sehen darf (`View` erlaubt), je {uid, role, node
-/// {kind, id}}, nach Kennung sortiert; die eigene Sitzung eingeschlossen. Nur Sitzungen mit
-/// Zugehörigkeit: Was QTmux sonst an Sitzungen hat, kennt der Bestand nicht.
+/// Die Beteiligten, die der Aufrufer sehen darf (`View` erlaubt), dazu die Stellen, an die er
+/// melden darf (`reportTargets`, F15), je {uid, role, node {kind, id}, visible, superior},
+/// nach Kennung sortiert; die eigene Sitzung eingeschlossen. `visible` = darf sehen und lesen,
+/// `superior` = gehört zu `reportTargets`. Nur Sitzungen mit Zugehörigkeit: Was QTmux sonst an
+/// Sitzungen hat, kennt der Bestand nicht.
 QJsonArray teamOf(const Hierarchy &h, const Caller &caller);
 
 /// Schlüssel der Abweichung in der Befehlskette (`none`, `vacant`, `ambiguous`, …).

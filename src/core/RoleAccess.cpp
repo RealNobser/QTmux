@@ -66,8 +66,9 @@ bool controllable(const Hierarchy &h, const Membership &c, const Membership &t)
         return false;
     switch (c.role) {
     case Role::Coordinator:
-        // Jede Sitzung seines Projekts, auch eine „ohne Rolle“ dort und (Befund in `check()`)
-        // ein zweiter Coordinator.
+        // Jede Sitzung seines Projekts, auch eine „ohne Rolle“ dort.
+        // VORGABE (Owner-Frage F14): auch einen zweiten Coordinator desselben Projekts (Befund
+        // in `check()`); zwei Coordinators dürfen einander also auch schließen.
         return t.node == c.node;
     case Role::MetaCoordinator:
         // Strikt mit Einblick: nur die Coordinators der Projekte seiner Familie.
@@ -112,15 +113,8 @@ QStringList superiorCandidates(const Hierarchy &h, const Membership &c)
 
 bool messageAllowed(const Hierarchy &h, const Membership &c, const Membership &t)
 {
-    // Nach oben: an den Vorgesetzten laut `superiorOf`.
-    const Superior s = h.superiorOf(c.sessionUid);
-    if (s.kind == Superior::Kind::Session && s.sessionUid == t.sessionUid)
-        return true;
-    // VORGABE (Owner-Frage F8): Ist die Stelle darüber mehrfach besetzt (`Ambiguous`), darf
-    // an jeden ihrer Inhaber gemeldet werden; eine Meldung nach oben richtet keinen Schaden an,
-    // und der Befund steht in `check()`. Bei `Vacant` gibt es keine Sitzung, an die man meldet.
-    if (s.irregularity == Superior::Irregularity::Ambiguous
-        && superiorCandidates(h, c).contains(t.sessionUid))
+    // Nach oben: an den Vorgesetzten (bei mehrfacher Besetzung an jeden Inhaber, F8).
+    if (reportTargets(h, c.sessionUid).contains(t.sessionUid))
         return true;
 
     // Nach unten.
@@ -197,6 +191,8 @@ QString reasonKey(Reason r)
     case Reason::OnlyForSelf: return QStringLiteral("only-for-self");
     case Reason::CreateNotPermitted: return QStringLiteral("create-not-permitted");
     case Reason::SessionLimitReached: return QStringLiteral("session-limit-reached");
+    case Reason::UnboundedTarget: return QStringLiteral("unbounded-target");
+    case Reason::EmptyTarget: return QStringLiteral("empty-target");
     }
     return {};
 }
@@ -275,8 +271,11 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     case Action::ChangeGlobalSetting:
         break;                                  // das Ziel spielt keine Rolle
     case Action::View:
-    case Action::ReportSelf:
         if (target.kind == Target::Kind::Node)
+            return reject(Reason::BadTarget);
+        break;
+    case Action::ReportSelf:
+        if (target.kind == Target::Kind::Node || target.kind == Target::Kind::Unbounded)
             return reject(Reason::BadTarget);
         break;
     default:
@@ -312,6 +311,8 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
         // heraus; sie wirken auf den Menschen und alle anderen Sitzungen.
         return reject(Reason::GlobalSettingHumanOnly);
     case Action::CreateSession: {
+        // VORGABE (Owner-Frage F11): Nur der Coordinator erschafft, an seinem Projekt. Meta-
+        // Coordinator, Reviewer, Tester und Worker erschaffen nie.
         if (c.role != Role::Coordinator || !placed(h, c) || target.kind != Target::Kind::Node
             || !(target.node == c.node))
             return reject(Reason::CreateNotPermitted);
@@ -327,6 +328,10 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     case Action::View:
         if (target.kind == Target::Kind::None)
             return d;                           // allgemeine Auskunft ohne Sitzungsbezug
+        // „Alle, auch künftige“ lässt sich gegen keinen begrenzten Blick prüfen: Jede Rolle
+        // sieht nur einen Teil, und eine künftige Sitzung kennt heute niemand.
+        if (target.kind == Target::Kind::Unbounded)
+            return reject(Reason::UnboundedTarget);
         break;
     default:
         break;
@@ -358,35 +363,123 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     return reject(Reason::BadTarget);           // nicht erreichbar
 }
 
+bool restricted(const Hierarchy &h, const Caller &caller)
+{
+    if (caller.kind != Caller::Kind::Session)
+        return false;
+    const auto m = h.membershipOf(caller.sessionUid);
+    return m && m->role != Role::None;
+}
+
+Decision decideEach(const Hierarchy &h, const Caller &caller, Action action,
+                    const QStringList &sessionUids)
+{
+    if (sessionUids.isEmpty()) {
+        // Gestalt wie bei einem einzelnen Ziel prüfen, damit `BadTarget` nicht verdeckt wird.
+        Decision d = decide(h, caller, action, Target::session(QString()));
+        if (d.reason == Reason::BadTarget || d.reason == Reason::StructureHumanOnly)
+            return d;
+        d = Decision{};
+        d.callerKind = caller.kind;
+        d.caller = placementOf(caller.kind == Caller::Kind::Session
+                                   ? h.membershipOf(caller.sessionUid)
+                                   : std::nullopt);
+        if (restricted(h, caller)) {
+            d.allowed = false;
+            d.reason = Reason::EmptyTarget;
+        }
+        return d;
+    }
+    Decision last;
+    for (const QString &uid : sessionUids) {
+        last = decide(h, caller, action, Target::session(uid));
+        if (!last.allowed)
+            return last;
+    }
+    return last;
+}
+
+QStringList reportTargets(const Hierarchy &h, const QString &sessionUid)
+{
+    const auto m = h.membershipOf(sessionUid);
+    if (!m)
+        return {};
+    const Superior s = h.superiorOf(sessionUid);
+    if (s.kind == Superior::Kind::Session)
+        return {s.sessionUid};
+    // VORGABE (Owner-Frage F8): Ist die Stelle darüber mehrfach besetzt (`Ambiguous`), darf an
+    // jeden ihrer Inhaber gemeldet werden; eine Meldung nach oben richtet keinen Schaden an, und
+    // der Befund steht in `check()`. Bei `Vacant` gibt es keine Sitzung, an die man meldet.
+    if (s.irregularity == Superior::Irregularity::Ambiguous) {
+        QStringList c = superiorCandidates(h, *m);
+        c.sort();
+        return c;
+    }
+    return {};
+}
+
+EntryView entryView(const Hierarchy &h, const Caller &caller, const QStringList &namedSessions)
+{
+    EntryView v;
+    for (const QString &uid : namedSessions) {
+        if (decide(h, caller, Action::View, Target::session(uid)).allowed)
+            v.shown.append(uid);
+        else
+            ++v.withheld;
+    }
+    if (v.withheld == 0)
+        v.mode = EntryView::Mode::Full;
+    else
+        v.mode = v.shown.isEmpty() ? EntryView::Mode::Hidden : EntryView::Mode::Trimmed;
+    return v;
+}
+
+bool mayIdentify(const Hierarchy &h, const Caller &caller, const QString &senderUid)
+{
+    if (senderUid.isEmpty())
+        return true;
+    return decide(h, caller, Action::View, Target::session(senderUid)).allowed;
+}
+
 // --- Auskunft ---------------------------------------------------------------
 
 namespace {
 
 const QString kProbe = QStringLiteral("\x01probe");
 
-/// Ein Probeziel: eine gedachte Sitzung `uid` in einer Kopie des Bestands, in der die nötigen
-/// Knoten angelegt sind. Ohne Eintrag in der Kopie ist sie eine Sitzung ohne Zugehörigkeit.
+/// Ein Probeziel: eine gedachte Sitzung `uid` mit Zugehörigkeit in einer eigenen Kopie des
+/// Bestands, in der die nötigen Knoten angelegt sind.
 struct Probe {
     Hierarchy h;
     QString uid;
 };
 
-/// Bereiche, wie `whoAmI` sie zählt.
+/// Zählt je Bereich, wie viele geprüfte Ziele erlaubt sind.
 struct Tally {
     int allowed = 0;
     int total = 0;
+    bool incomplete = false;   ///< eine Probe oder Knotenart fehlt (Grenze des Bestands)
     void add(bool ok) { ++total; if (ok) ++allowed; }
     QString value() const
     {
+        // Nie ein falsches Nein: Fehlt etwas oder gab es kein Ziel, ist es nicht bestimmbar.
+        if (incomplete || total == 0) return QStringLiteral("undetermined");
         if (allowed == 0) return QStringLiteral("no");
         return allowed == total ? QStringLiteral("yes") : QStringLiteral("some");
     }
 };
 
+QString yesNo(bool b) { return b ? QStringLiteral("yes") : QStringLiteral("no"); }
+
 /// Knotenarten, gegen die außerhalb des eigenen Knotens geprobt wird. Die Regel hängt nur an
-/// „gleicher Knoten“, „in derselben Familie“ und der Rolle; je Art genügt darum ein Knoten.
+/// „gleicher Knoten“, „in derselben Familie“ und der Rolle; je Art genügt darum ein Knoten:
+/// die Familie darüber, ein Projekt in derselben Familie, eine fremde Familie, ein Projekt
+/// darin, ein Projekt ohne Familie. Die Knoten werden in `copy` angelegt; `complete` wird
+/// false, wenn eine Art an einer Grenze des Bestands nicht anzulegen war.
+/// 🔑 „Ohne Zugehörigkeit“ braucht keine eigene Probe, solange es für jede Rolle wie eine
+/// fremde Familie gilt (Vorgabe F4); das hält der Test `outsideBehavesLikeForeignForRoles`.
 QList<NodeRef> otherNodeClasses(const Hierarchy &h, const std::optional<Membership> &cm,
-                                Hierarchy *copy)
+                                Hierarchy *copy, bool *complete)
 {
     QList<NodeRef> out;
     QString familyId;
@@ -396,23 +489,27 @@ QList<NodeRef> otherNodeClasses(const Hierarchy &h, const std::optional<Membersh
         else if (const Project *p = h.project(cm->node.id))
             familyId = p->familyId;
     }
-    const auto addProject = [copy, &out](const QString &id, const QString &fam) {
+    const auto addProject = [copy, &out, complete](const QString &id, const QString &fam) {
         Project p;
         p.id = id;
         p.name = id;
         p.familyId = fam;
         if (copy->upsertProject(p))
             out.append({NodeKind::Project, id});
+        else
+            *complete = false;
     };
     if (!familyId.isEmpty() && h.family(familyId)) {
         const NodeRef fam{NodeKind::Family, familyId};
         if (!cm || !(cm->node == fam))
-            out.append(fam);                                // die Familie darüber
+            out.append(fam);                                         // die Familie darüber
         addProject(kProbe + QStringLiteral("-sibling"), familyId);   // Projekt in derselben Familie
     }
     if (copy->upsertFamily({kProbe + QStringLiteral("-family"), QStringLiteral("probe")})) {
         out.append({NodeKind::Family, kProbe + QStringLiteral("-family")});
         addProject(kProbe + QStringLiteral("-foreign"), kProbe + QStringLiteral("-family"));
+    } else {
+        *complete = false;
     }
     addProject(kProbe + QStringLiteral("-loose"), QString());   // Projekt ohne Familie
     return out;
@@ -425,6 +522,8 @@ const QList<Action> &sessionActions()
                                  Action::ReportSelf};
     return a;
 }
+
+QString nodeKindKeyOf(const NodeRef &n) { return nodeKindKey(n.kind); }
 
 }  // namespace
 
@@ -442,7 +541,7 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
 
     QJsonValue node = QJsonValue::Null, project = QJsonValue::Null, family = QJsonValue::Null;
     if (cm) {
-        QJsonObject n{{"kind", nodeKindKey(cm->node.kind)}, {"id", cm->node.id},
+        QJsonObject n{{"kind", nodeKindKeyOf(cm->node)}, {"id", cm->node.id},
                       {"exists", h.hasNode(cm->node)}};
         QString familyId;
         if (cm->node.kind == NodeKind::Project) {
@@ -464,38 +563,54 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
     o.insert("project", project);
     o.insert("family", family);
 
+    // Vorgesetzter, dazu die Stellen, an die gemeldet werden darf (F15), mit Rolle.
     const Superior s = caller.kind == Caller::Kind::Session ? h.superiorOf(caller.sessionUid)
                                                             : Superior{};
     QString sk = QStringLiteral("none");
     if (s.kind == Superior::Kind::Human) sk = QStringLiteral("human");
     if (s.kind == Superior::Kind::Session) sk = QStringLiteral("session");
+    const QStringList reports = caller.kind == Caller::Kind::Session
+                                    ? reportTargets(h, caller.sessionUid) : QStringList{};
+    QJsonArray reportArray;
+    for (const QString &uid : reports) {
+        const auto m = h.membershipOf(uid);
+        reportArray.append(QJsonObject{{"uid", uid},
+                                       {"role", hierarchy::roleKey(m ? m->role : Role::None)}});
+    }
     o.insert("superior", QJsonObject{{"kind", sk},
                                      {"sessionUid", s.sessionUid},
-                                     {"irregularity", irregularityKey(s.irregularity)}});
+                                     {"irregularity", irregularityKey(s.irregularity)},
+                                     {"sessions", reportArray}});
 
     // --- Rechte, abgeleitet aus decide() ---
     // Proben: je Rolle eine gedachte Sitzung am eigenen Knoten und an jeder Knotenart
-    // außerhalb, je in einer EIGENEN Kopie (eine zweite gedachte Sitzung derselben Rolle
-    // veränderte sonst die Befehlskette der ersten), dazu eine ohne Zugehörigkeit.
+    // außerhalb, je in einer EIGENEN Kopie. Eine Probe, die die eigene Befehlskette verändern
+    // würde (sie machte sich selbst zur ersten oder zweiten Vorgesetzten), zählt nicht: Die
+    // Angabe folgt dem tatsächlichen Bestand.
     QList<Probe> nodeProbes, otherProbes;
-    QList<NodeRef> otherNodes;
+    bool nodeComplete = true, otherComplete = true;
+    Hierarchy base = h;
+    const QList<NodeRef> otherNodes = otherNodeClasses(h, cm, &base, &otherComplete);
     {
-        Hierarchy base = h;
-        otherNodes = otherNodeClasses(h, cm, &base);
         int n = 0;
-        const auto probeAt = [&](const NodeRef &at, Role role) -> std::optional<Probe> {
+        const auto probeAt = [&](const NodeRef &at, Role role, bool *complete,
+                                 QList<Probe> *into) {
             Probe p{base, kProbe + QString::number(++n)};
-            if (!p.h.setMembership({p.uid, at, role, QString()}))
-                return std::nullopt;            // Bestand an seiner Grenze: Probe entfällt
-            return p;
+            if (!p.h.setMembership({p.uid, at, role, QString()})) {
+                *complete = false;              // Bestand an seiner Grenze
+                return;
+            }
+            if (caller.kind == Caller::Kind::Session
+                && reportTargets(p.h, caller.sessionUid) != reports)
+                return;                         // veränderte die eigene Befehlskette
+            into->append(p);
         };
         for (const Role role : hierarchy::allRoles()) {
             if (cm)
-                if (auto p = probeAt(cm->node, role)) nodeProbes.append(*p);
+                probeAt(cm->node, role, &nodeComplete, &nodeProbes);
             for (const NodeRef &at : otherNodes)
-                if (auto p = probeAt(at, role)) otherProbes.append(*p);
+                probeAt(at, role, &otherComplete, &otherProbes);
         }
-        otherProbes.append(Probe{base, kProbe + QStringLiteral("-outside")});   // ohne Zugehörigkeit
     }
 
     QJsonObject rights;
@@ -503,9 +618,11 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
         QJsonObject r;
         if (sessionActions().contains(a)) {
             if (caller.kind == Caller::Kind::Session)
-                r.insert("self", decide(h, caller, a, Target::session(caller.sessionUid)).allowed
-                                     ? QStringLiteral("yes") : QStringLiteral("no"));
+                r.insert("self",
+                         yesNo(decide(h, caller, a, Target::session(caller.sessionUid)).allowed));
             Tally inNode, other;
+            inNode.incomplete = !nodeComplete;
+            other.incomplete = !otherComplete;
             for (const Membership &m : h.memberships()) {
                 if (caller.kind == Caller::Kind::Session && m.sessionUid == caller.sessionUid)
                     continue;
@@ -520,15 +637,15 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
                 r.insert("node", inNode.value());
             r.insert("other", other.value());
             if (a == Action::View || a == Action::ReportSelf)
-                r.insert("general", decide(h, caller, a, Target::none()).allowed
-                                        ? QStringLiteral("yes") : QStringLiteral("no"));
+                r.insert("general", yesNo(decide(h, caller, a, Target::none()).allowed));
+            if (a == Action::View)
+                r.insert("unbounded", yesNo(decide(h, caller, a, Target::unbounded()).allowed));
         } else if (a == Action::CreateSession) {
             if (cm)
-                r.insert("node", decide(h, caller, a, Target::atNode(cm->node)).allowed
-                                     ? QStringLiteral("yes") : QStringLiteral("no"));
+                r.insert("node", yesNo(decide(h, caller, a, Target::atNode(cm->node)).allowed));
             Tally other;
-            Hierarchy base = h;
-            for (const NodeRef &at : otherNodeClasses(h, cm, &base))
+            other.incomplete = !otherComplete;
+            for (const NodeRef &at : otherNodes)
                 other.add(decide(base, caller, a, Target::atNode(at)).allowed);
             for (const Project &p : h.projects())
                 if (!cm || !(cm->node == NodeRef{NodeKind::Project, p.id}))
@@ -536,8 +653,7 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
             other.add(decide(h, caller, a, Target::none()).allowed);
             r.insert("other", other.value());
         } else {
-            r.insert("general", decide(h, caller, a, Target::none()).allowed
-                                    ? QStringLiteral("yes") : QStringLiteral("no"));
+            r.insert("general", yesNo(decide(h, caller, a, Target::none()).allowed));
         }
         rights.insert(actionKey(a), r);
     }
@@ -547,14 +663,21 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
 
 QJsonArray teamOf(const Hierarchy &h, const Caller &caller)
 {
+    const QStringList reports = caller.kind == Caller::Kind::Session
+                                    ? reportTargets(h, caller.sessionUid) : QStringList{};
     QJsonArray out;
     for (const Membership &m : h.memberships()) {   // nach Kennung sortiert
-        if (!decide(h, caller, Action::View, Target::session(m.sessionUid)).allowed)
+        const bool visible =
+            decide(h, caller, Action::View, Target::session(m.sessionUid)).allowed;
+        const bool superior = reports.contains(m.sessionUid);
+        if (!visible && !superior)
             continue;
         out.append(QJsonObject{
             {"uid", m.sessionUid},
             {"role", hierarchy::roleKey(m.role)},
-            {"node", QJsonObject{{"kind", nodeKindKey(m.node.kind)}, {"id", m.node.id}}}});
+            {"node", QJsonObject{{"kind", nodeKindKeyOf(m.node)}, {"id", m.node.id}}},
+            {"visible", visible},
+            {"superior", superior}});
     }
     return out;
 }

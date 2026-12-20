@@ -604,8 +604,15 @@ private slots:
 
     void teamWorkerSeesNoNeighbours() {
         const QJsonArray t = teamOf(fixture(), Caller::session("w1"));
-        QCOMPARE(uids(t), QStringList{"w1"});
-        // Auch whoAmI nennt keinen Nachbarn: nur den Vorgesetzten, und den als Stelle.
+        // Nur sich selbst und den Vorgesetzten (F15), den aber ohne Recht zum Sehen.
+        QCOMPARE(uids(t), (QStringList{"c1", "w1"}));
+        QCOMPARE(t.at(0).toObject().value("superior").toBool(), true);
+        QCOMPARE(t.at(0).toObject().value("visible").toBool(), false);
+        QCOMPARE(t.at(1).toObject().value("superior").toBool(), false);
+        QCOMPARE(t.at(1).toObject().value("visible").toBool(), true);
+        QVERIFY(!decide(fixture(), Caller::session("w1"), Action::ReadScreen,
+                        Target::session("c1")).allowed);
+        // Auch whoAmI nennt keinen Nachbarn: nur den Vorgesetzten.
         const QJsonObject o = whoAmI(fixture(), Caller::session("w1"));
         const QByteArray text = QJsonDocument(o).toJson();
         for (const char *n : {"w1b", "r1", "t1", "n1", "c2", "w2"})
@@ -616,8 +623,10 @@ private slots:
         const Hierarchy h = fixture();
         QCOMPARE(uids(teamOf(h, Caller::session("r1"))),
                  (QStringList{"c1", "n1", "r1", "t1", "w1", "w1b"}));
+        // Dazu sein Vorgesetzter m1 (F15), ohne Recht zum Sehen.
         QCOMPARE(uids(teamOf(h, Caller::session("c1"))),
-                 (QStringList{"c1", "n1", "r1", "t1", "w1", "w1b"}));
+                 (QStringList{"c1", "m1", "n1", "r1", "t1", "w1", "w1b"}));
+        QVERIFY(!decide(h, Caller::session("c1"), Action::View, Target::session("m1")).allowed);
         QCOMPARE(uids(teamOf(h, Caller::session("m1"))),
                  (QStringList{"c1", "c2", "fr", "ft", "m1", "n1", "r1", "t1", "w1", "w1b", "w2"}));
         QCOMPARE(uids(teamOf(h, Caller::session("fr"))), (QStringList{"fr", "ft", "m1"}));
@@ -626,6 +635,238 @@ private slots:
         const QJsonObject first = teamOf(h, Caller::session("r1")).first().toObject();
         QCOMPARE(first.value("role").toString(), QStringLiteral("coordinator"));
         QCOMPARE(first.value("node").toObject().value("id").toString(), QStringLiteral("P1"));
+    }
+
+    // --- Nachbesserung ---------------------------------------------------------
+
+    /// Befund 2: „alle, auch künftige“ ist für jede Rolle abgelehnt, ohne Rolle erlaubt.
+    void unboundedTarget() {
+        const Hierarchy h = fixture();
+        for (const char *c : {"w1", "r1", "t1", "c1", "m1", "fr", "ft"}) {
+            const Decision d = decide(h, Caller::session(c), Action::View, Target::unbounded());
+            QVERIFY2(!d.allowed, c);
+            QCOMPARE(d.reason, Reason::UnboundedTarget);
+        }
+        for (const Caller &c : {Caller::human(), Caller::unrecognized(), Caller::session("u"),
+                                Caller::session("n1")})
+            QVERIFY(decide(h, c, Action::View, Target::unbounded()).allowed);
+        // Nur „sehen“ verträgt diese Zielart.
+        QCOMPARE(decide(h, Caller::human(), Action::SendInput, Target::unbounded()).reason,
+                 Reason::BadTarget);
+        QCOMPARE(decide(h, Caller::human(), Action::ReportSelf, Target::unbounded()).reason,
+                 Reason::BadTarget);
+    }
+
+    /// Befund 10: Eine leere Auflösung ist für eine Rolle eine Ablehnung, ohne Rolle erlaubt.
+    void decideEachEmptyAndMixed() {
+        const Hierarchy h = fixture();
+        const Decision empty = decideEach(h, Caller::session("c1"), Action::Arrange, {});
+        QVERIFY(!empty.allowed);
+        QCOMPARE(empty.reason, Reason::EmptyTarget);
+        QCOMPARE(empty.toJson().value("reason").toString(), QStringLiteral("empty-target"));
+        for (const Caller &c : {Caller::human(), Caller::unrecognized(), Caller::session("u"),
+                                Caller::session("n1")})
+            QVERIFY(decideEach(h, c, Action::Arrange, {}).allowed);
+        QVERIFY(decideEach(h, Caller::session("c1"), Action::Arrange, {"w1", "w1b"}).allowed);
+        // Eine fremde Sitzung im Window genügt zur Ablehnung.
+        const Decision mixed =
+            decideEach(h, Caller::session("c1"), Action::Arrange, {"w1", "w2", "w1b"});
+        QVERIFY(!mixed.allowed);
+        QCOMPARE(mixed.reason, Reason::NotControllable);
+        QCOMPARE(mixed.target.node.id, QStringLiteral("P2"));
+        // Die Gestalt bleibt geprüft, auch wenn leer: Erschaffen zielt auf einen Knoten.
+        QCOMPARE(decideEach(h, Caller::human(), Action::CreateSession, {}).reason,
+                 Reason::BadTarget);
+        QCOMPARE(decideEach(h, Caller::session("c1"), Action::ChangeStructure, {}).reason,
+                 Reason::StructureHumanOnly);
+    }
+
+    /// Befund 6: Einträge einer Auflistung ganz, gekürzt oder gar nicht.
+    void entryViewRule_data() {
+        QTest::addColumn<QString>("caller");
+        QTest::addColumn<QStringList>("named");
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QStringList>("shown");
+        QTest::newRow("alle sichtbar") << "c1" << QStringList{"w1", "w1b"} << "full"
+                                       << QStringList{"w1", "w1b"};
+        QTest::newRow("gemischt") << "c1" << QStringList{"w2", "w1", "u"} << "trimmed"
+                                  << QStringList{"w1"};
+        QTest::newRow("keiner sichtbar") << "w1" << QStringList{"c1", "w1b"} << "hidden"
+                                         << QStringList{};
+        QTest::newRow("nennt keine") << "w1" << QStringList{} << "full" << QStringList{};
+        QTest::newRow("eigene") << "w1" << QStringList{"w1"} << "full" << QStringList{"w1"};
+        QTest::newRow("ohne Rolle sieht alles") << "n1" << QStringList{"w3", "u"} << "full"
+                                                << QStringList{"w3", "u"};
+        QTest::newRow("meta, fremde Familie") << "m1" << QStringList{"c1", "c3"} << "trimmed"
+                                              << QStringList{"c1"};
+    }
+
+    void entryViewRule() {
+        QFETCH(QString, caller);
+        QFETCH(QStringList, named);
+        QFETCH(QString, mode);
+        QFETCH(QStringList, shown);
+        const EntryView v = entryView(fixture(), callerFor(caller), named);
+        const QString m = v.mode == EntryView::Mode::Full      ? QStringLiteral("full")
+                          : v.mode == EntryView::Mode::Trimmed ? QStringLiteral("trimmed")
+                                                               : QStringLiteral("hidden");
+        QCOMPARE(m, mode);
+        QCOMPARE(v.shown, shown);
+        QCOMPARE(v.withheld, named.size() - shown.size());
+    }
+
+    void mayIdentifySenders() {
+        const Hierarchy h = fixture();
+        QVERIFY(mayIdentify(h, Caller::session("c1"), QStringLiteral("w1")));
+        QVERIFY(!mayIdentify(h, Caller::session("c1"), QStringLiteral("c2")));
+        QVERIFY(!mayIdentify(h, Caller::session("c1"), QStringLiteral("u")));
+        QVERIFY(mayIdentify(h, Caller::session("c1"), QString()));      // der Mensch
+        QVERIFY(mayIdentify(h, Caller::session("u"), QStringLiteral("c2")));
+    }
+
+    /// Befund 9: Wem gemeldet werden darf, der steht in whoAmI und teamOf; eine Linie mit decide.
+    void reportTargetsOneLine() {
+        Hierarchy h = fixture();
+        QCOMPARE(reportTargets(h, "w1"), QStringList{"c1"});
+        QCOMPARE(reportTargets(h, "c1"), QStringList{"m1"});
+        QCOMPARE(reportTargets(h, "fr"), QStringList{"m1"});
+        QCOMPARE(reportTargets(h, "m1"), QStringList{});
+        QCOMPARE(reportTargets(h, "n1"), QStringList{});
+        QCOMPARE(reportTargets(h, "u"), QStringList{});
+        // (b) Zwei Coordinators: beide, mit Kennung, in whoAmI und teamOf.
+        h.setMembership(member("c1b", NodeKind::Project, "P1", Role::Coordinator));
+        QCOMPARE(reportTargets(h, "w1"), (QStringList{"c1", "c1b"}));
+        const QJsonArray sup = whoAmI(h, Caller::session("w1")).value("superior").toObject()
+                                   .value("sessions").toArray();
+        QCOMPARE(sup.size(), 2);
+        QCOMPARE(sup.at(1).toObject().value("uid").toString(), QStringLiteral("c1b"));
+        QCOMPARE(sup.at(1).toObject().value("role").toString(), QStringLiteral("coordinator"));
+        QCOMPARE(uids(teamOf(h, Caller::session("w1"))), (QStringList{"c1", "c1b", "w1"}));
+        // Jede genannte Stelle ist per Nachricht erreichbar, keine andere Sitzung.
+        for (const Membership &m : h.memberships()) {
+            if (m.sessionUid == QLatin1String("w1")) continue;
+            QCOMPARE(decide(h, Caller::session("w1"), Action::SendMessage,
+                            Target::session(m.sessionUid)).allowed,
+                     reportTargets(h, "w1").contains(m.sessionUid));
+        }
+    }
+
+    /// Befund 9 (c): Ein Coordinator ohne Meta-Coordinator darf an keinen Fremden melden; die
+    /// Auskunft folgt dem Bestand, keine Probe ergänzt ihm einen Vorgesetzten.
+    void whoAmIFollowsActualChain() {
+        Hierarchy h = fixture();
+        h.clearMembership("m1");
+        const QJsonObject r = whoAmI(h, Caller::session("c1")).value("rights").toObject();
+        QCOMPARE(r.value("send-message").toObject().value("other").toString(),
+                 QStringLiteral("no"));
+        QCOMPARE(whoAmI(h, Caller::session("c1")).value("superior").toObject()
+                     .value("sessions").toArray().size(), 0);
+        // Ein Worker ohne Coordinator ebenso: am eigenen Knoten niemand.
+        h.clearMembership("c1");
+        QCOMPARE(whoAmI(h, Caller::session("w1")).value("rights").toObject()
+                     .value("send-message").toObject().value("node").toString(),
+                 QStringLiteral("no"));
+    }
+
+    /// Befund 7: Allein im Bestand trägt NUR die Probe die Angabe. Ohne die Proben wäre jeder
+    /// dieser Werte „undetermined“.
+    void whoAmIAloneInStore_data() {
+        QTest::addColumn<int>("role");
+        QTest::addColumn<bool>("atFamily");
+        QTest::addColumn<QString>("action");
+        QTest::addColumn<QString>("node");
+        QTest::addColumn<QString>("other");
+        const auto row = [](const char *name, Role r, bool fam, const char *a, const char *n,
+                            const char *o) {
+            QTest::newRow(name) << int(r) << fam << QString::fromLatin1(a)
+                                << QString::fromLatin1(n) << QString::fromLatin1(o);
+        };
+        row("worker sieht", Role::Worker, false, "view", "no", "no");
+        row("worker meldet", Role::Worker, false, "send-message", "no", "no");
+        row("reviewer liest", Role::Reviewer, false, "read-screen", "yes", "no");
+        row("reviewer steuert", Role::Reviewer, false, "send-input", "no", "no");
+        row("tester liest", Role::Tester, false, "read-screen", "yes", "no");
+        row("coordinator steuert", Role::Coordinator, false, "send-input", "yes", "no");
+        row("coordinator schreibt", Role::Coordinator, false, "send-message", "yes", "no");
+        row("meta sieht", Role::MetaCoordinator, true, "view", "yes", "some");
+        row("meta steuert", Role::MetaCoordinator, true, "send-input", "no", "some");
+        row("meta schreibt", Role::MetaCoordinator, true, "send-message", "yes", "some");
+        row("familienreviewer liest", Role::Reviewer, true, "read-screen", "yes", "no");
+        row("ohne rolle", Role::None, false, "send-input", "yes", "yes");
+    }
+
+    void whoAmIAloneInStore() {
+        QFETCH(int, role);
+        QFETCH(bool, atFamily);
+        QFETCH(QString, action);
+        QFETCH(QString, node);
+        QFETCH(QString, other);
+        Hierarchy h;
+        h.upsertFamily({"F", "Familie"});
+        h.upsertProject(project("P", "F"));
+        h.setMembership(member("solo", atFamily ? NodeKind::Family : NodeKind::Project,
+                               atFamily ? "F" : "P", Role(role)));
+        const QJsonObject r = whoAmI(h, Caller::session("solo")).value("rights").toObject()
+                                  .value(action).toObject();
+        QCOMPARE(r.value("node").toString(), node);
+        QCOMPARE(r.value("other").toString(), other);
+    }
+
+    /// Befund 8: An der Grenze des Bestands (keine Probe-Knoten anlegbar) steht
+    /// „undetermined“, kein falsches Nein.
+    void whoAmIUndeterminedAtLimit() {
+        Hierarchy h;
+        h.upsertFamily({"F", "Familie"});
+        for (int i = 0; i < limits::kMaxProjects; ++i)
+            QVERIFY(h.upsertProject(project(QStringLiteral("P%1").arg(i), "F")));
+        QVERIFY(!h.upsertProject(project("zu-viel", "F")));
+        h.setMembership(member("c", NodeKind::Project, "P0", Role::Coordinator));
+        const QJsonObject r = whoAmI(h, Caller::session("c")).value("rights").toObject();
+        QCOMPARE(r.value("view").toObject().value("other").toString(),
+                 QStringLiteral("undetermined"));
+        QCOMPARE(r.value("create-session").toObject().value("other").toString(),
+                 QStringLiteral("undetermined"));
+        // Am eigenen Knoten ließen sich die Proben anlegen: dort bleibt die Angabe bestimmt.
+        QCOMPARE(r.value("send-input").toObject().value("node").toString(), QStringLiteral("yes"));
+        QCOMPARE(r.value("create-session").toObject().value("node").toString(),
+                 QStringLiteral("yes"));
+    }
+
+    void whoAmIUndeterminedAtMemberLimit() {
+        Hierarchy h;
+        h.upsertProject(project("P", QString()));
+        for (int i = 0; i < limits::kMaxMembers - 1; ++i)
+            QVERIFY(h.setMembership(member(QStringLiteral("x%1").arg(i), NodeKind::Project, "Q",
+                                           Role::Worker)));   // an einem fremden, fehlenden Knoten
+        QVERIFY(h.setMembership(member("c", NodeKind::Project, "P", Role::Coordinator)));
+        QVERIFY(!h.setMembership(member("voll", NodeKind::Project, "P", Role::Worker)));
+        const QJsonObject r = whoAmI(h, Caller::session("c")).value("rights").toObject();
+        QCOMPARE(r.value("send-input").toObject().value("node").toString(),
+                 QStringLiteral("undetermined"));
+    }
+
+    /// Hält die Annahme, unter der „ohne Zugehörigkeit“ in whoAmI keine eigene Probe braucht:
+    /// Für jede Rolle und jede Handlung gilt ein Ziel ohne Zugehörigkeit wie eines in einer
+    /// fremden Familie. Ändert der Owner F4, wird dieser Test rot und die Probe nötig.
+    void outsideBehavesLikeForeignForRoles() {
+        const Hierarchy h = fixture();
+        for (const char *c : {"w1", "r1", "t1", "c1", "m1", "fr", "ft"})
+            for (const Action a : allActions()) {
+                if (a == Action::CreateSession || a == Action::ChangeStructure
+                    || a == Action::ChangeGlobalSetting)
+                    continue;
+                for (const char *foreign : {"m2", "c3", "w3"})
+                    QCOMPARE(decide(h, Caller::session(c), a, Target::session("u")).allowed,
+                             decide(h, Caller::session(c), a, Target::session(foreign)).allowed);
+            }
+    }
+
+    /// Befund 11 (Vorgabe F14): Zwei Coordinators eines Projekts dürfen einander schließen.
+    void twoCoordinatorsMayCloseEachOther() {
+        Hierarchy h = fixture();
+        h.setMembership(member("c1b", NodeKind::Project, "P1", Role::Coordinator));
+        QVERIFY(decide(h, Caller::session("c1"), Action::CloseSession, Target::session("c1b")).allowed);
+        QVERIFY(decide(h, Caller::session("c1b"), Action::CloseSession, Target::session("c1")).allowed);
     }
 
     void keysAreStable() {
