@@ -48,6 +48,8 @@ void TestShellIntegration::allBundledFilesExistInResources() {
     QVERIFY(files.contains(QStringLiteral("qtmux-inbox.sh")));
     // Der Hook-Helfer, der die Kennung der Unterhaltung meldet (exakte Wiederherstellung).
     QVERIFY(files.contains(QStringLiteral("qtmux-agent-session.sh")));
+    // Der Helfer für den Umstieg von einer Fassung ohne exakte Wiederherstellung.
+    QVERIFY(files.contains(QStringLiteral("qtmux-migrate-sessions.sh")));
 }
 
 void TestShellIntegration::installWritesEveryFile() {

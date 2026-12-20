@@ -165,6 +165,7 @@ qt_add_resources(qtmux_core "shell_integration"
         shell-integration/qtmux-wait.cmd
         shell-integration/qtmux-inbox.sh
         shell-integration/qtmux-agent-session.sh
+        shell-integration/qtmux-migrate-sessions.sh
         shell-integration/README.md
 )
 

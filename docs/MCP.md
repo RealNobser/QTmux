@@ -204,6 +204,8 @@ Seit QTMUX-166 gilt dazu:
 - Optional `model`: das Modell der Unterhaltung, als Auskunft am Pane (Zeichen wie bei `ref`,
   zusätzlich `/ @ [ ]`). Fehlt es in einer späteren Meldung, bleibt der letzte Wert.
 - `list_sessions` nennt je Sitzung `agentSessionRef` und `agentModel`.
+- **Umstieg von einer älteren Fassung mit laufenden Agenten:** einmalig vor dem Update
+  nachmelden, siehe [umstieg-exakte-wiederherstellung.md](umstieg-exakte-wiederherstellung.md).
 - **Für Claude Code meldet das ein Hook von selbst.** Das Skript `qtmux-agent-session.sh` liegt
   bei (`qtmux --install-shell-integration`) und gehört als SessionStart-Hook in die
   Einstellungen von Claude Code, neben `qtmux-inbox.sh`:

@@ -17,6 +17,7 @@ anderen Session **fertig** ist oder eine **Frage** hat).
 | `qtmux-wait.sh` | macOS/Linux | **Warten** auf ein Ereignis; blockiert und endet beim ersten Treffer — siehe unten |
 | `qtmux-wait.ps1` / `qtmux-wait.cmd` | Windows | dito für Windows |
 | `qtmux-inbox.sh` | macOS/Linux | meldet QTmux den **Nachrichten-Eingang** einer Claude-Code-Sitzung (SessionStart-Hook), damit `send_message` sie ohne Eingabezeile erreicht — siehe [docs/MCP.md](../docs/MCP.md) |
+| `qtmux-migrate-sessions.sh` | macOS/Linux | **Umstieg** von einer Fassung vor 1.12.0: meldet einmalig die Kennung der Unterhaltung jeder LAUFENDEN Claude-Code-Sitzung, bevor QTmux für das Update beendet wird (ohne Schalter nur Probelauf, `--apply` meldet) — siehe [docs/umstieg-exakte-wiederherstellung.md](../docs/umstieg-exakte-wiederherstellung.md) |
 | `qtmux-agent-session.sh` | macOS/Linux | meldet QTmux die **Kennung der Unterhaltung** einer Claude-Code-Sitzung (SessionStart-Hook: Start, Fortsetzen, `/clear`, Verdichten), damit nach einem Neustart genau diese Unterhaltung zurückkommt — siehe [docs/MCP.md](../docs/MCP.md), Abschnitt `set_agent_session` |
 
 ## Woher bekomme ich diese Dateien?

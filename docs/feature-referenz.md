@@ -939,6 +939,20 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Unterhaltung dort; stehen dort mehrere, startet jeder frisch mit eigener Kennung, denn
     sonst bekämen alle dasselbe Gespräch (gemessen, C6). „Allein“ zählt die Agenten, die
     gerade zurückkommen, je Sitzungsart, Rechner, Verzeichnis und Agent (`_agentDirKey`).
+  - **Umstieg mit laufenden Agenten:** `shell-integration/qtmux-migrate-sessions.sh` meldet die
+    Kennungen VOR dem Update an die alte Fassung nach, dann greift die Übergangsregel nicht.
+    Die alte Fassung hat `set_agent_session` schon, nimmt dort ein `sessionId`-Argument an und
+    speichert die Kennung beim sauberen Beenden mit. Zuordnung: Claude Code führt je Prozess
+    `sessions/<pid>.json` (`sessionId`, `procStart`; undokumentiert, belegt an 2.1.339 und
+    2.1.353), der Prozess trägt `QTMUX_SESSION_ID` in der Umgebung. Riegel: Startzeit des
+    Prozesses gegen `procStart` (liegengebliebene Datei, Prozessnummer neu vergeben), zwei
+    Kennungen in einer Sitzung melden nichts, gegen eine Fassung mit `restoreOutcome` tut es
+    nichts (dort zählte aus einer QTmux-Sitzung heraus die aufrufende Sitzung). Gemessen Ende
+    zu Ende: 1.11.0 mit Modus 1 und zwei Agenten in einem Ordner → melden → sauber beenden →
+    neue Fassung startet jeden mit `--resume <eigene Kennung>`. ⚠️ macOS gibt die Umgebung
+    seiner Systemprogramme (`/bin/sh`, `/bin/sleep`) über `ps` nicht heraus: eine Attrappe als
+    Shell-Skript ist für das Skript unsichtbar, der Test nimmt darum `idle_agent_helper`.
+    Leitfaden für Anwender: [umstieg-exakte-wiederherstellung.md](umstieg-exakte-wiederherstellung.md).
   - **Scheitert das Fortsetzen, startet der Agent einmal frisch.** Gemessen an Claude Code
     2.1.353 (C10, C11): `--resume` mit einer Kennung ohne Gespräch endet sofort, und unter
     einer vorgegebenen Kennung entsteht erst mit der ersten Anfrage ein Gespräch. Die Sitzung

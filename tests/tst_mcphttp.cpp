@@ -1,6 +1,8 @@
 #include <QtTest>
 #include <QEventLoop>
 #include <QFile>
+#include <QDir>
+#include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1233,6 +1235,183 @@ private slots:
         // Positivprobe am Ende: derselbe Aufruf MIT Sitzung kommt an (der Weg lebt noch).
         QCOMPARE(run(R"({"session_id":"bbbbbbbb-2222-4333-8444-555555555555","source":"resume"})", true, &out), 0);
         QCOMPARE(s->agentSessionRef(), QStringLiteral("bbbbbbbb-2222-4333-8444-555555555555"));
+#endif
+    }
+
+    // Das Umstiegs-Skript gegen den echten Server: Agenten-Attrappen sind Prozesse mit der
+    // Umgebung, die QTmux setzt, und einer Sitzungsdatei, wie Claude Code sie je Prozess
+    // führt (belegt an 2.1.353). `--force`, weil dieser Server die Kennungen selbst erfährt.
+    void migrateScriptReportsRunningAgents() {
+#if defined(Q_OS_WIN)
+        QSKIP("Das Umstiegs-Skript ist POSIX-sh");
+#else
+        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-migrate-sessions.sh"));
+        QVERIFY2(!script.isEmpty(), "Umstiegs-Skript nicht gefunden");
+        const int a = addSession(), b = addSession(), c = addSession(), d = addSession();
+        m_caller = -1;   // das Skript ist ein fremder Prozess: seine sessionId zählt
+        for (int id : {a, b, c})
+            m_sessions->sessionById(id)->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"));
+        auto refOf = [&](int id) { return m_sessions->sessionById(id)->agentSessionRef(); };
+
+        QTemporaryDir cfg;
+        QVERIFY(cfg.isValid());
+        QVERIFY(QDir(cfg.path()).mkpath(QStringLiteral("sessions")));
+        QList<QProcess *> procs;
+        auto spawn = [&](int sid) -> qint64 {
+            auto *p = new QProcess(this);
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            if (sid > 0) env.insert(QStringLiteral("QTMUX_SESSION_ID"), QString::number(sid));
+            else env.remove(QStringLiteral("QTMUX_SESSION_ID"));
+            p->setProcessEnvironment(env);
+            p->start(QStringLiteral(QTMUX_IDLE_AGENT_HELPER), {QStringLiteral("300")});
+            if (!p->waitForStarted(5000)) return -1;
+            procs.append(p);
+            return p->processId();
+        };
+        auto startOf = [](qint64 pid) {
+            QProcess ps;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+            env.insert(QStringLiteral("TZ"), QStringLiteral("UTC"));
+            ps.setProcessEnvironment(env);
+            ps.start(QStringLiteral("ps"), {QStringLiteral("-o"), QStringLiteral("lstart="),
+                                            QStringLiteral("-p"), QString::number(pid)});
+            ps.waitForFinished(5000);
+            return QString::fromLocal8Bit(ps.readAllStandardOutput()).simplified();
+        };
+        auto note = [&](qint64 pid, const QString &ref, const QString &started) {
+            QFile f(cfg.filePath(QStringLiteral("sessions/%1.json").arg(pid)));
+            if (!f.open(QIODevice::WriteOnly)) return false;
+            f.write(QStringLiteral("{\"pid\":%1,\"sessionId\":\"%2\",\"cwd\":\"/x/p\",\"startedAt\":1,"
+                                   "\"procStart\":\"%3\",\"kind\":\"interactive\"}")
+                        .arg(pid).arg(ref, started).toUtf8());
+            return true;
+        };
+        const QString refA = QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555");
+        const QString refB1 = QStringLiteral("bbbbbbb1-2222-4333-8444-555555555555");
+        const QString refB2 = QStringLiteral("bbbbbbb2-2222-4333-8444-555555555555");
+        const qint64 pa = spawn(a), pb1 = spawn(b), pb2 = spawn(b), pc = spawn(c), pd = spawn(d), po = spawn(0);
+        QVERIFY(pa > 0 && pb1 > 0 && pb2 > 0 && pc > 0 && pd > 0 && po > 0);
+        QVERIFY(!startOf(pa).isEmpty());
+        QVERIFY(note(pa, refA, startOf(pa)));
+        QVERIFY(note(pb1, refB1, startOf(pb1)));            // zwei Unterhaltungen in EINER Sitzung
+        QVERIFY(note(pb2, refB2, startOf(pb2)));
+        // Liegengebliebene Datei: Die Prozessnummer trägt inzwischen ein anderes Programm.
+        QVERIFY(note(pc, QStringLiteral("cccccccc-2222-4333-8444-555555555555"),
+                     QStringLiteral("Thu Jan 1 00:00:00 1970")));
+        QVERIFY(note(pd, QStringLiteral("dddddddd-2222-4333-8444-555555555555"), startOf(pd)));   // kein Agent bekannt
+        QVERIFY(note(po, QStringLiteral("eeeeeeee-2222-4333-8444-555555555555"), startOf(po)));   // außerhalb von QTmux
+
+        auto run = [&](const QStringList &args, int port, QByteArray *out) {
+            QProcess p;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("QTMUX_MCP_PORT"), QString::number(port));
+            env.insert(QStringLiteral("CLAUDE_CONFIG_DIR"), cfg.path());
+            env.insert(QStringLiteral("HOME"), cfg.path());   // das Protokoll landet nie im echten Home
+            env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+            env.remove(QStringLiteral("QTMUX_SESSION_ID"));
+            p.setProcessEnvironment(env);
+            p.start(QStringLiteral("/bin/sh"), QStringList{script} + args);
+            if (!p.waitForStarted(5000)) return -99;
+            p.closeWriteChannel();
+            for (int i = 0; i < 300 && p.state() != QProcess::NotRunning; ++i) QTest::qWait(100);
+            if (p.state() != QProcess::NotRunning) { p.kill(); p.waitForFinished(2000); return -98; }
+            if (out) *out = p.readAllStandardOutput();
+            return p.exitCode();
+        };
+        QByteArray out;
+        const QStringList force{QStringLiteral("--force")};
+
+        // Probelauf: zeigt, schreibt nichts. Exit 1, weil zwei Agenten offen bleiben.
+        QCOMPARE(run(force, m_port, &out), 1);
+        QVERIFY2(out.contains("would report  " + refA.toUtf8()), out.constData());
+        QVERIFY2(out.contains("AMBIGUOUS"), out.constData());
+        QVERIFY2(out.contains("NOT MATCHED"), out.constData());
+        QVERIFY2(out.contains("1 of 3 agents matched, 2 open."), out.constData());
+        QCOMPARE(refOf(a), QString());
+        QVERIFY(QDir(cfg.path()).entryList({QStringLiteral("qtmux-migration-*")}).isEmpty());
+
+        // Melden: nur die eindeutige Sitzung bekommt ihre Kennung; das Protokoll nennt alle.
+        const QString protocol = cfg.filePath(QStringLiteral("protokoll.txt"));
+        QCOMPARE(run(force + QStringList{QStringLiteral("--apply"), QStringLiteral("--out"), protocol}, m_port, &out), 1);
+        QVERIFY2(out.contains("reported  " + refA.toUtf8()), out.constData());
+        QCOMPARE(refOf(a), refA);
+        QCOMPARE(refOf(b), QString());   // mehrdeutig
+        QCOMPARE(refOf(c), QString());   // Startzeit passt nicht
+        QCOMPARE(refOf(d), QString());   // QTmux kennt dort keinen Agenten
+        QFile pf(protocol);
+        QVERIFY(pf.open(QIODevice::ReadOnly));
+        const QByteArray prot = pf.readAll();
+        QVERIFY2(prot.contains(QByteArray::number(a) + "\treported\t" + refA.toUtf8()), prot.constData());
+        QVERIFY2(prot.contains("\tambiguous\t" + refB1.toUtf8()), prot.constData());
+        QVERIFY2(prot.contains("\tambiguous\t" + refB2.toUtf8()), prot.constData());
+        QVERIFY2(prot.contains("\torphan\tdddddddd"), prot.constData());
+        QVERIFY2(!prot.contains("eeeeeeee"), prot.constData());
+
+        // Endet der zweite Prozess, ist die Sitzung eindeutig — seine Datei liegt noch da.
+        for (QProcess *p : procs) if (p->processId() == pb2) { p->kill(); p->waitForFinished(5000); }
+        QCOMPARE(run(force + QStringList{QStringLiteral("--apply"), QStringLiteral("--out"), protocol}, m_port, &out), 1);
+        QCOMPARE(refOf(b), refB1);
+        QVERIFY2(out.contains("2 of 3 agents matched, 1 open."), out.constData());
+
+        // Ohne --force gegen eine Fassung, die selbst meldet: nichts tun, Exit 0.
+        m_sessions->sessionById(a)->setAgentSessionRef(QString());
+        QCOMPARE(run({QStringLiteral("--apply")}, m_port, &out), 0);
+        QVERIFY2(out.contains("Nothing to do"), out.constData());
+        QCOMPARE(refOf(a), QString());
+
+        // Kein Server: Werkzeugfehler, nicht „nichts gefunden“.
+        QTcpServer closed;
+        QVERIFY(closed.listen(QHostAddress::LocalHost, 0));
+        const int deadPort = closed.serverPort();
+        closed.close();
+        QCOMPARE(run(force, deadPort, &out), 3);
+        QCOMPARE(run({QStringLiteral("--unbekannt")}, m_port, &out), 2);
+
+        // Lehnt QTmux die Meldung ab, sagt das Skript das — nie „gemeldet“. Ein Ersatz-Server
+        // nennt eine Sitzung und lehnt jede Meldung ab.
+        {
+            const qint64 pf = spawn(7001);
+            QVERIFY(pf > 0);
+            QVERIFY(note(pf, QStringLiteral("ffffffff-2222-4333-8444-555555555555"), startOf(pf)));
+            QTcpServer refusing;
+            QVERIFY(refusing.listen(QHostAddress::LocalHost, 0));
+            connect(&refusing, &QTcpServer::newConnection, this, [&] {
+                QTcpSocket *sock = refusing.nextPendingConnection();
+                auto *buf = new QByteArray;
+                connect(sock, &QTcpSocket::readyRead, this, [sock, buf] {
+                    *buf += sock->readAll();
+                    const int he = buf->indexOf("\r\n\r\n");
+                    if (he < 0) return;
+                    const int cl = buf->left(he).toLower().indexOf("content-length:");
+                    const int len = cl < 0 ? 0 : buf->mid(cl + 15, buf->indexOf('\r', cl) - cl - 15).trimmed().toInt();
+                    if (buf->size() < he + 4 + len) return;
+                    const bool list = buf->contains("list_sessions");
+                    const QString text = list
+                        ? QStringLiteral("[{\"agentId\":\"claude\",\"id\":7001,\"title\":\"T\",\"workingDir\":\"/x/p\"}]")
+                        : QStringLiteral("Unbekannte Session-ID: 7001.");
+                    const QByteArray body = QJsonDocument(QJsonObject{
+                        {"id", 1}, {"jsonrpc", "2.0"},
+                        {"result", QJsonObject{
+                            {"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}},
+                            {"isError", !list}}}}).toJson(QJsonDocument::Compact);
+                    sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                                + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    sock->disconnectFromHost();
+                    delete buf;
+                });
+            });
+            QCOMPARE(run({QStringLiteral("--apply"), QStringLiteral("--out"), protocol}, refusing.serverPort(), &out), 1);
+            QVERIFY2(out.contains("#7001  FAILED"), out.constData());
+            QVERIFY2(!out.contains("#7001  reported"), out.constData());
+            QVERIFY2(out.contains("0 of 1 agents matched, 1 open."), out.constData());
+        }
+
+        // Positivprobe am Ende: derselbe Weg kommt noch an.
+        QCOMPARE(run(force + QStringList{QStringLiteral("--apply"), QStringLiteral("--out"), protocol}, m_port, &out), 1);
+        QCOMPARE(refOf(a), refA);
+
+        for (QProcess *p : procs) { p->kill(); p->waitForFinished(5000); }
 #endif
     }
 
