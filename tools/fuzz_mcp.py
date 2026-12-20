@@ -170,6 +170,7 @@ RAW_CASES = [
     ("task: cancel unbekannt",   modern("tasks/cancel", {"taskId": "qt-" + "0" * 32})),
     ("task: update Unsinn",      modern("tasks/update", {"taskId": "qt-" + "0" * 32, "inputResponses": [1, 2]})),
     ("neu: message_status Unsinn", modern("tools/call", {"name": "message_status", "arguments": {"messageId": "\x00" * 100}})),
+    ("neu: whoami fremde sessionId", modern("tools/call", {"name": "whoami", "arguments": {"sessionId": -7}})),
 ]
 
 
@@ -226,6 +227,13 @@ CASES = [
     ("connect_profile: unbekannt", *call("connect_profile", {"name": "gibtsnicht"})),
     ("connect_profile: name leer", *call("connect_profile", {"name": ""})),
     ("set_theme: Unsinn",        *call("set_theme", {"mode": "lila"})),
+
+    # --- Rollen und Hierarchie (nur lesend, QTMUX-167) ---
+    ("whoami: ohne Argument",    *call("whoami", {})),
+    ("whoami: sessionId fremd",  *call("whoami", {"sessionId": 2**31 - 1})),
+    ("whoami: sessionId Text",   *call("whoami", {"sessionId": "\x00" * 1000})),
+    ("list_team: ohne Argument", *call("list_team", {})),
+    ("list_team: sessionId tief", *call("list_team", {"sessionId": [[[1]]]})),
 ]
 
 

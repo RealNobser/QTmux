@@ -1376,6 +1376,65 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   stateChanged-Handler nimmt den State aus dem **Signal-Argument** (feuert während der
   Backend-Zerstörung).
 
+### Rollen und Hierarchie, Stufe 2 (QTMUX-167, ohne Oberfläche)
+
+Zielbild und alle Entscheide: [docs/design/rollen-hierarchie/Zielbild.md](design/rollen-hierarchie/Zielbild.md).
+Alles Gui-frei in `src/core`: Datenmodell [Hierarchy.h](../src/core/Hierarchy.h) (Familien,
+Projekte, Zugehörigkeit je `Session::uid` mit Rolle), Projektvorschlag aus Git
+[ProjectProposal.h](../src/core/ProjectProposal.h), die Regel
+[RoleAccess.h](../src/core/RoleAccess.h) (`decide`, `whoAmI`, `teamOf`), die Zuordnung je
+MCP-Werkzeug [McpToolRoles.h](../src/core/McpToolRoles.h), Ablage
+[HierarchyStore.h](../src/core/HierarchyStore.h) und Beurteilung samt Protokoll
+[RoleAudit.h](../src/core/RoleAudit.h). Der Server liefert nur die Sicht auf die laufenden
+Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
+
+- **Ablage:** eine eigene Datei je Profil, `hierarchy.json` neben den übrigen Profildaten
+  (`QStandardPaths::AppDataLocation`, der Anwendungsname trägt `QTMUX_PROFILE`; im Selbsttest
+  unter `<Selbsttest>/data/`), nicht in den Einstellungen. Gelesen über `safefile::read` mit der
+  Grenze des Formats (4 MiB). Das Urteil des Formats entscheidet: nicht lesbar → leer arbeiten,
+  vor dem ersten Schreiben `hierarchy.json.bak-<yyyyMMdd-HHmmss>` anlegen (nie überschreibend,
+  bei belegtem Namen mit Zähler; scheitert die Sicherung, wird nicht geschrieben); neuere
+  Fassung, zu groß oder keine reguläre Datei → in dieser Laufzeit **nie** schreiben. Beides
+  steht im Log und in `HierarchyStore::status()`. Geschrieben wird atomar (`QSaveFile`),
+  2 s nach der letzten Änderung und beim Beenden; ein gescheitertes Schreiben lässt die alte
+  Datei stehen und bleibt „dirty“.
+- **Zugehörigkeit:** EINE Prozess-Instanz (`HierarchyStore::instance()`, angelegt in
+  `main.cpp`), weil Server, Sitzungsmodell und Windows im QML entstehen. Endgültiges Schließen
+  (`SessionModel::closeSession`, auch das Ende der Shell) nimmt die Zugehörigkeit; das Beenden
+  von QTmux nicht (`m_shuttingDown`), ein Neustart ändert also nichts. ⚠️ Eine Sitzung, die
+  nach einem Neustart nicht zurückkommt, behält ihre Zugehörigkeit (gesetzte Vorgabe) und
+  zählt weiter zur Höchstzahl ihres Projekts. Den Aufbau ändert kein MCP-Werkzeug.
+- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
+  vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
+  den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
+  `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
+  `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`, der dieselbe Folge in zwei
+  Kindprozessen ohne und mit ablehnendem Aufbau fährt und die Antworten byteweise vergleicht.
+  Schneller Weg ohne Aufbau: eine Abfrage, kein Eintrag. Aufrufe nicht erkannter Aufrufer
+  zählt nur ein Zähler je Werkzeug. Ein Fehler in der Beurteilung (auch eine Ausnahme) lässt
+  den Aufruf laufen und ergibt einen Eintrag `error`; aus einer Ausnahme wird nur der Typname
+  übernommen, nie ihr Text.
+- **Protokoll:** Ring (512) plus `role-audit.jsonl` im selben Ordner, Zeilen-JSON, Obergrenze
+  1 MiB, danach EINE Generation `.1` (die ältere fällt weg); eine Zeile über der Grenze wird nie
+  geschrieben. Gleiche Einträge (Werkzeug, Prüfung, Aufrufer, Ziel, Grund) innerhalb von 10 s
+  werden zusammengefasst (`count`, `first`, `last`); fällt ein offener Eintrag aus dem Ring,
+  wird er vorher geschrieben. Zähler je Grund und Rolle in `AuditLog::counters()`. **Nie
+  Inhalte:** kein Text, kein Bildschirm, keine Nachricht, keine Titel, keine Gruppennamen; ein
+  Fehlertext nennt nur Kennungen und Argumentnamen. Format und Beispiel: `docs/MCP.md`,
+  Abschnitt „Rollen und Hierarchie“.
+- **Auflösung der Ziele** (`roleaudit::evaluate`): jede Zielart der Zuordnung, Auflistungen je
+  Eintrag (`entryView`), Absender einer Warteschlange (`mayIdentify`), die übersprungene
+  Nachbarsektion von `move_group`. Ungültige Kennungen in `sources` sind ein Fehler, kein
+  stilles Streichen (sonst würde aus einer Liste „alle, auch künftige“).
+- **MCP:** `whoami` und `list_team` (nur lesend), `list_sessions` mit `role` und `node`. Der
+  Aufrufer kommt allein aus `mcpaccess::resolveCaller`; ein `sessionId`, das eine andere
+  Sitzung nennt, ist ein Fehler.
+- **Grenzen:** Durchgesetzt wird nichts. Ein nicht erkannter Aufrufer (Netz, Prozess außerhalb
+  jeder Sitzung) darf alles und kann per `sessionId` jede Sitzung für `whoami` annehmen
+  (offen bis zum Durchsetzen). Ereignisse aus `await_events` und `wait_for_events` werden beim
+  Ausliefern nicht je Quelle beurteilt, nur der Aufruf selbst. Das Protokoll ist über MCP nicht
+  lesbar.
+
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
 Seit 1.10.0 entscheidet QTmux im Update-Weg nichts mehr selbst. Der Ablauf
@@ -1852,7 +1911,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   Kommandozeile, `PtyBackend` zerlegt via `splitCommand`). AutoRun-Dedup: ist Clink per
   cmd-AutoRun aktiv, wird der redundante Eintrag ausgeblendet.
 
-### MCP-Server (43 Tools, in Fassung 2026-07-28 zusätzlich 2 Task-Werkzeuge)
+### MCP-Server (45 Tools, in Fassung 2026-07-28 zusätzlich 2 Task-Werkzeuge)
 `src/server/McpServer.{h,cpp}`, HTTP/JSON-RPC, **Vorgabe** `127.0.0.1:7345`; Tool-Referenz in
 `docs/MCP.md`. Kernpunkte:
 - **Zwei Protokollfassungen, eine Weiche je Anfrage (QTMUX-162).** `mcphttp::classify`

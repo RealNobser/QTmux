@@ -99,7 +99,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen") |
+| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen", `role`, `node` — s. „Rollen und Hierarchie") |
 | `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
 | `close_session` | `id` | Session schließen |
 | `set_session_group` | `id`, `group?` | Das **Window** dieser Session einer Sidebar-Gruppe zuordnen; leerer/fehlender `group` nimmt es heraus (Window-Modell) |
@@ -141,6 +141,8 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | `get_server_info` | – | Wie ist dieser Server erreichbar: `version`, `bindAddress`, `port`, `listening`, `networkAccess`, `authRequired`, `tokenConfigured` — **ohne** das Token; **nur lesend** (s. Sicherheit) |
 | `list_profiles` | – | Gespeicherte Verbindungsprofile; **ohne Geheimniswerte** (nur `hasPasswordSecret`/`hasLoginScript`-Flags) |
 | `connect_profile` | `name`, `focus?` (Standard false) | Profil verbinden (eigenes Window, im Hintergrund) — ein Vault-Passwort wird **intern** aufgelöst (nie über MCP ausgegeben) → neue **Session-id** |
+| `whoami` | `sessionId?` | Eigene Rolle, Knoten, vorgesetzte Stelle und Rechte (s. „Rollen und Hierarchie“); nur lesend, nur über sich selbst |
+| `list_team` | `sessionId?` | Die Sitzungen, die die eigene kennt, mit Rolle und Sitzungsnummer (s. „Rollen und Hierarchie“); nur lesend |
 
 `activity` (Sidebar-Ring): 0=untätig (dim), 1=läuft/beschäftigt (grün), 2=wartet (amber),
 3=Fehler (rot), 4=geschlossen (grau). Setzbar vom Agenten über `set_activity`; bei Shells
@@ -886,6 +888,72 @@ gezeigt), ebenso alle Belege für `message_status`.
 Warteschlange, Feld `via`) · `failed` (Feld `detail`) · `unknown` (älter als 1 h, nach
 einem Neustart, oder von einer anderen Session geschickt). Nur der Absender bekommt
 Auskunft. Gelistet auf beiden Wegen.
+
+## Rollen und Hierarchie: Auskunft und Protokollmodus (QTMUX-167)
+
+QTmux kann Sitzungen einem Projekt (und Projekte einer Familie) zuordnen, je mit einer Rolle:
+Meta-Coordinator, Coordinator, Worker, Reviewer, Tester. Den Aufbau ändert nur der Mensch;
+**kein MCP-Werkzeug** schreibt ihn. Bis zum Durchsetzen der Rechte (spätere Stufe) **ändert
+der Aufbau an keinem Werkzeug etwas**: Jeder Aufruf wird nur beurteilt und eine Ablehnung
+protokolliert.
+
+### `whoami` und `list_team`
+
+Beide nur lesend, beide auf beiden Wegen gelistet. Der Aufrufer ist immer die Session des
+aufrufenden Prozesses; ein `sessionId`-Argument, das eine **andere** Session nennt, ergibt einen
+Fehler statt einer fremden Auskunft. Ohne erkannten Prozess (Verbindung aus dem Netz) gilt das
+Argument wie bei den übrigen Werkzeugen.
+
+```json
+{"name":"whoami","arguments":{}}
+```
+
+Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `sessionId`, `member`,
+`role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
+`superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
+role}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
+`general` und den Werten `yes`, `some`, `no`, `undetermined`.
+
+`list_team` nennt, wen die Session kennt: alle Sitzungen ihres Projekts (an einer Familie die
+Sitzungen dort), wen sie sehen darf und die Stellen, an die sie meldet. Je Eintrag `uid`,
+`sessionId` (-1 = gerade nicht offen), `role`, `node` {kind, id}, `visible` (sehen und lesen
+erlaubt), `superior` (dorthin melden, etwa mit `send_message`), `sameNode`. **Kennen ist kein
+Recht zum Lesen** und öffnet keinen Nachrichtenweg. Eine Session ohne Rolle bekommt alle
+Sitzungen mit Zugehörigkeit.
+
+`list_sessions` nennt zusätzlich `role` und `node` je Session (Schlüssel wie bei `whoami`;
+`role: "none"`, `node: null` = ohne Zugehörigkeit). Alle übrigen Felder bleiben, wie sie sind.
+
+### Protokollmodus
+
+Einstellung `roles/checkMode`: `off` oder `log` (Vorgabe). `enforce` ist vorgesehen, wirkt in
+dieser Fassung wie `log`. Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
+Warte-Werkzeuge, die im Server vor der Werkzeug-Verteilung abzweigen (`wait_for_events`,
+`await_events`, `await_message`). Das Ergebnis des Aufrufs ändert sich dadurch nicht: keine
+Ablehnung, kein Filter. Ohne Aufbau kostet das eine Abfrage. Ein Fehler in der Beurteilung
+lässt den Aufruf laufen und wird als eigener Eintrag festgehalten.
+
+Je abgelehnter Prüfung entsteht ein Eintrag in `role-audit.jsonl` neben den übrigen Daten des
+Profils (eine Zeile JSON, Obergrenze 1 MiB, danach eine Generation `role-audit.jsonl.1`). Gleiche
+Einträge innerhalb von 10 s werden mit einem Zähler zusammengefasst. **Inhalte stehen nie
+darin**: kein Text, kein Bildschirm, keine Nachricht, keine Titel und keine Gruppennamen, nur
+Werkzeug, Kennungen, Rolle und Grund. Beispiel:
+
+```json
+{"action":"send-input","caller":{"role":"worker","uid":"a1000000-…-000000000002"},"check":0,"count":3,
+ "decision":{"allowed":false,"callerKind":"session","reason":"not-controllable",…},
+ "first":"2026-12-21T00:10:02.114Z","kind":"denied","last":"2026-12-21T00:10:05.902Z",
+ "targetKind":"session","targetUid":"a2000000-…-000000000003","tool":"send_text","withheld":0}
+```
+
+Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
+`message-outside-chain`, `only-for-self`, `create-not-permitted`, `session-limit-reached`,
+`global-setting-human-only`, `structure-human-only`, `target-outside-hierarchy`,
+`unbounded-target`, `empty-target`, `focus-human-only`. Ein Fehler der Beurteilung steht als
+`"kind":"error"` mit `error` (etwa `target-unresolved`) und `detail` aus Kennungen und
+Argumentnamen. Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Session)
+werden nur je Werkzeug gezählt, sobald ein Aufbau besteht. Das Protokoll ist über MCP nicht
+lesbar.
 
 ## Beispiel (curl)
 
