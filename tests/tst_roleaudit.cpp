@@ -364,6 +364,35 @@ private slots:
         QCOMPARE(log.counters().value("not-visible").toObject().value("worker").toInt(), 52);
     }
 
+    /// N3: Ein fremder Werkzeugname steht weder im Ring noch in der Datei in voller Länge, und
+    /// verschiedene fremde Namen werden zu EINEM Eintrag zusammengefasst.
+    void anUnknownToolNameIsNeverKept()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("role-audit.jsonl");
+        AuditLog log(path, AuditLimits{512, 1 << 20, 10'000});
+        Entry e;
+        e.kind = Entry::Kind::Error;
+        e.error = "exception";
+        e.callerRole = "worker";
+        for (int i = 0; i < 100; ++i) {
+            e.tool = QStringLiteral("ZZ-FREMD-%1-").arg(i) + QString(4096, QLatin1Char('z'));
+            log.record(e, 1000 + i);
+        }
+        QCOMPARE(log.recent().size(), 1);
+        QCOMPARE(log.recent().first().tool, QString::fromLatin1(kUnknownTool));
+        QCOMPARE(log.recent().first().count, 100);
+        log.flush(0, true);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray all = f.readAll();
+        QVERIFY(!all.contains("ZZ-FREMD"));
+        QVERIFY2(all.size() < 1024, qPrintable(QString::number(all.size())));
+        // Gegenprobe: ein bekanntes Werkzeug behält seinen Namen.
+        QCOMPARE(toolKey(QStringLiteral("read_screen")), QStringLiteral("read_screen"));
+        QCOMPARE(toolKey(QStringLiteral("read_screenX")), QString::fromLatin1(kUnknownTool));
+    }
+
     /// N2: Eine Schleife, die schneller wiederholt als das Fenster, erreicht trotzdem die Datei,
     /// spätestens ein Fenster nach dem Beginn eines Eintrags. Die Summe der Zähler in der Datei
     /// ist am Ende genau die Zahl der Ablehnungen: nichts doppelt, nichts verloren.

@@ -149,6 +149,13 @@ struct AuditLimits {
     qint64 mergeWindowMs = 10 * 1000;        ///< gleiche Einträge darin zusammenfassen
 };
 
+/// Name eines Werkzeugs, wie er in Einträge, Schlüssel und Zähler geht (N3): ein bekanntes
+/// Werkzeug unter seinem Namen, alles andere unter `kUnknownTool`. Der Name kommt vom Aufrufer
+/// und ist beliebig lang; ungeprüft als Schlüssel gehalten, wüchse der Speicher mit jedem neuen
+/// Namen. So ist er durch die Zahl der Werkzeuge begrenzt.
+inline constexpr const char kUnknownTool[] = "(unknown)";
+QString toolKey(const QString &tool);
+
 class AuditLog {
 public:
     using Limits = AuditLimits;
@@ -176,7 +183,7 @@ public:
     /// Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) je
     /// Werkzeug, sobald der Bestand nicht leer ist. Nur ein Zähler, kein Eintrag je Aufruf:
     /// Grundlage für die Entscheidung F1 vor dem Durchsetzen.
-    void noteUnrecognized(const QString &tool) { ++m_unrecognized[tool]; }
+    void noteUnrecognized(const QString &tool) { ++m_unrecognized[toolKey(tool)]; }
     /// {"<werkzeug>": n}
     QJsonObject unrecognizedCalls() const;
 

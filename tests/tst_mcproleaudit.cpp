@@ -568,6 +568,14 @@ private slots:
         QCOMPARE(n.value("read_screen").toInt(), 2);
         QCOMPARE(n.value("list_sessions").toInt(), 1);
         QVERIFY(rig.store.audit().recent().isEmpty());          // kein Eintrag je Aufruf
+        // N3: Ein beliebiger Werkzeugname wird kein eigener Schlüssel. 1000 verschiedene, je
+        // 1 KiB lang, landen in EINEM Eimer; der Speicher wächst nicht mit den Namen.
+        for (int i = 0; i < 1000; ++i)
+            rig.call(QStringLiteral("x%1").arg(i) + QString(1024, QLatin1Char('y')), {});
+        const QJsonObject m = rig.store.audit().unrecognizedCalls();
+        QCOMPARE(m.size(), 3);
+        QCOMPARE(m.value(QLatin1String(roleaudit::kUnknownTool)).toInt(), 1000);
+        QCOMPARE(m.value("read_screen").toInt(), 2);
         // Leerer Bestand: nicht gezählt.
         Rig none(false);
         none.setCaller(-1);

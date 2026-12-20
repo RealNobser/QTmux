@@ -501,8 +501,14 @@ AuditLog::~AuditLog()
     flush(QDateTime::currentMSecsSinceEpoch(), true);
 }
 
+QString toolKey(const QString &tool)
+{
+    return mcptoolroles::ruleFor(tool) ? tool : QString::fromLatin1(kUnknownTool);
+}
+
 void AuditLog::record(Entry e, qint64 nowMs)
 {
+    e.tool = toolKey(e.tool);   // nie ein fremder Name in voller Länge (N3)
     m_counters[e.counterKey()][e.callerRole] += 1;
     const QString id = e.identity();
     const auto it = m_open.constFind(id);
