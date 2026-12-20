@@ -10,6 +10,13 @@
 
 #include <algorithm>
 
+#if defined(Q_OS_UNIX)
+#  include <cerrno>
+#  include <fcntl.h>
+#  include <sys/stat.h>
+#  include <unistd.h>
+#endif
+
 namespace qtmux::roleaudit {
 
 using mcptoolroles::Check;
@@ -501,6 +508,29 @@ AuditLog::~AuditLog()
     flush(QDateTime::currentMSecsSinceEpoch(), true);
 }
 
+namespace {
+
+/// Nur eine reguläre Datei oder noch gar keine ist ein Ziel des Protokolls (N4, Bauartregel
+/// „ein Pfad von außen ist eine Eingabe“, schreibend): Ein FIFO ließe das Öffnen im GUI-Thread
+/// für immer blockieren, über einen Verweis landete das Protokoll in dessen Ziel, ein Gerät
+/// oder Verzeichnis ist ohnehin keins. `QFileInfo::isFile` folgt Verweisen, darum zuerst
+/// `isSymLink`.
+bool regularOrAbsent(const QString &path, QString *why)
+{
+    const QFileInfo fi(path);
+    if (fi.isSymLink()) {
+        *why = QStringLiteral("%1 is a link; not written").arg(path);
+        return false;
+    }
+    if (fi.exists() && !fi.isFile()) {
+        *why = QStringLiteral("%1 is not a regular file; not written").arg(path);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
 QString toolKey(const QString &tool)
 {
     return mcptoolroles::ruleFor(tool) ? tool : QString::fromLatin1(kUnknownTool);
@@ -569,10 +599,20 @@ void AuditLog::write(const Entry &e)
         return;
     }
     QDir().mkpath(QFileInfo(m_path).absolutePath());
+    QString why;
+    if (!regularOrAbsent(m_path, &why)) {
+        m_lastError = why;   // der Eintrag bleibt im Ring
+        return;
+    }
     const QFileInfo fi(m_path);
     if (fi.exists() && fi.size() + line.size() > m_limits.maxFileBytes) {
-        // Eine Generation weiterschieben: die alte `.1` fällt weg.
+        // Eine Generation weiterschieben: die alte `.1` fällt weg. Ist sie keine reguläre
+        // Datei, wird nichts entfernt und nicht weitergeschoben.
         const QString older = m_path + QStringLiteral(".1");
+        if (!regularOrAbsent(older, &why)) {
+            m_lastError = why;
+            return;
+        }
         QFile::remove(older);
         if (!QFile::rename(m_path, older)) {
             // Lässt sich die Datei nicht weiterschieben, wird sie nicht über die Grenze
@@ -581,11 +621,35 @@ void AuditLog::write(const Entry &e)
             return;
         }
     }
+#if defined(Q_OS_UNIX)
+    // Zwischen Prüfung und Öffnen kann etwas anderes an die Stelle treten: Das Öffnen selbst
+    // folgt darum keinem Verweis (O_NOFOLLOW), blockiert an keinem FIFO (O_NONBLOCK; ohne Leser
+    // scheitert es dann mit ENXIO) und prüft das Geöffnete noch einmal.
+    const int fd = ::open(QFile::encodeName(m_path).constData(),
+                          O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0666);
+    if (fd < 0) {
+        m_lastError = QStringLiteral("%1: %2").arg(m_path, qt_error_string(errno));
+        return;
+    }
+    struct stat st {};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        ::close(fd);
+        m_lastError = QStringLiteral("%1 is not a regular file; not written").arg(m_path);
+        return;
+    }
+    QFile f;
+    if (!f.open(fd, QIODevice::WriteOnly | QIODevice::Append, QFileDevice::AutoCloseHandle)) {
+        ::close(fd);
+        m_lastError = f.errorString();
+        return;
+    }
+#else
     QFile f(m_path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Append)) {
         m_lastError = f.errorString();
         return;
     }
+#endif
     if (f.write(line) != line.size()) m_lastError = f.errorString();
 }
 

@@ -7,6 +7,11 @@
 
 #include "RoleAudit.h"
 
+#if !defined(Q_OS_WIN)
+#  include <sys/stat.h>
+#  include <unistd.h>
+#endif
+
 /// Rechte-Regel im Protokollmodus, Gui-frei (QTMUX-167, Stufe 2): Auflösung jeder Zielart
 /// über eine Attrappe der Laufzeit, Urteile, Fehler der Beurteilung, und das Protokoll (Ring,
 /// Datei mit Obergrenze, Zusammenfassen, Zähler, nie Inhalte).
@@ -363,6 +368,71 @@ private slots:
         QCOMPARE(log.recent().size(), 3);
         QCOMPARE(log.counters().value("not-visible").toObject().value("worker").toInt(), 52);
     }
+
+#if !defined(Q_OS_WIN)
+    static Entry deniedEntry(const QString &target)
+    {
+        Entry e;
+        e.tool = "read_screen";
+        e.callerRole = "worker";
+        e.targetUid = target;
+        e.decision = QJsonObject{{"reason", "not-visible"}};
+        return e;
+    }
+
+    /// N4: Liegt an der Stelle der Datei ein FIFO, wird nicht geöffnet (das Öffnen blockierte
+    /// sonst für immer); der Eintrag bleibt im Ring, `lastError` nennt den Grund.
+    void aFifoIsNotOpened()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("role-audit.jsonl");
+        QCOMPARE(::mkfifo(QFile::encodeName(path).constData(), 0600), 0);
+        AuditLog log(path, AuditLimits{16, 1 << 20, 0});
+        log.record(deniedEntry("t1"), 1000);
+        log.flush(0, true);                                   // darf nicht blockieren
+        QCOMPARE(log.recent().size(), 1);
+        QVERIFY2(log.lastError().contains("not a regular file"), qPrintable(log.lastError()));
+        QVERIFY(!QFileInfo(path).isFile());                   // der FIFO steht noch
+    }
+
+    /// N4: Über einen Verweis wird nicht in dessen Ziel geschrieben.
+    void aLinkIsNotFollowed()
+    {
+        QTemporaryDir d;
+        const QString target = d.filePath("fremd.txt");
+        const QString path = d.filePath("role-audit.jsonl");
+        QFile t(target);
+        QVERIFY(t.open(QIODevice::WriteOnly));
+        t.write("fremd\n");
+        t.close();
+        QVERIFY(QFile::link(target, path));
+        AuditLog log(path, AuditLimits{16, 1 << 20, 0});
+        log.record(deniedEntry("t1"), 1000);
+        log.flush(0, true);
+        QVERIFY(t.open(QIODevice::ReadOnly));
+        QCOMPARE(t.readAll(), QByteArray("fremd\n"));
+        QVERIFY2(log.lastError().contains("link"), qPrintable(log.lastError()));
+    }
+
+    /// N4: Ist die zweite Generation keine reguläre Datei, wird nicht weitergeschoben und nichts
+    /// entfernt; die volle Datei bleibt, wie sie ist.
+    void aStrangeSecondGenerationIsLeftAlone()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("role-audit.jsonl");
+        QVERIFY(QDir().mkpath(path + ".1"));
+        QFile marker(path + ".1/inhalt");
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.close();
+        AuditLog log(path, AuditLimits{64, 600, 0});
+        for (int i = 0; i < 20; ++i) log.record(deniedEntry(QStringLiteral("ziel-%1").arg(i)), 1000 + i);
+        log.flush(0, true);
+        QVERIFY(QFileInfo(path + ".1").isDir());
+        QVERIFY(QFileInfo::exists(path + ".1/inhalt"));
+        QVERIFY(QFileInfo(path).size() <= 600);
+        QVERIFY2(log.lastError().contains(".1"), qPrintable(log.lastError()));
+    }
+#endif
 
     /// N3: Ein fremder Werkzeugname steht weder im Ring noch in der Datei in voller Länge, und
     /// verschiedene fremde Namen werden zu EINEM Eintrag zusammengefasst.
