@@ -1034,6 +1034,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   wenn alle Agenten exakt zurück sind. Fehlt das Feld (Stand einer älteren Fassung), gilt der
   Stand als sauber. Grenze: Ein Ende in den ersten Sekunden nach dem Start, vor dem ersten
   Takt, sieht sauber aus; der Stand ist dann aber auch derselbe.
+  **Tastatur:** Tab erreicht die Zeile nie, das Terminal braucht es selbst (am echten Fenster
+  gemeldet). Der Weg ist die Befehlspalette, „Wiederherstellungsbericht zeigen“
+  (`showRestoreReport`, derselbe Handgriff wie der Klick auf den Zähler). Die offene Liste nimmt
+  den Fokus (Pfeiltasten, Tab, Enter, Esc) und gibt ihn beim Schließen ans Terminal zurück; die
+  Hinweiszeile selbst nimmt ihn nie.
   ⚠️ Als Ort je Eintrag steht der Gruppenname (Projekte gibt es noch nicht). Gezählt und
   genannt werden Agenten, nicht Sitzungen; der Entwurf schreibt „Sitzungen“.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
