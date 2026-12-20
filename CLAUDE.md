@@ -509,7 +509,8 @@ Leitfaden [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederh
 Tag, Pakete und Publish erst auf Owner-Wort. Offen: Release
 (erst damit kommt der Hook in die Einstellungen des Anwenders), Probe mit echtem Claude Code. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
-Projektverzeichnis mit einem Handgriff, QTMUX-172, Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
+Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
+und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst

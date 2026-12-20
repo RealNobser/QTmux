@@ -198,13 +198,44 @@ je mit dem Modell, das zur Rolle gehört. Worker legt der Coordinator selbst an.
 Einplanung (Entscheid des Anwenders vom 2026-12-20): eigenes Ticket, Umsetzung mit Stufe 2,
 wenn es Projekt und Rolle im Datenmodell gibt. Eine Vorstufe über Gruppen ist nicht verlangt.
 
+### Rollenbrief: Die Agenten erfahren ihren Platz von selbst (Entscheid vom 2026-12-20)
+
+Wer ein neues oder bestehendes Projekt mit Rollen besetzt, soll nicht jede Rolle einzeln
+anprompten müssen. QTmux teilt jeder Sitzung mit, welche Rolle sie hat, zu welchem Projekt sie
+gehört, wer ihr Vorgesetzter und wer die übrigen Beteiligten sind und wie sie meldet. Der
+Mensch gibt nur noch die eigentliche Aufgabe ein, in der Regel beim Coordinator.
+
+Der Brief ist kurz; Einzelheiten holt sich der Agent über `whoami` und die Team-Liste. Vier
+Wege, die sich ergänzen:
+
+1. **Beim Verbinden mit dem MCP-Server:** Der Anweisungstext, den der Server jedem Client beim
+   Verbindungsaufbau mitgibt, wird je Rolle zugeschnitten. QTmux kennt die aufrufende Sitzung.
+   Agenten-neutral, wirkt bei jedem Agenten, der diesen Text liest.
+2. **Beim Beginn eines Gesprächs:** Wo der Agent einen Hook dafür hat, liefert der denselben
+   Brief als Zusatzkontext, auch nach Fortsetzen, geleertem Gespräch und Verdichten. Vorlage in
+   der Registry; leer heißt: kann der Agent nicht.
+3. **Bei Änderungen im Betrieb:** Kommt eine Sitzung dazu, fällt eine weg oder ändert der
+   Mensch eine Rolle, bekommen die Betroffenen eine Nachricht über den Nachrichten-Eingang,
+   ohne dass etwas in ihre Eingabezeile getippt wird.
+4. **Auf Abruf:** `whoami` und die Team-Liste nennen jederzeit den aktuellen Stand.
+
+Neues Projekt: Der Rollensatz (QTMUX-172) legt die Sitzungen an, jede startet mit ihrem Brief.
+Bestehendes Projekt: Laufende Sitzungen bekommen den Brief als Nachricht, sobald sie eine Rolle
+erhalten, und beim nächsten Start von selbst.
+
+Grenzen: Der Brief ist Kontext, keine Sperre; durchgesetzt werden die Rechte erst in Stufe 4 an
+der MCP-Schnittstelle. Erreicht keiner der Wege einen Agenten, zeigt die Kachel das an. Zu
+messen vor dem Bau: ob der Agent den Anweisungstext des Servers nach einem Fortsetzen neu
+liest. Deshalb werden Weg 1 und Weg 2 zusammen gebaut. Einplanung: Stufe 2, zusammen mit
+`whoami` und dem Rollensatz.
+
 ## Stufen
 
 | Stufe | Inhalt |
 |---|---|
 | 0 | Messrunde in einer isolierten Instanz: Abweichungen beim Neustart nachstellen, offene Fakten der Agenten messen. |
 | 1 | Fundament „exakte Wiederherstellung“ als eigenes Release: dauerhafte Sitzungskennung, Steckbrief (Agent, Startzeile, Kennung, Modell), Vorlagen der Registry, reparierte Erkennung, Meldeweg per Hook, Identität im MCP-Server, laufendes Speichern, Wiederherstellungsbericht. |
-| 2 | Datenmodell Familie, Projekt, Rolle; Projektvorschlag aus Git; Umstieg der Gruppen; `whoami` und Listen; Rechte im Protokollmodus. Steckbrief um Name und Farbe ergänzen (Entscheid vom 2026-12-20, aus Stufe 1 hierher verschoben: Mit der Kennung bringt der Agent beides selbst zurück, führen muss QTmux es erst, wenn die Rolle die Farbe vorgibt). Rollensatz für ein neues Projektverzeichnis (QTMUX-172). Vorarbeit: Seitenleiste aus `qml/Main.qml` herauslösen. |
+| 2 | Datenmodell Familie, Projekt, Rolle; Projektvorschlag aus Git; Umstieg der Gruppen; `whoami` und Listen; Rechte im Protokollmodus. Steckbrief um Name und Farbe ergänzen (Entscheid vom 2026-12-20, aus Stufe 1 hierher verschoben: Mit der Kennung bringt der Agent beides selbst zurück, führen muss QTmux es erst, wenn die Rolle die Farbe vorgibt). Rollensatz für ein neues Projektverzeichnis (QTMUX-172). Rollenbrief: Jede Sitzung erfährt Rolle, Projekt und Beteiligte von selbst. Vorarbeit: Seitenleiste aus `qml/Main.qml` herauslösen. |
 | 3 | Oberfläche nach Entwurf: Seitenleiste, Übersicht, Rollenfarben. |
 | 4 | Rechte durchsetzen, Handgriffe des Coordinators, Auftragsbuch, Prüfkette, Auslieferungsfreigabe. |
 | 5 | Familien-Ebene mit Meta-Coordinator und gemeinsamen Sitzungen. |
