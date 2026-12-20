@@ -106,6 +106,14 @@ qt_add_executable(test_gitinfo tst_gitinfo.cpp)
 target_link_libraries(test_gitinfo PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_gitinfo COMMAND test_gitinfo)
 
+# QTMUX-167 (Stufe 2): Git-Wurzel, Hauptwurzel und Worktrees ohne git-Prozess; dazu EIN Test
+# gegen echtes git (übersprungen, wenn git fehlt), der die von Hand gebauten Strukturen belegt.
+qt_add_executable(test_gitworktrees tst_gitworktrees.cpp)
+target_link_libraries(test_gitworktrees PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_gitworktrees COMMAND test_gitworktrees)
+# Ein FIFO an der Stelle einer Zeigerdatei blockierte bei einem Fehler für immer: Zeitgrenze.
+set_tests_properties(test_gitworktrees PROPERTIES TIMEOUT 120)
+
 qt_add_executable(test_terminalsearch tst_terminalsearch.cpp)
 target_link_libraries(test_terminalsearch PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_terminalsearch COMMAND test_terminalsearch)
