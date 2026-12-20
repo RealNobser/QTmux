@@ -157,7 +157,7 @@ class TestRoleAccess : public QObject {
             {"c1",      "arrange",      "...jjjjjj......"},
             {"c1",      "report-self",  "...j..........."},
             // Meta-Coordinator: sieht die ganze Familie, steuert nur c1 und c2, schreibt dazu
-            // den Sitzungen an der Familie (Vorgabe F6).
+            // den Sitzungen an der Familie (entschieden F6).
             {"m1",      "view",         "jjjjjjjjjjj...."},
             {"m1",      "read-screen",  "jjjjjjjjjjj...."},
             {"m1",      "send-input",   "j..j.....j....."},

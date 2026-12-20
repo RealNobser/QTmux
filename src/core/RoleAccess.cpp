@@ -128,13 +128,13 @@ bool messageAllowed(const Hierarchy &h, const Membership &c, const Membership &t
     case Role::Coordinator:
         return t.node == c.node;            // „schickt ihnen Nachrichten“
     case Role::MetaCoordinator:
-        // Die Coordinators seiner Projekte. VORGABE (Owner-Frage F6): dazu die Sitzungen an
+        // Die Coordinators seiner Projekte. ENTSCHIEDEN (Owner 2026-12-20, F6): dazu die Sitzungen an
         // der Familie selbst (gemeinsame Reviewer, Tester): Sie unterstehen ihm laut
         // `superiorOf`, und ohne diesen Weg erreichte sie niemand außer dem Menschen. Steuern
         // darf er sie nicht.
         return controllable(h, c, t) || t.node == c.node;
     default:
-        // VORGABE (Owner-Frage F5): keine Nachrichten zwischen Gleichgestellten (Worker an
+        // ENTSCHIEDEN (Owner 2026-12-20, F5): keine Nachrichten zwischen Gleichgestellten (Worker an
         // Worker, Reviewer an den geprüften Worker). Befunde gehen nach oben.
         return false;
     }
@@ -318,7 +318,7 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     // die sich von ihrem Prozessbaum gelöst hat (Grenze von `mcpaccess::resolveCaller`).
     if (caller.kind == Caller::Kind::Unrecognized)
         return d;
-    // VORGABE (Owner-Frage F9): „ohne Rolle“ an einem Knoten gilt wie ohne Zugehörigkeit.
+    // ENTSCHIEDEN (Owner 2026-12-20, F9): „ohne Rolle“ an einem Knoten gilt wie ohne Zugehörigkeit.
     if (!cm || cm->role == Role::None)
         return d;
 
@@ -329,11 +329,11 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
 
     switch (action) {
     case Action::ChangeGlobalSetting:
-        // VORGABE (Owner-Frage F2): globale Einstellungen (Design) nicht aus einer Rolle
+        // ENTSCHIEDEN (Owner 2026-12-20, F2): globale Einstellungen (Design) nicht aus einer Rolle
         // heraus; sie wirken auf den Menschen und alle anderen Sitzungen.
         return reject(Reason::GlobalSettingHumanOnly);
     case Action::CreateSession: {
-        // VORGABE (Owner-Frage F11): Nur der Coordinator erschafft, an seinem Projekt. Meta-
+        // ENTSCHIEDEN (Owner 2026-12-20, F11): Nur der Coordinator erschafft, an seinem Projekt. Meta-
         // Coordinator, Reviewer, Tester und Worker erschaffen nie.
         if (c.role != Role::Coordinator || !placed(h, c) || target.kind != Target::Kind::Node
             || !(target.node == c.node))
@@ -365,12 +365,13 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     }
 
     // Ab hier: ein Sitzungsziel.
-    // VORGABE (Owner-Frage F3): Über sich selbst verfügt jede Sitzung (sehen, lesen, Eingabe,
-    // schließen, umbenennen), auch Reviewer und Tester, die „nichts steuern“: Das meint andere.
+    // ENTSCHIEDEN (Owner 2026-12-20, F3): Über sich selbst verfügt jede Sitzung (sehen, lesen,
+    // Eingabe, schließen, umbenennen), auch Reviewer und Tester, die „nichts steuern“: Das meint
+    // andere. Ausgenommen ist der Fokus (oben, F12).
     if (targetIsSelf)
         return d;
     const auto tm = h.membershipOf(target.sessionUid);
-    // VORGABE (Owner-Frage F4): Ein Ziel ohne Zugehörigkeit ist für jede Rolle fremd.
+    // ENTSCHIEDEN (Owner 2026-12-20, F4): Ein Ziel ohne Zugehörigkeit ist für jede Rolle fremd.
     if (!tm)
         return reject(Reason::TargetOutsideHierarchy);
 
@@ -440,7 +441,7 @@ QStringList reportTargets(const Hierarchy &h, const QString &sessionUid)
     const Superior s = h.superiorOf(sessionUid);
     if (s.kind == Superior::Kind::Session)
         return {s.sessionUid};
-    // VORGABE (Owner-Frage F8): Ist die Stelle darüber mehrfach besetzt (`Ambiguous`), darf an
+    // ENTSCHIEDEN (Owner 2026-12-20, F8): Ist die Stelle darüber mehrfach besetzt (`Ambiguous`), darf an
     // jeden ihrer Inhaber gemeldet werden; eine Meldung nach oben richtet keinen Schaden an, und
     // der Befund steht in `check()`. Bei `Vacant` gibt es keine Sitzung, an die man meldet.
     if (s.irregularity == Superior::Irregularity::Ambiguous) {
@@ -510,7 +511,7 @@ QString yesNo(bool b) { return b ? QStringLiteral("yes") : QStringLiteral("no");
 /// darin, ein Projekt ohne Familie. Die Knoten werden in `copy` angelegt; `complete` wird
 /// false, wenn eine Art an einer Grenze des Bestands nicht anzulegen war.
 /// 🔑 „Ohne Zugehörigkeit“ braucht keine eigene Probe, solange es für jede Rolle wie eine
-/// fremde Familie gilt (Vorgabe F4); das hält der Test `outsideBehavesLikeForeignForRoles`.
+/// fremde Familie gilt (entschieden F4); das hält der Test `outsideBehavesLikeForeignForRoles`.
 QList<NodeRef> otherNodeClasses(const Hierarchy &h, const std::optional<Membership> &cm,
                                 Hierarchy *copy, bool *complete)
 {
