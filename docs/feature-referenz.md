@@ -876,6 +876,65 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   idempotent, sonst sammelt sich `--continue --continue …` über Neustarts an.
   Tests: `tst_agent` (Einfügen/Idempotenz/unbekannt), `tst_session`
   (`agentCommandLineIsRemembered`, `restoredAgentSetsIdentityAndRunsCommand`).
+- **Exakte Wiederherstellung, erste Tranche (QTMUX-166):** behebt, was die Messrunde vom
+  2026-12-19 fand ([Messbericht](design/rollen-hierarchie/messrunde-wiederherstellung.md),
+  dort auch die Nachmessung). Vier Bausteine:
+  - **Die aufbewahrte Zeile sagt, WIE der Agent startet, nicht WELCHE Unterhaltung.**
+    `AgentRegistry::cleanStartLine` nimmt heraus, was nur eine Unterhaltung auswählt
+    (`AgentInfo::sessionFlags`, `sessionValueFlags` samt Wert); `sessionRefInLine` liest eine
+    Kennung aus der Zeile (`sessionIdFlags`). `resumeCommand` bereinigt zuerst und fügt dann die
+    Vorlage des Modus ein. Vorher traf ein getipptes `--continue` auf die Vorlage `--resume
+    <id>`, und eine vorgegebene `--session-id` ließ den Neustart scheitern. Leere Listen = die
+    Zeile bleibt, wie sie ist (alle Agenten außer Claude Code, mangels Messung).
+  - **QTmux gibt die Kennung selbst vor.** Im Modus „gemeldete Sitzung“ ohne bekannte Kennung
+    startet ein Agent mit `AgentInfo::startIdArgs` (Claude Code: `--session-id {id}`) frisch,
+    und die Kennung steht ab da im Pane-Eintrag; beim nächsten Start heißt es `--resume <id>`.
+    Ohne Vorlage startet der Agent frisch ohne Kennung, wie bisher.
+  - **Erkannt wird ein Agent nur dort, wo ein Prompt der Shell steht**, und sein Ende wird
+    gesehen. Regeln Gui-frei in `src/core/AgentPresence.{h,cpp}`, Messwert ist die
+    Vordergrund-Prozessgruppe des PTY (`Pty::foregroundProcessGroup`, `tcgetpgrp`): Hält die
+    Shell das Terminal, zählt eine getippte Agentenzeile als Start; hält es der vermerkte
+    Agent, ist dieselbe Zeile ein Prompttext an ihn. Ist die Shell zurück und die Gruppe des
+    Agenten fort, vergisst die Sitzung ihn (Kennung, Zeile, Titel; Signal `agentEnded`),
+    geprüft im 1,5-s-Takt des Modells. Strg-Z zählt nicht als Ende. Ein Agent, der nie hochkam
+    („command not found“), gilt nach `kAgentStartGraceMs` als nicht gestartet.
+    🔑 Ob der Agent läuft, sagt die **Gruppe**, nicht der Name: maßgeblich ist, wer das Terminal
+    hielt, als die Startzeile kam. Ein Agent hinter einem Shell-Skript heißt selbst `sh`. Der
+    Name dient nur dazu, ohne vermerkten Agenten eine verschachtelte Shell zu erkennen.
+    ⚠️ **Grenzen, bewusst:** Hinter einem fremden Programm (`ssh` oder `tmux` in einer lokalen
+    Shell) ist nichts messbar, dort bleibt das frühere Verhalten samt seiner Schwächen. Unter
+    Windows kennt ConPTY keine Vordergrund-Gruppe; dort entscheiden die Marken der
+    Shell-Integration (OSC 133: Beginn und Ende des Kommandos), ohne sie das Vollbild, sonst
+    gilt die Zeile wie früher. `cd …; claude` und `exec claude` werden weiter nicht erkannt
+    (erstes Wort).
+  - **Starts über `program` und Startskript sind Agenten.** `Session::setProgramAgent` (aus
+    `createShellSession`) und `runLoginScript` vermerken sie; so startet ein steuernder Agent
+    seine Worker über MCP. Ein Programm-Agent wird beim Wiederherstellen über die Programmzeile
+    fortgesetzt, aufbewahrt bleibt sie ohne diese Argumente (`setStoredProgram`).
+  - **Der Agent meldet seine Kennung selbst, über einen Hook.** `shell-integration/
+    qtmux-agent-session.sh` liest als SessionStart-Hook von Claude Code `session_id` und
+    `model` von der Standardeingabe und ruft `set_agent_session`. Damit stimmt die Kennung auch
+    nach `/clear` (neue Kennung, gemessen) und schon vor dem ersten Neustart; die Vorgabe durch
+    QTmux oben ist der Weg ohne Hook. `set_agent_session` nimmt dazu `model` an (nur Auskunft,
+    `Session::agentModel`, im Pane-Eintrag als `agentModel`); `list_sessions` nennt beides.
+    🔑 **Eine Kennung ist eine Eingabe von außen, die in einer Startzeile landet.**
+    `AgentRegistry::isSafeSessionRef` lässt nur Buchstaben, Ziffern und `. _ : -` zu (128
+    Zeichen); geprüft wird an vier Stellen: im Skript, in `set_agent_session`, beim Lesen aus
+    einer getippten Zeile und beim Einsetzen in die Startzeile (dort heißt „unsicher“ frisch
+    starten, auch für einen älteren gespeicherten Stand).
+    ⚠️ Der Hook steht nicht von selbst in den Einstellungen des Anwenders; QTmux trägt ihn
+    (noch) nicht ein. Die Quelle (`startup`, `resume`, `clear`, `compact`) wird nicht
+    übertragen: Die geänderte Kennung ist die Auskunft.
+  🔑 `sessionConfig()` unterscheidet jetzt „die Sitzung weiß es“ (`agentStateKnown`: erkannt,
+  wiederhergestellt oder beendet, dann gilt ihr Stand, auch der leere) von „nur vorgemerkt“
+  (Rückfall aus Falle 3 oben, unverändert für den abgeschalteten Schalter).
+  Tests: `tst_agentstartline`, `tst_agentpresence` (Regeln, echte `/bin/sh`, Modell); die
+  Gegenproben je Stelle stehen im Messbericht.
+- **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
+  nachgestelltes Leerzeichen ergab eine zweite Gruppe gleichen Namens), und
+  `WindowModel::normalizeGroups` zieht nach dem Wiederherstellen verstreute Mitglieder hinter
+  den ersten Block ihrer Gruppe. Die Seitenleiste bildet Gruppen über Nachbarschaft
+  (ListView-Section); ein Stand mit zwei Blöcken desselben Namens zeigte zwei Gruppen.
 - **Shell-Helfer stecken im Binary (QTMUX-38):** `src/core/ShellIntegration.{h,cpp}` (Gui-frei)
   plus `qt_add_resources(qtmux_core "shell_integration" …)`; `qtmux --install-shell-integration
   [ZIEL]` schreibt sie heraus, nennt den Pfad **und die fertige Hook-Zeile**. Standardziel

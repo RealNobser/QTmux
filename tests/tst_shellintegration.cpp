@@ -46,6 +46,8 @@ void TestShellIntegration::allBundledFilesExistInResources() {
     QVERIFY(files.contains(QStringLiteral("qtmux-wait.cmd")));
     // Der Hook-Helfer für den Nachrichten-Eingang (send_message ohne Eingabezeile).
     QVERIFY(files.contains(QStringLiteral("qtmux-inbox.sh")));
+    // Der Hook-Helfer, der die Kennung der Unterhaltung meldet (exakte Wiederherstellung).
+    QVERIFY(files.contains(QStringLiteral("qtmux-agent-session.sh")));
 }
 
 void TestShellIntegration::installWritesEveryFile() {

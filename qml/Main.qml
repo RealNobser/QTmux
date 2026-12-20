@@ -1300,6 +1300,10 @@ ApplicationWindow {
             w.activePaneId = pw.activePaneId
             if (i === activeRow) activeWid = pw.id
         }
+        // Gruppen zu je EINEM Block zusammenziehen: createWindowWithId hängt nur an, und ein
+        // gespeicherter Stand kann eine Gruppe verstreut tragen. Die aktive Zeile hängt an
+        // der Window-ID (activeWid), nicht an der Zeilennummer, und verträgt das Umsortieren.
+        windows.normalizeGroups()
         if (windows.count === 0) { newSession(); return }
         if (activeWid < 0) {
             const r = Math.max(0, Math.min(activeRow, windows.count - 1))
@@ -1357,7 +1361,22 @@ ApplicationWindow {
         // durch sein, und der Fallback-Timer wird erst beim nächsten Output scharf —
         // bei einer wartenden Shell kommt der nie.
         const wantsAgent = window.restoreAgents && !!cfg.agentCommand
-        const ref = cfg.agentSessionRef || ""
+        let ref = cfg.agentSessionRef || ""
+        // QTMUX-166: Der Agent kann auch das PROGRAMM der Sitzung sein (so startet ein
+        // steuernder Agent seine Worker). Dann geht die Fortsetzung in die Programmzeile.
+        const progAgent = t === 0 && window.restoreAgents && !cfg.agentCommand
+                          && sessions.isAgentCommand(cfg.program || "")
+        // Frischer Start mit einer von QTmux vorgegebenen Kennung: im Modus „gemeldete
+        // Sitzung“, wenn keine Kennung bekannt ist und der Agent das kann. Ab dann ist
+        // die Unterhaltung dieses Panes bekannt, auch ohne jede Meldung des Agenten.
+        const agentLine = progAgent ? cfg.program : (cfg.agentCommand || "")
+        const giveId = (wantsAgent || progAgent) && window.resumeAgentMode === 3 && ref === ""
+                       && sessions.agentSupportsStartId(agentLine)
+        if (giveId) ref = sessions.newAgentSessionRef()
+        const agentStart = function(line) {
+            return giveId ? sessions.agentStartCommandWithId(line, ref)
+                          : sessions.agentLaunchCommand(line, window.resumeAgentMode, ref)
+        }
         // REAKTIVIERT 2026-08-13 (Owner-Entscheid Stufe 2b, QTMUX-132): Der Riegel vom
         // 2026-08-07 („fest 0") ist zurückgenommen. Die Stufe-2-Messung zeigte die
         // Mechanik technisch intakt (Modus 3 tippte exakt `--resume <ref>`, echtes
@@ -1366,15 +1385,26 @@ ApplicationWindow {
         // Der Ehrlichkeits-Marker sagt jetzt sichtbar, ob eine Fortsetzung
         // angefordert wurde oder der Agent frisch startet (`resuming` unten) —
         // ein still scheiterndes Feature würde zu Recht ein zweites Mal abgeschaltet.
-        const launch = wantsAgent
-            ? sessions.agentLaunchCommand(cfg.agentCommand, window.resumeAgentMode, ref) : ""
+        const launch = wantsAgent ? agentStart(cfg.agentCommand) : ""
         // Fortsetzung angefordert = die Vorlage hat Argumente eingefügt. Bei Modus 0
-        // oder leerer Vorlage (Agent kann es nicht) ist launch die unveränderte Zeile.
-        const resuming = wantsAgent && launch !== "" && launch !== cfg.agentCommand
+        // oder leerer Vorlage (Agent kann es nicht) ist launch die bereinigte Zeile; ein
+        // Start mit vorgegebener Kennung ist ein FRISCHER Start.
+        const resuming = wantsAgent && !giveId && launch !== ""
+                         && launch !== sessions.agentCleanCommand(cfg.agentCommand)
+        const program = progAgent ? agentStart(cfg.program) : (cfg.program || "")
         const row = (t === 1)
             ? sessions.createSshSession(cfg.host || "", cfg.sshPort || 22, cfg.user || "",
                                         cfg.identity || "", launch)
-            : sessions.createShellSession(cfg.workingDir || "", cfg.program || "", launch)
+            : sessions.createShellSession(cfg.workingDir || "", program, launch)
+        // Die Kennung eines Programm-Agenten festhalten: Aus der Zeile liest die Sitzung
+        // sie nur bei Agenten ab, deren Flags dafür belegt sind.
+        if (row >= 0 && progAgent && ref !== "") sessions.setAgentSessionRef(row, ref)
+        // … und aufbewahrt bleibt die Programmzeile OHNE die Argumente dieser
+        // Fortsetzung, sonst hängte der nächste Start sie ein zweites Mal an.
+        if (row >= 0 && progAgent) sessions.setStoredProgram(row, cfg.program)
+        // Das gemeldete Modell bleibt als Auskunft am Pane, bis der Agent es neu meldet.
+        if (row >= 0 && cfg.agentModel && (wantsAgent || progAgent || cfg.agentCommand))
+            sessions.setAgentModel(row, cfg.agentModel)
         if (row >= 0 && cfg.agentCommand) {
             if (wantsAgent) sessions.markRestoredAgent(row, cfg.agentId || "", cfg.agentCommand, ref, resuming)
             // Auch OHNE Wiederherstellung vormerken, sonst überschreibt das nächste

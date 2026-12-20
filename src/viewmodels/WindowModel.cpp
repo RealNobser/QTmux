@@ -314,10 +314,31 @@ void WindowModel::setWindowGroup(int row, const QString &name) {
     if (row < 0 || row >= count()) return;
     Window *w = m_windows.at(row);
     if (w->group() == name.trimmed()) return;
-    w->setGroup(name);
+    w->setGroup(name);                             // Window::setGroup kuerzt den Namen
     const int newRow = regroupRow(row);            // erst umsortieren, dann am Zielindex melden
     emitRowChanged(m_windows.at(newRow), {GroupRole});
     emit groupsChanged();
+}
+
+bool WindowModel::normalizeGroups() {
+    bool moved = false;
+    for (int i = 0; i < count(); ++i) {
+        const QString g = m_windows.at(i)->group();
+        if (g.isEmpty()) continue;
+        int blockEnd = i;
+        while (blockEnd + 1 < count() && m_windows.at(blockEnd + 1)->group() == g) ++blockEnd;
+        // Jedes spaetere Mitglied direkt hinter den Block holen; die Reihenfolge der
+        // Mitglieder untereinander bleibt, alles andere rueckt nur nach hinten.
+        for (int k = blockEnd + 1; k < count(); ++k) {
+            if (m_windows.at(k)->group() != g) continue;
+            if (k != blockEnd + 1 && !moveRowInternal(k, blockEnd + 1)) continue;
+            ++blockEnd;
+            moved = true;
+        }
+        i = blockEnd;
+    }
+    if (moved) emit groupsChanged();
+    return moved;
 }
 
 QStringList WindowModel::groups() const {

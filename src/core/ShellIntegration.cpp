@@ -29,6 +29,7 @@ const QStringList &fileList() {
         QStringLiteral("qtmux-wait.sh"), QStringLiteral("qtmux-wait.ps1"),
         QStringLiteral("qtmux-wait.cmd"),
         QStringLiteral("qtmux-inbox.sh"),
+        QStringLiteral("qtmux-agent-session.sh"),
         QStringLiteral("README.md"),
     };
     return kFiles;

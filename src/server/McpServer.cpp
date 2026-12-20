@@ -8,6 +8,7 @@
 #include "ConnectionProfile.h"
 #include "KeyEncoding.h"
 #include "AgentInbox.h"
+#include "AgentRegistry.h"
 #include "AgentInboxClient.h"
 #include "McpHttp.h"
 
@@ -718,7 +719,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
     QJsonArray tools;
     tools.append(tool("list_sessions",
                       "Listet alle offenen Sessions mit Status (id, title, type, activity, "
-                      "agentId, needsAttention, lastNotification, mcpController, workingDir, group, "
+                      "agentId, agentSessionRef, agentModel, needsAttention, lastNotification, "
+                      "mcpController, workingDir, group, "
                       "progress, stalled — bei stalled=true zusätzlich stalledForMs und stallNote: "
                       "Agent zeigt „arbeitet“, Bildschirm steht seit der Schwelle still). Dazu "
                       "ownerTyping: Der Mensch hat dort getippt und noch nicht abgeschickt (mit "
@@ -1051,7 +1053,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "hat. QTmux kann die ID NICHT selbst ermitteln (Sie sind ein fremdes "
                       "Programm im PTY), und sie aendert sich bei /resume oder /clear: melden Sie "
                       "sie darum beim Start und nach jedem Wechsel erneut. Leerer Wert loescht sie.",
-                      QJsonObject{{"ref", strProp("Kennung der Unterhaltung (undurchsichtige Zeichenkette)")},
+                      QJsonObject{{"ref", strProp("Kennung der Unterhaltung (Buchstaben, Ziffern und . _ : -, hoechstens 128 Zeichen)")},
+                                  {"model", strProp("optional: das Modell der Unterhaltung, als Auskunft am Pane")},
                                   {"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
                       QJsonArray{"ref"}));
     tools.append(tool("subscribe_events",
@@ -1251,6 +1254,8 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
             {"type", static_cast<int>(s->type())},
             {"activity", s->activityInt()},
             {"agentId", s->agentId()},
+            {"agentSessionRef", s->agentSessionRef()},
+            {"agentModel", s->agentModel()},
             {"needsAttention", s->needsAttention()},
             {"lastNotification", s->lastNotification()},
             {"mcpController", s->mcpController()},
@@ -1335,7 +1340,22 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
         if (srcId <= 0) { isError = true; text = QStringLiteral("Keine Quell-Session (sessionId fehlt/unbekannt)."); return {}; }
         const int row = m_sessions ? m_sessions->rowForId(srcId) : -1;
         if (row < 0) { isError = true; text = QStringLiteral("Unbekannte Session-ID: %1.").arg(srcId); return {}; }
-        m_sessions->setAgentSessionRef(row, args.value("ref").toString());
+        // Die Kennung steht beim nächsten Start in einer Startzeile: nur annehmen, was
+        // dort hinein darf. Abgelehntes ändert nichts (QTMUX-166).
+        const QString ref = args.value("ref").toString().trimmed();
+        const QString model = args.value("model").toString().trimmed();
+        if (!ref.isEmpty() && !AgentRegistry::isSafeSessionRef(ref)) {
+            isError = true;
+            text = QStringLiteral("ref: erlaubt sind Buchstaben, Ziffern und . _ : - (hoechstens 128 Zeichen).");
+            return {};
+        }
+        if (!model.isEmpty() && !AgentRegistry::isSafeModelName(model)) {
+            isError = true;
+            text = QStringLiteral("model: erlaubt sind Buchstaben, Ziffern und . _ : - / @ [ ] (hoechstens 128 Zeichen).");
+            return {};
+        }
+        m_sessions->setAgentSessionRef(row, ref);
+        if (!model.isEmpty()) m_sessions->setAgentModel(row, model);
         text = QStringLiteral("ok");
         return {};
     }

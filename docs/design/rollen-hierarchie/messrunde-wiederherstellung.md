@@ -98,6 +98,55 @@ jeden Neustart unverändert.
 7. Laufendes Speichern (M10) und eine dauerhafte Sitzungskennung (M11) bleiben nötig.
 8. Gruppenname beim Setzen kürzen (M12); mit Projekten als eigenem Objekt entfällt die Klasse.
 
+## Nachmessung nach der ersten Tranche von Stufe 1 (2026-12-20)
+
+Stand: Arbeitsbaum auf `e19ee1d` mit den Änderungen der ersten Tranche (Build-ID der
+Messinstanz `1.11.1+e19ee1d-dirty`), eigenes Profil, eigener Port, kein Fenster. Agent ist die
+Attrappe unter absolutem Pfad; Modus „gemeldete Sitzung“, Wiederherstellung der Agenten ein.
+Fünf Sitzungen im selben Ordner.
+
+| Fall | Vorher | Jetzt gemessen |
+|---|---|---|
+| Start getippt (`send_text`), danach zwei Promptzeilen, die mit einem Agentennamen beginnen (M5, M6) | Startzeile überschrieben, Agent umbenannt | aufbewahrt bleibt `… --model eins` |
+| Start über `program` (M2) | nicht erkannt | erkannt, Programmzeile aufbewahrt |
+| Start über `loginScript` (M4) | nicht erkannt | erkannt, Zeile aufbewahrt |
+| Agent beendet, dann QTmux neu gestartet (M7) | Agent wird wieder gestartet | Sitzung kommt als Shell zurück |
+| Start mit `--continue` getippt (M8) | `--continue` bleibt in der Zeile | aufbewahrt ohne `--continue` |
+| Erster Neustart | alle im Ordner bekommen dasselbe Gespräch (C6) oder starten ohne Kennung | jeder der vier Agenten startet mit eigener `--session-id` |
+| Zweiter Neustart | – | jeder startet mit `--resume` und genau seiner Kennung; die aufbewahrten Zeilen sind unverändert |
+
+Am echten Claude Code gemessen ist dabei nur eines, und zwar ungeplant: Nach dem Ende von
+Claude Code (im Dialog zur Vertrauensfrage verlassen) fiel die Sitzung von selbst auf die Shell
+zurück, Titel und Agent waren fort. Die Kette aus Vorgabe der Kennung und Fortsetzen ist mit
+der Attrappe belegt; dass Claude Code beide Argumente so annimmt, steht oben unter C1, C8, C9.
+
+**Mit dem Hook am echten Claude Code** (2.1.353, Modell Haiku, `--strict-mcp-config`, Hook
+`qtmux-agent-session.sh` nur im Wegwerf-Projekt eingetragen):
+
+| Schritt | Gemessen |
+|---|---|
+| Start in einer Shell-Sitzung | Sitzung trägt die Kennung und das Modell, deckungsgleich mit der Eingabe des Hooks (`source: startup`) |
+| Anfrage „ALPHA“, dann `/clear` | Kennung wechselt (`source: clear`), das Modell bleibt stehen |
+| Anfrage „BETA“, QTmux sauber beendet | gespeichert: Startzeile ohne Kennung, die zweite Kennung, das Modell |
+| QTmux neu gestartet | Claude Code startet mit `--resume` und der zweiten Kennung; im Verlauf steht „BETA“, nicht „ALPHA“ (`source: resume`) |
+| `/exit` | Sitzung fällt auf die Shell zurück, Agent und Kennung sind fort |
+
+Gegenproben: 14 weitere Verschlechterungen an Meldung, Prüfung der Kennung und Skript, je rot;
+die Ablehnung im Skript ist getrennt von der des Servers gemessen (Mitschnitt-Server, der
+alles annähme).
+
+Gegenproben: 19 gezielte Verschlechterungen an den neuen Stellen (Regeln, Vordergrund-Messung,
+Startskript, Marken, Bereinigung, gespeicherter Stand, Programm-Agent, fremdes Programm im
+Vordergrund), dazu drei an Gruppen und Startzeile; jede macht mindestens einen Test rot.
+
+Nicht gemessen: Windows und Linux (auch nicht gebaut) · der Weg über die Marken der
+Shell-Integration an einer echten ConPTY-Sitzung · Codex und andere Agenten · hartes Ende von
+QTmux (gespeichert wird weiter nur beim sauberen Beenden, M10).
+
+⚠️ Falle der Messung: In einer Shell-Sitzung findet die Shell des Benutzers den echten Agenten,
+auch wenn die Attrappe im Suchpfad der Instanz vorn steht (die Startdateien der Shell ordnen
+den Pfad neu). Die Attrappe deshalb mit absolutem Pfad aufrufen.
+
 ## Nebenwirkungen der Messung
 
 - Echtes Claude Code legt je neuem Verzeichnis einen Projektordner mit Gesprächsdateien und

@@ -338,6 +338,12 @@ void Pty::terminate() {
     emit finished(static_cast<int>(exitCode));
 }
 
+// ConPTY kennt keine Vordergrund-Prozessgruppe; die Session weicht dann auf die Marken
+// der Shell-Integration aus (AgentPresence.h, Foreground::Unknown).
+qint64 Pty::foregroundProcessGroup() const { return -1; }
+bool Pty::processGroupAlive(qint64) { return false; }
+QString Pty::processName(qint64) { return {}; }
+
 QString Pty::currentWorkingDirectory() const {
     // Arbeitsverzeichnis der Shell live aus ihrem PEB lesen (analog zum Unix-Pfad,
     // der proc_pidinfo/`/proc/<pid>/cwd` nutzt). cmd.exe/PowerShell aktualisieren beim

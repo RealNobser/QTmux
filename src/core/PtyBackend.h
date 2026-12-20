@@ -33,6 +33,9 @@ public:
     void terminate() override;
     QString currentWorkingDirectory() const override { return m_pty.currentWorkingDirectory(); }
     qint64 processId() const override { return m_pty.pid(); }
+    /// Vordergrund-Prozessgruppe des PTY (Pty::foregroundProcessGroup). Bewusst KEINE
+    /// virtuelle Methode in ITerminalBackend: die gehoert zum Plugin-SDK.
+    qint64 foregroundProcessGroup() const { return m_pty.foregroundProcessGroup(); }
 
 private:
     Pty m_pty;

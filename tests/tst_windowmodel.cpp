@@ -25,6 +25,8 @@ private slots:
     void windowIdsStayUniqueAfterSetNextId();
     void migrateOldSessionsToWindows();
     void groupsStayContiguous();
+    void groupNameIsTrimmed();
+    void normalizeGroupsMergesScatteredBlocks();
     void restoreModeGatesLayoutHistoryAndPersistence();
     void unknownRestoreModeFallsBackToFull();
 
@@ -343,6 +345,56 @@ void TestWindowModel::groupsStayContiguous() {
     QVERIFY(contiguous(QStringLiteral("C")));
     m.moveGroup(QStringLiteral("C"), 1);
     QVERIFY(contiguous(QStringLiteral("C")));
+}
+
+// Gemessen 2026-12-19 (QTMUX-165, M12): `set_window_group` mit "Team " neben "Team" ergab
+// zwei gleich aussehende Gruppen, weil der Vergleich kürzte, das Setzen aber nicht.
+void TestWindowModel::groupNameIsTrimmed() {
+    WindowModel m;
+    for (int i = 0; i < 3; ++i) m.createWindow(QStringLiteral("w%1").arg(i));
+    m.setWindowGroup(0, QStringLiteral("Team"));
+    m.setWindowGroup(2, QStringLiteral("Team "));
+    QCOMPARE(m.groups(), (QStringList{QStringLiteral("Team")}));
+    QCOMPARE(m.groupSize(QStringLiteral("Team")), 2);
+    // Auch der Weg über die Wiederherstellung legt gekürzt ab.
+    const int r = m.createWindowWithId(900, QStringLiteral("alt"), QStringLiteral("  Team  "));
+    QCOMPARE(qobject_cast<Window *>(m.windowAt(r))->group(), QStringLiteral("Team"));
+    QCOMPARE(m.groups(), (QStringList{QStringLiteral("Team")}));
+}
+
+// Die Wiederherstellung hängt Windows nur an. Trägt der gespeicherte Stand eine Gruppe
+// verstreut, zeigte die Seitenleiste sie zweimal (Darstellung über Nachbarschaft).
+void TestWindowModel::normalizeGroupsMergesScatteredBlocks() {
+    WindowModel m;
+    // Gespeicherte Reihenfolge: A · B · (ohne) · A · B · A
+    m.createWindowWithId(11, QStringLiteral("a1"), QStringLiteral("A"));
+    m.createWindowWithId(12, QStringLiteral("b1"), QStringLiteral("B"));
+    m.createWindowWithId(13, QStringLiteral("frei"), QString());
+    m.createWindowWithId(14, QStringLiteral("a2"), QStringLiteral("A "));
+    m.createWindowWithId(15, QStringLiteral("b2"), QStringLiteral("B"));
+    m.createWindowWithId(16, QStringLiteral("a3"), QStringLiteral("A"));
+    m.setActiveRow(3);                       // a2 ist aktiv
+    auto ids = [&] {
+        QList<int> out;
+        for (int i = 0; i < m.count(); ++i)
+            out << qobject_cast<Window *>(m.windowAt(i))->id();
+        return out;
+    };
+    QCOMPARE(ids(), (QList<int>{11, 12, 13, 14, 15, 16}));   // Vorbedingung: verstreut
+
+    QSignalSpy spy(&m, &WindowModel::groupsChanged);
+    QVERIFY(m.normalizeGroups());
+    // Der erste Block je Gruppe bleibt stehen, spätere Mitglieder rücken in ihrer
+    // Reihenfolge dahinter; das Window ohne Gruppe rückt nur nach hinten.
+    QCOMPARE(ids(), (QList<int>{11, 14, 16, 12, 15, 13}));
+    QCOMPARE(m.groups(), (QStringList{QStringLiteral("A"), QStringLiteral("B")}));
+    QCOMPARE(spy.count(), 1);
+    // Die aktive Zeile folgt dem Window, nicht der Zeilennummer.
+    QCOMPARE(qobject_cast<Window *>(m.windowAt(m.activeRow()))->id(), 14);
+
+    // Zweiter Lauf: nichts mehr zu tun, kein Signal.
+    QVERIFY(!m.normalizeGroups());
+    QCOMPARE(spy.count(), 1);
 }
 
 // --- Umfang der Wiederherstellung (QTMUX-99) -------------------------------------

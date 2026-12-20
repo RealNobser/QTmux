@@ -116,7 +116,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | `needs_attention` | `text?`, `sessionId?` | Explizit Aufmerksamkeit anfordern (Kachel pulst) — für „blockiert/brauche Mensch" |
 | `clear_attention` | `sessionId?` | Aufmerksamkeits-Markierung wieder löschen |
 | `set_activity` | `state`, `sessionId?` | Dauer-Zustand für den Sidebar-Ring: `idle`(dim)/`busy`(grün)/`waiting`(amber)/`error`(rot) |
-| `set_agent_session` | `ref`, `sessionId?` | Eigene Unterhaltungs-Kennung melden, damit QTmux Sie beim nächsten Start damit fortsetzen kann (s. u.) |
+| `set_agent_session` | `ref`, `model?`, `sessionId?` | Eigene Unterhaltungs-Kennung melden, damit QTmux Sie beim nächsten Start damit fortsetzen kann (s. u.) |
 | `wait_for_events` | `sessionId?`, `afterSeq?`, `timeoutMs?` | **Long-Poll**: blockiert bis ein abonniertes Ereignis vorliegt/Timeout |
 | `get_layout` | `windowId?` | `{layout, windowId, activePaneId, sessions}` — Baum des **aktiven** (oder per `windowId` gewählten) Windows plus Pane-Zuordnung (s. u.) |
 | `split_pane` | `orientation` ("h"/"v"), `focus?` (Standard false) | Aktives Pane **im aktiven Window** teilen (neue Shell im neuen Pane; das **bisherige** Pane bleibt aktiv, mit `focus:true` das neue) → neue **Session-id** |
@@ -186,6 +186,30 @@ wird, hängt an einer Einstellung des Anwenders — und der genaueste Weg brauch
 
 QTmux legt `ref` an Ihrem Pane ab, persistiert sie und startet Sie beim nächsten Mal mit
 genau dieser Unterhaltung (z. B. `claude --resume <ref>`, `opencode --session <ref>`).
+
+Seit QTMUX-166 gilt dazu:
+
+- `ref` darf nur Buchstaben, Ziffern und `. _ : -` tragen, höchstens 128 Zeichen. Die Kennung
+  steht beim nächsten Start in einer Startzeile; alles andere lehnt das Werkzeug ab und ändert
+  nichts.
+- Optional `model`: das Modell der Unterhaltung, als Auskunft am Pane (Zeichen wie bei `ref`,
+  zusätzlich `/ @ [ ]`). Fehlt es in einer späteren Meldung, bleibt der letzte Wert.
+- `list_sessions` nennt je Sitzung `agentSessionRef` und `agentModel`.
+- **Für Claude Code meldet das ein Hook von selbst.** Das Skript `qtmux-agent-session.sh` liegt
+  bei (`qtmux --install-shell-integration`) und gehört als SessionStart-Hook in die
+  Einstellungen von Claude Code, neben `qtmux-inbox.sh`:
+
+  ```json
+  { "hooks": { "SessionStart": [ { "hooks": [
+      { "type": "command", "command": "/pfad/zu/qtmux-agent-session.sh" } ] } ] } }
+  ```
+
+  Der Hook läuft bei Start, Fortsetzen, `/clear` und Verdichten. Nach `/clear` trägt die
+  Unterhaltung eine neue Kennung; ohne neue Meldung käme nach dem Neustart die alte zurück.
+  Gemessen an Claude Code 2.1.353 (macOS). Nur macOS und Linux.
+- Kennt QTmux für einen Agenten noch keine Kennung und kann der Agent mit einer vorgegebenen
+  starten (Claude Code: `--session-id`), vergibt QTmux sie beim Wiederherstellen selbst. Ohne
+  Hook gilt sie, bis Sie die Unterhaltung wechseln.
 
 **Warum Sie das melden müssen und QTmux es nicht selbst herausfindet** — alle vier naheliegenden
 Wege wurden gemessen und scheitern: Ein Server kann seinen Client nicht anrufen, und ein

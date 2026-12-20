@@ -8,6 +8,7 @@
 #include "OwnerDraft.h"
 #include "PromptQueue.h"
 #include "StallDetector.h"
+#include "AgentPresence.h"
 #include <memory>
 
 #include "ITerminalBackend.h"
@@ -15,6 +16,8 @@
 QT_FORWARD_DECLARE_CLASS(QTimer)
 
 namespace qtmux {
+
+struct AgentInfo;
 
 class VtScreen;
 
@@ -239,6 +242,29 @@ public:
     /// Weg — dieselbe Linie wie bei den Agenten-Ereignissen (QTMUX-30).
     QString agentSessionRef() const { return m_agentSessionRef; }
     void setAgentSessionRef(const QString &ref);
+    /// Vom Agenten gemeldetes Modell (QTMUX-166). Nur eine Auskunft: Beim Fortsetzen
+    /// bringt der Agent sein Modell selbst zurück.
+    QString agentModel() const { return m_agentModel; }
+    void setAgentModel(const QString &model);
+
+    // --- Agent läuft / läuft nicht mehr (QTMUX-166, Regeln in AgentPresence.h) ---
+    /// Der Prozess dieser Sitzung IST ein Agent (als `program` gestartet, keine Shell
+    /// davor). Vor start() aufrufen. Setzt Kennung und Titel sofort; eine Kennung der
+    /// Unterhaltung in der Zeile wird übernommen. Kein Agent in `program`: tut nichts.
+    void setProgramAgent(const QString &program);
+    bool programIsAgent() const { return m_programIsAgent; }
+    /// Weiß diese Sitzung in DIESEM Lauf selbst, ob und welcher Agent in ihr läuft
+    /// (erkannt, wiederhergestellt, beendet)? Dann gilt ihr Stand, auch ein leerer —
+    /// sonst der beim Wiederherstellen nur vorgemerkte (SessionModel::sessionConfig).
+    bool agentStateKnown() const { return m_agentStateKnown; }
+    /// Wer hält das Terminal gerade? Nur für lokale Shells feststellbar.
+    Foreground foreground() const;
+    /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
+    /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.
+    void refreshAgentPresence();
+    /// Nur für Tests: Vordergrund und „Gruppe lebt“ vorgeben statt am PTY messen.
+    void setPresenceProbeForTest(Foreground fg, bool agentGroupAlive);
+    void setAgentStartAgeForTest(qint64 ms) { m_agentStartAgeForTest = ms; }
 
     /// Vermerkt einen beim Neustart wiederhergestellten Agenten (QTMUX-85): setzt
     /// Kennung, Sidebar-Titel und die gemerkte Kommandozeile.
@@ -436,6 +462,8 @@ signals:
     void titleChanged(const QString &title);
     void stateChanged();
     void agentChanged();
+    /// Der vermerkte Agent ist beendet; die Sitzung ist wieder eine Shell.
+    void agentEnded();
     void attentionChanged();
     void activityChanged();
     void backendTypeChanged();
@@ -460,6 +488,15 @@ private:
     void raiseAttention();                      // setzt needsAttention (wenn inaktiv)
     void updateStallNote();                     // QTMUX-139: Text + Minuten nachführen
     void observeInput(const QByteArray &data);  // erkennt getippte Agenten-Kommandos
+    /// Vermerkt den Start eines Agenten über die Zeile `line`. `keepRef`: eine schon
+    /// bekannte Kennung der Unterhaltung bleibt, wenn die Zeile keine trägt
+    /// (Wiederherstellung); sonst gilt ein neuer Start als neue Unterhaltung.
+    void noteAgentStart(const AgentInfo &agent, const QString &line, bool keepRef);
+    /// Die Startzeile des vermerkten Agenten ist JETZT abgesetzt: Uhr stellen und
+    /// festhalten, wer in diesem Augenblick das Terminal hält.
+    void markAgentLaunched();
+    void endAgent();
+    InputGate inputGate() const;
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
     void scanForPasswordPrompt(const QByteArray &data);  // SSH-Passwort-Auto-Fill
@@ -519,6 +556,7 @@ private:
     // 1 = Agent startet frisch, 2 = Fortsetzung angefordert (Stufe 2b).
     int m_agentRestoreNote = 0;
     QString m_agentSessionRef; // vom Agenten gemeldete Unterhaltungs-ID (QTMUX-98)
+    QString m_agentModel;      // vom Agenten gemeldetes Modell (QTMUX-166)
     QString m_group;           // Sidebar-Gruppe (QTMUX-42), leer = ohne Gruppe
     int m_windowId = -1;       // Window-Zugehörigkeit (QTMUX-83, B1), -1 = keins
     QString m_inputLine;       // Puffer der aktuell getippten Zeile
@@ -529,6 +567,19 @@ private:
     bool m_sshPasswordPending = false;  // Passwort noch zu senden?
     QByteArray m_promptScan;            // gleitender Output-Puffer für die Prompt-Erkennung
     bool m_titleFromAgent = false;
+    QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug
+    bool m_programIsAgent = false;      // der Prozess der Sitzung ist selbst der Agent
+    bool m_agentStateKnown = false;     // s. agentStateKnown()
+    bool m_promptMarkersSeen = false;   // die Shell meldet ihren Zustand (OSC 133)
+    bool m_agentSeenRunning = false;    // seit dem Start lief ein Programm im Vordergrund
+    qint64 m_agentGroup = -1;           // dessen Prozessgruppe
+    qint64 m_promptGroup = -1;          // wer das Terminal hielt, als die Startzeile kam
+    bool m_promptForeign = false;       // … und das war keine Shell (ssh, tmux)
+    QElapsedTimer m_agentStart;         // seit die Startzeile abgesetzt wurde
+    bool m_presenceForTest = false;
+    Foreground m_fgForTest = Foreground::Unknown;
+    bool m_groupAliveForTest = false;
+    qint64 m_agentStartAgeForTest = -1;
     bool m_active = false;
     bool m_needsAttention = false;
     // QTMUX-139: Stillstand-Erkennung. `m_attentionFromStall` merkt, dass die aktuelle

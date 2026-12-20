@@ -483,8 +483,15 @@ void Session::onPromptMarker(char kind, int exitCode) {
     // OSC 133 (FinalTerm/Shell-Integration): Befehls-Lebenszyklus verfolgen.
     // Ein OSC-133-Marker heißt: Diese Shell hat Integration und meldet ihren Zustand.
     markActivityReported();
+    m_promptMarkersSeen = true;
+    // QTMUX-166: Wo sich der Vordergrund nicht messen lässt (ConPTY), sagen die Marken,
+    // ob der vermerkte Agent läuft: sein Kommando beginnt (C) und endet (D).
+    const bool agentByMarkers = !m_agentId.isEmpty() && !m_programIsAgent
+                                && m_agentStart.isValid()
+                                && foreground() == Foreground::Unknown;
     switch (kind) {
     case 'C':                       // Befehl beginnt Ausgabe
+        if (agentByMarkers) m_agentSeenRunning = true;
         m_commandRunning = true;
         setActivity(Activity::Running);   // beschäftigt (grün)
         break;
@@ -495,6 +502,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
             m_commandRunning = false;
             raiseAttention();
         }
+        if (agentByMarkers && m_agentSeenRunning) endAgent();
         break;
     case 'A':                       // neue Prompt
     case 'B':                       // Prompt bereit für Eingabe
@@ -666,17 +674,12 @@ void Session::observeInput(const QByteArray &data) {
     // ein bekanntes Agenten-Kommando (z. B. "agy" -> AntiGravity).
     for (char ch : data) {
         if (ch == '\r' || ch == '\n') {
+            // Nur am Prompt der Shell zählt die Zeile als Start (QTMUX-166). Im laufenden
+            // Agenten ist dieselbe Zeile ein Prompttext an ihn — und überschrieb vorher
+            // die aufbewahrte Startzeile (gemessen 2026-12-19).
             if (const AgentInfo *agent = AgentRegistry::detect(m_inputLine)) {
-                if (m_agentId != agent->id) {
-                    m_agentId = agent->id;
-                    emit agentChanged();
-                }
-                // Die getippte Zeile mitsamt Argumenten aufbewahren — nur damit lässt
-                // sich der Agent beim nächsten Start wieder herstellen (QTMUX-85).
-                // Muss VOR dem clear() geschehen, das sie sonst verwirft.
-                m_agentCommand = m_inputLine.trimmed();
-                m_titleFromAgent = true;
-                setTitle(agent->displayName);
+                if (inputMayStartAgent(inputGate()))
+                    noteAgentStart(*agent, m_inputLine, /*keepRef=*/false);
             }
             m_inputLine.clear();
         } else if (ch == '\x7f' || ch == '\b') {  // Backspace
@@ -694,10 +697,153 @@ void Session::setAgentSessionRef(const QString &ref) {
     m_agentSessionRef = ref.trimmed();
 }
 
+void Session::setAgentModel(const QString &model) {
+    m_agentModel = model.trimmed();
+}
+
+void Session::noteAgentStart(const AgentInfo &agent, const QString &line, bool keepRef) {
+    m_agentStateKnown = true;
+    if (!m_titleFromAgent) m_titleBeforeAgent = m_title;
+    if (m_agentId != agent.id) {
+        m_agentId = agent.id;
+        emit agentChanged();
+    }
+    // Aufbewahrt wird, WIE der Agent gestartet wird (Modell, Optionen) — nicht, welche
+    // Unterhaltung die Zeile auswählt. Das entscheidet beim Wiederherstellen der Modus
+    // zusammen mit der Kennung (QTMUX-85/166).
+    m_agentCommand = AgentRegistry::cleanStartLine(line.trimmed());
+    // Trägt die Zeile die Kennung selbst (`--session-id`, `--resume <id>`), ist sie
+    // damit bekannt. Sonst gilt bei einem neuen Start die alte nicht weiter: Es ist eine
+    // andere Unterhaltung, bis der Agent seine meldet.
+    const QString ref = AgentRegistry::sessionRefInLine(line);
+    if (!ref.isEmpty() || !keepRef) m_agentSessionRef = ref;
+    if (!keepRef) m_agentModel.clear();   // das Modell meldet der neue Start selbst
+    m_titleFromAgent = true;
+    setTitle(agent.displayName);
+    markAgentLaunched();
+}
+
+void Session::markAgentLaunched() {
+    m_agentSeenRunning = false;
+    m_agentGroup = -1;
+    // VOR dem Stellen der Uhr messen: foreground() liest die Uhr als „Agent vermerkt“.
+    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
+    m_promptGroup = (pty && m_type == Type::Shell) ? pty->foregroundProcessGroup() : -1;
+    m_promptForeign = pty && m_promptGroup > 0 && m_promptGroup != pty->processId()
+                      && !isShellProcessName(Pty::processName(m_promptGroup));
+    m_agentStart.restart();
+}
+
+void Session::endAgent() {
+    if (m_agentId.isEmpty() && m_agentCommand.isEmpty()) return;
+    m_agentStateKnown = true;
+    m_agentId.clear();
+    m_agentCommand.clear();
+    m_agentSessionRef.clear();
+    m_agentModel.clear();
+    m_agentRestoreNote = 0;
+    m_agentSeenRunning = false;
+    m_agentGroup = -1;
+    m_promptGroup = -1;
+    m_promptForeign = false;
+    m_agentStart.invalidate();
+    // Der Eingang gehörte dem Prozess des Agenten und ist mit ihm fort.
+    clearAgentInbox();
+    if (m_titleFromAgent) {
+        m_titleFromAgent = false;
+        if (!m_titleBeforeAgent.isEmpty()) setTitle(m_titleBeforeAgent);
+    }
+    emit agentChanged();
+    emit agentEnded();
+}
+
+void Session::setProgramAgent(const QString &program) {
+    const AgentInfo *agent = AgentRegistry::detect(program);
+    if (!agent) return;
+    m_programIsAgent = true;
+    m_agentStateKnown = true;
+    if (m_agentId != agent->id) {
+        m_agentId = agent->id;
+        emit agentChanged();
+    }
+    const QString ref = AgentRegistry::sessionRefInLine(program);
+    if (!ref.isEmpty()) m_agentSessionRef = ref;
+    m_titleFromAgent = true;
+    setTitle(agent->displayName);
+}
+
+Foreground Session::foreground() const {
+    if (m_presenceForTest) return m_fgForTest;
+    // Nur die lokale Shell: Bei SSH ist der Vordergrund immer `ssh` selbst, was drüben
+    // läuft, sieht man hier nicht.
+    if (m_type != Type::Shell) return Foreground::Unknown;
+    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
+    if (!pty) return Foreground::Unknown;
+    const qint64 pid = pty->processId();
+    const qint64 fg = pty->foregroundProcessGroup();
+    if (pid <= 0 || fg <= 0) return Foreground::Unknown;
+    if (fg == pid) return Foreground::Shell;
+    // Nicht der Prozess der Sitzung. Ist ein Agent vermerkt, entscheidet die Gruppe,
+    // die das Terminal hielt, als seine Startzeile kam: Hält sie es wieder, steht dort
+    // wieder der Prompt (verschachtelte Shell); jede andere Gruppe ist der Agent oder
+    // etwas, das er gestartet hat. Der Name wäre hier das falsche Messgerät — ein Agent
+    // hinter einem Shell-Skript heißt selbst `sh`.
+    if (m_agentStart.isValid() && m_promptGroup > 0) {
+        // Kam die Startzeile hinter einem fremden Programm an (`ssh`, `tmux`), läuft
+        // der Agent dort, wo man von hier nicht hinsieht: nicht messbar, es bleibt
+        // beim früheren Verhalten.
+        if (m_promptForeign) return Foreground::Unknown;
+        return fg == m_promptGroup ? Foreground::Shell : Foreground::Other;
+    }
+    // Kein Agent vermerkt: Eine verschachtelte Shell am Prompt erkennt man am Namen.
+    // Jedes andere Programm kann selbst einen Prompt tragen — nicht messbar.
+    return isShellProcessName(Pty::processName(fg)) ? Foreground::Shell : Foreground::Unknown;
+}
+
+InputGate Session::inputGate() const {
+    return InputGate{
+        .programIsAgent    = m_programIsAgent,
+        .foreground        = foreground(),
+        .promptMarkersSeen = m_promptMarkersSeen,
+        .commandRunning    = m_commandRunning,
+        .altScreen         = m_screen && m_screen->altScreen(),
+    };
+}
+
+void Session::setPresenceProbeForTest(Foreground fg, bool agentGroupAlive) {
+    m_presenceForTest = true;
+    m_fgForTest = fg;
+    m_groupAliveForTest = agentGroupAlive;
+}
+
+void Session::refreshAgentPresence() {
+    // Nur ein in der Shell gestarteter Agent kann „zurück zur Shell“ enden. Ohne
+    // laufende Uhr ist er bloß vorgemerkt (Wiederherstellung abgeschaltet).
+    if (m_programIsAgent || m_agentCommand.isEmpty() || !m_agentStart.isValid()) return;
+    const Foreground fg = foreground();
+    if (fg == Foreground::Other && !m_agentSeenRunning) {
+        m_agentSeenRunning = true;
+        if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()))
+            m_agentGroup = pty->foregroundProcessGroup();
+    }
+    const PresenceProbe probe{
+        .foreground      = fg,
+        .seenRunning     = m_agentSeenRunning,
+        .agentGroupAlive = m_presenceForTest ? m_groupAliveForTest
+                                             : Pty::processGroupAlive(m_agentGroup),
+        .msSinceStart    = m_agentStartAgeForTest >= 0 ? m_agentStartAgeForTest
+                                                       : m_agentStart.elapsed(),
+    };
+    if (agentPresence(probe) == Presence::Ended) endAgent();
+}
+
 void Session::setRestoredAgent(const QString &agentId, const QString &commandLine,
                                bool resuming) {
     if (commandLine.trimmed().isEmpty()) return;
-    m_agentCommand = commandLine.trimmed();
+    m_agentStateKnown = true;
+    if (!m_titleFromAgent) m_titleBeforeAgent = m_title;
+    // Ein Stand aus einer älteren Fassung kann die getippte Auswahl noch tragen.
+    m_agentCommand = AgentRegistry::cleanStartLine(commandLine.trimmed());
     m_agentRestoreNote = resuming ? 2 : 1;   // für die Marker-Zusatzzeile (Stufe 2b)
 
     // Kennung und Titel sofort setzen: das Login-Script schreibt später direkt ans
@@ -765,6 +911,22 @@ void Session::runLoginScript() {
         if (ln.trimmed().isEmpty()) continue;
         out += ln.toUtf8();
         out += '\r';
+        // QTMUX-166: Startet das Skript einen Agenten, wird er hier vermerkt — es läuft
+        // an observeInput vorbei. Gemessen 2026-12-19: Eine über `loginScript`
+        // gestartete Sitzung (so startet ein steuernder Agent seine Worker) kam nach dem
+        // Neustart als nackte Shell zurück. Zugleich beginnt hier die Uhr eines
+        // wiederhergestellten Agenten: erst jetzt ist seine Startzeile abgesetzt.
+        if (!m_programIsAgent) {
+            if (const AgentInfo *agent = AgentRegistry::detect(ln)) {
+                // Ein wiederhergestellter Agent ist schon vermerkt (setRestoredAgent) —
+                // mit der AUFBEWAHRTEN Zeile. Die hier abgesetzte trägt zusätzlich die
+                // Argumente der Fortsetzung und darf sie nicht ersetzen: Nicht bei jedem
+                // Agenten lassen die sich wieder herauslösen (`codex resume <id>`), und
+                // der nächste Start hängte sie ein zweites Mal an.
+                if (m_agentRestoreNote != 0 && m_agentId == agent->id) markAgentLaunched();
+                else noteAgentStart(*agent, ln, /*keepRef=*/true);
+            }
+        }
     }
     if (!out.isEmpty() && m_backend) m_backend->write(out);
 }

@@ -80,6 +80,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `.qmllint.ini` + `.vscode/settings.json` (+ generierte `.qmlls.ini`) | Editor-Diagnosen für QML: abgeschaltete Kategorien mit Begründung, Ausschluss von `build/`, Importpfade für qmlls (s. QML-Lektionen) |
 | `shell-integration/qtmux.{bash,zsh,ps1}`, `qtmux-event.cmd`, `qtmux-emit.{sh,ps1,cmd}`, `qtmux-wait.{sh,ps1,cmd}` | OSC-133-Marker, `qtmux-notify`/`qtmux-event`, Hook-Helfer zum **Senden** (HTTP, QTMUX-30) und zum **Warten** (Hintergrund-Wächter, QTMUX-37). Stecken seit QTMUX-38 als **Ressource im Binary** — `src/core/ShellIntegration.*` schreibt sie per `qtmux --install-shell-integration` heraus |
 | `src/core/StallDetector.{h,cpp}` | Gui-frei: Stillstand-Erkennung (QTMUX-139) — Agent zeigt „arbeitet" (Merkmal `AgentInfo::workingMarkers`), Bildschirm steht seit N min still → `needsAttention`; Mechanik in der Feature-Referenz |
+| `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `tests/` | **73** ctest-Tests auf macOS (Stand 1.11.0). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
@@ -445,7 +446,9 @@ Datei). Dauerhaft daraus: 🔑 **Agentenerkennung hängt an der Eingabezeile**
 einen Start über `program` oder `loginScript`. ⚠️ Hier stand, `send_text` werde nicht erkannt;
 gemessen am 2026-12-19 an 1.11.1 wird es erkannt, und zwar auch im laufenden Agenten (eine
 Promptzeile, die mit einem Agentennamen beginnt, überschreibt die gespeicherte Startzeile;
-Messbericht unten, M3, M5, M6). ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
+Messbericht unten, M3, M5, M6). Mit QTMUX-166 geändert (erst ab dem Release danach in der
+App): erkannt wird nur am Prompt der Shell, dazu Starts über `program` und `loginScript`;
+`cd …; ./claude` weiterhin nicht. ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
 (Werkzeug/OS, ~1,5 MB) — nur der Inhaltsvergleich trägt. ⚠️ **Windows-Bau-Rechner nur per
 `ssh -4`** (Einzelheiten in `CLAUDE.local.md`); `build_msi.cmd` ruft `-File` auf, für
 `$ProgressPreference` die Wrapper-Schritte in einer gehaltenen `-EncodedCommand`-Session
@@ -473,8 +476,28 @@ Owner-Zuruf (Individual-Entwicklung).
 Zielbild mit allen Owner-Entscheiden: [docs/design/rollen-hierarchie/Zielbild.md](docs/design/rollen-hierarchie/Zielbild.md);
 Messbericht Stufe 0: [messrunde-wiederherstellung.md](docs/design/rollen-hierarchie/messrunde-wiederherstellung.md).
 Jira QTMUX-165 (Stufe 0, erledigt) bis QTMUX-171 (Stufe 6). Die Designanfrage liegt
-außerhalb des Repos (Pfad in `CLAUDE.local.md`) und ist seit 2026-12-20 beim Designer.
-**Stufe 1 (QTMUX-166) läuft seit dem Owner-Wort vom 2026-12-20.** Reihenfolge: Fundament „exakte
+außerhalb des Repos (Pfad in `CLAUDE.local.md`). **Der Entwurf des Designers liegt seit
+2026-12-20 vor:** [docs/design/rollen-hierarchie/README.md](docs/design/rollen-hierarchie/README.md)
+(Maße, Farbrollen, Verhalten, alle Texte DE/EN), Quellen der Tafeln in `referenz/*.dc.html`
+(Daten in den `<script>`-Blöcken; `support.js` fehlt, die Dateien sind Quelltext und laufen
+nicht im Browser). Der Wiederherstellungsbericht (Tafel 6) gehört zu QTMUX-166, der Rest zu
+QTMUX-167…170. Der Abgleich mit dem Zielbild ist entschieden (Owner 2026-12-20, 21 Punkte):
+Zielbild, Abschnitt „Entscheide zum Entwurf“. **Wo Entwurf und diese Tabelle sich
+widersprechen, gilt die Tabelle** (u. a. Kürzel der Übersicht, Zählweise und Fußzeile des
+Berichts, „Fähigkeit fehlt“, Leistenbreite).
+**Stufe 1 (QTMUX-166) läuft seit dem Owner-Wort vom 2026-12-20.** Erste Tranche (Gruppen
+bleiben beisammen · bereinigte Startzeile und von QTmux vorgegebene Kennung · Erkennung nur am
+Prompt der Shell, Ende des Agenten, Starts über `program` und Startskript): Mechanik in der
+Feature-Referenz („Exakte Wiederherstellung, erste Tranche“), Nachmessung im Messbericht. Ob
+sie committet und gepusht ist, misst `git status --short` und `git log --oneline origin/main..HEAD`;
+Windows und Linux sind damit weder gebaut noch gemessen. Zweite Tranche: Hook-Skript
+`shell-integration/qtmux-agent-session.sh` meldet Kennung und Modell über `set_agent_session`
+(am echten Claude Code 2.1.353 gemessen, auch über `/clear` hinweg); der Eintrag in die
+Einstellungen des Owners fehlt und braucht sein Wort. **Noch offen in Stufe 1:** dauerhafte
+Sitzungskennung im Pane-Eintrag · Steckbrief (Name, Farbe) · MCP-Identität nicht per
+`sessionId` überstimmbar · Vorgabe „gemeldete Sitzung“ samt Umstieg vorhandener Einstellungen ·
+laufend speichern mit Versionsfeld und Sicherung · Anzeige „exakt wiederherstellbar“ und
+Bericht nach dem Start. Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst

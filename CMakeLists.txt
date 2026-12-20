@@ -126,6 +126,8 @@ add_library(qtmux_core STATIC
     src/core/Session.cpp
     src/core/AgentRegistry.h
     src/core/AgentRegistry.cpp
+    src/core/AgentPresence.h
+    src/core/AgentPresence.cpp
     src/core/ShellRegistry.h
     src/core/ShellRegistry.cpp
     src/core/SerialBackend.h
@@ -162,6 +164,7 @@ qt_add_resources(qtmux_core "shell_integration"
         shell-integration/qtmux-wait.ps1
         shell-integration/qtmux-wait.cmd
         shell-integration/qtmux-inbox.sh
+        shell-integration/qtmux-agent-session.sh
         shell-integration/README.md
 )
 

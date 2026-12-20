@@ -222,6 +222,25 @@ public:
     Q_INVOKABLE QString agentLaunchCommand(const QString &commandLine, int mode,
                                            const QString &sessionRef = {}) const;
 
+    // --- Exakte Wiederherstellung (QTMUX-166); die Vorlagen kennt nur die Registry ---
+    /// Ist die Zeile der Start eines bekannten Agenten?
+    Q_INVOKABLE bool isAgentCommand(const QString &commandLine) const;
+    /// Die Startzeile ohne die Argumente, die nur eine Unterhaltung auswählen.
+    Q_INVOKABLE QString agentCleanCommand(const QString &commandLine) const;
+    /// Kann der Agent der Zeile mit einer von QTmux vorgegebenen Kennung frisch starten?
+    Q_INVOKABLE bool agentSupportsStartId(const QString &commandLine) const;
+    /// Frischer Start mit vorgegebener Kennung (sonst die bereinigte Zeile).
+    Q_INVOKABLE QString agentStartCommandWithId(const QString &commandLine,
+                                                const QString &sessionRef) const;
+    /// Das vom Agenten gemeldete Modell an `row` festhalten (Session und SessionConfig).
+    Q_INVOKABLE void setAgentModel(int row, const QString &model);
+    /// Die Programmzeile, die für `row` AUFBEWAHRT wird — ohne die Argumente der
+    /// Fortsetzung, mit denen die Sitzung dieses Mal gestartet wurde. Nötig für Agenten,
+    /// aus deren Zeile sich diese Argumente nicht wieder herauslösen lassen.
+    Q_INVOKABLE void setStoredProgram(int row, const QString &program);
+    /// Eine neue Kennung für eine Unterhaltung (UUID ohne Klammern).
+    Q_INVOKABLE QString newAgentSessionRef() const;
+
     /// Vermerkt den wiederhergestellten Agenten an `row`: setzt Kennung und Titel der
     /// Session (das Login-Script läuft an der Tipp-Beobachtung vorbei) und hält
     /// Kennung, Befehl und Unterhaltungs-Referenz im SessionConfig fest, damit sie
@@ -340,6 +359,7 @@ private:
         QString agentId;
         QString agentCommand;
         QString agentSessionRef;  // vom Agenten gemeldete Unterhaltungs-ID (QTMUX-98)
+        QString agentModel;       // vom Agenten gemeldetes Modell (QTMUX-166)
     };
 
     /// Verschiebt die Zeile ans Ende des Blocks ihrer eigenen Gruppe (bzw. für

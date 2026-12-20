@@ -46,6 +46,45 @@ ein grafisch festlegbares Rollenmodell. Übernommen sind drei Ideen: Der Prüfer
 gelieferten Commit und nicht den Bericht des Agenten, jede Meldung trägt die Kennung ihres
 Auftrags, und Koordinatoren werden geweckt statt zu pollen.
 
+## Entscheide zum Entwurf (2026-12-20)
+
+Der Entwurf des Designers liegt in [README.md](README.md). Der Abgleich mit diesem Zielbild
+ergab Abweichungen und Lücken; der Anwender hat dazu entschieden. Wo der Entwurf und diese
+Tabelle sich widersprechen, gilt die Tabelle.
+
+| Nr. | Thema | Entscheid |
+|---|---|---|
+| 3 | Einstellung beim Update | Ein gespeichertes „jüngste im Verzeichnis“ wird einmalig auf „gemeldete Sitzung“ umgestellt. Übergangsregel für Agenten ohne bekannte Kennung: Steht genau ein Agent im Verzeichnis, gilt für ihn einmalig noch „jüngste im Verzeichnis“; bei mehreren startet jeder frisch, und der Bericht nennt es. |
+| 4 | Hook beim Anwender | Der Hook `qtmux-agent-session.sh` kommt erst mit dem Release in dessen Einstellungen. |
+| 5 | Bericht, Ort je Sitzung | Solange es keine Projekte gibt: der Gruppenname, sonst nichts. |
+| 6 | Fortsetzen scheitert | Fehlt das Gespräch, startet QTmux den Agenten einmal frisch und nennt es im Bericht. Ein zweiter Versuch findet nicht statt. Vorher messen, was der Agent bei unbekannter Kennung tut. |
+| 7 | Bericht, Fußzeile | Nur das Belegte: „Alle übrigen Agenten haben ihr Gespräch zurück.“ |
+| 8 | Bericht, Zählweise | Gezählt werden Agenten, nicht Sitzungen ohne Agent. |
+| 9 | Bericht, weitere Gründe | Texte für „Einstellung jüngste im Verzeichnis“ und „hartes Ende“ werden im Stil des Entwurfs vorgeschlagen und vom Anwender abgenommen. Ist das Wiederherstellen abgeschaltet, erscheint nichts. |
+| 10 | Bericht, Hinweiszeile | Sie erscheint nur, wenn etwas anders kam, als vor dem Beenden angezeigt war. Kennzeichen an der Kachel und Zähler in der Statusleiste stehen unabhängig davon. |
+| 11 | Kürzel der Übersicht | ⌘⇧H bzw. Strg+Umschalt+H (das Kürzel des Entwurfs ist „senkrecht teilen“). |
+| 12 | Projekt ohne Familie | Die Familie ist freiwillig. Projekte ohne Familie stehen auf oberster Ebene; das Feld „Familie“ kommt mit Stufe 5 in den Dialog. |
+| 13 | Projekteinstellungen | Oberfläche für Prüfkette, Prüfprofile, Auslieferungsregel und Höchstzahl: Nachtrag beim Designer vor Stufe 4. |
+| 14 | Auftrag an der Kachel | Wie im Entwurf: Kennung und Stufe in Zeile 2, der Pfad steht dann im Flyout. |
+| 15 | Linien | Die Führungslinie der Seitenleiste zeigt Zugehörigkeit. Verbindungslinien („steuert“) gibt es nur in der Übersicht. |
+| 16 | Tore | Die Prüfkette ist nicht begrenzt. Die Kachel zeigt bis zu vier Kästchen, ab fünf Toren die Zahl („3 von 5“). |
+| 17 | Auftragszustände | „beauftragt“ ist eine Stufe in Zeile 2. „ausgeliefert“ steht nur im Auftragsbuch. |
+| 18 | Begriff | „Fähigkeit fehlt“ statt „Recht fehlt“ (englisch unverändert „Missing capability“). |
+| 19 | Leistenbreite | Bleibt 180 bis 420 px. |
+| 20 | Zeichenweg | Gestrichelte Ränder und Linien mit `QtQuick.Shapes`; einmal messen, dass das Modul in allen drei Paketen liegt. |
+| 21 | Rollenfarben | Der Kontrast wird gegen alle mitgelieferten Farbschemata als Test gerechnet. |
+
+Zuordnung des Entwurfs zu den Stufen: Tafel 6 (Wiederherstellungsbericht) gehört zu Stufe 1;
+Hinweis „Projekt erkannt“ und Dialog „Projekt anlegen“ zu Stufe 2; Farbrollen, Seitenleiste,
+Übersicht und Dialog „Rolle und Zugehörigkeit“ zu Stufe 3; Auftragszeile, Tore, „Wartet auf Sie“
+und die Dialoge „Ausnahme“ und „Auslieferung“ zu Stufe 4; Familienkopf, Meta-Coordinator und der
+volle Fall zu Stufe 5.
+
+Im Entwurf offen und nicht entschieden: Der Flyout-Satz „Nach einem Neustart beginnt ein neues
+Gespräch.“ fehlt in der Texttabelle. Von den fünf Farbnamen für die Eingabezeile des Agenten ist
+nur `blue` gemessen; nach einem neuen Gespräch (`/clear`) muss die Rollenfarbe neu gesetzt
+werden.
+
 ## Befund am heutigen Stand
 
 Aus dem Code gelesen und in Stufe 0 nachgemessen (Nummern M… und C… im Messbericht).
@@ -142,8 +181,8 @@ Auftrags. Das Buch übersteht den Neustart.
 Der Entwurf kommt vom Designer; fest steht der Rahmen:
 
 - Seitenleiste: Familie, darunter Projekte, im Projekt der Coordinator oben und die übrigen
-  eingerückt. Die Rolle zeigt sich als Farbe und ein Zeichen, der Auftragsstand als kleines
-  Kennzeichen. Linien gibt es nur in der Übersicht.
+  eingerückt. Die Rolle zeigt sich als Farbe und ein Zeichen, der Auftragsstand mit Kennung und
+  Stufe in der zweiten Zeile der Kachel. Verbindungslinien gibt es nur in der Übersicht.
 - Übersicht als Organigramm: Sitzungen per Ziehen zuordnen, Rolle vergeben, offene Aufträge,
   Prüfungen und Freigaben sehen.
 - Randbedingungen aus `qml/CLAUDE.md`: Qt Quick Controls Basic, Farben nur über `Theme.*`

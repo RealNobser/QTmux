@@ -282,6 +282,41 @@ void Pty::terminate() {
     emit finished(-1);
 }
 
+qint64 Pty::foregroundProcessGroup() const {
+    if (!d || d->masterFd < 0 || m_pid <= 0) return -1;
+    const pid_t pg = ::tcgetpgrp(d->masterFd);
+    return pg > 0 ? static_cast<qint64>(pg) : -1;
+}
+
+bool Pty::processGroupAlive(qint64 pgid) {
+    if (pgid <= 1) return false;
+    // Signal 0 prueft nur die Zustellbarkeit. EPERM heisst: die Gruppe gibt es, sie
+    // gehoert bloss jemand anderem (sudo) — also lebend.
+    if (::kill(-static_cast<pid_t>(pgid), 0) == 0) return true;
+    return errno == EPERM;
+}
+
+QString Pty::processName(qint64 pid) {
+    if (pid <= 0) return {};
+#if defined(Q_OS_MACOS)
+    char name[2 * MAXCOMLEN + 1] = {0};
+    const int n = ::proc_name(static_cast<int>(pid), name, sizeof(name));
+    return n > 0 ? QString::fromLocal8Bit(name, n) : QString();
+#elif defined(Q_OS_LINUX)
+    // /proc/<pid>/comm: eine Zeile, vom Kern auf 15 Zeichen begrenzt. Fester Pfad aus
+    // einer Zahl, höchstens 64 Bytes gelesen.
+    char buf[64];
+    const QByteArray path = "/proc/" + QByteArray::number(pid) + "/comm";
+    const int fd = ::open(path.constData(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return {};
+    const ssize_t n = ::read(fd, buf, sizeof(buf));
+    ::close(fd);
+    return n > 0 ? QString::fromLocal8Bit(buf, static_cast<int>(n)).trimmed() : QString();
+#else
+    return {};
+#endif
+}
+
 QString Pty::currentWorkingDirectory() const {
     if (m_pid <= 0) return {};
 #if defined(Q_OS_MACOS)

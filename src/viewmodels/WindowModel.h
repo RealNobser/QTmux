@@ -68,6 +68,13 @@ public:
     /// die ID muss über Neustarts stabil bleiben (der Zähler wird auf `id`
     /// fortgeschrieben). Für den Restore (Stufe 3). name/group werden gesetzt.
     Q_INVOKABLE int createWindowWithId(int id, const QString &name = {}, const QString &group = {});
+    /// Macht jede benannte Gruppe zu EINEM zusammenhaengenden Block (der erste Block
+    /// bleibt stehen, spaetere Mitglieder ruecken dahinter). Gedacht fuer den Abschluss
+    /// der Wiederherstellung: createWindowWithId haengt nur an, und ein gespeicherter
+    /// Stand kann eine Gruppe verstreut tragen (alte Fassung, von Hand geaenderte
+    /// Einstellungen, ein frueher ungekuerzter Name). Ohne das zeigte die Seitenleiste
+    /// dieselbe Gruppe zweimal. Liefert true, wenn etwas verschoben wurde.
+    Q_INVOKABLE bool normalizeGroups();
     /// Entfernt das Window der Zeile. Die zugehörigen Sessions werden **nicht** hier
     /// beendet — sie gehören dem SessionModel; `windowClosed()` meldet sie dem Besitzer.
     Q_INVOKABLE void closeWindow(int row);

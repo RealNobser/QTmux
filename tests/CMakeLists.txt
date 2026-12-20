@@ -248,6 +248,11 @@ qt_add_executable(test_agent tst_agent.cpp)
 target_link_libraries(test_agent PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_agent COMMAND test_agent)
 
+# QTMUX-166: bereinigte Startzeile, Kennung aus der Zeile, Start mit vorgegebener Kennung.
+qt_add_executable(test_agentstartline tst_agentstartline.cpp)
+target_link_libraries(test_agentstartline PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_agentstartline COMMAND test_agentstartline)
+
 # QTMUX-117: Qt-eigene Uebersetzungen (Standardknoepfe). Der Test bekommt DIESELBE
 # Dateiliste eingebettet wie die App (`_qtmux_qtbase_qm` aus der Haupt-CMakeLists,
 # die hier im Subdirectory-Scope sichtbar ist) und prueft damit exakt die Kette aus
@@ -546,6 +551,15 @@ target_include_directories(test_sessiongroups PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins)
 target_link_libraries(test_sessiongroups PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 
+# QTMUX-166: Agent laeuft / laeuft nicht mehr. Regeln Gui-frei im Kern, dazu die Sitzung
+# an einer echten /bin/sh und das Modell (darum SessionModel.cpp direkt, wie oben).
+qt_add_executable(test_agentpresence tst_agentpresence.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp)
+target_include_directories(test_agentpresence PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins)
+target_link_libraries(test_agentpresence PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+
 qt_add_executable(test_session tst_session.cpp)
 target_link_libraries(test_session PRIVATE qtmux_core Qt6::Test)
 
@@ -559,9 +573,9 @@ if(WIN32)
     #  1) GUI-Subsystem  -> keine automatisch allozierte Konsole.
     #  2) run_detached.ps1 -> Start losgelöst von ctest, damit auch dessen Konsole
     #     nicht geerbt wird. Exit-Code wird durchgereicht.
-    set_target_properties(test_pty test_session test_sessiongroups
+    set_target_properties(test_pty test_session test_sessiongroups test_agentpresence
                           PROPERTIES WIN32_EXECUTABLE TRUE)
-    foreach(t test_pty test_session test_sessiongroups)
+    foreach(t test_pty test_session test_sessiongroups test_agentpresence)
         add_test(NAME ${t} COMMAND powershell -NoProfile -ExecutionPolicy Bypass
             -File "${CMAKE_CURRENT_SOURCE_DIR}/run_detached.ps1" "$<TARGET_FILE:${t}>")
     endforeach()
@@ -569,6 +583,7 @@ else()
     add_test(NAME test_pty COMMAND test_pty)
     add_test(NAME test_session COMMAND test_session)
     add_test(NAME test_sessiongroups COMMAND test_sessiongroups)
+    add_test(NAME test_agentpresence COMMAND test_agentpresence)
 endif()
 
 # --- Selbsttest des Vendoring-Wächters (QTMUX-144) ---------------------------

@@ -25,6 +25,17 @@ const QList<AgentInfo> &AgentRegistry::all() {
          .resumeLastArgs = QStringLiteral("--continue"),
          .resumePickArgs = QStringLiteral("--resume"),
          .resumeIdArgs   = QStringLiteral("--resume {id}"),
+         // QTMUX-166, an `claude --help` (2.1.353) abgelesen und am laufenden Programm
+         // gemessen (2026-12-19): -c/--continue, -r/--resume [wert], --session-id <uuid>,
+         // --fork-session. `--from-pr` und `--teleport` wählen ebenfalls eine Sitzung,
+         // sind aber nicht gemessen und bleiben darum stehen.
+         .sessionFlags      = {QStringLiteral("--continue"), QStringLiteral("-c"),
+                               QStringLiteral("--fork-session")},
+         .sessionValueFlags = {QStringLiteral("--resume"), QStringLiteral("-r"),
+                               QStringLiteral("--session-id")},
+         .sessionIdFlags    = {QStringLiteral("--resume"), QStringLiteral("-r"),
+                               QStringLiteral("--session-id")},
+         .startIdArgs       = QStringLiteral("--session-id {id}"),
          // QTMUX-139, am lebenden Claude Code abgelesen (2026-10-07): arbeitend steht
          // in der untersten Zeile „⏵⏵ auto mode on (shift+tab to cycle) · esc to
          // interrupt · …", darüber die Spinnerzeile mit laufender Uhr; am Prompt
@@ -216,8 +227,137 @@ QStringList AgentRegistry::workingMarkersFor(const QString &agentId) {
     return {};
 }
 
-QString AgentRegistry::resumeCommand(const QString &commandLine, ResumeMode mode,
+namespace {
+
+// Ein Token der Startzeile mit der Auskunft, ob es innerhalb von Anführungszeichen liegt.
+// Geteilt wird wie überall in dieser Datei an Leerzeichen; die Anführungszeichen werden
+// nur MITGEZÄHLT, damit ein Prompttext wie "bitte --continue erklären" unberührt bleibt.
+struct LineToken {
+    QString text;
+    bool quoted = false;   // beginnt in oder gehört zu einem Abschnitt in Anführungszeichen
+};
+
+QList<LineToken> tokenize(const QString &line) {
+    QList<LineToken> out;
+    QChar open;   // offenes Anführungszeichen, sonst Null
+    for (const QString &t : line.trimmed().split(QChar(' '), Qt::SkipEmptyParts)) {
+        LineToken tok{t, !open.isNull()};
+        for (const QChar c : t) {
+            if (open.isNull()) {
+                if (c == QLatin1Char('"') || c == QLatin1Char('\'')) { open = c; tok.quoted = true; }
+            } else if (c == open) {
+                open = QChar();
+            }
+        }
+        out.append(tok);
+    }
+    return out;
+}
+
+// Entfernt die Auswahl-Argumente des Agenten aus den Tokens hinter dem Kommando.
+// `firstRef` (optional) bekommt den ersten Wert eines `sessionIdFlags`-Arguments.
+QStringList withoutSessionArgs(const AgentInfo &a, const QString &line, int cmdIdx,
+                               QString *firstRef = nullptr) {
+    const QList<LineToken> toks = tokenize(line);
+    QStringList out;
+    for (int i = 0; i < toks.size(); ++i) {
+        const LineToken &t = toks.at(i);
+        if (i <= cmdIdx || t.quoted) { out << t.text; continue; }
+        if (a.sessionFlags.contains(t.text)) continue;
+        bool dropped = false;
+        for (const QString &f : a.sessionValueFlags) {
+            if (t.text == f) {
+                // Der Wert ist das nächste Token, sofern es keines der eigenen Flags ist.
+                // (`--resume` kennt auch die Form ohne Wert.)
+                if (i + 1 < toks.size() && !toks.at(i + 1).quoted
+                    && !toks.at(i + 1).text.startsWith(QLatin1Char('-'))) {
+                    if (firstRef && firstRef->isEmpty() && a.sessionIdFlags.contains(f))
+                        *firstRef = toks.at(i + 1).text;
+                    ++i;
+                }
+                dropped = true;
+                break;
+            }
+            if (t.text.startsWith(f + QLatin1Char('='))) {
+                if (firstRef && firstRef->isEmpty() && a.sessionIdFlags.contains(f))
+                    *firstRef = t.text.mid(f.size() + 1);
+                dropped = true;
+                break;
+            }
+        }
+        if (!dropped) out << t.text;
+    }
+    return out;
+}
+
+bool hasCleaning(const AgentInfo &a) {
+    return !a.sessionFlags.isEmpty() || !a.sessionValueFlags.isEmpty();
+}
+
+} // namespace
+
+QString AgentRegistry::cleanStartLine(const QString &commandLine) {
+    int idx = -1;
+    const AgentInfo *a = detect(commandLine, &idx);
+    if (!a || idx < 0 || !hasCleaning(*a)) return commandLine;
+    return withoutSessionArgs(*a, commandLine, idx).join(QChar(' '));
+}
+
+namespace {
+bool onlyAllowed(const QString &s, QLatin1String extra) {
+    if (s.isEmpty() || s.size() > 128) return false;
+    for (const QChar c : s) {
+        const ushort u = c.unicode();
+        const bool alnum = (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z');
+        if (!alnum && !extra.contains(c)) return false;
+    }
+    return true;
+}
+} // namespace
+
+bool AgentRegistry::isSafeSessionRef(const QString &ref) {
+    return onlyAllowed(ref, QLatin1String("._:-"));
+}
+
+bool AgentRegistry::isSafeModelName(const QString &model) {
+    return onlyAllowed(model, QLatin1String("._:-/@[]"));
+}
+
+QString AgentRegistry::sessionRefInLine(const QString &commandLine) {
+    int idx = -1;
+    const AgentInfo *a = detect(commandLine, &idx);
+    if (!a || idx < 0 || a->sessionIdFlags.isEmpty()) return {};
+    QString ref;
+    withoutSessionArgs(*a, commandLine, idx, &ref);
+    return isSafeSessionRef(ref) ? ref : QString();
+}
+
+bool AgentRegistry::supportsStartId(const QString &commandLine) {
+    const AgentInfo *a = detect(commandLine);
+    return a && a->startIdArgs.contains(QLatin1String("{id}"));
+}
+
+QString AgentRegistry::startCommandWithId(const QString &commandLine,
+                                          const QString &sessionRef) {
+    const QString clean = cleanStartLine(commandLine);
+    int idx = -1;
+    const AgentInfo *a = detect(clean, &idx);
+    const QString ref = sessionRef.trimmed();
+    if (!a || idx < 0 || !isSafeSessionRef(ref) || !a->startIdArgs.contains(QLatin1String("{id}")))
+        return clean;
+    QString tmpl = a->startIdArgs.trimmed();
+    tmpl.replace(QLatin1String("{id}"), ref);
+    QStringList tokens = clean.trimmed().split(QChar(' '), Qt::SkipEmptyParts);
+    const QStringList add = tmpl.split(QChar(' '), Qt::SkipEmptyParts);
+    for (int k = 0; k < add.size(); ++k) tokens.insert(idx + 1 + k, add.at(k));
+    return tokens.join(QChar(' '));
+}
+
+QString AgentRegistry::resumeCommand(const QString &rawLine, ResumeMode mode,
                                      const QString &sessionRef) {
+    // Erst bereinigen, in JEDEM Modus: eine getippte Auswahl der Unterhaltung weicht
+    // der des Modus. Agenten ohne belegte Bereinigung behalten ihre Zeile wie bisher.
+    const QString commandLine = cleanStartLine(rawLine);
     if (mode == ResumeMode::None) return commandLine;
     int idx = -1;
     const AgentInfo *a = detect(commandLine, &idx);
@@ -229,8 +369,9 @@ QString AgentRegistry::resumeCommand(const QString &commandLine, ResumeMode mode
     if (tmpl.contains(QLatin1String("{id}"))) {
         // Ohne Referenz NICHT auf einen anderen Weg ausweichen — lieber frisch
         // starten als stillschweigend eine fremde Unterhaltung aufmachen.
+        // Dasselbe gilt für eine Kennung, die nicht in eine Startzeile darf.
         const QString ref = sessionRef.trimmed();
-        if (ref.isEmpty()) return commandLine;
+        if (!isSafeSessionRef(ref)) return commandLine;
         tmpl.replace(QLatin1String("{id}"), ref);
     }
 

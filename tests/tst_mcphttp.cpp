@@ -246,7 +246,9 @@ private slots:
         QCOMPARE(r.status, 200);
         const QJsonArray after = r.json().value("result").toObject().value("tools").toArray();
         // Begründet: message_status (Zustellbeleg, auch für alte Absender) am Ende,
-        // send_message mit neuer Beschreibung (Rangfolge). Sonst nichts.
+        // send_message mit neuer Beschreibung (Rangfolge). Seit QTMUX-166 dazu:
+        // list_sessions nennt agentSessionRef und agentModel, set_agent_session nimmt
+        // ein optionales `model` und beschreibt den Zeichenvorrat von `ref`. Sonst nichts.
         QCOMPARE(after.size(), before.size() + 1);
         for (int i = 0; i < before.size(); ++i) {
             QJsonObject b = before.at(i).toObject();
@@ -256,6 +258,24 @@ private slots:
                 QVERIFY(a.value("description").toString() != b.value("description").toString());
                 a.remove("description");
                 b.remove("description");
+            }
+            if (b.value("name").toString() == QLatin1String("list_sessions")) {
+                QVERIFY(a.value("description").toString().contains(QLatin1String("agentSessionRef, agentModel")));
+                a.remove("description");
+                b.remove("description");
+            }
+            if (b.value("name").toString() == QLatin1String("set_agent_session")) {
+                QJsonObject as = a.value("inputSchema").toObject(), bs = b.value("inputSchema").toObject();
+                QJsonObject ap = as.value("properties").toObject(), bp = bs.value("properties").toObject();
+                QVERIFY(ap.contains("model"));
+                QVERIFY(ap.value("ref").toObject() != bp.value("ref").toObject());
+                ap.remove("model");
+                ap.remove("ref");
+                bp.remove("ref");
+                as.insert("properties", ap);
+                bs.insert("properties", bp);
+                a.insert("inputSchema", as);
+                b.insert("inputSchema", bs);
             }
             QVERIFY2(a == b, qPrintable(b.value("name").toString()));
         }
@@ -1025,6 +1045,186 @@ private slots:
         QCOMPARE(r.status, 200);
         QCOMPARE(r.json().value("result").toObject().value("resultType").toString(), QStringLiteral("complete"));
         AgentEventHub::instance()->unsubscribe(a);
+    }
+
+    // --- QTMUX-166: der Agent meldet die Kennung seiner Unterhaltung ----------------
+
+    HttpReply reportSession(const QJsonObject &args) {
+        return legacy(QStringLiteral("tools/call"),
+                      QJsonObject{{"name", "set_agent_session"}, {"arguments", args}});
+    }
+    static bool isToolError(const HttpReply &r) {
+        return r.json().value("result").toObject().value("isError").toBool();
+    }
+
+    void agentSessionReportStoresRefAndModel() {
+        const int a = addSession();
+        m_caller = a;
+        Session *s = m_sessions->sessionById(a);
+        const int row = m_sessions->rowForId(a);
+
+        QCOMPARE(toolText(reportSession({{"ref", "8d63-u1"}, {"model", "opus-5[1m]"}})), QStringLiteral("ok"));
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("8d63-u1"));
+        QCOMPARE(s->agentModel(), QStringLiteral("opus-5[1m]"));
+        // … steht im gespeicherten Stand des Panes und in der Auskunft für Koordinatoren.
+        const QVariantMap cfg = m_sessions->sessionConfig(row);
+        QCOMPARE(cfg.value(QStringLiteral("agentSessionRef")).toString(), QStringLiteral("8d63-u1"));
+        QCOMPARE(cfg.value(QStringLiteral("agentModel")).toString(), QStringLiteral("opus-5[1m]"));
+        const QJsonArray list = QJsonDocument::fromJson(
+            toolText(legacy(QStringLiteral("tools/call"), QJsonObject{{"name", "list_sessions"}})).toUtf8()).array();
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.first().toObject().value("agentSessionRef").toString(), QStringLiteral("8d63-u1"));
+        QCOMPARE(list.first().toObject().value("agentModel").toString(), QStringLiteral("opus-5[1m]"));
+
+        // Nach /clear: neue Kennung, das Modell wird dabei nicht mitgemeldet und bleibt.
+        QCOMPARE(toolText(reportSession({{"ref", "9e74-u2"}})), QStringLiteral("ok"));
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("9e74-u2"));
+        QCOMPARE(s->agentModel(), QStringLiteral("opus-5[1m]"));
+
+        // Die Kennung steht später in einer Startzeile: was dort nicht hinein darf, wird
+        // abgelehnt und ändert nichts.
+        for (const char *bad : {"a b", "x;y", "$(z)", "a`b", "a\"b", "a|b", "a&b", "a>b", "a\nb"}) {
+            const HttpReply r = reportSession({{"ref", QString::fromLatin1(bad)}});
+            QVERIFY2(isToolError(r), bad);
+            QCOMPARE(s->agentSessionRef(), QStringLiteral("9e74-u2"));
+        }
+        QVERIFY(isToolError(reportSession({{"ref", QString(129, QLatin1Char('a'))}})));
+        QVERIFY(isToolError(reportSession({{"ref", "9e74-u2"}, {"model", "x; y"}})));
+        QCOMPARE(s->agentModel(), QStringLiteral("opus-5[1m]"));
+
+        // Leerer Wert löscht die Kennung (wie bisher).
+        QCOMPARE(toolText(reportSession({{"ref", ""}})), QStringLiteral("ok"));
+        QCOMPARE(s->agentSessionRef(), QString());
+    }
+
+    // Das Hook-Skript gegen den echten Server: Eingabe so, wie Claude Code sie dem
+    // SessionStart-Hook gibt (gemessen an 2.1.353), Umgebung so, wie QTmux sie setzt.
+    void agentSessionHookReportsOverHttp() {
+#if defined(Q_OS_WIN)
+        QSKIP("Das Hook-Skript ist POSIX-sh");
+#else
+        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.sh"));
+        QVERIFY2(!script.isEmpty(), "Hook-Skript nicht gefunden");
+        const int a = addSession();
+        m_caller = -1;   // der Hook ist ein fremder, kurzlebiger Prozess: seine sessionId zählt
+        Session *s = m_sessions->sessionById(a);
+
+        // Läuft das Skript, muss der Server im selben Thread antworten: nicht blockierend
+        // warten. Liefert Exit-Code und Standardausgabe.
+        auto run = [&](const QByteArray &input, bool inSession, QByteArray *out) {
+            QProcess p;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("QTMUX_MCP_PORT"), QString::number(m_port));
+            if (inSession) env.insert(QStringLiteral("QTMUX_SESSION_ID"), QString::number(a));
+            else env.remove(QStringLiteral("QTMUX_SESSION_ID"));
+            p.setProcessEnvironment(env);
+            p.start(QStringLiteral("/bin/sh"), {script});
+            if (!p.waitForStarted(5000)) return -99;
+            p.write(input);
+            p.closeWriteChannel();
+            for (int i = 0; i < 150 && p.state() != QProcess::NotRunning; ++i) QTest::qWait(100);
+            if (p.state() != QProcess::NotRunning) { p.kill(); p.waitForFinished(2000); return -98; }
+            if (out) *out = p.readAllStandardOutput();
+            return p.exitCode();
+        };
+        QByteArray out;
+
+        // Start: Kennung und Modell.
+        QCOMPARE(run(R"({"session_id":"11111111-2222-4333-8444-555555555555","transcript_path":"/x/p/11111111.jsonl","cwd":"/x/p","hook_event_name":"SessionStart","source":"startup","model":"claude-opus-5-5"})",
+                     true, &out), 0);
+        QCOMPARE(out, QByteArray());   // nichts für den Zusatzkontext des Agenten
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("11111111-2222-4333-8444-555555555555"));
+        QCOMPARE(s->agentModel(), QStringLiteral("claude-opus-5-5"));
+
+        // /clear: neue Kennung, kein Modell in der Eingabe; mehrzeilig und mit Leerraum.
+        QCOMPARE(run("{\n  \"session_id\" : \"aaaaaaaa-2222-4333-8444-555555555555\",\n"
+                     "  \"source\": \"clear\"\n}\n", true, &out), 0);
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555"));
+        QCOMPARE(s->agentModel(), QStringLiteral("claude-opus-5-5"));
+
+        // Was keine Kennung ist, wird nicht gemeldet — das Skript endet trotzdem mit 0.
+        QCOMPARE(run(R"({"session_id":"x; touch y","source":"startup"})", true, &out), 0);
+        QCOMPARE(run(R"({"source":"startup"})", true, &out), 0);
+        QCOMPARE(run("kein json", true, &out), 0);
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555"));
+
+        // Außerhalb einer QTmux-Sitzung tut es nichts.
+        QCOMPARE(run(R"({"session_id":"bbbbbbbb-2222-4333-8444-555555555555","source":"startup"})", false, &out), 0);
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555"));
+
+        // Positivprobe am Ende: derselbe Aufruf MIT Sitzung kommt an (der Weg lebt noch).
+        QCOMPARE(run(R"({"session_id":"bbbbbbbb-2222-4333-8444-555555555555","source":"resume"})", true, &out), 0);
+        QCOMPARE(s->agentSessionRef(), QStringLiteral("bbbbbbbb-2222-4333-8444-555555555555"));
+#endif
+    }
+
+    // Die Ablehnung im Skript SELBST, getrennt von der des Servers: ein Mitschnitt-Server
+    // nimmt alles an und zählt. Was keine Kennung ist, darf gar nicht erst gesendet werden.
+    void agentSessionHookSendsOnlyWhatIsAnId() {
+#if defined(Q_OS_WIN)
+        QSKIP("Das Hook-Skript ist POSIX-sh");
+#else
+        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.sh"));
+        QVERIFY2(!script.isEmpty(), "Hook-Skript nicht gefunden");
+        QTcpServer capture;
+        QVERIFY(capture.listen(QHostAddress::LocalHost, 0));
+        QList<QByteArray> bodies;
+        connect(&capture, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket *c = capture.nextPendingConnection();
+            auto *buf = new QByteArray;
+            connect(c, &QTcpSocket::readyRead, this, [&bodies, c, buf] {
+                *buf += c->readAll();
+                const int he = buf->indexOf("\r\n\r\n");
+                if (he < 0) return;
+                const int cl = buf->left(he).toLower().indexOf("content-length:");
+                const int len = cl < 0 ? 0 : buf->mid(cl + 15, buf->indexOf('\r', cl) - cl - 15).trimmed().toInt();
+                if (buf->size() < he + 4 + len) return;
+                bodies.append(buf->mid(he + 4, len));
+                c->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
+                c->disconnectFromHost();
+            });
+            connect(c, &QTcpSocket::disconnected, c, [c, buf] { delete buf; c->deleteLater(); });
+        });
+        auto run = [&](const QByteArray &input, const QString &sessionId) {
+            QProcess p;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("QTMUX_MCP_PORT"), QString::number(capture.serverPort()));
+            if (sessionId.isNull()) env.remove(QStringLiteral("QTMUX_SESSION_ID"));
+            else env.insert(QStringLiteral("QTMUX_SESSION_ID"), sessionId);
+            p.setProcessEnvironment(env);
+            p.start(QStringLiteral("/bin/sh"), {script});
+            if (!p.waitForStarted(5000)) return -99;
+            p.write(input);
+            p.closeWriteChannel();
+            for (int i = 0; i < 150 && p.state() != QProcess::NotRunning; ++i) QTest::qWait(100);
+            if (p.state() != QProcess::NotRunning) { p.kill(); p.waitForFinished(2000); return -98; }
+            return p.exitCode();
+        };
+        const QByteArray good = R"({"session_id":"cccccccc-2222-4333-8444-555555555555","source":"startup","model":"m-1"})";
+
+        // Nichts davon wird gesendet; das Skript endet je mit 0.
+        QCOMPARE(run(R"({"session_id":"x; touch y","source":"startup"})", QStringLiteral("7")), 0);
+        QCOMPARE(run(R"j({"session_id":"$(id)"})j", QStringLiteral("7")), 0);
+        const QByteArray tooLong = QByteArray("{\"session_id\":\"") + QByteArray(129, 'a') + QByteArray("\"}");
+        QCOMPARE(run(tooLong, QStringLiteral("7")), 0);
+        QCOMPARE(run(R"({"source":"startup"})", QStringLiteral("7")), 0);
+        QCOMPARE(run(good, QString()), 0);                        // keine QTmux-Sitzung
+        QCOMPARE(run(good, QStringLiteral("7; x")), 0);           // Session-ID ist keine Zahl
+        QCOMPARE(bodies.size(), 0);
+
+        // Gesendet wird genau die Meldung; ein Modell mit fremden Zeichen bleibt leer.
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QCOMPARE(bodies.size(), 1);
+        QJsonObject args = QJsonDocument::fromJson(bodies.at(0)).object().value("params").toObject()
+                               .value("arguments").toObject();
+        QCOMPARE(QJsonDocument::fromJson(bodies.at(0)).object().value("params").toObject().value("name").toString(),
+                 QStringLiteral("set_agent_session"));
+        QCOMPARE(args, (QJsonObject{{"ref", "cccccccc-2222-4333-8444-555555555555"}, {"model", "m-1"}, {"sessionId", 7}}));
+        QCOMPARE(run(R"({"session_id":"dddd","model":"x y; z"})", QStringLiteral("7")), 0);
+        QCOMPARE(bodies.size(), 2);
+        args = QJsonDocument::fromJson(bodies.at(1)).object().value("params").toObject().value("arguments").toObject();
+        QCOMPARE(args, (QJsonObject{{"ref", "dddd"}, {"model", ""}, {"sessionId", 7}}));
+#endif
     }
 };
 

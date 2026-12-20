@@ -57,8 +57,12 @@ void Window::setName(const QString &name) {
 }
 
 void Window::setGroup(const QString &group) {
-    if (m_group == group) return;
-    m_group = group;
+    // Immer gekuerzt ablegen: Gruppen werden ueber Namensgleichheit benachbarter Windows
+    // dargestellt. Ein Name mit Leerzeichen am Ende ergab sonst eine ZWEITE, gleich
+    // aussehende Gruppe (gemessen 2026-12-19, MCP set_window_group mit "Team ").
+    const QString g = group.trimmed();
+    if (m_group == g) return;
+    m_group = g;
     emit groupChanged();
 }
 

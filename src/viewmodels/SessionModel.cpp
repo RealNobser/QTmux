@@ -13,6 +13,7 @@
 #include <QSerialPortInfo>
 #include <QSettings>
 #include <QTimer>
+#include <QUuid>
 #include <QVariantMap>
 #include <QStandardPaths>
 #include <QDir>
@@ -35,6 +36,9 @@ SessionModel::SessionModel(QObject *parent) : QAbstractListModel(parent) {
             // bei OSC-7-Sessions sofort aussteigt — und weil `git checkout` den Branch
             // wechselt, ohne dass sich das Verzeichnis ändert.
             s->refreshGitBranch();
+            // QTMUX-166: Läuft der vermerkte Agent noch? Derselbe träge Takt genügt —
+            // gespeichert wird frühestens beim nächsten Sichern, nicht je Tastendruck.
+            s->refreshAgentPresence();
         }
     });
     m_cwdPoll->start();
@@ -226,6 +230,10 @@ int SessionModel::createShellSession(const QString &workingDir, const QString &p
     // "Eingabeaufforderung", "Bash") — Session::setTitle verschönert ihn. So zeigt
     // die Sidebar sofort einen Namen statt eines Pfads, auch bevor ein OSC-Titel kommt.
     s->setTitle(program.isEmpty() ? PtyBackend::defaultShell() : program);
+    // QTMUX-166: Ist das Programm selbst ein Agent (so startet ein steuernder Agent
+    // seine Worker über MCP), kennt die Sitzung ihn ab jetzt — vorher blieb sie eine
+    // namenlose Shell und kam nach dem Neustart ohne Fortsetzung zurück.
+    s->setProgramAgent(program);
 
     const int row = count();
     beginInsertRows({}, row, row);
@@ -233,7 +241,10 @@ int SessionModel::createShellSession(const QString &workingDir, const QString &p
     SessionConfig cfg;
     cfg.type = static_cast<int>(Session::Type::Shell);
     cfg.workingDir = workingDir;
-    cfg.program = program;
+    // Aufbewahrt wird das Programm OHNE die Auswahl der Unterhaltung; die Kennung steht
+    // getrennt daneben. Sonst trüge der gespeicherte Stand `--resume <alt>` weiter.
+    cfg.program = s->programIsAgent() ? AgentRegistry::cleanStartLine(program) : program;
+    cfg.agentSessionRef = s->agentSessionRef();
     m_configs.append(cfg);
     endInsertRows();
 
@@ -854,18 +865,30 @@ QVariantMap SessionModel::sessionConfig(int row) const {
     // (typisch, wenn die Wiederherstellung abgeschaltet ist), tritt der beim Restore
     // vorgemerkte Wert ein. Ohne diesen Rückfall löschte ein einziger Start mit
     // abgeschaltetem Schalter den gespeicherten Befehl unwiederbringlich.
+    //
+    // QTMUX-166: Weiß die Session in diesem Lauf selbst Bescheid (Agent erkannt,
+    // wiederhergestellt oder BEENDET), gilt ihr Stand ganz — auch der leere. Vorher
+    // blieb ein beendeter Agent über den vorgemerkten Wert stehen und wurde beim
+    // nächsten Start wieder gestartet (gemessen 2026-12-19).
     QString agentId = cfg.agentId, agentCommand = cfg.agentCommand;
-    if (row < m_sessions.size() && !m_sessions.at(row)->agentCommand().isEmpty()) {
-        agentId      = m_sessions.at(row)->agentId();
-        agentCommand = m_sessions.at(row)->agentCommand();
+    QString ref = cfg.agentSessionRef;
+    QString model = cfg.agentModel;
+    if (row < m_sessions.size()) {
+        const Session *s = m_sessions.at(row);
+        if (s->agentStateKnown()) {
+            agentId      = s->agentId();
+            agentCommand = s->agentCommand();
+            ref          = s->agentSessionRef();
+            model        = s->agentModel();
+        } else {
+            // gemeldet, ohne dass ein Start gesehen wurde
+            if (!s->agentSessionRef().isEmpty()) ref = s->agentSessionRef();
+            if (!s->agentModel().isEmpty()) model = s->agentModel();
+        }
     }
+    m[QStringLiteral("agentModel")] = model;
     m[QStringLiteral("agentId")]      = agentId;
     m[QStringLiteral("agentCommand")] = agentCommand;
-    // Unterhaltungs-Referenz (QTMUX-98) mit demselben Rückfall: Ein gemeldeter Wert
-    // gewinnt, sonst bleibt der beim Restore vorgemerkte stehen.
-    QString ref = cfg.agentSessionRef;
-    if (row < m_sessions.size() && !m_sessions.at(row)->agentSessionRef().isEmpty())
-        ref = m_sessions.at(row)->agentSessionRef();
     m[QStringLiteral("agentSessionRef")] = ref;
     return m;
 }
@@ -874,6 +897,38 @@ QString SessionModel::agentLaunchCommand(const QString &commandLine, int mode,
                                          const QString &sessionRef) const {
     // Die Vorlagen kennt nur die Registry — QML muss von Flags nichts wissen.
     return AgentRegistry::resumeCommand(commandLine, static_cast<ResumeMode>(mode), sessionRef);
+}
+
+bool SessionModel::isAgentCommand(const QString &commandLine) const {
+    return AgentRegistry::detect(commandLine) != nullptr;
+}
+
+QString SessionModel::agentCleanCommand(const QString &commandLine) const {
+    return AgentRegistry::cleanStartLine(commandLine.trimmed());
+}
+
+bool SessionModel::agentSupportsStartId(const QString &commandLine) const {
+    return AgentRegistry::supportsStartId(commandLine);
+}
+
+QString SessionModel::agentStartCommandWithId(const QString &commandLine,
+                                              const QString &sessionRef) const {
+    return AgentRegistry::startCommandWithId(commandLine, sessionRef);
+}
+
+void SessionModel::setAgentModel(int row, const QString &model) {
+    if (row < 0 || row >= m_sessions.size()) return;
+    m_sessions.at(row)->setAgentModel(model);
+    if (row < m_configs.size()) m_configs[row].agentModel = model.trimmed();
+}
+
+void SessionModel::setStoredProgram(int row, const QString &program) {
+    if (row < 0 || row >= m_configs.size()) return;
+    m_configs[row].program = AgentRegistry::cleanStartLine(program.trimmed());
+}
+
+QString SessionModel::newAgentSessionRef() const {
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
 void SessionModel::seedAgentConfig(int row, const QString &agentId,

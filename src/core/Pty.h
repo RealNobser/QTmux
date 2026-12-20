@@ -49,6 +49,17 @@ public:
     /// Aktuelles Arbeitsverzeichnis des Kindprozesses (leer, wenn nicht ermittelbar).
     QString currentWorkingDirectory() const;
 
+    /// Vordergrund-Prozessgruppe des Terminals — wer haelt es gerade? Gleich `pid()`
+    /// heisst: die Shell selbst wartet am Prompt; jede andere Gruppe ist ein von ihr
+    /// gestartetes Programm (QTMUX-166). -1, wenn nicht ermittelbar. Unix: tcgetpgrp am
+    /// Master. Windows: immer -1, ConPTY kennt keine Vordergrund-Gruppe.
+    qint64 foregroundProcessGroup() const;
+    /// Lebt die Prozessgruppe noch? Angehalten (Strg-Z) zaehlt als lebend.
+    /// Windows: immer false.
+    static bool processGroupAlive(qint64 pgid);
+    /// Kurzname des Prozesses (`zsh`, `node`); leer, wenn nicht ermittelbar (Windows).
+    static QString processName(qint64 pid);
+
     /// App-Quit-Modus: terminate() beendet dann synchron + nicht-blockierend
     /// (SIGKILL an den ganzen Baum, KEIN waitpid — der Prozess endet ohnehin und
     /// das OS reapt die Zombies). So sterben auch HUP-ignorierende Nachfahren
