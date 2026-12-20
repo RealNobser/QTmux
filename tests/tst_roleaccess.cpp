@@ -84,6 +84,8 @@ class TestRoleAccess : public QObject {
         for (const Action a : allActions())
             if (actionKey(a) == key) return a;
         qFatal("unbekannte Handlung %s", qPrintable(key));
+        // MSVC kennt qFatal nicht als „kehrt nie zurück“ (Warnung C4715); unerreichbar.
+        return Action::View;
     }
 
     /// Die Rechte-Tabelle für Ziele, die Sitzungen sind.

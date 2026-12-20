@@ -4002,14 +4002,47 @@ ame</translation>
     </message>
 </context>
 <context>
+    <name>qtmux::HierarchyStore</name>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="90"/>
+        <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</source>
+        <translation>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="99"/>
+        <source>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
+        <translation>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="113"/>
+        <source>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</source>
+        <translation>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="119"/>
+        <source>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
+        <translation>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="215"/>
+        <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
+        <translation>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="254"/>
+        <source>Der Aufbau ließ sich nicht speichern: %1</source>
+        <translation>Der Aufbau ließ sich nicht speichern: %1</translation>
+    </message>
+</context>
+<context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="229"/>
+        <location filename="../src/server/McpServer.cpp" line="397"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Port %1 auf %2 ließ sich nicht öffnen: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="234"/>
+        <location filename="../src/server/McpServer.cpp" line="402"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</translation>
     </message>
@@ -4017,7 +4050,7 @@ ame</translation>
 <context>
     <name>qtmux::SessionModel</name>
     <message>
-        <location filename="../src/viewmodels/SessionModel.cpp" line="670"/>
+        <location filename="../src/viewmodels/SessionModel.cpp" line="676"/>
         <source>Ihnen (Oberfläche)</source>
         <translation>Ihnen (Oberfläche)</translation>
     </message>
@@ -4203,6 +4236,181 @@ ame</translation>
 %1</source>
         <translation type="vanished">QTmux läuft nicht aus einem AppImage und kann sich deshalb nicht selbst ersetzen. Die geprüfte Datei liegt hier — bitte von Hand installieren:
 %1</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::gitrepo</name>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="50"/>
+        <source>Der Zeiger ist leer.</source>
+        <translation>Der Zeiger ist leer.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="52"/>
+        <location filename="../src/core/GitWorktrees.cpp" line="55"/>
+        <source>Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.</source>
+        <translation>Der Zeiger führt auf einen Netzpfad und wird nicht verfolgt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="68"/>
+        <source>Die Datei „%1“ ist kein Git-Zeiger.</source>
+        <translation>Die Datei „%1“ ist kein Git-Zeiger.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="182"/>
+        <source>Das gemeinsame Git-Verzeichnis „%1“ von „%2“ ist keines.</source>
+        <translation>Das gemeinsame Git-Verzeichnis „%1“ von „%2“ ist keines.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="266"/>
+        <source>„%1“ ist kein vollständiges Git-Verzeichnis.</source>
+        <translation>„%1“ ist kein vollständiges Git-Verzeichnis.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="284"/>
+        <source>„%1“ zeigt auf „%2“, und das ist kein Git-Verzeichnis.</source>
+        <translation>„%1“ zeigt auf „%2“, und das ist kein Git-Verzeichnis.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="294"/>
+        <source>„%1“ ist weder Datei noch Verzeichnis.</source>
+        <translation>„%1“ ist weder Datei noch Verzeichnis.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/GitWorktrees.cpp" line="312"/>
+        <source>Die Suche nach dem Git-Verzeichnis wurde nach %1 Ebenen abgebrochen.</source>
+        <translation>Die Suche nach dem Git-Verzeichnis wurde nach %1 Ebenen abgebrochen.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::hierarchy</name>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="61"/>
+        <source>Die Kennung „%1“ ist leer.</source>
+        <translation>Die Kennung „%1“ ist leer.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="65"/>
+        <source>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
+        <translation>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="76"/>
+        <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
+        <translation>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="86"/>
+        <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
+        <translation>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="108"/>
+        <source>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</source>
+        <translation>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="123"/>
+        <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
+        <translation>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::hierarchy::Hierarchy</name>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="376"/>
+        <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
+        <translation>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="690"/>
+        <source>Es gibt keinen gespeicherten Aufbau.</source>
+        <translation>Es gibt keinen gespeicherten Aufbau.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="696"/>
+        <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
+        <translation>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="704"/>
+        <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
+        <translation>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="709"/>
+        <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
+        <translation>Die Daten sind kein gespeicherter Aufbau von QTmux.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="714"/>
+        <location filename="../src/core/Hierarchy.cpp" line="720"/>
+        <location filename="../src/core/Hierarchy.cpp" line="734"/>
+        <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
+        <translation>Die Fassung des gespeicherten Aufbaus ist ungültig.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="728"/>
+        <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
+        <translation>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="753"/>
+        <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
+        <translation>Die Familie „%1“ steht doppelt im Aufbau.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="799"/>
+        <source>Ein Prüfprofil ist kein Text.</source>
+        <translation>Ein Prüfprofil ist kein Text.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="808"/>
+        <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
+        <translation>Die Höchstzahl an Sitzungen ist ungültig.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="819"/>
+        <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
+        <translation>Das Projekt „%1“ steht doppelt im Aufbau.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="841"/>
+        <source>Die Rolle „%1“ ist unbekannt.</source>
+        <translation>Die Rolle „%1“ ist unbekannt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="848"/>
+        <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
+        <translation>Die Sitzung „%1“ steht doppelt im Aufbau.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::hierarchy::Reader</name>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="218"/>
+        <source>Feld „%1“ ist kein Text.</source>
+        <translation>Feld „%1“ ist kein Text.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="233"/>
+        <source>Feld „%1“ ist keine Liste.</source>
+        <translation>Feld „%1“ ist keine Liste.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="237"/>
+        <source>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</source>
+        <translation>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="246"/>
+        <source>Ein Eintrag in „%1“ ist kein Objekt.</source>
+        <translation>Ein Eintrag in „%1“ ist kein Objekt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/Hierarchy.cpp" line="270"/>
+        <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
+        <translation>Feld „%1“ hat den unbekannten Wert „%2“.</translation>
     </message>
 </context>
 <context>
