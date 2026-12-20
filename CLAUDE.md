@@ -498,9 +498,11 @@ Einstellungen des Owners kommt erst mit dem Release (Entscheid 4). Dritte Tranch
 gescheitertem Fortsetzen (`AgentRegistry::restorePlan`, auch für Programm-Agenten), dazu
 die MCP-Identität (`mcpaccess::resolveCaller`: erkannte Sitzung schlägt `sessionId`) und die
 dauerhafte Sitzungskennung (`Session::uid`, `QTMUX_SESSION_UID`). Vierte Tranche: laufend
-speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persistsContinuously`).
-**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · Anzeige „exakt wiederherstellbar“ und
-Bericht nach dem Start. Reihenfolge: Fundament „exakte
+speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persistsContinuously`)
+und der Kern des Wiederherstellungsberichts (`core/RestoreReport.h`, `restoreOutcome` in
+`list_sessions`).
+**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · die Oberfläche zum Bericht (Hinweiszeile,
+Liste, Zähler in der Statusleiste, Zeile im Flyout). Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst

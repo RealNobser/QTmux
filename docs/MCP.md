@@ -99,7 +99,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen") |
+| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen") |
 | `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
 | `close_session` | `id` | Session schließen |
 | `set_session_group` | `id`, `group?` | Das **Window** dieser Session einer Sidebar-Gruppe zuordnen; leerer/fehlender `group` nimmt es heraus (Window-Modell) |

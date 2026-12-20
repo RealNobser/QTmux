@@ -1,5 +1,6 @@
 #include "McpServer.h"
 #include "McpAccess.h"
+#include "RestoreReport.h"
 #include "SessionModel.h"
 #include "Session.h"
 #include "ProcessInfo.h"
@@ -726,7 +727,9 @@ static QJsonObject tool(const QString &name, const QString &desc,
 QJsonObject McpServer::toolsList(bool modern) const {
     QJsonArray tools;
     tools.append(tool("list_sessions",
-                      "Listet alle offenen Sessions mit Status (id, uid — die Kennung, die einen "
+                      "Listet alle offenen Sessions mit Status (id, restoreOutcome — was aus dem Agenten beim "
+                      "letzten Start von QTmux wurde: none, exact, unknown-id, resume-failed, … —, "
+                      "uid — die Kennung, die einen "
                       "Neustart von QTmux übersteht; id wird dabei neu vergeben —, title, type, activity, "
                       "agentId, agentSessionRef, agentModel, needsAttention, lastNotification, "
                       "mcpController, workingDir, group, "
@@ -1266,6 +1269,7 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
             {"agentSessionRef", s->agentSessionRef()},
             {"agentModel", s->agentModel()},
             {"uid", s->uid()},
+            {"restoreOutcome", restoreOutcomeName(restoreOutcomeFromInt(s->restoreOutcome()))},
             {"needsAttention", s->needsAttention()},
             {"lastNotification", s->lastNotification()},
             {"mcpController", s->mcpController()},

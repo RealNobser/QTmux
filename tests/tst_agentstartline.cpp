@@ -1,5 +1,6 @@
 #include <QtTest>
 #include "AgentRegistry.h"
+#include "RestoreReport.h"
 
 using namespace qtmux;
 
@@ -22,6 +23,9 @@ private slots:
     void restorePlanTransition();
     void restorePlanOtherModes();
     void resumeModeMigratesOnce();
+    void restoreOutcomeFollowsThePlan();
+    void predictionMatchesWhatTheNextStartDoes();
+    void noticeOnlyWhenItCameOutDifferently();
 };
 
 void TestAgentStartLine::cleanRemovesSessionSelection() {
@@ -274,6 +278,106 @@ void TestAgentStartLine::resumeModeMigratesOnce() {
         QVERIFY(!t);
     }
     QCOMPARE(AgentRegistry::migratedResumeMode(1, false, nullptr), 3);
+}
+
+// QTMUX-166, Wiederherstellungsbericht: Das Ergebnis je Agent folgt aus dem Plan.
+void TestAgentStartLine::restoreOutcomeFollowsThePlan() {
+    const QString line = QStringLiteral("claude --model opus");
+    const QString ref = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    const QString fresh = QStringLiteral("11111111-2222-4333-8444-555555555555");
+    auto out = [&](const QString &l, ResumeMode m, const QString &r, bool transition, bool alone) {
+        const RestorePlan p = AgentRegistry::restorePlan(l, m, r, fresh, transition, alone);
+        return restoreOutcome(p, l, m, r, transition, alone);
+    };
+    // Bekannte Kennung: exakt. Nur das gilt als belegt.
+    QCOMPARE(out(line, ResumeMode::Reported, ref, false, false), RestoreOutcome::Exact);
+    QVERIFY(isExact(RestoreOutcome::Exact));
+    // Kennung nicht bekannt: frisch — im einmaligen Übergang mit dem Grund „mehrere“.
+    QCOMPARE(out(line, ResumeMode::Reported, {}, false, false), RestoreOutcome::UnknownId);
+    QCOMPARE(out(line, ResumeMode::Reported, {}, true, false), RestoreOutcome::UnknownIdSeveral);
+    QCOMPARE(out(line, ResumeMode::Reported, {}, true, true), RestoreOutcome::LatestInDirOnce);
+    // Eine unbrauchbare Kennung ist keine.
+    QCOMPARE(out(line, ResumeMode::Reported, QStringLiteral("a;b"), false, false), RestoreOutcome::UnknownId);
+    // Die übrigen Einstellungen.
+    QCOMPARE(out(line, ResumeMode::Last, ref, false, false), RestoreOutcome::LatestInDir);
+    QCOMPARE(out(line, ResumeMode::Pick, ref, false, false), RestoreOutcome::Picked);
+    QCOMPARE(out(line, ResumeMode::None, ref, false, false), RestoreOutcome::FreshBySetting);
+    // Kein Agent, und eine Zeile, die die Registry nicht kennt.
+    QCOMPARE(out(QString(), ResumeMode::Reported, ref, false, false), RestoreOutcome::NoAgent);
+    QCOMPARE(out(QStringLiteral("unbekanntes-werkzeug --x"), ResumeMode::Reported, ref, false, false),
+             RestoreOutcome::CannotResume);
+    // Nichts außer „exakt“ gilt als exakt.
+    for (int v = 0; v <= 9; ++v)
+        QCOMPARE(isExact(restoreOutcomeFromInt(v)), v == 1);
+    // Gezählt werden Agenten; wer das Fortsetzen abgeschaltet hat, zählt nicht.
+    QVERIFY(!countsInReport(RestoreOutcome::NoAgent));
+    QVERIFY(!countsInReport(RestoreOutcome::FreshBySetting));
+    for (int v : {1, 2, 3, 4, 5, 6, 8, 9}) QVERIFY2(countsInReport(restoreOutcomeFromInt(v)), qPrintable(QString::number(v)));
+    // Unbekannte Zahlen (auch aus einer neueren Version) versprechen nichts.
+    QCOMPARE(restoreOutcomeFromInt(10), RestoreOutcome::NoAgent);
+    QCOMPARE(restoreOutcomeFromInt(-3), RestoreOutcome::NoAgent);
+    // Jeder Wert hat einen eigenen Kurznamen.
+    QSet<QString> names;
+    for (int v = 0; v <= 9; ++v) names << restoreOutcomeName(restoreOutcomeFromInt(v));
+    QCOMPARE(names.size(), 10);
+}
+
+// Die Vorhersage und der nächste Start dürfen nicht auseinanderlaufen: Beide rechnen mit
+// derselben Regel (ohne den einmaligen Übergang).
+void TestAgentStartLine::predictionMatchesWhatTheNextStartDoes() {
+    const QString ref = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    const QString fresh = QStringLiteral("11111111-2222-4333-8444-555555555555");
+    const QStringList lines{QStringLiteral("claude"), QStringLiteral("claude --model opus"),
+                            QStringLiteral("codex"), QStringLiteral("aider"), QString(),
+                            QStringLiteral("unbekanntes-werkzeug")};
+    for (const QString &l : lines)
+        for (ResumeMode m : {ResumeMode::None, ResumeMode::Last, ResumeMode::Pick, ResumeMode::Reported})
+            for (const QString &r : {QString(), ref}) {
+                const RestorePlan p = AgentRegistry::restorePlan(l, m, r, fresh, false, false);
+                QVERIFY2(predictRestore(l, m, r) == restoreOutcome(p, l, m, r, false, false),
+                         qPrintable(l + QLatin1Char('|') + QString::number(int(m)) + QLatin1Char('|') + r));
+            }
+    QCOMPARE(predictRestore(QStringLiteral("claude"), ResumeMode::Reported, ref), RestoreOutcome::Exact);
+    QCOMPARE(predictRestore(QStringLiteral("claude"), ResumeMode::Reported, {}), RestoreOutcome::UnknownId);
+}
+
+// Die Hinweiszeile erscheint nur, wenn etwas anders kam, als vor dem Beenden angezeigt war.
+void TestAgentStartLine::noticeOnlyWhenItCameOutDifferently() {
+    using O = RestoreOutcome;
+    // Exakt zurück: nie eine Überraschung.
+    QVERIFY(!isSurprise(O::Exact, true, O::Exact));
+    QVERIFY(!isSurprise(O::Exact, false, O::NoAgent));
+    // Angezeigt war „exakt“, es kam anders: Überraschung.
+    QVERIFY(isSurprise(O::ResumeFailed, true, O::Exact));
+    QVERIFY(isSurprise(O::UnknownId, true, O::Exact));
+    // Angezeigt war „nicht exakt“, und so kam es: keine.
+    QVERIFY(!isSurprise(O::UnknownId, true, O::UnknownId));
+    QVERIFY(!isSurprise(O::LatestInDir, true, O::LatestInDir));
+    // Der gespeicherte Stand trug keine Vorhersage (ältere Version): Es war nichts angezeigt.
+    QVERIFY(isSurprise(O::UnknownIdSeveral, false, O::NoAgent));
+    QVERIFY(isSurprise(O::LatestInDirOnce, false, O::NoAgent));
+    // Selbst gewählt oder abgeschaltet: nie.
+    QVERIFY(!isSurprise(O::Picked, false, O::NoAgent));
+    QVERIFY(!isSurprise(O::Picked, true, O::Exact));
+    QVERIFY(!isSurprise(O::FreshBySetting, false, O::NoAgent));
+    QVERIFY(!isSurprise(O::NoAgent, true, O::Exact));
+
+    RestoreTally t;
+    t.add(O::NoAgent, false, O::NoAgent);          // Sitzung ohne Agent: zählt nicht
+    t.add(O::FreshBySetting, false, O::NoAgent);   // abgeschaltet: zählt nicht
+    t.add(O::Exact, true, O::Exact);
+    t.add(O::Exact, true, O::Exact);
+    t.add(O::UnknownId, true, O::UnknownId);       // nicht exakt, aber so angezeigt
+    QCOMPARE(t.agents, 3);
+    QCOMPARE(t.exact, 2);
+    QCOMPARE(t.notExact, 1);
+    QCOMPARE(t.surprises, 0);
+    QVERIFY(!t.showsNotice());
+    t.add(O::ResumeFailed, true, O::Exact);
+    QCOMPARE(t.agents, 4);
+    QCOMPARE(t.notExact, 2);
+    QCOMPARE(t.surprises, 1);
+    QVERIFY(t.showsNotice());
 }
 
 QTEST_MAIN(TestAgentStartLine)

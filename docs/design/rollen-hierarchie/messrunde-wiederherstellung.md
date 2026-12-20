@@ -212,6 +212,20 @@ ersten Mal nicht“, drei Größen aus dem Abdruck entfernt, Merker beim Beenden
 Lesen), jede rot. Den Takt selbst (2 s, 30 s) und die Sperren im Hauptfenster deckt kein
 Test, nur die Probe oben.
 
+**Wiederherstellungsbericht, der Kern** (Arbeitsbaum auf `3db7feb` mit der Änderung dazu),
+abgelesen an `restoreOutcome` in `list_sessions`, acht Sitzungen, davon sechs Agenten (einer
+als Programm der Sitzung):
+
+| Start | Gemessen |
+|---|---|
+| Stand ohne gespeicherte Vorhersage | sechsmal `exact`, zweimal `none`; nach dem ersten Takt steht `restorePredicted` in allen acht Pane-Einträgen (sechsmal 1, zweimal 0) |
+| Stand mit Vorhersage | wie oben |
+| Fortsetzen scheitert bei allen (Attrappe) | sechsmal `resume-failed`, auch beim Programm-Agenten |
+| danach wieder normal | sechsmal `exact` |
+
+26 Gegenproben (Regeln, Zählung, Überraschung, Ergebnis an der Sitzung, Bericht im Modell),
+jede rot; eine erst, nachdem der Testfall für die Brücke zum Hauptfenster ergänzt war.
+
 Nicht gemessen: ein Absturz genau während des Schreibens · zwei Instanzen auf demselben Profil ·
 das laufende Speichern unter Windows und Linux am lebenden Objekt · die Sitzungskennung unter
 Windows in einer echten Shell (der Test prüft dort nur die Regeln) · das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der

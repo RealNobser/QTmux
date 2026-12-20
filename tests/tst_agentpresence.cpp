@@ -41,6 +41,7 @@ private slots:
     // Fortsetzen gescheitert: einmal frisch
     void retryRules();
     void failedResumeStartsFreshOnce();
+    void restoreOutcomeFollowsTheAgent();
     void noRetryAfterInputOrLate();
     void typedStartDropsTheRetry();
     void backendRespawnsOnceAndNotAfterTerminate();
@@ -283,6 +284,68 @@ void TestAgentPresence::failedResumeStartsFreshOnce() {
     QCOMPARE(ended.count(), 1);
     QCOMPARE(r.backend->captured, QByteArray());
     QCOMPARE(r.sess.agentId(), QString());
+}
+
+// QTMUX-166, Wiederherstellungsbericht: Das Ergebnis steht an der Sitzung und folgt dem
+// Agenten — es kippt, wenn das Fortsetzen scheitert, und verschwindet mit ihm.
+void TestAgentPresence::restoreOutcomeFollowsTheAgent() {
+    {
+        RestoredRig r(QStringLiteral("claude --session-id REF-1 --model haiku"), QStringLiteral("REF-1"));
+        QSignalSpy changed(&r.sess, &Session::restoreOutcomeChanged);
+        r.sess.setRestoreOutcome(1, 1);                       // exakt, und so war es angezeigt
+        QCOMPARE(changed.count(), 1);
+        r.sess.setRestoreOutcome(1, 1);                       // unverändert: kein Signal
+        QCOMPARE(changed.count(), 1);
+        // Das Absetzen der Startzeile ist kein neuer Start: Das Ergebnis bleibt.
+        QVERIFY(r.launched());
+        QCOMPARE(r.sess.restoreOutcome(), 1);
+        QCOMPARE(r.sess.restorePredicted(), 1);
+        // Das Fortsetzen scheitert: frisch gestartet, und das Ergebnis sagt es.
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.sess.restoreOutcome(), 9);
+        QCOMPARE(r.sess.restorePredicted(), 1);               // angezeigt war „exakt“
+        QCOMPARE(changed.count(), 2);
+        // Endet auch der frische Start, ist die Sitzung nicht mehr betroffen.
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.sess.agentId(), QString());
+        QCOMPARE(r.sess.restoreOutcome(), 0);
+        QCOMPARE(r.sess.restorePredicted(), -1);
+        QCOMPARE(changed.count(), 3);
+    }
+    {   // Ohne festgehaltenes Ergebnis erfindet ein gescheitertes Fortsetzen keines.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        QVERIFY(r.launched());
+        r.sess.setPresenceProbeForTest(Foreground::Other, true);
+        r.sess.refreshAgentPresence();
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.refreshAgentPresence();
+        QCOMPARE(r.sess.agentRestoreNote(), 3);
+        QCOMPARE(r.sess.restoreOutcome(), 0);
+    }
+    {   // Ein neuer, getippter Start ist keine Wiederherstellung.
+        RestoredRig r(QStringLiteral("claude --session-id REF-1"), QStringLiteral("REF-1"));
+        r.sess.setRestoreOutcome(2, -1);
+        QVERIFY(r.launched());
+        QCOMPARE(r.sess.restoreOutcome(), 2);
+        r.sess.setPresenceProbeForTest(Foreground::Shell, false);
+        r.sess.writeFromUser("claude --model opus\r");
+        QCOMPARE(r.sess.restoreOutcome(), 0);
+    }
+    {   // Unbekannte Zahlen aus dem gespeicherten Stand versprechen nichts.
+        Session s;
+        s.setRestoreOutcome(42, 99);
+        QCOMPARE(s.restoreOutcome(), 0);
+        QCOMPARE(s.restorePredicted(), 0);
+        s.setRestoreOutcome(8, -5);
+        QCOMPARE(s.restoreOutcome(), 8);
+        QCOMPARE(s.restorePredicted(), -1);
+    }
 }
 
 void TestAgentPresence::noRetryAfterInputOrLate() {

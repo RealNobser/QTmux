@@ -250,6 +250,26 @@ public:
     Q_INVOKABLE QString agentIdOfCommand(const QString &commandLine) const;
     /// Den einen frischen Versuch nach einem gescheiterten Fortsetzen an `row` hinterlegen.
     Q_INVOKABLE void setResumeFallback(int row, const QString &line, const QString &ref);
+
+    // --- Wiederherstellungsbericht (QTMUX-166), Regeln in core/RestoreReport.h ----------
+    /// Das Ergebnis der Wiederherstellung an `row` festhalten (`outcome` aus
+    /// agentRestorePlan; `predicted` = die im Pane-Eintrag gespeicherte Vorhersage, -1 =
+    /// dort stand keine).
+    Q_INVOKABLE void setRestoreOutcome(int row, int outcome, int predicted);
+    /// Vorhersage für die laufende Sitzung `row`: Käme ihr Agent beim nächsten Start im
+    /// Modus `mode` mit genau seinem Gespräch zurück? `RestoreOutcome` als Zahl (1 = ja,
+    /// 0 = kein Agent, sonst der Grund). `restoreAgents` false = Agenten kommen gar nicht
+    /// zurück: 7 (wie „nicht fortsetzen“), dort erscheint nichts.
+    Q_INVOKABLE int restorePrediction(int row, int mode, bool restoreAgents) const;
+    /// Der Bericht: `agents`, `exact`, `notExact`, `surprises`, `showsNotice` und `items` —
+    /// je nicht exakt zurückgekommenem Agenten {sessionId, title, outcome, surprise}.
+    /// `affected` zählt davon die, die auch JETZT nicht exakt wiederherstellbar wären
+    /// (für die Statusleiste; `mode`/`restoreAgents` wie bei restorePrediction).
+    Q_INVOKABLE QVariantMap restoreReport(int mode, bool restoreAgents) const;
+signals:
+    /// Ein Ergebnis hat sich geändert (Fortsetzen gescheitert, Agent beendet).
+    void restoreReportChanged();
+public:
     /// Einmalige Umstellung der Einstellung (`AgentRegistry::migratedResumeMode`):
     /// Felder `mode` und `transition`.
     Q_INVOKABLE QVariantMap migratedResumeMode(int storedMode, bool alreadyMigrated) const;

@@ -28,6 +28,7 @@ private slots:
     void uidIsWellFormedAndValidated();
     void storedUidComesBackOnceAndOnlyOnce();
     void uidReachesTheShellEnvironment();
+    void restoreReportCountsAgentsAndFollowsTheSessions();
 
 private:
     /// Gruppen aller Zeilen in Sidebar-Reihenfolge — das ist die Größe, auf die
@@ -379,6 +380,77 @@ void TestSessionGroups::uidReachesTheShellEnvironment() {
     }
     QVERIFY2(seen, qPrintable(s->screenText()));
 #endif
+}
+
+// QTMUX-166, Wiederherstellungsbericht im Modell: gezählt werden Agenten; „betroffen“ ist
+// eine Sitzung nur, solange sie auch jetzt nicht exakt wiederherstellbar wäre.
+void TestSessionGroups::restoreReportCountsAgentsAndFollowsTheSessions() {
+    const QString ref = QStringLiteral("0f8fad5b-d9cb-469f-a165-70867728950e");
+    SessionModel m;
+    QSignalSpy changed(&m, &SessionModel::restoreReportChanged);
+    auto add = [&m] { return m.createSerialSession(QStringLiteral("/dev/qtmux-gibt-es-nicht"), 9600); };
+    const int plain = add();          // Sitzung ohne Agent
+    const int exact = add();          // mit Kennung fortgesetzt
+    const int fresh = add();          // Kennung war nicht bekannt
+    const int failed = add();         // Fortsetzen gescheitert
+    m.markRestoredAgent(exact, QStringLiteral("claude"), QStringLiteral("claude --model a"), ref, true);
+    m.markRestoredAgent(fresh, QStringLiteral("claude"), QStringLiteral("claude --model b"), QString(), false);
+    m.markRestoredAgent(failed, QStringLiteral("claude"), QStringLiteral("claude --model c"),
+                        QStringLiteral("1f8fad5b-d9cb-469f-a165-70867728950e"), true);
+    m.setRestoreOutcome(exact, 1, 1);
+    m.setRestoreOutcome(fresh, 2, 2);     // nicht exakt, aber so war es angezeigt
+    m.setRestoreOutcome(failed, 9, 1);    // angezeigt war „exakt“
+    QVERIFY(changed.count() >= 3);
+
+    // Die Brücke zum Hauptfenster liefert das Ergebnis mit dem Plan.
+    QCOMPARE(m.agentRestorePlan(QStringLiteral("claude"), 3, ref, false, false).value("outcome").toInt(), 1);
+    QCOMPARE(m.agentRestorePlan(QStringLiteral("claude"), 3, QString(), false, false).value("outcome").toInt(), 2);
+    QCOMPARE(m.agentRestorePlan(QStringLiteral("claude"), 3, QString(), true, false).value("outcome").toInt(), 3);
+    QCOMPARE(m.agentRestorePlan(QStringLiteral("claude"), 3, QString(), true, true).value("outcome").toInt(), 5);
+
+    // Vorhersage je Sitzung: dieselbe Regel wie der nächste Start.
+    QCOMPARE(m.restorePrediction(plain, 3, true), 0);
+    QCOMPARE(m.restorePrediction(exact, 3, true), 1);
+    QCOMPARE(m.restorePrediction(fresh, 3, true), 2);
+    QCOMPARE(m.restorePrediction(exact, 1, true), 4);    // „jüngste im Verzeichnis“
+    QCOMPARE(m.restorePrediction(exact, 0, true), 7);    // „nicht fortsetzen“
+    QCOMPARE(m.restorePrediction(exact, 3, false), 7);   // Agenten kommen gar nicht zurück
+    QCOMPARE(m.restorePrediction(plain, 3, false), 0);
+    QCOMPARE(m.restorePrediction(99, 3, true), 0);
+
+    QVariantMap r = m.restoreReport(3, true);
+    QCOMPARE(r.value("agents").toInt(), 3);
+    QCOMPARE(r.value("exact").toInt(), 1);
+    QCOMPARE(r.value("notExact").toInt(), 2);
+    QCOMPARE(r.value("surprises").toInt(), 1);
+    QVERIFY(r.value("showsNotice").toBool());
+    const QVariantList items = r.value("items").toList();
+    QCOMPARE(items.size(), 2);
+    QCOMPARE(items.at(0).toMap().value("sessionId").toInt(), m.sessions().at(fresh)->id());
+    QCOMPARE(items.at(0).toMap().value("outcome").toInt(), 2);
+    QVERIFY(!items.at(0).toMap().value("surprise").toBool());
+    QCOMPARE(items.at(1).toMap().value("sessionId").toInt(), m.sessions().at(failed)->id());
+    QVERIFY(items.at(1).toMap().value("surprise").toBool());
+    // Betroffen ist nur, wer auch JETZT nicht exakt wiederherstellbar wäre: Die Sitzung
+    // mit dem gescheiterten Fortsetzen trägt ihre Kennung weiter, die frische keine.
+    QCOMPARE(r.value("affected").toInt(), 1);
+    QVERIFY(items.at(0).toMap().value("stillOpen").toBool());
+    QVERIFY(!items.at(1).toMap().value("stillOpen").toBool());
+
+    // Meldet der Agent seine Kennung, ist die Sitzung nicht mehr betroffen — der Eintrag
+    // im Bericht bleibt (er sagt, was beim Start geschah).
+    const int before = changed.count();
+    m.setAgentSessionRef(fresh, ref);
+    QVERIFY(changed.count() > before);
+    r = m.restoreReport(3, true);
+    QCOMPARE(r.value("affected").toInt(), 0);
+    QCOMPARE(r.value("notExact").toInt(), 2);
+    // Ohne Überraschung keine Hinweiszeile.
+    m.setRestoreOutcome(failed, 1, 1);
+    r = m.restoreReport(3, true);
+    QCOMPARE(r.value("surprises").toInt(), 0);
+    QVERIFY(!r.value("showsNotice").toBool());
+    QCOMPARE(r.value("exact").toInt(), 2);
 }
 
 QTEST_MAIN(TestSessionGroups)

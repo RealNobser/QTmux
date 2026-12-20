@@ -290,6 +290,13 @@ public:
     /// 0 = nicht wiederhergestellt · 1 = frisch gestartet · 2 = Fortsetzung angefordert
     /// · 3 = frisch gestartet, NACHDEM das Fortsetzen gescheitert war.
     int agentRestoreNote() const { return m_agentRestoreNote; }
+    /// Was aus dem Agenten beim Wiederherstellen wurde (`RestoreOutcome` als Zahl,
+    /// QTMUX-166); 0 = kein wiederhergestellter Agent. Wird 9 (ResumeFailed), wenn das
+    /// Fortsetzen scheitert, und wieder 0, sobald der Agent endet oder neu gestartet wird.
+    int restoreOutcome() const { return m_restoreOutcome; }
+    /// Die Vorhersage aus dem gespeicherten Stand; -1 = dort stand keine.
+    int restorePredicted() const { return m_restorePredicted; }
+    void setRestoreOutcome(int outcome, int predicted);
 
     /// Vermerkt einen beim Neustart wiederhergestellten Agenten (QTMUX-85): setzt
     /// Kennung, Sidebar-Titel und die gemerkte Kommandozeile.
@@ -491,6 +498,8 @@ signals:
     void agentEnded();
     /// Das Fortsetzen der Unterhaltung ist gescheitert, der Agent wurde frisch gestartet.
     void agentResumeFailed();
+    void restoreOutcomeChanged();
+    void agentSessionRefChanged();
     void attentionChanged();
     void activityChanged();
     void backendTypeChanged();
@@ -526,6 +535,8 @@ private:
     /// Der vermerkte Agent läuft nicht mehr: einmal frisch nachstarten, wenn das ein
     /// gescheitertes Fortsetzen war, sonst `endAgent()`.
     void agentGone();
+    void noteResumeFailed();      // Ergebnis der Wiederherstellung: Fortsetzen gescheitert
+    void clearRestoreOutcome();   // der wiederhergestellte Agent ist fort oder ersetzt
     InputGate inputGate() const;
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
@@ -585,6 +596,8 @@ private:
     // Restore-Note für den Ehrlichkeits-Marker: 0 = kein wiederhergestellter Agent,
     // 1 = Agent startet frisch, 2 = Fortsetzung angefordert (Stufe 2b).
     int m_agentRestoreNote = 0;
+    int m_restoreOutcome = 0;      // RestoreOutcome als Zahl, s. restoreOutcome()
+    int m_restorePredicted = -1;
     QString m_resumeFallback;        // Zeile des einen frischen Versuchs (QTMUX-166)
     QString m_resumeFallbackRef;
     bool m_inputSinceAgentLaunch = false;   // seit markAgentLaunched() wurde etwas eingegeben

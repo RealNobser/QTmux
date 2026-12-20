@@ -1,3 +1,4 @@
+#include "RestoreReport.h"
 #include "SessionModel.h"
 #include "SafeFileRead.h"
 #include "HistoryDump.h"
@@ -151,6 +152,9 @@ void SessionModel::wireSession(Session *s, int row) {
     connect(s, &Session::titleChanged, this, refresh);
     connect(s, &Session::stateChanged, this, refresh);
     connect(s, &Session::agentChanged, this, refresh);
+    connect(s, &Session::restoreOutcomeChanged, this, &SessionModel::restoreReportChanged);
+    connect(s, &Session::agentSessionRefChanged, this, &SessionModel::restoreReportChanged);
+    connect(s, &Session::agentChanged, this, &SessionModel::restoreReportChanged);
     connect(s, &Session::activityChanged, this, refresh);
     connect(s, &Session::notificationChanged, this, refresh);
     connect(s, &Session::attentionChanged, this, refresh);
@@ -961,12 +965,66 @@ QVariantMap SessionModel::agentRestorePlan(const QString &storedLine, int mode,
             {QStringLiteral("ref"), p.ref},
             {QStringLiteral("fallback"), p.fallback},
             {QStringLiteral("fallbackRef"), p.fallbackRef},
-            {QStringLiteral("resuming"), p.resuming()}};
+            {QStringLiteral("resuming"), p.resuming()},
+            {QStringLiteral("outcome"),
+             static_cast<int>(restoreOutcome(p, storedLine, static_cast<ResumeMode>(mode), ref,
+                                             transition, aloneInDir))}};
 }
 
 QString SessionModel::agentIdOfCommand(const QString &commandLine) const {
     const AgentInfo *a = AgentRegistry::detect(commandLine);
     return a ? a->id : QString();
+}
+
+void SessionModel::setRestoreOutcome(int row, int outcome, int predicted) {
+    if (row < 0 || row >= m_sessions.size()) return;
+    m_sessions.at(row)->setRestoreOutcome(outcome, predicted);
+}
+
+int SessionModel::restorePrediction(int row, int mode, bool restoreAgents) const {
+    if (row < 0 || row >= m_sessions.size()) return 0;
+    // Dieselben Werte, die das Speichern festhielte (sessionConfig) — sonst sagte die
+    // Vorhersage etwas anderes voraus, als der nächste Start dann vorfindet.
+    const QVariantMap cfg = sessionConfig(row);
+    QString line = cfg.value(QStringLiteral("agentCommand")).toString();
+    const int type = cfg.value(QStringLiteral("type")).toInt();
+    if (line.isEmpty() && type == 0) {
+        const QString program = cfg.value(QStringLiteral("program")).toString();
+        if (AgentRegistry::detect(program)) line = program;
+    }
+    if (line.trimmed().isEmpty()) return static_cast<int>(RestoreOutcome::NoAgent);
+    if (!restoreAgents) return static_cast<int>(RestoreOutcome::FreshBySetting);
+    return static_cast<int>(predictRestore(line, static_cast<ResumeMode>(mode),
+                                           cfg.value(QStringLiteral("agentSessionRef")).toString()));
+}
+
+QVariantMap SessionModel::restoreReport(int mode, bool restoreAgents) const {
+    RestoreTally tally;
+    QVariantList items;
+    int affected = 0;
+    for (int row = 0; row < m_sessions.size(); ++row) {
+        const Session *s = m_sessions.at(row);
+        const RestoreOutcome o = restoreOutcomeFromInt(s->restoreOutcome());
+        const bool hasPrediction = s->restorePredicted() >= 0;
+        const RestoreOutcome predicted = restoreOutcomeFromInt(s->restorePredicted());
+        tally.add(o, hasPrediction, predicted);
+        if (!countsInReport(o) || isExact(o)) continue;
+        const bool stillOpen =
+            !isExact(restoreOutcomeFromInt(restorePrediction(row, mode, restoreAgents)));
+        if (stillOpen) ++affected;
+        items.append(QVariantMap{{QStringLiteral("sessionId"), s->id()},
+                                 {QStringLiteral("title"), s->title()},
+                                 {QStringLiteral("outcome"), static_cast<int>(o)},
+                                 {QStringLiteral("surprise"), isSurprise(o, hasPrediction, predicted)},
+                                 {QStringLiteral("stillOpen"), stillOpen}});
+    }
+    return {{QStringLiteral("agents"), tally.agents},
+            {QStringLiteral("exact"), tally.exact},
+            {QStringLiteral("notExact"), tally.notExact},
+            {QStringLiteral("surprises"), tally.surprises},
+            {QStringLiteral("showsNotice"), tally.showsNotice()},
+            {QStringLiteral("affected"), affected},
+            {QStringLiteral("items"), items}};
 }
 
 void SessionModel::setResumeFallback(int row, const QString &line, const QString &ref) {

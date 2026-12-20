@@ -994,6 +994,23 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Eine ältere Version liest den neuen Stand weiter (sie kennt das Feld nicht und ignoriert
   die Zusätze im Pane-Eintrag). Tests in `tst_windowmodel`, siebzehn Gegenproben und die
   Probe mit hartem Ende im Messbericht.
+- **Wiederherstellungsbericht, der Kern (QTMUX-166):** [RestoreReport.h](../src/core/RestoreReport.h)
+  beantwortet zwei Fragen mit derselben Antwortmenge (`RestoreOutcome`): die **Vorhersage**
+  für eine laufende Sitzung (`predictRestore`: käme der Agent mit genau seinem Gespräch
+  zurück?) und das **Ergebnis** beim Start (`restoreOutcome`). Beide leiten sich aus
+  `AgentRegistry::restorePlan` ab — eine zweite Stelle, die rät, sagte etwas anderes voraus,
+  als der Start dann tut (Test `predictionMatchesWhatTheNextStartDoes`).
+  Als exakt gilt nur das Belegte: mit der bekannten Kennung fortgesetzt. Gezählt werden
+  Agenten, nicht Sitzungen ohne Agent und nicht die, bei denen das Fortsetzen abgeschaltet
+  ist. Die Hinweiszeile erscheint nur bei einer **Überraschung** (`isSurprise`): Es kam
+  anders, als vor dem Beenden angezeigt war. Dafür schreibt das Speichern die Vorhersage als
+  `restorePredicted` in den Pane-Eintrag; fehlt sie (Stand einer älteren Version), war nichts
+  angezeigt, und jede Abweichung zählt.
+  Das Ergebnis steht an der Sitzung (`Session::restoreOutcome`): Es wird „Fortsetzen
+  gescheitert“, wenn der eine frische Versuch greift, und verschwindet, sobald der Agent
+  endet oder neu gestartet wird. `SessionModel::restoreReport` liefert Zahlen, Einträge und
+  `affected` (nicht exakt zurück UND auch jetzt nicht exakt wiederherstellbar: der Zähler der
+  Statusleiste); MCP `list_sessions` nennt je Sitzung `restoreOutcome`.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
   nachgestelltes Leerzeichen ergab eine zweite Gruppe gleichen Namens), und
   `WindowModel::normalizeGroups` zieht nach dem Wiederherstellen verstreute Mitglieder hinter

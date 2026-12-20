@@ -1,3 +1,4 @@
+#include "RestoreReport.h"
 #include "Session.h"
 #include "VtScreen.h"
 #include "PtyBackend.h"
@@ -720,7 +721,10 @@ void Session::observeInput(const QByteArray &data) {
 }
 
 void Session::setAgentSessionRef(const QString &ref) {
-    m_agentSessionRef = ref.trimmed();
+    const QString next = ref.trimmed();
+    if (next == m_agentSessionRef) return;
+    m_agentSessionRef = next;
+    emit agentSessionRefChanged();   // die Vorhersage „exakt wiederherstellbar“ hängt daran
 }
 
 void Session::setAgentModel(const QString &model) {
@@ -747,6 +751,7 @@ void Session::noteAgentStart(const AgentInfo &agent, const QString &line, bool k
     // Ein neuer Start ist keine Wiederherstellung: Der frische Versuch gehört nicht dazu.
     m_resumeFallback.clear();
     m_resumeFallbackRef.clear();
+    clearRestoreOutcome();
     m_titleFromAgent = true;
     setTitle(agent.displayName);
     markAgentLaunched();
@@ -785,6 +790,7 @@ QString Session::takeProgramRetry() {
     m_agentRestoreNote = 3;
     m_agentStartAgeForTest = -1;
     m_backendStart.restart();
+    noteResumeFailed();
     emit agentResumeFailed();
     return line;
 }
@@ -805,13 +811,39 @@ void Session::agentGone() {
         m_agentStartAgeForTest = -1;
         m_backend->write(line.toUtf8() + '\r');
         markAgentLaunched();
+        noteResumeFailed();
         emit agentResumeFailed();
         return;
     }
     endAgent();
 }
 
+void Session::setRestoreOutcome(int outcome, int predicted) {
+    const RestoreOutcome o = restoreOutcomeFromInt(outcome);
+    m_restorePredicted = predicted < 0 ? -1 : static_cast<int>(restoreOutcomeFromInt(predicted));
+    if (m_restoreOutcome == static_cast<int>(o)) return;
+    m_restoreOutcome = static_cast<int>(o);
+    emit restoreOutcomeChanged();
+}
+
+void Session::noteResumeFailed() {
+    // Nur ein wiederhergestellter Agent hat ein Ergebnis, das sich ändern kann.
+    if (m_restoreOutcome == 0) return;
+    m_restoreOutcome = static_cast<int>(RestoreOutcome::ResumeFailed);
+    emit restoreOutcomeChanged();
+}
+
+void Session::clearRestoreOutcome() {
+    if (m_restoreOutcome == 0) return;
+    m_restoreOutcome = 0;
+    m_restorePredicted = -1;
+    emit restoreOutcomeChanged();
+}
+
 void Session::endAgent() {
+    // Auch ein Agent, den die Registry nicht kennt, hat ein Ergebnis; mit seinem Ende
+    // ist die Sitzung nicht mehr betroffen.
+    clearRestoreOutcome();
     if (m_agentId.isEmpty() && m_agentCommand.isEmpty()) return;
     m_agentStateKnown = true;
     m_agentId.clear();

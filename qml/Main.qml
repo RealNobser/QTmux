@@ -1476,6 +1476,12 @@ ApplicationWindow {
             // des Schalters fände nichts mehr vor.
             else sessions.seedAgentConfig(row, cfg.agentId || "", cfg.agentCommand, ref)
         }
+        // QTMUX-166: Was aus dem Agenten wurde, für den Wiederherstellungsbericht. Ohne
+        // Plan (Agenten werden nicht wiederhergestellt) gibt es kein Ergebnis und damit
+        // keinen Bericht.
+        if (row >= 0 && plan)
+            sessions.setRestoreOutcome(row, plan.outcome,
+                                       cfg.restorePredicted === undefined ? -1 : cfg.restorePredicted)
         return row
     }
 
@@ -1546,6 +1552,11 @@ ApplicationWindow {
                 let cfg = {}
                 if (row >= 0) {
                     cfg = sessions.sessionConfig(row)
+                    // QTMUX-166: die Vorhersage „exakt wiederherstellbar“ mitschreiben —
+                    // der Bericht nach dem nächsten Start vergleicht damit (Hinweiszeile
+                    // nur, wenn es anders kam, als hier angezeigt war).
+                    cfg.restorePredicted = sessions.restorePrediction(row, window.resumeAgentMode,
+                                                                      window.restoreAgents)
                     if (withHistory !== false) sessions.saveHistoryFor(row, n.paneId)
                     paneKeys.push(n.paneId)
                 }
