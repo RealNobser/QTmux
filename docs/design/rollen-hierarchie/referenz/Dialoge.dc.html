@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vier Dialoge</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.hell{--main:#FDFDFD;--sb:#F2F2F2;--el:#E6E6E8;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--acc:#2F6DF5;--acct:#FFFFFF;--ok:#078737;--warn:#765B0D;--dan:#BE3432;--r-worker:#2A62D8;--r-rev:#B4520A;--r-test:#0A7A93;--r-coord:#7A3FD0;--r-meta:#B5267A}
+.dunkel{--main:#1E1F29;--sb:#282933;--el:#32333D;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--acc:#5B8CFF;--acct:#111111;--ok:#46D369;--warn:#F5C451;--dan:#FD6F63;--r-worker:#6E9BFF;--r-rev:#F59A4A;--r-test:#3CCBE6;--r-coord:#B58CFF;--r-meta:#F27BC0}
+.dlg{width:440px;box-sizing:border-box;background:var(--main);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:19px}
+.lbl{font-size:12px;color:var(--mut)}
+.fld{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);color:var(--fg);font:inherit;padding:0 8px;width:100%}
+.b{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);color:var(--fg);font:inherit;font-size:13px;padding:0 12px;white-space:nowrap}
+.spec p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+</style>
+</helmet>
+<div style="width:1960px;box-sizing:border-box;padding:56px 48px 56px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">5 · Vier kleine Dialoge</div>
+<h1 style="margin:0;font-size:32px;line-height:40px">Projektvorschlag · Rolle und Zugehörigkeit · Ausnahme · Auslieferung</h1>
+</div>
+<div class="spec" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;padding:18px 0;border-top:1px solid #DADBDF;border-bottom:1px solid #DADBDF">
+<div><p><b>Maße:</b> Breite 440 px, Innenabstand 20 px, Abstand 14 px zwischen Blöcken, Radius 12. Titel 15 px fett, Beschriftung 12 px <code>muted</code>, Felder und Knöpfe 28 px hoch. Knöpfe rechts unten, Hauptknopf ganz rechts. Rahmen wie <code>AppDialog</code>, keine neuen Schatten.</p></div>
+<div><p><b>Normale Entscheidungen</b> (Projekt anlegen, Übernehmen): Enter löst den Hauptknopf aus, Esc schließt ohne Änderung.</p><p><b>Entscheidungen mit Folgen</b> (Ausnahme, Auslieferung): Es gibt keinen Standardknopf. Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus aus. Der Hauptknopf ist gesperrt, bis das Bestätigungsfeld angehakt ist. Hell zeigt den Anfang, dunkel den angehakten Zustand.</p></div>
+<div><p><b>„Später“</b> schließt und lässt die Entscheidung unter „Wartet auf Sie“ stehen. <b>„Ablehnen“</b> und <b>„Zurückweisen“</b> melden die Antwort mit Kennung an den Auftraggeber. Längste deutsche Texte sind eingesetzt; Englisch steht auf Tafel 8.</p></div>
+</div>
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="{{th.id}}" style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:700;color:#1B1D26">{{th.label}}</div>
+<div style="display:flex;gap:32px;align-items:flex-start;padding:24px;border-radius:12px;background:var(--sb)">
+
+<div class="dlg">
+<b style="font-size:15px">Projekt anlegen</b>
+<span>QTmux hat in <code>~/src/messtechnik/kalibrierung</code> ein Git-Projekt erkannt.</span>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:10px">
+<label style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Name</span><input class="fld" type="text" value="Kalibrierung"></label>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Kürzel</span><input class="fld" type="text" value="KA"></label>
+</div>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Familie</span><select class="fld"><option>Messtechnik</option></select></label>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Verzeichnisse</span>
+<label style="display:flex;gap:8px"><input type="checkbox" checked><span>~/src/messtechnik/kalibrierung <span style="color:var(--mut)">· Git-Wurzel</span></span></label>
+<label style="display:flex;gap:8px"><input type="checkbox" checked><span>~/src/messtechnik/kalibrierung-export <span style="color:var(--mut)">· Worktree</span></span></label>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Sitzungen, die dazugehören würden</span>
+<label style="display:flex;gap:8px"><input type="checkbox" checked><span>#1 Kalibrierung Skizze</span></label>
+<label style="display:flex;gap:8px"><input type="checkbox" checked><span>#2 Kalibrierung Shell</span></label>
+</div>
+<span style="color:var(--mut);font-size:12px">Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.</span>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="b" type="button">Nicht mehr vorschlagen</button><button class="b" type="button">Später</button><button class="b" type="button" style="background:var(--acc);border-color:var(--acc);color:var(--acct);font-weight:600">Projekt anlegen</button></div>
+</div>
+
+<div class="dlg">
+<b style="font-size:15px">Rolle und Zugehörigkeit · Worker Treiber (#9)</b>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Gehört zu</span><select class="fld"><option>Gerätesteuerung (Messtechnik)</option></select></label>
+<div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">Rolle</span>
+<sc-for list="{{roleOpts}}" as="o" hint-placeholder-count="6">
+<label style="display:flex;align-items:center;gap:8px;opacity:{{o.op}}"><input type="radio" name="rolle-{{th.id}}" checked="{{o.on}}" disabled="{{o.dis}}"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{o.d}}" style="fill:{{o.fill}};stroke:{{o.stroke}};stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></path></svg><span>{{o.t}}</span><span style="color:var(--mut);font-size:12px">{{o.why}}</span></label>
+</sc-for>
+</div>
+<label style="display:flex;flex-direction:column;gap:4px;opacity:.5"><span class="lbl">Prüfprofil (nur für Reviewer)</span><select class="fld" disabled><option>Sicherheit</option></select></label>
+<div style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;background:var(--sb)">
+<b style="font-size:12px">Was ein Worker darf</b>
+<span>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Koordination (#6). Erschafft, startet und stoppt keine Sitzungen.</span>
+<span style="color:var(--mut);font-size:12px">Claude Code übernimmt die Rollenfarbe Blau in seine Eingabezeile.</span>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="b" type="button">Abbrechen</button><button class="b" type="button" style="background:var(--acc);border-color:var(--acc);color:var(--acct);font-weight:600">Übernehmen</button></div>
+</div>
+
+<div class="dlg">
+<b style="font-size:15px">Ausnahme von der Prüfkette</b>
+<div style="border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:var(--warn);font-weight:600">Gilt nur für A-15. Die Prüfkette von „Gerätesteuerung“ bleibt unverändert.</div>
+<div style="display:grid;grid-template-columns:104px minmax(0,1fr);row-gap:6px;column-gap:10px">
+<span class="lbl">Auftrag</span><span><code>A-15</code> Protokollparser auf Version 3 · Worker Protokoll (#7)</span>
+<span class="lbl">Entfällt</span><span style="display:flex;align-items:center;gap:6px"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M0.5 1.5 H11.5 L6 11 Z" style="fill:var(--r-rev)"></path></svg>Review Sicherheit · Prüfung Sicherheit (#4) · offen</span>
+<span class="lbl">Bleibt</span><span style="display:flex;align-items:center;gap:6px"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 0.5 L11.5 6 L1.5 11.5 Z" style="fill:var(--r-test)"></path></svg>Test · bestanden</span>
+<span class="lbl">Erbeten von</span><span>Koordination (#6) · 20.12.2026, 00:42</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Begründung</span>
+<div style="border-left:2px solid var(--bd);padding:2px 0 2px 10px">Die Änderung betrifft nur Testdaten unter fixtures/, kein Code im Parser. Prüfung Sicherheit ist mit A-12 belegt.</div>
+</div>
+<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked="{{th.checked}}" style="margin-top:3px"><span>Ich habe die Begründung gelesen und erteile die Ausnahme nur für A-15.</span></label>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="b" type="button" style="outline:2px solid var(--acc);outline-offset:1px">Später</button><button class="b" type="button">Ablehnen …</button><button class="b" type="button" disabled="{{th.off}}" style="border-color:var(--warn);color:var(--warn);font-weight:600;opacity:{{th.op}}">Ausnahme erteilen</button></div>
+</div>
+
+<div class="dlg">
+<b style="font-size:15px">Auslieferung freigeben</b>
+<div style="display:grid;grid-template-columns:104px minmax(0,1fr);row-gap:6px;column-gap:10px">
+<span class="lbl">Auftrag</span><span><code>A-14</code> Import-Format für Messreihen · Worker Import (#12) · Auswertung</span>
+<span class="lbl">Geprüfter Stand</span><span>Zweig feature/import-2027 · Commit <code>4f9c2e1</code>, geprüft 19.12.2026, 23:58</span>
+<span class="lbl">Urteile</span><span style="display:flex;align-items:center;gap:6px"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 L5 9.5 L10.5 2.5" fill="none" style="stroke:var(--ok)" stroke-width="2" stroke-linecap="round"></path></svg>Review Sicherheit (#4) · bestanden, keine Befunde</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Was ausgeliefert wird</span>
+<span>· Zusammenführen in main</span><span>· Kennzeichen v2.4.0</span><span>· Veröffentlichen: Paket messtechnik-auswertung 2.4.0</span>
+</div>
+<span style="color:var(--mut);font-size:12px">In „Auswertung“ geben nur Sie Auslieferungen frei. Ändert sich der Stand nach der Freigabe, verfällt sie.</span>
+<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked="{{th.checked}}" style="margin-top:3px"><span>Ich gebe genau diesen Stand frei (4f9c2e1).</span></label>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="b" type="button" style="outline:2px solid var(--acc);outline-offset:1px">Später</button><button class="b" type="button">Zurückweisen …</button><button class="b" type="button" disabled="{{th.off}}" style="background:var(--acc);border-color:var(--acc);color:var(--acct);font-weight:600;opacity:{{th.op}}">Auslieferung freigeben</button></div>
+</div>
+
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const G = {meta:'M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5',coord:'M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z',worker:'M1.5 1.5 H10.5 V10.5 H1.5 Z',rev:'M0.5 1.5 H11.5 L6 11 Z',test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z'};
+    const o = (r, t, why, on, dis) => ({t, why, on, dis, op: dis ? 0.55 : 1, d: r ? G[r] : '', fill: r && r !== 'meta' ? 'var(--r-' + r + ')' : 'none', stroke: r === 'meta' ? 'var(--r-meta)' : 'none'});
+    return {
+      roleOpts: [
+        o('meta','Meta-Coordinator','nur an einer Familie',false,true),
+        o('coord','Coordinator','Projekt hat schon einen (#6)',false,true),
+        o('worker','Worker','',true,false),
+        o('rev','Reviewer','',false,false),
+        o('test','Tester','',false,false),
+        o(null,'ohne Rolle','',false,false)
+      ],
+      themes: [
+        {id:'hell',label:'Hell · Bestätigung noch nicht angehakt',checked:false,off:true,op:0.45},
+        {id:'dunkel',label:'Dunkel · Bestätigung angehakt, Hauptknopf frei',checked:true,off:false,op:1}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

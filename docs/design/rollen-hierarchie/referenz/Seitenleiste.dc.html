@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Seitenleiste mit Hierarchie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.hell{--main:#FDFDFD;--sb:#F2F2F2;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--warn:#765B0D;--ok:#078737}
+.dunkel{--main:#1E1F29;--sb:#282933;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--warn:#F5C451;--ok:#46D369}
+.spec h3{margin:0 0 6px;font-size:14px}.spec p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+</style>
+</helmet>
+<div style="width:1100px;box-sizing:border-box;padding:56px 32px 48px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px;padding:0 16px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">1 · Seitenleiste mit Hierarchie · Beispielbesetzung</div>
+<h1 style="margin:0;font-size:32px;line-height:40px">Ausgeklappt, eingeklappt und Flyout</h1>
+<p style="margin:0;font-size:15px;line-height:23px;color:#3B3E4A;max-width:900px">Reihenfolge von oben: Sitzungen ohne Projekt wie heute · Familie „Messtechnik“ mit ihren eigenen Sitzungen · Projekte, je Coordinator oben und die übrigen eingerückt an der Führungslinie. Aktiv ist #7, überfahren #8.</p>
+</div>
+<div class="spec" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:20px 16px;border-top:1px solid #DADBDF;border-bottom:1px solid #DADBDF">
+<div>
+<h3>Maße ausgeklappt</h3>
+<p>Leiste 240 px, vom Menschen 200 bis 360 px ziehbar, Innenabstand 12 px. Kachel 52 px hoch, 4 px Abstand, Radius 8. Rollenstreifen 3 × 36 px, Zustandspunkt 8 px über dem Formzeichen 10 px. Name 13 px, Nummer und Zeile 2 je 11 px.</p>
+<p>Familienkopf: Linie in <code>border</code>, 10 px Abstand, Name 11 px fett in Versalien. Projektkopf: 12 px fett. Untergeordnete Kacheln: 6 px, Führungslinie 1 px, 6 px.</p>
+</div>
+<div>
+<h3>Maße eingeklappt</h3>
+<p>Leiste 52 px. Je Sitzung Streifen 3 × 44 px und Feld 38 × 44 px: Formzeichen 10 px oben links, Zustandspunkt 6 px oben rechts, Agenten-Symbol in der Mitte, Nummer 10 px unten.</p>
+<p>Grenzen: Familie mit Linie über die volle Breite und Kürzel 10 px fett, Projekt mit kurzer Linie und Kürzel in <code>muted</code>. Punkt in <code>warn</code> neben dem Kürzel, wenn darin etwas auf Sie wartet.</p>
+</div>
+<div>
+<h3>Verhalten</h3>
+<p><b>Überfahren:</b> Fläche <code>sidebarHover</code>. Flyout nach 300 ms (eingeklappt) bzw. 700 ms (ausgeklappt) rechts neben der Leiste, oben bündig mit der Kachel. Schließt 200 ms nach Verlassen von Kachel und Flyout, sofort mit Esc.</p>
+<p><b>Klick:</b> Terminal aktivieren. Kopfzeile oder Pfeil: ein- und ausklappen, gemerkt je Projekt und Familie. <b>Rechtsklick:</b> „Rolle und Zugehörigkeit …“, „In der Übersicht zeigen“.</p>
+<p><b>Ziehen</b> auf einen Projektkopf öffnet „Rolle und Zugehörigkeit“ vorbelegt; Esc bricht ab. <b>Weniger Bewegung:</b> Ein- und Ausklappen ohne Höhenanimation, Flyout ohne Einblenden.</p>
+</div>
+</div>
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="{{th.id}}" style="display:flex;flex-direction:column;gap:12px;padding:0 16px">
+<div style="font-size:13px;font-weight:700;color:#1B1D26">{{th.label}}</div>
+<div style="display:flex;gap:40px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font-size:12px;color:#5A5D6A">Ausgeklappt, 240 px</div>
+<div style="width:480px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--main)">
+<div style="display:flex;height:940px">
+<dc-import name="Leiste" theme="{{th.id}}" hint-size="240px,940px"></dc-import>
+<div style="flex:1;background:var(--main)"></div>
+</div>
+<div style="height:24px;box-sizing:border-box;border-top:1px solid var(--bd);background:var(--sb);display:flex;align-items:center;gap:12px;padding:0 10px;font-size:11px;color:var(--fg)">
+<span style="display:flex;align-items:center;gap:5px"><span style="width:6px;height:6px;border-radius:50%;background:var(--ok)"></span>#7 Worker Protokoll</span>
+<span style="color:var(--mut)">12 Sitzungen</span>
+<span style="flex:1"></span>
+<span style="color:var(--warn);font-weight:600">Wartet auf Sie: 2</span>
+<span style="color:var(--mut)">1 nicht exakt</span>
+</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font-size:12px;color:#5A5D6A">Eingeklappt, 52 px, mit Flyout von #8</div>
+<div style="width:480px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--main)">
+<div style="display:flex;height:940px">
+<dc-import name="LeisteSchmal" theme="{{th.id}}" hint-size="52px,940px"></dc-import>
+<div style="flex:1;position:relative;background:var(--main)">
+<div style="position:absolute;left:4px;top:416px">
+<dc-import name="Flyout" theme="{{th.id}}" f="{{fly8}}" hint-size="280px,440px"></dc-import>
+</div>
+</div>
+</div>
+<div style="height:24px;box-sizing:border-box;border-top:1px solid var(--bd);background:var(--sb);display:flex;align-items:center;gap:12px;padding:0 10px;font-size:11px;color:var(--fg)">
+<span style="display:flex;align-items:center;gap:5px"><span style="width:6px;height:6px;border-radius:50%;background:var(--ok)"></span>#7 Worker Protokoll</span>
+<span style="color:var(--mut)">12 Sitzungen</span>
+<span style="flex:1"></span>
+<span style="color:var(--warn);font-weight:600">Wartet auf Sie: 2</span>
+<span style="color:var(--mut)">1 nicht exakt</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":2380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{id:'hell',label:'Hell · QTmux Hell'},{id:'dunkel',label:'Dunkel · QTmux Dunkel'}],
+      fly8: {
+        name:'Worker Oberfläche',nr:8,role:'worker',roleT:'Worker',where:'Gerätesteuerung · Messtechnik',st:'arbeitet',stT:'arbeitet',
+        dir:'~/src/messtechnik/geraetesteuerung',branch:'feature/kanalwahl',agent:'Claude Code',model:'Sonnet 5.5',
+        a:{id:'A-16',stage:'arbeit',stageT:'in Arbeit',text:'Bedienfeld für die Kanalwahl neu ordnen.',from:'Koordination (#6), Gerätesteuerung',
+          gates:[{v:'offen',name:'Test'},{v:'offen',name:'Review Sicherheit'}]},
+        rest:{ok:false,why:'Agent meldet seine Kennung nicht. Nach einem Neustart beginnt ein neues Gespräch.'},recht:''
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

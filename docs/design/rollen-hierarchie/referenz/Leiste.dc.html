@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Baustein Leiste ausgeklappt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:240px;height:{{h}}px;box-sizing:border-box;background:{{c.sb}};display:flex;flex-direction:column;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:{{c.fg}};overflow:hidden">
+<div style="padding:14px 12px 10px;font-size:18px;line-height:22px;font-weight:700;flex:none">QTmux</div>
+<div style="flex:1;min-height:0;overflow:hidden;padding:0 12px;display:flex;flex-direction:column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<sc-if value="{{r.isHint}}" hint-placeholder-val="{{ false }}">
+<div style="margin:0 0 6px;border:1px dashed {{c.bd}};border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:6px;font-size:11px;line-height:14px">
+<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</span>
+<span style="flex:none;font-weight:600;text-decoration:underline">Ansehen …</span>
+</div>
+</sc-if>
+<sc-if value="{{r.isFam}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:10px;border-top:1px solid {{c.bd}};padding:10px 4px 6px 2px;display:flex;align-items:center;gap:6px">
+<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="{{r.chev}}" fill="none" stroke="{{c.mut}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="flex:1;min-width:0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</span>
+<sc-if value="{{r.att}}" hint-placeholder-val="{{ false }}"><span style="flex:none;font-size:10px;font-weight:600;color:{{c.warn}};border:1px solid {{c.warn}};border-radius:8px;padding:0 6px;line-height:15px">{{r.att}}</span></sc-if>
+<span style="flex:none;font-size:11px;color:{{c.dim}}">{{r.n}}</span>
+</div>
+</sc-if>
+<sc-if value="{{r.isProj}}" hint-placeholder-val="{{ false }}">
+<div style="padding:8px 4px 4px 2px;display:flex;align-items:center;gap:6px">
+<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="{{r.chev}}" fill="none" stroke="{{c.mut}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="flex:1;min-width:0;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</span>
+<sc-if value="{{r.att}}" hint-placeholder-val="{{ false }}"><span style="flex:none;font-size:10px;font-weight:600;color:{{c.warn}};border:1px solid {{c.warn}};border-radius:8px;padding:0 6px;line-height:15px">{{r.att}}</span></sc-if>
+<span style="flex:none;font-size:11px;color:{{c.dim}}">{{r.n}}</span>
+</div>
+</sc-if>
+<sc-if value="{{r.isTile}}" hint-placeholder-val="{{ true }}">
+<div style="margin-left:{{r.ml}}px;padding:2px 0 2px {{r.pl}}px;border-left:1px solid {{r.guide}}">
+<dc-import name="Kachel" theme="{{theme}}" k="{{r.k}}" hint-size="100%,52px"></dc-import>
+</div>
+</sc-if>
+</sc-for>
+</div>
+<div style="padding:10px 12px 12px;flex:none">
+<div style="height:38px;border:1px solid {{c.bd}};border-radius:8px;display:flex;align-items:center;font-size:13px">
+<span style="flex:1;text-align:center">+ Shell</span>
+<span style="width:30px;height:100%;border-left:1px solid {{c.bd}};display:flex;align-items:center;justify-content:center"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="{{c.fg}}" stroke-width="1.5" stroke-linecap="round"></path></svg></span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["hell","dunkel"],"default":"hell"},"rows":{"editor":null},"h":{"editor":"int","default":940},"$preview":{"width":240,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      hell:{sb:'#F2F2F2',fg:'#1B1D26',dim:'#818287',mut:'#5A5D6A',warn:'#765B0D',bd:'#C7C7C9',acc:'#2F6DF5'},
+      dunkel:{sb:'#282933',fg:'#E6E7EE',dim:'#8C8D95',mut:'#898C9C',warn:'#F5C451',bd:'#4E4F58',acc:'#80A8FF'}
+    };
+    const c = T[this.props.theme] || T.hell;
+    const B = [
+      {t:'hint',name:'Projekt erkannt: Kalibrierung',n:'2 Sitzungen'},
+      {t:'tile',lv:0,k:{name:'Kalibrierung Skizze',nr:1,st:'ruht',sub:'~/src/messtechnik/kalibrierung'}},
+      {t:'tile',lv:0,k:{name:'Kalibrierung Shell',nr:2,st:'still',sub:'…/kalibrierung · main'}},
+      {t:'fam',name:'Messtechnik',n:10},
+      {t:'tile',lv:1,k:{name:'Leitstand Messtechnik',nr:3,role:'meta',st:'ruht',sub:'…/messtechnik · main'}},
+      {t:'tile',lv:1,k:{name:'Prüfung Sicherheit',nr:4,role:'rev',st:'arbeitet',sub:'Prüfprofil Sicherheit · prüft A-15'}},
+      {t:'tile',lv:1,k:{name:'Bau-Rechner',nr:5,st:'ruht',sub:'…/messtechnik/bau'}},
+      {t:'proj',name:'Gerätesteuerung',n:5},
+      {t:'tile',lv:1,k:{name:'Koordination',nr:6,role:'coord',st:'wartet',sub:'…/geraetesteuerung · main'}},
+      {t:'tile',lv:2,k:{name:'Worker Protokoll',nr:7,role:'worker',st:'ruht',sel:true,a:{id:'A-15',stage:'pruef',gates:['ok','offen']}}},
+      {t:'tile',lv:2,k:{name:'Worker Oberfläche',nr:8,role:'worker',st:'arbeitet',restore:true,a:{id:'A-16',stage:'arbeit'}}},
+      {t:'tile',lv:2,k:{name:'Worker Treiber',nr:9,role:'worker',st:'ruht',sub:'…/geraetesteuerung · treiber'}},
+      {t:'tile',lv:2,k:{name:'Test Gerätesteuerung',nr:10,role:'test',st:'ruht',recht:true,sub:'…/geraetesteuerung · main'}},
+      {t:'proj',name:'Auswertung',n:2},
+      {t:'tile',lv:1,k:{name:'Koordination',nr:11,role:'coord',st:'ruht',sub:'…/auswertung · main'}},
+      {t:'tile',lv:2,k:{name:'Worker Import',nr:12,role:'worker',st:'ruht',a:{id:'A-14',stage:'frei',mensch:true}}}
+    ];
+    const src = this.props.rows || B;
+    const rows = src.map((r) => ({
+      ...r,
+      isHint: r.t === 'hint', isFam: r.t === 'fam', isProj: r.t === 'proj', isTile: r.t === 'tile',
+      chev: r.closed ? 'M4.5 2.5 L8 6 L4.5 9.5' : 'M2.5 4.5 L6 8 L9.5 4.5',
+      att: r.att || '',
+      ml: r.lv === 2 ? 6 : 0,
+      pl: r.lv === 2 ? 6 : 0,
+      guide: r.lv === 2 ? c.bd : 'transparent'
+    }));
+    return { c, rows, theme: this.props.theme || 'hell', h: this.props.h ?? 940 };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Baustein Flyout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:280px;box-sizing:border-box;background:{{c.el}};border:1px solid {{c.bd}};border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:{{c.fg}};font-size:12px;line-height:17px">
+<div style="display:flex;flex-direction:column;gap:3px">
+<div style="display:flex;align-items:center;gap:7px">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="{{gd}}" fill="{{gf}}" stroke="{{gs}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{f.name}}</span>
+<span style="font-size:11px;color:{{c.dim}}">#{{f.nr}}</span>
+</div>
+<div style="color:{{c.mut}};font-size:11px">{{f.roleT}} · {{f.where}}</div>
+</div>
+<div style="display:grid;grid-template-columns:76px minmax(0,1fr);row-gap:4px;column-gap:8px">
+<span style="color:{{c.mut}}">Zustand</span><span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:{{dotC}}"></span>{{f.stT}}</span>
+<span style="color:{{c.mut}}">Verzeichnis</span><span style="overflow-wrap:anywhere">{{f.dir}}</span>
+<span style="color:{{c.mut}}">Zweig</span><span>{{f.branch}}</span>
+<span style="color:{{c.mut}}">Agent</span><span>{{f.agent}}</span>
+<span style="color:{{c.mut}}">Modell</span><span>{{f.model}}</span>
+</div>
+<sc-if value="{{hasA}}" hint-placeholder-val="{{ true }}">
+<div style="border-top:1px solid {{c.bd}};padding-top:10px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;align-items:baseline;gap:6px"><span style="font-family:ui-monospace,'SF Mono',Menlo,monospace;font-weight:700">{{f.a.id}}</span><span style="color:{{stageC}};font-weight:600">{{f.a.stageT}}</span></div>
+<div>{{f.a.text}}</div>
+<div style="color:{{c.mut}}">Von {{f.a.from}}</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{gates}}" as="g" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;box-sizing:border-box;border-radius:2px;flex:none;background:{{g.bg}};border:1.5px solid {{g.bd}}"></span><span style="flex:1;min-width:0">{{g.name}}</span><span style="color:{{g.vc}};font-weight:600">{{g.vt}}</span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<div style="border-top:1px solid {{c.bd}};padding-top:10px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:7px">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="{{restIcon}}" fill="none" stroke="{{restC}}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-weight:600">{{restT}}</span>
+</div>
+<sc-if value="{{f.rest.why}}" hint-placeholder-val="{{ false }}"><div style="color:{{c.mut}};padding-left:19px">{{f.rest.why}}</div></sc-if>
+<sc-if value="{{f.recht}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:7px;margin-top:4px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M6 1 L10.5 2.8 V6 C10.5 8.6 8.6 10.3 6 11 C3.4 10.3 1.5 8.6 1.5 6 V2.8 Z M6 4 V6.6 M6 8.5 V8.6" fill="none" stroke="{{c.mut}}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><b>Recht fehlt:</b> {{f.recht}}</span></div></sc-if>
+</div>
+<div style="font-size:11px;color:{{c.mut}}">Klicken öffnet das Terminal · Rechtsklick: Rolle und Zugehörigkeit …</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["hell","dunkel"],"default":"hell"},"f":{"editor":null},"$preview":{"width":280,"height":460}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      hell:{el:'#E6E6E8',fg:'#1B1D26',dim:'#818287',mut:'#5A5D6A',ok:'#078737',warn:'#765B0D',dan:'#BE3432',bd:'#C7C7C9',
+        r:{meta:'#B5267A',coord:'#7A3FD0',worker:'#2A62D8',rev:'#B4520A',test:'#0A7A93'}},
+      dunkel:{el:'#32333D',fg:'#E6E7EE',dim:'#8C8D95',mut:'#898C9C',ok:'#46D369',warn:'#F5C451',dan:'#FD6F63',bd:'#4E4F58',
+        r:{meta:'#F27BC0',coord:'#B58CFF',worker:'#6E9BFF',rev:'#F59A4A',test:'#3CCBE6'}}
+    };
+    const G = {meta:'M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5',coord:'M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z',worker:'M1.5 1.5 H10.5 V10.5 H1.5 Z',rev:'M0.5 1.5 H11.5 L6 11 Z',test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z'};
+    const c = T[this.props.theme] || T.hell;
+    const f = this.props.f || {
+      name:'Worker Protokoll',nr:7,role:'worker',roleT:'Worker',where:'Gerätesteuerung · Messtechnik',st:'ruht',stT:'ruhend',
+      dir:'~/src/messtechnik/geraetesteuerung',branch:'feature/protokoll-v3',agent:'Claude Code',model:'Sonnet 5.5',
+      a:{id:'A-15',stage:'pruef',stageT:'zur Prüfung',text:'Protokollparser auf Version 3 umstellen, alte Rahmen weiter lesen.',from:'Koordination (#6), Gerätesteuerung',
+        gates:[{v:'ok',name:'Test',who:'#10'},{v:'offen',name:'Review Sicherheit',who:'#4'}]},
+      rest:{ok:true,why:''},recht:''
+    };
+    const role = f.role || null;
+    const rc = role ? c.r[role] : 'transparent';
+    const gb = {ok:[c.ok,c.ok,'bestanden',c.ok],offen:['transparent',c.mut,'offen',c.mut],nein:[c.dan,c.dan,'beanstandet',c.dan]};
+    const stC = {ruht:c.ok,arbeitet:c.ok,wartet:c.warn,aufm:c.warn,fehler:c.dan,still:c.mut};
+    const a = f.a || null;
+    const sc = a ? ({nach:c.warn,mensch:c.warn}[a.stage] || c.fg) : c.fg;
+    const ok = !f.rest || f.rest.ok;
+    return {
+      c, f: {...f, rest: f.rest || {ok:true,why:''}, recht: f.recht || ''},
+      gd: role ? G[role] : '', gf: role && role !== 'meta' ? rc : 'none', gs: role === 'meta' ? rc : 'none',
+      dotC: stC[f.st] || c.ok,
+      hasA: !!a, stageC: sc,
+      gates: a ? (a.gates || []).map((g) => ({name: g.name + (g.who ? ' · ' + g.who : ''), bg: gb[g.v][0], bd: gb[g.v][1], vt: gb[g.v][2], vc: gb[g.v][3]})) : [],
+      restT: ok ? 'Exakt wiederherstellbar' : 'Nicht exakt wiederherstellbar',
+      restC: ok ? c.ok : c.mut,
+      restIcon: ok ? 'M2 6.5 L5 9.5 L10.5 2.5' : 'M10.2 7 A4.3 4.3 0 1 1 8.6 2.4 M8.9 0.6 V2.8 H6.8 M1.2 11 L10.8 1.2'
+    };
+  }
+}
+</script>
+</body>
+</html>

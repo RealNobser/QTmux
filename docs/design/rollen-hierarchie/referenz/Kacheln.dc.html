@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kachel in allen Fällen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;box-sizing:border-box;padding:56px 48px 64px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:8px;max-width:1000px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">2 · Die Kachel einer Sitzung</div>
+<h1 style="margin:0;font-size:32px;line-height:40px">Jeder Fall, für Worker und Coordinator</h1>
+<p style="margin:0;font-size:15px;line-height:23px;color:#3B3E4A">Zeile 1: Zustandspunkt, Name, Kennzeichen, Nummer. Zeile 2: Formzeichen, dann Auftragskennung und Stufe, ohne Auftrag der Pfad wie heute. Worker stehen eingerückt an der Führungslinie, Coordinators auf Projektebene. Breite wie in der 240-px-Leiste.</p>
+</div>
+<div style="display:grid;grid-template-columns:280px repeat(4,minmax(0,1fr));gap:12px;align-items:end;font-size:12px;font-weight:700;color:#5A5D6A">
+<span>Fall</span><span>Worker · hell</span><span>Coordinator · hell</span><span>Worker · dunkel</span><span>Coordinator · dunkel</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;margin-top:-16px">
+<sc-for list="{{cases}}" as="r" hint-placeholder-count="13">
+<div style="display:grid;grid-template-columns:280px repeat(4,minmax(0,1fr));gap:12px;align-items:stretch">
+<div style="display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 0;border-top:1px solid #E6E6E8">
+<span style="font-size:14px;font-weight:700">{{r.t}}</span>
+<span style="font-size:12px;line-height:17px;color:#5A5D6A">{{r.d}}</span>
+</div>
+<div style="background:#F2F2F2;border-radius:8px;padding:6px 12px"><div style="margin-left:6px;padding-left:6px;border-left:1px solid #C7C7C9"><dc-import name="Kachel" theme="hell" k="{{r.w}}" hint-size="100%,52px"></dc-import></div></div>
+<div style="background:#F2F2F2;border-radius:8px;padding:6px 12px"><dc-import name="Kachel" theme="hell" k="{{r.c}}" hint-size="100%,52px"></dc-import></div>
+<div style="background:#282933;border-radius:8px;padding:6px 12px"><div style="margin-left:6px;padding-left:6px;border-left:1px solid #4E4F58"><dc-import name="Kachel" theme="dunkel" k="{{r.w}}" hint-size="100%,52px"></dc-import></div></div>
+<div style="background:#282933;border-radius:8px;padding:6px 12px"><dc-import name="Kachel" theme="dunkel" k="{{r.c}}" hint-size="100%,52px"></dc-import></div>
+</div>
+</sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:12px;border-top:1px solid #DADBDF">
+<div style="display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:19px;color:#3B3E4A">
+<b style="font-size:15px;color:#1B1D26">Zeichen in Zeile 2</b>
+<span><code>A-15</code> in Festbreitenschrift 11 px, <code>textBright</code>. Stufe 11 px in <code>muted</code>; „Nachbesserung“ und „wartet auf Sie“ fett in <code>warn</code>; „freigegeben“ und „darf ausliefern“ mit Haken in <code>ok</code>, „darf ausliefern“ fett.</span>
+<span>Tore: je ein Kästchen 8 × 8 px, Radius 2, 3 px Abstand, höchstens vier, in der Reihenfolge der Prüfkette. Bestanden: gefüllt <code>ok</code>. Offen: nur Rand <code>muted</code>. Beanstandet: gefüllt <code>danger</code>. Nur bei „zur Prüfung“ sichtbar.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:19px;color:#3B3E4A">
+<b style="font-size:15px;color:#1B1D26">Kennzeichen in Zeile 1</b>
+<span>Schild mit Ausrufezeichen: Recht fehlt. Kreispfeil durchgestrichen: nicht exakt wiederherstellbar. Je 12 px in <code>muted</code>, 5 px vor der Nummer, links „Recht fehlt“. Der Grund steht im Flyout und als Tooltip.</span>
+<span>Rahmen 1 px <code>warn</code> um die ganze Kachel: Eine Ausnahme oder Freigabe wartet auf den Menschen. Er bleibt, bis Sie entschieden haben.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:19px;color:#3B3E4A">
+<b style="font-size:15px;color:#1B1D26">Vorrang</b>
+<span>Zeile 2 zeigt eine Stufe: braucht den Menschen vor Nachbesserung vor zur Prüfung vor darf ausliefern vor freigegeben vor in Arbeit. Ohne Auftrag der Pfad.</span>
+<span>Kennzeichen und Zustandspunkt sind unabhängig davon und stehen immer. Lange Namen enden mit „…“; die Nummer bleibt immer sichtbar.</span>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<b style="font-size:15px">Flyout: Auftrag zur Prüfung, und Nachbesserung mit Befund</b>
+<div style="display:flex;gap:24px;align-items:flex-start">
+<div style="background:#F2F2F2;border-radius:10px;padding:16px"><dc-import name="Flyout" theme="hell" hint-size="280px,440px"></dc-import></div>
+<div style="background:#F2F2F2;border-radius:10px;padding:16px"><dc-import name="Flyout" theme="hell" f="{{flyNach}}" hint-size="280px,500px"></dc-import></div>
+<div style="background:#282933;border-radius:10px;padding:16px"><dc-import name="Flyout" theme="dunkel" hint-size="280px,440px"></dc-import></div>
+<div style="background:#282933;border-radius:10px;padding:16px"><dc-import name="Flyout" theme="dunkel" f="{{flyNach}}" hint-size="280px,500px"></dc-import></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = (x) => ({name:'Worker Protokoll',nr:7,role:'worker',st:'ruht',sub:'…/geraetesteuerung · protokoll',...x});
+    const C = (x) => ({name:'Koordination',nr:6,role:'coord',st:'ruht',sub:'…/geraetesteuerung · main',...x});
+    const cases = [
+      {t:'ohne Auftrag',d:'Rolle, Name, Zustand. Zeile 2 zeigt den Pfad wie heute.',w:W({}),c:C({})},
+      {t:'Auftrag in Arbeit',d:'Kennung und Stufe ersetzen den Pfad.',w:W({st:'arbeitet',a:{id:'A-16',stage:'arbeit'}}),c:C({st:'arbeitet',a:{id:'A-21',stage:'arbeit'}})},
+      {t:'zur Prüfung',d:'Bis zu vier Tore: bestanden, offen, beanstandet.',w:W({a:{id:'A-15',stage:'pruef',gates:['ok','nein','offen','offen']}}),c:C({a:{id:'A-21',stage:'pruef',gates:['ok','offen']}})},
+      {t:'Nachbesserung',d:'Beanstandet, liegt wieder beim Worker.',w:W({st:'arbeitet',a:{id:'A-15',stage:'nach'}}),c:C({a:{id:'A-21',stage:'nach'}})},
+      {t:'freigegeben',d:'Alle Tore bestanden; wartet auf die Freigabe zur Auslieferung.',w:W({a:{id:'A-14',stage:'frei'}}),c:C({a:{id:'A-21',stage:'frei'}})},
+      {t:'Auslieferung freigegeben',d:'Darf veröffentlichen, kennzeichnen, ausrollen.',w:W({a:{id:'A-14',stage:'ausl'}}),c:C({a:{id:'A-21',stage:'ausl'}})},
+      {t:'braucht den Menschen',d:'Eine Ausnahme oder Freigabe wartet auf Sie. Rahmen in warn.',w:W({a:{id:'A-14',stage:'frei',mensch:true}}),c:C({st:'wartet',a:{id:'A-21',stage:'pruef',mensch:true}})},
+      {t:'nicht exakt wiederherstellbar',d:'QTmux kann die Sitzung nach einem Neustart nicht sicher zurückbringen.',w:W({restore:true}),c:C({restore:true})},
+      {t:'Recht fehlt',d:'Der Agent kann eine Vorgabe der Rolle nicht umsetzen.',w:W({recht:true}),c:C({recht:true})},
+      {t:'Zusammentreffen',d:'In Arbeit, nicht wiederherstellbar und Recht fehlt.',w:W({st:'arbeitet',restore:true,recht:true,a:{id:'A-16',stage:'arbeit'}}),c:C({st:'arbeitet',restore:true,recht:true,a:{id:'A-21',stage:'arbeit'}})},
+      {t:'Zusammentreffen mit Fehler',d:'Zustand Fehler und Nachbesserung: Punkt und Zeile 2 je für sich.',w:W({st:'fehler',a:{id:'A-15',stage:'nach'}}),c:C({st:'fehler',a:{id:'A-21',stage:'nach'}})},
+      {t:'Längster Name',d:'30 Zeichen, endet mit „…“. Voller Name im Flyout.',w:W({name:'Worker Kalibrierprotokoll-Export',nr:27,a:{id:'A-102',stage:'pruef',gates:['ok','ok','offen','offen']}}),c:C({name:'Koordination Messdatenauswertung',nr:31,sub:'~/src/messtechnik/messdatenauswertung · main'})},
+      {t:'Überfahren und ausgewählt',d:'Links überfahren (sidebarHover), rechts ausgewählt (sidebarSelected).',w:W({hov:true,a:{id:'A-15',stage:'pruef',gates:['ok','offen']}}),c:C({sel:true})}
+    ];
+    const flyNach = {
+      name:'Worker Protokoll',nr:7,role:'worker',roleT:'Worker',where:'Gerätesteuerung · Messtechnik',st:'arbeitet',stT:'arbeitet',
+      dir:'~/src/messtechnik/geraetesteuerung',branch:'feature/protokoll-v3',agent:'Claude Code',model:'Sonnet 5.5',
+      a:{id:'A-15',stage:'nach',stageT:'Nachbesserung',text:'Befund Review Sicherheit: Rahmenlänge wird vor dem Lesen nicht geprüft (2 Befunde).',from:'Koordination (#6), Gerätesteuerung',
+        gates:[{v:'ok',name:'Test',who:'#10'},{v:'nein',name:'Review Sicherheit',who:'#4'}]},
+      rest:{ok:true,why:''},recht:''
+    };
+    return { cases, flyNach };
+  }
+}
+</script>
+</body>
+</html>

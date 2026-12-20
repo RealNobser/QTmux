@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Baustein Leiste eingeklappt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:52px;height:{{h}}px;box-sizing:border-box;background:{{c.sb}};padding:12px 4px 0;display:flex;flex-direction:column;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:{{c.fg}};overflow:hidden">
+<div style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<sc-if value="{{r.isFam}}" hint-placeholder-val="{{ false }}">
+<div style="margin:8px 0 2px;border-top:1px solid {{c.bd}};padding-top:5px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:10px;line-height:12px;font-weight:700;letter-spacing:.04em">{{r.kz}}<sc-if value="{{r.att}}" hint-placeholder-val="{{ false }}"><span style="width:6px;height:6px;border-radius:50%;background:{{c.warn}}"></span></sc-if></div>
+</sc-if>
+<sc-if value="{{r.isProj}}" hint-placeholder-val="{{ false }}">
+<div style="margin:6px 6px 2px;border-top:1px solid {{c.bd}};padding-top:3px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:10px;line-height:12px;font-weight:600;color:{{c.mut}}">{{r.kz}}<sc-if value="{{r.att}}" hint-placeholder-val="{{ false }}"><span style="width:6px;height:6px;border-radius:50%;background:{{c.warn}}"></span></sc-if></div>
+</sc-if>
+<sc-if value="{{r.isTile}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;gap:3px;padding:2px 0">
+<span style="width:3px;height:44px;border-radius:2px;flex:none;background:{{r.roleC}}"></span>
+<div style="position:relative;width:38px;height:44px;box-sizing:border-box;border-radius:8px;background:{{r.bg}};border:1.5px solid {{r.ring}}">
+<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="position:absolute;left:3px;top:3px"><path d="{{r.gd}}" fill="{{r.gf}}" stroke="{{r.gs}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:{{r.dotC}}"></span>
+<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" style="position:absolute;left:11px;top:12px"><path d="{{r.icon}}" fill="none" stroke="{{c.mut}}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:10px;line-height:11px;color:{{c.fg}}">{{r.k.nr}}</span>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+<div style="padding:8px 0 12px;flex:none;display:flex;justify-content:center">
+<div style="width:40px;height:36px;box-sizing:border-box;border:1px solid {{c.bd}};border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px">+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["hell","dunkel"],"default":"hell"},"rows":{"editor":null},"h":{"editor":"int","default":940},"$preview":{"width":52,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      hell:{sb:'#F2F2F2',hov:'#D9D9DB',sel:'#BFD2FB',fg:'#1B1D26',mut:'#5A5D6A',ok:'#078737',warn:'#765B0D',dan:'#BE3432',bd:'#C7C7C9',
+        r:{meta:'#B5267A',coord:'#7A3FD0',worker:'#2A62D8',rev:'#B4520A',test:'#0A7A93'}},
+      dunkel:{sb:'#282933',hov:'#3E3F48',sel:'#304069',fg:'#E6E7EE',mut:'#898C9C',ok:'#46D369',warn:'#F5C451',dan:'#FD6F63',bd:'#4E4F58',
+        r:{meta:'#F27BC0',coord:'#B58CFF',worker:'#6E9BFF',rev:'#F59A4A',test:'#3CCBE6'}}
+    };
+    const G = {meta:'M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5',coord:'M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z',worker:'M1.5 1.5 H10.5 V10.5 H1.5 Z',rev:'M0.5 1.5 H11.5 L6 11 Z',test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z'};
+    const AG = 'M6 1 L7.2 4.8 L11 6 L7.2 7.2 L6 11 L4.8 7.2 L1 6 L4.8 4.8 Z';
+    const SH = 'M2 3 L5 6 L2 9 M6.5 9.5 H10.5';
+    const c = T[this.props.theme] || T.hell;
+    const B = [
+      {t:'tile',k:{nr:1,st:'ruht',shell:true}},
+      {t:'tile',k:{nr:2,st:'still',shell:true}},
+      {t:'fam',kz:'ME'},
+      {t:'tile',k:{nr:3,role:'meta',st:'ruht'}},
+      {t:'tile',k:{nr:4,role:'rev',st:'arbeitet'}},
+      {t:'tile',k:{nr:5,st:'ruht',shell:true}},
+      {t:'proj',kz:'GE'},
+      {t:'tile',k:{nr:6,role:'coord',st:'wartet'}},
+      {t:'tile',k:{nr:7,role:'worker',st:'ruht',sel:true}},
+      {t:'tile',k:{nr:8,role:'worker',st:'arbeitet',hov:true}},
+      {t:'tile',k:{nr:9,role:'worker',st:'ruht'}},
+      {t:'tile',k:{nr:10,role:'test',st:'ruht'}},
+      {t:'proj',kz:'AU'},
+      {t:'tile',k:{nr:11,role:'coord',st:'ruht'}},
+      {t:'tile',k:{nr:12,role:'worker',st:'ruht',a:{mensch:true}}}
+    ];
+    const stC = {ruht:c.ok,arbeitet:c.ok,wartet:c.warn,aufm:c.warn,fehler:c.dan,still:c.mut};
+    const rows = (this.props.rows || B).map((r) => {
+      const k = r.k || {};
+      const role = k.role || null;
+      const rc = role ? c.r[role] : 'transparent';
+      return {
+        ...r, k,
+        isFam: r.t === 'fam', isProj: r.t === 'proj', isTile: r.t === 'tile',
+        att: !!r.att,
+        roleC: rc,
+        bg: k.sel ? c.sel : (k.hov ? c.hov : 'transparent'),
+        ring: (k.a && k.a.mensch) ? c.warn : 'transparent',
+        gd: role ? G[role] : '', gf: role && role !== 'meta' ? rc : 'none', gs: role === 'meta' ? rc : 'none',
+        dotC: stC[k.st] || c.ok,
+        icon: k.shell ? SH : AG
+      };
+    });
+    return { c, rows, h: this.props.h ?? 940 };
+  }
+}
+</script>
+</body>
+</html>

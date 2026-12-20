@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Leitfaden und Rollenfarben</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2F6DF5}a:hover{color:#1B4FC4}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;font-size:13px;border:1px solid #DADBDF;border-radius:10px}
+.t th,.t td{text-align:left;vertical-align:middle;padding:10px 12px;border-bottom:1px solid #E6E6E8}
+.t thead th{background:#F2F2F2;font-size:11px;font-weight:600;color:#5A5D6A;letter-spacing:.02em}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="width:1440px;box-sizing:border-box;padding:72px 80px 80px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:48px">
+
+<div style="display:flex;flex-direction:column;gap:12px;max-width:980px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">QTmux · Designentwurf „Rollen-Hierarchie“ · Stand 20.12.2026 · baut auf Design 1a/2a auf</div>
+<h1 style="margin:0;font-size:40px;line-height:48px;font-weight:700;letter-spacing:-.01em">Rollen, Projekte und Aufträge sichtbar machen</h1>
+<p style="margin:0;font-size:17px;line-height:27px;color:#3B3E4A">Ein Merksatz trägt den ganzen Entwurf: <b>Die Farbe gehört der Rolle, der Punkt gehört dem Zustand, und das Projekt zeigt sich durch Kopfzeile und Einrückung.</b> So teilen sich keine zwei Bedeutungen mehr ein Signal, und die Seitenleiste bekommt nur zwei neue Zeichen dazu: den Rollenstreifen mit Formzeichen und die Auftragszeile.</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">
+<div style="border:1px solid #DADBDF;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:4px;height:28px;border-radius:2px;background:#2A62D8"></span><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5 H10.5 V10.5 H1.5 Z" fill="#2A62D8"></path></svg><b style="font-size:15px">Rolle = Farbe und Form</b></div>
+<p style="margin:0;font-size:14px;line-height:21px;color:#3B3E4A">Senkrechter Streifen links an der Kachel (der Platz des heutigen Gruppenstreifens) in der Rollenfarbe, darunter das Formzeichen. Fünf Rollen, in allen Projekten gleich. Ohne Rolle: kein Streifen, kein Zeichen.</p>
+</div>
+<div style="border:1px solid #DADBDF;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:#078737"></span><b style="font-size:15px">Zustand = Punkt, wie heute</b></div>
+<p style="margin:0;font-size:14px;line-height:21px;color:#3B3E4A">Unverändert aus Design 1a/2a: ruhend, arbeitet, wartet auf Antwort, braucht Aufmerksamkeit, Fehler, steht still mit den Farbrollen <code>ok</code>, <code>warn</code>, <code>danger</code>, <code>muted</code>. Rot, Grün und Gelb bleiben dem Zustand vorbehalten.</p>
+</div>
+<div style="border:1px solid #DADBDF;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:1px;height:28px;background:#C7C7C9;margin-left:6px"></span><b style="font-size:15px">Projekt = Kopfzeile und Einrückung</b></div>
+<p style="margin:0;font-size:14px;line-height:21px;color:#3B3E4A">Projekte verlieren ihre eigene Farbe. Die Grenze zeigen Kopfzeile, 12 px Einrückung und eine feine Führungslinie (<code>border</code>). In der schmalen Leiste trägt jede Grenze ein Kürzel aus zwei Buchstaben.</p>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font-size:24px;line-height:32px">Die fünf Rollen und „ohne Rolle“</h2>
+<p style="margin:0;font-size:14px;line-height:21px;color:#3B3E4A;max-width:1000px">Neue Farbrollen in <code>Theme</code>, je ein festes Paar für hell und dunkel, wie <code>ok</code>/<code>warn</code>. Kontrast nach WCAG gegen die drei Flächen, auf denen das Zeichen steht: Leiste (<code>bgSidebar</code>), gehoben (<code>bgElevated</code>, Flyout und Karten) und ausgewählte Kachel (<code>sidebarSelected</code>). Alle Werte liegen über 3:1, der Grenze für grafische Zeichen. Rollenfarbe ist nie Schriftfarbe.</p>
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:15%">Rolle</th>
+<th scope="col" style="width:13%">Zeichen</th>
+<th scope="col" style="width:12%">Farbrolle</th>
+<th scope="col" style="width:20%">Hell · Kontrast Leiste / gehoben / ausgewählt</th>
+<th scope="col" style="width:20%">Dunkel · Kontrast Leiste / gehoben / ausgewählt</th>
+<th scope="col" style="width:20%">Claude Code <code>/color</code></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="font-weight:600">Meta-Coordinator</th>
+<td><div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5" fill="none" stroke="#B5267A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Doppelwinkel</div></td>
+<td><code>roleMeta</code></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#B5267A"></span><code>#B5267A</code> 5,3 / 4,8 / 3,9</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#F27BC0;outline:1px solid #282933"></span><code>#F27BC0</code> 5,8 / 5,0 / 4,1</div></td>
+<td><code>pink</code> · noch zu messen</td>
+</tr>
+<tr>
+<th scope="row" style="font-weight:600">Coordinator</th>
+<td><div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" fill="#7A3FD0"></path></svg>Raute</div></td>
+<td><code>roleCoordinator</code></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#7A3FD0"></span><code>#7A3FD0</code> 5,4 / 4,9 / 4,0</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#B58CFF"></span><code>#B58CFF</code> 5,6 / 4,9 / 4,0</div></td>
+<td><code>purple</code> · noch zu messen</td>
+</tr>
+<tr>
+<th scope="row" style="font-weight:600">Worker</th>
+<td><div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5 H10.5 V10.5 H1.5 Z" fill="#2A62D8"></path></svg>Quadrat</div></td>
+<td><code>roleWorker</code></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#2A62D8"></span><code>#2A62D8</code> 4,9 / 4,4 / 3,6</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#6E9BFF"></span><code>#6E9BFF</code> 5,4 / 4,7 / 3,8</div></td>
+<td><code>blue</code> · gemessen, gedeckter Ton</td>
+</tr>
+<tr>
+<th scope="row" style="font-weight:600">Reviewer</th>
+<td><div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M0.5 1.5 H11.5 L6 11 Z" fill="#B4520A"></path></svg>Dreieck abwärts</div></td>
+<td><code>roleReviewer</code></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#B4520A"></span><code>#B4520A</code> 4,5 / 4,1 / 3,3</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#F59A4A"></span><code>#F59A4A</code> 6,6 / 5,7 / 4,7</div></td>
+<td><code>orange</code> · noch zu messen</td>
+</tr>
+<tr>
+<th scope="row" style="font-weight:600">Tester</th>
+<td><div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 0.5 L11.5 6 L1.5 11.5 Z" fill="#0A7A93"></path></svg>Dreieck rechts</div></td>
+<td><code>roleTester</code></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#0A7A93"></span><code>#0A7A93</code> 4,5 / 4,0 / 3,3</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:3px;background:#3CCBE6"></span><code>#3CCBE6</code> 7,5 / 6,5 / 5,3</div></td>
+<td><code>cyan</code> · noch zu messen</td>
+</tr>
+<tr>
+<th scope="row" style="font-weight:600">ohne Rolle</th>
+<td><div style="color:#5A5D6A">kein Zeichen</div></td>
+<td><div style="color:#5A5D6A">keine</div></td>
+<td><div style="color:#5A5D6A">kein Streifen, Kachel wie heute</div></td>
+<td><div style="color:#5A5D6A">kein Streifen, Kachel wie heute</div></td>
+<td><div style="color:#5A5D6A">QTmux setzt nichts</div></td>
+</tr>
+</tbody>
+</table>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;font-size:14px;line-height:21px;color:#3B3E4A">
+<p style="margin:0"><b style="color:#1B1D26">Warum diese fünf Farben.</b> Claude Code kennt acht Namen: red, blue, green, yellow, purple, orange, pink, cyan. Rot, Grün und Gelb sind schon Zustand (Fehler, ruhend, Warnung). Es bleiben genau fünf Grundfarben für fünf Rollen. Orange liegt bewusst rötlicher als <code>warn</code>, Pink bewusst blauer als <code>danger</code>, Cyan blauer als <code>ok</code>.</p>
+<p style="margin:0"><b style="color:#1B1D26">Gleich erkannt, nicht gleich gemessen.</b> Kachel und Eingabezeile gelten als dieselbe Farbe, wenn beide im selben Grundfarbton liegen. Die Werte hier sind für die Seitenleiste gerechnet; QTmux sendet an den Agenten nur den Namen. Die vier noch nicht gemessenen Namen werden nach der Messung geprüft, die Werte hier bleiben.</p>
+<p style="margin:0"><b style="color:#1B1D26">Zeichen ohne Farbe lesbar.</b> Fünf Formen, die in 10 bis 12 px verschieden bleiben: zwei Winkel, Raute, Quadrat, Dreieck nach unten (siebt aus), Dreieck nach rechts (lässt laufen). Kein Kreis, denn der Kreis ist der Zustandspunkt.</p>
+<p style="margin:0"><b style="color:#1B1D26">Agent kann keine Farbe.</b> Dann bleibt die Kachel unverändert, und das Kennzeichen „Recht fehlt“ erscheint mit dem Grund „Der Agent übernimmt die Rollenfarbe nicht“.</p>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font-size:24px;line-height:32px">Entscheidungen zu den offenen Punkten</h2>
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:22%">Offener Punkt</th>
+<th scope="col" style="width:26%">Entscheidung im Entwurf</th>
+<th scope="col" style="width:52%">Begründung</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="font-weight:600">1 · Einrückung oder Linien</th><td>Vorschlag angenommen: 12 px Einrückung und eine Führungslinie, keine Knicke.</td><td style="color:#3B3E4A">Die Linie in <code>border</code> (1 px) läuft durchgehend links neben den untergeordneten Kacheln eines Projekts und endet mit der letzten. Bei 240 px Breite bleiben für den Namen der tiefsten Ebene noch 17 Zeichen sichtbar.</td></tr>
+<tr><th scope="row" style="font-weight:600">2 · Projektfarbe</th><td>Vorschlag angenommen: Projekte haben keine Farbe.</td><td style="color:#3B3E4A">Damit gibt es nur noch zwei Farbbedeutungen. Das heutige Problem „Grün ist zugleich ruhend und erste Gruppe“ verschwindet. In der schmalen Leiste ersetzt das Kürzel (zum Beispiel GE, AU) die Farbe als Grenzzeichen.</td></tr>
+<tr><th scope="row" style="font-weight:600">3 · Wie viel Auftrag an der Kachel</th><td>Abweichend: Kennung und Stufe stehen sichtbar in Zeile 2, die Tore als 8-px-Kästchen nur bei „zur Prüfung“.</td><td style="color:#3B3E4A">Zeile 2 gibt es schon (heute Verzeichnis). Hat die Sitzung einen Auftrag, steht dort „A-15 · zur Prüfung ■□“ statt des Pfads; der Pfad wandert ins Flyout. Das kostet keinen Platz und erfüllt „ob sie einen Auftrag hat und wo der steht“ ohne Überfahren. Nur ein kleines Kennzeichen hätte die Kennung versteckt, die beim Rückfragen gebraucht wird.</td></tr>
+<tr><th scope="row" style="font-weight:600">4 · Übersicht</th><td>Vorschlag angenommen: eigene Ansicht anstelle der Terminals.</td><td style="color:#3B3E4A">Ein Organigramm braucht Breite. Hin und zurück über ⌘⇧O (Strg+Umschalt+O), Ansicht ▸ Übersicht, Befehlspalette „Übersicht“; Esc führt zurück zum zuletzt aktiven Terminal.</td></tr>
+<tr><th scope="row" style="font-weight:600">5 · Zeichen für die Rollen</th><td>Vorschlag angenommen: einfache Formen.</td><td style="color:#3B3E4A">Buchstaben (M, C, W, R, T) sind sprachabhängig und verwechseln sich mit der Nummer. Symbole sind in 10 px nicht lesbar. Die Formen oben sind es.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<div style="border:1px solid #DADBDF;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h3 style="margin:0;font-size:18px">Vorrang, wenn Fälle zusammentreffen</h3>
+<p style="margin:0;font-size:14px;line-height:21px;color:#3B3E4A">Jedes Signal hat einen festen Platz, darum verdrängen sich nur Fälle, die denselben Platz wollen.</p>
+<ol style="margin:0;padding-left:20px;font-size:14px;line-height:22px;color:#3B3E4A">
+<li><b style="color:#1B1D26">Punkt</b> zeigt immer den Zustand der Sitzung (Fehler vor Aufmerksamkeit vor wartet vor arbeitet vor ruhend vor still).</li>
+<li><b style="color:#1B1D26">Zeile 2</b> zeigt eine Auftragsstufe, in dieser Reihenfolge: braucht den Menschen · Nachbesserung · zur Prüfung · Auslieferung freigegeben · freigegeben · in Arbeit · sonst der Pfad.</li>
+<li><b style="color:#1B1D26">Rechts in Zeile 1</b> stehen bis zu zwei Kennzeichen: zuerst „Recht fehlt“, dann „nicht exakt wiederherstellbar“. Beide können gleichzeitig stehen.</li>
+<li><b style="color:#1B1D26">Rahmen in <code>warn</code></b> legt sich um die Kachel, solange eine Ausnahme oder Freigabe auf den Menschen wartet. Er ist auch in der schmalen Leiste sichtbar.</li>
+</ol>
+</div>
+<div style="border:1px solid #DADBDF;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h3 style="margin:0;font-size:18px">Inhalt des Entwurfs</h3>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:21px">
+<a href="Seitenleiste.dc.html">1 · Seitenleiste ausgeklappt, eingeklappt und Flyout</a>
+<a href="Kacheln.dc.html">2 · Kachel in allen Fällen, Worker und Coordinator</a>
+<span>3 · Rollenfarben: Tabelle oben auf dieser Tafel</span>
+<a href="Uebersicht.dc.html">4 · Übersicht als Organigramm</a>
+<a href="Dialoge.dc.html">5 · Vier Dialoge</a>
+<a href="Wiederherstellung.dc.html">6 · Wiederherstellungsbericht und Kennzeichen</a>
+<a href="VollerFall.dc.html">7 · Voller Fall: 2 Familien, 6 Projekte, 40 Sitzungen</a>
+<a href="Texte.dc.html">8 · Alle Texte Deutsch und Englisch</a>
+</div>
+<p style="margin:0;font-size:13px;line-height:19px;color:#5A5D6A">Alles je hell (QTmux Hell) und dunkel (QTmux Dunkel). Flächen und Schrift leiten sich wie heute aus dem Terminal-Farbschema ab; nur Zustands- und Rollenfarben sind feste Paare.</p>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

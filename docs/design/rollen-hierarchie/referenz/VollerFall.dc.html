@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Voller Fall mit vierzig Sitzungen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.hell{--main:#FDFDFD;--sb:#F2F2F2;--el:#E6E6E8;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--acc:#2F6DF5;--ok:#078737;--warn:#765B0D;--dan:#BE3432;--r-meta:#B5267A;--r-coord:#7A3FD0;--r-worker:#2A62D8;--r-rev:#B4520A;--r-test:#0A7A93}
+.dunkel{--main:#1E1F29;--sb:#282933;--el:#32333D;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--acc:#5B8CFF;--ok:#46D369;--warn:#F5C451;--dan:#FD6F63;--r-meta:#F27BC0;--r-coord:#B58CFF;--r-worker:#6E9BFF;--r-rev:#F59A4A;--r-test:#3CCBE6}
+.spec p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+.cap{font-size:12px;color:#5A5D6A}
+</style>
+</helmet>
+<div style="width:1440px;box-sizing:border-box;padding:56px 32px 56px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:8px;padding:0 16px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">7 · Der volle Fall</div>
+<h1 style="margin:0;font-size:32px;line-height:40px">Zwei Familien, sechs Projekte, vierzig Sitzungen</h1>
+<p style="margin:0;font-size:15px;line-height:23px;color:#3B3E4A;max-width:980px">Je Design drei Spalten: die ganze Liste ausgeklappt (Scrollinhalt), das Fenster wie im Alltag mit eingeklappten Projekten, und die schmale Leiste mit allen vierzig Feldern (Scrollinhalt). Darunter die Übersicht mit eingeklappten Projekten.</p>
+</div>
+<div class="spec" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:18px 16px;border-top:1px solid #DADBDF;border-bottom:1px solid #DADBDF">
+<div><p><b>Einklappen:</b> Ein eingeklapptes Projekt zeigt nur seine Kopfzeile mit Anzahl und, wenn darin etwas auf Sie wartet, „1 wartet“ in <code>warn</code>. Eine eingeklappte Familie zählt alles darin zusammen.</p></div>
+<div><p><b>Folgen der aktiven Sitzung:</b> Wird eine Sitzung in einem eingeklappten Projekt aktiv (Tastenkürzel, Übersicht, Befehlspalette), klappt nur dieses Projekt auf. Die Leiste scrollt die aktive Kachel in Sicht.</p></div>
+<div><p><b>Schmale Leiste:</b> klappt nie ein; sie zeigt immer alle Felder und scrollt. Das Kürzel jeder Grenze macht gleichnamige Sitzungen unterscheidbar (sechsmal „Koordination“).</p></div>
+</div>
+<div style="display:flex;gap:48px;padding:0 16px;align-items:flex-start">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="{{th.id}}" style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:13px;font-weight:700;color:#1B1D26">{{th.label}}</div>
+<div style="display:flex;gap:24px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:6px"><span class="cap">Ausgeklappt, alles offen</span><div style="border:1px solid var(--bd);border-radius:10px;overflow:hidden"><dc-import name="Leiste" theme="{{th.id}}" rows="{{rowsAll}}" h="2660" hint-size="240px,2660px"></dc-import></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="cap">Fenster, Projekte eingeklappt</span><div style="border:1px solid var(--bd);border-radius:10px;overflow:hidden"><dc-import name="Leiste" theme="{{th.id}}" rows="{{rowsDay}}" h="900" hint-size="240px,900px"></dc-import></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="cap">Schmal</span><div style="border:1px solid var(--bd);border-radius:10px;overflow:hidden"><dc-import name="LeisteSchmal" theme="{{th.id}}" rows="{{rowsNarrow}}" h="2200" hint-size="52px,2200px"></dc-import></div></div>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="{{th.id}}" style="display:flex;flex-direction:column;gap:10px;padding:0 16px">
+<div style="font-size:13px;font-weight:700;color:#1B1D26">Übersicht · {{th.label}} · Zoom 100 %, Projekte eingeklappt</div>
+<div style="border:1px solid var(--bd);border-radius:10px;background:var(--main);color:var(--fg);padding:20px;display:flex;flex-direction:column;gap:20px;font-size:12px">
+<sc-for list="{{fams}}" as="f" hint-placeholder-count="2">
+<div style="border:1px solid var(--bd);border-radius:12px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:10px">
+<b style="font-size:13px;letter-spacing:.06em;text-transform:uppercase">{{f.name}}</b><span style="color:var(--mut)">Familie · {{f.n}} Sitzungen · {{f.np}} Projekte</span>
+<span style="flex:1"></span>
+<sc-for list="{{f.shared}}" as="s" hint-placeholder-count="3">
+<span style="border:1px solid var(--bd);border-radius:6px;padding:3px 8px;display:flex;align-items:center;gap:6px;background:var(--sb)"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{s.d}}" style="fill:{{s.fill}};stroke:{{s.stroke}};stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></path></svg>{{s.name}} <span style="color:var(--mut)">#{{s.nr}}</span></span>
+</sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<sc-for list="{{f.projects}}" as="p" hint-placeholder-count="3">
+<div style="border:1px solid {{p.bd}};border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--sb)">
+<div style="display:flex;align-items:center;gap:8px"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 L8 6 L4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg><b style="font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.name}}</b><span style="font-size:11px;font-weight:700;color:var(--mut);border:1px solid var(--bd);border-radius:4px;padding:0 4px">{{p.kz}}</span></div>
+<div style="display:flex;align-items:center;gap:12px">
+<sc-for list="{{p.counts}}" as="c" hint-placeholder-count="3">
+<span style="display:flex;align-items:center;gap:4px"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{c.d}}" style="fill:{{c.fill}}"></path></svg>{{c.n}} {{c.t}}</span>
+</sc-for>
+</div>
+<div style="color:var(--mut)">{{p.auf}}</div>
+<sc-if value="{{p.att}}" hint-placeholder-val="{{ false }}"><div style="color:var(--warn);font-weight:700">{{p.att}}</div></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const G = {meta:'M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5',coord:'M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z',worker:'M1.5 1.5 H10.5 V10.5 H1.5 Z',rev:'M0.5 1.5 H11.5 L6 11 Z',test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z'};
+    const F = [
+      {name:'Messtechnik',kz:'ME',shared:[['Leitstand Messtechnik','meta'],['Prüfung Sicherheit','rev'],['Bau-Rechner',null]],
+        projects:[
+          {name:'Gerätesteuerung',kz:'GE',w:['Worker Protokoll','Worker Oberfläche','Worker Treiber','Worker Kanalwahl'],t:'Test Gerätesteuerung'},
+          {name:'Auswertung',kz:'AU',w:['Worker Import','Worker Diagramme','Worker Export'],mensch:0},
+          {name:'Kalibrierung',kz:'KA',w:['Worker Kalibrierprotokoll-Export','Worker Normale'],t:'Test Kalibrierung'}]},
+      {name:'Betriebsplattform',kz:'BE',shared:[['Leitstand Betriebsplattform','meta'],['Prüfung Einstufung','rev'],['Prüfung Betriebsumgebung','rev'],['Server Staging',null]],
+        projects:[
+          {name:'Dienstverwaltung',kz:'DI',w:['Worker Dienstkatalog','Worker Rechteprüfung','Worker Ereignisse','Worker Oberfläche','Worker Migration'],t:'Test Dienstverwaltung',mensch:1},
+          {name:'Bereitstellung Fernwartung',kz:'BF',w:['Worker Zugangsserver','Worker Zertifikate','Worker Doku']},
+          {name:'Protokollarchiv Langzeitablage',kz:'PL',w:['Worker Ablageformat','Worker Prüfsummen','Worker Suche','Worker Aufbewahrung'],t:'Test Protokollarchiv'}]}
+    ];
+    const P = [
+      {st:'arbeitet',a:{stage:'arbeit'}},{st:'ruht',a:{stage:'pruef',gates:['ok','offen']}},{st:'ruht'},{st:'arbeitet',a:{stage:'nach'}},
+      {st:'wartet',a:{stage:'arbeit'}},{st:'ruht',a:{stage:'frei'}},{st:'still'},{st:'ruht',a:{stage:'pruef',gates:['ok','ok','offen','nein']}},
+      {st:'ruht',a:{stage:'ausl'}},{st:'fehler',a:{stage:'arbeit'}},{st:'arbeitet',restore:true,a:{stage:'arbeit'}}
+    ];
+    let nr = 0, aid = 100, pi = 0;
+    const all = [], day = [], narrow = [], fams = [];
+    const pre = [['Notizen','~/notizen','ruht'],['Systempflege','~/admin/systempflege','still']];
+    pre.forEach(([n, s, st]) => { nr++; const k = {name:n,nr,st,sub:s}; all.push({t:'tile',lv:0,k}); day.push({t:'tile',lv:0,k}); narrow.push({t:'tile',k:{...k,shell:true}}); });
+    F.forEach((f, fi) => {
+      const fam = {name:f.name, n:0, np:f.projects.length, shared:[], projects:[]};
+      const famRow = {t:'fam',name:f.name,n:0}; all.push(famRow);
+      const famDay = {t:'fam',name:f.name,n:0,closed: fi === 1, att: fi === 1 ? '1 wartet' : ''};
+      day.push(famDay); narrow.push({t:'fam',kz:f.kz,att: fi === 1});
+      f.shared.forEach(([n, r]) => {
+        nr++; const k = {name:n,nr,role:r,st:'ruht',sub: r === 'rev' ? 'Prüfprofil ' + n.replace('Prüfung ','') : '…/' + f.kz.toLowerCase()};
+        all.push({t:'tile',lv:1,k}); if (fi === 0) day.push({t:'tile',lv:1,k}); narrow.push({t:'tile',k:{...k,shell:!r}});
+        fam.shared.push({name:n,nr,d: r ? G[r] : 'M2 3 L5 6 L2 9 M6.5 9.5 H10.5',fill: r && r !== 'meta' ? 'var(--r-' + r + ')' : 'none',stroke: r === 'meta' ? 'var(--r-meta)' : (r ? 'none' : 'var(--mut)')});
+      });
+      fam.n += f.shared.length;
+      f.projects.forEach((p, pj) => {
+        const members = [];
+        nr++; members.push({lv:1,k:{name: p.kz === 'PL' ? 'Koordination Protokollarchiv' : 'Koordination',nr,role:'coord',st: pj === 0 ? 'wartet' : 'ruht',sub:'…/' + p.name.toLowerCase().split(' ')[0] + ' · main'}});
+        p.w.forEach((wn, wi) => {
+          nr++; const pat = P[pi++ % P.length]; const k = {name:wn,nr,role:'worker',st:pat.st,restore:!!pat.restore,sub:'…/' + p.kz.toLowerCase() + ' · ' + wn.split(' ')[1].toLowerCase()};
+          if (pat.a) { aid++; k.a = {...pat.a,id:'A-' + aid}; }
+          if (p.mensch === wi) { aid++; k.a = {id:'A-' + aid,stage: fi === 0 ? 'frei' : 'pruef',mensch:true}; }
+          members.push({lv:2,k});
+        });
+        if (p.t) { nr++; members.push({lv:2,k:{name:p.t,nr,role:'test',st:'ruht',recht: pj === 0 && fi === 0,sub:'…/' + p.kz.toLowerCase() + ' · main'}}); }
+        const att = p.mensch !== undefined ? '1 wartet' : '';
+        all.push({t:'proj',name:p.name,n:members.length}); members.forEach((m) => all.push({t:'tile',...m}));
+        if (fi === 0) { const open = pj === 0; day.push({t:'proj',name:p.name,n:members.length,closed:!open,att: open ? '' : att}); if (open) members.forEach((m) => day.push({t:'tile',...m})); }
+        narrow.push({t:'proj',kz:p.kz,att:!!att}); members.forEach((m) => narrow.push({t:'tile',k:m.k}));
+        fam.n += members.length;
+        const cnt = {coord:0,worker:0,test:0}; members.forEach((m) => cnt[m.k.role]++);
+        const stages = members.filter((m) => m.k.a).map((m) => m.k.a);
+        fam.projects.push({name:p.name,kz:p.kz,att: att ? (fi === 0 ? '1 wartet auf Sie: Auslieferung' : '1 wartet auf Sie: Ausnahme') : '',bd: att ? 'var(--warn)' : 'var(--bd)',
+          counts:[['coord','Coordinator'],['worker','Worker'],['test','Tester']].filter(([r]) => cnt[r]).map(([r,t]) => ({d:G[r],fill:'var(--r-' + r + ')',n:cnt[r],t})),
+          auf: stages.length + ' Aufträge · ' + stages.filter((a) => a.stage === 'pruef').length + ' zur Prüfung · ' + stages.filter((a) => a.stage === 'frei' || a.stage === 'ausl').length + ' freigegeben'});
+      });
+      famRow.n = fam.n; famDay.n = fam.n;
+      fams.push(fam);
+    });
+    return {
+      rowsAll: all, rowsDay: day, rowsNarrow: narrow, fams,
+      themes: [{id:'hell',label:'Hell'},{id:'dunkel',label:'Dunkel'}]
+    };
+  }
+}
+</script>
+</body>
+</html>

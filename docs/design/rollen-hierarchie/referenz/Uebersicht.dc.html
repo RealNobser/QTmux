@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Übersicht als Organigramm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.hell{--main:#FDFDFD;--sb:#F2F2F2;--el:#E6E6E8;--sel:#BFD2FB;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--acc:#2F6DF5;--ok:#078737;--warn:#765B0D;--dan:#BE3432;--r-meta:#B5267A;--r-coord:#7A3FD0;--r-worker:#2A62D8;--r-rev:#B4520A;--r-test:#0A7A93}
+.dunkel{--main:#1E1F29;--sb:#282933;--el:#32333D;--sel:#304069;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--acc:#5B8CFF;--ok:#46D369;--warn:#F5C451;--dan:#FD6F63;--r-meta:#F27BC0;--r-coord:#B58CFF;--r-worker:#6E9BFF;--r-rev:#F59A4A;--r-test:#3CCBE6}
+.spec p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+.btn{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);color:var(--fg);font:inherit;font-size:12px;padding:0 10px;display:flex;align-items:center;gap:6px}
+</style>
+</helmet>
+<div style="width:1440px;box-sizing:border-box;padding:56px 32px 48px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:8px;padding:0 16px">
+<div style="font-size:12px;font-weight:600;color:#5A5D6A;letter-spacing:.06em;text-transform:uppercase">4 · Die Übersicht · Beispielbesetzung</div>
+<h1 style="margin:0;font-size:32px;line-height:40px">Organigramm zum Aufbauen und für den Gesamtstand</h1>
+</div>
+<div class="spec" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:20px 16px;border-top:1px solid #DADBDF;border-bottom:1px solid #DADBDF">
+<div><p><b>Öffnen:</b> Ansicht ▸ Übersicht, Befehlspalette „Übersicht“, ⌘⇧O (Windows, Linux: Strg+Umschalt+O). Die Übersicht ersetzt die Terminalfläche; Seitenleiste und Statusleiste bleiben. <b>Zurück:</b> derselbe Befehl, der Knopf „Terminals“ oder Esc. Ein Klick auf eine Karte öffnet deren Terminal.</p><p><b>Linien:</b> Nur „steuert“ wird gezeichnet (durchgezogen, <code>border</code>, 1 px). Wer prüft, steht als Tor in der Prüfkette des Projekts.</p></div>
+<div><p><b>Ziehen:</b> eine Karte in ein Projekt, an die Familie oder nach „Ohne Projekt“ · ein Rollenzeichen aus der Leiste oben auf eine Karte · einen Projektkopf in eine Familie. Erlaubte Ziele erhalten beim Überfahren einen Rand in <code>accent</code> (gestrichelt, 1,5 px) und den Satz, was passiert. Verbotene Ziele einen Rand in <code>danger</code>, Zeiger „nicht erlaubt“ und den Grund.</p><p>Loslassen öffnet „Rolle und Zugehörigkeit“ vorbelegt. Esc bricht das Ziehen ab.</p></div>
+<div><p><b>Tastatur:</b> Tab und Pfeile wandern durch die Karten, Enter öffnet das Terminal, Menütaste oder Umschalt+F10 öffnet „Verschieben nach ▸“ und „Rolle ▸“ als zweiten Weg zum Ziehen.</p><p><b>Viele Sitzungen:</b> Projekte und Familien klappen zu einer Zeile mit Zählern ein, Zoom 50 bis 150 % (⌘+, ⌘−, ⌘0 passt ein), Filter nach Text, Rolle und „Nur, was wartet“. <b>Weniger Bewegung:</b> Zoom springt, Ghost-Karte ohne Nachlauf.</p></div>
+</div>
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<div class="{{th.id}}" style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:13px;font-weight:700;padding:0 16px;color:#1B1D26">{{th.label}}</div>
+<div style="border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--main);color:var(--fg);display:flex;flex-direction:column">
+<div style="height:48px;box-sizing:border-box;border-bottom:1px solid var(--bd);background:var(--sb);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:12px">
+<button class="btn" type="button"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 L4 6 L7.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>Terminals</button>
+<b style="font-size:14px;margin-right:8px">Übersicht</b>
+<span style="flex:1"></span>
+<label style="white-space:nowrap;height:28px;width:260px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);display:flex;align-items:center;padding:0 8px;color:var(--mut)">Filtern: Name, Rolle, Kennung …<input type="text" aria-label="Filtern" style="width:0;border:0;padding:0;opacity:0"></label>
+<label style="display:flex;align-items:center;gap:5px;white-space:nowrap"><input type="checkbox">Nur, was wartet</label>
+<div style="display:flex;align-items:center;gap:4px"><button class="btn" type="button" aria-label="Verkleinern">−</button><span style="width:40px;text-align:center">100 %</span><button class="btn" type="button" aria-label="Vergrößern">+</button></div>
+<button class="btn" type="button">Alles einklappen</button>
+</div>
+<div style="display:flex;height:860px">
+<div style="flex:1;min-width:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px;position:relative">
+<div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut)">
+<b style="color:var(--fg)">Ohne Projekt</b><span>zum Zuordnen in ein Projekt ziehen</span>
+<span style="border:1px solid var(--bd);border-radius:6px;padding:3px 8px;color:var(--fg);opacity:{{th.trayOp}}">Kalibrierung Skizze #1</span>
+<span style="border:1px solid var(--bd);border-radius:6px;padding:3px 8px;color:var(--fg);opacity:{{th.trayOp2}}">Kalibrierung Shell #2</span>
+<span style="flex:1"></span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:1px;background:var(--fg)"></span>steuert</span>
+</div>
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:-6px">
+<b style="color:var(--fg)">Rolle zuweisen</b><span>Zeichen auf eine Karte ziehen</span>
+<sc-for list="{{roles}}" as="ro" hint-placeholder-count="5">
+<span style="height:26px;box-sizing:border-box;border:1px solid var(--bd);border-radius:13px;padding:0 9px;display:flex;align-items:center;gap:6px;background:var(--main);color:var(--fg);white-space:nowrap"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{ro.d}}" style="fill:{{ro.fill}};stroke:{{ro.stroke}};stroke-width:2;stroke-linecap:round;stroke-linejoin:round"></path></svg>{{ro.t}}</span>
+</sc-for>
+</div>
+<div style="border:1px solid var(--bd);border-radius:12px;padding:14px 18px 18px;display:flex;flex-direction:column;gap:0">
+<div style="display:flex;align-items:center;gap:10px;font-size:12px">
+<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+<b style="font-size:13px;letter-spacing:.06em;text-transform:uppercase">Messtechnik</b><span style="color:var(--mut)">Familie · 10 Sitzungen · 2 Projekte</span>
+</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 248px minmax(0,1fr);gap:24px;align-items:end;margin-top:10px">
+<span></span>
+<div style="background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px"><dc-import name="Kachel" theme="{{th.id}}" k="{{kMeta}}" hint-size="100%,52px"></dc-import></div>
+<div style="justify-self:end;width:260px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;border:1px dashed var(--bd);border-radius:8px;padding:6px 8px 8px">
+<span style="font-size:11px;color:var(--mut)">An der Familie, für alle Projekte</span>
+<div style="background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px"><dc-import name="Kachel" theme="{{th.id}}" k="{{kRev}}" hint-size="100%,52px"></dc-import></div>
+<div style="background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px"><dc-import name="Kachel" theme="{{th.id}}" k="{{kBau}}" hint-size="100%,52px"></dc-import></div>
+</div>
+</div>
+<div style="position:relative;height:28px">
+<span style="position:absolute;left:50%;top:0;width:1px;height:14px;background:var(--fg)"></span>
+<span style="position:absolute;left:25%;right:25%;top:14px;height:1px;background:var(--fg)"></span>
+<span style="position:absolute;left:25%;top:14px;width:1px;height:14px;background:var(--fg)"></span>
+<span style="position:absolute;left:75%;top:14px;width:1px;height:14px;background:var(--fg)"></span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<sc-for list="{{th.projects}}" as="p" hint-placeholder-count="2">
+<div style="border:1.5px dashed {{p.dropC}};border-radius:10px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;background:{{p.dropBg}}">
+<div style="display:flex;align-items:center;gap:8px">
+<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+<b style="font-size:14px">{{p.name}}</b><span style="font-size:11px;font-weight:700;color:var(--mut);border:1px solid var(--bd);border-radius:4px;padding:0 4px">{{p.kz}}</span>
+<span style="flex:1"></span><span style="font-size:11px;color:var(--mut)">{{p.n}}</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px">
+<span style="color:var(--mut)">Prüfkette</span>
+<sc-for list="{{p.chain}}" as="g" hint-placeholder-count="2">
+<span style="border:1px solid var(--bd);border-radius:10px;padding:1px 8px;display:flex;align-items:center;gap:5px"><svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="{{g.d}}" style="fill:var(--r-{{g.r}})"></path></svg>{{g.t}}</span>
+</sc-for>
+<span style="color:var(--mut);margin-left:6px">Auslieferung: {{p.ausl}}</span>
+</div>
+<div style="background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px"><dc-import name="Kachel" theme="{{th.id}}" k="{{p.coord}}" hint-size="100%,52px"></dc-import></div>
+<div style="margin-left:14px;padding-left:12px;border-left:1px solid var(--fg);display:flex;flex-direction:column;gap:6px">
+<span style="font-size:11px;color:var(--mut)">Führt aus</span>
+<sc-for list="{{p.doers}}" as="d" hint-placeholder-count="3">
+<div style="position:relative;background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px;outline:1.5px dashed {{d.noC}};outline-offset:2px"><dc-import name="Kachel" theme="{{th.id}}" k="{{d.k}}" hint-size="100%,52px"></dc-import></div>
+<sc-if value="{{d.no}}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dan);font-weight:600"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 A5 5 0 1 1 5.99 1 M2.5 9.5 L9.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>{{d.no}}</div></sc-if>
+</sc-for>
+<span style="font-size:11px;color:var(--mut);margin-top:4px">Prüft im Projekt</span>
+<sc-for list="{{p.checkers}}" as="d" hint-placeholder-count="1">
+<div style="background:var(--sb);border:1px solid var(--bd);border-radius:8px;padding:2px 4px"><dc-import name="Kachel" theme="{{th.id}}" k="{{d.k}}" hint-size="100%,52px"></dc-import></div>
+</sc-for>
+<sc-if value="{{p.noCheck}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--mut)">{{p.noCheck}}</span></sc-if>
+</div>
+<sc-if value="{{p.drop}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--acc);border-radius:8px;padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:8px;background:var(--main)"><span style="border:1px solid var(--bd);border-radius:6px;padding:2px 8px;font-weight:600">Kalibrierung Shell #2</span><span>{{p.drop}}</span></div></sc-if>
+<div style="border-top:1px solid var(--bd);padding-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12px">
+<b style="font-size:11px;color:var(--mut)">Offene Aufträge</b>
+<sc-for list="{{p.auftr}}" as="a" hint-placeholder-count="2">
+<div style="display:grid;grid-template-columns:44px minmax(0,1fr) 30px 176px;gap:8px;align-items:center">
+<span style="font-family:ui-monospace,'SF Mono',Menlo,monospace">{{a.id}}</span>
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.t}}</span>
+<span style="color:var(--mut)">{{a.who}}</span>
+<span style="color:var(--{{a.sc}});font-weight:{{a.sw}}">{{a.st}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{th.ghost}}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:{{th.gx}}px;top:{{th.gy}}px;display:flex;align-items:center;gap:6px;border:1.5px solid {{th.ghostC}};border-radius:13px;padding:3px 10px;font-size:12px;background:var(--main)">{{th.ghost}}</div></sc-if>
+</div>
+<div style="width:300px;flex:none;border-left:1px solid var(--bd);background:var(--sb);padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;font-size:12px;line-height:17px">
+<div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px">Wartet auf Sie</b><span style="background:var(--warn);color:var(--main);border-radius:9px;padding:0 7px;font-weight:700;font-size:11px">2</span></div>
+<div style="border:1px solid var(--warn);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--main)">
+<b>Auslieferung freigeben</b>
+<span><span style="font-family:ui-monospace,'SF Mono',Menlo,monospace">A-14</span> · Import-Format für Messreihen</span>
+<span style="color:var(--mut)">Worker Import (#12) · Auswertung · alle Tore bestanden</span>
+<button class="btn" type="button" style="align-self:flex-start">Prüfen …</button>
+</div>
+<div style="border:1px solid var(--bd);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--main)">
+<b>Projektvorschlag</b>
+<span>„Kalibrierung“ aus ~/src/messtechnik/kalibrierung</span>
+<span style="color:var(--mut)">2 Sitzungen würden dazugehören</span>
+<button class="btn" type="button" style="align-self:flex-start">Ansehen …</button>
+</div>
+<div style="border-top:1px solid var(--bd);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+<b>Wartende Prüfungen</b>
+<span><span style="font-family:ui-monospace,'SF Mono',Menlo,monospace">A-15</span> · Review Sicherheit bei Prüfung Sicherheit (#4)</span>
+</div>
+<div style="border-top:1px solid var(--bd);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+<b>Wartende Freigaben anderer</b>
+<span style="color:var(--mut)">Keine. Leitstand Messtechnik (#3) hat nichts offen.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const G = {meta:'M1.5 6.5 L6 2 L10.5 6.5 M1.5 10.5 L6 6 L10.5 10.5',coord:'M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z',worker:'M1.5 1.5 H10.5 V10.5 H1.5 Z',rev:'M0.5 1.5 H11.5 L6 11 Z',test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z'};
+    const roles = [['meta','Meta-Coordinator'],['coord','Coordinator'],['worker','Worker'],['rev','Reviewer'],['test','Tester']].map(([r,t]) => ({t, d:G[r], fill: r === 'meta' ? 'none' : 'var(--r-' + r + ')', stroke: r === 'meta' ? 'var(--r-meta)' : 'none'}));
+    const build = (id) => {
+      const dark = id === 'dunkel';
+      return [
+        {name:'Gerätesteuerung',kz:'GE',n:'5 Sitzungen',ausl:'Freigabe durch Leitstand',
+          chain:[{r:'test',d:G.test,t:'Test · #10'},{r:'rev',d:G.rev,t:'Review Sicherheit · #4'}],
+          coord:{name:'Koordination',nr:6,role:'coord',st:'wartet',sub:'…/geraetesteuerung · main'},
+          doers:[
+            {k:{name:'Worker Protokoll',nr:7,role:'worker',st:'ruht',a:{id:'A-15',stage:'pruef',gates:['ok','offen']}},no:'',noC:'transparent'},
+            {k:{name:'Worker Oberfläche',nr:8,role:'worker',st:'arbeitet',restore:true,a:{id:'A-16',stage:'arbeit'}},no:'',noC:'transparent'},
+            {k:{name:'Worker Treiber',nr:9,role:'worker',st:'ruht',sub:'…/geraetesteuerung · treiber'},no: dark ? 'Nicht möglich: „Gerätesteuerung“ hat schon einen Coordinator (#6).' : '',noC: dark ? 'var(--dan)' : 'transparent'}
+          ],
+          checkers:[{k:{name:'Test Gerätesteuerung',nr:10,role:'test',st:'ruht',recht:true,sub:'…/geraetesteuerung · main'}}],
+          noCheck:'',
+          auftr:[
+            {id:'A-16',t:'Bedienfeld für die Kanalwahl neu ordnen',who:'#8',st:'in Arbeit',sc:'mut',sw:400},
+            {id:'A-15',t:'Protokollparser auf Version 3',who:'#7',st:'zur Prüfung · 1 von 2',sc:'fg',sw:400}
+          ],
+          drop:'',dropC:'transparent',dropBg:'transparent'},
+        {name:'Auswertung',kz:'AU',n:'2 Sitzungen',ausl:'nur durch Sie',
+          chain:[{r:'rev',d:G.rev,t:'Review Sicherheit · #4'}],
+          coord:{name:'Koordination',nr:11,role:'coord',st:'ruht',sub:'…/auswertung · main'},
+          doers:[{k:{name:'Worker Import',nr:12,role:'worker',st:'ruht',a:{id:'A-14',stage:'frei',mensch:true}},no:'',noC:'transparent'}],
+          checkers:[],
+          noCheck:'Kein eigener Prüfer. Review Sicherheit kommt von der Familie (#4).',
+          auftr:[{id:'A-14',t:'Import-Format für Messreihen',who:'#12',st:'freigegeben · wartet auf Sie',sc:'warn',sw:600}],
+          drop: dark ? '' : 'Loslassen: in „Auswertung“ aufnehmen, Rolle wählen …',
+          dropC: dark ? 'transparent' : 'var(--acc)', dropBg:'transparent'}
+      ];
+    };
+    return {
+      roles,
+      kMeta:{name:'Leitstand Messtechnik',nr:3,role:'meta',st:'ruht',sub:'…/messtechnik · main'},
+      kRev:{name:'Prüfung Sicherheit',nr:4,role:'rev',st:'arbeitet',sub:'Prüfprofil Sicherheit · prüft A-15'},
+      kBau:{name:'Bau-Rechner',nr:5,st:'ruht',sub:'…/messtechnik/bau'},
+      themes:[
+        {id:'hell',label:'Hell · beim Ziehen von „Kalibrierung Shell“ in ein Projekt (erlaubt)',projects:build('hell'),trayOp:1,trayOp2:0.4,ghost:'',ghostC:'var(--acc)',gx:0,gy:0},
+        {id:'dunkel',label:'Dunkel · beim Ziehen der Rolle „Coordinator“ auf Worker Treiber (verboten)',projects:build('dunkel'),trayOp:1,trayOp2:1,ghost:'◆ Coordinator',ghostC:'var(--dan)',gx:300,gy:596}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
