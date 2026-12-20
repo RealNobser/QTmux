@@ -96,6 +96,8 @@ add_library(qtmux_core STATIC
     src/core/ProjectProposal.cpp
     src/core/RoleAccess.h
     src/core/RoleAccess.cpp
+    src/core/McpToolRoles.h
+    src/core/McpToolRoles.cpp
     src/core/RestoreMode.h
     src/core/AltScroll.h
     src/core/ShellIntegration.h

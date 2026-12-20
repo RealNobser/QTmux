@@ -129,6 +129,26 @@ qt_add_executable(test_roleaccess tst_roleaccess.cpp)
 target_link_libraries(test_roleaccess PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_roleaccess COMMAND test_roleaccess)
 
+# QTMUX-167: Wächter der Zuordnung MCP-Werkzeug → Handlungsart (src/core/McpToolRoles) gegen
+# die tatsächliche Werkzeugliste des Servers. Der Server wird wie bei test_mcphttp mitkompiliert
+# und über die HTTP-Leitung gefragt (tools/list auf beiden Wegen); im Server ändert sich nichts.
+qt_add_executable(test_mcptoolroles tst_mcptoolroles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcptoolroles PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcptoolroles qtmux_buildid)
+target_link_libraries(test_mcptoolroles PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcptoolroles COMMAND test_mcptoolroles)
+
 qt_add_executable(test_terminalsearch tst_terminalsearch.cpp)
 target_link_libraries(test_terminalsearch PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_terminalsearch COMMAND test_terminalsearch)
@@ -563,7 +583,7 @@ endif()
 # WIN32_EXECUTABLE (Konsolen-Vererbung an Kindshells) gilt hier nicht — keiner
 # dieser Tests startet eine Kindshell.
 if(WIN32)
-    set_target_properties(test_updater test_updatercatalogs test_updatebridge test_updatequit test_mcpaccess test_mcpfocus test_mcpmessage test_agentinbox test_taskstore test_mcphttp test_procowner
+    set_target_properties(test_updater test_updatercatalogs test_updatebridge test_updatequit test_mcpaccess test_mcpfocus test_mcpmessage test_agentinbox test_taskstore test_mcphttp test_procowner test_mcptoolroles
                           PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
