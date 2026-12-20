@@ -153,29 +153,85 @@ private slots:
         for (const ToolRule &r : toolRules()) {
             QVERIFY2(!r.checks.isEmpty(), r.tool);
             const QJsonObject p = props.value(QString::fromLatin1(r.tool));
+            QVERIFY2(r.checks.size() <= 3, r.tool);
             for (const Check &c : r.checks) {
-                const bool needsParam = c.target == TargetKind::Session
-                                        || c.target == TargetKind::SessionOrAll
-                                        || c.target == TargetKind::SessionList
-                                        || c.target == TargetKind::Window
-                                        || c.target == TargetKind::Pane
-                                        || c.target == TargetKind::Group;
-                QCOMPARE(c.param != nullptr, needsParam);
-                if (c.param)
-                    QVERIFY2(p.contains(QLatin1String(c.param)),
-                             qPrintable(QString::fromLatin1(r.tool) + u'.' + QLatin1String(c.param)));
-                QCOMPARE(c.switchParam != nullptr, c.target == TargetKind::SessionOrAll);
-                if (c.switchParam)
-                    QVERIFY2(p.contains(QLatin1String(c.switchParam)),
-                             qPrintable(QString::fromLatin1(r.tool) + u'.'
-                                        + QLatin1String(c.switchParam)));
+                // Eigene Liste statt needsParam(): Der Test soll die Zielarten nicht dem Code
+                // glauben, den er prüft.
+                const QList<TargetKind> withoutParam{TargetKind::None,       TargetKind::Self,
+                                                     TargetKind::AllSessions, TargetKind::Senders,
+                                                     TargetKind::ActiveWindow,
+                                                     TargetKind::CallerNode};
+                const bool param = !withoutParam.contains(c.target);
+                QCOMPARE(c.param != nullptr, param);
+                QCOMPARE(needsParam(c.target), param);
+                const auto has = [&](const char *a) {
+                    QVERIFY2(p.contains(QLatin1String(a)),
+                             qPrintable(QString::fromLatin1(r.tool) + u'.' + QLatin1String(a)));
+                };
+                if (c.param) has(c.param);
+                const bool extra = c.target == TargetKind::SessionOrAll
+                                   || c.target == TargetKind::NeighbourSection;
+                QCOMPARE(c.extraParam != nullptr, extra);
+                QCOMPARE(needsExtraParam(c.target), extra);
+                if (c.extraParam) has(c.extraParam);
+                if (c.whenParam) {
+                    has(c.whenParam);
+                    QCOMPARE(p.value(QLatin1String(c.whenParam)).toObject().value("type").toString(),
+                             QStringLiteral("boolean"));
+                }
             }
         }
+    }
+
+    /// Werkzeuge, deren Wirkung über die genannte Sitzung hinausgeht, tragen dafür eine eigene
+    /// Prüfung (Grundsatz im Kopf von McpToolRoles.h). Die Erwartung steht hier als Tabelle.
+    void effectsBeyondTheNamedTarget_data() {
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<QString>("checks");   // je Prüfung: Handlung/Zielart[?wenn][~optional]
+        const auto row = [](const char *t, const char *c) { QTest::newRow(t) << QString::fromLatin1(t) << QString::fromLatin1(c); };
+        row("get_layout", "view/window-or-active view/all-sessions");
+        row("subscribe_events", "report-self/self view/session-list-or-future");
+        row("set_session_group", "arrange/session-window arrange/group~");
+        row("set_window_group", "arrange/window arrange/group~");
+        row("rename_group", "arrange/group arrange/group~");
+        row("move_group", "arrange/group arrange/neighbour-section");
+        row("split_pane", "create-session/caller-node arrange/active-window");
+        row("new_window", "create-session/caller-node arrange/active-window?focus");
+        row("create_session", "create-session/caller-node arrange/active-window?focus");
+        row("connect_profile", "create-session/caller-node arrange/active-window?focus");
+        row("focus_session", "arrange/session-window arrange/active-window");
+        row("focus_window", "arrange/window arrange/active-window");
+        row("focus_pane", "arrange/pane-window arrange/active-window");
+        row("queue_text", "send-input/session view/senders~");
+        row("close_pane", "close-session/pane-or-active");
+        row("zoom_pane", "arrange/pane-window-or-active");
+    }
+
+    void effectsBeyondTheNamedTarget() {
+        QFETCH(QString, tool);
+        QFETCH(QString, checks);
+        const auto r = ruleFor(tool);
+        QVERIFY(r);
+        QStringList got;
+        for (const Check &c : r->checks) {
+            QString s = roleaccess::actionKey(c.action) + u'/' + targetKindKey(c.target);
+            if (c.whenParam) s += u'?' + QLatin1String(c.whenParam);
+            if (c.optional) s += u'~';
+            got.append(s);
+        }
+        QCOMPARE(got.join(u' '), checks);
     }
 
     /// Stichproben, damit eine verrutschte Zeile auffällt (der Abgleich oben prüft nur Namen).
     void spotChecks() {
         using roleaccess::Action;
+        // Erst prüfen, dass es die Zeilen gibt: Ein Zugriff auf eine fehlende brächte das
+        // Testprogramm zum Absturz statt zu einem lesbaren Fehler.
+        for (const char *t : {"read_screen", "send_text", "send_keys", "send_message",
+                              "create_session", "close_window", "set_theme", "list_sessions",
+                              "subscribe_events", "set_session_group", "close_pane", "zoom_pane",
+                              "get_layout"})
+            QVERIFY2(ruleFor(QLatin1String(t)) && !ruleFor(QLatin1String(t))->checks.isEmpty(), t);
         const auto first = [](const char *tool) { return ruleFor(QLatin1String(tool))->checks.first(); };
         QCOMPARE(first("read_screen").action, Action::ReadScreen);
         QCOMPARE(first("send_text").target, TargetKind::SessionOrAll);
@@ -186,6 +242,12 @@ private slots:
         QCOMPARE(first("set_theme").action, Action::ChangeGlobalSetting);
         QCOMPARE(first("list_sessions").target, TargetKind::AllSessions);
         QCOMPARE(ruleFor(QStringLiteral("subscribe_events"))->checks.size(), 2);
+        QCOMPARE(ruleFor(QStringLiteral("subscribe_events"))->checks.at(1).target,
+                 TargetKind::SessionListOrFuture);
+        QCOMPARE(first("set_session_group").target, TargetKind::SessionWindow);
+        QCOMPARE(first("close_pane").target, TargetKind::PaneOrActive);
+        QCOMPARE(first("zoom_pane").target, TargetKind::PaneWindowOrActive);
+        QCOMPARE(first("get_layout").target, TargetKind::WindowOrActive);
         QVERIFY(!ruleFor(QStringLiteral("gibt_es_nicht")));
         QStringList sorted = toolNames();
         sorted.sort();
