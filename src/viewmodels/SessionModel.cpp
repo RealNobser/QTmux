@@ -155,6 +155,9 @@ void SessionModel::wireSession(Session *s, int row) {
     connect(s, &Session::restoreOutcomeChanged, this, &SessionModel::restoreReportChanged);
     connect(s, &Session::agentSessionRefChanged, this, &SessionModel::restoreReportChanged);
     connect(s, &Session::agentChanged, this, &SessionModel::restoreReportChanged);
+    connect(s, &Session::ownerTypingChanged, this, [this, s] {
+        if (s->ownerTyping()) emit ownerTyped();
+    });
     connect(s, &Session::activityChanged, this, refresh);
     connect(s, &Session::notificationChanged, this, refresh);
     connect(s, &Session::attentionChanged, this, refresh);

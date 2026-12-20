@@ -226,6 +226,20 @@ als Programm der Sitzung):
 26 Gegenproben (Regeln, Zählung, Überraschung, Ergebnis an der Sitzung, Bericht im Modell),
 jede rot; eine erst, nachdem der Testfall für die Brücke zum Hauptfenster ergänzt war.
 
+**Wiederherstellungsbericht, die Oberfläche**, per `--screenshot` aus dem Messprofil (Fallback
+ohne GPU, 14 s Wartezeit):
+
+| Bild | Zu sehen |
+|---|---|
+| Fortsetzen scheitert bei allen, hell | Hinweiszeile „0 von 6 Agenten sind exakt zurück. 6 nicht.“, „Welche?“, ×; im ersten Anlauf fehlte der Zähler der Statusleiste (Befund, behoben) |
+| dasselbe mit offener Liste und Flyout, hell und dunkel | sechs Einträge mit Nummer und Grund, Fußzeile ohne den Satz über die übrigen (es gibt keine); Flyout „Exakt wiederherstellbar“; Statusleiste „6 nicht exakt“ |
+| normaler Start | keine Zeile, kein Zähler |
+
+Liste und Flyout waren für das Bild über einen vorübergehenden Haken geöffnet, der nicht im
+Stand ist. Nicht gesehen: ×, die 15 s nach der ersten Eingabe, der Klick auf den Zähler und auf
+einen Eintrag, die Bedienung per Tastatur, ein Eintrag mit Gruppenname, die übrigen sechs
+Gründe und die Flyout-Zeile „Nicht exakt wiederherstellbar“ am Bild.
+
 Nicht gemessen: ein Absturz genau während des Schreibens · zwei Instanzen auf demselben Profil ·
 das laufende Speichern unter Windows und Linux am lebenden Objekt · die Sitzungskennung unter
 Windows in einer echten Shell (der Test prüft dort nur die Regeln) · das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der

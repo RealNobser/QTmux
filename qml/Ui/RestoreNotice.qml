@@ -1,0 +1,195 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Wiederherstellungsbericht (QTMUX-166, Entwurf Tafel 6): eine Hinweiszeile über der
+// Terminalfläche, 36 px, kein Fenster, kein Fokuswechsel. „Welche?“ klappt die Liste der
+// Agenten auf, die nicht exakt zurück sind; ein Klick auf einen Eintrag öffnet sein
+// Terminal. Die Zahlen und Einträge kommen fertig aus `SessionModel::restoreReport`
+// (Regeln: core/RestoreReport.h) — hier wird nur gezeichnet und getextet.
+// Gezählt werden Agenten, nicht Sitzungen ohne Agent (Entscheid 8).
+Rectangle {
+    id: root
+
+    /// Der Bericht: {agents, exact, notExact, items:[{sessionId, title, outcome}]}.
+    property var report: ({})
+    /// Gruppe je Sitzung für die zweite Zeile eines Eintrags (leer = keine).
+    property var groupOf: function(sessionId) { return "" }
+    /// Schrift der Nummern (die Terminalschrift, wie in Seitenleiste und Statusleiste).
+    property string monoFamily: ""
+    /// Das ×-Symbol (kommt aus dem Symbolsatz des Hauptfensters).
+    property url closeIcon
+    signal dismissed()
+    signal sessionChosen(int sessionId)
+
+    function openList() { list.open() }
+    function closeList() { list.close() }
+
+    // Der eine Satz Grund je Ergebnis (`RestoreOutcome` als Zahl).
+    function reasonText(outcome) {
+        switch (outcome) {
+        case 2: return qsTr("Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.")
+        case 3: return qsTr("Mehrere Agenten in diesem Ordner, Kennung nicht bekannt. Es läuft ein neues Gespräch.")
+        case 4: return qsTr("Einstellung „Jüngste im Verzeichnis“: Es läuft das jüngste Gespräch dieses Ordners.")
+        case 5: return qsTr("Kennung nicht bekannt. Einmalig läuft das jüngste Gespräch dieses Ordners.")
+        case 6: return qsTr("Einstellung „Auswahl beim Start“: Sie wählen das Gespräch selbst.")
+        case 8: return qsTr("Der Agent kann ein Gespräch nicht gezielt fortsetzen. Es läuft ein neues.")
+        case 9: return qsTr("Gespräch nicht gefunden. Der Agent ist frisch gestartet.")
+        }
+        return ""
+    }
+
+    implicitHeight: 36
+    color: Theme.bgSidebar
+    Accessible.role: Accessible.AlertMessage
+    Accessible.name: summary.text
+
+    Rectangle {   // Linie unten
+        anchors.bottom: parent.bottom
+        width: parent.width; height: 1
+        color: Theme.border
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 12
+        anchors.rightMargin: 6
+        spacing: 10
+
+        Rectangle {
+            implicitWidth: 8; implicitHeight: 8; radius: 4
+            color: Theme.warn
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Text {
+            id: summary
+            text: qsTr("%1 von %2 Agenten sind exakt zurück. %3 nicht.")
+                      .arg(root.report.exact || 0).arg(root.report.agents || 0)
+                      .arg(root.report.notExact || 0)
+            color: Theme.textBright
+            font.pixelSize: 12
+            elide: Text.ElideRight
+            Layout.fillWidth: false
+            Layout.maximumWidth: root.width - 160
+        }
+        Text {
+            id: link
+            text: qsTr("Welche?")
+            color: Theme.accent
+            font.pixelSize: 12
+            font.underline: linkHover.hovered || link.activeFocus
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Link
+            Accessible.name: text
+            Keys.onReturnPressed: list.opened ? list.close() : list.open()
+            Keys.onEnterPressed: list.opened ? list.close() : list.open()
+            Keys.onSpacePressed: list.opened ? list.close() : list.open()
+            HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: list.opened ? list.close() : list.open() }
+        }
+        Item { Layout.fillWidth: true }
+        IconToolButton {
+            id: closeBtn
+            icon.source: root.closeIcon
+            icon.width: 14; icon.height: 14
+            implicitWidth: 28; implicitHeight: 26
+            Layout.alignment: Qt.AlignVCenter
+            tip: qsTr("Hinweis schließen")
+            Accessible.name: tip
+            onClicked: { list.close(); root.dismissed() }
+        }
+    }
+
+    Popup {
+        id: list
+        x: Math.max(8, Math.min(link.x, root.width - width - 8))
+        y: root.height + 2
+        width: Math.min(440, root.width - 16)
+        padding: 10
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        background: AppPopupBg {}
+        contentItem: ColumnLayout {
+            spacing: 6
+            Text {
+                text: qsTr("Nicht exakt wiederhergestellt")
+                color: Theme.textBright
+                font.pixelSize: 13
+                font.bold: true
+                Layout.fillWidth: true
+            }
+            Repeater {
+                model: root.report.items || []
+                delegate: Rectangle {
+                    id: entry
+                    required property var modelData
+                    readonly property string group: root.groupOf(modelData.sessionId)
+                    Layout.fillWidth: true
+                    implicitHeight: entryCol.implicitHeight + 10
+                    radius: 6
+                    color: (entryHover.hovered || entry.activeFocus) ? Theme.sidebarHover : "transparent"
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.title + " #" + modelData.sessionId
+                    Keys.onReturnPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
+                    Keys.onEnterPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
+                    ColumnLayout {
+                        id: entryCol
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 8; anchors.rightMargin: 8
+                        spacing: 2
+                        RowLayout {
+                            spacing: 6
+                            Text {
+                                text: entry.modelData.title
+                                color: Theme.textBright
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                visible: entry.group.length > 0
+                                text: entry.group
+                                color: Theme.textDim
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: 140
+                            }
+                            Text {
+                                text: "#" + entry.modelData.sessionId
+                                color: Theme.textDim
+                                font.pixelSize: 10
+                                font.family: root.monoFamily
+                            }
+                        }
+                        Text {
+                            text: root.reasonText(entry.modelData.outcome)
+                            color: Theme.textDim
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+                    HoverHandler { id: entryHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: { list.close(); root.sessionChosen(entry.modelData.sessionId) } }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.border
+            }
+            Text {
+                // Nur das Belegte (Entscheid 7).
+                text: (root.report.exact || 0) > 0
+                      ? qsTr("Klicken öffnet das Terminal. Alle übrigen Agenten haben ihr Gespräch zurück.")
+                      : qsTr("Klicken öffnet das Terminal.")
+                color: Theme.textDim
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+    }
+}

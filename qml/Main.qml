@@ -1506,6 +1506,65 @@ ApplicationWindow {
         windows.writeWindows(wins, windows.activeRow, window.nextPaneId)
         sessions.pruneHistoryExcept(paneKeys)     // Dumps geschlossener Panes wegräumen
     }
+    // --- Wiederherstellungsbericht (QTMUX-166, Entwurf Tafel 6) -----------------------
+    // Zahlen und Einträge kommen aus sessions.restoreReport (Regeln: core/RestoreReport.h).
+    // Die Hinweiszeile erscheint nur, wenn etwas anders kam, als vor dem Beenden angezeigt
+    // war; sie verschwindet mit × oder 15 s nach der ersten Eingabe. Der Zähler in der
+    // Statusleiste steht unabhängig davon, solange eine Sitzung betroffen ist; ein Klick
+    // darauf holt die Zeile mit offener Liste zurück.
+    property var restoreReport: ({})
+    property bool restoreNoticeDismissed: false
+    property bool restoreNoticeForced: false
+    readonly property bool restoreNoticeShown:
+        !window._starting && (restoreReport.notExact || 0) > 0
+        && (restoreNoticeForced || (restoreReport.showsNotice === true && !restoreNoticeDismissed))
+    function refreshRestoreReport() {
+        window.restoreReport = sessions.restoreReport(window.resumeAgentMode, window.restoreAgents)
+        if ((window.restoreReport.notExact || 0) === 0) window.restoreNoticeForced = false
+    }
+    function dismissRestoreNotice() {
+        window.restoreNoticeDismissed = true
+        window.restoreNoticeForced = false
+    }
+    function openSessionById(sid) {
+        const row = window.rowForSessionId(sid)
+        const s = row >= 0 ? sessions.sessionAt(row) : null
+        if (s && s.windowId >= 0) window.loadWindow(s.windowId)
+    }
+    function groupOfSession(sid) {
+        const row = window.rowForSessionId(sid)
+        const s = row >= 0 ? sessions.sessionAt(row) : null
+        const w = (s && s.windowId >= 0) ? windows.windowById(s.windowId) : null
+        return w ? (w.group || "") : ""
+    }
+    // Die Zeile im Flyout: Vorhersage für die Sitzung (`RestoreOutcome` als Zahl).
+    // 0 = kein Agent, 7 = Fortsetzen abgeschaltet: Dort erscheint nichts.
+    function restorePredictionOf(sid) {
+        const row = window.rowForSessionId(sid)
+        return row >= 0 ? sessions.restorePrediction(row, window.resumeAgentMode, window.restoreAgents) : 0
+    }
+    function restorePredictionReason(p) {
+        switch (p) {
+        case 2: return qsTr("Der Agent meldet seine Kennung nicht. Nach einem Neustart beginnt ein neues Gespräch.")
+        case 4: return qsTr("Einstellung „Jüngste im Verzeichnis“: Nach einem Neustart läuft das jüngste Gespräch dieses Ordners.")
+        case 6: return qsTr("Einstellung „Auswahl beim Start“: Nach einem Neustart wählen Sie das Gespräch selbst.")
+        case 8: return qsTr("Der Agent kann ein Gespräch nicht gezielt fortsetzen. Nach einem Neustart beginnt ein neues.")
+        }
+        return ""
+    }
+    Connections {
+        target: sessions
+        function onRestoreReportChanged() { window.refreshRestoreReport() }
+        function onCountChanged() { window.refreshRestoreReport() }
+        function onOwnerTyped() {
+            if (window.restoreNoticeShown && !window.restoreNoticeForced && !restoreNoticeTimer.running)
+                restoreNoticeTimer.start()
+        }
+    }
+    onResumeAgentModeChanged: window.refreshRestoreReport()
+    onRestoreAgentsChanged: window.refreshRestoreReport()
+    Timer { id: restoreNoticeTimer; interval: 15000; onTriggered: window.dismissRestoreNotice() }
+
     // QTMUX-166: Laufend speichern. Bisher schrieb nur das saubere Beenden; nach einem
     // Absturz oder Stromausfall kam der Stand vom letzten Beenden zurück. Geschrieben wird
     // die STRUKTUR (Windows, Panes, Sitzungs-Einträge), nicht der Verlauf: Die Dumps je
@@ -1539,7 +1598,7 @@ ApplicationWindow {
     Connections { target: windows; function onCountChanged() { autosaveSoon.restart() } }
     Connections { target: sessions; function onCountChanged() { autosaveSoon.restart() } }
     onWindowsRevisionChanged: autosaveSoon.restart()
-    on_StartingChanged: if (!window._starting) autosaveSoon.restart()
+    on_StartingChanged: if (!window._starting) { autosaveSoon.restart(); window.refreshRestoreReport() }
 
     // Persistierbaren Baum bauen: Blatt {paneId, cfg}; Scrollback je Pane sichern
     // (`withHistory` false = nur die Struktur, für das laufende Speichern).
@@ -2534,6 +2593,18 @@ ApplicationWindow {
                     return t
                 }
                 tip: qsTr("Sessions insgesamt, wartend, mit Fehler, stillstehend")
+            }
+
+            // 2b) Wiederherstellungsbericht (QTMUX-166): Agenten, die nicht exakt zurück
+            //     sind — solange dieser Agent läuft; mit seinem Ende oder Neustart fällt
+            //     der Eintrag weg. Steht unabhängig von der Hinweiszeile (Entscheid 10);
+            //     ein Klick holt sie mit offener Liste zurück.
+            StatusField {
+                visible: !window._starting && (window.restoreReport.notExact || 0) > 0
+                label: qsTr("%1 nicht exakt").arg(window.restoreReport.notExact || 0)
+                labelColor: Theme.warn
+                tip: qsTr("Agenten, die nach dem Start nicht mit ihrem Gespräch zurück sind. Klick zeigt die Liste.")
+                onClicked: { window.restoreNoticeForced = true; restoreNotice.openList() }
             }
 
             // 3) Rastergröße des aktiven Panes (QTMUX-120). Verschwindet, wenn keine
@@ -4016,6 +4087,29 @@ ApplicationWindow {
                                     color: window.groupColor(tile.group)
                                     font.pixelSize: 11
                                 }
+                                // QTMUX-166: Käme der Agent dieser Sitzung nach einem
+                                // Neustart mit genau seinem Gespräch zurück? `flyout.tick`
+                                // hält die Auskunft frisch, solange das Flyout offen ist.
+                                Text {
+                                    readonly property int prediction:
+                                        (flyout.tick, flyout.opened ? window.restorePredictionOf(tile.activeSid) : 0)
+                                    visible: prediction !== 0 && prediction !== 7
+                                    text: prediction === 1 ? qsTr("Exakt wiederherstellbar")
+                                                           : qsTr("Nicht exakt wiederherstellbar")
+                                    color: prediction === 1 ? Theme.textDim : Theme.warn
+                                    font.pixelSize: 11
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    readonly property int prediction:
+                                        (flyout.tick, flyout.opened ? window.restorePredictionOf(tile.activeSid) : 0)
+                                    visible: text.length > 0
+                                    text: window.restorePredictionReason(prediction)
+                                    color: Theme.textDim
+                                    font.pixelSize: 11
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
                             }
                         }
 
@@ -4161,6 +4255,19 @@ ApplicationWindow {
                     font.bold: true
                     elide: Text.ElideRight
                 }
+            }
+
+            // Wiederherstellungsbericht (QTMUX-166): Hinweiszeile über der Terminalfläche.
+            RestoreNotice {
+                id: restoreNotice
+                visible: window.restoreNoticeShown
+                Layout.fillWidth: true
+                report: window.restoreReport
+                groupOf: function(sid) { return window.groupOfSession(sid) }
+                monoFamily: window.terminalFontFamily
+                closeIcon: window.icon("x")
+                onDismissed: window.dismissRestoreNotice()
+                onSessionChosen: (sid) => window.openSessionById(sid)
             }
 
         // Rekursiver Split-Baum (QTMUX-3). Strukturänderungen bauen den Baum über

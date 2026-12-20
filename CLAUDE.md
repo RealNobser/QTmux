@@ -499,10 +499,11 @@ gescheitertem Fortsetzen (`AgentRegistry::restorePlan`, auch für Programm-Agent
 die MCP-Identität (`mcpaccess::resolveCaller`: erkannte Sitzung schlägt `sessionId`) und die
 dauerhafte Sitzungskennung (`Session::uid`, `QTMUX_SESSION_UID`). Vierte Tranche: laufend
 speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persistsContinuously`)
-und der Kern des Wiederherstellungsberichts (`core/RestoreReport.h`, `restoreOutcome` in
-`list_sessions`).
-**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · die Oberfläche zum Bericht (Hinweiszeile,
-Liste, Zähler in der Statusleiste, Zeile im Flyout). Reihenfolge: Fundament „exakte
+und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
+`list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
+nicht bedient).
+**Noch offen in Stufe 1:** Steckbrief (Name, Farbe) · Abnahme der neu vorgeschlagenen Texte
+des Berichts durch den Anwender (Entscheid 9) · der Fall „hartes Ende“ im Bericht. Reihenfolge: Fundament „exakte
 Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
 parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst

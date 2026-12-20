@@ -1009,8 +1009,25 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Das Ergebnis steht an der Sitzung (`Session::restoreOutcome`): Es wird „Fortsetzen
   gescheitert“, wenn der eine frische Versuch greift, und verschwindet, sobald der Agent
   endet oder neu gestartet wird. `SessionModel::restoreReport` liefert Zahlen, Einträge und
-  `affected` (nicht exakt zurück UND auch jetzt nicht exakt wiederherstellbar: der Zähler der
-  Statusleiste); MCP `list_sessions` nennt je Sitzung `restoreOutcome`.
+  `affected` (nicht exakt zurück UND auch jetzt nicht exakt wiederherstellbar: die Größe für
+  das Kennzeichen an der Kachel, das mit der Hierarchie kommt); MCP `list_sessions` nennt je
+  Sitzung `restoreOutcome`.
+- **Wiederherstellungsbericht, die Oberfläche (QTMUX-166):** [RestoreNotice.qml](../qml/Ui/RestoreNotice.qml)
+  ist die Hinweiszeile über der Terminalfläche (36 px, kein Fenster, kein Fokuswechsel) mit
+  der Liste hinter „Welche?“; sie zeichnet und textet nur, Zahlen und Einträge kommen aus
+  `restoreReport`. Drei Anzeigen, drei Bedingungen: Die **Hinweiszeile** erscheint nur bei
+  einer Überraschung und verschwindet mit × oder 15 s nach der ersten Eingabe
+  (`SessionModel::ownerTyped`). Der **Zähler der Statusleiste** („n nicht exakt“) steht
+  unabhängig davon, solange ein nicht exakt zurückgekehrter Agent läuft; ein Klick holt die
+  Zeile mit offener Liste zurück. Die **Zeile im Flyout** ist die Vorhersage für die Sitzung
+  („Exakt wiederherstellbar“ oder „Nicht exakt wiederherstellbar“ samt Grund) und fehlt, wo
+  kein Agent läuft oder das Fortsetzen abgeschaltet ist.
+  🔑 Der Zähler hing zuerst an `affected`. Am Bild fiel auf, dass er nach einem gescheiterten
+  Fortsetzen fehlte: Der frische Start bekommt seine Kennung von QTmux und wäre damit sofort
+  wieder exakt wiederherstellbar, das alte Gespräch bleibt trotzdem verloren, und nach × gab
+  es keinen Weg zurück zur Liste.
+  ⚠️ Als Ort je Eintrag steht der Gruppenname (Projekte gibt es noch nicht). Gezählt und
+  genannt werden Agenten, nicht Sitzungen; der Entwurf schreibt „Sitzungen“.
 - **Gruppen bleiben beisammen (QTMUX-166):** `Window::setGroup` kürzt den Namen (ein
   nachgestelltes Leerzeichen ergab eine zweite Gruppe gleichen Namens), und
   `WindowModel::normalizeGroups` zieht nach dem Wiederherstellen verstreute Mitglieder hinter

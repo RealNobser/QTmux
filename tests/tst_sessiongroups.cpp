@@ -393,6 +393,18 @@ void TestSessionGroups::restoreReportCountsAgentsAndFollowsTheSessions() {
     const int exact = add();          // mit Kennung fortgesetzt
     const int fresh = add();          // Kennung war nicht bekannt
     const int failed = add();         // Fortsetzen gescheitert
+
+    // Die erste Eingabe des Menschen erreicht das Modell (die Hinweiszeile zählt ab da
+    // ihre 15 s); eine Taste, die nichts stehen lässt (Enter), meldet nichts.
+    {
+        QSignalSpy typed(&m, &SessionModel::ownerTyped);
+        m.sessions().at(plain)->writeFromUser("\r");
+        QCOMPARE(typed.count(), 0);
+        m.sessions().at(plain)->writeFromUser("l");
+        QCOMPARE(typed.count(), 1);
+        m.sessions().at(plain)->writeFromUser("\r");   // abgeschickt: kein zweites Mal
+        QCOMPARE(typed.count(), 1);
+    }
     m.markRestoredAgent(exact, QStringLiteral("claude"), QStringLiteral("claude --model a"), ref, true);
     m.markRestoredAgent(fresh, QStringLiteral("claude"), QStringLiteral("claude --model b"), QString(), false);
     m.markRestoredAgent(failed, QStringLiteral("claude"), QStringLiteral("claude --model c"),

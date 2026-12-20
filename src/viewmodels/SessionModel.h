@@ -269,6 +269,9 @@ public:
 signals:
     /// Ein Ergebnis hat sich geändert (Fortsetzen gescheitert, Agent beendet).
     void restoreReportChanged();
+    /// Der Mensch hat in einer Sitzung zu tippen begonnen (für „15 s nach der ersten
+    /// Eingabe“ der Hinweiszeile).
+    void ownerTyped();
 public:
     /// Einmalige Umstellung der Einstellung (`AgentRegistry::migratedResumeMode`):
     /// Felder `mode` und `transition`.
