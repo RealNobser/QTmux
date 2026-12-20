@@ -899,12 +899,39 @@ private slots:
             }
     }
 
-    /// Befund 11 (Vorgabe F14): Zwei Coordinators eines Projekts dürfen einander schließen.
-    void twoCoordinatorsMayCloseEachOther() {
+    /// Befund 11, entschieden 2026-12-20 (F14): Zwei Coordinators eines Projekts steuern
+    /// einander nicht (eigener Grundschlüssel); sehen, lesen und schreiben einander weiter und
+    /// verfügen beide über die übrigen Sitzungen des Projekts.
+    void twoCoordinatorsDoNotControlEachOther() {
         Hierarchy h = fixture();
         h.setMembership(member("c1b", NodeKind::Project, "P1", Role::Coordinator));
-        QVERIFY(decide(h, Caller::session("c1"), Action::CloseSession, Target::session("c1b")).allowed);
-        QVERIFY(decide(h, Caller::session("c1b"), Action::CloseSession, Target::session("c1")).allowed);
+        for (const Action a : {Action::SendInput, Action::CloseSession, Action::Arrange}) {
+            for (const auto &[from, to] : {std::pair{"c1", "c1b"}, std::pair{"c1b", "c1"}}) {
+                const Decision d = decide(h, Caller::session(from), a, Target::session(to));
+                QVERIFY2(!d.allowed, qPrintable(actionKey(a)));
+                QCOMPARE(reasonKey(d.reason), QStringLiteral("peer-coordinator"));
+            }
+            QVERIFY(decide(h, Caller::session("c1b"), a, Target::session("w1")).allowed);
+            QVERIFY(decide(h, Caller::session("c1"), a, Target::session("n1")).allowed);
+            QVERIFY(decide(h, Caller::session("c1b"), a, Target::session("c1b")).allowed);   // sich selbst
+        }
+        for (const Action a : {Action::View, Action::ReadScreen, Action::SendMessage})
+            QVERIFY2(decide(h, Caller::session("c1"), a, Target::session("c1b")).allowed, qPrintable(actionKey(a)));
+        // Der Meta-Coordinator steuert beide weiter; ein Coordinator eines ANDEREN Projekts
+        // bleibt „nicht steuerbar“, nicht „gleichrangig“.
+        QVERIFY(decide(h, Caller::session("m1"), Action::CloseSession, Target::session("c1b")).allowed);
+        QCOMPARE(reasonKey(decide(h, Caller::session("c1"), Action::CloseSession, Target::session("c2")).reason),
+                 QStringLiteral("not-controllable"));
+        // Ein Bestand mit nur einem Coordinator ist davon nicht berührt.
+        QVERIFY(decide(fixture(), Caller::session("c1"), Action::CloseSession, Target::session("w1")).allowed);
+        // whoAmI sagt es ehrlich: Mit dem zweiten Coordinator steuert c1 nur „some“ seines
+        // Projekts; allein (nur gedachte Proben) „yes“.
+        const auto right = [](const Hierarchy &hh, const char *who) {
+            return whoAmI(hh, Caller::session(who)).value("rights").toObject().value("send-input")
+                .toObject().value("node").toString();
+        };
+        QCOMPARE(right(h, "c1"), QStringLiteral("some"));
+        QCOMPARE(right(fixture(), "c1"), QStringLiteral("yes"));
     }
 
     void keysAreStable() {

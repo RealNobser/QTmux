@@ -70,9 +70,9 @@ bool controllable(const Hierarchy &h, const Membership &c, const Membership &t)
         return false;
     switch (c.role) {
     case Role::Coordinator:
-        // Jede Sitzung seines Projekts, auch eine „ohne Rolle“ dort.
-        // VORGABE (Owner-Frage F14): auch einen zweiten Coordinator desselben Projekts (Befund
-        // in `check()`); zwei Coordinators dürfen einander also auch schließen.
+        // Jede Sitzung seines Projekts, auch eine „ohne Rolle“ dort. Einen zweiten
+        // Coordinator desselben Projekts nicht: Das fängt `decide()` vorher mit eigenem
+        // Grundschlüssel ab (ENTSCHIEDEN, Owner 2026-12-20, F14).
         return t.node == c.node;
     case Role::MetaCoordinator:
         // Strikt mit Einblick: nur die Coordinators der Projekte seiner Familie.
@@ -197,6 +197,7 @@ QString reasonKey(Reason r)
     case Reason::SessionLimitReached: return QStringLiteral("session-limit-reached");
     case Reason::UnboundedTarget: return QStringLiteral("unbounded-target");
     case Reason::EmptyTarget: return QStringLiteral("empty-target");
+    case Reason::PeerCoordinator: return QStringLiteral("peer-coordinator");
     }
     return {};
 }
@@ -369,6 +370,12 @@ Decision decide(const Hierarchy &h, const Caller &caller, Action action, const T
     case Action::SendInput:
     case Action::CloseSession:
     case Action::Arrange:
+        // ENTSCHIEDEN (Owner 2026-12-20, F14): Zwei Coordinators desselben Projekts (ein Befund
+        // in `check()`) steuern einander nicht, solange der Befund besteht: keine Eingabe,
+        // kein Schließen, kein Umordnen. Sehen, lesen und Nachrichten bleiben, über die
+        // übrigen Sitzungen des Projekts verfügen beide weiter.
+        if (c.role == Role::Coordinator && tm->role == Role::Coordinator && tm->node == c.node)
+            return reject(Reason::PeerCoordinator);
         return controllable(h, c, *tm) ? d : reject(Reason::NotControllable);
     case Action::SendMessage:
         return messageAllowed(h, c, *tm) ? d : reject(Reason::MessageOutsideChain);
@@ -605,6 +612,19 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
         int n = 0;
         const auto probeAt = [&](const NodeRef &at, Role role, bool *complete,
                                  QList<Probe> *into) {
+            // Eine Probe, die einen Befund erzeugen würde (ein zweiter Coordinator am selben
+            // Projekt), zählt nicht: Die Angabe beschreibt einen regulären Bestand. Sonst
+            // stünde beim einzigen Coordinator „some“, nur weil ein gedachter zweiter ihm
+            // nicht untersteht (F14).
+            if (role == Role::Coordinator && at.kind == NodeKind::Project) {
+                bool occupied = false;
+                for (const QString &uid : base.sessionsOf(at)) {
+                    const auto m = base.membershipOf(uid);
+                    occupied = occupied || (m && m->role == Role::Coordinator);
+                }
+                if (occupied)
+                    return;
+            }
             Probe p{base, kProbe + QString::number(++n)};
             if (!p.h.setMembership({p.uid, at, role, QString()})) {
                 *complete = false;              // Bestand an seiner Grenze

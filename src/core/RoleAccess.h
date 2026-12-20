@@ -100,7 +100,8 @@ enum class Reason {
     CreateNotPermitted,      ///< diese Rolle erschafft hier keine Sitzungen
     SessionLimitReached,     ///< Höchstzahl an Sitzungen des Projekts erreicht
     UnboundedTarget,         ///< „alle, auch künftige“ ist für einen begrenzten Blick nicht prüfbar
-    EmptyTarget              ///< das Ziel (Window, Pane, Gruppe) löst sich in keine Sitzung auf
+    EmptyTarget,             ///< das Ziel (Window, Pane, Gruppe) löst sich in keine Sitzung auf
+    PeerCoordinator          ///< zwei Coordinators desselben Projekts steuern einander nicht
 };
 
 QString reasonKey(Reason r);
