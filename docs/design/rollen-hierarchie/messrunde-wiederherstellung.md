@@ -172,6 +172,19 @@ Gegenproben: 34 gezielte Verschlechterungen (Plan, Umstellung, Übergang, Versuc
 oder zu spät, zweiter Versuch, Ersatzprogramm nach gewolltem Ende und beim Abbau), jede macht
 mindestens einen Test rot; drei davon erst, nachdem der fehlende Testfall ergänzt war.
 
+**Aufrufer-Identität über MCP** (Arbeitsbaum auf `3bd2a52` mit der Änderung dazu): Aus einer
+Shell-Sitzung der Messinstanz heraus, per `curl`, `set_agent_session` gerufen.
+
+| Aufruf aus Sitzung 7 | Gemessen |
+|---|---|
+| mit `sessionId` 1 (fremd) | abgelehnt: „passt nicht zum Aufrufer: Diese Verbindung gehört zu Session 7“; Sitzung 1 unverändert |
+| mit `sessionId` 7 (eigen) | angenommen |
+| ohne `sessionId` | angenommen, für Sitzung 7 |
+| von einem Prozess außerhalb jeder Sitzung der Instanz, mit `sessionId` 1 | angenommen, wie bisher |
+
+Sieben Gegenproben dazu (Regel, Ablehnung im Server, je ein vergessenes Werkzeug, der
+Long-Poll), jede rot.
+
 Nicht gemessen: das Ersatzprogramm unter Windows am lebenden Objekt (der Test dazu läuft in der
 CI) · der Fall, dass der Agent länger als 20 s braucht, bis er das gescheiterte Fortsetzen
 meldet (dann bleibt es bei der Shell) · Codex und andere Agenten.

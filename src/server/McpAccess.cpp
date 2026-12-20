@@ -117,4 +117,21 @@ StartCheck checkStart(const Bind &bind, const QString &token) {
     return c;
 }
 
+Caller resolveCaller(int detected, int claimed) {
+    Caller c;
+    if (detected > 0) {
+        c.id = detected;
+        c.conflict = claimed > 0 && claimed != detected;
+        return c;
+    }
+    c.id = claimed > 0 ? claimed : detected;
+    return c;
+}
+
+QString callerConflictText(int detected, int claimed) {
+    return QStringLiteral("sessionId %1 passt nicht zum Aufrufer: Diese Verbindung gehört zu "
+                          "Session %2. Lassen Sie das Argument weg oder geben Sie %2 an.")
+        .arg(claimed).arg(detected);
+}
+
 } // namespace qtmux::mcpaccess

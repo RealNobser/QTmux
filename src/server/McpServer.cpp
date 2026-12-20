@@ -26,6 +26,7 @@
 #include <QTimer>
 #include <QChar>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QUuid>
 #include <QDateTime>
@@ -423,13 +424,13 @@ static quint64 seqArgument(const QJsonValue &v) {
 }
 
 int McpServer::subscriberSessionId(const QJsonObject &args, const QTcpSocket *sock) const {
-    // Primär: explizites sessionId-Argument (Agent liest $QTMUX_SESSION_ID).
-    const int explicitId = args.value("sessionId").toInt(0);
-    if (explicitId > 0) return explicitId;
-    // Fallback: Vorfahrenketten-Heuristik über den verbindenden Client-Prozess.
-    // Bei einem Peer aus dem Netz liefert sie -1 → der Aufrufer muss `sessionId`
-    // mitgeben (die Antwort sagt das auch, s. beginLongPoll).
-    return callerSessionFor(sock);
+    // QTMUX-166: Zuerst der Prozess, der verbindet (mcpaccess::resolveCaller). Das
+    // Argument gilt nur, wenn QTmux ihn keiner Sitzung zuordnen kann — bei einem Peer aus
+    // dem Netz etwa; dann muss der Aufrufer `sessionId` mitgeben (die Antwort sagt das
+    // auch, s. beginLongPoll). Bei einem Widerspruch: kCallerConflict.
+    const mcpaccess::Caller who =
+        mcpaccess::resolveCaller(callerSessionFor(sock), args.value("sessionId").toInt(0));
+    return who.conflict ? kCallerConflict : who.id;
 }
 
 QJsonObject McpServer::pollResult(int subscriberSessionId, quint64 afterSeq) const {
@@ -495,6 +496,13 @@ void McpServer::beginLongPoll(QTcpSocket *sock, const QJsonValue &rpcId,
                                         false, modern));
     };
 
+    // Das Argument widerspricht dem erkannten Aufrufer: ablehnen, nicht warten.
+    if (subId == kCallerConflict) {
+        reply(QJsonObject{{"events", QJsonArray{}}, {"nextSeq", static_cast<double>(afterSeq)},
+                          {"error", mcpaccess::callerConflictText(
+                                        callerSessionFor(sock), args.value("sessionId").toInt(0))}});
+        return;
+    }
     // Ohne gültige Subscriber-Session: leer + Fehlerhinweis (kein Warten).
     if (subId <= 0) {
         reply(QJsonObject{{"events", QJsonArray{}}, {"nextSeq", static_cast<double>(afterSeq)},
@@ -876,7 +884,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       QJsonObject{{"kind", strProp("Art des Eingangs: 'claude-code'")},
                                   {"address", strProp("Adresse (absoluter Pfad des Sockets; leer = löschen)")},
                                   {"version", strProp("optional: Fassung des Agenten, z. B. 2.1.323")},
-                                  {"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                                  {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"kind", "address"}));
     tools.append(tool("read_screen",
                       "Liest den Bildschirm einer Session als Text. Mit scrollback=true zusätzlich "
@@ -1010,7 +1018,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "abgeleitet. Ein Claude-Code-Worker meldet ohne eingerichteten "
                       "Stop-Hook nichts; dann bleibt nur Abfragen per read_screen "
                       "(s. docs/MCP.md). Kommt nichts, sagt das Feld 'hinweis' warum.",
-                      QJsonObject{{"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")},
+                      QJsonObject{{"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")},
                                   {"afterSeq", intProp("nur Ereignisse mit seq > afterSeq (Standard: ab jetzt)")},
                                   {"timeoutMs", intProp("max. Wartezeit in ms (Standard 25000, Deckel 55000)")}},
                       {}));
@@ -1021,7 +1029,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "sofern sie nicht fokussiert ist. Alternative zum Shell-Hook 'qtmux-event'.",
                       QJsonObject{{"kind", strProp("'done' | 'question' | 'error' | 'info'")},
                                   {"text", strProp("Beschreibungstext")},
-                                  {"sessionId", intProp("Quell-Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                                  {"sessionId", intProp("Quell-Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"kind"}));
     tools.append(tool("needs_attention",
                       "Fordert explizit Aufmerksamkeit fuer DIESE Session an: die Sidebar-Kachel "
@@ -1029,12 +1037,12 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Menschen', entkoppelt vom Ereignis-Bus. Optionaler Text landet als "
                       "Sidebar-Notiz.",
                       QJsonObject{{"text", strProp("optionaler Hinweistext")},
-                                  {"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                                  {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       {}));
     tools.append(tool("clear_attention",
                       "Loescht die Aufmerksamkeits-Markierung DIESER Session wieder (Gegenstueck "
                       "zu needs_attention; sonst erlischt sie erst beim Fokussieren der Kachel).",
-                      QJsonObject{{"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                      QJsonObject{{"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       {}));
     tools.append(tool("set_activity",
                       "Setzt den Dauer-Zustand DIESER Session, der den Sidebar-Ring faerbt: "
@@ -1043,7 +1051,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "zeigt der Punkt echten Zustand statt Dauergruen. Der Aufmerksamkeits-Puls "
                       "(needs_attention/question/error) liegt weiterhin darueber.",
                       QJsonObject{{"state", strProp("'idle' | 'busy' | 'waiting' | 'error'")},
-                                  {"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                                  {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"state"}));
     tools.append(tool("set_agent_session",
                       "Meldet die Kennung IHRER laufenden Unterhaltung (z. B. die eigene "
@@ -1055,7 +1063,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "sie darum beim Start und nach jedem Wechsel erneut. Leerer Wert loescht sie.",
                       QJsonObject{{"ref", strProp("Kennung der Unterhaltung (Buchstaben, Ziffern und . _ : -, hoechstens 128 Zeichen)")},
                                   {"model", strProp("optional: das Modell der Unterhaltung, als Auskunft am Pane")},
-                                  {"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                                  {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"ref"}));
     tools.append(tool("subscribe_events",
                       "Abonniert Agenten-Ereignisse für DIESE Session. Ohne Filter werden alle "
@@ -1066,13 +1074,13 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Quellen SELBST senden (post_event / OSC 777;qtmux-event). Steht "
                       "sourcesWithEventsSoFar auf 0, wird wait_for_events aller Voraussicht "
                       "nach nichts bringen; dann erst die Quellseite einrichten (docs/MCP.md).",
-                      QJsonObject{{"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")},
+                      QJsonObject{{"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")},
                                   {"sources", arrProp("integer", "nur diese Quell-Session-IDs (leer/fehlt = alle)")},
                                   {"kinds", arrProp("string", "nur diese Arten: done/question/error/info (leer = alle)")}},
                       {}));
     tools.append(tool("unsubscribe_events",
                       "Hebt das Ereignis-Abo DIESER Session wieder auf.",
-                      QJsonObject{{"sessionId", intProp("eigene Session-ID (sonst $QTMUX_SESSION_ID; Fallback Prozess-Heuristik)")}},
+                      QJsonObject{{"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       {}));
     tools.append(tool("list_subscriptions",
                       "Listet alle aktiven Ereignis-Abos ({subscriberSessionId, sources, kinds}).",
@@ -1295,11 +1303,22 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
         return o;
     };
 
-    // Inter-Agenten-Benachrichtigung: Caller-Session (explizit oder per Vorfahren-Fallback).
-    auto callerId = [this, &args]() {
-        const int explicitId = args.value("sessionId").toInt(0);
-        return explicitId > 0 ? explicitId : m_callerSessionId;
-    };
+    // Inter-Agenten-Benachrichtigung: die Sitzung des Aufrufers. QTMUX-166: Der erkannte
+    // Prozess schlägt das Argument `sessionId` (mcpaccess::resolveCaller); ein Widerspruch
+    // wird abgelehnt, bevor eines der Werkzeuge unten für eine fremde Sitzung spricht.
+    const int claimedId = args.value("sessionId").toInt(0);
+    const mcpaccess::Caller who = mcpaccess::resolveCaller(m_callerSessionId, claimedId);
+    static const QSet<QString> kSelfTools = {
+        QStringLiteral("post_event"), QStringLiteral("needs_attention"),
+        QStringLiteral("clear_attention"), QStringLiteral("set_agent_session"),
+        QStringLiteral("set_activity"), QStringLiteral("subscribe_events"),
+        QStringLiteral("unsubscribe_events"), QStringLiteral("set_agent_inbox")};
+    if (who.conflict && kSelfTools.contains(name)) {
+        isError = true;
+        text = mcpaccess::callerConflictText(m_callerSessionId, claimedId);
+        return {};
+    }
+    auto callerId = [&who]() { return who.id; };
 
     if (name == "post_event") {
         const int srcId = callerId();

@@ -83,4 +83,26 @@ struct StartCheck {
 };
 StartCheck checkStart(const Bind &bind, const QString &token);
 
+/// Wer ruft? (QTMUX-166) `detected` ist die Sitzung, der QTmux den verbindenden Prozess
+/// zuordnet (über seine Vorfahren; -1 = keiner Sitzung zuzuordnen), `claimed` das Argument
+/// `sessionId` des Aufrufs (0 = nicht angegeben).
+///
+/// Ein erkannter Aufrufer ist, wer er ist: Das Argument kann ihn nicht zu einer anderen
+/// Sitzung machen. Weicht es ab, ist das ein Widerspruch (`conflict`) und der Aufruf wird
+/// abgelehnt — still die erkannte Sitzung zu nehmen, verdeckte einen falsch verdrahteten
+/// Aufrufer. Nur wenn QTmux den Prozess keiner Sitzung zuordnen kann (Verbindung aus dem
+/// Netz, ein Programm außerhalb jeder Sitzung), gilt das Argument wie bisher.
+/// ⚠️ Grenze: Ein Prozess, der sich von seiner Sitzung löst (neu eingehängt unter dem
+/// Systemstart-Prozess), gilt als „außerhalb“. Die Regel schützt vor Verwechslung und
+/// vor einem Agenten, der sich über das Argument als anderer ausgibt, nicht vor einem,
+/// der dafür eigens Prozesse abspaltet.
+struct Caller {
+    int  id = -1;            ///< geltende Sitzung, <= 0 = unbekannt
+    bool conflict = false;   ///< Argument widerspricht der erkannten Sitzung
+};
+Caller resolveCaller(int detected, int claimed);
+
+/// Der Fehlertext zu einem Widerspruch, für alle Stellen gleich.
+QString callerConflictText(int detected, int claimed);
+
 } // namespace qtmux::mcpaccess

@@ -247,6 +247,8 @@ private:
     /// Zahl der Abo-Quellen, die bislang je ein Ereignis gemeldet haben (QTMUX-30).
     int eventCapableSources(int subscriberSessionId) const;
     int subscriberSessionId(const QJsonObject &args, const QTcpSocket *sock) const;
+    /// Rückgabe von subscriberSessionId, wenn `sessionId` dem erkannten Aufrufer widerspricht.
+    static constexpr int kCallerConflict = -2;
 
     /// Status des Servers als JSON (Adresse, Port, ob ein Token verlangt wird) —
     /// Grundlage für den GET-Endpunkt UND das Tool `get_server_info`. Enthält das

@@ -254,6 +254,27 @@ private slots:
             QJsonObject b = before.at(i).toObject();
             QJsonObject a = after.at(i).toObject();
             QCOMPARE(a.value("name").toString(), b.value("name").toString());
+            // Seit QTMUX-166 (Aufrufer-Identität): Wo `sessionId` früher „sonst
+            // $QTMUX_SESSION_ID; Fallback Prozess-Heuristik“ hieß, sagt die Beschreibung
+            // jetzt, dass die erkannte Session gilt. Nur dieser eine Text darf abweichen.
+            {
+                QJsonObject as = a.value("inputSchema").toObject(), bs = b.value("inputSchema").toObject();
+                QJsonObject ap = as.value("properties").toObject(), bp = bs.value("properties").toObject();
+                const QString before = bp.value("sessionId").toObject().value("description").toString();
+                if (before.contains(QLatin1String("Fallback Prozess-Heuristik"))) {
+                    QJsonObject aSid = ap.value("sessionId").toObject(), bSid = bp.value("sessionId").toObject();
+                    QVERIFY2(aSid.value("description").toString().contains(QStringLiteral("wird abgelehnt")),
+                             qPrintable(b.value("name").toString()));
+                    aSid.remove("description");
+                    bSid.remove("description");
+                    ap.insert("sessionId", aSid);
+                    bp.insert("sessionId", bSid);
+                    as.insert("properties", ap);
+                    bs.insert("properties", bp);
+                    a.insert("inputSchema", as);
+                    b.insert("inputSchema", bs);
+                }
+            }
             if (b.value("name").toString() == QLatin1String("send_message")) {
                 QVERIFY(a.value("description").toString() != b.value("description").toString());
                 a.remove("description");
@@ -1055,6 +1076,63 @@ private slots:
     }
     static bool isToolError(const HttpReply &r) {
         return r.json().value("result").toObject().value("isError").toBool();
+    }
+
+    // QTMUX-166: Ein erkannter Aufrufer kann sich nicht per `sessionId` als andere
+    // Sitzung ausgeben. Vorher gewann das Argument, bei JEDEM dieser Werkzeuge.
+    void claimedSessionCannotOverrideTheDetectedCaller() {
+        const int a = addSession();
+        const int b = addSession();
+        Session *sb = m_sessions->sessionById(b);
+        m_caller = a;
+
+        // Jedes Werkzeug des alten Wegs, dessen Schema `sessionId` als „ich“ nimmt, muss
+        // den Widerspruch ablehnen. Die Liste kommt aus tools/list: Ein neues Werkzeug
+        // mit `sessionId`, das die Prüfung nicht hat, macht diesen Test rot.
+        const QJsonArray tools = legacy(QStringLiteral("tools/list")).json()
+                                     .value("result").toObject().value("tools").toArray();
+        int checked = 0;
+        for (const QJsonValue &v : tools) {
+            const QJsonObject t = v.toObject();
+            const QString name = t.value("name").toString();
+            if (!t.value("inputSchema").toObject().value("properties").toObject().contains("sessionId"))
+                continue;
+            // wait_for_events antwortet mit einem Fehlerfeld im Ergebnis (eigener Fall unten).
+            if (name == QLatin1String("wait_for_events")) continue;
+            const HttpReply r = legacy(QStringLiteral("tools/call"),
+                QJsonObject{{"name", name},
+                            {"arguments", QJsonObject{{"sessionId", b}, {"ref", "fremd-1"},
+                                                      {"kind", "question"}, {"text", "x"},
+                                                      {"state", "busy"}, {"socket", "/tmp/x"}}}});
+            QVERIFY2(isToolError(r), qPrintable(name));
+            QVERIFY2(toolText(r).contains(QStringLiteral("passt nicht zum Aufrufer")), qPrintable(name + ": " + toolText(r)));
+            ++checked;
+        }
+        QVERIFY2(checked >= 8, qPrintable(QString::number(checked)));
+        // Nichts davon hat die fremde Sitzung erreicht.
+        QCOMPARE(sb->agentSessionRef(), QString());
+        QVERIFY(!sb->needsAttention());
+        QVERIFY(!AgentEventHub::instance()->hasSubscription(b));
+        QCOMPARE(AgentEventHub::instance()->latestFrom(b).seq, quint64(0));
+
+        // wait_for_events: sofortige Antwort mit dem Widerspruch, kein Warten.
+        QVERIFY(legacyTool(QStringLiteral("subscribe_events"), {}).value("ok").toBool());
+        const QJsonObject w = legacyTool(QStringLiteral("wait_for_events"), {{"sessionId", b}, {"timeoutMs", 30000}});
+        QVERIFY2(w.value("error").toString().contains(QStringLiteral("passt nicht zum Aufrufer")),
+                 QJsonDocument(w).toJson().constData());
+
+        // Dieselbe Nummer wie erkannt ist kein Widerspruch.
+        QCOMPARE(toolText(legacy(QStringLiteral("tools/call"),
+            QJsonObject{{"name", "set_agent_session"},
+                        {"arguments", QJsonObject{{"sessionId", a}, {"ref", "eigen-1"}}}})), QStringLiteral("ok"));
+        QCOMPARE(m_sessions->sessionById(a)->agentSessionRef(), QStringLiteral("eigen-1"));
+
+        // Ein Aufrufer, den QTmux keiner Sitzung zuordnen kann, nennt seine Sitzung wie bisher.
+        m_caller = -1;
+        QCOMPARE(toolText(legacy(QStringLiteral("tools/call"),
+            QJsonObject{{"name", "set_agent_session"},
+                        {"arguments", QJsonObject{{"sessionId", b}, {"ref", "von-aussen-1"}}}})), QStringLiteral("ok"));
+        QCOMPARE(sb->agentSessionRef(), QStringLiteral("von-aussen-1"));
     }
 
     void agentSessionReportStoresRefAndModel() {

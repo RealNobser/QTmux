@@ -57,10 +57,19 @@ Vorrang vor der Einstellung `mcp/bindAddress`, Vorgabe ist `127.0.0.1`.
 - **Zweite Schicht auf Netzebene** (ersetzt das Token nicht, ergänzt es): macOS-`pf`,
   fertig in [tools/pf/](../tools/pf/) — `sudo tools/pf/install-pf-anchor.sh --net
   192.168.0.0/24`.
-- **Peer-Erkennung:** Die Zuordnung „welche Session steuert gerade?" (roter
-  Controller-Tab, Fallback für `post_event`/`subscribe_events` ohne `sessionId`) läuft
-  über den lokalen Client-Prozess und gilt nur für Loopback-Verbindungen. Aus dem Netz
-  verbundene Clients gelten als **unbekannt** — sie müssen `sessionId` mitgeben.
+- **Peer-Erkennung:** Die Zuordnung „welche Session ruft gerade?" (roter
+  Controller-Tab, Absender bei `post_event`, `subscribe_events` und den übrigen Werkzeugen
+  mit `sessionId?`) läuft über den lokalen Client-Prozess und gilt nur für
+  Loopback-Verbindungen. Aus dem Netz verbundene Clients gelten als **unbekannt** — sie
+  müssen `sessionId` mitgeben.
+- **Die erkannte Session gilt, nicht das Argument (QTMUX-166).** Ordnet QTmux den
+  aufrufenden Prozess einer Session zu, ist er diese Session: Ein abweichendes `sessionId`
+  wird abgelehnt („passt nicht zum Aufrufer“), statt für die andere Session zu sprechen.
+  Vorher gewann das Argument. Weglassen oder die eigene Nummer angeben ist beides richtig.
+  Nur ein Aufrufer, den QTmux keiner Session zuordnen kann (aus dem Netz, ein Programm
+  außerhalb jeder Session), nennt seine Session wie bisher selbst. Die Regel steht in
+  `mcpaccess::resolveCaller`. ⚠️ Grenze: Ein Prozess, der sich von seiner Session löst,
+  gilt als außerhalb.
 
 ```bash
 # Status abfragen (bei Netzzugang mit Token, sonst ohne)
@@ -588,7 +597,7 @@ benachrichtigt und erhält **A's Session-ID**, um dort per `send_text`/`read_scr
 
 **Ereignis erzeugen** — zwei Wege, die sich NICHT ersetzen:
 - **Aus einem Agenten-Hook: `post_event` (HTTP)** — `post_event {kind, text, sessionId?}`
-  (Quelle = `$QTMUX_SESSION_ID` bzw. der Prozess-Heuristik-Fallback), am bequemsten über
+  (Quelle = die Session des aufrufenden Prozesses, sonst `sessionId`), am bequemsten über
   die mitgelieferten `qtmux-emit.{sh,ps1}` (Beschaffung: `--install-shell-integration`, s. u.). **Nur dieser Weg trägt in
   Hooks** (Begründung unten: der stdout eines Hooks erreicht das Terminal nicht).
 - **Aus der interaktiven Shell: OSC** — `qtmux-event done|question|error|info "Text"`

@@ -35,6 +35,7 @@ private slots:
     void networkWithoutTokenIsRefused();
     void loopbackNeedsNoToken();
     void autoGenerationOnlyForSettingsSource();
+    void detectedCallerBeatsClaimedSession();
 
 private:
     QTemporaryDir m_dir;
@@ -219,6 +220,31 @@ void tst_mcpaccess::autoGenerationOnlyForSettingsSource() {
 
     const mcpaccess::Bind lo = mcpaccess::resolveBind(QStringLiteral("127.0.0.1"));
     QVERIFY(!mcpaccess::shouldAutoGenerateToken(lo, QString()));
+}
+
+// QTMUX-166: Vorher überstimmte das Argument `sessionId` die Erkennung — jede Sitzung
+// konnte für jede andere sprechen.
+void tst_mcpaccess::detectedCallerBeatsClaimedSession() {
+    using qtmux::mcpaccess::resolveCaller;
+    // Erkannt, kein Argument oder dasselbe: die erkannte Sitzung, kein Widerspruch.
+    QCOMPARE(resolveCaller(5, 0).id, 5);
+    QVERIFY(!resolveCaller(5, 0).conflict);
+    QCOMPARE(resolveCaller(5, 5).id, 5);
+    QVERIFY(!resolveCaller(5, 5).conflict);
+    // Erkannt, anderes Argument: Widerspruch, und es gilt NIE die behauptete Sitzung.
+    QVERIFY(resolveCaller(5, 3).conflict);
+    QCOMPARE(resolveCaller(5, 3).id, 5);
+    // Nicht zuzuordnen (Netz, Programm außerhalb jeder Sitzung): das Argument gilt.
+    QCOMPARE(resolveCaller(-1, 3).id, 3);
+    QVERIFY(!resolveCaller(-1, 3).conflict);
+    QCOMPARE(resolveCaller(0, 3).id, 3);
+    // Weder erkannt noch angegeben: unbekannt.
+    QVERIFY(resolveCaller(-1, 0).id <= 0);
+    QVERIFY(resolveCaller(-1, -7).id <= 0);
+    QVERIFY(!resolveCaller(-1, 0).conflict);
+    // Der Fehlertext nennt beide Nummern.
+    const QString t = qtmux::mcpaccess::callerConflictText(5, 3);
+    QVERIFY(t.contains(QLatin1Char('5')) && t.contains(QLatin1Char('3')));
 }
 
 QTEST_MAIN(tst_mcpaccess)
