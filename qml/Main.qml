@@ -1112,6 +1112,32 @@ ApplicationWindow {
     }
     // Aggregierter Laufzustand (wie Session.state: 0 Start,1 Run,2 Warte,3 Fehler,4 Zu),
     // höchste Dringlichkeit gewinnt: Fehler > WartetEingabe > Läuft > Start > Zu.
+    // Anzeige einer Kachel der Seitenleiste in EINEM Objekt (QTMUX-167, Stufe 2, Tranche 4).
+    // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
+    // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
+    // und werfen nicht; ein Wurf hier leerte sonst alle Felder auf einmal.
+    function describeWindow(w) {
+        const dir = window.windowWorkingDir(w)
+        const activeSid = window.windowActiveSessionId(w)
+        return {
+            title: window.windowTitle(w),
+            dir: dir,
+            prettyDir: window.prettyDir(dir),
+            branch: window.windowGitBranch(w),
+            detached: window.windowGitDetached(w),
+            queuedN: window.windowQueuedCount(w),
+            queueNote: window.windowQueueNote(w),
+            queueSid: window.windowQueueSid(w),
+            paneN: w ? w.sessionIds().length : 0,
+            runState: window.windowRunState(w),
+            attention: window.windowAttention(w),
+            controller: window.windowController(w),
+            activeSid: activeSid,
+            typingSid: window.windowOwnerTypingSid(w),
+            icon: window.sidebarIconFor(activeSid)
+        }
+    }
+
     function windowRunState(w) {
         if (!w) return 0
         const ids = w.sessionIds(); let best = -1
@@ -3563,28 +3589,31 @@ ApplicationWindow {
                         required property string group
                         required property var windowObject
                         readonly property var wobj: windowObject
+                        // Alle Anzeigewerte in einem Objekt (describeWindow in Main.qml). Die
+                        // Revision-Anker (sessionsRevision/windowsRevision) halten es live.
+                        readonly property var info: (window.sessionsRevision, window.windowsRevision, window.describeWindow(wobj))
                         // Aggregierte Anzeige aus den Panes/Sessions — in QML berechnet;
                         // die Revision-Anker (sessionsRevision/windowsRevision) halten die
                         // Bindungen live (analog groupsRevision).
-                        readonly property string dispTitle: (window.sessionsRevision, window.windowsRevision, window.windowTitle(wobj))
+                        readonly property string dispTitle: info.title
                         // Arbeitsverzeichnis des aktiven Panes. `sessionsRevision` genügt als
                         // Anker: SessionModel meldet die CWD-Änderung als dataChanged auf
                         // WorkingDirRole (Poll alle 1500 ms), und der Handler erhöht die Revision.
-                        readonly property string dispDir: (window.sessionsRevision, window.windowsRevision, window.windowWorkingDir(wobj))
+                        readonly property string dispDir: info.dir
                         // QTMUX-58: Branch des aktiven Panes. Gleicher Anker wie dispDir —
                         // SessionModel meldet die Aenderung als dataChanged auf GitBranchRole.
-                        readonly property string dispBranch: (window.sessionsRevision, window.windowsRevision, window.windowGitBranch(wobj))
-                        readonly property bool dispDetached: (window.sessionsRevision, window.windowsRevision, window.windowGitDetached(wobj))
-                        readonly property int queuedN: (window.sessionsRevision, window.windowsRevision, window.windowQueuedCount(wobj))
+                        readonly property string dispBranch: info.branch
+                        readonly property bool dispDetached: info.detached
+                        readonly property int queuedN: info.queuedN
                         // „Von … — Nachricht wartet“: steht, solange ein Eintrag nur auf
                         // den Menschen wartet (er hat getippt und nicht abgeschickt).
-                        readonly property string queueNote: (window.sessionsRevision, window.windowsRevision, window.windowQueueNote(wobj))
-                        readonly property int queueSid: (window.sessionsRevision, window.windowsRevision, window.windowQueueSid(wobj))
-                        readonly property int paneN: (window.windowsRevision, wobj ? wobj.sessionIds().length : 0)
-                        readonly property int aggState: (window.sessionsRevision, window.windowRunState(wobj))
-                        readonly property bool attention: (window.sessionsRevision, window.windowAttention(wobj))
-                        readonly property bool controller: (window.sessionsRevision, window.windowController(wobj))
-                        readonly property int activeSid: (window.sessionsRevision, window.windowsRevision, window.windowActiveSessionId(wobj))
+                        readonly property string queueNote: info.queueNote
+                        readonly property int queueSid: info.queueSid
+                        readonly property int paneN: info.paneN
+                        readonly property int aggState: info.runState
+                        readonly property bool attention: info.attention
+                        readonly property bool controller: info.controller
+                        readonly property int activeSid: info.activeSid
                         readonly property bool selected: tile.index === windows.activeRow
                         // Eingeklappte Gruppen: Kachel verschwindet (Window läuft weiter).
                         readonly property bool hidden: group.length > 0 && window.isGroupCollapsed(group)
@@ -3618,7 +3647,7 @@ ApplicationWindow {
                             visible: hover.hovered && !dragH.active && text.length > 0
                                      && !window.sidebarCollapsed
                             text: {
-                                const dir = window.windowWorkingDir(tile.wobj)
+                                const dir = tile.dispDir
                                 let t = tile.dispTitle
                                 if (tile.activeSid >= 0) t += "  #" + tile.activeSid
                                 // Bewusst kein qsTr-Plural: Der Zähler erscheint erst ab 2,
@@ -3640,14 +3669,15 @@ ApplicationWindow {
                         TapHandler {
                             acceptedButtons: Qt.RightButton
                             onTapped: {
+                                const now = window.describeWindow(tile.wobj)
                                 windowMenu.row = tile.index
                                 windowMenu.windowId = tile.windowId
                                 windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
                                 windowMenu.currentGroup = tile.group
                                 windowMenu.isController = tile.controller
-                                windowMenu.currentDir = window.windowWorkingDir(tile.wobj)
+                                windowMenu.currentDir = now.dir
                                 windowMenu.queueSid = tile.queueSid
-                                windowMenu.typingSid = window.windowOwnerTypingSid(tile.wobj)
+                                windowMenu.typingSid = now.typingSid
                                 windowMenu.groupList = windows.groups()
                                 windowMenu.popup()
                             }
@@ -3847,7 +3877,7 @@ ApplicationWindow {
                                     }
                                     Text {
                                         visible: tile.dispDir.length > 0 && tile.queueNote.length === 0
-                                        text: window.prettyDir(tile.dispDir)
+                                        text: tile.info.prettyDir
                                         color: Theme.textDim
                                         font.pixelSize: 10
                                         elide: Text.ElideLeft
@@ -3895,7 +3925,7 @@ ApplicationWindow {
                             Image {
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: -5
-                                source: window.icon(window.sidebarIconFor(tile.activeSid))
+                                source: window.icon(tile.info.icon)
                                 sourceSize.width: 18; sourceSize.height: 18
                                 layer.enabled: true
                                 layer.effect: MultiEffect {
@@ -4008,7 +4038,7 @@ ApplicationWindow {
                                 }
                                 Text {
                                     visible: text.length > 0
-                                    text: window.prettyDir(tile.dispDir)
+                                    text: tile.info.prettyDir
                                     color: Theme.textDim
                                     font.pixelSize: 11
                                     elide: Text.ElideLeft
