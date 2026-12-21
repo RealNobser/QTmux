@@ -3540,85 +3540,19 @@ ApplicationWindow {
 
                     section.property: "group"
                     section.criteria: ViewSection.FullString
-                    section.delegate: Item {
+                    section.delegate: SidebarGroupHeader {
                         id: groupHeader
-                        required property string section
                         width: sessionList.width
-                        // Eingeklappt (Design 2a) wird aus der Kopfzeile ein 1-px-Trenner:
-                        // Der Gruppenname hätte auf 52 px keinen Platz, die Zugehörigkeit
-                        // trägt dort die Farbmarke an der Kachel.
-                        height: section.length === 0 ? 0 : (window.sidebarCollapsed ? 9 : 26)
-                        visible: section.length > 0
-
-                        Rectangle {
-                            visible: window.sidebarCollapsed
-                            width: 28; height: 1
-                            color: Theme.border
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        readonly property bool collapsed: window.isGroupCollapsed(section)
-                        z: hdrDrag.active ? 3 : 0
-                        opacity: hdrDrag.active ? 0.85 : 1.0
-                        property real dragDy: 0
-                        transform: Translate { y: groupHeader.dragDy }
-
-                        Rectangle {
-                            visible: !window.sidebarCollapsed
-                            anchors.fill: parent
-                            anchors.topMargin: 4
-                            anchors.bottomMargin: 2
-                            radius: 6
-                            color: hdrDrag.active ? Theme.sidebarSelected
-                                 : hdrHover.hovered ? Theme.sidebarHover : "transparent"
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 6
-                                Text {
-                                    text: groupHeader.collapsed ? "▸" : "▾"
-                                    color: window.groupColor(groupHeader.section)
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    text: groupHeader.section
-                                    color: Theme.textBright
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
-                                }
-                                Text {
-                                    text: (window.groupsRevision, window.groupSize(groupHeader.section))
-                                    color: Theme.textDim
-                                    font.pixelSize: 10
-                                }
-                            }
-                            HoverHandler { id: hdrHover }
-                            TapHandler { onTapped: window.toggleGroupCollapsed(groupHeader.section) }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: { groupMenu.groupName = groupHeader.section; groupMenu.popup() }
-                            }
-                            DragHandler {
-                                id: hdrDrag
-                                // Wie beim Kachel-Drag: nicht die Position des vom ListView
-                                // verwalteten Elements anfassen, sondern nur eine Transform.
-                                target: null
-                                xAxis.enabled: false
-                                yAxis.enabled: true
-                                onActiveTranslationChanged: if (active) groupHeader.dragDy = activeTranslation.y
-                                onActiveChanged: {
-                                    if (active) { groupHeader.dragDy = 0; return }
-                                    const cy = groupHeader.y + groupHeader.dragDy + groupHeader.height / 2
-                                    groupHeader.dragDy = 0
-                                    const target = window.rowNearestTo(cy, -1)
-                                    if (target >= 0) window.moveGroupToRow(groupHeader.section, target)
-                                    sessionList.forceLayout()
-                                }
-                            }
+                        compact: window.sidebarCollapsed
+                        collapsed: window.isGroupCollapsed(groupHeader.section)
+                        groupColor: window.groupColor(groupHeader.section)
+                        groupCount: (window.groupsRevision, window.groupSize(groupHeader.section))
+                        onToggleRequested: window.toggleGroupCollapsed(groupHeader.section)
+                        onMenuRequested: { groupMenu.groupName = groupHeader.section; groupMenu.popup() }
+                        onDropRequested: (centerY) => {
+                            const target = window.rowNearestTo(centerY, -1)
+                            if (target >= 0) window.moveGroupToRow(groupHeader.section, target)
+                            sessionList.forceLayout()
                         }
                     }
 

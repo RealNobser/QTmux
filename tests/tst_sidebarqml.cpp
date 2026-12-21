@@ -19,6 +19,7 @@
 #include <QQmlProperty>
 #include <QPointer>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -89,7 +90,8 @@ private slots:
         // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
         // rot), weitere werden mitgeladen.
         const QStringList expected = {QStringLiteral("GroupContextMenu.qml"),
-                                       QStringLiteral("WindowContextMenu.qml")};
+                                       QStringLiteral("WindowContextMenu.qml"),
+                                       QStringLiteral("SidebarGroupHeader.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -259,6 +261,76 @@ private slots:
         QObject *x = menuItem(menu, 15);
         QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
+    }
+
+    // Gruppenkopf in einem echten Fenster, bedient mit QTest-Maus-Ereignissen ans Fenster:
+    // Klick → toggleRequested, Rechtsklick → menuRequested, Ziehen → dropRequested mit dem
+    // y-Mittelpunkt der gezogenen Lage; eingeklappte Leiste → 9 px Trenner, leere Gruppe → 0.
+    void groupHeaderInWindow() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { width: 240; height: 300; visible: true\n"
+            "  property alias header: h\n"
+            "  SidebarGroupHeader { id: h; y: 100; width: 240; section: \"Alpha\"; groupCount: 3;\n"
+            "    groupColor: \"red\" } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QObject *h = obj->property("header").value<QObject *>();
+        QVERIFY(h);
+        QCOMPARE(h->property("height").toReal(), 26.0);
+        QVERIFY(h->property("visible").toBool());
+        // Inhalt: Pfeil, Name, Anzahl
+        QStringList texts;
+        for (QQuickItem *t : h->findChildren<QQuickItem *>())
+            if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
+                && t->isVisible())
+                texts << t->property("text").toString();
+        QCOMPARE(texts, (QStringList{QStringLiteral("▾"), QStringLiteral("Alpha"), QStringLiteral("3")}));
+        h->setProperty("collapsed", true);
+        texts.clear();
+        for (QQuickItem *t : h->findChildren<QQuickItem *>())
+            if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
+                && t->isVisible())
+                texts << t->property("text").toString();
+        QCOMPARE(texts.value(0), QStringLiteral("▸"));
+
+        QSignalSpy toggle(h, SIGNAL(toggleRequested()));
+        QSignalSpy menu(h, SIGNAL(menuRequested()));
+        QSignalSpy drop(h, SIGNAL(dropRequested(double)));
+        QVERIFY(toggle.isValid() && menu.isValid() && drop.isValid());
+        const QPoint mid(120, 100 + 13);
+        QTest::mouseClick(win, Qt::LeftButton, {}, mid);
+        QTRY_COMPARE(toggle.count(), 1);
+        QTest::qWait(400);   // kein Doppelklick
+        QTest::mouseClick(win, Qt::RightButton, {}, mid);
+        QTRY_COMPARE(menu.count(), 1);
+        QCOMPARE(toggle.count(), 1);
+        QCOMPARE(drop.count(), 0);
+
+        // Ziehen um 80 px nach unten, in Schritten wie ein Mensch.
+        QTest::qWait(400);
+        QTest::mousePress(win, Qt::LeftButton, {}, mid);
+        for (int dy = 4; dy <= 80; dy += 4) {
+            QTest::mouseMove(win, mid + QPoint(0, dy), 16);
+        }
+        QTRY_VERIFY(h->property("dragDy").toReal() > 40);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, mid + QPoint(0, 80));
+        QTRY_COMPARE(drop.count(), 1);
+        // y 100 + Versatz (≈ 80 minus Ziehschwelle) + halbe Höhe 13
+        const double cy = drop.at(0).at(0).toDouble();
+        QVERIFY2(cy > 100 + 13 + 40 && cy <= 100 + 13 + 80, qPrintable(QString::number(cy)));
+        QCOMPARE(h->property("dragDy").toReal(), 0.0);
+        QCOMPARE(toggle.count(), 1);
+
+        // Eingeklappte Leiste: Trenner von 9 px; ohne Gruppe: unsichtbar, Höhe 0.
+        h->setProperty("compact", true);
+        QCOMPARE(h->property("height").toReal(), 9.0);
+        h->setProperty("section", QString());
+        QCOMPARE(h->property("height").toReal(), 0.0);
+        QVERIFY(!h->property("visible").toBool());
     }
 
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
