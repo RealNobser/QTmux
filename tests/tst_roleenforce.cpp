@@ -100,6 +100,14 @@ private slots:
         QCOMPARE(o.value("message").toString(), roleenforce::reasonText(Reason::NotControllable));
     }
 
+    void checkFailedRefuses()
+    {
+        const auto v = roleenforce::checkFailed();
+        QVERIFY(v.refused);
+        QCOMPARE(v.reason, QStringLiteral("role-check-failed"));
+        QVERIFY(!v.message.isEmpty());
+    }
+
     /// Die Tabelle: wer wird wann abgelehnt.
     void judgeTable_data()
     {
@@ -108,7 +116,7 @@ private slots:
         QTest::addColumn<bool>("setup");
         QTest::addColumn<QString>("caller");   // human | ? | w | ~w (nur behauptet)
         QTest::addColumn<QString>("tool");
-        QTest::addColumn<QString>("denial");   // none | session | listing
+        QTest::addColumn<QString>("denial");   // none | session | listing | error
         QTest::addColumn<QString>("expect");   // Grund oder leer = nicht abgelehnt
 
         // Bestandsschutz: log, off, leerer Bestand, der Mensch.
@@ -134,6 +142,9 @@ private slots:
         QTest::newRow("behauptet lesen, liest") << "enforce" << "read" << true << "~w" << "list_sessions" << "none" << "";
         QTest::newRow("behauptet ablehnen") << "enforce" << "deny" << true << "~w" << "list_sessions" << "none" << "unknown-caller";
         QTest::newRow("erkannt bei deny") << "enforce" << "deny" << true << "w" << "send_text" << "none" << "";
+        // Lieber nein als ungeprüft.
+        QTest::newRow("Prueffehler lehnt ab") << "enforce" << "allow" << true << "w" << "subscribe_events" << "error" << "target-unresolved";
+        QTest::newRow("Prueffehler unter log nicht") << "log" << "allow" << true << "w" << "subscribe_events" << "error" << "";
     }
     void judgeTable()
     {
@@ -148,9 +159,10 @@ private slots:
                          : caller == "?"   ? Caller::unrecognized()
                          : caller == "~w"  ? Caller::claimedSession("w")
                                            : Caller::session(caller);
-        const Evaluation ev = denial == "session" ? denied(mcptoolroles::TargetKind::Session)
-                              : denial == "listing" ? denied(mcptoolroles::TargetKind::AllSessions, Reason::NotVisible)
-                                                    : Evaluation{};
+        Evaluation ev = denial == "session" ? denied(mcptoolroles::TargetKind::Session)
+                        : denial == "listing" ? denied(mcptoolroles::TargetKind::AllSessions, Reason::NotVisible)
+                                              : Evaluation{};
+        if (denial == "error") ev.errors << roleaudit::EvalError{1, QStringLiteral("target-unresolved"), {}};
         const auto v = roleenforce::judge(roleaudit::modeFromKey(mode), roleenforce::unknownCallerFromKey(unknown),
                                           setup ? bestand() : hierarchy::Hierarchy{}, c, tool, ev);
         QCOMPARE(v.refused, !expect.isEmpty());

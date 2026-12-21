@@ -54,8 +54,11 @@ bool treatAsUnknown(const roleaccess::Caller &c, UnknownCaller u);
 
 /// Urteil. `ev` ist das Ergebnis von `roleaudit::evaluate` für einen Aufrufer mit Rolle (sonst
 /// leer). Ablehnungen von Auflistungen (`AllSessions`, `Senders`) führen nicht zur Ablehnung:
-/// Diese Antworten kürzt die Anbindung.
+/// Diese Antworten kürzt die Anbindung. Ein Fehler der Beurteilung (`ev.errors`) lehnt ab.
 Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const roleaccess::Caller &c,
               const QString &tool, const roleaudit::Evaluation &ev);
+
+/// Die Prüfung selbst ist gescheitert (Ausnahme): unter `enforce` abgelehnt (`role-check-failed`).
+Verdict checkFailed();
 
 }  // namespace qtmux::roleenforce

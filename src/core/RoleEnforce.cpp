@@ -108,6 +108,23 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
         v.message = reasonText(d.decision.reason);
         return v;
     }
+    // 🔑 Lieber nein als ungeprüft: Ließ sich eine Prüfung nicht beurteilen (Ziel nicht
+    // auflösbar, ungültige Kennung), lehnt `enforce` ab. Sonst wäre eine fehlerhafte Angabe
+    // der Weg an der Regel vorbei (eine gestrichene Quelle macht aus einer Liste „alle“).
+    if (!ev.errors.isEmpty()) {
+        v.refused = true;
+        v.reason = ev.errors.first().key.isEmpty() ? QStringLiteral("role-check-failed") : ev.errors.first().key;
+        v.message = tr("Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.");
+    }
+    return v;
+}
+
+Verdict checkFailed()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QStringLiteral("role-check-failed");
+    v.message = tr("Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.");
     return v;
 }
 
