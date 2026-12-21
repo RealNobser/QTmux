@@ -1465,10 +1465,17 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Rolle kein Brief. Übersetzung im Kontext `qtmux::rolebrief`.
 - **Änderungen** (`changesBetween`): je Sitzung, deren Brief sich ändert: hinzugekommen,
   entfernt, Rolle, Platz, Stelle darüber, Team. `changeNotice` setzt eine Kopfzeile davor;
-  entfernt gibt einen eigenen Satz ohne Brief.
+  entfernt gibt einen eigenen Satz ohne Brief. Den vollen Brief braucht nur eine eigene
+  Änderung (`needsFullBrief`); eine reine Team-Änderung ergibt `teamNotice`, eine Zeile mit
+  neu, nicht mehr dabei, andere Rolle (höchstens `kMaxTeamNames` Namen). Fremde Namen gehen
+  durch `cleanName` (Steuerzeichen, Zeilenumbrüche, Richtungszeichen fallen weg). Zustellung
+  im Server (`deliverBriefChanges`, `deliverTeamNotices`): Team-Zeilen länger gebündelt und nie
+  an den Auslöser (Aufrufer des Werkzeugs, das den Aufbau änderte), ein Zeitbudget je Lauf mit
+  Rest im nächsten, keine Nachricht, wenn der Stand schon `reached` ist.
 - **Zustellstand** (`rolebrief::Ledger` im `HierarchyStore`, nur zur Laufzeit): je Sitzung und
-  Weg der letzte Versuch mit Abdruck des Textes. `reached`, wenn ein gelungener Versuch den
-  heutigen Brief trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
+  Weg der letzte Versuch mit Abdruck der Grundlage `basisFor` (Brief ohne Sitzungsnummern und
+  ohne die übrigen Beteiligten; abgefragt über `HierarchyStore::briefState`). `reached`, wenn
+  ein gelungener Versuch den heutigen Stand trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
   `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
   „Rollenbrief“.
 - **Rollensatz** (`core/RoleSet`): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
@@ -1487,9 +1494,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
   nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
-  der exakten Wiederherstellung (Startzeile als Startskript, Kennung und Modell vermerkt),
-  Fenster über `sessionCreated` wie jede neue Sitzung; bekommt eine Sitzung kein Fenster,
-  werden alle angelegten geschlossen und der Aufbau zurückgesetzt.
+  der exakten Wiederherstellung (Startzeile als Startskript, Kennung und Modell vermerkt;
+  Modell und Zusatzoptionen gequotet über `AgentRegistry::shellWord`, sobald eine Shell sie
+  deuten könnte), Fenster über `sessionCreated` wie jede neue Sitzung. Das Window entsteht
+  erst nach der Rückkehr (QML); das Ergebnis sagt `placement: pending`, `roleSetPlaced` meldet
+  danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
+  hat; geschlossen wird dann nichts. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
+  nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
+  laufenden Sitzungen ab. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
+  (1,5 s), nicht synchron beim Binden.
 - **Gemessen an echtem Claude Code 2.1.353** (isolierte Instanz, 2026-12-21): Brief in den
   Anweisungen und im Hook-Kontext kommen beim Start an; nach `/clear` läuft der Hook erneut,
   die Verbindung nicht, die Anweisungen bleiben im Kontext; nach `--resume` verbindet sich der

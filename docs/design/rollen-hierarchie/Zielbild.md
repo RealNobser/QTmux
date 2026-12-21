@@ -342,7 +342,16 @@ weiterlaufen konnte. Jede ist im Code an einer Stelle umstellbar.
   den ganzen Satz unmöglich macht.
 - **A3** „Nicht mehr vorschlagen“ gilt für Gruppen genauso wie für Git-Wurzeln.
 - **A4** Ändert sich das Team (eine Sitzung kommt dazu oder geht), bekommen alle übrigen
-  Sitzungen am Knoten eine Nachricht mit dem neuen Brief, gebündelt.
+  Sitzungen am Knoten eine Nachricht mit dem neuen Brief, gebündelt. **Geändert mit der
+  Nachbesserung (2026-12-21), Owner-Frage:** Den vollen Brief bekommt nur, wessen eigene
+  Rolle, Knoten oder Stelle darüber sich ändert; eine reine Team-Änderung ergibt eine kurze
+  Zeile mit Verweis auf `list_team`, gebündelt 30 s still, spätestens 3 min, nicht an den
+  Auslöser.
 - **A5** Fällt die Rolle weg, bekommt die Sitzung einen kurzen Satz („keine Rolle mehr“).
 - **A6** In der Vorlage stehen die vollen Modellkennungen der Familie, keine Kurznamen.
 - **A7** Mit Brief antwortet `server/discover` mit `cacheScope: "private"`.
+- **A8** (Nachbesserung) `GET /role-brief/<agent>` antwortet auch bei leerem Bestand mit `204`;
+  vorher bekam jeder fremde GET-Pfad `200` mit dem Status als JSON. Gewollte Abweichung, nur
+  für diesen Pfad.
+- **A9** (Nachbesserung) Im Netz-Modus mit Token entfällt Weg 2 still: Das Hook-Skript schickt
+  kein Token.

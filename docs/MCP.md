@@ -992,16 +992,35 @@ sich an keiner Antwort etwas.
   nicht), sonst `204`. Der Aufrufer zählt nur über den Prozessbaum. Das Hook-Skript
   `qtmux-agent-session.sh` fragt dort und gibt nur eine `text/plain`-Antwort aus: Ein QTmux
   vor dieser Fassung antwortet auf jeden fremden GET mit seinem Status als JSON.
-- **Bei einer Änderung des Aufbaus:** gebündelt (still 1,5 s, spätestens 10 s nach der ersten
-  Änderung) je betroffener Sitzung EINE Nachricht von QTmux selbst, über den Posteingangs-Task
-  oder den gemeldeten Sitzungs-Socket, nie über die Eingabezeile. Sitzungen, die ein Rollensatz
-  gerade angelegt hat, bekommen ihren Brief beim Verbinden und Gesprächsbeginn statt als
-  Nachricht.
+  🔑 **Gewollte Abweichung:** Vorher bekam jeder fremde GET-Pfad `200` mit dem Status als
+  JSON, auch `/role-brief/…`; jetzt antwortet dieser Pfad auch bei leerem Bestand mit `204`.
+  Andere GET-Pfade antworten wie vorher.
+  ⚠️ **Im Netz-Modus mit Token** schickt das Hook-Skript kein Token: Die Anfrage scheitert
+  (401), das Skript gibt still nichts aus, Weg 2 entfällt dort (ebenso die Meldung der
+  Kennung davor). Weg 1 und 3 bleiben.
+  ⚠️ Das Skript prüft den Absender nicht: Antwortet auf dem Port aus `QTMUX_MCP_PORT` ein
+  fremder Dienst mit `text/plain`, gibt es dessen Text (höchstens 8 KiB) als Kontext aus
+  (Grenze, in `tst_mcphttp` festgehalten).
+- **Bei einer Änderung des Aufbaus:** Den vollen Brief bekommt nur eine Sitzung, deren eigene
+  Rolle, deren Knoten (auch Name, Kürzel, Familie) oder deren Stelle darüber sich ändert:
+  gebündelt (still 1,5 s, spätestens 10 s nach der ersten Änderung) EINE Nachricht von QTmux
+  selbst, über den Posteingangs-Task oder den gemeldeten Sitzungs-Socket, nie über die
+  Eingabezeile. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
+  geändert (neu: …; nicht mehr dabei: …). Einzelheiten nennt list_team.“, höchstens sechs
+  Namen), länger gebündelt (still 30 s, spätestens 3 min) und nicht an die Sitzung, deren
+  Werkzeugaufruf die Änderung auslöste. Keine zweite Nachricht, wenn ein anderer Weg den
+  jetzigen Stand schon übergeben hat. Ein Lauf hält die Ereignisschleife höchstens etwa eine
+  Sekunde auf (Frist je Sitzungs-Socket 750 ms); der Rest folgt im nächsten Lauf. Sitzungen,
+  die ein Rollensatz gerade angelegt hat, bekommen ihren Brief beim Verbinden und
+  Gesprächsbeginn statt als Nachricht. Projekt- und Familiennamen kommen ohne Steuerzeichen,
+  Zeilenumbrüche und Richtungszeichen in den Brief.
 
 `whoami` nennt für eine Sitzung mit Rolle zusätzlich `brief`: `{state, current, text, ways}`,
 `state` = `pending` | `reached` | `stale` | `unreached`, `ways` je `connect`, `sessionStart`,
 `message` mit `ok`, `at`, `current`, `via` (`initialize`, `discover`, `hook`, `task`, `inbox`)
 und bei einem Fehlschlag `detail`. „Übergeben“ heißt an den Client gegeben, nicht gelesen.
+Verglichen wird der Brief ohne Sitzungsnummern und ohne die übrigen Beteiligten: Ein Neustart
+einer Nachbarsitzung oder eine reine Änderung im Team lässt `reached` stehen.
 
 ## Beispiel (curl)
 
