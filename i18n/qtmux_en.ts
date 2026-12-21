@@ -3740,10 +3740,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
 </context>
 <context>
+    <name>SidebarFlyout</name>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="94"/>
+        <source>%1 Panes</source>
+        <translation>%1 panes</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="100"/>
+        <source>Gruppe: %1</source>
+        <translation>Group: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="111"/>
+        <source>Exakt wiederherstellbar</source>
+        <translation>Can be restored exactly</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="112"/>
+        <source>Nicht exakt wiederherstellbar</source>
+        <translation>Can&apos;t be restored exactly</translation>
+    </message>
+</context>
+<context>
     <name>SidebarTile</name>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="112"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="502"/>
         <source>%1 Panes</source>
         <translation>%1 panes</translation>
     </message>
@@ -3763,19 +3785,16 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>click ⏱ to see the text</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="508"/>
         <source>Gruppe: %1</source>
-        <translation>Group: %1</translation>
+        <translation type="vanished">Group: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="519"/>
         <source>Exakt wiederherstellbar</source>
-        <translation>Can be restored exactly</translation>
+        <translation type="vanished">Can be restored exactly</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="520"/>
         <source>Nicht exakt wiederherstellbar</source>
-        <translation>Can&apos;t be restored exactly</translation>
+        <translation type="vanished">Can&apos;t be restored exactly</translation>
     </message>
 </context>
 <context>

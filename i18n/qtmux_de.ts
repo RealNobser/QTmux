@@ -3765,10 +3765,32 @@ ame</translation>
     </message>
 </context>
 <context>
+    <name>SidebarFlyout</name>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="94"/>
+        <source>%1 Panes</source>
+        <translation>%1 Panes</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="100"/>
+        <source>Gruppe: %1</source>
+        <translation>Gruppe: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="111"/>
+        <source>Exakt wiederherstellbar</source>
+        <translation>Exakt wiederherstellbar</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarFlyout.qml" line="112"/>
+        <source>Nicht exakt wiederherstellbar</source>
+        <translation>Nicht exakt wiederherstellbar</translation>
+    </message>
+</context>
+<context>
     <name>SidebarTile</name>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="112"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="502"/>
         <source>%1 Panes</source>
         <translation>%1 Panes</translation>
     </message>
@@ -3788,19 +3810,16 @@ ame</translation>
         <translation>Klick auf ⏱ zeigt den Text</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="508"/>
         <source>Gruppe: %1</source>
-        <translation>Gruppe: %1</translation>
+        <translation type="vanished">Gruppe: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="519"/>
         <source>Exakt wiederherstellbar</source>
-        <translation>Exakt wiederherstellbar</translation>
+        <translation type="vanished">Exakt wiederherstellbar</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="520"/>
         <source>Nicht exakt wiederherstellbar</source>
-        <translation>Nicht exakt wiederherstellbar</translation>
+        <translation type="vanished">Nicht exakt wiederherstellbar</translation>
     </message>
 </context>
 <context>

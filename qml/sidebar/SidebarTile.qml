@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
 import QTmux
@@ -430,109 +429,22 @@ Rectangle {
             else { flyTimer.stop(); flyout.close() }
         }
     }
-    Popup {
+    SidebarFlyout {
         id: flyout
         x: tile.width + 8
         y: -6
-        width: 250
-        padding: 10
-        closePolicy: Popup.NoAutoClose
-        background: AppPopupBg {}
-        // 🔑 Der Popup-INHALT entsteht mit der Kachel, nicht beim
-        // Öffnen — und `Date.now()` ist keine reaktive Größe. Ohne
-        // diesen Takt wurde die Dauer EINMAL beim App-Start gerechnet
-        // und stand danach für immer auf „seit 0 s" (am Bild gesehen).
-        property int tick: 0
-        onOpened: tick++
-        Timer {
-            running: flyout.opened
-            interval: 1000
-            repeat: true
-            onTriggered: flyout.tick++
-        }
-        contentItem: ColumnLayout {
-            spacing: 4
-            RowLayout {
-                spacing: 6
-                Rectangle {
-                    // s. statusRing: im Layout zählen die implicit-Werte.
-                    implicitWidth: 8; implicitHeight: 8; radius: 4
-                    Layout.alignment: Qt.AlignVCenter
-                    color: tile.attention ? Theme.accent
-                         : tile.aggState === 1 ? Theme.ok
-                         : tile.aggState === 2 ? Theme.warn
-                         : tile.aggState === 3 ? Theme.danger
-                         : tile.aggState === 4 ? Theme.muted
-                         : Theme.textDim
-                }
-                Text {
-                    text: tile.dispTitle
-                    color: Theme.textBright
-                    font.pixelSize: 13
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-                Text {
-                    text: tile.activeSid >= 0 ? "#" + tile.activeSid : ""
-                    color: Theme.textDim
-                    font.pixelSize: 10
-                    font.family: tile.monoFamily
-                }
-            }
-            Text {
-                visible: text.length > 0
-                text: tile.info.prettyDir
-                color: Theme.textDim
-                font.pixelSize: 11
-                elide: Text.ElideLeft
-                Layout.fillWidth: true
-            }
-            Text {
-                visible: text.length > 0
-                // Zustand steht als TEXT da, nicht nur als Punktfarbe
-                // (D4: kein Informationsverlust allein über Farbe).
-                // `flyout.tick` ist der Anker, der die Dauer weiterzählt.
-                text: (flyout.tick, tile.stateText(tile.activeSid))
-                color: Theme.textDim
-                font.pixelSize: 11
-                Layout.fillWidth: true
-            }
-            Text {
-                visible: tile.paneN > 1
-                text: qsTr("%1 Panes").arg(tile.paneN)
-                color: Theme.textDim
-                font.pixelSize: 11
-            }
-            Text {
-                visible: tile.group.length > 0
-                text: qsTr("Gruppe: %1").arg(tile.group)
-                color: tile.groupColor
-                font.pixelSize: 11
-            }
-            // QTMUX-166: Käme der Agent dieser Sitzung nach einem
-            // Neustart mit genau seinem Gespräch zurück? `flyout.tick`
-            // hält die Auskunft frisch, solange das Flyout offen ist.
-            Text {
-                readonly property int prediction:
-                    (flyout.tick, flyout.opened ? tile.restorePrediction(tile.activeSid) : 0)
-                visible: prediction !== 0 && prediction !== 7
-                text: prediction === 1 ? qsTr("Exakt wiederherstellbar")
-                                       : qsTr("Nicht exakt wiederherstellbar")
-                color: prediction === 1 ? Theme.textDim : Theme.warn
-                font.pixelSize: 11
-                Layout.fillWidth: true
-            }
-            Text {
-                readonly property int prediction:
-                    (flyout.tick, flyout.opened ? tile.restorePrediction(tile.activeSid) : 0)
-                visible: text.length > 0
-                text: tile.restoreReason(prediction)
-                color: Theme.textDim
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-        }
+        title: tile.dispTitle
+        prettyDir: tile.info.prettyDir
+        attention: tile.attention
+        aggState: tile.aggState
+        activeSid: tile.activeSid
+        paneN: tile.paneN
+        group: tile.group
+        groupColor: tile.groupColor
+        monoFamily: tile.monoFamily
+        stateText: function(sid) { return tile.stateText(sid) }
+        restorePrediction: function(sid) { return tile.restorePrediction(sid) }
+        restoreReason: function(p) { return tile.restoreReason(p) }
     }
 
     // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.

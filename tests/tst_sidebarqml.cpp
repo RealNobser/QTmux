@@ -92,7 +92,8 @@ private slots:
         const QStringList expected = {QStringLiteral("GroupContextMenu.qml"),
                                        QStringLiteral("WindowContextMenu.qml"),
                                        QStringLiteral("SidebarGroupHeader.qml"),
-                                       QStringLiteral("SidebarTile.qml")};
+                                       QStringLiteral("SidebarTile.qml"),
+                                       QStringLiteral("SidebarFlyout.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -497,9 +498,10 @@ private slots:
         row("SidebarTile", "Commit: %1", "Commit: %1");
         row("SidebarTile", "Branch: %1", "Branch: %1");
         row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
-        row("SidebarTile", "Gruppe: %1", "Group: %1");
-        row("SidebarTile", "Exakt wiederherstellbar", "Can be restored exactly");
-        row("SidebarTile", "Nicht exakt wiederherstellbar", "Can't be restored exactly");
+        row("SidebarFlyout", "%1 Panes", "%1 panes");
+        row("SidebarFlyout", "Gruppe: %1", "Group: %1");
+        row("SidebarFlyout", "Exakt wiederherstellbar", "Can be restored exactly");
+        row("SidebarFlyout", "Nicht exakt wiederherstellbar", "Can't be restored exactly");
     }
     void englishTexts() {
         QFETCH(QString, context);
