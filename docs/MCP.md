@@ -1001,11 +1001,12 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
   `title`, der dem aktiven Pane folgt), mit `"trimmed": true`, einer ohne sichtbare Sitzung gar
   nicht. Absender in Warteschlangen (`queuedFrom`, `queue_text.items[].from`), die der Aufrufer
-  nicht sehen darf, erscheinen leer.
+  nicht sehen darf (auch solche, deren Sitzung es nicht mehr gibt), erscheinen leer; die
+  Notiz zu einer zugestellten Nachricht (`lastNotification`) nennt ihn dann nicht.
 - **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
   Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor.
-- **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window` oder
-  `split_pane` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
+- **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
+  oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
   Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
 - **Nicht erkannte Aufrufer** (Einstellung `roles/unknownCaller`, nur unter `enforce` mit
   Aufbau): `allow` (Vorgabe, wie bisher), `read` (nur Werkzeuge, die nichts ändern: Prüfungen

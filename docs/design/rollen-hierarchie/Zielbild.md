@@ -412,7 +412,7 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   bisher. Grund: Die Stufe soll einen nicht erkannten Prozess vom Steuern abhalten, und eine
   Selbstauskunft ist keine Erkennung.
 - **A19** Was ein Coordinator unter `enforce` anlegt (`create_session`, `new_window`,
-  `split_pane`), gehört sofort als Worker zu seinem Projekt (F11). Unter `log` bekommt eine neue
+  `split_pane`, `connect_profile`: jedes Werkzeug mit der Prüfung „Sitzung anlegen“), gehört sofort als Worker zu seinem Projekt (F11). Unter `log` bekommt eine neue
   Sitzung keine Zugehörigkeit, denn das änderte heutiges Verhalten: Die Sitzung wäre danach
   eingeschränkt und zählte für die Höchstzahl. Der Rollensatz legt Zugehörigkeiten wie bisher
   selbst an.
