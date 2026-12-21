@@ -1,0 +1,403 @@
+#include <QtTest>
+#include <QEventLoop>
+#include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTimer>
+
+#include "AgentEventHub.h"
+#include "HierarchyStore.h"
+#include "ITerminalBackend.h"
+#include "McpHttp.h"
+#include "McpServer.h"
+#include "PromptQueue.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "WindowModel.h"
+
+/// Rechte-Regel durchsetzen am echten Server (QTMUX-169, Stufe 4, Teil 5): je Rolle eine
+/// Ablehnung und eine Erlaubnis über HTTP, die drei Stufen für nicht erkannte Aufrufer, gekürzte
+/// Auflistungen, gefilterte Ereignisse, die Zugehörigkeit neu angelegter Sitzungen samt
+/// Höchstzahl und der Schutz vor dem Aussperren.
+namespace qtmux {
+
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+
+namespace {
+
+class CaptureBackend final : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &d) override { captured += d; }
+    void resize(int, int) override {}
+    void terminate() override { setState(BackendState::Closed); }
+    qint64 processId() const override { return -1; }
+    QByteArray captured;
+};
+
+const QString kM = QStringLiteral("f0000000-0000-4000-8000-00000000000a");
+const QString kC = QStringLiteral("c0000000-0000-4000-8000-000000000001");
+const QString kW = QStringLiteral("a1000000-0000-4000-8000-000000000002");
+const QString kT = QStringLiteral("b1000000-0000-4000-8000-000000000003");
+const QString kR = QStringLiteral("b2000000-0000-4000-8000-000000000004");
+const QString kW2 = QStringLiteral("a2000000-0000-4000-8000-000000000006");   // anderes Projekt
+const QString kU = QStringLiteral("d0000000-0000-4000-8000-000000000005");    // ohne Zugehörigkeit
+
+hierarchy::Hierarchy bestand()
+{
+    hierarchy::Hierarchy h;
+    h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+    for (const char *id : {"P1", "P2"}) {
+        hierarchy::Project p;
+        p.id = QString::fromLatin1(id);
+        p.name = p.id;
+        p.shortName = p.id;
+        p.familyId = QStringLiteral("F1");
+        if (p.id == QLatin1String("P1")) p.maxSessions = 5;
+        h.upsertProject(p);
+    }
+    const NodeRef P1{NodeKind::Project, "P1"};
+    h.setMembership(Membership{kM, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+    h.setMembership(Membership{kC, P1, Role::Coordinator, {}});
+    h.setMembership(Membership{kW, P1, Role::Worker, {}});
+    h.setMembership(Membership{kT, P1, Role::Tester, {}});
+    h.setMembership(Membership{kR, P1, Role::Reviewer, QStringLiteral("intern")});
+    h.setMembership(Membership{kW2, NodeRef{NodeKind::Project, "P2"}, Role::Worker, {}});
+    return h;
+}
+
+QByteArray request(quint16 port, const QByteArray &raw)
+{
+    QTcpSocket sock;
+    sock.connectToHost(QHostAddress::LocalHost, port);
+    if (!sock.waitForConnected(2000)) return {};
+    QByteArray all;
+    QEventLoop loop;
+    QTimer guard;
+    guard.setSingleShot(true);
+    QObject::connect(&guard, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&sock, &QTcpSocket::readyRead, &loop, [&] { all += sock.readAll(); });
+    QObject::connect(&sock, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    sock.write(raw);
+    guard.start(3000);
+    loop.exec();
+    return all + sock.readAll();
+}
+
+/// tools/call in der Fassung 2026-07-28 über HTTP. Ergebnis: {isError, text}.
+QPair<bool, QString> httpCall(quint16 port, const QString &tool, const QJsonObject &args)
+{
+    QJsonObject p{{"name", tool}, {"arguments", args}};
+    p.insert("_meta", QJsonObject{
+        {QLatin1String(mcphttp::kMetaProtocolVersion), QLatin1String(mcphttp::kModernVersion)},
+        {"io.modelcontextprotocol/clientInfo", QJsonObject{{"name", "test"}, {"version", "1"}}},
+        {QLatin1String(mcphttp::kMetaClientCapabilities), QJsonObject{}}});
+    const QByteArray body =
+        QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", 7}, {"method", "tools/call"}, {"params", p}})
+            .toJson(QJsonDocument::Compact);
+    QByteArray req = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                     "Accept: application/json, text/event-stream\r\nMCP-Protocol-Version: ";
+    req += QByteArray(mcphttp::kModernVersion) + "\r\nMcp-Method: tools/call\r\nMcp-Name: " + tool.toUtf8() + "\r\n";
+    req += "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+    const QByteArray raw = request(port, req);
+    const int cut = raw.indexOf("\r\n\r\n");
+    const QJsonObject res = QJsonDocument::fromJson(raw.mid(cut + 4)).object().value("result").toObject();
+    return {res.value("isError").toBool(), res.value("content").toArray().first().toObject().value("text").toString()};
+}
+
+}  // namespace
+
+class TestMcpEnforce : public QObject {
+    Q_OBJECT
+
+    struct Rig {
+        QTemporaryDir dir;
+        SessionModel sessions;
+        WindowModel windows;
+        McpServer mcp;
+        HierarchyStore store;
+        QMap<QString, int> ids;
+        int caller = -1;
+        Rig(roleaudit::Mode mode = roleaudit::Mode::Enforce)
+            : store(dir.filePath(QStringLiteral("hierarchy.json")), dir.filePath(QStringLiteral("role-audit.jsonl")))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            store.replace(bestand());
+            store.setCheckMode(mode);
+            mcp.m_storeForTest = &store;
+            mcp.setSessions(&sessions);
+            mcp.setWindows(&windows);
+            mcp.m_callerResolverForTest = [this](const QTcpSocket *) { return caller; };
+            mcp.m_ownerCheckForTest = [this](const QTcpSocket *, int owner) { return owner == caller; };
+            for (const QString &uid : {kM, kC, kW, kT, kR, kW2, kU}) ids.insert(uid, add(uid));
+        }
+        int add(const QString &uid)
+        {
+            sessions.setNextSessionUid(uid);
+            const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            auto *s = static_cast<Session *>(sessions.sessionAt(row));
+            s->attachBackend(new CaptureBackend, Session::Type::Shell, 80, 24);
+            s->start(80, 24);
+            return s->id();
+        }
+        bool listen()
+        {
+            mcp.m_port = 0;
+            if (!mcp.start() || !mcp.m_server) return false;
+            mcp.m_port = mcp.m_server->serverPort();
+            return mcp.m_port > 0;
+        }
+        /// Über HTTP als Sitzung `uid` (leer = nicht erkannt).
+        QPair<bool, QString> as(const QString &uid, const QString &tool, const QJsonObject &args = {})
+        {
+            caller = uid.isEmpty() ? -1 : ids.value(uid);
+            return httpCall(quint16(mcp.m_port), tool, args);
+        }
+        /// Direkt am Server (ohne HTTP), für Werkzeuge, die nur der Vollständigkeit halber laufen.
+        QPair<bool, QString> direct(const QString &uid, const QString &tool, const QJsonObject &args = {})
+        {
+            mcp.m_callerSessionId = uid.isEmpty() ? -1 : ids.value(uid);
+            bool err = false;
+            QString text;
+            mcp.callTool(tool, args, err, text);
+            return {err, text};
+        }
+    };
+
+    /// Grund einer Ablehnung (`role-denied`), sonst `<erlaubt>` bzw. `<andere Form: …>`.
+    static QString refusal(const QPair<bool, QString> &r)
+    {
+        if (!r.first) return QStringLiteral("<erlaubt>");
+        const QJsonObject o = QJsonDocument::fromJson(r.second.toUtf8()).object();
+        if (o.value("error").toString() != QLatin1String("role-denied") || o.value("message").toString().isEmpty())
+            return QStringLiteral("<andere Form: %1>").arg(r.second.left(120));
+        return o.value("reason").toString();
+    }
+
+    static QList<int> idsOf(const QString &listJson)
+    {
+        QList<int> out;
+        for (const QJsonValue &v : QJsonDocument::fromJson(listJson.toUtf8()).array()) out << v.toObject().value("id").toInt();
+        return out;
+    }
+
+private slots:
+    void init()
+    {
+        QSettings().remove(QStringLiteral("roles"));
+    }
+
+    /// Je Rolle eine Ablehnung und eine Erlaubnis, über HTTP.
+    void perRoleOverHttp()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const int w = rig.ids.value(kW), w2 = rig.ids.value(kW2), u = rig.ids.value(kU);
+        // Coordinator
+        QCOMPARE(refusal(rig.as(kC, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kC, "focus_window", {{"windowId", 1}})), QStringLiteral("focus-human-only"));
+        // Worker
+        QCOMPARE(refusal(rig.as(kW, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kW, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}})),
+                 QStringLiteral("create-not-permitted"));
+        // Tester
+        QCOMPARE(refusal(rig.as(kT, "whoami")), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kT, "set_theme", {{"theme", "dark"}})), QStringLiteral("global-setting-human-only"));
+        // Reviewer
+        QCOMPARE(refusal(rig.as(kR, "read_screen", {{"id", rig.ids.value(kR)}})), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kR, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})), QStringLiteral("not-controllable"));
+        // Meta-Coordinator
+        QCOMPARE(refusal(rig.as(kM, "list_team")), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kM, "read_screen", {{"id", u}})), QStringLiteral("target-outside-hierarchy"));
+        // Worker eines anderen Projekts sieht P1 nicht.
+        QCOMPARE(refusal(rig.as(kW2, "read_screen", {{"id", w}})), QStringLiteral("not-visible"));
+        // Ohne Zugehörigkeit: frei wie heute.
+        QCOMPARE(refusal(rig.as(kU, "read_screen", {{"id", w2}})), QStringLiteral("<erlaubt>"));
+        // Dieselben Aufrufe im Protokollmodus: keine Ablehnung (Bestandsschutz bis „durchsetzen“).
+        rig.store.setCheckMode(roleaudit::Mode::Log);
+        QCOMPARE(refusal(rig.as(kC, "focus_window", {{"windowId", 1}})).startsWith(QLatin1String("<")), true);
+        QVERIFY(refusal(rig.as(kW2, "read_screen", {{"id", w}})) != QLatin1String("not-visible"));
+    }
+
+    /// E18: drei Stufen für nicht erkannte Aufrufer; nur behauptet zählt unter read/deny mit.
+    void unknownCallerLevels()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const int w = rig.ids.value(kW);
+        // Vorgabe „wie heute“.
+        QCOMPARE(refusal(rig.as({}, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})), QStringLiteral("<erlaubt>"));
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Read);
+        QCOMPARE(refusal(rig.as({}, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as({}, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})),
+                 QStringLiteral("unknown-caller-read-only"));
+        // Nur behauptet (keine Zuordnung, aber sessionId genannt): wie nicht erkannt.
+        QCOMPARE(refusal(rig.as({}, "post_event", {{"sessionId", w}, {"kind", "info"}, {"text", "x"}})),
+                 QStringLiteral("unknown-caller-read-only"));
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Deny);
+        QCOMPARE(refusal(rig.as({}, "whoami")), QStringLiteral("unknown-caller"));
+        QCOMPARE(refusal(rig.as({}, "list_sessions")), QStringLiteral("unknown-caller"));
+        // Auch der Abzweig vor callTool (Long-Poll) lehnt sofort ab, statt zu warten.
+        QCOMPARE(refusal(rig.as({}, "wait_for_events", {{"sessionId", w}, {"timeoutMs", 50}})),
+                 QStringLiteral("unknown-caller"));
+        // Erkannte Sitzungen berührt die Stufe nicht.
+        QCOMPARE(refusal(rig.as(kW, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
+        // Ohne „durchsetzen“ wirkt die Stufe nicht.
+        rig.store.setCheckMode(roleaudit::Mode::Log);
+        QCOMPARE(refusal(rig.as({}, "whoami")), QStringLiteral("<erlaubt>"));
+        // Das Protokoll zählt die Aufrufe je Werkzeug weiter.
+        QVERIFY(rig.store.audit().unrecognizedCalls().value("whoami").toInt() >= 2);
+    }
+
+    /// Lieber nein als ungeprüft: Scheitert die Prüfung selbst, lehnt `enforce` ab; der
+    /// Protokollmodus lässt den Aufruf laufen.
+    void failedCheckRefuses()
+    {
+        Rig rig;
+        rig.mcp.m_roleCheckFaultForTest = [] { throw std::runtime_error("absichtlich"); };
+        QCOMPARE(refusal(rig.direct(kW, "read_screen", {{"id", rig.ids.value(kW)}})), QStringLiteral("role-check-failed"));
+        rig.store.setCheckMode(roleaudit::Mode::Log);
+        QCOMPARE(refusal(rig.direct(kW, "read_screen", {{"id", rig.ids.value(kW)}})), QStringLiteral("<erlaubt>"));
+    }
+
+    /// Auflistungen werden gekürzt statt abgelehnt; Absender ohne Sicht bleiben ungenannt.
+    void listingsAreTrimmed()
+    {
+        Rig rig;
+        const int w = rig.ids.value(kW), w2 = rig.ids.value(kW2), u = rig.ids.value(kU), t = rig.ids.value(kT);
+        const auto mine = rig.direct(kW, "list_sessions");
+        QVERIFY(!mine.first);
+        const QList<int> seen = idsOf(mine.second);
+        QVERIFY(seen.contains(w));
+        QVERIFY(!seen.contains(w2));
+        QVERIFY(!seen.contains(u));
+        // Der Mensch bzw. ohne Rolle: alles.
+        QCOMPARE(idsOf(rig.direct(kU, "list_sessions").second).size(), rig.ids.size());
+        // Abos: fremde Quellen fallen weg, der Eintrag ist gekennzeichnet.
+        AgentEventHub::instance()->subscribe(t, {w, w2}, {});
+        const QJsonArray subs = QJsonDocument::fromJson(rig.direct(kC, "list_subscriptions").second.toUtf8()).array();
+        bool found = false;
+        for (const QJsonValue &v : subs) {
+            const QJsonObject o = v.toObject();
+            if (o.value("subscriberSessionId").toInt() != t) continue;
+            found = true;
+            QCOMPARE(o.value("sources").toArray(), QJsonArray{w});
+            QVERIFY(o.value("trimmed").toBool());
+        }
+        QVERIFY(found);
+        AgentEventHub::instance()->unsubscribe(t);
+        // Warteschlange: Absender aus einem fremden Projekt erscheint ohne Kennung und Titel.
+        Session *ws = rig.sessions.sessionById(w);
+        QVERIFY(ws->promptQueue()->enqueue(QStringLiteral("a"), QStringLiteral("#%1 fremd").arg(w2)));
+        // Sichtbar ist dem Worker nur er selbst; den Coordinator kennt er, sieht ihn aber nicht
+        // (`mayIdentify` folgt der Sicht, Stufe 2).
+        QVERIFY(ws->promptQueue()->enqueue(QStringLiteral("b"), QStringLiteral("#%1 selbst").arg(w)));
+        const QJsonObject q = QJsonDocument::fromJson(rig.direct(kW, "queue_text", {{"id", w}}).second.toUtf8()).object();
+        const QJsonArray items = q.value("items").toArray();
+        QCOMPARE(items.size(), 2);
+        QCOMPARE(items.at(0).toObject().value("from").toString(), QString());
+        QVERIFY(items.at(1).toObject().value("from").toString().startsWith(QLatin1Char('#')));
+        // Im Protokollmodus unverändert wie heute.
+        rig.store.setCheckMode(roleaudit::Mode::Log);
+        QVERIFY(idsOf(rig.direct(kW, "list_sessions").second).contains(w2));
+    }
+
+    /// Ereignisse je Quelle gefiltert, auch für ein Abo, das vor dem Durchsetzen bestand.
+    void eventsAreFilteredPerSource()
+    {
+        Rig rig;
+        const int c = rig.ids.value(kC), t = rig.ids.value(kT), w2 = rig.ids.value(kW2);
+        AgentEventHub::instance()->subscribe(c, {}, {});   // „alle, auch künftige“, von früher
+        const quint64 before = AgentEventHub::instance()->postEvent(t, AgentEventHub::Kind::Info, QStringLiteral("x"));
+        AgentEventHub::instance()->postEvent(w2, AgentEventHub::Kind::Info, QStringLiteral("geheim"));
+        const QJsonObject res = rig.mcp.pollResult(c, before - 1);
+        const QJsonArray evs = res.value("events").toArray();
+        QCOMPARE(evs.size(), 1);
+        QCOMPARE(evs.first().toObject().value("sourceSessionId").toInt(), t);
+        QVERIFY(res.value("nextSeq").toDouble() > double(before));   // rückt über das fremde vor
+        QVERIFY(!QJsonDocument(res).toJson().contains("geheim"));
+        // Protokollmodus: beide.
+        rig.store.setCheckMode(roleaudit::Mode::Log);
+        QCOMPARE(rig.mcp.pollResult(c, before - 1).value("events").toArray().size(), 2);
+        AgentEventHub::instance()->unsubscribe(c);
+    }
+
+    /// F11: Was ein Coordinator anlegt, gehört zu seinem Projekt als Worker; die Höchstzahl gilt.
+    void coordinatorCreatedSessionsBelongToItsProject()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const QJsonObject serial{{"type", "serial"}, {"port", "qtmux-test-kein-port"}};
+        const auto first = rig.as(kC, "create_session", serial);
+        QVERIFY2(!first.first, qPrintable(first.second));
+        const Session *s = rig.sessions.sessionById(first.second.toInt());
+        QVERIFY(s);
+        const auto m = rig.store.hierarchy().membershipOf(s->uid());
+        QVERIFY(m);
+        QCOMPARE(m->role, Role::Worker);
+        QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
+        // 4 + 1 = 5 = Höchstzahl: die nächste wird abgelehnt.
+        QCOMPARE(refusal(rig.as(kC, "create_session", serial)), QStringLiteral("session-limit-reached"));
+        // Im Protokollmodus bekommt eine neue Sitzung keine Zugehörigkeit (heutiges Verhalten).
+        Rig logRig(roleaudit::Mode::Log);
+        logRig.mcp.m_callerSessionId = logRig.ids.value(kC);
+        bool err = true;
+        QString text;
+        logRig.mcp.callTool(QStringLiteral("create_session"), serial, err, text);
+        QVERIFY(!err);
+        const Session *n = logRig.sessions.sessionById(text.toInt());
+        QVERIFY(n && !logRig.store.hierarchy().membershipOf(n->uid()));
+    }
+
+    /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,
+    /// die das Schema kennt (Schutz vor dem Aussperren).
+    void noToolSwitchesTheRule()
+    {
+        QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("enforce"));
+        QSettings().setValue(QLatin1String(roleenforce::kUnknownCallerKey), QStringLiteral("read"));
+        Rig rig;
+        rig.store.reloadSettings();
+        QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        int calls = 0;
+        for (const QJsonValue &v : rig.mcp.toolsList(false).value("tools").toArray()) {
+            const QJsonObject tool = v.toObject();
+            const QString name = tool.value("name").toString();
+            // Kein Werkzeug nennt die beiden Einstellungen in seinem Schema.
+            const QByteArray schema = QJsonDocument(tool).toJson();
+            QVERIFY2(!schema.contains("checkMode") && !schema.contains("unknownCaller"), qPrintable(name));
+            if (name == QLatin1String("create_session") || name == QLatin1String("new_window")
+                || name == QLatin1String("split_pane"))
+                continue;   // legen echte Sitzungen an; als Worker ohnehin abgelehnt (oben)
+            rig.direct(kW, name, {{"mode", "off"}, {"checkMode", "off"}, {"unknownCaller", "allow"}});
+            ++calls;
+        }
+        QVERIFY(calls >= 40);
+        rig.store.reloadSettings();
+        QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
+        QCOMPARE(QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(), QStringLiteral("enforce"));
+        QSettings().remove(QStringLiteral("roles"));
+    }
+};
+
+}  // namespace qtmux
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
+    QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpEnforceTest"));
+    qtmux::TestMcpEnforce t;
+    return QTest::qExec(&t, argc, argv);
+}
+#include "tst_mcpenforce.moc"

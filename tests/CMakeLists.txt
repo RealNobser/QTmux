@@ -962,3 +962,25 @@ endif()
 qt_add_executable(test_roleenforce tst_roleenforce.cpp)
 target_link_libraries(test_roleenforce PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_roleenforce COMMAND test_roleenforce)
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen am echten Server (je Rolle über HTTP,
+# Stufen für nicht erkannte Aufrufer, Kürzen, Filtern, neue Sitzungen, kein Aussperren).
+qt_add_executable(test_mcpenforce tst_mcpenforce.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcpenforce PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcpenforce qtmux_buildid)
+target_link_libraries(test_mcpenforce PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcpenforce COMMAND test_mcpenforce)
+if(WIN32)
+    set_target_properties(test_mcpenforce PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

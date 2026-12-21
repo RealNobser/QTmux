@@ -4024,12 +4024,12 @@ ame</translation>
         <translation>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="240"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="241"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="279"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="280"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>Der Aufbau ließ sich nicht speichern: %1</translation>
     </message>
@@ -4037,12 +4037,12 @@ ame</translation>
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="757"/>
+        <location filename="../src/server/McpServer.cpp" line="914"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Port %1 auf %2 ließ sich nicht öffnen: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="762"/>
+        <location filename="../src/server/McpServer.cpp" line="919"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</translation>
     </message>
@@ -4207,12 +4207,12 @@ ame</translation>
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="138"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="141"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="143"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="146"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>Dieser Eintrag wartet nicht mehr auf Sie.</translation>
     </message>
@@ -4698,6 +4698,95 @@ ame</translation>
         <location filename="../src/core/RoleBrief.cpp" line="477"/>
         <source>QTmux: Ihr Team hat sich geändert.</source>
         <translation>QTmux: Ihr Team hat sich geändert.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::roleenforce</name>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="50"/>
+        <source>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</source>
+        <translation>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="51"/>
+        <source>Globale Einstellungen ändert nur der Mensch.</source>
+        <translation>Globale Einstellungen ändert nur der Mensch.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="52"/>
+        <source>Diese Handlung passt nicht zu diesem Ziel.</source>
+        <translation>Diese Handlung passt nicht zu diesem Ziel.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="53"/>
+        <source>Das Ziel gehört zu keinem Projekt und keiner Familie.</source>
+        <translation>Das Ziel gehört zu keinem Projekt und keiner Familie.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="54"/>
+        <source>Diese Sitzung liegt außerhalb Ihres Blicks.</source>
+        <translation>Diese Sitzung liegt außerhalb Ihres Blicks.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
+        <source>Diese Sitzung steuern Sie nicht.</source>
+        <translation>Diese Sitzung steuern Sie nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
+        <source>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</source>
+        <translation>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
+        <source>Das gilt nur für die eigene Sitzung.</source>
+        <translation>Das gilt nur für die eigene Sitzung.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="59"/>
+        <source>Ihre Rolle legt hier keine Sitzungen an.</source>
+        <translation>Ihre Rolle legt hier keine Sitzungen an.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
+        <source>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</source>
+        <translation>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
+        <source>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</source>
+        <translation>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
+        <source>Das Ziel enthält keine Sitzung.</source>
+        <translation>Das Ziel enthält keine Sitzung.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="64"/>
+        <source>Coordinators desselben Projekts steuern einander nicht.</source>
+        <translation>Coordinators desselben Projekts steuern einander nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
+        <source>Den Fokus wechselt nur der Mensch.</source>
+        <translation>Den Fokus wechselt nur der Mensch.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="96"/>
+        <source>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</source>
+        <translation>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="100"/>
+        <source>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</source>
+        <translation>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="117"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="127"/>
+        <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
+        <translation>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</translation>
     </message>
 </context>
 <context>

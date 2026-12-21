@@ -16,6 +16,8 @@
 #include "TaskStore.h"
 #include "HierarchyStore.h"
 #include "TaskBookStore.h"
+#include "AgentEventHub.h"
+#include "RoleEnforce.h"
 
 class QTcpServer;
 class QTcpSocket;
@@ -175,6 +177,7 @@ private:
     friend class TestMcpRoleAudit; // tests/tst_mcproleaudit.cpp: Rechte-Regel im Protokollmodus
     friend class TestRoleBriefServer; // tests/tst_rolebriefserver.cpp: Rollenbrief, Wege 1 bis 3
     friend class TestMcpTaskBook;  // tests/tst_mcptaskbook.cpp: Auftragsbuch über MCP (QTMUX-169)
+    friend class TestMcpEnforce;   // tests/tst_mcpenforce.cpp: Rechte-Regel durchsetzen (QTMUX-169)
 
     void onReadyRead(QTcpSocket *sock);
     void sendHttpJson(QTcpSocket *sock, const QByteArray &json, int status = 200,
@@ -244,11 +247,24 @@ private:
     /// Der Bestand: die Instanz der Anwendung (`HierarchyStore::instance()`), im Test die
     /// eigene (`m_storeForTest`). nullptr = keine Hierarchie bekannt.
     HierarchyStore *hierarchyStore() const;
-    /// Rechte-Regel im Protokollmodus: beurteilt den Aufruf VOR der Ausführung und hält
-    /// Ablehnungen fest. Ändert NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
-    /// Fehler der Beurteilung). Aufgerufen am Anfang von callTool und an den Abzweigen davor
-    /// (wait_for_events, await_events, await_message).
-    void auditCall(const QString &name, const QJsonObject &args);
+    /// Rechte-Regel: beurteilt den Aufruf VOR der Ausführung und hält Ablehnungen fest. Im
+    /// Protokollmodus ändert sie NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
+    /// Fehler der Beurteilung). Unter `enforce` (QTMUX-169, Teil 5) kommt das Urteil zurück;
+    /// ist es eine Ablehnung, läuft das Werkzeug nicht. Aufgerufen am Anfang von callTool und
+    /// an den Abzweigen davor (wait_for_events, await_events, await_message).
+    roleenforce::Verdict auditCall(const QString &name, const QJsonObject &args);
+    /// Gilt `enforce` mit Bestand, und ist der Aufrufer begrenzt (Sitzung mit Rolle)? Dann
+    /// kürzt der Server Auflistungen und filtert Ereignisse.
+    bool enforcingFor(const roleaccess::Caller &c) const;
+    /// Unter `enforce`: Auflistungen auf das kürzen, was der Aufrufer sehen darf (F16), und
+    /// Absender ohne Kennung nennen, die er nicht sehen darf. Ändert sonst nichts.
+    void trimForRole(const QString &name, const roleaccess::Caller &c, QString &text) const;
+    /// Unter `enforce`: Eine Sitzung, die ein Coordinator anlegt, gehört zu seinem Projekt,
+    /// zunächst als Worker (F11).
+    void adoptCreatedSession(const QString &name, const roleaccess::Caller &c, const QString &text);
+    /// Ereignisse, die der Abonnent sehen darf (unter `enforce` je Quelle gefiltert).
+    QList<AgentEventHub::Event> visibleEventsFor(int subscriberSessionId, quint64 afterSeq) const;
+    QJsonObject callToolBody(const QString &name, const QJsonObject &args, bool &isError, QString &text);
     /// Aufrufer im Sinn der Rechte-Regel (aus mcpaccess::resolveCaller über m_callerSessionId).
     roleaccess::Caller roleCaller(const QJsonObject &args) const;
     /// Rolle und Knoten einer Sitzung, Schlüssel wie in whoami: {role, node}.
