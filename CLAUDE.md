@@ -70,7 +70,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/viewmodels/SftpClient.{h,cpp}` | SFTP-Browser (treibt System-`sftp` interaktiv im PTY) |
 | `src/core/{AgentRegistry,ShellRegistry,ColorScheme,HotkeyRegistry,ConnectionProfile,SecretsVault,AgentEventHub,GlobalHotkey,ProcessInfo,KeyEncoding}.{h,cpp}` | Gui-freie Registries/Helfer (Details: Feature-Referenz) |
 | `src/plugins/QTmuxPlugin.h` / `PluginHost.{h,cpp}` | Plugin-SDK (IID `com.qtmux.PluginInterface/1.0`) + Loader |
-| `src/server/McpServer.{h,cpp}` + `McpAccess.{h,cpp}` | Eingebetteter MCP-Server (43 Tools, in der Fassung 2026-07-28 zusätzlich die Tasks `await_events`/`await_message`, also 45; Doku `docs/MCP.md`) + dessen Gui-freie **Zugriffsregeln** (Bind-Adresse, Token-Pflicht, QTMUX-127) |
+| `src/server/McpServer.{h,cpp}` + `McpAccess.{h,cpp}` | Eingebetteter MCP-Server (45 Tools, in der Fassung 2026-07-28 zusätzlich die Tasks `await_events`/`await_message`, also 47; Doku `docs/MCP.md`) + dessen Gui-freie **Zugriffsregeln** (Bind-Adresse, Token-Pflicht, QTMUX-127) |
 | `third_party/updater/update/` + `src/viewmodels/UpdateBridge.{h,cpp}` + `qml/dialogs/UpdateDialog.qml` | Online-Update (QTMUX-125, seit 1.10.0 Hub-Ablauf `UpdateFlow`, QTMUX-160): vendierter Kern (Target `qtmux_updater`) + Verdrahtung/QML; Abgleich `tools/check-updater-sync.sh`, Herkunft `third_party/updater/UPSTREAM.md` |
 | `src/terminal/TerminalItem.{h,cpp}` / `GlyphAtlas.{h,cpp}` | Rendering (GPU-Atlas + Fallback), Selektion, Copy/Paste, Maus-Reporting |
 | `qml/Main.qml` / `qml/SplitNode.qml` | App-Shell + rekursiver Split-Layout-Baum |
@@ -82,7 +82,8 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/StallDetector.{h,cpp}` | Gui-frei: Stillstand-Erkennung (QTMUX-139) — Agent zeigt „arbeitet" (Merkmal `AgentInfo::workingMarkers`), Bildschirm steht seit N min still → `needsAttention`; Mechanik in der Feature-Referenz |
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
-| `tests/` | **80** ctest-Tests auf macOS (Stand 1.12.0). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167): Familie/Projekt/Rolle, Projektvorschlag aus Git, Ablage je Profil, Rechte-Regel, Zuordnung Werkzeug → Prüfung, Beurteilung jedes MCP-Aufrufs im Protokollmodus (ändert keinen Aufruf) |
+| `tests/` | **89** ctest-Tests auf macOS (Stand `main`, 2026-12-21). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -366,7 +367,7 @@ Arbeitsbeginn → „In Progress" (on-prem 31) / „In Arbeit" (Cloud 21); ferti
 Plugins + MacPCAN, Installer), dazu **Online-Update** (QTMUX-125) und die **GUI-Auffrischung
 Design 1a/2a** (einklappbare Seitenleiste + Flyout, Statusleiste, sechs Menüs, neugestaltetes
 Einstellungsfenster, Reset/Import/Export — Details im Abschnitt „Design 1a/2a" unten).
-**43 MCP-Tools, 45 mit Tasks** (GUI-MCP-Parität für den geplanten AI-Companion), i18n finalisiert,
+**45 MCP-Tools, 47 mit Tasks** (GUI-MCP-Parität für den geplanten AI-Companion), i18n finalisiert,
 Installer für alle drei Plattformen (DMG/MSI+ZIP/AppImage).
 
 **Window-Modell (QTMUX-83, seit v1.7.0):** Kein globales Split-Layout mehr, sondern das
@@ -383,7 +384,7 @@ Standardweg für visuelle Abnahmen. ⚠️ Er setzt `QTMUX_NO_GPU=1` und fotogra
 **QPainter-Fallback**: Fehler im Glyph-Atlas (QTMUX-97) sind darauf **prinzipiell unsichtbar**.
 Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fallen, nicht hier.
 
-## Arbeitsstand & Wiedereinstieg (2026-12-20)
+## Arbeitsstand & Wiedereinstieg (2026-12-21)
 
 > Die EINE Stelle für den aktuellen Stand (Pflegeregeln 2–4 oben). Verlauf steht in
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
@@ -408,9 +409,9 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (1.12.0):** **80** auf macOS, CI-Linux **74**, CI-Windows **75** (ohne `test_pty`;
-welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows lokal
-mit 1.12.0 nicht gemessen. Der
+**Teststände (`main`, 2026-12-21):** **89** auf macOS, CI-Linux **83**, CI-Windows **84** (ohne
+`test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
+lokal nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
 Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
 lässt `test_pty` mitlaufen; Linux (Container des Bau-Servers) und Windows nehmen ihn per `-E` aus
@@ -505,8 +506,12 @@ nicht bedient).
 Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausgeliefert mit 1.12.0
 (Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh`, Leitfaden
 [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md)).
-**Stufe 2 (QTMUX-167, QTMUX-172) läuft seit dem Owner-Wort vom 2026-12-20**, erste Tranche:
-Datenmodell (Familie, Projekt, Rolle) und Projektvorschlag aus Git, ohne Oberfläche. Steckbrief
+**Stufe 2 (QTMUX-167, QTMUX-172) läuft seit dem Owner-Wort vom 2026-12-20.** Drei Tranchen
+liegen auf `main`, ohne Release und ohne Oberfläche: Datenmodell und Projektvorschlag aus Git ·
+Rechte-Regel und Zuordnung der MCP-Werkzeuge · Ablage je Profil, Zugehörigkeit je `Session::uid`,
+`whoami`, `list_team` und die Beurteilung im Protokollmodus (`roles/checkMode`; ohne Bestand
+kein Aufwand, kein Aufruf ändert sich). Entscheide und offene Fragen (F1, F18): Zielbild.
+Rest der Stufe: Umstieg der Gruppen an der Oberfläche, Rollenbrief, Rollensatz. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
 und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
@@ -668,7 +673,7 @@ Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, p
 - **`build/macos` ist wieder frei** — die Produktivinstanz läuft seit 2026-08-09 aus
   `/Applications/QTmux.app` (s. „Zustand"-Abschnitt oben; vor einem Neubau trotzdem den
   Port-Check machen, die Regel bleibt: nie in ein Verzeichnis bauen, aus dem eine Instanz
-  läuft). Verifizierte Endstände sind `build/macos-test` und `build/macos-release`.
+  läuft). Seit 2026-12-20 ist `build/` leer: jede Messung beginnt mit einem frischen Bau.
   🔑 **Dauerhafte Konsequenz gilt weiter:** „steht im Repo" ist **nie** gleich „ist in
   der App" — jede Owner-Abnahme braucht eine frische Testinstanz
   (`QTMUX_PROFILE=test QTMUX_MCP_PORT=7346`) oder die installierte App nach einem Update.
@@ -682,10 +687,8 @@ Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, p
   ein `git worktree` mit eigenem Branch **und eigenem Build-Verzeichnis** (`build/w<N>`),
   Auftrag strikt auf die **Gui-freie** Hälfte plus Tests in **neuen** Dateien begrenzt,
   QML-Anbindung danach seriell durch eine Instanz.
-- **`build/macos-test` und `build/macos-release` waren am 2026-10-13 verschmutzt**
-  (inkrementell gebaut stürzten `test_windowmodel`/`test_sessiongroups` ab, frisch gebaut grün):
-  vor der nächsten Messung dort neu anlegen. Wortlaut und Verdacht: [docs/HISTORY.md](docs/HISTORY.md),
-  Absatz zu QTMUX-145.
+- **Ein alter Bauordner kann lügen** (2026-10-13: inkrementell gebaut stürzten zwei Tests ab,
+  frisch gebaut grün; [docs/HISTORY.md](docs/HISTORY.md), Absatz zu QTMUX-145).
 
 **Offene Jira (geführt wird in Jira, hier nur Zeiger):**
 **156** (Datei-Links: Erlaubnisliste statt Verbotsliste für die Rückfrage vor dem Öffnen — Owner-Entscheid
