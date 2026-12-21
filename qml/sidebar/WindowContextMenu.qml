@@ -1,0 +1,145 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QTmux
+
+// Rechtsklick auf eine Kachel der Seitenleiste (= Window, QTMUX-83): Warteschlange,
+// Umbenennen, Arbeitsverzeichnis (QTMUX-103), Gruppe (QTMUX-83, Stufe 5), Schließen und die
+// Controller-Markierung. Das Menü zeigt nur und meldet; was ein Eintrag bewirkt, entscheidet
+// der Besitzer (Main.qml) über die Signale. Die Instanz lebt in Main.qml und nicht in der
+// Leiste: Ein anderer `parent` könnte ändern, wohin der Fokus nach dem Schließen geht
+// (QTMUX-167, Stufe 2, Tranche 4).
+ThemedMenu {
+    id: root
+
+    // Setzt der Öffnende vor popup().
+    property int row: -1
+    property int windowId: -1
+    property string currentName: ""
+    property string currentGroup: ""
+    property var groupList: []
+    property bool isController: false
+    // Arbeitsverzeichnis des aktiven Panes (QTMUX-103) — beim Öffnen des Menüs gesetzt,
+    // damit die beiden Einträge nicht bei jedem Zeichnen einen Getter aufrufen.
+    property string currentDir: ""
+    // Vorrang der Eingabe des Menschen: Session mit wartenden Einträgen bzw. mit
+    // getipptem, nicht abgeschicktem Text (-1 = keine).
+    property int queueSid: -1
+    property int typingSid: -1
+
+    signal queueViewRequested(int sessionId)
+    signal releaseDraftRequested(int sessionId)
+    signal renameRequested(int windowId, string currentName)
+    signal autoNameRequested(int windowId)
+    signal openDirRequested(string dir)
+    signal copyPathRequested(string dir)
+    // group = "" heißt: aus der Gruppe nehmen.
+    signal groupRequested(int row, string group)
+    signal newGroupRequested(int row)
+    signal closeRequested(int row)
+    // Für alle Panes des Windows.
+    signal clearControllerRequested(int windowId)
+
+    // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
+    // von icon und iconSrc mit festem Namen; darum dieser Name und kein anderer. Nicht
+    // `icon` genannt: Menu hat eine eigene Eigenschaft `icon`.
+    function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
+
+    AppMenuItem {
+        text: qsTr("Wartende Nachrichten …")
+        enabled: root.queueSid >= 0
+        icon.source: root.iconSrc("broadcast")
+        onTriggered: root.queueViewRequested(root.queueSid)
+    }
+    AppMenuItem {
+        // Der Ausweg aus einem Merker, der ohne Entwurf steht (eine einzelne Taste in
+        // einem Auswahldialog sieht für QTmux wie ein angefangener Entwurf aus).
+        text: qsTr("Eingabe freigeben (Zeile ist leer)")
+        enabled: root.typingSid >= 0
+        icon.source: root.iconSrc("terminal-window")
+        onTriggered: root.releaseDraftRequested(root.typingSid)
+    }
+    MenuSeparator {}
+    AppMenuItem {
+        text: qsTr("Umbenennen …")
+        icon.source: root.iconSrc("terminal-window")
+        onTriggered: root.renameRequested(root.windowId, root.currentName)
+    }
+    AppMenuItem {
+        text: qsTr("Automatischer Name")
+        enabled: root.currentName.length > 0
+        icon.source: root.iconSrc("x")
+        onTriggered: root.autoNameRequested(root.windowId)
+    }
+    MenuSeparator {}
+    // --- Arbeitsverzeichnis (QTMUX-103) ---
+    // Beide deaktiviert, wenn es keines gibt: serielle Sessions und Plugin-Backends
+    // haben kein Verzeichnis, ein ausgegrauter Eintrag erklärt das besser als ein
+    // fehlender.
+    AppMenuItem {
+        text: qsTr("Arbeitsverzeichnis öffnen")
+        enabled: root.currentDir.length > 0
+        icon.source: root.iconSrc("bookmark")
+        onTriggered: root.openDirRequested(root.currentDir)
+    }
+    AppMenuItem {
+        text: qsTr("Pfad kopieren")
+        enabled: root.currentDir.length > 0
+        icon.source: root.iconSrc("copy")
+        onTriggered: root.copyPathRequested(root.currentDir)
+    }
+    MenuSeparator {}
+    // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
+    MenuItem {
+        enabled: false
+        height: 26
+        contentItem: Text {
+            text: qsTr("Gruppe"); color: Theme.textDim
+            font.pixelSize: 10; font.bold: true
+            verticalAlignment: Text.AlignVCenter; leftPadding: 8
+        }
+    }
+    Repeater {
+        model: root.groupList
+        delegate: AppMenuItem {
+            id: wGroupItem
+            required property string modelData
+            text: modelData
+            checkable: true
+            onTriggered: root.groupRequested(root.row,
+                             wGroupItem.modelData === root.currentGroup ? "" : wGroupItem.modelData)
+            Binding {
+                target: wGroupItem
+                property: "checked"
+                value: root.opened && wGroupItem.modelData === root.currentGroup
+            }
+        }
+    }
+    AppMenuItem {
+        text: qsTr("Neue Gruppe …")
+        icon.source: root.iconSrc("plus")
+        onTriggered: root.newGroupRequested(root.row)
+    }
+    AppMenuItem {
+        text: qsTr("Aus Gruppe entfernen")
+        enabled: root.currentGroup.length > 0
+        icon.source: root.iconSrc("x")
+        onTriggered: root.groupRequested(root.row, "")
+    }
+    MenuSeparator {}
+    AppMenuItem {
+        text: qsTr("Fenster schließen")
+        icon.source: root.iconSrc("x")
+        onTriggered: root.closeRequested(root.row)
+    }
+    // Roter MCP-Controller-Tab lässt sich sonst vom Menschen nicht zurücksetzen
+    // (attach_controller ist MCP-only) — für alle Panes des Windows entfernen.
+    MenuSeparator { visible: root.isController }
+    AppMenuItem {
+        text: qsTr("Controller-Markierung entfernen")
+        visible: root.isController
+        height: visible ? implicitHeight : 0
+        icon.source: root.iconSrc("robot")
+        onTriggered: root.clearControllerRequested(root.windowId)
+    }
+}

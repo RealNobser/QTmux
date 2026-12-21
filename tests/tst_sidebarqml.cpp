@@ -17,6 +17,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQmlProperty>
+#include <QPointer>
 #include <QQuickItem>
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -87,7 +88,8 @@ private slots:
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
         // rot), weitere werden mitgeladen.
-        const QStringList expected = {QStringLiteral("GroupContextMenu.qml")};
+        const QStringList expected = {QStringLiteral("GroupContextMenu.qml"),
+                                       QStringLiteral("WindowContextMenu.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -166,6 +168,99 @@ private slots:
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
 
+    // Window-Menü: Einträge in fester Reihenfolge, die Gruppen aus groupList als Haken-Einträge,
+    // `enabled` aus den Eigenschaften, der Controller-Eintrag nur bei isController, und jeder
+    // Eintrag meldet sein Signal mit den Werten, die beim Öffnen gesetzt waren.
+    void windowContextMenu() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        // In einem Fenster und GEÖFFNET: `visible` eines Eintrags ist die wirksame Sichtbarkeit,
+        // bei geschlossenem Menü also immer falsch (eine Prüfung darauf wäre blind).
+        QScopedPointer<QObject> win(create(engine,
+            "Window { width: 500; height: 900; visible: true\n"
+            "  property alias menu: m\n"
+            "  WindowContextMenu { id: m; row: 3; windowId: 7; currentName: \"Build\"; currentGroup: \"Beta\";\n"
+            "    groupList: [\"Alpha\", \"Beta\"]; currentDir: \"/tmp/x\"; queueSid: 4; typingSid: -1 } }\n"));
+        QVERIFY(win);
+        QPointer<QObject> m = win->property("menu").value<QObject *>();
+        QVERIFY(m);
+        QObject *menu = m.data();
+        QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QStringList base = {QStringLiteral("Wartende Nachrichten …"),
+                                  QStringLiteral("Eingabe freigeben (Zeile ist leer)"), QStringLiteral("—"),
+                                  QStringLiteral("Umbenennen …"), QStringLiteral("Automatischer Name"),
+                                  QStringLiteral("—"), QStringLiteral("Arbeitsverzeichnis öffnen"),
+                                  QStringLiteral("Pfad kopieren"), QStringLiteral("—"), QString(),
+                                  QStringLiteral("Alpha"), QStringLiteral("Beta"),
+                                  QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen"),
+                                  QStringLiteral("—"), QStringLiteral("Fenster schließen"),
+                                  QStringLiteral("—"), QStringLiteral("Controller-Markierung entfernen")};
+        QTRY_COMPARE(menuTexts(menu), base);
+        // Die Kopfzeile „Gruppe“ ist ein deaktivierter Eintrag mit eigenem Text-Inhalt.
+        QObject *hdr = menuItem(menu, 9);
+        QVERIFY(hdr);
+        QCOMPARE(hdr->property("enabled").toBool(), false);
+        QObject *hdrText = hdr->property("contentItem").value<QObject *>();
+        QVERIFY(hdrText);
+        QCOMPARE(hdrText->property("text").toString(), QStringLiteral("Gruppe"));
+
+        auto enabledAt = [&](int i) { QObject *it = menuItem(menu, i); return it && it->property("enabled").toBool(); };
+        auto visibleAt = [&](int i) { QObject *it = menuItem(menu, i); return it && it->property("visible").toBool(); };
+        QVERIFY(enabledAt(0));    // queueSid 4
+        QVERIFY(!enabledAt(1));   // typingSid -1
+        QVERIFY(enabledAt(4));    // Name gesetzt
+        QVERIFY(enabledAt(6) && enabledAt(7));
+        QVERIFY(enabledAt(13));   // in einer Gruppe
+        QVERIFY(!visibleAt(16) && !visibleAt(17));
+        menu->setProperty("isController", true);
+        QVERIFY(visibleAt(16) && visibleAt(17));
+        menu->setProperty("currentName", QString());
+        menu->setProperty("currentDir", QString());
+        menu->setProperty("currentGroup", QString());
+        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(13));
+        menu->setProperty("currentName", QStringLiteral("Build"));
+        menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
+        menu->setProperty("currentGroup", QStringLiteral("Beta"));
+        menu->setProperty("typingSid", 5);
+
+        QSignalSpy queue(menu, SIGNAL(queueViewRequested(int)));
+        QSignalSpy release(menu, SIGNAL(releaseDraftRequested(int)));
+        QSignalSpy rename(menu, SIGNAL(renameRequested(int,QString)));
+        QSignalSpy autoName(menu, SIGNAL(autoNameRequested(int)));
+        QSignalSpy openDir(menu, SIGNAL(openDirRequested(QString)));
+        QSignalSpy copyPath(menu, SIGNAL(copyPathRequested(QString)));
+        QSignalSpy group(menu, SIGNAL(groupRequested(int,QString)));
+        QSignalSpy newGroup(menu, SIGNAL(newGroupRequested(int)));
+        QSignalSpy close(menu, SIGNAL(closeRequested(int)));
+        QSignalSpy ctrl(menu, SIGNAL(clearControllerRequested(int)));
+        for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
+                              &newGroup, &close, &ctrl})
+            QVERIFY(s->isValid());
+        for (int i : {0, 1, 3, 4, 6, 7, 10, 11, 12, 13, 15, 17})
+            QVERIFY2(QMetaObject::invokeMethod(menuItem(menu, i), "triggered"), qPrintable(QString::number(i)));
+        QCOMPARE(queue.count(), 1);    QCOMPARE(queue.at(0).at(0).toInt(), 4);
+        QCOMPARE(release.count(), 1);  QCOMPARE(release.at(0).at(0).toInt(), 5);
+        QCOMPARE(rename.count(), 1);
+        QCOMPARE(rename.at(0), (QVariantList{7, QStringLiteral("Build")}));
+        QCOMPARE(autoName.count(), 1); QCOMPARE(autoName.at(0).at(0).toInt(), 7);
+        QCOMPARE(openDir.count(), 1);  QCOMPARE(openDir.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
+        // entfernen“ ebenso.
+        QCOMPARE(group.count(), 3);
+        QCOMPARE(group.at(0), (QVariantList{3, QStringLiteral("Alpha")}));
+        QCOMPARE(group.at(1), (QVariantList{3, QString()}));
+        QCOMPARE(group.at(2), (QVariantList{3, QString()}));
+        QCOMPARE(newGroup.count(), 1); QCOMPARE(newGroup.at(0).at(0).toInt(), 3);
+        QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
+        QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
+
+        QObject *x = menuItem(menu, 15);
+        QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
+                 QUrl(QStringLiteral("qrc:/icons/x.svg")));
+    }
+
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
     // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
     void englishTexts_data() {
@@ -180,6 +275,17 @@ private slots:
         row("GroupContextMenu", "Gruppe nach unten", "Move Group Down");
         row("GroupContextMenu", "Gruppe umbenennen …", "Rename group …");
         row("GroupContextMenu", "Gruppe auflösen", "Dissolve group");
+        row("WindowContextMenu", "Wartende Nachrichten …", "Waiting messages …");
+        row("WindowContextMenu", "Eingabe freigeben (Zeile ist leer)", "Release input (line is empty)");
+        row("WindowContextMenu", "Umbenennen …", "Rename …");
+        row("WindowContextMenu", "Automatischer Name", "Automatic Name");
+        row("WindowContextMenu", "Arbeitsverzeichnis öffnen", "Open working directory");
+        row("WindowContextMenu", "Pfad kopieren", "Copy path");
+        row("WindowContextMenu", "Gruppe", "Group");
+        row("WindowContextMenu", "Neue Gruppe …", "New group …");
+        row("WindowContextMenu", "Aus Gruppe entfernen", "Remove from group");
+        row("WindowContextMenu", "Fenster schließen", "Close Window");
+        row("WindowContextMenu", "Controller-Markierung entfernen", "Remove Controller Marker");
     }
     void englishTexts() {
         QFETCH(QString, context);

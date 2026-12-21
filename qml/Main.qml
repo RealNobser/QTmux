@@ -5213,131 +5213,33 @@ ApplicationWindow {
     }
 
     // --- Window-Kontextmenü (QTMUX-83) --------------------------------------
-    // Rechtsklick auf eine Sidebar-Kachel (= Window): umbenennen oder schließen.
-    ThemedMenu {
+    // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die
+    // Instanz bleibt hier, damit Elternteil und Fokusrückgabe des Popups unverändert bleiben;
+    // die Handler sind der Code, der vorher in den Einträgen stand.
+    WindowContextMenu {
         id: windowMenu
-        property int row: -1
-        property int windowId: -1
-        property string currentName: ""
-        property string currentGroup: ""
-        property var groupList: []
-        property bool isController: false
-        // Arbeitsverzeichnis des aktiven Panes (QTMUX-103) — beim Öffnen des Menüs gesetzt,
-        // damit die beiden Einträge nicht bei jedem Zeichnen einen Getter aufrufen.
-        property string currentDir: ""
-        // Vorrang der Eingabe des Menschen: Session mit wartenden Einträgen bzw. mit
-        // getipptem, nicht abgeschicktem Text (-1 = keine).
-        property int queueSid: -1
-        property int typingSid: -1
-        AppMenuItem {
-            text: qsTr("Wartende Nachrichten …")
-            enabled: windowMenu.queueSid >= 0
-            icon.source: window.icon("broadcast")
-            onTriggered: queueViewDialog.start(windowMenu.queueSid)
+        onQueueViewRequested: (sid) => queueViewDialog.start(sid)
+        onReleaseDraftRequested: (sid) => {
+            const row = window.rowForSessionId(sid)
+            if (row >= 0) sessions.releaseOwnerDraft(row)
         }
-        AppMenuItem {
-            // Der Ausweg aus einem Merker, der ohne Entwurf steht (eine einzelne Taste in
-            // einem Auswahldialog sieht für QTmux wie ein angefangener Entwurf aus).
-            text: qsTr("Eingabe freigeben (Zeile ist leer)")
-            enabled: windowMenu.typingSid >= 0
-            icon.source: window.icon("terminal-window")
-            onTriggered: {
-                const row = window.rowForSessionId(windowMenu.typingSid)
-                if (row >= 0) sessions.releaseOwnerDraft(row)
-            }
+        onRenameRequested: (windowId, currentName) => windowRenameDialog.start(windowId, currentName)
+        onAutoNameRequested: (windowId) => { const w = windows.windowById(windowId); if (w) w.name = "" }
+        onOpenDirRequested: (dir) => window.openWorkingDir(dir)
+        onCopyPathRequested: (dir) => {
+            App.copyToClipboard(dir)
+            window.notifyToast(qsTr("Pfad kopiert: %1").arg(dir))
         }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Umbenennen …")
-            icon.source: window.icon("terminal-window")
-            onTriggered: windowRenameDialog.start(windowMenu.windowId, windowMenu.currentName)
-        }
-        AppMenuItem {
-            text: qsTr("Automatischer Name")
-            enabled: windowMenu.currentName.length > 0
-            icon.source: window.icon("x")
-            onTriggered: { const w = windows.windowById(windowMenu.windowId); if (w) w.name = "" }
-        }
-        MenuSeparator {}
-        // --- Arbeitsverzeichnis (QTMUX-103) ---
-        // Beide deaktiviert, wenn es keines gibt: serielle Sessions und Plugin-Backends
-        // haben kein Verzeichnis, ein ausgegrauter Eintrag erklärt das besser als ein
-        // fehlender.
-        AppMenuItem {
-            text: qsTr("Arbeitsverzeichnis öffnen")
-            enabled: windowMenu.currentDir.length > 0
-            icon.source: window.icon("bookmark")
-            onTriggered: window.openWorkingDir(windowMenu.currentDir)
-        }
-        AppMenuItem {
-            text: qsTr("Pfad kopieren")
-            enabled: windowMenu.currentDir.length > 0
-            icon.source: window.icon("copy")
-            onTriggered: {
-                App.copyToClipboard(windowMenu.currentDir)
-                window.notifyToast(qsTr("Pfad kopiert: %1").arg(windowMenu.currentDir))
-            }
-        }
-        MenuSeparator {}
-        // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
-        MenuItem {
-            enabled: false
-            height: 26
-            contentItem: Text {
-                text: qsTr("Gruppe"); color: Theme.textDim
-                font.pixelSize: 10; font.bold: true
-                verticalAlignment: Text.AlignVCenter; leftPadding: 8
-            }
-        }
-        Repeater {
-            model: windowMenu.groupList
-            delegate: AppMenuItem {
-                id: wGroupItem
-                required property string modelData
-                text: modelData
-                checkable: true
-                onTriggered: windows.setWindowGroup(windowMenu.row,
-                                 wGroupItem.modelData === windowMenu.currentGroup ? "" : wGroupItem.modelData)
-                Binding {
-                    target: wGroupItem
-                    property: "checked"
-                    value: windowMenu.opened && wGroupItem.modelData === windowMenu.currentGroup
-                }
-            }
-        }
-        AppMenuItem {
-            text: qsTr("Neue Gruppe …")
-            icon.source: window.icon("plus")
-            onTriggered: groupNameDialog.start(windowMenu.row)
-        }
-        AppMenuItem {
-            text: qsTr("Aus Gruppe entfernen")
-            enabled: windowMenu.currentGroup.length > 0
-            icon.source: window.icon("x")
-            onTriggered: windows.setWindowGroup(windowMenu.row, "")
-        }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Fenster schließen")
-            icon.source: window.icon("x")
-            onTriggered: window.closeWindowRow(windowMenu.row)
-        }
-        // Roter MCP-Controller-Tab lässt sich sonst vom Menschen nicht zurücksetzen
-        // (attach_controller ist MCP-only) — für alle Panes des Windows entfernen.
-        MenuSeparator { visible: windowMenu.isController }
-        AppMenuItem {
-            text: qsTr("Controller-Markierung entfernen")
-            visible: windowMenu.isController
-            height: visible ? implicitHeight : 0
-            icon.source: window.icon("robot")
-            onTriggered: {
-                const w = windows.windowById(windowMenu.windowId)
-                if (!w) return
-                const ids = w.sessionIds()
-                for (let i = 0; i < ids.length; ++i) {
-                    const r = window.rowForSessionId(ids[i])
-                    if (r >= 0) sessions.clearMcpController(r)
-                }
+        onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
+        onNewGroupRequested: (row) => groupNameDialog.start(row)
+        onCloseRequested: (row) => window.closeWindowRow(row)
+        onClearControllerRequested: (windowId) => {
+            const w = windows.windowById(windowId)
+            if (!w) return
+            const ids = w.sessionIds()
+            for (let i = 0; i < ids.length; ++i) {
+                const r = window.rowForSessionId(ids[i])
+                if (r >= 0) sessions.clearMcpController(r)
             }
         }
     }

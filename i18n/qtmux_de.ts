@@ -2063,13 +2063,11 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2955"/>
-        <location filename="../qml/Main.qml" line="5267"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Arbeitsverzeichnis öffnen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2956"/>
-        <location filename="../qml/Main.qml" line="5273"/>
         <source>Pfad kopieren</source>
         <translation>Pfad kopieren</translation>
     </message>
@@ -2080,7 +2078,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2959"/>
-        <location filename="../qml/Main.qml" line="5278"/>
+        <location filename="../qml/Main.qml" line="5231"/>
         <source>Pfad kopiert: %1</source>
         <translation>Pfad kopiert: %1</translation>
     </message>
@@ -2363,7 +2361,6 @@ Version %1</translation>
         <location filename="../qml/Main.qml" line="3059"/>
         <location filename="../qml/Main.qml" line="3365"/>
         <location filename="../qml/Main.qml" line="4937"/>
-        <location filename="../qml/Main.qml" line="5287"/>
         <source>Gruppe</source>
         <translation>Gruppe</translation>
     </message>
@@ -2376,7 +2373,6 @@ Version %1</translation>
     <message>
         <location filename="../qml/Main.qml" line="3382"/>
         <location filename="../qml/Main.qml" line="4976"/>
-        <location filename="../qml/Main.qml" line="5309"/>
         <source>Neue Gruppe …</source>
         <translation>Neue Gruppe …</translation>
     </message>
@@ -2413,7 +2409,6 @@ Version %1</translation>
     <message>
         <location filename="../qml/Main.qml" line="3387"/>
         <location filename="../qml/Main.qml" line="4984"/>
-        <location filename="../qml/Main.qml" line="5314"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Aus Gruppe entfernen</translation>
     </message>
@@ -2454,7 +2449,6 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4994"/>
-        <location filename="../qml/Main.qml" line="5329"/>
         <source>Controller-Markierung entfernen</source>
         <translation>Controller-Markierung entfernen</translation>
     </message>
@@ -2554,7 +2548,7 @@ Version %1</translation>
         <translation>z. B. Release 1.5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5382"/>
+        <location filename="../qml/Main.qml" line="5284"/>
         <source>QTmux beenden?</source>
         <translation>QTmux beenden?</translation>
     </message>
@@ -2579,7 +2573,7 @@ Version %1</translation>
         <translation type="vanished">%1 Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5422"/>
+        <location filename="../qml/Main.qml" line="5324"/>
         <source>… und %1 weitere</source>
         <translation>… und %1 weitere</translation>
     </message>
@@ -2707,52 +2701,47 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2427"/>
-        <location filename="../qml/Main.qml" line="5251"/>
         <source>Umbenennen …</source>
         <translation>Umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5233"/>
         <source>Wartende Nachrichten …</source>
-        <translation>Wartende Nachrichten …</translation>
+        <translation type="vanished">Wartende Nachrichten …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5241"/>
         <source>Eingabe freigeben (Zeile ist leer)</source>
-        <translation>Eingabe freigeben (Zeile ist leer)</translation>
+        <translation type="vanished">Eingabe freigeben (Zeile ist leer)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5256"/>
         <source>Automatischer Name</source>
-        <translation>Automatischer Name</translation>
+        <translation type="vanished">Automatischer Name</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5321"/>
         <source>Fenster schließen</source>
-        <translation>Fenster schließen</translation>
+        <translation type="vanished">Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5349"/>
+        <location filename="../qml/Main.qml" line="5251"/>
         <source>Fenster umbenennen</source>
         <translation>Fenster umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5364"/>
+        <location filename="../qml/Main.qml" line="5266"/>
         <source>Leer lassen = automatischer Name (Titel des aktiven Panes).</source>
         <translation>Leer lassen = automatischer Name (Titel des aktiven Panes).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5369"/>
+        <location filename="../qml/Main.qml" line="5271"/>
         <source>z. B. Build, Server, Logs</source>
         <translation>z. B. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5394"/>
+        <location filename="../qml/Main.qml" line="5296"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5397"/>
+        <location filename="../qml/Main.qml" line="5299"/>
         <source>Offene Sitzungen:</source>
         <translation>Offene Sitzungen:</translation>
     </message>
@@ -4010,6 +3999,64 @@ ame</translation>
     <message>
         <source>Schließen</source>
         <translation type="vanished">Schließen</translation>
+    </message>
+</context>
+<context>
+    <name>WindowContextMenu</name>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="48"/>
+        <source>Wartende Nachrichten …</source>
+        <translation>Wartende Nachrichten …</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="56"/>
+        <source>Eingabe freigeben (Zeile ist leer)</source>
+        <translation>Eingabe freigeben (Zeile ist leer)</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="63"/>
+        <source>Umbenennen …</source>
+        <translation>Umbenennen …</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="68"/>
+        <source>Automatischer Name</source>
+        <translation>Automatischer Name</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="79"/>
+        <source>Arbeitsverzeichnis öffnen</source>
+        <translation>Arbeitsverzeichnis öffnen</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="85"/>
+        <source>Pfad kopieren</source>
+        <translation>Pfad kopieren</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="96"/>
+        <source>Gruppe</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="118"/>
+        <source>Neue Gruppe …</source>
+        <translation>Neue Gruppe …</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="123"/>
+        <source>Aus Gruppe entfernen</source>
+        <translation>Aus Gruppe entfernen</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="130"/>
+        <source>Fenster schließen</source>
+        <translation>Fenster schließen</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="138"/>
+        <source>Controller-Markierung entfernen</source>
+        <translation>Controller-Markierung entfernen</translation>
     </message>
 </context>
 <context>
