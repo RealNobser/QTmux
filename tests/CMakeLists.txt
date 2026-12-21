@@ -853,3 +853,8 @@ if(DEFINED _qtmux_helper)
     set_tests_properties(test_update_helper_build_id_bites PROPERTIES
         PASS_REGULAR_EXPRESSION "HELPER-BUILD-ID FAIL:")
 endif()
+
+# QTMUX-167/172, Stufe 2, Tranche 5: Rollenbrief und Rollensatz (Kern, ohne Platte).
+qt_add_executable(test_rolebrief tst_rolebrief.cpp)
+target_link_libraries(test_rolebrief PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_rolebrief COMMAND test_rolebrief)

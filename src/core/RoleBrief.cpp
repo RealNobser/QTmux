@@ -249,9 +249,9 @@ Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumbe
     return f;
 }
 
-QString render(const Facts &f)
+namespace {
+QString renderUncapped(const Facts &f)
 {
-    if (!f.present) return {};
     QStringList lines;
 
     // Platz.
@@ -308,6 +308,27 @@ QString render(const Facts &f)
                 "und list_team.");
     lines << tr("Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.");
     return lines.join(QLatin1Char('\n'));
+}
+}  // namespace
+
+QString render(const Facts &fIn)
+{
+    if (!fIn.present) return {};
+    // Höchstens kMaxBriefChars: erst Beteiligte von hinten weglassen (sie zählen dann bei
+    // „und N weitere“), dann die Vorgesetzten bis auf einen, zuletzt hart kürzen.
+    Facts f = fIn;
+    QString text = renderUncapped(f);
+    while (text.size() > kMaxBriefChars && !f.others.isEmpty()) {
+        f.others.removeLast();
+        ++f.othersOmitted;
+        text = renderUncapped(f);
+    }
+    while (text.size() > kMaxBriefChars && f.superiors.size() > 1) {
+        f.superiors.removeLast();
+        text = renderUncapped(f);
+    }
+    if (text.size() > kMaxBriefChars) text = text.left(kMaxBriefChars - 1) + QChar(0x2026);
+    return text;
 }
 
 QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number)
