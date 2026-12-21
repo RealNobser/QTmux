@@ -162,6 +162,11 @@ target_sources(qtmux_core PRIVATE
     src/core/RoleSet.h
     src/core/RoleSet.cpp
 )
+# QTMUX-169, Stufe 4: Auftragsbuch. Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/TaskBook.h
+    src/core/TaskBook.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,
