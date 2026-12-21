@@ -42,7 +42,8 @@
 #       2 = falscher Aufruf
 #       3 = QTmux nicht erreichbar oder Antwort nicht lesbar — NICHTS geprüft
 #
-# Nur macOS/Linux, nur Claude Code. Andere Agenten melden ihre Kennung selbst über
+# Nur macOS/Linux (unter Windows: qtmux-migrate-sessions.ps1), nur Claude Code. Andere
+# Agenten melden ihre Kennung selbst über
 # 'set_agent_session'. Bewusst POSIX-sh und ohne jq — wie qtmux-emit.sh.
 
 APPLY=0
@@ -127,7 +128,12 @@ for f in "$CLAUDE_DIR"/sessions/*.json; do
     ref=$(printf '%s' "$c" | sed -n 's/.*"sessionId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
     cwd=$(printf '%s' "$c" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
     started=$(printf '%s' "$c" | sed -n 's/.*"procStart"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | norm)
+    kind=$(printf '%s' "$c" | sed -n 's/.*"kind"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
     case "$pid" in ""|*[!0-9]*) continue ;; esac
+    # Nur der Agent, den der Mensch bedient. Hintergrund-Agenten ("kind":"bg", belegt an
+    # Claude Code 2.1.353) sind Kindprozesse mit derselben Umgebung und machten die Sitzung
+    # sonst MEHRDEUTIG. Ohne Angabe (ältere Fassungen) zählt der Prozess wie bisher.
+    case "$kind" in ""|interactive) ;; *) continue ;; esac
     # Nur Zeichen, die in einer Kennung vorkommen: Sie steht später in einer Startzeile.
     case "$ref" in ""|*[!A-Za-z0-9._:-]*) continue ;; esac
     [ "${#ref}" -le 128 ] || continue

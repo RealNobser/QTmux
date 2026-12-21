@@ -275,13 +275,12 @@ target_include_directories(test_mcphttp PRIVATE
     ${CMAKE_BINARY_DIR}/generated)
 add_dependencies(test_mcphttp qtmux_buildid)
 target_link_libraries(test_mcphttp PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
-# Agenten-Attrappe für den Test des Umstiegs-Skripts (kein eigener Test).
-if(NOT WIN32)
-    add_executable(idle_agent_helper idle_agent_helper.cpp)
-    add_dependencies(test_mcphttp idle_agent_helper)
-    target_compile_definitions(test_mcphttp PRIVATE
-        QTMUX_IDLE_AGENT_HELPER="$<TARGET_FILE:idle_agent_helper>")
-endif()
+# Agenten-Attrappe für den Test des Umstiegs-Skripts (kein eigener Test). Auf allen drei
+# Plattformen: unter Windows prüft derselbe Testfall qtmux-migrate-sessions.ps1.
+add_executable(idle_agent_helper idle_agent_helper.cpp)
+add_dependencies(test_mcphttp idle_agent_helper)
+target_compile_definitions(test_mcphttp PRIVATE
+    QTMUX_IDLE_AGENT_HELPER="$<TARGET_FILE:idle_agent_helper>")
 add_test(NAME test_mcphttp COMMAND test_mcphttp)
 
 # Nachrichten-Eingang eines Agenten: Rahmen (Kern) + Schreiben auf den Socket gegen einen
