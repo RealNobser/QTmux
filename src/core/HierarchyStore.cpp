@@ -209,9 +209,21 @@ void HierarchyStore::noteBrief(const QString &sessionUid, rolebrief::Way way, bo
                                const QString &text, const QString &via, const QString &detail)
 {
     if (sessionUid.isEmpty() || text.isEmpty()) return;
-    m_ledger.note(sessionUid, way, ok, QDateTime::currentMSecsSinceEpoch(), text, via, detail);
+    const QString basis = rolebrief::basisFor(m_h, sessionUid);
+    if (basis.isEmpty()) return;
+    m_ledger.note(sessionUid, way, ok, QDateTime::currentMSecsSinceEpoch(), basis, via, detail);
     if (ok) m_expectStart.remove(sessionUid);
     emit briefStateChanged(sessionUid);
+}
+
+rolebrief::State HierarchyStore::briefState(const QString &sessionUid) const
+{
+    return m_ledger.state(sessionUid, rolebrief::basisFor(m_h, sessionUid));
+}
+
+QJsonObject HierarchyStore::briefStateJson(const QString &sessionUid) const
+{
+    return m_ledger.toJson(sessionUid, rolebrief::basisFor(m_h, sessionUid));
 }
 
 bool HierarchyStore::makeBackup()

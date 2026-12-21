@@ -167,7 +167,34 @@ QString roleName(Role r)
     return {};
 }
 
+QString cleanName(const QString &name)
+{
+    QString out;
+    out.reserve(name.size());
+    for (const QChar c : name) {
+        const ushort u = c.unicode();
+        const bool bidi = (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)
+                          || u == 0x200E || u == 0x200F || u == 0x061C;
+        if (c.category() == QChar::Other_Control || c.category() == QChar::Separator_Line
+            || c.category() == QChar::Separator_Paragraph || bidi)
+            out += QLatin1Char(' ');
+        else
+            out += c;
+    }
+    return out.simplified();
+}
+
+namespace {
+Facts factsImpl(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number, bool cap);
+}
+
 Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number)
+{
+    return factsImpl(h, sessionUid, number, true);
+}
+
+namespace {
+Facts factsImpl(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number, bool cap)
 {
     Facts f;
     const std::optional<Membership> m = h.membershipOf(sessionUid);
@@ -183,13 +210,13 @@ Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumbe
     if (m->node.kind == NodeKind::Project) {
         if (const hierarchy::Project *p = h.project(m->node.id)) {
             f.nodeExists = true;
-            f.nodeName = p->name;
-            f.shortName = p->shortName;
-            if (const hierarchy::Family *fam = h.family(p->familyId)) f.familyName = fam->name;
+            f.nodeName = cleanName(p->name);
+            f.shortName = cleanName(p->shortName);
+            if (const hierarchy::Family *fam = h.family(p->familyId)) f.familyName = cleanName(fam->name);
         }
     } else if (const hierarchy::Family *fam = h.family(m->node.id)) {
         f.nodeExists = true;
-        f.nodeName = fam->name;
+        f.nodeName = cleanName(fam->name);
     }
 
     // Wohin gemeldet wird: dieselbe Stelle wie `reportTargets` (F8: bei mehrfach besetzter
@@ -203,7 +230,7 @@ Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumbe
             p.role = om->role;
             p.node = om->node;
             if (om->node != m->node && om->node.kind == NodeKind::Project)
-                if (const hierarchy::Project *op = h.project(om->node.id)) p.nodeShortName = op->shortName;
+                if (const hierarchy::Project *op = h.project(om->node.id)) p.nodeShortName = cleanName(op->shortName);
         }
         p.number = num(uid);
         return p;
@@ -241,13 +268,14 @@ Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumbe
         others << p;
     }
     sortParties(others);
-    if (others.size() > kMaxOthers) {
+    if (cap && others.size() > kMaxOthers) {
         f.othersOmitted = int(others.size()) - kMaxOthers;
         others = others.mid(0, kMaxOthers);
     }
     f.others = others;
     return f;
 }
+}  // namespace
 
 namespace {
 QString renderUncapped(const Facts &f)
@@ -336,7 +364,62 @@ QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNum
     return render(factsFor(h, sessionUid, number));
 }
 
+QString basisFor(const Hierarchy &h, const QString &sessionUid)
+{
+    Facts f = factsFor(h, sessionUid, {});
+    if (!f.present) return {};
+    f.others.clear();
+    f.othersOmitted = 0;
+    return render(f);
+}
+
 // --- Änderungen ----------------------------------------------------------------
+
+bool needsFullBrief(ChangeKinds kinds)
+{
+    return bool(kinds & ~ChangeKinds(ChangeKind::PeersChanged));
+}
+
+QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QString &sessionUid,
+                   const SessionNumber &number)
+{
+    const Facts a = factsImpl(before, sessionUid, number, false);
+    const Facts b = factsImpl(after, sessionUid, number, false);
+    if (!b.present) return {};
+    auto find = [](const QList<Party> &list, const QString &uid) -> const Party * {
+        for (const Party &p : list)
+            if (p.uid == uid) return &p;
+        return nullptr;
+    };
+    QList<Party> added, gone, changed;
+    for (const Party &p : b.others) {
+        const Party *old = find(a.others, p.uid);
+        if (!old) added << p;
+        else if (old->role != p.role || old->node != p.node) changed << p;
+    }
+    for (const Party &p : a.others)
+        if (!find(b.others, p.uid)) gone << p;
+    if (added.isEmpty() && gone.isEmpty() && changed.isEmpty()) return {};
+
+    int named = 0, omitted = 0;
+    auto list = [&](const QList<Party> &ps) {
+        QStringList out;
+        for (const Party &p : ps) {
+            if (named >= kMaxTeamNames) { ++omitted; continue; }
+            out << partyText(p);
+            ++named;
+        }
+        return out.join(QStringLiteral(", "));
+    };
+    QStringList parts;
+    const QString na = list(added), ng = list(gone), nc = list(changed);
+    if (!na.isEmpty()) parts << tr("neu: %1").arg(na);
+    if (!ng.isEmpty()) parts << tr("nicht mehr dabei: %1").arg(ng);
+    if (!nc.isEmpty()) parts << tr("andere Rolle: %1").arg(nc);
+    if (omitted > 0) parts << tr("und %1 weitere").arg(omitted);
+    return tr("QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.")
+        .arg(parts.join(QStringLiteral("; ")));
+}
 
 QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after)
 {

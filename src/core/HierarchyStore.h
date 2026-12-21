@@ -105,9 +105,15 @@ public:
     // --- Rollenbrief (Tranche 5): Zustellstand je Sitzung, nur zur Laufzeit ---
     /// Welcher Brief über welchen Weg ging (`rolebrief::Ledger`). Server und Oberfläche lesen
     /// hier; `noteBrief` meldet jede Änderung mit `briefStateChanged`.
+    /// 🔑 Vermerkt und verglichen wird nicht der Text, sondern seine Grundlage im jetzigen
+    /// Bestand (`rolebrief::basisFor`, N9): ohne Sitzungsnummern und ohne die übrigen
+    /// Beteiligten. `text` sagt nur, ob es einen Brief gab (leer = nichts vermerken).
     const rolebrief::Ledger &briefLedger() const { return m_ledger; }
     void noteBrief(const QString &sessionUid, rolebrief::Way way, bool ok, const QString &text,
                    const QString &via = {}, const QString &detail = {});
+    /// Zustellstand gegen den jetzigen Bestand.
+    rolebrief::State briefState(const QString &sessionUid) const;
+    QJsonObject briefStateJson(const QString &sessionUid) const;
     /// Sitzungen, die gerade erst mit Rolle angelegt wurden (Rollensatz): Sie bekommen ihren
     /// Brief beim Verbinden und beim Gesprächsbeginn, nicht als Nachricht (ihr Agent hat noch
     /// keinen Eingang). `takeExpectsStartBrief` liefert und vergisst den Vermerk.

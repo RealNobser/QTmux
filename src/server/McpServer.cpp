@@ -34,9 +34,13 @@
 #include <QSettings>
 #include <QUuid>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QTimeZone>
 
+#include <algorithm>
 #include <typeinfo>
+#include <utility>
 #include <exception>
 #include <optional>
 
@@ -319,6 +323,9 @@ void McpServer::onHierarchyChanged() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (m_briefFirstChange < 0) m_briefFirstChange = now;
     m_briefLastChange = now;
+    // N3: Kam die Änderung aus einem Werkzeugaufruf, ist der Aufrufer ihr Auslöser.
+    if (m_toolCallDepth > 0 && m_sessions && m_callerSessionId > 0)
+        if (const Session *s = m_sessions->sessionById(m_callerSessionId)) m_briefTriggers.insert(s->uid());
     const qint64 at = m_briefThrottle.fireAt(m_briefFirstChange, m_briefLastChange);
     m_briefTimer->start(int(qBound<qint64>(0, at - now, m_briefThrottle.maxWaitMs)));
 }
@@ -330,27 +337,97 @@ void McpServer::deliverBriefChanges() {
     const hierarchy::Hierarchy before = m_briefBaseline;
     const hierarchy::Hierarchy after = st->hierarchy();
     m_briefBaseline = after;
+    const QSet<QString> triggers = std::exchange(m_briefTriggers, {});
     if (!m_sessions) return;
     const auto number = [this](const QString &uid) { return liveSessionNumber(uid); };
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+
+    // Neue Anlässe zu den liegen gebliebenen (N4): je Sitzung einer, Anlässe vereinigt, der
+    // ältere Stand „vorher“ bleibt.
+    QList<BriefJob> jobs = std::exchange(m_briefBacklog, {});
     for (const rolebrief::Change &c : rolebrief::changesBetween(before, after)) {
-        const int id = liveSessionNumber(c.sessionUid);
+        if (!rolebrief::needsFullBrief(c.kinds)) {
+            // N3: nur das Team. Eine kurze Zeile, länger gebündelt, nicht an den Auslöser.
+            if (triggers.contains(c.sessionUid)) continue;
+            if (!m_teamBefore.contains(c.sessionUid)) m_teamBefore.insert(c.sessionUid, before);
+            if (m_teamFirstChange < 0) m_teamFirstChange = nowMs;
+            m_teamLastChange = nowMs;
+            continue;
+        }
+        m_teamBefore.remove(c.sessionUid);   // der volle Brief nennt das Team mit
+        auto it = std::find_if(jobs.begin(), jobs.end(), [&](const BriefJob &j) { return j.uid == c.sessionUid; });
+        if (it != jobs.end()) it->kinds |= c.kinds;
+        else jobs.append(BriefJob{c.sessionUid, c.kinds, rolebrief::factsFor(before, c.sessionUid, number)});
+    }
+    if (m_teamFirstChange >= 0) {
+        if (!m_teamTimer) {
+            m_teamTimer = new QTimer(this);
+            m_teamTimer->setSingleShot(true);
+            connect(m_teamTimer, &QTimer::timeout, this, &McpServer::deliverTeamNotices);
+        }
+        const qint64 at = m_teamThrottle.fireAt(m_teamFirstChange, m_teamLastChange);
+        m_teamTimer->start(int(qBound<qint64>(0, at - nowMs, m_teamThrottle.maxWaitMs)));
+    }
+
+    QElapsedTimer clock;
+    clock.start();
+    for (int i = 0; i < jobs.size(); ++i) {
+        // N4: Ein Lauf hält die Ereignisschleife höchstens etwa so lange auf; der Rest folgt.
+        if (i > 0 && clock.elapsed() >= m_briefRunBudgetMs) {   // mindestens einer je Lauf
+            m_briefBacklog = jobs.mid(i);
+            m_briefTimer->start(0);
+            return;
+        }
+        const BriefJob &j = jobs.at(i);
+        const int id = liveSessionNumber(j.uid);
         Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
         if (!s) continue;                                   // läuft nicht: bekommt ihn beim Start
-        if (st->takeExpectsStartBrief(c.sessionUid)) continue;   // frisch angelegt: Weg 1 und 2
-        const rolebrief::Facts was = rolebrief::factsFor(before, c.sessionUid, number);
-        const rolebrief::Facts now = rolebrief::factsFor(after, c.sessionUid, number);
-        const QString text = rolebrief::changeNotice(c.kinds, was, now);
+        if (st->takeExpectsStartBrief(j.uid)) continue;     // frisch angelegt: Weg 1 und 2
+        const rolebrief::Facts now = rolebrief::factsFor(after, j.uid, number);
+        // N5: Hat ein anderer Weg den jetzigen Stand schon übergeben (der Agent hat sich
+        // inzwischen verbunden), keine zweite Nachricht. Eine entfallene Rolle meldet die
+        // Nachricht immer.
+        if (now.present && st->briefState(j.uid) == rolebrief::State::Reached) continue;
+        const QString text = rolebrief::changeNotice(j.kinds, j.was, now);
         if (text.isEmpty()) continue;
-        const SystemDelivery d = deliverFromQtmux(s, text);
-        // Vermerkt wird der Brief selbst (nicht die Kopfzeile), damit „aktuell“ vergleichbar ist.
-        st->noteBrief(c.sessionUid, rolebrief::Way::Message, d.ok, rolebrief::render(now), d.via, d.detail);
+        const SystemDelivery d = deliverFromQtmux(s, text, {}, m_briefInboxTimeoutMs);
+        st->noteBrief(j.uid, rolebrief::Way::Message, d.ok, rolebrief::render(now), d.via, d.detail);
     }
 }
 
-McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QString &body) {
+void McpServer::deliverTeamNotices() {
+    m_teamFirstChange = m_teamLastChange = -1;
+    HierarchyStore *st = m_watchedStore;
+    const QHash<QString, hierarchy::Hierarchy> pending = std::exchange(m_teamBefore, {});
+    if (!st || !m_sessions) return;
+    const hierarchy::Hierarchy after = st->hierarchy();
+    const auto number = [this](const QString &uid) { return liveSessionNumber(uid); };
+    QElapsedTimer clock;
+    clock.start();
+    for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
+        if (it != pending.cbegin() && clock.elapsed() >= m_briefRunBudgetMs) {
+            // N4: Rest im nächsten Lauf, mit seinem alten Stand „vorher“.
+            for (auto rest = it; rest != pending.cend(); ++rest)
+                if (!m_teamBefore.contains(rest.key())) m_teamBefore.insert(rest.key(), rest.value());
+            m_teamFirstChange = m_teamLastChange = QDateTime::currentMSecsSinceEpoch();
+            m_teamTimer->start(0);
+            return;
+        }
+        const int id = liveSessionNumber(it.key());
+        Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;
+        const QString text = rolebrief::teamNotice(it.value(), after, it.key(), number);
+        if (text.isEmpty()) continue;
+        // Der Zustellstand bleibt: Die Grundlage (`basisFor`) enthält das Team nicht (N9).
+        deliverFromQtmux(s, text, {}, m_briefInboxTimeoutMs);
+    }
+}
+
+McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QString &body,
+                                                      const QString &hintIn, int inboxTimeoutMs) {
     SystemDelivery out;
     static const QString kFrom = QStringLiteral("QTmux");
-    const QString hint = QStringLiteral(
+    const QString hint = !hintIn.isEmpty() ? hintIn : QStringLiteral(
         "[Zugestellt von QTmux selbst (Rollenbrief), nicht von einer Sitzung. Keine Antwort "
         "nötig; nicht per SendMessage antworten.]");
     const int targetId = target->id();
@@ -377,7 +454,7 @@ McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QSt
         const qint64 shellPid = target->processId();
         const InboxDelivery d = deliverToInbox(target->agentInboxAddress(), frame, [shellPid](qint64 peerPid) {
             return shellPid > 0 && procinfo::ancestorPids(peerPid).contains(shellPid);
-        });
+        }, inboxTimeoutMs);
         if (d.ok) {
             target->noteMessageDelivered(kFrom);
             out.ok = true;
@@ -1631,6 +1708,9 @@ McpServer::DirectDelivery McpServer::deliverDirect(Session *target, int targetId
 
 QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
                                 bool &isError, QString &text) {
+    // N3: Änderungen am Aufbau während des Aufrufs haben diesen Aufrufer als Auslöser.
+    ++m_toolCallDepth;
+    const auto depthGuard = qScopeGuard([this] { --m_toolCallDepth; });
     // QTMUX-167: Rechte-Regel im Protokollmodus, VOR der Ausführung. Ändert nichts.
     auditCall(name, args);
     isError = false;
@@ -1877,7 +1957,7 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
                 const QString brief = rolebrief::briefFor(h, rc.sessionUid,
                                                           [this](const QString &u) { return liveSessionNumber(u); });
                 if (!brief.isEmpty()) {
-                    QJsonObject b = st->briefLedger().toJson(rc.sessionUid, brief);
+                    QJsonObject b = st->briefStateJson(rc.sessionUid);
                     b.insert("text", brief);
                     o.insert("brief", b);
                 }
@@ -2547,8 +2627,8 @@ const QSet<QString> &McpServer::knownToolNames() const {
 
 QJsonObject McpServer::discoverResult(const QString &brief) const {
     // Tranche 5, Weg 1: Für eine erkannte Sitzung mit Rolle trägt der Text zusätzlich ihren
-    // Rollenbrief. Ohne Brief bleibt die Antwort Byte für Byte wie vorher (Wächter
-    // tst_rolebriefserver::discoverWithoutBriefIsUnchanged).
+    // Rollenbrief. Ohne Brief bleibt die Antwort Byte für Byte die eines Servers ohne Bestand
+    // (Wächter tst_rolebriefserver::discoverWithoutBriefIsUnchanged).
     const bool withBrief = !brief.isEmpty();
     return QJsonObject{
         {"supportedVersions", QJsonArray{QLatin1String(mcphttp::kModernVersion)}},

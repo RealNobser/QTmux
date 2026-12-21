@@ -355,12 +355,8 @@ QString RoleSetup::roleBriefState(int row) const
     const HierarchyStore *st = store();
     Session *s = m_sessions && row >= 0 ? qobject_cast<Session *>(m_sessions->sessionAt(row)) : nullptr;
     if (!st || !s) return rolebrief::stateKey(rolebrief::State::None);
-    const QString brief = rolebrief::briefFor(st->hierarchy(), s->uid(), [this](const QString &uid) {
-        for (Session *x : m_sessions->sessions())
-            if (x->uid() == uid) return x->id();
-        return -1;
-    });
-    return rolebrief::stateKey(st->briefLedger().state(s->uid(), brief));
+    // N9: gegen die Grundlage ohne Laufzeit, wie der Server.
+    return rolebrief::stateKey(st->briefState(s->uid()));
 }
 
 }  // namespace qtmux

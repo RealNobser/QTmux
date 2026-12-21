@@ -141,6 +141,7 @@ class TestRoleBriefServer : public QObject {
             mcp.m_callerResolverForTest = [this](const QTcpSocket *) { return caller; };
             mcp.m_ownerCheckForTest = [this](const QTcpSocket *, int owner) { return owner == caller; };
             mcp.m_briefThrottle = rolebrief::Throttle{50, 400};
+            mcp.m_teamThrottle = rolebrief::Throttle{50, 400};
             for (const QString &uid : {kC, kW1, kW2, kU}) add(uid);
         }
         int add(const QString &uid)
@@ -203,6 +204,33 @@ private slots:
         QVERIFY(rig.store.briefLedger().isEmpty());
     }
 
+    /// Ohne Brief ist `server/discover` Byte für Byte die Antwort eines Servers ohne jeden
+    /// Bestand: leerer Bestand, Sitzung ohne Rolle, nicht erkannter Aufrufer (N11; der
+    /// Kommentar an `discoverResult` beruft sich auf diesen Test).
+    void discoverWithoutBriefIsUnchanged()
+    {
+        Rig ref(false);
+        ref.mcp.m_storeForTest = nullptr;   // kein Bestand: der Weg vor Tranche 5
+        QVERIFY(ref.listen());
+        ref.caller = ref.ids.value(kW1);
+        const QByteArray expected = body(ref.discover());
+        QVERIFY(expected.contains("\"instructions\""));
+
+        Rig empty(false);
+        QVERIFY(empty.listen());
+        empty.caller = empty.ids.value(kW1);
+        QCOMPARE(body(empty.discover()), expected);
+
+        Rig loaded(true);
+        QVERIFY(loaded.listen());
+        for (int who : {loaded.ids.value(kU), -1}) {
+            loaded.caller = who;
+            QCOMPARE(body(loaded.discover()), expected);
+        }
+        loaded.caller = loaded.ids.value(kW1);
+        QVERIFY(body(loaded.discover()) != expected);   // Positivprobe: mit Rolle anders
+    }
+
     void connectCarriesBriefOnlyForARole()
     {
         Rig rig(true);
@@ -236,7 +264,7 @@ private slots:
         QCOMPARE(status(ok), 200);
         QVERIFY(ok.contains("Content-Type: text/plain; charset=utf-8"));
         QCOMPARE(QString::fromUtf8(body(ok)), rig.brief(kW2));
-        QCOMPARE(rig.store.briefLedger().state(kW2, rig.brief(kW2)), rolebrief::State::Reached);
+        QCOMPARE(rig.store.briefState(kW2), rolebrief::State::Reached);
 
         QCOMPARE(status(rig.hook("unbekannt")), 204);   // Vorlage des Agenten leer
         rig.caller = rig.ids.value(kU);
@@ -301,12 +329,128 @@ private slots:
         QVERIFY(msg && msg->ok && msg->via == QLatin1String("task"));
         const auto w2 = rig.store.briefLedger().last(kW2, rolebrief::Way::Message);
         QVERIFY(w2 && !w2->ok && w2->detail == QLatin1String("no-channel"));
-        QCOMPARE(rig.store.briefLedger().state(kW2, rig.brief(kW2)), rolebrief::State::Unreached);
+        QCOMPARE(rig.store.briefState(kW2), rolebrief::State::Unreached);
         QVERIFY(!rig.store.briefLedger().last(kNew, rolebrief::Way::Message).has_value());
         QVERIFY(!rig.store.briefLedger().last(kU, rolebrief::Way::Message).has_value());   // ohne Rolle
         // Nie in eine Eingabezeile.
         QVERIFY2(rig.typed().isEmpty(), rig.typed().constData());
         Q_UNUSED(newId);
+    }
+
+    /// Wartet, bis der Posteingangs-Task fertig ist, und liefert sein Ergebnis als Text.
+    static QString awaitInbox(Rig &rig, int who, int waitMs = 1500)
+    {
+        rig.caller = who;
+        const QByteArray armed = postModern(rig.port(), QStringLiteral("tools/call"),
+                                            QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                                            QStringLiteral("await_message"));
+        const QString task = json(armed).value("result").toObject().value("taskId").toString();
+        if (task.isEmpty()) return QStringLiteral("<kein Task>");
+        QJsonObject got;
+        for (int n = 0; n * 25 < waitMs; ++n) {
+            QTest::qWait(25);
+            got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", task}}, task))
+                      .value("result").toObject();
+            if (got.value("status").toString() != QLatin1String("working")) break;
+        }
+        if (got.value("status").toString() == QLatin1String("working")) return {};
+        return QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
+    }
+
+    /// N3: Kommt nur jemand ins Team, bekommt w1 eine kurze Zeile statt des vollen Briefs, und
+    /// sein Zustellstand bleibt „erreicht“ (N9).
+    void teamChangeIsOneShortLine()
+    {
+        Rig rig(true);
+        QVERIFY(rig.listen());
+        rig.caller = rig.ids.value(kW1);
+        rig.discover();   // Weg 1: w1 hat den Brief
+        QCOMPARE(rig.store.briefState(kW1), rolebrief::State::Reached);
+        rig.add(kNew);
+        rig.store.setMembership(Membership{kNew, NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        const QString got = awaitInbox(rig, rig.ids.value(kW1));
+        QVERIFY2(got.contains(QStringLiteral("Ihr Team hat sich geändert")), qPrintable(got));
+        QVERIFY2(got.contains(QStringLiteral("neu: Tester #")), qPrintable(got));
+        QVERIFY2(!got.contains(QStringLiteral("QTmux-Rollenbrief")), qPrintable(got));
+        QVERIFY(!rig.store.briefLedger().last(kW1, rolebrief::Way::Message).has_value());
+        QCOMPARE(rig.store.briefState(kW1), rolebrief::State::Reached);
+        QVERIFY2(rig.typed().isEmpty(), rig.typed().constData());
+    }
+
+    /// N3: Wer die Änderung über ein Werkzeug auslöst, bekommt keine Team-Zeile dazu.
+    void triggerGetsNoTeamLine()
+    {
+        Rig rig(true);
+        QVERIFY(rig.listen());
+        rig.mcp.m_teamThrottle = rolebrief::Throttle{5000, 10000};   // nichts geht vorher hinaus
+        rig.mcp.m_callerSessionId = rig.ids.value(kC);
+        ++rig.mcp.m_toolCallDepth;   // wie in callTool
+        rig.store.setMembership(Membership{kU, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
+        --rig.mcp.m_toolCallDepth;
+        QTRY_VERIFY(rig.mcp.m_teamBefore.contains(kW1));
+        QVERIFY(!rig.mcp.m_teamBefore.contains(kC));
+        // Ohne Werkzeugaufruf (Oberfläche) ist niemand Auslöser.
+        rig.mcp.m_teamBefore.clear();
+        rig.store.clearMembership(kU);
+        QTRY_VERIFY(rig.mcp.m_teamBefore.contains(kC));
+    }
+
+    /// N5: Hat sich der Agent nach der Änderung verbunden (Weg 1 trug den neuen Stand), kommt
+    /// keine zweite Nachricht.
+    void noSecondMessageAfterConnect()
+    {
+        Rig rig(true);
+        QVERIFY(rig.listen());
+        rig.mcp.m_briefThrottle = rolebrief::Throttle{150, 400};
+        Hierarchy h = rig.store.hierarchy();
+        hierarchy::Project p = *h.project("P1");
+        p.name = QStringLiteral("Eins neu");
+        h.upsertProject(p);
+        rig.store.replace(h);
+        rig.caller = rig.ids.value(kW1);
+        QVERIFY(json(rig.discover()).value("result").toObject().value("instructions").toString().contains("Eins neu"));
+        QTRY_VERIFY(rig.store.briefLedger().last(kW2, rolebrief::Way::Message).has_value());
+        QTest::qWait(50);
+        QVERIFY(!rig.store.briefLedger().last(kW1, rolebrief::Way::Message).has_value());
+        QCOMPARE(rig.store.briefState(kW1), rolebrief::State::Reached);
+    }
+
+    /// N4: Ein Lauf endet nach seinem Zeitbudget; der Rest kommt in den folgenden Läufen,
+    /// mit einem Umlauf der Ereignisschleife dazwischen. Budget 0: einer je Lauf.
+    void deliveryIsSpreadOverRuns()
+    {
+        Rig rig(true);
+        rig.mcp.m_briefRunBudgetMs = 0;
+        int runs = 0;
+        QTimer probe;   // läuft nur, wenn die Ereignisschleife zwischen den Läufen dran ist
+        connect(&probe, &QTimer::timeout, [&] { ++runs; });
+        probe.start(0);
+        Hierarchy h = rig.store.hierarchy();
+        hierarchy::Project p = *h.project("P1");
+        p.name = QStringLiteral("Eins neu");
+        h.upsertProject(p);
+        rig.store.replace(h);
+        QTRY_VERIFY(rig.store.briefLedger().last(kC, rolebrief::Way::Message).has_value()
+                    && rig.store.briefLedger().last(kW1, rolebrief::Way::Message).has_value()
+                    && rig.store.briefLedger().last(kW2, rolebrief::Way::Message).has_value());
+        QVERIFY(rig.mcp.m_briefBacklog.isEmpty());
+        QVERIFY(runs > 0);
+    }
+
+    /// N9: Ein Neustart einer Nachbarsitzung (andere Nummer) macht den Brief nicht „veraltet“.
+    void neighbourRestartKeepsStateReached()
+    {
+        Rig rig(true);
+        QVERIFY(rig.listen());
+        rig.caller = rig.ids.value(kW1);
+        rig.discover();
+        QCOMPARE(rig.store.briefState(kW1), rolebrief::State::Reached);
+        const QString before = rig.brief(kW1);
+        rig.sessions.closeSession(rig.sessions.rowForId(rig.ids.value(kW2)));
+        // Ohne gesetzte Instanz behält w2 hier seine Zugehörigkeit; die Nummer ist neu.
+        rig.add(kW2);
+        QVERIFY(rig.brief(kW1) != before);   // der Text nennt die neue Nummer
+        QCOMPARE(rig.store.briefState(kW1), rolebrief::State::Reached);
     }
 };
 

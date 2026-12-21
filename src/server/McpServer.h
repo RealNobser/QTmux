@@ -277,7 +277,12 @@ private:
         QString via;
         QString detail;
     };
-    SystemDelivery deliverFromQtmux(Session *target, const QString &body);
+    /// `hint`: Schlusszeile für den Empfänger (leer = die des Rollenbriefs).
+    /// `inboxTimeoutMs`: Frist des Sitzungs-Sockets; der Weg ist synchron (N4).
+    SystemDelivery deliverFromQtmux(Session *target, const QString &body, const QString &hint = {},
+                                    int inboxTimeoutMs = 750);
+    /// Weg 3, reine Team-Änderungen (N3): eine kurze Zeile, länger gebündelt.
+    void deliverTeamNotices();
 
     // Inter-Agenten-Benachrichtigung: Long-Poll wait_for_events. Der Socket bleibt
     // offen, bis ein passendes Ereignis vorliegt oder der Timeout greift.
@@ -369,6 +374,26 @@ private:
     qint64 m_briefFirstChange = -1;
     qint64 m_briefLastChange = -1;
     rolebrief::Throttle m_briefThrottle;
+    // N4: Was in einem Lauf nicht mehr zugestellt wurde, kommt im nächsten (nach einem Umlauf
+    // der Ereignisschleife). Je Sitzung höchstens ein Eintrag, Anlässe vereinigt.
+    struct BriefJob {
+        QString uid;
+        rolebrief::ChangeKinds kinds;
+        rolebrief::Facts was;
+    };
+    QList<BriefJob> m_briefBacklog;
+    int m_briefRunBudgetMs = 1000;    // danach endet ein Lauf (Rest im nächsten)
+    int m_briefInboxTimeoutMs = 750;  // Frist je Sitzungs-Socket
+    // N3: reine Team-Änderungen. Je Sitzung der Bestand vor der ersten noch nicht gemeldeten
+    // Änderung (Hierarchy teilt seine Daten beim Kopieren).
+    QHash<QString, hierarchy::Hierarchy> m_teamBefore;
+    QTimer *m_teamTimer = nullptr;
+    qint64 m_teamFirstChange = -1;
+    qint64 m_teamLastChange = -1;
+    rolebrief::Throttle m_teamThrottle{rolebrief::kTeamQuietMs, rolebrief::kTeamMaxWaitMs};
+    // N3: Wer eine Änderung über ein Werkzeug auslöste, bekommt dazu keine Team-Zeile.
+    int m_toolCallDepth = 0;
+    QSet<QString> m_briefTriggers;
 };
 
 } // namespace qtmux

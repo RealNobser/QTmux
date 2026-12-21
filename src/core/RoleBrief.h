@@ -95,6 +95,18 @@ QString render(const Facts &f);
 /// `render(factsFor(…))`.
 QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {});
 
+/// Grundlage des Zustellstands (N9, Nachbesserung Tranche 5): der Brief ohne Laufzeit (keine
+/// Sitzungsnummern, kein „läuft gerade nicht“) und ohne die übrigen Beteiligten. Ändert sich
+/// genau dann, wenn eine Sitzung den vollen Brief neu bekommt (`needsFullBrief`): Eine reine
+/// Änderung im Team lässt den Stand „erreicht“, ein Neustart einer Nachbarsitzung auch. Leer,
+/// wenn es keinen Brief gibt.
+QString basisFor(const Hierarchy &h, const QString &sessionUid);
+
+/// Entfernt Steuerzeichen, Zeilenumbrüche und Richtungszeichen aus einem fremden Namen, bevor
+/// er in einen Brief kommt (N8): Ein Projektname darf keine Zeile anfangen, die wie eine
+/// Anweisung von QTmux aussieht.
+QString cleanName(const QString &name);
+
 /// Anzeigename einer Rolle (übersetzt), wie im Entwurf.
 QString roleName(Role r);
 
@@ -123,6 +135,22 @@ struct Change {
 /// Laufzeit, kein Aufbau). Nach Kennung sortiert; Sitzungen ohne Rolle vorher und nachher
 /// erscheinen nie.
 QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after);
+
+/// Braucht die Sitzung den vollen Brief neu? Ja bei jeder Änderung an der eigenen Rolle, am
+/// eigenen Knoten oder an der Stelle darüber; nein bei einer reinen Änderung im Team (N3).
+bool needsFullBrief(ChangeKinds kinds);
+
+/// Die kurze Zeile für eine reine Änderung im Team (N3): wer neu ist, wer nicht mehr dabei
+/// ist, wer eine andere Rolle hat, höchstens `kMaxTeamNames` Namen, dann eine Zahl. Leer,
+/// wenn sich unterm Strich nichts geändert hat (eine Änderung und ihre Rücknahme).
+QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QString &sessionUid,
+                   const SessionNumber &number = {});
+inline constexpr int kMaxTeamNames = 6;
+
+/// Bündelung der Team-Zeilen: länger als die Briefe, weil sie nichts Eigenes betreffen
+/// (Ruhezeit 30 s, spätestens 3 min nach der ersten Änderung).
+inline constexpr qint64 kTeamQuietMs = 30000;
+inline constexpr qint64 kTeamMaxWaitMs = 180000;
 
 /// Die Nachricht an eine betroffene Sitzung: erste Zeile nennt den Anlass (der Mensch sieht
 /// sie als Vorschau), darunter der neue Brief. Bei `Removed` ein kurzer Satz, dass die Rolle
