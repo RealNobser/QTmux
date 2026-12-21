@@ -11,6 +11,7 @@
 #include <QTimer>
 
 #include "AgentEventHub.h"
+#include "ConnectionProfile.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
@@ -301,11 +302,26 @@ private slots:
         // Sichtbar ist dem Worker nur er selbst; den Coordinator kennt er, sieht ihn aber nicht
         // (`mayIdentify` folgt der Sicht, Stufe 2).
         QVERIFY(ws->promptQueue()->enqueue(QStringLiteral("b"), QStringLiteral("#%1 selbst").arg(w)));
+        // Eine Nummer, zu der es keine Sitzung (mehr) gibt, bleibt ebenfalls ungenannt.
+        QVERIFY(ws->promptQueue()->enqueue(QStringLiteral("c"), QStringLiteral("#9999 geschlossen")));
         const QJsonObject q = QJsonDocument::fromJson(rig.direct(kW, "queue_text", {{"id", w}}).second.toUtf8()).object();
         const QJsonArray items = q.value("items").toArray();
-        QCOMPARE(items.size(), 2);
+        QCOMPARE(items.size(), 3);
         QCOMPARE(items.at(0).toObject().value("from").toString(), QString());
         QVERIFY(items.at(1).toObject().value("from").toString().startsWith(QLatin1Char('#')));
+        QCOMPARE(items.at(2).toObject().value("from").toString(), QString());
+        // Die Notiz zu einer zugestellten Nachricht nennt keinen Absender ohne Sicht.
+        ws->noteMessageDelivered(QStringLiteral("#%1 fremd").arg(w2));
+        auto noteOf = [&](const QString &as, int id) {
+            for (const QJsonValue &v : QJsonDocument::fromJson(rig.direct(as, "list_sessions").second.toUtf8()).array())
+                if (v.toObject().value("id").toInt() == id) return v.toObject().value("lastNotification").toString();
+            return QStringLiteral("<fehlt>");
+        };
+        QVERIFY(!noteOf(kW, w).contains(QStringLiteral("fremd")));
+        QVERIFY(!noteOf(kW, w).isEmpty());
+        QVERIFY(noteOf(kU, w).contains(QStringLiteral("fremd")));   // ohne Rolle: wie bisher
+        ws->noteMessageDelivered(QStringLiteral("#%1 selbst").arg(w));
+        QVERIFY(noteOf(kW, w).contains(QStringLiteral("selbst")));
         // Im Protokollmodus unverändert wie heute.
         rig.store.setCheckMode(roleaudit::Mode::Log);
         QVERIFY(idsOf(rig.direct(kW, "list_sessions").second).contains(w2));
@@ -347,6 +363,22 @@ private slots:
         QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
         // 4 + 1 = 5 = Höchstzahl: die nächste wird abgelehnt.
         QCOMPARE(refusal(rig.as(kC, "create_session", serial)), QStringLiteral("session-limit-reached"));
+        // Auch connect_profile legt an (Regeltabelle): über eine Attrappe des QML-Wegs.
+        ConnectionProfileRegistry::instance()->saveProfile(
+            {{"name", "enforce-probe"}, {"type", 0}, {"program", "/bin/sh"}});
+        rig.store.replace(bestand());   // die Sitzung von oben wieder ohne Zugehörigkeit
+        QObject::connect(&rig.mcp, &McpServer::connectProfileRequested, &rig.mcp, [&](const QString &, bool) {
+            const int row = rig.sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            rig.mcp.provideResult(true, QString::number(static_cast<Session *>(rig.sessions.sessionAt(row))->id()));
+        });
+        const auto prof = rig.direct(kC, "connect_profile", {{"name", "enforce-probe"}});
+        QVERIFY2(!prof.first, qPrintable(prof.second));
+        const Session *ps = rig.sessions.sessionById(prof.second.toInt());
+        QVERIFY(ps);
+        const auto pm = rig.store.hierarchy().membershipOf(ps->uid());
+        QVERIFY(pm);
+        QCOMPARE(pm->role, Role::Worker);
+        ConnectionProfileRegistry::instance()->removeProfile(QStringLiteral("enforce-probe"));
         // Im Protokollmodus bekommt eine neue Sitzung keine Zugehörigkeit (heutiges Verhalten).
         Rig logRig(roleaudit::Mode::Log);
         logRig.mcp.m_callerSessionId = logRig.ids.value(kC);

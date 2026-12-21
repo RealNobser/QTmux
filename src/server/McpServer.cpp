@@ -3,6 +3,7 @@
 #include "RestoreReport.h"
 #include "SessionModel.h"
 #include "Session.h"
+#include "McpToolRoles.h"
 #include "ProcessInfo.h"
 #include "PluginHost.h"
 #include "AgentEventHub.h"
@@ -39,6 +40,7 @@
 #include <QTimeZone>
 
 #include <algorithm>
+#include <QCoreApplication>
 #include <typeinfo>
 #include <utility>
 #include <exception>
@@ -285,9 +287,12 @@ void McpServer::trimForRole(const QString &name, const roleaccess::Caller &c, QS
         return roleaccess::entryView(h, c, {uid(id)}).mode == roleaccess::EntryView::Mode::Full;
     };
     // Absender, die der Aufrufer nicht sehen darf, erscheinen ohne Kennung und Titel.
+    // Eine Nummer ohne Sitzung (inzwischen geschlossen) bleibt ebenfalls ungenannt.
     auto senderShown = [&](const QString &label) {
         const int n = senderNumber(label);
-        return n <= 0 || roleaccess::mayIdentify(h, c, uid(n)) ? label : QString();
+        if (n <= 0) return label;
+        const QString u = uid(n);
+        return !u.isEmpty() && roleaccess::mayIdentify(h, c, u) ? label : QString();
     };
     const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
     QJsonDocument out = doc;
@@ -301,6 +306,11 @@ void McpServer::trimForRole(const QString &name, const roleaccess::Caller &c, QS
                 for (const QJsonValue &f : o.value("queuedFrom").toArray()) from.append(senderShown(f.toString()));
                 o.insert("queuedFrom", from);
             }
+            // Die Notiz zu einer zugestellten Nachricht nennt den Absender.
+            const Session *s = m_sessions ? m_sessions->sessionById(o.value("id").toInt()) : nullptr;
+            if (s && !s->lastNotificationSender().isEmpty()
+                && senderShown(s->lastNotificationSender()).isEmpty())
+                o.insert("lastNotification", QCoreApplication::translate("Session", "Nachricht zugestellt"));
             arr.append(o);
         }
         out = QJsonDocument(arr);
@@ -370,21 +380,28 @@ void McpServer::adoptCreatedSession(const QString &name, const roleaccess::Calle
     // 🔑 Nur unter `enforce`: Im Protokollmodus bekäme die neue Sitzung sonst eine Rolle, einen
     // Rollenbrief und einen begrenzten Blick, also ein anderes Verhalten als heute.
     if (!enforcingFor(c)) return;
-    if (name != QLatin1String("create_session") && name != QLatin1String("new_window")
-        && name != QLatin1String("split_pane"))
+    // Welche Werkzeuge anlegen, sagt die Regeltabelle (jede Prüfung „Sitzung anlegen“), damit
+    // ein neues anlegendes Werkzeug nicht übersehen wird.
+    const std::optional<mcptoolroles::ToolRule> rule = mcptoolroles::ruleFor(name);
+    if (!rule || std::none_of(rule->checks.cbegin(), rule->checks.cend(), [](const mcptoolroles::Check &k) {
+            return k.action == roleaccess::Action::CreateSession;
+        }))
         return;
     HierarchyStore *st = hierarchyStore();
     const std::optional<hierarchy::Membership> me = st->hierarchy().membershipOf(c.sessionUid);
     if (!me || me->role != hierarchy::Role::Coordinator || me->node.kind != hierarchy::NodeKind::Project) return;
-    // Die Antwort nennt die neue Sitzung als Zahl (create_session, new_window) bzw. als
-    // Objekt mit `sessionId` (split_pane).
+    // Die Antwort nennt die neue Sitzung als Zahl (create_session, new_window,
+    // connect_profile) bzw. als Objekt mit `sessionId` (split_pane).
     int id = text.trimmed().toInt();
     if (id <= 0) id = QJsonDocument::fromJson(text.toUtf8()).object().value("sessionId").toInt(0);
     const Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
     if (!s || s->uid().isEmpty() || st->hierarchy().membershipOf(s->uid())) return;
-    hierarchy::Hierarchy h = st->hierarchy();
-    h.setMembership(hierarchy::Membership{s->uid(), me->node, hierarchy::Role::Worker, {}});
-    st->replace(h);
+    // Lieber keine Sitzung als eine ohne Rolle: Scheitert die Zuordnung, wird die neue
+    // Sitzung wieder geschlossen (sie wäre sonst frei von jeder Einschränkung).
+    if (!st->setMembership(hierarchy::Membership{s->uid(), me->node, hierarchy::Role::Worker, {}})) {
+        const int row = m_sessions->rowForId(id);
+        if (row >= 0) m_sessions->closeSession(row);
+    }
 }
 
 QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId, quint64 afterSeq) const {
