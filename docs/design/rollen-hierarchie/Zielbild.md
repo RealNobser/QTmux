@@ -89,11 +89,11 @@ werden.
 
 Der Anwender hat die offenen Fragen zur Rechte-Regel entschieden. Vier Punkte ändern die
 Regel, die übrigen bestätigen sie. Im Code tragen die Stellen „ENTSCHIEDEN (Owner 2026-12-20,
-Fn)“. Offen ist nur F1.
+Fn)“. F1 ist seit dem 2026-12-21 entschieden (E18, Abschnitt „Entscheide vom 2026-12-21 (mittags)“).
 
 | Nr. | Thema | Entscheid |
 |---|---|---|
-| F1 | Nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) | Offen bis zum Durchsetzen: Er darf alles wie heute. Das Protokoll zählt seine Aufrufe je Werkzeug, sobald der Aufbau nicht leer ist, damit die Entscheidung Zahlen hat. |
+| F1 | Nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) | **Entschieden 2026-12-21 (E18):** Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. Bis zum Durchsetzen darf er alles wie heute. Das Protokoll zählt seine Aufrufe je Werkzeug, sobald der Aufbau nicht leer ist, damit die Entscheidung Zahlen hat. |
 | F2 | Globale Einstellungen (Design) | Nur der Mensch und Sitzungen ohne Rolle. |
 | F3 | Über sich selbst | Jede Sitzung verfügt über sich selbst (sehen, lesen, Eingabe, schließen, umbenennen), auch Reviewer und Tester. Ausgenommen ist der Fokus (F12). |
 | F4 | Ziel ohne Zugehörigkeit | Für jede Rolle fremd, auch für Nachrichten. |
@@ -144,7 +144,7 @@ schließt, und mit der Oberfläche der Mensch in der Übersicht.
 | Nr. | Thema | Entscheid |
 |---|---|---|
 | F19 | Protokoll der Rechte-Regel über MCP lesen | Nein, nur als Datei. Ein Lesewerkzeug bräuchte selbst eine Regel, wer fremde Versuche sehen darf. |
-| F20 | Nicht erkannter Aufrufer gibt bei `whoami` und `list_team` eine Sitzung an | Bis zum Durchsetzen zulässig, in Antwort und Protokoll als behauptet gekennzeichnet. Wird mit F1 entschieden. |
+| F20 | Nicht erkannter Aufrufer gibt bei `whoami` und `list_team` eine Sitzung an | Bis zum Durchsetzen zulässig, in Antwort und Protokoll als behauptet gekennzeichnet. F1 ist entschieden (E18); unter „ablehnen“ und „nur lesen“ gilt die Stufe auch hier. |
 | F21 | Ereignisse (`await_events`, `wait_for_events`) | Bis zum Durchsetzen wird nur der Aufruf beurteilt, nicht jedes ausgelieferte Ereignis. |
 | F22 | Worker und sein Coordinator in `list_sessions` | Bleibt: Der Worker sieht ihn dort nicht und kennt ihn über `list_team`, das die Sitzungsnummer nennt. |
 | F23 | Meldung über einen unlesbaren Aufbau nach einem Sprachwechsel | Bleibt in der Sprache des Starts; der Zustand ist sprachfrei abfragbar. |
@@ -330,10 +330,33 @@ liest. Deshalb werden Weg 1 und Weg 2 zusammen gebaut. Einplanung: Stufe 2, zusa
   das Protokoll der Rechteprüfung lesen, ab Stufe 4 die Ablehnung je Rolle messen.
 - Oberfläche: Bildbeleg in beiden Designs; Abnahme-Rezepte in `docs/owner-abnahmen.md`.
 
-## Annahmen der Tranche 5 (ANNAHME, nicht vom Owner entschieden; Stand 2026-12-21)
+## Entscheide vom 2026-12-21 (mittags)
 
-Bei der Umsetzung von Rollenbrief, Rollensatz und Umstieg der Gruppen getroffen, damit die Arbeit
-weiterlaufen konnte. Jede ist im Code an einer Stelle umstellbar.
+Der Anwender hat die Fragen der Nacht nach Empfehlung entschieden („Alle Empfehlungen passen so.
+Umsetzen.“). Damit sind die Annahmen A1 bis A16 unten entschieden.
+
+| Nr. | Thema | Entscheid |
+|---|---|---|
+| E4 | Modelle in der Vorlage des Rollensatzes | Volle Kennungen. |
+| E5 | Team ändert sich | Kurze, gebündelte Zeile mit Verweis auf `list_team`; voller Brief nur bei eigener Rolle oder eigener vorgesetzter Stelle. |
+| E6 | Sitzung verliert ihre Rolle | Sie bekommt einen Satz dazu. |
+| E7 | „Nicht mehr vorschlagen“ | Gilt auch für Vorschläge aus Gruppen, je Profil, zurückholbar. |
+| E8 | Rollensatz, einer Zeile fehlt etwas | Zeile überspringen, im Plan deutlich zeigen. |
+| E9 | Rollensatz ohne Git | Erlaubt (nicht Heimatverzeichnis, nicht Wurzel). |
+| E10 | `QTMUX_AGENT_ID` im Hook | Entfernen. |
+| E11 | Totes Kontextmenü `sessionMenu` in `Main.qml` | Löschen, eigener kleiner Commit. |
+| E12 | Zwei Puls-Animationen der Kachel | Wortgleich übernehmen; Behebung ist QTMUX-174. |
+| E13 | Kachel zeigt keinen Fortschritt | Kleine Aufgabe zur Kachel in Stufe 3. |
+| E14 | Ausnahme von der Prüfkette nach Nachbesserung | Gilt über den neuen Commit hinweg. |
+| E15 | Urteilt der Mensch selbst über ein Tor | Nein, er erteilt nur Ausnahmen. |
+| E16 | Projekt ohne Tore | Auftrag nach der Fertigmeldung sofort „freigegeben“. |
+| E17 | Pushen verhindern | Nicht Sache von QTmux; das Auftragsbuch hält fest, wer freigegeben und gemeldet hat. |
+| E18 | Nicht erkannter Aufrufer beim Durchsetzen (bisher offene Frage F1) | Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. |
+
+## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
+
+Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entscheiden vom
+2026-12-21 (mittags) bestätigt. Jede ist im Code an einer Stelle umstellbar.
 
 - **A1** Ein Verzeichnis ohne Repository wird beim Rollensatz als Projekt mit genau diesem
   Verzeichnis vorgeschlagen (Name = Ordnername).
@@ -343,7 +366,7 @@ weiterlaufen konnte. Jede ist im Code an einer Stelle umstellbar.
 - **A3** „Nicht mehr vorschlagen“ gilt für Gruppen genauso wie für Git-Wurzeln.
 - **A4** Ändert sich das Team (eine Sitzung kommt dazu oder geht), bekommen alle übrigen
   Sitzungen am Knoten eine Nachricht mit dem neuen Brief, gebündelt. **Geändert mit der
-  Nachbesserung (2026-12-21), Owner-Frage:** Den vollen Brief bekommt nur, wessen eigene
+  Nachbesserung (2026-12-21), entschieden (E5):** Den vollen Brief bekommt nur, wessen eigene
   Rolle, Knoten oder Stelle darüber sich ändert; eine reine Team-Änderung ergibt eine kurze
   Zeile mit Verweis auf `list_team`, gebündelt 30 s still, spätestens 3 min, nicht an den
   Auslöser.
@@ -355,3 +378,16 @@ weiterlaufen konnte. Jede ist im Code an einer Stelle umstellbar.
   für diesen Pfad.
 - **A9** (Nachbesserung) Im Netz-Modus mit Token entfällt Weg 2 still: Das Hook-Skript schickt
   kein Token.
+- **A10** (Stufe 4, Auftragsbuch) Der Mensch darf vergeben, Ausnahmen gewähren und ablehnen,
+  freigeben, zurückgeben, „ausgeliefert“ melden und zurückziehen; er urteilt nicht über Tore
+  (E15) und meldet nicht „in Arbeit“ oder „zur Prüfung“.
+- **A11** Neben „ausgeliefert“ gibt es den Endzustand „zurückgezogen“ (Auftraggeber oder Mensch).
+- **A12** Die Regeln des Auftragsbuchs gelten in jedem Modus, auch im Protokollmodus (das Buch ist
+  neu, kein heutiges Verhalten ändert sich). Ohne Rolle hält niemand Aufträge.
+- **A13** Eine gewährte Ausnahme gilt für das Tor über Commits hinweg (E14); ein Urteil nur für
+  seinen Commit.
+- **A14** Unter „nächsthöhere Stelle“ gibt frei, wer über dem Auftraggeber steht; gibt es dort
+  niemanden, nur der Mensch.
+- **A15** Ein Coordinator vergibt nicht an sich selbst und nicht an einen anderen Coordinator; der
+  Meta-Coordinator nur an Coordinators der Projekte seiner Familie.
+- **A16** Ein Projekt ohne Tore ist mit der Meldung „zur Prüfung“ sofort „freigegeben“ (E16).
