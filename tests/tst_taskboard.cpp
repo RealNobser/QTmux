@@ -156,6 +156,20 @@ private slots:
         QCOMPARE(rig.board.grant(key), QString());
         QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
         QVERIFY(rig.only("release").isEmpty());
+        // Der Schlüssel gilt dem gesehenen Commit: Kommt dazwischen ein neuer, gibt der alte nichts frei.
+        Rig race({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef rr = race.inReview();
+        const QString seen = race.only("release").value("key").toString();
+        QVERIFY(seen.endsWith(kA));
+        OpArgs b;
+        b.commit = QStringLiteral("bbbbbbb2222");
+        race.apply(kW, rr, Op::Submit, b);   // ohne Tore sofort wieder „freigegeben“
+        QCOMPARE(race.book.book().find(rr)->state, taskbook::State::Approved);
+        QVERIFY(!race.board.grant(seen).isEmpty());
+        QVERIFY(!race.board.decline(seen).isEmpty());
+        QCOMPARE(race.book.book().find(rr)->state, taskbook::State::Approved);
+        race.board.later(seen);
+        QVERIFY(race.only("release").value("key").toString().endsWith(QStringLiteral("bbbbbbb2222")));
         // Zurückgeben.
         Rig back({}, hierarchy::ReleaseRule::HumanOnly);
         const taskbook::TaskRef r2 = back.inReview();

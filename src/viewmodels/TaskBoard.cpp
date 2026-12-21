@@ -18,9 +18,12 @@ QString exceptionKey(const Task &t, const QString &gate)
 {
     return QStringLiteral("exception|%1|%2|%3").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number).arg(gate);
 }
+// 🔑 Mit Commit: Der Mensch gibt frei, was er gesehen hat. Reicht der Empfänger dazwischen einen
+// neuen Commit ein, ist der alte Schlüssel ungültig, und ein „Später“ für den alten Stand blendet
+// den neuen nicht aus.
 QString releaseKey(const Task &t)
 {
-    return QStringLiteral("release|%1|%2").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number);
+    return QStringLiteral("release|%1|%2|%3").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number).arg(t.commit);
 }
 
 }  // namespace
@@ -153,7 +156,8 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     if (parts.first() == QLatin1String("exception") && parts.size() == 4) {
         a.gate = parts.at(3);
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
-    } else if (parts.first() == QLatin1String("release")) {
+    } else if (parts.first() == QLatin1String("release") && parts.size() == 4) {
+        a.commit = parts.at(3);   // das Buch prüft ihn noch einmal (CommitMismatch)
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);
