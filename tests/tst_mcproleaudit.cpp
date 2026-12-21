@@ -12,8 +12,11 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include <csignal>
+#include <cstdio>
 #include <initializer_list>
 #include <stdexcept>
+
 
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
@@ -23,6 +26,22 @@
 #include "SessionModel.h"
 #include "Window.h"
 #include "WindowModel.h"
+
+// N9: Ausgabe und Abbruch des Kindprozesses. <windows.h> zuletzt und ohne min/max-Makros.
+#if defined(Q_OS_WIN)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <crtdbg.h>
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 /// Rechte-Regel im Protokollmodus am echten Server (QTMUX-167, Stufe 2): Der Modus ändert kein
 /// Ergebnis, auch die Abzweige vor callTool werden beurteilt, whoami lässt sich nicht per
@@ -121,7 +140,76 @@ QByteArray postModern(quint16 port, const QString &method, const QJsonObject &pa
 /// Wer gerade ruft (Test-Naht des Servers), für die Folge im Kindprozess.
 int g_seqCaller = -1;
 
+/// Ausgabe vor einem Ende immer leeren: Unter Windows kam ein Fehlschlag dieses Tests ganz
+/// ohne Ausgabe an (CI, N9). Ein Abbruch mit gefülltem Puffer verlöre sonst alles.
+void flushAll()
+{
+    std::fflush(stdout);
+    std::fflush(stderr);
+}
+
+/// Letzte `n` Bytes, für Fehlermeldungen.
+QByteArray tail(const QByteArray &b, int n)
+{
+    return b.size() <= n ? b : "…" + b.right(n);
+}
+
 }  // namespace
+
+/// Zerlegte Ausgabe des Kindprozesses (`runSequence`).
+struct SeqResult {
+    QByteArray answers;   ///< die Antwortzeilen, je mit '\n' abgeschlossen, ohne '\r'
+    int denied = -1;
+    quint64 evaluated = 0;
+    bool leak = true;
+    int listed = 0;
+    QString missing, stale;
+    int inboxTasks = -1;
+    QString diag;         ///< Exit-Code, Status, Fehler, Dauer, Ende von stderr und stdout
+};
+
+/// Zerlegt die Ausgabe des Kindes zeilenweise. 🔑 Ein abschließendes '\r' je Zeile fällt weg:
+/// Unter Windows schrieb das Kind im Textmodus `\r\n`; die letzte Angabe einer Zeile endete
+/// dann auf '\r' und verglich nie gleich (`#TOOLS … -\r`, N9). Jede Angabe, die als Text
+/// verglichen wird (`missing`, `stale`, die Antwortzeilen), geht durch diese Stelle.
+SeqResult parseChildOutput(const QByteArray &raw)
+{
+    SeqResult r;
+    for (QByteArray line : raw.split('\n')) {
+        if (line.endsWith('\r')) line.chop(1);
+        if (line.startsWith("#STATS ")) {
+            const QList<QByteArray> f = line.mid(7).split(' ');
+            r.denied = f.value(0).toInt();
+            r.evaluated = f.value(1).toULongLong();
+            r.leak = f.value(2).toInt() != 0;
+        } else if (line.startsWith("#TOOLS ")) {
+            const QList<QByteArray> f = line.mid(7).split(' ');
+            r.listed = f.value(0).toInt();
+            r.missing = QString::fromUtf8(f.value(1));
+            r.stale = QString::fromUtf8(f.value(2));
+        } else if (line.startsWith("#INBOXTASKS ")) {
+            r.inboxTasks = line.mid(12).toInt();
+        } else if (!line.isEmpty()) {
+            r.answers += line + '\n';
+        }
+    }
+    return r;
+}
+
+/// Der erste abweichende Schritt zweier Antwortfolgen, je Seite auf `limit` Bytes gekürzt;
+/// leer, wenn beide gleich sind.
+QString firstDifference(const QByteArray &x, const QByteArray &y, int limit = 2048)
+{
+    const QList<QByteArray> a = x.split('\n'), b = y.split('\n');
+    for (int i = 0; i < qMax(a.size(), b.size()); ++i) {
+        if (a.value(i) == b.value(i)) continue;
+        return QStringLiteral("erster abweichender Schritt %1 von %2/%3\n A: %4\n B: %5")
+            .arg(i).arg(a.size()).arg(b.size())
+            .arg(QString::fromUtf8(a.value(i).left(limit)), QString::fromUtf8(b.value(i).left(limit)));
+    }
+    return {};
+}
+
 
 class TestMcpRoleAudit : public QObject {
     Q_OBJECT
@@ -277,26 +365,29 @@ public:
     /// `mode`: `empty` (kein Bestand), `off` (Bestand, Prüfung aus), `log` (Bestand, Prüfung an).
     static int runSequence(const QByteArray &mode)
     {
+        // Selbsttests der Diagnose (childFailuresAreReadable): ein Fehlschlag und ein qFatal.
+        if (mode == "selftest-fail") {
+            std::fprintf(stderr, "runSequence: absichtlicher Fehlschlag\n");
+            flushAll();
+            return 3;
+        }
+        if (mode == "selftest-fatal") qFatal("runSequence: absichtlicher qFatal");
         Rig rig(mode != "empty");
         if (mode == "off") rig.store.setCheckMode(roleaudit::Mode::Off);
         const int f = rig.add(QStringLiteral("f0000000-0000-4000-8000-000000000005"));
         if (Session *s = rig.sessions.sessionById(f)) s->setWindowId(12);
         const int c = rig.ids.value("c0000000-0000-4000-8000-000000000001"), w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002"),
                   w2 = rig.ids.value("a2000000-0000-4000-8000-000000000003"), x = rig.ids.value("b0000000-0000-4000-8000-000000000004");
-        quint16 port = 0;
-        for (int attempt = 0; attempt < 5 && !rig.mcp.listening(); ++attempt) {
-            QTcpServer probe;
-            if (!probe.listen(QHostAddress::LocalHost, 0)) continue;
-            port = probe.serverPort();
-            probe.close();
-            qputenv("QTMUX_MCP_PORT", QByteArray::number(port));
-            rig.mcp.reloadPort();
-            rig.mcp.m_callerResolverForTest = [](const QTcpSocket *) { return g_seqCaller; };
-            rig.mcp.m_ownerCheckForTest = [](const QTcpSocket *, int owner) { return owner == g_seqCaller; };
-            rig.mcp.start();
+        rig.mcp.m_callerResolverForTest = [](const QTcpSocket *) { return g_seqCaller; };
+        rig.mcp.m_ownerCheckForTest = [](const QTcpSocket *, int owner) { return owner == g_seqCaller; };
+        QString why;
+        if (!listenOnFreePort(rig.mcp, &why)) {
+            // Der Grund muss beim Elternprozess ankommen (childRun nimmt stderr in die Meldung).
+            std::fprintf(stderr, "runSequence: Server lauscht nicht: %s\n", qPrintable(why));
+            flushAll();
+            return 3;
         }
-        if (!rig.mcp.listening()) return 3;
-        port = quint16(rig.mcp.port());
+        const quint16 port = quint16(rig.mcp.port());
 
         struct Step {
             int caller;
@@ -453,48 +544,61 @@ public:
         out << "#STATS " << denied << ' ' << rig.store.audit().evaluatedCalls() << ' '
             << (audit.contains("GEHEIM") ? 1 : 0) << '\n';
         out.flush();
+        flushAll();
         return 0;
     }
 
 private:
-    struct SeqResult {
-        QByteArray answers;
-        int denied = -1;
-        quint64 evaluated = 0;
-        bool leak = true;
-        int listed = 0;
-        QString missing, stale;
-        int inboxTasks = -1;
-    };
+    /// Lässt den Server selbst einen freien Port wählen (Port 0) und übernimmt den gewählten:
+    /// kein Proben mit Freigeben und Neu-Lauschen, also kein Wettlauf um den Port (N9). Über die
+    /// Test-Naht gesetzt (friend), damit keine Einstellung `mcp/port` geschrieben wird.
+    static bool listenOnFreePort(McpServer &mcp, QString *why)
+    {
+        mcp.m_port = 0;
+        if (!mcp.start() || !mcp.m_server) {
+            *why = mcp.m_lastError.isEmpty() ? QStringLiteral("start() gescheitert") : mcp.m_lastError;
+            return false;
+        }
+        mcp.m_port = mcp.m_server->serverPort();
+        return mcp.m_port > 0;
+    }
+
+    /// Startet die Folge in einem frischen Kindprozess. Jeder Fehlschlag ist lesbar: `diag`
+    /// nennt Exit-Code, Exit-Status, `QProcess::error()`, Dauer und das Ende von stderr und
+    /// stdout (N9).
     SeqResult childRun(const char *mode)
     {
         QProcess p;
         p.setProcessChannelMode(QProcess::SeparateChannels);
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+        // Unter Windows schreibt Qt Warnungen und qFatal ohne Konsole sonst nur in den
+        // Debugger-Kanal (OutputDebugString); so landen sie auf stderr und in `diag`.
+        env.insert(QStringLiteral("QT_FORCE_STDERR_LOGGING"), QStringLiteral("1"));
         p.setProcessEnvironment(env);
+        QElapsedTimer clock;
+        clock.start();
         p.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--role-sequence"), QString::fromLatin1(mode)});
-        SeqResult r;
-        if (!p.waitForFinished(60'000) || p.exitCode() != 0) {
-            qWarning() << "Kindprozess:" << p.readAllStandardError();
-            return r;
+        const bool finished = p.waitForFinished(60'000);
+        if (!finished) {
+            p.kill();
+            p.waitForFinished(5'000);
         }
-        for (const QByteArray &line : p.readAllStandardOutput().split('\n')) {
-            if (line.startsWith("#STATS ")) {
-                const QList<QByteArray> f = line.mid(7).split(' ');
-                r.denied = f.value(0).toInt();
-                r.evaluated = f.value(1).toULongLong();
-                r.leak = f.value(2).toInt() != 0;
-            } else if (line.startsWith("#TOOLS ")) {
-                const QList<QByteArray> f = line.mid(7).split(' ');
-                r.listed = f.value(0).toInt();
-                r.missing = QString::fromUtf8(f.value(1));
-                r.stale = QString::fromUtf8(f.value(2));
-            } else if (line.startsWith("#INBOXTASKS ")) {
-                r.inboxTasks = line.mid(12).toInt();
-            } else if (!line.isEmpty()) {
-                r.answers += line + '\n';
-            }
+        const QByteArray out = p.readAllStandardOutput(), err = p.readAllStandardError();
+        SeqResult r = parseChildOutput(out);
+        const bool ok = finished && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+        r.diag = QStringLiteral("Kindprozess „%1“: %2, Exit-Code %3, Exit-Status %4, Fehler %5 (%6), %7 ms\n"
+                                "stderr (Ende): %8\nstdout (Ende): %9")
+                     .arg(QString::fromLatin1(mode), finished ? QStringLiteral("beendet") : QStringLiteral("ZEITABLAUF nach 60 s"))
+                     .arg(p.exitCode())
+                     .arg(p.exitStatus() == QProcess::NormalExit ? QStringLiteral("normal") : QStringLiteral("abgestürzt"))
+                     .arg(int(p.error()))
+                     .arg(p.errorString())
+                     .arg(clock.elapsed())
+                     .arg(QString::fromUtf8(tail(err, 4096)), QString::fromUtf8(tail(out, 2048)));
+        if (!ok) {
+            r.denied = -1;   // gilt als nicht gelaufen
+            r.answers.clear();
         }
         return r;
     }
@@ -532,6 +636,49 @@ private slots:
         QSettings().clear();
     }
 
+    /// N9: Die Ausgabe des Kindes zerfällt mit `\r\n` (Windows, Textmodus) genau wie mit `\n`.
+    /// Ohne das Entfernen des CR endete jede letzte Angabe einer Zeile auf '\r'.
+    void childOutputIgnoresCarriageReturns()
+    {
+        const QByteArray lf = "{\"a\":1}\n{\"b\":2}\n#INBOXTASKS 1\n#TOOLS 47 - -\n#STATS 59 110 0\n";
+        QByteArray crlf = lf;
+        crlf.replace("\n", "\r\n");
+        const SeqResult a = parseChildOutput(lf), b = parseChildOutput(crlf);
+        QCOMPARE(b.stale, QStringLiteral("-"));
+        QCOMPARE(b.missing, QStringLiteral("-"));
+        QCOMPARE(b.answers, a.answers);
+        QCOMPARE(b.answers, QByteArray("{\"a\":1}\n{\"b\":2}\n"));
+        QCOMPARE(b.listed, 47);
+        QCOMPARE(b.inboxTasks, 1);
+        QCOMPARE(b.denied, 59);
+        QCOMPARE(b.evaluated, quint64(110));
+        QCOMPARE(b.leak, false);
+        // Der Vergleich nennt den ersten abweichenden Schritt, gekürzt.
+        QVERIFY(firstDifference(a.answers, b.answers).isEmpty());
+        const QString d = firstDifference("x\ny\n", "x\n" + QByteArray(5000, 'z') + "\n", 100);
+        QVERIFY2(d.contains(QStringLiteral("Schritt 1")), qPrintable(d));
+        QVERIFY2(d.size() < 400, qPrintable(QString::number(d.size())));
+    }
+
+    /// N9: Scheitert das Kind, steht der Grund in der Meldung: Exit-Code, Status, stderr. Ein
+    /// qFatal des Kindes kommt auf stderr an (unter Windows sonst nur im Debugger-Kanal).
+    void childFailuresAreReadable()
+    {
+        const SeqResult f = childRun("selftest-fail");
+        QCOMPARE(f.denied, -1);
+        QVERIFY2(f.diag.contains(QStringLiteral("Exit-Code 3")), qPrintable(f.diag));
+        QVERIFY2(f.diag.contains(QStringLiteral("absichtlicher Fehlschlag")), qPrintable(f.diag));
+        QVERIFY2(f.diag.contains(QStringLiteral(" ms")), qPrintable(f.diag));
+        const SeqResult q = childRun("selftest-fatal");
+        QCOMPARE(q.denied, -1);
+        QVERIFY2(q.diag.contains(QStringLiteral("absichtlicher qFatal")), qPrintable(q.diag));
+#if !defined(Q_OS_WIN)
+        // Unter Windows beendet Qt einen qFatal über TerminateProcess, nicht über abort():
+        // dort kommt nur die Meldung selbst an (oben geprüft), kein SIGABRT.
+        QVERIFY2(q.diag.contains(QStringLiteral("Abbruch (SIGABRT)")), qPrintable(q.diag));
+#endif
+    }
+
     /// 🔑 Der Kern dieser Tranche: dieselbe Folge über alle Werkzeuge, einmal mit Bestand und
     /// abgeschalteter Prüfung, einmal mit Bestand und Protokollmodus, ergibt byteweise gleiche
     /// Antworten. Ein dritter Lauf ohne Bestand belegt „kein Aufwand ohne Bestand“. Vor dem
@@ -544,11 +691,15 @@ private slots:
         const SeqResult log2 = childRun("log");
         const SeqResult empty = childRun("empty");
         for (const SeqResult *r : {&off, &log, &log2, &empty})
-            QVERIFY2(!r->answers.isEmpty() && r->denied >= 0, "Kindprozess lief nicht");
+            QVERIFY2(!r->answers.isEmpty() && r->denied >= 0, qPrintable(QStringLiteral("Kindprozess lief nicht. ") + r->diag));
         // Alle Werkzeuge beider Fassungen kommen vor; keine veraltete Ausnahme.
-        QVERIFY2(log.listed >= 47, qPrintable(QString::number(log.listed)));
-        QVERIFY2(log.missing == QLatin1String("-"), qPrintable(QStringLiteral("fehlt in der Folge: ") + log.missing));
-        QVERIFY2(log.stale == QLatin1String("-"), qPrintable(QStringLiteral("veraltete Ausnahme: ") + log.stale));
+        QVERIFY2(log.listed >= 47, qPrintable(QString::number(log.listed) + QLatin1Char('\n') + log.diag));
+        QVERIFY2(log.missing == QLatin1String("-"),
+                 qPrintable(QStringLiteral("fehlt in der Folge: [") + log.missing + QStringLiteral("] hex ")
+                            + QString::fromLatin1(log.missing.toUtf8().toHex())));
+        QVERIFY2(log.stale == QLatin1String("-"),
+                 qPrintable(QStringLiteral("veraltete Ausnahme: [") + log.stale + QStringLiteral("] hex ")
+                            + QString::fromLatin1(log.stale.toUtf8().toHex())));
         QCOMPARE(log.inboxTasks, off.inboxTasks);
         // Ohne Bestand und bei abgeschalteter Prüfung: nichts beurteilt.
         QCOMPARE(empty.denied, 0);
@@ -558,16 +709,11 @@ private slots:
         QVERIFY2(log.denied >= 50, qPrintable(QString::number(log.denied)));
         QVERIFY(log.evaluated >= 100);
         QVERIFY2(!log.leak, "Inhalt im Protokoll");
-        auto diff = [](const QByteArray &x, const QByteArray &y) {
-            const QList<QByteArray> a = x.split('\n'), b = y.split('\n');
-            for (int i = 0; i < qMax(a.size(), b.size()); ++i)
-                if (a.value(i) != b.value(i))
-                    qWarning().noquote() << "Schritt" << i << "\n A:" << a.value(i) << "\n B:" << b.value(i);
-        };
-        if (log.answers != log2.answers) diff(log.answers, log2.answers);
-        QCOMPARE(log2.answers, log.answers);                 // deterministisch
-        if (off.answers != log.answers) diff(off.answers, log.answers);
-        QCOMPARE(log.answers, off.answers);                  // der Protokollmodus ändert nichts
+        // Bei einer Abweichung nur der erste abweichende Schritt, gekürzt (N9).
+        const QString nondet = firstDifference(log.answers, log2.answers);
+        QVERIFY2(nondet.isEmpty(), qPrintable(QStringLiteral("zwei gleiche Läufe weichen ab: ") + nondet));
+        const QString changed = firstDifference(off.answers, log.answers);
+        QVERIFY2(changed.isEmpty(), qPrintable(QStringLiteral("der Protokollmodus ändert eine Antwort: ") + changed));
         QVERIFY(log.answers.contains("\"tool\":\"send_text\""));
         QVERIFY(log.answers.contains("\"modern\":true"));
     }
@@ -624,18 +770,10 @@ private slots:
     void branchesBeforeCallToolAreEvaluated()
     {
         Rig rig(true);
-        for (int attempt = 0; attempt < 5 && !rig.mcp.listening(); ++attempt) {
-            QTcpServer probe;
-            QVERIFY(probe.listen(QHostAddress::LocalHost, 0));
-            m_port = probe.serverPort();
-            probe.close();
-            qputenv("QTMUX_MCP_PORT", QByteArray::number(m_port));
-            rig.mcp.reloadPort();
-            rig.mcp.m_callerResolverForTest = [this](const QTcpSocket *) { return m_caller; };
-            rig.mcp.m_ownerCheckForTest = [this](const QTcpSocket *, int owner) { return owner == m_caller; };
-            rig.mcp.start();
-        }
-        QVERIFY(rig.mcp.listening());
+        rig.mcp.m_callerResolverForTest = [this](const QTcpSocket *) { return m_caller; };
+        rig.mcp.m_ownerCheckForTest = [this](const QTcpSocket *, int owner) { return owner == m_caller; };
+        QString why;
+        QVERIFY2(listenOnFreePort(rig.mcp, &why), qPrintable(why));
         m_port = quint16(rig.mcp.port());
         m_caller = rig.ids.value("a1000000-0000-4000-8000-000000000002");
         auto evaluated = [&rig] { return rig.store.audit().evaluatedCalls(); };
@@ -924,22 +1062,66 @@ private slots:
 
 }  // namespace qtmux
 
+namespace {
+
+/// Ein Abbruch (abort, qFatal) meldet sich auf stderr, bevor der Prozess endet. Nur
+/// async-signal-sichere Aufrufe; danach die Vorgabe-Behandlung.
+extern "C" void onAbort(int sig)
+{
+    static const char msg[] = "\ntst_mcproleaudit: Abbruch (SIGABRT)\n";
+#if defined(Q_OS_WIN)
+    _write(2, msg, unsigned(sizeof msg - 1));
+#else
+    (void)!::write(2, msg, sizeof msg - 1);
+#endif
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
+
+}  // namespace
+
 int main(int argc, char **argv)
 {
+    // N9: Unter Windows kam ein Fehlschlag dieses Tests ohne jede Ausgabe an. Darum: Ausgabe
+    // ungepuffert, eine erste Zeile sofort (fehlt selbst sie, ging die Ausgabe außerhalb des
+    // Prozesses verloren), Abbruch mit Meldung, kein Fehlerdialog, Leeren vor jedem Ende.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
+    std::signal(SIGABRT, onAbort);
+#if defined(Q_OS_WIN)
+    // Kein Dialog, der den Lauf bis zur Frist anhält: QTest unterdrückt ihn nur in qExec, der
+    // Kindprozess läuft ohne. Meldungen der C-Laufzeit gehen nach stderr.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
+    _CrtSetReportFile(_CRT_ERROR, _CRTDBG_FILE_STDERR);
+    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
+    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
+#endif
     // Kindprozess für sameAnswersWithAndWithoutDenials: nur die Folge, dann Ende.
     for (int i = 1; i + 1 < argc; ++i) {
         if (qstrcmp(argv[i], "--role-sequence") == 0) {
+#if defined(Q_OS_WIN)
+            // Binär: im Textmodus würde jede Zeile zu \r\n (Zerlegen im Elternprozess, N9).
+            _setmode(_fileno(stdout), _O_BINARY);
+#endif
             QCoreApplication app(argc, argv);
             QStandardPaths::setTestModeEnabled(true);
             QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
             QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpRoleAuditSeq"));
             QSettings().clear();
-            return qtmux::TestMcpRoleAudit::runSequence(QByteArray(argv[i + 1]));
+            const int rc = qtmux::TestMcpRoleAudit::runSequence(QByteArray(argv[i + 1]));
+            qtmux::flushAll();
+            return rc;
         }
     }
+    std::fprintf(stderr, "tst_mcproleaudit: Start (Elternprozess)\n");
     QCoreApplication app(argc, argv);
     qtmux::TestMcpRoleAudit t;
-    return QTest::qExec(&t, argc, argv);
+    const int rc = QTest::qExec(&t, argc, argv);
+    std::fprintf(stderr, "tst_mcproleaudit: Ende, Rückgabe %d\n", rc);
+    qtmux::flushAll();
+    return rc;
 }
 
 #include "tst_mcproleaudit.moc"
