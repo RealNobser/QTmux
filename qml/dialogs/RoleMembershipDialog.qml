@@ -1,0 +1,290 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Dialog „Rolle und Zugehörigkeit“ (QTMUX-168, Stufe 3, Entwurf Tafel 5). Der Mensch setzt hier
+// für EINE Sitzung, zu welchem Projekt oder welcher Familie sie gehört und welche Rolle sie hat.
+//
+// Was erlaubt ist, sagt allein `RoleOverview` (dieselbe Probe wie beim Ziehen): Gesperrte Rollen
+// bleiben sichtbar und nennen den Grund, „Übernehmen“ ist dann gesperrt. Lehnt die Ablage doch ab
+// (etwa weil sie nicht schreibbar ist), bleibt der Dialog offen und nennt den Grund.
+//
+// Öffnen mit einer Zeile: `roleDialog.openFor(uid)`; aus dem Ziehen vorbelegt mit
+// `openFor(uid, art, knoten, rolle)`. Enter löst „Übernehmen“ aus, Esc schließt.
+AppDialog {
+    id: dlg
+    width: 440
+    title: sessionLabel.length > 0 ? qsTr("Rolle und Zugehörigkeit · %1").arg(sessionLabel) : ""
+
+    required property RoleOverview overview
+
+    property string sessionUid: ""
+    property string sessionLabel: ""
+    property string nodeKind: "none"
+    property string nodeId: ""
+    property string role: "none"
+    property string reviewProfile: ""
+    property string error: ""
+
+    // Neu berechnet bei jeder Änderung an Aufbau, Wahl oder Sitzungen (`revision`).
+    readonly property var options: {
+        overview.revision
+        return sessionUid.length > 0 ? overview.roleOptions(sessionUid, nodeKind, nodeId) : []
+    }
+    readonly property var chosen: {
+        for (let i = 0; i < options.length; ++i)
+            if (options[i].role === role) return options[i]
+        return null
+    }
+    readonly property bool canApply: chosen !== null && chosen.allowed
+    readonly property var profiles: {
+        overview.revision
+        return overview.reviewProfiles(nodeKind, nodeId)
+    }
+    readonly property var capabilityLines: {
+        overview.revision
+        return sessionUid.length > 0 ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : []
+    }
+
+    function openFor(uid, presetKind, presetId, presetRole) {
+        const s = overview.session(uid)
+        if (!s || !s.uid) return
+        sessionUid = uid
+        sessionLabel = s.label
+        nodeKind = presetKind !== undefined && presetKind !== "" ? presetKind : s.nodeKind
+        nodeId = presetKind !== undefined && presetKind !== "" ? (presetId || "") : s.nodeId
+        role = presetRole !== undefined && presetRole !== "" ? presetRole : s.role
+        // Ohne Knoten bleibt nur „ohne Rolle“.
+        if (nodeKind === "none") role = "none"
+        reviewProfile = s.reviewProfile
+        error = ""
+        nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
+        open()
+    }
+
+    function apply() {
+        if (!canApply) return
+        const why = overview.assign(sessionUid, nodeKind, nodeId, role,
+                                    role === "reviewer" ? reviewProfile : "")
+        if (why.length > 0) { error = why; return }
+        close()
+    }
+
+    // Eigene Knöpfe (Hauptknopf rechts außen), darum keine Standardknöpfe: Enter löst hier
+    // „Übernehmen“ aus, aber nicht, solange eine Auswahlliste offen ist (dort wählt Enter).
+    standardButtons: Dialog.NoButton
+    Shortcut {
+        objectName: "enterApplies"
+        sequences: ["Return", "Enter"]
+        enabled: dlg.visible && !nodeBox.popup.visible && !profileBox.popup.visible
+        onActivated: dlg.apply()
+    }
+
+    header: Label {
+        text: dlg.title
+        color: Theme.textBright
+        font.pixelSize: 15
+        font.bold: true
+        elide: Label.ElideRight
+        padding: 20
+        bottomPadding: 6
+    }
+
+    ColumnLayout {
+        id: body
+        width: dlg.availableWidth
+        spacing: 14
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Label { text: qsTr("Gehört zu"); color: Theme.muted; font.pixelSize: 12 }
+            AppComboBox {
+                id: nodeBox
+                objectName: "nodeBox"
+                Layout.fillWidth: true
+                implicitHeight: 28
+                textRole: "label"
+                model: { dlg.overview.revision; return dlg.overview.nodeChoices() }
+                function indexFor(kind, id) {
+                    const m = model
+                    for (let i = 0; i < m.length; ++i)
+                        if (m[i].kind === kind && (kind === "none" || m[i].id === id)) return i
+                    return 0
+                }
+                onActivated: (i) => {
+                    dlg.nodeKind = model[i].kind
+                    dlg.nodeId = model[i].id
+                    if (dlg.nodeKind === "none") dlg.role = "none"
+                    dlg.error = ""
+                }
+                Accessible.name: qsTr("Gehört zu")
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 5
+            Label { text: qsTr("Rolle"); color: Theme.muted; font.pixelSize: 12 }
+            Repeater {
+                id: roleRows
+                model: dlg.options
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property bool selected: dlg.role === modelData.role
+                    objectName: "role-" + modelData.role
+                    Layout.fillWidth: true
+                    implicitHeight: 22
+                    opacity: modelData.allowed ? 1.0 : 0.55
+                    activeFocusOnTab: modelData.allowed
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name
+                    Accessible.description: modelData.reason
+                    Accessible.checked: selected
+                    function choose() {
+                        if (!modelData.allowed) return
+                        dlg.role = modelData.role
+                        dlg.error = ""
+                    }
+                    Keys.onSpacePressed: choose()
+                    Keys.onDownPressed: {
+                        for (let i = index + 1; i < roleRows.count; ++i)
+                            if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
+                    }
+                    Keys.onUpPressed: {
+                        for (let i = index - 1; i >= 0; --i)
+                            if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: row.modelData.allowed
+                        cursorShape: row.modelData.allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: { row.forceActiveFocus(); row.choose() }
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 8
+                        Rectangle {   // Optionsknopf
+                            implicitWidth: 14; implicitHeight: 14; radius: 7
+                            color: "transparent"
+                            border.width: 1
+                            border.color: row.selected ? Theme.accent : (row.activeFocus ? Theme.accent : Theme.border)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8; height: 8; radius: 4
+                                color: Theme.accent
+                                visible: row.selected
+                            }
+                        }
+                        Item {
+                            implicitWidth: 10; implicitHeight: 10
+                            RoleGlyph { role: row.modelData.role; size: 10 }
+                        }
+                        Label {
+                            text: row.modelData.name
+                            color: Theme.textBright
+                            font.pixelSize: 13
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: row.modelData.reason
+                            color: Theme.muted
+                            font.pixelSize: 12
+                            elide: Label.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            opacity: dlg.role === "reviewer" ? 1.0 : 0.5
+            Label { text: qsTr("Prüfprofil (nur für Reviewer)"); color: Theme.muted; font.pixelSize: 12 }
+            AppComboBox {
+                id: profileBox
+                objectName: "profileBox"
+                Layout.fillWidth: true
+                implicitHeight: 28
+                enabled: dlg.role === "reviewer" && dlg.profiles.length > 1
+                model: dlg.profiles.map(p => p.length > 0 ? p : qsTr("ohne Prüfprofil"))
+                currentIndex: Math.max(0, dlg.profiles.indexOf(dlg.reviewProfile))
+                onActivated: (i) => { dlg.reviewProfile = dlg.profiles[i] }
+                Accessible.name: qsTr("Prüfprofil (nur für Reviewer)")
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: capCol.implicitHeight + 20
+            radius: 8
+            color: Theme.bgSidebar
+            border.color: Theme.border
+            border.width: 1
+            ColumnLayout {
+                id: capCol
+                objectName: "capabilities"
+                anchors.fill: parent
+                anchors.margins: 10
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 4
+                Label {
+                    text: dlg.role === "none" ? qsTr("Was eine Sitzung ohne Rolle darf")
+                                              : qsTr("Was ein %1 darf").arg(dlg.chosen ? dlg.chosen.name : "")
+                    color: Theme.textBright
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                Repeater {
+                    model: dlg.capabilityLines
+                    delegate: Label {
+                        required property string modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: modelData
+                        // Zuerst der Satz des Entwurfs, darunter die aus der Rechte-Regel
+                        // abgeleiteten Zeilen, kleiner.
+                        color: index === 0 ? Theme.textBright : Theme.muted
+                        font.pixelSize: index === 0 ? 13 : 12
+                    }
+                }
+            }
+        }
+
+        Label {
+            objectName: "errorLabel"
+            Layout.fillWidth: true
+            visible: dlg.error.length > 0
+            text: dlg.error
+            color: Theme.danger
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            UpdateButton {
+                objectName: "cancelButton"
+                text: qsTr("Abbrechen")
+                implicitHeight: 28
+                onClicked: dlg.close()
+            }
+            UpdateButton {
+                objectName: "applyButton"
+                role: "Primary"
+                text: qsTr("Übernehmen")
+                implicitHeight: 28
+                enabled: dlg.canApply
+                onClicked: dlg.apply()
+            }
+        }
+    }
+}

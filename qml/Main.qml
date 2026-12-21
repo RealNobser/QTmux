@@ -2989,6 +2989,7 @@ ApplicationWindow {
                         if (Qt.platform.os === "osx")
                             c.push({ title: qsTr("Quake-Modus umschalten"), sub: "", icon: "terminal-window",
                                      run: function(){ window.toggleQuake() } })
+                        c = c.concat(window.roleCommands())   // QTMUX-168
                         // Je geladenem Plugin-Backend ein Eintrag (wie im „+"-Menü).
                         var pts = Plugins.backendTypes
                         for (let k = 0; k < pts.length; ++k) {
@@ -4875,6 +4876,24 @@ ApplicationWindow {
         id: execOpenDialog
         onAccepted: if (window.pendingExecTerm) window.pendingExecTerm.confirmOpenExecutable()
         onRejected: if (window.pendingExecTerm) window.pendingExecTerm.cancelOpenExecutable()
+    }
+
+    // --- Rollen und Übersicht (QTMUX-168, Stufe 3) -------------------------------------
+    // Gebündelt an EINER Stelle. Der Aufbau ändert sich nur hierüber und nie über MCP (F10).
+    RoleOverview { id: roleOverview; sessions: sessions }
+    RoleMembershipDialog { id: roleDialog; overview: roleOverview }
+    function openRoleDialogForCurrent() {
+        const s = window.currentSession()
+        if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
+        roleDialog.openFor(roleOverview.uidForId(s.sessionId))
+    }
+    // Einträge der Befehlspalette (eingehängt in cmdPopup.buildCommands).
+    function roleCommands() {
+        return [
+            { title: qsTr("Rolle und Zugehörigkeit …"), sub: "", icon: "robot",
+              keywords: "rolle projekt familie coordinator worker reviewer tester role",
+              run: function(){ window.openRoleDialogForCurrent() } },
+        ]
     }
 
     // --- Mehrzeilige-Einfügung-Warnung -------------------------------------

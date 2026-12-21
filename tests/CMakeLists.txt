@@ -953,12 +953,21 @@ add_test(NAME test_themeroles COMMAND test_themeroles)
 # QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
 # Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
 qt_add_executable(test_roleui tst_roleui.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp)
-target_include_directories(test_roleui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_roleui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_roleui qtmux_buildid)
 target_compile_definitions(test_roleui PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
 add_test(NAME test_roleui COMMAND test_roleui)
+if(WIN32)
+    set_target_properties(test_roleui PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
 
 # QTMUX-168, Stufe 3, Teil 2: Viewmodel der Übersicht als Tabelle (lesen, Vorab-Auskunft,
 # Schutz gegen neue Befunde, Ändern), echte Ablage im Temp-Ordner, ohne QML.

@@ -8,6 +8,7 @@
 //
 // QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab (Beleg für Berichte), sonst nichts.
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
@@ -22,6 +23,11 @@
 #include <QtTest>
 
 #include "ColorScheme.h"
+#include "HierarchyStore.h"
+#include "ITerminalBackend.h"
+#include "RoleOverview.h"
+#include "Session.h"
+#include "SessionModel.h"
 #include "Theme.h"
 
 using qtmux::ColorSchemeRegistry;
@@ -58,6 +64,31 @@ const char *kThemeShim =
     "  readonly property color roleTester: realTheme.roleTester\n"
     "  function roleColor(k) { return realTheme.roleColor(k) }\n"
     "}\n";
+
+// UpdateIcon liest das Update-Viewmodel (`Updates`), das hier fehlt; die Knöpfe des Dialogs
+// zeigen kein Zeichen. Darum eine leere Hülle mit denselben Eigenschaften.
+const char *kUpdateIconShim =
+    "import QtQuick\nItem { property string name; property color color; property int size: 14 }\n";
+
+class NullBackend final : public qtmux::ITerminalBackend {
+public:
+    bool start(int, int) override { setState(qtmux::BackendState::Running); return true; }
+    void write(const QByteArray &) override {}
+    void resize(int, int) override {}
+    void terminate() override { setState(qtmux::BackendState::Closed); }
+    qint64 processId() const override { return -1; }
+};
+
+QString uid(int n) { return QStringLiteral("b0000000-0000-4000-8000-%1").arg(n, 12, 10, QLatin1Char('0')); }
+
+QQuickItem *findItem(QQuickItem *root, const QString &name)
+{
+    if (!root) return nullptr;
+    if (root->objectName() == name) return root;
+    for (QQuickItem *c : root->childItems())
+        if (QQuickItem *f = findItem(c, name)) return f;
+    return nullptr;
+}
 } // namespace
 
 class tst_roleui : public QObject {
@@ -114,11 +145,23 @@ private slots:
         m_theme = new Theme(this);
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
+        for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
+                              "qml/Ui/UpdateButton.qml", "qml/dialogs/RoleMembershipDialog.qml"})
+            QVERIFY(copyReal(QString::fromLatin1(f),
+                             QStringLiteral("QTmux/") + QFileInfo(QString::fromLatin1(f)).fileName()));
+        QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"), kUpdateIconShim));
         QVERIFY(writeFile(QStringLiteral("QTmux/Theme.qml"), kThemeShim));
         QVERIFY(writeFile(QStringLiteral("QTmux/qmldir"),
                           "module QTmux\n"
                           "singleton Theme 1.0 Theme.qml\n"
-                          "RoleGlyph 1.0 RoleGlyph.qml\n"));
+                          "RoleGlyph 1.0 RoleGlyph.qml\n"
+                          "AppDialog 1.0 AppDialog.qml\n"
+                          "AppComboBox 1.0 AppComboBox.qml\n"
+                          "AppPopupBg 1.0 AppPopupBg.qml\n"
+                          "UpdateButton 1.0 UpdateButton.qml\n"
+                          "UpdateIcon 1.0 UpdateIcon.qml\n"
+                          "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"));
+        qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
     }
 
     // Jede Rolle hat ein Zeichen in ihrer Farbe; „none“ und Unbekanntes zeichnen nichts.
@@ -192,6 +235,188 @@ private slots:
         QCOMPARE(hits(glyphs[5], m_theme->roleWorker()), 0);
         shoot(win, QStringLiteral("rollenzeichen-%1").arg(dark ? u"dunkel" : u"hell"));
         shoot(win, QStringLiteral("rollenzeichen-%1-x8").arg(dark ? u"dunkel" : u"hell"), 8);
+    }
+
+    // --- Dialog „Rolle und Zugehörigkeit“ ------------------------------------------------
+
+private:
+    /// Echte Ablage, echte Sitzungen, echtes Viewmodel; der Dialog im Fenster.
+    /// Projekt „alpha“ (Coordinator #1, Worker #2), Sitzung #3 ohne Zugehörigkeit.
+    struct DialogRig {
+        QTemporaryDir dir;
+        qtmux::SessionModel sessions;
+        qtmux::HierarchyStore store;
+        qtmux::RoleOverview view;
+        QQmlEngine engine;
+        QScopedPointer<QObject> root;
+        QQuickWindow *win = nullptr;
+        QObject *dlg = nullptr;
+
+        DialogRig() : store(dir.filePath("h.json"), dir.filePath("a.jsonl"))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            view.setStoreForTest(&store);
+            for (int n = 1; n <= 3; ++n) {
+                sessions.setNextSessionUid(uid(n));
+                const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+                auto *s = static_cast<qtmux::Session *>(sessions.sessionAt(row));
+                s->attachBackend(new NullBackend, qtmux::Session::Type::Shell, 80, 24);
+                s->start(80, 24);
+                s->setTitle(QStringLiteral("Sitzung %1").arg(n));
+            }
+            view.setSessions(&sessions);
+            qtmux::hierarchy::Project a;
+            a.id = "alpha";
+            a.name = "Alpha";
+            a.reviewProfiles = {"sicherheit"};
+            store.upsertProject(a);
+            store.setMembership({uid(1), {qtmux::hierarchy::NodeKind::Project, "alpha"},
+                                 qtmux::hierarchy::Role::Coordinator, {}});
+            store.setMembership({uid(2), {qtmux::hierarchy::NodeKind::Project, "alpha"},
+                                 qtmux::hierarchy::Role::Worker, {}});
+        }
+        QQuickItem *item(const QString &name) const
+        {
+            if (QQuickItem *f = findItem(win->contentItem(), name)) return f;
+            auto *popupItem = dlg->property("contentItem").value<QQuickItem *>();
+            return findItem(popupItem ? popupItem->parentItem() : nullptr, name);
+        }
+        void click(const QString &name)
+        {
+            QQuickItem *it = item(name);
+            QVERIFY2(it, qPrintable(name));
+            // Nach einer Änderung legt das Layout erst beim nächsten Bild neu aus (Polieren);
+            // bis dahin hat eine neue Zeile die Breite 0, und der Klick ginge ins Leere.
+            QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
+            const QPointF c = it->mapToScene(QPointF(it->width() / 2, it->height() / 2));
+            QTest::mouseClick(win, Qt::LeftButton, {}, c.toPoint());
+        }
+        qtmux::hierarchy::Role roleOf(int n) const
+        {
+            const auto m = store.hierarchy().membershipOf(uid(n));
+            return m ? m->role : qtmux::hierarchy::Role::None;
+        }
+    };
+
+    bool openDialog(DialogRig &rig, const QString &args)
+    {
+        QString err;
+        rig.engine.rootContext()->setContextProperty("theOverview", &rig.view);
+        rig.root.reset(create(rig.engine,
+            "import QtQuick\nimport QTmux\n"
+            "Window { width: 560; height: 700; visible: true; color: Theme.bgMain\n"
+            // Palette wie am Hauptfenster (qml/Main.qml): Felder und Knöpfe erben sie.
+            "  palette.window: Theme.bgMain; palette.windowText: Theme.textBright\n"
+            "  palette.base: Theme.bgElevated; palette.alternateBase: Theme.bgSidebar\n"
+            "  palette.text: Theme.textBright; palette.button: Theme.bgElevated\n"
+            "  palette.buttonText: Theme.textBright; palette.highlight: Theme.accent\n"
+            "  palette.highlightedText: Theme.accentText; palette.mid: Theme.border\n"
+            "  palette.dark: Theme.border; palette.placeholderText: Theme.textDim\n"
+            "  property alias dlg: d\n"
+            "  RoleMembershipDialog { id: d; overview: theOverview }\n"
+            "}\n", &err));
+        if (!rig.root) { qWarning() << err; return false; }
+        rig.win = qobject_cast<QQuickWindow *>(rig.root.data());
+        rig.dlg = rig.root->property("dlg").value<QObject *>();
+        if (!rig.win || !rig.dlg || !QTest::qWaitForWindowExposed(rig.win)) return false;
+        rig.win->requestActivate();
+        QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, args.section('|', 0, 0)),
+                                  Q_ARG(QVariant, args.section('|', 1, 1)), Q_ARG(QVariant, args.section('|', 2, 2)),
+                                  Q_ARG(QVariant, args.section('|', 3, 3)));
+        return QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); }, 3000);
+    }
+
+private slots:
+    void dialogShowsLockedRolesWithReason_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("hell") << false;
+        QTest::newRow("dunkel") << true;
+    }
+    void dialogShowsLockedRolesWithReason()
+    {
+        QFETCH(bool, dark);
+        setDark(dark);
+        DialogRig rig;
+        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|worker"));
+        QCOMPARE(rig.dlg->property("width").toReal(), 440.0);
+        QVERIFY(rig.dlg->property("title").toString().startsWith("Rolle und Zugehörigkeit · Sitzung 3 (#"));
+        // Sechs Rollen in der Reihenfolge des Entwurfs; gesperrte bleiben sichtbar mit Grund.
+        for (const char *r : {"meta-coordinator", "coordinator", "worker", "reviewer", "tester", "none"})
+            QVERIFY2(rig.item(QStringLiteral("role-") + r), r);
+        QQuickItem *coord = rig.item("role-coordinator");
+        QVERIFY(coord->opacity() < 1.0);
+        const QVariantList opts = rig.dlg->property("options").toList();
+        QCOMPARE(opts.at(1).toMap().value("reason").toString(), QStringLiteral("Projekt hat schon einen (#%1)")
+                     .arg(static_cast<qtmux::Session *>(rig.sessions.sessionAt(0))->id()));
+        QCOMPARE(opts.at(0).toMap().value("reason").toString(), QStringLiteral("nur an einer Familie"));
+        // Kasten „Was ein Worker darf“ mit dem Satz des Entwurfs.
+        QVERIFY(rig.item("capabilities"));
+        QVERIFY(rig.dlg->property("capabilityLines").toStringList().first().startsWith("Setzt einen Auftrag um"));
+        // Prüfprofil nur für Reviewer.
+        QCOMPARE(rig.item("profileBox")->isEnabled(), false);
+        QTRY_VERIFY(rig.item("role-none")->width() > 0 && rig.item("capabilities")->height() > 0);
+        QVERIFY(rig.item("role-worker")->property("selected").toBool());
+        QVERIFY(!rig.item("role-coordinator")->activeFocusOnTab());   // gesperrt: nicht per Tab
+        shoot(rig.win, QStringLiteral("dialog-rolle-%1").arg(dark ? u"dunkel" : u"hell"));
+    }
+
+    void dialogSetsRoleByMouseAndEnter()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|"));
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
+        rig.click("role-reviewer");
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));
+        QVERIFY(rig.item("profileBox")->isEnabled());
+        // Klick auf eine gesperrte Rolle ändert nichts.
+        rig.click("role-coordinator");
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));
+        rig.click("role-tester");
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.roleOf(3), qtmux::hierarchy::Role::Tester);
+    }
+
+    void dialogApplyButtonByMouse()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY(openDialog(rig, uid(2)));
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("worker"));   // Bestand vorbelegt
+        rig.click("role-reviewer");
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Reviewer);
+    }
+
+    void dialogRefusesForbiddenPreset()
+    {
+        setDark(false);
+        DialogRig rig;
+        const QByteArray before = rig.store.hierarchy().toJson();
+        // Vorbelegung aus einem verbotenen Ziehen: zweiter Coordinator.
+        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|coordinator"));
+        QCOMPARE(rig.dlg->property("canApply").toBool(), false);
+        QCOMPARE(rig.item("applyButton")->isEnabled(), false);
+        QTest::keyClick(rig.win, Qt::Key_Return);   // Enter löst nichts aus
+        QVERIFY(rig.dlg->property("visible").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Escape);   // Esc schließt ohne Änderung
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.store.hierarchy().toJson(), before);
+    }
+
+    void dialogLeavesProject()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY(openDialog(rig, uid(2) + "|none||"));
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
     }
 };
 
