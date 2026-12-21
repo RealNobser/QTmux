@@ -15,6 +15,7 @@
 #include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
 #include "TaskStore.h"
 #include "HierarchyStore.h"
+#include "TaskBookStore.h"
 
 class QTcpServer;
 class QTcpSocket;
@@ -173,6 +174,7 @@ private:
     friend class TestMcpHttp;    // tests/tst_mcphttp.cpp: über die HTTP-Leitung
     friend class TestMcpRoleAudit; // tests/tst_mcproleaudit.cpp: Rechte-Regel im Protokollmodus
     friend class TestRoleBriefServer; // tests/tst_rolebriefserver.cpp: Rollenbrief, Wege 1 bis 3
+    friend class TestMcpTaskBook;  // tests/tst_mcptaskbook.cpp: Auftragsbuch über MCP (QTMUX-169)
 
     void onReadyRead(QTcpSocket *sock);
     void sendHttpJson(QTcpSocket *sock, const QByteArray &json, int status = 200,
@@ -366,6 +368,16 @@ private:
     std::function<bool(const QTcpSocket *)> m_peerIsNetworkForTest;
     // Rollen (QTMUX-167): eigener Bestand und eine Fehler-Naht für die Beurteilung.
     HierarchyStore *m_storeForTest = nullptr;
+    /// QTMUX-169: Auftragsbuch; nullptr = `TaskBookStore::instance()`.
+    TaskBookStore *m_taskStoreForTest = nullptr;
+    /// Test-Naht: sieht jede Benachrichtigung des Auftragsbuchs (Empfänger-uid, Art, Text), auch
+    /// für einen Empfänger, der gerade nicht läuft. Die Zustellung läuft trotzdem.
+    std::function<void(const QString &, const QString &, const QString &)> m_taskNoticeSinkForTest;
+    TaskBookStore *taskStore() const;
+    /// Die Werkzeuge `task_*` und `list_tasks` (Stufe 4, Teil 3).
+    void callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text);
+    /// Benachrichtigungen des Auftragsbuchs über den Weg von `send_message` (nie Eingabezeile).
+    void deliverTaskNotices(const QList<taskbook::Notice> &notices);
     std::function<void()> m_roleCheckFaultForTest;
     // Weg 3 (Tranche 5): beobachtete Ablage, Stand der letzten Zustellung, Bündelung.
     QPointer<HierarchyStore> m_watchedStore;

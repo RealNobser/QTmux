@@ -415,6 +415,14 @@ public:
             add(who, "list_profiles");
             add(who, "whoami");
             add(who, "list_team");
+            // QTMUX-169: Auftragsbuch. Der Kindprozess hat kein Buch; die Regeln des Buchs gelten
+            // in jedem Modus gleich (Abläufe: tst_mcptaskbook).
+            add(who, "task_assign", {{"to", other}, {"title", "GEHEIM-AUFTRAG"}});
+            add(who, "task_report", {{"task", "A-1"}, {"state", "in-progress"}});
+            add(who, "task_verdict", {{"task", "A-1"}, {"gate", "test"}, {"commit", "abcdef1"}, {"verdict", "passed"}});
+            add(who, "task_request_exception", {{"task", "A-1"}, {"gate", "test"}});
+            add(who, "task_release", {{"task", "A-1"}, {"action", "approve"}});
+            add(who, "list_tasks");
             add(who, "read_screen", {{"id", other}});
             add(who, "read_screen", {{"id", x}, {"scrollback", true}});
             add(who, "send_text", {{"id", other}, {"text", "GEHEIM-SEQ-1"}, {"enterDelayMs", 0}});

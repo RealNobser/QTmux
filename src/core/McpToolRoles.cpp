@@ -152,6 +152,13 @@ QList<ToolRule> buildTable()
         {"wait_for_events", {{A::ReportSelf, T::Self}},
          "zweigt im Server vor callTool ab; was ankommt, ist je Ereignis zu filtern"},
         {"whoami", {{A::ReportSelf, T::Self}}, "Auskunft nur über den Aufrufer selbst"},
+        // QTMUX-169 (Stufe 4, Teil 3): Auftragsbuch.
+        {"task_assign", {{A::ReportSelf, T::Self}}, "das Auftragsbuch prüft selbst (taskbook::whoMay); wirkt nur auf Aufträge, die der Aufrufer sieht"},
+        {"task_report", {{A::ReportSelf, T::Self}}, "das Auftragsbuch prüft selbst (taskbook::whoMay); wirkt nur auf Aufträge, die der Aufrufer sieht"},
+        {"task_verdict", {{A::ReportSelf, T::Self}}, "das Auftragsbuch prüft selbst (taskbook::whoMay); wirkt nur auf Aufträge, die der Aufrufer sieht"},
+        {"task_request_exception", {{A::ReportSelf, T::Self}}, "das Auftragsbuch prüft selbst (taskbook::whoMay); wirkt nur auf Aufträge, die der Aufrufer sieht"},
+        {"task_release", {{A::ReportSelf, T::Self}}, "das Auftragsbuch prüft selbst (taskbook::whoMay); wirkt nur auf Aufträge, die der Aufrufer sieht"},
+        {"list_tasks", {{A::View, T::None}}, "nennt nur Aufträge, die der Aufrufer sehen darf (taskbook::mayView)"},
         {"zoom_pane", {{A::Focus, T::None}},
          "Zoom ändert die Ansicht des Menschen: Fokus (F12); ohne paneId wird er aufgehoben"},
     };

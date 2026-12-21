@@ -1,0 +1,379 @@
+#include <QtTest>
+#include <QEventLoop>
+#include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTimer>
+
+#include "HierarchyStore.h"
+#include "ITerminalBackend.h"
+#include "McpHttp.h"
+#include "McpServer.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "TaskBookStore.h"
+#include "WindowModel.h"
+
+/// Auftragsbuch über den MCP-Server (QTMUX-169, Stufe 4, Teil 3): die drei Abläufe des Auftrags
+/// (drei Rollen bis „ausgeliefert“; Beanstandung, neuer Commit, verfallenes Urteil; Ausnahme
+/// durch den Menschen), Ablehnungen in fester Form, `whoami` mit eigenem Auftrag und eine
+/// Benachrichtigung bis in den Posteingang über HTTP.
+namespace qtmux {
+
+using hierarchy::Gate;
+using hierarchy::GateKind;
+using hierarchy::Hierarchy;
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+
+namespace {
+
+class CaptureBackend final : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &d) override { captured += d; }
+    void resize(int, int) override {}
+    void terminate() override { setState(BackendState::Closed); }
+    qint64 processId() const override { return -1; }
+    QByteArray captured;
+};
+
+const QString kM = QStringLiteral("f0000000-0000-4000-8000-00000000000a");
+const QString kC = QStringLiteral("c0000000-0000-4000-8000-000000000001");
+const QString kW = QStringLiteral("a1000000-0000-4000-8000-000000000002");
+const QString kT = QStringLiteral("b1000000-0000-4000-8000-000000000003");
+const QString kR = QStringLiteral("b2000000-0000-4000-8000-000000000004");
+const QString kU = QStringLiteral("d0000000-0000-4000-8000-000000000005");   // ohne Zugehörigkeit
+const QString kA = QStringLiteral("aaaaaaa1111");
+const QString kB = QStringLiteral("bbbbbbb2222");
+
+Hierarchy bestand()
+{
+    Hierarchy h;
+    h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+    hierarchy::Project p;
+    p.id = QStringLiteral("P1");
+    p.name = QStringLiteral("Eins");
+    p.shortName = QStringLiteral("E1");
+    p.familyId = QStringLiteral("F1");
+    p.gates = {Gate{GateKind::Test, {}}, Gate{GateKind::Review, QStringLiteral("intern")}};
+    p.reviewProfiles = {QStringLiteral("intern")};
+    p.release = hierarchy::ReleaseRule::NextHigher;
+    h.upsertProject(p);
+    const NodeRef P{NodeKind::Project, "P1"};
+    h.setMembership(Membership{kM, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+    h.setMembership(Membership{kC, P, Role::Coordinator, {}});
+    h.setMembership(Membership{kW, P, Role::Worker, {}});
+    h.setMembership(Membership{kT, P, Role::Tester, {}});
+    h.setMembership(Membership{kR, P, Role::Reviewer, QStringLiteral("intern")});
+    return h;
+}
+
+QByteArray request(quint16 port, const QByteArray &raw)
+{
+    QTcpSocket sock;
+    sock.connectToHost(QHostAddress::LocalHost, port);
+    if (!sock.waitForConnected(2000)) return {};
+    QByteArray all;
+    QEventLoop loop;
+    QTimer guard;
+    guard.setSingleShot(true);
+    QObject::connect(&guard, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&sock, &QTcpSocket::readyRead, &loop, [&] { all += sock.readAll(); });
+    QObject::connect(&sock, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    sock.write(raw);
+    guard.start(3000);
+    loop.exec();
+    return all + sock.readAll();
+}
+
+QByteArray postModern(quint16 port, const QString &method, const QJsonObject &params, const QString &name = {})
+{
+    QJsonObject p = params;
+    p.insert("_meta", QJsonObject{
+        {QLatin1String(mcphttp::kMetaProtocolVersion), QLatin1String(mcphttp::kModernVersion)},
+        {"io.modelcontextprotocol/clientInfo", QJsonObject{{"name", "test"}, {"version", "1"}}},
+        {QLatin1String(mcphttp::kMetaClientCapabilities),
+         QJsonObject{{"extensions", QJsonObject{{QLatin1String(mcphttp::kTasksExtension), QJsonObject{}}}}}}});
+    const QByteArray body = QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", 7}, {"method", method}, {"params", p}})
+                                .toJson(QJsonDocument::Compact);
+    QByteArray req = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                     "Accept: application/json, text/event-stream\r\nMCP-Protocol-Version: ";
+    req += QByteArray(mcphttp::kModernVersion) + "\r\nMcp-Method: " + method.toUtf8() + "\r\n";
+    if (!name.isEmpty()) req += "Mcp-Name: " + name.toUtf8() + "\r\n";
+    req += "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+    return request(port, req);
+}
+
+QJsonObject json(const QByteArray &raw)
+{
+    const int c = raw.indexOf("\r\n\r\n");
+    return c < 0 ? QJsonObject() : QJsonDocument::fromJson(raw.mid(c + 4)).object();
+}
+
+struct Seen {
+    QString uid, kind, text;
+};
+
+}  // namespace
+
+class TestMcpTaskBook : public QObject {
+    Q_OBJECT
+
+    struct Rig {
+        QTemporaryDir dir;
+        SessionModel sessions;
+        WindowModel windows;
+        McpServer mcp;
+        HierarchyStore store;
+        TaskBookStore book;
+        QMap<QString, int> ids;
+        QList<Seen> seen;
+        QList<CaptureBackend *> backends;
+        int caller = -1;
+        Rig()
+            : store(dir.filePath(QStringLiteral("hierarchy.json")), dir.filePath(QStringLiteral("role-audit.jsonl"))),
+              book(dir.filePath(TaskBookStore::fileName()))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            store.replace(bestand());
+            book.setSaveDelayMs(0);
+            book.load();
+            mcp.m_storeForTest = &store;
+            mcp.m_taskStoreForTest = &book;
+            mcp.setSessions(&sessions);
+            mcp.setWindows(&windows);
+            mcp.m_callerResolverForTest = [this](const QTcpSocket *) { return caller; };
+            mcp.m_ownerCheckForTest = [this](const QTcpSocket *, int owner) { return owner == caller; };
+            mcp.m_taskNoticeSinkForTest = [this](const QString &u, const QString &k, const QString &t) {
+                seen.append({u, k, t});
+            };
+            for (const QString &uid : {kM, kC, kW, kT, kR, kU}) {
+                sessions.setNextSessionUid(uid);
+                const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+                auto *s = static_cast<Session *>(sessions.sessionAt(row));
+                auto *b = new CaptureBackend;
+                backends << b;
+                s->attachBackend(b, Session::Type::Shell, 80, 24);
+                s->start(80, 24);
+                ids.insert(uid, s->id());
+            }
+        }
+        /// Ein Werkzeug als Sitzung `uid`. `err` = isError.
+        QJsonValue call(const QString &uid, const QString &tool, const QJsonObject &args, bool *err = nullptr)
+        {
+            mcp.m_callerSessionId = ids.value(uid, -1);
+            bool isError = false;
+            QString text;
+            mcp.callTool(tool, args, isError, text);
+            if (err) *err = isError;
+            const QJsonDocument d = QJsonDocument::fromJson(text.toUtf8());
+            return d.isArray() ? QJsonValue(d.array()) : QJsonValue(d.object());
+        }
+        QJsonObject ok(const QString &uid, const QString &tool, const QJsonObject &args)
+        {
+            bool err = true;
+            const QJsonObject o = call(uid, tool, args, &err).toObject();
+            if (err) qWarning("%s: %s", qPrintable(tool), QJsonDocument(o).toJson(QJsonDocument::Compact).constData());
+            return err ? QJsonObject{{"FEHLER", true}} : o;
+        }
+        QString denied(const QString &uid, const QString &tool, const QJsonObject &args)
+        {
+            bool err = false;
+            const QJsonObject o = call(uid, tool, args, &err).toObject();
+            if (!err) return QStringLiteral("<erlaubt>");
+            if (o.value("error").toString() != QLatin1String("task-denied") || o.value("message").toString().isEmpty())
+                return QStringLiteral("<andere Form>");
+            return o.value("reason").toString();
+        }
+        QStringList noticesTo(const QString &uid, const QString &kind) const
+        {
+            QStringList out;
+            for (const Seen &s : seen)
+                if (s.uid == uid && s.kind == kind) out << s.text;
+            return out;
+        }
+        QString gateState(const QJsonObject &task, const QString &gate) const
+        {
+            for (const QJsonValue &g : task.value("gates").toArray())
+                if (g.toObject().value("gate").toString() == gate) return g.toObject().value("state").toString();
+            return {};
+        }
+        bool listen()
+        {
+            mcp.m_port = 0;
+            if (!mcp.start() || !mcp.m_server) return false;
+            mcp.m_port = mcp.m_server->serverPort();
+            return mcp.m_port > 0;
+        }
+        quint16 port() const { return quint16(mcp.m_port); }
+    };
+
+    static QJsonObject id(const QString &task, QJsonObject more = {})
+    {
+        more.insert("task", task);
+        return more;
+    }
+
+private slots:
+    /// Drei Rollen bis „ausgeliefert“: Coordinator vergibt, Worker meldet, Tester und Reviewer
+    /// urteilen, der Meta-Coordinator gibt frei, der Coordinator meldet die Auslieferung.
+    void fullWayThreeRoles()
+    {
+        Rig rig;
+        QJsonObject t = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Bauen"}});
+        const QString task = t.value("id").toString();
+        QCOMPARE(task, QStringLiteral("A-1"));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("assigned"));
+        QCOMPARE(rig.noticesTo(kW, "assigned").size(), 1);
+        QVERIFY(rig.noticesTo(kW, "assigned").first().contains(task));
+
+        QCOMPARE(rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}})).value("state").toString(),
+                 QStringLiteral("in-progress"));
+        QCOMPARE(rig.noticesTo(kC, "reported").size(), 1);
+        t = rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("in-review"));
+        QCOMPARE(rig.noticesTo(kT, "review-requested").size(), 1);
+        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 1);
+
+        QVERIFY(!rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}))
+                     .contains("FEHLER"));
+        t = rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
+        QCOMPARE(rig.noticesTo(kC, "judged").size(), 2);
+        QCOMPARE(rig.noticesTo(kM, "approved").size(), 1);
+
+        QCOMPARE(rig.denied(kC, "task_release", id(task, {{"action", "approve"}})), QStringLiteral("not-release-approver"));
+        QCOMPARE(rig.ok(kM, "task_release", id(task, {{"action", "approve"}})).value("state").toString(),
+                 QStringLiteral("release-approved"));
+        QCOMPARE(rig.denied(kW, "task_report", id(task, {{"state", "released"}})), QStringLiteral("assigner-only"));
+        t = rig.ok(kC, "task_report", id(task, {{"state", "released"}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("released"));
+        QCOMPARE(rig.noticesTo(kW, "closed").size(), 1);
+        // Gespeichert, und in der Liste nur mit all=true.
+        QVERIFY(QFile::exists(rig.book.filePath()));
+        QCOMPARE(rig.call(kC, "list_tasks", {}).toArray().size(), 0);
+        QCOMPARE(rig.call(kC, "list_tasks", {{"all", true}}).toArray().size(), 1);
+        // Keine Benachrichtigung landet in einer Eingabezeile, keine geht an den Aufrufer selbst.
+        for (const Seen &s : rig.seen) QVERIFY(!s.text.contains(QLatin1Char('\n')));
+    }
+
+    /// Beanstandung, neuer Commit, verfallenes Urteil.
+    void flagNewCommitVoidsVerdict()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
+        QJsonObject t = rig.ok(kT, "task_verdict",
+                               id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "flagged"}, {"finding", "rot"}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("rework"));
+        QCOMPARE(rig.noticesTo(kW, "rework").size(), 1);
+        t = rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kB}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("in-review"));
+        QCOMPARE(rig.gateState(t, "test"), QStringLiteral("open"));
+        QCOMPARE(rig.gateState(t, "review:intern"), QStringLiteral("open"));   // Urteil über A verfallen
+        QCOMPARE(rig.denied(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}})),
+                 QStringLiteral("commit-mismatch"));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kB}, {"verdict", "passed"}}));
+        t = rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kB}, {"verdict", "passed"}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
+    }
+
+    /// Ausnahme: der Worker bittet über MCP, nur der Mensch erteilt (in QTmux, hier direkt am Buch).
+    void exceptionGrantedByHuman()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        QCOMPARE(rig.denied(kT, "task_request_exception", id(task, {{"gate", "review:intern"}})), QStringLiteral("party-only"));
+        rig.ok(kW, "task_request_exception", id(task, {{"gate", "review:intern"}, {"reason", "kein Reviewer"}}));
+        QCOMPARE(rig.noticesTo(kC, "exception-requested").size() + rig.noticesTo(kC, "reported").size() >= 1, true);
+        // Über MCP gibt es kein Werkzeug zum Erteilen; der Mensch erteilt in QTmux.
+        const QList<taskbook::TaskRef> refs = rig.book.book().byLabel(task);
+        QCOMPARE(refs.size(), 1);
+        taskbook::OpArgs a;
+        a.gate = QStringLiteral("review:intern");
+        QVERIFY(rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(), refs.first(),
+                               taskbook::Op::GrantException, a).ok);
+        QJsonObject t = rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+        QCOMPARE(rig.gateState(t, "review:intern"), QStringLiteral("waived"));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
+    }
+
+    /// Ablehnungen in fester Form, ohne fremde Aufträge zu verraten.
+    void denialsHaveOneForm()
+    {
+        Rig rig;
+        QCOMPARE(rig.denied(kW, "task_assign", {{"to", rig.ids.value(kT)}, {"title", "x"}}), QStringLiteral("assign-not-permitted"));
+        QCOMPARE(rig.denied(kU, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}), QStringLiteral("not-member"));
+        QCOMPARE(rig.denied(kC, "task_assign", {{"to", 9999}, {"title", "x"}}), QStringLiteral("recipient-not-allowed"));
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        // Wer den Auftrag nicht sieht, erfährt nicht, dass es ihn gibt.
+        QCOMPARE(rig.denied(kU, "task_report", id(task, {{"state", "in-progress"}})), QStringLiteral("unknown-task"));
+        QCOMPARE(rig.denied(kW, "task_report", id("A-99", {{"state", "in-progress"}})), QStringLiteral("unknown-task"));
+        QCOMPARE(rig.denied(kC, "task_report", id(task, {{"state", "in-progress"}})), QStringLiteral("recipient-only"));
+        QCOMPARE(rig.call(kU, "list_tasks", {}).toArray().size(), 0);
+        bool err = false;
+        const QJsonObject bad = rig.call(kW, "task_report", id(task, {{"state", "fertig"}}), &err).toObject();
+        QVERIFY(err);
+        QCOMPARE(bad.value("error").toString(), QStringLiteral("bad-argument"));
+        // Ohne Buch: eigene, sprachfreie Form.
+        rig.mcp.m_taskStoreForTest = nullptr;
+        TaskBookStore::setInstance(nullptr);
+        const QJsonObject none = rig.call(kC, "list_tasks", {}, &err).toObject();
+        QVERIFY(err);
+        QCOMPARE(none.value("error").toString(), QStringLiteral("no-task-book"));
+    }
+
+    /// whoami nennt den eigenen laufenden Auftrag; ohne Auftrag bleibt die Antwort wie vorher.
+    void whoamiNamesOwnTask()
+    {
+        Rig rig;
+        QVERIFY(!rig.call(kW, "whoami", {}).toObject().contains("tasks"));
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Mein Auftrag"}});
+        const QJsonArray mine = rig.call(kW, "whoami", {}).toObject().value("tasks").toArray();
+        QCOMPARE(mine.size(), 1);
+        QCOMPARE(mine.first().toObject().value("id").toString(), QStringLiteral("A-1"));
+        QVERIFY(!rig.call(kC, "whoami", {}).toObject().contains("tasks"));
+    }
+
+    /// Die Benachrichtigung kommt über den Posteingangs-Task an, nicht über die Eingabezeile.
+    void noticeReachesInbox()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.caller = rig.ids.value(kW);
+        const QByteArray armed = postModern(rig.port(), QStringLiteral("tools/call"),
+                                            QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                                            QStringLiteral("await_message"));
+        const QString taskId = json(armed).value("result").toObject().value("taskId").toString();
+        QVERIFY(!taskId.isEmpty());
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Post"}});
+        rig.caller = rig.ids.value(kW);
+        QJsonObject got;
+        for (int n = 0; n < 60; ++n) {
+            QTest::qWait(25);
+            got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
+                      .value("result").toObject();
+            if (got.value("status").toString() != QLatin1String("working")) break;
+        }
+        const QString all = QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
+        QVERIFY2(all.contains(QStringLiteral("A-1")) && all.contains(QStringLiteral("Auftragsbuch")), qPrintable(all));
+        for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_GUILESS_MAIN(qtmux::TestMcpTaskBook)
+#include "tst_mcptaskbook.moc"

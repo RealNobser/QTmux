@@ -253,7 +253,7 @@ private slots:
         // ein optionales `model` und beschreibt den Zeichenvorrat von `ref`. Seit QTMUX-167
         // (Stufe 2): whoami und list_team nach message_status (Auskunft über Rolle und Team,
         // nur lesend), list_sessions nennt role und node. Sonst nichts.
-        QCOMPARE(after.size(), before.size() + 3);
+        QCOMPARE(after.size(), before.size() + 9);   // + Auftragsbuch (QTMUX-169)
         for (int i = 0; i < before.size(); ++i) {
             QJsonObject b = before.at(i).toObject();
             QJsonObject a = after.at(i).toObject();
@@ -308,6 +308,11 @@ private slots:
         QCOMPARE(after.at(before.size()).toObject().value("name").toString(), QStringLiteral("message_status"));
         QCOMPARE(after.at(before.size() + 1).toObject().value("name").toString(), QStringLiteral("whoami"));
         QCOMPARE(after.at(before.size() + 2).toObject().value("name").toString(), QStringLiteral("list_team"));
+        // QTMUX-169: die Werkzeuge des Auftragsbuchs, in beiden Fassungen.
+        const QStringList taskTools{"task_assign", "task_report", "task_verdict",
+                                    "task_request_exception", "task_release", "list_tasks"};
+        for (int i = 0; i < taskTools.size(); ++i)
+            QCOMPARE(after.at(before.size() + 3 + i).toObject().value("name").toString(), taskTools.at(i));
         for (const QJsonValue &t : after)
             QVERIFY(!t.toObject().value("name").toString().startsWith(QLatin1String("await_")));
     }

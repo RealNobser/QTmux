@@ -916,3 +916,25 @@ add_test(NAME test_taskbook COMMAND test_taskbook)
 qt_add_executable(test_taskbookstore tst_taskbookstore.cpp)
 target_link_libraries(test_taskbookstore PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_taskbookstore COMMAND test_taskbookstore)
+
+# QTMUX-169, Stufe 4, Teil 3: Auftragsbuch über den MCP-Server (drei Abläufe, Ablehnungen,
+# Benachrichtigungen bis in den Posteingang), HTTP auf Port 0 im eigenen Prozess.
+qt_add_executable(test_mcptaskbook tst_mcptaskbook.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcptaskbook PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcptaskbook qtmux_buildid)
+target_link_libraries(test_mcptaskbook PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcptaskbook COMMAND test_mcptaskbook)
+if(WIN32)
+    set_target_properties(test_mcptaskbook PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

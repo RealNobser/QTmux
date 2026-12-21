@@ -261,6 +261,117 @@ int McpServer::liveSessionNumber(const QString &uid) const {
     return -1;
 }
 
+TaskBookStore *McpServer::taskStore() const {
+    return m_taskStoreForTest ? m_taskStoreForTest : TaskBookStore::instance();
+}
+
+void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text) {
+    using namespace taskbook;
+    auto compact = [](const auto &v) { return QString::fromUtf8(QJsonDocument(v).toJson(QJsonDocument::Compact)); };
+    // Sprachfreier Schlüssel plus Text in der Sprache der App (Form wie die Ablehnungen von Teil 5).
+    auto deny = [&](Reason r) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "task-denied"}, {"reason", reasonKey(r)}, {"message", reasonText(r)}});
+    };
+    auto badArg = [&](const QString &msg) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "bad-argument"}, {"message", msg}});
+    };
+    HierarchyStore *hs = hierarchyStore();
+    TaskBookStore *ts = taskStore();
+    if (!hs || !ts) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "no-task-book"}, {"message", QStringLiteral("Kein Auftragsbuch verbunden.")}});
+        return;
+    }
+    const Hierarchy &h = hs->hierarchy();
+    const Caller c = roleCaller(args);
+    const NumberOf num = [this](const QString &u) { return liveSessionNumber(u); };
+    auto reply = [&](const Result &r) {
+        if (!r.ok) { deny(r.reason); return; }
+        deliverTaskNotices(r.notices);
+        const Task *t = ts->book().find(r.task.ref);
+        text = compact(ts->book().taskJson(h, t ? *t : r.task, num));
+    };
+
+    if (name == QLatin1String("list_tasks")) {
+        QJsonArray arr;
+        for (const Task &t : ts->book().visibleTo(h, c, args.value("all").toBool(false)))
+            arr.append(ts->book().taskJson(h, t, num));
+        text = compact(arr);
+        return;
+    }
+    if (name == QLatin1String("task_assign")) {
+        const Session *to = m_sessions->sessionById(args.value("to").toInt(0));
+        if (!to) { deny(Reason::RecipientNotAllowed); return; }
+        reply(ts->assign(h, c, to->uid(), args.value("title").toString(), args.value("pointer").toString(), num));
+        return;
+    }
+
+    // Auftrag aus der Kennung, nur unter den sichtbaren (eine fremde Kennung verrät nichts).
+    QList<TaskRef> refs;
+    const QString node = args.value("node").toString();
+    for (const TaskRef &r : ts->book().byLabel(args.value("task").toString())) {
+        const Task *t = ts->book().find(r);
+        if (!t || !mayView(h, c, *t)) continue;
+        if (!node.isEmpty() && nodeKey(r.node) != node) continue;
+        refs << r;
+    }
+    if (refs.isEmpty()) { deny(c.kind == Caller::Kind::Unrecognized ? Reason::NoIdentity : Reason::UnknownTask); return; }
+    if (refs.size() > 1) { deny(Reason::Ambiguous); return; }
+
+    OpArgs a;
+    a.commit = args.value("commit").toString();
+    a.branch = args.value("branch").toString();
+    a.text = args.value("text").toString();
+    Op op;
+    if (name == QLatin1String("task_report")) {
+        const QString st = args.value("state").toString();
+        if (st == QLatin1String("in-progress")) op = Op::Start;
+        else if (st == QLatin1String("in-review")) op = Op::Submit;
+        else if (st == QLatin1String("released")) op = Op::MarkReleased;
+        else if (st == QLatin1String("withdrawn")) op = Op::Withdraw;
+        else { badArg(QStringLiteral("state muss in-progress, in-review, released oder withdrawn sein.")); return; }
+    } else if (name == QLatin1String("task_verdict")) {
+        op = Op::Verdict;
+        a.gate = args.value("gate").toString();
+        const QString v = args.value("verdict").toString();
+        if (v == QLatin1String("passed")) a.verdict = Verdict::Passed;
+        else if (v == QLatin1String("flagged")) a.verdict = Verdict::Flagged;
+        else { badArg(QStringLiteral("verdict muss passed oder flagged sein.")); return; }
+        a.text = args.value("finding").toString();
+    } else if (name == QLatin1String("task_request_exception")) {
+        op = Op::RequestException;
+        a.gate = args.value("gate").toString();
+        a.text = args.value("reason").toString();
+    } else if (name == QLatin1String("task_release")) {
+        const QString act = args.value("action").toString();
+        if (act == QLatin1String("approve")) op = Op::ApproveRelease;
+        else if (act == QLatin1String("send-back")) op = Op::SendBack;
+        else { badArg(QStringLiteral("action muss approve oder send-back sein.")); return; }
+    } else {
+        badArg(QStringLiteral("Unbekanntes Werkzeug des Auftragsbuchs."));
+        return;
+    }
+    reply(ts->apply(h, c, refs.first(), op, a, num));
+}
+
+void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
+    static const QString kHint = QStringLiteral(
+        "[Zugestellt von QTmux selbst (Auftragsbuch), nicht von einer Sitzung. Melden Sie mit den "
+        "Werkzeugen task_report, task_verdict und task_release; nicht per SendMessage antworten.]");
+    if (!m_sessions) return;
+    for (const taskbook::Notice &n : notices) {
+        if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
+        for (Session *s : m_sessions->sessions()) {
+            if (s->uid() != n.toUid) continue;
+            // Läuft der Empfänger gerade nicht, steht der Stand im Buch (whoami, list_tasks).
+            deliverFromQtmux(s, n.text, kHint);
+            break;
+        }
+    }
+}
+
 QString McpServer::roleBriefFor(int sessionId) const {
     if (sessionId <= 0 || !briefsPossible()) return {};
     const Session *s = m_sessions->sessionById(sessionId);
@@ -1558,6 +1669,68 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "kein Recht zum Lesen. Ohne Rolle: alle Sitzungen mit Zugehörigkeit.",
                       QJsonObject{{"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
+    // QTMUX-169 (Stufe 4, Teil 3): Auftragsbuch. Wer was darf, entscheidet das Buch selbst
+    // (taskbook::whoMay); eine Ablehnung kommt als isError mit {error:"task-denied", reason,
+    // message}. Benachrichtigungen gehen über den Weg von send_message, nie in eine Eingabezeile.
+    const QJsonObject taskRef{{"task", strProp("Kennung des Auftrags, etwa A-3")},
+                              {"node", strProp("nur bei mehrdeutiger Kennung: project:<id> oder family:<id>")},
+                              {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}};
+    auto withRef = [&taskRef](QJsonObject extra) {
+        for (auto it = taskRef.begin(); it != taskRef.end(); ++it) extra.insert(it.key(), it.value());
+        return extra;
+    };
+    tools.append(tool("task_assign",
+                      "Vergibt einen Auftrag an eine Sitzung (Coordinator an Sitzungen seines "
+                      "Projekts, Meta-Coordinator an Coordinators seiner Familie). Antwort: der "
+                      "Auftrag {id, state, title, pointer, recipient, assigner, gates, …}. Der "
+                      "Empfänger bekommt eine Nachricht mit der Kennung.",
+                      QJsonObject{{"to", intProp("Session-ID des Empfängers")},
+                                  {"title", strProp("kurzer Titel, eine Zeile")},
+                                  {"pointer", strProp("optional: Verweis auf den Auftragstext (Pfad, Ticket)")},
+                                  {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
+                      QJsonArray{"to", "title"}));
+    tools.append(tool("task_report",
+                      "Meldet den Stand eines Auftrags: in-progress und in-review nur der Empfänger "
+                      "(in-review mit commit; ein neuer Commit macht frühere Urteile ungültig), "
+                      "released und withdrawn der Auftraggeber. Die Prüfer und der Auftraggeber "
+                      "bekommen eine Nachricht. QTmux verhindert kein Pushen; das Buch hält fest, "
+                      "wer was gemeldet hat.",
+                      withRef({{"state", strProp("in-progress, in-review, released oder withdrawn")},
+                               {"commit", strProp("Commit (7 bis 64 Hex-Zeichen), Pflicht bei in-review")},
+                               {"branch", strProp("optional: Zweig")},
+                               {"text", strProp("optional: Notiz")}}),
+                      QJsonArray{"task", "state"}));
+    tools.append(tool("task_verdict",
+                      "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
+                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts mit passendem "
+                      "Prüfprofil, nie über den eigenen Auftrag.",
+                      withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
+                               {"commit", strProp("der Commit, der zur Prüfung steht")},
+                               {"verdict", strProp("passed oder flagged")},
+                               {"finding", strProp("Befund (bei flagged erwartet)")}}),
+                      QJsonArray{"task", "gate", "commit", "verdict"}));
+    tools.append(tool("task_request_exception",
+                      "Bittet den Menschen um eine Ausnahme von einem Tor (Auftraggeber oder "
+                      "Empfänger). Erteilen oder ablehnen kann nur der Mensch in QTmux.",
+                      withRef({{"gate", strProp("Tor, etwa review:intern")},
+                               {"reason", strProp("Begründung")}}),
+                      QJsonArray{"task", "gate"}));
+    tools.append(tool("task_release",
+                      "Gibt die Auslieferung eines freigegebenen Auftrags frei (approve) oder gibt "
+                      "ihn zur Nachbesserung zurück (send-back). Nur die Stelle, die die "
+                      "Auslieferungsregel des Projekts nennt.",
+                      withRef({{"action", strProp("approve oder send-back")},
+                               {"commit", strProp("optional: muss der gemeldete Commit sein")},
+                               {"text", strProp("optional: Begründung")}}),
+                      QJsonArray{"task", "action"}));
+    tools.append(tool("list_tasks",
+                      "Die Aufträge, die Sie sehen dürfen (Ihr Projekt bzw. Ihre Familie), neueste "
+                      "zuerst; je Auftrag {id, node, state, title, recipient, assigner, commit, "
+                      "gates [{gate, state: open, passed, flagged, waived}], exceptions, release, "
+                      "history}. Abgeschlossene nur mit all=true.",
+                      QJsonObject{{"all", boolProp("auch ausgelieferte und zurückgezogene")},
+                                  {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
+                      {}));
     if (modern) {
         // Nur in der Fassung 2026-07-28: Diese Werkzeuge antworten mit einem MCP-Task,
         // den der alte Weg nicht kennt.
@@ -1915,6 +2088,15 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
     // QTMUX-167: Auskunft „wer bin ich“ und Team-Liste. Nur lesend. Der Aufrufer ergibt sich
     // allein aus resolveCaller: Ein `sessionId`, das dem erkannten Prozess widerspricht, wird
     // abgelehnt und ändert die Auskunft nie.
+    if (name.startsWith(QLatin1String("task_")) || name == QLatin1String("list_tasks")) {
+        if (who.conflict) {
+            isError = true;
+            text = mcpaccess::callerConflictText(m_callerSessionId, claimedId);
+            return {};
+        }
+        callTaskTool(name, args, isError, text);
+        return {};
+    }
     if (name == "whoami" || name == "list_team") {
         if (who.conflict) {
             isError = true;
@@ -1960,6 +2142,16 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
                     QJsonObject b = st->briefStateJson(rc.sessionUid);
                     b.insert("text", brief);
                     o.insert("brief", b);
+                }
+            }
+            // QTMUX-169: die eigenen offenen Aufträge (nur, wenn es welche gibt; sonst bleibt die
+            // Antwort wie vorher).
+            if (rc.kind == roleaccess::Caller::Kind::Session) {
+                if (const TaskBookStore *ts = taskStore()) {
+                    QJsonArray mine;
+                    for (const taskbook::Task &t : ts->book().openFor(rc.sessionUid))
+                        mine.append(ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }));
+                    if (!mine.isEmpty()) o.insert("tasks", mine);
                 }
             }
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
