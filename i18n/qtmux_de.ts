@@ -4024,12 +4024,12 @@ ame</translation>
         <translation>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="228"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="240"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="267"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="279"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>Der Aufbau ließ sich nicht speichern: %1</translation>
     </message>
@@ -4037,12 +4037,12 @@ ame</translation>
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="559"/>
+        <location filename="../src/server/McpServer.cpp" line="636"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Port %1 auf %2 ließ sich nicht öffnen: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="564"/>
+        <location filename="../src/server/McpServer.cpp" line="641"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</translation>
     </message>
@@ -4050,33 +4050,38 @@ ame</translation>
 <context>
     <name>qtmux::RoleSetup</name>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="154"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="290"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="186"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="335"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="158"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="190"/>
         <source>Diesen Vorschlag gibt es nicht mehr.</source>
         <translation>Diesen Vorschlag gibt es nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="293"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="202"/>
+        <source>Die Sitzungen dieses Vorschlags laufen nicht mehr.</source>
+        <translation>Die Sitzungen dieses Vorschlags laufen nicht mehr.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="338"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="294"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="339"/>
         <source>Der Rollensatz lässt sich so nicht anlegen.</source>
         <translation>Der Rollensatz lässt sich so nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="339"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="393"/>
         <source>Eine Sitzung ließ sich nicht anlegen.</source>
         <translation>Eine Sitzung ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="344"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="427"/>
         <source>Eine Sitzung bekam kein Fenster.</source>
         <translation>Eine Sitzung bekam kein Fenster.</translation>
     </message>
@@ -4349,69 +4354,69 @@ ame</translation>
         <translation>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="376"/>
+        <location filename="../src/core/Hierarchy.cpp" line="408"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="699"/>
+        <location filename="../src/core/Hierarchy.cpp" line="744"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>Es gibt keinen gespeicherten Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="705"/>
+        <location filename="../src/core/Hierarchy.cpp" line="750"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="713"/>
+        <location filename="../src/core/Hierarchy.cpp" line="758"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="718"/>
+        <location filename="../src/core/Hierarchy.cpp" line="763"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>Die Daten sind kein gespeicherter Aufbau von QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="723"/>
-        <location filename="../src/core/Hierarchy.cpp" line="729"/>
-        <location filename="../src/core/Hierarchy.cpp" line="743"/>
+        <location filename="../src/core/Hierarchy.cpp" line="768"/>
+        <location filename="../src/core/Hierarchy.cpp" line="774"/>
+        <location filename="../src/core/Hierarchy.cpp" line="788"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>Die Fassung des gespeicherten Aufbaus ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="737"/>
+        <location filename="../src/core/Hierarchy.cpp" line="782"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="762"/>
+        <location filename="../src/core/Hierarchy.cpp" line="807"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>Die Familie „%1“ steht doppelt im Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="808"/>
+        <location filename="../src/core/Hierarchy.cpp" line="853"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>Ein Prüfprofil ist kein Text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="817"/>
+        <location filename="../src/core/Hierarchy.cpp" line="862"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>Die Höchstzahl an Sitzungen ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="828"/>
+        <location filename="../src/core/Hierarchy.cpp" line="873"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>Das Projekt „%1“ steht doppelt im Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="850"/>
+        <location filename="../src/core/Hierarchy.cpp" line="895"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>Die Rolle „%1“ ist unbekannt.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="857"/>
+        <location filename="../src/core/Hierarchy.cpp" line="902"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>Die Sitzung „%1“ steht doppelt im Aufbau.</translation>
     </message>
@@ -4504,122 +4509,147 @@ ame</translation>
         <translation>ohne Rolle</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="259"/>
+        <location filename="../src/core/RoleBrief.cpp" line="287"/>
         <source>QTmux-Rollenbrief: Sie sind %1. Den Knoten Ihrer Zugehörigkeit kennt QTmux nicht; bis der Mensch das klärt, entscheidet er.</source>
         <translation>QTmux-Rollenbrief: Sie sind %1. Den Knoten Ihrer Zugehörigkeit kennt QTmux nicht; bis der Mensch das klärt, entscheidet er.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="263"/>
+        <location filename="../src/core/RoleBrief.cpp" line="291"/>
         <source>QTmux-Rollenbrief: Sie sind %1 der Familie „%2“.</source>
         <translation>QTmux-Rollenbrief: Sie sind %1 der Familie „%2“.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="266"/>
+        <location filename="../src/core/RoleBrief.cpp" line="294"/>
         <source>im Projekt „%1“</source>
         <translation>im Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="267"/>
+        <location filename="../src/core/RoleBrief.cpp" line="295"/>
         <source>im Projekt „%1“ (%2)</source>
         <translation>im Projekt „%1“ (%2)</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="268"/>
+        <location filename="../src/core/RoleBrief.cpp" line="296"/>
         <source>, Familie „%1“</source>
         <translation>, Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="269"/>
+        <location filename="../src/core/RoleBrief.cpp" line="297"/>
         <source>QTmux-Rollenbrief: Sie sind %1 %2.</source>
         <translation>QTmux-Rollenbrief: Sie sind %1 %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="271"/>
+        <location filename="../src/core/RoleBrief.cpp" line="299"/>
         <source>Ihre Sitzungsnummer: #%1.</source>
         <translation>Ihre Sitzungsnummer: #%1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="274"/>
+        <location filename="../src/core/RoleBrief.cpp" line="302"/>
         <source>Prüfprofil: %1.</source>
         <translation>Prüfprofil: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="280"/>
+        <location filename="../src/core/RoleBrief.cpp" line="308"/>
         <source>Sie melden an: %1 (die Stelle ist mehrfach besetzt; melden Sie an jede).</source>
         <translation>Sie melden an: %1 (die Stelle ist mehrfach besetzt; melden Sie an jede).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="281"/>
+        <location filename="../src/core/RoleBrief.cpp" line="309"/>
         <source>Sie melden an: %1.</source>
         <translation>Sie melden an: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="285"/>
+        <location filename="../src/core/RoleBrief.cpp" line="313"/>
         <source>Über Ihnen steht kein Agent: Sie melden an den Menschen.</source>
         <translation>Über Ihnen steht kein Agent: Sie melden an den Menschen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="288"/>
+        <location filename="../src/core/RoleBrief.cpp" line="316"/>
         <source>Die Stelle über Ihnen ist unbesetzt; bis sie besetzt ist, entscheidet der Mensch.</source>
         <translation>Die Stelle über Ihnen ist unbesetzt; bis sie besetzt ist, entscheidet der Mensch.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="292"/>
+        <location filename="../src/core/RoleBrief.cpp" line="320"/>
         <source>Ihre Zugehörigkeit ist unvollständig; bis der Mensch sie klärt, entscheidet er.</source>
         <translation>Ihre Zugehörigkeit ist unvollständig; bis der Mensch sie klärt, entscheidet er.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="298"/>
+        <location filename="../src/core/RoleBrief.cpp" line="326"/>
         <source>Weitere Beteiligte: keine.</source>
         <translation>Weitere Beteiligte: keine.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="300"/>
+        <location filename="../src/core/RoleBrief.cpp" line="328"/>
         <source>Weitere Beteiligte: %1 und %2 weitere.</source>
         <translation>Weitere Beteiligte: %1 und %2 weitere.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="302"/>
+        <location filename="../src/core/RoleBrief.cpp" line="330"/>
         <source>Weitere Beteiligte: %1.</source>
         <translation>Weitere Beteiligte: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="306"/>
+        <location filename="../src/core/RoleBrief.cpp" line="334"/>
         <source>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</source>
         <translation>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="309"/>
+        <location filename="../src/core/RoleBrief.cpp" line="337"/>
         <source>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</source>
         <translation>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="377"/>
+        <location filename="../src/core/RoleBrief.cpp" line="416"/>
+        <source>neu: %1</source>
+        <translation>neu: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="417"/>
+        <source>nicht mehr dabei: %1</source>
+        <translation>nicht mehr dabei: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="418"/>
+        <source>andere Rolle: %1</source>
+        <translation>andere Rolle: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="419"/>
+        <source>und %1 weitere</source>
+        <translation>und %1 weitere</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="420"/>
+        <source>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</source>
+        <translation>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="460"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="380"/>
+        <location filename="../src/core/RoleBrief.cpp" line="463"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="388"/>
+        <location filename="../src/core/RoleBrief.cpp" line="471"/>
         <source>QTmux: Sie haben eine Rolle bekommen.</source>
         <translation>QTmux: Sie haben eine Rolle bekommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="390"/>
+        <location filename="../src/core/RoleBrief.cpp" line="473"/>
         <source>QTmux: Ihre Rolle hat sich geändert.</source>
         <translation>QTmux: Ihre Rolle hat sich geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="392"/>
+        <location filename="../src/core/RoleBrief.cpp" line="475"/>
         <source>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</source>
         <translation>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="394"/>
+        <location filename="../src/core/RoleBrief.cpp" line="477"/>
         <source>QTmux: Ihr Team hat sich geändert.</source>
         <translation>QTmux: Ihr Team hat sich geändert.</translation>
     </message>
