@@ -986,3 +986,21 @@ add_test(NAME test_roleoverview COMMAND test_roleoverview)
 if(WIN32)
     set_target_properties(test_roleoverview PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten, ohne QML (TaskBoard liegt im
+# QML-Modul: .cpp direkt mit).
+qt_add_executable(test_taskboard tst_taskboard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_taskboard PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_taskboard qtmux_buildid)
+target_link_libraries(test_taskboard PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_taskboard COMMAND test_taskboard)
+if(WIN32)
+    set_target_properties(test_taskboard PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

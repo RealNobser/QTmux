@@ -1,0 +1,279 @@
+#include <QtTest>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+
+#include "HierarchyStore.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "TaskBoard.h"
+#include "TaskBookStore.h"
+
+/// „Wartet auf Sie“ und Kacheldaten (QTMUX-169, Stufe 4, Teil 4), ohne QML: Ausnahme erteilen
+/// und ablehnen, Auslieferung freigeben und zurückgeben, unbesetzte Stelle, „Später“, Kachel
+/// mit Toren und Zählform ab fünf Toren.
+namespace qtmux {
+
+using hierarchy::Gate;
+using hierarchy::GateKind;
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+using roleaccess::Caller;
+using taskbook::Op;
+using taskbook::OpArgs;
+
+namespace {
+
+const QString kC = QStringLiteral("c0000000-0000-4000-8000-000000000001");
+const QString kW = QStringLiteral("a1000000-0000-4000-8000-000000000002");
+const QString kT = QStringLiteral("b1000000-0000-4000-8000-000000000003");
+const QString kA = QStringLiteral("aaaaaaa1111");
+
+hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true)
+{
+    hierarchy::Hierarchy h;
+    hierarchy::Project p;
+    p.id = QStringLiteral("P1");
+    p.name = QStringLiteral("Eins");
+    p.shortName = QStringLiteral("E1");
+    p.gates = gates;
+    p.reviewProfiles = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")};
+    p.release = rule;
+    h.upsertProject(p);
+    const NodeRef P{NodeKind::Project, "P1"};
+    if (coordinator) h.setMembership(Membership{kC, P, Role::Coordinator, {}});
+    h.setMembership(Membership{kW, P, Role::Worker, {}});
+    h.setMembership(Membership{kT, P, Role::Tester, {}});
+    return h;
+}
+
+}  // namespace
+
+class TestTaskBoard : public QObject {
+    Q_OBJECT
+
+    struct Rig {
+        QTemporaryDir dir;
+        SessionModel sessions;
+        HierarchyStore store;
+        TaskBookStore book;
+        TaskBoard board;
+        QMap<QString, int> ids;
+        Rig(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true)
+            : store(dir.filePath(QStringLiteral("hierarchy.json")), dir.filePath(QStringLiteral("role-audit.jsonl"))),
+              book(dir.filePath(TaskBookStore::fileName()))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            store.replace(bestand(gates, rule, coordinator));
+            book.setSaveDelayMs(0);
+            book.load();
+            for (const QString &uid : {kC, kW, kT}) {
+                sessions.setNextSessionUid(uid);
+                const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+                ids.insert(uid, static_cast<Session *>(sessions.sessionAt(row))->id());
+            }
+            board.setStoresForTest(&store, &book);
+            board.setSessions(&sessions);
+        }
+        const hierarchy::Hierarchy &h() const { return store.hierarchy(); }
+        /// c → w, in Arbeit, zur Prüfung mit Commit A.
+        taskbook::TaskRef inReview()
+        {
+            const taskbook::Result r = book.assign(h(), Caller::session(kC), kW, QStringLiteral("Bauen"), {});
+            if (!r.ok) qFatal("assign");
+            apply(kW, r.task.ref, Op::Start);
+            OpArgs a;
+            a.commit = kA;
+            apply(kW, r.task.ref, Op::Submit, a);
+            return r.task.ref;
+        }
+        void apply(const QString &uid, const taskbook::TaskRef &ref, Op op, const OpArgs &a = {})
+        {
+            if (!book.apply(h(), Caller::session(uid), ref, op, a).ok) qFatal("apply %s", qPrintable(taskbook::opKey(op)));
+        }
+        QVariantMap only(const QString &kind) const
+        {
+            QVariantMap found;
+            int n = 0;
+            for (const QVariant &v : board.waiting())
+                if (v.toMap().value("kind").toString() == kind) { found = v.toMap(); ++n; }
+            return n == 1 ? found : QVariantMap{};
+        }
+    };
+
+    static QList<Gate> twoGates()
+    {
+        return {Gate{GateKind::Test, {}}, Gate{GateKind::Review, QStringLiteral("a")}};
+    }
+
+private slots:
+    void exceptionGrantedAndDeclined()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        QCOMPARE(rig.board.waitingCount(), 0);
+        const taskbook::TaskRef ref = rig.inReview();
+        QSignalSpy changed(&rig.board, &TaskBoard::waitingChanged);
+        QSignalSpy notices(&rig.book, &TaskBookStore::noticesRaised);
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        a.text = QStringLiteral("kein Reviewer");
+        rig.apply(kW, ref, Op::RequestException, a);
+        QVERIFY(changed.size() >= 1);
+        const QVariantMap item = rig.only("exception");
+        QCOMPARE(item.value("taskId").toString(), QStringLiteral("A-1"));
+        QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a"));
+        QCOMPARE(item.value("reason").toString(), QStringLiteral("kein Reviewer"));
+        QCOMPARE(item.value("bySession").toInt(), rig.ids.value(kW));
+        notices.clear();
+        QCOMPARE(rig.board.grant(item.value("key").toString(), QStringLiteral("ok")), QString());
+        QVERIFY(rig.only("exception").isEmpty());
+        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a")), taskbook::GateState::Waived);
+        // Die Benachrichtigung entsteht (zugestellt wird sie vom Server über das Signal).
+        QCOMPARE(notices.size(), 1);
+        bool toWorker = false;
+        for (const taskbook::Notice &n : notices.first().first().value<QList<taskbook::Notice>>())
+            toWorker |= n.toUid == kW && n.kind == QLatin1String("exception-granted");
+        QVERIFY(toWorker);
+        // Ablehnen: nächste Bitte, am anderen Tor.
+        a.gate = QStringLiteral("test");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString key = rig.only("exception").value("key").toString();
+        QCOMPARE(rig.board.decline(key, QStringLiteral("nein")), QString());
+        QVERIFY(rig.only("exception").isEmpty());
+        QVERIFY(!rig.board.grant(key).isEmpty());   // nichts mehr zu erteilen
+    }
+
+    void releaseOnlyWhereTheHumanDecides()
+    {
+        // Ohne Tore ist der Auftrag nach der Meldung freigegeben (E16); nur der Mensch gibt frei.
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
+        QString key = rig.only("release").value("key").toString();
+        QVERIFY(!key.isEmpty());
+        QCOMPARE(rig.board.grant(key), QString());
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
+        QVERIFY(rig.only("release").isEmpty());
+        // Der Schlüssel gilt dem gesehenen Commit: Kommt dazwischen ein neuer, gibt der alte nichts frei.
+        Rig race({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef rr = race.inReview();
+        const QString seen = race.only("release").value("key").toString();
+        QVERIFY(seen.endsWith(kA));
+        OpArgs b;
+        b.commit = QStringLiteral("bbbbbbb2222");
+        race.apply(kW, rr, Op::Submit, b);   // ohne Tore sofort wieder „freigegeben“
+        QCOMPARE(race.book.book().find(rr)->state, taskbook::State::Approved);
+        QVERIFY(!race.board.grant(seen).isEmpty());
+        QVERIFY(!race.board.decline(seen).isEmpty());
+        QCOMPARE(race.book.book().find(rr)->state, taskbook::State::Approved);
+        race.board.later(seen);
+        QVERIFY(race.only("release").value("key").toString().endsWith(QStringLiteral("bbbbbbb2222")));
+        // Zurückgeben.
+        Rig back({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef r2 = back.inReview();
+        key = back.only("release").value("key").toString();
+        QCOMPARE(back.board.decline(key, QStringLiteral("noch nicht")), QString());
+        QCOMPARE(back.book.book().find(r2)->state, taskbook::State::Rework);
+
+        // „Nächsthöhere Stelle“ mit einem Meta-Coordinator darüber: Er gibt frei, nicht der
+        // Mensch; bei „Wartet auf Sie“ steht nichts (A14).
+        Rig meta({}, hierarchy::ReleaseRule::NextHigher);
+        hierarchy::Hierarchy h = meta.store.hierarchy();
+        h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+        hierarchy::Project p = *h.project(QStringLiteral("P1"));
+        p.familyId = QStringLiteral("F1");
+        h.upsertProject(p);
+        h.setMembership(Membership{QStringLiteral("f0000000-0000-4000-8000-00000000000a"),
+                                   NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+        meta.store.replace(h);
+        const taskbook::TaskRef r3 = meta.inReview();
+        QCOMPARE(meta.book.book().find(r3)->state, taskbook::State::Approved);
+        QVERIFY(meta.only("release").isEmpty());
+        // Ohne jemanden darüber bleibt es beim Menschen.
+        Rig alone({}, hierarchy::ReleaseRule::NextHigher);
+        alone.inReview();
+        QVERIFY(!alone.only("release").isEmpty());
+    }
+
+    void vacancyOnlyLater()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly, false);
+        const QVariantMap v = rig.only("vacancy");
+        QCOMPARE(v.value("projectId").toString(), QStringLiteral("P1"));
+        QCOMPARE(v.value("role").toString(), QStringLiteral("coordinator"));
+        QVERIFY(!rig.board.grant(v.value("key").toString()).isEmpty());
+        QVERIFY(!rig.board.decline(v.value("key").toString()).isEmpty());
+        rig.board.later(v.value("key").toString());
+        QVERIFY(rig.only("vacancy").isEmpty());
+        // „Später“ gilt bis zum nächsten Start: eine neue Tafel zeigt sie wieder.
+        TaskBoard fresh;
+        fresh.setStoresForTest(&rig.store, &rig.book);
+        QCOMPARE(fresh.waitingCount(), 1);
+        // Besetzt: weg.
+        hierarchy::Hierarchy h = rig.store.hierarchy();
+        h.setMembership(Membership{kC, NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        rig.store.replace(h);
+        QCOMPARE(fresh.waitingCount(), 0);
+    }
+
+    void tileShowsTaskAndGates()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY(!rig.board.tileFor(rig.ids.value(kW)).value("hasTask").toBool());
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs v;
+        v.gate = QStringLiteral("test");
+        v.commit = kA;
+        v.verdict = taskbook::Verdict::Flagged;
+        rig.apply(kT, ref, Op::Verdict, v);
+        const QVariantMap tile = rig.board.tileFor(rig.ids.value(kW));
+        QVERIFY(tile.value("hasTask").toBool());
+        QCOMPARE(tile.value("taskId").toString(), QStringLiteral("A-1"));
+        QCOMPARE(tile.value("state").toString(), QStringLiteral("rework"));
+        QCOMPARE(tile.value("gateCount").toInt(), 2);
+        QCOMPARE(tile.value("flagged").toInt(), 1);
+        QCOMPARE(tile.value("open").toInt(), 1);
+        QVERIFY(!tile.value("showCount").toBool());
+        const QVariantList gates = tile.value("gates").toList();
+        QCOMPARE(gates.at(0).toMap().value("state").toString(), QStringLiteral("flagged"));
+        QCOMPARE(gates.at(1).toMap().value("state").toString(), QStringLiteral("open"));
+        QCOMPARE(tile.value("more").toInt(), 0);
+        // Der Tester hat keinen eigenen Auftrag.
+        QVERIFY(!rig.board.tileFor(rig.ids.value(kT)).value("hasTask").toBool());
+        QVERIFY(!rig.board.tileFor(9999).value("hasTask").toBool());
+    }
+
+    void fiveGatesShowACount()
+    {
+        QList<Gate> five{Gate{GateKind::Test, {}}};
+        for (const char *p : {"a", "b", "c", "d"}) five << Gate{GateKind::Review, QString::fromLatin1(p)};
+        Rig rig(five, hierarchy::ReleaseRule::HumanOnly);
+        rig.inReview();
+        QVERIFY(rig.book.assign(rig.h(), Caller::session(kC), kW, QStringLiteral("Zweiter"), {}).ok);
+        const QVariantMap tile = rig.board.tileFor(rig.ids.value(kW));
+        QCOMPARE(tile.value("gateCount").toInt(), 5);
+        QVERIFY(tile.value("showCount").toBool());
+        QCOMPARE(tile.value("more").toInt(), 1);
+        Rig four(QList<Gate>(five.begin(), five.begin() + 4), hierarchy::ReleaseRule::HumanOnly);
+        four.inReview();
+        QVERIFY(!four.board.tileFor(four.ids.value(kW)).value("showCount").toBool());
+    }
+
+    void withoutStoresNothing()
+    {
+        TaskBoard b;
+        b.setStoresForTest(nullptr, nullptr);
+        HierarchyStore::setInstance(nullptr);
+        TaskBookStore::setInstance(nullptr);
+        QCOMPARE(b.waitingCount(), 0);
+        QVERIFY(!b.tileFor(1).value("hasTask").toBool());
+        QVERIFY(!b.grant(QStringLiteral("release|project:P1|1")).isEmpty());
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_GUILESS_MAIN(qtmux::TestTaskBoard)
+#include "tst_taskboard.moc"

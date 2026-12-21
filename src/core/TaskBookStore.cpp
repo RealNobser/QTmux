@@ -130,6 +130,7 @@ taskbook::Result TaskBookStore::assign(const hierarchy::Hierarchy &h, const role
     if (r.ok) {
         touch();
         emit taskChanged(taskbook::nodeKey(r.task.ref.node), r.task.ref.number);
+        if (!r.notices.isEmpty()) emit noticesRaised(r.notices);
     }
     return r;
 }
@@ -142,6 +143,7 @@ taskbook::Result TaskBookStore::apply(const hierarchy::Hierarchy &h, const rolea
     if (r.ok) {
         touch();
         emit taskChanged(taskbook::nodeKey(ref.node), ref.number);
+        if (!r.notices.isEmpty()) emit noticesRaised(r.notices);
     }
     return r;
 }

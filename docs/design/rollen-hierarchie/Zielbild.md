@@ -391,3 +391,16 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **A15** Ein Coordinator vergibt nicht an sich selbst und nicht an einen anderen Coordinator; der
   Meta-Coordinator nur an Coordinators der Projekte seiner Familie.
 - **A16** Ein Projekt ohne Tore ist mit der Meldung „zur Prüfung“ sofort „freigegeben“ (E16).
+
+## Annahme nach dem 2026-12-21 (offen, Frage an den Owner)
+
+- **A17** Am Auftragsbuch ändert nur ein ERKANNTER Aufrufer etwas. Wer seine Sitzung nur nennt
+  (`sessionId`), ohne dass QTmux die Verbindung einer Sitzung zuordnet (Herkunft „claimed“), wird
+  bei `task_assign`, `task_report`, `task_verdict`, `task_request_exception` und `task_release`
+  abgelehnt (Grund `claimed-identity`), in jedem Modus der Rechte-Regel und unabhängig von
+  `roles/unknownCaller`. Lesen darf er wie bei `whoami` und `list_team` (F20): `list_tasks` und
+  `whoami.tasks` zeigen, was der genannten Sitzung zusteht, nicht mehr; wer nichts nennt, sieht
+  keinen Auftrag. Grund: Für neue Werkzeuge gibt es kein heutiges Verhalten zu schützen, und ein
+  Urteil oder eine Freigabe darf nicht an einer Selbstauskunft hängen.
+  **Frage an den Owner:** Agenten, die QTmux nicht erkennt (etwa über das Netz verbunden), können
+  am Auftragsbuch damit nur lesen. Passt das so?

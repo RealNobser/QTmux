@@ -63,8 +63,9 @@ struct Caller {
     };
     /// Woher die Identität einer Sitzung stammt (N5). `Detected`: über den Prozessbaum der
     /// Verbindung erkannt. `Claimed`: Die Verbindung gehört zu keiner Sitzung, und das Argument
-    /// `sessionId` nennt sie (F1, bis Stufe 4 so gewollt). Die Regeln lesen das Feld nicht; es
-    /// steht im Protokoll und in `whoami`, damit beides vor Stufe 4 unterscheidbar ist.
+    /// `sessionId` nennt sie (F1, bis Stufe 4 so gewollt). Die Rechte-Regel liest das Feld nicht; es
+    /// steht im Protokoll und in `whoami`. Das Auftragsbuch liest es: Mit `Claimed` ändert dort
+    /// niemand etwas (`taskbook::whoMay`, A17).
     enum class Source { Detected, Claimed };
     Kind kind = Kind::Unrecognized;
     QString sessionUid;

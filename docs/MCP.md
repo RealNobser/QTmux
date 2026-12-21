@@ -1048,6 +1048,13 @@ judgements, exceptions, release, history, orphans?}.
 Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`, ohne Buch
 `{"error":"no-task-book",…}`. Die Regeln des Buchs gelten in jedem Modus der Rechte-Regel.
 
+**Nur erkannte Aufrufer ändern etwas.** Gehört die Verbindung zu keiner Sitzung und nennt nur das
+Argument `sessionId` eine (in `whoami` `callerSource: "claimed"`), lehnen die fünf ändernden
+Werkzeuge ab (`reason: "claimed-identity"`), in jedem Modus. `list_tasks` und `whoami.tasks`
+zeigen dann, was der genannten Sitzung zusteht; ohne `sessionId` sieht ein nicht erkannter
+Aufrufer keinen Auftrag. Ein Agent, den QTmux nicht erkennt (etwa über das Netz), kann am
+Auftragsbuch also nur lesen.
+
 **Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei

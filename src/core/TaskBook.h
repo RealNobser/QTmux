@@ -78,6 +78,7 @@ QList<Op> allOps();
 enum class Reason {
     None,
     NoIdentity,            ///< Aufrufer nicht erkannt
+    ClaimedIdentity,       ///< Identität nur behauptet (`sessionId`), nicht erkannt: ändert nichts
     NotMember,             ///< Sitzung ohne Zugehörigkeit oder ohne Rolle führt keine Aufträge
     AssignNotPermitted,    ///< diese Rolle vergibt keine Aufträge
     RecipientNotAllowed,   ///< an diesen Empfänger darf der Aufrufer nicht vergeben

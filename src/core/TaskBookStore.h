@@ -72,6 +72,9 @@ signals:
     void taskChanged(const QString &nodeKey, int number);
     void changed();
     void saveFailed(const QString &reason);
+    /// Benachrichtigungen eines gelungenen Handgriffs, gleich wer ihn tat (MCP oder der Mensch
+    /// an der Oberfläche). Zugestellt werden sie vom MCP-Server (`McpServer::watchTasks`).
+    void noticesRaised(const QList<taskbook::Notice> &notices);
 
 private:
     qint64 now() const;

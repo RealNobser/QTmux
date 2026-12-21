@@ -305,6 +305,9 @@ private slots:
         a.gate = QStringLiteral("review:intern");
         QVERIFY(rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(), refs.first(),
                                taskbook::Op::GrantException, a).ok);
+        // Auch ein Handgriff des Menschen (nicht über MCP) erreicht die Beteiligten: Der Server
+        // stellt über das Signal der Ablage zu (Teil 4, „Wartet auf Sie“).
+        QCOMPARE(rig.noticesTo(kW, "exception-granted").size(), 1);
         QJsonObject t = rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
         QCOMPARE(rig.gateState(t, "review:intern"), QStringLiteral("waived"));
         QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
@@ -333,6 +336,54 @@ private slots:
         const QJsonObject none = rig.call(kC, "list_tasks", {}, &err).toObject();
         QVERIFY(err);
         QCOMPARE(none.value("error").toString(), QStringLiteral("no-task-book"));
+    }
+
+    /// A17: Wer seine Sitzung nur behauptet (Verbindung keiner Sitzung zugeordnet, `sessionId`
+    /// genannt), ändert am Buch nichts, mit keinem der fünf ändernden Werkzeuge; lesen darf er,
+    /// was der behaupteten Sitzung zusteht. Wer gar nichts nennt, sieht nichts.
+    void claimedIdentityOnlyReads()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        const QByteArray before = rig.book.book().toJson();
+        rig.seen.clear();
+        // Als Behauptung: keine Zuordnung der Verbindung, nur das Argument.
+        auto claimed = [&](const QString &uid, const QString &tool, QJsonObject args) {
+            args.insert("sessionId", rig.ids.value(uid));
+            rig.mcp.m_callerSessionId = -1;
+            bool err = false;
+            QString text;
+            rig.mcp.callTool(tool, args, err, text);
+            const QJsonObject o = QJsonDocument::fromJson(text.toUtf8()).object();
+            return err && o.value("error").toString() == QLatin1String("task-denied") && !o.value("message").toString().isEmpty()
+                       ? o.value("reason").toString()
+                       : QStringLiteral("<%1>").arg(text);
+        };
+        QCOMPARE(claimed(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "y"}}), QStringLiteral("claimed-identity"));
+        QCOMPARE(claimed(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kB}})), QStringLiteral("claimed-identity"));
+        QCOMPARE(claimed(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}})),
+                 QStringLiteral("claimed-identity"));
+        QCOMPARE(claimed(kW, "task_request_exception", id(task, {{"gate", "test"}})), QStringLiteral("claimed-identity"));
+        QCOMPARE(claimed(kM, "task_release", id(task, {{"action", "send-back"}})), QStringLiteral("claimed-identity"));
+        QCOMPARE(rig.book.book().toJson(), before);   // Buch unverändert
+        QVERIFY(rig.seen.isEmpty());                   // keine Benachrichtigung
+        // Lesen: was der behaupteten Sitzung zusteht, nicht mehr.
+        auto read = [&](const QString &tool, QJsonObject args) {
+            rig.mcp.m_callerSessionId = -1;
+            bool err = false;
+            QString text;
+            rig.mcp.callTool(tool, args, err, text);
+            return QJsonDocument::fromJson(text.toUtf8());
+        };
+        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kW)}}).array().size(), 1);
+        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kU)}}).array().size(), 0);
+        QCOMPARE(read("list_tasks", {}).array().size(), 0);   // nicht erkannt, nichts genannt
+        const QJsonObject who = read("whoami", {{"sessionId", rig.ids.value(kW)}}).object();
+        QCOMPARE(who.value("callerSource").toString(), QStringLiteral("claimed"));
+        QCOMPARE(who.value("tasks").toArray().size(), 1);
+        QVERIFY(!read("whoami", {}).object().contains("tasks"));
     }
 
     /// whoami nennt den eigenen laufenden Auftrag; ohne Auftrag bleibt die Antwort wie vorher.
