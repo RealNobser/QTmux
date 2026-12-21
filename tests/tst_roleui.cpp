@@ -408,6 +408,32 @@ private slots:
         QCOMPARE(rig.store.hierarchy().toJson(), before);
     }
 
+    // Sitzungstitel kommen vom laufenden Programm (OSC): Markup darin bleibt Text.
+    void dialogShowsForeignTitleAsText()
+    {
+        setDark(false);
+        DialogRig rig;
+        static_cast<qtmux::Session *>(rig.sessions.sessionAt(0))->setTitle("<b>fett</b><img src=\"file:///nicht-da.png\">");
+        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|worker"));
+        QQuickItem *title = rig.item("titleLabel");
+        QVERIFY(title);
+        QCOMPARE(title->property("textFormat").toInt(), 0);   // Text.PlainText
+        // Der Worker meldet an Sitzung 1: deren Titel steht in den Rechten.
+        QTRY_VERIFY(rig.item("capLine"));
+        QList<QQuickItem *> lines;
+        std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
+            if (i->objectName() == "capLine") lines << i;
+            for (QQuickItem *c : i->childItems()) walk(c);
+        };
+        walk(rig.item("capabilities"));
+        bool seen = false;
+        for (QQuickItem *l : lines) {
+            QCOMPARE(l->property("textFormat").toInt(), 0);
+            seen = seen || l->property("text").toString().contains("<b>fett</b>");
+        }
+        QVERIFY(seen);
+    }
+
     void dialogLeavesProject()
     {
         setDark(false);

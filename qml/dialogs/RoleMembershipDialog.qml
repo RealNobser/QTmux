@@ -81,8 +81,12 @@ AppDialog {
         onActivated: dlg.apply()
     }
 
+    // 🔑 Klartext überall, wo Fremdes steht: Sitzungstitel setzt das laufende Programm per OSC,
+    // und ein Label mit AutoText deutete „<img src=…>“ als Rich Text (lädt die Quelle).
     header: Label {
+        objectName: "titleLabel"
         text: dlg.title
+        textFormat: Text.PlainText
         color: Theme.textBright
         font.pixelSize: 15
         font.bold: true
@@ -185,12 +189,14 @@ AppDialog {
                         }
                         Label {
                             text: row.modelData.name
+                            textFormat: Text.PlainText
                             color: Theme.textBright
                             font.pixelSize: 13
                         }
                         Label {
                             Layout.fillWidth: true
                             text: row.modelData.reason
+                            textFormat: Text.PlainText
                             color: Theme.muted
                             font.pixelSize: 12
                             elide: Label.ElideRight
@@ -234,6 +240,7 @@ AppDialog {
                 anchors.rightMargin: 12
                 spacing: 4
                 Label {
+                    textFormat: Text.PlainText
                     text: dlg.role === "none" ? qsTr("Was eine Sitzung ohne Rolle darf")
                                               : qsTr("Was ein %1 darf").arg(dlg.chosen ? dlg.chosen.name : "")
                     color: Theme.textBright
@@ -245,6 +252,8 @@ AppDialog {
                     delegate: Label {
                         required property string modelData
                         required property int index
+                        objectName: "capLine"
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: modelData
@@ -262,6 +271,7 @@ AppDialog {
             Layout.fillWidth: true
             visible: dlg.error.length > 0
             text: dlg.error
+            textFormat: Text.PlainText
             color: Theme.danger
             wrapMode: Text.WordWrap
         }
