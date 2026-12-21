@@ -6,6 +6,7 @@
 #include <QList>
 #include <QByteArray>
 #include <QJsonValue>
+#include <QPointer>
 #include <qqmlintegration.h>
 
 #include <functional>
@@ -197,7 +198,8 @@ private:
     // --- Revision 2026-07-28 (QTMUX-162) ---
     /// Bedient eine geprüfte Anfrage der neuen Fassung (classify() == Modern).
     void handleModern(QTcpSocket *sock, const QJsonObject &req);
-    QJsonObject discoverResult() const;
+    /// `brief`: Rollenbrief des Aufrufers (Tranche 5, Weg 1); leer = Antwort wie vorher.
+    QJsonObject discoverResult(const QString &brief = {}) const;
     /// Ergebnis der neuen Fassung: `resultType` (sofern nicht gesetzt) und serverInfo in `_meta`.
     static QJsonObject modernResult(QJsonObject r);
     /// Werkzeug-Antwort (CallToolResult) als JSON-RPC-Antwort, je nach Fassung.
@@ -251,6 +253,30 @@ private:
 
     /// Aufrufer-Session des Sockets (Test-Naht m_callerResolverForTest, sonst Heuristik).
     int callerSessionFor(const QTcpSocket *sock) const;
+
+    // --- Rollenbrief (Tranche 5) ---
+    /// Gibt es überhaupt einen Bestand mit Zugehörigkeiten? Sonst kein Aufwand auf den Wegen.
+    bool briefsPossible() const;
+    /// Der Brief der Sitzung mit dieser Laufzeitnummer (leer = keiner: ohne Rolle, unbekannt).
+    QString roleBriefFor(int sessionId) const;
+    /// Laufende Nummer zu einer dauerhaften Kennung (-1 = läuft nicht).
+    int liveSessionNumber(const QString &uid) const;
+    /// Vermerkt eine Übergabe im Zustellstand (nichts, wenn der Brief leer ist).
+    void noteBriefHandedOver(int sessionId, rolebrief::Way way, const QString &brief, const QString &via);
+    /// GET /role-brief/<agent>: Weg 2. Antwortet selbst (200 Text bzw. 204).
+    void sendRoleBrief(QTcpSocket *sock, const QString &agentId);
+    /// Weg 3: Änderungen des Aufbaus gebündelt an die Betroffenen.
+    void watchHierarchy();
+    void onHierarchyChanged();
+    void deliverBriefChanges();
+    /// Eine Nachricht von QTmux selbst: Posteingangs-Task, sonst Sitzungs-Socket, NIE die
+    /// Eingabezeile. `via` = task | inbox; bei !ok der Grund in `detail`.
+    struct SystemDelivery {
+        bool ok = false;
+        QString via;
+        QString detail;
+    };
+    SystemDelivery deliverFromQtmux(Session *target, const QString &body);
 
     // Inter-Agenten-Benachrichtigung: Long-Poll wait_for_events. Der Socket bleibt
     // offen, bis ein passendes Ereignis vorliegt oder der Timeout greift.
@@ -335,6 +361,13 @@ private:
     // Rollen (QTMUX-167): eigener Bestand und eine Fehler-Naht für die Beurteilung.
     HierarchyStore *m_storeForTest = nullptr;
     std::function<void()> m_roleCheckFaultForTest;
+    // Weg 3 (Tranche 5): beobachtete Ablage, Stand der letzten Zustellung, Bündelung.
+    QPointer<HierarchyStore> m_watchedStore;
+    hierarchy::Hierarchy m_briefBaseline;
+    QTimer *m_briefTimer = nullptr;
+    qint64 m_briefFirstChange = -1;
+    qint64 m_briefLastChange = -1;
+    rolebrief::Throttle m_briefThrottle;
 };
 
 } // namespace qtmux

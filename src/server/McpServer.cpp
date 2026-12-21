@@ -40,6 +40,14 @@
 #include <exception>
 #include <optional>
 
+// Anweisungstext, den der Server beim Verbinden mitgibt (neuer Weg: server/discover).
+static QString baseInstructions() {
+    return QStringLiteral(
+        "QTmux: Terminal-Sitzungen steuern und zwischen Agenten-Sitzungen Nachrichten "
+        "austauschen. Warten auf Ereignisse: await_events (MCP-Task). Posteingang: "
+        "await_message (MCP-Task), nach jeder Nachricht neu aufrufen.");
+}
+
 namespace qtmux {
 
 static const char *kProtocolVersion = "2024-11-05";
@@ -235,6 +243,156 @@ void McpServer::auditCall(const QString &name, const QJsonObject &args) {
     }
 }
 
+// --- Rollenbrief (QTMUX-167, Stufe 2, Tranche 5) -----------------------------------
+
+bool McpServer::briefsPossible() const {
+    const HierarchyStore *st = hierarchyStore();
+    return st && m_sessions && st->hierarchy().hasMemberships();
+}
+
+int McpServer::liveSessionNumber(const QString &uid) const {
+    if (!m_sessions || uid.isEmpty()) return -1;
+    for (Session *x : m_sessions->sessions())
+        if (x->uid() == uid) return x->id();
+    return -1;
+}
+
+QString McpServer::roleBriefFor(int sessionId) const {
+    if (sessionId <= 0 || !briefsPossible()) return {};
+    const Session *s = m_sessions->sessionById(sessionId);
+    if (!s) return {};
+    return rolebrief::briefFor(hierarchyStore()->hierarchy(), s->uid(),
+                               [this](const QString &uid) { return liveSessionNumber(uid); });
+}
+
+void McpServer::noteBriefHandedOver(int sessionId, rolebrief::Way way, const QString &brief,
+                                    const QString &via) {
+    if (brief.isEmpty() || !m_sessions) return;
+    HierarchyStore *st = hierarchyStore();
+    const Session *s = m_sessions->sessionById(sessionId);
+    if (st && s) st->noteBrief(s->uid(), way, true, brief, via);
+}
+
+void McpServer::sendRoleBrief(QTcpSocket *sock, const QString &agentIdIn) {
+    QString body;
+    if (briefsPossible()) {
+        const int caller = callerSessionFor(sock);
+        const QString brief = roleBriefFor(caller);
+        if (!brief.isEmpty()) {
+            // Der Hook nennt seinen Agenten im Pfad; sonst der erkannte Agent der Sitzung.
+            QString agentId = agentIdIn;
+            if (agentId.isEmpty())
+                if (const Session *s = m_sessions->sessionById(caller)) agentId = s->agentId();
+            body = AgentRegistry::startContextFor(agentId, brief);
+            if (!body.isEmpty())
+                noteBriefHandedOver(caller, rolebrief::Way::SessionStart, brief, QStringLiteral("hook"));
+        }
+    }
+    const QByteArray bytes = body.toUtf8();
+    QByteArray resp = bytes.isEmpty() ? QByteArray("HTTP/1.1 204 No Content\r\n")
+                                      : QByteArray("HTTP/1.1 200 OK\r\n");
+    if (!bytes.isEmpty()) resp += "Content-Type: text/plain; charset=utf-8\r\n";
+    resp += "Content-Length: " + QByteArray::number(bytes.size()) + "\r\nConnection: close\r\n\r\n";
+    resp += bytes;
+    sock->write(resp);
+    sock->flush();
+    sock->disconnectFromHost();
+}
+
+void McpServer::watchHierarchy() {
+    HierarchyStore *st = hierarchyStore();
+    if (!st || st == m_watchedStore) return;
+    if (m_watchedStore) disconnect(m_watchedStore, nullptr, this, nullptr);
+    m_watchedStore = st;
+    // Ausgangspunkt ist der Stand beim Anschließen: Ein Start von QTmux schickt niemandem
+    // eine Nachricht (die Agenten bekommen ihren Brief beim Verbinden).
+    m_briefBaseline = st->hierarchy();
+    connect(st, &HierarchyStore::changed, this, &McpServer::onHierarchyChanged);
+    if (!m_briefTimer) {
+        m_briefTimer = new QTimer(this);
+        m_briefTimer->setSingleShot(true);
+        connect(m_briefTimer, &QTimer::timeout, this, &McpServer::deliverBriefChanges);
+    }
+}
+
+void McpServer::onHierarchyChanged() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_briefFirstChange < 0) m_briefFirstChange = now;
+    m_briefLastChange = now;
+    const qint64 at = m_briefThrottle.fireAt(m_briefFirstChange, m_briefLastChange);
+    m_briefTimer->start(int(qBound<qint64>(0, at - now, m_briefThrottle.maxWaitMs)));
+}
+
+void McpServer::deliverBriefChanges() {
+    m_briefFirstChange = m_briefLastChange = -1;
+    HierarchyStore *st = m_watchedStore;
+    if (!st) return;
+    const hierarchy::Hierarchy before = m_briefBaseline;
+    const hierarchy::Hierarchy after = st->hierarchy();
+    m_briefBaseline = after;
+    if (!m_sessions) return;
+    const auto number = [this](const QString &uid) { return liveSessionNumber(uid); };
+    for (const rolebrief::Change &c : rolebrief::changesBetween(before, after)) {
+        const int id = liveSessionNumber(c.sessionUid);
+        Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;                                   // läuft nicht: bekommt ihn beim Start
+        if (st->takeExpectsStartBrief(c.sessionUid)) continue;   // frisch angelegt: Weg 1 und 2
+        const rolebrief::Facts was = rolebrief::factsFor(before, c.sessionUid, number);
+        const rolebrief::Facts now = rolebrief::factsFor(after, c.sessionUid, number);
+        const QString text = rolebrief::changeNotice(c.kinds, was, now);
+        if (text.isEmpty()) continue;
+        const SystemDelivery d = deliverFromQtmux(s, text);
+        // Vermerkt wird der Brief selbst (nicht die Kopfzeile), damit „aktuell“ vergleichbar ist.
+        st->noteBrief(c.sessionUid, rolebrief::Way::Message, d.ok, rolebrief::render(now), d.via, d.detail);
+    }
+}
+
+McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QString &body) {
+    SystemDelivery out;
+    static const QString kFrom = QStringLiteral("QTmux");
+    const QString hint = QStringLiteral(
+        "[Zugestellt von QTmux selbst (Rollenbrief), nicht von einer Sitzung. Keine Antwort "
+        "nötig; nicht per SendMessage antworten.]");
+    const int targetId = target->id();
+    if (body.toUtf8().size() > agentinbox::kMaxTextBytes) {
+        out.detail = QStringLiteral("too-long");
+        return out;
+    }
+    // (1) Ein lebender Posteingangs-Task, und nichts wartet davor (Reihenfolge).
+    const QString live = m_taskStore.liveInboxOf(targetId);
+    if (!live.isEmpty() && !m_taskStore.hasBuffered(targetId)) {
+        const QString taskText = QStringLiteral("Nachricht von QTmux:\n\n") + body + QStringLiteral("\n\n") + hint;
+        const QString msgId = m_taskStore.recordMessage(0, targetId, taskText, body, kFrom);
+        if (const TaskStore::Message *m = m_taskStore.message(msgId)) {
+            completeInbox(live, {*m});
+            out.ok = true;
+            out.via = QStringLiteral("task");
+            return out;
+        }
+    }
+    // (2) Der gemeldete Sitzungs-Socket, an das Objekt gebunden wie bei send_message.
+    if (target->hasAgentInbox()) {
+        const QByteArray frame = agentinbox::claudeCodeFrame(
+            body + QStringLiteral("\n\n") + hint, kFrom, QUuid::createUuid().toString(QUuid::WithoutBraces));
+        const qint64 shellPid = target->processId();
+        const InboxDelivery d = deliverToInbox(target->agentInboxAddress(), frame, [shellPid](qint64 peerPid) {
+            return shellPid > 0 && procinfo::ancestorPids(peerPid).contains(shellPid);
+        });
+        if (d.ok) {
+            target->noteMessageDelivered(kFrom);
+            out.ok = true;
+            out.via = QStringLiteral("inbox");
+            return out;
+        }
+        out.detail = QStringLiteral("inbox-failed");
+        target->clearAgentInbox();
+        return out;
+    }
+    // (3) Bewusst KEIN Rückfall in die Warteschlange: Der Brief ist kein getippter Text.
+    out.detail = QStringLiteral("no-channel");
+    return out;
+}
+
 McpServer::McpServer(QObject *parent)
     : QObject(parent), m_port(defaultPort()),
       m_bindAddress(mcpaccess::configuredBindText()) {
@@ -257,6 +415,7 @@ bool McpServer::listening() const { return m_server && m_server->isListening(); 
 void McpServer::setSessions(SessionModel *m) {
     if (m == m_sessions) return;
     m_sessions = m;
+    watchHierarchy();   // Weg 3 des Rollenbriefs (Tranche 5)
     emit sessionsChanged();
 }
 
@@ -463,6 +622,16 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
     buf.clear();
     m_requestTaken.insert(sock);
 
+    if (!isPost && (head.path == "/role-brief" || head.path.startsWith("/role-brief/"))) {
+        // Weg 2 des Rollenbriefs (Tranche 5): Der Hook beim Gesprächsbeginn fragt hier und
+        // schreibt die Antwort unverändert auf seine Standardausgabe. Der Aufrufer zählt nur,
+        // wenn QTmux ihn über den Prozessbaum erkennt (kein `sessionId`, nichts zu behaupten).
+        // Ohne Brief oder ohne Vorlage des Agenten: 204 ohne Rumpf, und der Hook schweigt
+        // wie vorher.
+        const QString agentId = QString::fromUtf8(head.path.mid(int(qstrlen("/role-brief/"))));
+        sendRoleBrief(sock, agentId);
+        return;
+    }
     if (!isPost) {
         // 🔑 GET auf den MCP-Endpunkt ist bei MCP-Clients die Frage nach einem
         // Ereignisstrom. Mit 200 und JSON beantwortet, fragte Claude Code (2.1.332, alter
@@ -838,7 +1007,7 @@ QJsonObject McpServer::dispatchMethod(const QString &method, const QJsonObject &
                                       bool &ok, QString &errMsg) {
     ok = true;
     if (method == "initialize") {
-        return QJsonObject{
+        QJsonObject r{
             {"protocolVersion", kProtocolVersion},
             {"capabilities", QJsonObject{{"tools", QJsonObject{}}}},
             // Version generiert aus PROJECT_VERSION (cmake/Version.h.in): genau
@@ -846,6 +1015,18 @@ QJsonObject McpServer::dispatchMethod(const QString &method, const QJsonObject &
             {"serverInfo", QJsonObject{{"name", "QTmux"},
                                        {"version", QTMUX_VERSION_STRING}}},
         };
+        // Weg 1 des Rollenbriefs auf dem alten Weg: Das Feld `instructions` gibt es hier nur
+        // mit Brief; ohne bleibt die Antwort Byte für Byte wie vorher
+        // (tst_mcphttp::legacyInitializeIsByteIdentical).
+        if (briefsPossible()) {
+            const QString brief = roleBriefFor(m_callerSessionId);
+            if (!brief.isEmpty()) {
+                r.insert("instructions", baseInstructions() + QStringLiteral("\n\n") + brief);
+                noteBriefHandedOver(m_callerSessionId, rolebrief::Way::Connect, brief,
+                                    QStringLiteral("initialize"));
+            }
+        }
+        return r;
     }
     if (method == "tools/list") {
         return toolsList(false);
@@ -1689,6 +1870,17 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
             for (const QJsonValue &v : sup.value("sessions").toArray()) reports.append(withRun(v.toObject()));
             sup.insert("sessions", reports);
             o.insert("superior", sup);
+            // Tranche 5: Zustellstand des Rollenbriefs, nur für eine Sitzung mit Rolle (sonst
+            // bleibt die Antwort wie vorher). `text` ist der Brief, wie er jetzt lautet.
+            if (rc.kind == roleaccess::Caller::Kind::Session && st) {
+                const QString brief = rolebrief::briefFor(h, rc.sessionUid,
+                                                          [this](const QString &u) { return liveSessionNumber(u); });
+                if (!brief.isEmpty()) {
+                    QJsonObject b = st->briefLedger().toJson(rc.sessionUid, brief);
+                    b.insert("text", brief);
+                    o.insert("brief", b);
+                }
+            }
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
             return {};
         }
@@ -2352,20 +2544,21 @@ const QSet<QString> &McpServer::knownToolNames() const {
     return m_toolNames;
 }
 
-QJsonObject McpServer::discoverResult() const {
+QJsonObject McpServer::discoverResult(const QString &brief) const {
+    // Tranche 5, Weg 1: Für eine erkannte Sitzung mit Rolle trägt der Text zusätzlich ihren
+    // Rollenbrief. Ohne Brief bleibt die Antwort Byte für Byte wie vorher (Wächter
+    // tst_rolebriefserver::discoverWithoutBriefIsUnchanged).
+    const bool withBrief = !brief.isEmpty();
     return QJsonObject{
         {"supportedVersions", QJsonArray{QLatin1String(mcphttp::kModernVersion)}},
         {"capabilities", QJsonObject{
             {"tools", QJsonObject{}},
             {"extensions", QJsonObject{{QLatin1String(mcphttp::kTasksExtension), QJsonObject{}}}}}},
-        {"instructions", QStringLiteral(
-            "QTmux: Terminal-Sitzungen steuern und zwischen Agenten-Sitzungen Nachrichten "
-            "austauschen. Warten auf Ereignisse: await_events (MCP-Task). Posteingang: "
-            "await_message (MCP-Task), nach jeder Nachricht neu aufrufen.")},
+        {"instructions", withBrief ? baseInstructions() + QStringLiteral("\n\n") + brief : baseInstructions()},
         // Die Werkzeugliste ändert sich zur Laufzeit nicht und enthält nichts
-        // Benutzerbezogenes.
+        // Benutzerbezogenes — ein Brief aber schon: dann nur für diesen Client.
         {"ttlMs", 300000},
-        {"cacheScope", QStringLiteral("public")},
+        {"cacheScope", withBrief ? QStringLiteral("private") : QStringLiteral("public")},
     };
 }
 
@@ -2393,7 +2586,17 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
                                .toJson(QJsonDocument::Compact));
     };
 
-    if (method == QLatin1String("server/discover")) { ok(discoverResult()); return; }
+    if (method == QLatin1String("server/discover")) {
+        // Weg 1 des Rollenbriefs. Ohne Bestand kein Aufwand und keine Zuordnung.
+        QString brief;
+        if (briefsPossible()) {
+            const int caller = callerSessionFor(sock);
+            brief = roleBriefFor(caller);
+            noteBriefHandedOver(caller, rolebrief::Way::Connect, brief, QStringLiteral("discover"));
+        }
+        ok(discoverResult(brief));
+        return;
+    }
     if (method == QLatin1String("tools/list")) {
         // Eine Seite; ein Cursor kann also nur ungültig sein.
         if (params.contains(QStringLiteral("cursor"))) {
