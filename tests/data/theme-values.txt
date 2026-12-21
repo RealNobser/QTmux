@@ -1,0 +1,136 @@
+QTmux Dunkel	bgSidebar	#ff282933
+QTmux Dunkel	bgMain	#ff1e1f29
+QTmux Dunkel	bgElevated	#ff32333d
+QTmux Dunkel	sidebarHover	#ff3e3f49
+QTmux Dunkel	sidebarSelected	#ff304069
+QTmux Dunkel	border	#ff4e4f58
+QTmux Dunkel	accent	#ff5b8cff
+QTmux Dunkel	accentText	#ffffffff
+QTmux Dunkel	textBright	#ffe6e7ee
+QTmux Dunkel	textDim	#ff8c8d95
+QTmux Dunkel	terminalBg	#ff1e1f29
+QTmux Dunkel	terminalFg	#ffe6e7ee
+QTmux Dunkel	terminalCursor	#ffe6e7ee
+QTmux Dunkel	ok	#ff46d369
+QTmux Dunkel	warn	#fff5c451
+QTmux Dunkel	danger	#fffd6f63
+QTmux Dunkel	muted	#ff898c9c
+QTmux Hell	bgSidebar	#fff2f2f2
+QTmux Hell	bgMain	#fffdfdfd
+QTmux Hell	bgElevated	#ffe6e7e8
+QTmux Hell	sidebarHover	#ffd9d9db
+QTmux Hell	sidebarSelected	#ffbfd2fb
+QTmux Hell	border	#ffc7c7c9
+QTmux Hell	accent	#ff2f6df5
+QTmux Hell	accentText	#ffffffff
+QTmux Hell	textBright	#ff1b1d26
+QTmux Hell	textDim	#ff818287
+QTmux Hell	terminalBg	#fffdfdfd
+QTmux Hell	terminalFg	#ff1b1d26
+QTmux Hell	terminalCursor	#ff1b1d26
+QTmux Hell	ok	#ff078737
+QTmux Hell	warn	#ff765b0d
+QTmux Hell	danger	#ffbe3432
+QTmux Hell	muted	#ff5a5d6a
+Solarized Dark	bgSidebar	#ff07303b
+Solarized Dark	bgMain	#ff002b36
+Solarized Dark	bgElevated	#ff0d3640
+Solarized Dark	sidebarHover	#ff153c45
+Solarized Dark	sidebarSelected	#ff0b4865
+Solarized Dark	border	#ff1f444d
+Solarized Dark	accent	#ff268bd2
+Solarized Dark	accentText	#ffffffff
+Solarized Dark	textBright	#ff839496
+Solarized Dark	textDim	#ff48656b
+Solarized Dark	terminalBg	#ff002b36
+Solarized Dark	terminalFg	#ff839496
+Solarized Dark	terminalCursor	#ff93a1a1
+Solarized Dark	ok	#ff46d369
+Solarized Dark	warn	#fff5c451
+Solarized Dark	danger	#fffd6f63
+Solarized Dark	muted	#ff898c9c
+Solarized Hell	bgSidebar	#fff5f0de
+Solarized Hell	bgMain	#fffdf6e3
+Solarized Hell	bgElevated	#ffeeead9
+Solarized Hell	sidebarHover	#ffe5e2d4
+Solarized Hell	sidebarSelected	#ffbdd6de
+Solarized Hell	border	#ffd9d8cc
+Solarized Hell	accent	#ff268bd2
+Solarized Hell	accentText	#ffffffff
+Solarized Hell	textBright	#ff657b83
+Solarized Hell	textDim	#ffa9b2ae
+Solarized Hell	terminalBg	#fffdf6e3
+Solarized Hell	terminalFg	#ff657b83
+Solarized Hell	terminalCursor	#ff586e75
+Solarized Hell	ok	#ff078737
+Solarized Hell	warn	#ff765b0d
+Solarized Hell	danger	#ffbe3432
+Solarized Hell	muted	#ff5a5d6a
+Dracula	bgSidebar	#ff32343f
+Dracula	bgMain	#ff282a36
+Dracula	bgElevated	#ff3d3f49
+Dracula	sidebarHover	#ff494b54
+Dracula	sidebarSelected	#ff554a71
+Dracula	border	#ff5a5b63
+Dracula	accent	#ffbd93f9
+Dracula	accentText	#ff111111
+Dracula	textBright	#fff8f8f2
+Dracula	textDim	#ff9a9b9d
+Dracula	terminalBg	#ff282a36
+Dracula	terminalFg	#fff8f8f2
+Dracula	terminalCursor	#fff8f8f2
+Dracula	ok	#ff46d369
+Dracula	warn	#fff5c451
+Dracula	danger	#fffd6f63
+Dracula	muted	#ff898c9c
+Gruvbox Dunkel	bgSidebar	#ff32312f
+Gruvbox Dunkel	bgMain	#ff282828
+Gruvbox Dunkel	bgElevated	#ff3c3a36
+Gruvbox Dunkel	sidebarHover	#ff47453e
+Gruvbox Dunkel	sidebarSelected	#ff314445
+Gruvbox Dunkel	border	#ff575349
+Gruvbox Dunkel	accent	#ff458588
+Gruvbox Dunkel	accentText	#ffffffff
+Gruvbox Dunkel	textBright	#ffebdbb2
+Gruvbox Dunkel	textDim	#ff938a74
+Gruvbox Dunkel	terminalBg	#ff282828
+Gruvbox Dunkel	terminalFg	#ffebdbb2
+Gruvbox Dunkel	terminalCursor	#ffebdbb2
+Gruvbox Dunkel	ok	#ff46d369
+Gruvbox Dunkel	warn	#fff5c451
+Gruvbox Dunkel	danger	#fffd6f63
+Gruvbox Dunkel	muted	#ff898c9c
+Nord	bgSidebar	#ff373d48
+Nord	bgMain	#ff2e3440
+Nord	bgElevated	#ff3f4551
+Nord	sidebarHover	#ff494f5b
+Nord	sidebarSelected	#ff475567
+Nord	border	#ff575d69
+Nord	accent	#ff81a1c1
+Nord	accentText	#ff111111
+Nord	textBright	#ffd8dee9
+Nord	textDim	#ff8c929d
+Nord	terminalBg	#ff2e3440
+Nord	terminalFg	#ffd8dee9
+Nord	terminalCursor	#ffd8dee9
+Nord	ok	#ff46d369
+Nord	warn	#fff5c451
+Nord	danger	#fffd6f63
+Nord	muted	#ff898c9c
+One Dark	bgSidebar	#ff2f333b
+One Dark	bgMain	#ff282c34
+One Dark	bgElevated	#ff353942
+One Dark	sidebarHover	#ff3d414a
+One Dark	sidebarSelected	#ff39536c
+One Dark	border	#ff474c55
+One Dark	accent	#ff61afef
+One Dark	accentText	#ff111111
+One Dark	textBright	#ffabb2bf
+One Dark	textDim	#ff707680
+One Dark	terminalBg	#ff282c34
+One Dark	terminalFg	#ffabb2bf
+One Dark	terminalCursor	#ffabb2bf
+One Dark	ok	#ff46d369
+One Dark	warn	#fff5c451
+One Dark	danger	#fffd6f63
+One Dark	muted	#ff898c9c

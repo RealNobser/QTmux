@@ -938,3 +938,14 @@ add_test(NAME test_mcptaskbook COMMAND test_mcptaskbook)
 if(WIN32)
     set_target_properties(test_mcptaskbook PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-168, Stufe 3: Rollenfarben in `Theme` — vorhandene Werte unverändert (eingefroren in
+# tests/data/theme-values.txt), Kontrast in allen mitgelieferten Schemata, Abstand zu den
+# Zustandsfarben.
+qt_add_executable(test_themeroles tst_themeroles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp)
+target_include_directories(test_themeroles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_compile_definitions(test_themeroles PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_themeroles PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Test)
+add_test(NAME test_themeroles COMMAND test_themeroles)
