@@ -1531,6 +1531,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`safefile::read`, Sicherung vor dem ersten Schreiben über eine kaputte Datei, nie über eine
   neuere Fassung, eine zu große oder keine reguläre Datei; atomar, verzögert, beim Beenden).
 - **MCP:** sechs Werkzeuge, Fehlerform und Zustellung in MCP.md, „Auftragsbuch“.
+  Zugestellt wird über das Signal `TaskBookStore::noticesRaised`, gleich ob ein Agent über MCP
+  oder der Mensch an der Oberfläche gehandelt hat (`McpServer::watchTasks`).
+- **„Wartet auf Sie“ und Kacheln** (`viewmodels/TaskBoard`, ohne Oberfläche): drei Fälle —
+  erbetene Ausnahme, Auslieferung, die nur der Mensch freigibt (Regel „nur der Mensch“ oder
+  niemand über dem Auftraggeber), unbesetzte Stelle (Projekt mit Beteiligten, ohne Coordinator;
+  nur „Später“). Der Mensch handelt als `Caller::human()`, die Regeln prüft das Buch; ein Schlüssel,
+  der nicht mehr wartet, handelt nicht. „Später“ gilt bis zum nächsten Start. Kachel je Sitzung:
+  der zuletzt geänderte offene Auftrag mit Zustand und Toren, ab fünf Toren die Zählform.
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 

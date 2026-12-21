@@ -305,6 +305,9 @@ private slots:
         a.gate = QStringLiteral("review:intern");
         QVERIFY(rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(), refs.first(),
                                taskbook::Op::GrantException, a).ok);
+        // Auch ein Handgriff des Menschen (nicht über MCP) erreicht die Beteiligten: Der Server
+        // stellt über das Signal der Ablage zu (Teil 4, „Wartet auf Sie“).
+        QCOMPARE(rig.noticesTo(kW, "exception-granted").size(), 1);
         QJsonObject t = rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
         QCOMPARE(rig.gateState(t, "review:intern"), QStringLiteral("waived"));
         QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));

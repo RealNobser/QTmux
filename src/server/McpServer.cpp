@@ -287,9 +287,9 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     const Hierarchy &h = hs->hierarchy();
     const Caller c = roleCaller(args);
     const NumberOf num = [this](const QString &u) { return liveSessionNumber(u); };
+    watchTasks();   // stellt die Benachrichtigungen zu (Signal der Ablage)
     auto reply = [&](const Result &r) {
         if (!r.ok) { deny(r.reason); return; }
-        deliverTaskNotices(r.notices);
         const Task *t = ts->book().find(r.task.ref);
         text = compact(ts->book().taskJson(h, t ? *t : r.task, num));
     };
@@ -412,6 +412,14 @@ void McpServer::sendRoleBrief(QTcpSocket *sock, const QString &agentIdIn) {
     sock->write(resp);
     sock->flush();
     sock->disconnectFromHost();
+}
+
+void McpServer::watchTasks() {
+    TaskBookStore *ts = taskStore();
+    if (!ts || ts == m_watchedTasks) return;
+    if (m_watchedTasks) disconnect(m_watchedTasks, nullptr, this, nullptr);
+    m_watchedTasks = ts;
+    connect(ts, &TaskBookStore::noticesRaised, this, &McpServer::deliverTaskNotices);
 }
 
 void McpServer::watchHierarchy() {
@@ -604,6 +612,7 @@ void McpServer::setSessions(SessionModel *m) {
     if (m == m_sessions) return;
     m_sessions = m;
     watchHierarchy();   // Weg 3 des Rollenbriefs (Tranche 5)
+    watchTasks();
     emit sessionsChanged();
 }
 
@@ -694,6 +703,7 @@ void McpServer::reloadNetworkConfig() {
 bool McpServer::start() {
     if (listening()) return true;
     watchHierarchy();   // Weg 3 des Rollenbriefs; die Ablage kann nach setSessions entstehen
+    watchTasks();
     if (!m_lastError.isEmpty()) { m_lastError.clear(); emit lastErrorChanged(); }
 
     // Zugriffsregeln VOR dem Binden auswerten (McpAccess.h): ungültige Adresse fällt

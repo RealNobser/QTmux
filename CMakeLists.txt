@@ -450,6 +450,11 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/RoleSetup.h
     src/viewmodels/RoleSetup.cpp
 )
+# QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/TaskBoard.h
+    src/viewmodels/TaskBoard.cpp
+)
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.
 add_dependencies(qtmux_app qtmux_buildid)

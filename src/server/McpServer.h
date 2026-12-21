@@ -270,6 +270,9 @@ private:
     void sendRoleBrief(QTcpSocket *sock, const QString &agentId);
     /// Weg 3: Änderungen des Aufbaus gebündelt an die Betroffenen.
     void watchHierarchy();
+    /// QTMUX-169: Benachrichtigungen des Auftragsbuchs zustellen, aus jeder Quelle.
+    void watchTasks();
+    TaskBookStore *m_watchedTasks = nullptr;
     void onHierarchyChanged();
     void deliverBriefChanges();
     /// Eine Nachricht von QTmux selbst: Posteingangs-Task, sonst Sitzungs-Socket, NIE die

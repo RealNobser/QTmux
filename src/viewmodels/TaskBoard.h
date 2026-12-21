@@ -1,0 +1,81 @@
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QSet>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+#include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+
+namespace qtmux {
+
+class HierarchyStore;
+class TaskBookStore;
+
+/// „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 4), ohne
+/// Oberfläche. Der Mensch handelt hier als `roleaccess::Caller::human()`; die Regeln prüft das
+/// Buch, die Benachrichtigungen stellt der MCP-Server über das Signal der Ablage zu.
+///
+/// Einträge von „Wartet auf Sie“ (`waiting()`), je {key, kind, taskId, node, projectId,
+/// projectName, title, gate, reason, bySession, byTitle, commit}:
+/// - `exception`: eine Sitzung bittet um eine Ausnahme von einem Tor → `grant` / `decline`.
+/// - `release`: ein freigegebener Auftrag, dessen Auslieferung nur der Mensch freigibt →
+///   `grant` (freigeben) / `decline` (zur Nachbesserung zurück).
+/// - `vacancy`: ein Projekt mit Beteiligten, aber ohne Coordinator (Stelle unbesetzt). Weder
+///   erteilen noch ablehnen; nur „Später“. Besetzt wird über die Rollen.
+/// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
+class TaskBoard : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    Q_PROPERTY(int waitingCount READ waitingCount NOTIFY waitingChanged)
+public:
+    explicit TaskBoard(QObject *parent = nullptr);
+
+    SessionModel *sessions() const { return m_sessions; }
+    void setSessions(SessionModel *m);
+
+    int waitingCount() const { return int(waitingItems().size()); }
+    Q_INVOKABLE QVariantList waiting() const;
+    /// Erteilen bzw. freigeben. Leerer Rückgabewert = gelungen, sonst der Grund in der Sprache
+    /// der App.
+    Q_INVOKABLE QString grant(const QString &key, const QString &note = {});
+    /// Ablehnen bzw. zur Nachbesserung zurückgeben.
+    Q_INVOKABLE QString decline(const QString &key, const QString &note = {});
+    Q_INVOKABLE void later(const QString &key);
+
+    /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
+    /// gateCount, passed, flagged, waived, open, showCount, more}. `state` ist der Schlüssel
+    /// (assigned … release-approved); `showCount` ist wahr ab fünf Toren (dann zeigt die
+    /// Oberfläche „bestanden/gesamt“ statt einzelner Marken). `more` = weitere offene Aufträge.
+    Q_INVOKABLE QVariantMap tileFor(int sessionId) const;
+
+    /// Test-Nähte.
+    void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
+
+signals:
+    void sessionsChanged();
+    void waitingChanged();
+    /// Ein Auftrag hat sich geändert; Kacheln neu lesen.
+    void tilesChanged();
+
+private:
+    HierarchyStore *hierarchy() const;
+    TaskBookStore *book() const;
+    void watch();
+    /// `withLater`: auch die mit „Später“ ausgeblendeten.
+    QVariantList waitingItems(bool withLater = false) const;
+    QString act(const QString &key, bool grant, const QString &note);
+
+    QPointer<SessionModel> m_sessions;
+    HierarchyStore *m_hForTest = nullptr;
+    TaskBookStore *m_tForTest = nullptr;
+    QPointer<HierarchyStore> m_watchedH;
+    QPointer<TaskBookStore> m_watchedT;
+    QSet<QString> m_later;
+};
+
+}  // namespace qtmux
