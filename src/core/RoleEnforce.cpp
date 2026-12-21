@@ -2,6 +2,9 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
+#include <optional>
+
 namespace qtmux::roleenforce {
 
 using roleaccess::Action;
