@@ -13,6 +13,9 @@
 #include "ProjectProposal.h"
 #include "RoleSet.h"
 #include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+#include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
+
+class QTimer;
 
 namespace qtmux {
 
@@ -31,6 +34,9 @@ class RoleSetup : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    /// Für die Gruppe der Windows, die der Rollensatz anlegt (optional; ohne bleibt die Gruppe
+    /// an der Sitzung stehen und das Window ohne Gruppe).
+    Q_PROPERTY(qtmux::WindowModel *windows READ windows WRITE setWindows NOTIFY windowsChanged)
     Q_PROPERTY(bool hasProposals READ hasProposals NOTIFY proposalsChanged)
     Q_PROPERTY(int proposalCount READ proposalCount NOTIFY proposalsChanged)
     Q_PROPERTY(QString suggestMode READ suggestMode WRITE setSuggestMode NOTIFY suggestModeChanged)
@@ -41,6 +47,8 @@ public:
 
     SessionModel *sessions() const { return m_sessions; }
     void setSessions(SessionModel *m);
+    WindowModel *windows() const { return m_windows; }
+    void setWindows(WindowModel *w);
 
     // --- Projekt anlegen (Vorschläge) -------------------------------------------
     bool hasProposals() const { return !m_proposals.isEmpty(); }
@@ -77,9 +85,15 @@ public:
     /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
     /// skipped}], issues: [{kind, slot, text, blocking}]}.
     Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
-    /// Führt den Plan aus, wenn er noch derselbe ist (`fingerprint` aus planRoleSet). Alles oder
-    /// nichts: {ok, error, projectId, sessions: [{id, title, role}]}. Bei einem Fehler bleibt
-    /// weder ein Projekt noch eine Sitzung zurück.
+    /// Führt den Plan aus, wenn er noch derselbe ist (`fingerprint` aus planRoleSet). Anlegen
+    /// ist alles oder nichts: {ok, error, projectId, sessions: [{id, uid, title, role}],
+    /// placement: "pending"}. Bei einem Fehler bleibt weder ein Projekt noch eine Sitzung zurück.
+    /// 🔑 Ein Window bekommt eine neue Sitzung erst NACH der Rückkehr (die Oberfläche legt es
+    /// beim Einfügen der Zeile verzögert an). Darum hängt das Ergebnis nicht daran: Sobald jede
+    /// angelegte Sitzung ein Window hat, setzt RoleSetup dessen Gruppe und meldet
+    /// `roleSetPlaced` ({ok, projectId, sessions, unplaced: [id]}); kommt ein Window nicht binnen
+    /// `placementTimeoutMs`, meldet es ok=false mit den Sitzungen ohne Window. Die Sitzungen
+    /// bleiben dann stehen (sie laufen schon, ihr Agent hat sich womöglich verbunden).
     Q_INVOKABLE QVariantMap executeRoleSet(const QString &dir, const QString &fingerprint,
                                            const QString &name = {}, const QString &shortName = {});
 
@@ -92,6 +106,9 @@ signals:
     void proposalsChanged();
     void suggestModeChanged();
     void roleSetTemplateChanged();
+    void windowsChanged();
+    /// Platzierung eines ausgeführten Rollensatzes (siehe `executeRoleSet`).
+    void roleSetPlaced(const QVariantMap &result);
     /// Ein Zustellstand hat sich geändert (Zeile ist nicht fest: per Kennung neu lesen).
     void roleBriefStateChanged();
 
@@ -102,14 +119,22 @@ private:
     roleset::Environment environment() const;
     QList<proposal::SessionInfo> sessionInfos() const;
     static QString keyOf(const proposal::Proposal &p);
+    void scheduleRefresh();
+    void watchPlacement(const QList<int> &ids, const QString &group, const QString &projectId,
+                        const QVariantList &sessions);
 
     QPointer<SessionModel> m_sessions;
+    QPointer<WindowModel> m_windows;
+    /// Vorschläge erst nach einer Ruhezeit zählen: nicht auf dem Weg, der das Fenster beim
+    /// Start aufhält, und erst, wenn die Wiederherstellung ihre Sitzungen eingefügt hat (N10).
+    QTimer *m_refreshTimer = nullptr;
+    int m_refreshDelayMs = 1500;
+    int m_placementTimeoutMs = 10000;
     QList<proposal::Proposal> m_proposals;
     QSet<QString> m_postponed;
     // Test-Nähte.
     HierarchyStore *m_storeForTest = nullptr;
     std::function<roleset::Environment()> m_envForTest;
-    std::function<bool(Session *)> m_placedForTest;   ///< Ist die Sitzung in einem Fenster?
     std::function<QList<proposal::SessionInfo>()> m_infosForTest;
     /// Legt die Sitzung an (Vorgabe: `createShellSession(dir, {}, line)`); Zeile oder -1.
     std::function<int(const QString &dir, const QString &line)> m_createForTest;

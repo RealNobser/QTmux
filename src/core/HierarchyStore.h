@@ -120,6 +120,8 @@ public:
     void expectStartBrief(const QString &sessionUid) { m_expectStart.insert(sessionUid); }
     bool takeExpectsStartBrief(const QString &sessionUid) { return m_expectStart.remove(sessionUid); }
     bool expectsStartBrief(const QString &sessionUid) const { return m_expectStart.contains(sessionUid); }
+    /// Wie viele Sitzungen gerade einen Brief beim Start erwarten (Tests, Aufräumen).
+    int expectedStartBriefs() const { return int(m_expectStart.size()); }
 
     // --- Schreiben ---
     void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }

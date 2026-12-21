@@ -4,10 +4,15 @@
 #include "RoleBrief.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "Window.h"
 
 #include <QCoreApplication>
 #include <QSettings>
+#include <QSet>
+#include <QTimer>
 #include <QUuid>
+
+#include <memory>
 
 namespace qtmux {
 
@@ -45,7 +50,29 @@ QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 
 }  // namespace
 
-RoleSetup::RoleSetup(QObject *parent) : QObject(parent) {}
+RoleSetup::RoleSetup(QObject *parent) : QObject(parent)
+{
+    m_refreshTimer = new QTimer(this);
+    m_refreshTimer->setSingleShot(true);
+    connect(m_refreshTimer, &QTimer::timeout, this, [this] {
+        if (suggestMode() != QLatin1String("never")) refreshProposals();
+    });
+}
+
+void RoleSetup::scheduleRefresh()
+{
+    // Neu anstoßen: Die Wiederherstellung fügt ihre Sitzungen in einem Schwall ein, gezählt
+    // wird nach dem letzten (N10). Die Git-Suche liest von der Platte; sie läuft so nicht auf
+    // dem Weg, der das Fenster beim Start aufhält.
+    m_refreshTimer->start(m_refreshDelayMs);
+}
+
+void RoleSetup::setWindows(WindowModel *w)
+{
+    if (w == m_windows) return;
+    m_windows = w;
+    emit windowsChanged();
+}
 
 HierarchyStore *RoleSetup::store() const
 {
@@ -55,13 +82,18 @@ HierarchyStore *RoleSetup::store() const
 void RoleSetup::setSessions(SessionModel *m)
 {
     if (m == m_sessions) return;
+    if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
     m_sessions = m;
     if (HierarchyStore *st = store())
         connect(st, &HierarchyStore::briefStateChanged, this, &RoleSetup::roleBriefStateChanged,
                 Qt::UniqueConnection);
+    // N10: Wird vor dem Wiederherstellen gebunden, ist das Modell noch leer. Gezählt wird
+    // darum nach jeder Einfügung neu, gebündelt nach einer Ruhezeit.
+    if (m_sessions)
+        connect(m_sessions, &QAbstractItemModel::rowsInserted, this, [this] { scheduleRefresh(); });
     emit sessionsChanged();
     // Beim Start nur zählen, nie etwas öffnen.
-    if (suggestMode() != QLatin1String("never")) refreshProposals();
+    scheduleRefresh();
 }
 
 QString RoleSetup::suggestMode() const
@@ -157,6 +189,19 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
         if (keyOf(x) == key) p = &x;
     if (!p) return tr("Diesen Vorschlag gibt es nicht mehr.");
 
+    // N6: Der Vorschlag ist gemerkt; inzwischen geschlossene Sitzungen bekämen sonst eine
+    // Zugehörigkeit, die niemand mehr entfernt (nur das Schließen nimmt sie weg). Abgleich
+    // gegen die laufenden Sitzungen.
+    QSet<QString> running;
+    for (const proposal::SessionInfo &i : sessionInfos()) running.insert(i.uid);
+    QStringList members;
+    for (const QString &uid : p->sessionUids)
+        if (running.contains(uid)) members << uid;
+    if (members.isEmpty()) {
+        refreshProposals();
+        return tr("Die Sitzungen dieses Vorschlags laufen nicht mehr.");
+    }
+
     hierarchy::Hierarchy h = st->hierarchy();
     hierarchy::Project pr;
     pr.id = newId();
@@ -177,7 +222,7 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     if (!h.upsertProject(pr, &why)) return why;
     // Ohne Rolle (Auftrag: „Sitzungen ohne Rolle zugeordnet“); Sitzungen, die schon woanders
     // hängen, bleiben dort.
-    for (const QString &uid : p->sessionUids) {
+    for (const QString &uid : std::as_const(members)) {
         if (h.membershipOf(uid)) continue;
         if (!h.setMembership(Membership{uid, NodeRef{NodeKind::Project, pr.id}, Role::None, {}}, &why)) return why;
     }
@@ -310,15 +355,22 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     const QString group = proj && !proj->shortName.isEmpty() ? proj->shortName : (proj ? proj->name : QString());
 
     QList<int> created;
+    QStringList plannedUids;
     auto rollback = [&](const QString &reason) {
-        for (int id : created) {
+        // N7 (a): JEDE angelegte Sitzung schließen (auch eine mit falscher Kennung) und jeden
+        // Start-Merker räumen.
+        for (int id : std::as_const(created)) {
             const int row = m_sessions->rowForId(id);
             if (row >= 0) m_sessions->closeSession(row);
         }
-        st->replace(snapshot);   // auch Zugehörigkeiten, die closeSession schon entfernt hat
+        for (const QString &uid : std::as_const(plannedUids)) st->takeExpectsStartBrief(uid);
+        m_sessions->setNextSessionUid(QString());
+        // N7 (b): Der Bestand wird erst am Ende geschrieben. Nur wenn er sich dennoch geändert
+        // hat (closeSession räumt Zugehörigkeiten), wird er zurückgesetzt; sonst schreibt der
+        // Rückweg nichts und meldet keine Änderung.
+        if (!(st->hierarchy() == snapshot)) st->replace(snapshot);
         return fail(reason);
     };
-    const auto placed = m_placedForTest ? m_placedForTest : [](Session *s) { return s->windowId() >= 0; };
 
     QVariantList out;
     for (const roleset::PlannedSession &ps : p.sessions) {
@@ -328,6 +380,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         // beim Verbinden (Weg 1) und beim Gesprächsbeginn (Weg 2), keine Nachricht (Weg 3).
         if (!h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, ps.role, {}}, &why))
             return rollback(why);
+        plannedUids << uid;
         st->expectStartBrief(uid);
         m_sessions->setNextSessionUid(uid);
         // Der Weg der exakten Wiederherstellung: Startzeile mit vorgegebener Kennung als
@@ -336,18 +389,72 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
                                         : m_sessions->createShellSession(p.dir, QString(), ps.startLine);
         m_sessions->setNextSessionUid(QString());
         Session *s = row >= 0 ? qobject_cast<Session *>(m_sessions->sessionAt(row)) : nullptr;
+        if (s) created << s->id();
         if (!s || s->uid() != uid) return rollback(tr("Eine Sitzung ließ sich nicht anlegen."));
-        created << s->id();
         s->setTitle(ps.title);
         if (!ps.ref.isEmpty()) m_sessions->setAgentSessionRef(m_sessions->rowForId(s->id()), ps.ref);
         if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model);
-        if (!placed(s)) return rollback(tr("Eine Sitzung bekam kein Fenster."));
         if (!group.isEmpty()) m_sessions->setSessionGroup(m_sessions->rowForId(s->id()), group);
         out << QVariantMap{{"id", s->id()}, {"uid", uid}, {"title", ps.title}, {"role", hierarchy::roleKey(ps.role)}};
     }
     st->replace(h);
     refreshProposals();
-    return QVariantMap{{"ok", true}, {"error", QString()}, {"projectId", projectId}, {"sessions", out}};
+    // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
+    watchPlacement(created, group, projectId, out);
+    return QVariantMap{{"ok", true}, {"error", QString()}, {"projectId", projectId}, {"sessions", out},
+                       {"placement", QStringLiteral("pending")}};
+}
+
+void RoleSetup::watchPlacement(const QList<int> &ids, const QString &group, const QString &projectId,
+                               const QVariantList &sessions)
+{
+    struct Watch {
+        QSet<int> waiting;
+        bool done = false;
+        QList<QMetaObject::Connection> conns;
+        QTimer *timer = nullptr;
+    };
+    auto w = std::make_shared<Watch>();
+    for (int id : ids) w->waiting.insert(id);
+    auto finish = [this, w, projectId, sessions](bool ok) {
+        if (w->done) return;
+        w->done = true;
+        for (const auto &c : std::as_const(w->conns)) disconnect(c);
+        if (w->timer) w->timer->deleteLater();
+        QVariantList unplaced;
+        for (int id : std::as_const(w->waiting)) unplaced << id;
+        QVariantMap r{{"ok", ok}, {"projectId", projectId}, {"sessions", sessions}, {"unplaced", unplaced}};
+        r.insert("error", ok ? QString() : tr("Eine Sitzung bekam kein Fenster."));
+        emit roleSetPlaced(r);
+    };
+    // Prüft eine Sitzung; hat sie ein Window, bekommt es die Gruppe des Projekts.
+    auto check = [this, w, group, finish](int id) {
+        if (w->done || !w->waiting.contains(id)) return;
+        Session *s = m_sessions ? m_sessions->sessionById(id) : nullptr;
+        if (!s) return;                                  // geschlossen: zählt als nicht platziert
+        if (s->windowId() < 0) return;
+        if (m_windows && !group.isEmpty()) {
+            const int wrow = m_windows->rowForId(s->windowId());
+            if (wrow >= 0) m_windows->setWindowGroup(wrow, group);
+        }
+        w->waiting.remove(id);
+        if (w->waiting.isEmpty()) finish(true);
+    };
+    for (int id : ids) {
+        Session *s = m_sessions ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;
+        w->conns << connect(s, &Session::windowIdChanged, this, [check, id] { check(id); });
+    }
+    w->timer = new QTimer(this);
+    w->timer->setSingleShot(true);
+    connect(w->timer, &QTimer::timeout, this, [finish] { finish(false); });
+    w->timer->start(m_placementTimeoutMs);
+    // Schon platzierte Sitzungen (oder keine) nach der Rückkehr melden, nie davor: Wer das
+    // Ergebnis abwartet, verbindet sich erst nach `executeRoleSet` mit dem Signal.
+    QTimer::singleShot(0, this, [ids, check, w, finish] {
+        for (int id : ids) check(id);
+        if (w->waiting.isEmpty()) finish(true);
+    });
 }
 
 QString RoleSetup::roleBriefState(int row) const
