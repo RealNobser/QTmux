@@ -1022,6 +1022,40 @@ und bei einem Fehlschlag `detail`. „Übergeben“ heißt an den Client gegeben
 Verglichen wird der Brief ohne Sitzungsnummern und ohne die übrigen Beteiligten: Ein Neustart
 einer Nachbarsitzung oder eine reine Änderung im Team lässt `reached` stehen.
 
+### Auftragsbuch (QTMUX-169, Stufe 4)
+
+Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
+
+| Werkzeug | Wer | Wirkung |
+|---|---|---|
+| `task_assign {to, title, pointer?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben) |
+| `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
+| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
+| `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
+| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved`, `send-back` → `rework` |
+| `list_tasks {all?}` | jeder | die sichtbaren Aufträge, abgeschlossene nur mit `all` |
+
+`task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
+(`project:<id>` bzw. `family:<id>`). Einen Auftrag, den der Aufrufer nicht sehen darf, gibt es für
+ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `rework`,
+`approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
+pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
+judgements, exceptions, release, history, orphans?}.
+
+**Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
+`reason` ist sprachfrei (etwa `recipient-only`, `not-a-judge`, `own-task`,
+`release-human-only`, `commit-mismatch`, `wrong-state`), `message` in der Sprache der App.
+Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`, ohne Buch
+`{"error":"no-task-book",…}`. Die Regeln des Buchs gelten in jedem Modus der Rechte-Regel.
+
+**Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
+(Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
+eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
+jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
+bei `approved`. Läuft der Empfänger gerade nicht, steht der Stand im Buch; nachgereicht wird nichts.
+`whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
+QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
+
 ## Beispiel (curl)
 
 ```bash

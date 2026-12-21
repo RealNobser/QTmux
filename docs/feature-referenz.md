@@ -1510,6 +1510,28 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
   Eintrag.
 
+### Auftragsbuch (QTMUX-169, Stufe 4)
+
+- **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
+  Knoten, nie wieder vergeben, überlebt den Neustart). Wer was darf, ist eine reine Regel
+  (`whoMay`, je Ablehnung ein eigener Grund), in welchem Zustand, eine zweite (`stateAllows`).
+  Ein Urteil gilt nur für seinen Commit; eine Ausnahme des Menschen gilt über Commits hinweg (E14);
+  nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw. `approved` (nicht nach einer
+  Rückgabe). Benachrichtigungen entstehen im Kern, immer einzeilig.
+- **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
+  Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
+  höchstens 2000 offene Aufträge, 1000 geschlossene (die ältesten fallen weg, offene nie); Datei
+  höchstens 8 MB. Begründung: Das Buch wird bei jeder Änderung ganz
+  geschrieben und bei jedem Start ganz gelesen. Ein Auftrag mit Verlauf braucht in der Regel 1
+  bis 4 KB, 1000 geschlossene bleiben damit unter 4 MB, der Hälfte der Grenze. Würde eine
+  Änderung das Buch über 8 MB bringen, lehnt das Buch sie ab (`book-full`), statt still zu
+  kürzen. Gemessen sind die Größen nicht, nur gerechnet. Verwaiste Verweise (Sitzung ohne
+  Zugehörigkeit, Projekt gelöscht) werden gekennzeichnet (`orphans`), nie gelöscht.
+- **Ablage** (`core/TaskBookStore`, `taskbook.json` je Profil): Muster `HierarchyStore`
+  (`safefile::read`, Sicherung vor dem ersten Schreiben über eine kaputte Datei, nie über eine
+  neuere Fassung, eine zu große oder keine reguläre Datei; atomar, verzögert, beim Beenden).
+- **MCP:** sechs Werkzeuge, Fehlerform und Zustellung in MCP.md, „Auftragsbuch“.
+
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
 Seit 1.10.0 entscheidet QTmux im Update-Weg nichts mehr selbst. Der Ablauf
