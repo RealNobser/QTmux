@@ -909,7 +909,10 @@ if(WIN32)
 endif()
 
 # QTMUX-169, Stufe 4, Teil 2: Auftragsbuch (Regeln als Tabelle über Rollen und Zustände,
-# Verläufe, Grenzen, Laden als Daten). Der Test der Ablage folgt.
+# Verläufe, Grenzen, Laden als Daten) und seine Ablage (beschädigt, neuer, zu groß).
 qt_add_executable(test_taskbook tst_taskbook.cpp)
 target_link_libraries(test_taskbook PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_taskbook COMMAND test_taskbook)
+qt_add_executable(test_taskbookstore tst_taskbookstore.cpp)
+target_link_libraries(test_taskbookstore PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_taskbookstore COMMAND test_taskbookstore)
