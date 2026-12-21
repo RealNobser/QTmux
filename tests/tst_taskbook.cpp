@@ -135,6 +135,8 @@ private slots:
         QTest::newRow("ohne Rolle") << "n1" << "w1" << "not-member";
         QTest::newRow("ohne Zugehoerigkeit") << "nobody" << "w1" << "not-member";
         QTest::newRow("nicht erkannt") << "?" << "w1" << "no-identity";
+        QTest::newRow("Coordinator nur behauptet") << "~c1" << "w1" << "claimed-identity";
+        QTest::newRow("Meta nur behauptet") << "~m1" << "c1" << "claimed-identity";
         QTest::newRow("Mensch an Worker") << "human" << "w1" << "none";
         QTest::newRow("Mensch an Coordinator") << "human" << "c1" << "none";
         QTest::newRow("Mensch an ohne Rolle") << "human" << "n1" << "recipient-not-allowed";
@@ -144,9 +146,10 @@ private slots:
         QFETCH(QString, caller);
         QFETCH(QString, to);
         QFETCH(QString, reason);
-        const Caller c = caller == "human" ? Caller::human()
-                         : caller == "?"   ? Caller::unrecognized()
-                                           : Caller::session(caller);
+        const Caller c = caller == "human"         ? Caller::human()
+                         : caller == "?"           ? Caller::unrecognized()
+                         : caller.startsWith('~') ? Caller::claimedSession(caller.mid(1))
+                                                  : Caller::session(caller);
         Book b;
         const Result r = b.assign(fixture(), c, to, QStringLiteral("Aufgabe"), {}, kT0);
         QCOMPARE(reasonKey(r.reason), reason);
@@ -237,8 +240,9 @@ private slots:
             {Op::Withdraw, {State::Assigned, State::InProgress, State::InReview, State::Rework,
                             State::Approved, State::ReleaseApproved}},
         };
+        // "~x" = Sitzung x, aber nur behauptet (A17): darf nie etwas ändern.
         const QStringList callers{"human", "?", "nobody", "n1", "m1", "c1", "w1", "w2",
-                                  "r1", "r2", "t1", "c2", "c3", "t3"};
+                                  "r1", "r2", "t1", "c2", "c3", "t3", "~m1", "~c1", "~w1", "~t1"};
         int cells = 0;
         for (State s : allStates()) {
             Book base;
@@ -247,9 +251,10 @@ private slots:
             for (auto it = who.cbegin(); it != who.cend(); ++it) {
                 const Op op = it.key();
                 for (const QString &who : callers) {
-                    const Caller c = who == "human" ? Caller::human()
-                                     : who == "?"   ? Caller::unrecognized()
-                                                    : Caller::session(who);
+                    const Caller c = who == "human"         ? Caller::human()
+                                     : who == "?"           ? Caller::unrecognized()
+                                     : who.startsWith('~') ? Caller::claimedSession(who.mid(1))
+                                                           : Caller::session(who);
                     OpArgs a;
                     if (op == Op::Submit) a.commit = B;
                     if (op == Op::Verdict) a = verdict("test", base.find(ref)->commit, Verdict::Passed);
@@ -261,6 +266,7 @@ private slots:
                     const QByteArray where = (stateKey(s) + " " + opKey(op) + " " + who + " -> "
                                               + reasonKey(r.reason)).toUtf8();
                     if (who == "?") QVERIFY2(r.reason == Reason::NoIdentity, where.constData());
+                    if (who.startsWith('~')) QVERIFY2(r.reason == Reason::ClaimedIdentity, where.constData());
                     if (who == "nobody" || who == "n1") QVERIFY2(r.reason == Reason::NotMember, where.constData());
                     if (!allowedCaller) {
                         QVERIFY2(!r.ok && r.reason != Reason::WrongState && r.reason != Reason::None, where.constData());
@@ -275,7 +281,7 @@ private slots:
                 }
             }
         }
-        QCOMPARE(cells, 8 * 9 * 14);
+        QCOMPARE(cells, 8 * 9 * 18);
     }
 
     // --- Ganze Wege ----------------------------------------------------------
@@ -486,6 +492,10 @@ private slots:
         for (const char *yes : {"c1", "w1", "r1", "r2", "t1", "m1"}) QVERIFY2(mayView(h, S(yes), t), yes);
         for (const char *no : {"w2", "c2", "w3", "c3", "t3", "n1", "nobody"}) QVERIFY2(!mayView(h, S(no), t), no);
         QVERIFY(!mayView(h, Caller::unrecognized(), t));
+        // Nur behauptet: liest, was der behaupteten Sitzung zusteht, nicht mehr (F20, A17).
+        QVERIFY(mayView(h, Caller::claimedSession("w1"), t));
+        QVERIFY(!mayView(h, Caller::claimedSession("w2"), t));
+        QVERIFY(!mayView(h, Caller::claimedSession("nobody"), t));
         QCOMPARE(b.visibleTo(h, S("w2")).size(), 0);
         QCOMPARE(b.visibleTo(h, S("w1")).size(), 1);
         QCOMPARE(b.openFor("w1").size(), 1);

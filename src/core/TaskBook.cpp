@@ -145,6 +145,7 @@ QString reasonKey(Reason r)
     switch (r) {
     case Reason::None: return QStringLiteral("none");
     case Reason::NoIdentity: return QStringLiteral("no-identity");
+    case Reason::ClaimedIdentity: return QStringLiteral("claimed-identity");
     case Reason::NotMember: return QStringLiteral("not-member");
     case Reason::AssignNotPermitted: return QStringLiteral("assign-not-permitted");
     case Reason::RecipientNotAllowed: return QStringLiteral("recipient-not-allowed");
@@ -181,6 +182,9 @@ QString reasonText(Reason r)
     case Reason::None: return {};
     case Reason::NoIdentity:
         return tr("QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.");
+    case Reason::ClaimedIdentity:
+        return tr("QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er "
+                  "lesen, aber nichts ändern.");
     case Reason::NotMember:
         return tr("Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.");
     case Reason::AssignNotPermitted:
@@ -344,6 +348,10 @@ bool gateInChain(const Hierarchy &h, const Task &t, const QString &key)
 Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
 {
     if (c.kind == Caller::Kind::Unrecognized) return Reason::NoIdentity;
+    // Ein Urteil, eine Freigabe oder eine Meldung hängt nie an einer Selbstauskunft: Wer nur
+    // `sessionId` nennt, ohne dass QTmux den Prozess einer Sitzung zuordnet, liest höchstens
+    // (mayView), in jedem Modus der Rechte-Regel (A17).
+    if (c.kind == Caller::Kind::Session && c.source == Caller::Source::Claimed) return Reason::ClaimedIdentity;
     const bool human = c.kind == Caller::Kind::Human;
     std::optional<Membership> me;
     if (!human) {
