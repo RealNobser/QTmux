@@ -1,0 +1,492 @@
+#include <QtTest>
+#include <QSettings>
+#include <QTemporaryDir>
+
+#include "HierarchyStore.h"
+#include "ITerminalBackend.h"
+#include "RoleAccess.h"
+#include "RoleOverview.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "Window.h"
+#include "WindowModel.h"
+
+/// Viewmodel der Übersicht (QTMUX-168, Stufe 3, Teil 2): echtes SessionModel, echte Ablage im
+/// Temp-Ordner, keine Oberfläche. Geprüft wird je Regel an einer Tabelle: was gelesen wird, was
+/// die Vorab-Auskunft sagt, dass ein Handgriff mit neuem Befund nichts ändert und seinen Grund
+/// nennt, und dass ein erlaubter Handgriff in der Ablage und in `whoami` ankommt.
+
+namespace qtmux {
+
+using hierarchy::Family;
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::Project;
+using hierarchy::Role;
+
+namespace {
+
+class NullBackend final : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &) override {}
+    void resize(int, int) override {}
+    void terminate() override { setState(BackendState::Closed); }
+    qint64 processId() const override { return -1; }
+};
+
+QString uid(int n) { return QStringLiteral("a0000000-0000-4000-8000-%1").arg(n, 12, 10, QLatin1Char('0')); }
+
+}  // namespace
+
+class TestRoleOverview : public QObject {
+    Q_OBJECT
+    QTemporaryDir m_dir;
+
+    /// Aufbau: Familie „Fam“ mit Projekten „alpha“ (Höchstzahl 3, Prüfprofil „sicherheit“) und
+    /// „beta“; Projekt „solo“ ohne Familie. Sitzungen 1–6 laufen, 7 gehört zu alpha und läuft
+    /// nicht. Besetzung: 1 Meta an Fam, 2 Coordinator alpha, 3 Worker alpha, 7 Tester alpha,
+    /// 4 Coordinator beta; 5 und 6 ohne Zugehörigkeit.
+    struct Rig {
+        QTemporaryDir dir;
+        SessionModel sessions;
+        HierarchyStore store;
+        RoleOverview view;
+        QHash<QString, int> ids;   // Kennung → laufende Nummer
+
+        Rig() : store(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            view.setStoreForTest(&store);
+            for (int n = 1; n <= 6; ++n) addRunning(uid(n));
+            view.setSessions(&sessions);
+            QVERIFY(store.upsertFamily(Family{QStringLiteral("fam"), QStringLiteral("Fam")}));
+            Project a;
+            a.id = QStringLiteral("alpha");
+            a.name = QStringLiteral("Alpha");
+            a.shortName = QStringLiteral("AL");
+            a.familyId = QStringLiteral("fam");
+            a.maxSessions = 3;
+            a.reviewProfiles = {QStringLiteral("sicherheit")};
+            QVERIFY(store.upsertProject(a));
+            Project b;
+            b.id = QStringLiteral("beta");
+            b.name = QStringLiteral("Beta");
+            b.familyId = QStringLiteral("fam");
+            QVERIFY(store.upsertProject(b));
+            Project s;
+            s.id = QStringLiteral("solo");
+            s.name = QStringLiteral("Solo");
+            QVERIFY(store.upsertProject(s));
+            set(1, NodeKind::Family, "fam", Role::MetaCoordinator);
+            set(2, NodeKind::Project, "alpha", Role::Coordinator);
+            set(3, NodeKind::Project, "alpha", Role::Worker);
+            set(7, NodeKind::Project, "alpha", Role::Tester);
+            set(4, NodeKind::Project, "beta", Role::Coordinator);
+        }
+        void addRunning(const QString &u)
+        {
+            sessions.setNextSessionUid(u);
+            const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            auto *s = static_cast<Session *>(sessions.sessionAt(row));
+            s->attachBackend(new NullBackend, Session::Type::Shell, 80, 24);
+            s->start(80, 24);
+            ids.insert(u, s->id());
+        }
+        void set(int n, NodeKind k, const char *id, Role r, const QString &profile = {})
+        {
+            QString why;
+            QVERIFY2(store.setMembership(Membership{uid(n), {k, QString::fromLatin1(id)}, r, profile}, &why),
+                     qPrintable(why));
+        }
+        QVariantMap option(int n, const QString &kind, const QString &id, const QString &role)
+        {
+            for (const QVariant &v : view.roleOptions(uid(n), kind, id))
+                if (v.toMap().value("role").toString() == role) return v.toMap();
+            return {};
+        }
+        QString nr(int n) const { return QStringLiteral("#%1").arg(ids.value(uid(n))); }
+        QByteArray snapshot() const { return store.hierarchy().toJson(); }
+    };
+
+    static QVariantMap projectNamed(const QVariantMap &st, const QString &id)
+    {
+        for (const QVariant &f : st.value("families").toList())
+            for (const QVariant &p : f.toMap().value("projects").toList())
+                if (p.toMap().value("id") == id) return p.toMap();
+        for (const QVariant &p : st.value("projects").toList())
+            if (p.toMap().value("id") == id) return p.toMap();
+        return {};
+    }
+    static QStringList uids(const QVariantList &l)
+    {
+        QStringList out;
+        for (const QVariant &v : l) out << v.toMap().value("uid").toString();
+        return out;
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
+        QCoreApplication::setOrganizationName(QStringLiteral("qtmux-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("roleoverview"));
+    }
+    void init() { QSettings().clear(); }
+
+    // --- Lesen ------------------------------------------------------------------------
+
+    void structureGroupsByNode()
+    {
+        Rig rig;
+        const QVariantMap st = rig.view.structure();
+        const QVariantList fams = st.value("families").toList();
+        QCOMPARE(fams.size(), 1);
+        const QVariantMap fam = fams.first().toMap();
+        QCOMPARE(fam.value("name").toString(), QStringLiteral("Fam"));
+        QCOMPARE(uids(fam.value("sessions").toList()), QStringList{uid(1)});
+        QCOMPARE(fam.value("projectCount").toInt(), 2);
+        QCOMPARE(fam.value("sessionCount").toInt(), 5);   // 1 an der Familie, 3 alpha, 1 beta
+
+        // Projekte ohne Familie stehen eigenständig.
+        QCOMPARE(st.value("projects").toList().size(), 1);
+        QCOMPARE(st.value("projects").toList().first().toMap().value("id").toString(), QStringLiteral("solo"));
+
+        const QVariantMap a = projectNamed(st, "alpha");
+        QCOMPARE(a.value("shortName").toString(), QStringLiteral("AL"));
+        QCOMPARE(a.value("familyName").toString(), QStringLiteral("Fam"));
+        QCOMPARE(a.value("sessionCount").toInt(), 3);
+        QCOMPARE(a.value("maxSessions").toInt(), 3);
+        QCOMPARE(uids(a.value("coordinators").toList()), QStringList{uid(2)});
+        QCOMPARE(uids(a.value("doers").toList()), QStringList{uid(3)});
+        QCOMPARE(uids(a.value("checkers").toList()), QStringList{uid(7)});
+        const QVariantMap counts = a.value("roleCounts").toMap();
+        QCOMPARE(counts.value("coordinator").toInt(), 1);
+        QCOMPARE(counts.value("worker").toInt(), 1);
+        QCOMPARE(counts.value("tester").toInt(), 1);
+        QVERIFY(a.value("findings").toList().isEmpty());
+
+        // Sitzungen ohne Zugehörigkeit: nur laufende, nach Nummer.
+        QCOMPARE(uids(st.value("unassigned").toList()), (QStringList{uid(5), uid(6)}));
+    }
+
+    void sessionEntries_data()
+    {
+        QTest::addColumn<int>("n");
+        QTest::addColumn<bool>("running");
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<QString>("nodeKind");
+        QTest::addColumn<QString>("nodeId");
+        QTest::newRow("meta an der Familie") << 1 << true << "meta-coordinator" << "family" << "fam";
+        QTest::newRow("worker") << 3 << true << "worker" << "project" << "alpha";
+        QTest::newRow("läuft nicht") << 7 << false << "tester" << "project" << "alpha";
+        QTest::newRow("ohne Zugehörigkeit") << 5 << true << "none" << "none" << "";
+    }
+    void sessionEntries()
+    {
+        QFETCH(int, n);
+        QFETCH(bool, running);
+        QFETCH(QString, role);
+        QFETCH(QString, nodeKind);
+        QFETCH(QString, nodeId);
+        Rig rig;
+        const QVariantMap s = rig.view.session(uid(n));
+        QCOMPARE(s.value("running").toBool(), running);
+        QCOMPARE(s.value("role").toString(), role);
+        QCOMPARE(s.value("nodeKind").toString(), nodeKind);
+        QCOMPARE(s.value("nodeId").toString(), nodeId);
+        QCOMPARE(s.value("id").toInt(), running ? rig.ids.value(uid(n)) : -1);
+        QVERIFY(!s.value("briefState").toString().isEmpty());
+        if (running) QCOMPARE(rig.view.uidForId(rig.ids.value(uid(n))), uid(n));
+    }
+
+    void findingsAppearAtTheProject()
+    {
+        Rig rig;
+        // Bestand mit Befund an der Ablage vorbei (wie ein älterer Stand): zwei Coordinators.
+        rig.set(5, NodeKind::Project, "beta", Role::Coordinator);
+        const QVariantList f = projectNamed(rig.view.structure(), "beta").value("findings").toList();
+        QCOMPARE(f.size(), 1);
+        QCOMPARE(f.first().toMap().value("kind").toInt(), int(hierarchy::Finding::Kind::SeveralCoordinators));
+        QVERIFY(f.first().toMap().value("text").toString().contains(rig.nr(5)));
+    }
+
+    void revisionFollowsChanges()
+    {
+        Rig rig;
+        QSignalSpy spy(&rig.view, &RoleOverview::changed);
+        const int before = rig.view.revision();
+        QVERIFY(rig.view.assign(uid(5), "project", "solo", "worker").isEmpty());
+        QVERIFY(spy.count() >= 1);
+        QVERIFY(rig.view.revision() > before);
+        rig.addRunning(uid(8));
+        QVERIFY(rig.view.revision() > before + 1);
+    }
+
+    // --- Vorab-Auskunft ---------------------------------------------------------------
+
+    void roleOptions_data()
+    {
+        QTest::addColumn<int>("n");
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<bool>("allowed");
+        QTest::addColumn<QString>("reasonPart");   // %N = Nummer der Sitzung N
+
+        // Meta-Coordinator: nur an einer Familie, je Familie einer.
+        QTest::newRow("meta am Projekt") << 5 << "project" << "solo" << "meta-coordinator" << false << "nur an einer Familie";
+        QTest::newRow("meta an besetzter Familie") << 5 << "family" << "fam" << "meta-coordinator" << false << "Familie hat schon einen (%1)";
+        QTest::newRow("meta selbst bleibt") << 1 << "family" << "fam" << "meta-coordinator" << true << "";
+        // Coordinator: nur am Projekt, je Projekt einer.
+        QTest::newRow("coord an Familie") << 5 << "family" << "fam" << "coordinator" << false << "nur an einem Projekt";
+        QTest::newRow("coord besetzt") << 5 << "project" << "beta" << "coordinator" << false << "Projekt hat schon einen (%4)";
+        QTest::newRow("coord frei") << 5 << "project" << "solo" << "coordinator" << true << "";
+        QTest::newRow("coord selbst bleibt") << 2 << "project" << "alpha" << "coordinator" << true << "";
+        // Höchstzahl: alpha ist mit 3 voll; wer schon drin ist, darf die Rolle wechseln.
+        QTest::newRow("voll, neu") << 5 << "project" << "alpha" << "worker" << false << "Höchstzahl erreicht (3)";
+        QTest::newRow("voll, Rollenwechsel") << 3 << "project" << "alpha" << "reviewer" << true << "";
+        // Reviewer und Tester an einer Familie (gemeinsam für ihre Projekte).
+        QTest::newRow("reviewer an Familie") << 5 << "family" << "fam" << "reviewer" << true << "";
+        QTest::newRow("tester an Familie") << 5 << "family" << "fam" << "tester" << true << "";
+        QTest::newRow("worker an Familie") << 5 << "family" << "fam" << "worker" << false << "nur an einem Projekt";
+        // Ohne Rolle geht immer; ohne Knoten geht nur „ohne Rolle“.
+        QTest::newRow("ohne Rolle") << 5 << "project" << "beta" << "none" << true << "";
+        QTest::newRow("kein Knoten, Rolle") << 5 << "none" << "" << "worker" << false << "nur mit Projekt oder Familie";
+        QTest::newRow("kein Knoten, ohne Rolle") << 3 << "none" << "" << "none" << true << "";
+        QTest::newRow("Knoten fehlt") << 5 << "project" << "gibtsnicht" << "worker" << false << "gibt es nicht";
+    }
+    void roleOptions()
+    {
+        QFETCH(int, n);
+        QFETCH(QString, kind);
+        QFETCH(QString, id);
+        QFETCH(QString, role);
+        QFETCH(bool, allowed);
+        QFETCH(QString, reasonPart);
+        Rig rig;
+        const QVariantMap o = rig.option(n, kind, id, role);
+        QVERIFY2(!o.isEmpty(), "Rolle fehlt in der Auswahl");
+        QCOMPARE(o.value("allowed").toBool(), allowed);
+        const QString reason = o.value("reason").toString();
+        if (allowed) {
+            QVERIFY2(reason.isEmpty(), qPrintable(reason));
+        } else {
+            QString part = reasonPart;
+            for (int k = 1; k <= 7; ++k) part.replace(QStringLiteral("%%1").arg(k), rig.nr(k));
+            QVERIFY2(reason.contains(part), qPrintable(reason + QStringLiteral(" ≠ ") + part));
+        }
+    }
+
+    void roleOptionsOrderAndNames()
+    {
+        Rig rig;
+        QStringList keys;
+        for (const QVariant &v : rig.view.roleOptions(uid(5), "project", "solo"))
+            keys << v.toMap().value("role").toString();
+        QCOMPARE(keys, (QStringList{"meta-coordinator", "coordinator", "worker", "reviewer", "tester", "none"}));
+    }
+
+    void existingFindingDoesNotBlockItsRepair()
+    {
+        Rig rig;
+        rig.set(5, NodeKind::Project, "beta", Role::Coordinator);   // zwei Coordinators in beta
+        // Behebung: einer wird Worker. Das darf nicht am vorhandenen Befund scheitern.
+        QVERIFY(rig.option(5, "project", "beta", "worker").value("allowed").toBool());
+        QCOMPARE(rig.view.assign(uid(5), "project", "beta", "worker"), QString());
+        QCOMPARE(rig.store.hierarchy().membershipOf(uid(5))->role, Role::Worker);
+        // Verschlimmerung (ein dritter) bleibt gesperrt.
+        rig.set(5, NodeKind::Project, "beta", Role::Coordinator);
+        QVERIFY(!rig.option(6, "project", "beta", "coordinator").value("allowed").toBool());
+    }
+
+    void existingFindingBlocksNothingElse()
+    {
+        Rig rig;
+        rig.set(5, NodeKind::Project, "beta", Role::Coordinator);   // Befund in beta
+        // Ein Handgriff anderswo ist davon unberührt.
+        QVERIFY(rig.option(6, "project", "solo", "worker").value("allowed").toBool());
+        QCOMPARE(rig.view.assign(uid(6), "project", "solo", "worker"), QString());
+        // Eine Teil-Behebung (drei Coordinators, einer geht) bleibt möglich, obwohl der Befund
+        // danach mit zwei Sitzungen weiter besteht.
+        rig.set(6, NodeKind::Project, "beta", Role::Coordinator);
+        QCOMPARE(rig.view.assign(uid(6), "project", "beta", "worker"), QString());
+        QCOMPARE(rig.store.hierarchy().membershipOf(uid(6))->role, Role::Worker);
+    }
+
+    void dropCheck_data()
+    {
+        QTest::addColumn<int>("n");
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<bool>("allowed");
+        QTest::addColumn<QString>("textPart");
+        QTest::newRow("Chip auf Projekt") << 5 << "project" << "solo" << "" << true << "Loslassen: in „Solo“ aufnehmen, Rolle wählen …";
+        QTest::newRow("Zeichen auf Sitzung") << 3 << "" << "" << "reviewer" << true << "Loslassen: Rolle Reviewer wählen …";
+        QTest::newRow("Coord auf besetztes Projekt") << 5 << "project" << "beta" << "coordinator" << false << "Nicht möglich: „Beta“ hat schon einen Coordinator";
+        QTest::newRow("Meta auf Projekt") << 5 << "project" << "solo" << "meta-coordinator" << false << "Nicht möglich: Ein Meta-Coordinator gehört an eine Familie.";
+        QTest::newRow("Coordinator auf Familie") << 2 << "family" << "fam" << "" << false << "Nicht möglich: Ein Coordinator gehört an ein Projekt.";
+        QTest::newRow("Rolle ohne Projekt") << 5 << "" << "" << "worker" << false << "Nicht möglich: Die Sitzung gehört zu keinem Projekt.";
+        QTest::newRow("volles Projekt") << 5 << "project" << "alpha" << "" << false << "mehr erlaubt das Projekt nicht";
+        QTest::newRow("aus dem Projekt") << 3 << "none" << "" << "" << true << "aus dem Projekt nehmen";
+    }
+    void dropCheck()
+    {
+        QFETCH(int, n);
+        QFETCH(QString, kind);
+        QFETCH(QString, id);
+        QFETCH(QString, role);
+        QFETCH(bool, allowed);
+        QFETCH(QString, textPart);
+        Rig rig;
+        const QVariantMap d = rig.view.dropCheck(uid(n), kind, id, role);
+        QCOMPARE(d.value("allowed").toBool(), allowed);
+        QVERIFY2(d.value("text").toString().contains(textPart), qPrintable(d.value("text").toString()));
+    }
+
+    void capabilitiesFollowTheRule_data()
+    {
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<QStringList>("present");
+        QTest::addColumn<QStringList>("absent");
+        QTest::newRow("worker") << "worker"
+                                << QStringList{"Steuert: sich selbst", "Erschafft Sitzungen: nein", "Meldet an: "}
+                                << QStringList{"Steuert: sich selbst, die Sitzungen"};
+        QTest::newRow("coordinator") << "coordinator"
+                                     << QStringList{"Erschafft Sitzungen: ja", "die Sitzungen des Projekts"}
+                                     << QStringList{"Erschafft Sitzungen: nein"};
+        QTest::newRow("reviewer") << "reviewer"
+                                  << QStringList{"Sieht und liest: ", "Steuert: sich selbst"}
+                                  << QStringList{"Erschafft Sitzungen: ja", "Steuert: sich selbst, die Sitzungen"};
+        QTest::newRow("none") << "none" << QStringList{"Eine Sitzung wie bisher."} << QStringList{"Steuert"};
+    }
+    void capabilitiesFollowTheRule()
+    {
+        QFETCH(QString, role);
+        QFETCH(QStringList, present);
+        QFETCH(QStringList, absent);
+        Rig rig;
+        const QString text = rig.view.capabilities(uid(5), "project", "solo", role).join('\n');
+        for (const QString &p : present) QVERIFY2(text.contains(p), qPrintable(p + QStringLiteral(" fehlt in:\n") + text));
+        for (const QString &a : absent) QVERIFY2(!text.contains(a), qPrintable(a + QStringLiteral(" steht in:\n") + text));
+        // Abgeleitet, nicht abgeschrieben: der Steuer-Umfang stimmt mit whoami derselben Probe.
+        if (role == QLatin1String("worker")) {
+            hierarchy::Hierarchy trial = rig.store.hierarchy();
+            QVERIFY(trial.setMembership({uid(5), {NodeKind::Project, "solo"}, Role::Worker, {}}));
+            const QJsonObject r = roleaccess::whoAmI(trial, roleaccess::Caller::session(uid(5)))
+                                      .value("rights").toObject().value("send-input").toObject();
+            QCOMPARE(r.value("self").toString(), QStringLiteral("yes"));
+            QCOMPARE(r.value("node").toString(), QStringLiteral("no"));
+        }
+    }
+
+    void workerReportsToItsCoordinator()
+    {
+        Rig rig;
+        const QStringList c = rig.view.capabilities(uid(5), "project", "beta", "worker");
+        QVERIFY2(c.join('\n').contains(QStringLiteral("Meldet an: ") + rig.view.session(uid(4)).value("label").toString()),
+                 qPrintable(c.join('\n')));
+    }
+
+    // --- Ändern -----------------------------------------------------------------------
+
+    void assignReachesStoreAndWhoami()
+    {
+        Rig rig;
+        QCOMPARE(rig.view.assign(uid(5), "project", "solo", "coordinator"), QString());
+        const QJsonObject who = roleaccess::whoAmI(rig.store.hierarchy(), roleaccess::Caller::session(uid(5)));
+        QCOMPARE(who.value("role").toString(), QStringLiteral("coordinator"));
+        // Reviewer mit Prüfprofil; ein Tester trägt keins.
+        QCOMPARE(rig.view.assign(uid(3), "project", "alpha", "reviewer", "sicherheit"), QString());
+        QCOMPARE(rig.store.hierarchy().membershipOf(uid(3))->reviewProfile, QStringLiteral("sicherheit"));
+        QCOMPARE(rig.view.assign(uid(3), "project", "alpha", "tester", "sicherheit"), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(uid(3))->reviewProfile.isEmpty());
+        // Wegnehmen.
+        QCOMPARE(rig.view.assign(uid(3), "none", "", "none"), QString());
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+    }
+
+    void refusedAssignChangesNothing_data()
+    {
+        QTest::addColumn<int>("n");
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<QString>("profile");
+        QTest::newRow("zweiter Coordinator") << 5 << "project" << "beta" << "coordinator" << "";
+        QTest::newRow("zweiter Meta") << 6 << "family" << "fam" << "meta-coordinator" << "";
+        QTest::newRow("Worker an Familie") << 5 << "family" << "fam" << "worker" << "";
+        QTest::newRow("über Höchstzahl") << 5 << "project" << "alpha" << "worker" << "";
+        QTest::newRow("unbekanntes Prüfprofil") << 5 << "project" << "solo" << "reviewer" << "gibtsnicht";
+        QTest::newRow("unbekannte Rolle") << 5 << "project" << "solo" << "chef" << "";
+        QTest::newRow("Rolle ohne Knoten") << 3 << "none" << "" << "worker" << "";
+    }
+    void refusedAssignChangesNothing()
+    {
+        QFETCH(int, n);
+        QFETCH(QString, kind);
+        QFETCH(QString, id);
+        QFETCH(QString, role);
+        QFETCH(QString, profile);
+        Rig rig;
+        const QByteArray before = rig.snapshot();
+        const QString why = rig.view.assign(uid(n), kind, id, role, profile);
+        QVERIFY2(!why.isEmpty(), "abgelehnt ohne Grund");
+        QCOMPARE(rig.snapshot(), before);
+    }
+
+    void projectEdits()
+    {
+        Rig rig;
+        QCOMPARE(rig.view.renameProject("alpha", "  Alpha neu "), QString());
+        QCOMPARE(rig.store.hierarchy().project("alpha")->name, QStringLiteral("Alpha neu"));
+        QCOMPARE(rig.view.setProjectShortName("alpha", "AN"), QString());
+        QCOMPARE(rig.store.hierarchy().project("alpha")->shortName, QStringLiteral("AN"));
+        const QByteArray before = rig.snapshot();
+        QVERIFY(!rig.view.renameProject("alpha", "  ").isEmpty());
+        QVERIFY(!rig.view.setProjectShortName("alpha", "").isEmpty());
+        QVERIFY(!rig.view.setProjectShortName("alpha", "VIELZU").isEmpty());
+        QVERIFY(!rig.view.renameProject("gibtsnicht", "x").isEmpty());
+        QCOMPARE(rig.snapshot(), before);
+        // Löschen: die Sitzungen werden frei, nichts wird geschlossen.
+        const int count = rig.sessions.rowCount();
+        QCOMPARE(rig.view.removeProject("alpha"), QString());
+        QVERIFY(!rig.store.hierarchy().project("alpha"));
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
+        QCOMPARE(rig.sessions.rowCount(), count);
+        QVERIFY(rig.view.structure().value("unassigned").toList().size() >= 4);
+    }
+
+    void familyEdits()
+    {
+        Rig rig;
+        QCOMPARE(rig.view.renameFamily("fam", "Familie"), QString());
+        QCOMPARE(rig.store.hierarchy().family("fam")->name, QStringLiteral("Familie"));
+        QCOMPARE(rig.view.removeFamily("fam"), QString());
+        QVERIFY(!rig.store.hierarchy().family("fam"));
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(1)));
+        QVERIFY(rig.store.hierarchy().project("alpha"));   // Projekte bleiben, ohne Familie
+        QCOMPARE(rig.view.structure().value("projects").toList().size(), 3);
+    }
+
+    void nodeChoicesAndProfiles()
+    {
+        Rig rig;
+        QStringList labels;
+        for (const QVariant &v : rig.view.nodeChoices()) labels << v.toMap().value("label").toString();
+        QCOMPARE(labels.first(), QStringLiteral("Kein Projekt"));
+        QVERIFY(labels.contains(QStringLiteral("Alpha (Fam)")));
+        QVERIFY(labels.contains(QStringLiteral("Solo")));
+        QCOMPARE(rig.view.reviewProfiles("project", "alpha"), (QStringList{QString(), "sicherheit"}));
+        QCOMPARE(rig.view.reviewProfiles("family", "fam"), (QStringList{QString(), "sicherheit"}));
+        QCOMPARE(rig.view.reviewProfiles("project", "solo"), QStringList{QString()});
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_GUILESS_MAIN(qtmux::TestRoleOverview)
+#include "tst_roleoverview.moc"

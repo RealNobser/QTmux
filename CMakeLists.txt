@@ -451,6 +451,9 @@ target_include_directories(qtmux_app PUBLIC src/app src/terminal src/viewmodels 
 target_sources(qtmux_app PRIVATE
     src/viewmodels/RoleSetup.h
     src/viewmodels/RoleSetup.cpp
+    # QTMUX-168, Stufe 3: Aufbau für Übersicht und Dialog „Rolle und Zugehörigkeit“
+    src/viewmodels/RoleOverview.h
+    src/viewmodels/RoleOverview.cpp
 )
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.

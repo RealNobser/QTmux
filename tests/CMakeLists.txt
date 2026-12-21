@@ -959,3 +959,21 @@ target_compile_definitions(test_roleui PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
 add_test(NAME test_roleui COMMAND test_roleui)
+
+# QTMUX-168, Stufe 3, Teil 2: Viewmodel der Übersicht als Tabelle (lesen, Vorab-Auskunft,
+# Schutz gegen neue Befunde, Ändern), echte Ablage im Temp-Ordner, ohne QML.
+qt_add_executable(test_roleoverview tst_roleoverview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_roleoverview PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_roleoverview qtmux_buildid)
+target_link_libraries(test_roleoverview PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_roleoverview COMMAND test_roleoverview)
+if(WIN32)
+    set_target_properties(test_roleoverview PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

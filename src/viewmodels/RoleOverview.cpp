@@ -1,0 +1,731 @@
+#include "RoleOverview.h"
+
+#include "HierarchyStore.h"
+#include "RoleAccess.h"
+#include "RoleBrief.h"
+#include "Session.h"
+
+#include <QJsonObject>
+#include <QSet>
+
+#include <algorithm>
+
+namespace qtmux {
+
+using hierarchy::Finding;
+using hierarchy::Hierarchy;
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Project;
+using hierarchy::Role;
+
+namespace {
+
+QString nodeKindKey(NodeKind k) { return k == NodeKind::Family ? QStringLiteral("family") : QStringLiteral("project"); }
+
+std::optional<NodeRef> nodeFrom(const QString &kind, const QString &id)
+{
+    if (kind == QLatin1String("project")) return NodeRef{NodeKind::Project, id};
+    if (kind == QLatin1String("family")) return NodeRef{NodeKind::Family, id};
+    return std::nullopt;   // „none“ und Leeres: keine Zugehörigkeit
+}
+
+std::optional<Role> roleFrom(const QString &key)
+{
+    if (key.isEmpty()) return Role::None;
+    return hierarchy::roleFromKey(key);
+}
+
+// Ist `f` neu gegenüber `before`? Befunde, die Sitzungen nennen, gelten als vorhanden, wenn es
+// vorher einen gleicher Art am gleichen Knoten gab, der mindestens dieselben Sitzungen nannte:
+// So sperrt ein Befund, den es schon gibt, nicht seine Behebung (eine Sitzung weniger), wohl
+// aber jede Verschlimmerung (eine Sitzung mehr).
+bool isNew(const Finding &f, const QList<Finding> &before)
+{
+    for (const Finding &b : before) {
+        if (b.kind != f.kind || !(b.node == f.node)) continue;
+        if (f.sessionUids.isEmpty() && b.sessionUids.isEmpty()) {
+            if (b.detail == f.detail && b.projectIds == f.projectIds) return false;
+            continue;
+        }
+        bool covered = true;
+        for (const QString &u : f.sessionUids)
+            if (!b.sessionUids.contains(u)) { covered = false; break; }
+        if (covered) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+RoleOverview::RoleOverview(QObject *parent) : QObject(parent)
+{
+    connectStore();
+}
+
+HierarchyStore *RoleOverview::store() const
+{
+    return m_storeForTest ? m_storeForTest : HierarchyStore::instance();
+}
+
+void RoleOverview::setStoreForTest(HierarchyStore *s)
+{
+    m_storeForTest = s;
+    connectStore();
+    bump();
+}
+
+void RoleOverview::connectStore()
+{
+    HierarchyStore *st = store();
+    if (st == m_connected) return;
+    if (m_connected) disconnect(m_connected, nullptr, this, nullptr);
+    m_connected = st;
+    if (!st) return;
+    connect(st, &HierarchyStore::changed, this, &RoleOverview::bump);
+    connect(st, &HierarchyStore::briefStateChanged, this, &RoleOverview::bump);
+}
+
+void RoleOverview::bump()
+{
+    ++m_revision;
+    emit changed();
+}
+
+void RoleOverview::setSessions(SessionModel *m)
+{
+    if (m_sessions == m) return;
+    if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
+    m_sessions = m;
+    if (m) {
+        connect(m, &QAbstractItemModel::rowsInserted, this, &RoleOverview::bump);
+        connect(m, &QAbstractItemModel::rowsRemoved, this, &RoleOverview::bump);
+        connect(m, &QAbstractItemModel::modelReset, this, &RoleOverview::bump);
+        connect(m, &QAbstractItemModel::dataChanged, this,
+                [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                    // Nur Titel und Nummer gehen in die Übersicht ein.
+                    if (roles.isEmpty() || roles.contains(SessionModel::TitleRole)) bump();
+                });
+    }
+    connectStore();
+    emit sessionsChanged();
+    bump();
+}
+
+bool RoleOverview::hasStructure() const
+{
+    const HierarchyStore *st = store();
+    return st && (!st->hierarchy().projects().isEmpty() || !st->hierarchy().families().isEmpty());
+}
+
+QList<Session *> RoleOverview::liveSessions() const
+{
+    QList<Session *> out;
+    if (!m_sessions) return out;
+    for (int r = 0; r < m_sessions->rowCount(); ++r)
+        if (auto *s = qobject_cast<Session *>(m_sessions->sessionAt(r))) out << s;
+    return out;
+}
+
+Session *RoleOverview::live(const QString &uid) const
+{
+    if (uid.isEmpty()) return nullptr;
+    for (Session *s : liveSessions())
+        if (s->uid() == uid) return s;
+    return nullptr;
+}
+
+QString RoleOverview::labelOf(const QString &uid) const
+{
+    if (Session *s = live(uid)) return tr("%1 (#%2)").arg(s->title()).arg(s->id());
+    return tr("Sitzung läuft nicht");
+}
+
+QString RoleOverview::roleName(const QString &role) const
+{
+    if (role == QLatin1String("meta-coordinator")) return tr("Meta-Coordinator");
+    if (role == QLatin1String("coordinator")) return tr("Coordinator");
+    if (role == QLatin1String("worker")) return tr("Worker");
+    if (role == QLatin1String("reviewer")) return tr("Reviewer");
+    if (role == QLatin1String("tester")) return tr("Tester");
+    return tr("ohne Rolle");
+}
+
+QString RoleOverview::nodeName(const Hierarchy &h, const NodeRef &n) const
+{
+    if (n.kind == NodeKind::Project) {
+        if (const Project *p = h.project(n.id)) return p->name;
+    } else if (const hierarchy::Family *f = h.family(n.id)) {
+        return f->name;
+    }
+    return n.id;
+}
+
+QVariantMap RoleOverview::sessionEntry(const QString &uid, const Membership *m) const
+{
+    Session *s = live(uid);
+    const QString role = m ? hierarchy::roleKey(m->role) : QStringLiteral("none");
+    const HierarchyStore *st = store();
+    return QVariantMap{
+        {QStringLiteral("uid"), uid},
+        {QStringLiteral("id"), s ? s->id() : -1},
+        {QStringLiteral("title"), s ? s->title() : tr("Sitzung läuft nicht")},
+        {QStringLiteral("label"), labelOf(uid)},
+        {QStringLiteral("role"), role},
+        {QStringLiteral("roleName"), roleName(role)},
+        {QStringLiteral("running"), s != nullptr},
+        {QStringLiteral("briefState"),
+         st ? rolebrief::stateKey(st->briefState(uid)) : QStringLiteral("none")},
+        {QStringLiteral("reviewProfile"), m ? m->reviewProfile : QString()},
+        {QStringLiteral("nodeKind"), m ? nodeKindKey(m->node.kind) : QStringLiteral("none")},
+        {QStringLiteral("nodeId"), m ? m->node.id : QString()},
+    };
+}
+
+QVariantMap RoleOverview::session(const QString &uid) const
+{
+    const HierarchyStore *st = store();
+    std::optional<Membership> m;
+    if (st) m = st->hierarchy().membershipOf(uid);
+    if (!m && !live(uid)) return {};
+    return sessionEntry(uid, m ? &*m : nullptr);
+}
+
+QString RoleOverview::uidForId(int sessionId) const
+{
+    for (Session *s : liveSessions())
+        if (s->id() == sessionId) return s->uid();
+    return {};
+}
+
+QString RoleOverview::findingText(const Hierarchy &h, const Finding &f, const QString &uid,
+                                  bool asDrop) const
+{
+    using FK = Finding::Kind;
+    // Der andere Inhaber (bei mehrfach besetzten Stellen): erste genannte Sitzung, die nicht
+    // die betroffene ist.
+    QString other;
+    for (const QString &u : f.sessionUids)
+        if (u != uid) { other = u; break; }
+    const Session *os = live(other);
+    const QString otherNr = os ? QStringLiteral("#%1").arg(os->id()) : tr("läuft nicht");
+    const QString node = nodeName(h, f.node);
+    switch (f.kind) {
+    case FK::SeveralCoordinators:
+        return asDrop ? tr("Nicht möglich: „%1“ hat schon einen Coordinator (%2).").arg(node, otherNr)
+                      : tr("Projekt hat schon einen (%1)").arg(otherNr);
+    case FK::SeveralMetaCoordinators:
+        return asDrop ? tr("Nicht möglich: „%1“ hat schon einen Meta-Coordinator (%2).").arg(node, otherNr)
+                      : tr("Familie hat schon einen (%1)").arg(otherNr);
+    case FK::MisplacedRole: {
+        const std::optional<Membership> m = h.membershipOf(uid);
+        const bool wantsFamily = m && hierarchy::traits(m->role).atFamily
+                                 && !hierarchy::traits(m->role).atProject;
+        if (asDrop)
+            return wantsFamily ? tr("Nicht möglich: Ein %1 gehört an eine Familie.").arg(roleName(hierarchy::roleKey(m->role)))
+                               : tr("Nicht möglich: Ein %1 gehört an ein Projekt.").arg(roleName(m ? hierarchy::roleKey(m->role) : QString()));
+        return wantsFamily ? tr("nur an einer Familie") : tr("nur an einem Projekt");
+    }
+    case FK::TooManySessions: {
+        const Project *p = h.project(f.node.id);
+        const int max = p ? p->maxSessions : 0;
+        return asDrop ? tr("Nicht möglich: „%1“ hat schon %2 Sitzungen, mehr erlaubt das Projekt nicht.").arg(node).arg(max)
+                      : tr("Höchstzahl erreicht (%1)").arg(max);
+    }
+    case FK::UnknownReviewProfile:
+        return tr("Prüfprofil „%1“ gibt es in „%2“ nicht").arg(f.detail, node);
+    case FK::UnknownNode:
+        return tr("Diesen Knoten gibt es nicht.");
+    default:
+        return tr("Der Aufbau hätte danach einen Befund.");
+    }
+}
+
+QString RoleOverview::probe(const Hierarchy &h, const QString &uid,
+                            const std::optional<NodeRef> &node, Role role,
+                            const QString &reviewProfile, bool asDrop) const
+{
+    if (!node && role != Role::None) return tr("nur mit Projekt oder Familie");
+    if (node && !h.hasNode(*node)) return tr("Diesen Knoten gibt es nicht.");
+    Hierarchy trial = h;
+    QString why;
+    if (node) {
+        if (!trial.setMembership({uid, *node, role, role == Role::Reviewer ? reviewProfile : QString()}, &why))
+            return why;
+    } else {
+        trial.clearMembership(uid);
+    }
+    // Verzeichnisse lexikalisch: Die Probe vergleicht nur Zugehörigkeiten, vorher und nachher
+    // gleich bereitet; die Platte braucht es dafür nicht.
+    const QList<Finding> before = h.check(hierarchy::lexicalNormalizer);
+    for (const Finding &f : trial.check(hierarchy::lexicalNormalizer))
+        if (isNew(f, before)) return findingText(trial, f, uid, asDrop);
+    return {};
+}
+
+QVariantList RoleOverview::roleOptions(const QString &uid, const QString &nodeKind,
+                                       const QString &nodeId) const
+{
+    QVariantList out;
+    const HierarchyStore *st = store();
+    const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId);
+    QList<Role> roles = hierarchy::allRoles();
+    roles.removeAll(Role::None);
+    roles.append(Role::None);   // „ohne Rolle“ zuletzt, wie im Entwurf
+    for (const Role r : roles) {
+        const QString key = hierarchy::roleKey(r);
+        QString reason;
+        if (!st) reason = tr("Der Aufbau ist nicht geladen.");
+        else {
+            // Bei einem Reviewer zählt das bisherige Prüfprofil, sofern es am Ziel gilt.
+            QString profile;
+            if (r == Role::Reviewer) {
+                const auto m = st->hierarchy().membershipOf(uid);
+                if (m && reviewProfiles(nodeKind, nodeId).contains(m->reviewProfile))
+                    profile = m->reviewProfile;
+            }
+            reason = probe(st->hierarchy(), uid, node, r, profile, false);
+        }
+        out << QVariantMap{{QStringLiteral("role"), key},
+                           {QStringLiteral("name"), roleName(key)},
+                           {QStringLiteral("allowed"), reason.isEmpty()},
+                           {QStringLiteral("reason"), reason}};
+    }
+    return out;
+}
+
+QVariantMap RoleOverview::dropCheck(const QString &uid, const QString &nodeKind,
+                                    const QString &nodeId, const QString &role) const
+{
+    const HierarchyStore *st = store();
+    if (!st) return {{QStringLiteral("allowed"), false}, {QStringLiteral("text"), tr("Der Aufbau ist nicht geladen.")}};
+    const Hierarchy &h = st->hierarchy();
+    const std::optional<Membership> m = h.membershipOf(uid);
+    std::optional<NodeRef> node;
+    if (nodeKind.isEmpty()) {
+        if (m) node = m->node;
+    } else {
+        node = nodeFrom(nodeKind, nodeId);
+    }
+    std::optional<Role> r = role.isEmpty() ? std::optional<Role>(m ? m->role : Role::None)
+                                           : roleFrom(role);
+    if (!r) return {{QStringLiteral("allowed"), false}, {QStringLiteral("text"), tr("Unbekannte Rolle.")}};
+    // Ohne Knoten bleibt nur „ohne Rolle“.
+    if (!node) {
+        if (!role.isEmpty() && *r != Role::None)
+            return {{QStringLiteral("allowed"), false},
+                    {QStringLiteral("text"), tr("Nicht möglich: Die Sitzung gehört zu keinem Projekt.")}};
+        r = Role::None;
+    }
+    QString profile = (m && *r == Role::Reviewer) ? m->reviewProfile : QString();
+    if (node && !reviewProfiles(nodeKindKey(node->kind), node->id).contains(profile)) profile.clear();
+    const QString why = probe(h, uid, node, *r, profile, true);
+    if (!why.isEmpty()) return {{QStringLiteral("allowed"), false}, {QStringLiteral("text"), why}};
+    QString text;
+    if (!node)
+        text = tr("Loslassen: aus dem Projekt nehmen …");
+    else if (!role.isEmpty() && !nodeKind.isEmpty())
+        text = tr("Loslassen: in „%1“ als %2 aufnehmen …").arg(nodeName(h, *node), roleName(role));
+    else if (!role.isEmpty())
+        text = tr("Loslassen: Rolle %1 wählen …").arg(roleName(role));
+    else
+        text = tr("Loslassen: in „%1“ aufnehmen, Rolle wählen …").arg(nodeName(h, *node));
+    return {{QStringLiteral("allowed"), true}, {QStringLiteral("text"), text}};
+}
+
+QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKind,
+                                       const QString &nodeId, const QString &role) const
+{
+    const std::optional<Role> r = roleFrom(role);
+    if (!r || *r == Role::None) return {tr("Eine Sitzung wie bisher.")};
+    const HierarchyStore *st = store();
+    const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId);
+    if (!st || !node) return {};
+    Hierarchy trial = st->hierarchy();
+    if (!trial.setMembership({uid, *node, *r, QString()})) return {};
+    const roleaccess::Caller me = roleaccess::Caller::session(uid);
+    const QJsonObject who = roleaccess::whoAmI(trial, me);
+    const QJsonObject rights = who.value(QStringLiteral("rights")).toObject();
+    auto right = [&](const char *action, const char *scope) {
+        return rights.value(QLatin1String(action)).toObject().value(QLatin1String(scope)).toString();
+    };
+    const bool atFamily = node->kind == NodeKind::Family;
+    const QString ownNode = atFamily ? tr("die Sitzungen der Familie") : tr("die Sitzungen des Projekts");
+    const QString partNode = atFamily ? tr("einen Teil der Sitzungen der Familie")
+                                      : tr("einen Teil der Sitzungen des Projekts");
+    const QString others = atFamily ? tr("die Sitzungen der Projekte darin") : tr("weitere Sitzungen");
+
+    QStringList superiors;
+    for (const QString &u : roleaccess::reportTargets(trial, uid)) superiors << labelOf(u);
+
+    QStringList out;
+    // Der Satz des Entwurfs (Texttabelle „Was darf“).
+    switch (*r) {
+    case Role::MetaCoordinator:
+        out << tr("Hält die Projekte der Familie auf gleichem Stand. Sieht und liest alles in der Familie, weist nur Coordinators an und gibt Auslieferungen frei.");
+        break;
+    case Role::Coordinator:
+        out << tr("Führt das Projekt. Erschafft, startet, stoppt und löscht Sitzungen des Projekts und vergibt Aufträge.");
+        break;
+    case Role::Worker:
+        out << (superiors.isEmpty()
+                    ? tr("Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Sie. Erschafft, startet und stoppt keine Sitzungen.")
+                    : tr("Setzt einen Auftrag um und steuert nur sich selbst. Meldet an %1. Erschafft, startet und stoppt keine Sitzungen.")
+                          .arg(superiors.join(QStringLiteral(", "))));
+        break;
+    case Role::Reviewer:
+        out << tr("Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.");
+        break;
+    case Role::Tester:
+        out << tr("Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.");
+        break;
+    case Role::None:
+        break;
+    }
+    // Abgeleitet aus der Rechte-Regel.
+    auto scopes = [&](const char *action) {
+        QStringList parts;
+        if (right(action, "self") == QLatin1String("yes")) parts << tr("sich selbst");
+        const QString n = right(action, "node");
+        if (n == QLatin1String("yes")) parts << ownNode;
+        else if (n == QLatin1String("some")) parts << partNode;
+        const QString o = right(action, "other");
+        if (o == QLatin1String("yes") || o == QLatin1String("some")) parts << others;
+        return parts;
+    };
+    const QStringList sees = scopes("read-screen");
+    if (!sees.isEmpty()) out << tr("Sieht und liest: %1").arg(sees.join(QStringLiteral(", ")));
+    const QStringList steers = scopes("send-input");
+    out << (steers.isEmpty() ? tr("Steuert: nichts") : tr("Steuert: %1").arg(steers.join(QStringLiteral(", "))));
+    const QString create = right("create-session", "node");
+    out << (create == QLatin1String("yes") ? tr("Erschafft Sitzungen: ja, an diesem Platz")
+                                           : tr("Erschafft Sitzungen: nein"));
+    out << (superiors.isEmpty() ? tr("Meldet an: Sie") : tr("Meldet an: %1").arg(superiors.join(QStringLiteral(", "))));
+    if (right("change-structure", "general") == QLatin1String("no") && right("focus", "general") == QLatin1String("no"))
+        out << tr("Aufbau und Fokus ändern nur Sie.");
+    return out;
+}
+
+QVariantList RoleOverview::nodeChoices() const
+{
+    QVariantList out;
+    out << QVariantMap{{QStringLiteral("kind"), QStringLiteral("none")}, {QStringLiteral("id"), QString()},
+                       {QStringLiteral("label"), tr("Kein Projekt")}};
+    const HierarchyStore *st = store();
+    if (!st) return out;
+    const Hierarchy &h = st->hierarchy();
+    for (const Project &p : h.projects()) {
+        const hierarchy::Family *f = p.familyId.isEmpty() ? nullptr : h.family(p.familyId);
+        out << QVariantMap{{QStringLiteral("kind"), QStringLiteral("project")}, {QStringLiteral("id"), p.id},
+                           {QStringLiteral("label"), f ? tr("%1 (%2)").arg(p.name, f->name) : p.name}};
+    }
+    for (const hierarchy::Family &f : h.families())
+        out << QVariantMap{{QStringLiteral("kind"), QStringLiteral("family")}, {QStringLiteral("id"), f.id},
+                           {QStringLiteral("label"), tr("Familie %1").arg(f.name)}};
+    return out;
+}
+
+QStringList RoleOverview::reviewProfiles(const QString &nodeKind, const QString &nodeId) const
+{
+    const HierarchyStore *st = store();
+    if (!st) return {};
+    const Hierarchy &h = st->hierarchy();
+    QStringList out;
+    if (nodeKind == QLatin1String("project")) {
+        if (const Project *p = h.project(nodeId)) out = p->reviewProfiles;
+    } else if (nodeKind == QLatin1String("family")) {
+        for (const Project &p : h.projects())
+            if (p.familyId == nodeId)
+                for (const QString &x : p.reviewProfiles)
+                    if (!out.contains(x)) out << x;
+    }
+    out.prepend(QString());   // leer = ohne Prüfprofil (jedes Review-Tor ohne Profil)
+    return out;
+}
+
+QVariantMap RoleOverview::structure() const
+{
+    QVariantMap out;
+    const HierarchyStore *st = store();
+    const QList<Session *> lives = liveSessions();
+    QSet<QString> running;
+    for (Session *s : lives) running.insert(s->uid());
+    if (!st) {
+        QVariantList un;
+        for (Session *s : lives) un << sessionEntry(s->uid(), nullptr);
+        out.insert(QStringLiteral("unassigned"), un);
+        return out;
+    }
+    const Hierarchy &h = st->hierarchy();
+    const QList<Finding> findings = h.check(hierarchy::diskNormalizer,
+                                            [&running](const QString &u) { return running.contains(u); });
+
+    // Reihenfolge innerhalb einer Gruppe: laufende nach Nummer, dann nicht laufende nach Kennung.
+    auto sorted = [&](QStringList uids) {
+        std::sort(uids.begin(), uids.end(), [&](const QString &a, const QString &b) {
+            const Session *sa = live(a), *sb = live(b);
+            if (sa && sb) return sa->id() < sb->id();
+            if (sa != sb) return sa != nullptr;
+            return a < b;
+        });
+        return uids;
+    };
+    auto entries = [&](const QStringList &uids) {
+        QVariantList l;
+        for (const QString &u : sorted(uids)) {
+            const auto m = h.membershipOf(u);
+            l << sessionEntry(u, m ? &*m : nullptr);
+        }
+        return l;
+    };
+    auto nr = [&](const QString &u) {
+        const Session *s = live(u);
+        return s ? QStringLiteral("#%1").arg(s->id()) : tr("läuft nicht");
+    };
+
+    auto projectEntry = [&](const Project &p) {
+        const NodeRef node{NodeKind::Project, p.id};
+        const QStringList members = h.sessionsOf(node);
+        QStringList coord, doers, checkers, others;
+        QVariantMap counts;
+        for (const QString &u : members) {
+            const auto m = h.membershipOf(u);
+            const Role r = m ? m->role : Role::None;
+            const QString key = hierarchy::roleKey(r);
+            counts.insert(key, counts.value(key).toInt() + 1);
+            if (r == Role::Coordinator || r == Role::MetaCoordinator) coord << u;
+            else if (r == Role::Worker) doers << u;
+            else if (r == Role::Reviewer || r == Role::Tester) checkers << u;
+            else others << u;
+        }
+        // Prüfkette: je Tor, wer darüber urteilen darf (erst im Projekt, sonst an der Familie).
+        QVariantList gates;
+        QString noOwn;
+        const NodeRef famNode{NodeKind::Family, p.familyId};
+        bool anyOwn = false;
+        for (const hierarchy::Gate &g : p.gates) {
+            const bool test = g.kind == hierarchy::GateKind::Test;
+            QString label = test ? tr("Test") : tr("Review");
+            if (!g.profile.isEmpty()) label += QLatin1Char(' ') + g.profile;
+            auto accepting = [&](const NodeRef &at) {
+                QStringList l;
+                for (const QString &u : h.sessionsOf(at)) {
+                    const auto m = h.membershipOf(u);
+                    if (m && hierarchy::gateAccepts(g, m->role, m->reviewProfile)) l << u;
+                }
+                return sorted(l);
+            };
+            QStringList who = accepting(node);
+            bool fromFamily = false;
+            if (who.isEmpty() && !p.familyId.isEmpty()) {
+                who = accepting(famNode);
+                fromFamily = !who.isEmpty();
+            } else if (!who.isEmpty()) {
+                anyOwn = true;
+            }
+            QStringList nrs;
+            for (const QString &u : who) nrs << nr(u);
+            if (fromFamily && noOwn.isEmpty() && checkers.isEmpty())
+                noOwn = tr("Kein eigener Prüfer. %1 kommt von der Familie (%2).").arg(label, nrs.join(QStringLiteral(", ")));
+            gates << QVariantMap{{QStringLiteral("key"), hierarchy::gateKey(g)},
+                                 {QStringLiteral("label"), label},
+                                 {QStringLiteral("role"), test ? QStringLiteral("tester") : QStringLiteral("reviewer")},
+                                 {QStringLiteral("sessions"), nrs},
+                                 {QStringLiteral("fromFamily"), fromFamily}};
+        }
+        Q_UNUSED(anyOwn);
+        // Auslieferung.
+        QString release;
+        if (p.release == hierarchy::ReleaseRule::HumanOnly) {
+            release = tr("Auslieferung: nur durch Sie");
+        } else {
+            QStringList approvers;
+            for (const QString &c : coord)
+                for (const QString &u : roleaccess::reportTargets(h, c))
+                    if (!approvers.contains(labelOf(u))) approvers << labelOf(u);
+            release = approvers.isEmpty() ? tr("Auslieferung: Freigabe durch Sie")
+                                          : tr("Auslieferung: Freigabe durch %1").arg(approvers.join(QStringLiteral(", ")));
+        }
+        QVariantList pf;
+        for (const Finding &f : findings) {
+            const bool mine = (f.node == node) || f.projectIds.contains(p.id);
+            if (!mine) continue;
+            QString text;
+            switch (f.kind) {
+            case Finding::Kind::SeveralCoordinators: {
+                QStringList l;
+                for (const QString &u : f.sessionUids) l << nr(u);
+                text = tr("Mehrere Coordinators: %1").arg(l.join(QStringLiteral(", ")));
+                break;
+            }
+            case Finding::Kind::TooManySessions:
+                text = tr("Mehr Sitzungen als erlaubt: %1 von höchstens %2")
+                           .arg(f.sessionUids.size()).arg(p.maxSessions);
+                break;
+            case Finding::Kind::SharedDirectory:
+                text = tr("Verzeichnis auch in einem anderen Projekt: %1").arg(f.detail);
+                break;
+            case Finding::Kind::MisplacedRole:
+                text = tr("Rolle am falschen Platz: %1").arg(f.sessionUids.isEmpty() ? QString() : nr(f.sessionUids.first()));
+                break;
+            case Finding::Kind::UnknownReviewProfile:
+                text = tr("Unbekanntes Prüfprofil: %1").arg(f.detail);
+                break;
+            case Finding::Kind::UnknownFamily:
+                text = tr("Die Familie des Projekts gibt es nicht.");
+                break;
+            case Finding::Kind::DuplicateGate:
+                text = tr("Ein Tor steht zweimal in der Prüfkette: %1").arg(f.detail);
+                break;
+            case Finding::Kind::UnknownGateProfile:
+                text = tr("Tor mit unbekanntem Prüfprofil: %1").arg(f.detail);
+                break;
+            default:
+                text = tr("Befund am Aufbau");
+                break;
+            }
+            pf << QVariantMap{{QStringLiteral("kind"), int(f.kind)}, {QStringLiteral("text"), text}};
+        }
+        QVariantList dirs;
+        for (const hierarchy::ProjectDir &d : p.dirs)
+            dirs << QVariantMap{{QStringLiteral("path"), d.path},
+                                {QStringLiteral("worktree"), d.kind == hierarchy::DirKind::Worktree}};
+        const hierarchy::Family *fam = p.familyId.isEmpty() ? nullptr : h.family(p.familyId);
+        return QVariantMap{
+            {QStringLiteral("id"), p.id},
+            {QStringLiteral("name"), p.name},
+            {QStringLiteral("shortName"), p.shortName},
+            {QStringLiteral("familyId"), p.familyId},
+            {QStringLiteral("familyName"), fam ? fam->name : QString()},
+            {QStringLiteral("dirs"), dirs},
+            {QStringLiteral("sessionCount"), int(members.size())},
+            {QStringLiteral("maxSessions"), p.maxSessions},
+            {QStringLiteral("roleCounts"), counts},
+            {QStringLiteral("coordinators"), entries(coord)},
+            {QStringLiteral("doers"), entries(doers)},
+            {QStringLiteral("checkers"), entries(checkers)},
+            {QStringLiteral("others"), entries(others)},
+            {QStringLiteral("gates"), gates},
+            {QStringLiteral("release"), release},
+            {QStringLiteral("noOwnChecker"), noOwn},
+            {QStringLiteral("findings"), pf},
+        };
+    };
+
+    QVariantList families, loose;
+    for (const hierarchy::Family &f : h.families()) {
+        const NodeRef node{NodeKind::Family, f.id};
+        QVariantList projects;
+        int count = int(h.sessionsOf(node).size());
+        for (const Project &p : h.projects())
+            if (p.familyId == f.id) {
+                projects << projectEntry(p);
+                count += int(h.sessionsOf({NodeKind::Project, p.id}).size());
+            }
+        families << QVariantMap{{QStringLiteral("id"), f.id},
+                                {QStringLiteral("name"), f.name},
+                                {QStringLiteral("sessions"), entries(h.sessionsOf(node))},
+                                {QStringLiteral("projects"), projects},
+                                {QStringLiteral("sessionCount"), count},
+                                {QStringLiteral("projectCount"), int(projects.size())}};
+    }
+    for (const Project &p : h.projects())
+        if (p.familyId.isEmpty() || !h.family(p.familyId)) loose << projectEntry(p);
+
+    QStringList unassigned, orphans;
+    for (Session *s : lives)
+        if (!h.membershipOf(s->uid())) unassigned << s->uid();
+    for (const Membership &m : h.memberships())
+        if (!h.hasNode(m.node)) orphans << m.sessionUid;
+    out.insert(QStringLiteral("families"), families);
+    out.insert(QStringLiteral("projects"), loose);
+    out.insert(QStringLiteral("unassigned"), entries(unassigned));
+    out.insert(QStringLiteral("orphans"), entries(orphans));
+    return out;
+}
+
+QString RoleOverview::applyChange(const std::function<bool(HierarchyStore *, QString *)> &op)
+{
+    HierarchyStore *st = store();
+    if (!st) return tr("Der Aufbau ist nicht geladen.");
+    if (!st->writable())
+        return tr("Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).").arg(st->status().value(QStringLiteral("message")).toString());
+    QString why;
+    if (!op(st, &why)) return why.isEmpty() ? tr("Die Änderung wurde nicht angenommen.") : why;
+    return {};
+}
+
+QString RoleOverview::assign(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                             const QString &role, const QString &reviewProfile)
+{
+    if (uid.isEmpty()) return tr("Keine Sitzung gewählt.");
+    const std::optional<Role> r = roleFrom(role);
+    if (!r) return tr("Unbekannte Rolle.");
+    const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId);
+    const HierarchyStore *st = store();
+    if (!st) return tr("Der Aufbau ist nicht geladen.");
+    const QString profile = *r == Role::Reviewer ? reviewProfile : QString();
+    if (const QString why = probe(st->hierarchy(), uid, node, *r, profile, false); !why.isEmpty())
+        return why;
+    return applyChange([&](HierarchyStore *s, QString *why) {
+        if (!node) {
+            s->clearMembership(uid);   // ohne Zugehörigkeit: nichts zu tun ist auch gelungen
+            return true;
+        }
+        return s->setMembership({uid, *node, *r, profile}, why);
+    });
+}
+
+QString RoleOverview::renameProject(const QString &projectId, const QString &name)
+{
+    const QString n = name.trimmed();
+    if (n.isEmpty()) return tr("Der Name darf nicht leer sein.");
+    const HierarchyStore *st = store();
+    const Project *p = st ? st->hierarchy().project(projectId) : nullptr;
+    if (!p) return tr("Dieses Projekt gibt es nicht.");
+    Project copy = *p;
+    copy.name = n;
+    return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertProject(copy, why); });
+}
+
+QString RoleOverview::setProjectShortName(const QString &projectId, const QString &shortName)
+{
+    const QString k = shortName.trimmed();
+    // ANNAHME (Owner-Frage im Bericht): ein bis vier Zeichen; die schmale Leiste zeigt zwei.
+    if (k.isEmpty() || k.size() > 4) return tr("Das Kürzel hat ein bis vier Zeichen.");
+    const HierarchyStore *st = store();
+    const Project *p = st ? st->hierarchy().project(projectId) : nullptr;
+    if (!p) return tr("Dieses Projekt gibt es nicht.");
+    Project copy = *p;
+    copy.shortName = k;
+    return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertProject(copy, why); });
+}
+
+QString RoleOverview::removeProject(const QString &projectId)
+{
+    const HierarchyStore *st = store();
+    if (!st || !st->hierarchy().project(projectId)) return tr("Dieses Projekt gibt es nicht.");
+    return applyChange([&](HierarchyStore *s, QString *) { return s->removeProject(projectId); });
+}
+
+QString RoleOverview::renameFamily(const QString &familyId, const QString &name)
+{
+    const QString n = name.trimmed();
+    if (n.isEmpty()) return tr("Der Name darf nicht leer sein.");
+    const HierarchyStore *st = store();
+    const hierarchy::Family *f = st ? st->hierarchy().family(familyId) : nullptr;
+    if (!f) return tr("Diese Familie gibt es nicht.");
+    hierarchy::Family copy = *f;
+    copy.name = n;
+    return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertFamily(copy, why); });
+}
+
+QString RoleOverview::removeFamily(const QString &familyId)
+{
+    const HierarchyStore *st = store();
+    if (!st || !st->hierarchy().family(familyId)) return tr("Diese Familie gibt es nicht.");
+    return applyChange([&](HierarchyStore *s, QString *) { return s->removeFamily(familyId); });
+}
+
+}  // namespace qtmux

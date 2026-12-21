@@ -1,0 +1,137 @@
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
+#include <qqmlintegration.h>
+
+#include "Hierarchy.h"
+#include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+
+namespace qtmux {
+
+class HierarchyStore;
+class Session;
+
+/// Aufbau von Familien, Projekten und Rollen für die Oberfläche (QTMUX-168, Stufe 3): liest
+/// ihn für die Übersicht und den Dialog „Rolle und Zugehörigkeit“ und führt die Handgriffe des
+/// Menschen aus.
+///
+/// 🔑 Der EINE Weg, auf dem der Mensch den Aufbau ändert (F10). Kein MCP-Werkzeug ruft ihn.
+/// Jede Änderung geht über `HierarchyStore`, wirkt sofort und löst damit den Rollenbrief auf dem
+/// vorhandenen Weg aus (der Server hört auf `HierarchyStore::changed`).
+///
+/// 🔑 Schutz: Ein Handgriff wird an einer Kopie des Aufbaus durchgespielt. Meldet
+/// `Hierarchy::check()` danach einen Befund, den es vorher nicht gab, wird er nicht ausgeführt,
+/// sondern nennt den Grund. Dieselbe Probe liefert die Gründe für gesperrte Rollen im Dialog und
+/// für verbotene Ziele beim Ziehen; es gibt keine zweite, abgeschriebene Regel. Befunde, die es
+/// schon gibt (etwa zwei Coordinators), sperren nichts: Der Mensch soll sie beheben können.
+///
+/// Sitzungen werden über die dauerhafte Kennung (`Session::uid`) angesprochen; die laufende
+/// Nummer (`Session::id`) ist nur Anzeige. Eine Zugehörigkeit ohne laufende Sitzung erscheint
+/// mit `running: false` (F18).
+class RoleOverview : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    /// Zählt jede Änderung an Aufbau, Sitzungen oder Zustellstand; QML bindet daran neu.
+    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    /// Gibt es mindestens ein Projekt oder eine Familie?
+    Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY changed)
+
+public:
+    explicit RoleOverview(QObject *parent = nullptr);
+
+    SessionModel *sessions() const { return m_sessions; }
+    void setSessions(SessionModel *m);
+    int revision() const { return m_revision; }
+    bool hasStructure() const;
+
+    // --- Lesen ------------------------------------------------------------------------
+    /// Der ganze Aufbau. Schlüssel:
+    /// - `families`: [{id, name, sessions: [S], projects: [P], sessionCount, projectCount}]
+    /// - `projects`: [P] (Projekte ohne Familie, Entscheid 12)
+    /// - `unassigned`: [S] (laufende Sitzungen ohne Zugehörigkeit)
+    /// - `orphans`: [S] (Zugehörigkeit zu einem Knoten, den es nicht gibt)
+    /// P = {id, name, shortName, familyId, familyName, dirs: [{path, worktree}], sessionCount,
+    ///      maxSessions, roleCounts: {<rolle>: n}, coordinators: [S], doers: [S],
+    ///      checkers: [S], others: [S], gates: [{key, label, role, sessions: [nr]}],
+    ///      release: Text, noOwnChecker: Text, findings: [{kind, text}]}
+    /// S = {uid, id (-1 = läuft nicht), title, label, role, roleName, running, briefState,
+    ///      reviewProfile, nodeKind, nodeId}
+    Q_INVOKABLE QVariantMap structure() const;
+    /// Angaben einer Sitzung wie S oben; leer, wenn es sie weder laufend noch im Aufbau gibt.
+    Q_INVOKABLE QVariantMap session(const QString &uid) const;
+    /// Kennung der laufenden Sitzung mit dieser Nummer (leer = keine).
+    Q_INVOKABLE QString uidForId(int sessionId) const;
+    /// Wahl „Gehört zu“: [{kind: none|project|family, id, label}]; zuerst „kein Projekt“.
+    Q_INVOKABLE QVariantList nodeChoices() const;
+    /// Prüfprofile des Projekts (an einer Familie: die aller Projekte darin).
+    Q_INVOKABLE QStringList reviewProfiles(const QString &nodeKind, const QString &nodeId) const;
+
+    // --- Vorab-Auskunft ---------------------------------------------------------------
+    /// Je Rolle (fünf Rollen, dann „none“) {role, name, allowed, reason}: Ist diese Rolle für die
+    /// Sitzung an diesem Knoten möglich, und wenn nicht, warum.
+    Q_INVOKABLE QVariantList roleOptions(const QString &uid, const QString &nodeKind,
+                                         const QString &nodeId) const;
+    /// Was die Sitzung mit dieser Rolle an diesem Knoten darf: zuerst der Satz des Entwurfs,
+    /// dann je Recht eine Zeile, abgeleitet aus der Rechte-Regel (`roleaccess::whoAmI` an einer
+    /// Kopie des Aufbaus), nicht frei getextet.
+    Q_INVOKABLE QStringList capabilities(const QString &uid, const QString &nodeKind,
+                                         const QString &nodeId, const QString &role) const;
+    /// Ziehen: {allowed, text}. `role` leer = Rolle beibehalten (Sitzung auf einen Knoten),
+    /// `nodeKind` leer = Knoten beibehalten (Rollenzeichen auf eine Sitzung).
+    Q_INVOKABLE QVariantMap dropCheck(const QString &uid, const QString &nodeKind,
+                                      const QString &nodeId, const QString &role) const;
+
+    // --- Ändern (nur der Mensch) ------------------------------------------------------
+    /// Zugehörigkeit und Rolle setzen. `nodeKind` „none“ nimmt die Zugehörigkeit weg.
+    /// Leerer Rückgabewert = ausgeführt, sonst der Grund (nichts geändert).
+    Q_INVOKABLE QString assign(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                               const QString &role, const QString &reviewProfile = {});
+    Q_INVOKABLE QString renameProject(const QString &projectId, const QString &name);
+    Q_INVOKABLE QString setProjectShortName(const QString &projectId, const QString &shortName);
+    /// Löscht das Projekt; seine Sitzungen werden frei, nichts wird geschlossen.
+    Q_INVOKABLE QString removeProject(const QString &projectId);
+    Q_INVOKABLE QString renameFamily(const QString &familyId, const QString &name);
+    /// Löscht die Familie; ihre Sitzungen werden frei, ihre Projekte stehen danach ohne Familie.
+    Q_INVOKABLE QString removeFamily(const QString &familyId);
+
+    /// Name einer Rolle in der Sprache der Oberfläche.
+    Q_INVOKABLE QString roleName(const QString &role) const;
+
+    /// Test-Naht: eigene Ablage statt der Prozess-Instanz.
+    void setStoreForTest(HierarchyStore *s);
+
+signals:
+    void sessionsChanged();
+    void changed();
+
+private:
+    HierarchyStore *store() const;
+    void bump();
+    void connectStore();
+    QList<Session *> liveSessions() const;
+    Session *live(const QString &uid) const;
+    QVariantMap sessionEntry(const QString &uid, const hierarchy::Membership *m) const;
+    QString labelOf(const QString &uid) const;
+    /// Probe: Aufbau mit dieser Zugehörigkeit; leer = kein neuer Befund, sonst der Grund.
+    /// `asDrop` wählt die Sätze für das Ziehen statt der kurzen Gründe des Dialogs.
+    QString probe(const hierarchy::Hierarchy &h, const QString &uid,
+                  const std::optional<hierarchy::NodeRef> &node, hierarchy::Role role,
+                  const QString &reviewProfile, bool asDrop) const;
+    QString findingText(const hierarchy::Hierarchy &h, const hierarchy::Finding &f,
+                        const QString &uid, bool asDrop) const;
+    QString nodeName(const hierarchy::Hierarchy &h, const hierarchy::NodeRef &n) const;
+    QString applyChange(const std::function<bool(HierarchyStore *, QString *)> &op);
+
+    QPointer<SessionModel> m_sessions;
+    HierarchyStore *m_storeForTest = nullptr;
+    QPointer<HierarchyStore> m_connected;
+    int m_revision = 0;
+};
+
+}  // namespace qtmux
