@@ -75,6 +75,8 @@ HotkeyRegistry::HotkeyRegistry(QObject *parent) : QObject(parent) {
         // Shell/Clink. „Über" bleibt über Menü „Hilfe" + Befehlspalette erreichbar; ein
         // eigenes Kürzel kann in den Einstellungen vergeben werden.
         {QStringLiteral("actAbout"),          QString()},
+        // QTMUX-168: Übersicht ein und aus (Entscheid 11: nicht Ctrl+Shift+O, das teilt).
+        {QStringLiteral("actOverview"),       QStringLiteral("Ctrl+Shift+H")},
         {QStringLiteral("actQuit"),           QStringLiteral("Ctrl+Q")},
     };
     loadOverrides();

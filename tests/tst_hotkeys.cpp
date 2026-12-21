@@ -146,6 +146,7 @@ private slots:
             // Ansicht & App
             QStringLiteral("actCommandPalette"), QStringLiteral("actMcpToggle"),
             QStringLiteral("actZoomReset"), QStringLiteral("actToggleTheme"),
+            QStringLiteral("actOverview"),
             QStringLiteral("actSettings"), QStringLiteral("actAbout"),
             QStringLiteral("actQuit")
         };
