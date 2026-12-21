@@ -369,6 +369,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/UpdateIcon.qml
         qml/Ui/UpdateHint.qml
         qml/Ui/RestoreNotice.qml
+        qml/sidebar/GroupContextMenu.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml

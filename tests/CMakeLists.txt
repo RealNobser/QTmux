@@ -89,6 +89,17 @@ target_compile_definitions(test_execopendialog PRIVATE
 target_link_libraries(test_execopendialog PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
 add_test(NAME test_execopendialog COMMAND test_execopendialog)
 
+# QTMUX-167, Stufe 2, Tranche 4: die Seitenleiste in qml/sidebar/. Lädt die echten Dateien in ein
+# Attrappen-Modul (wie test_execopendialog), prüft Schnittstelle, Signale und die englischen
+# Texte der neuen Kontexte gegen die gebaute qtmux_en.qm (release_translations baut sie vorher).
+qt_add_executable(test_sidebarqml tst_sidebarqml.cpp)
+target_compile_definitions(test_sidebarqml PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_sidebarqml release_translations)
+target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
+
 # QTMUX-139: Stillstand-Erkennung fuer Agent-Sessions — Zeit injiziert, keine echten Minuten.
 qt_add_executable(test_stalldetector tst_stalldetector.cpp)
 target_link_libraries(test_stalldetector PRIVATE qtmux_core Qt6::Test)

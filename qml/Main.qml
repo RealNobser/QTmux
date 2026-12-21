@@ -4999,29 +4999,14 @@ ApplicationWindow {
         }
     }
 
-    // Rechtsklick auf eine Gruppen-Kopfzeile: umbenennen oder auflösen.
-    ThemedMenu {
+    // Rechtsklick auf eine Gruppen-Kopfzeile: verschieben, umbenennen oder auflösen
+    // (qml/sidebar/GroupContextMenu.qml). Die Instanz bleibt hier, damit Elternteil und
+    // Fokusrückgabe des Popups unverändert bleiben.
+    GroupContextMenu {
         id: groupMenu
-        property string groupName: ""
-        AppMenuItem {
-            text: qsTr("Gruppe nach oben")
-            onTriggered: window.moveGroupBy(groupMenu.groupName, -1)
-        }
-        AppMenuItem {
-            text: qsTr("Gruppe nach unten")
-            onTriggered: window.moveGroupBy(groupMenu.groupName, 1)
-        }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Gruppe umbenennen …")
-            onTriggered: groupNameDialog.startRename(groupMenu.groupName)
-        }
-        AppMenuItem {
-            text: qsTr("Gruppe auflösen")
-            icon.source: window.icon("x")   // App-Theme-Tönung (s. sessionMenu oben)
-            // Auflösen betrifft nur die Zuordnung — die Windows/Sessions laufen weiter.
-            onTriggered: windows.renameGroup(groupMenu.groupName, "")
-        }
+        onMoveRequested: (name, dir) => window.moveGroupBy(name, dir)
+        onRenameRequested: (name) => groupNameDialog.startRename(name)
+        onDissolveRequested: (name) => windows.renameGroup(name, "")
     }
 
     // Name für eine neue Gruppe bzw. für das Umbenennen einer bestehenden.
