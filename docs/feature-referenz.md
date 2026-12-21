@@ -1455,6 +1455,47 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Ausliefern nicht je Quelle beurteilt, nur der Aufruf selbst. Das Protokoll ist über MCP nicht
   lesbar.
 
+### Rollenbrief, Rollensatz, Projekt anlegen (QTMUX-167/172, Stufe 2, Tranche 5, ohne Oberfläche)
+
+- **Brief** (`core/RoleBrief`): aus Aufbau und laufenden Sitzungsnummern; Rolle, Projekt oder
+  Familie, Pflicht der Rolle, Stelle darüber (mehrfach besetzt: alle; unbesetzt, Mensch,
+  unklar je eigener Satz), höchstens zwölf übrige Beteiligte, Weg der Meldung. Keine dauerhaften
+  Kennungen, keine zugesagten Rechte. Höchstens 1200 Zeichen: erst fallen Beteiligte weg (sie
+  zählen bei „und N weitere“), dann Vorgesetzte bis auf einen, zuletzt wird hart gekürzt. Ohne
+  Rolle kein Brief. Übersetzung im Kontext `qtmux::rolebrief`.
+- **Änderungen** (`changesBetween`): je Sitzung, deren Brief sich ändert: hinzugekommen,
+  entfernt, Rolle, Platz, Stelle darüber, Team. `changeNotice` setzt eine Kopfzeile davor;
+  entfernt gibt einen eigenen Satz ohne Brief.
+- **Zustellstand** (`rolebrief::Ledger` im `HierarchyStore`, nur zur Laufzeit): je Sitzung und
+  Weg der letzte Versuch mit Abdruck des Textes. `reached`, wenn ein gelungener Versuch den
+  heutigen Brief trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
+  `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
+  „Rollenbrief“.
+- **Rollensatz** (`core/RoleSet`): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
+  Zeilen; Rolle muss an ein Projekt gehören, Modell und Zusatzoptionen dürfen nur Zeichen
+  enthalten, die gefahrlos in eine Startzeile gehen). Vorgabe Coordinator (Opus), Reviewer
+  (Fable), Tester (Opus), alle Claude Code. Der Plan ist rein: Projekt neu (Vorschlag aus der
+  Git-Wurzel, ohne Repository das Verzeichnis selbst) oder vorhanden, je Zeile Titel,
+  Startzeile aus den Registry-Vorlagen `modelArgs` und `startIdArgs` mit vorgegebener Kennung.
+  Blockierend: kein Verzeichnis, Heimatverzeichnis oder Wurzel, leere Vorlage, Höchstzahl
+  überschritten, nichts anzulegen. Nur die Zeile überspringend: Coordinator schon da, Agent
+  unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
+  lässt die zufälligen Kennungen aus.
+- **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
+  `ProjectProposal` als Liste; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
+  Rolle zu, die Gruppen der Seitenleiste bleiben; „Später“ gilt bis zum Neustart, „Nicht mehr
+  vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
+  (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
+  nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
+  der exakten Wiederherstellung (Startzeile als Startskript, Kennung und Modell vermerkt),
+  Fenster über `sessionCreated` wie jede neue Sitzung; bekommt eine Sitzung kein Fenster,
+  werden alle angelegten geschlossen und der Aufbau zurückgesetzt.
+- **Gemessen an echtem Claude Code 2.1.353** (isolierte Instanz, 2026-12-21): Brief in den
+  Anweisungen und im Hook-Kontext kommen beim Start an; nach `/clear` läuft der Hook erneut,
+  die Verbindung nicht, die Anweisungen bleiben im Kontext; nach `--resume` verbindet sich der
+  Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
+  Eintrag.
+
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
 Seit 1.10.0 entscheidet QTmux im Update-Weg nichts mehr selbst. Der Ablauf

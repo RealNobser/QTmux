@@ -329,3 +329,20 @@ liest. Deshalb werden Weg 1 und Weg 2 zusammen gebaut. Einplanung: Stufe 2, zusa
 - MCP: Der Versuch, sich per Argument als fremde Sitzung auszugeben, muss scheitern; ab Stufe 2
   das Protokoll der Rechteprüfung lesen, ab Stufe 4 die Ablehnung je Rolle messen.
 - Oberfläche: Bildbeleg in beiden Designs; Abnahme-Rezepte in `docs/owner-abnahmen.md`.
+
+## Annahmen der Tranche 5 (ANNAHME, nicht vom Owner entschieden; Stand 2026-12-21)
+
+Bei der Umsetzung von Rollenbrief, Rollensatz und Umstieg der Gruppen getroffen, damit die Arbeit
+weiterlaufen konnte. Jede ist im Code an einer Stelle umstellbar.
+
+- **A1** Ein Verzeichnis ohne Repository wird beim Rollensatz als Projekt mit genau diesem
+  Verzeichnis vorgeschlagen (Name = Ordnername).
+- **A2** Hat das Projekt schon einen Coordinator, entfällt nur diese Zeile des Rollensatzes;
+  ebenso eine Zeile mit unbekanntem oder nicht aufrufbarem Agenten. Blockierend ist nur, was
+  den ganzen Satz unmöglich macht.
+- **A3** „Nicht mehr vorschlagen“ gilt für Gruppen genauso wie für Git-Wurzeln.
+- **A4** Ändert sich das Team (eine Sitzung kommt dazu oder geht), bekommen alle übrigen
+  Sitzungen am Knoten eine Nachricht mit dem neuen Brief, gebündelt.
+- **A5** Fällt die Rolle weg, bekommt die Sitzung einen kurzen Satz („keine Rolle mehr“).
+- **A6** In der Vorlage stehen die vollen Modellkennungen der Familie, keine Kurznamen.
+- **A7** Mit Brief antwortet `server/discover` mit `cacheScope: "private"`.

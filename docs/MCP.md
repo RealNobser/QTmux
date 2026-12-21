@@ -978,6 +978,31 @@ Argumentnamen. Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhal
 werden nur je Werkzeug gezählt, sobald ein Aufbau besteht. Das Protokoll ist über MCP nicht
 lesbar.
 
+### Rollenbrief (Tranche 5)
+
+Eine Sitzung mit Rolle erfährt Rolle, Projekt, die Stelle, an die sie meldet, und die übrigen
+Beteiligten von selbst, auf drei Wegen. Ohne Bestand und für Sitzungen ohne Rolle ändert
+sich an keiner Antwort etwas.
+
+- **Beim Verbinden:** Für eine erkannte Sitzung mit Rolle tragen die `instructions` den Brief
+  hinter dem gewohnten Text: bei `server/discover` (dann mit `cacheScope: "private"`), auf dem
+  alten Weg bei `initialize` (das Feld `instructions` gibt es dort nur mit Brief).
+- **Beim Gesprächsbeginn:** `GET /role-brief/<agent>` antwortet `200 text/plain` mit dem Brief,
+  so wie der Agent Startkontext nimmt (Registry, `startContextFormat`; leer = kann der Agent
+  nicht), sonst `204`. Der Aufrufer zählt nur über den Prozessbaum. Das Hook-Skript
+  `qtmux-agent-session.sh` fragt dort und gibt nur eine `text/plain`-Antwort aus: Ein QTmux
+  vor dieser Fassung antwortet auf jeden fremden GET mit seinem Status als JSON.
+- **Bei einer Änderung des Aufbaus:** gebündelt (still 1,5 s, spätestens 10 s nach der ersten
+  Änderung) je betroffener Sitzung EINE Nachricht von QTmux selbst, über den Posteingangs-Task
+  oder den gemeldeten Sitzungs-Socket, nie über die Eingabezeile. Sitzungen, die ein Rollensatz
+  gerade angelegt hat, bekommen ihren Brief beim Verbinden und Gesprächsbeginn statt als
+  Nachricht.
+
+`whoami` nennt für eine Sitzung mit Rolle zusätzlich `brief`: `{state, current, text, ways}`,
+`state` = `pending` | `reached` | `stale` | `unreached`, `ways` je `connect`, `sessionStart`,
+`message` mit `ok`, `at`, `current`, `via` (`initialize`, `discover`, `hook`, `task`, `inbox`)
+und bei einem Fehlschlag `detail`. „Übergeben“ heißt an den Client gegeben, nicht gelesen.
+
 ## Beispiel (curl)
 
 ```bash
