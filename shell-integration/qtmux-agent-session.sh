@@ -63,9 +63,9 @@ curl -s --noproxy '*' --max-time 5 \
      >/dev/null 2>&1
 
 # Rollenbrief (QTMUX-167): kurze Frist, Fehler still, höchstens 8 KiB. QTmux erkennt die
-# Sitzung am Prozessbaum; behauptet wird hier nichts.
-AGENT="${QTMUX_AGENT_ID:-claude}"
-case "$AGENT" in ""|*[!a-z0-9._-]*) AGENT=claude ;; esac
+# Sitzung am Prozessbaum; behauptet wird hier nichts. Dieses Skript ist ein Hook von Claude
+# Code, der Agent steht damit fest.
+AGENT=claude
 # Die letzte Zeile der Ausgabe ist der Content-Type (-w), davor steht der Rumpf.
 OUT=$(curl -s -f --noproxy '*' --max-time 2 --max-filesize 8192 -w '\n%{content_type}' \
            "http://127.0.0.1:$PORT/role-brief/$AGENT" 2>/dev/null) || exit 0
