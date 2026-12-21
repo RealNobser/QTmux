@@ -10,6 +10,8 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include <stdexcept>
+
 #include "AgentEventHub.h"
 #include "ConnectionProfile.h"
 #include "HierarchyStore.h"
