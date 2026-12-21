@@ -1411,8 +1411,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
   `RunningCheck`, sonst -1). Beim Start gleicht QTmux nichts ab (Entscheid, Zielbild,
   Abschnitt „F18“). Den Aufbau ändert kein MCP-Werkzeug.
-- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
-  vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
+- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` lehnt
+  seit Stufe 4 ab, nächster Abschnitt). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
   `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
   `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`: dieselbe Folge über alle Werkzeuge aus
@@ -1509,6 +1509,29 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   die Verbindung nicht, die Anweisungen bleiben im Kontext; nach `--resume` verbindet sich der
   Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
   Eintrag.
+
+### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
+
+- **Urteil im Kern** (`core/RoleEnforce`): `judge(modus, unknownCaller, bestand, aufrufer,
+  werkzeug, evaluation)`. Abgelehnt wird nur unter `enforce` mit Aufbau, nie für den Menschen und
+  für Sitzungen ohne Rolle. Für eine Sitzung mit Rolle lehnt die erste Ablehnung ab, die keine
+  Auflistung ist (`AllSessions`, `Senders` kürzt der Server). Ein Fehler der Beurteilung lehnt
+  ab (`target-unresolved`, Ausnahme `role-check-failed`): lieber nein als ungeprüft, sonst würde
+  etwa eine gestrichene ungültige Quelle aus einer Liste „alle“. Test `test_roleenforce` als
+  Tabelle über Modus, Aufbau, Aufrufer und Ablehnungsart.
+- **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
+  (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
+  `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
+  (F20).
+- **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
+  `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
+  `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
+  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle.
+  Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
+  `callTool` und in den Funktionen selbst).
+- **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit
+  Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
+  Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
 
 ### Auftragsbuch (QTMUX-169, Stufe 4)
 

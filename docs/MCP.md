@@ -932,8 +932,8 @@ Sitzungen mit Zugehörigkeit.
 
 ### Protokollmodus
 
-Einstellung `roles/checkMode`: `off` oder `log` (Vorgabe). `enforce` ist vorgesehen, wirkt in
-dieser Fassung wie `log`. Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
+Einstellung `roles/checkMode`: `off`, `log` (Vorgabe) oder `enforce` (Abschnitt
+„Durchsetzen“ unten). Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
 Warte-Werkzeuge, die im Server vor der Werkzeug-Verteilung abzweigen (`wait_for_events`,
 `await_events`, `await_message`). Das Ergebnis des Aufrufs ändert sich dadurch nicht: keine
 Ablehnung, kein Filter. Ohne Aufbau kostet das eine Abfrage. Ein Fehler in der Beurteilung
@@ -977,6 +977,55 @@ Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
 Argumentnamen. Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Session)
 werden nur je Werkzeug gezählt, sobald ein Aufbau besteht. Das Protokoll ist über MCP nicht
 lesbar.
+
+### Durchsetzen (QTMUX-169, Stufe 4)
+
+Mit `roles/checkMode=enforce` und einem Aufbau (mindestens eine Familie, ein Projekt oder eine
+Zugehörigkeit) lehnt QTmux einen Aufruf ab, bevor das Werkzeug läuft. Das Protokoll führt die
+Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
+
+```json
+{"error":"role-denied","reason":"not-controllable","message":"Diese Sitzung steuern Sie nicht."}
+```
+
+`reason` ist einer der Gründe oben oder `unknown-caller`, `unknown-caller-read-only`,
+`target-unresolved` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
+Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
+
+- **Nicht betroffen:** der Mensch an der Oberfläche (sie geht nicht über MCP), Sitzungen ohne
+  Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
+- **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
+  scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
+- **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
+  `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
+  `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
+  `title`, der dem aktiven Pane folgt), mit `"trimmed": true`, einer ohne sichtbare Sitzung gar
+  nicht. Absender in Warteschlangen (`queuedFrom`, `queue_text.items[].from`), die der Aufrufer
+  nicht sehen darf, erscheinen leer.
+- **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
+  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor.
+- **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window` oder
+  `split_pane` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
+  Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
+- **Nicht erkannte Aufrufer** (Einstellung `roles/unknownCaller`, nur unter `enforce` mit
+  Aufbau): `allow` (Vorgabe, wie bisher), `read` (nur Werkzeuge, die nichts ändern: Prüfungen
+  ausschließlich Sehen oder Bildschirm-Lesen, dazu `whoami` und `message_status`), `deny`
+  (nichts). Unter `read` und `deny` zählt eine nur behauptete Sitzung (`callerSource:
+  "claimed"`) als nicht erkannt; unter `allow` gelten für sie die Rechte der genannten Sitzung.
+- **Kein Werkzeug schaltet um:** Weder `roles/checkMode` noch `roles/unknownCaller` lässt sich
+  über MCP setzen; beides steht nur in den Einstellungen des Menschen.
+
+**Was die Erkennung des Aufrufers leistet und wo sie endet.** QTmux ordnet eine Verbindung
+einer Sitzung zu, wenn der verbindende Prozess im Prozessbaum ihrer Shell liegt. Daraus folgt:
+
+- Jeder Prozess in diesem Baum gilt als diese Sitzung, auch einer, den der Agent dort startet.
+  QTmux unterscheidet nicht zwischen Agent und anderen Programmen derselben Sitzung.
+- Eine Verbindung aus dem Netz und ein Prozess, der sich vom Baum gelöst hat oder außerhalb
+  jeder Sitzung läuft, sind nicht erkannt. Was sie dürfen, regelt allein `roles/unknownCaller`.
+- Das Argument `sessionId` macht niemanden zu einer anderen Sitzung: Ein Widerspruch zum
+  erkannten Prozess wird abgelehnt. Ohne erkannten Prozess ist die Angabe nur eine Behauptung.
+- Die Regel gilt für MCP. Was ein Agent in seinem eigenen Terminal tut, prüft sie nicht; QTmux
+  verhindert etwa kein Pushen.
 
 ### Rollenbrief (Tranche 5)
 

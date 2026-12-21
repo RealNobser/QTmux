@@ -404,3 +404,19 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   Urteil oder eine Freigabe darf nicht an einer Selbstauskunft hängen.
   **Frage an den Owner:** Agenten, die QTmux nicht erkennt (etwa über das Netz verbunden), können
   am Auftragsbuch damit nur lesen. Passt das so?
+- **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
+  Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
+  sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),
+  auch `post_event` und `send_message`. Unter `read` und `deny` zählt eine nur behauptete Sitzung
+  wie eine nicht erkannte; unter `allow` gelten für sie die Rechte der genannten Sitzung, wie
+  bisher. Grund: Die Stufe soll einen nicht erkannten Prozess vom Steuern abhalten, und eine
+  Selbstauskunft ist keine Erkennung.
+- **A19** Was ein Coordinator unter `enforce` anlegt (`create_session`, `new_window`,
+  `split_pane`), gehört sofort als Worker zu seinem Projekt (F11). Unter `log` bekommt eine neue
+  Sitzung keine Zugehörigkeit, denn das änderte heutiges Verhalten: Die Sitzung wäre danach
+  eingeschränkt und zählte für die Höchstzahl. Der Rollensatz legt Zugehörigkeiten wie bisher
+  selbst an.
+- **A20** Ereignisse filtert QTmux unter `enforce` beim Ausliefern je Quelle, auch für Abos, die
+  vor dem Umschalten bestanden. `nextSeq` rückt über verborgene Ereignisse vor; ein Abonnent
+  erkennt daran nur, dass irgendwo etwas geschah, nicht wo und was. Ohne das Vorrücken
+  hinge er an einem verborgenen Ereignis fest.
