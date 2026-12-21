@@ -949,3 +949,13 @@ target_compile_definitions(test_themeroles PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(test_themeroles PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Test)
 add_test(NAME test_themeroles COMMAND test_themeroles)
+
+# QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
+# Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
+qt_add_executable(test_roleui tst_roleui.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp)
+target_include_directories(test_roleui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_compile_definitions(test_roleui PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+add_test(NAME test_roleui COMMAND test_roleui)

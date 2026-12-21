@@ -412,6 +412,8 @@ qt_add_qml_module(qtmux_app
         qml/prefs/CatVerbindungen.qml
         qml/prefs/CatVault.qml
         qml/prefs/CatErweiterungen.qml
+        # QTMUX-168, Stufe 3: Rollenzeichen, Übersicht, Dialog „Rolle und Zugehörigkeit“
+        qml/Ui/RoleGlyph.qml
     SOURCES
         src/terminal/TerminalItem.h
         src/terminal/TerminalItem.cpp
