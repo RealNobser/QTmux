@@ -858,3 +858,25 @@ endif()
 qt_add_executable(test_rolebrief tst_rolebrief.cpp)
 target_link_libraries(test_rolebrief PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_rolebrief COMMAND test_rolebrief)
+
+# Rollenbrief am echten MCP-Server (Wege 1 bis 3), HTTP auf Port 0 im eigenen Prozess.
+qt_add_executable(test_rolebriefserver tst_rolebriefserver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolebriefserver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_rolebriefserver qtmux_buildid)
+target_link_libraries(test_rolebriefserver PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_rolebriefserver COMMAND test_rolebriefserver)
+if(WIN32)
+    # Konsolenprogramm wie die übrigen Server-Tests (Begründung oben bei test_mcproleaudit).
+    set_target_properties(test_rolebriefserver PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

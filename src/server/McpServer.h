@@ -172,6 +172,7 @@ private:
     friend class TestMcpMessage; // tests/tst_mcpmessage.cpp: callTool + Aufrufer-Session
     friend class TestMcpHttp;    // tests/tst_mcphttp.cpp: über die HTTP-Leitung
     friend class TestMcpRoleAudit; // tests/tst_mcproleaudit.cpp: Rechte-Regel im Protokollmodus
+    friend class TestRoleBriefServer; // tests/tst_rolebriefserver.cpp: Rollenbrief, Wege 1 bis 3
 
     void onReadyRead(QTcpSocket *sock);
     void sendHttpJson(QTcpSocket *sock, const QByteArray &json, int status = 200,

@@ -505,6 +505,7 @@ void McpServer::reloadNetworkConfig() {
 
 bool McpServer::start() {
     if (listening()) return true;
+    watchHierarchy();   // Weg 3 des Rollenbriefs; die Ablage kann nach setSessions entstehen
     if (!m_lastError.isEmpty()) { m_lastError.clear(); emit lastErrorChanged(); }
 
     // Zugriffsregeln VOR dem Binden auswerten (McpAccess.h): ungültige Adresse fällt
