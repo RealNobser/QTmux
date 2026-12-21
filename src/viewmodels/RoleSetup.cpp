@@ -1,0 +1,366 @@
+#include "RoleSetup.h"
+
+#include "HierarchyStore.h"
+#include "RoleBrief.h"
+#include "Session.h"
+#include "SessionModel.h"
+
+#include <QCoreApplication>
+#include <QSettings>
+#include <QUuid>
+
+namespace qtmux {
+
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+
+namespace {
+
+const char *kSuggestKey = "roles/suggestMode";
+const char *kRejectedKey = "roles/rejectedProposals";
+const char *kTemplateKey = "roles/roleSetTemplate";
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("qtmux::RoleSetup", text);
+}
+
+QStringList occasionKeys(proposal::Occasions o)
+{
+    using proposal::Occasion;
+    QStringList out;
+    if (o.testFlag(Occasion::RootSharedByGroups)) out << QStringLiteral("root-shared-by-groups");
+    if (o.testFlag(Occasion::GroupSpansRepos)) out << QStringLiteral("group-spans-repos");
+    if (o.testFlag(Occasion::GroupWithoutRepo)) out << QStringLiteral("group-without-repo");
+    if (o.testFlag(Occasion::RepoSplitAcrossGroup)) out << QStringLiteral("repo-split-across-group");
+    if (o.testFlag(Occasion::RootAlreadyInProject)) out << QStringLiteral("root-already-in-project");
+    if (o.testFlag(Occasion::UngroupedInSeveralGroups)) out << QStringLiteral("ungrouped-in-several-groups");
+    if (o.testFlag(Occasion::NoFreeShortName)) out << QStringLiteral("no-free-short-name");
+    return out;
+}
+
+QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
+
+}  // namespace
+
+RoleSetup::RoleSetup(QObject *parent) : QObject(parent) {}
+
+HierarchyStore *RoleSetup::store() const
+{
+    return m_storeForTest ? m_storeForTest : HierarchyStore::instance();
+}
+
+void RoleSetup::setSessions(SessionModel *m)
+{
+    if (m == m_sessions) return;
+    m_sessions = m;
+    if (HierarchyStore *st = store())
+        connect(st, &HierarchyStore::briefStateChanged, this, &RoleSetup::roleBriefStateChanged,
+                Qt::UniqueConnection);
+    emit sessionsChanged();
+    // Beim Start nur zählen, nie etwas öffnen.
+    if (suggestMode() != QLatin1String("never")) refreshProposals();
+}
+
+QString RoleSetup::suggestMode() const
+{
+    const QString v = QSettings().value(kSuggestKey).toString();
+    return v == QLatin1String("never") ? v : QStringLiteral("start");
+}
+
+void RoleSetup::setSuggestMode(const QString &mode)
+{
+    const QString v = mode == QLatin1String("never") ? mode : QStringLiteral("start");
+    if (v == suggestMode()) return;
+    QSettings().setValue(kSuggestKey, v);
+    emit suggestModeChanged();
+}
+
+// --- Vorschläge -------------------------------------------------------------------
+
+QList<proposal::SessionInfo> RoleSetup::sessionInfos() const
+{
+    if (m_infosForTest) return m_infosForTest();
+    QList<proposal::SessionInfo> out;
+    if (!m_sessions) return out;
+    for (Session *s : m_sessions->sessions())
+        out << proposal::SessionInfo{s->uid(), s->workingDirectory(), s->group()};
+    return out;
+}
+
+QString RoleSetup::keyOf(const proposal::Proposal &p)
+{
+    if (p.source == proposal::Source::Group) return QStringLiteral("group:") + p.groupName;
+    return QStringLiteral("root:") + p.repoRoots.value(0);
+}
+
+void RoleSetup::refreshProposals()
+{
+    const HierarchyStore *st = store();
+    const bool had = hasProposals();
+    const int count = proposalCount();
+    m_proposals.clear();
+    if (st && m_sessions) {
+        const QStringList rejected = rejectedProposals();
+        QStringList rejectedRoots;
+        for (const QString &k : rejected)
+            if (k.startsWith(QLatin1String("root:"))) rejectedRoots << k.mid(5);
+        const proposal::GitSource git = m_envForTest ? m_envForTest().git : proposal::GitSource::disk();
+        for (const proposal::Proposal &p : proposal::proposeAll(sessionInfos(), st->hierarchy(), rejectedRoots, git)) {
+            const QString key = keyOf(p);
+            // ANNAHME (Frage an den Owner): „Nicht mehr vorschlagen“ gilt auch für Gruppen.
+            if (rejected.contains(key) || m_postponed.contains(key)) continue;
+            if (p.sessionUids.isEmpty()) continue;
+            m_proposals << p;
+        }
+    }
+    if (had != hasProposals() || count != proposalCount() || hasProposals()) emit proposalsChanged();
+}
+
+QVariantList RoleSetup::proposals() const
+{
+    QVariantList out;
+    for (const proposal::Proposal &p : m_proposals) {
+        QVariantList dirs;
+        for (const proposal::ProposedDir &d : p.dirs)
+            dirs << QVariantMap{{"path", d.path}, {"worktree", d.kind == hierarchy::DirKind::Worktree}};
+        QVariantList sessions;
+        for (const QString &uid : p.sessionUids) {
+            Session *s = nullptr;
+            if (m_sessions)
+                for (Session *x : m_sessions->sessions())
+                    if (x->uid() == uid) s = x;
+            sessions << QVariantMap{{"uid", uid}, {"id", s ? s->id() : -1}, {"title", s ? s->title() : QString()}};
+        }
+        out << QVariantMap{{"key", keyOf(p)},
+                           {"source", p.source == proposal::Source::Group ? "group" : "root"},
+                           {"name", p.name},
+                           {"shortName", p.shortName},
+                           {"family", QString()},
+                           {"groupName", p.groupName},
+                           {"dirs", dirs},
+                           {"sessions", sessions},
+                           {"occasions", occasionKeys(p.occasions)}};
+    }
+    return out;
+}
+
+QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, const QString &shortIn,
+                                  const QString &familyName)
+{
+    HierarchyStore *st = store();
+    if (!st) return tr("Der Aufbau ist nicht verfügbar.");
+    const proposal::Proposal *p = nullptr;
+    for (const proposal::Proposal &x : m_proposals)
+        if (keyOf(x) == key) p = &x;
+    if (!p) return tr("Diesen Vorschlag gibt es nicht mehr.");
+
+    hierarchy::Hierarchy h = st->hierarchy();
+    hierarchy::Project pr;
+    pr.id = newId();
+    pr.name = nameIn.trimmed().isEmpty() ? p->name : nameIn.trimmed();
+    pr.shortName = shortIn.trimmed().isEmpty() ? p->shortName : shortIn.trimmed();
+    for (const proposal::ProposedDir &d : p->dirs) pr.dirs << hierarchy::ProjectDir{d.path, d.kind};
+    const QString fam = familyName.trimmed();
+    if (!fam.isEmpty()) {
+        for (const hierarchy::Family &f : h.families())
+            if (f.name.compare(fam, Qt::CaseInsensitive) == 0) pr.familyId = f.id;
+        if (pr.familyId.isEmpty()) {
+            pr.familyId = newId();
+            QString why;
+            if (!h.upsertFamily({pr.familyId, fam}, &why)) return why;
+        }
+    }
+    QString why;
+    if (!h.upsertProject(pr, &why)) return why;
+    // Ohne Rolle (Auftrag: „Sitzungen ohne Rolle zugeordnet“); Sitzungen, die schon woanders
+    // hängen, bleiben dort.
+    for (const QString &uid : p->sessionUids) {
+        if (h.membershipOf(uid)) continue;
+        if (!h.setMembership(Membership{uid, NodeRef{NodeKind::Project, pr.id}, Role::None, {}}, &why)) return why;
+    }
+    const auto problems = h.check();
+    Q_UNUSED(problems);   // Befunde zeigt die Oberfläche über den Aufbau; sie verhindern nichts.
+    st->replace(h);
+    refreshProposals();
+    return {};
+}
+
+void RoleSetup::postponeProposal(const QString &key)
+{
+    m_postponed.insert(key);
+    refreshProposals();
+}
+
+QStringList RoleSetup::rejectedProposals() const
+{
+    return QSettings().value(kRejectedKey).toStringList();
+}
+
+void RoleSetup::rejectProposal(const QString &key)
+{
+    QStringList r = rejectedProposals();
+    if (key.isEmpty() || r.contains(key)) return;
+    r << key;
+    QSettings().setValue(kRejectedKey, r);
+    refreshProposals();
+}
+
+void RoleSetup::unrejectProposal(const QString &key)
+{
+    QStringList r = rejectedProposals();
+    if (!r.removeAll(key)) return;
+    if (r.isEmpty()) QSettings().remove(kRejectedKey);
+    else QSettings().setValue(kRejectedKey, r);
+    refreshProposals();
+}
+
+// --- Rollensatz ------------------------------------------------------------------------
+
+roleset::Template RoleSetup::currentTemplate() const
+{
+    const QByteArray json = QSettings().value(kTemplateKey).toByteArray();
+    roleset::Template t;
+    if (json.isEmpty() || !roleset::fromJson(json, &t)) return roleset::defaultTemplate();
+    return t;
+}
+
+QString RoleSetup::roleSetTemplate() const
+{
+    return QString::fromUtf8(roleset::toJson(currentTemplate()));
+}
+
+QString RoleSetup::setRoleSetTemplate(const QString &json)
+{
+    roleset::Template t;
+    QString why;
+    if (!roleset::fromJson(json.toUtf8(), &t, &why)) return why;
+    QSettings().setValue(kTemplateKey, roleset::toJson(t));
+    emit roleSetTemplateChanged();
+    return {};
+}
+
+void RoleSetup::resetRoleSetTemplate()
+{
+    QSettings().remove(kTemplateKey);
+    emit roleSetTemplateChanged();
+}
+
+roleset::Environment RoleSetup::environment() const
+{
+    roleset::Environment e = m_envForTest ? m_envForTest() : roleset::Environment::disk();
+    if (!e.sessionNumber)
+        e.sessionNumber = [this](const QString &uid) {
+            if (m_sessions)
+                for (Session *s : m_sessions->sessions())
+                    if (s->uid() == uid) return s->id();
+            return -1;
+        };
+    return e;
+}
+
+QVariantMap RoleSetup::planRoleSet(const QString &dir) const
+{
+    static const hierarchy::Hierarchy kEmpty;
+    const HierarchyStore *st = store();
+    const roleset::Plan p = roleset::plan(dir, currentTemplate(), st ? st->hierarchy() : kEmpty, environment());
+    QVariantList sessions;
+    for (const roleset::PlannedSession &s : p.sessions)
+        sessions << QVariantMap{{"slot", s.slot}, {"role", hierarchy::roleKey(s.role)},
+                                {"roleName", rolebrief::roleName(s.role)}, {"agent", s.agentId},
+                                {"model", s.model}, {"title", s.title}, {"line", s.baseLine},
+                                {"skipped", s.skipped}};
+    QVariantList issues;
+    for (const roleset::Issue &i : p.issues)
+        issues << QVariantMap{{"kind", roleset::problemKey(i.kind)}, {"slot", i.slot},
+                              {"text", roleset::issueText(i)}, {"blocking", i.blocking}};
+    return QVariantMap{{"dir", p.dir}, {"projectExists", p.projectExists}, {"name", p.name},
+                       {"shortName", p.shortName}, {"executable", p.executable() && st && m_sessions},
+                       {"fingerprint", QString::fromLatin1(p.fingerprint())},
+                       {"sessions", sessions}, {"issues", issues}};
+}
+
+QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerprint,
+                                      const QString &nameIn, const QString &shortIn)
+{
+    auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
+    HierarchyStore *st = store();
+    if (!st || !m_sessions) return fail(tr("Der Aufbau ist nicht verfügbar."));
+    const roleset::Plan p = roleset::plan(dir, currentTemplate(), st->hierarchy(), environment());
+    if (QString::fromLatin1(p.fingerprint()) != fingerprint)
+        return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
+    if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
+
+    const hierarchy::Hierarchy snapshot = st->hierarchy();
+    hierarchy::Hierarchy h = snapshot;
+    QString projectId = p.projectId;
+    QString why;
+    if (!p.projectExists) {
+        hierarchy::Project pr;
+        pr.id = newId();
+        pr.name = nameIn.trimmed().isEmpty() ? p.name : nameIn.trimmed();
+        pr.shortName = shortIn.trimmed().isEmpty() ? p.shortName : shortIn.trimmed();
+        pr.dirs = p.dirs;
+        if (!h.upsertProject(pr, &why)) return fail(why);
+        projectId = pr.id;
+    }
+    const hierarchy::Project *proj = h.project(projectId);
+    const QString group = proj && !proj->shortName.isEmpty() ? proj->shortName : (proj ? proj->name : QString());
+
+    QList<int> created;
+    auto rollback = [&](const QString &reason) {
+        for (int id : created) {
+            const int row = m_sessions->rowForId(id);
+            if (row >= 0) m_sessions->closeSession(row);
+        }
+        st->replace(snapshot);   // auch Zugehörigkeiten, die closeSession schon entfernt hat
+        return fail(reason);
+    };
+    const auto placed = m_placedForTest ? m_placedForTest : [](Session *s) { return s->windowId() >= 0; };
+
+    QVariantList out;
+    for (const roleset::PlannedSession &ps : p.sessions) {
+        if (ps.skipped) continue;
+        const QString uid = newId();
+        // Zugehörigkeit VOR dem Start: Der Agent verbindet sich gleich und bekommt den Brief
+        // beim Verbinden (Weg 1) und beim Gesprächsbeginn (Weg 2), keine Nachricht (Weg 3).
+        if (!h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, ps.role, {}}, &why))
+            return rollback(why);
+        st->expectStartBrief(uid);
+        m_sessions->setNextSessionUid(uid);
+        // Der Weg der exakten Wiederherstellung: Startzeile mit vorgegebener Kennung als
+        // Startskript; QTmux erkennt den Agenten daran und vermerkt Kennung und Modell.
+        const int row = m_createForTest ? m_createForTest(p.dir, ps.startLine)
+                                        : m_sessions->createShellSession(p.dir, QString(), ps.startLine);
+        m_sessions->setNextSessionUid(QString());
+        Session *s = row >= 0 ? qobject_cast<Session *>(m_sessions->sessionAt(row)) : nullptr;
+        if (!s || s->uid() != uid) return rollback(tr("Eine Sitzung ließ sich nicht anlegen."));
+        created << s->id();
+        s->setTitle(ps.title);
+        if (!ps.ref.isEmpty()) m_sessions->setAgentSessionRef(m_sessions->rowForId(s->id()), ps.ref);
+        if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model);
+        if (!placed(s)) return rollback(tr("Eine Sitzung bekam kein Fenster."));
+        if (!group.isEmpty()) m_sessions->setSessionGroup(m_sessions->rowForId(s->id()), group);
+        out << QVariantMap{{"id", s->id()}, {"uid", uid}, {"title", ps.title}, {"role", hierarchy::roleKey(ps.role)}};
+    }
+    st->replace(h);
+    refreshProposals();
+    return QVariantMap{{"ok", true}, {"error", QString()}, {"projectId", projectId}, {"sessions", out}};
+}
+
+QString RoleSetup::roleBriefState(int row) const
+{
+    const HierarchyStore *st = store();
+    Session *s = m_sessions && row >= 0 ? qobject_cast<Session *>(m_sessions->sessionAt(row)) : nullptr;
+    if (!st || !s) return rolebrief::stateKey(rolebrief::State::None);
+    const QString brief = rolebrief::briefFor(st->hierarchy(), s->uid(), [this](const QString &uid) {
+        for (Session *x : m_sessions->sessions())
+            if (x->uid() == uid) return x->id();
+        return -1;
+    });
+    return rolebrief::stateKey(st->briefLedger().state(s->uid(), brief));
+}
+
+}  // namespace qtmux

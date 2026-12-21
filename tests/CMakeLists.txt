@@ -884,3 +884,20 @@ endif()
 qt_add_executable(test_roleset tst_roleset.cpp)
 target_link_libraries(test_roleset PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_roleset COMMAND test_roleset)
+
+# Anbindung Projekt anlegen und Rollensatz (RoleSetup liegt im QML-Modul: .cpp direkt mit).
+qt_add_executable(test_rolesetup tst_rolesetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleSetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolesetup PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_rolesetup qtmux_buildid)
+target_link_libraries(test_rolesetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_rolesetup COMMAND test_rolesetup)
+if(WIN32)
+    set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

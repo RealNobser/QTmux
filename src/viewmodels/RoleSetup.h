@@ -1,0 +1,118 @@
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QSet>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+#include <qqmlintegration.h>
+
+#include <functional>
+
+#include "ProjectProposal.h"
+#include "RoleSet.h"
+#include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+
+namespace qtmux {
+
+class HierarchyStore;
+class Session;
+
+/// Anbindung für die Oberfläche zu Rollen und Hierarchie (QTMUX-167/172, Stufe 2, Tranche 5):
+/// **Projekt anlegen** aus Vorschlägen (Umstieg der Gruppen) und **Rollensatz** für ein
+/// Verzeichnis. Die Regeln liegen Gui-frei im Kern (`ProjectProposal`, `RoleSet`); hier
+/// kommen Sitzungen, Einstellungen des Profils und die Ablage dazu.
+///
+/// 🔑 Öffnet nie etwas von selbst: Beim Start meldet sie nur `hasProposals`; ob und wann ein
+/// Dialog kommt, entscheidet die Oberfläche anhand von `suggestMode`.
+/// 🔑 Kein MCP-Werkzeug (F10): den Aufbau ändert nur der Mensch.
+class RoleSetup : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    Q_PROPERTY(bool hasProposals READ hasProposals NOTIFY proposalsChanged)
+    Q_PROPERTY(int proposalCount READ proposalCount NOTIFY proposalsChanged)
+    Q_PROPERTY(QString suggestMode READ suggestMode WRITE setSuggestMode NOTIFY suggestModeChanged)
+    Q_PROPERTY(QString roleSetTemplate READ roleSetTemplate NOTIFY roleSetTemplateChanged)
+
+public:
+    explicit RoleSetup(QObject *parent = nullptr);
+
+    SessionModel *sessions() const { return m_sessions; }
+    void setSessions(SessionModel *m);
+
+    // --- Projekt anlegen (Vorschläge) -------------------------------------------
+    bool hasProposals() const { return !m_proposals.isEmpty(); }
+    int proposalCount() const { return int(m_proposals.size()); }
+    /// „start“ (Vorgabe: beim Start melden, dass es Vorschläge gibt), „never“ (nur auf
+    /// Anfrage). Je Profil gespeichert.
+    QString suggestMode() const;
+    void setSuggestMode(const QString &mode);
+
+    /// Vorschläge neu berechnen (aus den laufenden Sitzungen, ihren Gruppen und Git).
+    Q_INVOKABLE void refreshProposals();
+    /// Je Vorschlag {key, source: "group"|"root", name, shortName, family, groupName,
+    /// dirs: [{path, worktree}], sessions: [{id, uid, title}], occasions: [Schlüssel]}.
+    Q_INVOKABLE QVariantList proposals() const;
+    /// Übernimmt den Vorschlag: Projekt im Aufbau, die Sitzungen OHNE Rolle zugeordnet. Die
+    /// Gruppen der Seitenleiste bleiben, wie sie sind. `family` leer = ohne Familie; ein
+    /// unbekannter Name legt sie an. Leerer Rückgabewert = gelungen, sonst der Grund.
+    Q_INVOKABLE QString acceptProposal(const QString &key, const QString &name,
+                                       const QString &shortName, const QString &family = {});
+    /// „Später“: bis zum nächsten Start von QTmux nicht mehr vorgeschlagen.
+    Q_INVOKABLE void postponeProposal(const QString &key);
+    /// „Nicht mehr vorschlagen“: je Profil gespeichert, widerrufbar.
+    Q_INVOKABLE void rejectProposal(const QString &key);
+    Q_INVOKABLE void unrejectProposal(const QString &key);
+    Q_INVOKABLE QStringList rejectedProposals() const;
+
+    // --- Rollensatz ----------------------------------------------------------------
+    /// Die Vorlage als JSON (je Profil gespeichert; ohne Eintrag die Auslieferungsvorgabe).
+    QString roleSetTemplate() const;
+    /// Setzt die Vorlage. Leerer Rückgabewert = gespeichert, sonst der Grund.
+    Q_INVOKABLE QString setRoleSetTemplate(const QString &json);
+    Q_INVOKABLE void resetRoleSetTemplate();
+    /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName,
+    /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
+    /// skipped}], issues: [{kind, slot, text, blocking}]}.
+    Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
+    /// Führt den Plan aus, wenn er noch derselbe ist (`fingerprint` aus planRoleSet). Alles oder
+    /// nichts: {ok, error, projectId, sessions: [{id, title, role}]}. Bei einem Fehler bleibt
+    /// weder ein Projekt noch eine Sitzung zurück.
+    Q_INVOKABLE QVariantMap executeRoleSet(const QString &dir, const QString &fingerprint,
+                                           const QString &name = {}, const QString &shortName = {});
+
+    /// Zustellstand des Rollenbriefs der Sitzung in `row`: none | pending | reached | stale |
+    /// unreached (Kern `rolebrief::State`).
+    Q_INVOKABLE QString roleBriefState(int row) const;
+
+signals:
+    void sessionsChanged();
+    void proposalsChanged();
+    void suggestModeChanged();
+    void roleSetTemplateChanged();
+    /// Ein Zustellstand hat sich geändert (Zeile ist nicht fest: per Kennung neu lesen).
+    void roleBriefStateChanged();
+
+private:
+    friend class TestRoleSetup;
+    HierarchyStore *store() const;
+    roleset::Template currentTemplate() const;
+    roleset::Environment environment() const;
+    QList<proposal::SessionInfo> sessionInfos() const;
+    static QString keyOf(const proposal::Proposal &p);
+
+    QPointer<SessionModel> m_sessions;
+    QList<proposal::Proposal> m_proposals;
+    QSet<QString> m_postponed;
+    // Test-Nähte.
+    HierarchyStore *m_storeForTest = nullptr;
+    std::function<roleset::Environment()> m_envForTest;
+    std::function<bool(Session *)> m_placedForTest;   ///< Ist die Sitzung in einem Fenster?
+    std::function<QList<proposal::SessionInfo>()> m_infosForTest;
+    /// Legt die Sitzung an (Vorgabe: `createShellSession(dir, {}, line)`); Zeile oder -1.
+    std::function<int(const QString &dir, const QString &line)> m_createForTest;
+};
+
+}  // namespace qtmux

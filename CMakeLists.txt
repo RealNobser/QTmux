@@ -437,6 +437,12 @@ qt_add_qml_module(qtmux_app
 )
 target_include_directories(qtmux_app PUBLIC src/app src/terminal src/viewmodels src/server
                                            "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# QTMUX-167/172, Stufe 2, Tranche 5: Anbindung für Projekt anlegen und Rollensatz. Angehängt,
+# damit parallele Zweige die SOURCES-Liste oben nicht gegeneinander umsortieren.
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/RoleSetup.h
+    src/viewmodels/RoleSetup.cpp
+)
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.
 add_dependencies(qtmux_app qtmux_buildid)
