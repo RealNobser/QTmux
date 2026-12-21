@@ -1144,6 +1144,35 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `%n Einträge`) sind inzwischen von Hand nachgetragen (beide `.ts` stehen auf
   0 unfinished). Bei neuen Plural-Strings also entweder die Zahl erst ab 2 anzeigen und
   eine feste Form nehmen, oder die deutschen Pluralformen direkt mitpflegen.
+- **Seitenleiste in eigenen Dateien (QTMUX-167, Stufe 2, Tranche 4, 2026-12-21):** Die Leiste
+  steht unter `qml/sidebar/`: [Sidebar.qml](qml/sidebar/Sidebar.qml) (Kopfzeile, Liste,
+  Neu-Knopfzeile; dazu `rowNearestTo` und `groupColor`),
+  [SidebarGroupHeader.qml](qml/sidebar/SidebarGroupHeader.qml),
+  [SidebarTile.qml](qml/sidebar/SidebarTile.qml),
+  [SidebarFlyout.qml](qml/sidebar/SidebarFlyout.qml),
+  [WindowContextMenu.qml](qml/sidebar/WindowContextMenu.qml) und
+  [GroupContextMenu.qml](qml/sidebar/GroupContextMenu.qml). Regel: **Die Dateien zeigen nur
+  und melden.** Zustand (Breite, eingeklappt, eingeklappte Gruppen, `Settings`), Splitter,
+  Dialoge, Toast und jeder Modellaufruf bleiben in `Main.qml`, das die Signale mit dem Code
+  von vorher behandelt. Kein Bezeichner aus `Main.qml` steht in `qml/sidebar/`.
+  - Was eine Kachel zeigt, kommt als **ein** Objekt aus `describeWindow(w)` in `Main.qml`;
+    gebunden mit `(sessionsRevision, windowsRevision, describeWindow(…))`. Der Rechtsklick
+    beschreibt das Window **im Moment des Klicks** neu (Verzeichnis, tippende Session).
+  - Auskünfte aus `Main.qml` reisen als Funktions-Eigenschaften
+    (`stateText: function(sid) { return window.sidebarStateText(sid) }`, Muster aus
+    `RestoreNotice.groupOf`); Bindungen verfolgen auch die Lesezugriffe darin.
+  - Die Klemme beim Ziehen liest `tile.ListView.view.contentHeight`, das Anhängsel der
+    Delegat-Wurzel. Im `DragHandler` ist `ListView.view` nicht gesetzt.
+  - Die Menü-**Instanzen** bleiben in `Main.qml` (Elternteil und Fokusrückgabe der Popups
+    unverändert); die Leiste meldet nur, welches Menü sie braucht. Der Chevron löst
+    `actToggleSidebar.trigger()` aus, bleibt also gesperrt, solange ein Kürzel aufgenommen wird.
+  - Die Hilfsfunktion für Icons heißt in den Dateien `iconSrc`, weil `icon` an einer
+    Menü-Wurzel mit `Menu.icon` kollidiert; `test_icons` erfasst beide Namen.
+  - ⚠️ Bekannt (QTMUX-174): In den beiden Puls-Animationen der Kachel setzt
+    `onStopped: parent.opacity = 1.0` das `parent` der Kachel, nicht Punkt bzw. Rahmen
+    (auf einer Animation gibt es kein `parent`). qmllint meldet es in `SidebarTile.qml`.
+  - Test `test_sidebarqml` lädt die echten Dateien in ein Attrappen-Modul und bedient Menüs,
+    Gruppenkopf, Kacheln in einer echten `ListView` und die ganze Leiste mit Maus-Ereignissen.
 - **Einklappbare Seitenleiste + Statusleiste (Design 1a/2a, 2026-07-30):** Zustand in einem
   **zweiten** `Settings`-Block `ui/*` (`sidebarWidth`, `sidebarCollapsed`, `statusBarVisible`).
   Breite [180, 420]; **unter 140 px rastet sie ein** (52 px), Zwischenwerte werden nicht
