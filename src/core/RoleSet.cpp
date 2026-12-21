@@ -332,7 +332,12 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
                 p.issues << Issue{Problem::ModelNotSettable, i, agent->displayName, false};
             if (!modelArgs.isEmpty()) line += QLatin1Char(' ') + modelArgs;
             const QString extra = slot.extraArgs.simplified();
-            if (!extra.isEmpty() && isSafeExtraArgs(extra)) line += QLatin1Char(' ') + extra;
+            if (!extra.isEmpty() && isSafeExtraArgs(extra)) {
+                // N2: Jedes Wort einzeln so, dass die Shell es nie deutet (`=x` in zsh, `@x`
+                // in PowerShell).
+                for (const QString &w : extra.split(QLatin1Char(' '), Qt::SkipEmptyParts))
+                    line += QLatin1Char(' ') + AgentRegistry::shellWord(w);
+            }
             s.baseLine = line;
             if (!s.skipped) {
                 if (AgentRegistry::supportsStartId(line) && env.newRef) {

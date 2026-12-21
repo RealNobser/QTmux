@@ -197,6 +197,17 @@ public:
     /// Dasselbe für den Namen eines Modells (zusätzlich `/ @ [ ]`).
     static bool isSafeModelName(const QString &model);
 
+    /// Ein Wort für eine Startzeile, die in eine Shell getippt wird (N2, Tranche 5): bleibt
+    /// wie es ist, wenn es nur aus Buchstaben, Ziffern und `. _ : / - = +` besteht und nicht
+    /// mit `=` beginnt; sonst steht es in doppelten Anführungszeichen. Damit deutet keine Shell
+    /// es: zsh und bash kein Muster (`[1m]`), zsh keine `=`-Erweiterung, PowerShell kein `@`
+    /// am Wortanfang und kein Komma als Liste, und cmd nimmt die Anführungszeichen beim
+    /// Zerlegen der Argumente weg.
+    /// ⚠️ Nur für Text, der schon durch `isSafeModelName`, `isSafeSessionRef` oder eine
+    /// gleich strenge Regel ging: Ein `"`, `$`, `` ` ``, `\`, `!` oder `%` darin trügen auch
+    /// doppelte Anführungszeichen nicht.
+    static QString shellWord(const QString &word);
+
     /// Kann dieser Agent den Modus überhaupt? (leere Vorlage = nein) — die UI kann
     /// damit erklären, warum ein Agent trotz gesetztem Modus frisch startet.
     static bool supportsResumeMode(const AgentInfo &a, ResumeMode mode);
@@ -219,8 +230,9 @@ public:
     static const AgentInfo *byId(const QString &agentId);
 
     /// Die Argumente, mit denen der Agent `agentId` das Modell `model` bekommt
-    /// (`AgentInfo::modelArgs`, Platzhalter ersetzt). Leer, wenn der Agent das nicht belegt
-    /// hat, das Modell leer ist oder es nicht in eine Startzeile darf (`isSafeModelName`).
+    /// (`AgentInfo::modelArgs`, Platzhalter durch `shellWord(model)` ersetzt). Leer, wenn der
+    /// Agent das nicht belegt hat, das Modell leer ist oder es nicht in eine Startzeile darf
+    /// (`isSafeModelName`).
     static QString modelArgsFor(const QString &agentId, const QString &model);
 
     /// Was ein Hook beim Gesprächsbeginn auf die Standardausgabe schreibt, damit der Agent

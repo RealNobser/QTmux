@@ -245,7 +245,17 @@ QString AgentRegistry::modelArgsFor(const QString &agentId, const QString &model
     if (!a || a->modelArgs.isEmpty() || !a->modelArgs.contains(QLatin1String("{model}"))) return {};
     if (model.isEmpty() || !isSafeModelName(model)) return {};
     QString out = a->modelArgs;
-    return out.replace(QLatin1String("{model}"), model);
+    return out.replace(QLatin1String("{model}"), shellWord(model));
+}
+
+QString AgentRegistry::shellWord(const QString &word) {
+    bool plain = !word.isEmpty() && word.front() != QLatin1Char('=');
+    for (const QChar c : word) {
+        const ushort u = c.unicode();
+        const bool alnum = (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z');
+        if (!alnum && !QLatin1String("._:/-=+").contains(c)) { plain = false; break; }
+    }
+    return plain ? word : QLatin1Char('"') + word + QLatin1Char('"');
 }
 
 QString AgentRegistry::startContextFor(const QString &agentId, const QString &brief) {
