@@ -297,6 +297,38 @@ std::optional<Role> roleFromKey(const QString &key)
     return std::nullopt;
 }
 
+QString gateKey(const Gate &g)
+{
+    const QString base = gateKindKey(g.kind);
+    return g.profile.isEmpty() ? base : base + QLatin1Char(':') + g.profile;
+}
+
+std::optional<Gate> gateFromKey(const QString &key)
+{
+    const qsizetype colon = key.indexOf(QLatin1Char(':'));
+    const QString base = colon < 0 ? key : key.left(colon);
+    Gate g;
+    if (base == QLatin1String("test"))
+        g.kind = GateKind::Test;
+    else if (base == QLatin1String("review"))
+        g.kind = GateKind::Review;
+    else
+        return std::nullopt;
+    if (colon >= 0) {
+        g.profile = key.mid(colon + 1);
+        if (g.profile.isEmpty())
+            return std::nullopt;   // „review:“ ohne Profil ist kein Schlüssel, den gateKey bildet
+    }
+    return g;
+}
+
+bool gateAccepts(const Gate &g, Role role, const QString &reviewProfile)
+{
+    if (g.kind == GateKind::Test)
+        return role == Role::Tester;
+    return role == Role::Reviewer && (g.profile.isEmpty() || g.profile == reviewProfile);
+}
+
 QList<Role> allRoles()
 {
     return {Role::None, Role::MetaCoordinator, Role::Coordinator,
@@ -636,6 +668,19 @@ QList<Finding> Hierarchy::check(const PathNormalizer &normalize, const RunningCh
             if (m.role == Role::Reviewer && !m.reviewProfile.isEmpty()
                 && !p.reviewProfiles.contains(m.reviewProfile))
                 out.append({FK::UnknownReviewProfile, node, {uid}, {}, m.reviewProfile});
+        }
+        // QTMUX-169: Prüfkette. Ein doppelter Schlüssel je einmal, in Reihenfolge der Kette.
+        QSet<QString> seenGates, reportedGates;
+        for (const Gate &g : p.gates) {
+            const QString key = gateKey(g);
+            if (seenGates.contains(key) && !reportedGates.contains(key)) {
+                out.append({FK::DuplicateGate, node, {}, {}, key});
+                reportedGates.insert(key);
+            }
+            seenGates.insert(key);
+            if (g.kind == GateKind::Review && !g.profile.isEmpty()
+                && !p.reviewProfiles.contains(g.profile))
+                out.append({FK::UnknownGateProfile, node, {}, {}, g.profile});
         }
     }
 

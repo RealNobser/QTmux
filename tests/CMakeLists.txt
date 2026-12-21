@@ -119,6 +119,12 @@ qt_add_executable(test_hierarchy tst_hierarchy.cpp)
 target_link_libraries(test_hierarchy PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_hierarchy COMMAND test_hierarchy)
 
+# QTMUX-169 (Stufe 4, Teil 1): Projekteinstellungen — Vorgabe „nur der Mensch“, Schlüssel je
+# Tor, wer über ein Tor urteilt, Befunde an der Prüfkette, älterer Bestand lädt unverändert.
+qt_add_executable(test_projectsettings tst_projectsettings.cpp)
+target_link_libraries(test_projectsettings PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_projectsettings COMMAND test_projectsettings)
+
 # QTMUX-167: Projektvorschlag aus Git-Wurzeln und aus Gruppen, ohne Platte (GitSource-Attrappe).
 qt_add_executable(test_projectproposal tst_projectproposal.cpp)
 target_link_libraries(test_projectproposal PRIVATE qtmux_core Qt6::Test)
