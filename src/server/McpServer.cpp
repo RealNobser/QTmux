@@ -212,7 +212,7 @@ void McpServer::auditCall(const QString &name, const QJsonObject &args) {
     // ist jedes Urteil „erlaubt“ (Bestandsschutz) — dann entsteht kein Eintrag und kaum Aufwand.
     HierarchyStore *st = hierarchyStore();
     if (!st || !m_sessions) return;
-    if (roleaudit::effective(st->checkMode()) == roleaudit::Mode::Off) return;
+    if (st->checkMode() == roleaudit::Mode::Off) return;
     const hierarchy::Hierarchy &h = st->hierarchy();
     if (!h.hasMemberships() && h.projects().isEmpty() && h.families().isEmpty()) return;
     // 🔑 Ab hier darf nichts den Aufruf ändern: kein Rückgabewert, keine Ausnahme nach außen,

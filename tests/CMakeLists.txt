@@ -956,3 +956,9 @@ add_test(NAME test_taskboard COMMAND test_taskboard)
 if(WIN32)
     set_target_properties(test_taskboard PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen, Kern (Urteil als Tabelle, Schalter für
+# nicht erkannte Aufrufer, „ändert nichts“).
+qt_add_executable(test_roleenforce tst_roleenforce.cpp)
+target_link_libraries(test_roleenforce PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleenforce COMMAND test_roleenforce)

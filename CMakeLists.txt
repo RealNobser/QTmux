@@ -169,6 +169,11 @@ target_sources(qtmux_core PRIVATE
     src/core/TaskBookStore.h
     src/core/TaskBookStore.cpp
 )
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen. Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/RoleEnforce.h
+    src/core/RoleEnforce.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,

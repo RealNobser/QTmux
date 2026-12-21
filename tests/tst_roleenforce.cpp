@@ -1,0 +1,165 @@
+#include <QtTest>
+
+#include "RoleEnforce.h"
+
+/// Rechte-Regel durchsetzen, Kern (QTMUX-169, Stufe 4, Teil 5): Schalter für nicht erkannte
+/// Aufrufer, „ändert nichts“, Texte je Grund und das Urteil als Tabelle über Modus, Bestand,
+/// Aufrufer und Ablehnungsart.
+namespace qtmux {
+
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+using roleaccess::Caller;
+using roleaccess::Reason;
+using roleaudit::Denial;
+using roleaudit::Evaluation;
+using roleaudit::Mode;
+using roleenforce::UnknownCaller;
+
+namespace {
+
+hierarchy::Hierarchy bestand()
+{
+    hierarchy::Hierarchy h;
+    hierarchy::Project p;
+    p.id = QStringLiteral("P1");
+    p.name = QStringLiteral("Eins");
+    p.shortName = QStringLiteral("E1");
+    h.upsertProject(p);
+    h.setMembership(Membership{QStringLiteral("w"), NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
+    return h;
+}
+
+Evaluation denied(mcptoolroles::TargetKind k, Reason r = Reason::NotControllable)
+{
+    Denial d;
+    d.targetKind = k;
+    d.decision.allowed = false;
+    d.decision.reason = r;
+    Evaluation ev;
+    ev.denials << d;
+    return ev;
+}
+
+}  // namespace
+
+class TestRoleEnforce : public QObject {
+    Q_OBJECT
+private slots:
+    void unknownCallerKeys()
+    {
+        QCOMPARE(roleenforce::unknownCallerFromKey(""), UnknownCaller::Allow);
+        QCOMPARE(roleenforce::unknownCallerFromKey("quatsch"), UnknownCaller::Allow);
+        QCOMPARE(roleenforce::unknownCallerFromKey(" READ "), UnknownCaller::Read);
+        QCOMPARE(roleenforce::unknownCallerFromKey("deny"), UnknownCaller::Deny);
+        for (UnknownCaller u : {UnknownCaller::Allow, UnknownCaller::Read, UnknownCaller::Deny})
+            QCOMPARE(roleenforce::unknownCallerFromKey(roleenforce::unknownCallerKey(u)), u);
+        QCOMPARE(QString::fromLatin1(roleenforce::kUnknownCallerKey), QStringLiteral("roles/unknownCaller"));
+    }
+
+    void changesNothing_data()
+    {
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<bool>("readOnly");
+        for (const char *t : {"list_sessions", "list_windows", "get_layout", "read_screen", "list_tasks",
+                              "list_team", "list_subscriptions", "get_server_info", "list_profiles",
+                              "whoami", "message_status"})
+            QTest::newRow(t) << QString::fromLatin1(t) << true;
+        for (const char *t : {"send_text", "send_keys", "send_message", "queue_text", "create_session",
+                              "close_session", "focus_window", "set_theme", "post_event", "set_activity",
+                              "subscribe_events", "wait_for_events", "await_events", "await_message",
+                              "task_assign", "task_report", "task_verdict", "task_release",
+                              "task_request_exception", "set_agent_session", "rename_window", "xyz"})
+            QTest::newRow(t) << QString::fromLatin1(t) << false;
+    }
+    void changesNothing()
+    {
+        QFETCH(QString, tool);
+        QFETCH(bool, readOnly);
+        QCOMPARE(roleenforce::changesNothing(tool), readOnly);
+    }
+
+    void everyReasonHasAText()
+    {
+        for (int i = int(Reason::StructureHumanOnly); i <= int(Reason::FocusHumanOnly); ++i)
+            QVERIFY2(!roleenforce::reasonText(Reason(i)).isEmpty(), qPrintable(roleaccess::reasonKey(Reason(i))));
+        QVERIFY(roleenforce::reasonText(Reason::None).isEmpty());
+    }
+
+    void verdictForm()
+    {
+        const auto v = roleenforce::judge(Mode::Enforce, UnknownCaller::Allow, bestand(), Caller::session("w"),
+                                          "send_text", denied(mcptoolroles::TargetKind::Session));
+        QVERIFY(v.refused);
+        const QJsonObject o = v.toJson();
+        QCOMPARE(o.keys(), (QStringList{"error", "message", "reason"}));
+        QCOMPARE(o.value("error").toString(), QStringLiteral("role-denied"));
+        QCOMPARE(o.value("reason").toString(), QStringLiteral("not-controllable"));
+        QCOMPARE(o.value("message").toString(), roleenforce::reasonText(Reason::NotControllable));
+    }
+
+    /// Die Tabelle: wer wird wann abgelehnt.
+    void judgeTable_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QString>("unknown");
+        QTest::addColumn<bool>("setup");
+        QTest::addColumn<QString>("caller");   // human | ? | w | ~w (nur behauptet)
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<QString>("denial");   // none | session | listing
+        QTest::addColumn<QString>("expect");   // Grund oder leer = nicht abgelehnt
+
+        // Bestandsschutz: log, off, leerer Bestand, der Mensch.
+        QTest::newRow("log mit Ablehnung") << "log" << "deny" << true << "w" << "send_text" << "session" << "";
+        QTest::newRow("off mit Ablehnung") << "off" << "deny" << true << "w" << "send_text" << "session" << "";
+        QTest::newRow("log unbekannt deny") << "log" << "deny" << true << "?" << "send_text" << "none" << "";
+        QTest::newRow("leerer Bestand") << "enforce" << "deny" << false << "w" << "send_text" << "session" << "";
+        QTest::newRow("leerer Bestand unbekannt") << "enforce" << "deny" << false << "?" << "send_text" << "none" << "";
+        QTest::newRow("Mensch") << "enforce" << "deny" << true << "human" << "send_text" << "session" << "";
+        // Rolle.
+        QTest::newRow("Rolle abgelehnt") << "enforce" << "allow" << true << "w" << "send_text" << "session" << "not-controllable";
+        QTest::newRow("Rolle erlaubt") << "enforce" << "allow" << true << "w" << "send_text" << "none" << "";
+        QTest::newRow("Auflistung kuerzen statt ablehnen") << "enforce" << "allow" << true << "w" << "list_sessions" << "listing" << "";
+        // Nicht erkannt (E18).
+        QTest::newRow("unbekannt wie heute") << "enforce" << "allow" << true << "?" << "send_text" << "none" << "";
+        QTest::newRow("unbekannt lesen, liest") << "enforce" << "read" << true << "?" << "read_screen" << "none" << "";
+        QTest::newRow("unbekannt lesen, schreibt") << "enforce" << "read" << true << "?" << "send_text" << "none" << "unknown-caller-read-only";
+        QTest::newRow("unbekannt ablehnen") << "enforce" << "deny" << true << "?" << "whoami" << "none" << "unknown-caller";
+        // Nur behauptet: unter allow wie die genannte Sitzung, sonst wie nicht erkannt (F20).
+        QTest::newRow("behauptet allow, Regel greift") << "enforce" << "allow" << true << "~w" << "send_text" << "session" << "not-controllable";
+        QTest::newRow("behauptet allow, erlaubt") << "enforce" << "allow" << true << "~w" << "send_text" << "none" << "";
+        QTest::newRow("behauptet lesen, schreibt") << "enforce" << "read" << true << "~w" << "send_text" << "none" << "unknown-caller-read-only";
+        QTest::newRow("behauptet lesen, liest") << "enforce" << "read" << true << "~w" << "list_sessions" << "none" << "";
+        QTest::newRow("behauptet ablehnen") << "enforce" << "deny" << true << "~w" << "list_sessions" << "none" << "unknown-caller";
+        QTest::newRow("erkannt bei deny") << "enforce" << "deny" << true << "w" << "send_text" << "none" << "";
+    }
+    void judgeTable()
+    {
+        QFETCH(QString, mode);
+        QFETCH(QString, unknown);
+        QFETCH(bool, setup);
+        QFETCH(QString, caller);
+        QFETCH(QString, tool);
+        QFETCH(QString, denial);
+        QFETCH(QString, expect);
+        const Caller c = caller == "human" ? Caller::human()
+                         : caller == "?"   ? Caller::unrecognized()
+                         : caller == "~w"  ? Caller::claimedSession("w")
+                                           : Caller::session(caller);
+        const Evaluation ev = denial == "session" ? denied(mcptoolroles::TargetKind::Session)
+                              : denial == "listing" ? denied(mcptoolroles::TargetKind::AllSessions, Reason::NotVisible)
+                                                    : Evaluation{};
+        const auto v = roleenforce::judge(roleaudit::modeFromKey(mode), roleenforce::unknownCallerFromKey(unknown),
+                                          setup ? bestand() : hierarchy::Hierarchy{}, c, tool, ev);
+        QCOMPARE(v.refused, !expect.isEmpty());
+        QCOMPARE(v.reason, expect);
+        QCOMPARE(v.message.isEmpty(), expect.isEmpty());
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_GUILESS_MAIN(qtmux::TestRoleEnforce)
+#include "tst_roleenforce.moc"

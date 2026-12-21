@@ -1,0 +1,61 @@
+#pragma once
+
+#include "RoleAudit.h"
+
+#include <QJsonObject>
+#include <QString>
+
+/// Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5). Gui-frei. Entscheidet aus dem Modus,
+/// der Einstellung für nicht erkannte Aufrufer, dem Bestand und dem Urteil von
+/// `roleaudit::evaluate`, ob ein MCP-Aufruf abgelehnt wird. Kürzen von Auflistungen und Filtern
+/// von Ereignissen macht die Anbindung (sie kennt die Antwortformen).
+///
+/// 🔑 Bestandsschutz: Ohne Modus `enforce`, ohne Bestand, für den Menschen und für Sitzungen ohne
+/// Rolle lehnt `judge` nie ab. Die Oberfläche geht nicht über MCP und ist nie betroffen.
+/// 🔑 Kein MCP-Werkzeug schaltet den Modus oder die Einstellung um (Schutz vor dem Aussperren):
+/// Beides steht nur in den Einstellungen des Menschen.
+namespace qtmux::roleenforce {
+
+using hierarchy::Hierarchy;
+
+/// Was ein nicht erkannter Aufrufer unter `enforce` darf (E18): wie heute, nur lesen, nichts.
+/// Eine Sitzung, die nur behauptet ist (`Caller::Source::Claimed`), gilt unter „nur lesen“ und
+/// „ablehnen“ als nicht erkannt (F20).
+enum class UnknownCaller { Allow, Read, Deny };
+inline constexpr const char *kUnknownCallerKey = "roles/unknownCaller";
+QString unknownCallerKey(UnknownCaller u);
+/// Unbekannt oder leer → `Allow` (Vorgabe „wie heute“).
+UnknownCaller unknownCallerFromKey(const QString &key);
+
+/// Ändert das Werkzeug nichts? Wahr, wenn jede Prüfung seiner Zeile Sehen oder Bildschirm-Lesen
+/// ist, dazu `whoami` und `message_status` (reine Auskunft über den Aufrufer). Grundlage der
+/// Stufe „nur lesen“ (A18). Unbekannte Werkzeuge: falsch.
+bool changesNothing(const QString &tool);
+
+/// Text zu einem Grund der Rechte-Regel in der Sprache der App.
+QString reasonText(roleaccess::Reason r);
+
+/// Ergebnis: abgelehnt oder nicht. `reason` ist sprachfrei (`roleaccess::reasonKey` bzw.
+/// `unknown-caller`, `unknown-caller-read-only`), `message` übersetzt.
+struct Verdict {
+    bool refused = false;
+    QString reason;
+    QString message;
+    /// `{"error":"role-denied","reason":…,"message":…}`
+    QJsonObject toJson() const;
+};
+
+/// Hat der Bestand überhaupt etwas? Ohne Zugehörigkeit, Projekt und Familie ändert die Regel nichts.
+bool hasSetup(const Hierarchy &h);
+
+/// Gilt der Aufrufer im Sinn von E18 als nicht erkannt? (nicht erkannt oder nur behauptet bei
+/// „nur lesen“/„ablehnen“)
+bool treatAsUnknown(const roleaccess::Caller &c, UnknownCaller u);
+
+/// Urteil. `ev` ist das Ergebnis von `roleaudit::evaluate` für einen Aufrufer mit Rolle (sonst
+/// leer). Ablehnungen von Auflistungen (`AllSessions`, `Senders`) führen nicht zur Ablehnung:
+/// Diese Antworten kürzt die Anbindung.
+Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const roleaccess::Caller &c,
+              const QString &tool, const roleaudit::Evaluation &ev);
+
+}  // namespace qtmux::roleenforce

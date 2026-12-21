@@ -373,7 +373,13 @@ private slots:
         QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("enforce"));
         st.reloadSettings();
         QCOMPARE(st.checkMode(), roleaudit::Mode::Enforce);
-        QCOMPARE(roleaudit::effective(st.checkMode()), roleaudit::Mode::Log);   // ohne Wirkung
+        QCOMPARE(st.unknownCaller(), roleenforce::UnknownCaller::Allow);   // Vorgabe „wie heute“
+        QSettings().setValue(QLatin1String(roleenforce::kUnknownCallerKey), QStringLiteral("deny"));
+        st.reloadSettings();
+        QCOMPARE(st.unknownCaller(), roleenforce::UnknownCaller::Deny);
+        QSettings().remove(QLatin1String(roleenforce::kUnknownCallerKey));
+        st.reloadSettings();
+        QCOMPARE(st.unknownCaller(), roleenforce::UnknownCaller::Allow);
         QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("quatsch"));
         st.reloadSettings();
         QCOMPARE(st.checkMode(), roleaudit::Mode::Log);
