@@ -510,7 +510,7 @@ Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausg
 liegen auf `main`, ohne Release und ohne Oberfläche: Datenmodell und Projektvorschlag aus Git ·
 Rechte-Regel und Zuordnung der MCP-Werkzeuge · Ablage je Profil, Zugehörigkeit je `Session::uid`,
 `whoami`, `list_team` und die Beurteilung im Protokollmodus (`roles/checkMode`; ohne Bestand
-kein Aufwand, kein Aufruf ändert sich). Entscheide und offene Fragen (F1, F18): Zielbild.
+kein Aufwand, kein Aufruf ändert sich). Entscheide (F1 bis F24, offen nur F1): Zielbild.
 Rest der Stufe: Umstieg der Gruppen an der Oberfläche, Rollenbrief, Rollensatz. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
