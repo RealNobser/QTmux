@@ -1433,7 +1433,11 @@ private slots:
         QList<QByteArray> bodies;
         QList<QByteArray> gets;   // Pfade der GET-Anfragen (Rollenbrief, Tranche 5)
         // Antwort auf GET: Vorgabe wie ein QTmux, das den Pfad nicht kennt (Status als JSON).
-        QByteArray getReply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 15\r\n\r\n{\"name\":\"QTmux\"}";
+        // (Die Länge wird gerechnet: Eine falsche Content-Length prüfte vorher curls Umgang mit
+        // einer kaputten Antwort, nicht den Fall „älteres QTmux“.)
+        const QByteArray statusJson = "{\"name\":\"QTmux\"}";
+        QByteArray getReply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                              + QByteArray::number(statusJson.size()) + "\r\n\r\n" + statusJson;
         connect(&capture, &QTcpServer::newConnection, this, [&] {
             QTcpSocket *c = capture.nextPendingConnection();
             auto *buf = new QByteArray;
@@ -1443,6 +1447,8 @@ private slots:
                 if (he < 0) return;
                 if (buf->startsWith("GET ")) {
                     gets.append(buf->mid(4, buf->indexOf(' ', 4) - 4));
+                    buf->clear();
+                    if (getReply.isEmpty()) return;   // hängender Server: nimmt an, antwortet nie
                     c->write(getReply);
                     c->disconnectFromHost();
                     return;
@@ -1511,6 +1517,35 @@ private slots:
                    + QByteArray::number(brief.size()) + "\r\n\r\n" + brief;
         QCOMPARE(run(good, QStringLiteral("7")), 0);
         QCOMPARE(hookOut, brief + "\n");
+
+        // Ein hängender Server: Der Hook gibt nach seiner Frist auf (2 s), still und mit 0.
+        getReply.clear();
+        QElapsedTimer hang;
+        hang.start();
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hang.elapsed() < 8000, QByteArray::number(hang.elapsed()).constData());
+        QVERIFY2(hookOut.isEmpty(), hookOut.constData());
+
+        // Über der Grenze (8 KiB) mit angekündigter Länge: nichts. Ohne Längenangabe (bis zum
+        // Verbindungsende): höchstens 8 KiB, nie mehr.
+        const QByteArray big(9000, 'x');
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: "
+                   + QByteArray::number(big.size()) + "\r\n\r\n" + big;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hookOut.isEmpty(), QByteArray::number(hookOut.size()).constData());
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\n" + big;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hookOut.size() <= 8192, QByteArray::number(hookOut.size()).constData());
+
+        // Grenze, festgehalten (nicht gelöst): Ein fremder Dienst auf dem Port, der mit
+        // text/plain antwortet, kommt als Kontext durch. Der Hook kann den Absender nicht
+        // prüfen; er hängt am Port aus QTMUX_MCP_PORT wie die Meldung davor.
+        const QByteArray foreign = "kein QTmux";
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                   + QByteArray::number(foreign.size()) + "\r\n\r\n" + foreign;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QCOMPARE(hookOut, foreign + "\n");
+
         // Ohne QTmux-Sitzung wird gar nicht erst gefragt.
         const int before = int(gets.size());
         QCOMPARE(run(good, QString()), 0);
