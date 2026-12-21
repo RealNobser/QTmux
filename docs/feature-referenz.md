@@ -914,7 +914,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     fortgesetzt, aufbewahrt bleibt sie ohne diese Argumente (`setStoredProgram`).
   - **Der Agent meldet seine Kennung selbst, über einen Hook.** `shell-integration/
     qtmux-agent-session.sh` liest als SessionStart-Hook von Claude Code `session_id` und
-    `model` von der Standardeingabe und ruft `set_agent_session`. Damit stimmt die Kennung auch
+    `model` von der Standardeingabe und ruft `set_agent_session` (Windows:
+    `qtmux-agent-session.ps1`, gleiche Prüfungen; dieselben zwei Testfälle in `tst_mcphttp`
+    laufen dort gegen die `.ps1`; am echten Claude Code 2.1.353 unter Windows belegt, dass der
+    Hook mit `session_id` aufgerufen wird; `claude -p` gibt kein `model` mit). Damit stimmt die Kennung auch
     nach `/clear` (neue Kennung, gemessen) und schon vor dem ersten Neustart; die Vorgabe durch
     QTmux oben ist der Weg ohne Hook. `set_agent_session` nimmt dazu `model` an (nur Auskunft,
     `Session::agentModel`, im Pane-Eintrag als `agentModel`); `list_sessions` nennt beides.

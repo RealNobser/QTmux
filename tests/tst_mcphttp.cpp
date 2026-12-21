@@ -1192,13 +1192,31 @@ private slots:
         QCOMPARE(s->agentSessionRef(), QString());
     }
 
+    // Der SessionStart-Hook je Plattform: unter Windows qtmux-agent-session.ps1 (gleiche
+    // Eingabe, gleiche Prüfungen, gleiche Meldung), sonst die sh-Fassung.
+    static QString agentSessionHookScript() {
+#if defined(Q_OS_WIN)
+        return QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.ps1"));
+#else
+        return QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.sh"));
+#endif
+    }
+    static void startHookScript(QProcess &p, const QString &script) {
+#if defined(Q_OS_WIN)
+        // So, wie ihn der Eintrag in den Einstellungen von Claude Code startet.
+        p.start(QStringLiteral("powershell.exe"),
+                {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                 QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                 QStringLiteral("-File"), QDir::toNativeSeparators(script)});
+#else
+        p.start(QStringLiteral("/bin/sh"), {script});
+#endif
+    }
+
     // Das Hook-Skript gegen den echten Server: Eingabe so, wie Claude Code sie dem
     // SessionStart-Hook gibt (gemessen an 2.1.353), Umgebung so, wie QTmux sie setzt.
     void agentSessionHookReportsOverHttp() {
-#if defined(Q_OS_WIN)
-        QSKIP("Das Hook-Skript ist POSIX-sh");
-#else
-        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.sh"));
+        const QString script = agentSessionHookScript();
         QVERIFY2(!script.isEmpty(), "Hook-Skript nicht gefunden");
         const int a = addSession();
         m_caller = -1;   // der Hook ist ein fremder, kurzlebiger Prozess: seine sessionId zählt
@@ -1213,7 +1231,7 @@ private slots:
             if (inSession) env.insert(QStringLiteral("QTMUX_SESSION_ID"), QString::number(a));
             else env.remove(QStringLiteral("QTMUX_SESSION_ID"));
             p.setProcessEnvironment(env);
-            p.start(QStringLiteral("/bin/sh"), {script});
+            startHookScript(p, script);
             if (!p.waitForStarted(5000)) return -99;
             p.write(input);
             p.closeWriteChannel();
@@ -1250,7 +1268,6 @@ private slots:
         // Positivprobe am Ende: derselbe Aufruf MIT Sitzung kommt an (der Weg lebt noch).
         QCOMPARE(run(R"({"session_id":"bbbbbbbb-2222-4333-8444-555555555555","source":"resume"})", true, &out), 0);
         QCOMPARE(s->agentSessionRef(), QStringLiteral("bbbbbbbb-2222-4333-8444-555555555555"));
-#endif
     }
 
     // Das Umstiegs-Skript gegen den echten Server: Agenten-Attrappen sind Prozesse mit der
@@ -1462,10 +1479,7 @@ private slots:
     // Die Ablehnung im Skript SELBST, getrennt von der des Servers: ein Mitschnitt-Server
     // nimmt alles an und zählt. Was keine Kennung ist, darf gar nicht erst gesendet werden.
     void agentSessionHookSendsOnlyWhatIsAnId() {
-#if defined(Q_OS_WIN)
-        QSKIP("Das Hook-Skript ist POSIX-sh");
-#else
-        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-agent-session.sh"));
+        const QString script = agentSessionHookScript();
         QVERIFY2(!script.isEmpty(), "Hook-Skript nicht gefunden");
         QTcpServer capture;
         QVERIFY(capture.listen(QHostAddress::LocalHost, 0));
@@ -1493,7 +1507,7 @@ private slots:
             if (sessionId.isNull()) env.remove(QStringLiteral("QTMUX_SESSION_ID"));
             else env.insert(QStringLiteral("QTMUX_SESSION_ID"), sessionId);
             p.setProcessEnvironment(env);
-            p.start(QStringLiteral("/bin/sh"), {script});
+            startHookScript(p, script);
             if (!p.waitForStarted(5000)) return -99;
             p.write(input);
             p.closeWriteChannel();
@@ -1525,7 +1539,6 @@ private slots:
         QCOMPARE(bodies.size(), 2);
         args = QJsonDocument::fromJson(bodies.at(1)).object().value("params").toObject().value("arguments").toObject();
         QCOMPARE(args, (QJsonObject{{"ref", "dddd"}, {"model", ""}, {"sessionId", 7}}));
-#endif
     }
 };
 

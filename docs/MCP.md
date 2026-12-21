@@ -217,9 +217,17 @@ Seit QTMUX-166 gilt dazu:
       { "type": "command", "command": "/pfad/zu/qtmux-agent-session.sh" } ] } ] } }
   ```
 
+  Unter Windows dasselbe mit `qtmux-agent-session.ps1`:
+
+  ```json
+  { "hooks": { "SessionStart": [ { "hooks": [
+      { "type": "command", "command": "powershell -NoProfile -ExecutionPolicy Bypass -File C:/pfad/zu/qtmux-agent-session.ps1" } ] } ] } }
+  ```
+
   Der Hook läuft bei Start, Fortsetzen, `/clear` und Verdichten. Nach `/clear` trägt die
   Unterhaltung eine neue Kennung; ohne neue Meldung käme nach dem Neustart die alte zurück.
-  Gemessen an Claude Code 2.1.353 (macOS). Nur macOS und Linux.
+  Gemessen an Claude Code 2.1.353 (macOS; unter Windows der Aufruf mit echtem Claude Code
+  und der Start, `/clear` nicht am lebenden Objekt).
 - Kennt QTmux für einen Agenten noch keine Kennung und kann der Agent mit einer vorgegebenen
   starten (Claude Code: `--session-id`), vergibt QTmux sie beim Wiederherstellen selbst. Ohne
   Hook gilt sie, bis Sie die Unterhaltung wechseln.

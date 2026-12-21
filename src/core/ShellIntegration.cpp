@@ -30,6 +30,7 @@ const QStringList &fileList() {
         QStringLiteral("qtmux-wait.cmd"),
         QStringLiteral("qtmux-inbox.sh"),
         QStringLiteral("qtmux-agent-session.sh"),
+        QStringLiteral("qtmux-agent-session.ps1"),
         QStringLiteral("qtmux-migrate-sessions.sh"),
         QStringLiteral("qtmux-migrate-sessions.ps1"),
         QStringLiteral("README.md"),

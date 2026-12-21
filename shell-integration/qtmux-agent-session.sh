@@ -22,7 +22,8 @@
 # nichts und endet mit 0: Ein Hook darf den Agenten nie blockieren oder scheitern lassen.
 # Es schreibt nichts auf die Standardausgabe (die läse Claude Code als Zusatzkontext).
 #
-# Nur macOS/Linux. Bewusst POSIX-sh und ohne jq — wie qtmux-emit.sh.
+# Nur macOS/Linux (unter Windows: qtmux-agent-session.ps1). Bewusst POSIX-sh und ohne jq —
+# wie qtmux-emit.sh.
 PORT="${QTMUX_MCP_PORT:-7345}"
 
 [ -n "$QTMUX_SESSION_ID" ] || exit 0
