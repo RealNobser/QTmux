@@ -1,0 +1,215 @@
+#include <QtTest>
+
+#include "AgentRegistry.h"
+#include "GitWorktrees.h"
+#include "Hierarchy.h"
+#include "RoleSet.h"
+
+using namespace qtmux;
+using namespace qtmux::hierarchy;
+using namespace qtmux::roleset;
+
+/// Tests des Rollensatzes (QTMUX-172, Stufe 2, Tranche 5): Vorlage und Plan, ohne Platte.
+/// Die Umgebung ist eine Attrappe: ein Repository `/w/alpha` mit Worktree `/w/alpha-wt`, ein
+/// Verzeichnis ohne Repository `/w/plain`, Heimatverzeichnis `/home/u`; installiert ist nur,
+/// was `installed` nennt.
+class TestRoleSet : public QObject {
+    Q_OBJECT
+
+    QStringList installed{QStringLiteral("claude")};
+    int refCounter = 0;
+
+    Environment env()
+    {
+        Environment e;
+        e.isDirectory = [](const QString &d) {
+            return d.startsWith(QLatin1String("/w/")) || d == QLatin1String("/home/u") || d == QLatin1String("/");
+        };
+        e.isInstalled = [this](const QString &cmd) { return installed.contains(cmd); };
+        e.newRef = [this] { return QStringLiteral("aaaaaaaa-0000-4000-8000-%1").arg(++refCounter, 12, 10, QLatin1Char('0')); };
+        e.sessionNumber = [](const QString &uid) { return uid == QLatin1String("c-old") ? 42 : -1; };
+        e.git.normalize = lexicalNormalizer;
+        e.git.homeDir = QStringLiteral("/home/u");
+        e.git.locate = [](const QString &dir) {
+            gitrepo::Location l;
+            const QString d = lexicalNormalizer(dir);
+            for (const QString &root : {QStringLiteral("/w/alpha"), QStringLiteral("/w/alpha-wt")}) {
+                if (!pathIsInside(d, root)) continue;
+                l.valid = true;
+                l.kind = root.endsWith(QLatin1String("-wt")) ? gitrepo::TreeKind::Linked : gitrepo::TreeKind::Main;
+                l.workTreeRoot = root;
+                l.mainRoot = QStringLiteral("/w/alpha");
+                l.commonDir = QStringLiteral("/w/alpha/.git");
+                l.gitDir = l.commonDir;
+            }
+            return l;
+        };
+        e.git.workTrees = [](const gitrepo::Location &) {
+            gitrepo::WorkTreeList out;
+            out.trees.append({QStringLiteral("/w/alpha"), gitrepo::TreeKind::Main, true});
+            out.trees.append({QStringLiteral("/w/alpha-wt"), gitrepo::TreeKind::Linked, true});
+            return out;
+        };
+        return e;
+    }
+
+    static Hierarchy withAlpha(int maxSessions = 0, bool coordinator = true)
+    {
+        Hierarchy h;
+        Project p;
+        p.id = QStringLiteral("PA");
+        p.name = QStringLiteral("alpha");
+        p.shortName = QStringLiteral("AL");
+        p.maxSessions = maxSessions;
+        p.dirs << ProjectDir{QStringLiteral("/w/alpha"), DirKind::GitRoot};
+        h.upsertProject(p);
+        if (coordinator)
+            h.setMembership(Membership{QStringLiteral("c-old"), NodeRef{NodeKind::Project, "PA"}, Role::Coordinator, {}});
+        return h;
+    }
+
+    static bool has(const Plan &p, Problem k, int slot = -2)
+    {
+        for (const Issue &i : p.issues)
+            if (i.kind == k && (slot == -2 || i.slot == slot)) return true;
+        return false;
+    }
+
+private slots:
+    void defaultTemplateRoundTrips()
+    {
+        const Template t = defaultTemplate();
+        QCOMPARE(t.entries.size(), 3);
+        QCOMPARE(t.entries.at(0).role, Role::Coordinator);
+        QCOMPARE(t.entries.at(1).role, Role::Reviewer);
+        QCOMPARE(t.entries.at(2).role, Role::Tester);
+        for (const Slot &s : t.entries) QCOMPARE(s.agentId, QStringLiteral("claude"));
+        Template back;
+        QVERIFY(fromJson(toJson(t), &back));
+        QCOMPARE(back, t);
+    }
+
+    void templateRejectsWhatMayNotStart_data()
+    {
+        QTest::addColumn<QByteArray>("json");
+        const QByteArray head = R"({"format":"qtmux-roleset","version":1,"slots":[)";
+        QTest::newRow("kein JSON") << QByteArray("{");
+        QTest::newRow("falsches Format") << QByteArray(R"({"format":"x","version":1,"slots":[]})");
+        QTest::newRow("falsche Fassung") << QByteArray(R"({"format":"qtmux-roleset","version":9,"slots":[]})");
+        QTest::newRow("Rolle unbekannt") << head + R"({"role":"boss","agent":"claude"}]})";
+        QTest::newRow("ohne Rolle") << head + R"({"role":"none","agent":"claude"}]})";
+        QTest::newRow("Meta an Projekt") << head + R"({"role":"meta-coordinator","agent":"claude"}]})";
+        QTest::newRow("Agent leer") << head + R"({"role":"worker","agent":""}]})";
+        QTest::newRow("Agent mit Shellzeichen") << head + R"({"role":"worker","agent":"claude;id"}]})";
+        QTest::newRow("Modell mit Shellzeichen") << head + R"({"role":"worker","agent":"claude","model":"x; rm"}]})";
+        QTest::newRow("Optionen mit Shellzeichen") << head + R"j({"role":"worker","agent":"claude","extraArgs":"--a $(id)"}]})j";
+        QByteArray many = head;
+        for (int i = 0; i <= roleset::limits::kMaxSlots; ++i) many += QByteArray(i ? "," : "") + R"({"role":"worker","agent":"claude"})";
+        QTest::newRow("zu viele Zeilen") << many + "]}";
+    }
+    void templateRejectsWhatMayNotStart()
+    {
+        QFETCH(QByteArray, json);
+        Template t = defaultTemplate();
+        QString why;
+        QVERIFY(!fromJson(json, &t, &why));
+        QVERIFY(!why.isEmpty());
+        QCOMPARE(t, defaultTemplate());   // unverändert
+    }
+
+    void planForNewRepository()
+    {
+        const Plan p = plan(QStringLiteral("/w/alpha/src/../src"), defaultTemplate(), Hierarchy{}, env());
+        QVERIFY(!p.projectExists);
+        QCOMPARE(p.name, QStringLiteral("alpha"));
+        QVERIFY(!p.shortName.isEmpty());
+        QCOMPARE(p.dirs.size(), 2);   // Wurzel und Worktree
+        QCOMPARE(p.sessions.size(), 3);
+        QVERIFY(p.executable());
+        const PlannedSession &c = p.sessions.at(0);
+        QCOMPARE(c.title, p.shortName + QStringLiteral(" Coordinator"));
+        QCOMPARE(c.baseLine, QStringLiteral("claude --model claude-opus-5-5"));
+        QVERIFY2(c.startLine.contains(QStringLiteral("--session-id ") + c.ref), qPrintable(c.startLine));
+        QCOMPARE(AgentRegistry::sessionRefInLine(c.startLine), c.ref);
+        QVERIFY(p.sessions.at(1).baseLine.contains(QStringLiteral("claude-fable-5-2")));
+        QVERIFY(p.sessions.at(0).ref != p.sessions.at(2).ref);
+    }
+
+    void planBlocksWithoutProperDirectory()
+    {
+        for (const QString &d : {QStringLiteral("/nirgends"), QString()}) {
+            const Plan p = plan(d, defaultTemplate(), Hierarchy{}, env());
+            QVERIFY(has(p, Problem::NoDirectory));
+            QVERIFY(!p.executable());
+        }
+        for (const QString &d : {QStringLiteral("/home/u"), QStringLiteral("/")}) {
+            const Plan p = plan(d, defaultTemplate(), Hierarchy{}, env());
+            QVERIFY2(has(p, Problem::HomeOrRoot), qPrintable(d));
+            QVERIFY(!p.executable());
+        }
+        QVERIFY(has(plan("/w/alpha", Template{}, Hierarchy{}, env()), Problem::EmptyTemplate));
+    }
+
+    void existingProjectKeepsItsCoordinator()
+    {
+        const Plan p = plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(), env());
+        QVERIFY(p.projectExists);
+        QCOMPARE(p.projectId, QStringLiteral("PA"));
+        QVERIFY(p.sessions.at(0).skipped);
+        QVERIFY(has(p, Problem::CoordinatorExists, 0));
+        QVERIFY(issueText(p.issues.at(0)).contains(QStringLiteral("#42")));
+        QCOMPARE(p.createCount(), 2);
+        QVERIFY(p.executable());
+        // Zwei Coordinator-Zeilen in einer Vorlage: nur der erste.
+        Template two = defaultTemplate();
+        two.entries.prepend(two.entries.first());
+        const Plan q = plan(QStringLiteral("/w/plain"), two, Hierarchy{}, env());
+        QVERIFY(!q.sessions.at(0).skipped);
+        QVERIFY(q.sessions.at(1).skipped);
+    }
+
+    void limitBlocks()
+    {
+        const Plan p = plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(2), env());
+        QVERIFY(has(p, Problem::LimitReached));   // 1 vorhanden + 2 neu > 2
+        QVERIFY(!p.executable());
+        QVERIFY(plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(3), env()).executable());
+    }
+
+    void missingAgentSkipsAndCanBlock()
+    {
+        installed.clear();
+        const Plan p = plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env());
+        QVERIFY(has(p, Problem::AgentNotInstalled, 1));
+        QVERIFY(has(p, Problem::NothingToCreate));
+        QVERIFY(!p.executable());
+        installed << QStringLiteral("claude");
+        Template t = defaultTemplate();
+        t.entries[2].agentId = QStringLiteral("gibtsnicht");
+        const Plan q = plan(QStringLiteral("/w/alpha"), t, Hierarchy{}, env());
+        QVERIFY(has(q, Problem::AgentUnknown, 2));
+        QCOMPARE(q.createCount(), 2);
+    }
+
+    void plainDirectoryBecomesProject()
+    {
+        const Plan p = plan(QStringLiteral("/w/plain"), defaultTemplate(), Hierarchy{}, env());
+        QCOMPARE(p.name, QStringLiteral("plain"));
+        QCOMPARE(p.dirs.size(), 1);
+        QCOMPARE(p.dirs.first().path, QStringLiteral("/w/plain"));
+        QVERIFY(p.executable());
+    }
+
+    void fingerprintIgnoresRefsButNotState()
+    {
+        const Plan a = plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env());
+        const Plan b = plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env());
+        QVERIFY(a.sessions.first().ref != b.sessions.first().ref);
+        QCOMPARE(a.fingerprint(), b.fingerprint());
+        const Plan c = plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(), env());
+        QVERIFY(a.fingerprint() != c.fingerprint());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestRoleSet)
+#include "tst_roleset.moc"

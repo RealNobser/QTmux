@@ -880,3 +880,7 @@ if(WIN32)
     # Konsolenprogramm wie die übrigen Server-Tests (Begründung oben bei test_mcproleaudit).
     set_target_properties(test_rolebriefserver PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+qt_add_executable(test_roleset tst_roleset.cpp)
+target_link_libraries(test_roleset PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleset COMMAND test_roleset)
