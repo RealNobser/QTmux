@@ -125,4 +125,23 @@ QColor Theme::warn() const   { return statusDark() ? QColor(0xF5C451) : QColor(0
 QColor Theme::danger() const { return statusDark() ? QColor(0xFD6F63) : QColor(0xBE3432); }
 QColor Theme::muted() const  { return statusDark() ? QColor(0x898C9C) : QColor(0x5A5D6A); }
 
+// --- Rollenfarben (QTMUX-168) -------------------------------------------------------
+// Werte aus dem Entwurf (docs/design/rollen-hierarchie/README.md, „Farbrollen“). Die fünf
+// sind die Claude-Code-Farbnamen, die nicht schon Zustand sind (pink, purple, blue, orange,
+// cyan); Orange rötlicher als warn, Pink blauer als danger, Cyan blauer als ok.
+QColor Theme::roleMeta() const        { return statusDark() ? QColor(0xF27BC0) : QColor(0xB5267A); }
+QColor Theme::roleCoordinator() const { return statusDark() ? QColor(0xB58CFF) : QColor(0x7A3FD0); }
+QColor Theme::roleWorker() const      { return statusDark() ? QColor(0x6E9BFF) : QColor(0x2A62D8); }
+QColor Theme::roleReviewer() const    { return statusDark() ? QColor(0xF59A4A) : QColor(0xB4520A); }
+QColor Theme::roleTester() const      { return statusDark() ? QColor(0x3CCBE6) : QColor(0x0A7A93); }
+
+QColor Theme::roleColor(const QString &roleKey) const {
+    if (roleKey == QLatin1String("meta-coordinator")) return roleMeta();
+    if (roleKey == QLatin1String("coordinator"))      return roleCoordinator();
+    if (roleKey == QLatin1String("worker"))           return roleWorker();
+    if (roleKey == QLatin1String("reviewer"))         return roleReviewer();
+    if (roleKey == QLatin1String("tester"))           return roleTester();
+    return QColor(Qt::transparent);
+}
+
 } // namespace qtmux

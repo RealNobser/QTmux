@@ -45,6 +45,14 @@ private:
     Q_PROPERTY(QColor warn            READ warn            NOTIFY changed)
     Q_PROPERTY(QColor danger          READ danger          NOTIFY changed)
     Q_PROPERTY(QColor muted           READ muted           NOTIFY changed)
+    // Rollenrollen (QTMUX-168, Entwurf „Rollen-Hierarchie“): je Rolle ein festes Hell-/
+    // Dunkel-Paar, umgeschaltet wie die Statusrollen über `statusDark()`. Nie Schriftfarbe:
+    // nur Streifen, Zeichen, Rand. Vertrag in tst_themeroles.
+    Q_PROPERTY(QColor roleMeta        READ roleMeta        NOTIFY changed)
+    Q_PROPERTY(QColor roleCoordinator READ roleCoordinator NOTIFY changed)
+    Q_PROPERTY(QColor roleWorker      READ roleWorker      NOTIFY changed)
+    Q_PROPERTY(QColor roleReviewer    READ roleReviewer    NOTIFY changed)
+    Q_PROPERTY(QColor roleTester      READ roleTester      NOTIFY changed)
 public:
     explicit Theme(QObject *parent = nullptr);
 
@@ -83,6 +91,18 @@ public:
     QColor warn() const;
     QColor danger() const;
     QColor muted() const;
+    // Rollenfarben. Vertrag (geprüft in tst_themeroles, alle mitgelieferten Schemata): als
+    // Zeichen/Streifen >= 3:1 gegen bgSidebar, bgElevated, sidebarSelected und sidebarHover;
+    // wo ein Schema das mit den Werten des Entwurfs verfehlt, steht es benannt im Test.
+    // Abstand zu ok/warn/danger/muted und untereinander CIEDE2000 >= 15.
+    QColor roleMeta() const;
+    QColor roleCoordinator() const;
+    QColor roleWorker() const;
+    QColor roleReviewer() const;
+    QColor roleTester() const;
+    /// Farbe zum Schlüssel der Ablage (`hierarchy::roleKey`: meta-coordinator, coordinator,
+    /// worker, reviewer, tester); „none“ und Unbekanntes: transparent.
+    Q_INVOKABLE QColor roleColor(const QString &roleKey) const;
     /// true = Dunkel-Werte der Statusrollen (Hauptfläche dunkel, Rec.-601-Luma < 0,5).
     bool statusDark() const;
 
