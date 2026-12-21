@@ -195,8 +195,23 @@ void HierarchyStore::replace(const hierarchy::Hierarchy &h)
 
 void HierarchyStore::sessionClosed(const QString &sessionUid)
 {
-    if (sessionUid.isEmpty() || !m_h.membershipOf(sessionUid)) return;
+    if (sessionUid.isEmpty()) return;
+    m_expectStart.remove(sessionUid);
+    if (!m_ledger.isEmpty()) {
+        m_ledger.forget(sessionUid);
+        emit briefStateChanged(sessionUid);
+    }
+    if (!m_h.membershipOf(sessionUid)) return;
     clearMembership(sessionUid);
+}
+
+void HierarchyStore::noteBrief(const QString &sessionUid, rolebrief::Way way, bool ok,
+                               const QString &text, const QString &via, const QString &detail)
+{
+    if (sessionUid.isEmpty() || text.isEmpty()) return;
+    m_ledger.note(sessionUid, way, ok, QDateTime::currentMSecsSinceEpoch(), text, via, detail);
+    if (ok) m_expectStart.remove(sessionUid);
+    emit briefStateChanged(sessionUid);
 }
 
 bool HierarchyStore::makeBackup()

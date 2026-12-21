@@ -40,7 +40,13 @@ const QList<AgentInfo> &AgentRegistry::all() {
          // in der untersten Zeile „⏵⏵ auto mode on (shift+tab to cycle) · esc to
          // interrupt · …", darüber die Spinnerzeile mit laufender Uhr; am Prompt
          // wartend fehlt die Zeichenkette („✻ Cooked for 55s · done 8:35 PM").
-         .workingMarkers = {QStringLiteral("esc to interrupt")}},
+         .workingMarkers = {QStringLiteral("esc to interrupt")},
+         // QTMUX-167/172: `--model <name>` (an `claude --help` belegt; so starten die Worker
+         // der Familie seit 2026-11-16). Ein SessionStart-Hook gibt Zusatzkontext über die
+         // Standardausgabe an Claude Code (so dokumentiert, und darum schweigt
+         // qtmux-agent-session.sh ohne Brief); gemessen in Tranche 5, Messung A6.
+         .modelArgs = QStringLiteral("--model {model}"),
+         .startContextFormat = QStringLiteral("{brief}")},
 
         // Codex fortsetzt über ein UNTERKOMMANDO, nicht über ein Flag: `codex resume`
         // zeigt den Picker, `--last` nimmt die jüngste, ein positionales SESSION_ID die
@@ -225,6 +231,28 @@ QStringList AgentRegistry::workingMarkersFor(const QString &agentId) {
     for (const AgentInfo &a : all())
         if (a.id == agentId) return a.workingMarkers;
     return {};
+}
+
+const AgentInfo *AgentRegistry::byId(const QString &agentId) {
+    if (agentId.isEmpty()) return nullptr;
+    for (const AgentInfo &a : all())
+        if (a.id == agentId) return &a;
+    return nullptr;
+}
+
+QString AgentRegistry::modelArgsFor(const QString &agentId, const QString &model) {
+    const AgentInfo *a = byId(agentId);
+    if (!a || a->modelArgs.isEmpty() || !a->modelArgs.contains(QLatin1String("{model}"))) return {};
+    if (model.isEmpty() || !isSafeModelName(model)) return {};
+    QString out = a->modelArgs;
+    return out.replace(QLatin1String("{model}"), model);
+}
+
+QString AgentRegistry::startContextFor(const QString &agentId, const QString &brief) {
+    const AgentInfo *a = byId(agentId);
+    if (!a || brief.isEmpty() || !a->startContextFormat.contains(QLatin1String("{brief}"))) return {};
+    QString out = a->startContextFormat;
+    return out.replace(QLatin1String("{brief}"), brief);
 }
 
 namespace {

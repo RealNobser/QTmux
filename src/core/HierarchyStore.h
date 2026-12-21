@@ -2,9 +2,11 @@
 
 #include "Hierarchy.h"
 #include "RoleAudit.h"
+#include "RoleBrief.h"
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <functional>
@@ -100,6 +102,19 @@ public:
     /// im Zielbild, Abschnitt „F18“). Gekennzeichnet wird das in `list_team`/`whoami` (`running`).
     void sessionClosed(const QString &sessionUid);
 
+    // --- Rollenbrief (Tranche 5): Zustellstand je Sitzung, nur zur Laufzeit ---
+    /// Welcher Brief über welchen Weg ging (`rolebrief::Ledger`). Server und Oberfläche lesen
+    /// hier; `noteBrief` meldet jede Änderung mit `briefStateChanged`.
+    const rolebrief::Ledger &briefLedger() const { return m_ledger; }
+    void noteBrief(const QString &sessionUid, rolebrief::Way way, bool ok, const QString &text,
+                   const QString &via = {}, const QString &detail = {});
+    /// Sitzungen, die gerade erst mit Rolle angelegt wurden (Rollensatz): Sie bekommen ihren
+    /// Brief beim Verbinden und beim Gesprächsbeginn, nicht als Nachricht (ihr Agent hat noch
+    /// keinen Eingang). `takeExpectsStartBrief` liefert und vergisst den Vermerk.
+    void expectStartBrief(const QString &sessionUid) { m_expectStart.insert(sessionUid); }
+    bool takeExpectsStartBrief(const QString &sessionUid) { return m_expectStart.remove(sessionUid); }
+    bool expectsStartBrief(const QString &sessionUid) const { return m_expectStart.contains(sessionUid); }
+
     // --- Schreiben ---
     void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }
     int saveDelayMs() const { return m_saveDelayMs; }
@@ -131,6 +146,8 @@ public:
 signals:
     void changed();
     void saveFailed(const QString &reason);
+    /// Der Zustellstand des Rollenbriefs einer Sitzung hat sich geändert.
+    void briefStateChanged(const QString &sessionUid);
 
 private:
     void touch();
@@ -150,6 +167,8 @@ private:
     std::unique_ptr<roleaudit::AuditLog> m_audit;
     roleaudit::Mode m_mode = roleaudit::Mode::Log;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
+    rolebrief::Ledger m_ledger;
+    QSet<QString> m_expectStart;
 };
 
 }  // namespace qtmux

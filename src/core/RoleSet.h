@@ -1,0 +1,155 @@
+#pragma once
+
+#include "Hierarchy.h"
+#include "ProjectProposal.h"
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+
+/// Rollensatz für ein Projektverzeichnis (QTMUX-172, Stufe 2, Tranche 5). Ein Handgriff legt
+/// für ein Verzeichnis den ganzen Satz passender Sitzungen an: Coordinator, Reviewer, Tester,
+/// je mit dem Agenten und dem Modell, das zur Rolle gehört. Worker legt der Coordinator selbst
+/// an. Zielbild, Abschnitt „Rollensatz“.
+///
+/// Gui-frei, zwei Teile:
+/// - **Vorlage** (`Template`): welche Rollen mit welchem Agenten, Modell und Zusatzoptionen.
+///   Gespeichert je Profil (die Anbindung legt sie in den Einstellungen ab), nicht fest
+///   verdrahtet; `defaultTemplate()` ist nur die Auslieferungsvorgabe.
+/// - **Plan** (`plan`): rein, aus Verzeichnis, Vorlage, Registry und Aufbau — was angelegt
+///   würde und was dagegen spricht. Der Plan ist das, was ein Dialog VOR dem Ausführen zeigt;
+///   ausgeführt wird in der Anbindung (kein MCP-Werkzeug, F10: den Aufbau ändert nur der
+///   Mensch).
+///
+/// 🔑 Die Startzeile entsteht nur aus Vorlagen der Registry (`AgentInfo::modelArgs`,
+/// `startIdArgs`): Kein Modellname und kein Flag steht hier im Code außer in der
+/// Auslieferungsvorgabe. Was ein Agent nicht belegt hat, wird nicht geraten, sondern im Plan
+/// genannt.
+namespace qtmux::roleset {
+
+using hierarchy::Hierarchy;
+using hierarchy::Role;
+
+/// Eine Zeile der Vorlage.
+struct Slot {
+    Role role = Role::Worker;
+    QString agentId;      ///< `AgentInfo::id`
+    QString model;        ///< leer = das Modell, mit dem der Agent von selbst startet
+    QString extraArgs;    ///< weitere Optionen, durch Leerzeichen getrennt (leer = keine)
+    bool operator==(const Slot &) const = default;
+};
+
+struct Template {
+    QList<Slot> entries;
+    bool operator==(const Template &) const = default;
+};
+
+namespace limits {
+inline constexpr int kMaxSlots = 16;
+inline constexpr int kMaxTextLength = 256;    ///< Agent, Modell, Zusatzoptionen
+inline constexpr qint64 kMaxJsonBytes = 64 * 1024;
+}  // namespace limits
+
+/// Fassung der Ablage der Vorlage.
+inline constexpr int kTemplateFormatVersion = 1;
+
+/// Auslieferungsvorgabe (Owner 2026-12-21): Coordinator (Claude Code, Opus), Reviewer (Claude
+/// Code, Fable), Tester (Claude Code, Opus).
+Template defaultTemplate();
+
+/// Ablage der Vorlage als kompaktes JSON.
+QByteArray toJson(const Template &t);
+/// Liest eine Vorlage; bei einem Fehler bleibt `*out` unverändert und `why` nennt den Grund.
+/// Abgelehnt wird, was in keinen Plan dürfte: unbekannte Rolle, eine Rolle, die nicht an ein
+/// Projekt gehört (Meta-Coordinator), „ohne Rolle“, zu viele Zeilen, zu lange Texte,
+/// Zeichen, die nicht in eine Startzeile dürfen.
+bool fromJson(const QByteArray &json, Template *out, QString *why = nullptr);
+
+/// Darf diese Zeichenkette als Zusatzoptionen in eine Startzeile? Nur Buchstaben, Ziffern,
+/// Leerzeichen und `- _ = . / : , @ +`. Alles andere (Anführungszeichen, `; | & $ \``,
+/// Zeilenumbrüche) wird nicht in eine Shell geschrieben.
+bool isSafeExtraArgs(const QString &args);
+
+// --- Plan ---------------------------------------------------------------------
+
+/// Zugang zur Umgebung, für Tests austauschbar.
+struct Environment {
+    std::function<bool(const QString &dir)> isDirectory;
+    /// Ist das Kommando des Agenten aufrufbar (im Suchpfad)?
+    std::function<bool(const QString &command)> isInstalled;
+    /// Eine frische Gesprächskennung, die QTmux dem Agenten vorgibt.
+    std::function<QString()> newRef;
+    /// Laufende Sitzungsnummer zu einer Kennung (-1 = läuft nicht), für die Texte.
+    std::function<int(const QString &uid)> sessionNumber;
+    proposal::GitSource git;
+    /// Der echte Zugang: Platte, Suchpfad, UUID, Git über `GitSource::disk()`.
+    static Environment disk();
+};
+
+/// Was gegen den Plan oder eine seiner Zeilen spricht.
+enum class Problem {
+    NoDirectory,         ///< das Verzeichnis gibt es nicht (oder es ist keins)
+    HomeOrRoot,          ///< Heimatverzeichnis oder Dateisystemwurzel: kein Projektverzeichnis
+    EmptyTemplate,       ///< die Vorlage hat keine Zeile
+    LimitReached,        ///< die Höchstzahl des Projekts würde überschritten
+    NothingToCreate,     ///< jede Zeile ist übersprungen
+    CoordinatorExists,   ///< das Projekt hat schon einen Coordinator (Zeile übersprungen)
+    AgentUnknown,        ///< die Registry kennt den Agenten nicht (Zeile übersprungen)
+    AgentNotInstalled,   ///< das Kommando ist nicht aufrufbar (Zeile übersprungen)
+    BadModel,            ///< das Modell darf nicht in eine Startzeile (Zeile übersprungen)
+    BadExtraArgs,        ///< die Zusatzoptionen dürfen nicht in eine Startzeile (Zeile übersprungen)
+    ModelNotSettable,    ///< der Agent belegt keine Modellangabe: startet mit seinem eigenen Modell
+    NoStartId            ///< der Agent nimmt keine vorgegebene Kennung: nach einem Neustart nicht exakt
+};
+QString problemKey(Problem p);
+
+struct Issue {
+    Problem kind = Problem::NoDirectory;
+    int slot = -1;        ///< Zeile der Vorlage, -1 = der ganze Plan
+    QString detail;       ///< Zahl, Kommando oder Sitzungsnummer, je nach Art
+    /// Verhindert das Ausführen insgesamt (sonst: die Zeile wird übersprungen bzw. nur
+    /// gewarnt).
+    bool blocking = false;
+    bool operator==(const Issue &) const = default;
+};
+/// Lesbarer Satz zu einem Befund (übersetzt, Kontext „qtmux::roleset“).
+QString issueText(const Issue &i);
+
+struct PlannedSession {
+    int slot = -1;
+    Role role = Role::Worker;
+    QString agentId;
+    QString model;
+    QString title;        ///< Vorschlag für den Namen des Windows („QT Coordinator“)
+    QString baseLine;     ///< Startzeile ohne vorgegebene Kennung (für den Abdruck)
+    QString startLine;    ///< abzusetzende Zeile (mit vorgegebener Kennung, wo der Agent sie nimmt)
+    QString ref;          ///< vorgegebene Gesprächskennung, leer = keine
+    bool skipped = false; ///< wird nicht angelegt (Grund in `Plan::issues` mit dieser `slot`)
+    bool operator==(const PlannedSession &) const = default;
+};
+
+struct Plan {
+    QString dir;                        ///< normalisiert
+    bool projectExists = false;
+    QString projectId;                  ///< bei `projectExists`
+    QString name;                       ///< Vorschlag bzw. Name des vorhandenen Projekts
+    QString shortName;
+    QList<hierarchy::ProjectDir> dirs;  ///< nur bei neuem Projekt
+    QList<PlannedSession> sessions;     ///< je Zeile der Vorlage eine, in Reihenfolge
+    QList<Issue> issues;
+
+    /// Ausführbar: kein blockierender Befund und mindestens eine Zeile, die angelegt wird.
+    bool executable() const;
+    int createCount() const;
+    /// Abdruck ohne die zufälligen Kennungen: Hat sich zwischen Anzeige und Ausführen etwas
+    /// geändert, unterscheidet er sich.
+    QByteArray fingerprint() const;
+};
+
+/// Der Plan. Rein; ändert nichts.
+Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env);
+
+}  // namespace qtmux::roleset

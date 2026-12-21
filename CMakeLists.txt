@@ -154,6 +154,14 @@ add_library(qtmux_core STATIC
 )
 target_include_directories(qtmux_core PUBLIC src/core src/plugins)
 target_link_libraries(qtmux_core PUBLIC Qt6::Core Qt6::SerialPort PRIVATE vterm::vterm)
+# QTMUX-167/172, Stufe 2, Tranche 5: Rollenbrief, Rollensatz. Als eigener Block angehängt,
+# damit parallele Zweige die Liste oben nicht gegeneinander umsortieren.
+target_sources(qtmux_core PRIVATE
+    src/core/RoleBrief.h
+    src/core/RoleBrief.cpp
+    src/core/RoleSet.h
+    src/core/RoleSet.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,
