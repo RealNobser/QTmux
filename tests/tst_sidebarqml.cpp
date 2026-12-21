@@ -93,7 +93,8 @@ private slots:
                                        QStringLiteral("WindowContextMenu.qml"),
                                        QStringLiteral("SidebarGroupHeader.qml"),
                                        QStringLiteral("SidebarTile.qml"),
-                                       QStringLiteral("SidebarFlyout.qml")};
+                                       QStringLiteral("SidebarFlyout.qml"),
+                                       QStringLiteral("Sidebar.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -339,8 +340,8 @@ private slots:
     // Overlay mit offenen Popups erfasst wird).
     static void collectTexts(QQuickItem *it, QList<QQuickItem *> &out) {
         if (!it) return;
-        if (QString::fromLatin1(it->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
-            && it->isVisible())
+        // inherits statt Klassenname: Knöpfe zeichnen ihren Text über QQuickMnemonicLabel.
+        if (it->inherits("QQuickText") && it->isVisible())
             out << it;
         for (QQuickItem *c : it->childItems())
             collectTexts(c, out);
@@ -469,6 +470,102 @@ private slots:
         QTRY_VERIFY(!visibleText(win, QStringLiteral("Zustand 1")));
     }
 
+    // Die ganze Leiste mit Attrappen-Modell: Kopfzeile, Gruppenkopf, Kacheln, Neu-Knopfzeile.
+    // Jede Handlung kommt als Signal mit den richtigen Werten heraus; die Leiste ruft nichts
+    // selbst auf. rowNearestTo wohnt jetzt hier und liest die eigene Liste.
+    void sidebarInWindow() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 560; height: 420; visible: true\n"
+            "  property alias bar: sb\n"
+            "  property var log: []\n"
+            "  function add(s) { log = log.concat([s]) }\n"
+            "  ListModel { id: lm\n"
+            "    ListElement { windowId: 11; group: \"\"; windowObject: 11 }\n"
+            "    ListElement { windowId: 12; group: \"\"; windowObject: 12 }\n"
+            "    ListElement { windowId: 13; group: \"Alpha\"; windowObject: 13 } }\n"
+            "  Sidebar { id: sb; width: 240; height: 420; windowModel: lm; activeRow: 0\n"
+            "    newTypeLabel: \"Zsh\"; toggleShortcutText: \"Ctrl+B\"\n"
+            "    describeWindow: function(w) { return { title: \"T\" + w, dir: \"\", prettyDir: \"~/d\" + w,\n"
+            "      branch: \"\", detached: false, queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1,\n"
+            "      runState: 1, attention: false, controller: false, activeSid: w - 10, typingSid: -1,\n"
+            "      icon: \"robot\" } }\n"
+            "    isGroupCollapsed: function(name) { return false }\n"
+            "    groupSize: function(name) { return name === \"Alpha\" ? 1 : 0 }\n"
+            "    onToggleRequested: root.add(\"toggle\")\n"
+            "    onNewSessionRequested: root.add(\"new\")\n"
+            "    onTypeMenuRequested: (a) => root.add(\"type \" + (a ? Math.round(a.height) : -1))\n"
+            "    onGroupToggleRequested: (n) => root.add(\"gtoggle \" + n)\n"
+            "    onGroupMenuRequested: (n) => root.add(\"gmenu \" + n)\n"
+            "    onGroupMoveRequested: (n, r) => root.add(\"gmove \" + n + \" \" + r)\n"
+            "    onWindowActivated: (r) => root.add(\"act \" + r)\n"
+            "    onWindowCloseRequested: (r) => root.add(\"close \" + r)\n"
+            "    onWindowMoveRequested: (f, t) => root.add(\"move \" + f + \" \" + t)\n"
+            "    onWindowContextMenuRequested: (t) => root.add(\"ctx \" + t.index + \" \" + t.windowId)\n"
+            "    onQueueViewRequested: (s) => root.add(\"queue \" + s) } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto log = [&] { return obj->property("log").toStringList(); };
+        auto clear = [&] { obj->setProperty("log", QVariantList{}); QTest::qWait(400); };
+        QObject *bar = obj->property("bar").value<QObject *>();
+        QVERIFY(bar);
+
+        QVERIFY(visibleText(win, QStringLiteral("QTmux")));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("T11")));
+        QVERIFY(visibleText(win, QStringLiteral("T13")));
+        QVERIFY(visibleText(win, QStringLiteral("Alpha")));
+
+        QQuickItem *t12 = visibleText(win, QStringLiteral("T12"));
+        QVERIFY(t12);
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(t12));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("act 1")});
+        clear();
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(t12));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("ctx 1 12")});
+        clear();
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("gtoggle Alpha")});
+        clear();
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("gmenu Alpha")});
+        clear();
+        QQuickItem *zsh = visibleText(win, QStringLiteral("Zsh"));
+        QVERIFY(zsh);
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(zsh));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("new")});
+        clear();
+        // Caret rechts neben dem Neu-Knopf (32 px breit, gleiche Zeile)
+        const QPoint caret(240 - 12 - 16, centerOf(zsh).y());
+        QTest::mouseClick(win, Qt::LeftButton, {}, caret);
+        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("type ")));
+        QVERIFY(log().value(0) != QStringLiteral("type -1"));
+        clear();
+        // Chevron oben rechts in der Kopfzeile
+        QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(240 - 12 - 11, 12 + 11));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("toggle")});
+        clear();
+
+        // Ziehen: erste Kachel deutlich nach unten → Zeile aus rowNearestTo der Leiste.
+        QQuickItem *t11 = visibleText(win, QStringLiteral("T11"));
+        QVERIFY(t11);
+        const QPoint p = centerOf(t11);
+        QTest::mousePress(win, Qt::LeftButton, {}, p);
+        for (int dy = 5; dy <= 120; dy += 5)
+            QTest::mouseMove(win, p + QPoint(0, dy), 16);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, p + QPoint(0, 120));
+        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("move 0 ")));
+        QVERIFY(log().value(0) != QStringLiteral("move 0 0"));
+        clear();
+
+        // Eingeklappt: Schriftzug weg, Neu-Knopf ohne Text.
+        bar->setProperty("compact", true);
+        QTRY_VERIFY(!visibleText(win, QStringLiteral("QTmux")));
+        QVERIFY(!visibleText(win, QStringLiteral("Zsh")));
+    }
+
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
     // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
     void englishTexts_data() {
@@ -499,6 +596,8 @@ private slots:
         row("SidebarTile", "Branch: %1", "Branch: %1");
         row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
         row("SidebarFlyout", "%1 Panes", "%1 panes");
+        row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
+        row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");
         row("SidebarFlyout", "Gruppe: %1", "Group: %1");
         row("SidebarFlyout", "Exakt wiederherstellbar", "Can be restored exactly");
         row("SidebarFlyout", "Nicht exakt wiederherstellbar", "Can't be restored exactly");

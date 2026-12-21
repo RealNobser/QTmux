@@ -374,6 +374,7 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/SidebarGroupHeader.qml
         qml/sidebar/SidebarTile.qml
         qml/sidebar/SidebarFlyout.qml
+        qml/sidebar/Sidebar.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml

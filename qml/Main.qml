@@ -614,26 +614,6 @@ ApplicationWindow {
         collapsedGroupsJson = JSON.stringify(list)
     }
     function groupSize(name) { return windows.groupSize(name) }
-    // Farbe deterministisch aus dem Namen ableiten: gleiche Gruppe = gleiche Farbe,
-    // über Neustarts hinweg und ohne dass irgendwo eine Zuordnung gepflegt werden muss.
-    function groupColor(name) {
-        let h = 0
-        for (let i = 0; i < name.length; ++i) h = (h * 31 + name.charCodeAt(i)) % 360
-        return Qt.hsla(h / 360, 0.55, Theme.dark ? 0.62 : 0.45, 1.0)
-    }
-    // Zeile, deren Kachel dem übergebenen y-Mittelpunkt am nächsten liegt
-    // (`exclude` = die gerade gezogene). Ignoriert eingeklappte Kacheln (Höhe 0).
-    function rowNearestTo(cy, exclude) {
-        let best = -1, bestD = Number.MAX_VALUE
-        for (let i = 0; i < windows.count; ++i) {
-            if (i === exclude) continue
-            const it = sessionList.itemAtIndex(i)
-            if (!it || it.height <= 0) continue
-            const d = Math.abs(it.y + it.height / 2 - cy)
-            if (d < bestD) { bestD = d; best = i }
-        }
-        return best
-    }
 
     // Mehrzeilige Einfügung: das betroffene Terminal merken und nachfragen.
     property var pendingPasteTerm: null
@@ -3462,234 +3442,50 @@ ApplicationWindow {
         spacing: 0
 
         // --- Vertikale Sidebar ----------------------------------------------
-        Rectangle {
+        Sidebar {
             id: sidebar
-            // Weicher Übergang zwischen Icon-Breite und Liste; bei „Bewegung reduzieren"
-            // sofort (dieselbe Linie wie die Sidebar-Pulse, QTMUX-47).
-            // 🔑 Das `Behavior` MUSS auf einer eigenen Property sitzen: auf einer
-            // *attached property* (`Layout.preferredWidth`) ist es nicht erlaubt und
-            // macht die Datei unparsebar (die Arbeitsanweisung schlug genau das vor).
-            property real animWidth: window.sidebarEffectiveWidth
-            Behavior on animWidth {
-                enabled: !App.reduceMotion
-                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            windowModel: windows
+            activeRow: windows.activeRow
+            compact: window.sidebarCollapsed
+            targetWidth: window.sidebarEffectiveWidth
+            sessionsRevision: window.sessionsRevision
+            windowsRevision: window.windowsRevision
+            groupsRevision: window.groupsRevision
+            monoFamily: window.terminalFontFamily
+            newTypeLabel: window.typeLabel(window.newSessionType)
+            toggleShortcutText: App.shortcutText(actToggleSidebar.shortcut)
+            describeWindow: function(w) { return window.describeWindow(w) }
+            isGroupCollapsed: function(name) { return window.isGroupCollapsed(name) }
+            groupSize: function(name) { return window.groupSize(name) }
+            stateText: function(sid) { return window.sidebarStateText(sid) }
+            restorePrediction: function(sid) { return window.restorePredictionOf(sid) }
+            restoreReason: function(p) { return window.restorePredictionReason(p) }
+            // Der Chevron schaltet über die Aktion (sie trägt `enabled: !prefs.capturing`).
+            onToggleRequested: actToggleSidebar.trigger()
+            onNewSessionRequested: window.openNewSession(window.newSessionType)
+            onTypeMenuRequested: (anchor) => typeMenu.popup(anchor, 0, anchor.height)
+            onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
+            onGroupMenuRequested: (name) => { groupMenu.groupName = name; groupMenu.popup() }
+            onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
+            onWindowActivated: (row) => window.loadWindowRow(row)
+            onWindowCloseRequested: (row) => window.closeWindowRow(row)
+            onWindowMoveRequested: (from, to) => window.moveWindowRow(from, to)
+            // Rechtsklick: Window-Kontextmenü. Was die Kachel bisher im Moment des
+            // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
+            onWindowContextMenuRequested: (tile) => {
+                const now = window.describeWindow(tile.wobj)
+                windowMenu.row = tile.index
+                windowMenu.windowId = tile.windowId
+                windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
+                windowMenu.currentGroup = tile.group
+                windowMenu.isController = tile.controller
+                windowMenu.currentDir = now.dir
+                windowMenu.queueSid = tile.queueSid
+                windowMenu.typingSid = now.typingSid
+                windowMenu.groupList = windows.groups()
+                windowMenu.popup()
             }
-            Layout.preferredWidth: animWidth
-            Layout.fillHeight: true
-            color: Theme.bgSidebar
-            clip: true      // beim Einklappen darf nichts über die Kante hinausragen
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: window.sidebarCollapsed ? 6 : 12
-                spacing: 8
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 8
-                    spacing: 6
-                    Text {
-                        // Eingeklappt weicht der Schriftzug dem Chevron: In der 52-px-Leiste
-                        // ist nur EIN Element sinnvoll unterzubringen, und das muss die
-                        // Bedienung sein, nicht die Marke.
-                        text: "QTmux"
-                        visible: !window.sidebarCollapsed
-                        color: Theme.textBright
-                        font.pixelSize: 18
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    // Chevron: klappt ein UND aus. Die Spitze zeigt, was der Klick TUT —
-                    // nach links = einklappen, nach rechts = ausklappen.
-                    // 🔑 Eingeklappt war er früher ausgeblendet („kein Platz, Splitter/Kürzel/
-                    //    Menü bleiben als Wege"). Das trug nicht: Ohne sichtbaren Knopf findet
-                    //    man den Rückweg nicht — Kürzel und Menü muss man erst kennen, und der
-                    //    Splitter ist eine unbeschriftete Kante. Deshalb ist er jetzt immer da
-                    //    und der Schriftzug weicht.
-                    // 🔑 Zwei Fehler steckten hier, beide erst am Bild aufgefallen:
-                    //   (1) `rotation: -90` dreht die Spitze nach RECHTS. Positive Rotation
-                    //       ist im Bildschirm-Koordinatensystem (y nach unten) im
-                    //       Uhrzeigersinn — „unten" wird also erst bei +90 zu „links".
-                    //   (2) Das Tinting lief über `layer.effect` OHNE `brightness: 1.0` und
-                    //       ließ das schwarze SVG im Dunkel-Design dunkel: colorize wichtet
-                    //       mit der Quell-Luminanz (bei Schwarz ≈ 0). Deshalb die explizite
-                    //       Form mit versteckter Quelle — dieselbe wie in der Befehlspalette.
-                    Rectangle {
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        // Eingeklappt ist er das einzige Element der Zeile und gehört mittig.
-                        Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-                        radius: 11
-                        color: chevHover.hovered ? Theme.sidebarHover : "transparent"
-                        Item {
-                            anchors.centerIn: parent
-                            width: 14; height: 14
-                            rotation: window.sidebarCollapsed ? -90 : 90
-                            Image {
-                                id: chevIcon
-                                anchors.fill: parent
-                                source: window.icon("caret-down")
-                                sourceSize.width: 14; sourceSize.height: 14
-                                visible: false
-                            }
-                            MultiEffect {
-                                anchors.fill: parent
-                                source: chevIcon
-                                brightness: 1.0
-                                colorization: 1.0
-                                colorizationColor: chevHover.hovered ? Theme.textBright : Theme.textDim
-                            }
-                        }
-                        HoverHandler { id: chevHover }
-                        TapHandler { onTapped: actToggleSidebar.trigger() }
-                        AppToolTip {
-                            visible: chevHover.hovered
-                            text: (window.sidebarCollapsed ? qsTr("Seitenleiste ausklappen (%1)")
-                                                           : qsTr("Seitenleiste einklappen (%1)"))
-                                  .arg(App.shortcutText(actToggleSidebar.shortcut))
-                        }
-                    }
-                }
-
-                ListView {
-                    id: sessionList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: 4
-                    // Sidebar = Windows (Tabs, QTMUX-83). Jede Kachel ist ein Window mit
-                    // eigenem Split-Layout; Klick aktiviert das Window. Gruppen (Window-
-                    // Gruppen, Stufe 5) über ListView-Sections — das Model hält sie als
-                    // zusammenhängende Blöcke.
-                    model: windows
-                    currentIndex: windows.activeRow
-
-                    section.property: "group"
-                    section.criteria: ViewSection.FullString
-                    section.delegate: SidebarGroupHeader {
-                        id: groupHeader
-                        width: sessionList.width
-                        compact: window.sidebarCollapsed
-                        collapsed: window.isGroupCollapsed(groupHeader.section)
-                        groupColor: window.groupColor(groupHeader.section)
-                        groupCount: (window.groupsRevision, window.groupSize(groupHeader.section))
-                        onToggleRequested: window.toggleGroupCollapsed(groupHeader.section)
-                        onMenuRequested: { groupMenu.groupName = groupHeader.section; groupMenu.popup() }
-                        onDropRequested: (centerY) => {
-                            const target = window.rowNearestTo(centerY, -1)
-                            if (target >= 0) window.moveGroupToRow(groupHeader.section, target)
-                            sessionList.forceLayout()
-                        }
-                    }
-
-                    delegate: SidebarTile {
-                        id: tile
-                        info: (window.sessionsRevision, window.windowsRevision, window.describeWindow(tile.windowObject))
-                        activeRow: windows.activeRow
-                        groupCollapsed: window.isGroupCollapsed(tile.group)
-                        compact: window.sidebarCollapsed
-                        groupColor: window.groupColor(tile.group)
-                        monoFamily: window.terminalFontFamily
-                        stateText: function(sid) { return window.sidebarStateText(sid) }
-                        restorePrediction: function(sid) { return window.restorePredictionOf(sid) }
-                        restoreReason: function(p) { return window.restorePredictionReason(p) }
-                        onActivateRequested: window.loadWindowRow(tile.index)
-                        // Rechtsklick: Window-Kontextmenü. Was die Kachel bisher im Moment des
-                        // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
-                        onContextMenuRequested: {
-                            const now = window.describeWindow(tile.wobj)
-                            windowMenu.row = tile.index
-                            windowMenu.windowId = tile.windowId
-                            windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
-                            windowMenu.currentGroup = tile.group
-                            windowMenu.isController = tile.controller
-                            windowMenu.currentDir = now.dir
-                            windowMenu.queueSid = tile.queueSid
-                            windowMenu.typingSid = now.typingSid
-                            windowMenu.groupList = windows.groups()
-                            windowMenu.popup()
-                        }
-                        onDropRequested: (centerY) => {
-                            const from = tile.index
-                            const ni = window.rowNearestTo(centerY, from)
-                            if (ni >= 0 && ni !== from) window.moveWindowRow(from, ni)
-                            sessionList.forceLayout()
-                        }
-                        onCloseRequested: window.closeWindowRow(tile.index)
-                        onQueueViewRequested: (sid) => queueViewDialog.start(sid)
-                    }
-                }
-
-                // Split-Button: "+ <Typ>" öffnet den gewählten Typ; Caret "▾" wählt den Typ.
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: 40
-                    Layout.maximumHeight: 40
-                    spacing: 1
-
-                    Button {
-                        id: newBtn
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        // Eingeklappt bleibt nur das „+" (Design 2a): gleiche Aktion,
-                        // nur ohne Beschriftung — der Typ wird dann über die Toolbar
-                        // oder die Palette gewählt.
-                        text: window.sidebarCollapsed ? "" : window.typeLabel(window.newSessionType)
-                        icon.source: window.icon("plus")
-                        icon.color: Theme.textBright
-                        icon.width: 15; icon.height: 15
-                        display: window.sidebarCollapsed ? AbstractButton.IconOnly
-                                                         : AbstractButton.TextBesideIcon
-                        spacing: 6
-                        palette.buttonText: Theme.textBright
-                        font.pixelSize: 13
-                        onClicked: window.openNewSession(window.newSessionType)
-                        background: Rectangle {
-                            // links abgerundet, rechts eckig (verschmilzt mit dem Caret).
-                            radius: 8
-                            color: newBtn.down ? Theme.sidebarSelected
-                                 : newBtn.hovered ? Theme.sidebarHover : Theme.bgElevated
-                            border.color: Theme.border
-                            border.width: 1
-                            Rectangle {
-                                anchors.right: parent.right
-                                width: parent.radius; height: parent.height
-                                color: parent.color
-                                border.color: parent.border.color
-                                border.width: parent.border.width
-                            }
-                        }
-                    }
-
-                    Button {
-                        id: caretBtn
-                        visible: !window.sidebarCollapsed   // kein Platz auf 52 px
-                        Layout.preferredWidth: 32
-                        Layout.fillHeight: true
-                        display: AbstractButton.IconOnly
-                        icon.source: window.icon("caret-down")
-                        icon.color: Theme.textBright
-                        icon.width: 14; icon.height: 14
-                        onClicked: typeMenu.popup(caretBtn, 0, caretBtn.height)
-                        background: Rectangle {
-                            // rechts abgerundet, links eckig.
-                            radius: 8
-                            color: caretBtn.down ? Theme.sidebarSelected
-                                 : caretBtn.hovered ? Theme.sidebarHover : Theme.bgElevated
-                            border.color: Theme.border
-                            border.width: 1
-                            Rectangle {
-                                anchors.left: parent.left
-                                width: parent.radius; height: parent.height
-                                color: parent.color
-                                border.color: parent.border.color
-                                border.width: parent.border.width
-                            }
-                        }
-                    }
-                }
-            }
+            onQueueViewRequested: (sid) => queueViewDialog.start(sid)
         }
 
         // --- Splitter: Breite ziehen, unter 140 px einrasten ------------------
