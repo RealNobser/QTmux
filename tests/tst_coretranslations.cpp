@@ -8,6 +8,8 @@
 #include "GitWorktrees.h"
 #include "Hierarchy.h"
 #include "HierarchyStore.h"
+#include "RoleBrief.h"
+#include "RoleSet.h"
 
 // QTMUX-167, Nachbesserung N1: Die Texte der Kern-Einheiten Hierarchie, Ablage und Git-Suche
 // müssen mit der GEBAUTEN englischen Übersetzung englisch herauskommen. Der Katalog allein
@@ -68,6 +70,26 @@ class TestCoreTranslations : public QObject {
         return gitrepo::locate(dir).error;
     }
 
+    // Rollenbrief und Rollensatz (Tranche 5): ein Worker ohne Vorgesetzten, eine kaputte Vorlage.
+    static QString briefMessage()
+    {
+        hierarchy::Hierarchy h;
+        hierarchy::Project p;
+        p.id = QStringLiteral("P");
+        p.name = QStringLiteral("Pe");
+        h.upsertProject(p);
+        h.setMembership(hierarchy::Membership{QStringLiteral("w"), hierarchy::NodeRef{hierarchy::NodeKind::Project, "P"},
+                                              hierarchy::Role::Worker, {}});
+        return rolebrief::briefFor(h, QStringLiteral("w"));
+    }
+    static QString roleSetMessage()
+    {
+        roleset::Template t;
+        QString why;
+        roleset::fromJson("{", &t, &why);
+        return why;
+    }
+
 private slots:
     void builtCatalogIsThere()
     {
@@ -83,6 +105,8 @@ private slots:
         QVERIFY(ruleMessage().startsWith(QStringLiteral("Die Kennung „")));
         QVERIFY(storeMessage(d1.path()).contains(QStringLiteral("ist keine reguläre Datei")));
         QVERIFY(gitMessage(d2.path()).startsWith(QStringLiteral("Die Datei „")));
+        QVERIFY(briefMessage().startsWith(QStringLiteral("QTmux-Rollenbrief: Sie sind Worker")));
+        QCOMPARE(roleSetMessage(), QStringLiteral("Die Vorlage ist kein gültiges JSON."));
     }
 
     void withTheBuiltEnglishCatalogTheTextsAreEnglish()
@@ -98,6 +122,10 @@ private slots:
         const QString git = gitMessage(d2.path());
         QVERIFY2(git.startsWith(QStringLiteral("The file “")) && git.endsWith(QStringLiteral("” is not a Git pointer.")),
                  qPrintable(git));
+        const QString brief = briefMessage();
+        QVERIFY2(brief.startsWith(QStringLiteral("QTmux role brief: You are Worker in the project “Pe”.")), qPrintable(brief));
+        QVERIFY2(brief.contains(QStringLiteral("The position above you is vacant")), qPrintable(brief));
+        QCOMPARE(roleSetMessage(), QStringLiteral("The template is not valid JSON."));
         QVERIFY(QCoreApplication::removeTranslator(&m_en));
     }
 };
