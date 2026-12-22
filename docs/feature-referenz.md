@@ -1593,7 +1593,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
 - **Zweite Nachbesserung** (E1 bis E10): `reevaluate` hält die Grenzen wie jeder Handgriff (jenseits
   der halben Reserve gibt der Auftrag eigene alte Urteile und Verlaufseinträge ab, zuletzt den neuen
-  Eintrag; auf das Byte voll bleibt er stehen, `gates-open` schützt). Beim Laden fällt
+  Eintrag; auf das Byte voll bleibt er stehen, `gates-open` schützt; dasselbe am Achtel über dem
+  Anteil des Knotens). Eine Sackgasse gibt es nicht (gemessen, G9): Beanstanden und zurückgeben
+  können an der harten Grenze mit `book-full` scheitern, zurückziehen und ausliefern nie. Beim Laden fällt
   `release-approved` ohne passende Freigabe auf `approved`. `commitReportedBefore` sagt, wann ein Urteil
   die Vorlage nennen muss. Eine Notiz, die nicht ankommt, zählt `McpServer::noteDroppedNotice` je
   Auftrag und Empfänger. Ereignisse geschlossener Quellen gelten je Ereignis nach seinem Platz.

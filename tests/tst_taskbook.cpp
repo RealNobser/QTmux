@@ -927,7 +927,9 @@ private slots:
         Book c;
         const TaskRef only = c.assign(h, S("c1"), "w1", "einzig", {}, kT0).task.ref;
         c.setMaxBytesForTest(c.bytes());
-        QCOMPARE(c.apply(h, S("c1"), only, Op::Withdraw, {}, kT0).reason, Reason::BookFull);
+        // G9: Auch dann geht es; der Auftrag fällt selbst weg, statt das Buch zu sperren.
+        QVERIFY(c.apply(h, S("c1"), only, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(!c.find(only));
         QVERIFY(c.bytes() <= c.maxBytes());
         // Mit einem Abgeschlossenen daneben fällt dieser weg, und das Zurückziehen geht.
         Book d;
@@ -1060,6 +1062,92 @@ private slots:
         QVERIFY(full.bytes() <= full.maxBytes());
         QCOMPARE(full.find(one)->state, State::Approved);
         QCOMPARE(full.apply(h2, S("m1"), one, Op::ApproveRelease, commit(A), kT0).reason, Reason::GatesOpen);
+    }
+
+    /// G9/G10: Eine Neubeurteilung an der Größengrenze führt nie in eine Sackgasse: Das Buch übersteht
+    /// Speichern und Laden, zurückziehen geht immer, und danach geht auch wieder einschränken.
+    void nothingGetsStuckAtTheLimit()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < 6; ++i) refs << toState(b, h, State::Approved);
+        b.setMaxBytesForTest(b.bytes() + 40);
+        hierarchy::Project with = *h.project("P1"), without = with;
+        with.gates << Gate{GateKind::Review, "extern"};
+        for (int round = 0; round < 60; ++round) {
+            h.upsertProject(round % 2 == 0 ? with : without);
+            b.reevaluate(h, kT0 + round);
+            Book back;
+            QVERIFY(Book::fromJson(b.toJson(), &back).ok());
+            QCOMPARE(back, b);
+        }
+        // Alle Verläufe leeren, bis auf das Byte voll.
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        for (int i = 0; i < ts.size(); ++i) {
+            QJsonObject t = ts.at(i).toObject();
+            t.insert("history", QJsonArray{});
+            t.insert("judgements", QJsonArray{});
+            t.insert("state", "in-review");
+            ts.replace(i, t);
+        }
+        doc.insert("tasks", ts);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
+        b.setMaxBytesForTest(b.bytes());
+        h.upsertProject(with);
+        Book c = b;
+        const Result flag = c.apply(h, S("t1"), refs.at(0), Op::Verdict, verdict("test", A, Verdict::Flagged), kT0);
+        QVERIFY(!flag.ok);   // sagt, dass das Buch voll ist
+        QVERIFY(flag.reason == Reason::BookFull || flag.reason == Reason::NodeFull);
+        const Result away = c.apply(h, S("c1"), refs.at(1), Op::Withdraw, {}, kT0);
+        const Result again = c.apply(h, S("t1"), refs.at(0), Op::Verdict, verdict("test", A, Verdict::Flagged), kT0);
+        QVERIFY(away.ok);
+        QCOMPARE(away.task.state, State::Withdrawn);
+        QCOMPARE(away.notices.size(), 1);        // der Empfänger erfährt es
+        QVERIFY(!c.find(refs.at(1)));            // selbst weggefallen
+        QCOMPARE(c.bytes(), qint64(c.toJson().size()));
+        QVERIFY(again.ok);
+        QVERIFY(c.bytes() <= c.maxBytes());
+    }
+
+    /// G7: Die Neubeurteilung hält auch den Anteil des Knotens, und wer dabei seinen Verlauf abgibt,
+    /// verlangt ab der zweiten Vorlage deren Nummer; die Bitte um Prüfung nennt sie.
+    void reevaluationKeepsTheShareOfTheNode()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < 10; ++i) refs << toState(b, h, State::Approved);
+        // Ein Auftrag mit zweiter Vorlage: B, wieder freigegeben.
+        QVERIFY(b.apply(h, S("w1"), refs.first(), Op::Submit, commit(B), kT0).ok);
+        QVERIFY(b.apply(h, S("t1"), refs.first(), Op::Verdict, verdict("test", B, Verdict::Passed), kT0).ok);
+        QVERIFY(b.apply(h, S("r1"), refs.first(), Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0).ok);
+        QCOMPARE(b.find(refs.first())->state, State::Approved);
+        const qint64 node = b.bytesAt(refs.first().node);
+        b.setMaxBytesForTest(node * 4 * 8 / 9);   // der Knoten steht am Rand seines Zuschlags, das Buch ist leer
+        hierarchy::Project with = *h.project("P1"), without = with;
+        with.gates << Gate{GateKind::Review, "extern"};
+        QList<Notice> ns;
+        for (int round = 0; round < 41; ++round) {
+            h.upsertProject(round % 2 == 0 ? with : without);
+            ns = b.reevaluate(h, kT0 + round);
+        }
+        QVERIFY2(b.bytesAt(refs.first().node) <= std::max(node, b.nodeMaxBytes() + b.nodeMaxBytes() / 8),
+                 qPrintable(QString::number(b.bytesAt(refs.first().node))));
+        const Task &second = *b.find(refs.first());
+        QCOMPARE(second.state, State::InReview);
+        QCOMPARE(second.submission, 2);
+        QVERIFY(second.historyDropped > 0);
+        QVERIFY(commitReportedBefore(second));
+        bool named = false;
+        for (const Notice &n : std::as_const(ns))
+            if (n.kind == QLatin1String("review-requested") && n.ref == second.ref)
+                named = n.text.contains(QLatin1String("Vorlage 2"));
+        QVERIFY(named);
+        QCOMPARE(b.apply(h, S("t1"), second.ref, Op::Verdict, verdict("test", B, Verdict::Passed), kT0).reason,
+                 Reason::SubmissionMissing);
+        QVERIFY(!commitReportedBefore(*b.find(refs.last())));   // erste Vorlage: nichts Neues verlangt
     }
 
     /// E8: Beim Laden gilt „Auslieferung freigegeben“ nur mit passender Freigabe.

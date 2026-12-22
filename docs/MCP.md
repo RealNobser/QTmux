@@ -1146,7 +1146,8 @@ Auftraggeber das Projekt wechselt (`orphans.recipient`, `orphans.assigner`).
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
 gemeldeten Fassung gehört. `submission` ist die Nummer der Vorlage. Stand derselbe Commit schon
 einmal zur Prüfung, muss `task_verdict` sie nennen (`submission-missing`, die Nachricht an die Prüfer
-trägt sie); passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+trägt sie), ebenso, wenn der Verlauf an der Größengrenze gekürzt wurde und sich das nicht mehr sagen
+lässt; passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
 `awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
@@ -1163,7 +1164,8 @@ Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 übrigen Platz, mehrere zusammen nicht: Fünf mit je 400 offenen Aufträgen oder vier mit je 2 MB
 sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
 fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
-an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+an der Größengrenze; ist das Buch auf das Byte voll, fällt der eben abgeschlossene Auftrag dabei
+selbst weg, damit es immer einen Weg heraus gibt (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
 aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 

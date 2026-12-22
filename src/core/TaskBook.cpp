@@ -1209,6 +1209,20 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             }
         }
     }
+    if (!p.drops && clears) {
+        // G9: Auf das Byte voll und nichts mehr abzugeben. Was leert, geht trotzdem: Der Auftrag ist
+        // damit abgeschlossen und fällt selbst weg, wie sonst der am längsten abgeschlossene.
+        // Sonst gäbe es keinen Weg zurück.
+        for (int i = 0; i < m_tasks.size(); ++i)
+            if (m_tasks.at(i).ref == ref) {
+                dropAt({i});
+                break;
+            }
+        r.ok = true;
+        r.task = t;
+        r.notices = notices;
+        return r;
+    }
     if (!p.drops) {
         r.reason = p.needNode > 0 && !planDrops(0, p.needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
         return r;
@@ -1284,9 +1298,16 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         // Tore selbst (`gates-open`).
         const qint64 was = taskBytes(t);
         const qint64 shared = softMaxBytes() + (maxBytes() - softMaxBytes()) / 2;
-        if (taskBytes(next) > was && bytes() + taskBytes(next) - was > shared) {
+        // G7: Auch der Anteil des Knotens gilt, mit demselben Zuschlag wie beim Einschränken.
+        const qint64 nodeShared = nodeMaxBytes() + nodeMaxBytes() / 8;
+        if (taskBytes(next) > was
+            && (bytes() + taskBytes(next) - was > shared
+                || bytesAt(t.ref.node) + taskBytes(next) - was > nodeShared)) {
             trimOwn(next, was);
             if (taskBytes(next) > was && !next.history.isEmpty()) {
+                // G7: Ohne Verlauf lässt sich nicht mehr sagen, ob derselbe Commit schon einmal zur
+                // Prüfung stand. Ab der zweiten Vorlage ist ihre Nummer dann Pflicht (E9), und die
+                // Bitte um Prüfung nennt sie (`commitReportedBefore`).
                 next.history.clear();
                 ++next.historyDropped;
             }
