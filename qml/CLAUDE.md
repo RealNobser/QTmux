@@ -14,7 +14,9 @@ Dateien“). Eine neue Datei dort braucht einen `QML_FILES`-Eintrag und gehört 
 `test_sidebarqml` (Liste `expected`).
 **Texte von Programmen** (Sitzungs- und Fenstertitel, Pfade, Branch, Notizen, Gruppen- und
 Projektnamen) gehören in ein `Text` mit `textFormat: Text.PlainText`, sonst liest Qt sie als Rich
-Text (`<img src=…>` lädt eine Adresse). In `qml/sidebar/` prüft das `programTextsArePlain`
+Text (`<img src=…>` lädt eine Adresse). In `qml/sidebar/` prüfen das
+`programTextsArePlain` (Kachel, Flyout, Gruppenkopf) und `sidebarAndMenuTextsArePlain` (Kopf,
+Hinweis, Kontextmenü), an fünf Stellen außerhalb `programTextsElsewhere` am Quelltext
 (`test_sidebarqml`); `AppToolTip` hat dafür `textFormat`. Neue Dialoge mit solchen Texten:
 `qml/dialogs/ProjectCreateDialog.qml` und `RoleSetDialog.qml` als Vorlage.
 **Bewusste Abweichungen von der Anweisung** (Begründungen in der Feature-Referenz): keine
