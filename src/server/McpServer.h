@@ -403,6 +403,13 @@ private:
     /// `m_briefRunBudgetMs` wie beim Rollenbrief, der Rest folgt.
     void deliverTaskNotices(const QList<taskbook::Notice> &notices);
     void flushTaskNotices(const QStringList &uids);
+    /// Darf die Notiz noch hinaus? Der Auftrag besteht, und der Empfänger darf ihn sehen (sonst
+    /// verriete eine alte Vormerkung, was ihm inzwischen entzogen ist).
+    bool noticeStillValid(const QString &uid, const taskbook::Notice &n) const;
+    /// Eine Notiz zustellen: ok = zugestellt oder verworfen (ungültig, zu lang); false = später.
+    bool deliverNoticeNow(Session *s, const QString &uid, const taskbook::Notice &n);
+    /// Vormerkungen von Sitzungen entfernen, die es nicht mehr gibt (weder laufend noch im Aufbau).
+    void evictGoneNoticeRecipients();
     void scheduleNoticeFlush(int sessionId);
     /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
     QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const;

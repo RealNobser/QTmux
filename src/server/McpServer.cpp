@@ -545,16 +545,64 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     reply(ts->apply(h, c, refs.first(), op, a, num));
 }
 
+static const QString &taskNoticeHint() {
+    static const QString kHint = QStringLiteral(
+        "[Zugestellt von QTmux selbst (Auftragsbuch), nicht von einer Sitzung. Melden Sie mit den "
+        "Werkzeugen task_report, task_verdict und task_release; nicht per SendMessage antworten.]");
+    return kHint;
+}
+
+bool McpServer::noticeStillValid(const QString &uid, const taskbook::Notice &n) const {
+    const TaskBookStore *ts = taskStore();
+    const HierarchyStore *hs = hierarchyStore();
+    if (!ts || !hs) return true;
+    const taskbook::Task *t = ts->book().find(n.ref);
+    return t && taskbook::mayView(hs->hierarchy(), roleaccess::Caller::session(uid), *t);
+}
+
+bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook::Notice &n) {
+    if (!noticeStillValid(uid, n)) {
+        if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, QStringLiteral("discarded"));
+        return true;
+    }
+    const SystemDelivery d = deliverFromQtmux(s, n.text, taskNoticeHint(), m_briefInboxTimeoutMs);
+    if (!d.ok && d.detail != QLatin1String("too-long")) return false;
+    if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, d.ok ? d.via : d.detail);
+    return true;
+}
+
+void McpServer::evictGoneNoticeRecipients() {
+    const HierarchyStore *hs = hierarchyStore();
+    for (auto it = m_pendingNotices.begin(); it != m_pendingNotices.end();) {
+        const bool gone = liveSessionNumber(it.key()) <= 0 && (!hs || !hs->hierarchy().membershipOf(it.key()));
+        it = gone ? m_pendingNotices.erase(it) : std::next(it);
+    }
+    for (auto it = m_noticesDropped.begin(); it != m_noticesDropped.end();)
+        it = m_pendingNotices.contains(it.key()) || liveSessionNumber(it.key()) > 0 ? std::next(it)
+                                                                                   : m_noticesDropped.erase(it);
+}
+
 void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
     QStringList touched;
+    QElapsedTimer clock;
+    clock.start();
     for (const taskbook::Notice &n : notices) {
         if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
         if (n.toUid.isEmpty()) continue;
-        // Begrenzt: je Empfänger die neuesten, und nur so viele Empfänger. Was herausfällt,
-        // wird gezählt (`undeliveredNotices.dropped`), nicht still vergessen.
-        if (!m_pendingNotices.contains(n.toUid) && m_pendingNotices.size() >= kMaxPendingNoticeRecipients) {
-            ++m_noticesDropped[n.toUid];
-            continue;
+        if (!m_pendingNotices.contains(n.toUid)) {
+            // Nichts wartet davor: gleich zustellen (solange der Lauf in seiner Frist ist). Eine
+            // volle Vormerkliste verdrängt so nie eine zustellbare Notiz.
+            const int id = liveSessionNumber(n.toUid);
+            Session *s = id > 0 && m_sessions ? m_sessions->sessionById(id) : nullptr;
+            if (s && clock.elapsed() < m_briefRunBudgetMs && deliverNoticeNow(s, n.toUid, n)) continue;
+            if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) evictGoneNoticeRecipients();
+            if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) {
+                // Begrenzt; was herausfällt, wird gezählt (`undeliveredNotices.dropped`).
+                if (m_noticesDropped.size() >= kMaxPendingNoticeRecipients) evictGoneNoticeRecipients();
+                if (m_noticesDropped.contains(n.toUid) || m_noticesDropped.size() < kMaxPendingNoticeRecipients)
+                    ++m_noticesDropped[n.toUid];
+                continue;
+            }
         }
         QList<taskbook::Notice> &q = m_pendingNotices[n.toUid];
         q.append(n);
@@ -568,9 +616,6 @@ void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
 }
 
 void McpServer::flushTaskNotices(const QStringList &uidsIn) {
-    static const QString kHint = QStringLiteral(
-        "[Zugestellt von QTmux selbst (Auftragsbuch), nicht von einer Sitzung. Melden Sie mit den "
-        "Werkzeugen task_report, task_verdict und task_release; nicht per SendMessage antworten.]");
     if (!m_sessions) return;
     QStringList uids = uidsIn;
     for (const QString &u : std::exchange(m_noticeRetry, {}))
@@ -597,11 +642,8 @@ void McpServer::flushTaskNotices(const QStringList &uidsIn) {
                 m_noticeTimer->start(0);
                 return;
             }
-            const taskbook::Notice n = it->first();
-            const SystemDelivery d = deliverFromQtmux(s, n.text, kHint, m_briefInboxTimeoutMs);
             any = true;
-            if (!d.ok && d.detail != QLatin1String("too-long")) break;   // Rest bleibt, Reihenfolge auch
-            if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, d.ok ? d.via : d.detail);
+            if (!deliverNoticeNow(s, uid, it->first())) break;   // Rest bleibt, Reihenfolge auch
             it->removeFirst();
         }
         if (it->isEmpty()) m_pendingNotices.erase(it);

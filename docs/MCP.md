@@ -1128,7 +1128,10 @@ neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht be
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
 Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
-Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch.
+Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
+Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
+darf; sonst wird sie verworfen. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
 

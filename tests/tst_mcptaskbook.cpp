@@ -461,6 +461,76 @@ private slots:
         QCOMPARE(delivered.size(), 1);   // nicht doppelt
     }
 
+    /// Befund der Sicherheitsprüfung zu D3: Eine vorgemerkte Notiz geht nur hinaus, wenn der
+    /// Empfänger den Auftrag beim Zustellen noch sehen darf.
+    void staleNoticeIsDiscarded()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        QList<QPair<QString, QString>> delivered;
+        rig.mcp.m_taskNoticeDeliveredForTest = [&](const QString &u, const QString &k, const QString &via) {
+            if (u == kW) delivered.append({k, via});
+        };
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Entzogen"}});
+        QVERIFY(delivered.isEmpty());
+        Hierarchy h = rig.store.hierarchy();
+        QVERIFY(h.clearMembership(kW));   // der Mensch nimmt den Worker aus dem Projekt
+        rig.store.replace(h);
+        rig.caller = rig.ids.value(kW);
+        const QString taskId = json(postModern(rig.port(), QStringLiteral("tools/call"),
+                                               QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                                               QStringLiteral("await_message")))
+                                   .value("result").toObject().value("taskId").toString();
+        QVERIFY(!taskId.isEmpty());
+        QTRY_COMPARE(delivered.size(), 1);
+        QCOMPARE(delivered.first(), (QPair<QString, QString>{"assigned", "discarded"}));
+        QVERIFY(!rig.mcp.m_pendingNotices.contains(kW));
+        const QJsonObject got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
+                                    .value("result").toObject();
+        QCOMPARE(got.value("status").toString(), QStringLiteral("working"));   // nichts kam an
+    }
+
+    /// Befund der Sicherheitsprüfung zu D3: Eine volle Vormerkliste verdrängt keine zustellbare
+    /// Notiz, und Vormerkungen fortgefallener Sitzungen machen Platz.
+    void fullPendingListDoesNotBlock()
+    {
+        QList<taskbook::Notice> ghosts;
+        for (int i = 0; i < McpServer::kMaxPendingNoticeRecipients; ++i)
+            ghosts << taskbook::Notice{QStringLiteral("geist-%1").arg(i), QStringLiteral("x"), QStringLiteral("A-9: x"),
+                                       taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 9}};
+        {
+            // Mit Kanal: geht gleich hinaus, an der vollen Liste vorbei. Die Vorgemerkten stehen
+            // hier im Aufbau (laufen nur nicht), werden also nicht geräumt.
+            Rig rig;
+            QVERIFY(rig.listen());
+            Hierarchy h = rig.store.hierarchy();
+            for (const taskbook::Notice &g : std::as_const(ghosts))
+                QVERIFY(h.setMembership(Membership{g.toUid, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}}));
+            rig.store.replace(h);
+            rig.mcp.deliverTaskNotices(ghosts);
+            QCOMPARE(rig.mcp.m_pendingNotices.size(), McpServer::kMaxPendingNoticeRecipients);
+            QList<QString> via;
+            rig.mcp.m_taskNoticeDeliveredForTest = [&](const QString &u, const QString &, const QString &v) {
+                if (u == kW) via << v;
+            };
+            rig.caller = rig.ids.value(kW);
+            postModern(rig.port(), QStringLiteral("tools/call"),
+                       QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}}, QStringLiteral("await_message"));
+            rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Durch"}});
+            QCOMPARE(via, QList<QString>{"task"});
+            QCOMPARE(rig.mcp.m_pendingNotices.size(), McpServer::kMaxPendingNoticeRecipients);   // nichts geräumt
+        }
+        {
+            // Ohne Kanal: Die Geister (keine Sitzung, kein Platz im Aufbau) machen Platz.
+            Rig rig;
+            rig.mcp.deliverTaskNotices(ghosts);
+            rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Vorgemerkt"}});
+            QVERIFY(rig.mcp.m_pendingNotices.contains(kW));
+            QVERIFY(!rig.mcp.m_pendingNotices.contains(QStringLiteral("geist-0")));
+            QVERIFY(rig.mcp.m_noticesDropped.isEmpty());
+        }
+    }
+
     /// D3: Vorgemerkt wird begrenzt; was herausfällt, wird gezählt.
     void pendingNoticesAreBounded()
     {
