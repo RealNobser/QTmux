@@ -11,7 +11,8 @@ import QTmux
 // (etwa weil sie nicht schreibbar ist), bleibt der Dialog offen und nennt den Grund.
 //
 // Öffnen mit einer Zeile: `roleDialog.openFor(uid)`; aus dem Ziehen vorbelegt mit
-// `openFor(uid, art, knoten, rolle)`. Enter löst „Übernehmen“ aus, Esc schließt.
+// `openFor(uid, art, knoten, rolle)`. Enter löst den Knopf mit Fokusring aus, sonst „Übernehmen“;
+// Esc schließt.
 AppDialog {
     id: dlg
     width: 440
@@ -33,6 +34,8 @@ AppDialog {
     // ist, sperrt er sich mit einem Satz (die Ablage hat die Zugehörigkeit dann schon entfernt).
     property bool openedRunning: false
     property bool sessionEnded: false
+    // Nachbesserung P10: Der gewählte Knoten steht nicht (mehr) im Aufbau.
+    property bool orphaned: false
 
     // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
     // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
@@ -47,7 +50,20 @@ AppDialog {
     }
     function recompute() {
         const has = sessionUid.length > 0
-        keep("nodeChoices", overview.nodeChoices())
+        // Nachbesserung P10: Eine verwaiste Zugehörigkeit (der Knoten ist aus dem Aufbau
+        // verschwunden) steht ehrlich als eigener Eintrag in der Liste, statt dass die Liste
+        // „Kein Projekt“ zeigt und der Dialog alles sperrt. „Kein Projekt“ bleibt sofort wählbar.
+        const choices = overview.nodeChoices()
+        let found = nodeKind === "none"
+        for (let i = 0; !found && i < choices.length; ++i)
+            found = choices[i].kind === nodeKind && choices[i].id === nodeId
+        orphaned = !found
+        if (!found)
+            choices.splice(1, 0, {kind: nodeKind, id: nodeId, orphan: true,
+                                  label: nodeKind === "family"
+                                         ? qsTr("Familie „%1“ (gibt es nicht mehr)").arg(nodeId)
+                                         : qsTr("Projekt „%1“ (gibt es nicht mehr)").arg(nodeId)})
+        keep("nodeChoices", choices)
         keep("options", has ? overview.roleOptions(sessionUid, nodeKind, nodeId) : [])
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
@@ -117,14 +133,21 @@ AppDialog {
         close()
     }
 
-    // Eigene Knöpfe (Hauptknopf rechts außen), darum keine Standardknöpfe: Enter löst hier
-    // „Übernehmen“ aus, aber nicht, solange eine Auswahlliste offen ist (dort wählt Enter).
+    // Eigene Knöpfe (Hauptknopf rechts außen), darum keine Standardknöpfe. Enter wirkt nicht,
+    // solange eine Auswahlliste offen ist (dort wählt Enter).
     standardButtons: Dialog.NoButton
     Shortcut {
         objectName: "enterApplies"
         sequences: ["Return", "Enter"]
         enabled: dlg.visible && !nodeBox.popup.visible && !profileBox.popup.visible
-        onActivated: dlg.apply()
+        // Nachbesserung P10, Regel der Familie: Enter löst nie etwas anderes aus als das sichtbar
+        // Hervorgehobene. Trägt ein Knopf den Fokusring, löst Enter DIESEN aus (auch
+        // „Abbrechen“); sonst den Hauptknopf. Abweichung vom Entwurf, der Enter immer an
+        // „Übernehmen“ gab.
+        onActivated: {
+            if (cancelButton.visualFocus) dlg.close()
+            else dlg.apply()
+        }
     }
 
     // 🔑 Klartext überall, wo Fremdes steht: Sitzungstitel setzt das laufende Programm per OSC,
@@ -170,6 +193,18 @@ AppDialog {
                     dlg.error = ""
                 }
                 Accessible.name: qsTr("Gehört zu")
+            }
+            Label {
+                objectName: "orphanNote"
+                visible: dlg.orphaned
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                color: Theme.warn
+                font.pixelSize: 12
+                text: dlg.nodeKind === "family"
+                      ? qsTr("Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
+                      : qsTr("Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
             }
         }
 
@@ -347,6 +382,7 @@ AppDialog {
             spacing: 8
             Item { Layout.fillWidth: true }
             UpdateButton {
+                id: cancelButton
                 objectName: "cancelButton"
                 text: qsTr("Abbrechen")
                 implicitHeight: 28

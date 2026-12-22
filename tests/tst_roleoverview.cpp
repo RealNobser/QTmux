@@ -218,6 +218,20 @@ private slots:
         QVERIFY(f.first().toMap().value("text").toString().contains(rig.nr(5)));
     }
 
+    // Nachbesserung P10: Befunde am Familienknoten stehen an der Familie, nicht verloren.
+    void findingsAppearAtTheFamily()
+    {
+        Rig rig;
+        rig.set(5, NodeKind::Family, "fam", Role::MetaCoordinator);   // zweiter Meta-Coordinator
+        QVariantMap fam;
+        for (const QVariant &v : rig.view.structure().value("families").toList())
+            if (v.toMap().value("id").toString() == QLatin1String("fam")) fam = v.toMap();
+        const QVariantList f = fam.value("findings").toList();
+        QCOMPARE(f.size(), 1);
+        QCOMPARE(f.first().toMap().value("kind").toInt(), int(hierarchy::Finding::Kind::SeveralMetaCoordinators));
+        QVERIFY(f.first().toMap().value("text").toString().contains(rig.nr(5)));
+        QVERIFY(f.first().toMap().value("text").toString().contains(rig.nr(1)));
+    }
 
     // Nachbesserung P6: Eine Neuberechnung wegen Titel oder Lauf-Zustand greift nicht auf die
     // Platte zu; erst eine Änderung am Aufbau löst die Verzeichnisse neu auf.
@@ -398,14 +412,18 @@ private slots:
         QTest::addColumn<QString>("role");
         QTest::addColumn<bool>("allowed");
         QTest::addColumn<QString>("textPart");
-        QTest::newRow("Chip auf Projekt") << 5 << "project" << "solo" << "" << true << "Loslassen: in „Solo“ aufnehmen, Rolle wählen …";
-        QTest::newRow("Zeichen auf Sitzung") << 3 << "" << "" << "reviewer" << true << "Loslassen: Rolle Reviewer wählen …";
-        QTest::newRow("Coord auf besetztes Projekt") << 5 << "project" << "beta" << "coordinator" << false << "Nicht möglich: „Beta“ hat schon einen Coordinator";
-        QTest::newRow("Meta auf Projekt") << 5 << "project" << "solo" << "meta-coordinator" << false << "Nicht möglich: Ein Meta-Coordinator gehört an eine Familie.";
-        QTest::newRow("Coordinator auf Familie") << 2 << "family" << "fam" << "" << false << "Nicht möglich: Ein Coordinator gehört an ein Projekt.";
-        QTest::newRow("Rolle ohne Projekt") << 5 << "" << "" << "worker" << false << "Nicht möglich: Die Sitzung gehört zu keinem Projekt.";
-        QTest::newRow("volles Projekt") << 5 << "project" << "alpha" << "" << false << "mehr erlaubt das Projekt nicht";
-        QTest::newRow("aus dem Projekt") << 3 << "none" << "" << "" << true << "aus dem Projekt nehmen";
+        QTest::addColumn<bool>("chooseRole");
+        QTest::newRow("Chip auf Projekt") << 5 << "project" << "solo" << "" << true << "Loslassen: in „Solo“ aufnehmen, Rolle wählen …" << false;
+        QTest::newRow("Zeichen auf Sitzung") << 3 << "" << "" << "reviewer" << true << "Loslassen: Rolle Reviewer wählen …" << false;
+        QTest::newRow("Coord auf besetztes Projekt") << 5 << "project" << "beta" << "coordinator" << false << "Nicht möglich: „Beta“ hat schon einen Coordinator" << false;
+        QTest::newRow("Meta auf Projekt") << 5 << "project" << "solo" << "meta-coordinator" << false << "Nicht möglich: Ein Meta-Coordinator gehört an eine Familie." << false;
+        // Nachbesserung P10: Eine Sitzung, deren Rolle am Ziel nicht geht, sperrt das Ziel nicht;
+        // das Ablegen öffnet den Dialog ohne Rolle (`chooseRole`). Vorher: gesperrt mit Grund.
+        QTest::newRow("Coordinator-Chip auf Familie") << 2 << "family" << "fam" << "" << true << "Loslassen: in „Fam“ aufnehmen, andere Rolle wählen …" << true;
+        QTest::newRow("Coordinator-Chip auf besetztes Projekt") << 2 << "project" << "beta" << "" << true << "Loslassen: in „Beta“ aufnehmen, andere Rolle wählen …" << true;
+        QTest::newRow("Rolle ohne Projekt") << 5 << "" << "" << "worker" << false << "Nicht möglich: Die Sitzung gehört zu keinem Projekt." << false;
+        QTest::newRow("volles Projekt") << 5 << "project" << "alpha" << "" << false << "mehr erlaubt das Projekt nicht" << false;
+        QTest::newRow("aus dem Projekt") << 3 << "none" << "" << "" << true << "aus dem Projekt nehmen" << false;
     }
     void dropCheck()
     {
@@ -415,9 +433,11 @@ private slots:
         QFETCH(QString, role);
         QFETCH(bool, allowed);
         QFETCH(QString, textPart);
+        QFETCH(bool, chooseRole);
         Rig rig;
         const QVariantMap d = rig.view.dropCheck(uid(n), kind, id, role);
         QCOMPARE(d.value("allowed").toBool(), allowed);
+        QCOMPARE(d.value("chooseRole").toBool(), chooseRole);
         QVERIFY2(d.value("text").toString().contains(textPart), qPrintable(d.value("text").toString()));
     }
 

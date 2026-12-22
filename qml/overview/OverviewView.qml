@@ -297,8 +297,14 @@ FocusScope {
         ovRoot.dialogRequested(uid, kind, nodeId, role)
     }
 
+    // Filter setzen: über das Feld, damit Feld und Zustand nie auseinanderlaufen (P10; vorher
+    // setzte „Rolle zuweisen …“ nur `filterText`, das Feld blieb leer und Esc schloss sofort).
+    function setFilter(t) { filter.text = t }
+
+    // Esc in Stufen: erst ein Ziehen abbrechen, dann einen Filter löschen, dann schließen.
     Keys.onEscapePressed: (e) => {
         if (ovRoot.dragging) ovRoot.cancelDrag()
+        else if (ovRoot.filterText.length > 0) ovRoot.setFilter("")
         else ovRoot.closeRequested()
         e.accepted = true
     }
@@ -668,7 +674,7 @@ FocusScope {
         pendingOthers: ovRoot.pendingOthers
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily
-        onAssignRequested: (e) => ovRoot.filterText = e.projectName
+        onAssignRequested: (e) => ovRoot.setFilter(e.projectName)
     }
 
     // Was beim Loslassen passiert bzw. warum es nicht geht, direkt unter der Maus.
@@ -695,6 +701,38 @@ FocusScope {
             color: ovRoot.dragForbidden ? Theme.danger : Theme.textBright
             font.pixelSize: 12
             font.weight: ovRoot.dragForbidden ? Font.DemiBold : Font.Normal
+        }
+    }
+
+    // Nachbesserung P10: Rand-Scrollen beim Ziehen. Steht das gezogene Zeichen im Randstreifen
+    // oben oder unten der Fläche, rollt sie mit (schneller, je näher am Rand). Danach wird das
+    // Zeichen um einen Bruchteil eines Pixels bewegt: Qt prüft die Ablageziele nur, wenn sich
+    // das gezogene Element bewegt, nicht, wenn die Fläche darunter rollt.
+    readonly property real edgeBand: 36
+    function edgeStep() {
+        if (!dragging) return 0
+        const c = flick.mapFromItem(ovRoot, ghost.x + ghost.width / 2, ghost.y + ghost.height / 2)
+        if (c.x < 0 || c.x > flick.width) return 0
+        if (c.y < edgeBand) return -Math.ceil((edgeBand - Math.max(0, c.y)) / 3)
+        if (c.y > flick.height - edgeBand) return Math.ceil((c.y - (flick.height - edgeBand)) / 3)
+        return 0
+    }
+    Timer {
+        id: edgeScroll
+        objectName: "edgeScroll"
+        interval: 16
+        repeat: true
+        running: ovRoot.dragging
+        property real nudge: 0.01
+        onTriggered: {
+            const step = ovRoot.edgeStep()
+            if (step === 0) return
+            const maxY = Math.max(0, flick.contentHeight - flick.height)
+            const y = Math.max(0, Math.min(maxY, flick.contentY + step))
+            if (y === flick.contentY) return
+            flick.contentY = y
+            nudge = -nudge
+            ghost.x += nudge
         }
     }
 

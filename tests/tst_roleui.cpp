@@ -585,6 +585,54 @@ private slots:
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
     }
 
+    // Nachbesserung P10: Verwaiste Zugehörigkeit (das Projekt ist weg). Die Liste zeigt sie
+    // ehrlich, ein Satz sagt es, und „Kein Projekt“ geht sofort. Vorher zeigte die Liste „Kein
+    // Projekt“, während der Dialog den verschwundenen Knoten hielt und alles sperrte.
+    void dialogShowsAnOrphanedMembership()
+    {
+        setDark(false);
+        DialogRig rig;
+        QString why;
+        QVERIFY2(rig.store.setMembership({uid(3), {qtmux::hierarchy::NodeKind::Project, "weg"},
+                                          qtmux::hierarchy::Role::Worker, {}}, &why), qPrintable(why));
+        QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
+        QCOMPARE(rig.dlg->property("orphaned").toBool(), true);
+        QQuickItem *box = rig.item("nodeBox");
+        QVERIFY(box);
+        QVERIFY2(box->property("currentText").toString().contains(QStringLiteral("gibt es nicht mehr")),
+                 qPrintable(box->property("currentText").toString()));
+        QVERIFY(rig.item("orphanNote")->isVisible());
+        QVERIFY(!rig.item("applyButton")->isEnabled());
+        // „Kein Projekt“ wählen: übernehmbar, danach ist die Zugehörigkeit fort.
+        QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 0)));
+        QTRY_COMPARE(rig.dlg->property("nodeKind").toString(), QStringLiteral("none"));
+        QTRY_VERIFY(rig.item("applyButton")->isEnabled());
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+    }
+
+    // Nachbesserung P10, Regel der Familie: Enter löst den Knopf mit Fokusring aus. Vorher gab
+    // Enter immer „Übernehmen“ (hier: aus dem Projekt nehmen), auch mit Fokus auf „Abbrechen“.
+    void dialogEnterFollowsTheFocusRing()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|none||"), qPrintable(m_why));
+        QQuickItem *cancel = rig.item("cancelButton");
+        QVERIFY(cancel);
+        cancel->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(cancel->property("visualFocus").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Worker);   // nichts übernommen
+        // Gegenprobe: ohne Fokusring am Knopf übernimmt Enter.
+        QVERIFY2(openDialog(rig, uid(2) + "|none||"), qPrintable(m_why));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
+    }
+
     // Nachbesserung P9: Namen in „Gehört zu“ sind reiner Text (die gemeinsame Auswahlbox deutete
     // „<b>…</b>“ als Rich Text).
     void dialogNodeNamesArePlainText()
@@ -944,6 +992,110 @@ private slots:
         QVERIFY(!rig.dlg->property("visible").toBool());
         QVERIFY(!rig.root->property("closed").toBool());
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+    }
+
+    // Nachbesserung P10: „Rolle zuweisen …“ setzt den Filter sichtbar (Feld und Zustand gleich);
+    // Esc löscht erst den Filter, beim zweiten Mal schließt es.
+    void overviewAssignSetsTheVisibleFilter()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QQuickItem *assign = nullptr;
+        QTRY_VERIFY([&] {
+            QList<QQuickItem *> stack{rig.win->contentItem()};
+            while (!stack.isEmpty()) {
+                QQuickItem *it = stack.takeLast();
+                if (it->objectName().startsWith(QLatin1String("assign-vacancy")) && it->isVisible()) { assign = it; return true; }
+                stack << it->childItems();
+            }
+            return false;
+        }());
+        rig.click(assign->objectName());
+        QQuickItem *field = rig.item("filterField");
+        QTRY_COMPARE(ov(rig)->property("filterText").toString(), QStringLiteral("Gamma"));
+        QCOMPARE(field->property("text").toString(), QStringLiteral("Gamma"));
+        ov(rig)->forceActiveFocus();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_COMPARE(ov(rig)->property("filterText").toString(), QString());
+        QCOMPARE(field->property("text").toString(), QString());
+        QVERIFY(!rig.root->property("closed").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(rig.root->property("closed").toBool());
+    }
+
+    // Nachbesserung P10: Befunde am Familienknoten stehen im Familienrahmen.
+    void overviewShowsFamilyFindings()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(rig.store.setMembership({uid(3), {qtmux::hierarchy::NodeKind::Family, "fam"},
+                                         qtmux::hierarchy::Role::MetaCoordinator, {}}));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QQuickItem *f = nullptr;
+        QTRY_VERIFY((f = rig.item("familyFinding")) != nullptr);
+        QVERIFY2(f->property("text").toString().startsWith(QStringLiteral("Mehrere Meta-Coordinatoren")),
+                 qPrintable(f->property("text").toString()));
+        QTRY_VERIFY(f->isVisible() && f->height() > 0);
+    }
+
+    // Nachbesserung P10: Coordinator von Beta auf Alpha (hat schon einen) ziehen: Das Ziel ist
+    // nicht gesperrt, der Satz sagt „andere Rolle wählen“, das Ablegen öffnet den Dialog mit
+    // Alpha und ohne Rolle. Vorher: gesperrt, „Nicht möglich …“.
+    void overviewDropWithUnfittingRoleOpensTheDialog()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QQuickItem *card = rig.item("card-" + uid(7));
+        QQuickItem *alpha = rig.item("project-alpha");
+        QVERIFY(card && alpha);
+        QTRY_VERIFY(card->width() > 0 && alpha->width() > 0);
+        dragTo(rig.win, card, alpha, false);
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QTRY_COMPARE(alpha->property("dropAllowed").toBool(), true);
+        QVERIFY2(alpha->property("dropText").toString().contains(QStringLiteral("andere Rolle wählen")),
+                 qPrintable(alpha->property("dropText").toString()));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(alpha));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
+        QCOMPARE(rig.roleOf(7), qtmux::hierarchy::Role::Coordinator);   // erst der Dialog ändert
+    }
+
+    // Nachbesserung P10: Ziehen an den unteren Rand rollt die Fläche mit; zurück in die Mitte
+    // hört es auf.
+    void overviewDragScrollsAtTheEdge()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig, 1100, 420), qPrintable(m_why));
+        QQuickItem *canvas = rig.item("canvas");
+        QQuickItem *card = rig.item("card-" + uid(3));
+        QVERIFY(canvas && card);
+        QTRY_VERIFY(card->width() > 0);
+        QVERIFY2(canvas->property("contentHeight").toReal() > canvas->height() + 50,
+                 "Positivkontrolle: die Fläche ist höher als ihr Fenster");
+        const qreal y0 = canvas->property("contentY").toReal();
+        const QPoint a = centerOf(card);
+        const QPoint edge = canvas->mapToScene(QPointF(canvas->width() / 2, canvas->height() - 6)).toPoint();
+        QTest::mousePress(rig.win, Qt::LeftButton, {}, a);
+        for (int i = 1; i <= 10; ++i) {
+            QTest::mouseMove(rig.win, a + (edge - a) * i / 10);
+            QTest::qWait(10);
+        }
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QTRY_VERIFY(canvas->property("contentY").toReal() > y0 + 20);
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
+        const qreal y1 = canvas->property("contentY").toReal();
+        QTest::qWait(100);
+        QCOMPARE(canvas->property("contentY").toReal(), y1);   // ohne Ziehen kein Rollen
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, edge);
     }
 
     // Nachbesserung P7, Messung (gleich unter Qt 6.10.3 und 6.11.2): Ein neues, inhaltsgleiches

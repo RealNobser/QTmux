@@ -372,7 +372,19 @@ QVariantMap RoleOverview::dropCheck(const QString &uid, const QString &nodeKind,
     QString profile = (m && *r == Role::Reviewer) ? m->reviewProfile : QString();
     if (node && !reviewProfiles(nodeKindKey(node->kind), node->id).contains(profile)) profile.clear();
     const QString why = probe(h, uid, node, *r, profile, true);
-    if (!why.isEmpty()) return {{QStringLiteral("allowed"), false}, {QStringLiteral("text"), why}};
+    if (!why.isEmpty()) {
+        // Nachbesserung P10: Eine Sitzung (ohne vorgegebene Rolle) auf einen Knoten, an dem ihre
+        // bisherige Rolle nicht geht (Coordinator auf ein Projekt mit Coordinator): Geht sie
+        // dort ohne Rolle, ist das Ziel nicht gesperrt, sondern das Ablegen öffnet den Dialog
+        // mit dem Ziel vorbelegt und ohne Rolle (`chooseRole`).
+        if (role.isEmpty() && !nodeKind.isEmpty() && node && *r != Role::None
+            && probe(h, uid, node, Role::None, QString(), true).isEmpty())
+            return {{QStringLiteral("allowed"), true},
+                    {QStringLiteral("chooseRole"), true},
+                    {QStringLiteral("text"),
+                     tr("Loslassen: in „%1“ aufnehmen, andere Rolle wählen …").arg(nodeName(h, *node))}};
+        return {{QStringLiteral("allowed"), false}, {QStringLiteral("text"), why}};
+    }
     QString text;
     if (!node)
         text = tr("Loslassen: aus dem Projekt nehmen …");
@@ -682,8 +694,34 @@ QVariantMap RoleOverview::structure() const
                 projects << projectEntry(p);
                 count += int(h.sessionsOf({NodeKind::Project, p.id}).size());
             }
+        // Nachbesserung P10: Befunde am Familienknoten selbst (die der Projekte stehen an deren
+        // Karten).
+        QVariantList ff;
+        for (const Finding &fi : findings) {
+            if (!(fi.node == node)) continue;
+            QString text;
+            switch (fi.kind) {
+            case Finding::Kind::SeveralMetaCoordinators: {
+                QStringList l;
+                for (const QString &u : fi.sessionUids) l << nr(u);
+                text = tr("Mehrere Meta-Coordinatoren: %1").arg(l.join(QStringLiteral(", ")));
+                break;
+            }
+            case Finding::Kind::MisplacedRole:
+                text = tr("Rolle am falschen Platz: %1").arg(fi.sessionUids.isEmpty() ? QString() : nr(fi.sessionUids.first()));
+                break;
+            case Finding::Kind::UnknownReviewProfile:
+                text = tr("Unbekanntes Prüfprofil: %1").arg(fi.detail);
+                break;
+            default:
+                text = tr("Befund am Aufbau");
+                break;
+            }
+            ff << QVariantMap{{QStringLiteral("kind"), int(fi.kind)}, {QStringLiteral("text"), text}};
+        }
         families << QVariantMap{{QStringLiteral("id"), f.id},
                                 {QStringLiteral("name"), f.name},
+                                {QStringLiteral("findings"), ff},
                                 {QStringLiteral("sessions"), entries(h.sessionsOf(node))},
                                 {QStringLiteral("projects"), projects},
                                 {QStringLiteral("sessionCount"), count},

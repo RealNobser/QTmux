@@ -24,6 +24,8 @@ Rectangle {
     readonly property var tasks: view.tasksOf(project)
     property string dropText: ""
     property bool dropAllowed: false
+    // Nachbesserung P10: Ablegen öffnet den Dialog ohne Rolle (die bisherige geht hier nicht).
+    property bool dropChooseRole: false
 
     objectName: "project-" + project.id
     implicitHeight: col.implicitHeight + 22
@@ -370,6 +372,7 @@ Rectangle {
         onEntered: {
             const r = pc.view.overview.dropCheck(pc.view.dragUid, "project", pc.project.id, "")
             pc.dropAllowed = r.allowed
+            pc.dropChooseRole = r.chooseRole === true
             pc.dropText = r.text
             pc.view.hover(pc, r.allowed, r.text)
         }
@@ -378,7 +381,7 @@ Rectangle {
             const ok = pc.dropAllowed
             pc.dropText = ""
             pc.view.hover(null, false, "")
-            if (ok) pc.view.requestDialog(pc.view.dragUid, "project", pc.project.id, "")
+            if (ok) pc.view.requestDialog(pc.view.dragUid, "project", pc.project.id, pc.dropChooseRole ? "none" : "")
         }
     }
 }

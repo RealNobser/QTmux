@@ -21,6 +21,8 @@ Rectangle {
     readonly property var projects: family.projects.filter(p => view.projectVisible(p))
     property string dropText: ""
     property bool dropAllowed: false
+    // Nachbesserung P10: Ablegen öffnet den Dialog ohne Rolle (die bisherige geht hier nicht).
+    property bool dropChooseRole: false
 
     objectName: "family-" + family.id
     implicitHeight: col.implicitHeight + 32
@@ -88,6 +90,7 @@ Rectangle {
                 onEntered: {
                     const r = ff.view.overview.dropCheck(ff.view.dragUid, "family", ff.family.id, "")
                     ff.dropAllowed = r.allowed
+                    ff.dropChooseRole = r.chooseRole === true
                     ff.dropText = r.text
                     ff.view.hover(ff, r.allowed, r.text)
                 }
@@ -96,7 +99,7 @@ Rectangle {
                     const ok = ff.dropAllowed
                     ff.dropText = ""
                     ff.view.hover(null, false, "")
-                    if (ok) ff.view.requestDialog(ff.view.dragUid, "family", ff.family.id, "")
+                    if (ok) ff.view.requestDialog(ff.view.dragUid, "family", ff.family.id, ff.dropChooseRole ? "none" : "")
                 }
             }
         }
@@ -108,6 +111,23 @@ Rectangle {
             wrapMode: Text.WordWrap
             color: ff.dropAllowed ? Theme.textBright : Theme.danger
             font.pixelSize: 12
+        }
+
+        // Nachbesserung P10: Befunde am Familienknoten (zwei Meta-Coordinatoren, Rolle am
+        // falschen Platz), wie die Befunde an der Projektkarte.
+        Repeater {
+            model: ff.collapsed ? [] : (ff.family.findings || [])
+            delegate: Text {
+                required property var modelData
+                objectName: "familyFinding"
+                Layout.fillWidth: true
+                text: modelData.text
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: Theme.danger
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
         }
 
         // Meta-Coordinator in der Mitte, rechts die Sitzungen an der Familie.

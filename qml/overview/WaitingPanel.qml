@@ -266,6 +266,7 @@ Rectangle {
                                 onClicked: wp.arm(modelData.key, false)
                             }
                             UpdateButton {
+                                objectName: "assign-" + modelData.key
                                 visible: modelData.kind === "vacancy"
                                 text: qsTr("Rolle zuweisen …")
                                 implicitHeight: 26
