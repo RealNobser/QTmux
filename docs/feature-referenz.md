@@ -1536,7 +1536,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
-  (F20).
+  (F20). Unter `allow` ist `enforce` gegenüber einem nicht erkannten Aufrufer keine Grenze,
+  unter `read` liest er mehr als eine Rolle, eine harte Grenze gibt nur `deny`. QTmux setzt die
+  Rechte nur an seiner Schnittstelle durch und schützt die Dateien des Profils nicht vor
+  Prozessen desselben Benutzers (MCP.md, „Wie weit ‚durchsetzen‘ reicht“).
 - **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
   `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
   `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
@@ -1566,6 +1569,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   verdrahtet in `main.cpp`): ein neues offenes Tor holt einen freigegebenen Auftrag zurück zur
   Prüfung (eine Freigabe der Auslieferung verfällt), ein weggefallenes macht einen geprüften frei;
   Verlaufseintrag `gates-changed`, Benachrichtigung an Empfänger, Auftraggeber und Prüfer.
+  Nimmt das Buch gerade nichts an, wird die Neubeurteilung vorgemerkt und nach dem nächsten
+  gelungenen Speichern nachgeholt; Freigabe und „ausgeliefert“ prüfen die Tore zudem selbst
+  (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
   Benachrichtigungen entstehen im Kern, immer einzeilig. Die Schlüssel unter „Wartet auf Sie“
   sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
@@ -1574,9 +1580,6 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ein volles Projekt den übrigen Platz lässt), 1000 geschlossene (die ältesten fallen weg, offene
   nie); Datei höchstens 8 MB. Was wächst, endet für die üblichen Handgriffe bei 7,5 MB
   (`book-full`), und ein Projekt bzw. eine Familie belegt höchstens ein Viertel, 2 MB
-  Nimmt das Buch gerade nichts an, wird die Neubeurteilung vorgemerkt und nach dem nächsten
-  gelungenen Speichern nachgeholt; Freigabe und „ausgeliefert“ prüfen die Tore zudem selbst
-  (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
   (`node-full`). Das letzte Sechzehntel bleibt den Handgriffen, die das Buch leeren (zurückziehen,
   als ausgeliefert melden; ohne Grenze des Knotens). Was einschränkt (zurückgeben, Ausnahme
   ablehnen, beanstanden), sperrt ein volles Projekt nie, legt aber auch keinen Text grenzenlos

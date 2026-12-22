@@ -1031,6 +1031,13 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 - **Kein Werkzeug schaltet um:** Weder `roles/checkMode` noch `roles/unknownCaller` lässt sich
   über MCP setzen; beides steht nur in den Einstellungen des Menschen.
 
+**Wie weit „durchsetzen“ reicht.** Unter `roles/unknownCaller=allow` (Vorgabe) ist `enforce`
+gegenüber einem nicht erkannten Aufrufer keine Grenze: Er darf alles, was er vor der Rechte-Regel
+durfte. Unter `read` liest er mehr, als eine Rolle lesen darf, denn für ihn gilt keine
+Sichtgrenze einer Rolle. Eine harte Grenze gibt nur `deny`. QTmux setzt die Rechte allein an
+seiner Schnittstelle durch. Die Dateien des Profils (Aufbau, Auftragsbuch, Einstellungen)
+schützt es nicht vor Prozessen desselben Benutzers.
+
 **Was die Erkennung des Aufrufers leistet und wo sie endet.** QTmux ordnet eine Verbindung
 einer Sitzung zu, wenn der verbindende Prozess im Prozessbaum ihrer Shell liegt. Daraus folgt:
 
@@ -1112,6 +1119,7 @@ früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein 
 gemeldeten Fassung gehört. **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
 `awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
+Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
 Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
 (Verlaufseintrag `gates-changed`).
 
@@ -1121,7 +1129,6 @@ Werkzeuge mit `book-unavailable` ab, bis das behoben ist; lesen geht weiter.
 Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 
 **Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
-Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
 (`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
 fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
 an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
