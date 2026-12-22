@@ -18,6 +18,8 @@ public:
     bool isBusy() const { return m_work.isBusy(); }
     /// Endet mit `done`, auch nach der Frist und wenn ein früheres Ablegen noch hängt.
     void start(const QImage &image, const QString &dir);
+    /// Nur packen: für das andere Ende einer SSH-Sitzung. Endet mit `packed` oder, mit Grund, mit `done`.
+    void pack(const QImage &image, qint64 limit);
     /// Leer, wenn es nicht geht. `*tooBig`: Mehr als `limit` Bytes, abgebrochen, sobald es feststand.
     static QByteArray toPng(const QImage &image, qint64 limit, bool *tooBig);
 
@@ -26,6 +28,7 @@ public:
 
 signals:
     void done(const qtmux::pastedimages::Result &result);
+    void packed(const QByteArray &png);
 
 private:
     void failLater(const QString &error);

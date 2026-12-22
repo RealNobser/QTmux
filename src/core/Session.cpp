@@ -1,5 +1,7 @@
 #include "RestoreReport.h"
 #include "Session.h"
+#include "RemoteFiles.h"
+#include "SshBackend.h"
 #include "VtScreen.h"
 #include "PtyBackend.h"
 #include "AgentRegistry.h"
@@ -998,6 +1000,23 @@ void Session::setRestoredAgent(const QString &agentId, const QString &commandLin
 void Session::setLoginScript(const QString &s) {
     m_loginScript = s;
     m_loginScriptPending = !s.trimmed().isEmpty();
+}
+
+RemoteFiles *Session::remoteFiles() {
+    if (m_remoteFiles || m_type != Type::Ssh || !RemoteFiles::supported()) return m_remoteFiles;
+    const auto *ssh = qobject_cast<const SshBackend *>(m_backend.get());
+    if (!ssh) return nullptr;
+    SftpRunner::Options o;
+    o.host = ssh->host();
+    o.port = ssh->port();
+    o.user = ssh->user();
+    o.identity = ssh->identityFile();
+    return m_remoteFiles = new RemoteFiles(o, this);
+}
+
+void Session::setRemoteFilesForTest(const SftpRunner::Options &options) {
+    delete m_remoteFiles;
+    m_remoteFiles = new RemoteFiles(options, this);
 }
 
 void Session::setSshPassword(const QString &pw) {

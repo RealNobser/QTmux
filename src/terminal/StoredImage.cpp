@@ -64,6 +64,18 @@ void StoredImage::start(const QImage &image, const QString &dir)
     if (!taken) failLater(tr("Ein früheres Bild wird noch abgelegt und hängt; es wurde nichts eingefügt."));
 }
 
+void StoredImage::pack(const QImage &image, qint64 limit)
+{
+    const bool taken = m_work.start([this, image, limit]() -> ImageWork::Report {
+        bool tooBig = false;
+        const QByteArray png = toPng(image, limit, &tooBig);
+        if (!png.isEmpty()) return [this, png] { emit packed(png); };
+        const QString why = tooBig ? tr("Das Bild ist zu groß (erlaubt sind %1 MB als PNG).").arg(limit / 1048576) : tr("Das Bild ließ sich nicht packen.");
+        return [this, why] { emit done({{}, why}); };
+    }, m_limitMs);
+    if (!taken) failLater(tr("Ein früheres Bild wird noch abgelegt und hängt; es wurde nichts eingefügt."));
+}
+
 void StoredImage::failLater(const QString &error)
 {
     QMetaObject::invokeMethod(this, [this, error] { emit done({{}, error}); }, Qt::QueuedConnection);

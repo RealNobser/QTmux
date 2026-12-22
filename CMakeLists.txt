@@ -85,6 +85,10 @@ add_library(qtmux_core STATIC
     src/core/PastedImages.h
     src/core/PastedImages.cpp
     src/core/ImageProbe.h
+    src/core/SftpRunner.h
+    src/core/SftpRunner.cpp
+    src/core/RemoteFiles.h
+    src/core/RemoteFiles.cpp
     src/core/LocalVolume.h
     src/core/LocalVolume.cpp
     src/core/ImageProbe.cpp
@@ -386,6 +390,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/RestoreNotice.qml
         qml/Ui/PaneDropArea.qml
         qml/Ui/ImagePreviewCard.qml
+        qml/Ui/TransferCard.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml

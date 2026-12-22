@@ -11,6 +11,7 @@
 #include "StallDetector.h"
 #include "AgentPresence.h"
 #include "PathReader.h"
+#include "SftpRunner.h"
 #include <memory>
 
 #include "ITerminalBackend.h"
@@ -21,6 +22,7 @@ namespace qtmux {
 
 struct AgentInfo;
 
+class RemoteFiles;
 class VtScreen;
 
 /// Vorrangregel fürs Arbeitsverzeichnis (QTMUX-108), Gui-frei und damit prüfbar:
@@ -375,6 +377,11 @@ public:
     /// genau wie ein getipptes Passwort (ssh liest es von seinem PTY, mit Echo aus).
     /// Vor start() setzen; NICHT persistiert (restaurierte Sessions füllen nicht erneut
     /// aus). Nur einmal senden vermeidet Lockout-Schleifen bei falschem Passwort.
+    /// Bilder zum anderen Ende und zurück; nur bei SSH-Sitzungen, die QTmux selbst geöffnet hat, sonst null.
+    RemoteFiles *remoteFiles();
+    void setRemoteFilesForTest(const SftpRunner::Options &options);
+    /// Verzeichnis am anderen Ende, wenn die Shell dort es meldet (OSC 7); sonst leer.
+    QString remoteDirectory() const { return workingDirectoryIsRemote() ? m_reportedDir : QString(); }
     /// Ändert sich mit jeder Eingabe, gleich von wem. Wer etwas später einsetzen will, sieht daran, ob dazwischen
     /// jemand geschrieben hat.
     quint64 inputSerial() const { return m_inputSerial; }
@@ -601,6 +608,7 @@ private:
     QString m_reportedDir;     // zuletzt gemeldeter Pfad (getrennt vom Anzeige-Cache)
     QString m_reportedHost;
     quint64 m_inputSerial = 0;
+    RemoteFiles *m_remoteFiles = nullptr;   // Kind dieser Sitzung, bei Bedarf angelegt
     QString m_agentId;
     QString m_agentCommand;    // zuletzt erkannte Agenten-Kommandozeile (QTMUX-85)
     // Restore-Note für den Ehrlichkeits-Marker: 0 = kein wiederhergestellter Agent,

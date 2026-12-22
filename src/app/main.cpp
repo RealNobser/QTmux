@@ -53,6 +53,7 @@
 #include "HierarchyStore.h"
 #include "ImageWork.h"
 #include "PastedImages.h"
+#include "RemoteFiles.h"
 
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -511,6 +512,21 @@ static int runApp(int argc, char *argv[])
     // Secrets-Vault (QTMUX-22): verschlüsselter Geheimnis-Speicher (Master-Passwort).
     engine.rootContext()->setContextProperty(
         QStringLiteral("Vault"), qtmux::SecretsVault::instance());
+    // Bilder über SSH (QTMUX-171): das Passwort aus dem Profil, mit dem die Sitzung geöffnet wurde, und nur bei
+    // entsperrtem Vault. Gefragt wird je Verbindung neu.
+    qtmux::RemoteFiles::setPasswordSource([](const QString &host, int port, const QString &user) -> QString {
+        const auto *vault = qtmux::SecretsVault::instance();
+        if (!vault->isUnlocked()) return {};
+        for (const QVariant &v : qtmux::ConnectionProfileRegistry::instance()->profilesVariant()) {
+            const QVariantMap p = v.toMap();
+            const int at = p.value(QStringLiteral("port")).toInt();
+            const QString secret = p.value(QStringLiteral("passwordSecret")).toString();
+            if (p.value(QStringLiteral("type")).toInt() == 1 && !secret.isEmpty() && p.value(QStringLiteral("host")).toString() == host
+                && (at > 0 ? at : 22) == port && p.value(QStringLiteral("user")).toString() == user)
+                return vault->secret(secret);
+        }
+        return {};
+    });
 
     // Inter-Agenten-Benachrichtigung: zentraler Ereignis-Bus. QML-Dialog liest/setzt
     // Abos; Session speist OSC-Ereignisse ein, der McpServer liefert sie per Long-Poll.

@@ -2,7 +2,9 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace qtmux::pastedimages {
 
@@ -25,6 +27,13 @@ QString folder();
 QString fileName(const QDateTime &when, quint32 random);
 /// Zeitpunkt aus einem solchen Namen; ungültig bei jedem anderen.
 QDateTime timeOf(const QString &fileName);
+
+struct Entry {
+    QString name;
+    qint64 size = 0;
+};
+/// Welche davon weg müssen: eigene Namen (auch mit `.part`, dem Rest eines Abbruchs), zu alt oder überzählig, die ältesten zuerst. `keep` nie.
+QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep);
 
 struct Result {
     QString path;

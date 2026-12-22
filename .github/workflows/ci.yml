@@ -174,7 +174,7 @@ jobs:
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(panedrop|shellquote|droptext|imagepreview|pastedimages)$'
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(panedrop|shellquote|droptext|imagepreview|pastedimages|remotefiles|remoteimages)$'
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum

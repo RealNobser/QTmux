@@ -416,6 +416,26 @@ private slots:
             }));
             QTest::qWait(200);
             QVERIFY(!QFileInfo::exists(dir));
+            sh.session.writeFromUser("stty echo\r");
+            // Eine kopierte Datei kommt dort auch nicht an, auch nicht als Text; bloßer Text schon, wie ein Passwort aus
+            // dem Passwortmanager.
+            QVERIFY(sh.during("stty -echo; touch geheim3.laeuft; read x; stty echo; printf %s \"$x\" > gelesen", [&] {
+                if (!sh.has("geheim3.laeuft") || sh.session.pathTarget().why != pathreader::Why::InputHidden) return false;
+                auto *m = new QMimeData;
+                m->setUrls({QUrl::fromLocalFile(sh.home.filePath("zahl"))});
+                m->setText("zahl");
+                QGuiApplication::clipboard()->setMimeData(m);
+                const quint64 before = sh.session.inputSerial();
+                sh.item.paste();
+                if (sh.session.inputSerial() != before || !sh.item.linkNotice().contains("verdeckt")) return false;
+                QGuiApplication::clipboard()->setText("passwort");
+                sh.item.paste();
+                sh.session.writeFromUser("\r");
+                return QTest::qWaitFor([&] {
+                    QFile f(sh.home.filePath("gelesen"));
+                    return f.open(QIODevice::ReadOnly) && f.readAll() == "passwort";
+                }, 1500);
+            }));
             QGuiApplication::clipboard()->clear();
         }
         sh.session.writeFromUser("stty echo\r");   // der Abbruch ließ es aus; dash nähme am Prompt sonst nichts mehr an

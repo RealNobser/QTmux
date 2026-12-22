@@ -93,41 +93,48 @@ Result store(const QString &dir, const QByteArray &png, const QDateTime &now)
     return {path, {}};
 }
 
-int cleanUp(const QString &dir, const QDateTime &now, const QString &keep)
+QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep)
 {
-    if (!isRealFolder(dir)) return 0;
-    struct Own { QFileInfo file; QDateTime when; };
+    struct Own { Entry file; QDateTime when; };
     QList<Own> own;
     qint64 bytes = 0;
-    for (const QFileInfo &fi : QDir(dir).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks)) {
-        if (!fi.isFile() || fi.isSymLink()) continue;
-        QString name = fi.fileName();
+    for (const Entry &e : files) {
+        QString name = e.name;
         // Der Rest eines abgebrochenen Ablegens; nach einem Tag gehört er zu keinem laufenden mehr.
         const bool part = name.endsWith(kPart);
         if (part) name.chop(kPart.size());
         QDateTime when = timeOf(name);
         if (!when.isValid() || (part && qAbs(when.secsTo(now)) <= 86400)) continue;
-        if (part) when = QDateTime::fromSecsSinceEpoch(0);
         // Weit in der Zukunft (die Uhr ging falsch, als es entstand): Wie alt es ist, weiß niemand, auch die Änderungszeit
         // stammt von derselben Uhr. Es zählt als überaltert, sonst bliebe es für immer.
-        if (when > now.addDays(1)) when = QDateTime::fromSecsSinceEpoch(0);
-        own << Own{fi, when};
-        bytes += fi.size();
+        if (part || when > now.addDays(1)) when = QDateTime::fromSecsSinceEpoch(0);
+        own << Own{e, when};
+        bytes += e.size;
     }
     std::sort(own.begin(), own.end(), [](const Own &a, const Own &b) {
-        return a.when != b.when ? a.when < b.when : a.file.fileName() < b.file.fileName();
+        return a.when != b.when ? a.when < b.when : a.file.name < b.file.name;
     });
     qsizetype count = own.size();
-    int removed = 0;
+    QStringList out;
     for (const Own &o : std::as_const(own)) {
         const bool old = o.when.secsTo(now) > qint64(kKeepDays) * 86400;
-        if (!old && count <= kMaxFiles && bytes <= kMaxTotalBytes) continue;
-        if (!keep.isEmpty() && o.file.fileName() == QFileInfo(keep).fileName()) continue;
-        if (!QFile::remove(o.file.filePath())) continue;
+        if ((!old && count <= kMaxFiles && bytes <= kMaxTotalBytes) || o.file.name == keep) continue;
+        out << o.file.name;
         --count;
-        bytes -= o.file.size();
-        ++removed;
+        bytes -= o.file.size;
     }
+    return out;
+}
+
+int cleanUp(const QString &dir, const QDateTime &now, const QString &keep)
+{
+    if (!isRealFolder(dir)) return 0;
+    QList<Entry> files;
+    for (const QFileInfo &fi : QDir(dir).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks))
+        if (fi.isFile() && !fi.isSymLink()) files << Entry{fi.fileName(), fi.size()};
+    int removed = 0;
+    for (const QString &name : expired(files, now, QFileInfo(keep).fileName()))
+        if (QFile::remove(dir + QLatin1Char('/') + name)) ++removed;
     return removed;
 }
 

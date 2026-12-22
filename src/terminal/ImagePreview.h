@@ -10,6 +10,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace qtmux {
 
@@ -40,9 +41,13 @@ public:
     ~ImagePreview() override { cancel(); }
 
     void request(const QString &path);
+    /// Dasselbe für Bytes, die schon da sind (vom anderen Ende geholt); `name` kommt mit `ready` zurück.
+    void requestData(const QString &name, const QByteArray &data);
     void cancel();
     /// Der Kern davon, ohne Thread. `isLocal` bekommt den aufgelösten Pfad.
     static Result load(const QString &path, const std::atomic_bool &stop = false, bool (*isLocal)(const QString &) = nullptr);
+
+    static Result decode(const QByteArray &data, const std::atomic_bool &stop = false);
 
     void setLoaderForTest(Loader loader, int timeoutMs) { m_loader = std::move(loader); m_limitMs = timeoutMs; }
 
@@ -57,6 +62,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_stop;
     Loader m_loader;
     int m_limitMs = kTimeoutMs;
+    std::optional<QByteArray> m_data;   // gesetzt: diese Bytes gehören zu m_wanted, nie die lokale Datei gleichen Namens
     QString m_wanted;      // dieser Auftrag soll gemeldet werden; leer = keiner
     QString m_running;     // dieser läuft gerade; je Pane höchstens einer
 };

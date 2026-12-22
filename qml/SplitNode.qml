@@ -355,7 +355,7 @@ Item {
             // so ist der (Cmd/Ctrl-gebundene) Klick überhaupt auffindbar. Nicht-interaktiv.
             Rectangle {
                 id: linkHint
-                visible: paneTerm.hoverLinkTarget !== "" || paneTerm.linkNotice !== ""
+                visible: paneTerm.hoverLinkTarget !== "" || paneTerm.remoteImage !== "" || paneTerm.linkNotice !== ""
                 z: 70
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
@@ -385,6 +385,10 @@ Item {
                         : Qt.platform.os === "osx" ? qsTr("⌘ halten zeigt eine Vorschau · ")
                                                    : qsTr("Strg halten zeigt eine Vorschau · ")
                     text: paneTerm.linkNotice !== "" ? paneTerm.linkNotice
+                          : paneTerm.remoteImage !== ""
+                          ? (Qt.platform.os === "osx" ? qsTr("⌘ halten zeigt eine Vorschau, Datei auf %1: %2")
+                                                      : qsTr("Strg halten zeigt eine Vorschau, Datei auf %1: %2"))
+                            .arg(paneTerm.remoteHost).arg(paneTerm.remoteImage)
                           : previewHint + (Qt.platform.os === "osx"
                            ? (revealable ? qsTr("⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1")
                                          : qsTr("⌘-Klick zum Öffnen: %1"))
@@ -433,6 +437,11 @@ Item {
 
             // Bildvorschau zu einem Pfad unter der Maus, solange die Link-Taste gehalten wird (QTMUX-171).
             ImagePreviewCard { z: 72; term: paneTerm }
+            TransferCard {
+                z: 73; term: paneTerm
+                anchors.left: parent.left; anchors.leftMargin: 8
+                anchors.bottom: linkHint.visible ? linkHint.top : parent.bottom; anchors.bottomMargin: 8
+            }
 
             // Dateien von außen auf dieses Pane ziehen (QTMUX-171).
             PaneDropArea {

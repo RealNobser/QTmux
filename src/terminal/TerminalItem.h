@@ -11,6 +11,7 @@
 #include "ImagePreview.h"
 #include "LinkDetector.h"
 #include "PastedImages.h"
+#include "RemoteFiles.h"
 #include "ScreenLinks.h"
 #include "StoredImage.h"
 #include "TerminalSearch.h"
@@ -78,6 +79,15 @@ class TerminalItem : public QQuickItem {
     // Bildvorschau (QTMUX-171): solange die Link-Taste gehalten wird und die Maus auf einem lokalen Bild
     // steht. `previewName` leer = keine; `previewImage` leer = es gibt nur `previewText` zu sagen.
     Q_PROPERTY(bool hoverLinkPreviewable READ hoverLinkPreviewable NOTIFY hoverLinkChanged)
+    // Dasselbe am anderen Ende einer SSH-Sitzung: der Bildpfad unter der Maus und der Rechner, auf dem er gilt.
+    // Kein Link, nichts zum Klicken.
+    Q_PROPERTY(QString remoteImage READ remoteImage NOTIFY hoverLinkChanged)
+    Q_PROPERTY(QString remoteHost READ remoteHost NOTIFY hoverLinkChanged)
+    // Ein Bild ist unterwegs zum anderen Ende, oder es kam an und steht nicht in der Eingabezeile.
+    Q_PROPERTY(QString transferText READ transferText NOTIFY transferChanged)
+    Q_PROPERTY(int transferPercent READ transferPercent NOTIFY transferChanged)
+    Q_PROPERTY(bool transferHasPath READ transferHasPath NOTIFY transferChanged)
+    Q_PROPERTY(bool transferRunning READ transferRunning NOTIFY transferChanged)
     Q_PROPERTY(QString previewName READ previewName NOTIFY previewChanged)
     Q_PROPERTY(QImage previewImage READ previewImage NOTIFY previewChanged)
     Q_PROPERTY(QString previewText READ previewText NOTIFY previewChanged)
@@ -217,6 +227,7 @@ signals:
     /// Link unter der Maus hat gewechselt (Ziel geändert) — QML aktualisiert den Tooltip.
     void hoverLinkChanged();
     void previewChanged();
+    void transferChanged();
     /// Link unter dem letzten Rechtsklick hat gewechselt (s. contextLinkTarget).
     void contextLinkChanged();
     /// Such-Zustand geändert (aktiv/Trefferzahl/aktueller Treffer) — QML-Find-Bar folgt.
@@ -347,6 +358,18 @@ private:
     struct StoringFor { QSize size; QPointer<Session> session; quint64 serial = 0; };
     StoringFor m_storingFor;            // ein eingefügtes Bild wird gerade abgelegt, für diese Lage
     StoredImage m_stored;
+    QString remoteImageAt(const QPointF &pos) const;
+    bool pasteImageRemotely(const pathreader::Target &target, const QImage &image);
+    void setTransfer(const QString &text, bool running, int percent = -1);
+    RemoteFiles *previewSource();       // meldet sich hier an, höchstens einmal je Sitzung
+    QString m_remoteImage;
+    QPointer<RemoteFiles> m_previewSource;
+    bool m_fetching = false;
+    QString m_transferText, m_transferPath;
+    int m_transferPercent = -1;
+    bool m_transferRunning = false;
+    QPointer<RemoteFiles> m_transferVia;
+    QPointer<QObject> m_transferContext;   // solange es ihn gibt, hört das Pane auf die Übertragung
     void updatePreview();
     void hidePreview();
     ImagePreview m_preview;
@@ -405,6 +428,16 @@ private:
 
 public:
     QString hoverLinkTarget() const { return m_hoverTarget; }
+    QString remoteImage() const { return m_remoteImage; }
+    QString remoteHost() const;
+    QString transferText() const { return m_transferText; }
+    bool transferHasPath() const { return !m_transferPath.isEmpty(); }
+    int transferPercent() const { return m_transferPercent; }
+    bool transferRunning() const { return m_transferRunning; }
+    Q_INVOKABLE void cancelTransfer();
+    /// Pfad des angekommenen Bildes in die Zwischenablage; danach ist die Karte weg.
+    Q_INVOKABLE void copyTransferPath();
+    Q_INVOKABLE void dismissTransfer();
     bool hoverLinkPreviewable() const { return !previewCandidate().isEmpty(); }
     QString previewName() const { return m_previewName; }
     QImage previewImage() const { return m_previewImage; }

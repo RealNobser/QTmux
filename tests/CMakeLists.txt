@@ -907,6 +907,24 @@ target_link_libraries(test_pastedimages PRIVATE qtmux_core Qt6::Test)
 set_target_properties(test_pastedimages PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_pastedimages COMMAND test_pastedimages)
 
+# QTMUX-171: Bilder über sftp, gegen den echten sftp-server ohne Netz.
+qt_add_executable(test_remotefiles tst_remotefiles.cpp)
+target_link_libraries(test_remotefiles PRIVATE qtmux_core Qt6::Test)
+set_target_properties(test_remotefiles PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_remotefiles COMMAND test_remotefiles)
+
+qt_add_executable(test_remoteimages tst_remoteimages.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/StoredImage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImageWork.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
+target_include_directories(test_remoteimages PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
+target_compile_definitions(test_remoteimages PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_remoteimages PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+set_target_properties(test_remoteimages PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_remoteimages COMMAND test_remoteimages)
+
 # QTMUX-171: Bildvorschau unter der Maus, von den ersten Bytes bis zur Karte.
 qt_add_executable(test_imagepreview tst_imagepreview.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/PreviewPicture.h

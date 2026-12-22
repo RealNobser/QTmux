@@ -1234,7 +1234,7 @@
         <translation>No preview: Loading takes too long.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="107"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="130"/>
         <source>Keine Vorschau: Frühere Bilder hängen noch, vielleicht an einem Laufwerk, das nicht antwortet.</source>
         <translation>No preview: Earlier images are still stuck, perhaps on a drive that doesn&apos;t respond.</translation>
     </message>
@@ -3687,52 +3687,52 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>Session</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="415"/>
+        <location filename="../src/core/Session.cpp" line="417"/>
         <source>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</source>
         <translation>Agent stalled for %1 min — hidden system dialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="614"/>
+        <location filename="../src/core/Session.cpp" line="616"/>
         <source>unbekanntem Absender</source>
         <translation>an unknown sender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="618"/>
+        <location filename="../src/core/Session.cpp" line="620"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>From %1 — message waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="619"/>
+        <location filename="../src/core/Session.cpp" line="621"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>From %2 first — %1 messages waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="642"/>
+        <location filename="../src/core/Session.cpp" line="644"/>
         <source>Nachricht zugestellt</source>
         <translation>Message delivered</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="643"/>
+        <location filename="../src/core/Session.cpp" line="645"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1121"/>
+        <location filename="../src/core/Session.cpp" line="1140"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1126"/>
+        <location filename="../src/core/Session.cpp" line="1145"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1138"/>
+        <location filename="../src/core/Session.cpp" line="1157"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1141"/>
+        <location filename="../src/core/Session.cpp" line="1160"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -3740,13 +3740,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>Shells</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="36"/>
+        <location filename="../src/core/Session.cpp" line="38"/>
         <location filename="../src/core/ShellRegistry.cpp" line="105"/>
         <source>Eingabeaufforderung (Clink)</source>
         <translation>Command Prompt (Clink)</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="58"/>
+        <location filename="../src/core/Session.cpp" line="60"/>
         <location filename="../src/core/ShellRegistry.cpp" line="88"/>
         <source>Eingabeaufforderung</source>
         <translation>Command Prompt</translation>
@@ -3776,27 +3776,37 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/SplitNode.qml" line="389"/>
+        <source>⌘ halten zeigt eine Vorschau, Datei auf %1: %2</source>
+        <translation>Hold ⌘ for a preview, file on %1: %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="390"/>
+        <source>Strg halten zeigt eine Vorschau, Datei auf %1: %2</source>
+        <translation>Hold Ctrl for a preview, file on %1: %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="393"/>
         <source>⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1</source>
         <translation>⌘-click to open · ⌘⌥-click to show in Finder: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="390"/>
+        <location filename="../qml/SplitNode.qml" line="394"/>
         <source>⌘-Klick zum Öffnen: %1</source>
         <translation>⌘-click to open: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="392"/>
+        <location filename="../qml/SplitNode.qml" line="396"/>
         <source>Strg-Klick öffnen · Strg+Umschalt-Klick im Explorer anzeigen: %1</source>
         <translation>Ctrl-click to open · Ctrl+Shift-click to show in Explorer: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="393"/>
-        <location filename="../qml/SplitNode.qml" line="395"/>
+        <location filename="../qml/SplitNode.qml" line="397"/>
+        <location filename="../qml/SplitNode.qml" line="399"/>
         <source>Strg-Klick zum Öffnen: %1</source>
         <translation>Ctrl-click to open: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="394"/>
+        <location filename="../qml/SplitNode.qml" line="398"/>
         <source>Strg-Klick öffnen · Strg+Umschalt-Klick im Dateimanager anzeigen: %1</source>
         <translation>Ctrl-click to open · Ctrl+Shift-click to show in file manager: %1</translation>
     </message>
@@ -3805,7 +3815,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">-click to open: </translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="429"/>
+        <location filename="../qml/SplitNode.qml" line="433"/>
         <source>Die Anwendung steuert die Maus · Shift halten zum Markieren</source>
         <translation>The application controls the mouse · hold Shift to select</translation>
     </message>
@@ -3813,98 +3823,123 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>TerminalItem</name>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1039"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1035"/>
+        <source>Wird von %1 geholt …</source>
+        <translation>Fetching from %1 …</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1056"/>
+        <source>Keine Vorschau: %1</source>
+        <translation>No preview: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1093"/>
         <source>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</source>
         <translation>Not opened: the link is wrapped at the edge of the line, and its end cannot be told for certain</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1057"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1111"/>
         <source>Anzeigen geht nur bei lokalen Dateien: %1</source>
         <translation>Only local files can be shown: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1061"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1115"/>
         <source>Wird im Dateimanager angezeigt: %1</source>
         <translation>Showing in the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1065"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1119"/>
         <source>Dateimanager ließ sich nicht starten: %1</source>
         <translation>Could not start the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1081"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1433"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1135"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1566"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>This target is not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1104"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1158"/>
         <source>Wird geöffnet: %1</source>
         <translation>Opening: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1106"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1160"/>
         <source>Das System konnte das Ziel nicht öffnen: %1</source>
         <translation>The system could not open the target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1123"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1177"/>
         <source>Nicht geöffnet: %1</source>
         <translation>Not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1270"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1324"/>
         <source>Diese Sitzung ist beendet; es wurde nichts eingefügt.</source>
         <translation>This session has ended; nothing was inserted.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1289"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1343"/>
         <source>Nur in dieses Pane eingefügt, nicht in alle.</source>
         <translation>Inserted into this pane only, not into all.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1292"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1346"/>
         <source>Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>The path is valid on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1294"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1348"/>
         <source>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</source>
         <translation>If the program passes this on to another computer, the path is not valid there.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1305"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1360"/>
         <source>Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>An image can&apos;t be pasted here yet: the file would be on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1315"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1372"/>
         <source>Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1</source>
         <translation>The folder for pasted images can&apos;t be written safely into the input line: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1320"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1377"/>
         <source>Das vorige Bild wird noch abgelegt.</source>
         <translation>The previous image is still being saved.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1326"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1383"/>
         <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
         <translation>The image from the clipboard couldn&apos;t be read.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1327"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1384"/>
         <source>Das Bild ist zu groß (%1 × %2 Punkte).</source>
         <translation>The image is too large (%1 × %2 pixels).</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1348"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1401"/>
+        <source>Bild wird auf %1 abgelegt …</source>
+        <translation>Saving image on %1 …</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1431"/>
+        <source>Bild auf %1 abgelegt. QTmux löscht es dort, wenn nach %2 Tagen wieder eines eingefügt wird.</source>
+        <translation>Image saved on %1. QTmux deletes it there when another one is pasted after %2 days.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1437"/>
+        <source>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt auf %1 unter %2</source>
+        <translation>Not inserted, the input has changed in the meantime. The image is on %1 at %2</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1481"/>
         <source>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</source>
         <translation>Image stored (%1 × %2); QTmux deletes it after %3 days.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1353"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1486"/>
         <source>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1</source>
         <translation>Not inserted, the input has changed in the meantime. The image is at %1</translation>
     </message>
@@ -3913,14 +3948,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The path is valid on this computer, not on the remote one.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1440"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1573"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Not opened: the program names a file as the link target. QTmux opens files only when their path is visible in the text. Target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1461"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1594"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
+    </message>
+</context>
+<context>
+    <name>TransferCard</name>
+    <message>
+        <location filename="../qml/Ui/TransferCard.qml" line="58"/>
+        <source>Abbrechen</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/TransferCard.qml" line="59"/>
+        <source>Pfad kopieren</source>
+        <translation>Copy path</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/TransferCard.qml" line="60"/>
+        <source>Schließen</source>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
@@ -4109,17 +4162,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>No preview: The file can&apos;t be read or is too large.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="55"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="63"/>
         <source>Keine Vorschau: Das ist kein PNG, JPEG, GIF oder BMP.</source>
         <translation>No preview: This isn&apos;t a PNG, JPEG, GIF or BMP.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="59"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="67"/>
         <source>Keine Vorschau: Das Bild ist zu groß.</source>
         <translation>No preview: The image is too large.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="74"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="83"/>
         <source>Keine Vorschau: Das Bild lässt sich nicht lesen.</source>
         <translation>No preview: The image can&apos;t be decoded.</translation>
     </message>
@@ -4135,6 +4188,71 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/server/McpServer.cpp" line="404"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::RemoteFiles</name>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="127"/>
+        <source>Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).</source>
+        <translation>The image is too large to transfer (%1 MB, %2 MB allowed).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="139"/>
+        <source>Auf %1 ließ sich kein Ordner für eingefügte Bilder anlegen.</source>
+        <translation>Couldn&apos;t create a folder for pasted images on %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="158"/>
+        <source>Der Ordner „%1“ auf %2 ist kein eigener, gewöhnlicher Ordner. Es wurde nichts übertragen.</source>
+        <translation>The folder “%1” on %2 isn&apos;t an ordinary folder of your own. Nothing was transferred.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="177"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="300"/>
+        <source>Das Bild ließ sich nicht zwischenspeichern: %1</source>
+        <translation>The image couldn&apos;t be stored temporarily: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="191"/>
+        <source>Das Bild kam auf %1 nicht vollständig an.</source>
+        <translation>The image didn&apos;t arrive completely on %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="228"/>
+        <source>Dieser Pfad lässt sich nicht sicher übertragen.</source>
+        <translation>This path can&apos;t be transferred safely.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="232"/>
+        <source>Kein SFTP-Zugang zu %1 ohne Rückfrage.</source>
+        <translation>No SFTP access to %1 without a prompt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="240"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="261"/>
+        <source>Auf %1 gibt es dort keine lesbare Datei.</source>
+        <translation>There is no readable file at that path on %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="244"/>
+        <source>Die Datei ist zu groß für die Vorschau (%1 MB, erlaubt sind %2 MB).</source>
+        <translation>The file is too large for a preview (%1 MB, %2 MB allowed).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="309"/>
+        <source>Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.</source>
+        <translation>No SFTP access to %1 without a prompt. Please transfer it with the SFTP window.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="326"/>
+        <source>Der eigene Ordner auf %1 lässt sich nicht sicher ansprechen.</source>
+        <translation>Your home folder on %1 can&apos;t be addressed safely.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="337"/>
+        <source>Die Verbindung zu %1 ist abgerissen.</source>
+        <translation>The connection to %1 was lost.</translation>
     </message>
 </context>
 <context>
@@ -4264,13 +4382,20 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/terminal/StoredImage.cpp" line="60"/>
+        <location filename="../src/terminal/StoredImage.cpp" line="73"/>
         <source>Das Bild ist zu groß (erlaubt sind %1 MB als PNG).</source>
         <translation>The image is too large (up to %1 MB as PNG is allowed).</translation>
     </message>
     <message>
         <location filename="../src/terminal/StoredImage.cpp" line="64"/>
+        <location filename="../src/terminal/StoredImage.cpp" line="76"/>
         <source>Ein früheres Bild wird noch abgelegt und hängt; es wurde nichts eingefügt.</source>
         <translation>An earlier image is still being saved and is stuck; nothing was inserted.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/StoredImage.cpp" line="73"/>
+        <source>Das Bild ließ sich nicht packen.</source>
+        <translation>The image couldn&apos;t be encoded.</translation>
     </message>
 </context>
 <context>

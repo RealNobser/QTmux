@@ -48,8 +48,16 @@ ImagePreview::Result ImagePreview::load(const QString &path, const std::atomic_b
         r.error = tr("Keine Vorschau: Die Datei ist nicht lesbar oder zu groß.");
         return r;
     }
-    r.bytes = file.data.size();
-    const imageprobe::Info info = imageprobe::probe(file.data);
+    return decode(file.data, stop);
+}
+
+ImagePreview::Result ImagePreview::decode(const QByteArray &data, const std::atomic_bool &stop)
+{
+    const auto tr = [](const char *text) { return QCoreApplication::translate("ImagePreview", text); };
+    Result r;
+    if ((r.aborted = stop.load())) return r;
+    r.bytes = data.size();
+    const imageprobe::Info info = imageprobe::probe(data);
     r.fullSize = info.size;
     if (!info.ok()) {
         r.error = tr("Keine Vorschau: Das ist kein PNG, JPEG, GIF oder BMP.");
@@ -59,7 +67,8 @@ ImagePreview::Result ImagePreview::load(const QString &path, const std::atomic_b
         r.error = tr("Keine Vorschau: Das Bild ist zu groß.");
         return r;
     }
-    QBuffer buffer(&file.data);
+    QBuffer buffer;
+    buffer.setData(data);
     buffer.open(QIODevice::ReadOnly);
     // Das Format steht fest: Sonst probierte Qt nach dem Inhalt auch Formate, die hier niemand geprüft hat.
     QImageReader reader(&buffer, imageprobe::readerName(info.format));
@@ -79,9 +88,18 @@ ImagePreview::Result ImagePreview::load(const QString &path, const std::atomic_b
     return r;
 }
 
+void ImagePreview::requestData(const QString &name, const QByteArray &data)
+{
+    cancel();
+    m_data = data;
+    m_wanted = name;
+    if (m_running.isEmpty()) start();
+}
+
 void ImagePreview::request(const QString &path)
 {
     m_wanted = path;
+    m_data.reset();
     if (m_running.isEmpty()) start();
     else m_stop->store(m_running != path);   // läuft genau das schon, wird es nicht ein zweites Mal geladen
 }
@@ -89,6 +107,7 @@ void ImagePreview::request(const QString &path)
 void ImagePreview::cancel()
 {
     m_wanted.clear();
+    m_data.reset();
     if (m_stop) m_stop->store(true);
 }
 
@@ -98,7 +117,11 @@ void ImagePreview::start()
     // letzte Wunsch: Sonst hielten viele überfahrene Bilder zugleich ihren Speicher.
     m_running = m_wanted;
     m_stop = std::make_shared<std::atomic_bool>(false);
-    const bool taken = m_work.start([this, stop = m_stop, path = m_running, load = m_loader]() -> ImageWork::Report {
+    Loader load = m_loader;
+    // Auch leere Bytes sind Bytes: Eine leere Datei drüben darf nie die gleichnamige hier zeigen.
+    if (const auto data = std::exchange(m_data, std::nullopt))
+        load = [data = *data](const QString &, const std::atomic_bool &stop) { return decode(data, stop); };
+    const bool taken = m_work.start([this, stop = m_stop, path = m_running, load]() -> ImageWork::Report {
         // `this` erst wieder im Bericht: Den gibt es nur, solange es dieses Objekt gibt.
         return [this, r = load(path, *stop)] { arrived(r); };
     }, m_limitMs);

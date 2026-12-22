@@ -446,7 +446,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt für kopierte Dateien nichts. Nie wird das
     Bild ihres Symbols abgelegt. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht
     gemessen.
-  - Über SSH, seriell und bei Plugins noch nicht: Die Datei läge auf dem falschen Rechner; die Pille sagt es.
+  - Über SSH siehe unten. Seriell, bei Plugins und unter Windows über SSH noch nicht: Die Datei läge auf dem
+    falschen Rechner; die Pille sagt es.
   - Unter macOS geht Ctrl+V weiter als Taste an das Programm; liest ein Agent die Zwischenablage selbst,
     ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
   - Tests: `test_pastedimages`, `test_panedrop` (`clipboardImageBecomesAPath`). Die echte Zwischenablage je
@@ -489,6 +490,35 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Fällen ab, danach in keinem von 500.
   - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, Frist, Beenden, gehaltene Taste, die echte Karte
     im Bild). Die echte Taste je Plattform ist nicht gemessen.
+- **Bild einfügen und Vorschau über SSH (QTMUX-171):** in Sitzungen, die QTmux selbst als SSH-Verbindung geöffnet
+  hat; nur dort kennt es Rechner, Port, Benutzer und Schlüssel. Je Sitzung eine eigene `sftp`-Verbindung
+  (`core/SftpRunner`, `core/RemoteFiles`), beim ersten Gebrauch geöffnet, nach fünf Minuten Ruhe geschlossen.
+  Unter Windows aus, der Ablauf ist dort nicht belegt.
+  - 🔑 **Sie fragt nie nach:** Schlüssel, Agent oder das Passwort aus dem entsperrten Vault, das genau einmal. Unbekannter
+    Rechnerschlüssel, Passphrase, Einmalkennwort: Fehlschlag mit Satz und dem Verweis auf das SFTP-Fenster.
+    Mit Passwort nur geradewegs zum Ziel, ohne Zwischenrechner aus der SSH-Konfiguration: Der fragte
+    womöglich zuerst und bekäme das falsche Passwort. Mit Schlüssel gehen Zwischenrechner. Nach einem Fehlschlag
+    versucht es die Vorschau zehn Minuten lang nicht wieder, das Einfügen schon.
+  - **Einfügen:** Das Bild (höchstens 10 MiB als PNG) kommt nach `~/.cache/qtmux/paste/`, erst unter vorläufigem
+    Namen. Danach steht der absolute Pfad von drüben in der Eingabezeile, nie abgeschickt. Hat sich
+    inzwischen etwas geändert oder jemand getippt, nennt die Karte den Pfad, mit „Pfad kopieren“. Abbrechen
+    ist ein Knopf der Karte, Esc gehört dem Programm.
+  - 🔑 **Der Ordner drüben** wird vor jedem Gebrauch geprüft: `sftp` nennt nach `cd` den aufgelösten Pfad, ein Link
+    fiele auf; danach muss die Liste genau eine Zeile für ihn selbst zeigen, mit `drwx------`. `~/.cache` selbst
+    darf ein Link sein. Aufgeräumt wird nach dem Einfügen, dieselbe Regel wie lokal, nur gewöhnliche Dateien
+    mit genau dem eigenen Namensmuster. Ohne neues Einfügen bleibt also liegen, was dort liegt.
+  - 🔑 **Ob ein Befehl gelang, sagt das Ergebnis**, nicht der Fehlertext: nachsehen statt deuten. Pfade in Befehlen bestehen
+    nur aus Zeichen, die `core/ShellQuote` erlaubt; `sftp` deutet `*`, `?`, `[` und Rückstrich selbst.
+  - **Vorschau:** wie lokal mit gehaltener Taste, für absolute Pfade, `~/…` und, wenn die Shell drüben ihr
+    Verzeichnis meldet (OSC 7), auch bloße Namen. Kein Link: Klicken tut nichts. Drei Riegel: nur eine
+    gewöhnliche Datei laut `ls -l`, höchstens 10 MiB laut `ls -l`, und beim Holen misst QTmux die eigene Kopie
+    und beendet `sftp` darüber. Danach dieselbe Prüfung wie lokal. ⚠️ Links drüben löst `sftp` auf; gezeigt
+    wird dann ihr Ziel. Die letzten acht Bilder bleiben im Speicher.
+  - Springt der Mensch in der Sitzung auf einen dritten Rechner weiter, merkt QTmux das nicht. Karte und Pille nennen
+    darum immer den Rechner. Während eingefügt wird, holt die Vorschau nichts.
+  - Tests: `test_remotefiles`, `test_remoteimages`, gegen das echte `sftp` und den `sftp-server` des Systems, ohne Netz
+    und ohne Anmeldung. Eine echte SSH-Verbindung, eine echte Passwortabfrage und eine langsame Leitung sind
+    nicht gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

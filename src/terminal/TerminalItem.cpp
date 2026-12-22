@@ -271,6 +271,10 @@ void TerminalItem::setSession(QObject *session) {
         m_hoverTarget.clear();
         emit hoverLinkChanged();
     }
+    if (!m_remoteImage.isEmpty()) {
+        m_remoteImage.clear();
+        emit hoverLinkChanged();
+    }
     m_previewTimer.stop();
     hidePreview();
 
@@ -987,15 +991,17 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
     // Schon beim einfachen Drüberfahren nach Links suchen (Auffindbarkeit: unterstreichen
     // + Hand-Cursor + Pille, damit man die Geste überhaupt entdeckt).
     const ScreenLinks::Hit hit = pos.x() >= 0 ? linkAt(pos) : ScreenLinks::Hit{};
-    if (hit.segments == m_hoverSegments && hit.target == m_hoverTarget) return;
-    const bool targetChanged = (hit.target != m_hoverTarget);
+    const QString remote = pos.x() >= 0 ? remoteImageAt(pos) : QString();
+    if (hit.segments == m_hoverSegments && hit.target == m_hoverTarget && remote == m_remoteImage) return;
+    const bool targetChanged = hit.target != m_hoverTarget || remote != m_remoteImage;
+    m_remoteImage = remote;
     m_hoverSegments = hit.segments;
     m_hoverTarget = hit.target;
     setCursor(hit.valid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (targetChanged) emit hoverLinkChanged();
     if (targetChanged) {
         hidePreview();
-        if (previewCandidate().isEmpty()) m_previewTimer.stop();
+        if (previewCandidate().isEmpty() && m_remoteImage.isEmpty()) m_previewTimer.stop();
         else m_previewTimer.start();
     }
     update();
@@ -1017,13 +1023,61 @@ void TerminalItem::updatePreview() {
     constexpr int kTicks = 3;   // rund 300 ms gehalten: Ein Strg+C zeigt nichts
     if (!m_previewKeyHeld()) { hidePreview(); return; }
     if (++m_previewHeldTicks < kTicks || !m_previewPath.isEmpty()) return;
-    m_previewPath = previewCandidate();
-    if (!m_previewPath.isEmpty()) m_preview.request(m_previewPath);
+    if (m_remoteImage.isEmpty()) {
+        m_previewPath = previewCandidate();
+        if (!m_previewPath.isEmpty()) m_preview.request(m_previewPath);
+        return;
+    }
+    RemoteFiles *files = previewSource();
+    if (!files || files->isPasting()) return;   // danach ist wieder Zeit
+    m_previewPath = m_remoteImage;
+    m_previewName = m_remoteImage.section(QLatin1Char('/'), -1);
+    m_previewText = QCoreApplication::translate("TerminalItem", "Wird von %1 geholt …").arg(files->host());
+    m_previewAnchor = m_lastHoverPos;
+    emit previewChanged();
+    m_fetching = true;
+    files->fetch(m_remoteImage);
+}
+
+RemoteFiles *TerminalItem::previewSource() {
+    RemoteFiles *files = m_session ? m_session->remoteFiles() : nullptr;
+    if (files == m_previewSource) return files;
+    if (m_previewSource) disconnect(m_previewSource, nullptr, this, nullptr);
+    m_previewSource = files;
+    if (!files) return nullptr;
+    connect(files, &RemoteFiles::fetched, this, [this](const QString &path, const QByteArray &data) {
+        if (!m_fetching || path != m_previewPath) return;
+        m_fetching = false;
+        m_preview.requestData(path, data);
+    });
+    connect(files, &RemoteFiles::fetchFailed, this, [this](const QString &error) {
+        if (!m_fetching) return;
+        m_fetching = false;
+        m_previewText = QCoreApplication::translate("TerminalItem", "Keine Vorschau: %1").arg(error);
+        emit previewChanged();
+    });
+    return files;
+}
+
+QString TerminalItem::remoteImageAt(const QPointF &pos) const {
+    VtScreen *sc = screen();
+    if (!sc || !m_session || m_session->type() != Session::Type::Ssh || !m_session->remoteFiles()) return {};
+    const QPoint cell = absCellAt(pos);
+    const ScreenLinks::Line line = ScreenLinks::logicalLine(*sc, cell.y());
+    for (size_t i = 0; i < line.map.size(); ++i)
+        if (line.map[i].row == cell.y() && line.map[i].col == cell.x())
+            return RemoteFiles::imageAt(line.text, qsizetype(i), m_session->remoteDirectory());
+    return {};
+}
+
+QString TerminalItem::remoteHost() const {
+    return m_remoteImage.isEmpty() || !m_session || !m_session->remoteFiles() ? QString() : m_session->remoteFiles()->host();
 }
 
 void TerminalItem::hidePreview() {
     m_previewHeldTicks = 0;
     m_preview.cancel();
+    if (std::exchange(m_fetching, false) && m_previewSource && !m_previewSource->isPasting()) m_previewSource->cancel();
     m_previewPath.clear();
     if (m_previewName.isEmpty()) return;
     m_previewName.clear();
@@ -1301,7 +1355,8 @@ bool TerminalItem::pasteImage() {
     if (!clip || !clip->hasImage()) return false;
     if (!sessionTakesInput()) return false;
     const pathreader::Target target = m_session->pathTarget();
-    if (target.elsewhere) {
+    const bool remotely = target.elsewhere && m_session->remoteFiles();
+    if (target.elsewhere && !remotely) {
         showLinkNotice(QCoreApplication::translate(
             "TerminalItem", "Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung."));
         return false;
@@ -1309,14 +1364,16 @@ bool TerminalItem::pasteImage() {
     // Erst fragen, ob der Pfad überhaupt eingefügt würde: Sonst läge ein Bild da, von dem niemand weiß.
     const QString dir = m_pasteFolderForTest.isEmpty() ? pastedimages::folder() : m_pasteFolderForTest;
     const auto text = [&](const QString &path) { return droptext::fromPaths({QDir::toNativeSeparators(path)}, target, droptext::hostOs()); };
-    if (const droptext::Result probe = text(dir + QLatin1Char('/') + pastedimages::fileName(QDateTime::currentDateTime(), 0)); !probe.ok()) {
+    if (const droptext::Result probe = remotely ? droptext::fromPaths({QStringLiteral("/a.png")}, target, droptext::Os::Unix)
+                                                : text(dir + QLatin1Char('/') + pastedimages::fileName(QDateTime::currentDateTime(), 0));
+        !probe.ok()) {
         // Nimmt hier niemand an, sagt es der Satz. Sonst liegt es am Ordner, und umbenennen hülfe nicht.
         showLinkNotice(!target.accepts ? probe.error
                                        : QCoreApplication::translate("TerminalItem", "Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1")
                                              .arg(QDir::toNativeSeparators(dir)));
         return false;
     }
-    if (m_storingFor.session) {
+    if (m_storingFor.session || m_transferRunning || (remotely && m_session->remoteFiles()->isPasting())) {
         showLinkNotice(QCoreApplication::translate("TerminalItem", "Das vorige Bild wird noch abgelegt."));
         return false;
     }
@@ -1327,10 +1384,86 @@ bool TerminalItem::pasteImage() {
                                       : QCoreApplication::translate("TerminalItem", "Das Bild ist zu groß (%1 × %2 Punkte).").arg(image.width()).arg(image.height()));
         return false;
     }
+    if (remotely) return pasteImageRemotely(target, image);
     // Packen und Schreiben neben dem Oberflächen-Thread; der Pfad folgt, wenn die Datei steht.
     m_storingFor = {image.size(), m_session, m_session->inputSerial()};
     m_stored.start(image, dir);
     return true;
+}
+
+bool TerminalItem::pasteImageRemotely(const pathreader::Target &, const QImage &image) {
+    RemoteFiles *files = m_session->remoteFiles();
+    m_transferPath.clear();
+    m_transferVia = files;
+    auto *back = new StoredImage(this);   // zugleich der Zuhörer für alles Weitere
+    m_transferContext = back;
+    const QString host = files->host();
+    setTransfer(QCoreApplication::translate("TerminalItem", "Bild wird auf %1 abgelegt …").arg(host), true);
+    connect(back, &StoredImage::done, this, [this, back](const pastedimages::Result &r) {
+        back->deleteLater();
+        setTransfer(r.error, false);
+    });
+    connect(back, &StoredImage::packed, this, [this](const QByteArray &png) {
+        if (m_transferVia) m_transferVia->paste(png);
+        else setTransfer({}, false);
+    });
+    connect(files, &RemoteFiles::progress, back, [this](int percent) {
+        if (m_transferRunning) setTransfer(m_transferText, true, percent);
+    });
+    connect(files, &RemoteFiles::pasteFailed, back, [this, back](const QString &error) {
+        back->deleteLater();
+        setTransfer(error, false);
+    });
+    // Schließt der Mensch die Sitzung, geht die Verbindung mit.
+    connect(files, &QObject::destroyed, back, [this, back] {
+        back->deleteLater();
+        setTransfer({}, false);
+    });
+    connect(files, &RemoteFiles::pasted, back, [this, back, host, session = QPointer<Session>(m_session), serial = m_session->inputSerial()](const QString &path) {
+        back->deleteLater();
+        // Wie beim lokalen Bild: Nur wenn sich seither nichts geändert hat, kommt der Pfad in die Zeile.
+        if (session && session == m_session && session->inputSerial() == serial && sessionTakesInput()) {
+            pathreader::Target target = m_session->pathTarget();
+            const droptext::Result text = droptext::fromPaths({path}, target, droptext::Os::Unix);
+            target.elsewhere = false;   // dieser Pfad gilt gerade dort
+            if (text.ok()) {
+                setTransfer({}, false);
+                insertPath(text, target, QCoreApplication::translate("TerminalItem", "Bild auf %1 abgelegt. QTmux löscht es dort, wenn nach %2 Tagen wieder eines eingefügt wird.")
+                                             .arg(host).arg(pastedimages::kKeepDays));
+                return;
+            }
+        }
+        m_transferPath = path;
+        setTransfer(QCoreApplication::translate("TerminalItem", "Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt auf %1 unter %2").arg(host, path), false);
+    });
+    back->pack(image, RemoteFiles::kMaxBytes);
+    return true;
+}
+
+void TerminalItem::setTransfer(const QString &text, bool running, int percent) {
+    m_transferText = text;
+    m_transferRunning = running;
+    m_transferPercent = percent;
+    emit transferChanged();
+}
+
+void TerminalItem::cancelTransfer() {
+    if (!m_transferRunning) return;
+    delete m_transferContext;   // ab jetzt hört niemand mehr zu
+    if (m_transferVia && m_transferVia->isPasting()) m_transferVia->cancel();
+    setTransfer({}, false);
+}
+
+void TerminalItem::copyTransferPath() {
+    if (m_transferPath.isEmpty()) return;
+    QGuiApplication::clipboard()->setText(m_transferPath);
+    dismissTransfer();
+}
+
+void TerminalItem::dismissTransfer() {
+    if (m_transferRunning) return;
+    m_transferPath.clear();
+    setTransfer({}, false);
 }
 
 void TerminalItem::imageStored(const pastedimages::Result &stored) {
