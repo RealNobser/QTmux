@@ -2989,6 +2989,7 @@ ApplicationWindow {
                 // Aufklappende Befehlsliste, unter dem Feld verankert.
                 Popup {
                     id: cmdPopup
+                    objectName: "cmdPopup"
                     parent: cmdBar
                     y: cmdBar.height + 4
                     x: 0
@@ -3001,74 +3002,84 @@ ApplicationWindow {
                     property var allCommands: []
                     property var filtered: []
 
+                    // Die Übersicht geht auf oder zu, während die Liste steht: neu bauen.
+                    Connections {
+                        target: window
+                        function onOverviewVisibleChanged() {
+                            if (!cmdPopup.visible) return
+                            cmdPopup.allCommands = cmdPopup.buildCommands()
+                            cmdPopup.applyFilter(cmdInput.text)
+                        }
+                    }
+
                     // Befehle: feste Aktionen + je offener Session ein „Wechseln zu: …".
                     // Kürzel-Anzeige der Palette: an die LIVE-Belegung (Hotkeys.bindings)
                     // gebunden und nativ formatiert (macOS ⌘-Symbole) — wie in den Menüs.
                     function hk(id) { return App.shortcutText(Hotkeys.bindings[id] || "") }
                     function buildCommands() {
                         var c = [
-                            { title: qsTr("Neues Fenster"),              sub: hk("actNewInstance"), icon: "terminal-window", run: function(){ actNewInstance.trigger() } },
+                            { safe: true, title: qsTr("Neues Fenster"),              sub: hk("actNewInstance"), icon: "terminal-window", run: function(){ actNewInstance.trigger() } },
                             { shows: true, title: qsTr("Neue Session"),               sub: hk("actNewSession"), icon: "plus",            run: function(){ window.newSession() } },
-                            { term: true, title: qsTr("In die Warteschlange einreihen …"), sub: "", icon: "plus", keywords: "queue prompt warteschlange einreihen",
+                            { title: qsTr("In die Warteschlange einreihen …"), sub: "", icon: "plus", keywords: "queue prompt warteschlange einreihen",
                               run: function(){ queueTextDialog.start() } },
                             { shows: true, title: qsTr("Neue SSH-Verbindung …"),      sub: hk("actNewSsh"), icon: "plugs",           run: function(){ sshDialog.open() } },
                             { shows: true, title: qsTr("Neue serielle Verbindung …"), sub: hk("actNewSerial"), icon: "usb",             run: function(){ serialDialog.openDialog() } },
-                            { title: qsTr("Verbindungen verwalten …"),   sub: hk("actConnections"), icon: "bookmark",        run: function(){ prefs.open("verbindungen") } },
-                            { title: qsTr("Secrets-Vault …"),            sub: hk("actVault"), icon: "key",             run: function(){ prefs.open("vault") } },
-                            { term: true, title: qsTr("Session schließen"),          sub: hk("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
-                            { term: true, title: qsTr("Nebeneinander teilen"),       sub: hk("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
-                            { term: true, title: qsTr("Untereinander teilen"),       sub: hk("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
+                            { safe: true, title: qsTr("Verbindungen verwalten …"),   sub: hk("actConnections"), icon: "bookmark",        run: function(){ prefs.open("verbindungen") } },
+                            { safe: true, title: qsTr("Secrets-Vault …"),            sub: hk("actVault"), icon: "key",             run: function(){ prefs.open("vault") } },
+                            { title: qsTr("Session schließen"),          sub: hk("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
+                            { title: qsTr("Nebeneinander teilen"),       sub: hk("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
+                            { title: qsTr("Untereinander teilen"),       sub: hk("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
                             { title: qsTr("Pane schließen"),             sub: hk("actClosePane"), icon: "x",               run: function(){ window.closePane() } },
-                            { term: true, title: qsTr("Schrift vergrößern"),         sub: "",             icon: "plus",            run: function(){ window.zoomTerminal(1) } },
-                            { term: true, title: qsTr("Schrift verkleinern"),        sub: "",             icon: "x",               run: function(){ window.zoomTerminal(-1) } },
-                            { term: true, title: qsTr("Schriftgröße zurücksetzen"),  sub: hk("actZoomReset"), icon: "gear",            run: function(){ window.resetTerminalZoom() } },
-                            { term: true, title: qsTr("Bildschirm leeren"),          sub: hk("actClearScreen"), icon: "x",             run: function(){ window.clearActiveScreen() } },
-                            { term: true, title: qsTr("Terminal-Eingabe zurücksetzen"), sub: hk("actResetInput"), icon: "terminal-window", run: function(){ window.resetActiveInput() } },
-                            { term: true, title: qsTr("Eingabe an alle Sessions"),   sub: hk("actBroadcast"), icon: "broadcast-input", run: function(){ window.broadcastInput = !window.broadcastInput } },
-                            { title: qsTr("Design umschalten"),          sub: hk("actToggleTheme"), icon: "moon",            run: function(){ Theme.toggle() } },
+                            { title: qsTr("Schrift vergrößern"),         sub: "",             icon: "plus",            run: function(){ window.zoomTerminal(1) } },
+                            { title: qsTr("Schrift verkleinern"),        sub: "",             icon: "x",               run: function(){ window.zoomTerminal(-1) } },
+                            { title: qsTr("Schriftgröße zurücksetzen"),  sub: hk("actZoomReset"), icon: "gear",            run: function(){ window.resetTerminalZoom() } },
+                            { title: qsTr("Bildschirm leeren"),          sub: hk("actClearScreen"), icon: "x",             run: function(){ window.clearActiveScreen() } },
+                            { title: qsTr("Terminal-Eingabe zurücksetzen"), sub: hk("actResetInput"), icon: "terminal-window", run: function(){ window.resetActiveInput() } },
+                            { title: qsTr("Eingabe an alle Sessions"),   sub: hk("actBroadcast"), icon: "broadcast-input", run: function(){ window.broadcastInput = !window.broadcastInput } },
+                            { safe: true, title: qsTr("Design umschalten"),          sub: hk("actToggleTheme"), icon: "moon",            run: function(){ Theme.toggle() } },
                             // Ansichtsumschalter auch hier, sonst wäre er nur im Menü und
                             // am Splitter erreichbar (Regel aus QTMUX-46).
-                            { title: window.sidebarCollapsed ? qsTr("Seitenleiste ausklappen")
+                            { safe: true, title: window.sidebarCollapsed ? qsTr("Seitenleiste ausklappen")
                                                              : qsTr("Seitenleiste einklappen"),
                               sub: hk("actToggleSidebar"), icon: "split-h",
                               run: function(){ window.sidebarCollapsed = !window.sidebarCollapsed } },
-                            { title: window.statusBarVisible ? qsTr("Statusleiste ausblenden")
+                            { safe: true, title: window.statusBarVisible ? qsTr("Statusleiste ausblenden")
                                                              : qsTr("Statusleiste anzeigen"),
                               sub: "", icon: "split-v",
                               run: function(){ window.statusBarVisible = !window.statusBarVisible } },
-                            { title: qsTr("Einstellungen …"),            sub: hk("actSettings"), icon: "gear",            run: function(){ prefs.open() } },
-                            { title: qsTr("MCP-Server umschalten"),      sub: hk("actMcpToggle"), icon: "broadcast",       run: function(){ mcp.listening ? mcp.stop() : mcp.start() } },
+                            { safe: true, title: qsTr("Einstellungen …"),            sub: hk("actSettings"), icon: "gear",            run: function(){ prefs.open() } },
+                            { safe: true, title: qsTr("MCP-Server umschalten"),      sub: hk("actMcpToggle"), icon: "broadcast",       run: function(){ mcp.listening ? mcp.stop() : mcp.start() } },
                             // QTMUX-127: Der Netzzugang ist eine Sicherheitsentscheidung
                             // und gehört deshalb NICHT als Ein-Klick-Schalter hierher —
                             // die Palette führt zur Seite, entschieden wird dort (mit
                             // Erklärtext und sichtbarem Token).
-                            { title: mcp.networkAccess ? qsTr("MCP-Netzzugang: eingeschaltet (%1) …").arg(mcp.effectiveBindAddress)
+                            { safe: true, title: mcp.networkAccess ? qsTr("MCP-Netzzugang: eingeschaltet (%1) …").arg(mcp.effectiveBindAddress)
                                                        : qsTr("MCP im Netzwerk erreichbar machen …"),
                               sub: "", icon: "broadcast",
                               run: function(){ prefs.open("agenten", "agenten.mcp") } },
-                            { term: true, title: qsTr("Kopieren"),                   sub: App.shortcutText("Ctrl+C"), icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.copy() } },
-                            { term: true, title: qsTr("Einfügen"),                   sub: App.shortcutText("Ctrl+V"), icon: "clipboard",       run: function(){ if (window.activeTerminal) window.activeTerminal.paste() } },
-                            { term: true, title: qsTr("Suchen (Scrollback)"),        sub: hk("actFind"), icon: "eye",             run: function(){ if (window.activeTerminal) window.activeTerminal.beginSearch() } },
+                            { title: qsTr("Kopieren"),                   sub: App.shortcutText("Ctrl+C"), icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.copy() } },
+                            { title: qsTr("Einfügen"),                   sub: App.shortcutText("Ctrl+V"), icon: "clipboard",       run: function(){ if (window.activeTerminal) window.activeTerminal.paste() } },
+                            { title: qsTr("Suchen (Scrollback)"),        sub: hk("actFind"), icon: "eye",             run: function(){ if (window.activeTerminal) window.activeTerminal.beginSearch() } },
                             { shows: true, title: qsTr("Nächste Session"),            sub: hk("actNextSession"), icon: "terminal-window", run: function(){ window.cycleSession(1) } },
                             { shows: true, title: qsTr("Vorige Session"),             sub: hk("actPrevSession"), icon: "terminal-window", run: function(){ window.cycleSession(-1) } },
-                            { term: true, title: qsTr("Nächstes Pane"),              sub: hk("actNextPane"), icon: "split-h",         run: function(){ window.cyclePane(1) } },
-                            { term: true, title: qsTr("Vorheriges Pane"),            sub: hk("actPrevPane"), icon: "split-h",         run: function(){ window.cyclePane(-1) } },
-                            { term: true, title: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen"), sub: hk("actZoomPane"), icon: "eye", run: function(){ window.toggleZoom() } },
-                            { title: qsTr("Ligaturen umschalten"),       sub: "",             icon: "terminal-window", run: function(){ window.terminalLigatures = !window.terminalLigatures } },
-                            { title: qsTr("GPU-Rendering umschalten"),   sub: "",             icon: "terminal-window", run: function(){ window.terminalGpuRendering = !window.terminalGpuRendering } },
-                            { title: window.announceHyperlinks ? qsTr("Hyperlinks der Programme nicht mehr ankündigen") : qsTr("Programmen melden, dass QTmux Hyperlinks versteht"),
+                            { title: qsTr("Nächstes Pane"),              sub: hk("actNextPane"), icon: "split-h",         run: function(){ window.cyclePane(1) } },
+                            { title: qsTr("Vorheriges Pane"),            sub: hk("actPrevPane"), icon: "split-h",         run: function(){ window.cyclePane(-1) } },
+                            { title: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen"), sub: hk("actZoomPane"), icon: "eye", run: function(){ window.toggleZoom() } },
+                            { safe: true, title: qsTr("Ligaturen umschalten"),       sub: "",             icon: "terminal-window", run: function(){ window.terminalLigatures = !window.terminalLigatures } },
+                            { safe: true, title: qsTr("GPU-Rendering umschalten"),   sub: "",             icon: "terminal-window", run: function(){ window.terminalGpuRendering = !window.terminalGpuRendering } },
+                            { safe: true, title: window.announceHyperlinks ? qsTr("Hyperlinks der Programme nicht mehr ankündigen") : qsTr("Programmen melden, dass QTmux Hyperlinks versteht"),
                               sub: "", icon: "terminal-window", run: function(){ window.announceHyperlinks = !window.announceHyperlinks } },
-                            { title: qsTr("Auswahl automatisch kopieren"), sub: "",           icon: "copy",            run: function(){ window.copyOnSelect = !window.copyOnSelect } },
-                            { title: qsTr("Rechtsklick fügt ein"),       sub: "",             icon: "clipboard",       run: function(){ window.rightClickPaste = !window.rightClickPaste } },
-                            { title: qsTr("Programme dürfen die Zwischenablage füllen"), sub: "", icon: "clipboard", run: function(){ window.appClipboardWrite = !window.appClipboardWrite } },
-                            { title: qsTr("Vor mehrzeiligem Einfügen warnen"), sub: "",       icon: "info",            run: function(){ window.pasteWarnMultiline = !window.pasteWarnMultiline } },
-                            { title: qsTr("Mausrad in Vollbild-Anwendungen: nur auf Anforderung"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 0 } },
-                            { title: qsTr("Mausrad in Vollbild-Anwendungen: immer"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 1 } },
-                            { title: qsTr("Vor dem Beenden nachfragen"),  sub: "",             icon: "info",            run: function(){ window.confirmQuit = !window.confirmQuit } },
-                            { title: qsTr("Sessions wiederherstellen: gar nicht"), sub: "",    icon: "terminal-window", run: function(){ window.restoreSessionMode = 0 } },
-                            { title: qsTr("Sessions wiederherstellen: ohne Verlauf"), sub: "", icon: "terminal-window", run: function(){ window.restoreSessionMode = 1 } },
-                            { title: qsTr("Sessions wiederherstellen: alles"), sub: "",        icon: "terminal-window", run: function(){ window.restoreSessionMode = 2 } },
-                            { title: window.preventSleep ? qsTr("Ruhezustand wieder zulassen") : qsTr("Ruhezustand verhindern, solange Agenten arbeiten"),
+                            { safe: true, title: qsTr("Auswahl automatisch kopieren"), sub: "",           icon: "copy",            run: function(){ window.copyOnSelect = !window.copyOnSelect } },
+                            { safe: true, title: qsTr("Rechtsklick fügt ein"),       sub: "",             icon: "clipboard",       run: function(){ window.rightClickPaste = !window.rightClickPaste } },
+                            { safe: true, title: qsTr("Programme dürfen die Zwischenablage füllen"), sub: "", icon: "clipboard", run: function(){ window.appClipboardWrite = !window.appClipboardWrite } },
+                            { safe: true, title: qsTr("Vor mehrzeiligem Einfügen warnen"), sub: "",       icon: "info",            run: function(){ window.pasteWarnMultiline = !window.pasteWarnMultiline } },
+                            { safe: true, title: qsTr("Mausrad in Vollbild-Anwendungen: nur auf Anforderung"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 0 } },
+                            { safe: true, title: qsTr("Mausrad in Vollbild-Anwendungen: immer"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 1 } },
+                            { safe: true, title: qsTr("Vor dem Beenden nachfragen"),  sub: "",             icon: "info",            run: function(){ window.confirmQuit = !window.confirmQuit } },
+                            { safe: true, title: qsTr("Sessions wiederherstellen: gar nicht"), sub: "",    icon: "terminal-window", run: function(){ window.restoreSessionMode = 0 } },
+                            { safe: true, title: qsTr("Sessions wiederherstellen: ohne Verlauf"), sub: "", icon: "terminal-window", run: function(){ window.restoreSessionMode = 1 } },
+                            { safe: true, title: qsTr("Sessions wiederherstellen: alles"), sub: "",        icon: "terminal-window", run: function(){ window.restoreSessionMode = 2 } },
+                            { safe: true, title: window.preventSleep ? qsTr("Ruhezustand wieder zulassen") : qsTr("Ruhezustand verhindern, solange Agenten arbeiten"),
                               sub: "", icon: "robot", run: function(){ window.preventSleep = !window.preventSleep } },
                             // QTMUX-103: was im Kontextmenü liegt, muss auch die Palette können (QTMUX-46).
                             { title: qsTr("Arbeitsverzeichnis öffnen"),   sub: "",             icon: "bookmark",        run: function(){ window.openWorkingDir(window.currentWorkingDir()) } },
@@ -3079,33 +3090,33 @@ ApplicationWindow {
                             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
                             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
                             // QTMUX-167/172: dieselben Wege wie im Menü.
-                            { title: qsTr("Projekt anlegen …"),          sub: "",             icon: "bookmark",        run: function(){ window.openProjectDialog(true) } },
-                            { title: qsTr("Rollensatz anlegen …"),       sub: "",             icon: "robot",           run: function(){ window.openRoleSetDialog() } },
-                            { title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
+                            { safe: true, title: qsTr("Projekt anlegen …"),          sub: "",             icon: "bookmark",        run: function(){ window.openProjectDialog(true) } },
+                            { safe: true, title: qsTr("Rollensatz anlegen …"),       sub: "",             icon: "robot",           run: function(){ window.openRoleSetDialog() } },
+                            { safe: true, title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
                             // Seit 2026-08-13 wieder da (Stufe 2b, QTMUX-132): Das Fortsetzen
                             // wirkt wieder, also darf die Palette es wieder anbieten.
-                            { title: qsTr("Unterhaltung fortsetzen: gar nicht"), sub: "",      icon: "robot",           run: function(){ window.resumeAgentMode = 0 } },
-                            { title: qsTr("Unterhaltung fortsetzen: jüngste im Verzeichnis"), sub: "", icon: "robot",   run: function(){ window.resumeAgentMode = 1 } },
-                            { title: qsTr("Unterhaltung fortsetzen: Auswahl beim Start"), sub: "", icon: "robot",       run: function(){ window.resumeAgentMode = 2 } },
-                            { title: qsTr("Unterhaltung fortsetzen: gemeldete Sitzung"), sub: "", icon: "robot",        run: function(){ window.resumeAgentMode = 3 } },
-                            { title: qsTr("Design: Wie System"),         sub: "",             icon: "gear",            run: function(){ Theme.mode = Theme.System } },
-                            { title: qsTr("Design: Hell"),               sub: "",             icon: "sun",             run: function(){ Theme.mode = Theme.Light } },
-                            { title: qsTr("Design: Dunkel"),             sub: "",             icon: "moon",            run: function(){ Theme.mode = Theme.Dark } },
-                            { title: qsTr("Sprache: Deutsch"),           sub: "",             icon: "translate",       run: function(){ App.language = "de" } },
-                            { title: qsTr("Sprache: English"),           sub: "",             icon: "translate",       run: function(){ App.language = "en" } },
+                            { safe: true, title: qsTr("Unterhaltung fortsetzen: gar nicht"), sub: "",      icon: "robot",           run: function(){ window.resumeAgentMode = 0 } },
+                            { safe: true, title: qsTr("Unterhaltung fortsetzen: jüngste im Verzeichnis"), sub: "", icon: "robot",   run: function(){ window.resumeAgentMode = 1 } },
+                            { safe: true, title: qsTr("Unterhaltung fortsetzen: Auswahl beim Start"), sub: "", icon: "robot",       run: function(){ window.resumeAgentMode = 2 } },
+                            { safe: true, title: qsTr("Unterhaltung fortsetzen: gemeldete Sitzung"), sub: "", icon: "robot",        run: function(){ window.resumeAgentMode = 3 } },
+                            { safe: true, title: qsTr("Design: Wie System"),         sub: "",             icon: "gear",            run: function(){ Theme.mode = Theme.System } },
+                            { safe: true, title: qsTr("Design: Hell"),               sub: "",             icon: "sun",             run: function(){ Theme.mode = Theme.Light } },
+                            { safe: true, title: qsTr("Design: Dunkel"),             sub: "",             icon: "moon",            run: function(){ Theme.mode = Theme.Dark } },
+                            { safe: true, title: qsTr("Sprache: Deutsch"),           sub: "",             icon: "translate",       run: function(){ App.language = "de" } },
+                            { safe: true, title: qsTr("Sprache: English"),           sub: "",             icon: "translate",       run: function(){ App.language = "en" } },
                             // Neu bzw. verschoben mit der Menü-Neuordnung (Design 1a, Teil A4):
                             // was ein Menü zeigt, muss die Palette finden — und was die Menüs
                             // verlassen hat, erst recht (Regel aus QTMUX-46).
-                            { term: true, title: qsTr("Alles auswählen"),            sub: Qt.platform.os === "osx" ? App.shortcutText("Ctrl+A") : "",
+                            { title: qsTr("Alles auswählen"),            sub: Qt.platform.os === "osx" ? App.shortcutText("Ctrl+A") : "",
                               icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.selectAll() } },
-                            { term: true, title: qsTr("Fenster umbenennen …"),       sub: "",             icon: "terminal-window", run: function(){ actRenameWindow.trigger() } },
-                            { title: qsTr("Agent-Ereignisse …"),         sub: "",             icon: "broadcast",       run: function(){ prefs.open("agenten", "agenten.notifications") } },
-                            { title: qsTr("Dokumentation"),              sub: "",             icon: "info",            run: function(){ actDocs.trigger() } },
-                            { title: qsTr("Tastenkürzel-Übersicht"),     sub: "",             icon: "command",         run: function(){ prefs.open("hotkeys") } },
-                            { title: qsTr("Nach Updates suchen …"),      sub: "",             icon: "info",            run: function(){ actCheckUpdates.trigger() } },
-                            { title: qsTr("Beim Start automatisch nach Updates suchen"), sub: "", icon: "gear",     run: function(){ Updates.autoCheck = !Updates.autoCheck } },
-                            { title: qsTr("Über QTmux"),                 sub: hk("actAbout"), icon: "info",            run: function(){ aboutDialog.open() } },
-                            { title: qsTr("Beenden"),                    sub: hk("actQuit"), icon: "x",               run: function(){ window.requestQuit() } },
+                            { title: qsTr("Fenster umbenennen …"),       sub: "",             icon: "terminal-window", run: function(){ actRenameWindow.trigger() } },
+                            { safe: true, title: qsTr("Agent-Ereignisse …"),         sub: "",             icon: "broadcast",       run: function(){ prefs.open("agenten", "agenten.notifications") } },
+                            { safe: true, title: qsTr("Dokumentation"),              sub: "",             icon: "info",            run: function(){ actDocs.trigger() } },
+                            { safe: true, title: qsTr("Tastenkürzel-Übersicht"),     sub: "",             icon: "command",         run: function(){ prefs.open("hotkeys") } },
+                            { safe: true, title: qsTr("Nach Updates suchen …"),      sub: "",             icon: "info",            run: function(){ actCheckUpdates.trigger() } },
+                            { safe: true, title: qsTr("Beim Start automatisch nach Updates suchen"), sub: "", icon: "gear",     run: function(){ Updates.autoCheck = !Updates.autoCheck } },
+                            { safe: true, title: qsTr("Über QTmux"),                 sub: hk("actAbout"), icon: "info",            run: function(){ aboutDialog.open() } },
+                            { safe: true, title: qsTr("Beenden"),                    sub: hk("actQuit"), icon: "x",               run: function(){ window.requestQuit() } },
                         ]
                         // Quake-Modus ist nur auf macOS aktiv (globaler Carbon-Hotkey).
                         if (Qt.platform.os === "osx")
@@ -3125,7 +3136,7 @@ ApplicationWindow {
                         if (window.hasShellChoice) {
                             let shs = sessions.availableShells()
                             for (let s = 0; s < shs.length; ++s) {
-                                c.push({ title: qsTr("Standard-Shell: %1").arg(shs[s].name),
+                                c.push({ safe: true, title: qsTr("Standard-Shell: %1").arg(shs[s].name),
                                          sub: qsTr("Einstellungen"), icon: "terminal-window",
                                          run: (function(p){ return function(){ window.defaultShellProgram = p } })(shs[s].program) })
                             }
@@ -3134,7 +3145,7 @@ ApplicationWindow {
                         // führen jetzt nur noch auf zwei Seiten (Agenten, Tastenkürzel).
                         var cats = prefs.categories
                         for (let ci = 0; ci < cats.length; ++ci) {
-                            c.push({ title: qsTr("Einstellungen: %1 …").arg(cats[ci].label),
+                            c.push({ safe: true, title: qsTr("Einstellungen: %1 …").arg(cats[ci].label),
                                      sub: "", icon: cats[ci].icon,
                                      run: (function(id){ return function(){ prefs.open(id) } })(cats[ci].id) })
                         }
@@ -3148,7 +3159,7 @@ ApplicationWindow {
                             // SFTP war bisher NUR über einen Profil-Button tief in den
                             // Einstellungen erreichbar — hier je SSH-Profil (type 1) auffindbar.
                             if (profs[j].type === 1)
-                                c.push({ title: qsTr("SFTP: %1").arg(profs[j].name),
+                                c.push({ safe: true, title: qsTr("SFTP: %1").arg(profs[j].name),
                                          sub: window.profileSummary(profs[j]),
                                          icon: "bookmark",
                                          run: (function(p){ return function(){ window.openSftp(p) } })(profs[j]) })
@@ -3159,27 +3170,27 @@ ApplicationWindow {
                         if (windows.count > 0) {
                             let cw = window.activeWindowObj()
                             let cwTitle = cw ? window.windowTitle(cw) : qsTr("Aktives Fenster")
-                            c.push({ term: true, title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
+                            c.push({ title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
                                      run: function(){ groupNameDialog.start(windows.activeRow) } })
                             let gs = windows.groups()
                             for (let gi = 0; gi < gs.length; ++gi) {
-                                c.push({ term: true, title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
+                                c.push({ title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
                                          icon: "bookmark",
                                          run: (function(n){ return function(){ windows.setWindowGroup(windows.activeRow, n) } })(gs[gi]) })
                             }
-                            c.push({ term: true, title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
+                            c.push({ title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
                                      run: function(){ windows.setWindowGroup(windows.activeRow, "") } })
                             for (let gj = 0; gj < gs.length; ++gj) {
-                                c.push({ title: qsTr("Gruppe umbenennen: %1 …").arg(gs[gj]), sub: qsTr("Gruppe"),
+                                c.push({ safe: true, title: qsTr("Gruppe umbenennen: %1 …").arg(gs[gj]), sub: qsTr("Gruppe"),
                                          icon: "bookmark",
                                          run: (function(n){ return function(){ groupNameDialog.startRename(n) } })(gs[gj]) })
-                                c.push({ title: qsTr("Gruppe auflösen: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
+                                c.push({ safe: true, title: qsTr("Gruppe auflösen: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
                                          icon: "trash",
                                          run: (function(n){ return function(){ windows.renameGroup(n, "") } })(gs[gj]) })
-                                c.push({ title: qsTr("Gruppe nach oben: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
+                                c.push({ safe: true, title: qsTr("Gruppe nach oben: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
                                          icon: "bookmark",
                                          run: (function(n){ return function(){ window.moveGroupBy(n, -1) } })(gs[gj]) })
-                                c.push({ title: qsTr("Gruppe nach unten: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
+                                c.push({ safe: true, title: qsTr("Gruppe nach unten: %1").arg(gs[gj]), sub: qsTr("Gruppe"),
                                          icon: "bookmark",
                                          run: (function(n){ return function(){ window.moveGroupBy(n, 1) } })(gs[gj]) })
                             }
@@ -3187,7 +3198,7 @@ ApplicationWindow {
                         for (let i = 0; i < windows.count; ++i) {
                             let w = windows.windowAt(i)
                             let t = window.windowTitle(w)
-                            c.push({ title: qsTr("Wechseln zu: %1").arg(t), sub: qsTr("Fenster"),
+                            c.push({ shows: true, title: qsTr("Wechseln zu: %1").arg(t), sub: qsTr("Fenster"),
                                      icon: "terminal-window",
                                      run: (function(id){ return function(){ window.loadWindow(id) } })(w.windowId) })
                         }
@@ -3215,8 +3226,10 @@ ApplicationWindow {
                                          run: (function(n){ return function(){ window.runProjectCommand(n) } })(pcs[pi].name) })
                             }
                         }
-                        // QTMUX-168, P1: Mit offener Übersicht fehlt, was auf ein verdecktes Terminal wirkt;
-                        // was gezielt eine Sitzung zeigt, schließt die Übersicht vorher.
+                        // QTMUX-168: Mit offener Übersicht ist nur da, was ausdrücklich gekennzeichnet
+                        // ist: `safe` (wirkt auf kein Terminal) oder `shows` (zeigt gezielt eine
+                        // Sitzung und schließt die Übersicht vorher). Ein neuer Eintrag ohne
+                        // Kennzeichen fehlt dort.
                         return window.overviewVisible ? window.commandsForOverview(c) : c
                     }
 
@@ -3248,6 +3261,8 @@ ApplicationWindow {
                     function runCurrent() {
                         if (cmdList.currentIndex < 0 || cmdList.currentIndex >= filtered.length) return
                         var cmd = filtered[cmdList.currentIndex]
+                        // Stammt die Liste noch aus der Zeit vor der Übersicht, gilt sie nicht.
+                        if (window.overviewVisible && !cmd.forOverview) { openFor(); return }
                         close()
                         cmdInput.text = ""
                         // Fokus zurück ins Terminal → Feld-Status ist sauber „unfokussiert",
@@ -4352,7 +4367,7 @@ ApplicationWindow {
             { title: qsTr("Rolle und Zugehörigkeit …"), sub: "", icon: "robot",
               keywords: "rolle projekt familie coordinator worker reviewer tester role",
               run: function(){ window.openRoleDialogForCurrent() } },
-            { title: window.overviewVisible ? qsTr("Übersicht schließen") : qsTr("Übersicht"),
+            { safe: true, title: window.overviewVisible ? qsTr("Übersicht schließen") : qsTr("Übersicht"),
               sub: App.shortcutText(Hotkeys.bindings["actOverview"]), icon: "eye",
               keywords: "übersicht projekte rollen familie overview",
               run: function(){ window.toggleOverview() } },
@@ -4369,7 +4384,8 @@ ApplicationWindow {
     }
     // Nachbesserung P1: Solange die Übersicht offen ist, wirkt kein Kürzel und kein Menüpunkt
     // auf ein Terminal, das man nicht sieht. Was schließt, leert, teilt oder sendet, ist an der
-    // Aktion gesperrt (`enabled: … && !window.overviewVisible`) und fehlt in der Palette (`term`);
+    // Aktion gesperrt (`enabled: … && !window.overviewVisible`) und fehlt in der Palette (dort
+    // ist nur, was `safe` oder `shows` trägt);
     // was gezielt eine Sitzung zeigt (Fensterwechsel, neue Sitzung, Klick in der Seitenleiste),
     // schließt die Übersicht vorher (`leaveOverview`, Palette: `shows`). MCP-Wege bleiben, wie
     // sie sind: Ein Agent, der ein Fenster wechselt, nimmt dem Menschen die Übersicht nicht.
@@ -4384,11 +4400,12 @@ ApplicationWindow {
         const out = []
         for (let i = 0; i < list.length; ++i) {
             const e = list[i]
-            if (e.term) continue
-            if (e.shows) {
+            if (e.shows !== true && e.safe !== true) continue
+            if (e.shows === true) {
                 const run = e.run
                 e.run = function() { window.leaveOverview(); run() }
             }
+            e.forOverview = true
             out.push(e)
         }
         return out

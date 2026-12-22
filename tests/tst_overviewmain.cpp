@@ -26,6 +26,7 @@
 #include "SecretsVault.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "AppController.h"
 #include "SettingsIo.h"
 #include "SidebarModel.h"
 #include "TaskBookStore.h"
@@ -671,6 +672,127 @@ private slots:
         QTRY_VERIFY(!headOf(QStringLiteral("Alpha")));
         QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(3)}), (QList<int>{0, 3}));
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+    }
+
+    // Zweite Nachbesserung, R1: Bei offener Übersicht ist in der Palette nur, was ausdrücklich
+    // gekennzeichnet ist. Jeder Eintrag, der da ist, wird ausgeführt; kein Terminal merkt etwas.
+    void paletteTouchesNoHiddenTerminal()
+    {
+        QObject *popup = m_win->findChild<QObject *>(QStringLiteral("cmdPopup"));
+        QVERIFY(popup);
+        auto build = [&] {
+            QVariant v;
+            QMetaObject::invokeMethod(popup, "buildCommands", Q_RETURN_ARG(QVariant, v));
+            return v.value<QJSValue>();
+        };
+        auto titles = [](const QJSValue &list) {
+            QStringList out;
+            for (int i = 0; i < list.property(QStringLiteral("length")).toInt(); ++i)
+                out << list.property(quint32(i)).property(QStringLiteral("title")).toString();
+            return out;
+        };
+        // Ein Projekt mit eigenem Befehl, damit auch „/name“ in der Liste stünde.
+        const QString proj = m_dir.path() + QStringLiteral("/projekt");
+        QVERIFY(QDir().mkpath(proj + QStringLiteral("/.claude/commands")));
+        QFile f(proj + QStringLiteral("/.claude/commands/probe.md"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("Probe\n");
+        f.close();
+        QTRY_VERIFY(terminalHasFocus());
+        QTRY_COMPARE(prop("paneCount").toInt() >= 1, true);
+        qtmux::Session *cur = nullptr;
+        for (const auto &l : activeLeaves())
+            if (l.first == prop("activePaneId").toInt()) cur = m_sessions->sessionById(l.second);
+        QVERIFY(cur);
+        cur->write(QByteArray("\x15") + "cd '" + proj.toLocal8Bit() + "'\r");
+        QTRY_VERIFY2_WITH_TIMEOUT(titles(build()).contains(QStringLiteral("/probe")), qPrintable(cur->workingDirectory() + screens()), 15000);
+        const QStringList closed = titles(build());
+        const QStringList hidden = {QStringLiteral("/probe"), QStringLiteral("Pane schließen"), QStringLiteral("Session schließen"),
+                                    QStringLiteral("Pfad kopieren"), QStringLiteral("Arbeitsverzeichnis öffnen"),
+                                    QStringLiteral("Einfügen"), QStringLiteral("Fenster umbenennen …"),
+                                    QStringLiteral("Rolle und Zugehörigkeit …")};
+        for (const QString &h : hidden) QVERIFY2(closed.contains(h), qPrintable(h));
+
+        // Eine Liste aus der Zeit vor der Übersicht führt nichts mehr aus.
+        QVERIFY(QMetaObject::invokeMethod(popup, "openFor"));
+        QVERIFY(QMetaObject::invokeMethod(popup, "applyFilter", Q_ARG(QVariant, QStringLiteral("Pane schließen"))));
+        const int panesBefore = prop("paneCount").toInt(), windowsBefore = m_windows->count();
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        openOverview();
+        QVERIFY(QMetaObject::invokeMethod(popup, "runCurrent"));
+        QTest::qWait(50);
+        QCOMPARE(prop("paneCount").toInt(), panesBefore);
+        QCOMPARE(m_windows->count(), windowsBefore);
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+
+        const QStringList open = titles(build());
+        for (const QString &h : hidden) QVERIFY2(!open.contains(h), qPrintable(h));
+        QVERIFY(open.size() > 40 && open.size() < closed.size());
+        // Bei offener Liste geöffnet: Sie wird neu gebaut.
+        closeOverview();
+        QVERIFY(QMetaObject::invokeMethod(popup, "openFor"));
+        QVERIFY(titles(popup->property("allCommands").value<QJSValue>()).contains(QStringLiteral("Pane schließen")));
+        m_win->setProperty("overviewVisible", true);
+        QTRY_VERIFY(!titles(popup->property("allCommands").value<QJSValue>()).contains(QStringLiteral("Pane schließen")));
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+
+        // Nicht ausgeführt, weil der Test sonst den Rechner berührte (nicht das Terminal):
+        const QStringList outside = {
+            QStringLiteral("Neues Fenster"),            // startet einen zweiten QTmux-Prozess
+            QStringLiteral("Dokumentation"),            // öffnet den Browser
+            QStringLiteral("Nach Updates suchen …"),    // geht ins Netz
+            QStringLiteral("Beenden"),                  // schließt das Fenster des Tests
+        };
+        auto settled = [&] {   // Bildschirme in Ruhe, ohne Leerraum (die Leiste ändert die Breite)
+            QString last, now;
+            QTest::qWaitFor([&] {
+                now = snapshot().simplified().remove(QLatin1Char(' '));
+                const bool same = now == last;
+                last = now;
+                if (!same) QTest::qWait(30);
+                return same;
+            }, 5000);
+            return now;
+        };
+        const int home = prop("activeWindowId").toInt();
+        int ran = 0;
+        QStringList left;
+        for (int i = 0; i < open.size(); ++i) {
+            if (outside.contains(open.at(i))) continue;
+            // Verdeckt ist immer dasselbe Fenster: das mit Text auf dem Bildschirm. An einem
+            // frischen Prompt sähe man z. B. ein Leeren nicht.
+            closeOverview();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindow", Q_ARG(QVariant, home)));
+            QTRY_COMPARE(prop("activeWindowId").toInt(), home);
+            openOverview();
+            const QJSValue list = build();
+            QCOMPARE(titles(list).at(i), open.at(i));
+            const QJSValue e = list.property(quint32(i));
+            const QString before = settled();
+            const int n = m_windows->count();
+            const QJSValue r = e.property(QStringLiteral("run")).call();
+            QVERIFY2(!r.isError(), qPrintable(open.at(i) + r.toString()));
+            QCoreApplication::processEvents();
+            ++ran;
+            if (e.property(QStringLiteral("shows")).toBool()) {
+                // Zeigt gezielt etwas: Die Übersicht ist zu, man sieht das Ziel.
+                QVERIFY2(!overviewOpen(), qPrintable(open.at(i)));
+                QVERIFY(m_windows->count() >= n);
+            } else {
+                if (!overviewOpen()) left << open.at(i);
+                QVERIFY2(settled() == before, qPrintable(open.at(i) + QLatin1String(": ") + settled() + QLatin1String(" statt ") + before));
+            }
+            for (QObject *o : m_win->findChildren<QObject *>()) {
+                if (o->inherits("QQuickPopup") && o->property("visible").toBool()) QMetaObject::invokeMethod(o, "close");
+                if (auto *w = qobject_cast<QQuickWindow *>(o); w && w->isVisible()) w->close();
+            }
+            m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App")->setProperty("language", QStringLiteral("de"));
+            m_win->requestActivate();
+        }
+        // Nur der Eintrag „Übersicht schließen“ selbst schließt sie sonst noch.
+        QCOMPARE(left, QStringList{QStringLiteral("Übersicht schließen")});
+        QVERIFY2(ran > 40, qPrintable(QString::number(ran)));
+        closeOverview();
     }
 };
 
