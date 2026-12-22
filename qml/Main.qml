@@ -64,6 +64,9 @@ ApplicationWindow {
     // Sessions ableiten: `sessionsRevision` wird bei jeder Session-Änderung erhöht,
     // `windowsRevision` bei jeder Layout-/Fenster-Änderung. Ohne solche Anker frören die
     // in QML berechneten Window-Kacheln auf ihrem ersten Stand ein (wie groupsRevision).
+    // Zähler für Bindungen (`zaehler >= 0 ? … : …`). Er läuft um, bevor er das Ende von `int` erreicht:
+    // Danach wäre er negativ, und jede dieser Bindungen lieferte nur noch ihren Ersatzwert.
+    function nextRevision(n) { return n < 1000000 ? n + 1 : 0 }
     property int sessionsRevision: 0
     property int windowsRevision: 0
     property var paneItems: ({})         // paneId -> TerminalItem (für Fokus + Hit-Test)
@@ -111,7 +114,7 @@ ApplicationWindow {
     SessionModel {
         id: sessions
         // QTMUX-167, Tranche 6: Zugehörigkeit im Flyout (describeWindow) neu lesen.
-        onMembershipsChanged: window.sessionsRevision++
+        onMembershipsChanged: window.sessionsRevision = window.nextRevision(window.sessionsRevision)
     }
     // Per-Window-Layouts (QTMUX-83, Stufe 2): die künftige Sidebar-Quelle. Vorerst
     // instanziiert, aber noch NICHT verdrahtet — der Flip (Sidebar/Layout auf Windows)
@@ -132,7 +135,7 @@ ApplicationWindow {
         id: roleSetup
         sessions: sessions
         windows: windows
-        onProposalsChanged: window.proposalsRevision++
+        onProposalsChanged: window.proposalsRevision = window.nextRevision(window.proposalsRevision)
         // Wieder eingeschaltet: sofort suchen, nicht erst beim nächsten Start.
         onSuggestModeChanged: if (suggestMode !== "never") refreshProposals()
     }
@@ -378,8 +381,8 @@ ApplicationWindow {
             Qt.callLater(window._wrapPending)
         }
         // Anker für die in QML berechneten Window-Kacheln (Titel/Status aus den Sessions).
-        function onDataChanged(topLeft, bottomRight, roles) { window.sessionsRevision++ }
-        function onCountChanged() { window.sessionsRevision++ }
+        function onDataChanged(topLeft, bottomRight, roles) { window.sessionsRevision = window.nextRevision(window.sessionsRevision) }
+        function onCountChanged() { window.sessionsRevision = window.nextRevision(window.sessionsRevision) }
         // Fenster-Alert (Dock-Hüpfen/Taskbar-Blinken), wenn QTmux nicht im Vordergrund ist.
         function onAttentionRaised(row) {
             if (!window.active) window.alert(0)
@@ -655,7 +658,7 @@ ApplicationWindow {
     property int groupsRevision: 0
     Connections {
         target: windows
-        function onGroupsChanged() { window.groupsRevision++ }
+        function onGroupsChanged() { window.groupsRevision = window.nextRevision(window.groupsRevision) }
     }
 
     function isGroupCollapsed(name) { return collapsedGroups.indexOf(name) >= 0 }
@@ -1315,7 +1318,7 @@ ApplicationWindow {
         // Strukturänderung im aktiven Window (Split/Schließen/Pane-Wechsel) → die in QML
         // berechneten Kachel-Werte (Pane-Zahl, Session-ID des aktiven Panes) neu auswerten.
         // Ohne diesen Anker fror z. B. das ▦-Badge auf dem Stand beim Anlegen ein.
-        window.windowsRevision++
+        window.windowsRevision = window.nextRevision(window.windowsRevision)
     }
     // persistLayout = syncActiveTree (Alias, in rebuildLayout genutzt).
     function persistLayout() { syncActiveTree() }
@@ -1344,7 +1347,7 @@ ApplicationWindow {
         if (window.findLeaf(w.activePaneId)) window.activePaneId = w.activePaneId
         else { const fl = firstLeaf(window.layout); window.activePaneId = fl ? fl.paneId : -1 }
         syncCurrentRow()
-        window.windowsRevision++
+        window.windowsRevision = window.nextRevision(window.windowsRevision)
         window.rebuildLayout()
     }
     function loadWindowRow(row) {
@@ -1367,7 +1370,7 @@ ApplicationWindow {
         s.windowId = w.windowId
         w.layoutJson = JSON.stringify({ paneId: pid, sessionId: s.sessionId })
         w.activePaneId = pid
-        if (!doActivate) { window.windowsRevision++; return wr }
+        if (!doActivate) { window.windowsRevision = window.nextRevision(window.windowsRevision); return wr }
         window.activeWindowId = -1             // Reload erzwingen
         window.loadWindow(w.windowId)
         return wr
@@ -1846,7 +1849,7 @@ ApplicationWindow {
             window.layout = tree
             if (!findLeaf(window.activePaneId)) { const fl = firstLeaf(window.layout); window.activePaneId = fl ? fl.paneId : -1 }
             syncCurrentRow()
-            window.windowsRevision++
+            window.windowsRevision = window.nextRevision(window.windowsRevision)
             window.rebuildLayout()
         }
     }
@@ -2270,7 +2273,7 @@ ApplicationWindow {
             for (let i = 0; i < keys.length; ++i) window.applySettingValue(keys[i])
             // Import und „Zurücksetzen“ schreiben an RoleSetup vorbei; der Hinweis liest neu.
             if (keys.indexOf("roles/suggestMode") >= 0) {
-                window.proposalsRevision++
+                window.proposalsRevision = window.nextRevision(window.proposalsRevision)
                 if (roleSetup.suggestMode !== "never") roleSetup.refreshProposals()
             }
         }
@@ -4527,7 +4530,7 @@ ApplicationWindow {
         id: taskBoard
         sessions: sessions
         // Kommt auch bei jeder Änderung an Kacheln. Ohne Aufbau zeigt die Leiste nichts davon.
-        onWaitingChanged: if (sidebarModel.hasNodes) window.sessionsRevision++
+        onWaitingChanged: if (sidebarModel.hasNodes) window.sessionsRevision = window.nextRevision(window.sessionsRevision)
     }
     Loader {
         id: overviewLoader

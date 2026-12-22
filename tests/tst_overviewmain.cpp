@@ -2067,6 +2067,21 @@ private slots:
         if (gone) QCOMPARE(groups(), plain);
     }
 
+    // Die Zähler, an denen Bindungen hängen, laufen um, statt am Ende von `int` negativ zu werden: Danach
+    // lieferte jede Bindung `zaehler >= 0 ? … : …` nur noch ihren Ersatzwert.
+    void revisionCountersWrapAround()
+    {
+        const QVariant before = m_win->property("sessionsRevision");
+        QVERIFY(before.isValid());
+        const auto restore = qScopeGuard([&] { m_win->setProperty("sessionsRevision", before); });
+        m_win->setProperty("sessionsRevision", 1000000);
+        const QModelIndex first = m_sessions->index(0, 0);
+        QVERIFY(first.isValid());
+        emit m_sessions->dataChanged(first, first);
+        const int now = m_win->property("sessionsRevision").toInt();
+        QVERIFY2(now >= 0 && now < 1000, qPrintable(QString::number(now)));
+    }
+
     // „Verschieben nach“ gilt der Sitzung, für die das Menü die Ziele berechnet hat: Spricht das Fenster beim
     // Klick für eine andere (hier bekam die zweite Pane eine Rolle), bleibt es bei der ersten. Ist sie nicht
     // mehr da, geschieht nichts.
