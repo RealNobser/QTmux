@@ -35,8 +35,8 @@ Info jpegInfo(const QByteArray &d)
         if (frame) {
             if (length < 8 || i + 10 > d.size()) return info;
             info.size = {qFromBigEndian<quint16>(at(d, i + 7)), qFromBigEndian<quint16>(at(d, i + 5))};
-            info.decodeBytesPerPixel = 7;   // gemessen 6,2; der günstige Fall muss sich unten erst zeigen
             components = *at(d, i + 9);
+            info.decodeBytesPerPixel = components > 3 ? 9 : 7;   // der günstige Fall muss sich unten erst zeigen
             sequential = kind == 0xC0 || kind == 0xC1;
         }
         i += 2 + length;
@@ -59,11 +59,11 @@ Info probe(const QByteArray &d)
                 d.size() >= 25 && *at(d, 24) > 8 ? 17 : 9};
     if (d.startsWith("\xFF\xD8\xFF")) return jpegInfo(d);
     if (d.startsWith("GIF87a") || d.startsWith("GIF89a"))
-        return {Format::Gif, d.size() >= 10 ? QSize(qFromLittleEndian<quint16>(at(d, 6)), qFromLittleEndian<quint16>(at(d, 8))) : QSize(), 4};
-    if (d.startsWith("BM") && d.size() >= 26 && qFromLittleEndian<quint32>(at(d, 14)) >= 40) {
+        return {Format::Gif, d.size() >= 10 ? QSize(qFromLittleEndian<quint16>(at(d, 6)), qFromLittleEndian<quint16>(at(d, 8))) : QSize(), 5};
+    if (d.startsWith("BM") && d.size() >= 30 && qFromLittleEndian<quint32>(at(d, 14)) >= 40) {
         const qint32 w = qFromLittleEndian<qint32>(at(d, 18)), h = qFromLittleEndian<qint32>(at(d, 22));
         // Eine negative Höhe heißt „von oben nach unten“. Der kleinste Wert hat kein Gegenstück.
-        return {Format::Bmp, w <= 0 || h == std::numeric_limits<qint32>::min() ? QSize() : QSize(w, std::abs(h)), 4};
+        return {Format::Bmp, w <= 0 || h == std::numeric_limits<qint32>::min() ? QSize() : QSize(w, std::abs(h)), qFromLittleEndian<quint16>(at(d, 28)) <= 8 ? 7 : 5};
     }
     return {};
 }

@@ -51,6 +51,7 @@
 #include "UpdateSelfTest.h"
 #include "GlobalHotkey.h"
 #include "HierarchyStore.h"
+#include "ImageWork.h"
 #include "PastedImages.h"
 
 #include <QtQml/QQmlExtensionPlugin>
@@ -191,7 +192,7 @@ bool offscreenPluginAvailable(const QString &exePath) {
 
 } // namespace
 
-int main(int argc, char *argv[])
+static int runApp(int argc, char *argv[])
 {
 #if defined(Q_OS_WIN)
     // Windows/ConPTY: QTmux ist eine GUI-App und sollte KEINE Konsole besitzen.
@@ -751,5 +752,12 @@ int main(int argc, char *argv[])
 
     const int rc = app.exec();
     hierarchyStore.saveNow();
+    return rc;
+}
+
+int main(int argc, char *argv[])
+{
+    const int rc = runApp(argc, argv);
+    qtmux::ImageWork::leaveIfRunning(rc);
     return rc;
 }

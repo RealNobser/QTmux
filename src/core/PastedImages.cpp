@@ -20,6 +20,7 @@ namespace {
 
 QString tr(const char *text) { return QCoreApplication::translate("qtmux::pastedimages", text); }
 
+const QString kPart = QStringLiteral(".part");
 const QString kStamp = QStringLiteral("yyyyMMdd-HHmmss");
 
 /// Ein echter eigener Ordner, kein Link und kein Abzweig (Junction): Sonst schriebe und löschte QTmux woanders.
@@ -70,21 +71,26 @@ Result store(const QString &dir, const QByteArray &png, const QDateTime &now)
     if (!isRealFolder(dir)) return failed(tr("„%1“ ist kein gewöhnlicher Ordner.").arg(QDir::toNativeSeparators(dir)));
     QFile::setPermissions(dir, kPrivateDir);   // unter Windows ohne Wirkung; dort schützt der Benutzerordner
     // `NewOnly`: überschreibt nie, auch nichts, was jemand unter dem Namen hingelegt hat.
+    // Erst unter vorläufigem Namen: Endet QTmux mittendrin, liegt nie ein halbes Bild unter dem fertigen.
     QFile f;
+    QString path;
     for (int attempt = 0; attempt < 5; ++attempt) {
-        f.setFileName(dir + QLatin1Char('/') + fileName(now, QRandomGenerator::system()->generate()));
+        path = dir + QLatin1Char('/') + fileName(now, QRandomGenerator::system()->generate());
+        if (QFileInfo::exists(path)) continue;
+        f.setFileName(path + kPart);
         if (f.open(QIODevice::WriteOnly | QIODevice::NewOnly, QFile::ReadOwner | QFile::WriteOwner)) break;
     }
     if (!f.isOpen()) return failed(f.errorString());
     const bool written = f.write(png) == png.size() && f.flush();
     const QString why = f.errorString();
     f.close();
-    if (!written) {
+    if (!written || !f.rename(path)) {
+        const QString reason = written ? f.errorString() : why;
         f.remove();
-        return failed(why);
+        return failed(reason);
     }
-    cleanUp(dir, now, f.fileName());
-    return {f.fileName(), {}};
+    cleanUp(dir, now, path);
+    return {path, {}};
 }
 
 int cleanUp(const QString &dir, const QDateTime &now, const QString &keep)
@@ -94,10 +100,17 @@ int cleanUp(const QString &dir, const QDateTime &now, const QString &keep)
     QList<Own> own;
     qint64 bytes = 0;
     for (const QFileInfo &fi : QDir(dir).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks)) {
-        QDateTime when = timeOf(fi.fileName());
-        if (!when.isValid() || !fi.isFile() || fi.isSymLink()) continue;
-        // Aus der Zukunft (die Uhr ging falsch): Sonst bliebe die Datei für immer. Dann zählt, wann sie geschrieben wurde.
-        if (when > now) when = qMin(now, fi.lastModified());
+        if (!fi.isFile() || fi.isSymLink()) continue;
+        QString name = fi.fileName();
+        // Der Rest eines abgebrochenen Ablegens; nach einem Tag gehört er zu keinem laufenden mehr.
+        const bool part = name.endsWith(kPart);
+        if (part) name.chop(kPart.size());
+        QDateTime when = timeOf(name);
+        if (!when.isValid() || (part && qAbs(when.secsTo(now)) <= 86400)) continue;
+        if (part) when = QDateTime::fromSecsSinceEpoch(0);
+        // Weit in der Zukunft (die Uhr ging falsch, als es entstand): Wie alt es ist, weiß niemand, auch die Änderungszeit
+        // stammt von derselben Uhr. Es zählt als überaltert, sonst bliebe es für immer.
+        if (when > now.addDays(1)) when = QDateTime::fromSecsSinceEpoch(0);
         own << Own{fi, when};
         bytes += fi.size();
     }

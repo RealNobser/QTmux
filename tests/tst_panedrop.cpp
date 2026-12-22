@@ -576,6 +576,25 @@ private slots:
         QGuiApplication::clipboard()->clear();
     }
 
+    /// Solange ein Bild abgelegt wird, wartet das nächste nicht im Verborgenen, sondern wird abgelehnt.
+    void secondImageWhileStoringIsRefused()
+    {
+        QTemporaryDir store;
+        QImage picture(320, 200, QImage::Format_ARGB32);
+        picture.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(picture);
+        Pane a;
+        a.item.setPasteFolderForTest(store.filePath("bilder"));
+        a.item.paste();
+        a.item.paste();
+        QVERIFY(a.item.linkNotice().contains("noch abgelegt"));
+        QTRY_VERIFY(!a.backend->captured.isEmpty());
+        QTest::qWait(200);
+        QCOMPARE(a.backend->captured.count("qtmux-"), 1);
+        QCOMPARE(QDir(store.filePath("bilder")).entryList(QDir::Files).size(), 1);
+        QGuiApplication::clipboard()->clear();
+    }
+
     /// Im Dateimanager kopiert: der Pfad wie beim Ziehen, nicht der Name und nicht das Symbol.
     void copiedFilesAreLikeDroppedOnes()
     {
@@ -600,9 +619,35 @@ private slots:
         a.item.paste();
         QCOMPARE(a.backend->captured, "\x1b[200~'" + file.toUtf8() + "' \x1b[201~");
         a.backend->captured.clear();
-        copy({QUrl("https://example.invalid/a.txt")});   // ein Link: weiter sein Text
-        a.item.paste();
-        QVERIFY(a.backend->captured.contains("a.txt") && !a.backend->captured.contains("https"));
+        const QUrl one = QUrl::fromLocalFile(file), web("https://example.invalid/a.txt");
+        const auto pasted = [](Pane &p) { p.backend->captured.clear(); p.item.paste(); return p.backend->captured; };
+        copy({one, one});
+        QCOMPARE(pasted(a), "\x1b[200~'" + file.toUtf8() + "' '" + file.toUtf8() + "' \x1b[201~");
+        // Alles, was das Ziehen ablehnt, fügt weiter den Text ein wie bisher: Webadresse (auch dazwischen), Zusätze,
+        // zu viele Dateien, ein verbotenes Zeichen, niemand fordert die Klammer an, „Eingabe an alle“.
+        const QByteArray text = "\x1b[200~a.txt\x1b[201~";
+        QUrl fragment = one, query = one, dollar = QUrl::fromLocalFile(file + "$");
+        fragment.setFragment("x");
+        query.setQuery("x");
+        for (const QList<QUrl> &urls : {QList<QUrl>{web}, {one, web}, {web, one}, {fragment}, {query}, QList<QUrl>(101, one), {dollar}}) {
+            copy(urls);
+            QCOMPARE(pasted(a), text);
+        }
+        copy({one});
+        a.session.screen()->inputWrite("\x1b[?2004l");
+        QCOMPARE(pasted(a), QByteArray("a.txt"));
+        a.session.screen()->inputWrite("\x1b[?2004h");
+        a.item.setBroadcast(true);
+        QSignalSpy all(&a.item, &TerminalItem::inputForBroadcast);
+        QCOMPARE(pasted(a), QByteArray());
+        QCOMPARE(all.count(), 1);
+        QCOMPARE(all.first().first().toByteArray(), QByteArray("a.txt"));
+        a.item.setBroadcast(false);
+        // Über SSH: der Pfad wie beim Ziehen, mit dem Hinweis, dass er drüben nicht gilt; ohne Klammer der Text.
+        Pane ssh(Session::Type::Ssh);
+        QVERIFY(pasted(ssh).contains("a b.txt") && ssh.item.linkNotice().contains("gilt auf diesem Rechner"));
+        ssh.session.screen()->inputWrite("\x1b[?2004l");
+        QCOMPARE(pasted(ssh), QByteArray("a.txt"));
         QVERIFY(!QFileInfo::exists(store.filePath("bilder")));
         QGuiApplication::clipboard()->clear();
     }

@@ -1,6 +1,5 @@
 #include "TerminalItem.h"
 #include "DropText.h"
-#include "StoredImage.h"
 #include "ImageProbe.h"
 #include "KeyEncoding.h"
 #include "AltScroll.h"
@@ -42,6 +41,7 @@
 #include <QMatrix4x4>
 #include <cmath>
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace qtmux {
@@ -233,6 +233,8 @@ TerminalItem::TerminalItem(QQuickItem *parent) : QQuickItem(parent) {
         m_previewAnchor = m_lastHoverPos;
         emit previewChanged();
     });
+
+    connect(&m_stored, &StoredImage::done, this, &TerminalItem::imageStored);
 
     setFlag(ItemHasContents, true);
     setAcceptedMouseButtons(Qt::AllButtons);
@@ -1237,12 +1239,18 @@ void TerminalItem::copy() {
 
 void TerminalItem::paste() {
     const QString t = QGuiApplication::clipboard()->text();
-    // Im Dateimanager kopierte Dateien: wie auf das Pane gezogen. Als Text käme nur der Name, als Bild ihr Symbol.
-    if (const QMimeData *clip = QGuiApplication::clipboard()->mimeData(); clip && clip->hasUrls()) {
+    // Im Dateimanager kopierte Dateien: wie auf das Pane gezogen, wo das geht. Sonst wie bisher der Text dazu, damit
+    // Einfügen nirgends weniger kann als früher; „Eingabe an alle“ kennt den Weg des Ziehens nicht.
+    if (const QMimeData *clip = QGuiApplication::clipboard()->mimeData(); clip && clip->hasUrls() && !(m_broadcast && !t.isEmpty())) {
         const QList<QUrl> urls = clip->urls();
         if (!urls.isEmpty() && std::all_of(urls.begin(), urls.end(), [](const QUrl &u) { return u.isLocalFile(); })) {
-            dropUrls(urls);
-            return;
+            if (!sessionTakesInput()) return;
+            const pathreader::Target target = m_session->pathTarget();
+            const droptext::Result r = droptext::fromUrls(urls, target);
+            if (r.ok() || t.isEmpty() || target.why == pathreader::Why::InputHidden) {
+                insertPath(r, target);
+                return;
+            }
         }
     }
     if (t.isEmpty()) { pasteImage(); return; }   // Text geht vor: Tabellen und Texte bringen oft auch ein Bild mit
@@ -1308,7 +1316,7 @@ bool TerminalItem::pasteImage() {
                                              .arg(QDir::toNativeSeparators(dir)));
         return false;
     }
-    if (m_storing) {
+    if (m_storingFor.session) {
         showLinkNotice(QCoreApplication::translate("TerminalItem", "Das vorige Bild wird noch abgelegt."));
         return false;
     }
@@ -1320,18 +1328,13 @@ bool TerminalItem::pasteImage() {
         return false;
     }
     // Packen und Schreiben neben dem Oberflächen-Thread; der Pfad folgt, wenn die Datei steht.
-    m_storing = true;
-    auto *back = new StoredImage(this);
-    connect(back, &StoredImage::done, this, [this, back, size = image.size(), session = m_session, serial = m_session->inputSerial()](const pastedimages::Result &r) {
-        back->deleteLater();
-        m_storing = false;
-        imageStored(r, size, session, serial);
-    });
-    StoredImage::start(back, image, dir);
+    m_storingFor = {image.size(), m_session, m_session->inputSerial()};
+    m_stored.start(image, dir);
     return true;
 }
 
-void TerminalItem::imageStored(const pastedimages::Result &stored, const QSize &size, Session *session, quint64 serial) {
+void TerminalItem::imageStored(const pastedimages::Result &stored) {
+    const auto [size, session, serial] = std::exchange(m_storingFor, {});
     if (!stored.ok()) {
         showLinkNotice(stored.error);
         return;

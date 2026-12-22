@@ -16,12 +16,20 @@
 #include <QTemporaryDir>
 #include <QtEndian>
 #ifndef Q_OS_WIN
+#include <fcntl.h>
+#include <unistd.h>
 #include <sys/stat.h>
+#ifdef Q_OS_MACOS
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
 #endif
 
 #include "ITerminalBackend.h"
 #include "LocalVolume.h"
 #include "ImagePreview.h"
+#include "ImageWork.h"
+#include "StoredImage.h"
 #include "ImageProbe.h"
 #include "PreviewPicture.h"
 #include "Session.h"
@@ -74,11 +82,11 @@ QByteArray smallGif()
 }
 
 /// Nur der Kopf eines JPEG: Maße, Zahl der Farben, und wie viele davon der erste Durchgang enthält.
-QByteArray jpegHead(quint16 w, quint16 h, uchar frame, uchar inFirstScan)
+QByteArray jpegHead(quint16 w, quint16 h, uchar frame, uchar inFirstScan, uchar components = 3)
 {
     QByteArray d("\xFF\xD8\xFF\xE0\x00\x04\x00\x00\xFF", 9);
     d += char(frame);
-    d += QByteArray("\x00\x11\x08\x00\x00\x00\x00\x03", 8);
+    d += QByteArray("\x00\x11\x08\x00\x00\x00\x00", 7) + char(components);
     qToBigEndian(h, d.data() + d.size() - 5);
     qToBigEndian(w, d.data() + d.size() - 3);
     d += QByteArray(9, 1) + QByteArray("\xFF\xDA\x00\x0C", 4);
@@ -177,6 +185,10 @@ private slots:
         const QByteArray decoy("\xFF\xE1\x00\x0D\xFF\xC0\x00\x11\x08\x00\x01\x00\x01\x03\x01", 15);
         const QByteArray jpg = jpegHead(300, 200, 0xC0, 3);
         QCOMPARE(imageprobe::probe(jpg.left(2) + decoy + jpg.mid(2)).size, QSize(300, 200));
+        // Ebenso eine Farbtabelle (C4): Sie gehört nicht zu den Kennzeichen, die Maße tragen.
+        QByteArray table = decoy;
+        table[1] = char(0xC4);
+        QCOMPARE(imageprobe::probe(jpg.left(2) + table + jpg.mid(2)).size, QSize(300, 200));
         QByteArray bmp = encode({8, 6}, "BMP");
         qToLittleEndian<qint32>(-6, bmp.data() + 22);
         QCOMPARE(imageprobe::probe(bmp).size, QSize(8, 6));
@@ -199,6 +211,23 @@ private slots:
         QVERIFY(!pays(jpegHead(8000, 8000, 0xC2, 3)) && pays(jpegHead(6000, 6000, 0xC2, 3)));   // progressiv
         QVERIFY(!pays(jpegHead(8000, 8000, 0xC0, 1)));                                          // Farbe für Farbe
         QVERIFY(!pays(jpegHead(8000, 8000, 0xC0, 3).chopped(12)));                              // nicht zu erkennen
+        QVERIFY(pays(jpegHead(6000, 6000, 0xC2, 3)) && !pays(jpegHead(6000, 6000, 0xC2, 4, 4)));  // vier Farben
+        const auto gifHead = [](quint16 w, quint16 h) {
+            QByteArray d = smallGif();
+            qToLittleEndian(w, d.data() + 6);
+            qToLittleEndian(h, d.data() + 8);
+            return d;
+        };
+        QVERIFY(pays(gifHead(7000, 7000)) && !pays(gifHead(7500, 7500)));
+        const auto bmpHead = [](qint32 w, qint32 h, quint16 bits) {
+            QByteArray d = encode({8, 6}, "BMP");
+            qToLittleEndian(w, d.data() + 18);
+            qToLittleEndian(h, d.data() + 22);
+            qToLittleEndian(bits, d.data() + 28);
+            return d;
+        };
+        QVERIFY(pays(bmpHead(7000, 7000, 32)) && !pays(bmpHead(7500, 7500, 32)));
+        QVERIFY(pays(bmpHead(6000, 6000, 8)) && !pays(bmpHead(7000, 7000, 8)));
         QVERIFY(imageprobe::looksLikeImage("/a/B.JPeG"));
         QVERIFY(!imageprobe::looksLikeImage("/a/b.svg"));
         QVERIFY(!imageprobe::looksLikeImage("/a/png"));
@@ -226,39 +255,51 @@ private slots:
         QCOMPARE(r.fullSize, QSize(20, 60));
     }
 
+    /// Nennt jeden Schritt vor dem Start: Hängt einer, steht im Log der CI, welcher.
+    static ImagePreview::Result loud(const QString &path)
+    {
+        std::fprintf(stderr, "lade %s\n", qPrintable(QFileInfo(path).fileName()));
+        std::fflush(stderr);
+        return ImagePreview::load(path);
+    }
+
+    /// GIF an jeder Stelle abgeschnitten: ohne Bilddaten keine Vorschau, und der Leser kommt immer zurück.
+    void truncatedGif()
+    {
+        QCOMPARE(loud(put("ganz.gif", smallGif())).image.size(), QSize(3, 2));
+        for (int n = 0; n < smallGif().size(); ++n) {
+            const auto r = loud(put(QStringLiteral("teil%1.gif").arg(n), smallGif().left(n)));
+            QVERIFY2(n >= 29 || (r.image.isNull() && !r.error.isEmpty()), qPrintable(QString::number(n)));
+        }
+    }
+
     void refusals()
     {
         const auto refused = [](const ImagePreview::Result &r, const char *word) {
             return r.image.isNull() && r.error.contains(QString::fromUtf8(word));
         };
-        // GIF an jeder Stelle abgeschnitten: nie ein Absturz, ohne Bilddaten keine Vorschau.
-        QCOMPARE(ImagePreview::load(put("ganz.gif", smallGif())).image.size(), QSize(3, 2));
-        for (int n = 0; n < 29; ++n) {
-            const auto r = ImagePreview::load(put("teil.gif", smallGif().left(n)));
-            QVERIFY2(r.image.isNull() && !r.error.isEmpty(), qPrintable(QString::number(n)));
-        }
         // Klein auf der Platte, riesig im Speicher.
-        QVERIFY(refused(ImagePreview::load(put("bombe.png", pngClaiming(16000, 16000))), "Bild ist zu groß"));
-        QVERIFY(refused(ImagePreview::load(put("bombe2.png", pngClaiming(6000, 6000))), "Bild ist zu groß"));
+        QVERIFY(refused(loud(put("bombe.png", pngClaiming(16000, 16000))), "Bild ist zu groß"));
+        QVERIFY(refused(loud(put("bombe2.png", pngClaiming(6000, 6000))), "Bild ist zu groß"));
         // Der Inhalt bestimmt das Format, und nur das wird gelesen: ein GIF unter dem Namen `.png`.
-        QCOMPARE(ImagePreview::load(put("doch.png", smallGif())).image.size(), QSize(3, 2));
-        QVERIFY(refused(ImagePreview::load(put("kaputt.png", encode({40, 40}, "PNG").left(60))), "nicht lesen"));
-        QVERIFY(refused(ImagePreview::load(put("text.png", "kein Bild")), "kein PNG"));
+        QCOMPARE(loud(put("doch.png", smallGif())).image.size(), QSize(3, 2));
+        QVERIFY(refused(loud(put("kaputt.png", encode({40, 40}, "PNG").left(60))), "nicht lesen"));
+        QVERIFY(refused(loud(put("text.png", "kein Bild")), "kein PNG"));
         // Der Inhalt entscheidet, nicht der Name: Ein SVG kann auf andere Dateien verweisen.
-        QVERIFY(refused(ImagePreview::load(put("svg.png", "<svg xmlns='http://www.w3.org/2000/svg' width='5' height='5'/>")), "kein PNG"));
-        QVERIFY(refused(ImagePreview::load(path("fehlt.png")), "nicht lesbar"));
+        QVERIFY(refused(loud(put("svg.png", "<svg xmlns='http://www.w3.org/2000/svg' width='5' height='5'/>")), "kein PNG"));
+        QVERIFY(refused(loud(path("fehlt.png")), "nicht lesbar"));
         QVERIFY(QDir(m_dir.path()).mkdir("ordner.png"));
-        QVERIFY(refused(ImagePreview::load(path("ordner.png")), "nicht lesbar"));
+        QVERIFY(refused(loud(path("ordner.png")), "nicht lesbar"));
         {
             QFile f(path("riese.png"));
             QVERIFY(f.open(QIODevice::WriteOnly) && f.write(encode({4, 4}, "PNG")) > 0 && f.resize(imageprobe::kMaxFileBytes + 1));
         }
-        QVERIFY(refused(ImagePreview::load(path("riese.png")), "zu groß"));
+        QVERIFY(refused(loud(path("riese.png")), "zu groß"));
         QVERIFY(QFile::remove(path("riese.png")));
 #ifndef Q_OS_WIN
         // Ein FIFO blockierte für immer.
         QCOMPARE(mkfifo(QFile::encodeName(path("rohr.png")).constData(), 0600), 0);
-        QVERIFY(refused(ImagePreview::load(path("rohr.png")), "nicht lesbar"));
+        QVERIFY(refused(loud(path("rohr.png")), "nicht lesbar"));
         QVERIFY(QFile::remove(path("rohr.png")));
 #endif
     }
@@ -268,8 +309,18 @@ private slots:
     {
         QVERIFY(localvolume::holds(m_dir.path()));
         QVERIFY(!localvolume::holds(QString()));
-        for (const char *t : {"nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "9p", "ceph", "afs", "autofs", "davfs", ""}) QVERIFY(!localvolume::isLocalLinuxType(t));
-        for (const char *t : {"ext4", "btrfs", "xfs", "tmpfs", "overlay"}) QVERIFY(localvolume::isLocalLinuxType(t));
+        for (const quint32 fs : {0x6969u, 0xFF534D42u, 0xFE534D42u, 0x517Bu, 0x65735546u, 0x01021997u, 0x00C36400u, 0x5346414Fu, 0x0187u, 0u})   // NFS, SMB, FUSE, 9P, Ceph, AFS, autofs
+            QVERIFY(!localvolume::isLocalLinuxType(fs));
+        for (const quint32 fs : {0xEF53u, 0x9123683Eu, 0x58465342u, 0x01021994u, 0x794C7630u}) QVERIFY(localvolume::isLocalLinuxType(fs));
+#ifdef Q_OS_MACOS
+        struct statfs home {};   // autofs, vom Kern nicht als lokal gekennzeichnet
+        if (::statfs("/System/Volumes/Data/home", &home) == 0 && QByteArray(home.f_fstypename) == "autofs") QVERIFY(!localvolume::holds("/System/Volumes/Data/home"));
+#endif
+        // Platzhalter einer Cloud-Ablage.
+        QVERIFY(localvolume::isDatalessFlag(0x40000000) && !localvolume::isDatalessFlag(0x20));
+        QVERIFY(localvolume::isRecallAttribute(0x00400020) && localvolume::isRecallAttribute(0x00040000) && localvolume::isRecallAttribute(0x1000));
+        QVERIFY(!localvolume::isRecallAttribute(0x20) && !localvolume::isRecallAttribute(0xFFFFFFFF));
+        QVERIFY(!localvolume::needsDownload(m_dir.path()));
         QVERIFY(localvolume::isLocalDriveType(3) && !localvolume::isLocalDriveType(4) && !localvolume::isLocalDriveType(1) && !localvolume::isLocalDriveType(0));
 #ifndef Q_OS_WIN
         put("fern-ziel.png", encode({4, 4}, "PNG"));
@@ -311,15 +362,18 @@ private slots:
         QCOMPARE(int(most), 1);
     }
 
-    /// Hängt ein Auftrag, sagt das Pane es und nimmt den nächsten an.
+    /// Hängt ein Auftrag, sagt das Pane es und nimmt den nächsten an. Das späte Ergebnis zählt nicht mehr.
     void timeoutFreesThePane()
     {
         ImagePreview p;
         std::atomic_int runs = 0;
+        std::atomic_bool wasStopped = false;
         p.setLoaderForTest([&](const QString &, const std::atomic_bool &stop) {
-            if (++runs == 1) for (int i = 0; i < 300 && !stop; ++i) QThread::msleep(10);
-            if (stop) QThread::msleep(200);   // kommt erst nach der Frist zurück
             ImagePreview::Result r;
+            if (++runs == 1) {
+                QThread::msleep(600);
+                wasStopped = stop.load();
+            }
             r.bytes = runs;
             return r;
         }, 200);
@@ -331,24 +385,118 @@ private slots:
         p.request("geht");
         QTRY_COMPARE(seen.size(), 2);
         QVERIFY(seen.last().error.isEmpty());
+        QTRY_VERIFY(wasStopped);   // der hängende erfuhr, dass niemand mehr wartet
         QTest::qWait(300);
-        QCOMPARE(seen.size(), 2);   // das späte Ergebnis zählt nicht mehr
+        QCOMPARE(seen.size(), 2);
     }
 
-    /// Ein laufender Auftrag hält das Beenden nur kurz auf. Der Gegenfall zeigt, warum es ein eigener Vorrat ist.
+    /// Zwei hängende Vorschauen belegen beide Fäden. Eine dritte wird sofort abgelehnt, nicht eingereiht; ein Bild
+    /// einzufügen, geht trotzdem. Kommen sie zurück, geht auch die Vorschau wieder.
+    void stuckPreviewsBlockNothingElse()
+    {
+        QCOMPARE(ImageWork::threads(ImageWork::Lane::Preview), 2);
+        QCOMPARE(ImageWork::threads(ImageWork::Lane::Store), 1);
+        std::atomic_bool release = false;
+        std::atomic_int loads = 0;
+        const auto hang = [&](const QString &, const std::atomic_bool &) {
+            ++loads;
+            while (!release) QThread::msleep(5);
+            return ImagePreview::Result{};
+        };
+        ImagePreview a, b, c;
+        QStringList errors;
+        for (ImagePreview *p : {&a, &b, &c}) {
+            p->setLoaderForTest(hang, 150);
+            connect(p, &ImagePreview::ready, this, [&](const QString &, const ImagePreview::Result &r) { errors << r.error; });
+        }
+        a.request("a");
+        b.request("b");
+        QTRY_COMPARE(errors.size(), 2);
+        QVERIFY(ImageWork::allStuck(ImageWork::Lane::Preview));
+        c.request("c");
+        c.request("d");
+        QElapsedTimer t;
+        t.start();
+        QTRY_COMPARE(errors.size(), 3);
+        QVERIFY(t.elapsed() < 140 && errors.last().contains(QString::fromUtf8("hängen noch")));
+
+        QImage image(20, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        StoredImage store;
+        QSignalSpy done(&store, &StoredImage::done);
+        store.start(image, path("ablage"));
+        QTRY_COMPARE(done.count(), 1);
+        QVERIFY(done.first().first().value<pastedimages::Result>().ok());
+
+        release = true;
+        QTRY_VERIFY(!ImageWork::allStuck(ImageWork::Lane::Preview));
+        QCOMPARE(int(loads), 2);
+        c.request("e");
+        QTRY_COMPARE(errors.size(), 4);
+        QCOMPARE(errors.last(), QString());
+    }
+
+    /// Die Frist gilt der Arbeit, nicht dem Warten auf einen Faden.
+    void theLimitCountsFromTheStartOfTheWork()
+    {
+        ImageWork a(ImageWork::Lane::Store), b(ImageWork::Lane::Store);
+        bool late = false, aDone = false, bDone = false;
+        connect(&a, &ImageWork::timedOut, this, [&] { late = true; });
+        connect(&b, &ImageWork::timedOut, this, [&] { late = true; });
+        const auto work = [](bool *flag) { return [flag]() -> ImageWork::Report { QThread::msleep(300); return [flag] { *flag = true; }; }; };
+        QVERIFY(a.start(work(&aDone), 500) && b.start(work(&bDone), 500));   // b beginnt erst nach 300 ms
+        QVERIFY(!a.start(work(&aDone), 500));                                 // eines zur Zeit
+        QTRY_VERIFY(aDone && bDone);
+        QVERIFY(!late);
+    }
+
+    void hangingStoreFreesThePane()
+    {
+        std::atomic_bool release = false;
+        QImage image(20, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        StoredImage s;
+        QSignalSpy done(&s, &StoredImage::done);
+        s.setStorerForTest([&](const QString &, const QByteArray &) { while (!release) QThread::msleep(5); return pastedimages::Result{"spaet", {}}; }, 150);
+        s.start(image, "x");
+        QTRY_COMPARE(done.count(), 1);
+        QVERIFY(done.last().first().value<pastedimages::Result>().error.contains("nicht rechtzeitig"));
+        QVERIFY(!s.isBusy());
+        s.start(image, "x");   // der eine Faden hängt noch: sofortige Absage
+        QTRY_COMPARE(done.count(), 2);
+        QVERIFY(done.last().first().value<pastedimages::Result>().error.contains(QString::fromUtf8("hängt")));
+        release = true;
+        QTRY_VERIFY(!ImageWork::allStuck(ImageWork::Lane::Store));
+        QCOMPARE(done.count(), 2);
+        bool tooBig = false;
+        QVERIFY(StoredImage::toPng(image, 20, &tooBig).isEmpty() && tooBig);
+        QVERIFY(!StoredImage::toPng(image, 4096, &tooBig).isEmpty() && !tooBig);
+    }
+
+    /// Ein laufender Auftrag hält das Beenden nur kurz auf, auch wenn er im System wartet und nie zurückkommt. Der
+    /// Gegenfall zeigt, warum es ein eigener Vorrat ist. Ein begonnenes Ablegen wird noch fertig.
     void quittingDoesNotWait()
     {
-        const auto quit = [](const char *mode) {
+        const auto quit = [this](const char *mode) {
             QProcess p;
-            p.start(QCoreApplication::applicationFilePath(), {QString::fromLatin1(mode)});
+            p.start(QCoreApplication::applicationFilePath(), {QString::fromLatin1(mode), m_dir.path()});
             const bool ok = p.waitForFinished(20000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
             const QByteArray out = p.readAllStandardOutput().trimmed();   // Zeit vom Ende von main an, selbst gemessen
+            if (!ok) p.kill();
             return ok ? out.toInt() : -1;
         };
-        const int own = quit("--quit-own"), shared = quit("--quit-shared");
-        qInfo("Beenden mit laufendem Auftrag: eigener Vorrat %d ms, der von Qt %d ms", own, shared);
+        const int own = quit("--quit-own"), shared = quit("--quit-shared"), busy = quit("--quit-busy"), store = quit("--quit-store");
+        qInfo("Beenden: wartende Vorschau %d ms, rechnende %d ms, Vorrat von Qt %d ms, Ablegen %d ms", own, busy, shared, store);
         QVERIFY(own >= 0 && own < 1500);
+        QVERIFY(busy >= 0 && busy < 1500);
         QVERIFY(shared >= 2500);
+        QVERIFY(store >= 0 && store < 2900);
+        QCOMPARE(QDir(path("ende")).entryList(QDir::Files).size(), 2);   // auch das eingereihte
+        QVERIFY(QDir(path("ende")).entryList({"*.part"}, QDir::Files).isEmpty());
+#ifndef Q_OS_WIN
+        const int blocked = quit("--quit-blocked");   // ein FIFO, das niemand schreibt
+        QVERIFY(blocked >= 0 && blocked < 1500);
+#endif
     }
 
     void onlyThisKeyAndOnlyInFront()
@@ -525,18 +673,43 @@ private slots:
 int main(int argc, char **argv)
 {
     if (argc > 1 && QByteArray(argv[1]).startsWith("--quit-")) {
+        const QByteArray mode = argv[1];
+        const QString dir = QString::fromLocal8Bit(argc > 2 ? argv[2] : "");
         QElapsedTimer t;
         {
-            QCoreApplication app(argc, argv);
+            QGuiApplication app(argc, argv);
             std::atomic_bool runs = false;
-            const auto slow = [&runs] { runs = true; QThread::msleep(3000); };
-            if (QByteArray(argv[1]) == "--quit-own") imagework::run(slow);
-            else QThreadPool::globalInstance()->start(slow);
+            ImageWork work(ImageWork::Lane::Preview);
+            StoredImage first, second;
+            const auto job = [&](std::function<void()> f) { work.start([&runs, f]() -> ImageWork::Report { runs = true; f(); return {}; }, 10000); };
+            if (mode == "--quit-own") job([] { QThread::msleep(3000); });
+            else if (mode == "--quit-busy") job([] {   // rechnet weiter, während die App abgebaut wird
+                const QByteArray png = encode({1500, 1500}, "PNG");
+                for (;;) ImagePreview::load(QString()), QImage::fromData(png).scaled(300, 300);
+            });
+#ifndef Q_OS_WIN
+            else if (mode == "--quit-blocked") job([dir] {
+                const QByteArray fifo = QFile::encodeName(dir + "/ewig");
+                mkfifo(fifo.constData(), 0600);
+                ::close(::open(fifo.constData(), O_RDONLY));
+            });
+#endif
+            else if (mode == "--quit-store") {
+                QImage image(400, 400, QImage::Format_RGB32);
+                image.fill(Qt::red);
+                const auto slow = [&runs](const QString &d, const QByteArray &png) { runs = true; QThread::msleep(300); return pastedimages::store(d, png); };
+                first.setStorerForTest(slow, 10000);
+                second.setStorerForTest(slow, 10000);
+                first.start(image, dir + "/ende");
+                second.start(image, dir + "/ende");
+            } else QThreadPool::globalInstance()->start([&runs] { runs = true; QThread::msleep(3000); });
             while (!runs) QThread::msleep(5);
+            QThread::msleep(50);
             t.start();
         }
         std::printf("%lld\n", t.elapsed());
         std::fflush(stdout);
+        ImageWork::leaveIfRunning(0);   // wie am Ende von main in der App
         return 0;
     }
     qputenv("QT_QUICK_BACKEND", "software");

@@ -420,6 +420,8 @@ qt_add_qml_module(qtmux_app
         src/terminal/GlyphAtlas.h
         src/terminal/GlyphAtlas.cpp
         src/terminal/ImagePreview.h
+        src/terminal/ImageWork.h
+        src/terminal/ImageWork.cpp
         src/terminal/StoredImage.h
         src/terminal/StoredImage.cpp
         src/terminal/ImagePreview.cpp

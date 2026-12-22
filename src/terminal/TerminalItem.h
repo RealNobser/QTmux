@@ -12,6 +12,7 @@
 #include "LinkDetector.h"
 #include "PastedImages.h"
 #include "ScreenLinks.h"
+#include "StoredImage.h"
 #include "TerminalSearch.h"
 #include "TerminalSelection.h"
 
@@ -154,6 +155,7 @@ public:
     /// Eingabezeile, nach denselben Regeln wie beim Ziehen und ohne abzuschicken. `paste()` ruft es, wenn
     /// kein Text da ist. Bei `false` ist nichts abgelegt und nichts eingefügt.
     bool pasteImage();
+    StoredImage &storedImageForTest() { return m_stored; }
     void setPasteFolderForTest(const QString &dir) { m_pasteFolderForTest = dir; }
     /// Führt eine zuvor zurückgehaltene (mehrzeilige) Einfügung aus.
     Q_INVOKABLE void confirmPaste();
@@ -341,8 +343,10 @@ private:
     bool m_appMouseHint = false;       // „Shift halten zum Markieren" gerade anzeigen?
     QTimer m_appMouseHintTimer;        // blendet den Hinweis wieder aus
     QPoint m_appMouseDragStart{-1, -1}; // Startzelle eines an die App gehenden Drags
-    void imageStored(const pastedimages::Result &stored, const QSize &size, Session *session, quint64 serial);
-    bool m_storing = false;             // ein eingefügtes Bild wird gerade abgelegt
+    void imageStored(const pastedimages::Result &stored);
+    struct StoringFor { QSize size; QPointer<Session> session; quint64 serial = 0; };
+    StoringFor m_storingFor;            // ein eingefügtes Bild wird gerade abgelegt, für diese Lage
+    StoredImage m_stored;
     void updatePreview();
     void hidePreview();
     ImagePreview m_preview;

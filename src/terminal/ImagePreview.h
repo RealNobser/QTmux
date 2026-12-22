@@ -1,24 +1,17 @@
 #pragma once
 
+#include "ImageWork.h"
+
 #include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QString>
-#include <QTimer>
 
 #include <atomic>
 #include <functional>
 #include <memory>
 
 namespace qtmux {
-
-/// Eigener kleiner Vorrat für Bildarbeit neben dem Oberflächen-Thread: zwei Fäden für die ganze App. Nicht der
-/// gemeinsame von Qt: Auf den wartet die Anwendung beim Beenden ohne Grenze (gemessen), und fremde Arbeit
-/// wartete mit. Auf diesen wartet sie höchstens `kQuitWaitMs`.
-namespace imagework {
-inline constexpr int kQuitWaitMs = 300;
-void run(std::function<void()> job);
-}
 
 /// Lädt ein lokales Bild klein für die Vorschau (QTMUX-171), neben dem Oberflächen-Thread. Es gilt immer
 /// nur der letzte Auftrag; ein überholter meldet nichts mehr.
@@ -44,30 +37,28 @@ public:
     using Loader = std::function<Result(const QString &path, const std::atomic_bool &stop)>;
 
     explicit ImagePreview(QObject *parent = nullptr);
-    ~ImagePreview() override;
+    ~ImagePreview() override { cancel(); }
 
     void request(const QString &path);
     void cancel();
     /// Der Kern davon, ohne Thread. `isLocal` bekommt den aufgelösten Pfad.
     static Result load(const QString &path, const std::atomic_bool &stop = false, bool (*isLocal)(const QString &) = nullptr);
 
-    void setLoaderForTest(Loader loader, int timeoutMs) { m_loader = std::move(loader); m_timeout.setInterval(timeoutMs); }
+    void setLoaderForTest(Loader loader, int timeoutMs) { m_loader = std::move(loader); m_limitMs = timeoutMs; }
 
 signals:
     void ready(const QString &path, const qtmux::ImagePreview::Result &result);
 
 private:
-    struct Line;   // Rückweg aus dem Hintergrund; weiß, ob es den Empfänger noch gibt
     void start();
-    void arrived(quint64 job, const Result &r);
+    void arrived(const Result &r);
 
-    std::shared_ptr<Line> m_line;
+    ImageWork m_work{ImageWork::Lane::Preview};
     std::shared_ptr<std::atomic_bool> m_stop;
     Loader m_loader;
-    QTimer m_timeout;
+    int m_limitMs = kTimeoutMs;
     QString m_wanted;      // dieser Auftrag soll gemeldet werden; leer = keiner
     QString m_running;     // dieser läuft gerade; je Pane höchstens einer
-    quint64 m_job = 0;
 };
 
 }  // namespace qtmux

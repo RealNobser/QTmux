@@ -1229,9 +1229,14 @@
 <context>
     <name>ImagePreview</name>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="49"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="23"/>
         <source>Keine Vorschau: Das Laden dauert zu lange.</source>
         <translation>No preview: Loading takes too long.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="107"/>
+        <source>Keine Vorschau: Frühere Bilder hängen noch, vielleicht an einem Laufwerk, das nicht antwortet.</source>
+        <translation>No preview: Earlier images are still stuck, perhaps on a drive that doesn&apos;t respond.</translation>
     </message>
 </context>
 <context>
@@ -3712,22 +3717,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1118"/>
+        <location filename="../src/core/Session.cpp" line="1121"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1123"/>
+        <location filename="../src/core/Session.cpp" line="1126"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1135"/>
+        <location filename="../src/core/Session.cpp" line="1138"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1138"/>
+        <location filename="../src/core/Session.cpp" line="1141"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -3808,98 +3813,98 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>TerminalItem</name>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1037"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1039"/>
         <source>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</source>
         <translation>Not opened: the link is wrapped at the edge of the line, and its end cannot be told for certain</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1055"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1057"/>
         <source>Anzeigen geht nur bei lokalen Dateien: %1</source>
         <translation>Only local files can be shown: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1059"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1061"/>
         <source>Wird im Dateimanager angezeigt: %1</source>
         <translation>Showing in the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1063"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1065"/>
         <source>Dateimanager ließ sich nicht starten: %1</source>
         <translation>Could not start the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1079"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1430"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1081"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1433"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>This target is not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1102"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1104"/>
         <source>Wird geöffnet: %1</source>
         <translation>Opening: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1104"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1106"/>
         <source>Das System konnte das Ziel nicht öffnen: %1</source>
         <translation>The system could not open the target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1121"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1123"/>
         <source>Nicht geöffnet: %1</source>
         <translation>Not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1262"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1270"/>
         <source>Diese Sitzung ist beendet; es wurde nichts eingefügt.</source>
         <translation>This session has ended; nothing was inserted.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1281"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1289"/>
         <source>Nur in dieses Pane eingefügt, nicht in alle.</source>
         <translation>Inserted into this pane only, not into all.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1284"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1292"/>
         <source>Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>The path is valid on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1286"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1294"/>
         <source>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</source>
         <translation>If the program passes this on to another computer, the path is not valid there.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1297"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1305"/>
         <source>Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>An image can&apos;t be pasted here yet: the file would be on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1307"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1315"/>
         <source>Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1</source>
         <translation>The folder for pasted images can&apos;t be written safely into the input line: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1312"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1320"/>
         <source>Das vorige Bild wird noch abgelegt.</source>
         <translation>The previous image is still being saved.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1318"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1326"/>
         <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
         <translation>The image from the clipboard couldn&apos;t be read.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1319"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1327"/>
         <source>Das Bild ist zu groß (%1 × %2 Punkte).</source>
         <translation>The image is too large (%1 × %2 pixels).</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1345"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1348"/>
         <source>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</source>
         <translation>Image stored (%1 × %2); QTmux deletes it after %3 days.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1350"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1353"/>
         <source>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1</source>
         <translation>Not inserted, the input has changed in the meantime. The image is at %1</translation>
     </message>
@@ -3908,12 +3913,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The path is valid on this computer, not on the remote one.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1437"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1440"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Not opened: the program names a file as the link target. QTmux opens files only when their path is visible in the text. Target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1458"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1461"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
     </message>
@@ -4089,27 +4094,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::ImagePreview</name>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="70"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="37"/>
         <source>Keine Vorschau: Die Datei liegt nicht auf diesem Rechner.</source>
         <translation>No preview: The file isn&apos;t on this computer.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="77"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="42"/>
+        <source>Keine Vorschau: Die Datei liegt nur in der Cloud und würde erst geladen.</source>
+        <translation>No preview: The file is only in the cloud and would have to be downloaded first.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="48"/>
         <source>Keine Vorschau: Die Datei ist nicht lesbar oder zu groß.</source>
         <translation>No preview: The file can&apos;t be read or is too large.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="84"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="55"/>
         <source>Keine Vorschau: Das ist kein PNG, JPEG, GIF oder BMP.</source>
         <translation>No preview: This isn&apos;t a PNG, JPEG, GIF or BMP.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="88"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="59"/>
         <source>Keine Vorschau: Das Bild ist zu groß.</source>
         <translation>No preview: The image is too large.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/ImagePreview.cpp" line="103"/>
+        <location filename="../src/terminal/ImagePreview.cpp" line="74"/>
         <source>Keine Vorschau: Das Bild lässt sich nicht lesen.</source>
         <translation>No preview: The image can&apos;t be decoded.</translation>
     </message>
@@ -4243,6 +4253,24 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/SftpClient.cpp" line="220"/>
         <source>Lade hoch: %1 …</source>
         <translation>Uploading: %1 …</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::StoredImage</name>
+    <message>
+        <location filename="../src/terminal/StoredImage.cpp" line="39"/>
+        <source>Das Bild ließ sich nicht rechtzeitig ablegen; es wurde nichts eingefügt.</source>
+        <translation>The image couldn&apos;t be saved in time; nothing was inserted.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/StoredImage.cpp" line="60"/>
+        <source>Das Bild ist zu groß (erlaubt sind %1 MB als PNG).</source>
+        <translation>The image is too large (up to %1 MB as PNG is allowed).</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/StoredImage.cpp" line="64"/>
+        <source>Ein früheres Bild wird noch abgelegt und hängt; es wurde nichts eingefügt.</source>
+        <translation>An earlier image is still being saved and is stuck; nothing was inserted.</translation>
     </message>
 </context>
 <context>
@@ -4598,22 +4626,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::pastedimages</name>
     <message>
-        <location filename="../src/core/PastedImages.cpp" line="59"/>
+        <location filename="../src/core/PastedImages.cpp" line="60"/>
         <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
         <translation>The image from the clipboard couldn&apos;t be read.</translation>
     </message>
     <message>
-        <location filename="../src/core/PastedImages.cpp" line="61"/>
+        <location filename="../src/core/PastedImages.cpp" line="62"/>
         <source>Das Bild ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
         <translation>The image is too large (%1 MB, the limit is %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/PastedImages.cpp" line="62"/>
+        <location filename="../src/core/PastedImages.cpp" line="63"/>
         <source>Das Bild ließ sich nicht ablegen: %1</source>
         <translation>The image couldn&apos;t be stored: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/PastedImages.cpp" line="70"/>
+        <location filename="../src/core/PastedImages.cpp" line="71"/>
         <source>„%1“ ist kein gewöhnlicher Ordner.</source>
         <translation>“%1” isn&apos;t an ordinary folder.</translation>
     </message>

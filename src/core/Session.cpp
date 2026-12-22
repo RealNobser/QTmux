@@ -810,6 +810,7 @@ void Session::agentGone() {
         m_resumeFallbackRef.clear();
         m_agentRestoreNote = 3;
         m_agentStartAgeForTest = -1;
+        ++m_inputSerial;
         m_backend->write(line.toUtf8() + '\r');
         markAgentLaunched();
         noteResumeFailed();
@@ -1019,6 +1020,7 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     const QByteArray pw = m_sshPassword.toUtf8();
     m_sshPassword.clear();
     m_promptScan.clear();
+    ++m_inputSerial;
     if (m_backend) m_backend->write(pw + '\r');
 }
 
@@ -1060,6 +1062,7 @@ void Session::runLoginScript() {
             }
         }
     }
+    ++m_inputSerial;
     if (!out.isEmpty() && m_backend) m_backend->write(out);
 }
 

@@ -66,6 +66,11 @@ private slots:
         QVERIFY(put(d.filePath("datei")));
         const auto r = pastedimages::store(d.filePath("datei"), "PNG", m_now);
         QVERIFY(!r.ok() && r.path.isEmpty() && !r.error.isEmpty());
+#ifndef Q_OS_WIN
+        // Ein echter Ordner, aber nicht unserer.
+        if (QFileInfo("/usr").ownerId() != QFileInfo(d.path()).ownerId())
+            QVERIFY(pastedimages::store("/usr", "PNG", m_now).error.contains(QString::fromUtf8("kein gewöhnlicher Ordner")));
+#endif
     }
 
     /// Nur eigene, gewöhnliche Dateien, die zu alt sind; alles andere bleibt.
@@ -81,16 +86,22 @@ private slots:
         left.sort();
         QCOMPARE(in(d.path()), left);
         QCOMPARE(pastedimages::cleanUp(d.filePath("fehlt"), m_now), 0);
-        // Ein Name aus der Zukunft (die Uhr ging falsch): Es zählt, wann die Datei geschrieben wurde.
+        // Aus der Zukunft (die Uhr ging falsch), auch wenn die Änderungszeit dasselbe sagt: überaltert. Eine Uhr, die
+        // etwas nachgeht, löscht dagegen nichts.
         const auto writtenAt = [&](const QString &n, const QDateTime &when) {
             QFile f(d.filePath(n));
             return f.open(QIODevice::ReadWrite) && f.setFileTime(when, QFileDevice::FileModificationTime);
         };
-        QVERIFY(put(d.filePath(own(-30, 5))) && writtenAt(own(-30, 5), m_now.addDays(-2)));
-        QCOMPARE(pastedimages::cleanUp(d.path(), m_now), 0);
-        QVERIFY(put(d.filePath(own(-30, 6))) && writtenAt(own(-30, 6), m_now.addDays(-8)));
+        QVERIFY(put(d.filePath(own(-30, 5))) && writtenAt(own(-30, 5), m_now.addDays(30)));
+        const QString slightly = pastedimages::fileName(m_now.addSecs(3600), 6);
+        QVERIFY(put(d.filePath(slightly)));
         QCOMPARE(pastedimages::cleanUp(d.path(), m_now), 1);
-        QVERIFY(!QFile::exists(d.filePath(own(-30, 6))));
+        QVERIFY(!QFile::exists(d.filePath(own(-30, 5))) && QFile::exists(d.filePath(slightly)));
+        // Reste abgebrochenen Ablegens: nach einem Tag.
+        const QString running = pastedimages::fileName(m_now.addSecs(-60), 7) + ".part", torn = own(2, 8) + ".part";
+        QVERIFY(put(d.filePath(running)) && put(d.filePath(torn)) && put(d.filePath("x.part")));
+        QCOMPARE(pastedimages::cleanUp(d.path(), m_now), 1);
+        QVERIFY(QFile::exists(d.filePath(running)) && !QFile::exists(d.filePath(torn)) && QFile::exists(d.filePath("x.part")));
     }
 
     /// Nie über einen Link hinweg: weder eine verlinkte Datei noch ein verlinkter Ordner.
@@ -120,7 +131,7 @@ private slots:
         QTemporaryDir d;
         for (int i = 0; i < pastedimages::kMaxFiles + 5; ++i)
             QVERIFY(put(d.filePath(pastedimages::fileName(m_now.addSecs(-i), quint32(i)))));
-        const auto r = pastedimages::store(d.path(), "NEU", m_now.addSecs(-100000));   // selbst als ältestes bleibt es
+        const auto r = pastedimages::store(d.path(), "NEU", m_now.addSecs(-80000));   // selbst als ältestes bleibt es
         QVERIFY(r.ok());
         QCOMPARE(in(d.path()).size(), pastedimages::kMaxFiles);
         QVERIFY(QFile::exists(r.path));

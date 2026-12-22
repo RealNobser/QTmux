@@ -30,10 +30,11 @@ bool looksLikeImage(const QString &path);
 inline constexpr qint64 kMaxFileBytes = 32 * 1024 * 1024;
 inline constexpr int kMaxSide = 16384;
 inline constexpr qint64 kMaxPixels = 64 * 1000 * 1000;
-/// Speicher für eine Vorschau, ohne die Datei selbst. 🔑 Je Format gerechnet, weil der Bedarf auseinanderliegt
-/// (Qt 6.10.3, macOS, 64 Mio. Punkte): PNG 494 MB, PNG mit 16 Bit je Kanal 986 MB, JPEG 7 MB, dasselbe
-/// progressiv bis 373 MB, GIF und BMP 247 MB. Die Grenze, die Qt selbst setzt, sieht davon nur das einzelne
-/// Bild, nicht die zweite Kopie beim Verkleinern und nicht den Puffer der JPEG-Bibliothek.
+/// Speicher für eine Vorschau, ohne die Datei selbst. 🔑 Je Format gerechnet, weil der Bedarf auseinanderliegt. Gemessen
+/// (Qt 6.10.3, macOS, 64 Mio. Punkte), in Bytes je Punkt: PNG 8,1, mit 16 Bit je Kanal 16,2 · JPEG 0,1, progressiv
+/// 6,1, mit vier Farben 8,1 · GIF 4,1 · BMP 4,1, mit Farbtabelle 6,1. Gerechnet wird mit dem nächsten vollen Byte
+/// darüber. Die Grenze, die Qt selbst setzt, sieht davon nur das einzelne Bild, nicht die zweite Kopie beim
+/// Verkleinern und nicht den Puffer der JPEG-Bibliothek.
 inline constexpr qint64 kMaxDecodeBytes = 256 * 1024 * 1024;
 /// Passen die Maße?
 bool withinLimits(const QSize &size);

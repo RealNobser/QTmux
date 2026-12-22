@@ -8,54 +8,21 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QImageReader>
-#include <QMutex>
-#include <QThreadPool>
+#include <QTimer>
 
 #include <utility>
 
 namespace qtmux {
 
-void imagework::run(std::function<void()> job)
-{
-    // Nie abgebaut: Der Abbau eines Vorrats wartet auf seine Fäden, ohne Grenze.
-    static QThreadPool *pool = [] {
-        auto *p = new QThreadPool;
-        p->setMaxThreadCount(2);
-        return p;
-    }();
-    static const bool registered = [] {
-        qAddPostRoutine([] { pool->clear(); pool->waitForDone(kQuitWaitMs); });
-        return true;
-    }();
-    Q_UNUSED(registered)
-    pool->start(std::move(job));
-}
-
-struct ImagePreview::Line {
-    QMutex mutex;
-    ImagePreview *self = nullptr;
-};
-
 ImagePreview::ImagePreview(QObject *parent)
-    : QObject(parent), m_line(std::make_shared<Line>()),
-      m_loader([](const QString &path, const std::atomic_bool &stop) { return load(path, stop); })
+    : QObject(parent), m_loader([](const QString &path, const std::atomic_bool &stop) { return load(path, stop); })
 {
-    m_line->self = this;
-    m_timeout.setSingleShot(true);
-    m_timeout.setInterval(kTimeoutMs);
-    connect(&m_timeout, &QTimer::timeout, this, [this] {
-        m_stop->store(true);
+    connect(&m_work, &ImageWork::timedOut, this, [this] {
+        m_stop->store(true);   // kommt er doch noch voran, hört er an der nächsten Stelle auf
         Result r;
         r.error = QCoreApplication::translate("ImagePreview", "Keine Vorschau: Das Laden dauert zu lange.");
-        arrived(m_job, r);
+        arrived(r);
     });
-}
-
-ImagePreview::~ImagePreview()
-{
-    cancel();
-    const QMutexLocker lock(&m_line->mutex);
-    m_line->self = nullptr;
 }
 
 ImagePreview::Result ImagePreview::load(const QString &path, const std::atomic_bool &stop, bool (*isLocal)(const QString &))
@@ -71,6 +38,10 @@ ImagePreview::Result ImagePreview::load(const QString &path, const std::atomic_b
         return r;
     }
     if (stopped()) return r;
+    if (localvolume::needsDownload(real)) {
+        r.error = tr("Keine Vorschau: Die Datei liegt nur in der Cloud und würde erst geladen.");
+        return r;
+    }
     safefile::Result file = safefile::read(real, imageprobe::kMaxFileBytes);
     if (stopped()) return r;
     if (!file.ok) {
@@ -127,19 +98,19 @@ void ImagePreview::start()
     // letzte Wunsch: Sonst hielten viele überfahrene Bilder zugleich ihren Speicher.
     m_running = m_wanted;
     m_stop = std::make_shared<std::atomic_bool>(false);
-    m_timeout.start();
-    imagework::run([line = m_line, stop = m_stop, path = m_running, job = ++m_job, load = m_loader] {
-        const Result r = load(path, *stop);
-        const QMutexLocker lock(&line->mutex);
-        if (line->self)
-            QMetaObject::invokeMethod(line->self, [self = line->self, job, r] { self->arrived(job, r); }, Qt::QueuedConnection);
-    });
+    const bool taken = m_work.start([this, stop = m_stop, path = m_running, load = m_loader]() -> ImageWork::Report {
+        // `this` erst wieder im Bericht: Den gibt es nur, solange es dieses Objekt gibt.
+        return [this, r = load(path, *stop)] { arrived(r); };
+    }, m_limitMs);
+    if (taken) return;
+    Result r;
+    r.error = QCoreApplication::translate("ImagePreview", "Keine Vorschau: Frühere Bilder hängen noch, vielleicht an einem Laufwerk, das nicht antwortet.");
+    QTimer::singleShot(0, this, [this, r] { arrived(r); });
 }
 
-void ImagePreview::arrived(quint64 job, const Result &r)
+void ImagePreview::arrived(const Result &r)
 {
-    if (job != m_job || m_running.isEmpty()) return;   // zu spät, die Zeitgrenze war schneller
-    m_timeout.stop();
+    if (m_running.isEmpty()) return;
     const QString path = std::exchange(m_running, {});
     if (m_wanted == path && !r.aborted) {
         m_wanted.clear();

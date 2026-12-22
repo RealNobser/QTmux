@@ -426,8 +426,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Stunden. 🔑 Gelöscht wird nur eine gewöhnliche Datei mit genau diesem Namensmuster, nie ein Link und
     nie über einen verlinkten Ordner hinweg.
     Den Ordner legt es gleich mit engen Rechten an und benutzt ihn nur, wenn er dem Benutzer gehört.
-    Zwischen Prüfung und Schreiben tauschen könnte ihn, wer im Ordner darüber schreiben darf. Eine Zeit
-    aus der Zukunft im Namen zählt nicht, dann gilt die Änderungszeit der Datei.
+    Zwischen Prüfung und Schreiben tauschen könnte ihn, wer im Ordner darüber schreiben darf. Trägt
+    der Name eine Zeit, die mehr als einen Tag in der Zukunft liegt, gilt die Datei als überaltert: Ihr
+    Alter kennt niemand. Geht die Uhr selbst um mehr als einen Tag nach, löscht das Aufräumen also auch
+    frische Bilder. Geschrieben wird unter vorläufigem Namen (`….png.part`), damit nie ein halbes Bild daliegt.
   - Erst wird geprüft, ob der Pfad eingefügt würde, dann abgelegt: Sonst läge ein Bild da, von dem niemand
     weiß. Höchstens 64 Millionen Punkte und 32 MB. Die Maße kennt QTmux erst mit dem ganzen Bild, die
     Zwischenablage nennt sie nicht vorher.
@@ -435,8 +437,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     5120 × 2880 steht nach rund einer viertel Sekunde da (gemessen, macOS). 🔑 Vor dem Einsetzen wird noch
     einmal geprüft: dasselbe Pane, dieselbe Sitzung, es liest noch jemand, und niemand hat dazwischen etwas
     eingegeben (`Session::inputSerial`). Sonst bleibt die Datei liegen, und die Pille nennt sie.
-  - Im Dateimanager kopierte Dateien behandelt Einfügen wie gezogene, nicht als Namen und nicht als Bild ihres
-    Symbols. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht gemessen.
+  - Das Ablegen hat einen eigenen Faden und eine Frist von 20 s; danach ist das Pane wieder frei, mit Satz. Wird das
+    Pane vorher geschlossen, bleibt die Datei ohne Hinweis liegen, bis das Aufräumen sie nimmt.
+  - **Im Dateimanager kopierte Dateien:** Wo das Ziehen angenommen würde, kommen ihre Pfade in derselben Schreibweise.
+    Lehnt es ab (Shell ohne Integration, Programm ohne Klammer, verbotenes Zeichen, `#…` oder `?…`, über 100
+    Dateien) oder ist eine Webadresse dabei, kommt wie früher der Text dazu, auf dem früheren Weg samt
+    Mehrzeilen-Rückfrage; meist ist das der Dateiname. Ebenso bei „Eingabe an alle“, dann an alle. Nur ohne
+    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt für kopierte Dateien nichts. Nie wird das
+    Bild ihres Symbols abgelegt. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht
+    gemessen.
   - Über SSH, seriell und bei Plugins noch nicht: Die Datei läge auf dem falschen Rechner; die Pille sagt es.
   - Unter macOS geht Ctrl+V weiter als Taste an das Programm; liest ein Agent die Zwischenablage selbst,
     ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
@@ -451,7 +460,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - **Nur lokale Sitzungen und lokale Dateien:** nie Webadressen, nie Netzpfade, nie bei SSH, seriell oder
     Plugins (dort meint der Pfad eine andere Datei). Ein verbundenes oder eingehängtes Netzlaufwerk trägt
     einen gewöhnlichen Pfad; darum entscheidet das Dateisystem am aufgelösten Ziel (`core/LocalVolume`: macOS
-    Kennzeichen des Kerns, Linux Liste lokaler Dateisysteme, Windows Laufwerkstyp; Unbekanntes gilt als fern).
+    Kennzeichen des Kerns, Linux Liste lokaler Dateisysteme, Windows Laufwerkstyp; Unbekanntes gilt als fern,
+    unter Linux auch alles über FUSE, also ein NTFS-Laufwerk über `ntfs-3g`).
+    Platzhalter einer Cloud-Ablage bekommen keine Vorschau, wo das System sie kennzeichnet (macOS, Windows); unter
+    Linux nicht zu erkennen, dort stößt das Lesen den Abruf an.
     An einem echten Netzlaufwerk nicht gemessen; unter Windows ist ein Netzlaufwerk, das als Ordner in ein
     lokales Laufwerk eingehängt ist, nur über den aufgelösten Pfad zu sehen.
     Grenze: Ein von Hand in der Shell gestartetes `ssh` erkennt QTmux hier nicht; gibt es denselben Pfad auch
@@ -461,16 +473,20 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     nach, ob es die Datei gibt.
   - 🔑 **Der Inhalt ist fremd:** gelesen über `safefile::read` bis 32 MiB; `core/ImageProbe` liest Format, Maße
     und Farbtiefe aus dem Kopf, bevor irgendetwas dekodiert wird. Höchstens 16384 je Seite, 64 Millionen Punkte
-    und 256 MiB Speicher, gerechnet aus gemessenen Werten je Format: PNG geht damit bis 29 Millionen
-    Punkte (mit 16 Bit je Kanal bis 15), ein JPEG bis 64, progressiv bis 38, GIF und BMP bis 64. Eine
+    und 256 MiB Speicher, gerechnet aus gemessenen Werten je Format, in Millionen Punkten: PNG 29 (mit 16 Bit
+    je Kanal 15), JPEG 64 (progressiv 38, mit vier Farben 29), GIF 53, BMP 53 (mit Farbtabelle 38). Eine
     Grenze je Leser kennt Qt nicht; `setAllocationLimit` gilt für den ganzen Prozess.
   - Nur PNG, JPEG, GIF, BMP. Kein SVG, es kann auf andere Dateien verweisen; auch nicht unter dem Namen
     `.png`. Das Format gibt der Inhalt vor. Ein fremdes Format-Plugin, das sich in einem eigenen Bau für einen
     dieser vier Namen anmeldet, bekäme sie von Qt trotzdem; die Pakete enthalten keines.
   - Geladen wird in einem eigenen Vorrat von zwei Fäden, je Pane eines zur Zeit; dahinter wartet nur der letzte
-    Wunsch (`terminal/ImagePreview`). Nach zehn Sekunden heißt es „keine Vorschau“, und das Pane nimmt den
-    nächsten Auftrag an. Beenden wartet höchstens 0,3 s auf ihn; auf den gemeinsamen Vorrat von Qt wartete es
-    bis zum Schluss (gemessen: 3,0 s bei einem Auftrag von 3 s). Animierte GIFs zeigen das erste Bild.
+    Wunsch (`terminal/ImagePreview`, `terminal/ImageWork`). Zehn Sekunden nach Beginn heißt es „keine Vorschau“,
+    und das Pane nimmt den nächsten Auftrag an. Der Faden bleibt belegt, bis der Auftrag zurückkommt; hängen
+    beide, lehnt QTmux weitere Vorschauen sofort ab. Animierte GIFs zeigen das erste Bild.
+  - 🔑 **Beenden** wartet höchstens 0,3 s auf eine Vorschau und 3 s auf ein Ablegen, auch wenn ein Faden im System festhängt
+    (gemessen; auf den gemeinsamen Vorrat von Qt wartete es bis zum Schluss). Arbeitet danach noch einer, endet
+    `main` ohne den Abbau der statischen Objekte (`ImageWork::leaveIfRunning`): Sonst stürzte es in 7 von 200
+    Fällen ab, danach in keinem von 500.
   - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, Frist, Beenden, gehaltene Taste, die echte Karte
     im Bild). Die echte Taste je Plattform ist nicht gemessen.
 
