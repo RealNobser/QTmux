@@ -158,22 +158,26 @@ const GlyphAtlas::Entry &GlyphAtlas::glyph(const QString &text, bool bold,
     return *m_cache.insert(key, e);
 }
 
+QString GlyphAtlas::fontKey(const QRawFont &rawFont) {
+    if (!rawFont.isValid()) return {};
+    // ⚠️ Ohne passende Schrift im System zeichnet Qt Kästchen. Dieser Ersatz gilt als gültig, hat
+    // aber keine Familie, und QRawFont::familyName() greift dann ins Leere (Absturz, gemessen mit
+    // Qt 6.10.3 ohne installierte Schriften). Er hat auch keine Font-Tabellen: daran erkennen wir ihn.
+    const QString family = rawFont.fontTable("maxp").isEmpty() ? QStringLiteral("?") : rawFont.familyName();
+    return QStringLiteral("%1|%2|%3|%4")
+        .arg(family, rawFont.styleName(), QString::number(int(rawFont.weight())), QString::number(int(rawFont.style())));
+}
+
 const GlyphAtlas::IndexedEntry &
-GlyphAtlas::glyphByIndex(const QRawFont &rawFont, quint32 glyphIndex, qreal dpr) {
+GlyphAtlas::glyphByIndex(const QRawFont &rawFont, const QString &fontKey, quint32 glyphIndex, qreal dpr) {
     static const IndexedEntry kInvalidIdx{};
 
     // Schlüssel: Font-Identität (Familie/Stil/Gewicht/Größe) + Glyph-Index. Der
     // Glyph-Index allein genügt nicht — Fallback-Fonts (z. B. CJK) teilen Indizes.
-    const QString key = QStringLiteral("%1|%2|%3|%4|%5")
-                            .arg(rawFont.familyName(),
-                                 rawFont.styleName(),
-                                 QString::number(int(rawFont.weight())))
-                            .arg(int(rawFont.style()))
-                            .arg(glyphIndex);
+    if (fontKey.isEmpty()) return kInvalidIdx;
+    const QString key = fontKey + QLatin1Char('|') + QString::number(glyphIndex);
     auto it = m_indexCache.constFind(key);
     if (it != m_indexCache.constEnd()) return *it;
-
-    if (!rawFont.isValid()) return *m_indexCache.insert(key, kInvalidIdx);
 
     // In GERÄTE-Pixeln rastern: eine dpr-skalierte Kopie der RawFont liefert eine
     // scharfe Maske; das Ink-Rechteck (boundingRect) bestimmt Kachelgröße + Offset.

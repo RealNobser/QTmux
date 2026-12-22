@@ -28,6 +28,14 @@ target_include_directories(test_terminalitem PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(test_terminalitem PRIVATE qtmux_core Qt6::Gui Qt6::Quick Qt6::Test)
 set_target_properties(test_terminalitem PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_terminalitem COMMAND test_terminalitem)
+# Dasselbe Zeichnen ohne eine einzige Schrift. Nur unter macOS laesst sich das je Prozess einstellen
+# (Plugin "minimal" mit FreeType und leerem Schriftordner); auf dem CI-Windows ist es ohnehin so.
+if(APPLE)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/keine-schriften)
+    add_test(NAME test_terminalitem_nofonts COMMAND test_terminalitem ligaturesDrawWithAndWithoutFonts)
+    set_tests_properties(test_terminalitem_nofonts PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=minimal:freetype;QTMUX_TEST_NO_FONTS=1;QT_QPA_FONTDIR=${CMAKE_CURRENT_BINARY_DIR}/keine-schriften")
+endif()
 
 # QTMUX-138: „Im Finder/Explorer/Dateimanager zeigen" — Befehlsermittlung aller drei
 # Plattformen auf jedem Host + lokale Existenzprüfung.
