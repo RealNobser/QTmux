@@ -181,6 +181,7 @@ AppDialog {
     ownEnter: true
     buttonArea: buttonRow
     enterWaits: dlg.busy
+    enterIsSafe: dirField.activeFocus || replanTimer.running   // zeigt nur den Plan
     onEnterPressed: {
         if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
         else dlg.execute()

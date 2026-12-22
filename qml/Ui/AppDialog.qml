@@ -26,13 +26,26 @@ Dialog {
     // Popup über dem Dialog steht, sperrt Qt das Kürzel (gemessen mit Qt 6.10.3 und 6.11.2).
     property bool ownEnter: false
     property bool enterWaits: false
+    // Während der Sperrzeit löst eine eigene Enter-Regel nur aus, was sichtbar den Fokus trägt und frei ist
+    // (etwa „Abbrechen“ oder eine Auswahlliste). `enterIsSafe`: Enter führt hier gerade nichts
+    // Unwiderrufliches aus (es lehnt ab oder zeigt nur den Plan) und gilt sofort.
+    property bool enterIsSafe: false
+    function enterCounts() {
+        if (!dlg.settling || dlg.enterIsSafe) return true
+        const f = focusRest.Window.activeFocusItem
+        if (!f || f.visualFocus !== true || !f.enabled || !holds(f)) return false
+        return (typeof f.clicked === "function" && f.checkable === false) || (f.popup && typeof f.popup.open === "function")
+    }
     signal enterPressed()
     Shortcut {
         objectName: "dialogEnter"
         sequences: ["Return", "Enter"]
         autoRepeat: false
         enabled: dlg.visible && !dlg.enterWaits && (dlg.ownEnter || dlg.hasAccept)
-        onActivated: dlg.ownEnter ? dlg.enterPressed() : dlg.accept()
+        onActivated: {
+            if (!dlg.ownEnter) dlg.accept()
+            else if (dlg.enterCounts()) dlg.enterPressed()
+        }
     }
     // Sperrzeit: Ein Klick, der dem galt, was eben noch dastand (auch der zweite eines Doppelklicks),
     // soll keinen Knopf treffen, der sich nicht zurücknehmen lässt. Solche Knöpfe binden `enabled` an
@@ -42,13 +55,17 @@ Dialog {
     property string shownState: ""
     onShownStateChanged: settle()
     readonly property bool settling: settleLock.running
-    // Auch ein Knopf, der nur den Platz wechselt, liegt plötzlich unter dem Zeiger: Bricht die Knopfreihe
-    // (`buttonArea`) anders um oder wechselt die Sprache, beginnt die Sperrzeit ebenso.
+    // Auch ein Knopf, der nur den Platz wechselt, liegt plötzlich unter dem Zeiger: Ändern sich Lage oder
+    // Breite eines Knopfs in der Knopfreihe (`buttonArea`: Umbruch, anderer Text) oder die Sprache, beginnt
+    // die Sperrzeit ebenso. Wandert die ganze Reihe, weil der Dialog wächst, zählt das NICHT: Das geschieht
+    // auch beim Tippen (Folgen, Fehlertext), und dann wirkte das Enter danach nicht. Wächst er durch einen
+    // fremden Stand, sperrt schon `shownState`.
     property Item buttonArea: null
     readonly property string buttonLines: {
         const out = []
         const row = dlg.buttonArea ? dlg.buttonArea.children : []
-        for (let i = 0; i < row.length; ++i) if (row[i].visible) out.push(Math.round(row[i].y))
+        for (let i = 0; i < row.length; ++i)
+            if (row[i].visible) out.push(Math.round(row[i].x), Math.round(row[i].y), Math.round(row[i].width))
         return out.join()
     }
     onButtonLinesChanged: if (dlg.visible) settle()

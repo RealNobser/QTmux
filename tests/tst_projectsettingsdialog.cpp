@@ -11,6 +11,7 @@
 #include "ProjectSettingsSetup.h"
 #include "TaskBookStore.h"
 #include "DialogSettled.h"
+#include "SceneStill.h"
 #include "UiTestEnv.h"
 #include "UpdateBridge.h"
 
@@ -280,6 +281,33 @@ private slots:
         r.click("settingsApply");   // jetzt gesehen
         QCOMPARE(r.p().maxSessions, 5);
         QCOMPARE(r.p().name, QStringLiteral("Beta"));
+    }
+
+    // Während der Sperrzeit speichert weder Enter noch die Funktion dahinter, auch wenn der Entwurf gültig ist.
+    // Und ein anderer Knopftext verschiebt den Knopf: Auch dann ist er kurz gesperrt.
+    void nothingIsSavedWhileLocked()
+    {
+        Rig r;
+        LOAD(r, true);
+        QVERIFY(sceneStill(r.win));
+        QObject *lock = r.dlg->property("settleLock").value<QObject *>();
+        r.type("maxSessions", QStringLiteral("5"));
+        QVERIFY(dialogsSettled(r.dlg));
+        lock->setProperty("interval", 60000);
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "settle"));
+        QVERIFY(r.dlg->property("canApply").toBool() && !r.canApply());
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
+        QCOMPARE(r.p().maxSessions, 0);
+        if (r.win->isActive()) {
+            r.item("maxSessions")->forceActiveFocus();
+            QTest::keyClick(r.win, Qt::Key_Return);
+            QCOMPARE(r.p().maxSessions, 0);
+        }
+        QVERIFY(dialogsSettled(r.dlg));
+        const QString before = r.text("settingsApply");
+        QMetaObject::invokeMethod(r.item("release"), "activated", Q_ARG(int, 0));   // schwere Folge
+        QVERIFY(r.text("settingsApply") != before);
+        QTRY_VERIFY(r.dlg->property("settling").toBool());
     }
 
     // Ein von außen geändertes Tor überschreibt auch der zweite Klick nicht: Der Dialog lädt neu, gibt die

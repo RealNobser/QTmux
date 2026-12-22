@@ -110,7 +110,7 @@ AppDialog {
         plan = p
         if (p && !p.ok) error = p.error
         profileChoices = choices()
-        judgesRev++
+        judgesRev = judgesRev < 1000000 ? judgesRev + 1 : 0
     }
     function apply() {
         if (!canApply || settling) return
@@ -492,9 +492,9 @@ AppDialog {
                 id: cancelButton
                 objectName: "settingsCancel"
                 text: qsTr("Abbrechen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
@@ -502,9 +502,9 @@ AppDialog {
                 objectName: "settingsApply"
                 role: "Primary"
                 text: dlg.plan !== null && dlg.plan.needsConfirm === true ? qsTr("Trotzdem speichern") : qsTr("Speichern")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 enabled: dlg.canApply && !dlg.settling
                 onClicked: dlg.apply()
             }

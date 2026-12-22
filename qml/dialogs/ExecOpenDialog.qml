@@ -16,6 +16,7 @@ AppDialog {
     standardButtons: Dialog.Open | Dialog.Cancel
 
     ownEnter: true
+    enterIsSafe: true   // Enter lehnt ab
     onEnterPressed: dlg.reject()
 
     Column {

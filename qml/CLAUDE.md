@@ -56,12 +56,16 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 
 🔑 `AppDialog` trägt Sperrzeit und Enter, kein Dialog baut sie selbst:
 - `shownState` an alles binden, was der Dialog zeigt und wovon seine Knöpfe abhängen; jede Änderung beginnt die
-  Sperrzeit neu. Eigene Eingaben gehören nicht hinein, sonst wirkt das Enter nach dem Tippen nicht: „Rolle und
-  Zugehörigkeit“ ruft für Rechte und erlaubte Rollen `settle()` nur bei Änderungen von außen, „Projekteinstellungen“
-  hat gar keinen `shownState` und sperrt beim Neuladen nach einer Ablehnung (der Kern nimmt nur den Schlüssel der
-  gezeigten Folgen an, ein veralteter Stand wird also nie gespeichert). Nach einer Ablehnung, die beides gleich lässt, `settle()` rufen. Der Knopf bindet `enabled` an
-  `!settling`, und seine Funktion prüft `settling` ebenfalls (Enter kommt nicht über den Knopf).
-- `buttonArea: buttonRow` setzen: Bricht die Knopfreihe anders um, beginnt die Sperrzeit ebenfalls.
+  Sperrzeit neu. Nach einer Ablehnung, die beides gleich lässt, `settle()` rufen. Der Knopf bindet `enabled` an
+  `!settling`, und seine Funktion prüft `settling` ebenfalls.
+- Eigene Eingaben gehören nicht in `shownState`, sonst wirkt das Enter nach dem Tippen nicht. „Von außen“ erkennt
+  man an den Daten, nicht am Weg der Meldung: „Rolle und Zugehörigkeit“ vergleicht das Angebot mit dem zuletzt
+  gezeigten (`watchOffer`). „Projekteinstellungen“ hat keinen `shownState` und sperrt beim Neuladen nach einer
+  Ablehnung (der Kern nimmt nur den Schlüssel der gezeigten Folgen an, ein veralteter Stand wird nie gespeichert).
+- `buttonArea: buttonRow` setzen: Ändern sich Lage oder Breite eines Knopfs IN der Reihe, beginnt die Sperrzeit.
+  Wandert die ganze Reihe mit einem wachsenden Dialog, zählt das nicht (Begründung in `AppDialog.qml`).
+- Während der Sperrzeit lässt `AppDialog` ein eigenes Enter nur zu einem freien Knopf oder einer Liste mit Fokusring
+  durch; führt Enter gerade nichts Unwiderrufliches aus, `enterIsSafe` setzen.
 - Einem Feld, in dem der Mensch tippt, nimmt der Dialog den Fokus nicht.
 - Eigene Enter-Regel: `ownEnter`, `onEnterPressed`, `enterWaits`; kein eigenes `Shortcut`. Gehalten zählt Enter einmal.
 - Ein Knopf, der kommt und geht, steht dort, wo sonst keiner steht, oder bleibt gesperrt stehen.
@@ -74,5 +78,6 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 QML-Compiler den Ausdruck in C++ übersetzen (alle Typen bekannt, etwa `windows.groups()`), streicht er den
 ungenutzten linken Teil, und die Bindung rechnet nie neu; gemessen mit Qt 6.10.3 am Modell von „Session ▸ Gruppe“.
 Neue Bindungen darum so schreiben, dass der Zähler in den Wert eingeht:
-`window.xRevision >= 0 ? f() : []`. Hochzählen nur mit `window.nextRevision(…)`, der Zähler läuft um. Ein Attrappen-Modul im Test lädt QML unübersetzt und sieht den
-Fehler nicht, `test_overviewmain` (echtes `Main.qml`) sieht ihn.
+`window.xRevision >= 0 ? f() : []`. Hochzählen nur mit `window.nextRevision(…)`, in C++ mit
+`nextRevision` aus `Revision.h`: Der Zähler läuft um. Ein Attrappen-Modul im Test lädt QML unübersetzt und sieht
+den Fehler nicht, `test_overviewmain` (echtes `Main.qml`) sieht ihn.

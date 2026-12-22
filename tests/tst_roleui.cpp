@@ -2435,6 +2435,61 @@ private slots:
         QVERIFY(rig.dlg->property("visible").toBool());
     }
 
+    // Die Sperrzeit, wie das Produkt sie vorgibt: Während sie läuft, wirkt der Klick nicht; sie endet von
+    // selbst, und dann wirkt er. Der einzige Fall, der die halbe Sekunde wirklich abwartet.
+    void theLockEndsOnItsOwn()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(sceneStill(rig.win));
+        const auto click = [&] { QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(rig.item("projectDeleteConfirm"))); };
+        QVERIFY(rig.dlg->property("settleLock").value<QObject *>()->property("interval").toInt() >= 500);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "settle"));   // sonst entschiede das Tempo des Rechners
+        QElapsedTimer since;
+        since.start();
+        click();
+        QVERIFY(rig.store.hierarchy().project("e1") && rig.dlg->property("visible").toBool());
+        QTRY_VERIFY(!rig.dlg->property("settling").toBool());
+        QVERIFY2(since.elapsed() >= 450, qPrintable(QString::number(since.elapsed())));
+        click();
+        QTRY_VERIFY(!rig.store.hierarchy().project("e1"));
+    }
+
+    // Enter während der Sperrzeit: Der Baustein selbst lässt es nicht durch, auch wenn ein Dialog die Prüfung
+    // vergisst. „Abbrechen“ mit Fokusring gilt sofort.
+    void enterWaitsForTheLock()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Werk")}));
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("fam").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreate"));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QSignalSpy enter(rig.dlg, SIGNAL(enterPressed()));
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "settle"));
+        rig.dlg->property("focusTarget").value<QQuickItem *>()->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QCOMPARE(enter.count(), 0);
+        rig.item("familyCancel")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QCOMPARE(enter.count(), 1);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+    }
+
     // Ändert sich die Auswahl der Rollen von außen, während man mit den Pfeiltasten wählt, bleibt der Fokus bei
     // den Rollen; der nächste Pfeil ändert die Rolle, nicht das Projekt.
     void arrowKeysStayWithTheRoles()
@@ -2532,7 +2587,7 @@ private slots:
         dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
         const auto top = [&](const char *n) { return rig.item(QString::fromLatin1(n))->y(); };
         QCOMPARE(top("projectDeleteConfirm"), top("projectDeleteCancel"));
-        rig.win->resize(1100, 820);   // schmaler, aber nichts rückt in eine andere Zeile
+        rig.win->resize(1100, 820);   // schmaler, aber in der Reihe rückt nichts
         QVERIFY(sceneStill(rig.win));
         QVERIFY(!dlg->property("settling").toBool());
         rig.win->resize(240, 820);
