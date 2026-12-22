@@ -141,6 +141,7 @@ QString opKey(Op o)
     case Op::SendBack: return QStringLiteral("send-back");
     case Op::MarkReleased: return QStringLiteral("released");
     case Op::Withdraw: return QStringLiteral("withdraw");
+    case Op::DescribeShipment: return QStringLiteral("describe-shipment");
     }
     return {};
 }
@@ -148,7 +149,8 @@ QString opKey(Op o)
 QList<Op> allOps()
 {
     return {Op::Assign, Op::Start, Op::Submit, Op::Verdict, Op::RequestException, Op::GrantException,
-            Op::DeclineException, Op::ApproveRelease, Op::SendBack, Op::MarkReleased, Op::Withdraw};
+            Op::DeclineException, Op::ApproveRelease, Op::SendBack, Op::MarkReleased, Op::Withdraw,
+            Op::DescribeShipment};
 }
 
 QString reasonKey(Reason r)
@@ -191,6 +193,8 @@ QString reasonKey(Reason r)
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     case Reason::PartsOpen: return QStringLiteral("parts-open");
+    case Reason::ShipmentBad: return QStringLiteral("shipment-bad");
+    case Reason::ShipmentUnseen: return QStringLiteral("shipment-unseen");
     }
     return {};
 }
@@ -272,10 +276,56 @@ QString reasonText(Reason r)
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
     case Reason::PartOfNotAllowed:
         return tr("„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.");
+    case Reason::ShipmentBad:
+        return tr("Bitte Art (merge, push, tag, release oder publish) und Ziel der Auslieferung angeben.");
+    case Reason::ShipmentUnseen:
+        return tr("Bitte mit der Freigabe nennen, was ausgeliefert wird, genau wie es am Auftrag steht.");
     case Reason::PartsOpen:
         return tr("Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.");
     }
     return {};
+}
+
+QList<Shipment::Kind> allShipmentKinds()
+{
+    using K = Shipment::Kind;
+    return {K::Merge, K::Push, K::Tag, K::Release, K::Publish};
+}
+
+QString shipmentKey(Shipment::Kind k)
+{
+    switch (k) {
+    case Shipment::Kind::Merge: return QStringLiteral("merge");
+    case Shipment::Kind::Push: return QStringLiteral("push");
+    case Shipment::Kind::Tag: return QStringLiteral("tag");
+    case Shipment::Kind::Release: return QStringLiteral("release");
+    case Shipment::Kind::Publish: return QStringLiteral("publish");
+    }
+    return {};
+}
+
+std::optional<Shipment::Kind> shipmentFromKey(const QString &key)
+{
+    for (const Shipment::Kind k : allShipmentKinds())
+        if (shipmentKey(k) == key) return k;
+    return std::nullopt;
+}
+
+QString shipmentLabel(Shipment::Kind k)
+{
+    switch (k) {
+    case Shipment::Kind::Merge: return tr("Zusammenführen");
+    case Shipment::Kind::Push: return tr("Push");
+    case Shipment::Kind::Tag: return tr("Tag");
+    case Shipment::Kind::Release: return tr("Release");
+    case Shipment::Kind::Publish: return tr("Veröffentlichen");
+    }
+    return {};
+}
+
+QString shipmentText(const std::optional<Shipment> &s)
+{
+    return s ? shipmentLabel(s->kind) + QStringLiteral(": ") + s->target : tr("nicht angegeben");
 }
 
 QString verdictKey(Verdict v) { return v == Verdict::Passed ? QStringLiteral("passed") : QStringLiteral("flagged"); }
@@ -569,6 +619,11 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
         if (human) return Reason::PartyOnly;
         if (uid == t.recipientUid) return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;
         return assignersToday(h, t).contains(uid) ? Reason::None : Reason::PartyOnly;
+    case Op::DescribeShipment:
+        // Wer den Auftrag führt: Empfänger oder Auftraggeber; der Mensch darf es immer richtigstellen.
+        if (human) return Reason::None;
+        if (uid == t.recipientUid) return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;
+        return assignersToday(h, t).contains(uid) ? Reason::None : Reason::PartyOnly;
     case Op::GrantException:
     case Op::DeclineException:
         return human ? Reason::None : Reason::HumanOnly;
@@ -606,7 +661,8 @@ bool stateAllows(Op op, State s)
     case Op::ApproveRelease: return s == State::Approved;
     case Op::SendBack: return s == State::Approved || s == State::ReleaseApproved;
     case Op::MarkReleased: return s == State::ReleaseApproved;
-    case Op::Withdraw: return !isClosed(s);
+    case Op::Withdraw:
+    case Op::DescribeShipment: return !isClosed(s);
     }
     return false;
 }
@@ -894,7 +950,8 @@ QString submissionNote(const Task &t)
 QString releaseRequest(const Task &t)
 {
     return tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
-        .arg(head(t), t.commit.left(12));
+               .arg(head(t), t.commit.left(12))
+           + QLatin1Char(' ') + tr("Ausgeliefert wird: %1.").arg(shipmentText(t.shipment));
 }
 
 /// Wer über ein offenes Tor des Auftrags urteilen darf (für „zur Prüfung“).
@@ -1050,10 +1107,35 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         }
     };
     const State before = t.state;
+    /// Prüft die Angabe und setzt sie; `Reason::None` = gesetzt.
+    const auto describe = [&]() -> Reason {
+        const QString target = oneLine(args.shipment->target);
+        if (target.isEmpty()) return Reason::ShipmentBad;
+        if (target.size() > limits::kMaxShipmentTarget) return Reason::TextTooLong;
+        t.shipment = Shipment{args.shipment->kind, target};
+        return Reason::None;
+    };
 
     switch (op) {
     case Op::Assign:
         break;
+    case Op::DescribeShipment: {
+        if (!args.shipment) { r.reason = Reason::ShipmentBad; return r; }
+        const std::optional<Shipment> old = t.shipment;
+        if (const Reason bad = describe(); bad != Reason::None) { r.reason = bad; return r; }
+        if (t.shipment == old) {   // nichts Neues: keine Spur, keine Nachricht, die Freigabe bleibt
+            r.ok = true;
+            r.task = *found;
+            return r;
+        }
+        // Freigegeben war die alte Angabe. Die Tore gelten weiter, entschieden wird neu.
+        if (t.state == State::ReleaseApproved) {
+            t.release.reset();
+            t.state = State::Approved;
+        }
+        detail = shipmentText(t.shipment);
+        break;
+    }
     case Op::Start:
         t.state = State::InProgress;
         break;
@@ -1063,6 +1145,9 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (commitIn == t.commit) { r.reason = Reason::Unchanged; return r; }
         const QString branch = oneLine(args.branch);
         if (branch.size() > limits::kMaxBranch) { r.reason = Reason::TextTooLong; return r; }
+        // Ohne neue Angabe gilt die alte weiter: Ein nachgebesserter Commit geht meist an dasselbe Ziel.
+        if (args.shipment)
+            if (const Reason bad = describe(); bad != Reason::None) { r.reason = bad; return r; }
         // 🔑 Ein neuer Commit: Urteile über den alten zählen nicht mehr (gateState vergleicht
         // den Commit), eine Freigabe der Auslieferung verfällt.
         t.commit = commitIn;
@@ -1188,9 +1273,11 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // Sicherheitsprüfung zu D6: Der Zustand allein genügt nicht (etwa wenn eine Neubeurteilung
         // nach geänderter Kette noch aussteht); die Tore entscheiden.
         if (!allGatesDone(h, t)) { r.reason = Reason::GatesOpen; return r; }
+        // Ebenso, was ausgeliefert wird: Es kann sich geändert haben, während der Dialog offen war.
+        if (args.shipment != t.shipment) { r.reason = Reason::ShipmentUnseen; return r; }
         t.release = ReleaseApproval{t.commit, me, nowMs};
         t.state = State::ReleaseApproved;
-        detail = t.commit;
+        detail = t.shipment ? t.commit + QStringLiteral(" · ") + shipmentText(t.shipment) : t.commit;
         break;
     case Op::SendBack: {
         const QString note = multiLine(args.text);
@@ -1218,7 +1305,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
 
     // J1: Wer als Partei handelt, ist für diesen Auftrag ab jetzt befangen.
     const bool asParty = op == Op::Start || op == Op::Submit || op == Op::RequestException || op == Op::MarkReleased
-                         || op == Op::Withdraw;
+                         || op == Op::Withdraw || op == Op::DescribeShipment;
     if (asParty && !me.isEmpty() && !isParty(t, me)) t.formerParties << me;
 
     // Eine Rückgabe ist ein Entscheid über den Auftrag, nicht über die Tore: Sind alle Tore
@@ -1274,7 +1361,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (op == Op::SendBack)
             notifyAssigner(QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
     }
-    if (t.state == State::Approved && before != State::Approved) {
+    if (op == Op::DescribeShipment && (before == State::Approved || before == State::ReleaseApproved)) {
+        const QString text = tr("%1: Ausgeliefert wird jetzt: %2.").arg(head(t), shipmentText(t.shipment))
+                             + (before == State::ReleaseApproved ? QLatin1Char(' ') + tr("Die Freigabe ist damit verfallen.") : QString());
+        notify(t.recipientUid, QStringLiteral("shipment-changed"), text);
+        notifyAssigner(QStringLiteral("shipment-changed"), text);
+        for (const QString &a : releaseApprovers(h, t).sessions) notify(a, QStringLiteral("approved"), releaseRequest(t));
+    } else if (t.state == State::Approved && before != State::Approved) {
         for (const QString &a : releaseApprovers(h, t).sessions)
             notify(a, QStringLiteral("approved"),
                    releaseRequest(t));
@@ -1667,6 +1760,13 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
         exceptions.append(x);
     }
     o.insert("exceptions", exceptions);
+    // Immer: Fehlt die Angabe, soll das niemand übersehen.
+    QJsonObject ship{{"stated", t.shipment.has_value()}, {"text", shipmentText(t.shipment)}};
+    if (t.shipment) {
+        ship.insert("kind", shipmentKey(t.shipment->kind));
+        ship.insert("target", t.shipment->target);
+    }
+    o.insert("shipment", ship);
     if (t.release) {
         QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
         if (t.release->byUid.isEmpty()) rel.insert("human", true);
@@ -1741,6 +1841,8 @@ QJsonObject taskObject(const Task &t)
                               {"decided", double(e.decidedMs)}});
     }
     o.insert("exceptions", xs);
+    if (t.shipment)
+        o.insert("shipment", QJsonObject{{"kind", shipmentKey(t.shipment->kind)}, {"target", t.shipment->target}});
     if (t.release)
         o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
                                         {"at", double(t.release->atMs)}});
@@ -1953,6 +2055,13 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             else if (st == QLatin1String("declined")) e.status = Exception::Status::Declined;
             else return fail(LoadResult::Error::Invalid, QStringLiteral("status"));
             t.exceptions << e;
+        }
+        if (const QJsonValue sv = o.value(QStringLiteral("shipment")); !sv.isUndefined()) {
+            const std::optional<Shipment::Kind> kind = shipmentFromKey(sv.toObject().value(QStringLiteral("kind")).toString());
+            QString target;
+            if (!kind || !rd.str(sv.toObject(), "target", &target, limits::kMaxShipmentTarget) || target.isEmpty())
+                return fail(LoadResult::Error::Invalid, QStringLiteral("shipment"));
+            t.shipment = Shipment{*kind, target};
         }
         const QJsonValue rv = o.value(QStringLiteral("release"));
         if (rv.isObject()) {

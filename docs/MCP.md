@@ -1120,10 +1120,10 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 | Werkzeug | Wer | Wirkung |
 |---|---|---|
 | `task_assign {to, title, pointer?, partOf?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben); `partOf` nennt den Familien-Auftrag, zu dem er gehört |
-| `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
+| `task_report {task, state?, commit?, branch?, shipment?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
 | `task_verdict {task, gate, commit, submission?, verdict, finding?}` | Reviewer bzw. Tester des Projekts oder seiner Familie, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
-| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
+| `task_release {task, action, commit?, shipment?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
 | `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
 
 `task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
@@ -1132,6 +1132,16 @@ ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `
 `approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
 judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
+
+**Was ausgeliefert wird** (`shipment: {kind, target}`): `kind` ist `merge`, `push`, `tag`, `release`
+oder `publish`, `target` ein kurzer Text (höchstens 256 Zeichen, etwa Zweig oder Version). Genannt wird
+es mit `in-review` oder allein, mit `task_report` ohne `state`, vom Empfänger, vom Auftraggeber oder vom
+Menschen, in jedem offenen Zustand; ein neuer Commit ohne `shipment` behält die alte Angabe. Die
+Auskunft trägt immer `shipment: {stated, text, kind?, target?}`; ohne Angabe ist `stated` falsch, und die
+Freigabe geht trotzdem. Mit Angabe muss `task_release` bei `approve` genau diese nennen, sonst
+`shipment-unseen`: Sie kann sich geändert haben, seit der Freigebende sie las. Ändert sie sich nach der
+Freigabe, verfällt die Freigabe (`approved`, Nachricht an alle Beteiligten). Es ist die Angabe des
+Agenten; QTmux prüft nicht, ob er danach genau das ausliefert.
 
 **Aufträge an der Familie** (Stufe 5): Was der Meta-Coordinator vergibt, hängt an der Familie
 (`node: family:<id>`) und hat keine Tore: `in-review` macht ihn gleich `approved`, die Auslieferung gibt

@@ -559,14 +559,24 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     a.commit = args.value("commit").toString();
     a.branch = args.value("branch").toString();
     a.text = args.value("text").toString();
+    if (const QJsonValue sv = args.value("shipment"); !sv.isUndefined() && !sv.isNull()) {
+        const std::optional<Shipment::Kind> kind = shipmentFromKey(sv.toObject().value("kind").toString());
+        if (!kind) { deny(Reason::ShipmentBad); return; }
+        a.shipment = Shipment{*kind, sv.toObject().value("target").toString()};
+    }
     Op op;
     if (name == QLatin1String("task_report")) {
         const QString st = args.value("state").toString();
-        if (st == QLatin1String("in-progress")) op = Op::Start;
+        if (a.shipment && !st.isEmpty() && st != QLatin1String("in-review")) {
+            badArg(QStringLiteral("shipment geht nur mit state in-review oder ganz ohne state."));
+            return;
+        }
+        if (st.isEmpty() && a.shipment) op = Op::DescribeShipment;
+        else if (st == QLatin1String("in-progress")) op = Op::Start;
         else if (st == QLatin1String("in-review")) op = Op::Submit;
         else if (st == QLatin1String("released")) op = Op::MarkReleased;
         else if (st == QLatin1String("withdrawn")) op = Op::Withdraw;
-        else { badArg(QStringLiteral("state muss in-progress, in-review, released oder withdrawn sein.")); return; }
+        else { badArg(QStringLiteral("state muss in-progress, in-review, released oder withdrawn sein; nur mit shipment darf er fehlen.")); return; }
     } else if (name == QLatin1String("task_verdict")) {
         op = Op::Verdict;
         a.gate = args.value("gate").toString();
@@ -2168,17 +2178,28 @@ QJsonObject McpServer::toolsList(bool modern) const {
                                   {"partOf", strProp("optional: Kennung des Familien-Auftrags, zu dem dieser gehört (A-3); nur ein offener, den Sie selbst erhalten haben")},
                                   {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       QJsonArray{"to", "title"}));
+    const auto shipmentProp = [](const char *text) {
+        QJsonArray kinds;
+        for (const taskbook::Shipment::Kind k : taskbook::allShipmentKinds()) kinds.append(taskbook::shipmentKey(k));
+        return QJsonObject{{"type", "object"},
+                           {"description", QString::fromUtf8(text)},
+                           {"properties", QJsonObject{{"kind", QJsonObject{{"type", "string"}, {"enum", kinds}}},
+                                                      {"target", strProp("kurzes Ziel, etwa Zweig oder Version")}}},
+                           {"required", QJsonArray{"kind", "target"}}};
+    };
     tools.append(tool("task_report",
                       "Meldet den Stand eines Auftrags: in-progress und in-review nur der Empfänger "
                       "(in-review mit commit; ein neuer Commit macht frühere Urteile ungültig), "
                       "released und withdrawn der Auftraggeber. Die Prüfer und der Auftraggeber "
-                      "bekommen eine Nachricht. QTmux verhindert kein Pushen; das Buch hält fest, "
-                      "wer was gemeldet hat.",
-                      withRef({{"state", strProp("in-progress, in-review, released oder withdrawn")},
+                      "bekommen eine Nachricht. Mit shipment sagen Sie, was ausgeliefert werden soll; ohne "
+                      "state ändert der Aufruf nur diese Angabe (Empfänger oder Auftraggeber). QTmux "
+                      "verhindert kein Pushen; das Buch hält fest, wer was gemeldet hat.",
+                      withRef({{"state", strProp("in-progress, in-review, released oder withdrawn; darf nur mit shipment fehlen")},
+                               {"shipment", shipmentProp("was ausgeliefert wird, zu in-review oder allein. Nach erteilter Freigabe lässt eine Änderung sie verfallen")},
                                {"commit", strProp("Commit (7 bis 64 Hex-Zeichen), Pflicht bei in-review")},
                                {"branch", strProp("optional: Zweig")},
                                {"text", strProp("optional: Notiz")}}),
-                      QJsonArray{"task", "state"}));
+                      QJsonArray{"task"}));
     tools.append(tool("task_verdict",
                       "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
                       "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts oder seiner Familie mit "
@@ -2202,13 +2223,14 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       withRef({{"action", strProp("approve oder send-back")},
                                {"commit", strProp("bei approve Pflicht: der gemeldete Commit, den Sie "
                                                   "freigeben (sonst commit-missing bzw. commit-mismatch)")},
+                               {"shipment", shipmentProp("bei approve Pflicht, sobald der Auftrag eine Angabe trägt: genau diese (sonst shipment-unseen)")},
                                {"text", strProp("optional: Begründung")}}),
                       QJsonArray{"task", "action"}));
     tools.append(tool("list_tasks",
                       "Die Aufträge, die Sie sehen dürfen (Ihr Projekt bzw. Ihre Familie), neueste "
                       "zuerst; je Auftrag {id, node, state, title, recipient, assigner, commit, "
                       "gates [{gate, state: open, passed, flagged, waived}], exceptions, release, "
-                      "history}. Abgeschlossene nur mit all=true. Antwort {tasks, total, offset, "
+                      "shipment {stated, kind, target, text}, history}. Abgeschlossene nur mit all=true. Antwort {tasks, total, offset, "
                       "next?}: höchstens limit (Vorgabe 25, bis 100) ab offset; next ist der offset "
                       "der nächsten Seite.",
                       QJsonObject{{"all", boolProp("auch ausgelieferte und zurückgezogene")},
