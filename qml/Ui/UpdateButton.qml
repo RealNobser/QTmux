@@ -17,11 +17,16 @@ Button {
     // Knopftexte kürzen im Update-Dialog nie (Entwurf §4). Wo die Breite des Knopfs gedeckelt
     // ist (Seitenfeld der Übersicht), setzt der Einbinder Text.ElideRight.
     property int textElide: Text.ElideNone
+    // Statt zu kürzen umbrechen: Knöpfe einer Zeile behalten auch bei wenig Breite verschiedene Texte
+    // („Zurück“ neben „Zurückweisen“). `singleHeight` ist die Höhe mit einer Zeile.
+    property bool wrapText: false
+    property int singleHeight: 32
     readonly property bool quiet: role === "Quiet" || role === "InText"
     readonly property bool primary: role === "Primary"
     readonly property bool warning: role === "Warning"
 
-    implicitHeight: 32
+    implicitHeight: wrapText ? Math.max(singleHeight, contentItem.implicitHeight + 4) : singleHeight
+    verticalPadding: wrapText ? 2 : 6
     leftPadding: quiet ? 8 : 14
     rightPadding: quiet ? 8 : 14
     font.pixelSize: 13
@@ -49,7 +54,8 @@ Button {
             color: parent.fg
             horizontalAlignment: b.glyph.length > 0 ? Text.AlignLeft : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            elide: b.textElide
+            elide: b.wrapText ? Text.ElideNone : b.textElide
+            wrapMode: b.wrapText ? Text.Wrap : Text.NoWrap
         }
     }
     background: Rectangle {
