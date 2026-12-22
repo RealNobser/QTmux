@@ -190,14 +190,18 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
   if(i < VTERM_MAX_CHARS_PER_CELL)
     cell->chars[i] = 0;
 
-  for(int col = 1; col < info->width; col++)
+  /* QTMUX: Am rechten Rand kann die zweite Zelle fehlen. */
+  int width = info->width;
+  if(width > screen->cols - pos.col)
+    width = screen->cols - pos.col;
+  for(int col = 1; col < width; col++)
     getcell(screen, pos.row, pos.col + col)->chars[0] = (uint32_t)-1;
 
   VTermRect rect = {
     .start_row = pos.row,
     .end_row   = pos.row+1,
     .start_col = pos.col,
-    .end_col   = pos.col+info->width,
+    .end_col   = pos.col+width,
   };
 
   cell->pen.protected_cell = info->protected_cell;

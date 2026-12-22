@@ -43,6 +43,14 @@ static void updatecursor(VTermState *state, VTermPos *oldpos, int cancel_phantom
 
 static void erase(VTermState *state, VTermRect rect, int selective)
 {
+  /* QTMUX: nur, was auf dem Bildschirm liegt */
+  if(rect.start_row < 0) rect.start_row = 0;
+  if(rect.start_col < 0) rect.start_col = 0;
+  if(rect.end_row > state->rows) rect.end_row = state->rows;
+  if(rect.end_col > state->cols) rect.end_col = state->cols;
+  if(rect.end_row <= rect.start_row || rect.end_col <= rect.start_col)
+    return;
+
   if(rect.end_col == state->cols) {
     /* If we're erasing the final cells of any lines, cancel the continuation
      * marker on the subsequent line
@@ -397,7 +405,8 @@ static int on_text(const char bytes[], size_t len, void *user)
         abort();
       }
 #endif
-      width += this_width;
+      if(this_width > 0)   /* QTMUX: Steuerzeichen melden -1; der Cursor geht nie rueckwaerts */
+        width += this_width;
     }
 
     /* QTMUX: Emoji-Presentation nach Unicode TR#51. Ein Basiszeichen mit Text-Default

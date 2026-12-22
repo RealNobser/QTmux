@@ -90,7 +90,7 @@ struct VTermState
 
   /* lineinfo will == lineinfos[0] or lineinfos[1], depending on altscreen */
   VTermLineInfo *lineinfo;
-#define ROWWIDTH(state,row) ((state)->lineinfo[(row)].doublewidth ? ((state)->cols / 2) : (state)->cols)
+#define ROWWIDTH(state,row) ((state)->lineinfo[(row)].doublewidth && (state)->cols > 1 ? ((state)->cols / 2) : (state)->cols)   /* QTMUX: nie 0 */
 #define THISROWWIDTH(state) ROWWIDTH(state, (state)->pos.row)
 
   /* Mouse state */
