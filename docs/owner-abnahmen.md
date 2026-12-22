@@ -179,11 +179,14 @@ Links stehen jetzt sechs Fenster: `#1` ohne Projekt, `#2` bis `#4` in „geraet�
 Wer danach das Zehn-Minuten-Rezept durchgeht, räumt vorher auf (Block am Ende) und fügt die Vorbereitung
 noch einmal ein.
 
-- **N1, durch alle Vorschläge:** Über der Liste „Ansehen …“. *Erwartet:* „geraet“, „Vorschlag 1 von 2“. „Später“.
+- **N1, durch alle Vorschläge:** Über der Liste „Ansehen …“. *Erwartet:* „geraet“, „Vorschlag 1 von 2 · noch 2 offen“. „Später“.
   *Erwartet:* Der Dialog bleibt offen, oben steht „„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.“,
-  darunter „auswertung“, „Vorschlag 2 von 2“. Noch einmal „Später“ (die Knöpfe sind nach jedem Wechsel eine halbe
+  darunter „auswertung“, „Vorschlag 2 von 2 · noch 1 offen“. Noch einmal „Später“ (die Knöpfe sind nach jedem Wechsel eine halbe
   Sekunde gesperrt). *Erwartet:* Der Dialog schließt, der Hinweis ist fort. Dann Ansicht › „Projekt anlegen …“:
-  „Vorschlag 1 von 2“, mit „‹“ und „›“ erreichen Sie beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
+  wieder „Vorschlag 1 von 2 · noch 2 offen“, mit „‹“ und „›“ erreichen Sie beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
+  *So wird gezählt:* Jeder Vorschlag behält seine Nummer, bis der Dialog schließt; „noch k offen“ sagt, wie viele noch
+  auf Sie warten. Was schon vor dem Öffnen zurückgestellt war, zählt nicht mit und heißt beim Blättern „Schon
+  zurückgestellt“ (sind es alle, zählen sie wieder).
 - **N2, erstes Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“. *Erwartet:* Den
   Eintrag gibt es, obwohl noch kein Projekt da ist; der Dialog sagt „Noch gibt es kein Projekt. …“. Darunter „Projekt
   aus „geraet“ anlegen …“. *Erwartet:* „Projekt anlegen“ öffnet sich nur für dieses Verzeichnis, ohne Blättern, mit

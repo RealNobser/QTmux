@@ -1557,7 +1557,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
   Rolle zu, die Gruppen der Seitenleiste bleiben; die Familie ist freiwillig (`familyNames`,
   Parameter `family` beim Übernehmen und beim Rollensatz: bekannter Name nimmt die vorhandene,
-  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ räumt bis zum Neustart nur den Hinweis fort (Menü, Palette und Übersicht zeigen den Vorschlag weiter). 🔑 Gemerkt sind Schlüssel UND Verzeichnisse (`RoleSetup::Quiet`): In eine Gruppe gelegt, trägt derselbe Vorschlag einen anderen Schlüssel und käme sonst wieder; × am Hinweis (`dismissProposals`) merkt ebenso. Eine Gruppe mit etwas nie Gezeigtem meldet sich, „Nicht mehr
+  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ räumt bis zum Neustart nur den Hinweis fort (Menü, Palette und Übersicht zeigen den Vorschlag weiter). 🔑 Gemerkt sind Schlüssel, Verzeichnisse UND Sitzungen (`RoleSetup::Quiet`; Verzeichnisse allein genügen nur nach ×, denn zwei Gruppen können eine Wurzel teilen): In eine Gruppe gelegt, trägt derselbe Vorschlag einen anderen Schlüssel und käme sonst wieder; × am Hinweis (`dismissProposals`) merkt ebenso. Eine Gruppe mit etwas nie Gezeigtem meldet sich, „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
   nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
