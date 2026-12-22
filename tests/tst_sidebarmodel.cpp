@@ -386,15 +386,32 @@ private slots:
         QCOMPARE(head("project", "ge", "attention"), 1);
         QCOMPARE(head("family", "fam", "attention"), 1);
 
-        // Ein Fenster in „au“ mit einer Sitzung aus „ge“: beide Köpfe nennen den Eintrag, die
-        // Familie ihn trotzdem einmal.
+        // Was die Köpfe der Projekte zählen, ist genau das, was die Kacheln unter ihnen zeigen, dazu
+        // die losen Zeilen; zusammen jeder Eintrag einmal.
+        auto headsMatchTiles = [&](std::initializer_list<Window *> windows) {
+            int heads = 0;
+            for (const char *p : {"ge", "au"}) {
+                int tiles = head("project", p, "loose");
+                for (Window *w : windows)
+                    if (r.model.place(int(r.windows.windows().indexOf(w))).value(QStringLiteral("nodeId")).toString() == QLatin1String(p))
+                        tiles += wait(w).value(QStringLiteral("count")).toInt();
+                if (tiles != head("project", p, "count")) return false;
+                heads += head("project", p, "count");
+            }
+            return heads == board.waitingAll().size() && heads == head("family", "fam", "count");
+        };
+        QVERIFY(headsMatchTiles({w1, w3}));
+
+        // Ein Fenster in „au“ mit einer Sitzung aus „ge“: Der Eintrag steht an der Kachel in „au“,
+        // darum zählt ihn dieser Kopf, und nur dieser.
         w1->setLayoutJson(onePane(60, s1));
         w3->setLayoutJson(twoPanes(61, r.sid.value(3), 62, s2));
         QCOMPARE(wait(w3).value(QStringLiteral("sid")).toInt(), s2);
         QVERIFY(wait(w1).isEmpty());
-        QCOMPARE(head("project", "ge", "count"), 1);
+        QCOMPARE(head("project", "ge", "count"), 0);
         QCOMPARE(head("project", "au", "count"), 2);
         QCOMPARE(head("family", "fam", "count"), 2);
+        QVERIFY(headsMatchTiles({w1, w3}));
 
         // Läuft die Sitzung nicht mehr, bleibt der Eintrag am Kopf.
         w3->setLayoutJson(onePane(63, r.sid.value(3)));
@@ -402,6 +419,7 @@ private slots:
             if (static_cast<Session *>(r.sessions.sessionAt(i))->id() == s2) { r.sessions.closeSession(i); break; }
         QCOMPARE(head("project", "ge", "count"), 1);
         QCOMPARE(head("project", "ge", "loose"), 1);
+        QVERIFY(headsMatchTiles({w1, w3}));
     }
 
     // Die Gruppe eines Fensters im Projekt wirkt nicht, bleibt aber am Fenster.

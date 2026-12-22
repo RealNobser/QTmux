@@ -679,8 +679,9 @@ QVariantMap SidebarModel::waiting(const QString &kind, const QString &id) const
         const QString node = kind + QLatin1Char(':') + id;
         for (const Wait &w : waits()) {
             const int row = rowOfSession(w.sid);
-            const bool here = w.node == node || (family && w.familyId == id);
-            if (!here && !(row >= 0 && under(m_rows.at(row)))) continue;
+            // Jeder Eintrag hat genau einen Ort: die Kachel, die seine Sitzung zeigt, auch wenn deren
+            // Fenster in einem anderen Projekt steht; ohne Kachel den Kopf seines Knotens.
+            if (row >= 0 ? !under(m_rows.at(row)) : !(w.node == node || (family && w.familyId == id))) continue;
             ++count;
             if (row < 0 && w.node == node) ++loose;
             lines << (row >= 0 ? QStringLiteral("#%1 ").arg(w.sid) + w.text : w.text);
