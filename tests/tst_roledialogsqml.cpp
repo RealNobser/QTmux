@@ -598,7 +598,7 @@ private slots:
 
     // Niedriges Fenster (S5): Die Knopfzeile bleibt ganz im Fenster, der Inhalt darüber rollt, und
     // was den Fokus bekommt, rollt in Sicht. Auch mit breiteren Zeichen (+50 %, statt einer großen
-    // Schrift: die Dialoge setzen ihre Größe fest).
+    // Schrift: die Dialoge setzen ihre Größe fest). Läuft auch ohne Schriften (Windows-Runner).
     void buttonsStayVisibleInALowWindow_data() {
         QTest::addColumn<QByteArray>("dialog");
         QTest::addColumn<bool>("wide");
@@ -610,7 +610,6 @@ private slots:
     void buttonsStayVisibleInALowWindow() {
         QFETCH(QByteArray, dialog);
         QFETCH(bool, wide);
-        NEEDS_REAL_FONTS();
         const QFont before = QGuiApplication::font();
         if (wide) {
             QFont f = before;
@@ -661,7 +660,12 @@ private slots:
         auto *high = qobject_cast<QQuickItem *>(child(dlg, project ? "nameField" : "dirField"));
         for (QQuickItem *it : {low, high, low}) {
             it->forceActiveFocus(Qt::TabFocusReason);
-            QTRY_VERIFY2(sceneOf(body).adjusted(-3, -1, 3, 1).contains(sceneOf(it)), qPrintable(it->objectName()));
+            // Die Höhe gilt überall. Die Breite nur mit echten Schriften: Knopftexte kürzen nie, und
+            // mit Kästchen statt Zeichen ist einer breiter als dieses 360 px schmale Fenster.
+            QTRY_VERIFY2(sceneOf(it).top() >= sceneOf(body).top() - 1 && sceneOf(it).bottom() <= sceneOf(body).bottom() + 1,
+                         qPrintable(it->objectName()));
+            if (qtmux_test::realFonts())
+                QVERIFY2(sceneOf(body).adjusted(-3, -1, 3, 1).contains(sceneOf(it)), qPrintable(it->objectName()));
         }
     }
 
