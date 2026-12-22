@@ -919,6 +919,20 @@ if(WIN32)
     set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-167, Tranche 6: SessionModel::membershipFor (nur lesen, für Flyout und Toast).
+qt_add_executable(test_sessionmembership tst_sessionmembership.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp)
+target_include_directories(test_sessionmembership PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_sessionmembership qtmux_buildid)
+target_link_libraries(test_sessionmembership PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_sessionmembership COMMAND test_sessionmembership)
+if(WIN32)
+    set_target_properties(test_sessionmembership PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-169, Stufe 4, Teil 2: Auftragsbuch (Regeln als Tabelle über Rollen und Zustände,
 # Verläufe, Grenzen, Laden als Daten) und seine Ablage (beschädigt, neuer, zu groß).
 qt_add_executable(test_taskbook tst_taskbook.cpp)
