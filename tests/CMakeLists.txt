@@ -1064,3 +1064,10 @@ add_test(NAME test_taskbookfamily COMMAND test_taskbookfamily)
 qt_add_executable(test_familyrules tst_familyrules.cpp)
 target_link_libraries(test_familyrules PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_familyrules COMMAND test_familyrules)
+
+# Anbindung dazu (liegt im QML-Modul: .cpp direkt mit).
+qt_add_executable(test_familysetup tst_familysetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/FamilySetup.cpp)
+target_include_directories(test_familysetup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_familysetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_familysetup COMMAND test_familysetup)

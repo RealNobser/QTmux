@@ -92,7 +92,7 @@ Notice noticeFor(const Hierarchy &h, const QString &to, const QString &kind, con
 {
     const std::optional<Membership> m = h.membershipOf(to);
     const bool elsewhere = m && m->node != ref.node;
-    return Notice{to, kind, oneLine(elsewhere ? text + QStringLiteral(" [node=%1]").arg(nodeKey(ref.node)) : text), ref};
+    return Notice{to, kind, oneLine(elsewhere ? text + QStringLiteral(" [node=%1]").arg(nodeKey(ref.node)) : text), ref, false};
 }
 
 }  // namespace
@@ -351,14 +351,67 @@ GateState gateState(const Task &t, const QString &gateKey)
     return GateState::Open;
 }
 
+bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t)
+{
+    if (node == t.ref.node) return true;
+    if (isFamilyTask(t)) {
+        // Der Empfänger führt ein Projekt, das HEUTE zu dieser Familie gehört.
+        const hierarchy::Project *p = node.kind == NodeKind::Project ? h.project(node.id) : nullptr;
+        return p && p->familyId == t.ref.node.id;
+    }
+    const hierarchy::Project *p = h.project(t.projectId);
+    if (!p) return false;
+    if (node == NodeRef{NodeKind::Project, p->id}) return true;
+    return node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == node.id;
+}
+
+bool holdsRecipientSeat(const Hierarchy &h, const Task &t)
+{
+    const std::optional<Membership> m = h.membershipOf(t.recipientUid);
+    if (!m || m->role == Role::None) return false;
+    // Ein Buch von vorher kennt die Rolle nicht; dann zählt nur der Knoten.
+    if (t.recipientRole != Role::None && m->role != t.recipientRole) return false;
+    if (isFamilyTask(t) && !t.projectId.isEmpty()) {
+        const hierarchy::Project *p = h.project(t.projectId);
+        return p && p->familyId == t.ref.node.id && m->node == NodeRef{NodeKind::Project, p->id};
+    }
+    return m->node == t.ref.node;
+}
+
+bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t)
+{
+    if (t.assignerUid.isEmpty()) return false;   // der Mensch
+    const std::optional<Membership> m = h.membershipOf(uid);
+    return m && m->node == t.ref.node && m->role == (isFamilyTask(t) ? Role::MetaCoordinator : Role::Coordinator);
+}
+
+QStringList assignersToday(const Hierarchy &h, const Task &t)
+{
+    if (t.assignerUid.isEmpty()) return {};
+    if (inAssignerSeat(h, t.assignerUid, t)) return {t.assignerUid};
+    QStringList out;
+    for (const QString &uid : h.sessionsOf(t.ref.node))
+        if (uid != t.recipientUid && inAssignerSeat(h, uid, t)) out << uid;
+    out.sort();
+    return out;
+}
+
 ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
 {
     ReleaseApprovers r;
     const hierarchy::Project *p = h.project(t.projectId);
     // Ohne Projekt (gelöscht) oder bei „nur der Mensch“: nur er.
     if (!p || p->release == hierarchy::ReleaseRule::HumanOnly) return r;
-    // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst.
-    if (!t.assignerUid.isEmpty()) r.sessions = roleaccess::reportTargets(h, t.assignerUid);
+    // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst. Es
+    // zählt der PLATZ des Auftraggebers, nicht wohin er persönlich gewechselt ist.
+    for (const QString &a : assignersToday(h, t))
+        for (const QString &up : roleaccess::reportTargets(h, a))
+            if (!r.sessions.contains(up)) r.sessions << up;
+    // H2: Niemand gibt frei, was er selbst bekommen oder vergeben hat, auch nicht nach einem
+    // Rollentausch. Bleibt niemand, entscheidet der Mensch.
+    r.sessions.removeAll(t.recipientUid);
+    r.sessions.removeAll(t.assignerUid);
+    r.sessions.sort();
     return r;
 }
 
@@ -418,7 +471,24 @@ QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
     return out;
 }
 
+namespace {
+Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate);
+}
+
 Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
+{
+    const Reason r = mayByRole(h, c, op, t, gate);
+    // G2: Handgriffe richten sich nach dem HEUTIGEN Platz. Wer vergeben oder empfangen hat und
+    // inzwischen woanders sitzt (oder dessen Projekt die Familie gewechselt hat), handelt nicht mehr.
+    if (r == Reason::None && op != Op::Assign && c.kind == Caller::Kind::Session) {
+        const std::optional<Membership> me = h.membershipOf(c.sessionUid);
+        if (!me || !inScope(h, me->node, t)) return Reason::NotOnNode;
+    }
+    return r;
+}
+
+namespace {
+Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
 {
     if (c.kind == Caller::Kind::Unrecognized) return Reason::NoIdentity;
     // Ein Urteil, eine Freigabe oder eine Meldung hängt nie an einer Selbstauskunft: Wer nur
@@ -457,7 +527,8 @@ Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const Q
     }
     case Op::Start:
     case Op::Submit:
-        return !human && uid == t.recipientUid ? Reason::None : Reason::RecipientOnly;
+        if (human || uid != t.recipientUid) return Reason::RecipientOnly;
+        return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;   // H3
     case Op::Verdict: {
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
         if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
@@ -468,9 +539,9 @@ Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const Q
         return Reason::None;
     }
     case Op::RequestException:
-        return !human && (uid == t.recipientUid || (!t.assignerUid.isEmpty() && uid == t.assignerUid))
-                   ? Reason::None
-                   : Reason::PartyOnly;
+        if (human) return Reason::PartyOnly;
+        if (uid == t.recipientUid) return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;
+        return assignersToday(h, t).contains(uid) ? Reason::None : Reason::PartyOnly;
     case Op::GrantException:
     case Op::DeclineException:
         return human ? Reason::None : Reason::HumanOnly;
@@ -485,10 +556,13 @@ Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const Q
     case Op::MarkReleased:
     case Op::Withdraw:
         if (human) return Reason::None;
-        return !t.assignerUid.isEmpty() && uid == t.assignerUid ? Reason::None : Reason::AssignerOnly;
+        // H4: Wer heute den Platz des Auftraggebers hält, führt dessen Aufträge weiter. Ist das der
+        // Empfänger selbst (Rollentausch) oder niemand, bleibt der Mensch.
+        return assignersToday(h, t).contains(uid) ? Reason::None : Reason::AssignerOnly;
     }
     return Reason::NoIdentity;
 }
+}  // namespace
 
 bool stateAllows(Op op, State s)
 {
@@ -516,7 +590,11 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     const std::optional<Membership> me = roleOf(h, c);
     if (!me) return false;
     const QString &uid = c.sessionUid;
-    if (uid == t.recipientUid || uid == t.assignerUid) return true;
+    // G2: Sicht nach dem heutigen Platz, auch für Auftraggeber und Empfänger: Ein Familien-Auftrag
+    // verbindet nie zwei Familien, ein Projekt-Auftrag nie zwei Projekte.
+    if (!inScope(h, me->node, t)) return false;
+    if (uid == t.recipientUid && holdsRecipientSeat(h, t)) return true;
+    if (assignersToday(h, t).contains(uid)) return true;
     if (releaseApprovers(h, t).sessions.contains(uid)) return true;
     switch (me->role) {
     case Role::Coordinator:
@@ -551,12 +629,9 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
 Orphans orphansOf(const Hierarchy &h, const Task &t)
 {
     Orphans o;
-    auto gone = [&h](const QString &uid) {
-        const std::optional<Membership> m = h.membershipOf(uid);
-        return !m || m->role == Role::None;
-    };
-    o.assigner = !t.assignerUid.isEmpty() && gone(t.assignerUid);
-    o.recipient = gone(t.recipientUid);
+    // Fort heißt: nicht mehr an dem Platz UND in der Rolle, in der er den Auftrag bekam bzw. vergab.
+    o.assigner = !t.assignerUid.isEmpty() && !inAssignerSeat(h, t.assignerUid, t);
+    o.recipient = !holdsRecipientSeat(h, t);
     o.node = !h.hasNode(t.ref.node);
     o.project = !t.projectId.isEmpty() && !h.project(t.projectId);
     if (isFamilyTask(t) && !t.projectId.isEmpty())
@@ -666,16 +741,33 @@ void Book::recompute(const Hierarchy &h, Task &t) const
     else if (allDone) t.state = State::Approved;
 }
 
-void Book::pruneClosed()
+QList<int> Book::closedInOrder(const QString &node, const TaskRef &keep, bool withProtected) const
 {
-    QList<int> closed;
-    for (int i = 0; i < m_tasks.size(); ++i)
-        if (isClosed(m_tasks.at(i).state)) closed << i;
-    if (closed.size() <= limits::kMaxClosedTasks) return;
-    std::sort(closed.begin(), closed.end(), [this](int a, int b) {
-        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
-    });
-    const int drop = int(closed.size()) - limits::kMaxClosedTasks;
+    QList<int> own, others;
+    for (int i = 0; i < m_tasks.size(); ++i) {
+        const Task &t = m_tasks.at(i);
+        if (!isClosed(t.state) || t.ref == keep) continue;
+        (nodeKey(t.ref.node) == node ? own : others) << i;
+    }
+    const auto older = [this](int a, int b) { return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs; };
+    std::stable_sort(own.begin(), own.end(), older);
+    std::stable_sort(others.begin(), others.end(), older);
+    // Von hinten zählen: die jüngsten `kKeptPerNode` jedes anderen Knotens bleiben ihm.
+    QHash<QString, int> seen;
+    QList<int> free, kept;
+    for (auto it = others.crbegin(); it != others.crend(); ++it) {
+        const bool isKept = seen[nodeKey(m_tasks.at(*it).ref.node)]++ < limits::kKeptPerNode;
+        (isKept ? kept : free).prepend(*it);
+    }
+    return own + free + (withProtected ? kept : QList<int>{});
+}
+
+void Book::pruneClosed(const TaskRef &latest)
+{
+    const auto closedCount = std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return isClosed(t.state); });
+    if (closedCount <= limits::kMaxClosedTasks) return;
+    const QList<int> closed = closedInOrder(nodeKey(latest.node), latest, true);
+    const int drop = int(closedCount) - limits::kMaxClosedTasks;
     QList<int> gone = closed.mid(0, drop);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
     dropAt(gone);
@@ -694,15 +786,10 @@ void Book::dropAt(const QList<int> &indicesDescending)
 }
 
 std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, const QString &node,
-                                          const TaskRef &keep) const
+                                          const TaskRef &keep, bool withProtected) const
 {
     if (needTotal <= 0 && needNode <= 0) return QList<int>{};
-    QList<int> closed;
-    for (int i = 0; i < m_tasks.size(); ++i)
-        if (isClosed(m_tasks.at(i).state) && !(m_tasks.at(i).ref == keep)) closed << i;
-    std::stable_sort(closed.begin(), closed.end(), [this](int a, int b) {
-        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
-    });
+    const QList<int> closed = closedInOrder(node, keep, withProtected);
     QList<int> pick;
     qint64 freedTotal = 0;
     qint64 freedNode = 0;
@@ -727,6 +814,8 @@ std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, con
     std::sort(pick.begin(), pick.end(), std::greater<int>());
     return pick;
 }
+
+qint64 Book::trimmedMaxBytes() const { return maxBytes() - maxBytes() / limits::kRestrictFloorDivisor; }
 
 qint64 Book::maxBytes() const
 {
@@ -796,7 +885,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
         // Coordinator teilt ihn in seinem Projekt auf). Der Mensch verweist nicht.
         const Task *parent = find(*partOf);
         if (c.kind != Caller::Kind::Session || !parent || !isFamilyTask(*parent) || isClosed(parent->state)
-            || parent->recipientUid != c.sessionUid) {
+            || parent->recipientUid != c.sessionUid || !holdsRecipientSeat(h, *parent)) {
             r.reason = Reason::PartOfNotAllowed;
             return r;
         }
@@ -822,6 +911,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
         t.assignerUid = c.sessionUid;
     }
     t.projectId = to.node.kind == NodeKind::Project ? to.node.id : QString();
+    t.recipientRole = to.role;   // H3: Er gehört ihm, solange er an diesem Platz in dieser Rolle sitzt
 
     if (openCountAt(t.ref.node) >= limits::kMaxOpenTasksPerNode) { r.reason = Reason::NodeFull; return r; }
 
@@ -892,6 +982,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // (etwa „QTmux: …“).
         notices << noticeFor(h, to, kind, text, ref);
     };
+    // An den Platz des Auftraggebers: ihn selbst, sonst wer ihn heute hält (H4).
+    auto notifyAssigner = [&](const QString &kind, const QString &text) {
+        for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text);
+    };
     const State before = t.state;
 
     switch (op) {
@@ -942,6 +1036,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
                 return j.commit != t.commit || j.submission != t.submission;
             });
+            // H8: Eine Beanstandung geht immer; sie nimmt den Platz eines „bestanden“ ein.
+            if (old == t.judgements.end() && args.verdict == Verdict::Flagged)
+                old = std::find_if(t.judgements.begin(), t.judgements.end(),
+                                   [](const Judgement &j) { return j.verdict == Verdict::Passed; });
             if (old == t.judgements.end()) { r.reason = Reason::BookFull; return r; }
             t.judgements.erase(old);
         }
@@ -1064,10 +1162,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     const QString commitShort = t.commit.left(12);
     switch (op) {
     case Op::Start:
-        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
+        notifyAssigner(QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
         break;
     case Op::Submit:
-        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
+        notifyAssigner(QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
         if (t.state == State::InReview)
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
@@ -1075,16 +1173,16 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                            + submissionNote(t));
         break;
     case Op::Verdict:
-        notify(t.assignerUid, QStringLiteral("judged"),
+        notifyAssigner(QStringLiteral("judged"),
                tr("%1: Tor %2 %3 (Commit %4).")
                    .arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate)), verdictText(args.verdict), commitShort));
         break;
     case Op::RequestException:
-        notify(t.assignerUid, QStringLiteral("reported"),
+        notifyAssigner(QStringLiteral("reported"),
                tr("%1: Ausnahme für das Tor %2 beim Menschen erbeten.").arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate))));
         break;
     case Op::ApproveRelease:
-        notify(t.assignerUid, QStringLiteral("release-approved"),
+        notifyAssigner(QStringLiteral("release-approved"),
                tr("%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.").arg(head(t), commitShort));
         notify(t.recipientUid, QStringLiteral("release-approved"),
                tr("%1: Auslieferung freigegeben (Commit %2).").arg(head(t), commitShort));
@@ -1103,16 +1201,19 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                op == Op::SendBack ? tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)) + suffix(detail)
                                   : tr("%1: beanstandet, bitte nachbessern.").arg(head(t)));
         if (op == Op::SendBack)
-            notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
+            notifyAssigner(QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
     }
     if (t.state == State::Approved && before != State::Approved) {
         for (const QString &a : releaseApprovers(h, t).sessions)
             notify(a, QStringLiteral("approved"),
                    tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
                        .arg(head(t), commitShort));
-        notify(t.assignerUid, QStringLiteral("approved"),
+        notifyAssigner(QStringLiteral("approved"),
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
+
+    if (isClosed(t.state))
+        for (Notice &n : notices) n.final = mayView(h, Caller::session(n.toUid), t);
 
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
@@ -1139,10 +1240,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             p.needTotal = bytes() + p.delta - totalLimit;
             p.needNode = nodeLimit > 0 ? bytesAt(ref.node) + p.delta - nodeLimit : 0;
         }
+        // Was leert, nimmt zuletzt auch die geschützten Abgeschlossenen anderer Knoten, bevor der
+        // eben abgeschlossene Auftrag selbst wegfällt.
         p.drops = planDrops(p.needTotal, p.needNode, key, ref);
+        if (!p.drops && clears) p.drops = planDrops(p.needTotal, p.needNode, key, ref, true);
         return p;
     };
-    Plan p = plan(t, clears ? maxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
+    Plan p = plan(t, clears ? trimmedMaxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
     if (!p.drops && restricts) {
         Task bare = t;
         if (op == Op::Verdict && !bare.judgements.isEmpty()) bare.judgements.last().finding.clear();
@@ -1163,13 +1267,47 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             // bleibt (ein Auftrag mit kurzem Verlauf), darf bis an die harte Grenze.
             Task trim = bare;
             trimOwn(trim, taskBytes(*found));
-            const Plan m = plan(trim, maxBytes(), 0);
+            Plan m = plan(trim, trimmedMaxBytes(), 0);
+            if (!m.drops) {
+                // H8: Sperren darf die Grenze eine Rücknahme nie. Kleinste Form: der Zustand allein,
+                // ohne Urteile und Verlauf; der Auftrag wartet dann wie nach einer Rückgabe auf eine
+                // neue Meldung. Der Rest `kRestrictFloor` ist nur hierfür da und reicht für jeden
+                // offenen Auftrag einmal.
+                trim = *found;
+                trim.judgements.clear();
+                trim.historyDropped += int(trim.history.size()) + 1;
+                trim.history.clear();
+                trim.updatedMs = nowMs;
+                if (op == Op::DeclineException) {
+                    trim.exceptions = bare.exceptions;
+                    trim.judgements = bare.judgements;
+                } else {
+                    trim.state = State::Rework;
+                    trim.awaitingSubmission = true;
+                    trim.release.reset();
+                }
+                m = plan(trim, maxBytes(), 0);
+            }
             if (m.drops) {
                 t = trim;
                 p = m;
                 r.textDropped = true;
             }
         }
+    }
+    if (!p.drops && clears) {
+        // G9: Auf das Byte voll und nichts mehr abzugeben. Was leert, geht trotzdem: Der Auftrag ist
+        // damit abgeschlossen und fällt selbst weg, wie sonst der am längsten abgeschlossene.
+        // Sonst gäbe es keinen Weg zurück.
+        for (int i = 0; i < m_tasks.size(); ++i)
+            if (m_tasks.at(i).ref == ref) {
+                dropAt({i});
+                break;
+            }
+        r.ok = true;
+        r.task = t;
+        r.notices = notices;
+        return r;
     }
     if (!p.drops) {
         r.reason = p.needNode > 0 && !planDrops(0, p.needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
@@ -1180,7 +1318,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     *findMutable(ref) = t;
     m_bytes += delta;
     m_nodeBytes[key] += delta;
-    pruneClosed();
+    pruneClosed(ref);
 
     r.ok = true;
     r.task = t;
@@ -1217,6 +1355,9 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         notices << noticeFor(h, to, kind, text, ref);
     };
     for (Task &t : m_tasks) {
+        auto notifyAssigner = [&](const QString &kind, const QString &text, const TaskRef &ref) {
+            for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text, ref);
+        };
         if (isClosed(t.state) || isFamilyTask(t) || t.awaitingSubmission || t.commit.isEmpty()) continue;
         if (!h.project(t.projectId)) continue;   // ohne Projekt keine Kette, nichts zu urteilen
         const State before = t.state;
@@ -1246,13 +1387,20 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         // Tore selbst (`gates-open`).
         const qint64 was = taskBytes(t);
         const qint64 shared = softMaxBytes() + (maxBytes() - softMaxBytes()) / 2;
-        if (taskBytes(next) > was && bytes() + taskBytes(next) - was > shared) {
+        // G7: Auch der Anteil des Knotens gilt, mit demselben Zuschlag wie beim Einschränken.
+        const qint64 nodeShared = nodeMaxBytes() + nodeMaxBytes() / 8;
+        if (taskBytes(next) > was
+            && (bytes() + taskBytes(next) - was > shared
+                || bytesAt(t.ref.node) + taskBytes(next) - was > nodeShared)) {
             trimOwn(next, was);
             if (taskBytes(next) > was && !next.history.isEmpty()) {
+                // G7: Ohne Verlauf lässt sich nicht mehr sagen, ob derselbe Commit schon einmal zur
+                // Prüfung stand. Ab der zweiten Vorlage ist ihre Nummer dann Pflicht (E9), und die
+                // Bitte um Prüfung nennt sie (`commitReportedBefore`).
                 next.history.clear();
                 ++next.historyDropped;
             }
-            if (taskBytes(next) > was && bytes() + taskBytes(next) - was > maxBytes()) continue;
+            if (taskBytes(next) > was && bytes() + taskBytes(next) - was > trimmedMaxBytes()) continue;
         }
         const qint64 delta = taskBytes(next) - was;
         bytes();   // die fortgeschriebene Summe steht jetzt sicher
@@ -1265,7 +1413,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         if (t.state == State::InReview) {
             notify(t.recipientUid, QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
-            notify(t.assignerUid, QStringLiteral("gates-changed"),
+            notifyAssigner(QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
@@ -1278,7 +1426,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                 notify(a, QStringLiteral("approved"),
                        tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
                            .arg(head(t), commitShort), t.ref);
-            notify(t.assignerUid, QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
+            notifyAssigner(QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
         }
     }
     return notices;
@@ -1326,7 +1474,8 @@ QJsonObject partyJson(const QString &uid, const NumberOf &number)
 
 QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number, const Caller *viewer) const
 {
-    // D2: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle.
+    // D2/G1: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle. JEDE Stelle, die
+    // eine Partei nennt, geht durch `knownParty` bzw. `named`; ein Test liest alle Felder.
     const bool limited = viewer && roleaccess::restricted(h, *viewer);
     const QStringList reports = limited ? roleaccess::reportTargets(h, viewer->sessionUid) : QStringList{};
     auto knownParty = [&](const QString &uid) {
@@ -1336,6 +1485,11 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
             return partyJson(uid, number);
         const auto m = h.membershipOf(uid);
         return QJsonObject{{"role", m ? hierarchy::roleKey(m->role) : QStringLiteral("unknown")}};
+    };
+    /// Setzt `key` auf die Kennung oder, wenn der Fragende sie nicht kennt, `roleKey` auf die Rolle.
+    auto named = [&](QJsonObject &into, const QString &key, const QString &roleKey, const QString &uid) {
+        if (const QJsonObject p = knownParty(uid); p.contains("uid")) into.insert(key, uid);
+        else into.insert(roleKey, p.value("role"));
     };
     QJsonObject o{{"id", t.label()},
                   {"node", nodeJson(t.ref.node)},
@@ -1352,14 +1506,24 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.submission > 0) o.insert("submission", t.submission);       // E9: für task_verdict
     if (t.awaitingSubmission) o.insert("awaitingSubmission", true);   // D11
     // „Gehört zu“ in beide Richtungen (Stufe 5); nur, wo es einen Bezug gibt.
-    if (t.partOf)
+    // G2: Der Bezug verrät keinen Knoten einer anderen Familie, die Teile nur sichtbare.
+    const auto sameFamily = [&] {
+        if (!limited) return true;
+        const std::optional<Membership> m = h.membershipOf(viewer->sessionUid);
+        const Task *parent = find(*t.partOf);
+        return m && parent && inScope(h, m->node, *parent);
+    };
+    if (t.partOf && sameFamily())
         o.insert("partOf", QJsonObject{{"id", QStringLiteral("A-%1").arg(t.partOf->number)},
                                        {"node", nodeJson(t.partOf->node)}});
     if (const QList<TaskRef> parts = partsOf(t.ref); !parts.isEmpty()) {
         QJsonArray pa;
-        for (const TaskRef &x : parts)
+        for (const TaskRef &x : parts) {
+            const Task *pt = find(x);
+            if (limited && (!pt || !mayView(h, *viewer, *pt))) continue;
             pa.append(QJsonObject{{"id", QStringLiteral("A-%1").arg(x.number)}, {"node", nodeJson(x.node)}});
-        o.insert("parts", pa);
+        }
+        if (!pa.isEmpty()) o.insert("parts", pa);
     }
     QJsonArray gates;
     for (const Gate &g : gatesOf(h, t)) {
@@ -1370,8 +1534,9 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray judgements;
     for (const Judgement &j : t.judgements) {
         QJsonObject e{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
-                      {"by", j.byUid}, {"at", iso(j.atMs)},
+                      {"at", iso(j.atMs)},
                       {"current", j.commit == t.commit && j.submission == t.submission}};
+        named(e, "by", "byRole", j.byUid);
         if (!j.finding.isEmpty()) e.insert("finding", j.finding);
         judgements.append(e);
     }
@@ -1382,7 +1547,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
                          : e.status == Exception::Status::Granted ? "granted" : "declined";
         QJsonObject x{{"gate", e.gate}, {"status", st}};
         if (!e.reason.isEmpty()) x.insert("reason", e.reason);
-        if (!e.requestedBy.isEmpty()) x.insert("requestedBy", e.requestedBy);
+        if (!e.requestedBy.isEmpty()) named(x, "requestedBy", "requestedByRole", e.requestedBy);
         if (!e.note.isEmpty()) x.insert("note", e.note);
         exceptions.append(x);
     }
@@ -1390,8 +1555,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.release) {
         QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
         if (t.release->byUid.isEmpty()) rel.insert("human", true);
-        else if (const QJsonObject p = knownParty(t.release->byUid); p.contains("uid")) rel.insert("by", t.release->byUid);
-        else rel.insert("byRole", p.value("role"));
+        else named(rel, "by", "byRole", t.release->byUid);
         o.insert("release", rel);
     }
     const ReleaseApprovers a = releaseApprovers(h, t);
@@ -1406,7 +1570,10 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray hist;
     for (const Event &e : t.history) {
         QJsonObject x{{"at", iso(e.atMs)}, {"op", e.op}, {"state", e.state}};
-        x.insert("by", e.byUid.isEmpty() ? QJsonValue(QStringLiteral("human")) : QJsonValue(e.byUid));
+        // H8: Die Neubeurteilung rechnet QTmux, sie ist keine Handlung des Menschen am Auftrag.
+        if (e.op == QLatin1String("gates-changed")) x.insert("by", QStringLiteral("system"));
+        else if (e.byUid.isEmpty()) x.insert("by", QStringLiteral("human"));
+        else named(x, "by", "byRole", e.byUid);
         if (!e.detail.isEmpty()) x.insert("detail", e.detail);
         hist.append(x);
     }
@@ -1436,6 +1603,7 @@ QJsonObject taskObject(const Task &t)
                   {"updated", double(t.updatedMs)},
                   {"historyDropped", t.historyDropped}};
     // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
+    if (t.recipientRole != Role::None) o.insert("recipientRole", hierarchy::roleKey(t.recipientRole));
     if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
     // D6/D11 ebenso nur, wenn gesetzt.
     if (t.submission > 0) o.insert("submission", t.submission);
@@ -1689,6 +1857,11 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
                 return fail(LoadResult::Error::Invalid, rd.why);
             t.history << e;
+        }
+        if (const QString rk = o.value(QStringLiteral("recipientRole")).toString(); !rk.isEmpty()) {
+            const std::optional<Role> role = hierarchy::roleFromKey(rk);
+            if (!role) return fail(LoadResult::Error::Invalid, QStringLiteral("recipientRole"));
+            t.recipientRole = *role;
         }
         // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
         // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.

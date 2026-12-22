@@ -417,9 +417,9 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **D2** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Für eine Rolle sieht ein Ziel, das
   es nicht gibt, das zu keinem Knoten gehört oder das sie nicht sehen darf, in der Ablehnung
   gleich aus (`not-visible`, ein Satz); das Protokoll unterscheidet weiter. Die Auftragsauskunft
-  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle. Offen: Urteile,
-  Verlauf und Ausnahmen nennen die Kennung des Urhebers weiter jedem, der den Auftrag sieht
-  (ohne Nummer, also ohne Weg dorthin). **Frage an den Owner:** Auch dort kürzen?
+  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle; seit G1 gilt das für
+  jedes Feld, auch für Urteile, Verlauf und Ausnahmen. **Frage an den Owner:** Genügt einem Worker,
+  dass „ein Tester“ geurteilt hat, oder soll er wissen, welcher?
 - **D3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Eine Benachrichtigung, die sich
   nicht zustellen lässt, bleibt bis zum nächsten Anlass vorgemerkt (begrenzt; was herausfällt,
   wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den
@@ -489,8 +489,17 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **B6** (Annahme, umgesetzt) Wechselt ein Projekt die Familie, bleiben alle offenen Aufträge stehen.
   Für die Aufträge im Projekt prüfen und geben ab dann die Stellen der neuen Familie frei, erteilte
   Urteile bleiben gültig. Ein Familien-Auftrag bleibt an der alten Familie und ist als verwaist
-  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück. **Frage an den Owner:** So, oder soll der
-  Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück, auch der Empfänger nicht mehr (G2). Dasselbe
+  gilt im Kleinen, wenn eine Sitzung das Projekt wechselt. Geschlossen wird nichts still. **Frage an
+  den Owner:** So (Empfehlung), oder soll der Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+- **H3** (Annahme vom 2026-12-22, umgesetzt) Ein Auftrag gehört seinem Empfänger, solange er an dem
+  Platz und in der Rolle sitzt, in der er ihn bekam. Änderung gegenüber vorher, auch ohne Familie: Wer
+  das Projekt oder die Rolle wechselt, verliert seine Aufträge; sie gelten als verwaist und leben
+  wieder auf, wenn er zurückkehrt. **Frage an den Owner:** Passt das, oder soll ein Auftrag bei einem
+  Rollenwechsel im selben Projekt mitgehen?
+- **H4** (Annahme vom 2026-12-22, umgesetzt) Wer den Platz des Auftraggebers übernimmt, führt dessen
+  Aufträge weiter (zurückziehen, „ausgeliefert“, Meldungen empfangen). **Frage an den Owner:** So, oder
+  soll nach einem Wechsel jeder Auftrag erst durch den Menschen gehen?
 - **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
   wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
   Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der

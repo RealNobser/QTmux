@@ -419,6 +419,25 @@ private slots:
         AgentEventHub::instance()->unsubscribe(c);
     }
 
+    /// G6: Ist der Aufbau inzwischen voll, lässt sich der frühere Platz nicht mehr einsetzen: Das
+    /// Ereignis bleibt verborgen, statt ungeurteilt hinauszugehen.
+    void eventsStayHiddenWhenTheStructureIsFull()
+    {
+        Rig rig;
+        const int c = rig.ids.value(kC), t = rig.ids.value(kT);
+        AgentEventHub::instance()->subscribe(c, {}, {});
+        const quint64 first = AgentEventHub::instance()->postEvent(t, AgentEventHub::Kind::Info, QStringLiteral("x"));
+        rig.sessions.closeSession(rig.sessions.rowForId(t));
+        rig.store.sessionClosed(kT);
+        QCOMPARE(rig.mcp.pollResult(c, first - 1).value("events").toArray().size(), 1);
+        hierarchy::Hierarchy h = rig.store.hierarchy();
+        for (int i = 0; h.setMembership(Membership{QStringLiteral("voll-%1").arg(i), NodeRef{NodeKind::Project, "P2"},
+                                                   Role::Worker, {}}); ++i) {}
+        rig.store.replace(h);
+        QCOMPARE(rig.mcp.pollResult(c, first - 1).value("events").toArray().size(), 0);
+        AgentEventHub::instance()->unsubscribe(c);
+    }
+
     /// E2: Die Quelle wechselt zwischen zwei Ereignissen das Projekt und schließt sich dann. Jedes
     /// Ereignis zählt nach SEINEM Platz, gleich in welcher Reihenfolge.
     void eventsOfAMovedAndClosedSource()

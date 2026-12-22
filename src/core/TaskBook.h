@@ -178,6 +178,8 @@ struct Task {
     QString projectId;       ///< Projekt, dessen Prüfkette und Auslieferungsregel gelten
     QString assignerUid;     ///< leer = der Mensch
     QString recipientUid;
+    /// H3: die Rolle, in der der Empfänger ihn bekam (`None` = Buch von vorher, unbekannt).
+    hierarchy::Role recipientRole = hierarchy::Role::None;
     QString title;
     QString pointer;         ///< optionaler Verweis (Pfad oder Text)
     State state = State::Assigned;
@@ -233,6 +235,12 @@ inline constexpr int kMaxClosedText = 512;
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
 inline constexpr int kNodeShareDivisor = 4;
+/// H8: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der kleinsten Form einer Rücknahme
+/// (beanstanden, zurückgeben, Ausnahme ablehnen: nur der neue Zustand, rund 50 Bytes). Er reicht für
+/// alle `kMaxOpenTasks` offenen Aufträge, darum kann die Größe eine Rücknahme nie verhindern.
+inline constexpr int kRestrictFloorDivisor = 64;
+/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten.
+inline constexpr int kKeptPerNode = 20;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
@@ -260,6 +268,9 @@ struct Notice {
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
     TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
+    /// H1: Der Auftrag ist damit zu Ende, und der Empfänger durfte ihn dabei sehen. Eine solche Notiz
+    /// gilt auch, wenn der Auftrag beim Zustellen schon aus dem Buch gefallen ist.
+    bool final = false;
     bool operator==(const Notice &) const = default;
 };
 
@@ -284,6 +295,20 @@ struct Result {
     bool textDropped = false;
     bool ok_() const { return ok; }
 };
+
+/// Gehört der Knoten HEUTE zum Auftrag (G2)? Der Knoten des Auftrags selbst; bei einem
+/// Familien-Auftrag jedes Projekt, das jetzt in der Familie steht; bei einem Projekt-Auftrag das
+/// Projekt und dessen jetzige Familie. Sicht und Handgriffe setzen das voraus.
+bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t);
+
+/// H3: Sitzt der Empfänger noch an dem Platz und in der Rolle, in der er den Auftrag bekam?
+bool holdsRecipientSeat(const Hierarchy &h, const Task &t);
+/// Hält `uid` heute den Platz, von dem aus der Auftrag vergeben wurde (Coordinator des Projekts
+/// bzw. Meta-Coordinator der Familie)? Bei einem Auftrag des Menschen nie.
+bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
+/// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
+/// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
+QStringList assignersToday(const Hierarchy &h, const Task &t);
 
 /// Wer gibt die Auslieferung dieses Auftrags frei? Leer + `human = true` = der Mensch.
 struct ReleaseApprovers {
@@ -401,6 +426,8 @@ public:
     /// Bytes der Aufträge an einem Knoten (offene und abgeschlossene, ohne Trennzeichen).
     qint64 bytesAt(const hierarchy::NodeRef &node) const;
     qint64 maxBytes() const;
+    /// Harte Grenze ohne den Rest, der allein der kleinsten Form einer Rücknahme gehört.
+    qint64 trimmedMaxBytes() const;
     /// Grenze für das Wachsen der üblichen Handgriffe (harte Grenze ohne Reserve).
     qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
     /// Anteil eines Knotens.
@@ -412,7 +439,10 @@ public:
 private:
     Task *findMutable(const TaskRef &ref);
     void recompute(const Hierarchy &h, Task &t) const;
-    void pruneClosed();
+    void pruneClosed(const TaskRef &latest);
+    /// Abgeschlossene in der Reihenfolge, in der sie Platz machen: die eigenen des Knotens, dann
+    /// fremde, je die ältesten zuerst; die jüngsten `kKeptPerNode` jedes fremden nur mit `withProtected`.
+    QList<int> closedInOrder(const QString &node, const TaskRef &keep, bool withProtected) const;
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
     static qint64 taskBytes(const Task &t);
     static void trimOwn(Task &t, qint64 limitBytes);
@@ -420,7 +450,7 @@ private:
     /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
     /// nicht. Indizes absteigend.
     std::optional<QList<int>> planDrops(qint64 needTotal, qint64 needNode, const QString &node,
-                                        const TaskRef &keep) const;
+                                        const TaskRef &keep, bool withProtected = false) const;
     void dropAt(const QList<int> &indicesDescending);
     static qint64 frameBytes(const QMap<QString, int> &counters);
 

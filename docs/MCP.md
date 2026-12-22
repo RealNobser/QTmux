@@ -1017,7 +1017,9 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Gruppe dieses Namens gibt, sonst nichts über sie.
 - **Auftragsauskunft:** `assigner`, `recipient`, `releaseBy.sessions[]` und `release.by` nennen eine
   Sitzung einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der
-  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Diese
+  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Ebenso
+  `judgements[].by` (`byRole`), `history[].by` (`byRole`) und `exceptions[].requestedBy`
+  (`requestedByRole`): kein Feld nennt eine Sitzung, die der Fragende nicht kennt (G1). Diese
   Kürzung gilt **in jedem Modus**, auch bei `log` (E10): Das Auftragsbuch ist mit den Rollen neu
   gekommen, es gibt kein Verhalten von vorher, das `log` zu bewahren hätte.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
@@ -1030,7 +1032,8 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 - **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
   Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor. Ist
   die Quelle inzwischen geschlossen, zählt ihr Platz beim Entstehen des Ereignisses (D7): Das
-  „fertig“ eines Workers, der sich danach schließt, kommt weiter an.
+  „fertig“ eines Workers, der sich danach schließt, kommt weiter an. Ist der Aufbau inzwischen voll,
+  lässt sich das nicht mehr beurteilen, und das Ereignis bleibt verborgen.
 - **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
   oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
   Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
@@ -1133,14 +1136,23 @@ nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er i
 diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
 Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
 an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
-Argument `node`. Verlässt ein Projekt die Familie, bleiben die Aufträge stehen; ein Familien-Auftrag
-trägt dann `orphans.family`.
+Argument `node`. **Sicht und Handgriffe richten sich nach dem heutigen Platz** (G2): Verlässt ein
+Projekt die Familie, bleiben die Aufträge stehen, aber der Empfänger sieht und bedient den
+Familien-Auftrag nicht mehr. Die alte Familie sieht ihn mit `orphans.family` und zieht ihn zurück; die
+Teile im Projekt sieht sie nicht mehr. „Platz“ heißt **Knoten und Rolle** (H3): Wechselt der
+Empfänger das Projekt oder die Rolle, bleibt der Auftrag zurück (`orphans.recipient`), auch in Aufbauten
+ohne Familie. Hat der Auftraggeber gewechselt (`orphans.assigner`), führt weiter, wer seinen Platz
+heute hält (H4): Er bekommt die Meldungen, zieht zurück oder meldet „ausgeliefert“. Ist der Platz leer
+oder sitzt dort der Empfänger selbst, entscheidet der Mensch. **Niemand entscheidet über seinen eigenen
+Auftrag** (H2): Empfänger und Auftraggeber urteilen nicht und geben nicht frei, auch nicht nach einem
+Rollentausch.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
 gemeldeten Fassung gehört. `submission` ist die Nummer der Vorlage. Stand derselbe Commit schon
 einmal zur Prüfung, muss `task_verdict` sie nennen (`submission-missing`, die Nachricht an die Prüfer
-trägt sie); passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+trägt sie), ebenso, wenn der Verlauf an der Größengrenze gekürzt wurde und sich das nicht mehr sagen
+lässt; passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
 `awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
@@ -1156,9 +1168,13 @@ Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 (`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Ein volles Projekt lässt den
 übrigen Platz, mehrere zusammen nicht: Fünf mit je 400 offenen Aufträgen oder vier mit je 2 MB
 sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
-fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
-an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
-aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+fallen abgeschlossene Aufträge weg: zuerst die ältesten des eigenen Projekts, dann die ältesten der
+anderen, nie die 20 jüngsten eines anderen und nie ein offener. Zurückziehen und „ausgeliefert“ gehen auch
+an der Größengrenze; findet sich dafür gar kein Platz mehr, weichen auch
+diese 20, und zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Im äußersten Fall bleibt nur der
+neue Zustand, ohne Urteil und Verlauf, und der Auftrag wartet auf eine neue Meldung; dafür sind 128 KiB
+vor der harten Grenze reserviert, genug für alle 2000 offenen Aufträge (H8). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
@@ -1185,12 +1201,14 @@ offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Em
 neuesten, höchstens 256 Empfänger) und geht beim nächsten Anlass
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
 Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. `dropped` zählt,
-was zu diesem Auftrag herausfiel (Grenze, Nachricht zu lang), und verschwindet, sobald wieder eine
-Nachricht zu ihm ankommt: Sie trägt den heutigen Stand. Ein Lauf
+was dem Empfänger zu diesem Auftrag entging (Grenze, zu lang, geräumt, oder verworfen, weil er den
+Auftrag beim Zustellen nicht sehen durfte). Die Zahl fällt erst, wenn der Empfänger davon weiß: mit
+seiner eigenen Abfrage des Auftrags oder mit der nächsten Nachricht zu ihm, die dann dazusagt, wie viele
+davor verloren gingen (H6). Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
 Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
-darf; sonst wird sie verworfen. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+darf (eine über das Ende des Auftrags auch danach, wenn er ihn dabei sehen durfte, H1); sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
 Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
