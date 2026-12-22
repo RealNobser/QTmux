@@ -45,6 +45,15 @@ public:
     /// Führt die Änderung aus, wenn `confirm` aus `planChange` noch stimmt. {ok, error}
     Q_INVOKABLE QVariantMap applyChange(const QString &projectId, const QVariantMap &change, const QString &confirm);
 
+    /// Projekt löschen: was das bedeutet; ändert nichts. {ok, error, project, openTasks (offene Aufträge
+    /// des Projekts, auch Teile eines Familien-Auftrags), familyTasks (offene Familien-Aufträge an
+    /// seinen Coordinator), sessions, text (fertige Rückfrage, nennt die Aufträge), confirm}. Gefragt
+    /// wird immer.
+    Q_INVOKABLE QVariantMap planRemove(const QString &projectId) const;
+    /// Löscht das Projekt, wenn `confirm` noch stimmt, und zieht dabei alle diese Aufträge zurück; die
+    /// Beteiligten bekommen Bescheid. Sitzungen laufen ohne Rolle weiter, Dateien bleiben. {ok, error}
+    Q_INVOKABLE QVariantMap removeProject(const QString &projectId, const QString &confirm);
+
 private:
     friend class TestProjectSettingsSetup;
     HierarchyStore *store() const;

@@ -1163,7 +1163,8 @@ Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach 
 Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
 (Verlaufseintrag `gates-changed`). Kehrt dabei ein Tor zurück, das diese Fassung schon beanstandet
 hat, steht der Auftrag wieder auf `rework`. Ändert er die Auslieferungsregel, bekommt die neu
-zuständige Stelle `approved` zu allem, was schon freigegeben ist.
+zuständige Stelle `approved` zu allem, was schon freigegeben ist. Löscht er das Projekt, werden dessen
+offene Aufträge zurückgezogen (`withdrawn`), auch Aufträge der Familie an seinen Coordinator.
 
 **Ein Buch, das sich nicht speichern lässt, nimmt nichts an:** Ist die Datei unlesbar, fremd,
 aus einer neueren Fassung oder zu groß, oder scheitert das Schreiben, lehnen die ändernden

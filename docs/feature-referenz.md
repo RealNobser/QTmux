@@ -1761,7 +1761,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
   der fertige Vorschlag „Test und Review“ samt der Auskunft, ob es Prüfer dafür gibt. Ändert sich nur
   die Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben
-  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). Test: `test_projectsettingssetup`.
+  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). **Projekt löschen** (`planRemove`,
+  `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
+  an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
+  Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate` und gilt darum auf jedem Weg, auf
+  dem ein Projekt verschwindet, aber nie für eines, das schon beim Laden fehlt. Test:
+  `test_projectsettingssetup`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit

@@ -5508,11 +5508,14 @@ ame</translation>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="119"/>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="173"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="251"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="122"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="253"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="286"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>Dieses Projekt gibt es nicht.</translation>
     </message>
@@ -5628,6 +5631,7 @@ ame</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="267"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>Offene Aufträge sind nicht betroffen.</translation>
     </message>
@@ -5648,8 +5652,29 @@ ame</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="238"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="282"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="264"/>
+        <source>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</source>
+        <translation>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="265"/>
+        <source>Seine offenen Aufträge werden zurückgezogen:</source>
+        <translation>Seine offenen Aufträge werden zurückgezogen:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="266"/>
+        <source>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</source>
+        <translation>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="268"/>
+        <source>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</source>
+        <translation>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</translation>
     </message>
 </context>
 <context>
@@ -6447,22 +6472,27 @@ ame</translation>
         <translation>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="209"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="193"/>
+        <source>Projekt gelöscht</source>
+        <translation>Projekt gelöscht</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="224"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>Das Auftragsbuch ist noch nicht gelesen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="213"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="228"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="421"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="436"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>Das Auftragsbuch ist größer als die Lesegrenze.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="439"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="454"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>Die Aufträge ließen sich nicht speichern: %1</translation>
     </message>

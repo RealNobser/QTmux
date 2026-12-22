@@ -96,6 +96,9 @@ public:
 
     /// D6: offene Aufträge nach einer Änderung der Prüfkette neu beurteilen (`Book::reevaluate`).
     /// Liefert, wie viele sich geändert haben. Nimmt das Buch nichts an (D5), geschieht nichts.
+    /// Fehlt ein Projekt, das es bei der letzten Beurteilung noch gab, hat der Mensch es gelöscht:
+    /// Seine offenen Aufträge werden zurückgezogen, auch Familien-Aufträge an seinen Coordinator.
+    /// Ein Projekt, das schon beim Laden fehlt, löst das nie aus (der Aufbau kann unlesbar sein).
     int reevaluate(const hierarchy::Hierarchy &h);
     /// D6: bei jeder Änderung der Hierarchie neu beurteilen (und einmal sofort). Die Hierarchie
     /// ändert die Prüfkette nur auf Handgriff des Menschen; jede andere Änderung findet nichts.

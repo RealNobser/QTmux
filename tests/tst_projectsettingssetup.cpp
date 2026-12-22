@@ -456,6 +456,85 @@ private slots:
         for (const char *uid : {"c1", "w1", "t1", "r1"}) QVERIFY(!text.contains(QLatin1String(uid)));
     }
 
+    /// R2-9: Mit dem Projekt enden seine Aufträge; beide Seiten erfahren es, keiner bleibt ohne Projekt.
+    void removingAProjectWithdrawsItsTasks()
+    {
+        Rig rig;
+        const TaskRef open = rig.task(State::InReview), granted = rig.task(State::ReleaseApproved);
+        const taskbook::Result fam = rig.book.assign(rig.h(), Caller::session("m1"), "c1", "Ganzes", {});
+        QVERIFY(fam.ok);
+        const taskbook::Result part = rig.book.assign(rig.h(), Caller::session("c1"), "w1", "Teil", {}, {}, fam.task.ref);
+        QVERIFY(part.ok);
+        const TaskRef closed = rig.task(State::Assigned);
+        rig.must("c1", closed, Op::Withdraw);
+        Hierarchy h = rig.h();   // ein zweites Projekt bleibt unberührt
+        Project other = rig.p();
+        other.id = other.name = other.shortName = QStringLiteral("P2");
+        h.upsertProject(other);
+        h.setMembership({"c2", {NodeKind::Project, "P2"}, Role::Coordinator, {}});
+        h.setMembership({"w2", {NodeKind::Project, "P2"}, Role::Worker, {}});
+        rig.store.replace(h);
+        const TaskRef elsewhere = rig.book.assign(rig.h(), Caller::session("c2"), "w2", "Woanders", {}).task.ref;
+
+        const QVariantMap plan = rig.setup.planRemove("P1");
+        QVERIFY2(plan.value("ok").toBool(), qPrintable(plan.value("error").toString()));
+        QCOMPARE(plan.value("openTasks").toInt(), 3);
+        QCOMPARE(plan.value("familyTasks").toInt(), 1);
+        QCOMPARE(plan.value("sessions").toInt(), 4);
+        const QString text = plan.value("text").toString();
+        QVERIFY2(text.contains(QStringLiteral("„Teil“")) && text.contains(QStringLiteral("„Ganzes“")) && !text.contains(QStringLiteral("Woanders")), qPrintable(text));
+        // Nur, was der Mensch gesehen hat.
+        QVERIFY(!rig.setup.removeProject("P1", {}).value("ok").toBool());
+        rig.must("c1", part.task.ref, Op::Withdraw);
+        QVERIFY(!rig.setup.removeProject("P1", plan.value("confirm").toString()).value("ok").toBool());
+        QVERIFY(rig.h().project("P1"));
+
+        rig.notices.clear();
+        rig.book.setSaveDelayMs(60000);   // gespeichert ist es trotzdem gleich
+        QVERIFY(rig.setup.removeProject("P1", rig.setup.planRemove("P1").value("confirm").toString()).value("ok").toBool());
+        QVERIFY(!rig.h().project("P1") && rig.h().project("P2"));
+        QVERIFY(!rig.h().membershipOf("w1"));
+        for (const TaskRef &r : {open, granted, fam.task.ref}) {
+            QCOMPARE(rig.state(r), State::Withdrawn);
+            QCOMPARE(rig.book.book().find(r)->history.last().detail, QStringLiteral("Projekt gelöscht"));
+        }
+        QCOMPARE(rig.state(elsewhere), State::Assigned);
+        QVERIFY(rig.told("w1", "closed", open) && rig.told("c1", "closed", open));
+        QVERIFY(rig.told("m1", "closed", fam.task.ref) && rig.told("c1", "closed", fam.task.ref));
+        for (const taskbook::Notice &n : std::as_const(rig.notices)) QVERIFY(n.final);
+        for (const taskbook::Task &t : rig.book.book().tasks())
+            QVERIFY(taskbook::isClosed(t.state) || rig.h().project(t.projectId));
+        // Gespeichert: Nach einem Neustart steht nichts ohne Projekt da.
+        TaskBookStore again(rig.book.filePath());
+        again.load();
+        QCOMPARE(again.book().openCount(), 1);
+        QVERIFY(!rig.setup.planRemove("P1").value("ok").toBool());
+    }
+
+    /// Lässt sich etwas nicht speichern, bleibt alles; ein leerer Aufbau beim Start zieht nichts zurück.
+    void removingFailsWhole()
+    {
+        Rig rig;
+        const TaskRef open = rig.task(State::InReview);
+        const QString confirm = rig.setup.planRemove("P1").value("confirm").toString();
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *) { return false; });
+        QVERIFY(!rig.setup.removeProject("P1", confirm).value("ok").toBool());
+        QVERIFY(rig.h().project("P1"));
+        QCOMPARE(rig.state(open), State::InReview);
+        rig.store.setWriterForTest(nullptr);
+        HierarchyStore empty(rig.dir.filePath(QStringLiteral("fehlt.json")));
+        empty.load();
+        TaskBookStore again(rig.book.filePath());
+        again.load();
+        again.followHierarchy(&empty);
+        QVERIFY(empty.upsertFamily({"F9", "Neu"}));   // auch die nächste Änderung nicht
+        QCOMPARE(again.book().find(open)->state, State::InReview);
+        // Nimmt das Buch nichts an, bleibt auch das Projekt.
+        rig.book.setWriterForTest([](const QString &, const QByteArray &, QString *) { return false; });
+        QVERIFY(rig.book.assign(rig.h(), Caller::session("c1"), "w1", "x", {}).ok);
+        QVERIFY(!rig.setup.planRemove("P1").value("ok").toBool());
+    }
+
     /// Der Dialog ruft aus QML: verschachtelte Objekte und Listen kommen richtig an.
     void callFromQml()
     {

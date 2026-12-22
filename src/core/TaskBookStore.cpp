@@ -184,6 +184,21 @@ int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
     }
     m_reevaluatePending = false;
     QList<taskbook::TaskRef> changedRefs;
+    if (m_judgedBy) {
+        QList<taskbook::TaskRef> gone;
+        for (const taskbook::Task &t : m_book.tasks())
+            if (!taskbook::isClosed(t.state) && !t.projectId.isEmpty() && m_judgedBy->project(t.projectId) && !h.project(t.projectId))
+                gone << t.ref;
+        taskbook::OpArgs why;
+        why.text = tr("Projekt gelöscht");
+        for (const taskbook::TaskRef &ref : std::as_const(gone)) {
+            // Mit dem Aufbau von vorher: Nur er weiß, wer beteiligt war und Bescheid bekommt.
+            const taskbook::Result r = m_book.apply(*m_judgedBy, roleaccess::Caller::human(), ref, taskbook::Op::Withdraw, why, now());
+            if (!r.ok) continue;
+            m_held += r.notices;
+            changedRefs << ref;
+        }
+    }
     const QList<taskbook::Notice> notices =
         m_book.reevaluate(h, now(), &changedRefs, m_judgedBy ? &*m_judgedBy : nullptr);
     m_judgedBy = h;

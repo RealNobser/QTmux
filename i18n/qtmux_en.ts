@@ -5483,11 +5483,14 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="119"/>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="173"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="251"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>The structure isn&apos;t available.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="122"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="253"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="286"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project doesn&apos;t exist.</translation>
     </message>
@@ -5603,6 +5606,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="267"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>Open tasks aren&apos;t affected.</translation>
     </message>
@@ -5623,8 +5627,29 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="238"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="282"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
         <translation>Something has changed since this was shown. Please look at the consequences again.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="264"/>
+        <source>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</source>
+        <translation>The project “%1” will be deleted. Directories and files stay.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="265"/>
+        <source>Seine offenen Aufträge werden zurückgezogen:</source>
+        <translation>Its open tasks are withdrawn:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="266"/>
+        <source>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</source>
+        <translation>Tasks the family gave to its coordinator are withdrawn too:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="268"/>
+        <source>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</source>
+        <translation>Sessions that lose their project and role but keep running: %1.</translation>
     </message>
 </context>
 <context>
@@ -6422,22 +6447,27 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The saved tasks are not used (%1). The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="209"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="193"/>
+        <source>Projekt gelöscht</source>
+        <translation>Project deleted</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="224"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>The task book has not been read yet.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="213"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="228"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="421"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="436"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="439"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="454"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>

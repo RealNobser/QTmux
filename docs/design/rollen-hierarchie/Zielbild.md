@@ -365,6 +365,7 @@ Alles, was hier nicht steht, bleibt wie gebaut.
 | Ein Tor fällt weg, das beanstandet hat | Der Auftrag wird frei, nur nach ausdrücklicher Bestätigung, die ihn nennt. |
 | Familien-Auftrag (K5-4) | Erst fertig, wenn alle Teile ausgeliefert oder zurückgezogen sind; ganz ohne Teile sofort. |
 | Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
+| Projekt löschen (P5) | Rückfrage mit den offenen Aufträgen; mit dem Löschen werden sie zurückgezogen, auch Aufträge der Familie an den Coordinator dieses Projekts. |
 
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
 
