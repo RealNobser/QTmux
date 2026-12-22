@@ -1,5 +1,7 @@
 #include "DropText.h"
 
+#include "ShellQuote.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QRegularExpression>
@@ -23,38 +25,13 @@ QString shown(QString n)
 }
 
 /// Das Stück des Pfads (Ordner oder Name), das den Ausschlag gab.
-QString culprit(const QString &path, bool (*bad)(const QString &))
+QString culprit(const QString &path)
 {
     static const QRegularExpression separators(QStringLiteral("[/\\\\]"));
     const QStringList parts = path.split(separators, Qt::SkipEmptyParts);
     for (const QString &p : parts)
-        if (bad(p)) return shown(p);
+        if (!shellquote::quote(QLatin1Char('/') + p).ok()) return shown(p);
     return shown(parts.isEmpty() ? path : parts.last());
-}
-
-/// Wie es geht. `named` = es ging um einen Namen, der eine Maskierung bräuchte; sonst wird hier gar nichts
-/// angenommen. Nur Wege, die wirklich zum Ziel führen.
-QString howTo(const pathreader::Target &target, bool named)
-{
-    using pathreader::Why;
-    switch (target.why) {
-    case Why::LineNotEmpty:
-        return target.lineEditor
-                   ? tr("Bitte die Zeile mit Strg+C leeren, die Datei auf die leere Zeile ziehen und den Befehl danach davor tippen.")
-                   : tr("Es geht nur auf einer leeren Zeile (Strg+C leert sie); hinter einem Befehl bitte den Pfad selbst tippen.");
-    case Why::NoShellMarks:
-        return tr("Dafür braucht QTmux die Shell-Integration.");
-    case Why::ReaderHidden:
-        return named ? tr("QTmux sieht hier nicht, wer liest, und fügt nur Namen aus Buchstaben, Ziffern und . _ - ein. Bitte die Datei umbenennen oder den Pfad selbst tippen.")
-                     : tr("QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm am anderen Ende Einfügungen anfordert, und das tut es gerade nicht.");
-    case Why::OtherProgram:
-        return tr("Bitte die Datei umbenennen oder den Pfad selbst tippen.");
-    case Why::ShellUnknown:
-        return tr("Die Schreibweise dieser Shell kennt QTmux nicht. Bitte die Datei umbenennen oder den Pfad selbst tippen.");
-    case Why::Free:
-        break;
-    }
-    return {};
 }
 
 }  // namespace
@@ -87,34 +64,38 @@ Result fromUrls(const QList<QUrl> &urls, const pathreader::Target &target)
 
 Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os os)
 {
-    if (!target.accepts)
-        return refuse(target.why == pathreader::Why::OtherProgram
-                          ? tr("Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.")
-                          : tr("Hier lassen sich gerade keine Dateien einfügen.") + QLatin1Char(' ') + howTo(target, false));
+    using pathreader::Why;
+    switch (target.accepts ? Why::Accepted : target.why) {
+    case Why::Accepted:
+        break;
+    case Why::NoShellMarks:
+        return refuse(tr("Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration."));
+    case Why::NotAsked:
+        return refuse(tr("Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt."));
+    case Why::ReaderHidden:
+        return refuse(tr("QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft."));
+    }
     if (paths.isEmpty()) return refuse(tr("Hier lassen sich nur Dateien und Ordner ablegen."));
     if (paths.size() > kMaxFiles)
         return refuse(tr("Zu viele Dateien auf einmal: %1, höchstens %2.").arg(paths.size()).arg(kMaxFiles));
     QStringList words;
     for (const QString &path : paths) {
         if (!isAbsolute(path, os)) return refuse(tr("Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt."));
-        const bool strict = target.style == shellquote::Style::Strict;
         QString written = path;
-        if (strict && os == Os::Windows) written.replace(QLatin1Char('\\'), QLatin1Char('/'));
-        const shellquote::Result q = shellquote::quote(written, target.style);
+        if (os == Os::Windows) written.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        const shellquote::Result q = shellquote::quote(written);
+        const QString rename = QLatin1Char(' ') + tr("Bitte umbenennen oder den Pfad selbst tippen.");
         switch (q.refusal) {
         case shellquote::Refusal::None:
             break;
         case shellquote::Refusal::Empty:
             return refuse(tr("Hier lassen sich nur Dateien und Ordner ablegen."));
         case shellquote::Refusal::ControlCharacter:
-            return refuse(tr("„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.")
-                              .arg(culprit(path, [](const QString &p) { return shellquote::hasForbidden(p); })));
-        case shellquote::Refusal::NeedsQuoting:
-            return refuse(tr("„%1“ enthält Zeichen, die hier nicht sicher einzufügen sind.")
-                              .arg(culprit(path, [](const QString &p) {
-                                  return !shellquote::quote(QLatin1Char('/') + p, shellquote::Style::Strict).ok();
-                              }))
-                          + QLatin1Char(' ') + howTo(target, true));
+            return refuse(tr("„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.").arg(culprit(written)));
+        case shellquote::Refusal::Character:
+            return refuse(tr("„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.").arg(culprit(written), q.what) + rename);
+        case shellquote::Refusal::Spacing:
+            return refuse(tr("In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.").arg(culprit(written)) + rename);
         }
         words << q.text;
     }

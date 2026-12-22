@@ -306,13 +306,6 @@ bool Pty::processGroupAlive(qint64 pgid) {
     return errno == EPERM;
 }
 
-bool Pty::processGroupHasOthers(qint64 pgid) {
-    if (pgid <= 0) return false;
-    for (const qint64 pid : procinfo::descendantPids(pgid))
-        if (::getpgid(static_cast<pid_t>(pid)) == static_cast<pid_t>(pgid)) return true;
-    return false;
-}
-
 QString Pty::processName(qint64 pid) {
     if (pid <= 0) return {};
 #if defined(Q_OS_MACOS)

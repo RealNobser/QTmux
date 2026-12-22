@@ -641,7 +641,7 @@ void SessionModel::writeToAll(const QByteArray &data) {
 
 void SessionModel::writeToAllFromUser(const QByteArray &data) {
     for (Session *s : m_sessions)
-        if (s) s->writeFromUser(data, /*directKey=*/false);
+        if (s) s->writeFromUser(data);
 }
 
 QStringList SessionModel::sessionsWithOwnerTyping() const {

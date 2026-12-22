@@ -151,15 +151,15 @@ class TestPaneDrop : public QObject {
         }
         bool has(const QString &file) const { return QFile::exists(home.filePath(file)); }
         QString screen() { return session.screen()->screenText(); }
-        bool free() { return session.pathTarget().why == pathreader::Why::Free; }
-        bool waitFree() { return QTest::qWaitFor([this] { return free(); }, 5000); }
-        /// Strg+C, bis die Shell ihre leere Zeile belegt. Ein Abbruch in dem Augenblick, bevor ein Programm
-        /// läuft, geht verloren.
+        bool accepts() { return session.pathTarget().accepts; }
+        /// Am Prompt, gleich was in der Zeile steht: Die Shell hat das Terminal und hat ihn gemeldet.
+        bool waitPrompt() { return QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId() && accepts(); }, 5000); }
+        /// Strg+C, bis die Shell wieder an der Reihe ist. Ein Abbruch, bevor ein Programm läuft, geht verloren.
         bool interrupt()
         {
             for (int k = 0; k < 10; ++k) {
                 session.writeFromUser("\x03");
-                if (QTest::qWaitFor([this] { return free(); }, 1000)) return true;
+                if (QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId(); }, 1000)) return true;
             }
             return false;
         }
@@ -167,7 +167,7 @@ class TestPaneDrop : public QObject {
         bool during(const QByteArray &line, const std::function<bool()> &seen)
         {
             for (int attempt = 0; attempt < 5; ++attempt) {
-                if (!waitFree()) return false;
+                if (!waitPrompt()) return false;
                 session.writeFromUser(line + "\r");
                 const bool ok = QTest::qWaitFor(seen, 2000);
                 if (!interrupt()) return false;
@@ -238,9 +238,13 @@ private slots:
             a.backend->captured.clear();
             QVERIFY(!a.item.dropUrls({url("x")}));
             QVERIFY(a.item.linkNotice().contains(QStringLiteral("anfordert")));
-            a.session.screen()->inputWrite("\x1b]133;A\x07");   // eine Marke ohne messbaren Vordergrund genügt nicht
-            QVERIFY(!a.item.dropUrls({url("x")}));
             QVERIFY(a.backend->captured.isEmpty());   // auch die Frage nach dem Modus schreibt nichts
+            // Meldet die Shell ihren Prompt, nimmt sie an, ohne Klammer; mitten in einem Befehl nicht.
+            a.session.screen()->inputWrite("\x1b]133;A\x07\x1b]133;C\x07");
+            QVERIFY(!a.item.dropUrls({url("x")}));
+            a.session.screen()->inputWrite("\x1b]133;D;0\x07\x1b]133;A\x07");
+            QVERIFY(a.item.dropUrls({url("x y")}));
+            QCOMPARE(a.backend->captured, '\'' + path("x y").toUtf8() + "' ");
         }
     }
 
@@ -339,7 +343,7 @@ private slots:
     }
 
     /// Der Text steht in der Zeile, nichts wird ausgeführt, bis der Mensch Enter drückt; dann kommt genau
-    /// die Datei an. Der Name enthielte sonst ein Kommando.
+    /// die Datei an, auch hinter einem schon getippten Befehl.
     void realShellReceivesTheNameAndWaits_data()
     {
         QTest::addColumn<QString>("shell");
@@ -348,178 +352,62 @@ private slots:
     void realShellReceivesTheNameAndWaits()
     {
 #ifdef Q_OS_WIN
-        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; ohne ihn gilt nie die freie Form (tst_pathreader)."));
+        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; die Regel für Windows prüft tst_pathreader."));
 #endif
         QFETCH(QString, shell);
         if (!QFile::exists(shell)) SKIP_WITH_REASON(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell));
-        using shellquote::Style;
         Shell sh(shell);
-        const QString name = QStringLiteral("a'b $(touch AUSGEFUEHRT) !x.txt");
-        QVERIFY(sh.put(name, "INHALT-KAM-AN\n"));
+        const QString shot = QStringLiteral("Bildschirmfoto 2026-12-22 um 13.45.12.png");
+        QVERIFY(sh.put(shot, "BILD-KAM-AN\n"));
+        QVERIFY(QDir(sh.home.path()).mkpath("Eigene Bilder"));
+        QVERIFY(sh.put("Eigene Bilder/x.txt", "ORDNER-KAM-AN\n"));
+        QVERIFY(sh.put("zahl", "#!/bin/sh\necho \"WORTE:$#:\"\ncat \"$1\" \"$2/x.txt\"\n", true));
         sh.start();
-        QVERIFY2(sh.waitFree(), qPrintable(sh.screen()));
-        QCOMPARE(sh.session.pathTarget().style, Style::Posix);
-        const auto nothing = [&] { return !sh.session.pathTarget().accepts; };
+        QVERIFY2(sh.waitPrompt(), qPrintable(sh.screen()));
         const auto foreign = [&] { return sh.pty->foregroundProcessGroup() != sh.pty->processId(); };
+        const auto nothing = [&] { return foreign() && !sh.accepts(); };
 
         // Ein Programm, das keine Einfügung erwartet: nichts, auch wenn es selbst eine Marke schreibt.
         QVERIFY(sh.put("ahmt", "#!/bin/sh\nprintf '\\033]133;A\\007'\ntouch ahmt.laeuft\nexec sleep 30\n", true));
-        QVERIFY(sh.during("./ahmt", [&] { return sh.has("ahmt.laeuft") && foreign() && nothing(); }));
-        // Ein Skript heißt wie eine Shell, aber es liest ein Programm darin.
-        QVERIFY(sh.put("huelle", "#!/bin/sh\nsh -c 'touch laeuft; exec cat' >/dev/null\necho ende\n", true));
-        QVERIFY(sh.during("./huelle", [&] { return sh.has("laeuft") && nothing(); }));
-        // Eine Shell in einem eingebauten Lesebefehl, im Skript und getippt.
+        QVERIFY(sh.during("./ahmt", [&] { return sh.has("ahmt.laeuft") && nothing(); }));
+        // Ein Skript, das selbst liest oder ein Programm darin.
         QVERIFY(sh.put("fragt", "#!/bin/sh\ntouch fragt.laeuft\nread x\n", true));
-        QVERIFY(sh.during("./fragt", [&] { return sh.has("fragt.laeuft") && foreign() && nothing(); }));
-        QVERIFY(sh.during("touch liest; read x", [&] { return sh.has("liest") && !foreign() && nothing(); }));
-        // Ein Agent: nur in der Einfügeklammer und nur die strenge Form. Per Pfad, nie ein echter.
+        QVERIFY(sh.during("./fragt", [&] { return sh.has("fragt.laeuft") && nothing(); }));
+        // Ein Agent, der die Klammer anfordert. Per Pfad, nie ein echter.
         QVERIFY(sh.put("claude", "#!/bin/sh\nprintf '\\033[?2004h'\nexec sleep 30\n", true));
-        QVERIFY(sh.during("./claude 30", [&] {
-            const auto t = sh.session.pathTarget();
-            return foreign() && t.accepts && t.style == Style::Strict;
-        }));
+        QVERIFY(sh.during("./claude 30", [&] { return foreign() && sh.accepts(); }));
         sh.session.screen()->inputWrite("\x1b[?2004l");   // der abgebrochene räumte seinen Modus nicht auf
 
-        // Der Drop. Ohne Enter läuft nichts: Ein zweiter, eigener Befehl danach antwortet, der erste nicht.
-        const auto dropName = [&] { return sh.item.dropUrls({QUrl::fromLocalFile(sh.home.filePath(name))}); };
-        QVERIFY(sh.waitFree());
-        QVERIFY2(dropName(), qPrintable(sh.item.linkNotice()));
-        QVERIFY(!sh.free());   // jetzt steht etwas in der Zeile
-        QTRY_VERIFY(sh.screen().contains("x.txt"));
-        QVERIFY(sh.interrupt());
-        sh.session.writeFromUser("echo ZWEI''TER\r");
-        QTRY_VERIFY(sh.screen().contains("ZWEITER"));
-        QVERIFY2(!sh.has("AUSGEFUEHRT"), "ohne Enter ausgeführt");
-        // Erst die Datei auf die leere Zeile, dann den Befehl davor, wie es der Satz sagt.
-        QVERIFY(sh.waitFree());
-        QVERIFY2(dropName(), qPrintable(sh.item.linkNotice()));
-        const bool editor = shell.endsWith("bash") || shell.endsWith("zsh");
-        if (editor) sh.session.writeFromUser("\x01");
-        sh.session.writeFromUser(editor ? "cat \r" : "\r");
-        if (editor) QTRY_VERIFY2(sh.screen().contains("INHALT-KAM-AN"), qPrintable(sh.screen()));
-        QVERIFY(sh.waitFree());   // die Zeile ist abgearbeitet
-        QVERIFY2(!sh.has("AUSGEFUEHRT"), "der Name wurde als Kommando ausgeführt");
+        // Hinter einem getippten Befehl: ein Screenshot und ein Ordner, beide mit Leerzeichen. Ohne Enter läuft nichts.
+        QVERIFY(sh.waitPrompt());
+        sh.session.writeFromUser("./zahl ");
+        const auto file = [&](const QString &n) { return QUrl::fromLocalFile(sh.home.filePath(n)); };
+        QVERIFY2(sh.item.dropUrls({file(shot), file("Eigene Bilder")}), qPrintable(sh.item.linkNotice()));
+        QTRY_VERIFY(sh.screen().contains("Eigene Bilder'"));
+        QTest::qWait(300);
+        QVERIFY2(!sh.screen().contains("WORTE:"), "ohne Enter ausgeführt");
+        // Ein abgelehnter Name dazwischen ändert die Zeile nicht.
+        QVERIFY(!sh.item.dropUrls({file("a $(touch AUSGEFUEHRT).txt")}));
+        QVERIFY2(sh.item.linkNotice().contains("Zeichen $"), qPrintable(sh.item.linkNotice()));
+        sh.session.writeFromUser("\r");
+        QTRY_VERIFY2(sh.screen().contains("ORDNER-KAM-AN"), qPrintable(sh.screen()));
+        QVERIFY(sh.screen().contains("WORTE:2:") && sh.screen().contains("BILD-KAM-AN"));
+        QVERIFY(!sh.has("AUSGEFUEHRT"));
     }
 
-    /// Jedes Byte zählt, gleich woher es kommt: Danach gilt die Zeile nicht mehr als leer.
-    void everySourceEndsTheProof()
+    /// Eine Shell, die weder Prompt noch Klammer meldet, bekommt nichts, mit dem Satz dazu.
+    void silentShellTakesNothing()
     {
 #ifdef Q_OS_WIN
-        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; ohne ihn gilt nie die freie Form (tst_pathreader)."));
+        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; die Regel für Windows prüft tst_pathreader."));
 #endif
-        Shell sh("/bin/sh");
-        sh.start();
-        Session &s = sh.session;
-        const QList<std::pair<const char *, std::function<void()>>> sources{
-            {"Taste", [&] { s.writeFromUser("x"); }},
-            {"Einfügen", [&] { s.pasteFromUser("x"); }},
-            {"MCP", [&] { s.write("x"); }},
-            {"MCP mit Einfügung", [&] { s.writePasted("x"); }},
-            {"Warteschlange", [&] { s.writeWithEnter("true", 0); }},
-            {"Antwort des Terminals", [&] { s.screen()->inputWrite("\x1b[c"); }},
-            {"Strg+C als Text", [&] { s.write("\x03"); }},
-            {"Strg+C eingefügt", [&] { s.pasteFromUser("\x03"); }},
-            {"Strg+C an alle", [&] { s.writeFromUser("\x03", false); }},   // Taste oder Einfügung, dort nicht zu trennen
-            {"Eingabe an alle", [&] { s.writeFromUser("x", false); }},
-            {"Passwort", [&] { s.setSshPassword("geheim"); emit sh.pty->dataReceived("Password:"); }},
-        };
-        for (const auto &[what, send] : sources) {
-            QVERIFY2(sh.waitFree() || sh.interrupt(), what);
-            send();
-            QVERIFY2(!sh.free(), what);
-            QVERIFY2(sh.interrupt(), what);
-        }
-        // Nur die Taste selbst klärt eine unklare Zeile; dasselbe Byte auf jedem anderen Weg nicht, auch wenn die
-        // Shell darauf einen neuen Prompt meldet.
-        const QList<std::function<void()>> asText{[&] { s.write("\x03"); }, [&] { s.pasteFromUser("\x03"); },
-                                                  [&] { s.writeFromUser("\x03", false); }};
-        for (const auto &send : asText) {
-            s.writeFromUser("true\r");
-            s.writeFromUser("true\r");
-            send();
-            QVERIFY(!QTest::qWaitFor([&] { return sh.free(); }, 700));
-            QVERIFY(sh.interrupt());
-        }
-        // Eine nachgeahmte Marke, während etwas in der Zeile steht, belegt nichts.
-        s.writeFromUser("echo \"");
-        s.screen()->inputWrite("\x1b]133;A\x07");
-        QVERIFY(!sh.free());
-
-        // Endet ein Agent, dem der Mensch etwas getippt hat, gilt der nächste Prompt nicht: Die Eingaben gingen nach
-        // dem Enter hinaus. Erst Strg+C klärt es.
-        QVERIFY(sh.interrupt());
-        QVERIFY(sh.put("claude", "#!/bin/sh\ntouch claude.laeuft\nread x\ntouch claude.fertig\n", true));
-        s.writeFromUser("./claude\r");
-        QTRY_VERIFY(sh.has("claude.laeuft"));
-        s.writeFromUser("weiter \"so\r");
-        QTRY_VERIFY(sh.has("claude.fertig"));
-        QTRY_COMPARE(sh.pty->foregroundProcessGroup(), sh.pty->processId());
-        s.writeFromUser("\r");   // noch ein Prompt
-        QTRY_VERIFY(sh.screen().trimmed().endsWith("bereit>\nbereit>") || sh.screen().contains("bereit>\nbereit>"));
-        QVERIFY(!sh.free());
-        QVERIFY(sh.interrupt());
-
-        // Das Startskript: Mehrere Zeilen auf einmal sind vorausgetippt.
-        Shell scripted("/bin/sh");
-        scripted.session.setLoginScript("true\necho \"");
-        scripted.start();
-        QTRY_VERIFY(scripted.screen().contains("echo \""));
-        QVERIFY(!scripted.free());
-        // Ohne Marken: nie frei, mit dem Satz dazu.
         Shell silent("/bin/sh", false);
         silent.start();
         QTRY_VERIFY(silent.screen().contains("bereit>"));
+        silent.session.screen()->inputWrite("\x1b[?2004l");   // eine neuere bash fordert die Klammer von selbst an
         QCOMPARE(silent.session.pathTarget().why, pathreader::Why::NoShellMarks);
-        QVERIFY(!silent.session.pathTarget().accepts);
-    }
-
-    /// Alltag am üblichen Prompt (zwei Zeilen, Farben, Git-Zweig): Bleibt die freie Form nach gewöhnlicher
-    /// Arbeit erhalten? Je Schritt der Befund, nicht nur das Endergebnis.
-    void everydayWork_data() { QTest::addColumn<QString>("shell"); QTest::newRow("bash") << "/bin/bash"; QTest::newRow("zsh") << "/bin/zsh"; }
-    void everydayWork()
-    {
-#ifdef Q_OS_WIN
-        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; ohne ihn gilt nie die freie Form (tst_pathreader)."));
-#endif
-        QFETCH(QString, shell);
-        if (!QFile::exists(shell)) SKIP_WITH_REASON(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell));
-        Shell sh(shell);
-        const bool zsh = shell.endsWith("zsh");
-        const QString rc = zsh ? ".zshrc" : ".bashrc";
-        QFile f(sh.home.filePath(rc));
-        QVERIFY(f.open(QIODevice::Append));
-        f.write(zsh ? "setopt prompt_subst\nautoload -Uz compinit vcs_info; compinit -u\nzstyle ':vcs_info:*' formats '(%b)'\n"
-                      "precmd_functions+=(vcs_info)\nPROMPT=$'%F{green}%n%f %1~ ${vcs_info_msg_0_}\\n%# '\nRPROMPT='%*'\n"
-                    : "PS1='\\[\\e[32m\\]\\u\\[\\e[0m\\] \\W $(git branch --show-current 2>/dev/null)\\n\\$ '\n");
-        f.close();
-        sh.start();
-        QVERIFY2(sh.waitFree(), qPrintable(sh.screen()));
-        struct Step { const char *what; QList<QByteArray> keys; bool stays; };
-        const QList<Step> steps{
-            {"Befehl", {"l", "s", "\r"}, true},
-            {"mit Anführungszeichen", {"echo \"a b\"\r"}, true},
-            {"Korrektur", {"lx", "\x7f", "s", "\r"}, true},
-            {"Verlauf", {"\x1b[A", "\r"}, true},
-            {"Ergänzung", {"ls /et", "\t", "\r"}, true},
-            {"leere Zeile", {"\r"}, true},
-            {"Strg+C", {"abc", "\x03"}, true},
-            {"mehrzeilig", {"for i in 1; do\r", "true\r", "done\r"}, false},
-            {"Taste an ein Programm", {"read x\r", "q\r"}, false},
-            {"Programm befragt das Terminal", {"printf '\\033[6n'; read -t 1 x\r"}, false},
-        };
-        for (const Step &step : steps) {
-            // Unter Last kann ein Tastendruck ankommen, bevor der Zeileneditor bereit ist: höchstens dreimal.
-            bool free = false;
-            for (int attempt = 0; attempt < (step.stays ? 3 : 1); ++attempt) {
-                for (const QByteArray &k : step.keys) sh.session.writeFromUser(k);
-                QVERIFY2(!sh.free(), step.what);
-                free = QTest::qWaitFor([&] { return sh.free(); }, step.stays ? 5000 : 1500);
-                if (free == step.stays) break;
-                QVERIFY2(sh.interrupt(), step.what);
-            }
-            QVERIFY2(free == step.stays, step.what);
-            if (!step.stays) QVERIFY2(sh.interrupt(), step.what);
-        }
+        QVERIFY(!silent.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
+        QVERIFY(silent.item.linkNotice().contains("Shell-Integration"));
     }
 
     /// Die Grenze des Kerns gilt auch für den Drop: Eine Shell ohne Zeileneditor nähme mehr nicht an.
@@ -531,13 +419,12 @@ private slots:
         if (!QFile::exists("/bin/dash")) SKIP_WITH_REASON(QStringLiteral("Die Shell „/bin/dash“ gibt es auf diesem Rechner nicht."));
         Shell sh("/bin/dash");
         sh.start();
-        QVERIFY(sh.waitFree());
+        QVERIFY(sh.waitPrompt());
         const int limit = sh.pty->lineLimit();
         QVERIFY(limit > 0);
-        QVERIFY(!sh.item.dropUrls({QUrl::fromLocalFile("/" + QString(limit, 'x'))}));
+        QVERIFY(!sh.item.dropUrls({QUrl::fromLocalFile("/" + QString(limit / 2, 'x'))}));
         QVERIFY(sh.item.linkNotice().contains(QStringLiteral("zu lang")));
-        QVERIFY(sh.free());   // nichts ging hinaus
-        QVERIFY(sh.item.dropUrls({QUrl::fromLocalFile("/" + QString(limit - 10, 'x'))}));
+        QVERIFY(sh.item.dropUrls({QUrl::fromLocalFile("/" + QString(limit / 2 - 10, 'x'))}));
     }
 
     /// Ein Programm, das über den Kern zeilenweise liest, bekommt höchstens `lineLimit` Bytes; was

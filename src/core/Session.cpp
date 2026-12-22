@@ -7,7 +7,6 @@
 #include "AgentEventHub.h"
 #include "ColorScheme.h"
 
-#include <QProcess>
 #include <QUuid>
 #include <QCoreApplication>
 #include <QHash>
@@ -238,7 +237,8 @@ void Session::attachBackend(ITerminalBackend *backend, Type type, int cols, int 
                 scanForPasswordPrompt(data);
                 armLoginScript();
             });
-    connect(m_screen.get(), &VtScreen::outputToPty, this, &Session::toProgram);   // Antworten, Maus, Klammer
+    connect(m_screen.get(), &VtScreen::outputToPty,
+            m_backend.get(), &ITerminalBackend::write);
     connect(m_screen.get(), &VtScreen::titleChanged, this, &Session::setTitle);
     connect(m_screen.get(), &VtScreen::bell, this, &Session::onBell);
     connect(m_screen.get(), &VtScreen::notify, this, &Session::onNotify);
@@ -534,7 +534,6 @@ void Session::onPromptMarker(char kind, int exitCode) {
         // Prompt = bereit/untätig (dim). Einen Fehler des letzten Kommandos NICHT löschen —
         // er bleibt am Prompt sichtbar, erst das nächste Kommando (C) setzt ihn zurück.
         if (m_activity != Activity::Error) setActivity(Activity::Idle);
-        if (kind == 'A') m_emptyLine.promptShown();
         // Shell-Integration meldet die erste Eingabebereitschaft → exakter Zeitpunkt
         // fürs Login-Script (sicherer als der Fallback-Timer, z. B. nach Passwortabfrage).
         runLoginScript();
@@ -565,20 +564,12 @@ void Session::start(int cols, int rows) {
 void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
-    toProgram(data);
-}
-
-void Session::toProgram(const QByteArray &data) {
-    m_emptyLine.sent(data);
     if (m_backend) m_backend->write(data);
 }
 
-void Session::writeFromUser(const QByteArray &data, bool directKey) {
+void Session::writeFromUser(const QByteArray &data) {
     humanInput(data, HumanInputKind::Key);
     write(data);
-    // Die Taste allein, nicht das Byte in einem Text. Über „Eingabe an alle“ kommen Tasten und Einfügungen
-    // auf demselben Weg an; dort zählt es darum nie.
-    if (directKey && data == "\x03") m_emptyLine.interruptKey();
 }
 
 void Session::pasteFromUser(const QByteArray &data) {
@@ -818,7 +809,7 @@ void Session::agentGone() {
         m_resumeFallbackRef.clear();
         m_agentRestoreNote = 3;
         m_agentStartAgeForTest = -1;
-        toProgram(line.toUtf8() + '\r');
+        m_backend->write(line.toUtf8() + '\r');
         markAgentLaunched();
         noteResumeFailed();
         emit agentResumeFailed();
@@ -923,17 +914,17 @@ Foreground Session::foreground() const {
 pathreader::Target Session::pathTarget() const {
     pathreader::Probe p;
     p.local = m_type == Type::Shell;
-    p.emptyLine = m_emptyLine.proven();
-    p.promptSeen = m_emptyLine.promptSeen();
-    p.typed = m_emptyLine.length();
     p.pasteFrame = m_screen && m_screen->pasteFrameWanted();
+    p.promptSeen = m_promptMarkersSeen;
+    p.commandRunning = m_commandRunning;
     if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && p.local) {
-        p.foreground = pty->foregroundProcessGroup();
-        p.name = Pty::processName(p.foreground);
-        p.others = Pty::processGroupHasOthers(p.foreground);
+        const qint64 fg = pty->foregroundProcessGroup();
+        p.measured = fg > 0;
+        p.ownShell = p.measured && fg == pty->processId();
+        p.shell = p.measured && isShellProcessName(Pty::processName(fg));
         p.lineLimit = pty->lineLimit();
-        p.knownAgent = (m_programIsAgent && p.foreground == pty->processId())
-                       || (!m_agentId.isEmpty() && m_agentSeenRunning && p.foreground == m_agentGroup);
+        p.knownAgent = (m_programIsAgent && p.ownShell)
+                       || (!m_agentId.isEmpty() && m_agentSeenRunning && fg == m_agentGroup);
     }
     return pathreader::decide(p);
 }
@@ -1025,7 +1016,7 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     const QByteArray pw = m_sshPassword.toUtf8();
     m_sshPassword.clear();
     m_promptScan.clear();
-    toProgram(pw + '\r');
+    if (m_backend) m_backend->write(pw + '\r');
 }
 
 void Session::armLoginScript() {
@@ -1066,7 +1057,7 @@ void Session::runLoginScript() {
             }
         }
     }
-    toProgram(out);
+    if (!out.isEmpty() && m_backend) m_backend->write(out);
 }
 
 void Session::onBackendData(const QByteArray &data) {

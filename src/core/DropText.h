@@ -31,7 +31,7 @@ constexpr Os hostOs()
 bool isAbsolute(const QString &path, Os os);
 
 struct Result {
-    QString text;    ///< maskierte Pfade, durch Leerzeichen getrennt, am Ende ein Leerzeichen
+    QString text;    ///< Pfade, wo nötig in Anführungszeichen, durch Leerzeichen getrennt, am Ende ein Leerzeichen
     QString error;   ///< Satz für den Menschen; dann ist `text` leer und nichts wird eingefügt
     bool ok() const { return error.isEmpty(); }
 };
@@ -41,8 +41,8 @@ struct Result {
 /// Webadressen lehnt es ab: Ein Bild aus dem Browser zu ziehen, sieht aus wie eine Datei, ist aber
 /// eine Adresse, die ein Programm im Pane abrufen würde.
 Result fromUrls(const QList<QUrl> &urls, const pathreader::Target &target);
-/// Dasselbe ab den Pfaden, wie das System `os` sie schreibt (auf jeder Plattform prüfbar). In der strengen
-/// Form steht ein Windows-Pfad mit `/`: `\` deuten viele Shells, `C:/a` lesen Programme als dieselbe Datei.
+/// Dasselbe ab den Pfaden, wie das System `os` sie schreibt (auf jeder Plattform prüfbar). Ein Windows-Pfad
+/// steht danach mit `/`: `\` deuten viele Shells, `C:/a` lesen Programme als dieselbe Datei.
 Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os os);
 
 }  // namespace qtmux::droptext
