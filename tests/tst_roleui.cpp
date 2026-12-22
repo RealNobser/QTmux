@@ -2120,6 +2120,50 @@ private slots:
         QVERIFY(!rig.store.hierarchy().project("e1") || book.book().tasks().first().state != before);
     }
 
+    // Auch „Auftrag beenden“ und „Projekt löschen“ halten ihre Knöpfe im schmalen Fenster, wenn der Text
+    // breiter ist als der Dialog: Dann kürzt der Knopf seinen Text.
+    void longButtonsStayInTheDialog_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::newRow("beenden") << QStringLiteral("closing");
+        QTest::newRow("loeschen") << QStringLiteral("deleting");
+    }
+    void longButtonsStayInTheDialog()
+    {
+        QFETCH(QString, which);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::AbsoluteSpacing, 14);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        const bool closing = which == QLatin1String("closing");
+        if (closing) QCOMPARE(rig.board.grant(releaseKey(rig)), QString());   // dann gibt es „Ausgeliefert melden“
+        QVERIFY2(openOverview(rig, 1280, 820), qPrintable(m_why));
+        auto *dlg = rig.root->property(which.toLatin1()).value<QObject *>();
+        if (closing) QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+        else QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        const QSize size(320, 560);
+        rig.win->resize(size);
+        QTRY_COMPARE(rig.win->size(), size);
+        QVERIFY(sceneStill(rig.win));
+        const QStringList names = closing ? QStringList{"closeTaskReleased", "closeTaskWithdraw", "closeTaskCancel"}
+                                          : QStringList{"projectDeleteConfirm", "projectDeleteCancel"};
+        QVERIFY2(rig.item(names.first())->implicitWidth() > size.width(), "Positivkontrolle: Der Text sollte breiter sein als das Fenster");
+        for (const QString &n : names) {
+            const QRectF r = rig.item(n)->mapRectToScene(QRectF(0, 0, rig.item(n)->width(), rig.item(n)->height()));
+            QVERIFY2(r.height() >= 19 && r.left() >= 8 && r.right() <= size.width() - 8 && r.top() >= 0 && r.bottom() <= size.height() - 8,
+                     qPrintable(QStringLiteral("%1: %2,%3 bis %4,%5").arg(n).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom())));
+        }
+    }
+
     // Niedriges und schmales Fenster, auch mit breiter Schrift: Knöpfe und Bestätigung bleiben im
     // Bild, der Rest rollt, und der Handgriff wirkt.
     void decisionFitsALowWindow_data()
@@ -2130,6 +2174,12 @@ private slots:
         QTest::newRow("auslieferung") << true << 100;
         QTest::newRow("ausnahme-breit") << false << 140;
         QTest::newRow("auslieferung-breit") << true << 140;
+        // Negativ = feste Pixel je Zeichen dazu: So breit sind die Kästen eines Rechners ohne Schriften
+        // (Windows-Runner), einmal in normaler und einmal in großer Schrift.
+        for (const int px : {6, 11}) {
+            QTest::addRow("ausnahme-kaesten-%d", px) << false << -px;
+            QTest::addRow("auslieferung-kaesten-%d", px) << true << -px;
+        }
     }
     void decisionFitsALowWindow()
     {
@@ -2139,7 +2189,8 @@ private slots:
         const QFont before = QGuiApplication::font();
         const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
         QFont wide = before;
-        wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
+        if (spacing < 0) wide.setLetterSpacing(QFont::AbsoluteSpacing, -spacing);
+        else wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
         QGuiApplication::setFont(wide);
         DialogRig rig(3, false);
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
@@ -2945,6 +2996,8 @@ private slots:
             QTest::addRow("%s-560x200", d) << QString::fromLatin1(d) << QSize(560, 200) << 0;
             QTest::addRow("%s-560x220-schrift", d) << QString::fromLatin1(d) << QSize(560, 220) << 4;   // zwei Stufen
             QTest::addRow("%s-umbruch", d) << QString::fromLatin1(d) << QSize(240, 260) << 0;
+            QTest::addRow("%s-560x220-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -11;   // Pixel je Zeichen dazu
+            QTest::addRow("%s-560x220-schrift-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -111;   // beides
         }
     }
     void buttonsStayWithLongMessages()
@@ -2953,10 +3006,18 @@ private slots:
         QFETCH(QSize, size);
         QFETCH(int, bigger);
         const QFont before = QGuiApplication::font();
+        // Ohne Schriften (Windows-Runner) meldet Qt -1; daraus würde eine Schrift von 3 px.
+        const int base = QFontInfo(before).pixelSize() > 0 ? QFontInfo(before).pixelSize() : 13;
         const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        if (bigger < 0) {
+            QFont f = before;
+            f.setLetterSpacing(QFont::AbsoluteSpacing, -bigger % 100);
+            if (bigger < -100) f.setPixelSize(base + 4);
+            QGuiApplication::setFont(f);
+        }
         if (bigger > 0) {
             QFont f = before;
-            f.setPixelSize(QFontInfo(before).pixelSize() + bigger);
+            f.setPixelSize(base + bigger);
             QGuiApplication::setFont(f);
         }
         setDark(false);

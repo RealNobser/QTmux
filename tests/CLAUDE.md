@@ -15,7 +15,9 @@
 Der CI-Runner hat keine Schriftfamilie (jedes Zeichen 12 × 12), und ein Fenster kann inaktiv bleiben.
 [UiTestEnv.h](UiTestEnv.h) gibt Fällen, die das brauchen, `NEEDS_REAL_FONTS()` und
 `NEEDS_ACTIVE_WINDOW(w)`: unter Windows Überspringen mit Satz, sonst ein Fehler. Es bindet
-[TestSpeaks.h](TestSpeaks.h) ein. `QTMUX_TEST_WIDE_FONT=1` stellt breite Zeichen überall nach. Ein
+[TestSpeaks.h](TestSpeaks.h) ein. `QTMUX_TEST_WIDE_FONT=1` stellt breite Zeichen überall nach. Setzt ein Fall die Schrift selbst, überschreibt er das; er
+braucht eigene Zeilen mit `AbsoluteSpacing`. ⚠️ Ohne Schriften meldet `QFontInfo::pixelSize()` −1: „Größe + 4“ ergab
+eine Schrift von 3 px. Ein
 neues Testprogramm mit QML braucht unter Windows `WIN32_EXECUTABLE FALSE`, sonst scheitert es stumm;
 der Schritt „Dialog-Tests laut (Windows)“ zeigt die Ausgabe auch bei Erfolg, samt Übersprungenem.
 

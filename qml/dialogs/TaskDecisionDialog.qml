@@ -232,13 +232,16 @@ AppDialog {
     }
 
     ColumnLayout {
+        id: parts
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
-        spacing: 14
+        // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
+        readonly property bool tight: buttonRow.height > 28
+        spacing: tight ? 6 : 14
 
         DialogBody {
             objectName: "decisionBody"
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 14
 
             Rectangle {
@@ -399,7 +402,7 @@ AppDialog {
         DialogBody {
             objectName: "decisionMessages"
             visible: !dlg.declining || dlg.message.length > 0
-            Layout.minimumHeight: Math.min(implicitHeight, 40)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 24 : 40)
             spacing: 8
             Text {
                 objectName: "decisionMessage"
@@ -424,6 +427,7 @@ AppDialog {
         }
 
         Flow {
+            id: buttonRow
             Layout.fillWidth: true
             layoutDirection: Qt.RightToLeft
             spacing: 8
@@ -434,6 +438,8 @@ AppDialog {
                 role: dlg.release ? "Primary" : "Warning"
                 text: dlg.release ? qsTr("Auslieferung freigeben") : qsTr("Ausnahme erteilen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: agree.checked
                 onClicked: dlg.decide(true)
             }
@@ -443,6 +449,8 @@ AppDialog {
                 visible: !dlg.declining && !dlg.lapsed
                 text: dlg.release ? qsTr("Zurückweisen …") : qsTr("Ablehnen …")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.startDecline()
             }
             UpdateButton {
@@ -451,6 +459,8 @@ AppDialog {
                 visible: !dlg.declining || dlg.lapsed
                 text: dlg.lapsed ? qsTr("Schließen") : qsTr("Später")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
@@ -460,6 +470,8 @@ AppDialog {
                 role: "Warning"
                 text: dlg.release ? qsTr("Zurückweisen") : qsTr("Ablehnen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.decide(false)
             }
@@ -469,6 +481,8 @@ AppDialog {
                 visible: dlg.declining && !dlg.lapsed
                 text: qsTr("Zurück")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.endDecline()
             }

@@ -210,14 +210,17 @@ AppDialog {
     // Ist der Dialog höher als das Fenster (niedriges Fenster, große Schrift), rollen Inhalt und
     // Meldungen je für sich; die Knöpfe bleiben immer im Bild.
     ColumnLayout {
+        id: parts
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
-        spacing: 14
+        // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
+        readonly property bool tight: buttonRow.height > 28
+        spacing: tight ? 6 : 14
 
         // Inhalt rollt, die Knopfzeile darunter bleibt stehen.
         DialogBody {
             objectName: "body"
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 14
 
             ColumnLayout {
@@ -432,7 +435,7 @@ AppDialog {
             objectName: "messages"
             messageArea: true
             visible: (dlg.consequences.length > 0 && dlg.canApply) || dlg.sessionEnded || dlg.changedOutside || dlg.error.length > 0
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 14
             Label {
                 objectName: "consequencesLabel"

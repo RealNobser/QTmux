@@ -103,6 +103,7 @@ AppDialog {
             font.pixelSize: 13
         }
         Flow {
+            id: buttonRow
             Layout.fillWidth: true
             layoutDirection: Qt.RightToLeft
             spacing: 8
@@ -113,6 +114,8 @@ AppDialog {
                 role: "Warning"
                 text: qsTr("Projekt löschen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.remove()
             }
@@ -121,6 +124,8 @@ AppDialog {
                 objectName: "projectDeleteCancel"
                 text: dlg.plan.ok === true ? qsTr("Abbrechen") : qsTr("Schließen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
         }

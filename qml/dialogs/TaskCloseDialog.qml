@@ -166,6 +166,7 @@ AppDialog {
             font.pixelSize: 13
         }
         Flow {
+            id: buttonRow
             Layout.fillWidth: true
             layoutDirection: Qt.RightToLeft
             spacing: 8
@@ -176,6 +177,8 @@ AppDialog {
                 role: "Primary"
                 text: qsTr("Ausgeliefert melden")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.act(false)
             }
@@ -186,6 +189,8 @@ AppDialog {
                 role: "Warning"
                 text: qsTr("Zurückziehen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.act(true)
             }
@@ -194,6 +199,8 @@ AppDialog {
                 objectName: "closeTaskCancel"
                 text: dlg.gone ? qsTr("Schließen") : qsTr("Abbrechen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
         }
