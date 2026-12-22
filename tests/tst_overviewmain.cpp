@@ -145,6 +145,24 @@ class TestOverviewMain : public QObject {
         for (int r = 0; r < m_sessions->count(); ++r) m_sessions->releaseOwnerDraft(r);
         QTRY_VERIFY(!anyOwnerTyping());
     }
+    // Blätter des aktiven Layouts: paneId → sessionId.
+    static void leaves(const QVariantMap &n, QList<QPair<int, int>> &out)
+    {
+        const QVariantList kids = n.value(QStringLiteral("children")).toList();
+        if (kids.isEmpty()) {
+            out.append({n.value(QStringLiteral("paneId")).toInt(), n.value(QStringLiteral("sessionId")).toInt()});
+            return;
+        }
+        for (const QVariant &k : kids) leaves(k.toMap(), out);
+    }
+    QList<QPair<int, int>> activeLeaves() const
+    {
+        QList<QPair<int, int>> out;
+        QVariant v = prop("layout");
+        if (v.metaType() == QMetaType::fromType<QJSValue>()) v = v.value<QJSValue>().toVariant();
+        leaves(v.toMap(), out);
+        return out;
+    }
     QKeySequence binding(const QString &id) const
     {
         return QKeySequence(qtmux::HotkeyRegistry::instance()->sequence(id));
@@ -337,6 +355,35 @@ private slots:
         QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
         QTRY_VERIFY(!overviewOpen());
         QCOMPARE(m_windows->activeRow(), other == 0 ? 1 : 0);
+    }
+
+    // P3: Eine Karte öffnet das Pane DIESER Sitzung, nicht das zuletzt aktive des Fensters.
+    // Einmal im aktiven Fenster, einmal aus einem anderen Fenster heraus.
+    void openingACardActivatesThatPane()
+    {
+        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+1")));
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        QList<QPair<int, int>> ls = activeLeaves();
+        QCOMPARE(ls.size(), 2);
+        // Das erste Pane aktiv machen, dann die Karte der Sitzung im zweiten öffnen.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "setActivePaneById", Q_ARG(QVariant, ls[0].first),
+                                          Q_ARG(QVariant, QVariant())));
+        QCOMPARE(prop("activePaneId").toInt(), ls[0].first);
+        openOverview();
+        QVERIFY(QMetaObject::invokeMethod(overviewItem(), "sessionOpenRequested", Q_ARG(int, ls[1].second)));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(prop("activePaneId").toInt(), ls[1].first);
+
+        // Aus Fenster 2 heraus: zuerst dorthin, dann die Karte der Sitzung im ersten Pane von
+        // Fenster 1 (dessen gemerktes Pane ist jetzt das zweite).
+        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+2")));
+        QTRY_COMPARE(m_windows->activeRow(), 1);
+        openOverview();
+        QVERIFY(QMetaObject::invokeMethod(overviewItem(), "sessionOpenRequested", Q_ARG(int, ls[0].second)));
+        QTRY_VERIFY(!overviewOpen());
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        QTRY_COMPARE(prop("activePaneId").toInt(), ls[0].first);
+        QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
     }
 
     // P2: Aktivierung verlieren und zurückbekommen, MCP legt ein Fenster im Vordergrund an:

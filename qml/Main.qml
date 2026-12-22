@@ -1588,10 +1588,30 @@ ApplicationWindow {
         restoreNoticeTimer.stop()
         if (n > 0) Qt.callLater(restoreNotice.openList)
     }
+    // Zeigt das Fenster der Sitzung UND macht ihr Pane aktiv (QTMUX-168, Nachbesserung P3):
+    // Liegt die Sitzung in einem geteilten Fenster, war vorher das zuletzt aktive Pane dran.
     function openSessionById(sid) {
         const row = window.rowForSessionId(sid)
         const s = row >= 0 ? sessions.sessionAt(row) : null
-        if (s && s.windowId >= 0) window.loadWindow(s.windowId)
+        if (!s || s.windowId < 0) return
+        const w = windows.windowById(s.windowId)
+        if (!w) return
+        if (s.windowId === window.activeWindowId) {
+            const pid = window.paneIdOfSessionIn(window.layout, sid)
+            if (pid >= 0) window.setActivePaneById(pid, window.paneItems[pid])
+            window.focusActivePane()
+            return
+        }
+        let tree = null
+        try { tree = JSON.parse(w.layoutJson) } catch (e) { tree = null }
+        const pid = window.paneIdOfSessionIn(tree, sid)
+        if (pid >= 0) w.activePaneId = pid     // loadWindow übernimmt das gemerkte Pane
+        window.loadWindow(s.windowId)
+    }
+    function paneIdOfSessionIn(tree, sid) {
+        let pid = -1
+        window.forEachLeaf(tree, function(l) { if (pid < 0 && l.sessionId === sid) pid = l.paneId })
+        return pid
     }
     function groupOfSession(sid) {
         const row = window.rowForSessionId(sid)
