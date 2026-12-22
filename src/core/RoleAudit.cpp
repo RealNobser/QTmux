@@ -655,7 +655,6 @@ RefusalSummary AuditLog::refusals(qint64 sinceMs) const
     if (!m_path.isEmpty())
         for (const QString &path : {m_path + QStringLiteral(".1"), m_path}) {
             if (!QFileInfo::exists(path)) continue;
-            out.rotated |= path != m_path;
             const safefile::Result r = safefile::read(path, m_limits.maxFileBytes);
             if (!r.ok) {
                 out.error = r.error;

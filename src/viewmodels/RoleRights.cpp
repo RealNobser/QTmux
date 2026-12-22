@@ -88,11 +88,12 @@ QVariantMap RoleRights::refusals(int daysIn) const
                             {"tool", r.tool}, {"wouldRefuse", r.wouldRefuse}, {"refused", r.refused},
                             {"last", QDateTime::fromMSecsSinceEpoch(r.lastMs)}};
     }
-    // Reicht das Protokoll nicht so weit zurück, sagt die Auskunft das: Eine kurze Liste ist sonst
-    // leicht als „war nichts“ zu lesen.
-    const bool whole = s.error.isEmpty() && (!s.rotated || (s.oldestMs > 0 && s.oldestMs <= from));
+    // Belegt ist nur, was das Protokoll wirklich abdeckt, ab seinem ältesten Eintrag: Ob es davor
+    // schon lief und nichts geschah, weiß es nicht. Eine kurze Liste hieße sonst „war nichts“.
+    const bool whole = s.error.isEmpty() && s.oldestMs > 0 && s.oldestMs <= from;
+    const QDateTime since = s.oldestMs > 0 ? QDateTime::fromMSecsSinceEpoch(std::max(from, s.oldestMs)) : QDateTime();
     return {{"rows", rows}, {"more", int(s.rows.size() - rows.size())}, {"hasSetup", roleenforce::hasSetup(st->hierarchy())},
-            {"days", days}, {"since", QDateTime::fromMSecsSinceEpoch(whole || s.oldestMs == 0 ? from : std::max(from, s.oldestMs))},
+            {"days", days}, {"since", since},
             {"complete", whole}, {"error", s.error}};
 }
 

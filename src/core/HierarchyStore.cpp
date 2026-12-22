@@ -314,7 +314,7 @@ bool HierarchyStore::writeOut(const QByteArray &data)
 void HierarchyStore::reloadSettings()
 {
     QSettings s;
-    m_mode = roleaudit::modeFromKey(s.value(QLatin1String(roleaudit::kSettingKey)).toString());
+    m_mode = roleenforce::effectiveMode(roleaudit::modeFromKey(s.value(QLatin1String(roleaudit::kSettingKey)).toString()));
     m_unknownCaller =
         roleenforce::unknownCallerFromKey(s.value(QLatin1String(roleenforce::kUnknownCallerKey)).toString());
 }

@@ -488,7 +488,9 @@ QString familyDirectory(const Hierarchy &h, const QString &familyId, const Envir
     // „C:“ allein ist unter Windows die Wurzel des Laufwerks; ein Netzpfad braucht Rechner und Freigabe.
     QString dir = common.join(QLatin1Char('/'));
     if (dir.isEmpty() || (dir.size() == 2 && dir.at(1) == QLatin1Char(':')) || (network && common.size() < 4)) return {};
-    return homeOrRoot(dir, env, norm) ? QString() : dir;
+    // Auch nichts oberhalb des Heimatverzeichnisses: Dort liegen die Ordner anderer Benutzer.
+    const QString home = env.git.homeDir.isEmpty() ? QString() : norm(env.git.homeDir);
+    return homeOrRoot(dir, env, norm) || (!home.isEmpty() && hierarchy::pathIsInside(home, dir)) ? QString() : dir;
 }
 
 Plan planFamily(const QString &familyId, const QString &dirIn, const Template &tpl, const Hierarchy &h,

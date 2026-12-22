@@ -357,6 +357,19 @@ private slots:
         QCOMPARE(rig.h(), before);
     }
 
+    /// Zwei Test-Tore mit verschiedener Beschriftung sind zwei Tore, über beide urteilt jeder Tester.
+    void labelledTestGates()
+    {
+        Rig rig;
+        const TaskRef open = rig.task(State::InReview);
+        rig.run(chain({gate("test", "Einheit"), gate("test", "Ende")}));
+        for (const QVariant &g : rig.setup.settings("P1").value("gates").toList()) QCOMPARE(g.toMap().value("judges").toInt(), 1);
+        rig.must("t1", open, Op::Verdict, Rig::judged("test:Einheit", Verdict::Passed));
+        QCOMPARE(rig.state(open), State::InReview);
+        rig.must("t1", open, Op::Verdict, Rig::judged("test:Ende", Verdict::Passed));
+        QCOMPARE(rig.state(open), State::Approved);
+    }
+
     /// Ein alter Befund an der Prüfkette hält eine andere Einstellung nicht auf.
     void oldFindingDoesNotBlockTheLimit()
     {

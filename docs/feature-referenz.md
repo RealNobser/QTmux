@@ -1535,7 +1535,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `executeFamilySet`): eine Sitzung, der Meta-Coordinator, mit Agent und Modell aus der Zeile `family`
   der Vorlage. Ohne genanntes Verzeichnis gilt der Vorschlag `suggestedDir`, das gemeinsame
   Elternverzeichnis der Projekte (`familyDirectory`; Worktrees zählen nur, wenn ein Projekt sonst nichts
-  nennt). Heimatverzeichnis und Wurzel schlägt QTmux nie vor, wählen darf sie der Mensch. Ausführen und
+  nennt). Heimatverzeichnis, alles darüber und die Wurzel schlägt QTmux nie vor, wählen darf sie der Mensch. Ausführen und
   Zurücknehmen laufen durch denselben Code wie beim Projekt (`runPlan`); Ergebnis und `roleSetPlaced`
   tragen dann `familyId` statt `projectId`, eine Gruppe bekommt das Fenster nicht.
 - **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
@@ -1683,9 +1683,18 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   zählt daraus je Rolle und Werkzeug, was abgelehnt worden wäre (`wouldRefuse`) und was abgelehnt wurde
   (`refused`; Einträge unter `enforce` tragen `enforced`). Gezählt werden Aufrufe, nicht Prüfungen,
   ohne gekürzte Auflistungen und ohne nicht erkannte Aufrufer; keine Sitzung wird genannt. Wie weit das
-  zurückreicht, begrenzt nur die Größe (zwei Dateien zu je 1 MB); `complete` und `since` sagen es.
+  zurückreicht, begrenzt nur die Größe (zwei Dateien zu je 1 MB); `complete` und `since` sagen es, und
+  belegt ist nur die Zeit ab dem ältesten Eintrag. Eine Näherung: Gleiche Aufrufe binnen zehn Sekunden
+  sind ein Eintrag und zählen ganz, wenn der letzte im Zeitraum liegt.
   Unter Windows lässt sich „durchsetzen“ noch nicht einschalten (`roleenforce::switchable`), bis die
-  Zuordnung der Aufrufer dort in der CI belegt ist; ausschalten geht immer. Test: `test_rolerights`.
+  Zuordnung der Aufrufer dort in der CI belegt ist; ein gespeicherter Wert wirkt dort nicht
+  (`effectiveMode`), ausschalten geht immer. Test: `test_rolerights`.
+- **Aufrufer, dessen Prozesskette unter Windows reißt** (Startzeit unbekannt oder ein Elternprozess
+  jünger als sein Kind): Er gilt als nicht erkannt. Unter der Vorgabe `allow` dürfte er damit MEHR als
+  dieselbe Sitzung mit Rolle. Vorschlag, noch nicht gebaut und Voraussetzung für das Freischalten:
+  Unterscheiden, ob der Aufrufer sicher zu keiner Sitzung gehört (Netz, Kette bis zum Ende belegt) oder
+  ob die Kette riss; der zweite Fall wird unter `enforce` wie `deny` behandelt, mit einem eigenen Grund,
+  unabhängig von `roles/unknownCaller`.
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit

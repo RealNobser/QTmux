@@ -175,8 +175,8 @@ Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Env
 Plan planFamily(const QString &familyId, const QString &dir, const Template &tpl, const Hierarchy &h,
                 const Environment &env);
 /// Das gemeinsame Elternverzeichnis der Projektverzeichnisse der Familie (Worktrees zählen nur,
-/// wenn ein Projekt sonst nichts nennt). Leer, wenn es keines gibt oder es das Heimatverzeichnis
-/// oder die Wurzel wäre. Fasst keinen Netzpfad an.
+/// wenn ein Projekt sonst nichts nennt). Leer, wenn es keines gibt oder es das Heimatverzeichnis, ein
+/// Verzeichnis darüber oder die Wurzel wäre. Fasst keinen Netzpfad an.
 QString familyDirectory(const Hierarchy &h, const QString &familyId, const Environment &env);
 
 }  // namespace qtmux::roleset
