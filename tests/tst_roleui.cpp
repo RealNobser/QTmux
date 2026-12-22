@@ -751,6 +751,7 @@ private slots:
         DialogRig rig;
         QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
         QQuickItem *box = rig.item("nodeBox");
+        box->setProperty("currentIndex", 1);   // wie die Liste: erst der Eintrag, dann das Signal
         QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 1)));
         QCOMPARE(rig.dlg->property("nodeKind").toString(), QStringLiteral("project"));
         QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
