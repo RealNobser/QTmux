@@ -544,8 +544,7 @@ Feature-Referenz, die Rezepte in [docs/owner-abnahmen.md](docs/owner-abnahmen.md
 - **QTMUX-147**: Ob Windows eine offen gehaltene Datei ersetzt oder ablehnt, steht nicht im
   CI-Log; gemessen ist nur „keine Hänger, kein Rest“.
 - **Kandidaten, nicht beauftragt:** `AppComboBox` ohne eigenen Disabled-Zustand (QTMUX-145) ·
-  harter CRT-Riegel in `installer/build-msi.ps1` nach RAFTNG-Vorlage RAF-181 · `timeout-minutes`
-  für die CI-Jobs ([.github/CLAUDE.md](.github/CLAUDE.md)).
+  harter CRT-Riegel in `installer/build-msi.ps1` nach RAFTNG-Vorlage RAF-181.
 
 Offen aus 1.9.7: ob die TCC-Ordnerdialoge nach dem Owner-Update wirklich nur noch EINMAL
 kamen, ist erst am Owner-Update 1.9.7 → 1.9.8 am lebenden Objekt belegbar (die DR ist in
