@@ -175,13 +175,13 @@ Rectangle {
             implicitHeight: 28
             readonly property int cols: Math.min(ff.columns, ff.projects.length)
             readonly property real colW: (width - (cols - 1) * 24) / Math.max(1, cols)
-            Rectangle { x: lines.width / 2; y: 0; width: 1; height: 14; color: Theme.textBright }
+            Rectangle { objectName: "steuertStem"; x: lines.width / 2; y: 0; width: ff.view.hairline; height: 14; color: Theme.textBright }
             Rectangle {
                 visible: lines.cols > 1
                 x: lines.colW / 2
                 y: 14
                 width: Math.max(0, lines.width - lines.colW)
-                height: 1
+                height: ff.view.hairline
                 color: Theme.textBright
             }
             Repeater {
@@ -190,7 +190,7 @@ Rectangle {
                     required property int index
                     x: lines.cols > 1 ? index * (lines.colW + 24) + lines.colW / 2 : lines.width / 2
                     y: 14
-                    width: 1
+                    width: ff.view.hairline
                     height: 14
                     color: Theme.textBright
                 }

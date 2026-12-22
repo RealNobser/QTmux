@@ -178,6 +178,8 @@ FocusScope {
 
     // --- Zoom (50–150 %) ---------------------------------------------------------------
     property real zoom: 1.0
+    // Linie „steuert“: nach der Skalierung mindestens ein Bildpunkt (bei 50 % sonst ein halber).
+    readonly property real hairline: 1 / Math.min(1, zoom)
     function setZoom(z) { zoom = Math.max(0.5, Math.min(1.5, Math.round(z * 10) / 10)) }
 
     // --- Ziehen -------------------------------------------------------------------------
@@ -439,7 +441,7 @@ FocusScope {
                             height: 26
                             spacing: 6
                             leftPadding: 10
-                            Rectangle { width: 22; height: 1; color: Theme.textBright; anchors.verticalCenter: parent.verticalCenter }
+                            Rectangle { width: 22; height: ovRoot.hairline; color: Theme.textBright; anchors.verticalCenter: parent.verticalCenter }
                             Text { text: qsTr("steuert"); color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }

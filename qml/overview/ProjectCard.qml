@@ -217,7 +217,7 @@ Rectangle {
                 Rectangle {
                     visible: pc.project.coordinators.length > 0
                              && pc.visibleDoers.length + pc.visibleCheckers.length + pc.visibleOthers.length > 0
-                    width: 1
+                    width: pc.view.hairline
                     height: parent.height
                     color: Theme.textBright
                 }

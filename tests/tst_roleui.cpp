@@ -861,6 +861,10 @@ private slots:
         for (int i = 0; i < 12; ++i) rig.click("zoomOut");
         QTRY_COMPARE(label->property("text").toString(), QStringLiteral("50 %"));
         QVERIFY(!rig.item("zoomOut")->isEnabled());
+        // Linie „steuert“ bleibt nach der Skalierung mindestens einen Bildpunkt stark.
+        QQuickItem *stem = rig.item("steuertStem");
+        QVERIFY(stem);
+        QCOMPARE(stem->width() * ov(rig)->property("zoom").toReal(), 1.0);
         QTest::qWait(50);
         shoot(rig.win, QStringLiteral("uebersicht-zoom-50"));
     }
