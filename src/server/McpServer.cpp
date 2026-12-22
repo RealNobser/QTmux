@@ -514,6 +514,12 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     }
     if (name == QLatin1String("task_assign")) {
         const Session *to = m_sessions->sessionById(args.value("to").toInt(0));
+        // Zuerst, ob der Aufrufer an diesen Empfänger vergeben darf, mit derselben Regel auch für
+        // eine Sitzung, die es nicht gibt: Sonst verriete ein anderer Grund (der Rolle, von
+        // `partOf`), ob eine verborgene Sitzung existiert (D2).
+        Task probe;
+        if (to) probe.recipientUid = to->uid();
+        if (const Reason why = whoMay(h, c, Op::Assign, probe); why != Reason::None) { deny(why); return; }
         if (!to) { deny(Reason::RecipientNotAllowed); return; }
         // „Gehört zu“ (Stufe 5): Kennung eines Familien-Auftrags, nur unter den sichtbaren.
         std::optional<TaskRef> partOf;
@@ -2071,8 +2077,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       QJsonArray{"task", "state"}));
     tools.append(tool("task_verdict",
                       "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
-                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts mit passendem "
-                      "Prüfprofil, nie über den eigenen Auftrag.",
+                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts oder seiner Familie mit "
+                      "passendem Prüfprofil, nie über den eigenen Auftrag.",
                       withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
                                {"commit", strProp("der Commit, der zur Prüfung steht")},
                                {"verdict", strProp("passed oder flagged")},
