@@ -215,7 +215,7 @@ private slots:
         QCOMPARE(releaseApprovers(h, sub.task).sessions, QStringList{});
         QCOMPARE(reasonKey(b.apply(h, S("m1"), r.task.ref, Op::ApproveRelease, {}, kT0).reason),
                  QStringLiteral("not-release-approver"));
-        QVERIFY(b.apply(h, Caller::human(), r.task.ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b.apply(h, Caller::human(), r.task.ref, Op::ApproveRelease, commit(A), kT0).ok);
         QVERIFY(b.apply(h, S("m1"), r.task.ref, Op::MarkReleased, {}, kT0).ok);
         // Die Rückmeldung geht an den Meta-Coordinator.
         Book b2;
@@ -290,7 +290,25 @@ private slots:
         const Result s5 = b5.apply(h, S("w5"), r5.task.ref, Op::Submit, commit(A), kT0);
         QCOMPARE(s5.task.state, State::Approved);
         QCOMPARE(releaseApprovers(h, s5.task).sessions, QStringList{});   // F3 ohne Meta-Coordinator
-        QVERIFY(b5.apply(h, Caller::human(), r5.task.ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b5.apply(h, Caller::human(), r5.task.ref, Op::ApproveRelease, commit(A), kT0).ok);
+
+        // D2: Die Auskunft nennt die freigebende Stelle nur dem, der sie kennt. c1 meldet an m1,
+        // w1 kennt ihn nicht (sieht nur die Rolle), der Mensch alles; ebenso nach der Freigabe.
+        const auto releaseBy = [&](const Caller *v) {
+            return b.taskJson(h, *b.find(p1), {}, v).value("releaseBy").toObject().value("sessions").toArray()
+                .first().toObject();
+        };
+        const Caller c1 = S("c1"), w1 = S("w1");
+        QCOMPARE(releaseBy(nullptr).value("uid").toString(), QStringLiteral("m1"));
+        QCOMPARE(releaseBy(&c1).value("uid").toString(), QStringLiteral("m1"));
+        const QJsonObject masked = releaseBy(&w1);
+        QCOMPARE(masked, (QJsonObject{{"role", "meta-coordinator"}}));
+        QVERIFY(b.apply(h, S("m1"), p1, Op::ApproveRelease, commit(A), kT0).ok);
+        QCOMPARE(b.taskJson(h, *b.find(p1), {}, &w1).value("release").toObject().value("byRole").toString(),
+                 QStringLiteral("meta-coordinator"));
+        QVERIFY(!b.taskJson(h, *b.find(p1), {}, &w1).value("release").toObject().contains("by"));
+        QCOMPARE(b.taskJson(h, *b.find(p1), {}, &c1).value("release").toObject().value("by").toString(),
+                 QStringLiteral("m1"));
     }
 
     /// Projekt wechselt die Familie mit offenen Aufträgen (B6): Der Familien-Auftrag bleibt an
@@ -308,7 +326,12 @@ private slots:
         h.upsertProject(moved);
         const Orphans o = orphansOf(h, *b.find(fam));
         QVERIFY(o.family);
-        QVERIFY(!o.project && !o.node && !o.assigner && !o.recipient);
+        QVERIFY(!o.project && !o.node && !o.assigner);
+        QVERIFY(o.recipient);   // G2: er sitzt jetzt in der anderen Familie
+        // Der Empfänger sieht und bedient ihn nicht mehr, und kein neuer Teil hängt sich an.
+        QVERIFY(!mayView(h, S("c1"), *b.find(fam)));
+        QCOMPARE(b.apply(h, S("c1"), fam, Op::Start, {}, kT0).reason, Reason::NotOnNode);
+        QCOMPARE(b.assign(h, S("c1"), "w1", "Teil", {}, kT0, {}, fam).reason, Reason::PartOfNotAllowed);
         QCOMPARE(b.taskJson(h, *b.find(fam)).value("orphans").toObject().value("family").toBool(), true);
         // Der alte Meta-Coordinator sieht und zieht zurück; der neue sieht ihn nicht.
         QVERIFY(mayView(h, S("m1"), *b.find(fam)));

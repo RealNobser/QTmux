@@ -168,6 +168,8 @@ target_sources(qtmux_core PRIVATE
     src/core/TaskBook.cpp
     src/core/TaskBookStore.h
     src/core/TaskBookStore.cpp
+    src/core/FamilyRules.h
+    src/core/FamilyRules.cpp
 )
 # QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen. Eigener Block wie oben.
 target_sources(qtmux_core PRIVATE
@@ -200,6 +202,7 @@ qt_add_resources(qtmux_core "shell_integration"
         shell-integration/qtmux-inbox.sh
         shell-integration/qtmux-agent-session.sh
         shell-integration/qtmux-migrate-sessions.sh
+        shell-integration/qtmux-migrate-sessions.ps1
         shell-integration/README.md
 )
 
@@ -484,6 +487,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/RoleOverview.cpp
     src/viewmodels/SidebarModel.h
     src/viewmodels/SidebarModel.cpp
+    src/viewmodels/FamilySetup.h
+    src/viewmodels/FamilySetup.cpp
 )
 # QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
 target_sources(qtmux_app PRIVATE

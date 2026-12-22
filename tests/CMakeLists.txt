@@ -302,13 +302,12 @@ target_include_directories(test_mcphttp PRIVATE
     ${CMAKE_BINARY_DIR}/generated)
 add_dependencies(test_mcphttp qtmux_buildid)
 target_link_libraries(test_mcphttp PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
-# Agenten-Attrappe für den Test des Umstiegs-Skripts (kein eigener Test).
-if(NOT WIN32)
-    add_executable(idle_agent_helper idle_agent_helper.cpp)
-    add_dependencies(test_mcphttp idle_agent_helper)
-    target_compile_definitions(test_mcphttp PRIVATE
-        QTMUX_IDLE_AGENT_HELPER="$<TARGET_FILE:idle_agent_helper>")
-endif()
+# Agenten-Attrappe für den Test des Umstiegs-Skripts (kein eigener Test). Auf allen drei
+# Plattformen: unter Windows prüft derselbe Testfall qtmux-migrate-sessions.ps1.
+add_executable(idle_agent_helper idle_agent_helper.cpp)
+add_dependencies(test_mcphttp idle_agent_helper)
+target_compile_definitions(test_mcphttp PRIVATE
+    QTMUX_IDLE_AGENT_HELPER="$<TARGET_FILE:idle_agent_helper>")
 add_test(NAME test_mcphttp COMMAND test_mcphttp)
 
 # Nachrichten-Eingang eines Agenten: Rahmen (Kern) + Schreiben auf den Socket gegen einen
@@ -1128,3 +1127,15 @@ endif()
 qt_add_executable(test_taskbookfamily tst_taskbookfamily.cpp)
 target_link_libraries(test_taskbookfamily PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_taskbookfamily COMMAND test_taskbookfamily)
+
+# QTMUX-170: Familien anlegen, umbenennen, Projekte zuordnen; Folgen für offene Aufträge.
+qt_add_executable(test_familyrules tst_familyrules.cpp)
+target_link_libraries(test_familyrules PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_familyrules COMMAND test_familyrules)
+
+# Anbindung dazu (liegt im QML-Modul: .cpp direkt mit).
+qt_add_executable(test_familysetup tst_familysetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/FamilySetup.cpp)
+target_include_directories(test_familysetup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_familysetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_familysetup COMMAND test_familysetup)

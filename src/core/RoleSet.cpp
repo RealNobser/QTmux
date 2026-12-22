@@ -231,7 +231,8 @@ QByteArray Plan::fingerprint() const
     for (const auto &d : dirs)
         ds.append(QJsonObject{{"path", d.path}, {"worktree", d.kind == hierarchy::DirKind::Worktree}});
     const QJsonObject o{{"dir", dir}, {"exists", projectExists}, {"id", projectId}, {"name", name},
-                        {"short", shortName}, {"dirs", ds}, {"sessions", ss}, {"issues", is}};
+                        {"short", shortName}, {"family", familyName}, {"dirs", ds}, {"sessions", ss},
+                        {"issues", is}};
     return QCryptographicHash::hash(QJsonDocument(o).toJson(QJsonDocument::Compact),
                                     QCryptographicHash::Sha256)
         .toHex()
@@ -268,6 +269,7 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
             p.projectId = pr->id;
             p.name = pr->name;
             p.shortName = pr->shortName;
+            if (const hierarchy::Family *f = h.family(pr->familyId)) p.familyName = f->name;
             maxSessions = pr->maxSessions;
             const QStringList members = h.sessionsOf(NodeRef{NodeKind::Project, pr->id});
             existingMembers = int(members.size());

@@ -187,7 +187,7 @@ class TestOverviewMain : public QObject {
         if (never) {
             if (!m_decoy) { m_decoy = std::make_unique<QWindow>(); m_decoy->resize(50, 50); m_decoy->show(); }
             m_decoy->requestActivate();
-            QTest::qWaitFor([&] { return m_decoy->isActive(); }, 2000);
+            (void)QTest::qWaitFor([&] { return m_decoy->isActive(); }, 2000);
         } else {
             m_win->requestActivate();
         }
@@ -902,7 +902,7 @@ private slots:
         };
         auto settled = [&] {   // Bildschirme in Ruhe, ohne Leerraum (die Leiste ändert die Breite)
             QString last, now;
-            QTest::qWaitFor([&] {
+            (void)QTest::qWaitFor([&] {
                 now = snapshot().simplified().remove(QLatin1Char(' '));
                 const bool same = now == last;
                 last = now;

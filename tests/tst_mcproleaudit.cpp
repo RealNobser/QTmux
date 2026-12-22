@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <algorithm>
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -754,19 +755,38 @@ private slots:
         Rig rig(true);
         for (int i = 0; i < 40; ++i) rig.add(QStringLiteral("e0000000-0000-4000-8000-%1").arg(i, 12, 10, QLatin1Char('0')));
         rig.setCaller(rig.ids.value("a1000000-0000-4000-8000-000000000002"));
-        constexpr int kRuns = 300;
+        // D12: Was der Test beweist: Die Beurteilung im Protokollmodus kostet je Aufruf höchstens
+        // das Dreifache des Aufrufs dazu (Verhältnis der Bestwerte unter 4; gemessen 2026-12-22 auf
+        // macOS: Debug 2,4, Release 1,6, auch bei einer Last von 24), und sie liegt
+        // nicht um Größenordnungen daneben (Obergrenze 25 ms Unterschied, nur gegen grobe Fehler).
+        // Keine feste Zeitgrenze: Die Durchgänge wechseln ab (die Reihenfolge je Runde), und je
+        // Seite zählt der beste Durchgang. Last kann einen Durchgang nur verlängern, nie
+        // verkürzen; der Median war unter Last zweigeteilt (1,15 oder 2,04 ms mit, 0,48 ohne).
+        constexpr int kRounds = 25;
+        constexpr int kCalls = 10;
         auto time = [&rig](bool withStore) {
             rig.mcp.m_storeForTest = &rig.store;
             rig.store.setCheckMode(withStore ? roleaudit::Mode::Log : roleaudit::Mode::Off);
             QElapsedTimer t;
             t.start();
-            for (int i = 0; i < kRuns; ++i) rig.call(QStringLiteral("list_sessions"), {});
-            return double(t.nsecsElapsed()) / kRuns / 1e6;
+            for (int i = 0; i < kCalls; ++i) rig.call(QStringLiteral("list_sessions"), {});
+            return double(t.nsecsElapsed()) / kCalls / 1e6;
         };
-        const double off = time(false);
-        const double on = time(true);
-        qInfo("list_sessions mit 44 Sitzungen: %.3f ms ohne, %.3f ms mit Beurteilung", off, on);
-        QVERIFY2(on - off < 2.0, qPrintable(QStringLiteral("%1 ms mehr je Aufruf").arg(on - off)));
+        auto best = [](const QList<double> &v) { return *std::min_element(v.cbegin(), v.cend()); };
+        QList<double> offs;
+        QList<double> ons;
+        time(false);   // aufwärmen
+        time(true);
+        for (int r = 0; r < kRounds; ++r) {
+            if (r % 2) { ons << time(true); offs << time(false); }
+            else { offs << time(false); ons << time(true); }
+        }
+        const double off = best(offs);
+        const double on = best(ons);
+        qInfo("list_sessions mit 44 Sitzungen (bester aus %d Durchgängen): %.3f ms ohne, %.3f ms mit Beurteilung",
+              kRounds, off, on);
+        QVERIFY2(on < 4.0 * off, qPrintable(QStringLiteral("%1 ms gegen %2 ms").arg(on).arg(off)));
+        QVERIFY2(on - off < 25.0, qPrintable(QStringLiteral("%1 ms mehr je Aufruf").arg(on - off)));
     }
 
     void contentNeverInTheLog()

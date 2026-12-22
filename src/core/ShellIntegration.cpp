@@ -31,6 +31,7 @@ const QStringList &fileList() {
         QStringLiteral("qtmux-inbox.sh"),
         QStringLiteral("qtmux-agent-session.sh"),
         QStringLiteral("qtmux-migrate-sessions.sh"),
+        QStringLiteral("qtmux-migrate-sessions.ps1"),
         QStringLiteral("README.md"),
     };
     return kFiles;

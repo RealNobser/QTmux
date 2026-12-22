@@ -69,6 +69,7 @@ class TestRoleSetup : public QObject {
     struct Rig {
         QTemporaryDir dir;
         SessionModel sessions;
+        WindowModel windows;
         HierarchyStore store;
         RoleSetup setup;
         QStringList lines;                 // abgesetzte Startzeilen
@@ -76,11 +77,13 @@ class TestRoleSetup : public QObject {
         int failCreateAt = -1;             // das n-te Anlegen scheitert
         bool wrongUidAt2 = false;          // das zweite Anlegen liefert eine fremde Kennung
         int creates = 0;
+        CaptureBackend *lastBackend = nullptr;
         Rig() : store(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")))
         {
             store.setSaveDelayMs(0);
             store.load();
             setup.m_storeForTest = &store;
+            setup.setWindows(&windows);
             setup.m_envForTest = fakeEnv;
             setup.m_infosForTest = [this] { return infos; };
             setup.m_createForTest = [this](const QString &, const QString &line) {
@@ -96,7 +99,8 @@ class TestRoleSetup : public QObject {
         {
             const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
             auto *s = static_cast<Session *>(sessions.sessionAt(row));
-            s->attachBackend(new CaptureBackend, Session::Type::Shell, 80, 24);
+            lastBackend = new CaptureBackend;
+            s->attachBackend(lastBackend, Session::Type::Shell, 80, 24);
             s->start(80, 24);
             return row;
         }
@@ -104,7 +108,10 @@ class TestRoleSetup : public QObject {
         {
             sessions.setNextSessionUid(uid);
             const int row = serial();
-            if (!group.isEmpty()) sessions.setSessionGroup(row, group);
+            // Z5: die Gruppe sitzt am Fenster, wie in der App.
+            const int wrow = windows.createWindow();
+            if (!group.isEmpty()) windows.setWindowGroup(wrow, group);
+            static_cast<Session *>(sessions.sessionAt(row))->setWindowId(static_cast<Window *>(windows.windowAt(wrow))->id());
             infos << proposal::SessionInfo{uid, dir, group};
             return uid;
         }
@@ -145,7 +152,8 @@ private slots:
             QCOMPARE(h.membershipOf(uid)->node.id, pr.id);
         }
         // Gruppen der Seitenleiste unverändert.
-        for (Session *s : rig.sessions.sessions()) QCOMPARE(s->group(), QStringLiteral("Team"));
+        for (int row = 0; row < rig.windows.count(); ++row)
+            QCOMPARE(static_cast<Window *>(rig.windows.windowAt(row))->group(), QStringLiteral("Team"));
         QVERIFY(!rig.setup.hasProposals());
         QVERIFY(!rig.setup.acceptProposal("group:Team", {}, {}).isEmpty());   // gibt es nicht mehr
     }
@@ -345,12 +353,208 @@ private slots:
             rig.store.replace(h);
             QTRY_COMPARE(placed.count(), 1);
             const QVariantMap r = placed.first().first().toMap();
-            QVERIFY(r.value("rolledBack").toBool());
+            // Z6: Das Projekt blieb, also ist nicht alles zurückgenommen, und der Satz nennt es.
+            QVERIFY(!r.value("rolledBack").toBool());
+            QCOMPARE(r.value("remaining").toList().size(), 1);
+            QCOMPARE(r.value("remaining").toList().first().toMap().value("kind").toString(), QStringLiteral("project"));
+            QVERIFY(r.value("error").toString().contains(QStringLiteral("nur zum Teil")));
             QVERIFY(r.value("projectKept").toBool());
             QVERIFY(rig.store.hierarchy().project(pid));
             QCOMPARE(rig.store.hierarchy().sessionsOf({NodeKind::Project, pid}), QStringList{mine});
             QCOMPARE(rig.sessions.count(), 1);   // nur die des Menschen
         }
+    }
+
+    /// Z6 (a): Schließt der Mensch eine Sitzung des Satzes, bevor sie ein Fenster hat, ist das kein
+    /// Zeitablauf: Der Rest bleibt, samt Projekt, und das Ergebnis nennt sie.
+    void closedByTheHumanIsNoTimeout_data()
+    {
+        QTest::addColumn<int>("closeCount");
+        QTest::newRow("eine") << 1;
+        QTest::newRow("alle") << 3;
+    }
+    void closedByTheHumanIsNoTimeout()
+    {
+        QFETCH(int, closeCount);
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 150;
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+        QVERIFY(res.value("ok").toBool());
+        QList<int> ids;
+        for (const QVariant &v : res.value("sessions").toList()) ids << v.toMap().value("id").toInt();
+        QTest::qWait(10);   // der erste Blick nach der Rückkehr ist vorbei
+        // Der Mensch schließt; die übrigen bekommen ihr Fenster wie in der App.
+        for (int i = 0; i < closeCount; ++i) rig.sessions.closeSession(rig.sessions.rowForId(ids.at(i)));
+        for (int i = closeCount; i < ids.size(); ++i) {
+            const int wrow = rig.windows.createWindow();
+            rig.sessions.sessionById(ids.at(i))->setWindowId(static_cast<Window *>(rig.windows.windowAt(wrow))->id());
+        }
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(r.value("ok").toBool());
+        QCOMPARE(r.value("closed").toList().size(), closeCount);
+        QCOMPARE(r.value("closed").toList().first().toInt(), ids.first());
+        QVERIFY(r.value("unplaced").toList().isEmpty());
+        QTest::qWait(200);   // über die Frist hinaus: nichts wird nachträglich zurückgenommen
+        QCOMPARE(placed.count(), 1);
+        QCOMPARE(rig.sessions.count(), 3 - closeCount);
+        QVERIFY(rig.store.hierarchy().project(res.value("projectId").toString()));
+    }
+
+    /// Z6 (a): Eine geschlossen, eine ohne Fenster: Der Zeitablauf gilt der zweiten, und das Ergebnis
+    /// hält beides auseinander.
+    void closedAndUnplacedAreToldApart()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 60;
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+        const int first = res.value("sessions").toList().first().toMap().value("id").toInt();
+        rig.sessions.closeSession(rig.sessions.rowForId(first));
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(!r.value("ok").toBool());
+        QCOMPARE(r.value("closed").toList(), QVariantList{first});
+        QCOMPARE(r.value("unplaced").toList().size(), 2);
+        QVERIFY(r.value("rolledBack").toBool());
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QCOMPARE(rig.sessions.count(), 0);
+    }
+
+    /// Z6 (b): Gemeldet wird, was wirklich geschah. Eine Sitzung, die sich nicht schließen lässt,
+    /// behält ihren Platz und wird samt Projekt genannt; ein gescheitertes Schreiben auch. Danach
+    /// geht ein neuer Lauf.
+    void rollbackReportsWhatRemained()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const auto run = [&] {
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            return rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL", "Neu");
+        };
+        QVariantMap res = run();
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        const int stubborn = res.value("sessions").toList().first().toMap().value("id").toInt();
+        const QString uid = rig.sessions.sessionById(stubborn)->uid();
+        rig.setup.m_closeForTest = [&](int row) {
+            if (row != rig.sessions.rowForId(stubborn)) rig.sessions.closeSession(row);
+        };
+        QTRY_COMPARE(placed.count(), 1);
+        QVariantMap r = placed.last().first().toMap();
+        QVERIFY(!r.value("rolledBack").toBool());
+        QVERIFY(r.value("saved").toBool());
+        QStringList kinds;
+        for (const QVariant &v : r.value("remaining").toList()) kinds << v.toMap().value("kind").toString();
+        QCOMPARE(kinds, (QStringList{"session", "project", "family"}));
+        const QString text = r.value("error").toString();
+        QStringList undone;
+        for (const QVariant &v : r.value("undone").toList()) undone << v.toMap().value("name").toString();
+        QCOMPARE(undone, (QStringList{QStringLiteral("Sitzung „AL Reviewer“"), QStringLiteral("Sitzung „AL Tester“")}));
+        QVERIFY2(text.contains(QStringLiteral("Sitzung „AL Coordinator“")) && !text.contains(uid) && text.contains(QStringLiteral("„Alpha“"))
+                     && text.contains(QStringLiteral("„Neu“")), qPrintable(text));
+        QVERIFY(!text.contains(QStringLiteral("wurde zurückgenommen")));
+        QCOMPARE(rig.sessions.count(), 1);
+        QVERIFY(rig.store.hierarchy().membershipOf(uid));   // nicht ohne Rolle weiterlaufen
+
+        // Aufräumen, dann ein Lauf, dessen Rücknahme sich nicht speichern lässt.
+        rig.setup.m_closeForTest = nullptr;
+        rig.sessions.closeSession(rig.sessions.rowForId(stubborn));
+        rig.store.replace({});
+        res = run();
+        QVERIFY(res.value("ok").toBool());
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QTRY_COMPARE(placed.count(), 2);
+        r = placed.last().first().toMap();
+        QVERIFY(!r.value("saved").toBool());
+        QVERIFY(!r.value("rolledBack").toBool());
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QVERIFY(r.value("error").toString().contains(QStringLiteral("nicht speichern")));
+        QCOMPARE(rig.sessions.count(), 0);
+
+        // Danach ist alles bedienbar.
+        rig.store.setWriterForTest(nullptr);
+        QVERIFY(run().value("ok").toBool());
+        QTRY_COMPARE(placed.count(), 3);
+        QVERIFY(placed.last().first().toMap().value("rolledBack").toBool());
+    }
+
+    /// Keine Meldung nennt dem Menschen eine Kennung: Eine Sitzung, die zwischen Anzeige und
+    /// Übernehmen geschlossen wurde, erscheint mit dem Titel, den sie im Vorschlag hatte.
+    void messagesNameTitlesNotIds()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;
+        const QString a = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000051"), {}, "Team");
+        rig.sessions.sessions().last()->setTitle(QStringLiteral("Werkbank"));
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000052"), {}, "Team");
+        const QString other = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000053"), {}, {});
+        rig.sessions.sessions().last()->setTitle(QStringLiteral("Fremde"));
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        const auto accept = [&](const QString &uid) {
+            return rig.setup.acceptProposal("group:Team", {}, {}, {}, {}, QStringList{uid});
+        };
+        QString why = accept(other);
+        QVERIFY2(why.contains(QStringLiteral("„Fremde“")) && !why.contains(other), qPrintable(why));
+        rig.sessions.closeSession(0);
+        why = accept(a);
+        QVERIFY2(why.contains(QStringLiteral("„Werkbank“")) && why.contains(QStringLiteral("läuft nicht mehr"))
+                     && !why.contains(a), qPrintable(why));
+    }
+
+    /// Stufe 5: Rollensatz mit Familie. Freiwillig; ein bekannter Name nimmt die vorhandene, ein
+    /// neuer legt sie an, und eine Rücknahme entfernt auch die neu angelegte.
+    void roleSetWithFamily()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        QVERIFY(rig.store.upsertFamily({"F1", "Werkzeuge"}));
+        QVERIFY(rig.store.upsertFamily({"F2", "andere"}));
+        QCOMPARE(rig.setup.familyNames(), (QStringList{"andere", "Werkzeuge"}));
+        QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QCOMPARE(plan.value("family").toString(), QString());
+        const QString print = plan.value("fingerprint").toString();
+
+        // Neue Familie, dann Zeitablauf: beides wieder fort.
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVariantMap res = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", " Neu ");
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        const QString neu = rig.store.hierarchy().project(res.value("projectId").toString())->familyId;
+        QCOMPARE(rig.store.hierarchy().family(neu)->name, QStringLiteral("Neu"));
+        QTRY_COMPARE(placed.count(), 1);
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+
+        // Vorhandene Familie: keine zweite, und sie überlebt die Rücknahme.
+        res = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", "werkzeuge");
+        QVERIFY(res.value("ok").toBool());
+        const QString pid = res.value("projectId").toString();
+        QCOMPARE(rig.store.hierarchy().project(pid)->familyId, QStringLiteral("F1"));
+        QTRY_COMPARE(placed.count(), 2);
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+
+        // Vorhandenes Projekt: Der Plan nennt seine Familie, eine andere lehnt ab.
+        QCOMPARE(rig.setup.proposalForDirectory("/w/alpha").value("error").toString(), QString());
+        QCOMPARE(rig.setup.acceptProposal("root:/w/alpha", "Alpha", "AL", "WERKZEUGE"), QString());
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+        plan = rig.setup.planRoleSet("/w/alpha");
+        QCOMPARE(plan.value("family").toString(), QStringLiteral("Werkzeuge"));
+        const QString print2 = plan.value("fingerprint").toString();
+        const int before = rig.sessions.count();
+        QVERIFY(!rig.setup.executeRoleSet("/w/alpha", print2, {}, {}, "andere").value("ok").toBool());
+        QCOMPARE(rig.sessions.count(), before);
+        QVERIFY(rig.setup.executeRoleSet("/w/alpha", print2, {}, {}, "werkzeuge").value("ok").toBool());
     }
 
     /// Z4: Die Test-Naht wirkt nur mit gesetztem Profil.
@@ -412,7 +616,7 @@ private slots:
             QVERIFY(rig.store.hierarchy().projects().isEmpty());
         };
         refuse(QStringList{"/w/fremd"}, {}, "„/w/fremd“ gehört nicht zu diesem Vorschlag");
-        refuse({}, QStringList{QStringLiteral("x-nicht-dabei")}, "„x-nicht-dabei“ gehört nicht zu diesem Vorschlag");
+        refuse({}, QStringList{QStringLiteral("x-nicht-dabei")}, "Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag");
         // Eine ausgewählte, die inzwischen nicht mehr läuft.
         rig.infos.removeLast();
         refuse({}, QStringList{b}, "läuft nicht mehr");
@@ -557,6 +761,85 @@ private slots:
         rig.infos.clear();
         QVERIFY(!rig.setup.acceptProposal("group:Team", {}, {}).isEmpty());
         QVERIFY(rig.store.hierarchy().projects().isEmpty());
+    }
+
+    /// Z5: Am echten Modell, ohne Attrappe: Die Gruppe kommt vom Fenster (wie Oberfläche und
+    /// `set_window_group` sie setzen); eine nur an der Sitzung gesetzte Gruppe ist keine Quelle.
+    void groupsComeFromTheWindow()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;   // der echte Weg
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000021"), {}, "Alpha");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000022"), {}, "Alpha");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000023"), {}, "Beta");
+        // Bestand von vorher: Gruppe nur an der Sitzung, ihr Fenster ohne Gruppe.
+        const QString old = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000024"), {}, {});
+        rig.sessions.setSessionGroup(rig.sessions.rowForId(rig.sessions.sessions().last()->id()), "Gamma");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QStringList keys;
+        for (const QVariant &v : rig.setup.proposals()) keys << v.toMap().value("key").toString();
+        keys.sort();
+        QCOMPARE(keys, (QStringList{"group:Alpha", "group:Beta"}));
+        for (const QVariant &v : rig.setup.proposals()) {
+            const QVariantMap p = v.toMap();
+            QCOMPARE(p.value("sessions").toList().size(), p.value("key") == QLatin1String("group:Alpha") ? 2 : 1);
+        }
+        // Eine Gruppe am Fenster umbenennen (wie die Oberfläche): der Vorschlag folgt.
+        rig.windows.renameGroup("Beta", "Delta");
+        auto keysNow = [&] {
+            QStringList k;
+            for (const QVariant &v : rig.setup.proposals()) k << v.toMap().value("key").toString();
+            k.sort();
+            return k;
+        };
+        QTRY_COMPARE(keysNow(), (QStringList{"group:Alpha", "group:Delta"}));   // ohne Anstoß von Hand
+        Q_UNUSED(old);
+    }
+
+    /// E11, Regel 8: die Grenzfälle des Umstiegs am echten Fenstermodell, ohne Attrappe für die
+    /// Sitzungen: Verzeichnis per OSC 7 wie von einer Shell gemeldet, Gruppe am Fenster.
+    void groupEdgeCasesOverTheRealModel()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;
+        const auto at = [&](int n, const char *dir, const QString &group) {
+            const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000%1").arg(n), {}, group);
+            emit rig.lastBackend->dataReceived("\x1b]7;file://localhost" + QByteArray(dir) + "\x07");
+            return uid;
+        };
+        at(41, "/w/alpha", "Team");
+        const QString loose = at(42, "/w/alpha/src", {});       // dasselbe Repository, ohne Gruppe
+        at(43, "/w/alpha", "Zweite");                            // Wurzel in zwei Gruppen
+        at(44, "/w/ohne-git", "Lose");                           // Gruppe ohne Repository
+        QCOMPARE(rig.sessions.sessions().first()->workingDirectory(), QStringLiteral("/w/alpha"));
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QHash<QString, QVariantMap> by;
+        for (const QVariant &v : rig.setup.proposals()) by.insert(v.toMap().value("key").toString(), v.toMap());
+        QStringList keys = by.keys();
+        keys.sort();
+        QCOMPARE(keys, (QStringList{"group:Lose", "group:Team", "group:Zweite"}));   // kein root: daneben
+        QVERIFY(by["group:Team"].value("occasions").toStringList().contains("root-shared-by-groups"));
+        QVERIFY(by["group:Lose"].value("occasions").toStringList().contains("group-without-repo"));
+        Q_UNUSED(loose);
+        // Nach dem Binden: Eine Fenstergruppe setzen zählt neu, ohne Anstoß von Hand.
+        for (int row = 0; row < rig.windows.count(); ++row)
+            if (static_cast<Window *>(rig.windows.windowAt(row))->group().isEmpty()) {
+                rig.windows.setWindowGroup(row, "Später");
+                break;
+            }
+        const auto has = [&](const char *key) {
+            for (const QVariant &v : rig.setup.proposals())
+                if (v.toMap().value("key").toString() == QString::fromUtf8(key)) return true;
+            return false;
+        };
+        QTRY_VERIFY(has("group:Später"));
+        // „Nicht mehr vorschlagen“ für eine Gruppe am Fenster.
+        rig.setup.rejectProposal("group:Zweite");
+        QVERIFY(!has("group:Zweite"));
+        QCOMPARE(rig.setup.acceptProposal("group:Später", {}, {}), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(loose));
     }
 
     /// N10: Gebunden vor dem Wiederherstellen (Modell leer), danach eingefügte Sitzungen werden

@@ -105,7 +105,7 @@ class TestTaskBook : public QObject {
         must(S("t1"), Op::Verdict, verdict("test", A, Verdict::Passed));
         must(S("r1"), Op::Verdict, verdict("review:intern", A, Verdict::Passed));
         if (s == State::Approved) return ref;
-        must(S("m1"), Op::ApproveRelease, {});
+        must(S("m1"), Op::ApproveRelease, commit(A));
         if (s == State::ReleaseApproved) return ref;
         must(S("c1"), Op::MarkReleased, {});
         return ref;
@@ -222,6 +222,7 @@ private slots:
             {Op::Verdict, {"t1"}},               // Tor „test“: der Tester des Projekts
             {Op::RequestException, {"w1", "c1"}},
             {Op::GrantException, {"human"}},
+            {Op::DeclineException, {"human"}},   // D10: fehlte, die Zellenzahl stimmte trotzdem
             {Op::ApproveRelease, {"human", "m1"}},
             {Op::SendBack, {"human", "m1"}},
             {Op::MarkReleased, {"human", "c1"}},
@@ -234,6 +235,7 @@ private slots:
             {Op::Verdict, {State::InReview}},
             {Op::RequestException, {State::InReview, State::Rework}},
             {Op::GrantException, {State::InReview, State::Rework}},
+            {Op::DeclineException, {State::InReview, State::Rework}},
             {Op::ApproveRelease, {State::Approved}},
             {Op::SendBack, {State::Approved, State::ReleaseApproved}},
             {Op::MarkReleased, {State::ReleaseApproved}},
@@ -258,8 +260,18 @@ private slots:
                     OpArgs a;
                     if (op == Op::Submit) a.commit = B;
                     if (op == Op::Verdict) a = verdict("test", base.find(ref)->commit, Verdict::Passed);
-                    if (op == Op::RequestException || op == Op::GrantException) a.gate = "test";
-                    Book b = base;
+                    if (op == Op::RequestException || op == Op::GrantException || op == Op::DeclineException)
+                        a.gate = "test";
+                    if (op == Op::ApproveRelease) a.commit = base.find(ref)->commit;   // D6: Pflicht
+                    // Ablehnen braucht eine offene Bitte; wo der Zustand sie erlaubt, liegt eine vor.
+                    Book prepared = base;
+                    if (op == Op::DeclineException && when.value(Op::RequestException).contains(s)) {
+                        OpArgs req;
+                        req.gate = "test";
+                        if (!prepared.apply(h, Caller::session("w1"), ref, Op::RequestException, req, kT0 + 4).ok)
+                            qFatal("Bitte um Ausnahme in %s", stateKey(s).toUtf8().constData());
+                    }
+                    Book b = prepared;
                     const Result r = b.apply(h, c, ref, op, a, kT0 + 5);
                     const bool allowedCaller = it.value().contains(who);
                     const bool allowedState = when.value(op).contains(s);
@@ -270,10 +282,10 @@ private slots:
                     if (who == "nobody" || who == "n1") QVERIFY2(r.reason == Reason::NotMember, where.constData());
                     if (!allowedCaller) {
                         QVERIFY2(!r.ok && r.reason != Reason::WrongState && r.reason != Reason::None, where.constData());
-                        QCOMPARE(b, base);   // nichts geändert
+                        QCOMPARE(b, prepared);   // nichts geändert
                     } else if (!allowedState) {
                         QVERIFY2(!r.ok && r.reason == Reason::WrongState, where.constData());
-                        QCOMPARE(b, base);
+                        QCOMPARE(b, prepared);
                     } else {
                         QVERIFY2(r.ok, where.constData());
                     }
@@ -281,7 +293,14 @@ private slots:
                 }
             }
         }
-        QCOMPARE(cells, 8 * 9 * 18);
+        // Jeder Handgriff außer Vergeben steht in der Tabelle (gegen die echte Liste, nicht gezählt).
+        QList<Op> listed = who.keys();
+        QList<Op> expected = allOps();
+        expected.removeAll(Op::Assign);
+        std::sort(listed.begin(), listed.end());
+        std::sort(expected.begin(), expected.end());
+        QCOMPARE(listed, expected);
+        QCOMPARE(cells, 8 * expected.size() * 18);
     }
 
     // --- Ganze Wege ----------------------------------------------------------
@@ -364,7 +383,7 @@ private slots:
         r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0);
         QCOMPARE(r.task.state, State::Approved);
         // Eine Freigabe verfällt mit einem neuen Commit.
-        QVERIFY(b.apply(h, S("m1"), ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("m1"), ref, Op::ApproveRelease, commit(B), kT0).ok);
         r = b.apply(h, S("w1"), ref, Op::Submit, commit(QStringLiteral("ccccccc3333")), kT0);
         QVERIFY(r.ok);
         QVERIFY(!r.task.release.has_value());
@@ -467,7 +486,8 @@ private slots:
         QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, {}, kT0).reason, Reason::ReleaseHumanOnly);
         QCOMPARE(b.apply(h, S("c2"), ref, Op::ApproveRelease, {}, kT0).reason, Reason::ReleaseHumanOnly);
         QCOMPARE(b.apply(h, human(), ref, Op::ApproveRelease, commit(B), kT0).reason, Reason::CommitMismatch);
-        r = b.apply(h, human(), ref, Op::ApproveRelease, {}, kT0);
+        QCOMPARE(b.apply(h, human(), ref, Op::ApproveRelease, {}, kT0).reason, Reason::CommitMissing);   // D6
+        r = b.apply(h, human(), ref, Op::ApproveRelease, commit(A), kT0);
         QVERIFY(r.ok);
         QVERIFY(r.task.release->byUid.isEmpty());
         // Zurückweisen → Nachbesserung, die Freigabe verfällt.
@@ -480,7 +500,7 @@ private slots:
         QVERIFY(p.apply(h, S("w4"), r3, Op::Start, {}, kT0).ok);
         QVERIFY(p.apply(h, S("w4"), r3, Op::Submit, commit(A), kT0).ok);
         QCOMPARE(p.apply(h, S("c3"), r3, Op::ApproveRelease, {}, kT0).reason, Reason::NotReleaseApprover);
-        QVERIFY(p.apply(h, human(), r3, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(p.apply(h, human(), r3, Op::ApproveRelease, commit(A), kT0).ok);
     }
 
     void visibility()
@@ -589,16 +609,66 @@ private slots:
     {
         const Hierarchy h = fixture();
         Book b;
-        b.setMaxBytesForTest(1200);
+        b.setMaxBytesForTest(8000);   // Knoten 2000, weich 7500
         int made = 0;
         Result r;
         while ((r = b.assign(h, S("c1"), "w1", QString(100, 'x'), {}, kT0)).ok) ++made;
         QVERIFY(made > 0);
+        QCOMPARE(r.reason, Reason::NodeFull);   // ein Projekt belegt höchstens ein Viertel
+        QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) <= 2000);
+        // Die übrigen Knoten haben Platz, bis die weiche Grenze erreicht ist.
+        int others = 0;
+        for (const char *to : {"w3", "w4"})
+            while ((r = b.assign(h, S(to == QByteArray("w3") ? "c2" : "c3"), to, QString(100, 'x'), {}, kT0)).ok) ++others;
+        QVERIFY(others > 0);
+        while ((r = b.assign(h, S("m1"), "c1", QString(100, 'x'), {}, kT0)).ok) ++others;
         QCOMPARE(r.reason, Reason::BookFull);
+        QVERIFY(b.bytes() <= 7500);
+        // Ein Handgriff, der wächst, ändert nichts, wenn er nicht passt.
         const Book before = b;
-        // Ein Handgriff, der das Buch über die Grenze brächte, ändert nichts.
-        QVERIFY(!b.apply(h, S("w1"), b.tasks().first().ref, Op::Start, {}, kT0).ok || b.toJson().size() <= 1200);
-        Q_UNUSED(before);
+        const Result start = b.apply(h, S("w1"), b.tasks().first().ref, Op::Start, {}, kT0);
+        if (!start.ok) QCOMPARE(b, before);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// Sicherheitsprüfung zu D4: Bevor das Buch ablehnt, fallen die am längsten abgeschlossenen
+    /// Aufträge weg, beim Knoten zuerst dessen eigene; offene nie.
+    void closedMakeRoomBeforeARefusal()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        b.setMaxBytesForTest(8000);
+        // P2: drei abgeschlossene, die ältesten des Buchs.
+        for (int i = 0; i < 3; ++i) {
+            const TaskRef ref = b.assign(h, S("c2"), "w3", QStringLiteral("alt-P2-%1").arg(i), {}, kT0 + i).task.ref;
+            QVERIFY(b.apply(h, S("c2"), ref, Op::Withdraw, {}, kT0 + i).ok);
+        }
+        // P1: zwei abgeschlossene, jünger.
+        QList<TaskRef> closedP1;
+        for (int i = 0; i < 2; ++i) {
+            const TaskRef ref = b.assign(h, S("c1"), "w1", QStringLiteral("alt-P1-%1").arg(i), {}, kT0 + 10 + i).task.ref;
+            QVERIFY(b.apply(h, S("c1"), ref, Op::Withdraw, {}, kT0 + 10 + i).ok);
+            closedP1 << ref;
+        }
+        // P1 bis an die Grenze des Knotens: zuerst fallen die eigenen abgeschlossenen weg, nicht die
+        // älteren aus P2.
+        Result r;
+        int made = 0;
+        while ((r = b.assign(h, S("c1"), "w1", QString(100, 'x'), {}, kT0 + 100)).ok) ++made;
+        QCOMPARE(r.reason, Reason::NodeFull);
+        QVERIFY(!b.find(closedP1.first()) && !b.find(closedP1.last()));
+        int p2closed = 0;
+        for (const Task &t : b.tasks()) p2closed += t.ref.node.id == "P2" && isClosed(t.state);
+        QCOMPARE(p2closed, 3);
+        for (const Task &t : b.tasks())
+            if (t.ref.node.id == "P1") QVERIFY(!isClosed(t.state));   // offene blieben alle
+        QCOMPARE(made, int(std::count_if(b.tasks().cbegin(), b.tasks().cend(),
+                                         [](const Task &t) { return t.ref.node.id == "P1"; })));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        Book again;
+        QVERIFY(Book::fromJson(b.toJson(), &again).ok());
+        QCOMPARE(again.bytesAt(NodeRef{NodeKind::Project, "P1"}), b.bytesAt(NodeRef{NodeKind::Project, "P1"}));
+        QCOMPARE(again.bytesAt(NodeRef{NodeKind::Project, "P2"}), b.bytesAt(NodeRef{NodeKind::Project, "P2"}));
     }
 
     void closedTasksArePruned()
@@ -661,6 +731,765 @@ private slots:
                                R"("tasks":[{"node":{"kind":"project","id":"P1"},"number":7,"recipient":"w1","state":"assigned"}]})",
                                &b).ok());
         QCOMPARE(b.assign(fixture(), S("c1"), "w1", "x", {}, kT0).task.ref.number, 8);
+    }
+
+    /// D4: Kosten einer Änderung am vollen Buch (2000 offene, 1000 abgeschlossene Aufträge, je
+    /// mit Verlauf; knapp unter der Größengrenze). Gemessen, nicht nur behauptet: Die Zahlen
+    /// stehen in der Ausgabe (`qInfo`).
+    void fullBookChangeCost()
+    {
+        QJsonArray tasks;
+        const QString detail(60, QLatin1Char('d'));
+        // Über vier Knoten verteilt (ein Knoten belegt höchstens ein Viertel der Grenze).
+        struct Slot { const char *kind; const char *id; const char *project; const char *assigner; const char *to; };
+        const Slot places[] = {{"project", "P1", "P1", "c1", "w1"}, {"project", "P2", "P2", "c2", "w3"},
+                              {"project", "P3", "P3", "c3", "w4"}, {"family", "F1", "P1", "m1", "c1"}};
+        for (int i = 0; i < taskbook::limits::kMaxOpenTasks + taskbook::limits::kMaxClosedTasks; ++i) {
+            const bool open = i < taskbook::limits::kMaxOpenTasks;
+            const Slot &sl = places[i % 4];
+            QJsonArray hist;
+            for (int e = 0; e < 14; ++e)
+                hist.append(QJsonObject{{"at", double(kT0 + e)}, {"op", "start"}, {"by", "w1"},
+                                        {"state", "in-progress"}, {"detail", detail}});
+            tasks.append(QJsonObject{{"node", QJsonObject{{"kind", sl.kind}, {"id", sl.id}}},
+                                     {"number", i / 4 + 1}, {"project", sl.project}, {"assigner", sl.assigner},
+                                     {"recipient", sl.to}, {"title", QStringLiteral("Auftrag %1").arg(i)},
+                                     {"pointer", "docs/auftrag.md"}, {"state", open ? "in-progress" : "released"},
+                                     {"commit", ""}, {"branch", ""}, {"submitted", 0.0}, {"created", double(kT0 + i)},
+                                     {"updated", double(kT0 + i)}, {"historyDropped", 0},
+                                     {"judgements", QJsonArray{}}, {"exceptions", QJsonArray{}}, {"history", hist}});
+        }
+        const QByteArray json = QJsonDocument(QJsonObject{{"format", "qtmux-taskbook"}, {"version", taskbook::kFormatVersion},
+                                                          {"counters", QJsonObject{{"project:P1", 750}, {"project:P2", 750}, {"project:P3", 750}, {"family:F1", 750}}},
+                                                          {"tasks", tasks}}).toJson(QJsonDocument::Compact);
+        Book b;
+        const taskbook::LoadResult lr = Book::fromJson(json, &b);
+        QVERIFY2(lr.ok(), qPrintable(lr.message));
+        const Hierarchy h = fixture();
+        const TaskRef ref{NodeRef{NodeKind::Project, "P1"}, 1};
+        QElapsedTimer t;
+        t.start();
+        Book loaded;
+        QVERIFY(Book::fromJson(json, &loaded).ok());
+        const qint64 loadMs = t.elapsed();
+        t.restart();
+        QElapsedTimer one;
+        qint64 worstUs = 0;
+        for (int i = 0; i < 20; ++i) {
+            one.start();
+            const Result r = loaded.apply(h, S("w1"), TaskRef{ref.node, i + 2}, Op::Submit,
+                                          commit(QStringLiteral("aaaaaa%1").arg(i, 2, 10, QLatin1Char('0'))), kT0);
+            worstUs = std::max(worstUs, qint64(one.nsecsElapsed() / 1000));
+            QVERIFY2(r.ok, qPrintable(reasonKey(r.reason)));
+        }
+        const qint64 changesUs = t.nsecsElapsed() / 1000;
+        t.restart();
+        const QByteArray out = loaded.toJson();
+        const qint64 saveMs = t.elapsed();
+        QCOMPARE(loaded.bytes(), qint64(out.size()));
+        qInfo("Volles Buch: %lld Bytes; Laden %lld ms; 20 Änderungen %lld µs (je höchstens %lld µs); "
+              "Speichern (toJson) %lld ms", qint64(out.size()), loadMs, changesUs, worstUs, saveMs);
+        QVERIFY(out.size() > 6 * 1024 * 1024);   // die Messung gilt dem vollen Buch
+        Q_UNUSED(b);
+    }
+
+    /// D4: Die fortgeschriebene Größe ist die von `toJson()`, über alle Handgriffe, das Kürzen
+    /// beim Abschließen und das Wegfallen alter abgeschlossener Aufträge hinweg.
+    void bytesFollowEveryChange()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        auto same = [&b] { return b.bytes() == b.toJson().size(); };
+        QVERIFY(same());
+        toState(b, h, State::Released);
+        QVERIFY(same());
+        toState(b, h, State::Rework);
+        QVERIFY(same());
+        const TaskRef x = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("w1"), x, Op::RequestException, gate("test", "Grund"), kT0).ok);
+        QVERIFY(same());
+        QVERIFY(b.apply(h, human(), x, Op::GrantException, gate("test", "ok"), kT0).ok);
+        QVERIFY(same());
+        QVERIFY(b.apply(h, S("c1"), x, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(same());
+        for (int i = 0; i < taskbook::limits::kMaxClosedTasks + 2; ++i) {
+            const TaskRef ref = b.assign(h, human(), "w4", QStringLiteral("t%1").arg(i), {}, kT0 + i).task.ref;
+            QVERIFY(b.apply(h, human(), ref, Op::Withdraw, {}, kT0 + i).ok);
+        }
+        QCOMPARE(b.tasks().size(), taskbook::limits::kMaxClosedTasks + 1);   // einer ist offen (Rework)
+        QVERIFY(same());
+        Book c;
+        QVERIFY(Book::fromJson(b.toJson(), &c).ok());
+        QCOMPARE(c.bytes(), b.bytes());
+    }
+
+    /// D4: Die Höchstzahl offener Aufträge gilt je Knoten; die übrigen behalten Platz.
+    void openLimitPerNode()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < taskbook::limits::kMaxOpenTasksPerNode; ++i) {
+            const Result r = b.assign(h, S("c1"), "w1", QStringLiteral("t%1").arg(i), {}, kT0);
+            QVERIFY2(r.ok, qPrintable(reasonKey(r.reason)));
+            refs << r.task.ref;
+        }
+        QCOMPARE(b.assign(h, S("c1"), "w2", "einer zu viel", {}, kT0).reason, Reason::NodeFull);
+        QCOMPARE(b.assign(h, human(), "w1", "auch vom Menschen", {}, kT0).reason, Reason::NodeFull);
+        QVERIFY(b.assign(h, S("c2"), "w3", "anderes Projekt", {}, kT0).ok);
+        QVERIFY(b.assign(h, S("m1"), "c1", "an der Familie", {}, kT0).ok);
+        QVERIFY(b.apply(h, S("c1"), refs.first(), Op::Withdraw, {}, kT0).ok);
+        QVERIFY(b.assign(h, S("c1"), "w2", "wieder Platz", {}, kT0).ok);
+        QVERIFY(!reasonText(Reason::NodeFull).isEmpty());
+        QCOMPARE(reasonKey(Reason::NodeFull), QStringLiteral("node-full"));
+    }
+
+    /// D4: Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit ersetzt
+    /// das vorige; an der Grenze verdrängt es keines über den gemeldeten Commit.
+    void repeatedVerdictReplaces()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed, "erst"), kT0).ok);
+        Result r = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed, "dann"), kT0 + 5);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.judgements.size(), 1);
+        QCOMPARE(r.task.judgements.first().finding, QStringLiteral("dann"));
+        QCOMPARE(r.task.judgements.first().atMs, kT0 + 5);
+        // Ein anderes Tor derselben Sitzung ist ein eigenes Urteil.
+        QVERIFY(b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0).ok);
+        QCOMPARE(b.find(ref)->judgements.size(), 2);
+
+        // An der Grenze: lauter Urteile über den gemeldeten Commit (aus der Ablage).
+        Book fresh;
+        QCOMPARE(toState(fresh, h, State::InReview), ref);
+        QJsonObject doc = QJsonDocument::fromJson(fresh.toJson()).object();
+        QJsonArray tasks = doc.value("tasks").toArray();
+        QJsonObject task = tasks.at(0).toObject();
+        QJsonArray js;
+        for (int i = 0; i < taskbook::limits::kMaxJudgements; ++i)
+            js.append(QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A},
+                                  {"by", QStringLiteral("p%1").arg(i)}, {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
+        task.insert("judgements", js);
+        tasks.replace(0, task);
+        doc.insert("tasks", tasks);
+        Book full;
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &full).ok());
+        QCOMPARE(full.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0).reason,
+                 Reason::BookFull);
+        QCOMPARE(full.find(ref)->judgements.size(), taskbook::limits::kMaxJudgements);
+        // Ersetzen geht auch an der Grenze.
+        task.insert("judgements", QJsonArray{});
+        js.replace(0, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A}, {"by", "t1"},
+                                  {"finding", "alt"}, {"at", double(kT0)}, {"submission", 1}});
+        task.insert("judgements", js);
+        tasks.replace(0, task);
+        doc.insert("tasks", tasks);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &full).ok());
+        QVERIFY(full.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed, "neu"), kT0).ok);
+        QCOMPARE(full.find(ref)->judgements.size(), taskbook::limits::kMaxJudgements);
+        // Ein altes Urteil (anderer Commit) macht Platz.
+        js.replace(1, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", "0000000"}, {"by", "p1"},
+                                  {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
+        task.insert("judgements", js);
+        tasks.replace(0, task);
+        doc.insert("tasks", tasks);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &full).ok());
+        QVERIFY(full.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0).ok);
+        int old = 0;
+        for (const Judgement &j : full.find(ref)->judgements) old += j.commit != A;
+        QCOMPARE(old, 0);
+    }
+
+    /// D4: Ist das Buch an der Größengrenze, gehen die Handgriffe, die es leeren, weiter.
+    void clearingWorksWhenFull()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef done = toState(b, h, State::ReleaseApproved);
+        const TaskRef open = b.assign(h, S("c1"), "w1", "offen", {}, kT0).task.ref;
+        // Die weiche Grenze genau auf dem heutigen Stand; die harte ein Sechzehntel darüber.
+        const qint64 max = (b.bytes() * taskbook::limits::kClearReserveDivisor)
+                           / (taskbook::limits::kClearReserveDivisor - 1) + 1;
+        b.setMaxBytesForTest(max);
+        QVERIFY(b.bytes() >= max - max / taskbook::limits::kClearReserveDivisor - 1);
+        const Book before = b;
+        QVERIFY(!b.apply(h, S("w1"), open, Op::Start, {}, kT0).ok);
+        QVERIFY(!b.assign(h, S("c1"), "w1", "neu", {}, kT0).ok);
+        QCOMPARE(b, before);
+        QVERIFY(b.apply(h, S("c1"), open, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("c1"), done, Op::MarkReleased, {}, kT0).ok);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        QVERIFY(b.bytes() <= max);   // nie über die harte Grenze (sonst läse der Start die Datei nicht)
+        // An der harten Grenze selbst, ohne Abgeschlossenen, der Platz machen könnte.
+        Book c;
+        const TaskRef only = c.assign(h, S("c1"), "w1", "einzig", {}, kT0).task.ref;
+        c.setMaxBytesForTest(c.bytes());
+        // G9: Auch dann geht es; der Auftrag fällt selbst weg, statt das Buch zu sperren.
+        QVERIFY(c.apply(h, S("c1"), only, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(!c.find(only));
+        QVERIFY(c.bytes() <= c.maxBytes());
+        // Mit einem Abgeschlossenen daneben fällt dieser weg, und das Zurückziehen geht.
+        Book d;
+        const TaskRef old = d.assign(h, S("c2"), "w3", "alt", {}, kT0).task.ref;
+        QVERIFY(d.apply(h, S("c2"), old, Op::Withdraw, {}, kT0).ok);
+        const TaskRef now = d.assign(h, S("c1"), "w1", "jetzt", {}, kT0 + 1).task.ref;
+        d.setMaxBytesForTest(d.bytes());
+        QVERIFY(d.apply(h, S("c1"), now, Op::Withdraw, {}, kT0 + 1).ok);
+        QVERIFY(!d.find(old));
+        QVERIFY(d.bytes() <= d.maxBytes());
+    }
+
+    // --- D6/D11: Übergänge ------------------------------------------------------
+
+    /// D6: Urteile gehören zur Meldung. Nach einer Rückgabe belebt ein erneut gemeldeter alter
+    /// Commit keine alten Urteile.
+    void resubmittedOldCommitRevivesNothing()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::Approved);   // Commit A, beide Tore bestanden
+        QVERIFY(b.apply(h, S("m1"), ref, Op::SendBack, gate({}, "nein"), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0 + 3).ok);
+        const Result r = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 4);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.state, State::InReview);
+        QCOMPARE(gateState(r.task, "test"), GateState::Open);
+        QCOMPARE(gateState(r.task, "review:intern"), GateState::Open);
+        QCOMPARE(r.task.submission, 3);
+        // Ein neues Urteil gilt, die alten bleiben im Verlauf, aber nicht als gültig.
+        // Es nennt die Vorlage (E9): A stand schon einmal zur Prüfung.
+        OpArgs third = verdict("test", A, Verdict::Passed);
+        third.submission = 3;
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, third, kT0 + 5).ok);
+        QCOMPARE(gateState(*b.find(ref), "test"), GateState::Passed);
+        QCOMPARE(gateState(*b.find(ref), "review:intern"), GateState::Open);
+        // Übersteht die Ablage.
+        Book back;
+        QVERIFY(Book::fromJson(b.toJson(), &back).ok());
+        QCOMPARE(*back.find(ref), *b.find(ref));
+    }
+
+    /// D11: Nach einer Rückgabe führt nur eine neue Meldung und deren Urteile zurück zu
+    /// „freigegeben“; kein anderer Handgriff, auch keine Entscheidung über eine Ausnahme.
+    void sendBackHoldsUntilANewSubmission()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        // Eine Bitte um Ausnahme bleibt offen, während beide Tore bestehen.
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern", "bitte"), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0 + 2).ok);
+        QCOMPARE(b.find(ref)->state, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), ref, Op::SendBack, gate({}, "nein"), kT0 + 3).ok);
+        QCOMPARE(b.find(ref)->state, State::Rework);
+        QVERIFY(b.find(ref)->awaitingSubmission);
+        // Jeder Handgriff außer einer neuen Meldung: bleibt Nachbesserung.
+        Result r = b.apply(h, human(), ref, Op::DeclineException, gate("review:intern", "nein"), kT0 + 4);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.state, State::Rework);
+        QCOMPARE(b.apply(h, human(), ref, Op::GrantException, gate("test"), kT0 + 4).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::RequestException, gate("test"), kT0 + 4).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 4).reason, Reason::Unchanged);
+        QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, commit(A), kT0 + 4).reason, Reason::WrongState);
+        b.reevaluate(h, kT0 + 4);
+        QCOMPARE(b.find(ref)->state, State::Rework);
+        r = b.apply(h, S("w1"), ref, Op::Start, {}, kT0 + 5);
+        QCOMPARE(r.task.state, State::InProgress);
+        // Neue Meldung: die Urteile beginnen neu, erst sie führen zurück.
+        r = b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0 + 6);
+        QCOMPARE(r.task.state, State::InReview);
+        QVERIFY(!r.task.awaitingSubmission);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", B, Verdict::Passed), kT0 + 7).ok);
+        r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0 + 7);
+        QCOMPARE(r.task.state, State::Approved);
+    }
+
+    /// D11: Für ein bestandenes Tor gibt es keine Ausnahme (weder Bitte noch Erteilung).
+    void noExceptionForAPassedGate()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::RequestException, gate("test"), kT0).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, human(), ref, Op::GrantException, gate("test"), kT0).reason, Reason::GateDone);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern"), kT0).ok);
+    }
+
+    /// E3: Der Mensch schaltet ein Tor hin und her, das Buch ist fast voll: Die Neubeurteilung
+    /// bringt es nie über die Grenze, die Ergebnisse stimmen trotzdem, und einschränken geht weiter.
+    void reevaluationKeepsTheLimit()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < 12; ++i) refs << toState(b, h, State::Approved);
+        b.setMaxBytesForTest(b.bytes() + 400);   // für zwölf Einträge zu wenig
+        hierarchy::Project with = *h.project("P1"), without = with;
+        with.gates << Gate{GateKind::Review, "extern"};
+        for (int round = 0; round < 40; ++round) {
+            const bool add = round % 2 == 0;
+            h.upsertProject(add ? with : without);
+            QList<TaskRef> changed;
+            b.reevaluate(h, kT0 + round, &changed);
+            QCOMPARE(changed.size(), refs.size());
+            for (const TaskRef &r : std::as_const(refs))
+                QCOMPARE(b.find(r)->state, add ? State::InReview : State::Approved);
+            QVERIFY2(b.bytes() <= b.maxBytes(), qPrintable(QString::number(b.bytes() - b.maxBytes())));
+            QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        }
+        QVERIFY(b.find(refs.first())->historyDropped > 0);
+        QVERIFY(b.apply(h, S("m1"), refs.first(), Op::SendBack, gate({}, "x"), kT0).ok);
+        // Auf das Byte voll und nichts mehr abzugeben: Der Auftrag bleibt stehen, das Buch auch
+        // unter der Grenze, und die Freigabe lehnt ab.
+        Book full;
+        Hierarchy h2 = fixture();
+        const TaskRef one = toState(full, h2, State::Approved);
+        QJsonObject doc = QJsonDocument::fromJson(full.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        QJsonObject t0 = ts.first().toObject();
+        t0.insert("history", QJsonArray{});
+        ts.replace(0, t0);
+        doc.insert("tasks", ts);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &full).ok());
+        full.setMaxBytesForTest(full.bytes());
+        h2.upsertProject(with);
+        full.reevaluate(h2, kT0);
+        QVERIFY(full.bytes() <= full.maxBytes());
+        QCOMPARE(full.find(one)->state, State::Approved);
+        QCOMPARE(full.apply(h2, S("m1"), one, Op::ApproveRelease, commit(A), kT0).reason, Reason::GatesOpen);
+    }
+
+    /// G9/G10: Eine Neubeurteilung an der Größengrenze führt nie in eine Sackgasse: Das Buch übersteht
+    /// Speichern und Laden, zurückziehen geht immer, und danach geht auch wieder einschränken.
+    void nothingGetsStuckAtTheLimit()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < 6; ++i) refs << toState(b, h, State::Approved);
+        b.setMaxBytesForTest(b.bytes() + 40);
+        hierarchy::Project with = *h.project("P1"), without = with;
+        with.gates << Gate{GateKind::Review, "extern"};
+        for (int round = 0; round < 60; ++round) {
+            h.upsertProject(round % 2 == 0 ? with : without);
+            b.reevaluate(h, kT0 + round);
+            Book back;
+            QVERIFY(Book::fromJson(b.toJson(), &back).ok());
+            QCOMPARE(back, b);
+        }
+        // Alle Verläufe leeren, bis auf das Byte voll.
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        for (int i = 0; i < ts.size(); ++i) {
+            QJsonObject t = ts.at(i).toObject();
+            t.insert("history", QJsonArray{});
+            t.insert("judgements", QJsonArray{});
+            t.insert("state", "in-review");
+            ts.replace(i, t);
+        }
+        doc.insert("tasks", ts);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
+        b.setMaxBytesForTest(b.bytes());
+        h.upsertProject(with);
+        Book c = b;
+        const Result flag = c.apply(h, S("t1"), refs.at(0), Op::Verdict, verdict("test", A, Verdict::Flagged), kT0);
+        QVERIFY(!flag.ok);   // sagt, dass das Buch voll ist
+        QVERIFY(flag.reason == Reason::BookFull || flag.reason == Reason::NodeFull);
+        const Result away = c.apply(h, S("c1"), refs.at(1), Op::Withdraw, {}, kT0);
+        const Result again = c.apply(h, S("t1"), refs.at(0), Op::Verdict, verdict("test", A, Verdict::Flagged), kT0);
+        QVERIFY(away.ok);
+        QCOMPARE(away.task.state, State::Withdrawn);
+        QCOMPARE(away.notices.size(), 1);        // der Empfänger erfährt es
+        QVERIFY(!c.find(refs.at(1)));            // selbst weggefallen
+        QCOMPARE(c.bytes(), qint64(c.toJson().size()));
+        QVERIFY(again.ok);
+        QVERIFY(c.bytes() <= c.maxBytes());
+    }
+
+    /// G7: Die Neubeurteilung hält auch den Anteil des Knotens, und wer dabei seinen Verlauf abgibt,
+    /// verlangt ab der zweiten Vorlage deren Nummer; die Bitte um Prüfung nennt sie.
+    void reevaluationKeepsTheShareOfTheNode()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        QList<TaskRef> refs;
+        for (int i = 0; i < 10; ++i) refs << toState(b, h, State::Approved);
+        // Ein Auftrag mit zweiter Vorlage: B, wieder freigegeben.
+        QVERIFY(b.apply(h, S("w1"), refs.first(), Op::Submit, commit(B), kT0).ok);
+        QVERIFY(b.apply(h, S("t1"), refs.first(), Op::Verdict, verdict("test", B, Verdict::Passed), kT0).ok);
+        QVERIFY(b.apply(h, S("r1"), refs.first(), Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0).ok);
+        QCOMPARE(b.find(refs.first())->state, State::Approved);
+        const qint64 node = b.bytesAt(refs.first().node);
+        b.setMaxBytesForTest(node * 4 * 8 / 9);   // der Knoten steht am Rand seines Zuschlags, das Buch ist leer
+        hierarchy::Project with = *h.project("P1"), without = with;
+        with.gates << Gate{GateKind::Review, "extern"};
+        QList<Notice> ns;
+        for (int round = 0; round < 41; ++round) {
+            h.upsertProject(round % 2 == 0 ? with : without);
+            ns = b.reevaluate(h, kT0 + round);
+        }
+        QVERIFY2(b.bytesAt(refs.first().node) <= std::max(node, b.nodeMaxBytes() + b.nodeMaxBytes() / 8),
+                 qPrintable(QString::number(b.bytesAt(refs.first().node))));
+        const Task &second = *b.find(refs.first());
+        QCOMPARE(second.state, State::InReview);
+        QCOMPARE(second.submission, 2);
+        QVERIFY(second.historyDropped > 0);
+        QVERIFY(commitReportedBefore(second));
+        bool named = false;
+        for (const Notice &n : std::as_const(ns))
+            if (n.kind == QLatin1String("review-requested") && n.ref == second.ref)
+                named = n.text.contains(QLatin1String("Vorlage 2"));
+        QVERIFY(named);
+        QCOMPARE(b.apply(h, S("t1"), second.ref, Op::Verdict, verdict("test", B, Verdict::Passed), kT0).reason,
+                 Reason::SubmissionMissing);
+        QVERIFY(!commitReportedBefore(*b.find(refs.last())));   // erste Vorlage: nichts Neues verlangt
+    }
+
+    /// E8: Beim Laden gilt „Auslieferung freigegeben“ nur mit passender Freigabe.
+    void loadedReleaseMustMatchTheCommit()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::ReleaseApproved);
+        const auto load = [&](const std::function<void(QJsonObject &)> &change) {
+            QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+            QJsonArray ts = doc.value("tasks").toArray();
+            QJsonObject t = ts.first().toObject();
+            change(t);
+            ts.replace(0, t);
+            doc.insert("tasks", ts);
+            Book out;
+            if (!Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &out).ok()) qFatal("load");
+            return out;
+        };
+        QCOMPARE(load([](QJsonObject &) {}).find(ref)->state, State::ReleaseApproved);
+        Book none = load([](QJsonObject &t) { t.remove("release"); });
+        Book other = load([this](QJsonObject &t) {
+            QJsonObject r = t.value("release").toObject();
+            r.insert("commit", B);
+            t.insert("release", r);
+        });
+        for (Book *x : {&none, &other}) {
+            QCOMPARE(x->find(ref)->state, State::Approved);
+            QVERIFY(!x->find(ref)->release);
+            QCOMPARE(x->apply(h, S("c1"), ref, Op::MarkReleased, {}, kT0).reason, Reason::WrongState);
+            QCOMPARE(x->bytes(), qint64(x->toJson().size()));
+        }
+    }
+
+    /// E9: Kam derselbe Commit noch einmal zur Prüfung, nennt das Urteil die Nummer der Vorlage;
+    /// ein spät eintreffendes über die frühere zählt nicht.
+    void lateVerdictDoesNotCount()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        const auto judge = [&](int submission) {
+            OpArgs a = verdict("test", b.find(ref)->commit, Verdict::Passed);
+            a.submission = submission;
+            Book c = b;
+            return c.apply(h, S("t1"), ref, Op::Verdict, a, kT0).reason;
+        };
+        QCOMPARE(b.find(ref)->submission, 1);
+        QCOMPARE(judge(0), Reason::None);
+        QCOMPARE(judge(1), Reason::None);
+        QCOMPARE(judge(2), Reason::SubmissionMismatch);
+        // Ein anderer Commit: der Commit genügt, die alte Nummer passt nicht mehr.
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0).ok);
+        QCOMPARE(judge(0), Reason::None);
+        QCOMPARE(judge(1), Reason::SubmissionMismatch);
+        // Zurück zu A: Die Nummer ist Pflicht, die Bitte um Prüfung nennt sie.
+        const Result back = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0);
+        QVERIFY(back.ok);
+        QCOMPARE(judge(0), Reason::SubmissionMissing);
+        QCOMPARE(judge(1), Reason::SubmissionMismatch);
+        QCOMPARE(judge(3), Reason::None);
+        bool named = false;
+        for (const Notice &n : back.notices)
+            if (n.kind == QLatin1String("review-requested")) named = n.text.contains(QLatin1String("Vorlage 3"));
+        QVERIFY(named);
+        // Gekürzter Verlauf: im Zweifel Pflicht.
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        QJsonObject t0 = ts.first().toObject();
+        t0.insert("history", QJsonArray{});
+        t0.insert("historyDropped", 9);
+        ts.replace(0, t0);
+        doc.insert("tasks", ts);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
+        QCOMPARE(judge(0), Reason::SubmissionMissing);
+    }
+
+    /// E7/E11: Mehrere volle Projekte zusammen sperren, was wächst, auch in den übrigen;
+    /// einschränken und leeren geht weiter.
+    void severalFullProjects()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        b.setMaxBytesForTest(48000);   // Knoten 12000, üblich 45000
+        const TaskRef mine = toState(b, h, State::InReview);
+        const TaskRef other = toState(b, h, State::Assigned);
+        for (int i = 0; i < 5; ++i) {
+            const QString n = QString::number(i);
+            hierarchy::Project p = *h.project("P1");
+            p.id = p.name = p.shortName = "V" + n;
+            h.upsertProject(p);
+            h.setMembership(Membership{"cv" + n, NodeRef{NodeKind::Project, p.id}, Role::Coordinator, {}});
+            h.setMembership(Membership{"wv" + n, NodeRef{NodeKind::Project, p.id}, Role::Worker, {}});
+            while (b.assign(h, Caller::session("cv" + n), "wv" + n, QString(300, 'x'), {}, kT0).ok) {}
+        }
+        QCOMPARE(b.assign(h, S("c1"), "w1", QString(300, 'y'), {}, kT0).reason, Reason::BookFull);
+        const Result r = b.apply(h, S("t1"), mine, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(3000, 'f')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(b.apply(h, S("c1"), other, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(b.bytes() <= b.maxBytes());
+    }
+
+    /// Sicherheitsprüfung zu D11: Ein Buch von vorher (ohne `awaitingSubmission`) bekommt den
+    /// Halt aus dem Verlauf; fehlt der Verlauf, gilt die vorsichtige Regel.
+    void legacyBookKnowsTheHold()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef sentBack = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0 + 2).ok);
+        const TaskRef started = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), started, Op::SendBack, {}, kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("w1"), started, Op::Start, {}, kT0 + 3).ok);
+        const TaskRef flagged = toState(b, h, State::Rework);
+        auto strip = [&](bool history) {
+            QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+            QJsonArray tasks = doc.value("tasks").toArray();
+            for (int i = 0; i < tasks.size(); ++i) {
+                QJsonObject t = tasks.at(i).toObject();
+                t.remove("awaitingSubmission");
+                if (history) t.insert("history", QJsonArray{});
+                tasks.replace(i, t);
+            }
+            doc.insert("tasks", tasks);
+            Book out;
+            if (!Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &out).ok()) qFatal("load");
+            return out;
+        };
+        for (bool history : {false, true}) {
+            const Book old = strip(history);
+            QVERIFY2(old.find(sentBack)->awaitingSubmission, history ? "ohne Verlauf" : "mit Verlauf");
+            QVERIFY(old.find(started)->awaitingSubmission);
+            QVERIFY(!old.find(flagged)->awaitingSubmission);
+        }
+    }
+
+    /// Sicherheitsprüfung zu D6: Freigabe und „ausgeliefert“ verlangen erledigte Tore, nicht nur
+    /// den Zustand (etwa wenn die Neubeurteilung nach geänderter Kette noch aussteht).
+    void releaseNeedsAllGatesDone()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef approved = toState(b, h, State::Approved);
+        const TaskRef released = toState(b, h, State::ReleaseApproved);
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        h.upsertProject(p);   // ohne Neubeurteilung
+        QCOMPARE(b.apply(h, S("m1"), approved, Op::ApproveRelease, commit(A), kT0).reason, Reason::GatesOpen);
+        QCOMPARE(b.apply(h, S("c1"), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
+        QCOMPARE(b.apply(h, human(), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
+    }
+
+    /// D6: Ändert der Mensch die Prüfkette, werden die offenen Aufträge neu beurteilt, mit
+    /// Benachrichtigung an die Betroffenen. Ein zurückgegebener Auftrag bleibt, wie er ist.
+    void chainChangeReevaluates()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef approved = toState(b, h, State::Approved);
+        const TaskRef released = toState(b, h, State::ReleaseApproved);
+        const TaskRef review = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        const TaskRef sentBack = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0).ok);
+        QCOMPARE(b.reevaluate(h, kT0).size(), 0);   // nichts geändert, nichts zu tun
+
+        // Ein Tor kommt hinzu.
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        h.upsertProject(p);
+        QList<TaskRef> changed;
+        QList<Notice> ns = b.reevaluate(h, kT0 + 10, &changed);
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(b.find(approved)->state, State::InReview);
+        QCOMPARE(b.find(released)->state, State::InReview);
+        QVERIFY(!b.find(released)->release);
+        QCOMPARE(b.find(released)->history.last().op, QStringLiteral("gates-changed"));
+        QCOMPARE(b.find(review)->state, State::InReview);
+        QCOMPARE(b.find(sentBack)->state, State::Rework);
+        auto has = [&](const char *to, const char *kind, const TaskRef &ref) {
+            for (const Notice &n : std::as_const(ns))
+                if (n.toUid == QLatin1String(to) && n.kind == QLatin1String(kind) && n.ref == ref) return true;
+            return false;
+        };
+        QVERIFY(has("w1", "gates-changed", approved));
+        QVERIFY(has("c1", "gates-changed", released));
+        QVERIFY(has("r2", "review-requested", approved));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+
+        // Die Prüfungen fallen weg bis auf den Test: Wo er bestanden ist, ist der Auftrag frei.
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        changed.clear();
+        ns = b.reevaluate(h, kT0 + 20, &changed);
+        QCOMPARE(b.find(approved)->state, State::Approved);
+        QCOMPARE(b.find(review)->state, State::Approved);
+        QCOMPARE(b.find(sentBack)->state, State::Rework);
+        QVERIFY(has("m1", "approved", review));
+        QVERIFY(has("w1", "gates-changed", review));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// Sicherheitsprüfung zu D4: Ein volles Projekt sperrt keine Rücknahme (zurückgeben,
+    /// Ausnahme ablehnen, beanstanden); an der Grenze geht sie ohne den Text des Aufrufers. Ein
+    /// Bestanden dagegen endet an der Grenze.
+    void fullNodeNeverBlocksARestriction()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        b.setMaxBytesForTest(16000);   // Knoten 4000
+        const TaskRef release = toState(b, h, State::ReleaseApproved);
+        const TaskRef review = toState(b, h, State::InReview);
+        const TaskRef asked = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("w1"), asked, Op::RequestException, gate("test", "bitte"), kT0).ok);
+        Result r;
+        while ((r = b.assign(h, S("c1"), "w2", QString(300, 'x'), {}, kT0)).ok) {}
+        QCOMPARE(r.reason, Reason::NodeFull);
+        QCOMPARE(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed, QString(300, 'p')), kT0).reason,
+                 Reason::NodeFull);
+        r = b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(300, 'f')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
+        QVERIFY(b.find(review)->judgements.last().finding.isEmpty());
+        QCOMPARE(b.find(review)->state, State::Rework);
+        r = b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
+        r = b.apply(h, S("m1"), release, Op::SendBack, gate({}, QString(300, 's')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
+        QCOMPARE(b.find(release)->state, State::Rework);
+        QVERIFY(b.bytesAt(release.node) <= b.nodeMaxBytes() + b.nodeMaxBytes() / 8);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// Sicherheitsprüfung zu D4: Einschränkende Handgriffe legen keinen Text grenzenlos ab und
+    /// gehen trotzdem immer. Viele Aufträge stehen zugleich zur Prüfung, dann beanstandet ein
+    /// Prüfer alle mit langem Befund: Das Buch bleibt im Zuschlag des Knotens bzw. in der halben
+    /// Reserve, darüber geben die Aufträge eigene Verlaufseinträge ab; die geschlossenen Aufträge
+    /// eines anderen Projekts überleben, und dessen Rückgabe und Zurückziehen gehen.
+    void restrictionsStayWithinTheirShare_data()
+    {
+        QTest::addColumn<bool>("fillOthers");
+        QTest::newRow("Grenze des Knotens") << false;
+        QTest::newRow("Grenze des Buchs") << true;
+    }
+    void restrictionsStayWithinTheirShare()
+    {
+        QFETCH(bool, fillOthers);
+        const Hierarchy h = fixture();   // P3 hat keine Tore: zur Prüfung gemeldet = freigegeben
+        Book b;
+        b.setMaxBytesForTest(64000);   // Knoten 16000 (Zuschlag 2000), übliche Grenze 60000, halbe Reserve 2000
+        auto p3task = [&](const char *title) {
+            const Result a = b.assign(h, S("c3"), "w4", title, {}, kT0);
+            if (!a.ok) qFatal("assign P3");
+            return a.task.ref;
+        };
+        const TaskRef closed3 = p3task("weg");
+        QVERIFY(b.apply(h, S("c3"), closed3, Op::Withdraw, {}, kT0).ok);
+        const TaskRef open3 = p3task("offen");
+        const TaskRef approved3 = p3task("frei");
+        QVERIFY(b.apply(h, S("w4"), approved3, Op::Start, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("w4"), approved3, Op::Submit, commit(A), kT0).ok);
+        QCOMPARE(b.find(approved3)->state, State::Approved);
+        // P1: Aufträge zur Prüfung, bis der Knoten voll ist.
+        QList<TaskRef> inReview;
+        // Beim zweiten Fall bleibt der Knoten unter seinem Anteil, damit die Grenze des Buchs
+        // zuerst greift.
+        const qint64 p1Stop = fillOthers ? b.nodeMaxBytes() * 3 / 4 : b.maxBytes();
+        while (b.bytesAt(NodeRef{NodeKind::Project, "P1"}) < p1Stop) {
+            const Result a = b.assign(h, S("c1"), "w1", QStringLiteral("x"), {}, kT0);
+            if (!a.ok) break;
+            if (!b.apply(h, S("w1"), a.task.ref, Op::Start, {}, kT0).ok) break;
+            if (!b.apply(h, S("w1"), a.task.ref, Op::Submit, commit(A), kT0).ok) break;
+            inReview << a.task.ref;
+        }
+        QVERIFY2(inReview.size() > 15, qPrintable(QString::number(inReview.size())));
+        if (fillOthers) {
+            // Die übrigen Knoten füllen, bis das Buch an der üblichen Grenze steht.
+            for (const char *c : {"c2", "m1"}) {
+                const QString to = QString::fromLatin1(c) == QLatin1String("m1") ? QStringLiteral("c1")
+                                                                                 : QStringLiteral("w3");
+                while (b.assign(h, S(c), to, QString(100, 'y'), {}, kT0).ok) {}
+            }
+            while (b.assign(h, S("c3"), "w4", QString(100, 'z'), {}, kT0).ok) {}
+            QVERIFY2(b.bytes() > b.softMaxBytes() - 800, qPrintable(QString::number(b.bytes())));
+        }
+        int flagged = 0, dropped = 0;
+        for (const TaskRef &ref : std::as_const(inReview)) {
+            const Result v = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(1500, 'f')), kT0);
+            flagged += v.ok;
+            dropped += v.ok && v.textDropped;
+        }
+        QVERIFY(dropped > 0);
+        // Jede Beanstandung geht: Über den Zuschlag hinaus gibt der Auftrag Eigenes ab.
+        QCOMPARE(flagged, int(inReview.size()));
+        int trimmed = 0;
+        for (const TaskRef &ref : std::as_const(inReview)) trimmed += b.find(ref)->historyDropped > 0;
+        QVERIFY(trimmed > 0);
+        for (const TaskRef &ref : std::as_const(inReview)) QCOMPARE(b.find(ref)->state, State::Rework);
+        QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) <= b.nodeMaxBytes() + b.nodeMaxBytes() / 8);
+        QVERIFY2(b.bytes() <= b.softMaxBytes() + (b.maxBytes() - b.softMaxBytes()) / 2,
+                 qPrintable(QString::number(b.bytes())));
+        if (fillOthers)   // die Grenze des Buchs griff, nicht die des Knotens
+            QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) < b.nodeMaxBytes());
+        else
+            QVERIFY(b.find(closed3) != nullptr);
+        QVERIFY(b.apply(h, human(), approved3, Op::SendBack, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("c3"), open3, Op::Withdraw, {}, kT0).ok);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// D4: Ein abgeschlossener Auftrag wird gekürzt (Verlauf, alte Urteile, lange Texte).
+    void closedTasksAreShortened()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const QString lang(4000, QLatin1Char('x'));
+        const TaskRef ref = b.assign(h, S("c1"), "w1", QStringLiteral("Titel"), lang, kT0).task.ref;
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Start, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0).ok);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Flagged, lang), kT0).ok);
+        for (int i = 0; i < 30; ++i)
+            QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(QStringLiteral("%1").arg(i + 1, 8, 16, QLatin1Char('0'))), kT0).ok);
+        const QString last = b.find(ref)->commit;
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", last, Verdict::Passed, lang), kT0).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern", lang), kT0).ok);
+        const int before = b.find(ref)->history.size();
+        QVERIFY(before > taskbook::limits::kMaxClosedHistory);
+        QVERIFY(b.apply(h, S("c1"), ref, Op::Withdraw, {}, kT0).ok);
+        const Task *t = b.find(ref);
+        QCOMPARE(t->history.size(), taskbook::limits::kMaxClosedHistory);
+        QCOMPARE(t->historyDropped, before + 1 - taskbook::limits::kMaxClosedHistory);
+        QCOMPARE(t->history.last().op, QStringLiteral("withdraw"));
+        QCOMPARE(t->judgements.size(), 1);
+        QCOMPARE(t->judgements.first().commit, last);
+        QCOMPARE(t->judgements.first().finding.size(), taskbook::limits::kMaxClosedText);
+        QCOMPARE(t->exceptions.first().reason.size(), taskbook::limits::kMaxClosedText);
+        QCOMPARE(t->pointer.size(), taskbook::limits::kMaxClosedText);
+        // Offene bleiben ungekürzt.
+        const TaskRef o = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), o, Op::Verdict, verdict("test", A, Verdict::Flagged, lang), kT0).ok);
+        QCOMPARE(b.find(o)->judgements.first().finding.size(), lang.size());
     }
 };
 

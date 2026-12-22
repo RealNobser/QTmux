@@ -30,7 +30,13 @@ class TaskBookStore;
 /// - `vacancy`: ein Projekt mit Beteiligten, aber ohne Coordinator, oder eine Familie mit
 ///   Sitzungen an ihr, aber ohne Meta-Coordinator (dann `familyId`, `familyName`). Weder
 ///   erteilen noch ablehnen; nur „Später“. Besetzt wird über die Rollen.
+/// - `book` (D5, Schlüssel `book`, immer zuerst): Das Auftragsbuch nimmt keine Änderungen an;
+///   `reason` ist der Grund in einem Satz, `retry` sagt, ob `grant` das Speichern erneut versucht
+///   (nur nach einem gescheiterten Schreiben; ein unlesbares Buch löst nur der Mensch an der
+///   Datei). `decline` gibt es nicht.
 /// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
+/// `key` ist für die Oberfläche undurchsichtig: Seine Teile sind maskiert (D6), ein `|` in einer
+/// Kennung, einem Tor oder einem Profil zerlegt ihn nicht.
 class TaskBoard : public QObject {
     Q_OBJECT
     QML_ELEMENT

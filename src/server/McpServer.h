@@ -396,7 +396,40 @@ private:
     /// Die Werkzeuge `task_*` und `list_tasks` (Stufe 4, Teil 3).
     void callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text);
     /// Benachrichtigungen des Auftragsbuchs über den Weg von `send_message` (nie Eingabezeile).
+    /// D3: Was nicht zugestellt werden kann (Empfänger läuft nicht, kein offener Posteingang,
+    /// kein Kanal), bleibt je Empfänger begrenzt vorgemerkt und geht beim nächsten Anlass hinaus
+    /// (neue Verbindung, neu gestellter Posteingang, gemeldeter Sitzungs-Socket). Bis dahin
+    /// zeigt die Auftragsauskunft des Empfängers `undeliveredNotices`. Ein Lauf endet nach
+    /// `m_briefRunBudgetMs` wie beim Rollenbrief, der Rest folgt.
     void deliverTaskNotices(const QList<taskbook::Notice> &notices);
+    void flushTaskNotices(const QStringList &uids);
+    /// Darf die Notiz noch hinaus? Der Auftrag besteht, und der Empfänger darf ihn sehen (sonst
+    /// verriete eine alte Vormerkung, was ihm inzwischen entzogen ist).
+    bool noticeStillValid(const QString &uid, const taskbook::Notice &n) const;
+    /// Eine Notiz zustellen: ok = zugestellt oder verworfen (ungültig, zu lang); false = später.
+    bool deliverNoticeNow(Session *s, const QString &uid, const taskbook::Notice &n);
+    /// Vormerkungen von Sitzungen entfernen, die es nicht mehr gibt (weder laufend noch im Aufbau).
+    void evictGoneNoticeRecipients();
+    void scheduleNoticeFlush(int sessionId);
+    /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
+    QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const;
+    /// D4: `list_tasks` blättert. Vorgabe 25: Ein Auftrag mit Verlauf ist meist 1 bis 4 KB, eine
+    /// Seite bleibt so unter etwa 100 KB im Kontext des Agenten; die neuesten kommen zuerst, die
+    /// laufende Arbeit steht also auf der ersten Seite. Höchstens 100 je Aufruf. `whoami.tasks`
+    /// nennt ebenso höchstens 25 (der Rest über `list_tasks`).
+    static constexpr int kListTasksDefault = 25;
+    static constexpr int kListTasksMax = 100;
+    static constexpr int kMaxPendingNoticesPerRecipient = 50;
+    static constexpr int kMaxPendingNoticeRecipients = 256;
+    QHash<QString, QList<taskbook::Notice>> m_pendingNotices;
+    /// E6: nicht zugestellte und verworfene Notizen je Auftrag und Empfänger.
+    QHash<QString, QHash<QString, int>> m_noticesDropped;
+    void noteDroppedNotice(const QString &uid, const taskbook::TaskRef &ref);
+    void forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref);
+    QSet<QString> m_noticeRetry;
+    QTimer *m_noticeTimer = nullptr;
+    /// Test-Naht: jede tatsächliche Zustellung (Empfänger-uid, Art, Weg).
+    std::function<void(const QString &, const QString &, const QString &)> m_taskNoticeDeliveredForTest;
     std::function<void()> m_roleCheckFaultForTest;
     // Weg 3 (Tranche 5): beobachtete Ablage, Stand der letzten Zustellung, Bündelung.
     QPointer<HierarchyStore> m_watchedStore;

@@ -137,6 +137,7 @@ struct Plan {
     QString projectId;                  ///< bei `projectExists`
     QString name;                       ///< Vorschlag bzw. Name des vorhandenen Projekts
     QString shortName;
+    QString familyName;                 ///< Familie des vorhandenen Projekts (leer = ohne, oder neu)
     QList<hierarchy::ProjectDir> dirs;  ///< nur bei neuem Projekt
     QList<PlannedSession> sessions;     ///< je Zeile der Vorlage eine, in Reihenfolge
     QList<Issue> issues;

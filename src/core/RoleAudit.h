@@ -99,6 +99,10 @@ struct EvalError {
 struct Evaluation {
     QList<Denial> denials;
     QList<EvalError> errors;
+    /// Optionale Prüfungen, deren Argument genannt war, aber zu nichts aufgelöst wurde (etwa ein
+    /// Gruppenname, den es nicht gibt). Nur für `roleenforce::judge`: Ist der Aufruf ohnehin
+    /// abgelehnt, darf die Antwort nicht verraten, ob es das genannte Ziel gibt.
+    QList<int> namedButEmpty;
 };
 
 /// Der Aufrufer im Sinn der Rechte-Regel aus dem Ergebnis von `mcpaccess::resolveCaller`

@@ -2,6 +2,7 @@
 #include <QJsonObject>
 
 #include "Hierarchy.h"
+#include "RoleAccess.h"
 #include "RoleBrief.h"
 
 using namespace qtmux::hierarchy;
@@ -202,6 +203,74 @@ private slots:
         after.setMembership(member("t1", NodeKind::Project, "P1", Role::Tester));
         for (const Change &c : changesBetween(before, after))
             if (c.sessionUid == "w1") QCOMPARE(c.kinds, ChangeKinds(ChangeKind::PeersChanged));
+    }
+
+    /// Stufe 5, E5: Kommt ein Projekt in eine Familie, verlässt sie oder wechselt sie, bekommt den
+    /// vollen Brief nur, wessen Rolle oder vorgesetzte Stelle sich ändert (der Coordinator); alle
+    /// anderen Sitzungen des Projekts bekommen die kurze Zeile.
+    void familyChangeOfAProject() {
+        Hierarchy alone = fixture();
+        alone.setMembership(member("w3", NodeKind::Project, "P3", Role::Worker));
+        Hierarchy in = alone;
+        in.upsertProject(project("P3", "Projekt drei", "F1"));
+        auto kinds = [](const Hierarchy &a, const Hierarchy &b) {
+            QHash<QString, ChangeKinds> k;
+            for (const Change &c : changesBetween(a, b)) k.insert(c.sessionUid, c.kinds);
+            return k;
+        };
+        for (const auto &step : {std::pair(alone, in), std::pair(in, alone)}) {
+            const auto k = kinds(step.first, step.second);
+            QVERIFY(k.value("c3").testFlag(ChangeKind::SuperiorChanged));
+            QVERIFY(needsFullBrief(k.value("c3")));
+            QCOMPARE(k.value("w3"), ChangeKinds(ChangeKind::FamilyChanged));
+            QVERIFY(!needsFullBrief(k.value("w3")));
+            QCOMPARE(k.value("m1"), ChangeKinds(ChangeKind::PeersChanged));
+            QVERIFY(!k.contains("w1"));
+            QCOMPARE(basisFor(step.first, "w3"), basisFor(step.second, "w3"));   // „erreicht“ bleibt
+            QVERIFY(basisFor(step.first, "c3") != basisFor(step.second, "c3"));
+        }
+        const QString joined = teamNotice(alone, in, "w3", numbers());
+        QVERIFY2(joined.contains(QStringLiteral("„Familie eins“")) && !joined.contains(QLatin1Char('\n')), qPrintable(joined));
+        QVERIFY(teamNotice(in, alone, "w3", numbers()).contains(QStringLiteral("keiner Familie")));
+        // Der Coordinator erfährt im Brief die neue Stelle. Ohne Meta-Coordinator bleibt der Mensch
+        // seine Stelle, also genügt auch ihm die kurze Zeile.
+        QVERIFY(briefFor(in, "c3", numbers()).contains(QStringLiteral("Meta-Coordinator #1")));
+        Hierarchy aloneNoMeta = alone, inNoMeta = in;
+        aloneNoMeta.clearMembership("m1");
+        inNoMeta.clearMembership("m1");
+        QCOMPARE(kinds(aloneNoMeta, inNoMeta).value("c3"), ChangeKinds(ChangeKind::FamilyChanged));
+        QVERIFY(!teamNotice(aloneNoMeta, inNoMeta, "c3", numbers()).isEmpty());
+        // Zugleich ein neues Mitglied: beides in einer Zeile.
+        Hierarchy both = in;
+        both.setMembership(member("t3", NodeKind::Project, "P3", Role::Tester));
+        const QString b = teamNotice(alone, both, "w3", numbers());
+        QVERIFY2(b.contains(QStringLiteral("Familie eins")) && b.contains(QStringLiteral("neu: Tester")), qPrintable(b));
+        // Umbenannt: die Sitzung an der Familie bekommt den Brief, der Worker die Zeile.
+        Hierarchy renamed = in;
+        renamed.upsertFamily({"F1", "Familie neu"});
+        const auto r = kinds(in, renamed);
+        QVERIFY(needsFullBrief(r.value("m1")));
+        QCOMPARE(r.value("w1"), ChangeKinds(ChangeKind::FamilyChanged));
+    }
+
+    /// Der volle Brief eines Coordinators und eines Meta-Coordinators nennt nur Sitzungen, die er sehen
+    /// darf oder an die er meldet. (Ein Worker kennt nach dem Owner-Entscheid vom 2026-12-20 dazu die
+    /// übrigen seines Knotens, auch wenn er sie nicht sieht.)
+    void leadersReadOnlyWhomTheyMaySee() {
+        const Hierarchy h = fixture();
+        for (const QString uid : {"c1", "c3", "m1"}) {
+            const qtmux::roleaccess::Caller c = qtmux::roleaccess::Caller::session(uid);
+            const QStringList up = qtmux::roleaccess::reportTargets(h, uid);
+            const Facts f = factsFor(h, uid, numbers());
+            int seen = 0;
+            for (const Party &p : f.superiors + f.others) {
+                ++seen;
+                QVERIFY2(up.contains(p.uid)
+                             || qtmux::roleaccess::decide(h, c, qtmux::roleaccess::Action::View, qtmux::roleaccess::Target::session(p.uid)).allowed,
+                         qPrintable(uid + " nennt " + p.uid));
+            }
+            if (uid != QLatin1String("c3")) QVERIFY(seen > 0);
+        }
     }
 
     void teamNoticeNamesTheDifference() {

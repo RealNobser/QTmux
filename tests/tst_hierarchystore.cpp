@@ -73,6 +73,40 @@ private slots:
         QSettings().clear();
     }
 
+    /// Stufe 5: Ein Aufbau von vorher (Projekt ohne Familie) bleibt lesbar und wird erst
+    /// geschrieben, wenn sich etwas ändert.
+    void oldFileWithoutFamiliesStaysUntouched()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath(QStringLiteral("hierarchy.json"));
+        // Bewusst anders gesetzt als QTmux schreibt: Ein stilles Neuschreiben fiele auf.
+        QByteArray old = QJsonDocument(QJsonDocument::fromJson(sample().toJson()).object()).toJson(QJsonDocument::Indented);
+        QVERIFY(old != sample().toJson());
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(old);
+        }
+        const auto bytes = [&path] {
+            QFile f(path);
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        HierarchyStore st(path);
+        st.setSaveDelayMs(0);
+        st.load();
+        QCOMPARE(st.hierarchy(), sample());
+        QVERIFY(st.hierarchy().families().isEmpty());
+        QVERIFY(st.saveNow());
+        QCOMPARE(bytes(), old);
+        QVERIFY(st.upsertFamily({QStringLiteral("F1"), QStringLiteral("Neu")}));
+        QVERIFY(bytes() != old);
+        HierarchyStore again(path);
+        again.load();
+        QCOMPARE(again.hierarchy(), st.hierarchy());
+        QVERIFY(again.hierarchy().project(QStringLiteral("p1"))->familyId.isEmpty());
+        QVERIFY(backups(d.path()).isEmpty());
+    }
+
     void missingFileIsAnEmptyStore()
     {
         QTemporaryDir d;

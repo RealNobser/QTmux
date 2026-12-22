@@ -1,5 +1,6 @@
 #include "RoleSetup.h"
 
+#include "FamilyRules.h"
 #include "HierarchyStore.h"
 #include "RoleBrief.h"
 #include "Session.h"
@@ -71,7 +72,11 @@ void RoleSetup::scheduleRefresh()
 void RoleSetup::setWindows(WindowModel *w)
 {
     if (w == m_windows) return;
+    if (m_windows) disconnect(m_windows, nullptr, this, nullptr);
     m_windows = w;
+    // Z5: Die Gruppen sitzen an den Fenstern; ändern sie sich (auch beim Wiederherstellen der
+    // Fenster nach den Sitzungen), wird neu gezählt.
+    if (m_windows) connect(m_windows, &WindowModel::groupsChanged, this, [this] { scheduleRefresh(); });
     emit windowsChanged();
 }
 
@@ -118,8 +123,13 @@ QList<proposal::SessionInfo> RoleSetup::sessionInfos() const
     if (m_infosForTest) return m_infosForTest();
     QList<proposal::SessionInfo> out;
     if (!m_sessions) return out;
-    for (Session *s : m_sessions->sessions())
-        out << proposal::SessionInfo{s->uid(), s->workingDirectory(), s->group()};
+    // Z5: Die Gruppe einer Sitzung ist die Gruppe ihres Fensters (seit dem Window-Modell setzen
+    // Oberfläche und `set_window_group` nur sie); `Session::group()` ist Bestand von vorher und
+    // keine zweite Quelle.
+    for (Session *s : m_sessions->sessions()) {
+        const Window *w = m_windows ? m_windows->windowById(s->windowId()) : nullptr;
+        out << proposal::SessionInfo{s->uid(), s->workingDirectory(), w ? w->group() : QString()};
+    }
     return out;
 }
 
@@ -149,12 +159,31 @@ int RoleSetup::failAtForTest()
     return ok && n > 0 ? n : -1;
 }
 
+QString RoleSetup::titleOf(const QString &uid) const
+{
+    if (m_sessions)
+        for (const Session *s : m_sessions->sessions())
+            if (s->uid() == uid && !s->title().isEmpty()) return s->title();
+    return m_knownTitles.value(uid);
+}
+
+void RoleSetup::rememberTitles(const proposal::Proposal &p)
+{
+    for (const QString &uid : p.sessionUids)
+        if (const QString t = titleOf(uid); !t.isEmpty()) m_knownTitles.insert(uid, t);
+}
+
 void RoleSetup::refreshProposals()
 {
     const HierarchyStore *st = store();
     const bool had = hasProposals();
     const int count = proposalCount();
     m_proposals.clear();
+    // Nur, was ein noch gültiger Verzeichnisvorschlag nennt, überlebt die neue Zählung.
+    const QHash<QString, QString> old = std::exchange(m_knownTitles, {});
+    for (const proposal::Proposal &d : std::as_const(m_dirProposals))
+        for (const QString &uid : d.sessionUids)
+            if (old.contains(uid)) m_knownTitles.insert(uid, old.value(uid));
     if (st && m_sessions) {
         const QStringList rejected = rejectedProposals();
         QStringList rejectedRoots;
@@ -167,6 +196,7 @@ void RoleSetup::refreshProposals()
             if (rejected.contains(key) || m_postponed.contains(key)) continue;
             if (p.sessionUids.isEmpty()) continue;
             m_proposals << p;
+            rememberTitles(p);
         }
     }
     if (had != hasProposals() || count != proposalCount() || hasProposals()) emit proposalsChanged();
@@ -206,6 +236,7 @@ QVariantMap RoleSetup::proposalForDirectory(const QString &dir)
     for (qsizetype i = m_dirProposals.size() - 1; i >= 0; --i)
         if (keyOf(m_dirProposals.at(i)) == key) m_dirProposals.removeAt(i);
     m_dirProposals << d.proposal;
+    rememberTitles(d.proposal);
     QVariantMap m = proposalMap(d.proposal);
     m.insert("error", QString());
     return m;
@@ -270,8 +301,14 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     if (given(sessionsIn)) {
         // Z1: Auswahl der Sitzungen; eine ausgewählte, die nicht mehr läuft, lehnt ab.
         for (const QString &uid : sessionsIn.toStringList()) {
-            if (!p->sessionUids.contains(uid)) return tr("Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.").arg(uid);
-            if (!running.contains(uid)) return tr("Die ausgewählte Sitzung „%1“ läuft nicht mehr.").arg(uid);
+            // Keine Meldung nennt dem Menschen eine Kennung: der Titel, sonst ein Satz ohne Namen.
+            const QString title = titleOf(uid);
+            if (!p->sessionUids.contains(uid))
+                return title.isEmpty() ? tr("Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag.")
+                                       : tr("Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.").arg(title);
+            if (!running.contains(uid))
+                return title.isEmpty() ? tr("Eine ausgewählte Sitzung läuft nicht mehr.")
+                                       : tr("Die ausgewählte Sitzung „%1“ läuft nicht mehr.").arg(title);
             if (!members.contains(uid)) members << uid;
         }
     } else {
@@ -291,17 +328,14 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     pr.name = nameIn.trimmed().isEmpty() ? p->name : nameIn.trimmed();
     pr.shortName = shortIn.trimmed().isEmpty() ? p->shortName : shortIn.trimmed();
     for (const proposal::ProposedDir &d : std::as_const(dirs)) pr.dirs << hierarchy::ProjectDir{d.path, d.kind};
-    const QString fam = familyName.trimmed();
-    if (!fam.isEmpty()) {
-        for (const hierarchy::Family &f : h.families())
-            if (f.name.compare(fam, Qt::CaseInsensitive) == 0) pr.familyId = f.id;
+    QString why;
+    if (!familyName.trimmed().isEmpty()) {
+        pr.familyId = familyrules::familyByName(h, familyName);
         if (pr.familyId.isEmpty()) {
             pr.familyId = newId();
-            QString why;
-            if (!h.upsertFamily({pr.familyId, fam}, &why)) return why;
+            if (!familyrules::create(&h, pr.familyId, familyName, &why)) return why;
         }
     }
-    QString why;
     if (!h.upsertProject(pr, &why)) return why;
     // Ohne Rolle (Auftrag: „Sitzungen ohne Rolle zugeordnet“); Sitzungen, die schon woanders
     // hängen, bleiben dort.
@@ -390,6 +424,15 @@ roleset::Environment RoleSetup::environment() const
     return e;
 }
 
+QStringList RoleSetup::familyNames() const
+{
+    QStringList out;
+    if (const HierarchyStore *st = store())
+        for (const hierarchy::Family &f : st->hierarchy().families()) out << f.name;
+    out.sort(Qt::CaseInsensitive);
+    return out;
+}
+
 QVariantMap RoleSetup::planRoleSet(const QString &dir) const
 {
     static const hierarchy::Hierarchy kEmpty;
@@ -406,13 +449,14 @@ QVariantMap RoleSetup::planRoleSet(const QString &dir) const
         issues << QVariantMap{{"kind", roleset::problemKey(i.kind)}, {"slot", i.slot},
                               {"text", roleset::issueText(i)}, {"blocking", i.blocking}};
     return QVariantMap{{"dir", p.dir}, {"projectExists", p.projectExists}, {"name", p.name},
-                       {"shortName", p.shortName}, {"executable", p.executable() && st && m_sessions},
+                       {"shortName", p.shortName}, {"family", p.familyName}, {"executable", p.executable() && st && m_sessions},
                        {"fingerprint", QString::fromLatin1(p.fingerprint())},
                        {"sessions", sessions}, {"issues", issues}};
 }
 
 QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerprint,
-                                      const QString &nameIn, const QString &shortIn)
+                                      const QString &nameIn, const QString &shortIn,
+                                      const QString &familyIn)
 {
     auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
     HierarchyStore *st = store();
@@ -422,9 +466,14 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
     if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
 
+    if (p.projectExists && !familyIn.trimmed().isEmpty()
+        && familyIn.trimmed().compare(p.familyName.trimmed(), Qt::CaseInsensitive) != 0)
+        return fail(tr("Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht."));
+
     const hierarchy::Hierarchy snapshot = st->hierarchy();
     hierarchy::Hierarchy h = snapshot;
     QString projectId = p.projectId;
+    QString createdFamilyId;
     QString why;
     if (!p.projectExists) {
         hierarchy::Project pr;
@@ -432,6 +481,13 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         pr.name = nameIn.trimmed().isEmpty() ? p.name : nameIn.trimmed();
         pr.shortName = shortIn.trimmed().isEmpty() ? p.shortName : shortIn.trimmed();
         pr.dirs = p.dirs;
+        if (!familyIn.trimmed().isEmpty()) {
+            pr.familyId = familyrules::familyByName(h, familyIn);
+            if (pr.familyId.isEmpty()) {
+                pr.familyId = createdFamilyId = newId();
+                if (!familyrules::create(&h, createdFamilyId, familyIn, &why)) return fail(why);
+            }
+        }
         if (!h.upsertProject(pr, &why)) return fail(why);
         projectId = pr.id;
     }
@@ -487,13 +543,14 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     st->replace(h);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
-    watchPlacement(created, plannedUids, group, projectId, !p.projectExists, out);
+    watchPlacement(created, plannedUids, group, projectId, !p.projectExists, createdFamilyId, out);
     return QVariantMap{{"ok", true}, {"error", QString()}, {"projectId", projectId}, {"sessions", out},
                        {"placement", QStringLiteral("pending")}};
 }
 
 void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
-                               const QString &projectId, bool projectCreated, const QVariantList &sessions)
+                               const QString &projectId, bool projectCreated, const QString &createdFamilyId,
+                               const QVariantList &sessions)
 {
     struct Watch {
         QSet<int> waiting;
@@ -503,38 +560,21 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
     };
     auto w = std::make_shared<Watch>();
     for (int id : ids) w->waiting.insert(id);
-    auto finish = [this, w, ids, uids, projectId, projectCreated, sessions](bool ok) {
+    auto finish = [this, w, ids, uids, projectId, projectCreated, createdFamilyId, sessions](bool ok) {
         if (w->done) return;
         w->done = true;
         for (const auto &c : std::as_const(w->conns)) disconnect(c);
         if (w->timer) w->timer->deleteLater();
-        QVariantList unplaced;
+        QVariantList unplaced, closed;
         for (int id : std::as_const(w->waiting)) unplaced << id;
+        // Z6: was der Mensch inzwischen geschlossen hat, vor jeder Rücknahme festgehalten.
+        for (int id : ids)
+            if (!m_sessions || m_sessions->rowForId(id) < 0) closed << id;
         QVariantMap r{{"ok", ok}, {"projectId", projectId}, {"sessions", sessions}, {"unplaced", unplaced},
-                      {"rolledBack", false}};
-        r.insert("error", QString());
+                      {"closed", closed}, {"rolledBack", false}, {"error", QString()}};
         if (!ok) {
-            // Z3 (Annahme, Owner-Frage): nichts halb stehen lassen. Zurück nimmt der Lauf nur, was
-            // ER angelegt hat; was der Mensch inzwischen dazugetan hat, bleibt.
-            if (m_sessions)
-                for (int id : ids)
-                    if (const int row = m_sessions->rowForId(id); row >= 0) m_sessions->closeSession(row);
-            bool kept = false;
-            if (HierarchyStore *st = store()) {
-                for (const QString &uid : uids) st->takeExpectsStartBrief(uid);
-                hierarchy::Hierarchy h = st->hierarchy();
-                for (const QString &uid : uids)
-                    if (const auto m = h.membershipOf(uid); m && m->node == NodeRef{NodeKind::Project, projectId})
-                        h.clearMembership(uid);
-                if (projectCreated && h.project(projectId)) {
-                    if (h.sessionsOf(NodeRef{NodeKind::Project, projectId}).isEmpty()) h.removeProject(projectId);
-                    else kept = true;
-                }
-                if (!(h == st->hierarchy())) st->replace(h);
-            }
-            r.insert("rolledBack", true);
-            r.insert("projectKept", kept);
-            r.insert("error", tr("Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen."));
+            const QVariantMap back = rollBackRoleSet(sessions, uids, projectId, projectCreated, createdFamilyId);
+            for (auto it = back.cbegin(); it != back.cend(); ++it) r.insert(it.key(), it.value());
             refreshProposals();
         }
         emit roleSetPlaced(r);
@@ -543,7 +583,12 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
     auto check = [this, w, group, finish](int id) {
         if (w->done || !w->waiting.contains(id)) return;
         Session *s = m_sessions ? m_sessions->sessionById(id) : nullptr;
-        if (!s) return;                                  // geschlossen: zählt als nicht platziert
+        if (!s) {
+            // Z6: Der Mensch hat sie geschlossen. Das ist kein Zeitablauf; der Rest bleibt.
+            w->waiting.remove(id);
+            if (w->waiting.isEmpty()) finish(true);
+            return;
+        }
         if (s->windowId() < 0) return;
         if (m_windows && !group.isEmpty()) {
             const int wrow = m_windows->rowForId(s->windowId());
@@ -557,6 +602,10 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
         if (!s) continue;
         w->conns << connect(s, &Session::windowIdChanged, this, [check, id] { check(id); });
     }
+    if (m_sessions)
+        w->conns << connect(m_sessions, &QAbstractItemModel::rowsRemoved, this, [ids, check] {
+            for (int id : ids) check(id);
+        });
     w->timer = new QTimer(this);
     w->timer->setSingleShot(true);
     connect(w->timer, &QTimer::timeout, this, [finish] { finish(false); });
@@ -567,6 +616,90 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
         for (int id : ids) check(id);
         if (w->waiting.isEmpty()) finish(true);
     });
+}
+
+QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
+                                      bool projectCreated, const QString &createdFamilyId)
+{
+    // Z3 (Annahme, Owner-Frage): nichts halb stehen lassen. Zurück nimmt der Lauf nur, was ER
+    // angelegt hat; was der Mensch inzwischen dazugetan hat, bleibt. Z6: Danach wird nachgesehen,
+    // was wirklich fort ist; gemeldet wird das, nicht die Absicht.
+    QVariantList undone, remaining;
+    QStringList names;
+    const auto entry = [](const char *kind, const QString &id, const QString &name) {
+        return QVariantMap{{"kind", QString::fromLatin1(kind)}, {"id", id}, {"name", name}};
+    };
+    const auto remains = [&](const char *kind, const QString &id, const QString &name) {
+        remaining << entry(kind, id, name);
+        names << name;
+    };
+    QSet<QString> stillRunning;
+    if (m_sessions) {
+        for (const QVariant &v : sessions) {
+            const int id = v.toMap().value("id").toInt();
+            const int row = m_sessions->rowForId(id);
+            if (row < 0) continue;   // hat der Mensch geschlossen (`closed`)
+            // Der Titel von jetzt: Der Mensch kann umbenannt haben.
+            const QString title = m_sessions->sessionById(id)->title();
+            const QString name = title.isEmpty() ? v.toMap().value("title").toString() : title;
+            if (m_closeForTest) m_closeForTest(row);
+            else m_sessions->closeSession(row);
+            if (const Session *s = m_sessions->sessionById(id)) {
+                stillRunning.insert(s->uid());
+                remains("session", QString::number(id), tr("Sitzung „%1“").arg(name));
+            } else {
+                undone << entry("session", QString::number(id), tr("Sitzung „%1“").arg(name));
+            }
+        }
+    }
+    bool kept = false, saved = true;
+    if (HierarchyStore *st = store()) {
+        const NodeRef node{NodeKind::Project, projectId};
+        hierarchy::Hierarchy h = st->hierarchy();
+        const hierarchy::Hierarchy before = h;
+        for (const QString &uid : uids) {
+            // Eine Sitzung, die noch läuft, behält ihren Platz: ohne ihn wäre sie frei.
+            if (stillRunning.contains(uid)) continue;
+            st->takeExpectsStartBrief(uid);
+            if (const auto m = h.membershipOf(uid); m && m->node == node) h.clearMembership(uid);
+        }
+        if (projectCreated && h.project(projectId) && h.sessionsOf(node).isEmpty()) h.removeProject(projectId);
+        // Auch die Familie, die dieser Lauf angelegt hat, wenn sie noch leer ist.
+        if (!createdFamilyId.isEmpty() && h.family(createdFamilyId)
+            && h.sessionsOf(NodeRef{NodeKind::Family, createdFamilyId}).isEmpty()
+            && std::none_of(h.projects().cbegin(), h.projects().cend(),
+                            [&](const hierarchy::Project &x) { return x.familyId == createdFamilyId; }))
+            h.removeFamily(createdFamilyId);
+        if (!(h == st->hierarchy())) st->replace(h);
+        // Gleich schreiben: Der angelegte Stand kann schon auf der Platte sein, und ein
+        // gescheitertes Schreiben brächte ihn beim nächsten Start zurück. Einen Bestand, den QTmux
+        // gar nicht schreiben darf, hat auch das Anlegen nicht erreicht.
+        saved = !st->writable() || st->saveNow();
+        const hierarchy::Hierarchy &now = st->hierarchy();
+        if (projectCreated)
+            if (const hierarchy::Project *p = before.project(projectId)) {
+                const QString name = tr("Projekt „%1“").arg(p->name);
+                kept = now.project(projectId) != nullptr;
+                if (kept) remains("project", projectId, name);
+                else undone << entry("project", projectId, name);
+            }
+        if (!createdFamilyId.isEmpty())
+            if (const hierarchy::Family *f = before.family(createdFamilyId)) {
+                const QString name = tr("Familie „%1“").arg(f->name);
+                if (now.family(createdFamilyId)) remains("family", createdFamilyId, name);
+                else undone << entry("family", createdFamilyId, name);
+            }
+    }
+    QString text = tr("Eine Sitzung bekam kein Fenster.");
+    text += QLatin1Char(' ');
+    text += remaining.isEmpty() ? tr("Der Rollensatz wurde zurückgenommen.")
+                                : tr("Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.")
+                                      .arg(names.join(QStringLiteral(", ")));
+    if (!saved)
+        text += QLatin1Char(' ')
+                + tr("Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.");
+    return QVariantMap{{"rolledBack", remaining.isEmpty() && saved}, {"undone", undone}, {"remaining", remaining}, {"saved", saved},
+                       {"projectKept", kept}, {"error", text}};
 }
 
 QString RoleSetup::roleBriefState(int row) const

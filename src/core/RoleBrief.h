@@ -96,7 +96,8 @@ QString render(const Facts &f);
 QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {});
 
 /// Grundlage des Zustellstands (N9, Nachbesserung Tranche 5): der Brief ohne Laufzeit (keine
-/// Sitzungsnummern, kein „läuft gerade nicht“) und ohne die übrigen Beteiligten. Ändert sich
+/// Sitzungsnummern, kein „läuft gerade nicht“), ohne die übrigen Beteiligten und ohne die
+/// Familie eines Projekts. Ändert sich
 /// genau dann, wenn eine Sitzung den vollen Brief neu bekommt (`needsFullBrief`): Eine reine
 /// Änderung im Team lässt den Stand „erreicht“, ein Neustart einer Nachbarsitzung auch. Leer,
 /// wenn es keinen Brief gibt.
@@ -118,9 +119,10 @@ enum class ChangeKind : unsigned {
     Added = 1u << 0,           ///< hat jetzt eine Rolle, vorher keine (oder keine Zugehörigkeit)
     Removed = 1u << 1,         ///< hatte eine Rolle, jetzt keine mehr
     RoleChanged = 1u << 2,     ///< andere Rolle oder anderes Prüfprofil
-    PlaceChanged = 1u << 3,    ///< anderer Knoten, oder Name, Kürzel oder Familie des Knotens geändert
+    PlaceChanged = 1u << 3,    ///< anderer Knoten, oder Name oder Kürzel des Knotens geändert
     SuperiorChanged = 1u << 4, ///< die Stelle, an die sie meldet, ist eine andere
-    PeersChanged = 1u << 5     ///< die übrigen Beteiligten (Kennung oder Rolle) sind andere
+    PeersChanged = 1u << 5,    ///< die übrigen Beteiligten (Kennung oder Rolle) sind andere
+    FamilyChanged = 1u << 6    ///< die Familie des eigenen Projekts ist eine andere oder heißt anders
 };
 Q_DECLARE_FLAGS(ChangeKinds, ChangeKind)
 
@@ -137,11 +139,14 @@ struct Change {
 QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after);
 
 /// Braucht die Sitzung den vollen Brief neu? Ja bei jeder Änderung an der eigenen Rolle, am
-/// eigenen Knoten oder an der Stelle darüber; nein bei einer reinen Änderung im Team (N3).
+/// eigenen Knoten oder an der Stelle darüber; nein bei einer reinen Änderung im Team (N3) und
+/// wenn nur die Familie des Projekts wechselt (E5: Ein Worker behält Rolle und Vorgesetzten;
+/// beim Coordinator ändert sich dabei die Stelle darüber, er bekommt den Brief deshalb).
 bool needsFullBrief(ChangeKinds kinds);
 
 /// Die kurze Zeile für eine reine Änderung im Team (N3): wer neu ist, wer nicht mehr dabei
-/// ist, wer eine andere Rolle hat, höchstens `kMaxTeamNames` Namen, dann eine Zahl. Leer,
+/// ist, wer eine andere Rolle hat, höchstens `kMaxTeamNames` Namen, dann eine Zahl. Davor ein
+/// Satz, wenn die Familie des eigenen Projekts eine andere ist (Stufe 5). Leer,
 /// wenn sich unterm Strich nichts geändert hat (eine Änderung und ihre Rücknahme).
 QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QString &sessionUid,
                    const SessionNumber &number = {});

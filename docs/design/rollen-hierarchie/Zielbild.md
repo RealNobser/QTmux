@@ -414,12 +414,94 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   niemand (`own-task`).
   **Frage an den Owner:** Passt das so, auch dass Sitzungen ohne Rolle am Projekt steuerbar
   bleiben?
+- **D2** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Für eine Rolle sieht ein Ziel, das
+  es nicht gibt, das zu keinem Knoten gehört oder das sie nicht sehen darf, in der Ablehnung
+  gleich aus (`not-visible`, ein Satz); das Protokoll unterscheidet weiter. Die Auftragsauskunft
+  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle; seit G1 gilt das für
+  jedes Feld, auch für Urteile, Verlauf und Ausnahmen. **Frage an den Owner:** Genügt einem Worker,
+  dass „ein Tester“ geurteilt hat, oder soll er wissen, welcher?
+- **D3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Eine Benachrichtigung, die sich
+  nicht zustellen lässt, bleibt bis zum nächsten Anlass vorgemerkt (begrenzt; was herausfällt,
+  wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den
+  Auftrag dann noch sehen darf.
+- **D4** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Grenzen je Projekt: höchstens 400
+  offene Aufträge je Projekt bzw. Familie und höchstens ein Viertel der Größe des Buchs, 2000
+  insgesamt; bevor abgelehnt wird, fallen die am längsten abgeschlossenen Aufträge weg. Ein wiederholtes Urteil derselben
+  Sitzung über dasselbe Tor und denselben Commit ersetzt das vorige. Zurückziehen und
+  „ausgeliefert“ gehen auch an der Größengrenze. Abgeschlossene Aufträge werden gekürzt (20
+  Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert
+  (Vorgabe 25, höchstens 100), `whoami.tasks` nennt höchstens 25. **Frage an den Owner:** Passen die
+  Zahlen, und genügt ein Kürzen statt eines eigenen Archivs?
+- **D6** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Urteile gehören zur Meldung zur
+  Prüfung, nicht nur zum Commit: Wird nach einer Rückgabe ein früherer Commit noch einmal
+  gemeldet, beginnen die Urteile neu. Die Freigabe der Auslieferung nennt den Commit, den sie
+  freigibt (MCP: Pflicht; der Mensch gibt den frei, den „Wartet auf Sie“ zeigt). Ändert der
+  Mensch die Prüfkette, werden die offenen Aufträge des Projekts neu beurteilt: Ein neues
+  offenes Tor holt einen freigegebenen Auftrag zur Prüfung zurück, eine schon erteilte Freigabe
+  der Auslieferung verfällt; ein weggefallenes Tor kann einen Auftrag freigeben. **Frage an den
+  Owner:** Soll eine schon erteilte Freigabe der Auslieferung beim Hinzufügen eines Tors
+  verfallen (so umgesetzt) oder stehen bleiben?
+- **D11** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Nach einer Rückgabe wartet der
+  Auftrag auf eine neue Meldung; bis dahin führt kein Handgriff zurück zu „freigegeben“ (auch
+  keine Entscheidung über eine Ausnahme, keine Neubeurteilung). Für ein schon bestandenes Tor gibt
+  es keine Ausnahme. Eine erteilte Ausnahme bleibt über die Rückgabe hinweg erteilt (E14). **Frage
+  an den Owner:** Soll eine Rückgabe auch die erteilten Ausnahmen aufheben?
+- **D5** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Ein Auftragsbuch, das sich nicht
+  speichern lässt (unlesbar, fremd, neuere Fassung, zu groß, Schreiben gescheitert), nimmt keine
+  Änderung an, auch vom Menschen nicht; „Wartet auf Sie“ nennt den Grund, ein gescheitertes
+  Schreiben lässt sich dort erneut versuchen. Ein unlesbares Buch wird nicht mehr durch ein
+  leeres ersetzt (vorher: Sicherung, dann neu beginnen). Benachrichtigungen erst nach dem
+  Speichern. **Frage an den Owner:** Soll es einen Handgriff geben, ein unlesbares Buch
+  beiseitezulegen und neu zu beginnen? Die Nummern begännen dann wieder bei 1.
 - **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
   Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
   Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in
   das inzwischen jemand anderes gekommen ist, bleibt). Vorher blieben die Sitzungen stehen.
   **Frage an den Owner:** Lieber zurücknehmen (so) oder stehen lassen und nur melden? Die
   Agenten laufen da schon und haben sich womöglich verbunden.
+- **E4** (Annahme vom 2026-12-22, umgesetzt) Reviewer und Tester eines Projekts sehen einen Auftrag
+  nicht, den ihr Coordinator vom Meta-Coordinator bekommen hat: Er hat keine Tore, zu prüfen gibt es
+  dort nichts. Auftraggeber und Empfänger stehen in jeder Auskunft nur dann mit Nummer, wenn der
+  Fragende sie sehen darf oder an sie meldet, sonst nur mit der Rolle. **Frage an den Owner:** Sollen
+  Prüfer den übergeordneten Auftrag gekürzt sehen, um den Zusammenhang zu kennen?
+- **E5** (Annahme vom 2026-12-22, dokumentiert statt umgebaut) Eine Gruppe ist nur ihr Name. Gibt eine
+  Rolle ihrem Fenster einen Gruppennamen, der außerhalb ihres Blicks schon vergeben ist, lehnt QTmux
+  ab; bei einem neuen Namen nicht. Daran erkennt sie, dass es den Namen gibt. Schließen ließe sich das
+  nur mit Gruppen, die eine eigene Kennung haben (zwei gleichnamige nebeneinander). **Frage an den
+  Owner:** So hinnehmen, oder Gruppen eine Kennung geben?
+- **E9** (Annahme vom 2026-12-22, umgesetzt) Kommt derselbe Commit nach einem anderen noch einmal zur
+  Prüfung, muss ein Urteil die Nummer der Vorlage nennen; ein spätes Urteil über die frühere zählt
+  nicht.
+- **B2** (Annahme zu Stufe 5 vom 2026-12-22, umgesetzt) Ein Tor gilt als besetzt, wenn im Projekt
+  oder an seiner Familie eine Sitzung mit passender Rolle und passendem Prüfprofil eingetragen ist.
+  Jede passende darf urteilen, ein Urteil je Tor genügt. **Frage an den Owner:** Soll bei einem Prüfer
+  im Projekt der an der Familie zurücktreten?
+- **B3** (Annahme, umgesetzt) Ein Auftrag des Meta-Coordinators an einen Coordinator hängt an der
+  Familie und hat keine Tore. Die Aufträge, die der Coordinator daraus vergibt, laufen durch die Kette
+  seines Projekts und nennen ihn unter „gehört zu“. **Frage an den Owner:** Reicht das, oder soll ein
+  Familien-Auftrag erst fertig sein können, wenn alle Teile ausgeliefert sind?
+- **B4** (Annahme, umgesetzt) Die Auslieferung eines Familien-Auftrags gibt nur der Mensch frei; über
+  dem Meta-Coordinator steht kein Agent. **Frage an den Owner:** Braucht ein Familien-Auftrag die
+  Freigabe überhaupt, oder genügt die Meldung des Coordinators?
+- **B5** (Annahme, umgesetzt) Ist der Meta-Coordinator eingetragen, läuft aber nicht, erscheint die
+  Freigabe zusätzlich unter „Wartet auf Sie“; der Mensch darf sie dann erteilen. **Frage an den
+  Owner:** Soll sie dort auch stehen, wenn der Meta-Coordinator läuft?
+- **B6** (Annahme, umgesetzt) Wechselt ein Projekt die Familie, bleiben alle offenen Aufträge stehen.
+  Für die Aufträge im Projekt prüfen und geben ab dann die Stellen der neuen Familie frei, erteilte
+  Urteile bleiben gültig. Ein Familien-Auftrag bleibt an der alten Familie und ist als verwaist
+  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück, auch der Empfänger nicht mehr (G2). Dasselbe
+  gilt im Kleinen, wenn eine Sitzung das Projekt wechselt. Geschlossen wird nichts still. **Frage an
+  den Owner:** So (Empfehlung), oder soll der Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+- **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
+  wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
+  Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der
+  Zeile „Ihre Rolle hat sich geändert“ an alle Sitzungen des Projekts.
+- **B8** (Annahme, umgesetzt) Familiennamen sind eindeutig (ohne Groß- und Kleinschreibung), weil die
+  Dialoge eine Familie über ihren Namen wählen. Ein Projektvorschlag schlägt keine Familie vor; das
+  Feld bleibt leer. Der Rollensatz ändert die Familie eines vorhandenen Projekts nicht.
+- **B9** (offen, nicht umgesetzt) Ein Rollensatz für die Familie (Meta-Coordinator mit einem Handgriff)
+  braucht einen Umbau: Vorlage und Plan hängen am Projektverzeichnis, und eine Familie hat keines.
+  **Frage an den Owner:** Gewünscht? Und in welchem Verzeichnis startet der Meta-Coordinator?
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),
