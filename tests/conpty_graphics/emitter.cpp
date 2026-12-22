@@ -1,6 +1,8 @@
 // Läuft HINTER der Pseudo-Konsole (QTMUX-171, Messung): schreibt eine Folge und hält fest, was auf der Eingabe
 // zurückkommt. Konsolenprogramm ohne Qt.
 //   emitter <Datei mit den Bytes> <Datei für die Antwort> <Wartezeit in ms>
+//   emitter --vollbild    wechselt für anderthalb Sekunden in den anderen Bildschirm und zurück
+//   emitter --klassisch   schreibt mit Cursor-Positionen der alten Konsolen-Schnittstelle, ohne VT
 #include <windows.h>
 
 #include <cstdio>
@@ -29,8 +31,48 @@ static DWORD WINAPI readInput(void *)
     return 0;
 }
 
+/// Wie ein altes Programm: Position setzen, schreiben, ein Rechteck auf einmal, Cursor zurück unter alles.
+static int classic()
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    DWORD n = 0;
+    for (int i = 0; i < 5; ++i) WriteConsoleW(out, L"\r\n", 2, &n, nullptr);
+    if (!GetConsoleScreenBufferInfo(out, &info)) return 7;
+    const SHORT top = SHORT(info.dwCursorPosition.Y - 5);
+    const wchar_t *words[] = {L"links oben", L"mitte", L"rechts"};
+    const SHORT cols[] = {0, 20, 40};
+    for (int i = 0; i < 3; ++i) {
+        SetConsoleCursorPosition(out, COORD{cols[i], SHORT(top + i)});
+        WriteConsoleW(out, words[i], DWORD(wcslen(words[i])), &n, nullptr);
+    }
+    CHAR_INFO block[6];
+    for (int i = 0; i < 6; ++i) { block[i].Char.UnicodeChar = wchar_t(L'a' + i); block[i].Attributes = info.wAttributes; }
+    SMALL_RECT where{10, SHORT(top + 3), 12, SHORT(top + 4)};
+    WriteConsoleOutputW(out, block, COORD{3, 2}, COORD{0, 0}, &where);
+    SetConsoleCursorPosition(out, COORD{0, SHORT(top + 5)});
+    WriteConsoleW(out, L"klassisch fertig\r\n", 18, &n, nullptr);
+    return 0;
+}
+
+static int fullscreen()
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0, n = 0;
+    GetConsoleMode(out, &mode);
+    SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    const std::wstring on = L"\x1b[?1049h\x1b[H\x1b[2JVOLLBILD\x1b[5;10Hin der Mitte", off = L"\x1b[?1049l";
+    WriteConsoleW(out, on.data(), DWORD(on.size()), &n, nullptr);
+    Sleep(1500);
+    WriteConsoleW(out, off.data(), DWORD(off.size()), &n, nullptr);
+    SetConsoleMode(out, mode);
+    return 0;
+}
+
 int wmain(int argc, wchar_t **argv)
 {
+    if (argc == 2 && std::wstring(argv[1]) == L"--klassisch") return classic();
+    if (argc == 2 && std::wstring(argv[1]) == L"--vollbild") return fullscreen();
     if (argc < 4) return 2;
     // Ausdrücklich die Pseudo-Konsole, nicht geerbte Standardgriffe.
     const HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);

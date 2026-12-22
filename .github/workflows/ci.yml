@@ -154,34 +154,8 @@ jobs:
 
       # QTMUX-171, Messung auf einem eigenen Zweig, nicht für main: Was lässt ConPTY von Grafik-Folgen durch? Vor den
       # Tests, damit der Bericht auch dann da ist, wenn dort etwas hängt.
-      - name: ConPTY-Grafik messen (Windows)
-        if: matrix.host == 'windows'
-        continue-on-error: true
-        timeout-minutes: 8
-        shell: powershell
-        run: |
-          [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          $exe = Get-ChildItem build -Recurse -Filter 'conpty_graphics_*.exe'
-          $measure = ($exe | Where-Object Name -eq 'conpty_graphics_measure.exe' | Select-Object -First 1).FullName
-          $emitter = ($exe | Where-Object Name -eq 'conpty_graphics_emitter.exe' | Select-Object -First 1).FullName
-          Write-Output "Messender: $measure" "Sender: $emitter"
-          if (-not $measure -or -not $emitter) { Write-Output 'FEHLT, in build liegen:'; Get-ChildItem build -Filter *.exe | ForEach-Object Name; exit 2 }
-          $report = Join-Path $env:RUNNER_TEMP 'conpty.txt'
-          $p = Start-Process -FilePath $measure -ArgumentList "`"$emitter`" `"$report`"" -PassThru -WindowStyle Hidden
-          $null = $p.Handle
-          if (-not $p.WaitForExit(360000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output 'Frist abgelaufen, der Bericht endet beim letzten fertigen Fall' }
-          if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
-          # Nichts Eigenes zurücklassen, sonst hält es womöglich den Runner auf.
-          $mine = { Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'conpty_graphics_*' -or ($_.Name -eq 'OpenConsole.exe' -and $_.ExecutablePath -like "$env:RUNNER_TEMP*") } }
-          & $mine | ForEach-Object { "beende $($_.Name) $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-          Start-Sleep -Seconds 1
-          "Eigene Prozesse danach: $(@(& $mine).Count)"
-          "Konsolen im System: $(@(Get-Process conhost, OpenConsole -ErrorAction SilentlyContinue).Count), freier Speicher $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)) MB"
-          Write-Output "Exit $($p.ExitCode)"
-          exit $p.ExitCode
-
       # Dasselbe mit der neueren Konsole, die Microsoft als Paket herausgibt (MIT). Feste Fassung mit Prüfsumme; bleibt im Temp des Runners.
-      - name: Neuere ConPTY-Fassung messen (Windows)
+      - name: Neuere ConPTY-Fassung laden (Windows)
         if: matrix.host == 'windows'
         continue-on-error: true
         timeout-minutes: 8
@@ -204,32 +178,50 @@ jobs:
           Copy-Item (Join-Path $dir 'paket/runtimes/win-x64/native/conpty.dll') $dir
           Copy-Item (Join-Path $dir 'paket/build/native/runtimes/x64/OpenConsole.exe') $dir
           Get-ChildItem $dir -File | ForEach-Object { "$($_.Name) $($_.VersionInfo.FileVersion) $((Get-AuthenticodeSignature $_.FullName).Status)" }
+          # Ohne BOM: `Out-File -Encoding utf8` schriebe unter PowerShell 5.1 eines davor.
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "KONSOLE=$(Join-Path $dir 'conpty.dll')`n")
+
+      # Dieselben Handgriffe in echten Shells gegen beide Konsolen. Je Shell ein Programmlauf mit eigener Frist und eigenem Bericht.
+      - name: Shells gegen beide Konsolen messen (Windows)
+        if: matrix.host == 'windows'
+        continue-on-error: true
+        timeout-minutes: 16
+        shell: powershell
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $exe = Get-ChildItem build -Recurse -Filter 'conpty_graphics_*.exe'
-          $measure = ($exe | Where-Object Name -eq 'conpty_graphics_measure.exe' | Select-Object -First 1).FullName
-          $emitter = ($exe | Where-Object Name -eq 'conpty_graphics_emitter.exe' | Select-Object -First 1).FullName
-          $report = Join-Path $env:RUNNER_TEMP 'conpty-neu.txt'
-          $p = Start-Process -FilePath $measure -ArgumentList "`"$emitter`" `"$report`" `"$(Join-Path $dir 'conpty.dll')`"" -PassThru -WindowStyle Hidden
-          $null = $p.Handle
-          if (-not $p.WaitForExit(360000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output 'Frist abgelaufen, der Bericht endet beim letzten fertigen Fall' }
-          if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
-          # Nichts Eigenes zurücklassen, sonst hält es womöglich den Runner auf.
+          $shells = ($exe | Where-Object Name -eq 'conpty_graphics_shells.exe' | Select-Object -First 1)
+          if (-not $shells -or -not $env:KONSOLE) { Write-Output "FEHLT: Programm '$shells', Konsole '$env:KONSOLE'"; exit 2 }
+          $env:PATH = "$($shells.DirectoryName);$(($exe | Where-Object Name -eq 'conpty_graphics_emitter.exe' | Select-Object -First 1).DirectoryName);$env:PATH"
+          # Nichts Eigenes zurücklassen, sonst hält es womöglich den Runner auf. Die Shells selbst enden mit dem Programm.
           $mine = { Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'conpty_graphics_*' -or ($_.Name -eq 'OpenConsole.exe' -and $_.ExecutablePath -like "$env:RUNNER_TEMP*") } }
-          & $mine | ForEach-Object { "beende $($_.Name) $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          $before = @(Get-Process cmd, powershell, pwsh -ErrorAction SilentlyContinue).Count
+          $worst = 0
+          foreach ($name in 'cmd', 'powershell', 'pwsh') {
+            $report = Join-Path $env:RUNNER_TEMP "shell-$name.txt"
+            if (-not (Get-Command "$name.exe" -ErrorAction SilentlyContinue)) { Write-Output "$name gibt es hier nicht" | Tee-Object -FilePath $report; continue }
+            if ($name -ne 'cmd') { Write-Output "$name $((Get-Command "$name.exe").Version)" }
+            $p = Start-Process -FilePath $shells.FullName -ArgumentList "$name `"$report`" `"$env:KONSOLE`"" -PassThru -WindowStyle Hidden
+            $null = $p.Handle
+            if (-not $p.WaitForExit(250000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output "Frist abgelaufen: $name" }
+            if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output "KEIN BERICHT: $name" }
+            Write-Output "Exit $name $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) { $worst = $p.ExitCode }
+            & $mine | ForEach-Object { "beende $($_.Name) $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          }
           Start-Sleep -Seconds 1
           "Eigene Prozesse danach: $(@(& $mine).Count)"
-          "Konsolen im System: $(@(Get-Process conhost, OpenConsole -ErrorAction SilentlyContinue).Count), freier Speicher $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)) MB"
-          Write-Output "Exit $($p.ExitCode)"
-          exit $p.ExitCode
+          "Shells im System: vorher $before, danach $(@(Get-Process cmd, powershell, pwsh -ErrorAction SilentlyContinue).Count)"
+          exit $worst
 
-      # Geht der Runner danach verloren, ist wenigstens der Bericht da. Zwei kleine Textdateien.
+      # Geht der Runner danach verloren, ist wenigstens der Bericht da. Kleine Textdateien.
       - name: Messberichte sichern (Windows)
         if: ${{ always() && matrix.host == 'windows' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: conpty-messung
           path: |
-            ${{ runner.temp }}/conpty.txt
-            ${{ runner.temp }}/conpty-neu.txt
+            ${{ runner.temp }}/shell-*.txt
           retention-days: 3
           if-no-files-found: warn
 
