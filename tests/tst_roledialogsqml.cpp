@@ -130,7 +130,7 @@ private slots:
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
-                              "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml",
+                              "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // UpdateIcon liest den Kontext „Updates“ der App; die Dialoge zeigen keine Zeichen,
@@ -440,6 +440,75 @@ private slots:
         QCOMPARE(child(dlg, "errorText")->property("text").toString(),
                  QStringLiteral("Kein Fenster. Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen."));
         for (const QString &c : calls(mock)) QVERIFY2(!c.startsWith(QLatin1String("close")), qPrintable(c));
+    }
+
+    // Fokus zurück in den offenen Dialog: Ein Fenster, das währenddessen entsteht oder
+    // verschwindet, legt den Fokus ins Terminal (hier ein Feld außerhalb). Beim Warten bleibt er
+    // dort, danach holt der Dialog ihn zurück; ein Popup über dem Dialog behält ihn.
+    void focusComesBack() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "RoleSetDialog { id: d; setup: m }\n"
+            "  ProjectCreateDialog { id: p; objectName: \"projectDlg\"; setup: m }\n"
+            "  TextInput { id: outside; objectName: \"outside\"; width: 50; height: 20 }\n"
+            "  Popup { id: over; objectName: \"over\"; focus: true; width: 60; height: 30\n"
+            "    TextInput { objectName: \"overField\"; width: 50; height: 20 } }\n"
+            "  property alias outside: outside\n  property alias projectDlg: p\n  property alias over: over"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        auto *outside = win->property("outside").value<QQuickItem *>();
+        QVERIFY(outside);
+        mock->setProperty("plan", QVariantMap{
+            {"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"},
+            {"sessions", QVariantList{QVariantMap{{"slot", 0}, {"role", "Coordinator"}, {"roleName", "Coordinator"},
+                                                  {"agent", "claude"}, {"model", "opus"}, {"title", "C"},
+                                                  {"line", "claude"}, {"skipped", false}}}},
+            {"issues", QVariantList{}}});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QObject *dirField = child(dlg, "dirField");
+        QTRY_VERIFY(dirField->property("activeFocus").toBool());
+        outside->forceActiveFocus();
+        QTRY_VERIFY(dirField->property("activeFocus").toBool());
+
+        // Beim Warten bleibt der Fokus, wo ihn die neuen Fenster hinlegen; nach der Rücknahme
+        // kommt er zurück, und Esc schließt wieder den Dialog.
+        QVERIFY(click(dlg, "runButton"));
+        QVERIFY(dlg->property("busy").toBool());
+        outside->forceActiveFocus();
+        QTest::qWait(50);
+        QVERIFY(outside->hasActiveFocus());
+        const QVariant failed = QVariantMap{{"ok", false}, {"projectId", "p1"}, {"rolledBack", true},
+                                            {"error", QStringLiteral("Zurückgenommen.")}};
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, failed)));
+        QTRY_VERIFY(dirField->property("activeFocus").toBool());
+        QTest::keyClick(w, Qt::Key_Escape);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+
+        // Projektdialog: Fokus zurück ins Namensfeld; ein Popup darüber behält seinen Fokus.
+        QObject *pd = win->property("projectDlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "qt", 1)});
+        QVERIFY(QMetaObject::invokeMethod(pd, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(pd->property("opened").toBool());
+        QObject *nameField = child(pd, "nameField");
+        QTRY_VERIFY(nameField->property("activeFocus").toBool());
+        outside->forceActiveFocus();
+        QTRY_VERIFY(nameField->property("activeFocus").toBool());
+        QObject *over = win->property("over").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(over, "open"));
+        QTRY_VERIFY(over->property("opened").toBool());
+        QQuickItem *overField = nullptr;
+        for (QObject *o : all(over, "overField")) overField = qobject_cast<QQuickItem *>(o);
+        if (!overField) overField = over->findChild<QQuickItem *>(QStringLiteral("overField"));
+        QVERIFY(overField);
+        overField->forceActiveFocus();
+        QTest::qWait(50);
+        QVERIFY(overField->hasActiveFocus());
     }
 
     // Englische Texte aus der gebauten qtmux_en.qm (Kontext = Dateiname), Entwurfstexte wörtlich.

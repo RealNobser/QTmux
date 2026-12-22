@@ -143,6 +143,9 @@ AppDialog {
     contentItem: ColumnLayout {
         spacing: 14
 
+        // Fokus zurückholen, wenn Fenster des Laufs ihn ins Terminal legen (nicht beim Warten).
+        DialogFocusGuard { popup: dlg; target: dirField; active: !dlg.busy }
+
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true

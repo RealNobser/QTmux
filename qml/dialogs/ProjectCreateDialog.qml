@@ -162,6 +162,10 @@ AppDialog {
         id: body
         spacing: 14
 
+        // Fokus zurückholen, wenn ein Fenster, das währenddessen entsteht oder verschwindet,
+        // ihn ins Terminal legt.
+        DialogFocusGuard { popup: dlg; target: dlg.current ? nameField : createButton }
+
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
