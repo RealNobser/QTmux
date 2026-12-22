@@ -152,6 +152,17 @@ jobs:
           echo "BUILD-TMPDIR-NEW: $(comm -13 "$RUNNER_TEMP/tmpdir-empty-start.txt" "$RUNNER_TEMP/tmpdir-empty-end.txt" | xargs -n1 basename 2>/dev/null | head -20 | tr '\n' ' ')"
           echo "BUILD-ARCH: $(grep -o -- '-arch [a-z0-9_]*' build/build.ninja | sort | uniq -c | tr '\n' ' ')"
 
+      # Die Dialog-Tests laut und VOR dem vollen Lauf (QTMUX-167): Unter Windows scheiterten zwei
+      # von ihnen ohne ein Wort im Log. Nur zur Auskunft, darum continue-on-error: Dieselben Tests
+      # laufen im vollen Schritt noch einmal und machen ihn rot, wenn sie scheitern.
+      - name: Dialog-Tests laut (Windows)
+        if: matrix.host == 'windows'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(sidebarqml|roledialogsqml|rolesetupqml|plaintext)$'
+
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
         if: matrix.host != 'windows'

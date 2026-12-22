@@ -10,6 +10,8 @@
 //      als Kontext, und der Test fragt sie mit der GEBAUTEN qtmux_en.qm ab.
 // Ob die Datei auch in QML_FILES steht, prüft er nicht (das Modul hier ist ein eigenes); das
 // tut test_updatequit, der die echte App mit dem echten Main.qml startet.
+#include "UiTestEnv.h"
+
 #include <QDir>
 #include <functional>
 #include <QDirIterator>
@@ -90,6 +92,7 @@ private:
 
 private slots:
     void initTestCase() {
+        qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         // Echte Bausteine, die die Leiste benutzt.
@@ -814,8 +817,10 @@ private slots:
         auto *tipItem = tip->property("contentItem").value<QQuickItem *>()->parentItem();
         bar->setProperty("proposalName", QStringLiteral("P"));
         QTRY_VERIFY(visibleText(win, QStringLiteral("Ansehen …")));
-        // Vorbedingung des Befunds: Der ToolTip liegt an der Stelle des Klicks.
+        // Vorbedingung des Befunds: Der ToolTip liegt an der Stelle des Klicks (hängt an Schriftmaßen).
         const QRectF r = tipItem->mapRectToScene(QRectF(0, 0, tipItem->width(), tipItem->height()));
+        if (!qtmux_test::realFonts() && !(r.left() <= p.x() && p.x() <= r.right()))
+            QSKIP("Ohne echte Schriftmaße liegt der ToolTip nicht über dem Hinweis; der Befund lässt sich so nicht nachstellen.");
         QVERIFY2(r.left() <= p.x() && p.x() <= r.right(), "ToolTip liegt nicht über dem Hinweis");
         QTRY_VERIFY(!tip->property("visible").toBool());
         QTest::mouseClick(win, Qt::LeftButton, {}, p);

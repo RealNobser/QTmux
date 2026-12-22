@@ -99,6 +99,11 @@ target_compile_definitions(test_sidebarqml PRIVATE
 add_dependencies(test_sidebarqml release_translations)
 target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
+set_tests_properties(test_sidebarqml PROPERTIES TIMEOUT 120)
+if(WIN32)
+    # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).
+    set_target_properties(test_sidebarqml PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
 
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
@@ -109,6 +114,11 @@ target_compile_definitions(test_roledialogsqml PRIVATE
 add_dependencies(test_roledialogsqml release_translations)
 target_link_libraries(test_roledialogsqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_roledialogsqml COMMAND test_roledialogsqml)
+set_tests_properties(test_roledialogsqml PROPERTIES TIMEOUT 120)
+if(WIN32)
+    # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).
+    set_target_properties(test_roledialogsqml PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
 
 # QTMUX-167 (S1): jede QML-Datei zeigt Texte von außen als reinen Text.
 qt_add_executable(test_plaintext tst_plaintext.cpp)

@@ -11,6 +11,8 @@
 //   5. ein Text seine englische Fassung verliert (Abfrage mit der GEBAUTEN qtmux_en.qm).
 // Ob die Dateien in QML_FILES stehen, prüft test_updatequit (echte App, echtes Main.qml).
 // Ohne Schrift-, Breiten- oder Zeilenende-Annahmen; läuft offscreen auf allen drei Systemen.
+#include "UiTestEnv.h"
+
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -120,6 +122,14 @@ private:
         collect(dlg->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(name), out);
         return out;
     }
+    // Kürzel-Spalte: 64 px wie im Entwurf, breiter nur, wenn es ihre Beschriftung ist. Mit echten
+    // Schriften ist die deutsche immer schmaler.
+    static qreal shortWidth(QObject *dlg) {
+        qreal label = 0;
+        for (QQuickItem *c : qobject_cast<QQuickItem *>(child(dlg, "shortColumn"))->childItems())
+            if (c->inherits("QQuickText")) label = c->implicitWidth();
+        return qtmux_test::realFonts() ? 64.0 : qMax(64.0, qreal(qCeil(label)));
+    }
     static QObject *child(QObject *dlg, const char *name) {
         const QList<QObject *> l = all(dlg, name);
         return l.isEmpty() ? nullptr : l.first();
@@ -133,6 +143,7 @@ private:
 
 private slots:
     void initTestCase() {
+        qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
@@ -194,7 +205,7 @@ private slots:
         QTRY_VERIFY(name->property("activeFocus").toBool());
         // Kürzel 64 px wie im Entwurf, auch bei kurzem Namen (ein Layout füllt sonst von selbst).
         QTRY_VERIFY(child(dlg, "nameField")->property("width").toReal() > 300.0);
-        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), 64.0);
+        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), shortWidth(dlg));
         QVERIFY(!child(dlg, "pager")->property("visible").toBool());
         QVERIFY(!child(dlg, "otherDirButton")->property("visible").toBool());
         for (char c : {'N', 'e', 'u'}) QTest::keyClick(w, c);   // ganzer Name markiert → ersetzt
@@ -381,7 +392,7 @@ private slots:
         QCOMPARE(calls(mock), QStringList{QStringLiteral("plan /w/p")});
         QTRY_COMPARE(all(dlg, "slotNote").size(), 3);
         QTRY_VERIFY(child(dlg, "nameField")->property("width").toReal() > 300.0);
-        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), 64.0);
+        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), shortWidth(dlg));
         bool skipShown = false;
         for (QObject *n : all(dlg, "slotNote"))
             skipShown |= n->property("text").toString() == QStringLiteral("Wird übersprungen: Grund.");
@@ -468,6 +479,7 @@ private slots:
         QVERIFY(win);
         auto *w = qobject_cast<QQuickWindow *>(win.data());
         QVERIFY(QTest::qWaitForWindowExposed(w));
+        NEEDS_ACTIVE_WINDOW(w);
         QObject *mock = win->property("mock").value<QObject *>();
         QObject *dlg = win->property("dlg").value<QObject *>();
         mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", 2)});
@@ -514,6 +526,7 @@ private slots:
         QVERIFY(win);
         auto *w = qobject_cast<QQuickWindow *>(win.data());
         QVERIFY(QTest::qWaitForWindowExposed(w));
+        NEEDS_ACTIVE_WINDOW(w);
         QObject *mock = win->property("mock").value<QObject *>();
         QObject *dlg = win->property("dlg").value<QObject *>();
         auto *outside = win->property("outside").value<QQuickItem *>();
@@ -638,6 +651,7 @@ private slots:
         QVERIFY(win);
         auto *w = qobject_cast<QQuickWindow *>(win.data());
         QVERIFY(QTest::qWaitForWindowExposed(w));
+        NEEDS_ACTIVE_WINDOW(w);
         QObject *mock = win->property("mock").value<QObject *>();
         QObject *dlg = win->property("dlg").value<QObject *>();
         const QStringList cases = {"root-shared-by-groups", "group-spans-repos", "group-without-repo",
@@ -669,6 +683,7 @@ private slots:
         QVERIFY(ring && !ring->isVisible());
         check->forceActiveFocus(Qt::TabFocusReason);
         QTRY_VERIFY(ring->isVisible());
+        NEEDS_REAL_FONTS();
         w->resize(360, 600);
         QTRY_VERIFY(dlg->property("width").toReal() <= 360 - 32);
         for (const char *b : {"neverButton", "laterButton", "createButton", "nameField", "shortField"})

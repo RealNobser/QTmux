@@ -2,6 +2,8 @@
 // (QTMUX-167/172, Nachbesserung der Tranche 6). `test_roledialogsqml` prüft die Dialoge gegen eine
 // JS-Attrappe; ob eine QML-Liste im Kern als Liste ankommt und ob ein Ergebnis des Kerns im Dialog
 // steht, sieht nur dieser Test. Attrappe sind allein Git und das Anlegen der Sitzungen.
+#include "UiTestEnv.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -221,6 +223,7 @@ class TestRoleSetup : public QObject {
 private slots:
     void initTestCase()
     {
+        qtmux_test::applyWideFontIfAsked();
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
         QCoreApplication::setOrganizationName(QStringLiteral("qtmux-test"));
@@ -263,6 +266,7 @@ private slots:
             Rig rig(m_dir.path());
             const QString a = rig.add(1, QStringLiteral("/w/alpha"));
             QVERIFY(rig.open("ProjectCreateDialog"));
+            NEEDS_ACTIVE_WINDOW(rig.win);
             rig.setup.refreshProposals();
             QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
             QTRY_VERIFY(rig.dlg->property("opened").toBool());
@@ -371,6 +375,7 @@ private slots:
         Rig rig(m_dir.path());
         rig.add(1, QStringLiteral("/w/alpha"), QStringLiteral("Alt"));
         QVERIFY(rig.open("ProjectCreateDialog"));
+        NEEDS_ACTIVE_WINDOW(rig.win);
         for (const char *button : {"neverButton", "laterButton", "createButton"}) {
             rig.windows.renameGroup(rig.windows.groups().first(), QStringLiteral("Alt"));
             rig.setup.refreshProposals();
@@ -507,6 +512,7 @@ private slots:
     {
         Rig rig(m_dir.path());
         QVERIFY(rig.open("RoleSetDialog"));
+        NEEDS_ACTIVE_WINDOW(rig.win);
         const auto row = [&] { return all(rig.dlg, "familyRow").value(0); };
         const auto box = [&] { return all(rig.dlg, "familyBox").value(0); };
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
@@ -554,6 +560,7 @@ private slots:
         Rig rig(m_dir.path());
         QVERIFY(rig.store.upsertFamily({QStringLiteral("F1"), QStringLiteral("keine")}));   // heißt wie die Vorgabe
         QVERIFY(rig.open("RoleSetDialog"));
+        NEEDS_ACTIVE_WINDOW(rig.win);
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
         QTRY_VERIFY(rig.dlg->property("opened").toBool());
         QQuickItem *box = all(rig.dlg, "familyBox").value(0);
