@@ -232,7 +232,7 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
+                              "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml",
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
@@ -253,6 +253,7 @@ private slots:
                           "UpdateIcon 1.0 UpdateIcon.qml\n"
                           "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"
                           "DialogField 1.0 DialogField.qml\n"
+                          "DialogFocusGuard 1.0 DialogFocusGuard.qml\n"
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"

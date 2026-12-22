@@ -101,6 +101,8 @@ AppDialog {
         width: dlg.availableWidth
         spacing: 12
 
+        DialogFocusGuard { popup: dlg; target: dlg.moving ? targetBox : nameField }   // keine Taste ins Terminal dahinter
+
         ColumnLayout {
             visible: !dlg.moving
             Layout.fillWidth: true

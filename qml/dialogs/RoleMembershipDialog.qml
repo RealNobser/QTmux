@@ -213,6 +213,8 @@ AppDialog {
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
         spacing: 14
 
+        DialogFocusGuard { popup: dlg; target: nodeBox }   // keine Taste ins Terminal dahinter
+
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true

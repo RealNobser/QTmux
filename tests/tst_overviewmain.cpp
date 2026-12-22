@@ -1485,6 +1485,55 @@ private slots:
         QVERIFY(m_store->removeProject(p.id));
     }
 
+    // Solange ein Dialog offen ist, landet keine Taste dahinter: auch nicht, wenn etwas anderes
+    // (neues Fenster per MCP, Rollensatz) das aktive Pane fokussiert.
+    void noKeyReachesTheTerminalBehindADialog_data()
+    {
+        QTest::addColumn<QString>("dialog");
+        QTest::newRow("rolle") << QStringLiteral("role");
+        QTest::newRow("familie") << QStringLiteral("family");
+        QTest::newRow("familie-wechseln") << QStringLiteral("move");
+    }
+    void noKeyReachesTheTerminalBehindADialog()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, dialog);
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("dicht");
+        p.name = QStringLiteral("Dicht");
+        QVERIFY(m_store->upsertProject(p));
+        const char *own = dialog == QLatin1String("role") ? "nodeKind" : "familyId";
+        QObject *dlg = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty("canApply") >= 0) dlg = o;
+        QVERIFY(dlg);
+        if (dialog == QLatin1String("role"))
+            QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
+                                              Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, p.id)));
+        else if (dialog == QLatin1String("family"))
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openCreate"));
+        else
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, p.id), Q_ARG(QVariant, QString()), Q_ARG(QVariant, p.name)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        releaseDrafts();
+        const QString before = snapshot();
+        for (int i = 0; i < 3; ++i) {
+            call("focusActivePane");
+            QCoreApplication::processEvents();
+            QVERIFY2(!terminalHasFocus(), "Das Terminal hinter dem Dialog hat die Tastatur");
+            QTest::keyClick(m_win, Qt::Key_X);
+        }
+        afterEcho();
+        QCOMPARE(snapshot(), before);
+        QVERIFY(!anyOwnerTyping());
+        QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(m_store->removeProject(p.id));
+    }
+
     // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,
     // und was dort auf ein Pane wirkt, ist gesperrt, gleich ob per Taste oder Maus.
     void tabAndToolbarStayAwayFromTheHiddenPane()
