@@ -50,6 +50,7 @@ AppDialog {
     height: parent ? Math.min(implicitHeight, parent.height - 32) : implicitHeight
     padding: 20
     header: null
+    focusTarget: dlg.current ? nameField : createButton
     standardButtons: Dialog.NoButton
     // Nie aus dem Fenster wachsen: die Listen scrollen, der Rest bleibt stehen.
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
@@ -265,10 +266,6 @@ AppDialog {
     contentItem: ColumnLayout {
         id: body
         spacing: 14
-
-        // Fokus zurückholen, wenn ein Fenster, das währenddessen entsteht oder verschwindet,
-        // ihn ins Terminal legt.
-        DialogFocusGuard { popup: dlg; target: dlg.current ? nameField : createButton }
 
         // Inhalt rollt, die Knopfzeile darunter bleibt stehen (S5).
         DialogBody {

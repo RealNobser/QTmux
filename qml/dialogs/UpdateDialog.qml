@@ -124,6 +124,7 @@ Popup {
     // Abdunkelung in beiden Designs (im hellen wäre terminalBg ein heller Schleier).
     Overlay.modal: Rectangle { color: Qt.alpha(Theme.dark ? Theme.terminalBg : Theme.textBright, 0.45) }
     background: Rectangle {
+        DialogFocusGuard { popup: dlg }   // keine Taste ins Terminal dahinter
         color: Theme.bgElevated
         radius: 10
         border.width: 1

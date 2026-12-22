@@ -91,6 +91,7 @@ AppDialog {
     // Eigene Knöpfe und dieselbe Enter-Regel wie im Dialog „Rolle und Zugehörigkeit“: Enter löst
     // den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen Liste wählt es.
     standardButtons: Dialog.NoButton
+    focusTarget: dlg.moving ? targetBox : nameField
     Shortcut {
         objectName: "familyEnterApplies"
         sequences: ["Return", "Enter"]
@@ -102,8 +103,6 @@ AppDialog {
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
         spacing: 12
-
-        DialogFocusGuard { popup: dlg; target: dlg.moving ? targetBox : nameField }   // keine Taste ins Terminal dahinter
 
         // Eingabe und Meldungen rollen je für sich, die Knopfzeile bleibt stehen.
         DialogBody {

@@ -1566,6 +1566,112 @@ private slots:
         QVERIFY(m_store->removeProject(p.id));
     }
 
+    // Dieselbe Regel für jeden anderen Dialog des Hauptfensters (R3-9), über seine Kennung in Main.qml.
+    // Was dort modal ist und hier fehlt, meldet everyModalDialogIsInTheList.
+    static QStringList modalDialogs()
+    {
+        return {QStringLiteral("sshDialog"), QStringLiteral("serialDialog"), QStringLiteral("profileEditDialog"),
+                QStringLiteral("sftpDialog"), QStringLiteral("secretEditDialog"), QStringLiteral("vaultChangePwDialog"),
+                QStringLiteral("aboutDialog"), QStringLiteral("schemeImportError"), QStringLiteral("pasteWarnDialog"),
+                QStringLiteral("queueTextDialog"), QStringLiteral("queueViewDialog"), QStringLiteral("groupNameDialog"),
+                QStringLiteral("windowRenameDialog"), QStringLiteral("quitConfirmDialog"), QStringLiteral("execOpenDialog"),
+                QStringLiteral("updateDialog"), QStringLiteral("proxyAuthDialog"), QStringLiteral("projectDialog"),
+                QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog")};
+    }
+    QObject *byId(const QString &id) const { return qmlContext(m_win)->objectForName(id); }
+    void everyModalDialogIsInTheList()
+    {
+        QSet<QObject *> listed;
+        for (const QString &id : modalDialogs()) {
+            QVERIFY2(byId(id), qPrintable(id));
+            listed << byId(id);
+        }
+        QStringList missing;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            // Dialoge des Einstellungsfensters liegen in einem eigenen Fenster, nie über einem Terminal.
+            if (o->inherits("QQuickPopup") && o->property("modal").toBool() && !listed.contains(o)
+                && qmlContext(o) == qmlContext(m_win))
+                missing << o->property("title").toString() + QLatin1Char('/') + QLatin1String(o->metaObject()->className());
+        QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral(", "))));
+    }
+    void olderDialogsKeepTheKeyboard_data()
+    {
+        QTest::addColumn<QString>("id");
+        for (const QString &id : modalDialogs()) QTest::newRow(qPrintable(id)) << id;
+        QTest::newRow("cmdPopup") << QStringLiteral("cmdPopup");
+        for (const char *m : {"typeMenu", "termContextMenu", "windowMenu", "groupMenu", "nodeMenu", "restoreNotice"})
+            QTest::newRow(m) << QString::fromLatin1(m);
+    }
+    void olderDialogsKeepTheKeyboard()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, id);
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        QObject *dlg = byId(id);
+        if (dlg && id == QLatin1String("restoreNotice"))   // die Liste hinter dem Hinweis
+            for (QObject *o : dlg->findChildren<QObject *>()) if (o->inherits("QQuickPopup") && !o->inherits("QQuickToolTip")) { dlg = o; break; }
+        QVERIFY(dlg && dlg->inherits("QQuickPopup"));
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();   // `showWindow` fokussiert verzögert
+        releaseDrafts();
+        const QString before = snapshot();
+        const bool palette = id == QLatin1String("cmdPopup");
+        const auto shut = qScopeGuard([&] {
+            QMetaObject::invokeMethod(dlg, "close");
+            byId(QStringLiteral("cmdInput"))->setProperty("text", QString());
+        });
+        if (palette) QVERIFY(QMetaObject::invokeMethod(byId(QStringLiteral("cmdInput")), "forceActiveFocus"));
+        else QVERIFY(QMetaObject::invokeMethod(dlg, "open"));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCoreApplication::processEvents();
+        QVERIFY2(!terminalHasFocus(), "Schon beim Öffnen liegt die Tastatur im Terminal");
+        for (int i = 0; i < 3; ++i) {
+            call("focusActivePane");   // was ein neues Fenster oder ein beendetes Pane auslöst
+            QCoreApplication::processEvents();
+            QVERIFY2(!terminalHasFocus(), "Das Terminal dahinter hat die Tastatur");
+            QTest::keyClick(m_win, Qt::Key_X);
+        }
+        afterEcho();
+        QCOMPARE(snapshot(), before);
+        QVERIFY(!anyOwnerTyping());
+        QVERIFY(dlg->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        call("focusActivePane");
+        QTRY_VERIFY(terminalHasFocus());   // danach gehört sie wieder dem Terminal
+    }
+
+    // Ein neues Fenster (Agent per MCP) baut die Panes neu und fokussiert sie auf eigenem Weg.
+    void paletteKeepsTheKeyboardWhenAWindowAppears()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        showWindow(0);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        QObject *input = byId(QStringLiteral("cmdInput")), *palette = byId(QStringLiteral("cmdPopup"));
+        QVERIFY(input && palette);
+        const int n = m_windows->count();
+        const auto shut = qScopeGuard([&] {
+            input->setProperty("text", QString());
+            QMetaObject::invokeMethod(palette, "close");
+            if (m_windows->count() > n) call("closeCurrent");
+            dropClosedTiles();
+        });
+        QVERIFY(QMetaObject::invokeMethod(input, "forceActiveFocus"));
+        QTRY_VERIFY(palette->property("opened").toBool());
+        QTest::keyClick(m_win, Qt::Key_X);
+        qtmux::Session *s = addWindow();
+        QVERIFY(s);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        QTest::keyClick(m_win, Qt::Key_Y);
+        QVERIFY2(!terminalHasFocus(), "Das neue Fenster nahm der Palette die Tastatur");
+        QCOMPARE(input->property("text").toString(), QStringLiteral("xy"));
+        QVERIFY(!anyOwnerTyping());
+        // Esc schließt sie, die Tastatur geht ins neue Fenster.
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!palette->property("visible").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
     // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,
     // und was dort auf ein Pane wirkt, ist gesperrt, gleich ob per Taste oder Maus.
     void tabAndToolbarStayAwayFromTheHiddenPane()

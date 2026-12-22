@@ -10,7 +10,8 @@ import QtQuick.Controls.Basic
 // sind in dieser Zeit gesperrt und könnten ihn nicht halten.
 // Zurückgeholt wird sofort (nicht erst in der nächsten Runde der Ereignisschleife, sonst bliebe
 // eine Lücke) und nur von Inhalt außerhalb der Overlay-Ebene: Popups über dem Dialog (auch ein
-// nicht nativer Ordnerdialog) behalten ihn. Gehört in das contentItem des Dialogs.
+// nicht nativer Ordnerdialog) behalten ihn. Jeder AppDialog trägt ihn in seiner Fläche; ein Popup, das
+// keiner ist, in der eigenen.
 Item {
     id: guard
     property var popup: null      // der Dialog
@@ -47,6 +48,7 @@ Item {
         if (guard.waiting) sink.forceActiveFocus()
         else if (guard.last && guard.last.visible && guard.last.enabled) guard.last.forceActiveFocus(guard.lastReason)
         else if (guard.target) guard.target.forceActiveFocus()
+        else if (own) own.forceActiveFocus()
     }
     // 🔑 Nach dem Warten bewusst nach `target`, nicht nach `last`: Dort lag meist der Hauptknopf, und
     // das nächste Enter liefe nach einem Fehlschlag sofort wieder los.

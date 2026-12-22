@@ -1626,7 +1626,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
   nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
-- **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in allen vier Rollen-Dialogen): Fenster, die entstehen oder
+- **Fokus** (`qml/Ui/DialogFocusGuard.qml`; jeder `AppDialog` trägt ihn, dazu Update- und Proxy-Dialog, alle Menüs
+  im Fenster und die Liste des Wiederherstellungs-Hinweises): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
   den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf
   gemessen) und könnten die Rückfrage eines eben gestarteten Agenten beantworten. 🔑 Solange der
@@ -1634,8 +1635,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   und während der Dialog wartet, schluckt eine Senke jede Taste. Ausnahme: Endet das Warten, geht er ins
   erste Feld (Rollensatz: Verzeichnis), nicht auf den Knopf, der das Warten auslöste; sonst liefe das
   nächste Enter nach einem Fehlschlag sofort wieder los. Zurückgeholt wird nur von Inhalt
-  außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Die älteren Dialoge der App
-  haben den Wächter nicht; ob Tasten dort durchkommen, ist nicht gemessen.
+  außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Wohin zuerst, sagt
+  `focusTarget`, das Warten `focusWaits`. Gemessen ohne ihn: Alle 17 älteren Dialoge, fünf Menüs und die Liste
+  gaben die Tastatur ab, auch die Master-Passwort-Eingabe. Test je Dialog in `test_overviewmain`; ein
+  neuer modaler Dialog in `Main.qml` ohne Eintrag dort macht ihn rot. Die **Befehlspalette** ist kein
+  Dialog (ihr Feld steht in der Kopfzeile): Solange sie offen ist, nimmt kein Pane von selbst den Fokus
+  (`paletteOpen`); ein Klick daneben oder Esc schließt sie. Die Suchleiste im Pane hat keinen Schutz.
 - 🔑 **Native Menüleiste (macOS):** Sie bleibt bei offenem modalem Dialog bedienbar. Darum startet
   ein offener Rollensatz-Dialog nicht neu, und sein Eintrag ist beim Warten ausgegraut; „Projekt
   anlegen …“ öffnet sich darüber, danach kehrt der Fokus zurück (alles gemessen). Messfalle: Qt

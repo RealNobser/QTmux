@@ -175,6 +175,7 @@ AppDialog {
     // Eigene Knöpfe (Hauptknopf rechts außen), darum keine Standardknöpfe. Enter wirkt nicht,
     // solange eine Auswahlliste offen ist (dort wählt Enter).
     standardButtons: Dialog.NoButton
+    focusTarget: nodeBox
     Shortcut {
         objectName: "enterApplies"
         sequences: ["Return", "Enter"]
@@ -212,8 +213,6 @@ AppDialog {
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
         spacing: 14
-
-        DialogFocusGuard { popup: dlg; target: nodeBox }   // keine Taste ins Terminal dahinter
 
         // Inhalt rollt, die Knopfzeile darunter bleibt stehen.
         DialogBody {

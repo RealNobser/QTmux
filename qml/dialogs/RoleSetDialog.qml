@@ -40,6 +40,8 @@ AppDialog {
     height: parent ? Math.min(implicitHeight, parent.height - 32) : implicitHeight
     padding: 20
     header: null
+    focusTarget: dirField
+    focusWaits: dlg.busy    // gerade beim Warten legen die Fenster des Laufs den Fokus ins Terminal
     standardButtons: Dialog.NoButton
     // Während auf die Fenster gewartet wird, schließt nichts den Dialog.
     closePolicy: dlg.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
@@ -161,10 +163,6 @@ AppDialog {
 
     contentItem: ColumnLayout {
         spacing: 14
-
-        // Kein Tastendruck landet im Terminal dahinter, auch nicht beim Warten: Gerade dann legen
-        // die Fenster des Laufs den Fokus dorthin.
-        DialogFocusGuard { popup: dlg; target: dirField; waiting: dlg.busy }
 
         // Inhalt rollt, die Knopfzeile darunter bleibt stehen (S5).
         DialogBody {

@@ -111,7 +111,7 @@ private slots:
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         // Echte Bausteine, die die Leiste benutzt.
-        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml",
+        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);

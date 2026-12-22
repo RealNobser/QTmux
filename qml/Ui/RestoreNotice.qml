@@ -127,7 +127,7 @@ Rectangle {
         width: Math.min(440, root.width - 16)
         padding: 10
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-        background: AppPopupBg {}
+        background: AppPopupBg { DialogFocusGuard { popup: list } }
         // Tastatur: Die offene Liste nimmt den Fokus (Tab landete sonst im Terminal, das
         // ihn selbst braucht). Pfeiltasten und Tab wandern durch die Einträge, Enter
         // öffnet, Esc schließt; danach geht der Fokus zurück ans Terminal. Die

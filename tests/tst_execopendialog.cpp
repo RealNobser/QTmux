@@ -46,12 +46,14 @@ private slots:
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/AppDialog.qml"), QStringLiteral("QTmux/AppDialog.qml")));
+        QVERIFY(copyReal(QStringLiteral("qml/Ui/DialogFocusGuard.qml"), QStringLiteral("QTmux/DialogFocusGuard.qml")));
         QVERIFY(copyReal(QStringLiteral("qml/dialogs/ExecOpenDialog.qml"),
                          QStringLiteral("QTmux/ExecOpenDialog.qml")));
         QVERIFY(writeFile(QStringLiteral("QTmux/qmldir"),
                           "module QTmux\n"
                           "singleton Theme 1.0 Theme.qml\n"
                           "AppDialog 1.0 AppDialog.qml\n"
+                          "DialogFocusGuard 1.0 DialogFocusGuard.qml\n"
                           "ExecOpenDialog 1.0 ExecOpenDialog.qml\n"));
         QVERIFY(writeFile(QStringLiteral("QTmux/Theme.qml"),
                           "pragma Singleton\nimport QtQuick\nQtObject {\n"

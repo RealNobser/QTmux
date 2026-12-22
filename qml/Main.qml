@@ -398,7 +398,7 @@ ApplicationWindow {
         palette.text: Theme.textBright
         palette.highlight: Theme.sidebarHover
         palette.highlightedText: Theme.textBright
-        background: AppPopupBg { implicitWidth: 200 }
+        background: AppPopupBg { implicitWidth: 200; DialogFocusGuard { popup: typeMenu } }
         Repeater {
             model: sessions.availableShells()
             delegate: NameMenuItem {
@@ -455,7 +455,7 @@ ApplicationWindow {
         palette.text: Theme.textBright
         palette.highlight: Theme.sidebarHover
         palette.highlightedText: Theme.textBright
-        background: AppPopupBg { implicitWidth: 200 }
+        background: AppPopupBg { implicitWidth: 200; DialogFocusGuard { popup: termContextMenu } }
         AppMenuItem {
             text: qsTr("Link kopieren")
             visible: termContextMenu.linkTarget !== ""
@@ -1931,11 +1931,15 @@ ApplicationWindow {
         window.setActivePaneById(ids[ni], t)
         if (t) t.forceActiveFocus()
     }
+    readonly property bool paletteOpen: cmdPopup.visible
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
     function focusActivePane() {
         Qt.callLater(function() {
             // P2: Mit offener Übersicht gehört die Tastatur ihr, nicht dem verdeckten Terminal.
             if (window.overviewVisible) { window.focusOverview(); return }
+            // Eine offene Befehlspalette behält sie: Entsteht oder endet dabei ein Fenster, tippte der
+            // Mensch sonst mitten im Wort ins Terminal.
+            if (window.paletteOpen) return
             const t = window.paneItems[window.activePaneId]
             if (t) { window.activeTerminal = t; t.forceActiveFocus() }
         })
@@ -3016,7 +3020,9 @@ ApplicationWindow {
                     width: 420
                     padding: 4
                     focus: false           // Textfeld behält den Fokus
-                    closePolicy: Popup.CloseOnEscape
+                    // Ein Klick daneben schließt sie, bevor er wirkt; ein neues Fenster aus der
+                    // Werkzeugleiste bekommt so weiter die Tastatur.
+                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                     background: AppPopupBg {}
 
                     property var allCommands: []

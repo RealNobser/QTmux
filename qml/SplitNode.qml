@@ -122,7 +122,7 @@ Item {
                 win.registerPane(paneId, paneTerm)
                 if (paneId === win.activePaneId) {
                     win.activeTerminal = paneTerm
-                    paneTerm.forceActiveFocus()
+                    if (!win.paletteOpen) paneTerm.forceActiveFocus()
                 }
             }
             Component.onDestruction: win.unregisterPane(paneId)

@@ -24,7 +24,14 @@ Dialog {
         enabled: dlg.visible && dlg.hasAccept
         onActivated: dlg.accept()
     }
+    // Solange der Dialog offen ist, landet keine Taste im Terminal dahinter (DialogFocusGuard.qml).
+    // `focusTarget`: wohin der Fokus zurück soll, wenn er noch nirgends im Dialog lag; ohne Angabe an
+    // den Dialog selbst. `focusWaits`: Der Dialog wartet und schluckt jede Taste.
+    property Item focusTarget: null
+    property bool focusWaits: false
     background: Rectangle {
+        // Hier statt im Inhalt: Den Inhalt ersetzt mancher Dialog, die Fläche keiner.
+        DialogFocusGuard { popup: dlg; target: dlg.focusTarget; waiting: dlg.focusWaits }
         color: Theme.bgElevated
         radius: 12
         border.color: Theme.border

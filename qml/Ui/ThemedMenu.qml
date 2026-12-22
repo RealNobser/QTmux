@@ -25,5 +25,6 @@ Menu {
     palette.text: Theme.textBright
     palette.highlight: Theme.sidebarHover
     palette.highlightedText: Theme.textBright
-    background: AppPopupBg {}
+    // Ein neues oder beendetes Fenster nimmt dem offenen Menü die Tastatur nicht.
+    background: AppPopupBg { DialogFocusGuard { popup: menu } }
 }
