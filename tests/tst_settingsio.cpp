@@ -153,7 +153,9 @@ void tst_settingsio::allowlistCoversSettingsAndExcludesState() {
         QStringLiteral("update/pending_install"),
         // Der Vault liegt als Datei außerhalb von QSettings; selbst ein Schlüssel
         // unter vault/ dürfte nie exportiert werden.
-        QStringLiteral("vault/hint")
+        QStringLiteral("vault/hint"),
+        // Rechte der Rollen schaltet nur der Mensch am Schalter, nie eine importierte Datei.
+        QStringLiteral("roles/checkMode"), QStringLiteral("roles/unknownCaller")
     };
     for (const QString &k : state)
         QVERIFY2(!SettingsIo::isExportable(k),

@@ -1,4 +1,4 @@
-// Seite „Rollensatz“ der Einstellungen (qml/prefs/CatRollensatz.qml) aus dem echten Modul, mit dem
+// Seiten „Rollensatz“ und „Rechte der Rollen“ der Einstellungen aus dem echten Modul, mit dem
 // echten RoleSetup und den echten Einstellungen in einem Temp-Ordner (QTMUX-172).
 //
 // Wird rot, wenn
@@ -7,7 +7,9 @@
 //      letzten gültigen Stand verliert;
 //   3. Zurücksetzen oder Import an der offenen Seite vorbeigehen;
 //   4. die Vorlage den Weg durch Export und Import nicht übersteht (sie liegt als QByteArray ab);
-//   5. der Schalter den Hinweis „Projekt erkannt“ nicht abstellt.
+//   5. der Schalter den Hinweis „Projekt erkannt“ nicht abstellt;
+//   6. „Rechte durchsetzen“ nicht sofort gilt, oder die Liste mehr behauptet als das Protokoll hergibt.
+#include "HierarchyStore.h"
 #include "RoleSetup.h"
 #include "SettingsIo.h"
 #include "UiTestEnv.h"
@@ -70,14 +72,14 @@ class TestRoleSettingsPage : public QObject {
             QMetaObject::invokeMethod(field, "editingFinished");
         }
     };
-    void load(Page &p)
+    void load(Page &p, const QByteArray &type = "CatRollensatz")
     {
         p.engine = std::make_unique<QQmlApplicationEngine>();
         QQmlContext *c = p.engine->rootContext();
         c->setContextProperty(QStringLiteral("SettingsIo"), &p.io);
         c->setContextProperty(QStringLiteral("Updates"), &p.updates);
         c->setContextProperty(QStringLiteral("testSetup"), &p.setup);
-        p.engine->loadData(R"qml(
+        p.engine->loadData(QByteArray(R"qml(
             import QtQuick
             import QtQuick.Controls.Basic
             import QTmux
@@ -89,12 +91,42 @@ class TestRoleSettingsPage : public QObject {
                 palette.buttonText: Theme.textBright
                 QtObject { id: bridge; property var roleSetup: testSetup; property string pendingSetting: "" }
                 CatRollensatz { anchors.fill: parent; host: bridge }
-            })qml");
+            })qml").replace("CatRollensatz", type));
         QVERIFY(!p.engine->rootObjects().isEmpty());
         p.win = qobject_cast<QQuickWindow *>(p.engine->rootObjects().first());
         QVERIFY(p.win && QTest::qWaitForWindowExposed(p.win));
-        QTRY_COMPARE(p.all("slotRow").size(), p.stored().size());
+        if (type == "CatRollensatz") QTRY_COMPARE(p.all("slotRow").size(), p.stored().size());
     }
+
+    struct Rights {   // Aufbau und Protokoll als Prozess-Instanz
+        QTemporaryDir dir;
+        std::unique_ptr<qtmux::HierarchyStore> store;
+        explicit Rights(bool project, qtmux::roleaudit::AuditLimits limits = {})
+        {
+            store = std::make_unique<qtmux::HierarchyStore>(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")), limits);
+            store->setSaveDelayMs(0);
+            store->load();
+            if (project) {
+                qtmux::hierarchy::Project p;
+                p.id = p.name = p.shortName = QStringLiteral("P1");
+                store->upsertProject(p);
+                store->setMembership({QStringLiteral("w1"), {qtmux::hierarchy::NodeKind::Project, p.id}, qtmux::hierarchy::Role::Worker, {}});
+            }
+            qtmux::HierarchyStore::setInstance(store.get());
+        }
+        ~Rights() { qtmux::HierarchyStore::setInstance(nullptr); }
+        void logged(const char *tool, qint64 ms, int target = 0)
+        {
+            qtmux::roleaudit::Entry e;
+            e.tool = QString::fromLatin1(tool);
+            e.callerUid = QStringLiteral("w1");
+            e.callerRole = QStringLiteral("worker");
+            e.targetKind = QStringLiteral("session");
+            e.targetUid = QStringLiteral("ziel-%1").arg(target);
+            store->audit().record(e, ms);
+            store->audit().flush(ms, true);
+        }
+    };
 
 private slots:
     void initTestCase()
@@ -210,19 +242,80 @@ private slots:
         QCOMPARE(QSettings().value(QStringLiteral("roles/suggestMode")).toString(), QStringLiteral("never"));
     }
 
+    void rightsSwitchAndLevelTakeEffectAtOnce()
+    {
+        Rights r(true);
+        Page p;
+        load(p, "CatRechte");
+        if (QTest::currentTestFailed()) return;
+        QQuickItem *sw = p.item("enforceSwitch");
+        QVERIFY(sw && !sw->property("checked").toBool());
+        const auto click = [&] { QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint()); };
+        click();
+#ifdef Q_OS_WIN
+        QVERIFY(!sw->isEnabled() && r.store->checkMode() != qtmux::roleaudit::Mode::Enforce);   // dort noch gesperrt
+#else
+        QTRY_COMPARE(r.store->checkMode(), qtmux::roleaudit::Mode::Enforce);
+        QVERIFY(sw->property("checked").toBool());
+        click();
+        QTRY_COMPARE(r.store->checkMode(), qtmux::roleaudit::Mode::Log);
+        QVERIFY(!sw->property("checked").toBool());
+        // Von anderswo geändert: Der Schalter folgt, auch nachdem er bedient war.
+        QVERIFY(r.store->saveRights(qtmux::roleaudit::Mode::Enforce, r.store->unknownCaller()));
+        QTRY_VERIFY(sw->property("checked").toBool());
+#endif
+        QMetaObject::invokeMethod(p.item("unknownBox"), "activated", Q_ARG(int, 2));
+        QCOMPARE(r.store->unknownCaller(), qtmux::roleenforce::UnknownCaller::Deny);
+        QCOMPARE(p.item("unknownBox")->property("currentIndex").toInt(), 2);
+        QVERIFY(!p.item("rightsError")->isVisible());
+    }
+
+    void theReportSaysHowFarItReaches()
+    {
+        {
+            Rights r(false);
+            Page p;
+            load(p, "CatRechte");
+            if (QTest::currentTestFailed()) return;
+            QVERIFY(p.item("reportRange")->property("text").toString().contains(QStringLiteral("noch kein Projekt")));
+        }
+        Rights r(true);
+        Page p;
+        load(p, "CatRechte");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(p.item("reportRange")->property("text").toString().contains(QStringLiteral("nichts abgelehnt worden")));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        r.logged("close_session", now - 60000, 1);
+        r.logged("close_session", now - 50000, 2);
+        r.logged("send_text", now - 40000);
+        QMetaObject::invokeMethod(p.item("reportRefresh"), "clicked");
+        QTRY_COMPARE(p.all("refusalRow").size(), 2);
+        QCOMPARE(p.item("refusalWhat")->property("text").toString(), QStringLiteral("Worker  ·  close_session"));
+        QVERIFY(p.item("refusalCount")->property("text").toString().startsWith(QStringLiteral("wäre 2-mal abgelehnt worden, zuletzt ")));
+        QVERIFY(p.item("refusalCount", 1)->property("text").toString().startsWith(QStringLiteral("wäre einmal abgelehnt worden")));
+        const QString range = p.item("reportRange")->property("text").toString();
+        QVERIFY2(!range.contains(QStringLiteral("nichts abgelehnt")) && !range.contains(QStringLiteral("nicht zurück")), qPrintable(range));
+    }
+
     // In der schmalsten Seite des Einstellungsfensters (820 − 236 px) ragt nichts über den Rand, auch
     // englisch. Bilder für die Abnahme mit QTMUX_ROLES_SHOT_DIR.
     void fitsTheNarrowPage_data()
     {
         QTest::addColumn<bool>("english");
         QTest::addColumn<int>("theme");
-        QTest::newRow("de-hell") << false << 1;
-        QTest::newRow("de-dunkel") << false << 2;
-        QTest::newRow("en-hell") << true << 1;
-        QTest::newRow("en-dunkel") << true << 2;
+        QTest::addColumn<QByteArray>("type");
+        for (const QByteArray type : {"CatRollensatz", "CatRechte"})
+            for (const bool en : {false, true})
+                for (const int theme : {1, 2})
+                    QTest::addRow("%s-%s-%s", type.mid(3).toLower().constData(), en ? "en" : "de", theme == 1 ? "hell" : "dunkel") << en << theme << type;
     }
     void fitsTheNarrowPage()
     {
+        QFETCH(QByteArray, type);
+        Rights r(true);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        for (int i = 0; i < 3; ++i) r.logged("close_session", now - 60000 * (i + 1), i);
+        r.logged("send_text", now - 40000);
         QFETCH(bool, english);
         QFETCH(int, theme);
         QTranslator en;
@@ -231,21 +324,22 @@ private slots:
             QCoreApplication::installTranslator(&en);
         }
         Page p;
-        load(p);
+        load(p, type);
         if (QTest::currentTestFailed()) return;
         QObject *t = p.engine->singletonInstance<QObject *>("QTmux", "Theme");
         QVERIFY(t && t->setProperty("mode", theme));
-        QMetaObject::invokeMethod(p.item("slotAgent", 1), "activated", Q_ARG(int, 1));   // eine Zeile mit Hinweis
+        if (type == "CatRollensatz") QMetaObject::invokeMethod(p.item("slotAgent", 1), "activated", Q_ARG(int, 1));   // eine Zeile mit Hinweis
         p.win->resize(583, 940);
         QTRY_COMPARE(p.win->width(), 583);
         QTest::qWait(100);
-        for (const char *n : {"slotRow", "familyRow", "slotRemove", "slotArgs", "slotAdd", "templateReset", "hintSwitch"})
+        for (const char *n : {"slotRow", "familyRow", "slotRemove", "slotArgs", "slotAdd", "templateReset", "hintSwitch",
+                              "enforceSwitch", "unknownBox", "reportRange", "refusalRow", "reportRefresh"})
             for (QQuickItem *it : p.all(n)) {
                 const QRectF r = it->mapRectToScene(QRectF(0, 0, it->width(), it->height()));
                 QVERIFY2(r.left() >= 0 && r.right() <= 583 - 20, qPrintable(QStringLiteral("%1: %2 bis %3").arg(QLatin1String(n)).arg(r.left()).arg(r.right())));
             }
         const QString dir = qEnvironmentVariable("QTMUX_ROLES_SHOT_DIR");
-        if (!dir.isEmpty()) QVERIFY(p.win->grabWindow().save(dir + QStringLiteral("/rollensatz-") + QLatin1String(QTest::currentDataTag()) + QStringLiteral(".png")));
+        if (!dir.isEmpty()) QVERIFY(p.win->grabWindow().save(dir + QStringLiteral("/") + QLatin1String(QTest::currentDataTag()) + QStringLiteral(".png")));
     }
 };
 

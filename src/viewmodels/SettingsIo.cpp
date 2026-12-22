@@ -92,7 +92,7 @@ QStringList SettingsIo::categories() {
              QStringLiteral("erscheinungsbild"),
              QStringLiteral("terminal"),    QStringLiteral("eingabe"),
              QStringLiteral("agenten"),     QStringLiteral("rollensatz"),
-             QStringLiteral("hotkeys"),
+             QStringLiteral("rechte"),      QStringLiteral("hotkeys"),
              QStringLiteral("verbindungen"),QStringLiteral("vault"),
              QStringLiteral("erweiterungen") };
 }
@@ -157,6 +157,8 @@ QStringList SettingsIo::patternsFor(const QString &category) {
     // `vault`: liegt als verschlüsselte Datei außerhalb von QSettings. Ein
     // „Zurücksetzen" würde hier Geheimnisse löschen — das ist kein Zurücksetzen einer
     // Einstellung, sondern Datenverlust, und wird darum nicht angeboten.
+    // `rechte`: Weder eine importierte Datei noch „Zurücksetzen“ soll still Rechte abschalten
+    // (`roles/checkMode`, `roles/unknownCaller`); das geht nur am Schalter selbst.
     // `erweiterungen`: Plugins werden gefunden, nicht konfiguriert.
     return {};
 }

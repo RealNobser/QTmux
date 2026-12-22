@@ -435,6 +435,7 @@ qt_add_qml_module(qtmux_app
         qml/prefs/CatAgenten.qml
         qml/prefs/CatRollensatz.qml
         qml/prefs/RoleSlotRow.qml
+        qml/prefs/CatRechte.qml
         qml/prefs/CatHotkeys.qml
         qml/prefs/CatVerbindungen.qml
         qml/prefs/CatVault.qml

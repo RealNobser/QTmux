@@ -117,6 +117,7 @@ Window {
         { id: "eingabe",         icon: "clipboard",       label: qsTr("Eingabe & Zwischenablage") },
         { id: "agenten",         icon: "robot",           label: qsTr("Agenten & MCP") },
         { id: "rollensatz",      icon: "shield-check",    label: qsTr("Rollensatz") },
+        { id: "rechte",          icon: "lock-key",        label: qsTr("Rechte der Rollen") },
         { id: "hotkeys",         icon: "command",         label: qsTr("Tastenkürzel") },
         { id: "verbindungen",    icon: "bookmark",        label: qsTr("Verbindungen") },
         { id: "vault",           icon: "key",             label: qsTr("Secrets-Vault") },
@@ -131,7 +132,7 @@ Window {
     readonly property var railGroups: [
         { heading: qsTr("Arbeitsplatz"), ids: ["allgemein", "updates", "erscheinungsbild"] },
         { heading: qsTr("Terminal"),     ids: ["terminal", "eingabe", "hotkeys"] },
-        { heading: qsTr("Agenten & Geräte"), ids: ["agenten", "rollensatz", "verbindungen", "vault", "erweiterungen"] }
+        { heading: qsTr("Agenten & Geräte"), ids: ["agenten", "rollensatz", "rechte", "verbindungen", "vault", "erweiterungen"] }
     ]
     // Flache Zeichenliste für den Repeater: {heading} oder {cat}.
     readonly property var railItems: {
@@ -237,6 +238,8 @@ Window {
             { cat: "agenten",          key: "agenten.mcp",           label: qsTr("MCP-Server"),                        keywords: "mcp server port agenten steuerung 127.0.0.1 netzwerk lan bind adresse token bearer fernsteuerung 0.0.0.0" },
             { cat: "rollensatz",       key: "rollensatz.template",   label: qsTr("Vorlage des Rollensatzes"),          keywords: "rollensatz rollen vorlage coordinator reviewer tester worker agent modell optionen" },
             { cat: "rollensatz",       key: "rollensatz.hint",       label: qsTr("Hinweis „Projekt erkannt“ zeigen"),  keywords: "projekt erkannt hinweis vorschlag seitenleiste band nie rollen" },
+            { cat: "rechte",           key: "rechte.enforce",        label: qsTr("Rechte durchsetzen"),                keywords: "rechte durchsetzen rollen mcp ablehnen erlauben agenten sicherheit nicht erkannt programm" },
+            { cat: "rechte",           key: "rechte.report",         label: qsTr("Abgelehnte Aufrufe"),                keywords: "protokoll abgelehnt rechte rollen audit verlauf" },
             { cat: "verbindungen",     key: "verbindungen.list",     label: qsTr("Verbindungsprofile"),                keywords: "verbindung profil ssh seriell sftp profile" },
             { cat: "vault",            key: "vault.section",         label: qsTr("Secrets-Vault"),                     keywords: "vault secret passwort geheimnis master token" },
             { cat: "erweiterungen",    key: "erweiterungen.list",    label: qsTr("Erweiterungen"),                     keywords: "plugin erweiterung backend echo macpcan can" }
@@ -631,6 +634,7 @@ Window {
         case "eingabe":          return cEingabe
         case "agenten":          return cAgenten
         case "rollensatz":       return cRollensatz
+        case "rechte":           return cRechte
         case "hotkeys":          return cHotkeys
         case "verbindungen":     return cVerbindungen
         case "vault":            return cVault
@@ -646,6 +650,7 @@ Window {
     Component { id: cEingabe;          CatEingabe          { host: root } }
     Component { id: cAgenten;          CatAgenten          { host: root } }
     Component { id: cRollensatz;       CatRollensatz       { host: root } }
+    Component { id: cRechte;           CatRechte           { host: root } }
     Component { id: cHotkeys;          CatHotkeys          { host: root } }
     Component { id: cVerbindungen;     CatVerbindungen     { host: root } }
     Component { id: cVault;            CatVault            { host: root } }

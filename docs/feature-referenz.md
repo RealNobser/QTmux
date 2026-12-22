@@ -1637,7 +1637,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Seite dort mit. 🔑 Die Vorlage liegt als `QByteArray`; Qt schriebe das in JSON als Base64, `exportJson` macht
   Text daraus. 🔑 Wechselt man die Einstellungsseite, übernimmt `selectCategory` vorher das Feld mit Fokus;
   bis dahin ging auf jeder Seite verloren, was man gerade tippte.
-- **Niedriges oder schmales Fenster:** Der Inhalt aller vier Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
+- **Einstellungsseite „Rechte der Rollen“** (`qml/prefs/CatRechte.qml` auf `RoleRights`): Schalter „Rechte durchsetzen“, Stufe für
+  nicht erkannte Programme, darunter die Zahlen aus dem Protokoll. Die Seite sagt, ab wann sie gelten, und nennt es, wenn das
+  Protokoll nicht so weit zurückreicht. 🔑 Beide Einstellungen stehen nicht in `SettingsIo`: Weder Import noch
+  „Zurücksetzen“ soll still Rechte abschalten.
+- **Niedriges oder schmales Fenster:** Der Inhalt aller Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
   Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
   nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
