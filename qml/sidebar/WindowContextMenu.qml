@@ -143,6 +143,7 @@ ThemedMenu {
     MenuSeparator {}
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
     MenuItem {
+        id: groupHeading
         enabled: false
         height: 26
         contentItem: Text {
@@ -152,8 +153,16 @@ ThemedMenu {
             verticalAlignment: Text.AlignVCenter; leftPadding: 8
         }
     }
-    Repeater {
+    // Kein Repeater: Ändert sich sein Modell nach dem Erzeugen des Menüs, reiht Qt die neuen Einträge
+    // an falscher Stelle ein (hinter dem zweiten Eintrag). Darum mit ausdrücklichem Platz.
+    Instantiator {
         model: root.groupList
+        onObjectAdded: (index, object) => {
+            let at = 0
+            while (at < root.count && root.itemAt(at) !== groupHeading) ++at
+            root.insertItem(at + 1 + index, object)
+        }
+        onObjectRemoved: (index, object) => root.removeItem(object)
         delegate: NameMenuItem {
             id: wGroupItem
             required property string modelData

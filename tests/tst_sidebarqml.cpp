@@ -207,6 +207,41 @@ private slots:
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
 
+    // Main.qml setzt `groupList` vor jedem Öffnen, also lange nach dem Erzeugen des Menüs. Die Gruppen
+    // stehen trotzdem unter der Kopfzeile „Gruppe“, in ihrer Reihenfolge, und alte verschwinden.
+    void groupsStayUnderTheirHeading() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "Window { width: 500; height: 900; visible: true\n"
+            "  property alias menu: m\n"
+            "  WindowContextMenu { id: m; row: 3; currentGroup: \"B\" } }\n"));
+        QVERIFY(win);
+        auto *menu = win->property("menu").value<QObject *>();
+        QVERIFY(menu);
+        QSignalSpy group(menu, SIGNAL(groupRequested(int,QString)));
+        const QStringList plain = menuTexts(menu);
+        const int head = int(plain.indexOf(QString()));   // die Kopfzeile hat keinen `text`
+        QVERIFY(head > 0);
+        QCOMPARE(plain.at(head + 1), QStringLiteral("Neue Gruppe …"));
+        for (const QStringList &groups : {QStringList{"A", "B"}, QStringList{"C"}, QStringList{}, QStringList{"B", "D", "E"}}) {
+            menu->setProperty("groupList", groups);
+            QStringList want = plain;
+            for (int i = 0; i < groups.size(); ++i) want.insert(head + 1 + i, groups.at(i));
+            QTRY_COMPARE(menuTexts(menu), want);
+            QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QCOMPARE(menuTexts(menu), want);
+            for (int i = 0; i < groups.size(); ++i)
+                QCOMPARE(menuItem(menu, head + 1 + i)->property("checked").toBool(), groups.at(i) == QLatin1String("B"));
+            QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+        QVERIFY(QMetaObject::invokeMethod(menuItem(menu, head + 2), "triggered"));
+        QCOMPARE(group.count(), 1);
+        QCOMPARE(group.at(0), (QVariantList{3, QStringLiteral("D")}));
+    }
+
     // Window-Menü: Einträge in fester Reihenfolge, die Gruppen aus groupList als Haken-Einträge,
     // `enabled` aus den Eigenschaften, der Controller-Eintrag nur bei isController, und jeder
     // Eintrag meldet sein Signal mit den Werten, die beim Öffnen gesetzt waren.
