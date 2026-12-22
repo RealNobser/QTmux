@@ -35,6 +35,8 @@ class TaskBookStore;
 ///   (nur nach einem gescheiterten Schreiben; ein unlesbares Buch löst nur der Mensch an der
 ///   Datei). `decline` gibt es nicht.
 /// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
+/// `key` ist für die Oberfläche undurchsichtig: Seine Teile sind maskiert (D6), ein `|` in einer
+/// Kennung, einem Tor oder einem Profil zerlegt ihn nicht.
 class TaskBoard : public QObject {
     Q_OBJECT
     QML_ELEMENT

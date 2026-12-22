@@ -1,5 +1,7 @@
 #include "TaskBookStore.h"
 
+#include "HierarchyStore.h"
+
 #include "SafeFileRead.h"
 
 #include <QDateTime>
@@ -115,6 +117,26 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
+}
+
+int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
+{
+    if (!acceptsChanges()) return 0;
+    QList<taskbook::TaskRef> changedRefs;
+    const QList<taskbook::Notice> notices = m_book.reevaluate(h, now(), &changedRefs);
+    if (changedRefs.isEmpty()) return 0;
+    m_held += notices;
+    for (const taskbook::TaskRef &ref : std::as_const(changedRefs))
+        emit taskChanged(taskbook::nodeKey(ref.node), ref.number);
+    touch();
+    return int(changedRefs.size());
+}
+
+void TaskBookStore::followHierarchy(HierarchyStore *hs)
+{
+    if (!hs) return;
+    connect(hs, &HierarchyStore::changed, this, [this, hs] { reevaluate(hs->hierarchy()); });
+    reevaluate(hs->hierarchy());
 }
 
 QString TaskBookStore::problem() const

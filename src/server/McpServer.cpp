@@ -2069,7 +2069,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "ihn zur Nachbesserung zurück (send-back). Nur die Stelle, die die "
                       "Auslieferungsregel des Projekts nennt.",
                       withRef({{"action", strProp("approve oder send-back")},
-                               {"commit", strProp("optional: muss der gemeldete Commit sein")},
+                               {"commit", strProp("bei approve Pflicht: der gemeldete Commit, den Sie "
+                                                  "freigeben (sonst commit-missing bzw. commit-mismatch)")},
                                {"text", strProp("optional: Begründung")}}),
                       QJsonArray{"task", "action"}));
     tools.append(tool("list_tasks",

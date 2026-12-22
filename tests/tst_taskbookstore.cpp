@@ -6,15 +6,16 @@
 #include <QTemporaryDir>
 
 #include "Hierarchy.h"
+#include "HierarchyStore.h"
 #include "TaskBookStore.h"
 
 using namespace qtmux;
 using namespace qtmux::hierarchy;
 using qtmux::roleaccess::Caller;
 
-/// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2): fehlend, beschädigt (Sicherung vor
-/// dem ersten Schreiben, nur einmal), neuer und zu groß (nie schreiben), keine reguläre Datei,
-/// gescheitertes Schreiben, verzögertes Schreiben, Rundreise.
+/// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2): fehlend, beschädigt, neuer und zu groß
+/// (nie schreiben, nichts annehmen, D5), keine reguläre Datei, gescheitertes Schreiben,
+/// verzögertes Schreiben, Rundreise, Neubeurteilung bei geänderter Prüfkette (D6).
 class TestTaskBookStore : public QObject {
     Q_OBJECT
 
@@ -216,6 +217,49 @@ private slots:
         QCOMPARE(notices.size(), 0);
         QTRY_COMPARE(notices.size(), 1);
         QVERIFY(!st.dirty());
+    }
+
+    /// D6: Ändert der Mensch die Prüfkette in der Ablage der Hierarchie, beurteilt das Buch die
+    /// offenen Aufträge neu und benachrichtigt nach dem Speichern.
+    void followsTheGateChain()
+    {
+        QTemporaryDir d;
+        HierarchyStore hs(d.filePath(QStringLiteral("hierarchy.json")), d.filePath(QStringLiteral("role-audit.jsonl")));
+        hs.setSaveDelayMs(0);
+        hs.load();
+        Hierarchy h = fixture();
+        Project p = *h.project("P1");
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        hs.replace(h);
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.load();
+        st.followHierarchy(&hs);
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
+        taskbook::OpArgs a;
+        a.commit = QStringLiteral("aaaaaaa1111");
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Submit, a).ok);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        // Das einzige Tor fällt weg: frei.
+        p.gates.clear();
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY(!st.dirty());
+        QCOMPARE(notices.size(), 1);
+        // Und zurück: wieder zur Prüfung.
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);
+        // Die Datei trägt den neuen Stand.
+        TaskBookStore again(d.filePath(TaskBookStore::fileName()));
+        again.load();
+        QCOMPARE(again.book().find(ref)->state, taskbook::State::InReview);
     }
 
     void saveIsDelayedAndBundled()

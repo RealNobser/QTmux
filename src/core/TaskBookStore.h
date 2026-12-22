@@ -12,6 +12,8 @@ class QTimer;
 
 namespace qtmux {
 
+class HierarchyStore;
+
 /// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2) in einer eigenen Datei des Profils
 /// (`taskbook.json`), nach dem Muster von `HierarchyStore`:
 /// - Lesen über `safefile::read` mit der Grenze des Buchs (`taskbook::limits::kMaxJsonBytes`).
@@ -62,6 +64,13 @@ public:
     taskbook::Result apply(const hierarchy::Hierarchy &h, const roleaccess::Caller &c,
                            const taskbook::TaskRef &ref, taskbook::Op op,
                            const taskbook::OpArgs &args, const taskbook::NumberOf &number = {});
+
+    /// D6: offene Aufträge nach einer Änderung der Prüfkette neu beurteilen (`Book::reevaluate`).
+    /// Liefert, wie viele sich geändert haben. Nimmt das Buch nichts an (D5), geschieht nichts.
+    int reevaluate(const hierarchy::Hierarchy &h);
+    /// D6: bei jeder Änderung der Hierarchie neu beurteilen (und einmal sofort). Die Hierarchie
+    /// ändert die Prüfkette nur auf Handgriff des Menschen; jede andere Änderung findet nichts.
+    void followHierarchy(HierarchyStore *hs);
 
     void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }
     void setRetryDelayMs(int ms) { m_retryDelayMs = ms; }

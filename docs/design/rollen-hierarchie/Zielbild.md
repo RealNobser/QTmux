@@ -432,6 +432,20 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert
   (Vorgabe 25, höchstens 100), `whoami.tasks` nennt höchstens 25. **Frage an den Owner:** Passen die
   Zahlen, und genügt ein Kürzen statt eines eigenen Archivs?
+- **D6** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Urteile gehören zur Meldung zur
+  Prüfung, nicht nur zum Commit: Wird nach einer Rückgabe ein früherer Commit noch einmal
+  gemeldet, beginnen die Urteile neu. Die Freigabe der Auslieferung nennt den Commit, den sie
+  freigibt (MCP: Pflicht; der Mensch gibt den frei, den „Wartet auf Sie“ zeigt). Ändert der
+  Mensch die Prüfkette, werden die offenen Aufträge des Projekts neu beurteilt: Ein neues
+  offenes Tor holt einen freigegebenen Auftrag zur Prüfung zurück, eine schon erteilte Freigabe
+  der Auslieferung verfällt; ein weggefallenes Tor kann einen Auftrag freigeben. **Frage an den
+  Owner:** Soll eine schon erteilte Freigabe der Auslieferung beim Hinzufügen eines Tors
+  verfallen (so umgesetzt) oder stehen bleiben?
+- **D11** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Nach einer Rückgabe wartet der
+  Auftrag auf eine neue Meldung; bis dahin führt kein Handgriff zurück zu „freigegeben“ (auch
+  keine Entscheidung über eine Ausnahme, keine Neubeurteilung). Für ein schon bestandenes Tor gibt
+  es keine Ausnahme. Eine erteilte Ausnahme bleibt über die Rückgabe hinweg erteilt (E14). **Frage
+  an den Owner:** Soll eine Rückgabe auch die erteilten Ausnahmen aufheben?
 - **D5** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Ein Auftragsbuch, das sich nicht
   speichern lässt (unlesbar, fremd, neuere Fassung, zu groß, Schreiben gescheitert), nimmt keine
   Änderung an, auch vom Menschen nicht; „Wartet auf Sie“ nennt den Grund, ein gescheitertes

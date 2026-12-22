@@ -1095,7 +1095,7 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 | `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
 | `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
-| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved`, `send-back` → `rework` |
+| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
 | `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
 
 `task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
@@ -1103,7 +1103,15 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `rework`,
 `approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
-judgements, exceptions, release, history, orphans?}.
+judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
+
+**Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
+früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
+gemeldeten Fassung gehört. **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+`awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
+Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
+Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
+(Verlaufseintrag `gates-changed`).
 
 **Ein Buch, das sich nicht speichern lässt, nimmt nichts an:** Ist die Datei unlesbar, fremd,
 aus einer neueren Fassung oder zu groß, oder scheitert das Schreiben, lehnen die ändernden
@@ -1135,7 +1143,8 @@ Auftragsbuch also nur lesen.
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
 jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
-bei `approved`. Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
+bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
+Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
 offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
 neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht beim nächsten Anlass
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die

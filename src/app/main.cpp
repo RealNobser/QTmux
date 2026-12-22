@@ -552,6 +552,8 @@ int main(int argc, char *argv[])
     // sprachfrei in `status().state`.
     hierarchyStore.load();
     taskBookStore.load();   // aus demselben Grund erst hier (QTMUX-169)
+    // D6: Ändert der Mensch die Prüfkette, werden die offenen Aufträge neu beurteilt.
+    taskBookStore.followHierarchy(&hierarchyStore);
 
     // Online-Update, Vertrag V2 (K2): der gemeinsame Ablauf des Hubs mit QTmux'
     // Verdrahtung (UpdateBridge). Gleiche Context-Property-Brücke wie oben — bewusst

@@ -30,18 +30,20 @@ const QString kW = QStringLiteral("a1000000-0000-4000-8000-000000000002");
 const QString kT = QStringLiteral("b1000000-0000-4000-8000-000000000003");
 const QString kA = QStringLiteral("aaaaaaa1111");
 
-hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true)
+hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true,
+                             const QString &pid = QStringLiteral("P1"), const QString &extraProfile = {})
 {
     hierarchy::Hierarchy h;
     hierarchy::Project p;
-    p.id = QStringLiteral("P1");
+    p.id = pid;
     p.name = QStringLiteral("Eins");
     p.shortName = QStringLiteral("E1");
     p.gates = gates;
     p.reviewProfiles = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")};
+    if (!extraProfile.isEmpty()) p.reviewProfiles << extraProfile;
     p.release = rule;
     h.upsertProject(p);
-    const NodeRef P{NodeKind::Project, "P1"};
+    const NodeRef P{NodeKind::Project, pid};
     if (coordinator) h.setMembership(Membership{kC, P, Role::Coordinator, {}});
     h.setMembership(Membership{kW, P, Role::Worker, {}});
     h.setMembership(Membership{kT, P, Role::Tester, {}});
@@ -60,13 +62,14 @@ class TestTaskBoard : public QObject {
         TaskBookStore book;
         TaskBoard board;
         QMap<QString, int> ids;
-        Rig(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true)
+        Rig(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true,
+            const QString &pid = QStringLiteral("P1"), const QString &extraProfile = {})
             : store(dir.filePath(QStringLiteral("hierarchy.json")), dir.filePath(QStringLiteral("role-audit.jsonl"))),
               book(dir.filePath(TaskBookStore::fileName()))
         {
             store.setSaveDelayMs(0);
             store.load();
-            store.replace(bestand(gates, rule, coordinator));
+            store.replace(bestand(gates, rule, coordinator, pid, extraProfile));
             book.setSaveDelayMs(0);
             book.load();
             for (const QString &uid : {kC, kW, kT}) {
@@ -198,6 +201,40 @@ private slots:
         QVERIFY(!item.value("retry").toBool());
         QCOMPARE(item.value("reason").toString(), broken.problem());
         QCOMPARE(rig.board.grant("book"), broken.problem());
+    }
+
+    /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
+    void keysSurviveABar()
+    {
+        const QString pid = QStringLiteral("P|1|2");
+        const QString profile = QStringLiteral("a|b");
+        Rig rig({Gate{GateKind::Test, {}}, Gate{GateKind::Review, profile}}, hierarchy::ReleaseRule::HumanOnly, true,
+                pid, profile);
+        QCOMPARE(rig.h().project(pid) != nullptr, true);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a|b");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QVariantMap item = rig.only("exception");
+        QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a|b"));
+        const QString key = item.value("key").toString();
+        QCOMPARE(key.count(QLatin1Char('|')), 3);   // genau vier Teile
+        QCOMPARE(rig.board.grant(key), QString());
+        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a|b")),
+                 taskbook::GateState::Waived);
+        // Unbesetzte Stelle mit derselben Kennung: drei Teile.
+        Rig empty({}, hierarchy::ReleaseRule::HumanOnly, false, pid);
+        bool vacancy = false;
+        for (const QVariant &v : empty.board.waiting()) {
+            const QVariantMap m = v.toMap();
+            if (m.value("kind") != QLatin1String("vacancy")) continue;
+            vacancy = true;
+            QCOMPARE(m.value("key").toString().count(QLatin1Char('|')), 2);
+            QCOMPARE(m.value("node").toString(), QStringLiteral("project:") + pid);
+        }
+        QVERIFY(vacancy);
+        // Ein Schlüssel mit unmaskiertem Teil trifft nichts.
+        QVERIFY(!rig.board.grant(QStringLiteral("exception|project:P|1|2|1|test")).isEmpty());
     }
 
     void releaseOnlyWhereTheHumanDecides()

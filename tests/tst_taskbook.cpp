@@ -105,7 +105,7 @@ class TestTaskBook : public QObject {
         must(S("t1"), Op::Verdict, verdict("test", A, Verdict::Passed));
         must(S("r1"), Op::Verdict, verdict("review:intern", A, Verdict::Passed));
         if (s == State::Approved) return ref;
-        must(S("m1"), Op::ApproveRelease, {});
+        must(S("m1"), Op::ApproveRelease, commit(A));
         if (s == State::ReleaseApproved) return ref;
         must(S("c1"), Op::MarkReleased, {});
         return ref;
@@ -259,6 +259,7 @@ private slots:
                     if (op == Op::Submit) a.commit = B;
                     if (op == Op::Verdict) a = verdict("test", base.find(ref)->commit, Verdict::Passed);
                     if (op == Op::RequestException || op == Op::GrantException) a.gate = "test";
+                    if (op == Op::ApproveRelease) a.commit = base.find(ref)->commit;   // D6: Pflicht
                     Book b = base;
                     const Result r = b.apply(h, c, ref, op, a, kT0 + 5);
                     const bool allowedCaller = it.value().contains(who);
@@ -364,7 +365,7 @@ private slots:
         r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0);
         QCOMPARE(r.task.state, State::Approved);
         // Eine Freigabe verfällt mit einem neuen Commit.
-        QVERIFY(b.apply(h, S("m1"), ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("m1"), ref, Op::ApproveRelease, commit(B), kT0).ok);
         r = b.apply(h, S("w1"), ref, Op::Submit, commit(QStringLiteral("ccccccc3333")), kT0);
         QVERIFY(r.ok);
         QVERIFY(!r.task.release.has_value());
@@ -467,7 +468,8 @@ private slots:
         QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, {}, kT0).reason, Reason::ReleaseHumanOnly);
         QCOMPARE(b.apply(h, S("c2"), ref, Op::ApproveRelease, {}, kT0).reason, Reason::ReleaseHumanOnly);
         QCOMPARE(b.apply(h, human(), ref, Op::ApproveRelease, commit(B), kT0).reason, Reason::CommitMismatch);
-        r = b.apply(h, human(), ref, Op::ApproveRelease, {}, kT0);
+        QCOMPARE(b.apply(h, human(), ref, Op::ApproveRelease, {}, kT0).reason, Reason::CommitMissing);   // D6
+        r = b.apply(h, human(), ref, Op::ApproveRelease, commit(A), kT0);
         QVERIFY(r.ok);
         QVERIFY(r.task.release->byUid.isEmpty());
         // Zurückweisen → Nachbesserung, die Freigabe verfällt.
@@ -480,7 +482,7 @@ private slots:
         QVERIFY(p.apply(h, S("w4"), r3, Op::Start, {}, kT0).ok);
         QVERIFY(p.apply(h, S("w4"), r3, Op::Submit, commit(A), kT0).ok);
         QCOMPARE(p.apply(h, S("c3"), r3, Op::ApproveRelease, {}, kT0).reason, Reason::NotReleaseApprover);
-        QVERIFY(p.apply(h, human(), r3, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(p.apply(h, human(), r3, Op::ApproveRelease, commit(A), kT0).ok);
     }
 
     void visibility()
@@ -850,7 +852,7 @@ private slots:
         QJsonArray js;
         for (int i = 0; i < taskbook::limits::kMaxJudgements; ++i)
             js.append(QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A},
-                                  {"by", QStringLiteral("p%1").arg(i)}, {"finding", ""}, {"at", double(kT0)}});
+                                  {"by", QStringLiteral("p%1").arg(i)}, {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
         doc.insert("tasks", tasks);
@@ -862,7 +864,7 @@ private slots:
         // Ersetzen geht auch an der Grenze.
         task.insert("judgements", QJsonArray{});
         js.replace(0, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A}, {"by", "t1"},
-                                  {"finding", "alt"}, {"at", double(kT0)}});
+                                  {"finding", "alt"}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
         doc.insert("tasks", tasks);
@@ -871,7 +873,7 @@ private slots:
         QCOMPARE(full.find(ref)->judgements.size(), taskbook::limits::kMaxJudgements);
         // Ein altes Urteil (anderer Commit) macht Platz.
         js.replace(1, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", "0000000"}, {"by", "p1"},
-                                  {"finding", ""}, {"at", double(kT0)}});
+                                  {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
         doc.insert("tasks", tasks);
@@ -918,6 +920,131 @@ private slots:
         QVERIFY(d.apply(h, S("c1"), now, Op::Withdraw, {}, kT0 + 1).ok);
         QVERIFY(!d.find(old));
         QVERIFY(d.bytes() <= d.maxBytes());
+    }
+
+    // --- D6/D11: Übergänge ------------------------------------------------------
+
+    /// D6: Urteile gehören zur Meldung. Nach einer Rückgabe belebt ein erneut gemeldeter alter
+    /// Commit keine alten Urteile.
+    void resubmittedOldCommitRevivesNothing()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::Approved);   // Commit A, beide Tore bestanden
+        QVERIFY(b.apply(h, S("m1"), ref, Op::SendBack, gate({}, "nein"), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0 + 3).ok);
+        const Result r = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 4);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.state, State::InReview);
+        QCOMPARE(gateState(r.task, "test"), GateState::Open);
+        QCOMPARE(gateState(r.task, "review:intern"), GateState::Open);
+        QCOMPARE(r.task.submission, 3);
+        // Ein neues Urteil gilt, die alten bleiben im Verlauf, aber nicht als gültig.
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 5).ok);
+        QCOMPARE(gateState(*b.find(ref), "test"), GateState::Passed);
+        QCOMPARE(gateState(*b.find(ref), "review:intern"), GateState::Open);
+        // Übersteht die Ablage.
+        Book back;
+        QVERIFY(Book::fromJson(b.toJson(), &back).ok());
+        QCOMPARE(*back.find(ref), *b.find(ref));
+    }
+
+    /// D11: Nach einer Rückgabe führt nur eine neue Meldung und deren Urteile zurück zu
+    /// „freigegeben“; kein anderer Handgriff, auch keine Entscheidung über eine Ausnahme.
+    void sendBackHoldsUntilANewSubmission()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        // Eine Bitte um Ausnahme bleibt offen, während beide Tore bestehen.
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern", "bitte"), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0 + 2).ok);
+        QCOMPARE(b.find(ref)->state, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), ref, Op::SendBack, gate({}, "nein"), kT0 + 3).ok);
+        QCOMPARE(b.find(ref)->state, State::Rework);
+        QVERIFY(b.find(ref)->awaitingSubmission);
+        // Jeder Handgriff außer einer neuen Meldung: bleibt Nachbesserung.
+        Result r = b.apply(h, human(), ref, Op::DeclineException, gate("review:intern", "nein"), kT0 + 4);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.state, State::Rework);
+        QCOMPARE(b.apply(h, human(), ref, Op::GrantException, gate("test"), kT0 + 4).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::RequestException, gate("test"), kT0 + 4).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 4).reason, Reason::Unchanged);
+        QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, commit(A), kT0 + 4).reason, Reason::WrongState);
+        b.reevaluate(h, kT0 + 4);
+        QCOMPARE(b.find(ref)->state, State::Rework);
+        r = b.apply(h, S("w1"), ref, Op::Start, {}, kT0 + 5);
+        QCOMPARE(r.task.state, State::InProgress);
+        // Neue Meldung: die Urteile beginnen neu, erst sie führen zurück.
+        r = b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0 + 6);
+        QCOMPARE(r.task.state, State::InReview);
+        QVERIFY(!r.task.awaitingSubmission);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", B, Verdict::Passed), kT0 + 7).ok);
+        r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", B, Verdict::Passed), kT0 + 7);
+        QCOMPARE(r.task.state, State::Approved);
+    }
+
+    /// D11: Für ein bestandenes Tor gibt es keine Ausnahme (weder Bitte noch Erteilung).
+    void noExceptionForAPassedGate()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::RequestException, gate("test"), kT0).reason, Reason::GateDone);
+        QCOMPARE(b.apply(h, human(), ref, Op::GrantException, gate("test"), kT0).reason, Reason::GateDone);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern"), kT0).ok);
+    }
+
+    /// D6: Ändert der Mensch die Prüfkette, werden die offenen Aufträge neu beurteilt, mit
+    /// Benachrichtigung an die Betroffenen. Ein zurückgegebener Auftrag bleibt, wie er ist.
+    void chainChangeReevaluates()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef approved = toState(b, h, State::Approved);
+        const TaskRef released = toState(b, h, State::ReleaseApproved);
+        const TaskRef review = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        const TaskRef sentBack = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0).ok);
+        QCOMPARE(b.reevaluate(h, kT0).size(), 0);   // nichts geändert, nichts zu tun
+
+        // Ein Tor kommt hinzu.
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        h.upsertProject(p);
+        QList<TaskRef> changed;
+        QList<Notice> ns = b.reevaluate(h, kT0 + 10, &changed);
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(b.find(approved)->state, State::InReview);
+        QCOMPARE(b.find(released)->state, State::InReview);
+        QVERIFY(!b.find(released)->release);
+        QCOMPARE(b.find(released)->history.last().op, QStringLiteral("gates-changed"));
+        QCOMPARE(b.find(review)->state, State::InReview);
+        QCOMPARE(b.find(sentBack)->state, State::Rework);
+        auto has = [&](const char *to, const char *kind, const TaskRef &ref) {
+            for (const Notice &n : std::as_const(ns))
+                if (n.toUid == QLatin1String(to) && n.kind == QLatin1String(kind) && n.ref == ref) return true;
+            return false;
+        };
+        QVERIFY(has("w1", "gates-changed", approved));
+        QVERIFY(has("c1", "gates-changed", released));
+        QVERIFY(has("r2", "review-requested", approved));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+
+        // Die Prüfungen fallen weg bis auf den Test: Wo er bestanden ist, ist der Auftrag frei.
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        changed.clear();
+        ns = b.reevaluate(h, kT0 + 20, &changed);
+        QCOMPARE(b.find(approved)->state, State::Approved);
+        QCOMPARE(b.find(review)->state, State::Approved);
+        QCOMPARE(b.find(sentBack)->state, State::Rework);
+        QVERIFY(has("m1", "approved", review));
+        QVERIFY(has("w1", "gates-changed", review));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
     }
 
     /// Sicherheitsprüfung zu D4: Ein volles Projekt sperrt keine Rücknahme (zurückgeben,

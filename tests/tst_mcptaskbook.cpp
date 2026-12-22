@@ -250,8 +250,13 @@ private slots:
         QCOMPARE(rig.noticesTo(kC, "judged").size(), 2);
         QCOMPARE(rig.noticesTo(kM, "approved").size(), 1);
 
-        QCOMPARE(rig.denied(kC, "task_release", id(task, {{"action", "approve"}})), QStringLiteral("not-release-approver"));
-        QCOMPARE(rig.ok(kM, "task_release", id(task, {{"action", "approve"}})).value("state").toString(),
+        QCOMPARE(rig.denied(kC, "task_release", id(task, {{"action", "approve"}, {"commit", kA}})),
+                 QStringLiteral("not-release-approver"));
+        // D6: Freigegeben wird nur der gemeldete Commit, und er muss genannt sein.
+        QCOMPARE(rig.denied(kM, "task_release", id(task, {{"action", "approve"}})), QStringLiteral("commit-missing"));
+        QCOMPARE(rig.denied(kM, "task_release", id(task, {{"action", "approve"}, {"commit", "0000000"}})),
+                 QStringLiteral("commit-mismatch"));
+        QCOMPARE(rig.ok(kM, "task_release", id(task, {{"action", "approve"}, {"commit", kA}})).value("state").toString(),
                  QStringLiteral("release-approved"));
         QCOMPARE(rig.denied(kW, "task_report", id(task, {{"state", "released"}})), QStringLiteral("assigner-only"));
         t = rig.ok(kC, "task_report", id(task, {{"state", "released"}}));

@@ -215,7 +215,7 @@ private slots:
         QCOMPARE(releaseApprovers(h, sub.task).sessions, QStringList{});
         QCOMPARE(reasonKey(b.apply(h, S("m1"), r.task.ref, Op::ApproveRelease, {}, kT0).reason),
                  QStringLiteral("not-release-approver"));
-        QVERIFY(b.apply(h, Caller::human(), r.task.ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b.apply(h, Caller::human(), r.task.ref, Op::ApproveRelease, commit(A), kT0).ok);
         QVERIFY(b.apply(h, S("m1"), r.task.ref, Op::MarkReleased, {}, kT0).ok);
         // Die Rückmeldung geht an den Meta-Coordinator.
         Book b2;
@@ -290,7 +290,7 @@ private slots:
         const Result s5 = b5.apply(h, S("w5"), r5.task.ref, Op::Submit, commit(A), kT0);
         QCOMPARE(s5.task.state, State::Approved);
         QCOMPARE(releaseApprovers(h, s5.task).sessions, QStringList{});   // F3 ohne Meta-Coordinator
-        QVERIFY(b5.apply(h, Caller::human(), r5.task.ref, Op::ApproveRelease, {}, kT0).ok);
+        QVERIFY(b5.apply(h, Caller::human(), r5.task.ref, Op::ApproveRelease, commit(A), kT0).ok);
 
         // D2: Die Auskunft nennt die freigebende Stelle nur dem, der sie kennt. c1 meldet an m1,
         // w1 kennt ihn nicht (sieht nur die Rolle), der Mensch alles; ebenso nach der Freigabe.

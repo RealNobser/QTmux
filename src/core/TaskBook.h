@@ -106,6 +106,7 @@ enum class Reason {
     BookFull,              ///< eine Grenze des Buchs ist erreicht
     NodeFull,              ///< D4: das Projekt (bzw. die Familie) hat die Höchstzahl offener Aufträge
     BookUnavailable,       ///< D5: das Buch lässt sich nicht speichern und nimmt nichts an
+    GateDone,              ///< D11: das Tor ist für diese Meldung schon bestanden
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
@@ -127,6 +128,9 @@ struct Judgement {
     QString byUid;
     QString finding;     ///< Befund als Text
     qint64 atMs = 0;
+    /// D6: zu welcher Meldung zur Prüfung das Urteil gehört (`Task::submission`). Ein Urteil
+    /// gilt nur für seine Meldung, auch wenn später derselbe Commit noch einmal gemeldet wird.
+    int submission = 0;
     bool operator==(const Judgement &) const = default;
 };
 
@@ -177,6 +181,11 @@ struct Task {
     QString commit;          ///< zur Prüfung gemeldeter Commit (leer = noch keiner)
     QString branch;          ///< optional mit gemeldet
     qint64 submittedMs = 0;
+    /// D6: laufende Nummer der Meldung zur Prüfung (jede Meldung zählt eins weiter).
+    int submission = 0;
+    /// D11: nach einer Rückgabe wartet der Auftrag auf eine neue Meldung; bis dahin führt kein
+    /// Handgriff zurück zu „freigegeben“.
+    bool awaitingSubmission = false;
     QList<Judgement> judgements;
     QList<Exception> exceptions;
     std::optional<ReleaseApproval> release;
@@ -345,6 +354,13 @@ public:
     /// Jeder andere Handgriff.
     Result apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
                  const OpArgs &args, qint64 nowMs, const NumberOf &number = {});
+
+    /// D6: Nach einer Änderung der Prüfkette (nur der Mensch ändert sie) die offenen Aufträge neu
+    /// beurteilen: Ein freigegebener Auftrag mit einem neuen, offenen Tor geht zurück zur Prüfung
+    /// (eine Freigabe der Auslieferung verfällt), einer zur Prüfung ohne offenes Tor mehr wird
+    /// freigegeben. Ein zurückgegebener Auftrag wartet weiter auf eine neue Meldung (D11).
+    /// Liefert die Benachrichtigungen an die Betroffenen; `changed` die geänderten Aufträge.
+    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr);
 
     /// Aufträge, die der Aufrufer sehen darf, neueste zuerst.
     QList<Task> visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed = true) const;

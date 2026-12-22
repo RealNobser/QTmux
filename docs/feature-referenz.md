@@ -1550,9 +1550,19 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
   Knoten, nie wieder vergeben, überlebt den Neustart). Wer was darf, ist eine reine Regel
   (`whoMay`, je Ablehnung ein eigener Grund), in welchem Zustand, eine zweite (`stateAllows`).
-  Ein Urteil gilt nur für seinen Commit; eine Ausnahme des Menschen gilt über Commits hinweg (E14);
-  nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw. `approved` (nicht nach einer
-  Rückgabe). Benachrichtigungen entstehen im Kern, immer einzeilig.
+  Ein Urteil gilt nur für seine Meldung zur Prüfung (Commit und laufende Nummer `submission`, D6:
+  ein nach einer Rückgabe erneut gemeldeter alter Commit belebt keine alten Urteile); eine
+  Ausnahme des Menschen gilt über Commits hinweg (E14), für ein bestandenes Tor gibt es keine
+  (`gate-done`, D11). Nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw.
+  `approved`; nach einer Rückgabe wartet der Auftrag auf eine neue Meldung
+  (`awaitingSubmission`, D11), bis dahin führt kein Handgriff zurück zu „freigegeben“. Die
+  Freigabe der Auslieferung nennt den Commit, den sie freigibt (D6). Ändert der Mensch die
+  Prüfkette, beurteilt `Book::reevaluate` die offenen Aufträge neu (`TaskBookStore::followHierarchy`,
+  verdrahtet in `main.cpp`): ein neues offenes Tor holt einen freigegebenen Auftrag zurück zur
+  Prüfung (eine Freigabe der Auslieferung verfällt), ein weggefallenes macht einen geprüften frei;
+  Verlaufseintrag `gates-changed`, Benachrichtigung an Empfänger, Auftraggeber und Prüfer.
+  Benachrichtigungen entstehen im Kern, immer einzeilig. Die Schlüssel unter „Wartet auf Sie“
+  sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit
