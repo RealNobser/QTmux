@@ -39,6 +39,7 @@ void GlyphAtlas::resetImage(int w, int h) {
     m_image.fill(Qt::transparent);
     m_cache.clear();
     m_indexCache.clear();
+    m_unnamedFonts.clear();
     m_penX = m_penY = m_rowH = 0;
     ++m_generation;
     m_contentDirty = true;
@@ -158,14 +159,21 @@ const GlyphAtlas::Entry &GlyphAtlas::glyph(const QString &text, bool bold,
     return *m_cache.insert(key, e);
 }
 
+bool GlyphAtlas::familyIsReadable(const QRawFont &rawFont) {
+    return rawFont.isValid() && !rawFont.fontTable("maxp").isEmpty();
+}
+
 QString GlyphAtlas::fontKey(const QRawFont &rawFont) {
     if (!rawFont.isValid()) return {};
-    // ⚠️ Ohne passende Schrift im System zeichnet Qt Kästchen. Dieser Ersatz gilt als gültig, hat
-    // aber keine Familie, und QRawFont::familyName() greift dann ins Leere (Absturz, gemessen mit
-    // Qt 6.10.3 ohne installierte Schriften). Er hat auch keine Font-Tabellen: daran erkennen wir ihn.
-    const QString family = rawFont.fontTable("maxp").isEmpty() ? QStringLiteral("?") : rawFont.familyName();
-    return QStringLiteral("%1|%2|%3|%4")
-        .arg(family, rawFont.styleName(), QString::number(int(rawFont.weight())), QString::number(int(rawFont.style())));
+    if (!familyIsReadable(rawFont)) {
+        // Ohne Namen zählt die Identität. Die Kopie hält den Font am Leben, sein Platz bleibt eindeutig.
+        qsizetype i = m_unnamedFonts.indexOf(rawFont);
+        if (i < 0) { i = m_unnamedFonts.size(); m_unnamedFonts << rawFont; }
+        return QStringLiteral("?|%1").arg(i);
+    }
+    return QStringLiteral("%1|%2|%3|%4|%5")
+        .arg(rawFont.familyName(), rawFont.styleName(), QString::number(int(rawFont.weight())),
+             QString::number(int(rawFont.style())), QString::number(rawFont.pixelSize()));
 }
 
 const GlyphAtlas::IndexedEntry &

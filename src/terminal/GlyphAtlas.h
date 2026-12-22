@@ -57,8 +57,14 @@ public:
         bool color = false;    ///< Farb-Glyphe (Emoji): RGB direkt nutzen, nicht tönen
     };
     const IndexedEntry &glyphByIndex(const QRawFont &rawFont, const QString &fontKey, quint32 glyphIndex, qreal dpr);
-    /// Schlüssel eines Fonts für glyphByIndex, einmal je Glyph-Run; leer = Font ungültig.
-    static QString fontKey(const QRawFont &rawFont);
+    /// Schlüssel eines Fonts für glyphByIndex, einmal je Glyph-Run; leer = Font ungültig. Zwei
+    /// verschiedene Fonts bekommen nie denselben.
+    QString fontKey(const QRawFont &rawFont);
+    /// Darf man den Font nach seiner Familie fragen? Findet Qt keine Schrift, zeichnet es Kästchen;
+    /// dieser Ersatz gilt als gültig, hat aber keine Familie, und QRawFont::familyName() stürzt dann
+    /// ab (gemessen mit Qt 6.10.3). Eine öffentliche Frage danach gibt es nicht. Erkennbar ist er
+    /// daran, dass ihm jede Font-Tabelle fehlt; das gilt auch für reine Bitmap-Schriften.
+    static bool familyIsReadable(const QRawFont &rawFont);
 
     const QImage &image() const { return m_image; }
     int width() const { return m_image.width(); }
@@ -86,6 +92,7 @@ private:
     QImage m_image;
     QHash<QString, Entry> m_cache;
     QHash<QString, IndexedEntry> m_indexCache;   ///< Glyph-Index-Pfad (Ligaturen/Shaping)
+    QList<QRawFont> m_unnamedFonts;            ///< Fonts ohne lesbare Familie; ihr Platz ist der Schlüssel
     int m_penX = 0, m_penY = 0, m_rowH = 0;    ///< Shelf-Packer-Zustand
     quint64 m_generation = 0;
     bool m_contentDirty = false;

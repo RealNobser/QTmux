@@ -656,7 +656,7 @@ QSGNode *TerminalItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) 
             const uchar fr = uchar(fg.red()), fgc = uchar(fg.green()), fb = uchar(fg.blue());
             for (const QGlyphRun &gr : line.glyphRuns()) {
                 const QRawFont rf = gr.rawFont();
-                const QString rfKey = GlyphAtlas::fontKey(rf);
+                const QString rfKey = m_atlas.fontKey(rf);
                 const QList<quint32> idx = gr.glyphIndexes();
                 const QList<QPointF> pos = gr.positions();
                 for (int i = 0; i < idx.size(); ++i) {
