@@ -1499,10 +1499,22 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   deuten könnte), Fenster über `sessionCreated` wie jede neue Sitzung. Das Window entsteht
   erst nach der Rückkehr (QML); das Ergebnis sagt `placement: pending`, `roleSetPlaced` meldet
   danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
-  hat; geschlossen wird dann nichts. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  hat. Dann nimmt der Kern den Lauf zurück (Z3, Annahme, Owner-Frage im Zielbild): Er
+  schließt die Sitzungen dieses Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn
+  der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`); das Signal
+  trägt `rolledBack` und den Satz. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
-  laufenden Sitzungen ab. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
+  laufenden Sitzungen ab. Auswahl beim Übernehmen (Z1): `acceptProposal` nimmt optional die
+  Verzeichnisse und die Sitzungen (`uid`), die übernommen werden; was nicht zum Vorschlag
+  gehört oder nicht mehr läuft, lehnt ab. `proposalForDirectory(dir)` (Z2) liefert einen
+  Vorschlag für ein beliebiges Verzeichnis (Git-Wurzel mit Worktrees, sonst das Verzeichnis
+  selbst, Schlüssel `dir:<pfad>`), auch ohne Sitzung dort und auch für eine abgelehnte Wurzel;
+  gehört das Verzeichnis oder ein Worktree seines Repositorys schon zu einem Projekt, kommt
+  dessen Name in der Ablehnung. **Testhilfe** (Z4): Mit gesetztem `QTMUX_PROFILE` lässt
+  `QTMUX_ROLESET_FAIL_AT=<n>` den Rollensatz nach dem Anlegen der Sitzung in Zeile n
+  scheitern, damit die Rücknahme am echten Ablauf zu sehen ist; ohne Profil (auch leer
+  gesetzt) wirkt die Variable nie. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
   (1,5 s), nicht synchron beim Binden.
 - **Gemessen an echtem Claude Code 2.1.353** (isolierte Instanz, 2026-12-21): Brief in den
   Anweisungen und im Hook-Kontext kommen beim Start an; nach `/clear` läuft der Hook erneut,

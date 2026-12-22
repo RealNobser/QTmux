@@ -414,6 +414,12 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   niemand (`own-task`).
   **Frage an den Owner:** Passt das so, auch dass Sitzungen ohne Rolle am Projekt steuerbar
   bleiben?
+- **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
+  Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
+  Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in
+  das inzwischen jemand anderes gekommen ist, bleibt). Vorher blieben die Sitzungen stehen.
+  **Frage an den Owner:** Lieber zurücknehmen (so) oder stehen lassen und nur melden? Die
+  Agenten laufen da schon und haben sich womöglich verbunden.
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),
