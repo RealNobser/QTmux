@@ -704,7 +704,8 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
     r.task = t;
     r.notices << Notice{t.recipientUid, QStringLiteral("assigned"),
                         oneLine(tr("%1: Sie haben einen Auftrag bekommen.").arg(head(t))
-                                + suffix(t.pointer.isEmpty() ? QString() : tr("Verweis: %1").arg(t.pointer)))};
+                                + suffix(t.pointer.isEmpty() ? QString() : tr("Verweis: %1").arg(t.pointer))),
+                        t.ref};
     return r;
 }
 
@@ -732,7 +733,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // Eine Benachrichtigung geht als EINE Zeile in den Posteingang eines Agenten: Begründung
         // und Befund dürfen mehrzeilig gespeichert sein, aber keine eigene Zeile vortäuschen
         // (etwa „QTmux: …“).
-        notices << Notice{to, kind, oneLine(text)};
+        notices << Notice{to, kind, oneLine(text), ref};
     };
     const State before = t.state;
 

@@ -227,6 +227,7 @@ struct Notice {
     QString toUid;
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
+    TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
     bool operator==(const Notice &) const = default;
 };
 

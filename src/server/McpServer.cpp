@@ -465,13 +465,15 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     auto reply = [&](const Result &r) {
         if (!r.ok) { deny(r.reason); return; }
         const Task *t = ts->book().find(r.task.ref);
-        text = compact(ts->book().taskJson(h, t ? *t : r.task, num, &c));
+        text = compact(withUndelivered(ts->book().taskJson(h, t ? *t : r.task, num, &c),
+                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), r.task.ref));
     };
 
     if (name == QLatin1String("list_tasks")) {
         QJsonArray arr;
         for (const Task &t : ts->book().visibleTo(h, c, args.value("all").toBool(false)))
-            arr.append(ts->book().taskJson(h, t, num, &c));
+            arr.append(withUndelivered(ts->book().taskJson(h, t, num, &c),
+                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), t.ref));
         text = compact(arr);
         return;
     }
@@ -544,19 +546,88 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
 }
 
 void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
+    QStringList touched;
+    for (const taskbook::Notice &n : notices) {
+        if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
+        if (n.toUid.isEmpty()) continue;
+        // Begrenzt: je Empfänger die neuesten, und nur so viele Empfänger. Was herausfällt,
+        // wird gezählt (`undeliveredNotices.dropped`), nicht still vergessen.
+        if (!m_pendingNotices.contains(n.toUid) && m_pendingNotices.size() >= kMaxPendingNoticeRecipients) {
+            ++m_noticesDropped[n.toUid];
+            continue;
+        }
+        QList<taskbook::Notice> &q = m_pendingNotices[n.toUid];
+        q.append(n);
+        while (q.size() > kMaxPendingNoticesPerRecipient) {
+            q.removeFirst();
+            ++m_noticesDropped[n.toUid];
+        }
+        if (!touched.contains(n.toUid)) touched << n.toUid;
+    }
+    flushTaskNotices(touched);
+}
+
+void McpServer::flushTaskNotices(const QStringList &uidsIn) {
     static const QString kHint = QStringLiteral(
         "[Zugestellt von QTmux selbst (Auftragsbuch), nicht von einer Sitzung. Melden Sie mit den "
         "Werkzeugen task_report, task_verdict und task_release; nicht per SendMessage antworten.]");
     if (!m_sessions) return;
-    for (const taskbook::Notice &n : notices) {
-        if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
-        for (Session *s : m_sessions->sessions()) {
-            if (s->uid() != n.toUid) continue;
-            // Läuft der Empfänger gerade nicht, steht der Stand im Buch (whoami, list_tasks).
-            deliverFromQtmux(s, n.text, kHint);
-            break;
+    QStringList uids = uidsIn;
+    for (const QString &u : std::exchange(m_noticeRetry, {}))
+        if (!uids.contains(u)) uids << u;
+    QElapsedTimer clock;
+    clock.start();
+    bool any = false;
+    for (int i = 0; i < uids.size(); ++i) {
+        const QString &uid = uids.at(i);
+        auto it = m_pendingNotices.find(uid);
+        if (it == m_pendingNotices.end()) continue;
+        const int id = liveSessionNumber(uid);
+        Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;   // läuft nicht: bleibt vorgemerkt bis zum nächsten Anlass
+        while (!it->isEmpty()) {
+            // Wie beim Rollenbrief: ein Lauf hält die Ereignisschleife nur so lange auf.
+            if (any && clock.elapsed() >= m_briefRunBudgetMs) {
+                for (int j = i; j < uids.size(); ++j) m_noticeRetry.insert(uids.at(j));
+                if (!m_noticeTimer) {
+                    m_noticeTimer = new QTimer(this);
+                    m_noticeTimer->setSingleShot(true);
+                    connect(m_noticeTimer, &QTimer::timeout, this, [this] { flushTaskNotices({}); });
+                }
+                m_noticeTimer->start(0);
+                return;
+            }
+            const taskbook::Notice n = it->first();
+            const SystemDelivery d = deliverFromQtmux(s, n.text, kHint, m_briefInboxTimeoutMs);
+            any = true;
+            if (!d.ok && d.detail != QLatin1String("too-long")) break;   // Rest bleibt, Reihenfolge auch
+            if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, d.ok ? d.via : d.detail);
+            it->removeFirst();
         }
+        if (it->isEmpty()) m_pendingNotices.erase(it);
     }
+}
+
+void McpServer::scheduleNoticeFlush(int sessionId) {
+    if (m_pendingNotices.isEmpty() || sessionId <= 0 || !m_sessions) return;
+    const Session *s = m_sessions->sessionById(sessionId);
+    if (!s || !m_pendingNotices.contains(s->uid())) return;
+    const QString uid = s->uid();
+    // Nach der Antwort an den Client: Der neue Posteingang oder die Verbindung steht dann.
+    QTimer::singleShot(0, this, [this, uid] { flushTaskNotices({uid}); });
+}
+
+QJsonObject McpServer::withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const {
+    if (viewerUid.isEmpty()) return o;
+    QJsonArray kinds;
+    for (const taskbook::Notice &n : m_pendingNotices.value(viewerUid))
+        if (n.ref == ref) kinds.append(n.kind);
+    const int dropped = m_noticesDropped.value(viewerUid);
+    if (kinds.isEmpty() && dropped == 0) return o;
+    QJsonObject u{{"kinds", kinds}};
+    if (dropped > 0) u.insert("dropped", dropped);
+    o.insert("undeliveredNotices", u);
+    return o;
 }
 
 QString McpServer::roleBriefFor(int sessionId) const {
@@ -1424,6 +1495,7 @@ QJsonObject McpServer::dispatchMethod(const QString &method, const QJsonObject &
                                     QStringLiteral("initialize"));
             }
         }
+        scheduleNoticeFlush(m_callerSessionId);   // D3: neue Verbindung
         return r;
     }
     if (method == "tools/list") {
@@ -2379,7 +2451,9 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
                 if (const TaskBookStore *ts = taskStore()) {
                     QJsonArray mine;
                     for (const taskbook::Task &t : ts->book().openFor(rc.sessionUid))
-                        mine.append(ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }, &rc));
+                        mine.append(withUndelivered(
+                            ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }, &rc),
+                            rc.sessionUid, t.ref));
                     if (!mine.isEmpty()) o.insert("tasks", mine);
                 }
             }
@@ -2482,6 +2556,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
         const QString problem = agentinbox::endpointProblem(kind, address);
         if (!problem.isEmpty()) { isError = true; text = problem; return {}; }
         self->setAgentInbox(kind, address, args.value("version").toString());
+        scheduleNoticeFlush(selfId);   // D3: gemeldeter Sitzungs-Socket
         text = QString::fromUtf8(QJsonDocument(QJsonObject{
             {"sessionId", selfId}, {"registered", true}, {"kind", kind}})
                                      .toJson(QJsonDocument::Compact));
@@ -3095,6 +3170,7 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
             const int caller = callerSessionFor(sock);
             brief = roleBriefFor(caller);
             noteBriefHandedOver(caller, rolebrief::Way::Connect, brief, QStringLiteral("discover"));
+            scheduleNoticeFlush(caller);   // D3: neue Verbindung
         }
         ok(discoverResult(brief));
         return;
@@ -3243,6 +3319,7 @@ void McpServer::createTask(QTcpSocket *sock, const QJsonValue &id, const QString
     sendHttpJson(sock, QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", id},
                                                  {"result", modernResult(w)}})
                            .toJson(QJsonDocument::Compact));
+    if (!events) scheduleNoticeFlush(owner);   // D3: neu gestellter Posteingang
 }
 
 bool McpServer::callerOwns(const QTcpSocket *sock, const TaskStore::Task &t) const {

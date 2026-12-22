@@ -422,6 +422,61 @@ private slots:
         QVERIFY2(all.contains(QStringLiteral("A-1")) && all.contains(QStringLiteral("Auftragsbuch")), qPrintable(all));
         for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
     }
+
+    /// D3: Ohne Kanal bleibt die Notiz vorgemerkt, die Auskunft des Empfängers zeigt sie, und
+    /// der nächste Posteingang bekommt sie; danach ist die Kennzeichnung fort.
+    void noticeWaitsForTheNextOccasion()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        QList<QPair<QString, QString>> delivered;
+        rig.mcp.m_taskNoticeDeliveredForTest = [&](const QString &u, const QString &k, const QString &via) {
+            if (u == kW) delivered.append({k, via});
+        };
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Später"}});
+        QVERIFY(delivered.isEmpty());   // kein Posteingang, kein Socket: vorgemerkt
+        const QJsonObject mine = rig.call(kW, "list_tasks", {}).toArray().first().toObject();
+        QCOMPARE(mine.value("undeliveredNotices").toObject().value("kinds").toArray(), (QJsonArray{"assigned"}));
+        // Der Auftraggeber sieht keine Kennzeichnung (sie gilt dem Empfänger).
+        QVERIFY(!rig.call(kC, "list_tasks", {}).toArray().first().toObject().contains("undeliveredNotices"));
+
+        rig.caller = rig.ids.value(kW);
+        const QByteArray armed = postModern(rig.port(), QStringLiteral("tools/call"),
+                                            QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                                            QStringLiteral("await_message"));
+        const QString taskId = json(armed).value("result").toObject().value("taskId").toString();
+        QVERIFY(!taskId.isEmpty());
+        QTRY_COMPARE(delivered.size(), 1);
+        QCOMPARE(delivered.first(), (QPair<QString, QString>{"assigned", "task"}));
+        QJsonObject got;
+        for (int n = 0; n < 60; ++n) {
+            got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
+                      .value("result").toObject();
+            if (got.value("status").toString() != QLatin1String("working")) break;
+            QTest::qWait(25);
+        }
+        QVERIFY(QString::fromUtf8(QJsonDocument(got).toJson()).contains(QStringLiteral("A-1")));
+        QVERIFY(!rig.call(kW, "list_tasks", {}).toArray().first().toObject().contains("undeliveredNotices"));
+        QTest::qWait(50);
+        QCOMPARE(delivered.size(), 1);   // nicht doppelt
+    }
+
+    /// D3: Vorgemerkt wird begrenzt; was herausfällt, wird gezählt.
+    void pendingNoticesAreBounded()
+    {
+        Rig rig;
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Viel"}});
+        const taskbook::TaskRef ref{NodeRef{NodeKind::Project, "P1"}, 1};
+        QList<taskbook::Notice> many;
+        for (int i = 0; i < McpServer::kMaxPendingNoticesPerRecipient + 9; ++i)
+            many << taskbook::Notice{kW, QStringLiteral("note-%1").arg(i), QStringLiteral("A-1: %1").arg(i), ref};
+        rig.mcp.deliverTaskNotices(many);
+        const QJsonObject u = rig.call(kW, "list_tasks", {}).toArray().first().toObject().value("undeliveredNotices").toObject();
+        QCOMPARE(u.value("kinds").toArray().size(), McpServer::kMaxPendingNoticesPerRecipient);
+        QCOMPARE(u.value("dropped").toInt(), 10);   // 59 neue + 1 aus der Vergabe, 50 bleiben
+        QCOMPARE(u.value("kinds").toArray().last().toString(),
+                 QStringLiteral("note-%1").arg(McpServer::kMaxPendingNoticesPerRecipient + 8));   // die neuesten
+    }
 };
 
 }  // namespace qtmux

@@ -396,7 +396,24 @@ private:
     /// Die Werkzeuge `task_*` und `list_tasks` (Stufe 4, Teil 3).
     void callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text);
     /// Benachrichtigungen des Auftragsbuchs über den Weg von `send_message` (nie Eingabezeile).
+    /// D3: Was nicht zugestellt werden kann (Empfänger läuft nicht, kein offener Posteingang,
+    /// kein Kanal), bleibt je Empfänger begrenzt vorgemerkt und geht beim nächsten Anlass hinaus
+    /// (neue Verbindung, neu gestellter Posteingang, gemeldeter Sitzungs-Socket). Bis dahin
+    /// zeigt die Auftragsauskunft des Empfängers `undeliveredNotices`. Ein Lauf endet nach
+    /// `m_briefRunBudgetMs` wie beim Rollenbrief, der Rest folgt.
     void deliverTaskNotices(const QList<taskbook::Notice> &notices);
+    void flushTaskNotices(const QStringList &uids);
+    void scheduleNoticeFlush(int sessionId);
+    /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
+    QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const;
+    static constexpr int kMaxPendingNoticesPerRecipient = 50;
+    static constexpr int kMaxPendingNoticeRecipients = 256;
+    QHash<QString, QList<taskbook::Notice>> m_pendingNotices;
+    QHash<QString, int> m_noticesDropped;
+    QSet<QString> m_noticeRetry;
+    QTimer *m_noticeTimer = nullptr;
+    /// Test-Naht: jede tatsächliche Zustellung (Empfänger-uid, Art, Weg).
+    std::function<void(const QString &, const QString &, const QString &)> m_taskNoticeDeliveredForTest;
     std::function<void()> m_roleCheckFaultForTest;
     // Weg 3 (Tranche 5): beobachtete Ablage, Stand der letzten Zustellung, Bündelung.
     QPointer<HierarchyStore> m_watchedStore;

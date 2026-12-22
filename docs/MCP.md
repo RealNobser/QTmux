@@ -1122,7 +1122,13 @@ Auftragsbuch also nur lesen.
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
 jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
-bei `approved`. Läuft der Empfänger gerade nicht, steht der Stand im Buch; nachgereicht wird nichts.
+bei `approved`. Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
+offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
+neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht beim nächsten Anlass
+hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
+Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. Ein Lauf
+der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
+Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
 
