@@ -1588,10 +1588,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   gemessen). Der Wächter holt ihn zurück, solange der Dialog offen ist und nicht wartet, aber nur
   von Inhalt außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Andere Dialoge
   der App haben ihn nicht.
-- 🔑 **Hinweis unter stehendem Zeiger:** Erscheint der Hinweis neu unter einem Zeiger, der sich
-  seitdem nicht bewegt hat (etwa nach Annehmen mit Enter), nimmt sein `TapHandler` den ersten
-  Klick nicht an; nach einer Zeigerbewegung geht es (mit synthetischen Ereignissen gemessen,
-  mit echter Maus nicht).
+- 🔑 **ToolTip und ruhender Zeiger:** Verschwindet der Hinweis, rückt die erste Kachel unter den
+  Zeiger und zeigt nach 0,6 s ihren ToolTip oberhalb. Kam der Hinweis zurück, blieb der ToolTip
+  bis zur nächsten Zeigerbewegung offen, verdeckte ihn und nahm den ersten Klick an (gemessen).
+  Zwei Regeln: Der ToolTip einer Kachel schließt, sobald sie unter dem Zeiger wegrückt, und bleibt
+  bis zu dessen nächster Bewegung zu (`tipDismissed` in `SidebarTile.qml`). Und kein `AppToolTip`
+  nimmt je einen Klick an: Qt hält auch bei nicht modalen Popups Ereignisse fest, die auf ihnen
+  liegen (`enabled: false` genügt nicht); eine `containmentMask` ohne Punkte hebt das auf. Tests
+  `restingPointerHitsTheHint`, `toolTipLetsClicksThrough` (`test_sidebarqml`).
 - **Flyout und Tooltip** zeigen „Projekt: {Name}“ bzw. „Projekt: {Name} · {Rolle}“ aus
   `SessionModel::membershipFor(sessionId)` (nur lesend, Signal `membershipsChanged` aus
   `HierarchyStore::changed`); ohne Zugehörigkeit keine Zeile.

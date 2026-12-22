@@ -80,6 +80,15 @@ private:
     }
 
 private slots:
+    // Alle ToolTips an den Items eines Baums (sie hängen als QObject an ihrem Item).
+    static QList<QObject *> tooltipsOf(QQuickItem *it) {
+        QList<QObject *> out;
+        for (QObject *c : it->children())
+            if (c->inherits("QQuickToolTip")) out << c;
+        for (QQuickItem *c : it->childItems()) out << tooltipsOf(c);
+        return out;
+    }
+
     void initTestCase() {
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
@@ -774,3 +783,93 @@ int main(int argc, char **argv) {
     return QTest::qExec(&t, argc, argv);
 }
 #include "tst_sidebarqml.moc"
+    // Der ruhende Zeiger und der Hinweis (Befund der Tranche 6): Ohne Hinweis liegt die erste
+    // Kachel unter dem Zeiger und zeigt ihren ToolTip oberhalb. Kommt der Hinweis zurück, rückt
+    // die Kachel weg, der ToolTip muss zugehen, und der erste Klick trifft den Hinweis.
+    void restingPointerHitsTheHint() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 560; height: 420; visible: true\n"
+            "  property alias bar: sb\n  property int views: 0\n  property int acts: 0\n"
+            "  ListModel { id: lm\n"
+            "    ListElement { windowId: 11; group: \"\"; windowObject: 11 }\n"
+            "    ListElement { windowId: 12; group: \"\"; windowObject: 12 } }\n"
+            "  Sidebar { id: sb; width: 240; height: 420; windowModel: lm; activeRow: 0\n"
+            "    newTypeLabel: \"Zsh\"; toggleShortcutText: \"Ctrl+B\"; proposalName: \"P\"\n"
+            "    describeWindow: function(w) { return { title: \"T\" + w, dir: \"/a/ein/langes/verzeichnis/mit/vielen/ebenen/projekt\", prettyDir: \"~/d\",\n"
+            "      branch: \"main\", detached: false, queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 2,\n"
+            "      runState: 1, attention: false, controller: false, activeSid: w - 10, typingSid: -1,\n"
+            "      icon: \"robot\" } }\n"
+            "    isGroupCollapsed: function(name) { return false }\n"
+            "    groupSize: function(name) { return 0 }\n"
+            "    onProposalViewRequested: root.views++\n"
+            "    onWindowActivated: (r) => root.acts++ } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QObject *bar = obj->property("bar").value<QObject *>();
+        // Offener ToolTip einer Kachel (sein Text beginnt mit dem Titel).
+        auto openTip = [&]() -> QObject * {
+            for (QObject *o : tooltipsOf(win->contentItem()))
+                if (o->property("visible").toBool() && o->property("opened").toBool()
+                    && o->property("text").toString().startsWith(QStringLiteral("T1"))) return o;
+            return nullptr;
+        };
+        QQuickItem *view = visibleText(win, QStringLiteral("Ansehen …"));
+        QVERIFY(view);
+        const QPoint p = centerOf(view);
+        QTest::mouseMove(win, p + QPoint(-20, 0));
+        QTest::mouseMove(win, p);
+        const int withHint = centerOf(visibleText(win, QStringLiteral("T11"))).y();
+        bar->setProperty("proposalName", QString());
+        // In der App meldet Qt das Überfahren je Bild auch ohne Bewegung; offscreen braucht die
+        // nachgerückte Kachel dafür eine. Danach ruht der Zeiger.
+        QTRY_VERIFY(centerOf(visibleText(win, QStringLiteral("T11"))).y() < withHint);
+        QTest::mouseMove(win, p + QPoint(1, 0));
+        QTest::mouseMove(win, p);
+        QTRY_VERIFY(openTip());                      // Kachel nachgerückt, ToolTip offen
+        QObject *tip = openTip();
+        auto *tipItem = tip->property("contentItem").value<QQuickItem *>()->parentItem();
+        bar->setProperty("proposalName", QStringLiteral("P"));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Ansehen …")));
+        // Vorbedingung des Befunds: Der ToolTip liegt an der Stelle des Klicks.
+        const QRectF r = tipItem->mapRectToScene(QRectF(0, 0, tipItem->width(), tipItem->height()));
+        QVERIFY2(r.left() <= p.x() && p.x() <= r.right(), "ToolTip liegt nicht über dem Hinweis");
+        QTRY_VERIFY(!tip->property("visible").toBool());
+        QTest::mouseClick(win, Qt::LeftButton, {}, p);
+        QTRY_COMPARE(obj->property("views").toInt(), 1);
+        QCOMPARE(obj->property("acts").toInt(), 0);
+        // Eine echte Bewegung auf der Kachel zeigt den ToolTip wieder.
+        const QPoint t = centerOf(visibleText(win, QStringLiteral("T11")));
+        QTest::mouseMove(win, t);
+        QTest::mouseMove(win, t + QPoint(6, 2));
+        QTRY_VERIFY(openTip());
+    }
+
+    // Ein ToolTip nimmt nie einen Klick an, der einem Element darunter gilt.
+    void toolTipLetsClicksThrough() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 300; height: 200; visible: true\n"
+            "  property int taps: 0\n  property int clicks: 0\n  property alias tip: tip\n"
+            "  Item { width: 150; height: 200; TapHandler { onTapped: root.taps++ } }\n"
+            "  MouseArea { x: 150; width: 150; height: 200; onClicked: root.clicks++ }\n"
+            "  Item { id: anchor; y: 150; width: 300; height: 20\n"
+            "    AppToolTip { id: tip; delay: 0; x: 0; y: -120; width: 300; height: 100; text: \"Tipp\" } } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QObject *tip = obj->property("tip").value<QObject *>();
+        for (const QPoint &p : {QPoint(75, 80), QPoint(225, 80)}) {
+            QVERIFY(QMetaObject::invokeMethod(tip, "open"));
+            QTRY_VERIFY(tip->property("opened").toBool());
+            auto *it = tip->property("contentItem").value<QQuickItem *>()->parentItem();
+            QVERIFY(it->mapRectToScene(QRectF(0, 0, it->width(), it->height())).contains(p));
+            QTest::mouseClick(win, Qt::LeftButton, {}, p);
+        }
+        QCOMPARE(obj->property("taps").toInt(), 1);
+        QCOMPARE(obj->property("clicks").toInt(), 1);
+    }
+

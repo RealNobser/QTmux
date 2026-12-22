@@ -24,4 +24,13 @@ ToolTip {
         width: Math.min(implicitWidth, 360)
     }
     background: AppPopupBg {}
+    // Ein ToolTip nimmt nie einen Klick an, der einem Element darunter gilt. Qt hält Ereignisse,
+    // die AUF einem Popup liegen, auch bei nicht modalen fest (QQuickPopupPrivate::blockInput
+    // fragt popupItem->contains); mit dieser Maske enthält er keinen Punkt. Ein Klick schließt
+    // ihn (closePolicy) und geht an das Element darunter.
+    QtObject {
+        id: noHit
+        function contains(point: point): bool { return false }
+    }
+    onAboutToShow: if (contentItem.parent) contentItem.parent.containmentMask = noHit
 }
