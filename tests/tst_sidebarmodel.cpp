@@ -435,8 +435,15 @@ private slots:
         static_cast<Window *>(r.windows.windowAt(row))->setLayoutJson(onePane(1, known + 1));
         r.set(2, NodeKind::Project, "solo", Role::Worker);
         QVERIFY(!r.at(0, SidebarModel::InHierarchyRole).toBool());
+        QSignalSpy structure(&r.model, &SidebarModel::structureChanged);
+        r.windows.createWindow(QStringLiteral("w3"));   // ohne Aufbau: der Schalter schweigt
+        QCOMPARE(structure.count(), 0);
         QCOMPARE(r.addSession(2), known + 1);
-        QVERIFY(r.at(0, SidebarModel::InHierarchyRole).toBool());
+        QCOMPARE(structure.count(), 1);
+        QVERIFY(r.model.hasStructure());
+        r.model.setCollapsed("project", "solo", true);
+        QCOMPARE(structure.count(), 1);
+        QVERIFY(r.at(1, SidebarModel::InHierarchyRole).toBool());   // hinter dem Fenster ohne Projekt
     }
 
     // R10, Eigenschaft statt Beispiel: Eine zufällige Folge von Handgriffen (Fenster anlegen,

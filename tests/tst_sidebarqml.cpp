@@ -635,7 +635,16 @@ private slots:
         QVERIFY(!visibleText(win, QStringLiteral("Zweit")));
     }
 
+    // Einmal mit der Liste der Fenster allein, einmal über `orderModel` wie in der App: Dort sind
+    // die Zeilen der Leiste andere als die der Fenster (hier um 100 versetzt).
+    void sidebarInWindow_data() {
+        QTest::addColumn<bool>("ordered");
+        QTest::newRow("windowModel") << false;
+        QTest::newRow("orderModel") << true;
+    }
     void sidebarInWindow() {
+        QFETCH(bool, ordered);
+        const int off = ordered ? 100 : 0;
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
@@ -644,10 +653,17 @@ private slots:
             "  property var log: []\n"
             "  function add(s) { log = log.concat([s]) }\n"
             "  ListModel { id: lm\n"
-            "    ListElement { windowId: 11; group: \"\"; windowObject: 11 }\n"
-            "    ListElement { windowId: 12; group: \"\"; windowObject: 12 }\n"
-            "    ListElement { windowId: 13; group: \"Alpha\"; windowObject: 13 } }\n"
-            "  Sidebar { id: sb; width: 240; height: 420; windowModel: lm; activeRow: 0\n"
+            "    property int revision: 0\n"
+            "    property bool hasStructure: false\n"
+            "    function sourceRow(r) { return r + 100 }\n"
+            "    function rowForSource(r) { return r - 100 }\n"
+            "    function place(r) { return { inHierarchy: false, nested: false, collapsed: false, role: \"\", nodeKind: \"\", nodeId: \"\", uid: \"\", sid: -1 } }\n"
+            "    function header(s) { return { hierarchy: false } }\n"
+            "    function groupSize(s) { return s === \"Alpha\" ? 1 : 0 }\n"
+            "    ListElement { windowId: 11; group: \"\"; section: \"\"; windowObject: 11 }\n"
+            "    ListElement { windowId: 12; group: \"\"; section: \"\"; windowObject: 12 }\n"
+            "    ListElement { windowId: 13; group: \"Alpha\"; section: \"Alpha\"; windowObject: 13 } }\n"
+            "  Sidebar { id: sb; width: 240; height: 420; windowModel: lm; " + QByteArray(ordered ? "orderModel: lm; activeRow: 100" : "activeRow: 0") + "\n"
             "    newTypeLabel: \"Zsh\"; toggleShortcutText: \"Ctrl+B\"\n"
             "    describeWindow: function(w) { return { title: \"T\" + w, dir: \"\", prettyDir: \"~/d\" + w,\n"
             "      branch: \"\", detached: false, queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1,\n"
@@ -683,7 +699,7 @@ private slots:
         QQuickItem *t12 = visibleText(win, QStringLiteral("T12"));
         QVERIFY(t12);
         QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(t12));
-        QTRY_COMPARE(log(), QStringList{QStringLiteral("act 1")});
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("act %1").arg(1 + off)});
         clear();
         QTest::mouseClick(win, Qt::RightButton, {}, centerOf(t12));
         QTRY_COMPARE(log(), QStringList{QStringLiteral("ctx 1 12")});
@@ -718,8 +734,8 @@ private slots:
         for (int dy = 5; dy <= 120; dy += 5)
             QTest::mouseMove(win, p + QPoint(0, dy), 16);
         QTest::mouseRelease(win, Qt::LeftButton, {}, p + QPoint(0, 120));
-        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("move 0 ")));
-        QVERIFY(log().value(0) != QStringLiteral("move 0 0"));
+        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("move %1 ").arg(off)));
+        QVERIFY(log().value(0) != QStringLiteral("move %1 %1").arg(off));
         clear();
 
         // Eingeklappt: Schriftzug weg, Neu-Knopf ohne Text.

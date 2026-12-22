@@ -115,6 +115,7 @@ const Session *TaskBoard::sessionOf(const QString &uid) const
 
 QVariantList TaskBoard::waitingItems(bool withLater) const
 {
+    ++m_queries;
     auto hidden = [&](const QString &key) { return !withLater && m_later.contains(key); };
     QVariantList out;
     const HierarchyStore *hs = hierarchy();
@@ -274,6 +275,7 @@ void TaskBoard::later(const QString &key)
 
 QVariantMap TaskBoard::tileFor(int sessionId) const
 {
+    ++m_queries;
     QVariantMap out{{"hasTask", false}};
     const TaskBookStore *ts = book();
     const HierarchyStore *hs = hierarchy();

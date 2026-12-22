@@ -316,14 +316,12 @@ void SidebarModel::sync()
 void SidebarModel::bump()
 {
     ++m_revision;
+    const bool now = std::any_of(m_rows.cbegin(), m_rows.cend(), [](const Row &r) { return r.inHierarchy; });
+    if (now != m_structured) {
+        m_structured = now;
+        emit structureChanged();
+    }
     emit changed();
-}
-
-bool SidebarModel::hasStructure() const
-{
-    for (const Row &r : m_rows)
-        if (r.inHierarchy) return true;
-    return false;
 }
 
 int SidebarModel::rowCount(const QModelIndex &parent) const

@@ -589,7 +589,8 @@ endif()
 # Einstellungen und Daten im Temp-Ordner, MCP auf einem freien Port, ohne Update-Prüfung.
 qt_add_executable(test_overviewmain tst_overviewmain.cpp)
 target_link_libraries(test_overviewmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
-target_compile_definitions(test_overviewmain PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+target_compile_definitions(test_overviewmain PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm"
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME test_overviewmain COMMAND test_overviewmain)
 set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -29,6 +29,7 @@
 #include "AppController.h"
 #include "SettingsIo.h"
 #include "SidebarModel.h"
+#include "TaskBoard.h"
 #include "TaskBookStore.h"
 #include "TestSpeaks.h"
 #include "UpdateBridge.h"
@@ -320,6 +321,22 @@ class TestOverviewMain : public QObject {
         const QList<int> ids = m_windows->windows().at(row)->sessionIds();
         return m_sessions->sessionById(ids.first());
     }
+    // Neues Fenster am Ende, aktiv, seine Shell mit Bildschirm. Aufgeteilt wird immer das aktive.
+    qtmux::Session *addWindow()
+    {
+        const int n = m_windows->count();
+        QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, true));
+        if (!QTest::qWaitFor([&] { return m_windows->count() == n + 1 && m_windows->activeRow() == n
+                                          && sessionOfWindow(n) && sessionOfWindow(n)->screen(); })) return nullptr;
+        return sessionOfWindow(n);
+    }
+    // Eine geschlossene Kachel lebt bis zum nächsten Bild; ein sofort danach angelegtes Fenster
+    // ließe sie sonst mit ihrem toten Fenster noch einmal rechnen.
+    void dropClosedTiles()
+    {
+        m_win->grabWindow();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
     int activePaneSid() const
     {
         QVariant sid;
@@ -360,6 +377,7 @@ private slots:
             s.setValue(QStringLiteral("window/defaultShellProgram"), m_shell);
         }
         qputenv("QTMUX_NO_GPU", "1");
+        qputenv("QTMUX_REDUCE_MOTION", "1");   // Bilder werden verglichen; Pulse stehen still
         // MCP nie auf dem Port der Instanz des Anwenders.
         QTcpServer probe;
         QVERIFY(probe.listen(QHostAddress::LocalHost, 0));
@@ -1135,6 +1153,154 @@ private slots:
         QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
         call("closePane");
         QTRY_COMPARE(prop("paneCount").toInt(), panes);
+    }
+
+    // V2: Ohne Familie und Projekt fragt die Leiste das Auftragsbuch nie, was auch immer die
+    // Sitzungen tun; mit Aufbau fragt sie (Gegenprobe, sonst zählte der Zähler nichts).
+    void withoutStructureNobodyAsksTheTaskBook()
+    {
+        using namespace qtmux::hierarchy;
+        auto *board = m_win->findChild<qtmux::TaskBoard *>();
+        QVERIFY(board);
+        QVERIFY(!sidebarModel()->hasStructure());
+        QCOMPARE(sidebarModel()->board(), board);
+        const int before = board->queryCount();
+        const int rev = prop("sessionsRevision").toInt();
+        const int count = m_windows->count();
+        const int active = m_windows->activeRow();
+        qtmux::Session *s = addWindow();
+        QVERIFY2(s, qPrintable(screens()));
+        for (int i = 0; i < 20; ++i) {
+            s->screen()->inputWrite(QStringLiteral("\x1b]0;titel %1\x07\x1b]9;4;1;%1\x07").arg(i).toUtf8());
+            QCoreApplication::processEvents();
+        }
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->windows().at(count)->sessionIds().size(), 2);
+        QTRY_VERIFY(prop("sessionsRevision").toInt() > rev + 5);   // die Kacheln haben neu gerechnet
+        qInfo() << "Fragen ohne Aufbau:" << board->queryCount() - before << "bei"
+                << prop("sessionsRevision").toInt() - rev << "Aenderungen," << m_windows->count() << "Fenstern";
+        QCOMPARE(board->queryCount(), before);
+
+        Project p; p.id = QStringLiteral("v2"); p.name = QStringLiteral("V2");
+        QVERIFY(m_store->upsertProject(p));
+        QVERIFY(m_store->setMembership({s->uid(), {NodeKind::Project, p.id}, Role::Worker, {}}));
+        QTRY_VERIFY(board->queryCount() > before);
+        m_store->clearMembership(s->uid());
+        m_store->removeProject(p.id);
+        QTRY_VERIFY(!sidebarModel()->hasStructure());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, count)));
+        QTRY_COMPARE(m_windows->count(), count);
+        dropClosedTiles();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, active)));
+    }
+
+    // V2: Ohne Aufbau zeichnet die Leiste Pixel für Pixel, was sie vor QTMUX-168 zeichnete. Die
+    // Referenz sind die alten QML-Dateien (tests/data/sidebar-ohne-aufbau), gezeichnet im selben
+    // Fenster mit denselben Daten: Schrift, Qt-Version und Plattform sind damit gleich.
+    void withoutStructureTheSidebarIsUnchanged()
+    {
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        QVERIFY(app->property("reduceMotion").toBool());   // main(): der Puls ist sonst zu jeder Zeit anders
+        const auto mode = theme->mode();
+        auto restore = qScopeGuard([&] { theme->setMode(mode); });
+
+        // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe mit
+        // Fortschritt (OSC 9;4), den die Leiste ohne Aufbau nicht zeigt.
+        const int start = m_windows->count(), active = m_windows->activeRow();
+        for (int i = 0; i < 3; ++i) QVERIFY2(addWindow(), qPrintable(screens()));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, start)));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->windows().at(start)->sessionIds().size(), 2);
+        m_windows->windows().at(start)->setName(QStringLiteral("Build"));
+        m_windows->setWindowGroup(start + 1, QStringLiteral("Alpha"));
+        m_windows->setWindowGroup(start + 2, QStringLiteral("Alpha"));
+        sessionOfWindow(start + 1)->screen()->inputWrite(QByteArray("\x1b]9;Hinweis\x07"));
+        sessionOfWindow(start + 2)->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
+        QTRY_VERIFY(sessionOfWindow(start + 2)->progressActive());
+        QVERIFY(!sidebarModel()->hasStructure());
+
+        // Alte Dateien unter eigenem Namen, sonst gewönnen die gleichnamigen Typen des Moduls.
+        QTemporaryDir dir;
+        const QStringList types{QStringLiteral("SidebarGroupHeader"), QStringLiteral("SidebarFlyout"),
+                                QStringLiteral("SidebarTile"), QStringLiteral("Sidebar")};
+        for (const QString &t : types) {
+            QFile in(QStringLiteral(QTMUX_SOURCE_DIR "/tests/data/sidebar-ohne-aufbau/") + t + QStringLiteral(".qml"));
+            QVERIFY2(in.open(QIODevice::ReadOnly), qPrintable(in.fileName()));
+            QString text = QString::fromUtf8(in.readAll());
+            for (const QString &n : types)
+                text.replace(QRegularExpression(QStringLiteral("\\b%1(?=\\s*\\{)").arg(n)), QStringLiteral("Alt") + n);
+            QFile out(dir.filePath(QStringLiteral("Alt") + t + QStringLiteral(".qml")));
+            QVERIFY(out.open(QIODevice::WriteOnly));
+            out.write(text.toUtf8());
+        }
+        QObject *side = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->metaObject()->indexOfSignal("nodeDropRefused(QString)") >= 0) side = o;
+        QVERIFY(side);
+
+        // Beide Leisten bekommen dieselben Eingänge wie die der App und liegen über ihr.
+        auto draw = [&](bool old, bool compact) {
+            QQmlComponent c(m_engine.get());
+            if (old) c.loadUrl(QUrl::fromLocalFile(dir.filePath(QStringLiteral("AltSidebar.qml"))));
+            else c.setData("import QTmux\nSidebar {}\n", QUrl::fromLocalFile(dir.filePath(QStringLiteral("neu.qml"))));
+            QVariantMap in;
+            for (const char *k : {"windowModel", "activeRow", "sessionsRevision", "windowsRevision", "groupsRevision",
+                                  "monoFamily", "newTypeLabel", "toggleShortcutText", "describeWindow", "isGroupCollapsed",
+                                  "groupSize", "stateText", "restorePrediction", "restoreReason"})
+                in.insert(QString::fromLatin1(k), side->property(k));
+            in.insert(QStringLiteral("compact"), compact);
+            in.insert(QStringLiteral("targetWidth"), compact ? 52 : 240);
+            if (!old) in.insert(QStringLiteral("orderModel"), side->property("orderModel"));
+            std::unique_ptr<QObject> o(c.createWithInitialProperties(in));
+            auto *item = qobject_cast<QQuickItem *>(o.get());
+            if (!item) { qWarning() << c.errorString(); return QImage(); }
+            item->setParentItem(m_win->contentItem());
+            item->setZ(1000);
+            item->setSize(QSizeF(compact ? 52 : 240, 420));
+            QTest::qWait(300);   // Einklappen und Einblenden sind animiert
+            const QImage img = m_win->grabWindow();
+            const qreal d = img.devicePixelRatio();
+            return img.copy(0, 0, int(item->width() * d), int(420 * d)).convertToFormat(QImage::Format_RGB32);
+        };
+        QTest::mouseMove(m_win, QPoint(m_win->width() - 5, m_win->height() - 5));
+        for (const bool dark : {false, true})
+            for (const bool compact : {false, true}) {
+                theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+                // Alt, neu, alt: Erst wenn beide alten Bilder gleich sind, hat sich an den Daten
+                // dazwischen nichts geändert (Verzeichnis und Titel der Shells kommen später).
+                QImage was, now;
+                bool still = false;
+                for (int i = 0; i < 10 && !still; ++i) {
+                    was = draw(true, compact);
+                    now = draw(false, compact);
+                    still = was == draw(true, compact);
+                }
+                QVERIFY2(still, "Die Referenz zeichnet nicht zweimal dasselbe Bild.");
+                QVERIFY(!was.isNull() && was.size() == now.size());
+                // Leere Bilder wären auch gleich.
+                QSet<QRgb> colors;
+                for (int y = 0; y < was.height(); ++y)
+                    for (int x = 0; x < was.width(); ++x) colors.insert(was.pixel(x, y));
+                QVERIFY2(colors.size() > 8, qPrintable(QString::number(colors.size())));
+                int diff = 0; QRect box;
+                for (int y = 0; y < was.height(); ++y)
+                    for (int x = 0; x < was.width(); ++x)
+                        if (was.pixel(x, y) != now.pixel(x, y)) { ++diff; box |= QRect(x, y, 1, 1); }
+                if (diff) {
+                    const QString shots = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR");
+                    if (!shots.isEmpty()) { was.save(shots + QStringLiteral("/alt.png")); now.save(shots + QStringLiteral("/neu.png")); }
+                }
+                QVERIFY2(diff == 0, qPrintable(QStringLiteral("%1 Pixel anders in %2,%3 %4x%5 (dunkel %6, schmal %7)")
+                    .arg(diff).arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height()).arg(dark).arg(compact)));
+            }
+        while (m_windows->count() > start) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+            dropClosedTiles();
+        }
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, active)));
     }
 
     // Bilder der Seitenleiste mit Aufbau für die Abnahme, nur mit QTMUX_SIDEBAR_SHOT_DIR. Kein

@@ -70,6 +70,8 @@ public:
 
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
+    /// Fragen an das Auftragsbuch seit dem Start (`waiting`, `tileFor`).
+    int queryCount() const { return m_queries; }
 
 signals:
     void sessionsChanged();
@@ -94,6 +96,7 @@ private:
     QPointer<HierarchyStore> m_watchedH;
     QPointer<TaskBookStore> m_watchedT;
     QSet<QString> m_later;
+    mutable int m_queries = 0;
 };
 
 }  // namespace qtmux

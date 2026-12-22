@@ -53,7 +53,9 @@ class SidebarModel : public QAbstractListModel {
     /// Zählt jede Änderung an Reihenfolge, Abschnitten oder Einklappen; QML bindet daran neu.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     /// Steht mindestens ein Fenster in einer Familie oder einem Projekt?
-    Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY changed)
+    /// Steht mindestens ein Fenster im Aufbau? Der eine Schalter, an dem alles Zusätzliche der
+    /// Leiste hängt; er meldet sich nur, wenn der Aufbau entsteht oder verschwindet.
+    Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY structureChanged)
 
 public:
     enum Roles {
@@ -81,7 +83,7 @@ public:
     TaskBoard *board() const { return m_board; }
     void setBoard(TaskBoard *b);
     int revision() const { return m_revision; }
-    bool hasStructure() const;
+    bool hasStructure() const { return m_structured; }
 
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -145,6 +147,7 @@ signals:
     void sessionsChanged();
     void boardChanged();
     void changed();
+    void structureChanged();
 
 private:
     struct Row {
@@ -191,6 +194,7 @@ private:
     QSet<QString> m_collapsed;
     QHash<QString, QList<int>> m_nodeOrder;   // Abschnitt → Fenster-Kennungen
     int m_revision = 0;
+    bool m_structured = false;
     bool m_persist = true;
     bool m_syncing = false;
 };

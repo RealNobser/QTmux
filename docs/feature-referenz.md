@@ -1773,7 +1773,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 
 - **Anzeige-Modell** `viewmodels/SidebarModel` zwischen `WindowModel` und der Liste. An
   `WindowModel` ändert es nichts (gespeicherte Reihenfolge, `list_windows`). **Ohne Aufbau ist es die
-  Identität**, die Leiste bleibt pixelgleich. Änderungen gehen als kleinste Zahl Verschiebungen
+  Identität**, die Leiste bleibt pixelgleich (`withoutStructureTheSidebarIsUnchanged` zeichnet die
+  alten Dateien aus `tests/data/sidebar-ohne-aufbau` daneben), und niemand fragt das Auftragsbuch
+  (`hasStructure` ist der eine Schalter; Zähler `TaskBoard::queryCount`). Änderungen gehen als kleinste Zahl Verschiebungen
   hinaus, nie als Zurücksetzen; Eigenschaftsprobe `randomSceneLosesNothing`.
 - **Platz eines Fensters:** Die erste Sitzung in Pane-Reihenfolge mit einer Zugehörigkeit
   entscheidet, nicht die aktive (sonst spränge die Kachel beim Pane-Wechsel). 🔑 **Für diese

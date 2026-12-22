@@ -4440,7 +4440,8 @@ ApplicationWindow {
     TaskBoard {
         id: taskBoard
         sessions: sessions
-        onWaitingChanged: window.sessionsRevision++    // kommt auch bei jeder Änderung an Kacheln
+        // Kommt auch bei jeder Änderung an Kacheln. Ohne Aufbau zeigt die Leiste nichts davon.
+        onWaitingChanged: if (sidebarModel.hasStructure) window.sessionsRevision++
     }
     Loader {
         id: overviewLoader
