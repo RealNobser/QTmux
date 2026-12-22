@@ -505,7 +505,11 @@ bool VtScreen::joinsPreviousLine(int absRow) const {
     return !(blank(last) && blank(last - 1));
 }
 
-void VtScreen::cbOutput(const QByteArray &data) { emit outputToPty(data); }
+void VtScreen::cbOutput(const QByteArray &data)
+{
+    if (m_askingPasteFrame) m_pasteFrame = true;
+    else emit outputToPty(data);
+}
 
 void VtScreen::cbSetMouse(int mode) { m_mouseTracking = mode; }
 
@@ -593,6 +597,14 @@ void VtScreen::mouseButton(int button, bool pressed, int row, int col,
 }
 
 void VtScreen::startPaste() { if (m_vt) vterm_keyboard_start_paste(m_vt); }
+bool VtScreen::pasteFrameWanted()
+{
+    m_pasteFrame = false;
+    m_askingPasteFrame = true;
+    startPaste();
+    m_askingPasteFrame = false;
+    return m_pasteFrame;
+}
 void VtScreen::endPaste()   { if (m_vt) vterm_keyboard_end_paste(m_vt); }
 
 void VtScreen::applyColorScheme(const ColorScheme &scheme) {

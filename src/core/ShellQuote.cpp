@@ -6,10 +6,6 @@
 
 namespace qtmux::shellquote {
 
-namespace {
-
-/// Zeichen, die in keine Eingabezeile gehören: Sie schickten ab, wirkten als Taste oder zeigten
-/// etwas anderes an, als dasteht.
 bool hasForbidden(const QString &s)
 {
     for (qsizetype i = 0; i < s.size(); ++i) {
@@ -29,10 +25,16 @@ bool hasForbidden(const QString &s)
             break;
         }
         const char16_t u = c.unicode();
-        if ((u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)) return true;
+        // Richtungszeichen. U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind; der Name
+        // zeigte auf eine andere Datei.
+        if ((u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069) || u == 0x200E || u == 0x200F || u == 0x061C
+            || u == 0xFFFD)
+            return true;
     }
     return false;
 }
+
+namespace {
 
 bool isAsciiWord(QChar c)
 {
@@ -42,11 +44,16 @@ bool isAsciiWord(QChar c)
 }
 
 /// Braucht in keiner Shell Anführungszeichen.
-bool isPlain(const QString &s, bool backslashAndColon)
+bool isPlain(const QString &s)
 {
-    if (s.startsWith(QLatin1Char('-'))) return false;
-    return std::all_of(s.cbegin(), s.cend(), [&](QChar c) {
-        return isAsciiWord(c) || (backslashAndColon && (c == QLatin1Char('\\') || c == QLatin1Char(':')));
+    return !s.startsWith(QLatin1Char('-')) && std::all_of(s.cbegin(), s.cend(), isAsciiWord);
+}
+
+/// Wirkt auch innerhalb einer offenen Anführung nicht: dazu Buchstaben und Ziffern anderer Schriften.
+bool isInert(const QString &s)
+{
+    return !s.startsWith(QLatin1Char('-')) && std::all_of(s.cbegin(), s.cend(), [](QChar c) {
+        return isAsciiWord(c) || (c.unicode() >= 0xA0 && (c.isLetterOrNumber() || c.isMark() || c.isSurrogate()));
     });
 }
 
@@ -54,21 +61,22 @@ QString inSingle(const QString &body) { return QLatin1Char('\'') + body + QLatin
 
 }  // namespace
 
-Result quote(const QString &path, Style style)
+Result quote(const QString &path, Style style, bool lineClean)
 {
     if (path.isEmpty()) return {Refusal::Empty, {}};
     if (hasForbidden(path)) return {Refusal::ControlCharacter, {}};
+    if (!lineClean) return isInert(path) ? Result{Refusal::None, path} : Result{Refusal::QuoteMayBeOpen, {}};
 
     switch (style) {
     case Style::Posix: {
-        if (isPlain(path, false)) return {Refusal::None, path};
+        if (isPlain(path)) return {Refusal::None, path};
         // In einfachen Anführungszeichen ist alles wörtlich, auch `!`; nur `'` selbst geht nicht.
         QString body = path;
         body.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
         return {Refusal::None, inSingle(body)};
     }
     case Style::Fish: {
-        if (isPlain(path, false)) return {Refusal::None, path};
+        if (isPlain(path)) return {Refusal::None, path};
         // Anders als in POSIX wirken `\\` und `\'` auch in einfachen Anführungszeichen.
         QString body = path;
         body.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
@@ -76,7 +84,7 @@ Result quote(const QString &path, Style style)
         return {Refusal::None, inSingle(body)};
     }
     case Style::PowerShell: {
-        if (isPlain(path, true)) return {Refusal::None, path};
+        if (isPlain(path)) return {Refusal::None, path};
         // PowerShell nimmt auch die typografischen Zeichen als einfaches Anführungszeichen; jedes
         // steht verdoppelt für sich selbst.
         QString body;
@@ -88,39 +96,22 @@ Result quote(const QString &path, Style style)
         }
         return {Refusal::None, inSingle(body)};
     }
-    case Style::Cmd: {
-        // `"` lässt sich nicht maskieren (und steht in keinem Windows-Namen). `%name%` ersetzt cmd
-        // auch in Anführungszeichen; ein einzelnes `%` bleibt stehen.
-        if (path.contains(QLatin1Char('"')) || path.count(QLatin1Char('%')) > 1) return {Refusal::NotInThisShell, {}};
-        if (isPlain(path, true) && !path.startsWith(QLatin1Char('/'))) return {Refusal::None, path};
-        // Ein `\` vor dem schließenden Anführungszeichen machte Programmen daraus ein Zeichen.
-        QString body = path;
-        qsizetype tail = 0;
-        while (tail < body.size() && body.at(body.size() - 1 - tail) == QLatin1Char('\\')) ++tail;
-        body += QString(tail, QLatin1Char('\\'));
-        return {Refusal::None, QLatin1Char('"') + body + QLatin1Char('"')};
-    }
-    case Style::WindowsShell: {
-        // Doppelte Anführungszeichen, ohne das, was eine der beiden darin deutet.
-        for (const QChar c : path) {
-            const char16_t u = c.unicode();
-            if (u == '$' || u == '`' || (u >= 0x201C && u <= 0x201E)) return {Refusal::NotInThisShell, {}};
-        }
-        return quote(path, Style::Cmd);
-    }
     case Style::Unknown: {
-        if (isPlain(path, false)) return {Refusal::None, path};
-        // Doppelte Anführungszeichen kennen alle vier. Darin bleibt nur stehen, was keine von ihnen
-        // deutet: nicht `$ ` \ " ! %` und nicht die typografischen `„ “ ”` (PowerShell).
-        for (const QChar c : path) {
-            const char16_t u = c.unicode();
-            if (u == '$' || u == '`' || u == '\\' || u == '"' || u == '!' || u == '%' || (u >= 0x201C && u <= 0x201E))
-                return {Refusal::NotInThisShell, {}};
+        if (isPlain(path)) return {Refusal::None, path};
+        // Doppelte Anführungszeichen kennen alle. Darin bleibt nur stehen, was keine von ihnen deutet:
+        // nicht `$ ` " ! %`, nicht die typografischen `„ “ ”` (PowerShell). Ein `\` bleibt stehen, solange
+        // ihm kein weiteres folgt und er nicht am Ende steht (bash und fish lasen `\\` als einen, `\"` als
+        // Anführungszeichen). So geht ein gewöhnlicher Windows-Pfad, ein Netzpfad `\\server` nicht.
+        for (qsizetype i = 0; i < path.size(); ++i) {
+            const char16_t u = path.at(i).unicode();
+            const bool pair = u == '\\' && (i + 1 >= path.size() || path.at(i + 1) == QLatin1Char('\\'));
+            if (pair || u == '$' || u == '`' || u == '"' || u == '!' || u == '%' || (u >= 0x201C && u <= 0x201E))
+                return {Refusal::ReaderUnknown, {}};
         }
         return {Refusal::None, QLatin1Char('"') + path + QLatin1Char('"')};
     }
     }
-    return {Refusal::NotInThisShell, {}};
+    return {Refusal::ReaderUnknown, {}};
 }
 
 Style styleForProgram(const QString &program)
@@ -133,7 +124,6 @@ Style styleForProgram(const QString &program)
         if (n == QLatin1String(p)) return Style::Posix;
     if (n == QLatin1String("fish")) return Style::Fish;
     if (n == QLatin1String("pwsh") || n == QLatin1String("powershell")) return Style::PowerShell;
-    if (n == QLatin1String("cmd")) return Style::Cmd;
     return Style::Unknown;
 }
 

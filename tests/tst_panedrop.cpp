@@ -17,6 +17,9 @@
 
 #include <functional>
 
+#include "TestSpeaks.h"
+
+#include "DropText.h"
 #include "ITerminalBackend.h"
 #include "Pty.h"
 #include "PtyBackend.h"
@@ -100,6 +103,19 @@ class TestPaneDrop : public QObject {
         return e.isAccepted() ? e.dropAction() : Qt::IgnoreAction;
     }
 
+    /// Eine Datei dieses Rechners, wie das System sie schreibt, und das Wort dafür in der strengen Form.
+    static QString path(const QString &rest)
+    {
+        return droptext::hostOs() == droptext::Os::Windows ? QStringLiteral("C:/tmp/") + rest : QStringLiteral("/tmp/") + rest;
+    }
+    static QUrl url(const QString &rest) { return QUrl::fromLocalFile(path(rest)); }
+    static QByteArray word(const QString &rest)
+    {
+        const QString p = QDir::toNativeSeparators(path(rest));
+        const bool bare = droptext::hostOs() == droptext::Os::Unix && !p.contains(QLatin1Char(' '));
+        return (bare ? p : QLatin1Char('"') + p + QLatin1Char('"')).toUtf8();
+    }
+
 private slots:
     void initTestCase()
     {
@@ -122,7 +138,7 @@ private slots:
         open(w, a, b);
         if (QTest::currentTestFailed()) return;
         QMimeData m;
-        m.setUrls({QUrl::fromLocalFile("/tmp/eins zwei"), QUrl::fromLocalFile("/tmp/drei")});
+        m.setUrls({url("eins zwei"), url("drei")});
         QVERIFY(!lit(w.left) && !lit(w.right));
         QVERIFY(enter(w.win, m, {50, 50}));
         QVERIFY(lit(w.left) && !lit(w.right));   // nur das Ziel leuchtet
@@ -130,9 +146,7 @@ private slots:
         QVERIFY(!lit(w.left));
         QCOMPARE(w.root->property("handled").toInt(), 1);
         // Attrappe ohne Prozess: Shell unbekannt, also doppelte Anführungszeichen.
-#ifndef Q_OS_WIN
-        QCOMPARE(a.backend->captured, QByteArray("\"/tmp/eins zwei\" /tmp/drei "));
-#endif
+        QCOMPARE(a.backend->captured, word("eins zwei") + ' ' + word("drei") + ' ');
         QVERIFY(!a.backend->captured.contains('\r') && !a.backend->captured.contains('\n'));
         QVERIFY(b.backend->captured.isEmpty());
         QVERIFY(a.session.ownerTyping());        // gilt als Entwurf des Menschen
@@ -145,19 +159,18 @@ private slots:
         Pane a, b;
         a.item.setBroadcast(true);
         QSignalSpy all(&a.item, &TerminalItem::inputForBroadcast);
-        QVERIFY(a.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
+        QVERIFY(a.item.dropUrls({url("x")}));
         QCOMPARE(all.count(), 0);
         QVERIFY(!a.backend->captured.isEmpty());
+        QVERIFY(a.item.linkNotice().contains(QStringLiteral("Nur in dieses Pane")));   // und der Mensch erfährt es
     }
 
     void pasteFrameIsUsed()
     {
         Pane a;
         a.session.screen()->inputWrite("\x1b[?2004h");
-        QVERIFY(a.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
-#ifndef Q_OS_WIN
-        QCOMPARE(a.backend->captured, QByteArray("\x1b[200~/tmp/x \x1b[201~"));
-#endif
+        QVERIFY(a.item.dropUrls({url("x")}));
+        QCOMPARE(a.backend->captured, "\x1b[200~" + word("x") + " \x1b[201~");
     }
 
     void refusedDropsSayWhyAndTypeNothing()
@@ -165,25 +178,92 @@ private slots:
         Pane a;
         QVERIFY(!a.item.dropUrls({QUrl("https://example.org/x.png")}));
         QVERIFY(!a.item.linkNotice().isEmpty());
-        QVERIFY(!a.item.dropUrls({QUrl::fromLocalFile("/tmp/a\nb")}));
+        QVERIFY(!a.item.dropUrls({url("a\nb")}));
         QVERIFY(a.item.linkNotice().contains(QStringLiteral("Zeilenumbruch")));
         QVERIFY(a.backend->captured.isEmpty());
         QVERIFY(!a.session.ownerTyping());
         // Beendete Sitzung.
         a.backend->terminate();
-        QVERIFY(!a.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
+        QVERIFY(!a.item.dropUrls({url("x")}));
         QVERIFY(a.item.linkNotice().contains(QStringLiteral("beendet")));
         QVERIFY(a.backend->captured.isEmpty());
         TerminalItem empty;
-        QVERIFY(!empty.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
+        QVERIFY(!empty.dropUrls({url("x")}));
     }
 
-    void sshSaysWhoseFileItIs()
+    void theOtherEndSaysWhoseFileItIs()
     {
-        Pane a(Session::Type::Ssh);
-        QVERIFY(a.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
-        QVERIFY(!a.backend->captured.isEmpty());
-        QVERIFY(a.item.linkNotice().contains(QStringLiteral("diesem Rechner")));
+        for (const Session::Type type : {Session::Type::Ssh, Session::Type::Serial}) {
+            Pane a(type);
+            QVERIFY(a.item.dropUrls({url("x")}));
+            QVERIFY(!a.backend->captured.isEmpty());
+            QVERIFY(a.item.linkNotice().contains(QStringLiteral("diesem Rechner")));
+        }
+        Pane local;
+        QVERIFY(local.item.dropUrls({url("x")}));
+        QVERIFY(local.item.linkNotice().isEmpty());
+    }
+
+    /// Kann in der Zeile eine Anführung offen sein, geht ein Name mit Leerzeichen erst, wenn die Zeile
+    /// geleert ist. Zwei Drops hintereinander stören sich nicht.
+    void openQuoteIsRespected()
+    {
+        Pane a;
+        a.session.writeFromUser("cat ");
+        QVERIFY(a.item.dropUrls({url("eins zwei")}));
+        QVERIFY(a.item.dropUrls({url("drei vier")}));
+        a.session.writeFromUser("echo \"");
+        a.backend->captured.clear();
+        QVERIFY(!a.item.dropUrls({url("eins zwei")}));
+        QVERIFY2(a.item.linkNotice().contains(QStringLiteral("Strg+C")), qPrintable(a.item.linkNotice()));
+        QVERIFY(a.backend->captured.isEmpty());
+        a.session.writeFromUser("\x03");
+        QVERIFY(a.item.dropUrls({url("eins zwei")}));
+    }
+
+    /// Ein verdecktes Pane (anderes Window, oder ein Nachbar ist gezoomt) nimmt nichts an.
+    void hiddenPaneTakesNothing()
+    {
+        Pane a, b;
+        Window w;
+        open(w, a, b);
+        if (QTest::currentTestFailed()) return;
+        QMimeData m;
+        m.setUrls({url("x")});
+        w.left->setVisible(false);
+        QVERIFY(!enter(w.win, m, {50, 50}));
+        QCOMPARE(drop(w.win, m, {50, 50}), Qt::IgnoreAction);
+        QVERIFY(a.backend->captured.isEmpty());
+        w.right->setX(0);   // gezoomt: das andere liegt jetzt dort
+        w.right->setWidth(400);
+        QVERIFY(enter(w.win, m, {50, 50}));
+        QCOMPARE(drop(w.win, m, {50, 50}), Qt::CopyAction);
+        QVERIFY(a.backend->captured.isEmpty() && !b.backend->captured.isEmpty());
+    }
+
+    /// Fragt das Programm Mausbewegungen ab, bekommt es vom Ziehen trotzdem nur den Text.
+    void mouseReportingSeesNothingOfTheDrag()
+    {
+        Pane a, b;
+        Window w;
+        open(w, a, b);
+        if (QTest::currentTestFailed()) return;
+        a.item.setParentItem(w.win->contentItem());
+        a.item.setSize(QSizeF(200, 200));
+        a.item.setZ(-1);
+        a.session.screen()->inputWrite("\x1b[?1003h\x1b[?1006h");
+        a.backend->captured.clear();
+        QMimeData m;
+        m.setUrls({url("x")});
+        QVERIFY(enter(w.win, m, {50, 50}));
+        for (int x = 50; x < 150; x += 10) {
+            QDragMoveEvent e(QPoint(x, 60), Qt::CopyAction, &m, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(w.win, &e);
+        }
+        QVERIFY(a.backend->captured.isEmpty());
+        QCOMPARE(drop(w.win, m, {150, 60}), Qt::CopyAction);
+        QCOMPARE(a.backend->captured, word("x") + ' ');
+        a.item.setParentItem(nullptr);
     }
 
     /// Text ohne Adresse wird nicht angenommen, und Klicks gehen durch die Fläche hindurch.
@@ -204,27 +284,38 @@ private slots:
         QCOMPARE(w.root->property("clicks").toInt(), 2);
     }
 
-#ifndef Q_OS_WIN
     /// An einer echten Shell im echten PTY: Der Text steht in der Zeile, nichts wird ausgeführt, bis
     /// der Mensch Enter drückt; dann kommt genau die Datei an. Der Name enthielte sonst ein Kommando.
+    /// Mit Shell-Integration (bash, zsh) belegt die Shell selbst ihren Prompt, ohne (sh) gilt die strenge Form.
     void realShellReceivesTheNameAndWaits_data()
     {
         QTest::addColumn<QString>("shell");
-        QTest::newRow("sh") << QStringLiteral("/bin/sh");
-        QTest::newRow("bash") << QStringLiteral("/bin/bash");
-        QTest::newRow("zsh") << QStringLiteral("/bin/zsh");
+        QTest::addColumn<QString>("integration");
+        QTest::newRow("sh") << QStringLiteral("/bin/sh") << QString();
+        QTest::newRow("dash") << QStringLiteral("/bin/dash") << QString();
+        QTest::newRow("bash") << QStringLiteral("/bin/bash") << QStringLiteral("qtmux.bash");
+        QTest::newRow("zsh") << QStringLiteral("/bin/zsh") << QStringLiteral("qtmux.zsh");
     }
     void realShellReceivesTheNameAndWaits()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Braucht ein PTY mit messbarem Vordergrund; unter Windows gilt immer die strenge Form (tst_pathreader).");
+#endif
         QFETCH(QString, shell);
-        if (!QFile::exists(shell)) QSKIP("Diese Shell gibt es hier nicht.");
+        QFETCH(QString, integration);
+        if (!QFile::exists(shell)) QSKIP(qPrintable(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell)));
+        using shellquote::Style;
+        const bool reports = !integration.isEmpty();
+        const Style prompt = reports ? Style::Posix : Style::Unknown;
         QTemporaryDir home;
         const QString made = home.filePath("AUSGEFUEHRT");
-        const QString name = QStringLiteral("a'b $(touch AUSGEFUEHRT) !x.txt");
-        {
-            QFile f(home.filePath(name));
-            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("INHALT-KAM-AN\n") > 0);
-        }
+        const QString name = reports ? QStringLiteral("a'b $(touch AUSGEFUEHRT) !x.txt") : QStringLiteral("a'b ;touch AUSGEFUEHRT; x.txt");
+        const auto put = [&home](const QString &file, const QByteArray &data, bool run = false) {
+            QFile f(home.filePath(file));
+            if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) return false;
+            return !run || f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        QVERIFY(put(name, "INHALT-KAM-AN\n"));
         auto *pty = new PtyBackend;
         pty->setProgram(shell);
         pty->setWorkingDirectory(home.path());
@@ -234,18 +325,27 @@ private slots:
         s.attachBackend(pty, Session::Type::Shell, 200, 24);
         s.start(200, 24);
         item.setSession(&s);
+        const auto lastLine = [&] { return s.screen()->screenText().trimmed().split('\n').last(); };
+        const auto target = [&] { return s.pathTarget(); };
+        if (reports) s.writeFromUser(". '" QTMUX_SOURCE_DIR "/shell-integration/" + integration.toUtf8() + "'\r");
         s.writeFromUser("PS1='bereit> '\r");
-        // Am ZEILENANFANG: Das Echo der getippten Zeile enthält den Text schon, bevor die Shell läuft.
-        QTRY_VERIFY_WITH_TIMEOUT(s.screen()->screenText().split('\n').contains(QStringLiteral("bereit>"))
-                                     || s.screen()->screenText().contains("\nbereit> "), 10000);
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        // Am ENDE der letzten Zeile: Das Echo der getippten enthält den Text schon, bevor die Shell läuft,
+        // und die dash schreibt ihn hinter ihren ersten Prompt.
+        QTRY_VERIFY_WITH_TIMEOUT(lastLine().endsWith(QStringLiteral("bereit>")), 10000);
         // Der Prompt steht und ist zur Ruhe gekommen: Was man einer Shell davor tippt, verwirft sie.
         const auto atPrompt = [&](int tries = 400) {
-            const auto lastLine = [&] { return s.screen()->screenText().trimmed().split('\n').last(); };
             for (int calm = 0, n = 0; n < tries; ++n) {
-                calm = lastLine() == QLatin1String("bereit>") ? calm + 1 : 0;
+                calm = lastLine().endsWith(QLatin1String("bereit>")) ? calm + 1 : 0;
                 if (calm >= 6) return true;
                 QTest::qWait(25);
+            }
+            return false;
+        };
+        const auto interrupt = [&] {
+            // Ein Abbruch in dem Augenblick, bevor das Programm läuft, geht verloren.
+            for (int k = 0; k < 10; ++k) {
+                s.writeFromUser("\x03");
+                if (atPrompt(40)) return true;
             }
             return false;
         };
@@ -255,78 +355,124 @@ private slots:
                 if (!atPrompt()) return false;
                 s.writeFromUser(line + "\r");
                 const bool ok = QTest::qWaitFor(seen, 2000);
-                // Ein Abbruch in dem Augenblick, bevor das Programm läuft, geht verloren.
-                bool back = false;
-                for (int k = 0; k < 10 && !back; ++k) {
-                    s.writeFromUser("\x03");
-                    back = atPrompt(40);
-                }
+                const bool back = interrupt();
                 if (ok) return back;
             }
             return false;
         };
-        const auto style = [&](shellquote::Style want) { return [&s, want] { return s.pathStyle() == want; }; };
-        // Hält ein anderes Programm das Terminal, gilt nur, was überall gleich ankommt.
-        QVERIFY(during("sleep 30", style(shellquote::Style::Unknown)));
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        const auto refused = [&] { return !target().accepts; };
+        const auto strict = [&] { return target().style == Style::Unknown; };
+        QVERIFY(interrupt());   // die Zeile davor trug Anführungszeichen
+        QTRY_COMPARE(target().style, prompt);
+        QVERIFY(target().accepts && target().lineClean);
+
+        // Ein Programm, das keine Einfügung erwartet: gar nichts.
+        QVERIFY(during("sleep 30", refused));
+        QTRY_COMPARE(target().style, prompt);
         // Ein Skript heißt wie eine Shell, aber es liest ein Programm darin. Erst nachsehen, wenn
         // dieses läuft (es legt eine Datei an).
-        {
-            QFile f(home.filePath("huelle"));
-            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\nsh -c 'touch laeuft; exec cat' >/dev/null\necho ende\n") > 0);
-            f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        }
-        QVERIFY(during("./huelle", [&] {
-            return QFile::exists(home.filePath("laeuft")) && s.pathStyle() == shellquote::Style::Unknown;
+        QVERIFY(put("huelle", "#!/bin/sh\nsh -c 'touch laeuft; exec cat' >/dev/null\necho ende\n", true));
+        QVERIFY(during("./huelle", [&] { return QFile::exists(home.filePath("laeuft")) && refused(); }));
+        // Eines, das in einem eingebauten Befehl wartet, sieht von außen aus wie eine Shell am Prompt.
+        QVERIFY(put("fragt", "#!/bin/sh\ntouch fragt.laeuft\nread x\n", true));
+        QVERIFY(during("./fragt", [&] {
+            return QFile::exists(home.filePath("fragt.laeuft")) && !Pty::processGroupHasOthers(pty->foregroundProcessGroup())
+                   && pty->foregroundProcessGroup() != pty->processId() && strict();
         }));
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
-        // Eine darin gestartete Shell am Prompt.
-        QVERIFY(atPrompt());
-        s.writeFromUser("PS1='innen> ' /bin/bash --norc\r");
-        QTRY_VERIFY(s.screen()->screenText().trimmed().split('\n').last() == QLatin1String("innen>"));
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
-        s.writeFromUser("exit\r");
-        QVERIFY(atPrompt());
-        // Ein Agent: erst, wenn er selbst gesehen wurde, und danach nicht mehr.
-        QVERIFY(QFile::link("/bin/sleep", home.filePath("claude")));
-        // Per Pfad: nie ein echter Agent aus dem Suchpfad. Gewartet wird, bis das Programm selbst
-        // läuft; davor hält für einen Augenblick eine Kopie der Shell das Terminal.
+        QVERIFY(during("read x", [&] { return !lastLine().endsWith(QLatin1String("bereit>")) && strict(); }));
+        QTRY_COMPARE(target().style, prompt);
+        // Ein Agent: solange er selbst im Vordergrund läuft und die Einfügeklammer will. Per Pfad, nie ein
+        // echter aus dem Suchpfad.
+        QVERIFY(put("claude", "#!/bin/sh\nprintf '\\033[?2004h'\nexec sleep 30\n", true));
         QVERIFY(during("./claude 30", [&] {
             s.refreshAgentPresence();
-            const QString name = Pty::processName(pty->foregroundProcessGroup());
-            return !name.isEmpty() && !isShellProcessName(name) && s.agentId() == QLatin1String("claude")
-                   && s.pathStyle() == shellquote::Style::Posix;
+            const QString running = Pty::processName(pty->foregroundProcessGroup());
+            return running == QLatin1String("sleep") && s.agentId() == QLatin1String("claude") && target().accepts
+                   && target().style == Style::Posix;
         }));
         QVERIFY(!s.agentId().isEmpty());          // der Vermerk steht noch, der Agent ist fort
-        QVERIFY(during("sleep 30", style(shellquote::Style::Unknown)));
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        QVERIFY(during("sleep 30", strict));
+        s.screen()->inputWrite("\x1b[?2004l");   // der abgebrochene Agent räumte seinen Modus nicht auf
+        QTRY_COMPARE(target().style, prompt);
+
+        // Der Drop selbst. Ohne Enter läuft nichts: Ein zweiter, eigener Befehl danach antwortet, der erste
+        // nicht.
+        const auto screen = [&] { return s.screen()->screenText(); };
+        const auto dropName = [&] {
+            s.writeFromUser("cat ");
+            return item.dropUrls({QUrl::fromLocalFile(home.filePath(name))});
+        };
         QVERIFY(atPrompt());
-        s.writeFromUser("cat ");
-        QVERIFY(item.dropUrls({QUrl::fromLocalFile(home.filePath(name))}));
-        QTRY_VERIFY(s.screen()->screenText().contains("!x.txt"));
-        QTest::qWait(400);
-        QVERIFY2(!s.screen()->screenText().contains("INHALT-KAM-AN"), "ohne Enter ausgeführt");
+        QVERIFY2(dropName(), qPrintable(item.linkNotice()));
+        QTRY_VERIFY(screen().contains("x.txt"));
+        QVERIFY(interrupt());
+        s.writeFromUser("echo ZWEI''TER\r");
+        QTRY_VERIFY(screen().contains("ZWEITER"));
+        QVERIFY2(!screen().contains("INHALT-KAM-AN") && !QFile::exists(made), "ohne Enter ausgeführt");
+        QVERIFY(interrupt());
+        QVERIFY2(dropName(), qPrintable(item.linkNotice()));
         s.writeFromUser("\r");
-        QTRY_VERIFY2(s.screen()->screenText().contains("INHALT-KAM-AN"), qPrintable(s.screen()->screenText()));
+        QTRY_VERIFY2(screen().contains("INHALT-KAM-AN"), qPrintable(screen()));
         QVERIFY2(!QFile::exists(made), "der Name wurde als Kommando ausgeführt");
         pty->terminate();
     }
-#endif
 
-    /// Die Regel folgt der Sitzung: im Agenten POSIX, am Prompt die Shell.
-    void styleFollowsTheSession()
+    /// Ein Programm, das über den Kern zeilenweise liest, bekommt höchstens `lineLimit` Bytes; was
+    /// darüber ist, verschwindet still. Gemessen, nicht angenommen: Genau die Grenze kommt noch an.
+    void lineModeCutsLongLines()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Den zeilenweisen Modus des Terminals gibt es unter Windows so nicht.");
+#endif
+        const auto arrives = [](int count, int *limit) {
+            auto *pty = new PtyBackend;
+            pty->setProgram("/bin/sh");
+            pty->setArguments({"-c", "stty -echo; echo BEREIT; IFS= read -r x; echo \"LEN:${#x}:\"; sleep 5"});
+            Session s;
+            s.attachBackend(pty, Session::Type::Shell, 80, 24);
+            s.start(80, 24);
+            if (!QTest::qWaitFor([&] { return s.screen()->screenText().contains("BEREIT"); }, 10000)) return -1;
+            *limit = pty->lineLimit();
+            pty->write(QByteArray(count, 'a'));
+            QTest::qWait(100);   // erst die Zeile, dann das Ende: sonst hilft der Puffer davor mit
+            pty->write("\n");
+            if (!QTest::qWaitFor([&] { return s.screen()->screenText().contains("LEN:"); }, 5000)) return -2;
+            const QString t = s.screen()->screenText();
+            const int n = t.section("LEN:", 1, 1).section(':', 0, 0).toInt();
+            pty->terminate();
+            return n;
+        };
+        int limit = 0;
+        QCOMPARE(arrives(100, &limit), 100);
+        QVERIFY(limit > 100);
+        QCOMPARE(arrives(limit - 1, &limit), limit - 1);
+        const int cut = arrives(limit + 500, &limit);
+        QVERIFY2(cut < limit + 500, qPrintable(QStringLiteral("nichts gekürzt: %1").arg(cut)));
+    }
+
+    /// Was sich nicht messen lässt, bleibt streng; ein Agent ohne Einfügeklammer bekommt nichts.
+    void withoutMeasuringItStaysStrict()
+    {
+        using shellquote::Style;
         Pane a;
-        QCOMPARE(a.session.pathStyle(), shellquote::Style::Unknown);
+        QCOMPARE(a.session.pathTarget().style, Style::Unknown);
+        QVERIFY(a.session.pathTarget().accepts);
         a.session.setProgramAgent("claude");
-        QCOMPARE(a.session.pathStyle(), shellquote::Style::Posix);
-        // Ein vermerkter Agent, von dem niemand weiß, ob er noch läuft: nicht die freiere Form.
+        QVERIFY(!a.item.dropUrls({url("x")}));
+        QVERIFY(a.item.linkNotice().contains(QStringLiteral("keine Einfügung erwartet")));
+        a.session.screen()->inputWrite("\x1b[?2004h");
+        a.backend->captured.clear();
+        QVERIFY(a.session.pathTarget().accepts);
+        QVERIFY(a.backend->captured.isEmpty());   // die Frage nach dem Modus schreibt nichts
+        QCOMPARE(a.session.pathTarget().style, Style::Unknown);
+        // Ein vermerkter Agent, von dem niemand weiß, ob er noch läuft.
         Pane b;
         b.session.writeFromUser("claude\r");
         QVERIFY(!b.session.agentId().isEmpty());
-        QCOMPARE(b.session.pathStyle(), shellquote::Style::Unknown);
-        Pane ssh(Session::Type::Ssh);
-        QCOMPARE(ssh.session.pathStyle(), shellquote::Style::Unknown);
+        QCOMPARE(b.session.pathTarget().style, Style::Unknown);
+        // Auch eine Marke genügt nicht, solange der Vordergrund nicht messbar ist.
+        b.session.screen()->inputWrite("\x1b]133;A\x07");
+        QCOMPARE(b.session.pathTarget().style, Style::Unknown);
     }
 };
 

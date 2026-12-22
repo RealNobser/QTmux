@@ -519,6 +519,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
     case 'C':                       // Befehl beginnt Ausgabe
         if (agentByMarkers) m_agentSeenRunning = true;
         m_commandRunning = true;
+        m_line.commandStarted();
         setActivity(Activity::Running);   // beschäftigt (grün)
         break;
     case 'D':                       // Befehl beendet (exitCode)
@@ -535,6 +536,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
         // Prompt = bereit/untätig (dim). Einen Fehler des letzten Kommandos NICHT löschen —
         // er bleibt am Prompt sichtbar, erst das nächste Kommando (C) setzt ihn zurück.
         if (m_activity != Activity::Error) setActivity(Activity::Idle);
+        if (kind == 'A') m_line.promptShown();
         // Shell-Integration meldet die erste Eingabebereitschaft → exakter Zeitpunkt
         // fürs Login-Script (sicherer als der Fallback-Timer, z. B. nach Passwortabfrage).
         runLoginScript();
@@ -565,6 +567,7 @@ void Session::start(int cols, int rows) {
 void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
+    m_line.feed(data);
     if (m_backend) m_backend->write(data);
 }
 
@@ -810,6 +813,7 @@ void Session::agentGone() {
         m_resumeFallbackRef.clear();
         m_agentRestoreNote = 3;
         m_agentStartAgeForTest = -1;
+        m_line.feed(line.toUtf8() + '\r');
         m_backend->write(line.toUtf8() + '\r');
         markAgentLaunched();
         noteResumeFailed();
@@ -912,35 +916,34 @@ Foreground Session::foreground() const {
     return isShellProcessName(Pty::processName(fg)) ? Foreground::Shell : Foreground::Unknown;
 }
 
-shellquote::Style Session::pathStyle() const {
-    using shellquote::Style;
-    // 🔑 Die freiere Schreibweise nur, wenn feststeht, wer liest; jeder Zweifel endet bei `Unknown`,
-    // also bei dem, was überall gleich ankommt, oder einer Ablehnung.
-    if (m_programIsAgent) return Style::Posix;
-    if (m_type != Type::Shell) return Style::Unknown;
-    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
-    if (!pty) return Style::Unknown;
-    const qint64 own = pty->processId();
-    const qint64 fg = pty->foregroundProcessGroup();
-    if (fg > 0) {
-        // Der vermerkte Agent, und zwar er selbst: seine Gruppe, wie sie nach dem Start gesehen
-        // wurde. „Irgendetwas anderes als die Shell“ genügt nicht, er kann längst beendet sein.
-        if (!m_agentId.isEmpty() && m_agentSeenRunning && fg == m_agentGroup) return Style::Posix;
-        // Eine Shell am Prompt, die der Sitzung oder eine darin gestartete. Führt sie ein Skript
-        // aus, liest womöglich etwas anderes (`ssh` in einem Skript), und ein anderes Programm
-        // sagt gar nichts (`tmux`, `vim`).
-        const QString name = Pty::processName(fg);
-        if (!isShellProcessName(name) || Pty::processGroupHasOthers(fg)) return Style::Unknown;
-        return shellquote::styleForProgram(name);
+pathreader::Target Session::pathTarget() const {
+    pathreader::Probe p;
+    p.localShell = m_type == Type::Shell;
+    p.programIsAgent = m_programIsAgent;
+    p.atPrompt = m_line.atPrompt();
+    p.lineClean = m_line.clean();
+    p.pasteFrame = m_screen && m_screen->pasteFrameWanted();
+    if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && p.localShell) {
+        p.own = pty->processId();
+        p.foreground = pty->foregroundProcessGroup();
+        // Die Gruppe des Agenten, wie sie nach dem Start gesehen wurde: „irgendetwas anderes als die
+        // Shell“ genügt nicht, er kann längst beendet sein.
+        if (!m_agentId.isEmpty() && m_agentSeenRunning) p.agentGroup = m_agentGroup;
+        p.name = Pty::processName(p.foreground);
+        p.others = Pty::processGroupHasOthers(p.foreground);
+        if (const int limit = pty->lineLimit(); limit > 0) p.lineLimit = std::max(1, limit - m_line.length());
     }
-    // Nicht messbar (Windows): die Shell, mit der die Sitzung startete, wenn sie ohne eigene
-    // Argumente läuft. Ob darin inzwischen etwas anderes liest, ist dort nicht festzustellen.
-    if (!Pty::processName(own).isEmpty()) return Style::Unknown;
-    const QStringList words = QProcess::splitCommand(pty->program().isEmpty() ? PtyBackend::defaultShell() : pty->program());
-    if (words.size() != 1) return Style::Unknown;
-    const Style s = shellquote::styleForProgram(words.first());
-    // In PowerShell kann längst `cmd` laufen oder umgekehrt: nur, was in beiden gleich ist.
-    return s == Style::PowerShell || s == Style::Cmd ? Style::WindowsShell : s;
+    return pathreader::decide(p);
+}
+
+void Session::pasteWordsFromUser(const QByteArray &words) {
+    // Vollständig maskierte Wörter: Eine Zeile ohne offene Anführung bleibt eine.
+    pathreader::LineTrack before = m_line;
+    pasteFromUser(words);
+    if (before.clean()) {
+        before.feed(QByteArray(words.size(), 'x'));
+        m_line = before;
+    }
 }
 
 InputGate Session::inputGate() const {
@@ -1071,6 +1074,7 @@ void Session::runLoginScript() {
             }
         }
     }
+    m_line.feed(out);
     if (!out.isEmpty() && m_backend) m_backend->write(out);
 }
 

@@ -40,6 +40,7 @@ public:
     /// Vordergrund-Prozessgruppe des PTY (Pty::foregroundProcessGroup). Bewusst KEINE
     /// virtuelle Methode in ITerminalBackend: die gehoert zum Plugin-SDK.
     qint64 foregroundProcessGroup() const { return m_pty->foregroundProcessGroup(); }
+    int lineLimit() const { return m_pty->lineLimit(); }
 
     /// Ersatzprogramm nach dem Ende (QTMUX-166): Endet das Programm von selbst, wird
     /// `next` gefragt. Liefert es eine Zeile, startet das Backend sie im selben

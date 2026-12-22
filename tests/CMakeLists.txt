@@ -859,8 +859,18 @@ qt_add_executable(test_shellquote tst_shellquote.cpp)
 target_link_libraries(test_shellquote PRIVATE qtmux_core Qt6::Test)
 set_target_properties(test_shellquote PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_shellquote COMMAND test_shellquote)
+qt_add_executable(test_pathreader tst_pathreader.cpp)
+target_link_libraries(test_pathreader PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_pathreader COMMAND test_pathreader)
 qt_add_executable(test_droptext tst_droptext.cpp)
 target_link_libraries(test_droptext PRIVATE qtmux_core Qt6::Test)
+# Zählt Zugriffe auf das Dateisystem; ohne die private Schnittstelle wird dieser Fall übersprungen.
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS CorePrivate)
+if(TARGET Qt6::CorePrivate)
+    target_link_libraries(test_droptext PRIVATE Qt6::CorePrivate)
+    target_compile_definitions(test_droptext PRIVATE QTMUX_COUNT_FILE_ACCESS)
+endif()
+set_target_properties(test_droptext test_pathreader PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_droptext COMMAND test_droptext)
 qt_add_executable(test_panedrop tst_panedrop.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp

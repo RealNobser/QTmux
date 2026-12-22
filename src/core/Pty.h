@@ -54,6 +54,9 @@ public:
     /// gestartetes Programm (QTMUX-166). -1, wenn nicht ermittelbar. Unix: tcgetpgrp am
     /// Master. Windows: immer -1, ConPTY kennt keine Vordergrund-Gruppe.
     qint64 foregroundProcessGroup() const;
+    /// Liest das Programm zeilenweise über den Kern (kein eigener Zeileneditor), wie viele Bytes nimmt der
+    /// je Zeile an? Was darüber ist, verwirft er still. 0 = Programm liest selbst, oder nicht messbar.
+    int lineLimit() const;
     /// Lebt die Prozessgruppe noch? Angehalten (Strg-Z) zaehlt als lebend.
     /// Windows: immer false.
     static bool processGroupAlive(qint64 pgid);

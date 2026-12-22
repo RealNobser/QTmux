@@ -356,23 +356,45 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   die Adressen an `TerminalItem::dropUrls`; `core/DropText` macht daraus Text, `core/ShellQuote`
   maskiert je Shell. Eingefügt wird über `Session::pasteFromUser`, nie mit Enter, mit einem
   Leerzeichen am Ende, und immer nur in dieses Pane, auch bei „Eingabe an alle Sessions“.
-  - Welche Schreibweise gilt, sagt `Session::pathStyle`: im Agenten POSIX (Annahme, an keinem
-    Agenten gemessen), aber nur, wenn er nachweislich im Vordergrund läuft; sonst die Shell am
-    Prompt, auch eine verschachtelte. Hält ein anderes Programm das Terminal (`ssh`, `tmux`, `vim`),
-    unter SSH, seriell, bei Plugins und fremden Shells (csh, nu, elvish, xonsh): nur, was in allen
-    gleich ankommt, sonst Ablehnung. Eine Shell, die ein Skript ausführt, zählt nicht als Shell am
-    Prompt. ⚠️ Unter Windows ist nicht messbar, wer liest; dort gilt, was PowerShell und cmd gleich
-    lesen (doppelte Anführungszeichen), Namen mit `$` oder Gravis werden abgelehnt.
-  - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuerzeichen und Richtungsumkehr im Namen lehnen das
-    Ganze ab, die Pille nennt den Grund. In cmd sind zwei `%` in einer Zeile nicht zu maskieren
-    (`%name%` wird auch in Anführungszeichen ersetzt) und werden abgelehnt.
-  - Nur `file:`-Adressen. Netzpfade bleiben Text, QTmux sieht nicht nach, ob es sie gibt.
-    Webadressen lehnt es ab (ein Bild aus dem Browser sieht aus wie eine Datei). Höchstens 100
-    Dateien und 16 KiB, in cmd 7000 Zeichen.
+  - 🔑 Leitregel: im Zweifel die strengste Schreibweise oder gar nichts, mit einem Satz. Die Regeln stehen
+    rein in `core/PathReader` (`decide`), die Messwerte liefert `Session::pathTarget`.
+  - **Wer liest?** Die Schreibweise einer bestimmten Shell gilt nur, wenn sie im Vordergrund steht, nichts
+    in ihrer Gruppe läuft UND sie selbst ihren Prompt gemeldet hat (OSC 133;A der Shell-Integration, seither
+    nichts abgeschickt). Der Prozess allein genügt nicht: Eine Shell in `read` sieht genauso aus. Ein
+    vermerkter Agent zählt, solange seine Prozessgruppe das Terminal hält; dann POSIX (Annahme, an keinem
+    Agenten gemessen). Sonst, und unter SSH, seriell, bei Plugins, ohne Shell-Integration und **unter Windows
+    immer** (dort ist nicht messbar, wer liest): doppelte Anführungszeichen und nur, was sh, bash, zsh, fish,
+    PowerShell und cmd gleich lesen. Abgelehnt werden dann ``$ ` " ! %``, `„ “ ”`, zwei `\` hintereinander und
+    einer am Ende. Ein gewöhnlicher Windows-Pfad geht, ein Netzpfad `\\server\…` nicht.
+  - Ein Programm, das keine Shell ist (oder ein Skript darin), bekommt nur etwas, wenn es die Einfügeklammer
+    (Modus 2004) angefordert hat; `cat` oder `sleep` also nichts.
+  - **Zustand der Zeile:** Die Maskierung setzt voraus, dass davor keine Anführung offen ist. `LineTrack`
+    verfolgt alles, was in die Sitzung geschrieben wurde: Kam nichts, was eine öffnen oder eine Zeile von
+    anderswo holen kann (Anführungszeichen, `\`, `$`, Tab, Verlauf), ist sie sicher zu. Sonst geht nur ein Name,
+    der ohne Anführungszeichen auskommt; die Pille bittet, die Zeile mit Strg+C zu leeren. Ein gemeldeter
+    Prompt räumt den Zweifel, außer während des Kommandos wurde vorausgetippt.
+  - ⚠️ **Nicht lösbar, nur so gut wie die Meldung:** Was ein Programm selbst in die Zeile schreibt (`print -z`), sieht
+    QTmux nicht. Tippt jemand die nächste Zeile in dem Augenblick, bevor die Shell den Beginn des Kommandos meldet
+    (133;C), hält QTmux sie für einen Teil des Kommandos. Ohne Shell-Integration bleibt der Zweifel nach jedem
+    getippten Anführungszeichen, auch nach einem in `vim`, bis Strg+C.
+  - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer- und Richtungszeichen lehnen das Ganze ab, die Pille nennt
+    den Grund. Ebenso U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name
+    zeigte auf eine andere Datei.
+  - Nur `file:`-Adressen, die einen absoluten Pfad dieses Rechners ergeben, ohne `#…` und `?…`; ein relativer
+    Name könnte mit `-` beginnen und wäre auch in Anführungszeichen eine Option. `file://host/…` nur unter
+    Windows. QTmux sieht nie nach, ob es die Datei gibt. Webadressen lehnt es ab (ein Bild aus dem Browser
+    sieht aus wie eine Datei).
+  - Höchstens 100 Dateien und 16 KiB, unter Windows 7000 Zeichen (cmd). Liest ein Programm zeilenweise über
+    den Kern (`dash`, `sh` ohne Zeileneditor), höchstens dessen Zeilengrenze: macOS 1024 Bytes, Linux 4095;
+    was darüber ist, verschwände still (`Pty::lineLimit`; macOS gemessen).
+  - Der Mensch erfährt, dass der Pfad am anderen Ende nicht gilt: bei SSH, seriell, Plugins und wenn lokal
+    `ssh`, `mosh`, `telnet`, `docker`, `podman` oder `kubectl` das Terminal hält. Bei „Eingabe an alle“ sagt die Pille,
+    dass nur dieses Pane den Text bekam.
   - 🔑 Angenommen wird immer als „Kopieren“: Bei „Verschieben“ dürfte der Dateimanager die Quelle
     danach löschen.
-  - Tests: `test_shellquote` (Tabelle und Rücklesen an echten Shells, auch getippt mit Verlauf wegen
-    `!`), `test_droptext`, `test_panedrop` (künstliches Ziehen auf ein Fenster, echte Shell im PTY).
+  - Tests: `test_pathreader` (Regeln, auch die für Windows, auf jeder Plattform), `test_shellquote` (Tabelle und
+    Rücklesen an echten Shells, auch getippt mit Verlauf wegen `!`), `test_droptext`, `test_panedrop`
+    (künstliches Ziehen auf ein Fenster, echte Shell im PTY).
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

@@ -78,6 +78,8 @@ add_library(qtmux_core STATIC
     src/core/ScreenLinks.cpp
     src/core/ShellQuote.h
     src/core/ShellQuote.cpp
+    src/core/PathReader.h
+    src/core/PathReader.cpp
     src/core/DropText.h
     src/core/DropText.cpp
     src/core/TerminalSelection.h

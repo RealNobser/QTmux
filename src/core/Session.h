@@ -9,7 +9,7 @@
 #include "PromptQueue.h"
 #include "StallDetector.h"
 #include "AgentPresence.h"
-#include "ShellQuote.h"
+#include "PathReader.h"
 #include <memory>
 
 #include "ITerminalBackend.h"
@@ -270,13 +270,11 @@ public:
     bool agentStateKnown() const { return m_agentStateKnown; }
     /// Wer hält das Terminal gerade? Nur für lokale Shells feststellbar.
     Foreground foreground() const;
-    /// Nach welchen Regeln ein Pfad in die Eingabezeile DIESER Sitzung gehört (QTMUX-171). Im
-    /// Agenten, der nachweislich im Vordergrund läuft, die POSIX-Form (Annahme, an keinem Agenten
-    /// gemessen); sonst die der Shell am Prompt, auch einer verschachtelten. Hält ein anderes
-    /// Programm das Terminal, unter SSH, seriell, bei Plugins und unbekannten Shells `Unknown`:
-    /// dann nur, was überall gleich ankommt. ⚠️ Unter Windows ist nicht messbar, wer liest: Dort
-    /// gilt, was PowerShell und cmd gleich lesen.
-    shellquote::Style pathStyle() const;
+    /// Wer liest, was jetzt in die Eingabezeile DIESER Sitzung eingefügt wird, und wie muss ein Pfad
+    /// dafür geschrieben sein (QTMUX-171)? Die Messwerte dieser Sitzung in `pathreader::decide`.
+    pathreader::Target pathTarget() const;
+    /// Fügt fertig maskierte Wörter ein (wie `pasteFromUser`), ohne die Zeile für unklar zu halten.
+    void pasteWordsFromUser(const QByteArray &words);
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
     /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.
     void refreshAgentPresence();
@@ -625,6 +623,7 @@ private:
     QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug
     bool m_programIsAgent = false;      // der Prozess der Sitzung ist selbst der Agent
     bool m_agentStateKnown = false;     // s. agentStateKnown()
+    pathreader::LineTrack m_line;       // was seit dem letzten Prompt eingegeben wurde
     bool m_promptMarkersSeen = false;   // die Shell meldet ihren Zustand (OSC 133)
     bool m_agentSeenRunning = false;    // seit dem Start lief ein Programm im Vordergrund
     qint64 m_agentGroup = -1;           // dessen Prozessgruppe

@@ -23,7 +23,7 @@ QStringList nastyNames()
             QStringLiteral("$(id)"), QStringLiteral("`id`"), QStringLiteral("wow!"), QStringLiteral("a!b!c"),
             QStringLiteral("!!"), QStringLiteral("100%"), QStringLiteral("%PATH%"), QStringLiteral("a&b"), QStringLiteral("a;b|c"),
             QStringLiteral("*.txt"), QStringLiteral("[a]?{b,c}"), QStringLiteral("~"), QStringLiteral("~root"),
-            QStringLiteral("-rf"), QStringLiteral("=ls"), QStringLiteral("#kein Kommentar"), QStringLiteral("a\\b"),
+            QStringLiteral("-rf"), QStringLiteral("=ls"), QStringLiteral("#kein Kommentar"), QStringLiteral("a\\b"), QStringLiteral("a\\b c\\d"),
             QStringLiteral("ende\\"), QStringLiteral("\\\\'"), QStringLiteral("^x^"), QStringLiteral("<a>(b)"),
             QStringLiteral("日本語 😀"), QStringLiteral("‘typografisch’ “auch”"), QString(3000, QLatin1Char('x')) + " y"};
 }
@@ -39,63 +39,66 @@ private slots:
         QTest::addColumn<QString>("posix");
         QTest::addColumn<QString>("fish");
         QTest::addColumn<QString>("powershell");
-        QTest::addColumn<QString>("cmd");
         QTest::addColumn<QString>("unknown");
-        const auto row = [](const char *tag, const char *n, const char *p, const char *f, const char *ps, const char *c,
-                            const char *u) {
+        const auto row = [](const char *tag, const char *n, const char *p, const char *f, const char *ps, const char *u) {
             QTest::newRow(tag) << QString::fromUtf8(n) << QString::fromUtf8(p) << QString::fromUtf8(f)
-                               << QString::fromUtf8(ps) << QString::fromUtf8(c) << QString::fromUtf8(u);
+                               << QString::fromUtf8(ps) << QString::fromUtf8(u);
         };
-        row("schlicht", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "\"/a/b-1_c.txt\"", "/a/b-1_c.txt");
-        row("Windows", "C:\\a\\b.txt", "'C:\\a\\b.txt'", "'C:\\\\a\\\\b.txt'", "C:\\a\\b.txt", "C:\\a\\b.txt", "!");
-        row("Leerzeichen", "/a b", "'/a b'", "'/a b'", "'/a b'", "\"/a b\"", "\"/a b\"");
-        row("Apostroph", "/a'b", "'/a'\\''b'", "'/a\\'b'", "'/a''b'", "\"/a'b\"", "\"/a'b\"");
-        row("Anführungszeichen", "/a\"b", "'/a\"b'", "'/a\"b'", "'/a\"b'", "!", "!");
-        row("Dollar", "/$HOME", "'/$HOME'", "'/$HOME'", "'/$HOME'", "\"/$HOME\"", "!");
-        row("Gravis", "/`id`", "'/`id`'", "'/`id`'", "'/`id`'", "\"/`id`\"", "!");
-        row("Ausruf", "/a!", "'/a!'", "'/a!'", "'/a!'", "\"/a!\"", "!");
-        row("ein Prozent", "/100%", "'/100%'", "'/100%'", "'/100%'", "\"/100%\"", "!");
-        row("zwei Prozent", "/%PATH%", "'/%PATH%'", "'/%PATH%'", "'/%PATH%'", "!", "!");
-        row("Und", "/a&b", "'/a&b'", "'/a&b'", "'/a&b'", "\"/a&b\"", "\"/a&b\"");
-        row("Semikolon", "/a;b", "'/a;b'", "'/a;b'", "'/a;b'", "\"/a;b\"", "\"/a;b\"");
-        row("Pipe", "/a|b", "'/a|b'", "'/a|b'", "'/a|b'", "\"/a|b\"", "\"/a|b\"");
-        row("Stern", "/*", "'/*'", "'/*'", "'/*'", "\"/*\"", "\"/*\"");
-        row("Tilde", "~/x", "'~/x'", "'~/x'", "'~/x'", "\"~/x\"", "\"~/x\"");
-        row("Minus", "-rf", "'-rf'", "'-rf'", "'-rf'", "\"-rf\"", "\"-rf\"");
-        row("Umlaut", "/ü", "'/ü'", "'/ü'", "'/ü'", "\"/ü\"", "\"/ü\"");
-        row("Rückstrich am Ende", "C:\\a b\\", "'C:\\a b\\'", "'C:\\\\a b\\\\'", "'C:\\a b\\'", "\"C:\\a b\\\\\"", "!");
-        row("typografisch", "/‘a’", "'/‘a’'", "'/‘a’'", "'/‘‘a’’'", "\"/‘a’\"", "\"/‘a’\"");
-        row("typografisch doppelt", "/“a”", "'/“a”'", "'/“a”'", "'/“a”'", "\"/“a”\"", "!");
+        row("schlicht", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt");
+        row("Windows", "C:\\a\\b.txt", "'C:\\a\\b.txt'", "'C:\\\\a\\\\b.txt'", "'C:\\a\\b.txt'", "\"C:\\a\\b.txt\"");
+        row("Leerzeichen", "/a b", "'/a b'", "'/a b'", "'/a b'", "\"/a b\"");
+        row("Apostroph", "/a'b", "'/a'\\''b'", "'/a\\'b'", "'/a''b'", "\"/a'b\"");
+        row("Anführungszeichen", "/a\"b", "'/a\"b'", "'/a\"b'", "'/a\"b'", "!");
+        row("Dollar", "/$HOME", "'/$HOME'", "'/$HOME'", "'/$HOME'", "!");
+        row("Gravis", "/`id`", "'/`id`'", "'/`id`'", "'/`id`'", "!");
+        row("Ausruf", "/a!", "'/a!'", "'/a!'", "'/a!'", "!");
+        row("Prozent", "/100%", "'/100%'", "'/100%'", "'/100%'", "!");
+        row("Und", "/a&b", "'/a&b'", "'/a&b'", "'/a&b'", "\"/a&b\"");
+        row("Semikolon", "/a;b", "'/a;b'", "'/a;b'", "'/a;b'", "\"/a;b\"");
+        row("Pipe", "/a|b", "'/a|b'", "'/a|b'", "'/a|b'", "\"/a|b\"");
+        row("Stern", "/*", "'/*'", "'/*'", "'/*'", "\"/*\"");
+        row("Tilde", "~/x", "'~/x'", "'~/x'", "'~/x'", "\"~/x\"");
+        row("Umlaut", "/ü", "'/ü'", "'/ü'", "'/ü'", "\"/ü\"");
+        row("Rückstrich am Ende", "C:\\a b\\", "'C:\\a b\\'", "'C:\\\\a b\\\\'", "'C:\\a b\\'", "!");
+        row("Netzpfad", "\\\\srv\\x", "'\\\\srv\\x'", "'\\\\\\\\srv\\\\x'", "'\\\\srv\\x'", "!");
+        row("typografisch", "/‘a’", "'/‘a’'", "'/‘a’'", "'/‘‘a’’'", "\"/‘a’\"");
+        row("typografisch doppelt", "/“a”", "'/“a”'", "'/“a”'", "'/“a”'", "!");
     }
     void table()
     {
         QFETCH(QString, name);
         const QList<std::pair<Style, const char *>> styles{{Style::Posix, "posix"}, {Style::Fish, "fish"},
-            {Style::PowerShell, "powershell"}, {Style::Cmd, "cmd"}, {Style::Unknown, "unknown"}};
+            {Style::PowerShell, "powershell"}, {Style::Unknown, "unknown"}};
         for (const auto &[style, column] : styles) {
             const QString want = *static_cast<QString *>(QTest::qData(column, qMetaTypeId<QString>()));
             const shellquote::Result r = shellquote::quote(name, style);
             QVERIFY2(r.ok() == (want != U), column);
             if (r.ok()) QCOMPARE(r.text, want);
-            else QCOMPARE(r.refusal, Refusal::NotInThisShell);
+            else QCOMPARE(r.refusal, Refusal::ReaderUnknown);
         }
     }
 
-    void windowsShellIsSafeInBoth()
+    /// Kann davor eine Anführung offen sein, geht in jeder Schreibweise nur ein Name, der ohne
+    /// Anführungszeichen auskommt und auch darin nichts bewirkt.
+    void openQuoteAllowsOnlyInertNames()
     {
-        const auto q = [](const char *n) { return shellquote::quote(QString::fromUtf8(n), Style::WindowsShell); };
-        QCOMPARE(q("C:\\a b\\c&d.txt").text, QStringLiteral("\"C:\\a b\\c&d.txt\""));
-        QCOMPARE(q("C:\\a.txt").text, QStringLiteral("C:\\a.txt"));
-        for (const char *bad : {"C:\\$x", "C:\\`x", "C:\\“x”", "C:\\%PATH%"}) QCOMPARE(q(bad).refusal, Refusal::NotInThisShell);
-        QVERIFY(q("C:\\it's 100%!").ok());
+        for (const Style st : {Style::Posix, Style::Fish, Style::PowerShell, Style::Unknown}) {
+            for (const char *good : {"/a/b-1_c.txt", "/Büro/日本語/😀.md"}) {
+                const shellquote::Result r = shellquote::quote(QString::fromUtf8(good), st, false);
+                QVERIFY2(r.ok(), good);
+                QCOMPARE(r.text, QString::fromUtf8(good));   // ohne Anführungszeichen
+            }
+            for (const char *bad : {"/a b", "/$(id)", "/a;b", "/a'b", "C:\\a.txt", "/a&b", "/*", "/a(b)", "/«a»", "/a\u00a0b", "-x"})
+                QCOMPARE(shellquote::quote(QString::fromUtf8(bad), st, false).refusal, Refusal::QuoteMayBeOpen);
+        }
     }
 
     /// Zeilenumbruch und Steuerzeichen: abgelehnt, in jeder Shell, nie bereinigt.
     void controlCharactersAreRefused()
     {
-        for (const Style s : {Style::Posix, Style::Fish, Style::PowerShell, Style::Cmd, Style::Unknown}) {
+        for (const Style s : {Style::Posix, Style::Fish, Style::PowerShell, Style::Unknown}) {
             for (const char16_t bad : {u'\n', u'\r', u'\t', u'\0', u'\x1b', u'\x7f', u'\x85', u'\x9b', u'\u2028', u'\u2029',
-                                       u'\u202e', u'\u2066', char16_t(0xD800), char16_t(0xDC00)}) {
+                                       u'\u202e', u'\u2066', u'\u200e', u'\u200f', u'\u061c', u'\ufffd', char16_t(0xD800), char16_t(0xDC00)}) {
                 const shellquote::Result r = shellquote::quote(QStringLiteral("/a") + QChar(bad) + QStringLiteral("b"), s);
                 QCOMPARE(r.refusal, Refusal::ControlCharacter);
                 QVERIFY(r.text.isEmpty());
@@ -113,8 +116,7 @@ private slots:
         QCOMPARE(shellquote::styleForProgram("/opt/homebrew/bin/fish"), Style::Fish);
         QCOMPARE(shellquote::styleForProgram("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"), Style::PowerShell);
         QCOMPARE(shellquote::styleForProgram("pwsh"), Style::PowerShell);
-        QCOMPARE(shellquote::styleForProgram("cmd.exe"), Style::Cmd);
-        for (const char *other : {"", "tcsh", "csh", "nu", "vim", "elvish", "wsl.exe"})
+        for (const char *other : {"", "cmd.exe", "tcsh", "csh", "nu", "vim", "elvish", "wsl.exe"})
             QCOMPARE(shellquote::styleForProgram(QString::fromLatin1(other)), Style::Unknown);
     }
 
@@ -144,9 +146,6 @@ private slots:
         row("fish, Shell unbekannt", "fish", {"--no-config", "-c"}, Style::Unknown);
 #else
         row("powershell", "powershell", {"-NoProfile", "-Command"}, Style::PowerShell);
-        row("cmd", "cmd", {}, Style::Cmd);
-        row("powershell, eine von beiden", "powershell", {"-NoProfile", "-Command"}, Style::WindowsShell);
-        row("cmd, eine von beiden", "cmd", {}, Style::WindowsShell);
         row("powershell, Shell unbekannt", "powershell", {"-NoProfile", "-Command"}, Style::Unknown);
         row("cmd, Shell unbekannt", "cmd", {}, Style::Unknown);
 #endif
@@ -158,7 +157,7 @@ private slots:
         QFETCH(Style, style);
         QFETCH(bool, typed);
         const QString exe = QStandardPaths::findExecutable(shell);
-        if (exe.isEmpty()) QSKIP("Diese Shell gibt es hier nicht.");
+        if (exe.isEmpty()) QSKIP(qPrintable(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell)));
         const QString self = QCoreApplication::applicationFilePath();
         const bool ps = shell.contains(QLatin1String("pwsh")) || shell.contains(QLatin1String("powershell"));
         const bool cmd = shell == QLatin1String("cmd");
@@ -170,7 +169,7 @@ private slots:
             if (ps && name.endsWith(QLatin1Char('\\')) && name.contains(QLatin1Char(' '))) continue;
             const shellquote::Result q = shellquote::quote(name, style);
             if (!q.ok()) {
-                QVERIFY(style == Style::Unknown || style == Style::Cmd || style == Style::WindowsShell);
+                QVERIFY(style == Style::Unknown);
                 continue;
             }
             ++sent;

@@ -1196,16 +1196,20 @@ bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
             "TerminalItem", "Diese Sitzung ist beendet; es wurde nichts eingefügt."));
         return false;
     }
-    const droptext::Result r = droptext::fromUrls(urls, m_session->pathStyle());
+    const pathreader::Target target = m_session->pathTarget();
+    const droptext::Result r = droptext::fromUrls(urls, target);
     if (!r.ok()) {
         showLinkNotice(r.error);
         return false;
     }
-    m_session->pasteFromUser(r.text.toUtf8());
-    // Der Pfad meint die Datei hier, die Shell drüben sieht sie nicht.
-    if (m_session->type() == Session::Type::Ssh)
-        showLinkNotice(QCoreApplication::translate(
-            "TerminalItem", "Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten."));
+    m_session->pasteWordsFromUser(r.text.toUtf8());
+    QStringList notes;
+    if (m_broadcast)
+        notes << QCoreApplication::translate("TerminalItem", "Nur in dieses Pane eingefügt, nicht in alle.");
+    // Der Pfad meint die Datei hier, der Leser drüben sieht sie nicht.
+    if (target.elsewhere)
+        notes << QCoreApplication::translate("TerminalItem", "Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.");
+    if (!notes.isEmpty()) showLinkNotice(notes.join(QLatin1Char(' ')));
     return true;
 }
 

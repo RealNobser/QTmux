@@ -123,6 +123,9 @@ public:
     /// sie über die Output-Callback NUR, wenn die Anwendung DECSET 2004 aktiviert hat.
     /// Eine Einfügung wird zwischen startPaste()/endPaste() geklammert.
     void startPaste();
+    /// Hat das Programm die Einfügeklammer angefordert (DECSET 2004)? libvterm gibt den Modus nicht
+    /// heraus; gefragt wird, ob es eine Klammer schriebe.
+    bool pasteFrameWanted();
     void endPaste();
 
     /// Maus-Tracking-Modus der Anwendung: 0=aus, 1=Klick, 2=Drag, 3=Move (aus
@@ -262,6 +265,7 @@ private:
     bool m_cursorVisible = true;
     QString m_title;
     int m_mouseTracking = 0;   // VTERM_PROP_MOUSE: 0=aus,1=Klick,2=Drag,3=Move
+    bool m_askingPasteFrame = false, m_pasteFrame = false;
     bool m_altScreen = false;  // VTERM_PROP_ALTSCREEN: Vollbild-TUI aktiv (DECSET 1049)
     bool m_altScroll = false;  // VTERM_PROP_ALTSCROLL: Rad als Cursor-Tasten (DECSET 1007)
     bool m_reflow = false;     // libvterm-Reflow bei setSize (nur ConPTY, s. setReflow)

@@ -288,6 +288,16 @@ qint64 Pty::foregroundProcessGroup() const {
     return pg > 0 ? static_cast<qint64>(pg) : -1;
 }
 
+int Pty::lineLimit() const {
+    termios t{};
+    if (!d || d->masterFd < 0 || ::tcgetattr(d->masterFd, &t) != 0 || !(t.c_lflag & ICANON)) return 0;
+#if defined(Q_OS_MACOS)
+    return 1024;   // MAX_CANON, gemessen in tst_panedrop::lineModeCutsLongLines
+#else
+    return 4095;   // n_tty: Puffer 4096, ein Platz bleibt für das Zeilenende
+#endif
+}
+
 bool Pty::processGroupAlive(qint64 pgid) {
     if (pgid <= 1) return false;
     // Signal 0 prueft nur die Zustellbarkeit. EPERM heisst: die Gruppe gibt es, sie
