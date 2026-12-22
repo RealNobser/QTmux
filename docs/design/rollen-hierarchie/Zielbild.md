@@ -219,7 +219,7 @@ Eine zentrale, Gui-freie Regel nach dem Muster von `src/server/McpAccess`:
 |---|---|---|---|
 | Worker | alle Sitzungen seines Projekts und die Stelle darüber | sich selbst, den eigenen Auftrag | nur sich; meldet nach oben |
 | Reviewer, Tester | alle Sitzungen des eigenen Knotens | Sitzungen und Aufträge des eigenen Knotens; an einer Familie auch die der Projekte darin | nichts; schreibt Befunde und Urteil |
-| Coordinator | sein Projekt und die Stelle darüber | sein Projekt | erschafft, startet, stoppt, löscht und beschreibt Sitzungen seines Projekts; vergibt Aufträge; einen zweiten Coordinator desselben Projekts nicht |
+| Coordinator | sein Projekt und die Stelle darüber | sein Projekt | erschafft, startet, stoppt, löscht und beschreibt Worker und Sitzungen ohne Rolle seines Projekts; vergibt Aufträge; Reviewer und Tester nicht (D1, Annahme), einen zweiten Coordinator desselben Projekts nicht |
 | Meta-Coordinator | seine Familie | seine Familie | nur Projekt-Coordinatoren; gibt Auslieferung frei |
 | Mensch | alles | alles | alles; der Vorrang der Eingabe bleibt |
 
@@ -404,6 +404,16 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   Urteil oder eine Freigabe darf nicht an einer Selbstauskunft hängen.
   **Frage an den Owner:** Agenten, die QTmux nicht erkennt (etwa über das Netz verbunden), können
   am Auftragsbuch damit nur lesen. Passt das so?
+- **D1** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Der Coordinator steuert Prüfer nicht:
+  keine Eingabe, kein Schließen, kein Anordnen bei Reviewern und Testern seines Projekts (die an
+  der Familie stehen ohnehin nicht an seinem Knoten). Worker und Sitzungen ohne Rolle seines
+  Projekts steuert er weiter; was er anlegt, wird Worker. Sehen, lesen und Nachrichten bleiben.
+  Der Meta-Coordinator steuert schon bisher nur Coordinators. Grund: Wer Prüfer steuern kann,
+  kann die Tore umgehen. Ein Coordinator, der einen Auftrag von oben erhält, urteilt nicht
+  darüber: Ein Auftrag an der Familie hat keine Tore, und über den eigenen Auftrag urteilt
+  niemand (`own-task`).
+  **Frage an den Owner:** Passt das so, auch dass Sitzungen ohne Rolle am Projekt steuerbar
+  bleiben?
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),

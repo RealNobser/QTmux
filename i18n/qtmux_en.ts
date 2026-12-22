@@ -4013,12 +4013,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="931"/>
+        <location filename="../src/server/McpServer.cpp" line="944"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="936"/>
+        <location filename="../src/server/McpServer.cpp" line="949"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
     </message>
@@ -4216,12 +4216,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The stored tasks are not used (%1). QTmux does not write the file while it runs.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="172"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="173"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; die Aufträge werden nicht gespeichert.</source>
         <translation>The backup “%1” could not be made; the tasks are not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="211"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="212"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
@@ -4481,197 +4481,201 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>You keep the family&apos;s projects in step and instruct only their coordinators.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="95"/>
         <source>Sie führen das Projekt und verteilen die Arbeit an seine Sitzungen.</source>
-        <translation>You lead the project and distribute the work among its sessions.</translation>
+        <translation type="vanished">You lead the project and distribute the work among its sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="97"/>
+        <location filename="../src/core/RoleBrief.cpp" line="95"/>
+        <source>Sie führen das Projekt und verteilen die Arbeit an seine Worker; mit Reviewern und Testern sprechen Sie über das Auftragsbuch und Nachrichten.</source>
+        <translation>You lead the project and distribute the work among its workers; with reviewers and testers you talk through the task book and messages.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="98"/>
         <source>Sie setzen um, was Ihnen aufgetragen wird, und melden Ergebnis und Fragen nach oben.</source>
         <translation>You carry out what you are asked to do and report results and questions upwards.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="100"/>
+        <location filename="../src/core/RoleBrief.cpp" line="101"/>
         <source>Sie prüfen und melden Befunde nach oben; ändern muss der Worker.</source>
         <translation>You review and report findings upwards; the worker makes the changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="102"/>
+        <location filename="../src/core/RoleBrief.cpp" line="103"/>
         <source>Sie prüfen, ob es läuft, und melden Befunde nach oben.</source>
         <translation>You test whether it works and report findings upwards.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="160"/>
+        <location filename="../src/core/RoleBrief.cpp" line="161"/>
         <source>Meta-Coordinator</source>
         <translation>Meta-Coordinator</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="161"/>
+        <location filename="../src/core/RoleBrief.cpp" line="162"/>
         <source>Coordinator</source>
         <translation>Coordinator</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="162"/>
+        <location filename="../src/core/RoleBrief.cpp" line="163"/>
         <source>Worker</source>
         <translation>Worker</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="163"/>
+        <location filename="../src/core/RoleBrief.cpp" line="164"/>
         <source>Reviewer</source>
         <translation>Reviewer</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="164"/>
+        <location filename="../src/core/RoleBrief.cpp" line="165"/>
         <source>Tester</source>
         <translation>Tester</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="165"/>
+        <location filename="../src/core/RoleBrief.cpp" line="166"/>
         <source>ohne Rolle</source>
         <translation>no role</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="287"/>
+        <location filename="../src/core/RoleBrief.cpp" line="288"/>
         <source>QTmux-Rollenbrief: Sie sind %1. Den Knoten Ihrer Zugehörigkeit kennt QTmux nicht; bis der Mensch das klärt, entscheidet er.</source>
         <translation>QTmux role brief: You are %1. QTmux does not know the node of your membership; until the human clears this up, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="291"/>
+        <location filename="../src/core/RoleBrief.cpp" line="292"/>
         <source>QTmux-Rollenbrief: Sie sind %1 der Familie „%2“.</source>
         <translation>QTmux role brief: You are %1 of the family “%2”.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="294"/>
+        <location filename="../src/core/RoleBrief.cpp" line="295"/>
         <source>im Projekt „%1“</source>
         <translation>in the project “%1”</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="295"/>
+        <location filename="../src/core/RoleBrief.cpp" line="296"/>
         <source>im Projekt „%1“ (%2)</source>
         <translation>in the project “%1” (%2)</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="296"/>
+        <location filename="../src/core/RoleBrief.cpp" line="297"/>
         <source>, Familie „%1“</source>
         <translation>, family “%1”</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="297"/>
+        <location filename="../src/core/RoleBrief.cpp" line="298"/>
         <source>QTmux-Rollenbrief: Sie sind %1 %2.</source>
         <translation>QTmux role brief: You are %1 %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="299"/>
+        <location filename="../src/core/RoleBrief.cpp" line="300"/>
         <source>Ihre Sitzungsnummer: #%1.</source>
         <translation>Your session number: #%1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="302"/>
+        <location filename="../src/core/RoleBrief.cpp" line="303"/>
         <source>Prüfprofil: %1.</source>
         <translation>Review profile: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="308"/>
+        <location filename="../src/core/RoleBrief.cpp" line="309"/>
         <source>Sie melden an: %1 (die Stelle ist mehrfach besetzt; melden Sie an jede).</source>
         <translation>You report to: %1 (the position is held more than once; report to each).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="309"/>
+        <location filename="../src/core/RoleBrief.cpp" line="310"/>
         <source>Sie melden an: %1.</source>
         <translation>You report to: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="313"/>
+        <location filename="../src/core/RoleBrief.cpp" line="314"/>
         <source>Über Ihnen steht kein Agent: Sie melden an den Menschen.</source>
         <translation>No agent stands above you: you report to the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="316"/>
+        <location filename="../src/core/RoleBrief.cpp" line="317"/>
         <source>Die Stelle über Ihnen ist unbesetzt; bis sie besetzt ist, entscheidet der Mensch.</source>
         <translation>The position above you is vacant; until it is filled, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="320"/>
+        <location filename="../src/core/RoleBrief.cpp" line="321"/>
         <source>Ihre Zugehörigkeit ist unvollständig; bis der Mensch sie klärt, entscheidet er.</source>
         <translation>Your membership is incomplete; until the human clears it up, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="326"/>
+        <location filename="../src/core/RoleBrief.cpp" line="327"/>
         <source>Weitere Beteiligte: keine.</source>
         <translation>Other participants: none.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="328"/>
+        <location filename="../src/core/RoleBrief.cpp" line="329"/>
         <source>Weitere Beteiligte: %1 und %2 weitere.</source>
         <translation>Other participants: %1 and %2 more.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="330"/>
+        <location filename="../src/core/RoleBrief.cpp" line="331"/>
         <source>Weitere Beteiligte: %1.</source>
         <translation>Other participants: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="334"/>
+        <location filename="../src/core/RoleBrief.cpp" line="335"/>
         <source>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</source>
         <translation>Report with the QTmux MCP tool send_message (id = session number), not through the input line of another session. whoami and list_team give the current state.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="337"/>
+        <location filename="../src/core/RoleBrief.cpp" line="338"/>
         <source>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</source>
         <translation>This brief is context; what is allowed is decided by QTmux at its interface.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="416"/>
+        <location filename="../src/core/RoleBrief.cpp" line="417"/>
         <source>neu: %1</source>
         <translation>new: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="417"/>
+        <location filename="../src/core/RoleBrief.cpp" line="418"/>
         <source>nicht mehr dabei: %1</source>
         <translation>no longer part: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="418"/>
+        <location filename="../src/core/RoleBrief.cpp" line="419"/>
         <source>andere Rolle: %1</source>
         <translation>other role: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="419"/>
+        <location filename="../src/core/RoleBrief.cpp" line="420"/>
         <source>und %1 weitere</source>
         <translation>and %1 more</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="420"/>
+        <location filename="../src/core/RoleBrief.cpp" line="421"/>
         <source>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</source>
         <translation>QTmux: Your team has changed (%1). list_team gives the details.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="460"/>
+        <location filename="../src/core/RoleBrief.cpp" line="461"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: You no longer have a role (before: %1, “%2”). You work like a session without a role again.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="463"/>
+        <location filename="../src/core/RoleBrief.cpp" line="464"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: You no longer have a role (before: %1). You work like a session without a role again.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="471"/>
+        <location filename="../src/core/RoleBrief.cpp" line="472"/>
         <source>QTmux: Sie haben eine Rolle bekommen.</source>
         <translation>QTmux: You have been given a role.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="473"/>
+        <location filename="../src/core/RoleBrief.cpp" line="474"/>
         <source>QTmux: Ihre Rolle hat sich geändert.</source>
         <translation>QTmux: Your role has changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="475"/>
+        <location filename="../src/core/RoleBrief.cpp" line="476"/>
         <source>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</source>
         <translation>QTmux: The position you report to has changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="477"/>
+        <location filename="../src/core/RoleBrief.cpp" line="478"/>
         <source>QTmux: Ihr Team hat sich geändert.</source>
         <translation>QTmux: Your team has changed.</translation>
     </message>
