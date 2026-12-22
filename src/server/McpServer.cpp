@@ -482,6 +482,7 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
                                         c, r.task.ref);
         // Sicherheitsprüfung zu D4: an der Grenze ohne Befund bzw. Begründung angenommen.
         if (r.textDropped) o.insert("textDropped", true);
+        if (r.traceDropped) o.insert("traceDropped", true);
         text = compact(o);
     };
 

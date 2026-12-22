@@ -239,11 +239,15 @@ inline constexpr int kMaxClosedText = 512;
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
 inline constexpr int kNodeShareDivisor = 4;
-/// H8: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der kleinsten Form einer Rücknahme
-/// (beanstanden, zurückgeben, Ausnahme ablehnen: nur der neue Zustand, rund 50 Bytes). Er reicht für
-/// alle `kMaxOpenTasks` offenen Aufträge, darum kann die Größe eine Rücknahme nie verhindern.
+/// H8, J6: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der letzten Stufe einer
+/// Rücknahme (beanstanden, zurückgeben, Ausnahme ablehnen): dem Zustand ohne jede Spur, rund 50 Bytes.
+/// Meist braucht sie ihn nicht, denn davor gibt der Auftrag seinen Verlauf ab, und der ist nach einer
+/// Meldung zur Prüfung größer als das neue Urteil. Er schützt den Auftrag ohne Verlauf (nach G7 oder
+/// einer früheren kleinsten Form), wenn auch kein abgeschlossener mehr weichen kann, und reicht dann
+/// für alle `kMaxOpenTasks`. Beides hält `tst_taskbook::everyRestrictionFitsAtTheRealLimit` fest.
 inline constexpr int kRestrictFloorDivisor = 64;
-/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten.
+/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten, außer
+/// (J6) ein Abschluss oder eine Rücknahme scheiterte sonst; dann weicht der älteste von ihnen.
 inline constexpr int kKeptPerNode = 20;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
@@ -299,6 +303,8 @@ struct Result {
     /// Sicherheitsprüfung zu D4: Ein einschränkender Handgriff ging an der Grenze nur ohne den
     /// Text des Aufrufers (Befund, Begründung); der Zustand hat sich trotzdem geändert.
     bool textDropped = false;
+    /// J6: Dabei gab der Auftrag außerdem Verlauf oder Urteile ab (`historyDropped`).
+    bool traceDropped = false;
     bool ok_() const { return ok; }
 };
 

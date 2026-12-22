@@ -1287,26 +1287,39 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             trimOwn(trim, taskBytes(*found));
             Plan m = plan(trim, trimmedMaxBytes(), 0);
             if (!m.drops) {
-                // H8: Sperren darf die Grenze eine Rücknahme nie. Kleinste Form: der Zustand allein,
-                // ohne Urteile und Verlauf; der Auftrag wartet dann wie nach einer Rückgabe auf eine
-                // neue Meldung. Der Rest `kRestrictFloor` ist nur hierfür da und reicht für jeden
-                // offenen Auftrag einmal.
-                trim = *found;
-                trim.judgements.clear();
-                trim.historyDropped += int(trim.history.size()) + 1;
+                // H8, J6: Kleinste Form mit Spur: der neue Zustand und der Handgriff selbst (das Urteil
+                // bzw. der Eintrag „zurückgegeben“); der übrige Verlauf und die anderen Urteile
+                // weichen, `historyDropped` hält das fest. Der Auftrag wartet dann wie nach einer
+                // Rückgabe auf eine neue Meldung.
+                trim = bare;
+                const Event own = trim.history.isEmpty() ? Event{} : trim.history.last();
+                trim.historyDropped += int(trim.history.size());
                 trim.history.clear();
-                trim.updatedMs = nowMs;
-                if (op == Op::DeclineException) {
-                    trim.exceptions = bare.exceptions;
-                    trim.judgements = bare.judgements;
+                if (op == Op::Verdict) {
+                    ++trim.historyDropped;   // sein Eintrag; das Urteil sagt dasselbe
+                    if (!trim.judgements.isEmpty()) trim.judgements = {trim.judgements.last()};
                 } else {
-                    trim.state = State::Rework;
-                    trim.awaitingSubmission = true;
-                    trim.release.reset();
+                    --trim.historyDropped;
+                    trim.history << own;
                 }
-                m = plan(trim, maxBytes(), 0);
+                if (op == Op::SendBack) trim.judgements.clear();
+                if (op != Op::DeclineException) trim.awaitingSubmission = true;
+                m = plan(trim, trimmedMaxBytes(), 0);
+                // J6: Bevor die Rücknahme scheiterte, weichen auch die geschützten Abgeschlossenen
+                // anderer Knoten, die ältesten zuerst.
+                if (!m.drops) m.drops = planDrops(m.needTotal, m.needNode, key, ref, true);
+                if (!m.drops) {
+                    // Sperren darf die Grenze eine Rücknahme nie: zuletzt der Zustand allein. Nur er
+                    // darf in den Rest vor der harten Grenze, sonst reichte der nicht für alle.
+                    trim.historyDropped += int(trim.history.size());
+                    trim.history.clear();
+                    if (op != Op::DeclineException) trim.judgements.clear();
+                    m = plan(trim, maxBytes(), 0);
+                }
             }
             if (m.drops) {
+                r.traceDropped = trim.historyDropped > found->historyDropped
+                                 || trim.judgements.size() < found->judgements.size();
                 t = trim;
                 p = m;
                 r.textDropped = true;
@@ -1372,6 +1385,14 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             if (n.toUid == to && n.kind == kind && n.ref == ref) return;
         notices << noticeFor(h, to, kind, text, ref);
     };
+    // J6: Ein Buch von vorher nennt die Rolle des Empfängers nicht. Sitzt er noch am Knoten, gilt die
+    // heutige als die, in der er den Auftrag führt.
+    for (Task &t : m_tasks)
+        if (!isClosed(t.state) && t.recipientRole == Role::None && holdsRecipientSeat(h, t)) {
+            t.recipientRole = h.membershipOf(t.recipientUid)->role;
+            m_bytes = -1;
+            if (changed) *changed << t.ref;
+        }
     for (Task &t : m_tasks) {
         auto notifyAssigner = [&](const QString &kind, const QString &text, const TaskRef &ref) {
             for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text, ref);
@@ -1425,7 +1446,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         m_bytes += delta;
         m_nodeBytes[nodeKey(t.ref.node)] += delta;
         t = next;
-        if (changed) *changed << t.ref;
+        if (changed && !changed->contains(t.ref)) *changed << t.ref;
         const QString commitShort = t.commit.left(12);
         const QString text = tr("%1: Die Prüfkette des Projekts wurde geändert.").arg(head(t));
         if (t.state == State::InReview) {

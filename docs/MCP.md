@@ -1171,11 +1171,14 @@ Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
 fallen abgeschlossene Aufträge weg: zuerst die ältesten des eigenen Projekts, dann die ältesten der
 anderen, nie die 20 jüngsten eines anderen und nie ein offener. Zurückziehen und „ausgeliefert“ gehen auch
-an der Größengrenze; findet sich dafür gar kein Platz mehr, weichen auch
-diese 20, und zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
-aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Im äußersten Fall bleibt nur der
-neue Zustand, ohne Urteil und Verlauf, und der Auftrag wartet auf eine neue Meldung; dafür sind 128 KiB
-vor der harten Grenze reserviert, genug für alle 2000 offenen Aufträge (H8). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+an der Größengrenze; fände sich dafür (oder für eine Rücknahme, siehe gleich) sonst kein Platz, weichen auch
+diese 20, die ältesten zuerst; ebenso, wenn mehr als 1000 abgeschlossene Aufträge stehen und nur noch
+geschützte übrig sind (J6). Zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Reicht das nicht, gibt der Auftrag
+Verlauf und ältere Urteile ab (Antwort dann auch mit `"traceDropped": true`, `historyDropped` zählt mit);
+der Handgriff selbst bleibt stehen, und der Auftrag wartet auf eine neue Meldung. Nur wenn
+ein Auftrag keinen Verlauf mehr abzugeben hat und auch kein abgeschlossener mehr weichen kann, bleibt allein
+der neue Zustand; dafür sind vor der harten Grenze 128 KiB reserviert, genug für alle 2000 offenen (H8, J6). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
