@@ -38,6 +38,7 @@
 #include "TaskBoard.h"
 #include "TaskBookStore.h"
 #include "Theme.h"
+#include "SceneStill.h"
 #include "TestSpeaks.h"
 
 using qtmux::ColorSchemeRegistry;
@@ -881,7 +882,7 @@ private slots:
         QVERIFY2(text.contains(QStringLiteral("Gamma")) && text.contains(QStringLiteral("<b>Halle</b>")), qPrintable(text));
         QCOMPARE(rig.item("familyPlan")->property("textFormat").toInt(), int(Qt::PlainText));
         QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());   // noch nichts geschehen
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("familie-zuordnen"));
 
         // Inzwischen ändert jemand den Aufbau: Die alte Bestätigung gilt nicht, der Dialog bleibt
@@ -945,7 +946,7 @@ private slots:
         QVERIFY(!rig.item("collapseAll")->isEnabled());
         // Die beiden Sitzungen stehen als Chips unter „Ohne Projekt“.
         QVERIFY(rig.item("card-" + uid(1)) && rig.item("card-" + uid(2)));
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-leer-%1").arg(dark ? "dunkel" : "hell"));
     }
 
@@ -971,7 +972,7 @@ private slots:
         QVERIFY(!rig.item("emptyState")->isVisible());
         // Mit normaler Schrift kürzt nichts, was Platz hat: Eine Breite, die das Layout auf
         // ganze Pixel abrundet, machte aus „Gamma“ ein „Gam…“.
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         QStringList cut;
         int texts = 0;
         const std::function<void(QQuickItem *)> look = [&](QQuickItem *i) {
@@ -1020,7 +1021,7 @@ private slots:
         // Gamma hat Beteiligte, aber keinen Coordinator: wartet auf Sie.
         const QString vacancy = QStringLiteral("waiting-vacancy|project:gamma|coordinator");
         QTRY_VERIFY(rig.item(vacancy));
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-voll-%1").arg(dark ? "dunkel" : "hell"));
         QQuickItem *later = nullptr;
         std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
@@ -1142,7 +1143,7 @@ private slots:
         QCOMPARE(ov(rig)->property("hoverText").toString(), card->property("dropText").toString());
         shoot(rig.win, QStringLiteral("uebersicht-ziehen-verboten"));
         QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
-        QTest::qWait(200);
+        QVERIFY(sceneStill(rig.win));
         QVERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Worker);
         QFile f(rig.dir.filePath("h.json"));
@@ -1169,7 +1170,7 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Escape);
         QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
         QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
-        QTest::qWait(200);
+        QVERIFY(sceneStill(rig.win));
         QVERIFY(!rig.dlg->property("visible").toBool());
         QVERIFY(!rig.root->property("closed").toBool());
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
@@ -1275,7 +1276,7 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Escape);
         QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
         const qreal y1 = canvas->property("contentY").toReal();
-        QTest::qWait(100);
+        QVERIFY(sceneStill(rig.win));
         QCOMPARE(canvas->property("contentY").toReal(), y1);   // ohne Ziehen kein Rollen
         QTest::mouseRelease(rig.win, Qt::LeftButton, {}, edge);
     }
@@ -1296,7 +1297,7 @@ private slots:
         QVERIFY2(root, qPrintable(err));
         QTRY_COMPARE(root->property("made").toInt(), 2);
         QVERIFY(QMetaObject::invokeMethod(root.data(), "same"));
-        QTest::qWait(50);
+        QCoreApplication::processEvents();
         QCOMPARE(root->property("made").toInt(), 2);
         QVERIFY(QMetaObject::invokeMethod(root.data(), "oneChanged"));
         QTRY_COMPARE(root->property("made").toInt(), 4);
@@ -1320,7 +1321,7 @@ private slots:
         const int rebuilds = ov(rig)->property("rebuilds").toInt();
         auto *s3 = qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(2));
         s3->setTitle(QStringLiteral("neuer Titel während des Ziehens"));
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         QVERIFY2(!card.isNull(), "die gezogene Karte wurde neu aufgebaut");
         QCOMPARE(ov(rig)->property("rebuilds").toInt(), rebuilds);
         QVERIFY(ov(rig)->property("stStale").toBool());
@@ -1349,7 +1350,7 @@ private slots:
         auto *s3 = qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(2));
         s3->setTitle(QStringLiteral("anders"));
         QVERIFY(rig.view.assign(uid(3), "project", "alpha", "worker").isEmpty());
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         QVERIFY2(!row.isNull(), "die Rollenzeile wurde neu aufgebaut");
         QVERIFY(row->hasActiveFocus());
     }
@@ -1811,12 +1812,12 @@ private slots:
             QVERIFY2(right <= limit, qPrintable(QStringLiteral("%1 endet bei %2, Seitenfeld beginnt bei %3")
                                                     .arg(n).arg(right).arg(limit)));
         }
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-schmal"));
         // Zoom 150 %: die Fläche ist dann noch schmaler gerechnet.
         for (int i = 0; i < 5; ++i) rig.click("zoomIn");
         QTRY_COMPARE(rig.item("zoomLabel")->property("text").toString(), QStringLiteral("150 %"));
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         for (const QString &n : {QStringLiteral("family-fam"), QStringLiteral("project-alpha"),
                                  QStringLiteral("roleChip-tester"), QStringLiteral("trayUnassigned")}) {
             QQuickItem *it = rig.item(n);
@@ -1862,7 +1863,7 @@ private slots:
         buildFull(rig);
         QVERIFY2(openOverview(rig, width, 820), qPrintable(m_why));
         QTRY_VERIFY(rig.item(QStringLiteral("waiting-vacancy|project:gamma|coordinator")));
-        QTest::qWait(100);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1-%2").arg(width).arg(spacing));
         QQuickItem *panel = rig.item("waitingPanel");
         QQuickItem *canvas = rig.item("canvas");
@@ -1911,7 +1912,7 @@ private slots:
             QCOMPARE(canvas->width(), qreal(width));
             rig.click("panelToggle");
             QTRY_VERIFY(panel->isVisible());
-            QTest::qWait(50);
+            QVERIFY(sceneStill(rig.win));
             shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1-%2-feld").arg(width).arg(spacing));
             walk(panel, rig.win->width());
         } else {
@@ -1995,7 +1996,7 @@ private slots:
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
         rig.win->resize(320, 700);
         QTRY_COMPARE(rig.dlg->property("width").toReal(), 304.0);
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("dialog-schmal"));
         for (const char *n : {"nodeBox", "role-worker", "applyButton", "cancelButton", "capabilities"}) {
             QQuickItem *it = rig.item(n);
@@ -2046,7 +2047,7 @@ private slots:
         for (int i = 0; i < 8; ++i) rig.click("zoomIn");
         QTRY_COMPARE(label->property("text").toString(), QStringLiteral("150 %"));
         QVERIFY(!rig.item("zoomIn")->isEnabled());
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-zoom-150"));
         for (int i = 0; i < 12; ++i) rig.click("zoomOut");
         QTRY_COMPARE(label->property("text").toString(), QStringLiteral("50 %"));
@@ -2055,7 +2056,7 @@ private slots:
         QQuickItem *stem = rig.item("steuertStem");
         QVERIFY(stem);
         QCOMPARE(stem->width() * ov(rig)->property("zoom").toReal(), 1.0);
-        QTest::qWait(50);
+        QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-zoom-50"));
     }
 };

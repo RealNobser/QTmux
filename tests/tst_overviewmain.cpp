@@ -64,6 +64,10 @@
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
+// Der Lauf ohne aktives Fenster sagt nur etwas, wenn es das wirklich nicht ist.
+#define SKIP_IF_ACTIVE_AGAINST_ORDER() \
+    do { if (qEnvironmentVariableIsSet("QTMUX_TEST_INACTIVE") && m_win->isActive()) \
+        QSKIP("Das Fenster ist aktiv, obwohl der Lauf ein inaktives verlangt; er sagt darüber nichts."); } while (false)
 // Kürzel wirken nur im aktiven Fenster. Macht das System es nicht aktiv (Windows-Runner, Lauf
 // 50962039113), wird der Fall mit diesem Satz übersprungen statt je 5 s zu warten.
 #define NEEDS_ACTIVE_WINDOW() \
@@ -95,6 +99,7 @@ int testShell()
         if (cmd == "exit") return 0;
         if (cmd.startsWith("cd ")) QDir::setCurrent(QString::fromLocal8Bit(cmd.mid(3)));
     }
+    std::fputs("\r\nTest-Shell: Ende nach 2000 Lesevorgaengen, die Konsole liefert ohne Ende Zeilen\r\n", stderr);
     return 4;
 }
 
@@ -222,7 +227,8 @@ class TestOverviewMain : public QObject {
         if (never) {
             if (!m_decoy) { m_decoy = std::make_unique<QWindow>(); m_decoy->resize(50, 50); m_decoy->show(); }
             m_decoy->requestActivate();
-            (void)QTest::qWaitFor([&] { return m_decoy->isActive(); }, 2000);
+            (void)QTest::qWaitFor([&] { return m_decoy->isActive() && !m_win->isActive(); }, 2000);
+            SKIP_IF_ACTIVE_AGAINST_ORDER();
         } else {
             m_win->requestActivate();
         }
@@ -399,15 +405,24 @@ class TestOverviewMain : public QObject {
     // selbst, mit seiner eigenen Sperre. false = gesperrt, fehlt es, scheitert der Fall.
     bool fire(const QKeySequence &seq)
     {
+        int known = 0;
+        QList<QObject *> hits;
         for (QObject *o : m_win->findChildren<QObject *>()) {
             const bool action = o->inherits("QQuickAction");
             if (!action && !o->inherits("QQuickShortcut")) continue;
+            // Die ganze Folge, nicht nur die erste Taste.
             if (QKeySequence(o->property(action ? "shortcut" : "sequence").toString()) != seq) continue;
-            if (!o->property("enabled").toBool()) return false;
-            return QMetaObject::invokeMethod(o, action ? "trigger" : "activated");
+            ++known;
+            if (o->property("enabled").toBool()) hits << o;
         }
-        QTest::qFail(qPrintable(QStringLiteral("kein Kürzel ") + seq.toString()), __FILE__, __LINE__);
-        return false;
+        // Zwei freie Kürzel mit derselben Folge lösten als Taste keines von beiden aus.
+        if (known == 0 || hits.size() > 1) {
+            QTest::qFail(qPrintable(QStringLiteral("%1 Kürzel mit %2, davon %3 frei").arg(known).arg(seq.toString()).arg(hits.size())),
+                         __FILE__, __LINE__);
+            return false;
+        }
+        if (hits.isEmpty()) return false;
+        return QMetaObject::invokeMethod(hits.first(), hits.first()->inherits("QQuickAction") ? "trigger" : "activated");
     }
     // Kürzel als Taste, wo das Fenster aktiv ist, sonst über `fire`.
     void shortcut(const QKeySequence &seq)
@@ -642,12 +657,18 @@ private slots:
         releaseDrafts();
 
         openOverview();
-        QString before = snapshot();
+        const QString before = snapshot();
+        int locked = 0;
+        QStringList unbound;
         for (const char *a : {"actClearScreen", "actResetInput", "actBroadcast", "actFind", "actSplitH", "actSplitV",
                               "actClosePane", "actNextPane", "actPrevPane", "actZoomPane", "actRenameWindow"}) {
             const QKeySequence seq = binding(QString::fromLatin1(a));
-            if (!seq.isEmpty()) QVERIFY2(!fire(seq), a);
+            if (seq.isEmpty()) { unbound << QString::fromLatin1(a); continue; }
+            QVERIFY2(!fire(seq), a);
+            ++locked;
         }
+        qInfo().noquote() << "gesperrt geprüft:" << locked << "· ohne Belegung hier:" << unbound.size() << unbound.join(QStringLiteral(", "));
+        QVERIFY(locked >= 8);
         sendKey(Qt::Key_Q, QStringLiteral("q"));
         afterEcho();
         QVERIFY(overviewOpen() && overviewHasFocus());
@@ -691,6 +712,7 @@ private slots:
         QTRY_VERIFY(!overviewOpen());
         QCOMPARE(m_sessions->count(), sessions);
         QTRY_VERIFY(terminalHasFocus());
+        SKIP_IF_ACTIVE_AGAINST_ORDER();
     }
 
     // P3: Eine Karte öffnet das Pane DIESER Sitzung, nicht das zuletzt aktive des Fensters.
@@ -1434,6 +1456,7 @@ private slots:
         QTRY_VERIFY(!model->hasNodes() && !headOf(QStringLiteral("Alpha")) && !headOf(QStringLiteral("Werkstatt")));
         QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(3)}), (QList<int>{0, 3}));
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+        SKIP_IF_ACTIVE_AGAINST_ORDER();
     }
 
     // Esc im Rollen-Dialog über dem Terminal: Er schließt, die Tastatur geht zurück ins Terminal.
