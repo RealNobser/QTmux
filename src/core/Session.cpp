@@ -914,15 +914,21 @@ Foreground Session::foreground() const {
 
 shellquote::Style Session::pathStyle() const {
     using shellquote::Style;
-    if (m_programIsAgent || (!m_agentId.isEmpty() && foreground() != Foreground::Shell)) return Style::Posix;
+    // 🔑 Die freiere Schreibweise nur, wenn feststeht, wer liest. Ein vermerkter Agent kann längst
+    // beendet sein (unter Windows nicht zu sehen): Dann läse eine Shell die POSIX-Form.
+    if (m_programIsAgent || (!m_agentId.isEmpty() && foreground() == Foreground::Other)) return Style::Posix;
     if (m_type != Type::Shell) return Style::Unknown;
     const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
     if (!pty) return Style::Unknown;
-    // Hält eine andere Shell das Terminal (`bash` in zsh), gilt deren Regel.
-    const QString fg = Pty::processName(pty->foregroundProcessGroup());
-    if (isShellProcessName(fg)) return shellquote::styleForProgram(fg);
-    const QString own = Pty::processName(pty->processId());
-    if (isShellProcessName(own)) return shellquote::styleForProgram(own);
+    const qint64 own = pty->processId();
+    const qint64 fg = pty->foregroundProcessGroup();
+    if (fg > 0 && fg != own) {
+        // Ein anderes Programm hält das Terminal: eine Shell mit ihrer eigenen Regel (`bash` in
+        // zsh), sonst etwas, hinter dem jede Shell stehen kann (`ssh`, `tmux`) oder keine.
+        const QString name = Pty::processName(fg);
+        return isShellProcessName(name) ? shellquote::styleForProgram(name) : Style::Unknown;
+    }
+    if (const QString name = Pty::processName(own); isShellProcessName(name)) return shellquote::styleForProgram(name);
     const QString program = pty->program().isEmpty() ? PtyBackend::defaultShell() : pty->program();
     return shellquote::styleForProgram(QProcess::splitCommand(program).value(0, program));
 }

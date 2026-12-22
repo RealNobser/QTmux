@@ -234,6 +234,11 @@ private slots:
         s.writeFromUser("PS1='bereit> '\r");
         QTRY_VERIFY_WITH_TIMEOUT(s.screen()->screenText().contains("bereit> "), 10000);
         QCOMPARE(s.pathStyle(), shellquote::Style::Posix);
+        // Hält ein anderes Programm das Terminal, gilt nur, was überall gleich ankommt.
+        s.writeFromUser("sleep 30\r");
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
+        s.writeFromUser("\x03");
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
         s.writeFromUser("cat ");
         QVERIFY(item.dropUrls({QUrl::fromLocalFile(home.filePath(name))}));
         QTRY_VERIFY(s.screen()->screenText().contains("!x.txt"));
@@ -253,6 +258,15 @@ private slots:
         QCOMPARE(a.session.pathStyle(), shellquote::Style::Unknown);
         a.session.setProgramAgent("claude");
         QCOMPARE(a.session.pathStyle(), shellquote::Style::Posix);
+        // Ein vermerkter Agent, von dem niemand weiß, ob er noch läuft: nicht die freiere Form.
+        Pane b;
+        b.session.writeFromUser("claude\r");
+        QVERIFY(!b.session.agentId().isEmpty());
+        QCOMPARE(b.session.pathStyle(), shellquote::Style::Unknown);
+        b.session.setPresenceProbeForTest(Foreground::Other, true);
+        QCOMPARE(b.session.pathStyle(), shellquote::Style::Posix);
+        b.session.setPresenceProbeForTest(Foreground::Shell, false);
+        QCOMPARE(b.session.pathStyle(), shellquote::Style::Unknown);
         Pane ssh(Session::Type::Ssh);
         QCOMPARE(ssh.session.pathStyle(), shellquote::Style::Unknown);
     }

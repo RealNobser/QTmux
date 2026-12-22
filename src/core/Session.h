@@ -271,9 +271,10 @@ public:
     /// Wer hält das Terminal gerade? Nur für lokale Shells feststellbar.
     Foreground foreground() const;
     /// Nach welchen Regeln ein Pfad in die Eingabezeile DIESER Sitzung gehört (QTMUX-171). Im
-    /// laufenden Agenten die POSIX-Form (Annahme, an keinem Agenten gemessen); sonst die der Shell
-    /// am Prompt, auch einer verschachtelten. Unter SSH, seriell, bei Plugins und unbekannten
-    /// Shells `Unknown`: dann nur, was überall gleich ankommt. ⚠️ Unter Windows zählt die Shell, mit
+    /// Agenten, der nachweislich im Vordergrund läuft, die POSIX-Form (Annahme, an keinem Agenten
+    /// gemessen); sonst die der Shell am Prompt, auch einer verschachtelten. Hält ein anderes
+    /// Programm das Terminal, unter SSH, seriell, bei Plugins und unbekannten Shells `Unknown`:
+    /// dann nur, was überall gleich ankommt. ⚠️ Unter Windows zählt die Shell, mit
     /// der die Sitzung startete; eine darin gestartete andere erkennt QTmux nicht.
     shellquote::Style pathStyle() const;
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,

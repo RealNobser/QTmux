@@ -356,10 +356,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   die Adressen an `TerminalItem::dropUrls`; `core/DropText` macht daraus Text, `core/ShellQuote`
   maskiert je Shell. Eingefügt wird über `Session::pasteFromUser`, nie mit Enter, mit einem
   Leerzeichen am Ende, und immer nur in dieses Pane, auch bei „Eingabe an alle Sessions“.
-  - Welche Schreibweise gilt, sagt `Session::pathStyle`: im laufenden Agenten POSIX (Annahme, an
-    keinem Agenten gemessen), sonst die Shell am Prompt, auch eine verschachtelte. SSH, seriell,
-    Plugins und fremde Shells (csh, nu, elvish, xonsh): nur, was in allen gleich ankommt, sonst
-    Ablehnung. ⚠️ Unter Windows zählt die Shell, mit der die Sitzung startete.
+  - Welche Schreibweise gilt, sagt `Session::pathStyle`: im Agenten POSIX (Annahme, an keinem
+    Agenten gemessen), aber nur, wenn er nachweislich im Vordergrund läuft; sonst die Shell am
+    Prompt, auch eine verschachtelte. Hält ein anderes Programm das Terminal (`ssh`, `tmux`, `vim`),
+    unter SSH, seriell, bei Plugins und fremden Shells (csh, nu, elvish, xonsh): nur, was in allen
+    gleich ankommt, sonst Ablehnung. ⚠️ Unter Windows zählt die Shell, mit der die Sitzung startete.
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuerzeichen und Richtungsumkehr im Namen lehnen das
     Ganze ab, die Pille nennt den Grund. In cmd sind zwei `%` in einer Zeile nicht zu maskieren
     (`%name%` wird auch in Anführungszeichen ersetzt) und werden abgelehnt.
