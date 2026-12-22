@@ -25,7 +25,7 @@
 - Debug-Qt asserted „QSGGeometryNode is missing geometry": jedem GeometryNode beim Anlegen
   sofort eine (leere) `QSGGeometry` setzen (Release-Qt prüft das nicht).
 
-## libvterm: Patches 2–5
+## libvterm: Patches 2–6
 
 Fortsetzung der Patch-Liste aus der Wurzel-`CLAUDE.md` (Abschnitt „libvterm“, dort Patch 1 und
 der Suchbefehl):
@@ -69,3 +69,14 @@ der Suchbefehl):
 > und Scrollback. Das Ziel selbst kennt libvterm nicht. Der Stift behält die Kennung bei SGR 0
 > und bei DECRC (OSC 8 ist kein SGR-Attribut), ein Reset setzt sie auf 0, gelöschte Zellen
 > tragen keine. Tests `tst_vtscreen::hyperlink*`; Mutationsproben je Stelle rot.
+>
+> **Patch 6 — Grenzen, `parser.c`/`encoding.c`/`pen.c`/`screen.c`/`state.c`/`vterm.c`/`vterm_internal.h`:** Regel: Was ein
+> Programm schreibt, bewegt weder Cursor noch Bereich aus dem Bildschirm und liest und schreibt nur in den eigenen
+> Feldern. Im Einzelnen: höchstens 32 Parameter je Steuerfolge, der Rest entfällt, eine Angabe mit Doppelpunkten nur
+> ganz, kein Wert über 9 999 999 · gesicherter Cursor und Rollbereich passen nach einer Größenänderung · leere
+> Bereiche tun nichts · eine Zeile ist nie 0 Spalten breit, ein Zeichen nie negativ breit · Wiederholen ohne Vorgänger
+> tut nichts · die Länge eines Textstücks wird nie negativ, und jede Folge beginnt leer · vor jedem gelesenen
+> Zeichen ist Platz · wer während einer Größenänderung nach Zeilen fragt, bekommt die neuen. Vorlage war teils Vims
+> Fassung von libvterm (MIT wie diese). Nach jeder Änderung an libvterm `tst_vtscreen::anyBytesLeaveAWorkingScreen` unter
+> dem Speicherprüfer mit `QTMUX_FUZZ_SECONDS=240` fahren. Seine Stücke müssen jede feste Grenze erreichen
+> (gelesen werden 1024 Zeichen auf einmal).

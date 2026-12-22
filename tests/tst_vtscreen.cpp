@@ -1,5 +1,7 @@
 #include <QtTest>
 #include <QSignalSpy>
+#include <QElapsedTimer>
+#include <QRandomGenerator>
 #include <QSysInfo>
 #include <QTemporaryDir>
 #include "VtScreen.h"
@@ -43,6 +45,7 @@ private slots:
     void hyperlinkEndsWhereItShould();
     void hyperlinkLimits();
     void titleInPieces();
+    void anyBytesLeaveAWorkingScreen();
     void hyperlinkSurvivesSerialize();
     void serializeKeepsPaddedRowsApartUnderConPty();
     void oversizedOscIsDropped();
@@ -871,6 +874,79 @@ void TestVtScreen::titleInPieces()
     vt.inputWrite("\033]2;alt");
     vt.inputWrite("\030\033]2;neu\007");
     QCOMPARE(vt.title(), QStringLiteral("neu"));
+}
+
+/// Beliebige Bytes in beliebigen Stücken, dazwischen andere Größen. Geprüft wird, dass der Bildschirm danach noch arbeitet;
+/// was dabei an fremdem Speicher berührt würde, zeigt derselbe Test unter dem Speicherprüfer. Länger mit
+/// `QTMUX_FUZZ_SECONDS`, ein einzelner Lauf mit `QTMUX_FUZZ_SEED`. Die Stücke reichen von einem Byte bis zur größten Lesung
+/// vom Terminal, damit jede feste Grenze der Bibliothek einmal in der Mitte und einmal am Rand liegt.
+void TestVtScreen::anyBytesLeaveAWorkingScreen()
+{
+    const int seconds = qEnvironmentVariableIntValue("QTMUX_FUZZ_SECONDS");
+    quint32 seed = quint32(qEnvironmentVariableIntValue("QTMUX_FUZZ_SEED"));
+    const bool single = seed != 0;
+    if (!single) seed = 1;
+    static const QByteArrayList parts{
+        "\033]", "\033P", "\033_", "\033\\", "\007", "\033]52;c;", "\033]8;;https://a.example\007", "\033]7;file:///x\007", "\033]133;A\007", "\033]0;",
+        "\033[?1049h", "\033[?1049l", "\033[?69h", "\033#6", "\033#8", "\033c", "\033P$q", "\0337", "\0338", "\033(0", "\033D", "\033M", "\r\n", "\t",
+        "\u4e00", "\U0001F600", "\uFE0F", "\u26A0", "\u0308", "\u200D"};
+    QElapsedTimer t;
+    t.start();
+    int runs = 0;
+    do {
+        QRandomGenerator r(seed);
+        VtScreen vt(1 + r.bounded(40), 1 + r.bounded(150));
+        // Ein Zuhörer, der bei jeder Meldung liest, wie Auswahl und Links.
+        const bool listens = r.bounded(4) == 0;
+        if (listens) connect(&vt, &VtScreen::damaged, &vt, [&vt](const QRect &at) {
+            for (int row = 0; row < vt.rows(); ++row) vt.lineContinuation(row);
+            vt.cell(at.top(), at.left());
+        });
+        for (int round = r.bounded(12); round >= 0; --round) {
+            QByteArray data;
+            // Ein Teil der Läufe ist fast nur Text ohne Steuerzeichen: Nur so entstehen lange Textstücke.
+            const int kinds = r.bounded(3) ? 6 : 1;
+            for (int n = r.bounded(4) ? r.bounded(200) : r.bounded(3000); n >= 0; --n) {
+                switch (kinds == 1 ? 6 : r.bounded(7)) {
+                case 0: case 1: {
+                    data += "\033[";
+                    if (r.bounded(4) == 0) data += "?><="[r.bounded(4)];
+                    for (int k = r.bounded(8) ? r.bounded(6) : r.bounded(60); k > 0; --k) {
+                        if (r.bounded(5)) data += QByteArray::number(r.bounded(6) ? r.bounded(130u) : r.generate());
+                        data += r.bounded(5) ? ';' : ':';
+                    }
+                    if (r.bounded(6) == 0) data += " !\"$'"[r.bounded(5)];
+                    data += char(0x40 + r.bounded(63));
+                    break;
+                }
+                case 2: case 3: data += parts.at(r.bounded(int(parts.size()))); break;
+                case 4: data += char(r.bounded(256)); break;
+                case 6: {   // gültige, abgebrochene und überlange Bytefolgen, dazwischen Buchstaben
+                    static const QByteArrayList pieces{"\xE4\xB8", "\xF0\x9F\x98", "\xC3", "\x80", "\xBF\xBF", "\xFE", "\xFF", "\xFC\x84\x80\x80\x80\x80", "\xF8\x88\x80\x80\x80",
+                                                       "\xC0\x80", "\xED\xA0\x80", "\u00e4", "\u4e00", "\u0308", "\xC2\x90"};
+                    for (int k = 1 + r.bounded(8); k > 0; --k) data += r.bounded(3) ? QByteArray(1 + r.bounded(6), char(33 + r.bounded(90))) : pieces.at(r.bounded(int(pieces.size())));
+                    break;
+                }
+                default: for (int k = r.bounded(30); k > 0; --k) data += char(32 + r.bounded(95));
+                }
+            }
+            for (qsizetype at = 0; at < data.size();) {
+                static constexpr int kEdges[] = {1024, 4096, 8192, 65536};
+                const qsizetype n = r.bounded(3) ? 1 + r.bounded(300) : r.bounded(2) ? kEdges[r.bounded(4)] - 8 + r.bounded(16) : 1 + r.bounded(70000);
+                vt.inputWrite(QByteArray(data.constData() + at, qMin(n, data.size() - at)));   // eigener Speicher je Stück
+                at += n;
+            }
+            if (r.bounded(3) == 0) vt.setSize(1 + r.bounded(40), 1 + r.bounded(150));
+        }
+        vt.screenText();
+        vt.serializeAnsi();
+        vt.scrollbackText();
+        vt.inputWrite("\030\033c\033[Ho");   // was offen blieb abbrechen, zurücksetzen
+        QVERIFY2(vt.cell(0, 0).text == QStringLiteral("o"), qPrintable(QStringLiteral("QTMUX_FUZZ_SEED=%1").arg(seed)));
+        ++seed;
+        ++runs;
+    } while (!single && (seconds > 0 ? t.elapsed() < seconds * 1000 : runs < 150));
+    qInfo("%d Läufe in %lld ms", runs, t.elapsed());
 }
 
 QTEST_MAIN(TestVtScreen)

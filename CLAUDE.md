@@ -22,7 +22,7 @@ Zielplattformen: **macOS, Windows, Linux**. Prio 1: stabile Terminal-Integration
 
 ## Architektur
 
-**Entscheidungen:** Terminal-Kern = `libvterm` (vendored, BSD) + **eigener PTY-Layer**
+**Entscheidungen:** Terminal-Kern = `libvterm` (vendored, MIT) + **eigener PTY-Layer**
 (`forkpty` Unix / ConPTY Windows — kein `ptyqt`, das ist Qt6-inkompatibel) + eigenes
 Rendering (Scene-Graph/GPU-Glyph-Atlas mit `QPainter`-Fallback `gpuRendering=false`).
 UI: Qt Quick/QML. Lizenz: **Apache-2.0** (LICENSE/NOTICE), Qt LGPLv3 dynamisch. Build: CMake + Presets,
@@ -206,7 +206,7 @@ beiden Themes + MCP-Smoke — Theming-Regressionen sind unit-test-unsichtbar).
 
 ## libvterm (vendored + lokaler Patch)
 
-`third_party/libvterm/` (0.3.3, BSD, neovim-Mirror), mitgebaut — `project(... LANGUAGES
+`third_party/libvterm/` (0.3.3, MIT, neovim-Mirror), mitgebaut — `project(... LANGUAGES
 C CXX)` ist Pflicht (ohne `C` → leere `vterm.lib` → Linkfehler).
 
 > **⚠️ Lokaler Patch — bei einem libvterm-Update NICHT verlieren** (alle Stellen mit
@@ -216,9 +216,9 @@ C CXX)` ist Pflicht (ohne `C` → leere `vterm.lib` → Linkfehler).
 > Durchreichung bis `get_cell`/`attrs_differ`). `VtScreen` → `Cell.faint`;
 > `TerminalItem::effectiveFg()` dimmt 45 % Richtung bg. Tests `trueColorRgb`/`faintAttribute`.
 >
-> **Patches 2–5** (Emoji-Presentation, DECSET 1007, Reflow-Absicherung, Hyperlink-Kennung für
+> **Patches 2–6** (Emoji-Presentation, DECSET 1007, Reflow-Absicherung, Hyperlink-Kennung für
 > OSC 8) mit Dateien, Tests und Mutationsproben: [src/core/CLAUDE.md](src/core/CLAUDE.md),
-> Abschnitt „libvterm: Patches 2–5“. **Vor jedem libvterm-Update dort lesen.**
+> Abschnitt „libvterm: Patches 2–6“. **Vor jedem libvterm-Update dort lesen.**
 
 ## CI (GitHub Actions)
 
@@ -878,7 +878,7 @@ aktualisieren), **liest die Datei vorher selbst.**
 |---|---|
 | [installer/CLAUDE.md](installer/CLAUDE.md) | DMG und Signatur · AppImage und linuxdeploy-Pin · Fernsteuern per SSH · Bump-Einzelheiten · Release-Lehren |
 | [.github/CLAUDE.md](.github/CLAUDE.md) | CI: Runner, Release-Asset, Flakes, Rerun gegen Befund, Qt-Version |
-| [src/core/CLAUDE.md](src/core/CLAUDE.md) | ConPTY-Lektionen · libvterm-Patches 2–5 |
+| [src/core/CLAUDE.md](src/core/CLAUDE.md) | ConPTY-Lektionen · libvterm-Patches 2–6 |
 | [src/server/CLAUDE.md](src/server/CLAUDE.md) | Fremde Pfade im MCP-Server, `tools/fuzz_mcp.py` |
 | [tools/CLAUDE.md](tools/CLAUDE.md) | Windows-Bauumgebung · Vendoring-Wächter |
 | [tests/CLAUDE.md](tests/CLAUDE.md) | Liste der Tests, Grenzen der CI als Beleg |
