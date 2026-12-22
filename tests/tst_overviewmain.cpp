@@ -193,7 +193,7 @@ class TestOverviewMain : public QObject {
     }
     // Stand der Sitzungen für eine Fehlermeldung: Programm, Ordner, Zustand, Bildschirm.
     // Mit „/“ auf jeder Plattform: Unter Windows meldet die Sitzung `C:\\…\\geraet`. Ein Vergleich mit „/geraet“
-    // wartete dort je Fall 50 s umsonst und trieb das Programm über seine Frist (Läufe 51168187472, 51180060879).
+    // wartete dort je Fall 50 s umsonst (gemessen im Lauf 51168187472).
     static QString folderOf(const qtmux::Session *s) { return QDir::fromNativeSeparators(s->workingDirectory()); }
     QString sessionReport() const
     {
