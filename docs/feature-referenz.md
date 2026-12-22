@@ -1593,7 +1593,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Listen des Angehakten (leer = nichts), nie „alles“; vor jeder Handlung vergleicht er mit dem
   heutigen Vorschlag (`freshOf`). Dazugekommenes bleibt außen vor; ist Angehaktes fort, nennt er es
   mit Titel, zeigt den neuen Stand und legt nichts an. Gibt es den Vorschlag nicht mehr (Gruppe
-  umbenannt), lädt er neu und merkt sich keinen toten Schlüssel. Ohne Rolle schickt der Kern den
+  umbenannt), lädt er neu und merkt sich keinen toten Schlüssel. Sitzungen heißen wie in der
+  Seitenleiste (`Main.sessionNameOf` über `windowTitle`, eine Quelle); hat ihr Fenster mehrere,
+  folgt der eigene Titel. Der Name wird beim Zeigen gemerkt, damit eine Meldung ihn auch nach dem
+  Ende der Sitzung nennt. Ohne Rolle schickt der Kern den
   Agenten keine Nachricht.
 - **Dialog „Rollensatz anlegen“** `qml/dialogs/RoleSetDialog.qml` (kein Entwurf, Aufbau wie
   oben): Verzeichnis (Vorgabe das des aktiven Fensters, Feld oder „Auswählen …“), Projekt neu
@@ -1605,7 +1608,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nennt auch, was sich nicht zurücknehmen ließ. Von Hand geschlossene Sitzungen (`closed`) zählen
   im Toast nicht mit. Name und Kürzel bleiben nach einem Fehlschlag stehen. Ein offener Dialog
   startet nicht neu, sonst ginge das Ergebnis des laufenden Satzes verloren. Der Dialog schließt
-  selbst nie eine Sitzung. Wege: Menü Agent,
+  selbst nie eine Sitzung. **Familie** (Stufe 5): Das Feld erscheint nur, wenn es Familien gibt;
+  Vorgabe „keine“, erkannt am Platz in der Liste, nicht am Wort (eine Familie darf so heißen). Ein
+  vorhandenes Projekt behält seine, der Dialog nennt sie nur. Wege: Menü Agent,
   Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
   Oberfläche nicht änderbar. **Grenze:** Das Verzeichnisfeld plant 300 ms nach der letzten Taste
   auf dem GUI-Thread. An fünf Repos bis 2095 Dateien und 12 Worktrees dauerte das höchstens 1 ms
