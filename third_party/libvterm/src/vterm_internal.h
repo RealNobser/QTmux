@@ -21,7 +21,8 @@
 
 #define INTERMED_MAX 16
 
-#define CSI_ARGS_MAX 16
+#define CSI_ARGS_MAX 32   /* QTMUX: 16 reichten fuer Schrift, zwei Farben und Unterstreichung in einer Folge nicht */
+#define CSI_ARG_LIMIT 9999999   /* QTMUX: groesster Wert eines Parameters */
 #define CSI_LEADER_MAX 16
 
 #define BUFIDX_PRIMARY   0

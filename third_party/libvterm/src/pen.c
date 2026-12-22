@@ -317,7 +317,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
 
     case 4: // Underline
       state->pen.underline = VTERM_UNDERLINE_SINGLE;
-      if(CSI_ARG_HAS_MORE(args[argi])) {
+      if(CSI_ARG_HAS_MORE(args[argi]) && argi + 1 < argcount) {   /* QTMUX: Grenze */
         argi++;
         switch(CSI_ARG(args[argi])) {
           case 0:
@@ -414,7 +414,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
       break;
 
     case 38: // Foreground colour alternative palette
-      if(argcount - argi < 1)
+      if(argcount - argi < 2)   /* QTMUX: gelesen wird args[argi+1] */
         return;
       argi += 1 + lookup_colour(state, CSI_ARG(args[argi+1]), args+argi+2, argcount-argi-2, &state->pen.fg);
       setpenattr_col(state, VTERM_ATTR_FOREGROUND, state->pen.fg);
@@ -432,7 +432,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
       break;
 
     case 48: // Background colour alternative palette
-      if(argcount - argi < 1)
+      if(argcount - argi < 2)   /* QTMUX: gelesen wird args[argi+1] */
         return;
       argi += 1 + lookup_colour(state, CSI_ARG(args[argi+1]), args+argi+2, argcount-argi-2, &state->pen.bg);
       setpenattr_col(state, VTERM_ATTR_BACKGROUND, state->pen.bg);

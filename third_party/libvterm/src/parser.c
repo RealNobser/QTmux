@@ -218,26 +218,40 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
 
       /* fallthrough */
     case CSI_ARGS:
+      /* QTMUX: Parameter jenseits von CSI_ARGS_MAX werden gezaehlt, aber nicht abgelegt, und ein
+       * Wert waechst nicht ueber CSI_ARG_LIMIT hinaus. */
       /* Numerical value of argument */
       if(c >= '0' && c <= '9') {
-        if(vt->parser.v.csi.args[vt->parser.v.csi.argi] == CSI_ARG_MISSING)
-          vt->parser.v.csi.args[vt->parser.v.csi.argi] = 0;
-        vt->parser.v.csi.args[vt->parser.v.csi.argi] *= 10;
-        vt->parser.v.csi.args[vt->parser.v.csi.argi] += c - '0';
+        if(vt->parser.v.csi.argi < CSI_ARGS_MAX) {
+          long *arg = &vt->parser.v.csi.args[vt->parser.v.csi.argi];
+          if(*arg == CSI_ARG_MISSING)
+            *arg = 0;
+          *arg = *arg * 10 + (c - '0');
+          if(*arg > CSI_ARG_LIMIT)
+            *arg = CSI_ARG_LIMIT;
+        }
         break;
       }
       if(c == ':') {
-        vt->parser.v.csi.args[vt->parser.v.csi.argi] |= CSI_ARG_FLAG_MORE;
+        if(vt->parser.v.csi.argi < CSI_ARGS_MAX)
+          vt->parser.v.csi.args[vt->parser.v.csi.argi] |= CSI_ARG_FLAG_MORE;
         c = ';';
       }
       if(c == ';') {
-        vt->parser.v.csi.argi++;
-        vt->parser.v.csi.args[vt->parser.v.csi.argi] = CSI_ARG_MISSING;
+        if(vt->parser.v.csi.argi < CSI_ARGS_MAX)
+          vt->parser.v.csi.argi++;
+        if(vt->parser.v.csi.argi < CSI_ARGS_MAX)
+          vt->parser.v.csi.args[vt->parser.v.csi.argi] = CSI_ARG_MISSING;
         break;
       }
 
       /* else fallthrough */
-      vt->parser.v.csi.argi++;
+      if(vt->parser.v.csi.argi < CSI_ARGS_MAX)
+        vt->parser.v.csi.argi++;
+      else
+        /* Eine Angabe mit Doppelpunkten, die nicht mehr ganz Platz hat, entfaellt ganz. */
+        while(vt->parser.v.csi.argi > 0 && CSI_ARG_HAS_MORE(vt->parser.v.csi.args[vt->parser.v.csi.argi - 1]))
+          vt->parser.v.csi.argi--;
       vt->parser.intermedlen = 0;
       vt->parser.state = CSI_INTERMED;
     case CSI_INTERMED:
@@ -251,7 +265,8 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
       }
       else if(c >= 0x40 && c <= 0x7e) {
         vt->parser.intermed[vt->parser.intermedlen] = 0;
-        do_csi(vt, c);
+        if(vt->parser.v.csi.argi > 0)   /* QTMUX: nichts uebrig, nichts zu tun */
+          do_csi(vt, c);
       }
       /* else was invalid CSI */
 
@@ -266,6 +281,8 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
         else
           vt->parser.v.osc.command *= 10;
         vt->parser.v.osc.command += c - '0';
+        if(vt->parser.v.osc.command > CSI_ARG_LIMIT)   /* QTMUX: kein Ueberlauf */
+          vt->parser.v.osc.command = CSI_ARG_LIMIT;
         break;
       }
       if(c == ';') {
