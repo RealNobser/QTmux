@@ -51,14 +51,16 @@ AppDialog {
         const d = board.closeDetails(node, number)
         const same = d.ok && stand(d) === stand(info)
         if (same && !why) { info = d; return true }
-        restFocus()
+        // Wer in der Begründung tippt, behält das Feld: Sonst schlösse das nächste Leerzeichen den Dialog.
+        const typing = note.activeFocus
+        if (!typing) restFocus()
         if (d.ok) info = d
         else gone = true
         const change = same ? "" : d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
                                         : qsTr("Dieser Auftrag ist nicht mehr offen.")
         message = sentences([why, change])
         settle()
-        cancelButton.forceActiveFocus(Qt.TabFocusReason)
+        if (!typing) cancelButton.forceActiveFocus(Qt.TabFocusReason)
         return false
     }
     function act(withdraw) {
@@ -153,7 +155,8 @@ AppDialog {
                 id: note
                 objectName: "closeTaskNote"
                 Layout.fillWidth: true
-                enabled: !dlg.gone
+                readOnly: dlg.gone   // nicht gesperrt, sonst verlöre es den Fokus
+                opacity: dlg.gone ? 0.45 : 1.0
                 maximumLength: 500
                 Accessible.name: qsTr("Begründung für das Zurückziehen (freiwillig)")
             }

@@ -66,9 +66,26 @@ AppDialog {
     function keep(name, value) {
         if (JSON.stringify(dlg[name]) !== JSON.stringify(value)) dlg[name] = value
     }
-    function offered() { return JSON.stringify([options, capabilityLines, reviewProfile]) }
+    // Was erlaubt ist und was die Rolle darf, zählt als neuer Stand, wenn es sich von außen ändert. In
+    // `shownState` stünde es falsch: Beides ändert sich auch mit jeder eigenen Wahl, und die sperrt nicht.
+    // Darum fragt jedes Rechnen, gleich wodurch ausgelöst, nach dem Angebot für die zuletzt GEZEIGTE Wahl:
+    // Lautet es anders als gezeigt, kam die Änderung von außen. Die Meldung der Übersicht allein genügte
+    // nicht, sie kommt eine Runde der Ereignisschleife später als ein eigener Klick.
+    property var shownChoice: null
+    property string shownOffer: ""
+    function offerOf(c) {
+        return JSON.stringify([overview.roleOptions(c.uid, c.kind, c.id), overview.reviewProfiles(c.kind, c.id),
+                               overview.capabilities(c.uid, c.kind, c.id, c.role)])
+    }
+    function watchOffer() {
+        if (!visible || sessionUid.length === 0) { shownChoice = null; return }
+        if (shownChoice !== null && shownChoice.uid === sessionUid && offerOf(shownChoice) !== shownOffer) settle()
+        shownChoice = { uid: sessionUid, kind: nodeKind, id: nodeId, role: role }
+        shownOffer = offerOf(shownChoice)
+    }
     function recompute() {
         const has = sessionUid.length > 0
+        watchOffer()
         // Nachbesserung P10: Eine verwaiste Zugehörigkeit (der Knoten ist aus dem Aufbau
         // verschwunden) steht ehrlich als eigener Eintrag in der Liste, statt dass die Liste
         // „Kein Projekt“ zeigt und der Dialog alles sperrt. „Kein Projekt“ bleibt sofort wählbar.
@@ -83,7 +100,15 @@ AppDialog {
                                          ? qsTr("Familie „%1“ (gibt es nicht mehr)").arg(nodeId)
                                          : qsTr("Projekt „%1“ (gibt es nicht mehr)").arg(nodeId)})
         keep("nodeChoices", choices)
+        // Neue Rollenzeilen: Wer eben mit den Pfeiltasten wählte, bleibt bei den Rollen. Sonst ginge der Fokus
+        // an „Gehört zu“, und der nächste Pfeil änderte das Projekt.
+        const f = roleRows.Window.activeFocusItem
+        const choosing = f && f.objectName.startsWith("role-") && holds(f)
+        const before = options
         keep("options", has ? overview.roleOptions(sessionUid, nodeKind, nodeId) : [])
+        if (choosing && options !== before)
+            for (let r = 0; r < roleRows.count; ++r)
+                if (roleRows.itemAt(r).selected) roleRows.itemAt(r).forceActiveFocus()
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
         consequences = currentConsequences()
@@ -116,14 +141,7 @@ AppDialog {
     onNodeChoicesChanged: nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
     Connections {
         target: dlg.overview
-        // Von außen: Was erlaubt ist und was die Rolle darf, zählt hier als neuer Stand. In `shownState`
-        // stünde es falsch: Beides ändert sich auch mit jeder eigenen Wahl, und die sperrt nicht.
-        function onChanged() {
-            if (!dlg.visible) return
-            const was = dlg.offered()
-            dlg.recompute()
-            if (dlg.offered() !== was) dlg.settle()
-        }
+        function onChanged() { if (dlg.visible) dlg.recompute() }
     }
     readonly property var chosen: {
         for (let i = 0; i < options.length; ++i)

@@ -2402,6 +2402,86 @@ private slots:
         QVERIFY(dlg->property("visible").toBool());
     }
 
+    // Dasselbe im Dialog „Auftrag beenden“: Wer die Begründung tippt, tippt weiter, die Sperre gilt trotzdem.
+    void typingAReasonKeepsTheFocus()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("closing").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        QQuickItem *note = rig.item("closeTaskNote");
+        note->forceActiveFocus(Qt::TabFocusReason);
+        typeText(rig.win, "nicht");
+        QVERIFY(!rig.dlg->property("settling").toBool());
+        rig.store.clearMembership(uid(2));   // niemand führt ihn mehr
+        QTRY_VERIFY(!textOf(rig, "closeTaskMessage").isEmpty());
+        QCOMPARE(rig.win->activeFocusItem(), note);
+        QVERIFY(rig.dlg->property("settling").toBool() && !rig.item("closeTaskWithdraw")->isEnabled());
+        typeText(rig.win, " mehr");
+        QCOMPARE(note->property("text").toString(), QStringLiteral("nicht mehr"));
+        QVERIFY(rig.dlg->property("visible").toBool());
+
+        QCOMPARE(rig.board.withdraw(rig.dlg->property("info").toMap().value("key").toString(), {}), QString());   // anderswo beendet
+        QTRY_VERIFY(rig.dlg->property("gone").toBool());
+        QCOMPARE(rig.win->activeFocusItem(), note);
+        typeText(rig.win, " x");
+        QCOMPARE(note->property("text").toString(), QStringLiteral("nicht mehr"));
+        QVERIFY(rig.dlg->property("visible").toBool());
+    }
+
+    // Ändert sich die Auswahl der Rollen von außen, während man mit den Pfeiltasten wählt, bleibt der Fokus bei
+    // den Rollen; der nächste Pfeil ändert die Rolle, nicht das Projekt.
+    void arrowKeysStayWithTheRoles()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, uid(3)), Q_ARG(QVariant, QStringLiteral("project")),
+                                          Q_ARG(QVariant, QStringLiteral("e1")), Q_ARG(QVariant, QStringLiteral("tester"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.item("role-tester")->forceActiveFocus(Qt::TabFocusReason);
+        const QPointer<QQuickItem> old = rig.item("role-tester");
+        QVERIFY(rig.store.clearMembership(uid(1)));
+        QTRY_VERIFY(rig.item("role-tester") != old);   // die Zeilen sind neu
+        QCoreApplication::processEvents();
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("role-tester"));
+        QTest::keyClick(rig.win, Qt::Key_Up);
+        QVERIFY(rig.dlg->property("role").toString() != QLatin1String("tester"));
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("e1"));
+    }
+
+    // Eigener Klick VOR der Meldung der Übersicht: Er rechnet den fremden Stand schon ein. Gesperrt wird trotzdem.
+    void anOwnClickDoesNotHideAChangeFromOutside()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, uid(3)), Q_ARG(QVariant, QStringLiteral("project")),
+                                          Q_ARG(QVariant, QStringLiteral("e1")), Q_ARG(QVariant, QStringLiteral("worker"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        rig.dlg->setProperty("role", QStringLiteral("tester"));
+        QVERIFY(!rig.dlg->property("settling").toBool());   // die eigene Wahl sperrt nicht
+        QVERIFY(rig.store.clearMembership(uid(1)));
+        QVERIFY(!rig.dlg->property("settling").toBool());   // Positivkontrolle: die Meldung kommt erst später
+        rig.dlg->setProperty("role", QStringLiteral("worker"));
+        QVERIFY(rig.dlg->property("settling").toBool());
+    }
+
     // Was eine Rolle darf und welche erlaubt sind, ändert sich von außen: Der Klick, der dem alten Bild galt,
     // wirkt nicht. Die eigene Wahl sperrt dagegen nicht.
     void whatARoleMayDoIsPartOfThePicture()
