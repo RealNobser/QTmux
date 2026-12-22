@@ -209,18 +209,7 @@ static void linefeed(VTermState *state)
     state->pos.row++;
 }
 
-static void grow_combine_buffer(VTermState *state)
-{
-  size_t    new_size = state->combine_chars_size * 2;
-  uint32_t *new_chars = vterm_allocator_malloc(state->vt, new_size * sizeof(new_chars[0]));
-
-  memcpy(new_chars, state->combine_chars, state->combine_chars_size * sizeof(new_chars[0]));
-
-  vterm_allocator_free(state->vt, state->combine_chars);
-
-  state->combine_chars = new_chars;
-  state->combine_chars_size = new_size;
-}
+/* QTMUX: grow_combine_buffer entfaellt, combine_chars waechst nicht (siehe on_text) */
 
 static void set_col_tabstop(VTermState *state, int col)
 {
@@ -355,17 +344,18 @@ static int on_text(const char bytes[], size_t len, void *user)
 
       /* Find where we need to append these combining chars */
       int saved_i = 0;
-      while(state->combine_chars[saved_i])
+      while(saved_i < VTERM_MAX_CHARS_PER_CELL && state->combine_chars[saved_i])
         saved_i++;
+      int was_full = saved_i >= VTERM_MAX_CHARS_PER_CELL;
 
       /* Add extra ones */
+      /* QTMUX: Eine Zelle traegt hoechstens VTERM_MAX_CHARS_PER_CELL Zeichen, der Rest entfaellt. Der Puffer
+       * (16 Plaetze) waechst darum nie. */
       while(i < npoints && vterm_unicode_is_combining(codepoints[i])) {
-        if(saved_i >= state->combine_chars_size)
-          grow_combine_buffer(state);
-        state->combine_chars[saved_i++] = codepoints[i++];
+        if(saved_i < VTERM_MAX_CHARS_PER_CELL)
+          state->combine_chars[saved_i++] = codepoints[i];
+        i++;
       }
-      if(saved_i >= state->combine_chars_size)
-        grow_combine_buffer(state);
       state->combine_chars[saved_i] = 0;
 
 #ifdef DEBUG_GLYPH_COMBINE
@@ -375,7 +365,8 @@ static int on_text(const char bytes[], size_t len, void *user)
 #endif
 
       /* Now render it */
-      putglyph(state, state->combine_chars, state->combine_width, state->combine_pos);
+      if(!was_full)
+        putglyph(state, state->combine_chars, state->combine_width, state->combine_pos);
     }
     else {
       DEBUG_LOG("libvterm: TODO: Skip over split char+combining\n");
@@ -466,13 +457,8 @@ static int on_text(const char bytes[], size_t len, void *user)
       /* End of the buffer. Save the chars in case we have to combine with
        * more on the next call */
       int save_i;
-      for(save_i = 0; chars[save_i]; save_i++) {
-        if(save_i >= state->combine_chars_size)
-          grow_combine_buffer(state);
+      for(save_i = 0; chars[save_i]; save_i++)   /* QTMUX: chars hat hoechstens VTERM_MAX_CHARS_PER_CELL */
         state->combine_chars[save_i] = chars[save_i];
-      }
-      if(save_i >= state->combine_chars_size)
-        grow_combine_buffer(state);
       state->combine_chars[save_i] = 0;
       state->combine_width = width;
       state->combine_pos = state->pos;
@@ -1908,6 +1894,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
   if(!frag.final)
     return;
 
+  /* QTMUX: ohne Vorzeichen, sonst schoebe ein Byte ab 0x80 negative Werte */
   switch((unsigned char)tmp[0] | (unsigned char)tmp[1]<<8 | (unsigned char)tmp[2]<<16) {
     case 'm': {
       // Query SGR
