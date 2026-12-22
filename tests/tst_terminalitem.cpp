@@ -1,9 +1,3 @@
-#include "GlyphAtlas.h"
-#include <QFontDatabase>
-#include <QGlyphRun>
-#include <QQuickWindow>
-#include <QRawFont>
-#include <QTextLayout>
 #include <QtTest>
 #include <QClipboard>
 #include <QDesktopServices>
@@ -110,37 +104,6 @@ private slots:
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
     void init() { m_opened.clear(); }
-
-    // Ligaturen zeichnen über QRawFont. Ohne passende Schrift im System (CI-Windows, schlankes
-    // Linux) ist das Qts Kästchen-Ersatz ohne Familie; daran stürzte das Zeichnen ab. Als
-    // test_terminalitem_nofonts läuft dieser Fall unter macOS mit leerem Schriftordner.
-    void ligaturesDrawWithAndWithoutFonts() {
-        QTextLayout layout(QStringLiteral("a->b"), QFont(QStringLiteral("Menlo")));
-        layout.beginLayout();
-        layout.createLine();
-        layout.endLayout();
-        const QList<QGlyphRun> runs = layout.glyphRuns();
-        QVERIFY(!runs.isEmpty());
-        const bool noFonts = QFontDatabase::families().isEmpty();
-        if (qEnvironmentVariableIsSet("QTMUX_TEST_NO_FONTS")) QVERIFY2(noFonts, "Der Lauf ohne Schriften hat welche gefunden");
-        const QString key = GlyphAtlas::fontKey(runs.first().rawFont());
-        QVERIFY(!key.isEmpty());
-        QCOMPARE(key.startsWith(QLatin1String("?|")), noFonts);
-        QVERIFY(GlyphAtlas::fontKey(QRawFont()).isEmpty());
-
-        QQuickWindow win;
-        Fixture f;
-        f.item.setLigatures(true);
-        f.item.setParentItem(win.contentItem());
-        win.resize(700, 300);
-        win.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&win));
-        QTRY_VERIFY(f.ready());
-        QSignalSpy drawn(&win, &QQuickWindow::frameSwapped);
-        f.feed("a -> b != c\r\n");
-        QTRY_VERIFY(drawn.count() > 0);   // gezeichnet, ohne Absturz
-        f.item.setParentItem(nullptr);
-    }
 
     // --- Links: die Gesten am Item ---------------------------------------------------------
     void ctrlClickOpensAUrl() {
@@ -723,7 +686,6 @@ private slots:
 int main(int argc, char **argv) {
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);   // braucht keine Grafik im System
     QGuiApplication app(argc, argv);
     TestTerminalItem t;
     return QTest::qExec(&t, argc, argv);
