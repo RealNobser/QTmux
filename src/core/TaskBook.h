@@ -273,8 +273,9 @@ struct Notice {
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
     TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
-    /// H1: Der Auftrag ist damit zu Ende, und der Empfänger durfte ihn dabei sehen. Eine solche Notiz
-    /// gilt auch, wenn der Auftrag beim Zustellen schon aus dem Buch gefallen ist.
+    /// H1, J2: Der Auftrag ist damit zu Ende. Eine solche Notiz geht immer hinaus, auch wenn der
+    /// Auftrag beim Zustellen schon aus dem Buch gefallen ist oder der Empfänger seinen Platz verlassen
+    /// hat; darf er den Auftrag dann nicht sehen, mit `neutralEndText`.
     bool final = false;
     bool operator==(const Notice &) const = default;
 };
@@ -314,6 +315,8 @@ bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
 /// J1: Hat `uid` diesen Auftrag je als Auftraggeber oder Empfänger geführt? Dann ist sie für ihn
 /// befangen, gleich in welcher Rolle sie heute sitzt: kein Urteil, keine Freigabe.
 bool isParty(const Task &t, const QString &uid);
+/// J2: Das Ende eines Auftrags für jemanden, der ihn nicht (mehr) sehen darf: ohne Kennung und Titel.
+QString neutralEndText();
 /// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
 /// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
 QStringList assignersToday(const Hierarchy &h, const Task &t);

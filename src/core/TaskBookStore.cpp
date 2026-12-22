@@ -4,6 +4,11 @@
 
 #include "SafeFileRead.h"
 
+#include <algorithm>
+#include <QJsonObject>
+#include <QSet>
+#include <QJsonDocument>
+#include <QJsonArray>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -64,6 +69,16 @@ qint64 TaskBookStore::now() const
     return m_clockForTest ? m_clockForTest() : QDateTime::currentMSecsSinceEpoch();
 }
 
+namespace {
+/// Hängt den Teil der Zustellung an das fertige Buch an (ein Objekt, endet mit `}`).
+QByteArray withDelivery(QByteArray book, const QByteArray &delivery)
+{
+    if (delivery.isEmpty() || !book.endsWith('}')) return book;
+    book.chop(1);
+    return book + ",\"delivery\":" + delivery + '}';
+}
+}  // namespace
+
 void TaskBookStore::load()
 {
     taskbook::Book fresh;
@@ -71,6 +86,8 @@ void TaskBookStore::load()
     m_message.clear();
     m_lastWriteError.clear();
     m_held.clear();
+    m_delivery = {};
+    m_savedDelivery.clear();
     m_retryTimer->stop();
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -86,7 +103,7 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, taskbook::limits::kMaxJsonBytes);
+    const safefile::Result rd = safefile::read(m_path, taskbook::limits::kMaxJsonBytes + Delivery::kMaxBytes + 64);
     if (!rd.ok) {
         m_book = fresh;
         m_state = LoadState::Refused;
@@ -96,7 +113,23 @@ void TaskBookStore::load()
         return;
     }
     taskbook::Book b;
-    const taskbook::LoadResult lr = taskbook::Book::fromJson(rd.data, &b);
+    // Der Teil der Zustellung gehört nicht zum Buch und zählt nicht in dessen Grenze.
+    QByteArray bookData = rd.data;
+    if (rd.data.contains("\"delivery\"")) {
+        QJsonObject root = QJsonDocument::fromJson(rd.data).object();
+        if (root.contains(QStringLiteral("delivery"))) {
+            decodeDelivery(root.take(QStringLiteral("delivery")));
+            bookData = QJsonDocument(root).toJson(QJsonDocument::Compact);
+        }
+    }
+    taskbook::LoadResult lr;
+    if (bookData.size() > taskbook::limits::kMaxJsonBytes) {
+        lr.error = taskbook::LoadResult::Error::TooLarge;
+        lr.message = QStringLiteral("too large");
+    } else {
+        lr = taskbook::Book::fromJson(bookData, &b);
+    }
+    if (!lr.ok()) m_delivery = {};
     switch (lr.overwrite()) {
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_book = b;
@@ -210,6 +243,11 @@ void TaskBookStore::touch()
 {
     m_dirty = true;
     emit changed();
+    scheduleSave();
+}
+
+void TaskBookStore::scheduleSave()
+{
     if (!writable()) return;
     if (m_saveDelayMs <= 0) {
         saveNow();
@@ -223,24 +261,130 @@ void TaskBookStore::releaseHeld()
     if (m_held.isEmpty()) return;
     const QList<taskbook::Notice> out = std::exchange(m_held, {});
     emit noticesRaised(out);
+    // Geschrieben sind sie noch als vorgemerkt; was inzwischen ankam, fällt mit dem nächsten Schreiben.
+    deliveryChanged();
+}
+
+void TaskBookStore::deliveryChanged()
+{
+    scheduleSave();   // ob wirklich etwas anders ist, entscheidet `saveNow`
+}
+
+QString Delivery::taskKey(const taskbook::TaskRef &ref)
+{
+    return taskbook::nodeKey(ref.node) + QLatin1Char('#') + QString::number(ref.number);
+}
+
+QByteArray TaskBookStore::encodeDelivery() const
+{
+    Delivery d = m_delivery;
+    for (const taskbook::Notice &n : m_held)
+        if (!n.toUid.isEmpty()) d.pending[n.toUid] << n;
+    if (d.pending.isEmpty() && d.lost.isEmpty()) return {};
+    const auto build = [&d] {
+        QJsonArray pending, lost;
+        QStringList uids = d.pending.keys();
+        uids.sort();
+        for (const QString &uid : std::as_const(uids))
+            for (const taskbook::Notice &n : d.pending.value(uid)) {
+                QJsonObject o{{"to", uid}, {"kind", n.kind}, {"text", n.text}, {"number", n.ref.number},
+                              {"node", QJsonObject{{"kind", n.ref.node.kind == hierarchy::NodeKind::Family ? "family" : "project"},
+                                                   {"id", n.ref.node.id}}}};
+                if (n.final) o.insert("final", true);
+                pending.append(o);
+            }
+        QStringList tasks = d.lost.keys();
+        tasks.sort();
+        for (const QString &task : std::as_const(tasks)) {
+            const QHash<QString, int> per = d.lost.value(task);
+            QStringList who = per.keys();
+            who.sort();
+            for (const QString &uid : std::as_const(who))
+                lost.append(QJsonObject{{"task", task}, {"to", uid}, {"count", per.value(uid)}});
+        }
+        return QJsonDocument(QJsonObject{{"version", Delivery::kVersion}, {"pending", pending}, {"lost", lost}})
+            .toJson(QJsonDocument::Compact);
+    };
+    QByteArray out = build();
+    while (out.size() > Delivery::kMaxBytes && !d.pending.isEmpty()) {
+        // Zu groß: Jede Liste behält höchstens halb so viele wie bisher die längste, die neuesten;
+        // der Rest zählt als verloren. Nach wenigen Runden passt es.
+        qsizetype keep = 0;
+        for (const auto &q : std::as_const(d.pending)) keep = std::max(keep, q.size());
+        keep /= 2;
+        for (auto it = d.pending.begin(); it != d.pending.end();) {
+            while (it->size() > keep) ++d.lost[Delivery::taskKey(it->takeFirst().ref)][it.key()];
+            it = it->isEmpty() ? d.pending.erase(it) : std::next(it);
+        }
+        out = build();
+    }
+    while (out.size() > Delivery::kMaxBytes && !d.lost.isEmpty()) {
+        // Zuerst weichen Zähler zu Aufträgen, die es nicht mehr gibt, dann die Hälfte der übrigen.
+        QSet<QString> known;
+        for (const taskbook::Task &t : m_book.tasks()) known.insert(Delivery::taskKey(t.ref));
+        if (d.lost.removeIf([&](const auto &it) { return !known.contains(it.key()); }) == 0)
+            for (qsizetype n = (d.lost.size() + 1) / 2; n > 0; --n) d.lost.erase(d.lost.begin());
+        out = build();
+    }
+    return out;
+}
+
+void TaskBookStore::decodeDelivery(const QJsonValue &v)
+{
+    m_delivery = {};
+    const QJsonObject o = v.toObject();
+    if (o.value(QStringLiteral("version")).toInt() != Delivery::kVersion) {
+        qWarning("QTmux: Vorgemerkte Meldungen des Auftragsbuchs haben eine unbekannte Fassung und entfallen.");
+        return;
+    }
+    const auto uidOk = [](const QString &u) { return !u.isEmpty() && u.size() <= 256; };
+    for (const QJsonValue &x : o.value(QStringLiteral("pending")).toArray()) {
+        const QJsonObject e = x.toObject();
+        const QJsonObject node = e.value(QStringLiteral("node")).toObject();
+        const QString kind = node.value(QStringLiteral("kind")).toString();
+        taskbook::Notice n;
+        n.toUid = e.value(QStringLiteral("to")).toString();
+        n.kind = e.value(QStringLiteral("kind")).toString().left(64);
+        n.text = e.value(QStringLiteral("text")).toString();
+        n.ref.number = e.value(QStringLiteral("number")).toInt();
+        n.ref.node = {kind == QLatin1String("family") ? hierarchy::NodeKind::Family : hierarchy::NodeKind::Project,
+                      node.value(QStringLiteral("id")).toString()};
+        n.final = e.value(QStringLiteral("final")).toBool();
+        // Eine Notiz ist EINE Zeile ohne Steuerzeichen; eine andere stammt nicht von QTmux.
+        const bool clean = std::none_of(n.text.cbegin(), n.text.cend(), [](QChar c) { return c.category() == QChar::Other_Control || c == QChar(0x2028) || c == QChar(0x2029); });
+        if (!uidOk(n.toUid) || n.text.isEmpty() || !clean || n.ref.number <= 0 || !uidOk(n.ref.node.id)
+            || (kind != QLatin1String("family") && kind != QLatin1String("project")))
+            continue;
+        if (!m_delivery.pending.contains(n.toUid) && m_delivery.pending.size() >= Delivery::kMaxRecipients) continue;
+        if (QList<taskbook::Notice> &q = m_delivery.pending[n.toUid]; q.size() < Delivery::kMaxPerRecipient) q << n;
+    }
+    for (const QJsonValue &x : o.value(QStringLiteral("lost")).toArray()) {
+        const QJsonObject e = x.toObject();
+        const QString task = e.value(QStringLiteral("task")).toString(), uid = e.value(QStringLiteral("to")).toString();
+        const int count = e.value(QStringLiteral("count")).toInt();
+        if (task.isEmpty() || task.size() > 512 || !uidOk(uid) || count <= 0) continue;
+        if (!m_delivery.lost.contains(task) && m_delivery.lost.size() >= Delivery::kMaxTasks) continue;
+        m_delivery.lost[task][uid] = count;
+    }
 }
 
 bool TaskBookStore::saveNow()
 {
     m_saveTimer->stop();
-    if (!m_dirty) {
+    const QByteArray delivery = encodeDelivery();
+    if (!m_dirty && delivery == m_savedDelivery && m_lastWriteError.isEmpty()) {
         releaseHeld();
         return true;
     }
     if (!writable()) return false;
-    const QByteArray data = m_book.toJson();
+    QByteArray data = m_book.toJson();
     QString err;
     bool ok = false;
     if (data.size() > taskbook::limits::kMaxJsonBytes) {
         // Nie eine Datei schreiben, die der nächste Start nicht mehr liest (das Buch hält die
         // Grenze selbst ein; das hier ist nur die zweite Sicherung).
         err = tr("Das Auftragsbuch ist größer als die Lesegrenze.");
-    } else if (m_writerForTest) {
+    } else if (data = withDelivery(data, delivery); m_writerForTest) {
         ok = m_writerForTest(m_path, data, &err);
     } else {
         QDir().mkpath(QFileInfo(m_path).absolutePath());
@@ -268,6 +412,7 @@ bool TaskBookStore::saveNow()
     m_lastWriteError.clear();
     m_retryTimer->stop();
     m_dirty = false;
+    m_savedDelivery = delivery;
     if (recovered) emit changed();
     releaseHeld();
     if (m_reevaluatePending && m_follow) reevaluate(m_follow->hierarchy());

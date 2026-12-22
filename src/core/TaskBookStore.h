@@ -3,6 +3,8 @@
 #include "TaskBook.h"
 
 #include <QJsonObject>
+#include <QHash>
+#include <QJsonValue>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -28,8 +30,25 @@ class HierarchyStore;
 ///   weil das verzögerte Schreiben erst danach davon weiß).
 /// - Schreiben atomar (`QSaveFile`), verzögert, und beim Beenden (`saveNow`).
 ///
+/// - J2: Was noch zuzustellen ist und was verloren ging (`Delivery`), steht in derselben Datei unter
+///   `delivery`, begrenzt und mit eigener Fassung; fehlt es (Stand von vorher), beginnt es leer. Beim
+///   Schreiben zählen die gerade entstandenen Notizen schon als vorgemerkt: Endet QTmux zwischen
+///   Schreiben und Zustellen, kommt eine Notiz nach dem Start noch einmal, nie gar nicht.
+///
 /// Geändert wird das Buch nur über `assign`/`apply`; beide prüfen die Regeln des Buchs
 /// (`taskbook::whoMay`, `stateAllows`). Gui-frei (QtCore).
+struct Delivery {
+    static constexpr int kVersion = 1;
+    static constexpr int kMaxRecipients = 256;
+    static constexpr int kMaxPerRecipient = 50;
+    static constexpr int kMaxTasks = 2000;                 ///< Aufträge mit Verlusten
+    static constexpr qint64 kMaxBytes = 1024 * 1024;       ///< zusätzlich zur Grenze des Buchs
+    QHash<QString, QList<taskbook::Notice>> pending;       ///< je Empfänger, in Reihenfolge
+    QHash<QString, QHash<QString, int>> lost;              ///< je Auftrag (`taskKey`) und Empfänger
+    static QString taskKey(const taskbook::TaskRef &ref);
+    bool operator==(const Delivery &) const = default;
+};
+
 class TaskBookStore : public QObject {
     Q_OBJECT
 public:
@@ -57,6 +76,11 @@ public:
     QJsonObject status() const;
 
     const taskbook::Book &book() const { return m_book; }
+
+    /// Zustand der Zustellung; geführt vom MCP-Server. Nach jeder Änderung `deliveryChanged()`.
+    Delivery &delivery() { return m_delivery; }
+    const Delivery &delivery() const { return m_delivery; }
+    void deliveryChanged();
 
     taskbook::Result assign(const hierarchy::Hierarchy &h, const roleaccess::Caller &c,
                             const QString &recipientUid, const QString &title,
@@ -100,11 +124,16 @@ signals:
 private:
     qint64 now() const;
     void touch();
+    void scheduleSave();
+    QByteArray encodeDelivery() const;
+    void decodeDelivery(const QJsonValue &v);
     void releaseHeld();
     taskbook::Result unavailable() const;
 
     QString m_path;
     taskbook::Book m_book;
+    Delivery m_delivery;
+    QByteArray m_savedDelivery;   ///< wie zuletzt geschrieben
     LoadState m_state = LoadState::NotLoaded;
     QString m_message;
     QString m_lastWriteError;

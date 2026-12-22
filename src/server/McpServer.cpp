@@ -479,7 +479,7 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
         if (!r.ok) { deny(r.reason); return; }
         const Task *t = ts->book().find(r.task.ref);
         QJsonObject o = withUndelivered(ts->book().taskJson(h, t ? *t : r.task, num, &c),
-                                        c.kind == Caller::Kind::Session ? c.sessionUid : QString(), r.task.ref);
+                                        c, r.task.ref);
         // Sicherheitsprüfung zu D4: an der Grenze ohne Befund bzw. Begründung angenommen.
         if (r.textDropped) o.insert("textDropped", true);
         text = compact(o);
@@ -509,7 +509,7 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
         QJsonArray arr;
         for (qsizetype i = offset; i < all.size() && arr.size() < limit; ++i)
             arr.append(withUndelivered(ts->book().taskJson(h, all.at(i), num, &c),
-                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), all.at(i).ref));
+                                       c, all.at(i).ref));
         QJsonObject page{{"tasks", arr}, {"total", int(all.size())}, {"offset", offset}};
         if (offset + arr.size() < all.size()) page.insert("next", int(offset + arr.size()));
         text = compact(page);
@@ -604,15 +604,18 @@ static const QString &taskNoticeHint() {
     return kHint;
 }
 
-static QString noticeTaskKey(const taskbook::TaskRef &ref) {
-    return taskbook::nodeKey(ref.node) + QLatin1Char('#') + QString::number(ref.number);
+static QString noticeTaskKey(const taskbook::TaskRef &ref) { return Delivery::taskKey(ref); }
+
+Delivery &McpServer::delivery() {
+    TaskBookStore *ts = taskStore();
+    return ts ? ts->delivery() : m_noDelivery;
 }
 
 bool McpServer::noticeStillValid(const QString &uid, const taskbook::Notice &n) const {
     const TaskBookStore *ts = taskStore();
     const HierarchyStore *hs = hierarchyStore();
     if (!ts || !hs) return true;
-    if (n.final) return true;   // H1: beim Entstehen geprüft, der Auftrag muss nicht mehr da sein
+    if (n.final) return true;   // H1, J2: geht immer hinaus, notfalls ohne Kennung (`deliverNoticeNow`)
     const taskbook::Task *t = ts->book().find(n.ref);
     return t && taskbook::mayView(hs->hierarchy(), roleaccess::Caller::session(uid), *t);
 }
@@ -628,38 +631,53 @@ bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook:
     // H6: Eine Notiz nennt nur ihr eigenes Ereignis. Ging davor etwas verloren, sagt sie das dazu;
     // erst damit (oder mit einer eigenen Abfrage, `withUndelivered`) fällt der Zähler.
     QString text = n.text;
-    if (const int lost = m_noticesDropped.value(noticeTaskKey(n.ref)).value(uid); lost > 0)
+    bool named = true;
+    if (n.final) {
+        // J2: Seit dem Ende kann der Empfänger seinen Platz verlassen haben. Ist der Auftrag schon aus
+        // dem Buch gefallen, entscheidet der Knoten.
+        const TaskBookStore *ts = taskStore();
+        const HierarchyStore *hs = hierarchyStore();
+        const taskbook::Task *t = ts ? ts->book().find(n.ref) : nullptr;
+        if (hs) {
+            const auto m = hs->hierarchy().membershipOf(uid);
+            named = t ? taskbook::mayView(hs->hierarchy(), roleaccess::Caller::session(uid), *t)
+                      : m && m->role != hierarchy::Role::None && m->node == n.ref.node;
+        }
+        if (!named) text = taskbook::neutralEndText();
+    }
+    if (const int lost = named ? delivery().lost.value(noticeTaskKey(n.ref)).value(uid) : 0; lost > 0)
         text += QLatin1Char(' ')
                 + tr("Davor gingen Meldungen zu diesem Auftrag verloren (%1); den Stand nennt list_tasks.").arg(lost);
     const SystemDelivery d = deliverFromQtmux(s, text, taskNoticeHint(), m_briefInboxTimeoutMs);
     if (!d.ok && d.detail != QLatin1String("too-long")) return false;
     // E6: Eine zu lange Notiz kommt nie an: gezählt.
-    if (d.ok) forgetDroppedNotices(uid, n.ref);
-    else noteDroppedNotice(uid, n.ref);
+    if (d.ok && named) forgetDroppedNotices(uid, n.ref);
+    else if (!d.ok) noteDroppedNotice(uid, n.ref);
     if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, d.ok ? d.via : d.detail);
     return true;
 }
 
 void McpServer::evictGoneNoticeRecipients() {
     const HierarchyStore *hs = hierarchyStore();
-    for (auto it = m_pendingNotices.begin(); it != m_pendingNotices.end();) {
+    for (auto it = delivery().pending.begin(); it != delivery().pending.end();) {
         const bool gone = liveSessionNumber(it.key()) <= 0 && (!hs || !hs->hierarchy().membershipOf(it.key()));
         if (gone)
             for (const taskbook::Notice &n : std::as_const(*it)) noteDroppedNotice(it.key(), n.ref);   // G4
-        it = gone ? m_pendingNotices.erase(it) : std::next(it);
+        it = gone ? delivery().pending.erase(it) : std::next(it);
     }
 }
 
 void McpServer::noteDroppedNotice(const QString &uid, const taskbook::TaskRef &ref) {
     const TaskBookStore *ts = taskStore();
-    if (!ts || !ts->book().find(ref)) return;   // ohne Auftrag gibt es keine Stelle, die es nennt
-    // Begrenzt durch das Buch: Aufträge, die es nicht mehr gibt, fallen heraus.
-    if (m_noticesDropped.size() >= taskbook::limits::kMaxOpenTasks && !m_noticesDropped.contains(noticeTaskKey(ref))) {
+    if (!ts) return;
+    // Auch zu einem Auftrag, der schon aus dem Buch gefallen ist (J6): `whoami.lostNotices`. Wird es
+    // zu viel, weichen solche zuerst.
+    if (delivery().lost.size() >= Delivery::kMaxTasks && !delivery().lost.contains(noticeTaskKey(ref))) {
         QSet<QString> known;
         for (const taskbook::Task &t : ts->book().tasks()) known.insert(noticeTaskKey(t.ref));
-        m_noticesDropped.removeIf([&](const auto &it) { return !known.contains(it.key()); });
+        delivery().lost.removeIf([&](const auto &it) { return !known.contains(it.key()); });
     }
-    QHash<QString, int> &perUid = m_noticesDropped[noticeTaskKey(ref)];
+    QHash<QString, int> &perUid = delivery().lost[noticeTaskKey(ref)];
     // Jeder Empfänger zählt für sich (G5: nie einem anderen angerechnet). Begrenzt durch den Aufbau:
     // Wer weder läuft noch dort steht, fällt heraus, sobald es mehr werden, als er fassen kann.
     if (!perUid.contains(uid) && perUid.size() >= hierarchy::limits::kMaxMembers) {
@@ -672,10 +690,11 @@ void McpServer::noteDroppedNotice(const QString &uid, const taskbook::TaskRef &r
 }
 
 void McpServer::forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref) {
-    const auto it = m_noticesDropped.find(noticeTaskKey(ref));
-    if (it == m_noticesDropped.end()) return;
-    it->remove(uid);
-    if (it->isEmpty()) m_noticesDropped.erase(it);
+    const auto it = delivery().lost.find(noticeTaskKey(ref));
+    if (it == delivery().lost.end()) return;
+    if (!it->remove(uid)) return;
+    if (it->isEmpty()) delivery().lost.erase(it);
+    if (TaskBookStore *ts = taskStore()) ts->deliveryChanged();
 }
 
 void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
@@ -685,32 +704,36 @@ void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
     for (const taskbook::Notice &n : notices) {
         if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
         if (n.toUid.isEmpty()) continue;
-        if (!m_pendingNotices.contains(n.toUid)) {
+        if (!delivery().pending.contains(n.toUid)) {
             // Nichts wartet davor: gleich zustellen (solange der Lauf in seiner Frist ist). Eine
             // volle Vormerkliste verdrängt so nie eine zustellbare Notiz.
             const int id = liveSessionNumber(n.toUid);
             Session *s = id > 0 && m_sessions ? m_sessions->sessionById(id) : nullptr;
             if (s && clock.elapsed() < m_briefRunBudgetMs && deliverNoticeNow(s, n.toUid, n)) continue;
-            if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) evictGoneNoticeRecipients();
-            if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) {
+            if (delivery().pending.size() >= Delivery::kMaxRecipients) evictGoneNoticeRecipients();
+            if (delivery().pending.size() >= Delivery::kMaxRecipients) {
                 // Begrenzt; was herausfällt, wird am Auftrag gezählt (`undeliveredNotices.dropped`).
                 noteDroppedNotice(n.toUid, n.ref);
                 continue;
             }
         }
-        QList<taskbook::Notice> &q = m_pendingNotices[n.toUid];
+        QList<taskbook::Notice> &q = delivery().pending[n.toUid];
         q.append(n);
-        while (q.size() > kMaxPendingNoticesPerRecipient) {
+        while (q.size() > Delivery::kMaxPerRecipient) {
             const taskbook::TaskRef gone = q.takeFirst().ref;
             noteDroppedNotice(n.toUid, gone);
         }
         if (!touched.contains(n.toUid)) touched << n.toUid;
     }
     flushTaskNotices(touched);
+    if (TaskBookStore *ts = taskStore()) ts->deliveryChanged();
 }
 
 void McpServer::flushTaskNotices(const QStringList &uidsIn) {
     if (!m_sessions) return;
+    const auto saved = qScopeGuard([this] {
+        if (TaskBookStore *ts = taskStore()) ts->deliveryChanged();
+    });
     QStringList uids = uidsIn;
     for (const QString &u : std::exchange(m_noticeRetry, {}))
         if (!uids.contains(u)) uids << u;
@@ -719,8 +742,8 @@ void McpServer::flushTaskNotices(const QStringList &uidsIn) {
     bool any = false;
     for (int i = 0; i < uids.size(); ++i) {
         const QString &uid = uids.at(i);
-        auto it = m_pendingNotices.find(uid);
-        if (it == m_pendingNotices.end()) continue;
+        auto it = delivery().pending.find(uid);
+        if (it == delivery().pending.end()) continue;
         const int id = liveSessionNumber(uid);
         Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
         if (!s) continue;   // läuft nicht: bleibt vorgemerkt bis zum nächsten Anlass
@@ -740,32 +763,56 @@ void McpServer::flushTaskNotices(const QStringList &uidsIn) {
             if (!deliverNoticeNow(s, uid, it->first())) break;   // Rest bleibt, Reihenfolge auch
             it->removeFirst();
         }
-        if (it->isEmpty()) m_pendingNotices.erase(it);
+        if (it->isEmpty()) delivery().pending.erase(it);
     }
 }
 
 void McpServer::scheduleNoticeFlush(int sessionId) {
-    if (m_pendingNotices.isEmpty() || sessionId <= 0 || !m_sessions) return;
+    if (delivery().pending.isEmpty() || sessionId <= 0 || !m_sessions) return;
     const Session *s = m_sessions->sessionById(sessionId);
-    if (!s || !m_pendingNotices.contains(s->uid())) return;
+    if (!s || !delivery().pending.contains(s->uid())) return;
     const QString uid = s->uid();
     // Nach der Antwort an den Client: Der neue Posteingang oder die Verbindung steht dann.
     QTimer::singleShot(0, this, [this, uid] { flushTaskNotices({uid}); });
 }
 
-QJsonObject McpServer::withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) {
-    if (viewerUid.isEmpty()) return o;
+QJsonObject McpServer::withUndelivered(QJsonObject o, const roleaccess::Caller &viewer, const taskbook::TaskRef &ref) {
+    if (viewer.kind != roleaccess::Caller::Kind::Session) return o;
+    const QString viewerUid = viewer.sessionUid;
     QJsonArray kinds;
-    for (const taskbook::Notice &n : m_pendingNotices.value(viewerUid))
+    for (const taskbook::Notice &n : delivery().pending.value(viewerUid))
         if (n.ref == ref) kinds.append(n.kind);
-    const int dropped = m_noticesDropped.value(noticeTaskKey(ref)).value(viewerUid);
+    const int dropped = delivery().lost.value(noticeTaskKey(ref)).value(viewerUid);
     if (kinds.isEmpty() && dropped == 0) return o;
     QJsonObject u{{"kinds", kinds}};
     if (dropped > 0) u.insert("dropped", dropped);
-    // Der Fragende liest hier den ganzen Stand des Auftrags; nachzuholen bleibt nichts (H6).
-    forgetDroppedNotices(viewerUid, ref);
+    // Der Fragende liest hier den ganzen Stand des Auftrags; nachzuholen bleibt nichts (H6). Nur, wenn
+    // er es wirklich ist (J3): Wer die Sitzung nur nennt, liest und ändert nichts.
+    if (viewer.source != roleaccess::Caller::Source::Claimed) forgetDroppedNotices(viewerUid, ref);
     o.insert("undeliveredNotices", u);
     return o;
+}
+
+int McpServer::takeLostWithoutTask(const roleaccess::Caller &viewer) {
+    TaskBookStore *ts = taskStore();
+    if (!ts || viewer.kind != roleaccess::Caller::Kind::Session || ts->delivery().lost.isEmpty()) return 0;
+    QSet<QString> known;
+    for (const taskbook::Task &t : ts->book().tasks()) known.insert(noticeTaskKey(t.ref));
+    int n = 0;
+    QStringList read;
+    for (auto it = ts->delivery().lost.cbegin(); it != ts->delivery().lost.cend(); ++it)
+        if (!known.contains(it.key()) && it->contains(viewer.sessionUid)) {
+            n += it->value(viewer.sessionUid);
+            read << it.key();
+        }
+    if (read.isEmpty() || viewer.source == roleaccess::Caller::Source::Claimed) return n;   // J3
+    for (const QString &task : std::as_const(read)) {
+        QHash<QString, int> &per = ts->delivery().lost[task];
+        per.remove(viewer.sessionUid);
+        if (per.isEmpty()) ts->delivery().lost.remove(task);
+    }
+    ts->deliveryChanged();
+    return n;
 }
 
 QString McpServer::roleBriefFor(int sessionId) const {
@@ -950,9 +997,12 @@ McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QSt
         out.detail = QStringLiteral("too-long");
         return out;
     }
-    // (1) Ein lebender Posteingangs-Task, und nichts wartet davor (Reihenfolge).
+    // (1) Ein lebender Posteingangs-Task, und nichts wartet davor (Reihenfolge). J3: nur einer, dessen
+    // Prozess QTmux der Sitzung zuordnet; ein nur per `sessionId` genannter (aus dem Netz) gilt nicht
+    // als zugestellt. Der Sitzungs-Socket prüft seine Gegenstelle selbst.
     const QString live = m_taskStore.liveInboxOf(targetId);
-    if (!live.isEmpty() && !m_taskStore.hasBuffered(targetId)) {
+    const TaskStore::Task *inbox = m_taskStore.find(live);
+    if (inbox && inbox->bound && !m_taskStore.hasBuffered(targetId)) {
         const QString taskText = QStringLiteral("Nachricht von QTmux:\n\n") + body + QStringLiteral("\n\n") + hint;
         const QString msgId = m_taskStore.recordMessage(0, targetId, taskText, body, kFrom);
         if (const TaskStore::Message *m = m_taskStore.message(msgId)) {
@@ -2610,10 +2660,12 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
                         if (mine.size() >= kListTasksDefault) break;   // D4: der Rest über list_tasks
                         mine.append(withUndelivered(
                             ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }, &rc),
-                            rc.sessionUid, t.ref));
+                            rc, t.ref));
                     }
                     if (!mine.isEmpty()) o.insert("tasks", mine);
                     if (open.size() > mine.size()) o.insert("tasksMore", int(open.size() - mine.size()));
+                    // J6: Verluste zu Aufträgen, die es im Buch nicht mehr gibt; ohne deren Kennung.
+                    if (const int lost = takeLostWithoutTask(rc); lost > 0) o.insert("lostNotices", lost);
                 }
             }
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));

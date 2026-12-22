@@ -391,6 +391,8 @@ bool isParty(const Task &t, const QString &uid)
            || t.formerParties.size() >= limits::kMaxParties;
 }
 
+QString neutralEndText() { return tr("Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende."); }
+
 QStringList assignersToday(const Hierarchy &h, const Task &t)
 {
     if (t.assignerUid.isEmpty()) return {};
@@ -1226,7 +1228,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     }
 
     if (isClosed(t.state))
-        for (Notice &n : notices) n.final = mayView(h, Caller::session(n.toUid), t);
+        for (Notice &n : notices) {
+            n.final = true;
+            if (!mayView(h, Caller::session(n.toUid), t)) n.text = neutralEndText();
+        }
 
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.

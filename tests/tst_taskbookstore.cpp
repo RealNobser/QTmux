@@ -201,7 +201,8 @@ private slots:
         assignOne(st);
         QVERIFY(!st.acceptsChanges());
         QTRY_VERIFY(st.acceptsChanges());
-        QCOMPARE(calls, 3);
+        // J2: der vierte Lauf schreibt, dass die Notiz hinaus ist (geschrieben war sie vorgemerkt).
+        QCOMPARE(calls, 4);
         QCOMPARE(notices.size(), 1);
     }
 
@@ -303,6 +304,89 @@ private slots:
         QVERIFY(!st.dirty());
     }
 
+    /// J2: Vorgemerkte Notizen und Verluste überstehen einen Neustart; ein Stand ohne sie bleibt
+    /// lesbar; Fremdes und Unbekanntes darin fällt heraus, ohne das Buch zu verlieren. Endet QTmux
+    /// zwischen Schreiben und Zustellen, steht die Notiz schon als vorgemerkt in der Datei.
+    void deliveryStateSurvivesARestart()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath(TaskBookStore::fileName());
+        TaskBookStore st(path);
+        st.setSaveDelayMs(0);
+        st.load();
+        QByteArray atWrite;   // was beim Benachrichtigen schon in der Datei steht
+        connect(&st, &TaskBookStore::noticesRaised, this, [&] {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            atWrite = f.readAll();
+        });
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(QJsonDocument::fromJson(atWrite).object().value("delivery").toObject().value("pending").toArray().size() == 1);
+        const auto onDisk = [&] {
+            QFile f(path);
+            return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
+        };
+        QVERIFY(!onDisk().contains("delivery"));   // zugestellt: steht nicht mehr da
+        const taskbook::Notice n{QStringLiteral("w1"), QStringLiteral("closed"), QStringLiteral("A-1 „Ä“: zurückgezogen."), ref, true};
+        st.delivery().pending[QStringLiteral("w1")] << n;
+        st.delivery().lost[Delivery::taskKey(ref)][QStringLiteral("c1")] = 3;
+        st.deliveryChanged();
+        {
+            TaskBookStore again(path);
+            again.load();
+            QCOMPARE(again.loadState(), TaskBookStore::LoadState::Loaded);
+            QCOMPARE(again.book().tasks().size(), 1);
+            QCOMPARE(again.delivery(), st.delivery());
+        }
+        const auto write = [&](const QJsonObject &delivery) {
+            QJsonObject o = onDisk();
+            o.insert("delivery", delivery);
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson()) > 0;
+        };
+        QJsonObject part = onDisk().value("delivery").toObject();
+        QJsonObject bad = part.value("pending").toArray().first().toObject();
+        bad.insert("text", QStringLiteral("zwei\nZeilen"));
+        QJsonArray list = part.value("pending").toArray();
+        list.append(bad);
+        list.append(7);
+        part.insert("pending", list);
+        QVERIFY(write(part));
+        TaskBookStore cleaned(path);
+        cleaned.load();
+        QCOMPARE(cleaned.delivery(), st.delivery());
+        part.insert("version", 99);
+        QVERIFY(write(part));
+        TaskBookStore later(path);
+        later.load();
+        QCOMPARE(later.book().tasks().size(), 1);
+        QCOMPARE(later.delivery(), Delivery{});
+    }
+
+    /// J2: Der Teil der Zustellung bleibt begrenzt; was weicht, wird gezählt.
+    void deliveryStateIsBounded()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath(TaskBookStore::fileName());
+        TaskBookStore st(path);
+        st.setSaveDelayMs(0);
+        st.load();
+        const taskbook::TaskRef ref = assignOne(st);
+        for (int i = 0; i < 200; ++i)
+            for (int k = 0; k < 40; ++k)
+                st.delivery().pending[QStringLiteral("u%1").arg(i)]
+                    << taskbook::Notice{QStringLiteral("u%1").arg(i), "x", QString(200, QLatin1Char('a')), ref};
+        st.deliveryChanged();
+        QVERIFY(QFileInfo(path).size() <= st.book().bytes() + Delivery::kMaxBytes + 64);
+        TaskBookStore again(path);
+        again.load();
+        int kept = 0, lost = 0;
+        for (const auto &q : again.delivery().pending) kept += int(q.size());
+        for (const int n : again.delivery().lost.value(Delivery::taskKey(ref))) lost += n;
+        QVERIFY(kept > 1000);
+        QCOMPARE(kept + lost, 200 * 40);
+    }
+
     void saveIsDelayedAndBundled()
     {
         QTemporaryDir d;
@@ -316,11 +400,12 @@ private slots:
         QVERIFY(st.apply(fixture(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
         QCOMPARE(writes, 0);
         QTRY_COMPARE(writes, 1);
-        QTest::qWait(150);
-        QCOMPARE(writes, 1);
+        // J2: Der zweite Lauf schreibt, dass die Notizen hinaus sind (geschrieben waren sie vorgemerkt).
+        QTest::qWait(250);
+        QCOMPARE(writes, 2);
         QVERIFY(!st.dirty());
         QVERIFY(st.saveNow());   // nichts zu tun
-        QCOMPARE(writes, 1);
+        QCOMPARE(writes, 2);
     }
 
     void statusHasFixedKeys()

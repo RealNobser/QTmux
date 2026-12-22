@@ -1208,9 +1208,16 @@ Auftrag beim Zustellen nicht sehen durfte). Die Zahl fällt erst, wenn der Empf�
 seiner eigenen Abfrage des Auftrags oder mit der nächsten Nachricht zu ihm, die dann dazusagt, wie viele
 davor verloren gingen (H6). Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
-Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
+Vorgemerktes und die Zähler stehen in der Datei des Auftragsbuchs (`delivery`, höchstens 1 MB) und
+überstehen einen Neustart (J2); endet QTmux genau zwischen Schreiben und Zustellen, kommt eine Notiz
+danach ein zweites Mal, nie gar nicht. Gelesen heißt nur für eine **erkannte** Sitzung erledigt: Unter
+einem bloß genannten `sessionId` fällt kein Zähler, und ein Posteingang, dessen Prozess QTmux keiner
+Sitzung zuordnet, bekommt keine Meldung von QTmux selbst (J3). Verluste zu Aufträgen, die nicht mehr im
+Buch stehen, nennt `whoami` als Zahl `lostNotices`, ohne deren Kennung (J6). Vom Ende eines Auftrags
+erfährt die Sitzung, die ihn zuletzt als Empfänger führte, auch wenn sie ihren Platz verlassen hat; darf
+sie ihn nicht mehr sehen, ohne Kennung und Titel. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
-darf (eine über das Ende des Auftrags auch danach, wenn er ihn dabei sehen durfte, H1); sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+darf (eine über das Ende des Auftrags immer, H1); sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
 Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
