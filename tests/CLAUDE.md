@@ -54,3 +54,9 @@ Schrift auf jeder Plattform nach.
 Windows-Testschritt über 15 Minuten, mit dem nächsten (4ebcf61) nicht mehr. Dazwischen fielen das
 Setzen von `QT_QPA_FONTDIR` und `printf` in den Abbruch-Handlern weg. Welches davon es war, ist nicht
 gemessen; beides nicht wieder einbauen.
+
+## Sperrzeit der Dialoge in Tests
+
+Dialoge sperren ihre Knöpfe nach dem Öffnen und nach jeder Änderung eine halbe Sekunde. Tests warten das nicht ab:
+[DialogSettled.h](DialogSettled.h) stellt die Zeit kurz und lässt sie auslaufen (gemessen mit Qt 6.10.3: `test_roleui`
+48,8 s statt 112 s). Wer die Sperre selbst prüft, setzt `settleLock.interval` auf 60000, sonst entscheidet das Tempo des Rechners.
