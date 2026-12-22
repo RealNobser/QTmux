@@ -920,6 +920,30 @@ private slots:
         QVERIFY(d.bytes() <= d.maxBytes());
     }
 
+    /// Sicherheitsprüfung zu D4: Ein volles Projekt sperrt keine Rücknahme (zurückgeben,
+    /// Ausnahme ablehnen, beanstanden); ein Bestanden dagegen endet an der Grenze.
+    void fullNodeNeverBlocksARestriction()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        b.setMaxBytesForTest(16000);   // Knoten 4000
+        const TaskRef release = toState(b, h, State::ReleaseApproved);
+        const TaskRef review = toState(b, h, State::InReview);
+        const TaskRef asked = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("w1"), asked, Op::RequestException, gate("test", "bitte"), kT0).ok);
+        Result r;
+        while ((r = b.assign(h, S("c1"), "w2", QString(300, 'x'), {}, kT0)).ok) {}
+        QCOMPARE(r.reason, Reason::NodeFull);
+        QCOMPARE(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed, QString(300, 'p')), kT0).reason,
+                 Reason::NodeFull);
+        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(300, 'f')), kT0).ok);
+        QVERIFY(b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0).ok);
+        QVERIFY(b.apply(h, S("m1"), release, Op::SendBack, gate({}, QString(300, 's')), kT0).ok);
+        QCOMPARE(b.find(release)->state, State::Rework);
+        QVERIFY(b.bytes() <= b.maxBytes());
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
     /// D4: Ein abgeschlossener Auftrag wird gekürzt (Verlauf, alte Urteile, lange Texte).
     void closedTasksAreShortened()
     {

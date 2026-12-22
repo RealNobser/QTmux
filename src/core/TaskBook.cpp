@@ -1041,9 +1041,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
     if (isClosed(t.state) && !isClosed(before)) shortenClosed(t);
     // Sicherheitsprüfung zu D4: Was wächst, endet für die übrigen Handgriffe an der weichen
-    // Grenze und an der Grenze des Knotens; die leerenden haben die Reserve bis zur harten Grenze.
-    // Vorher fallen die am längsten abgeschlossenen Aufträge weg. Was schrumpft, geht immer.
-    const bool clears = op == Op::Withdraw || op == Op::MarkReleased;
+    // Grenze und an der Grenze des Knotens. Die Reserve bis zur harten Grenze haben die
+    // Handgriffe, die leeren (zurückziehen, ausgeliefert), und die, die einschränken
+    // (zurückgeben, Ausnahme ablehnen, beanstanden): Ein volles Projekt darf eine Rücknahme nie
+    // sperren. Vorher fallen die am längsten abgeschlossenen Aufträge weg. Was schrumpft, geht
+    // immer.
+    const bool clears = op == Op::Withdraw || op == Op::MarkReleased || op == Op::SendBack
+                        || op == Op::DeclineException || (op == Op::Verdict && args.verdict == Verdict::Flagged);
     const QString key = nodeKey(ref.node);
     const qint64 delta = taskBytes(t) - taskBytes(*found);
     const qint64 needTotal = delta > 0 ? bytes() + delta - (clears ? maxBytes() : softMaxBytes()) : 0;
