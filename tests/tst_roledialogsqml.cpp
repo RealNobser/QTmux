@@ -700,6 +700,51 @@ private slots:
             const auto bottom = [&] { return b->mapToScene(QPointF(0, b->height())).y(); };
             QTRY_VERIFY2(bottom() <= 220 - 8 && bottom() - b->height() >= 0, qPrintable(QStringLiteral("%1 endet bei %2").arg(n).arg(bottom())));
         }
+        // Von der Meldung sieht man den Anfang; mit Bild ab und Bild auf auch den Rest.
+        auto *area = qobject_cast<QQuickItem *>(child(dlg, "messages"));
+        auto *text = qobject_cast<QQuickItem *>(child(dlg, "errorText"));
+        QVERIFY(area && text);
+        const auto top = [&] { return text->mapToItem(area, QPointF(0, 0)).y(); };
+        QTRY_VERIFY(area->property("interactive").toBool());
+        QVERIFY2(area->height() >= 28 && qAbs(top()) < 1, qPrintable(QStringLiteral("%1 px, beginnt bei %2").arg(area->height()).arg(top())));
+        NEEDS_ACTIVE_WINDOW(w);
+        for (int i = 0; i < 20; ++i) QTest::keyClick(w, Qt::Key_PageDown);
+        QTRY_VERIFY2(qAbs(top() + text->height() - area->height()) < 1, "Bild ab erreicht das Ende der Meldung nicht");
+        for (int i = 0; i < 20; ++i) QTest::keyClick(w, Qt::Key_PageUp);
+        QTRY_VERIFY(qAbs(top()) < 1);
+    }
+
+    // Kam seit dem Vorschlag etwas dazu, legt der erste Klick nichts an und sagt es. Der Satz steht auch
+    // im niedrigen Fenster im Bild, sonst legte ein zweiter Klick ungesehen an.
+    void aChangeIsSeenBeforeTheSecondClick() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        w->resize(560, 220);
+        QTRY_COMPARE(w->height(), 220);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 2, {})});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 3, {})});
+        QVERIFY(click(dlg, "createButton"));
+        QVERIFY(calls(mock).filter(QStringLiteral("accept")).isEmpty());
+        auto *text = qobject_cast<QQuickItem *>(child(dlg, "errorText"));
+        QVERIFY(text && text->property("text").toString().contains(QStringLiteral("Neu und nicht angehakt")));
+        // Sichtbar ist, was in jeder beschneidenden Fläche darüber liegt.
+        const auto seen = [&] {
+            QRectF r = text->mapRectToScene(QRectF(0, 0, text->width(), text->height()));
+            for (QQuickItem *p = text->parentItem(); p; p = p->parentItem())
+                if (p->clip()) r = r.intersected(p->mapRectToScene(QRectF(0, 0, p->width(), p->height())));
+            return r.intersected(QRectF(0, 0, w->width(), w->height())).height();
+        };
+        QTest::qWait(50);
+        qInfo() << "von der Meldung sichtbar:" << seen() << "von" << text->height() << "px";
+        QTRY_VERIFY2(seen() >= 28 || seen() >= text->height() - 1, qPrintable(QStringLiteral("nur %1 px der Meldung im Bild").arg(seen())));
     }
 
     // Lange Liste (S6): Tab erreicht jedes Häkchen, auch weit unterhalb des Sichtbaren, und die Liste

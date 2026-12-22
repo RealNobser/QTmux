@@ -431,6 +431,7 @@ AppDialog {
         // Eigene Fläche statt im rollenden Teil: Die Folgen sieht man, bevor man übernimmt.
         DialogBody {
             objectName: "messages"
+            messageArea: true
             visible: (dlg.consequences.length > 0 && dlg.canApply) || dlg.sessionEnded || dlg.changedOutside || dlg.error.length > 0
             Layout.minimumHeight: Math.min(implicitHeight, 28)
             spacing: 14

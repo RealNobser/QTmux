@@ -10,6 +10,9 @@ Item {
     default property alias items: column.data
     property alias spacing: column.spacing
     readonly property bool interactive: flick.interactive
+    // Fläche für Meldungen: Nichts darin nimmt den Fokus. Darum rollen Bild auf und Bild ab sie von
+    // überall im Dialog, und ändert sich ihr Umfang, steht sie wieder am Anfang.
+    property bool messageArea: false
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -37,6 +40,22 @@ Item {
             id: column
             width: flick.width
         }
+    }
+
+    onImplicitHeightChanged: if (messageArea) flick.contentY = 0
+    function page(direction) {
+        flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height,
+                                              flick.contentY + direction * Math.max(16, flick.height - 16)))
+    }
+    Shortcut {
+        sequence: "PgUp"
+        enabled: body.messageArea && body.visible && flick.interactive
+        onActivated: body.page(-1)
+    }
+    Shortcut {
+        sequence: "PgDown"
+        enabled: body.messageArea && body.visible && flick.interactive
+        onActivated: body.page(1)
     }
 
     // Was den Tastaturfokus bekommt, rollt in Sicht.

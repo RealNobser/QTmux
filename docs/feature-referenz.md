@@ -1623,8 +1623,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ein Server, der nicht antwortet, hält die Oberfläche dann so lange an. Ein eingehängtes, hängendes
   Laufwerk erkennt auch der Kern nicht.
 - **Niedriges oder schmales Fenster:** Der Inhalt aller vier Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
-  Knopfzeile bleibt stehen („Rolle und Zugehörigkeit“ und „Familie“ rollen Eingabe und Meldungen je
-  für sich, damit man die Folgen sieht, bevor man übernimmt); passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
+  Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
+  nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
 - **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in allen vier Rollen-Dialogen): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen

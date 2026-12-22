@@ -547,11 +547,18 @@ AppDialog {
                 text: qsTr("Anderes Verzeichnis …")
                 onClicked: dlg.chooseFolderRequested()
             }
+        }
 
+        // Eigene Fläche statt im rollenden Teil: Eine neue Meldung ist zu sehen, bevor der nächste
+        // Klick wirkt, auch in einem niedrigen Fenster.
+        DialogBody {
+            objectName: "messages"
+            messageArea: true
+            visible: dlg.errorText.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
             Text {
                 textFormat: Text.PlainText
                 objectName: "errorText"
-                visible: dlg.errorText.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.danger
