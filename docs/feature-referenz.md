@@ -425,9 +425,18 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     hinaus die ältesten ab 100 Dateien oder 256 MB; beim Einfügen, kurz nach dem Start und alle sechs
     Stunden. 🔑 Gelöscht wird nur eine gewöhnliche Datei mit genau diesem Namensmuster, nie ein Link und
     nie über einen verlinkten Ordner hinweg.
+    Den Ordner legt es gleich mit engen Rechten an und benutzt ihn nur, wenn er dem Benutzer gehört.
+    Zwischen Prüfung und Schreiben tauschen könnte ihn, wer im Ordner darüber schreiben darf. Eine Zeit
+    aus der Zukunft im Namen zählt nicht, dann gilt die Änderungszeit der Datei.
   - Erst wird geprüft, ob der Pfad eingefügt würde, dann abgelegt: Sonst läge ein Bild da, von dem niemand
-    weiß. Höchstens 64 Millionen Punkte und 32 MB. Ein Bildschirmfoto von 5120 × 2880 braucht rund eine
-    viertel Sekunde (gemessen, macOS); so lange steht die Oberfläche.
+    weiß. Höchstens 64 Millionen Punkte und 32 MB. Die Maße kennt QTmux erst mit dem ganzen Bild, die
+    Zwischenablage nennt sie nicht vorher.
+  - Packen und Schreiben laufen neben dem Oberflächen-Thread (`terminal/StoredImage`); ein Bildschirmfoto von
+    5120 × 2880 steht nach rund einer viertel Sekunde da (gemessen, macOS). 🔑 Vor dem Einsetzen wird noch
+    einmal geprüft: dasselbe Pane, dieselbe Sitzung, es liest noch jemand, und niemand hat dazwischen etwas
+    eingegeben (`Session::inputSerial`). Sonst bleibt die Datei liegen, und die Pille nennt sie.
+  - Im Dateimanager kopierte Dateien behandelt Einfügen wie gezogene, nicht als Namen und nicht als Bild ihres
+    Symbols. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht gemessen.
   - Über SSH, seriell und bei Plugins noch nicht: Die Datei läge auf dem falschen Rechner; die Pille sagt es.
   - Unter macOS geht Ctrl+V weiter als Taste an das Programm; liest ein Agent die Zwischenablage selbst,
     ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
@@ -439,17 +448,31 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   nennt die Geste.
   - **Nur mit Taste:** Sonst läse QTmux Dateien, sobald die Maus über fremde Ausgabe streift. Die Taste wird
     beim System abgefragt, nur solange die Maus auf einem Bild steht und QTmux im Vordergrund ist.
-  - **Nur lokale Sitzungen und lokale Pfade:** nie Webadressen, nie Netzpfade, nie bei SSH, seriell oder Plugins
-    (dort meint der Pfad eine andere Datei). Grenze: Ein von Hand in der Shell gestartetes `ssh` erkennt
-    QTmux hier nicht; gibt es denselben Pfad auch lokal, zeigt die Vorschau die lokale Datei, wie der Klick.
-  - 🔑 **Der Inhalt ist fremd:** gelesen über `safefile::read` bis 32 MiB; `core/ImageProbe` liest Format und
-    Maße aus dem Kopf, bevor irgendetwas dekodiert wird (höchstens 16384 je Seite und 64 Millionen Punkte);
-    nur PNG, JPEG, GIF, BMP. Kein SVG, es kann auf andere Dateien verweisen; auch nicht unter dem Namen
-    `.png`. Das Format wird Qt fest vorgegeben, sonst probierte es weitere.
-  - Geladen wird neben dem Oberflächen-Thread, je Pane eines zur Zeit; dahinter wartet nur der letzte Wunsch
-    (`terminal/ImagePreview`). Animierte GIFs zeigen das erste Bild.
-  - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, gehaltene Taste, die echte Karte im Bild). Die
-    echte Taste je Plattform ist nicht gemessen.
+  - **Nur lokale Sitzungen und lokale Dateien:** nie Webadressen, nie Netzpfade, nie bei SSH, seriell oder
+    Plugins (dort meint der Pfad eine andere Datei). Ein verbundenes oder eingehängtes Netzlaufwerk trägt
+    einen gewöhnlichen Pfad; darum entscheidet das Dateisystem am aufgelösten Ziel (`core/LocalVolume`: macOS
+    Kennzeichen des Kerns, Linux Liste lokaler Dateisysteme, Windows Laufwerkstyp; Unbekanntes gilt als fern).
+    An einem echten Netzlaufwerk nicht gemessen; unter Windows ist ein Netzlaufwerk, das als Ordner in ein
+    lokales Laufwerk eingehängt ist, nur über den aufgelösten Pfad zu sehen.
+    Grenze: Ein von Hand in der Shell gestartetes `ssh` erkennt QTmux hier nicht; gibt es denselben Pfad auch
+    lokal, zeigt die Vorschau die lokale Datei, wie der Klick.
+  - 🔑 Beim Überfahren entscheidet für die Vorschau allein der Text (Endung, absoluter Pfad). Alles, was die Datei
+    anfasst, geschieht im Hintergrund. Die Link-Erkennung selbst sieht dagegen weiter im Oberflächen-Thread
+    nach, ob es die Datei gibt.
+  - 🔑 **Der Inhalt ist fremd:** gelesen über `safefile::read` bis 32 MiB; `core/ImageProbe` liest Format, Maße
+    und Farbtiefe aus dem Kopf, bevor irgendetwas dekodiert wird. Höchstens 16384 je Seite, 64 Millionen Punkte
+    und 256 MiB Speicher, gerechnet aus gemessenen Werten je Format: PNG geht damit bis 29 Millionen
+    Punkte (mit 16 Bit je Kanal bis 15), ein JPEG bis 64, progressiv bis 38, GIF und BMP bis 64. Eine
+    Grenze je Leser kennt Qt nicht; `setAllocationLimit` gilt für den ganzen Prozess.
+  - Nur PNG, JPEG, GIF, BMP. Kein SVG, es kann auf andere Dateien verweisen; auch nicht unter dem Namen
+    `.png`. Das Format gibt der Inhalt vor. Ein fremdes Format-Plugin, das sich in einem eigenen Bau für einen
+    dieser vier Namen anmeldet, bekäme sie von Qt trotzdem; die Pakete enthalten keines.
+  - Geladen wird in einem eigenen Vorrat von zwei Fäden, je Pane eines zur Zeit; dahinter wartet nur der letzte
+    Wunsch (`terminal/ImagePreview`). Nach zehn Sekunden heißt es „keine Vorschau“, und das Pane nimmt den
+    nächsten Auftrag an. Beenden wartet höchstens 0,3 s auf ihn; auf den gemeinsamen Vorrat von Qt wartete es
+    bis zum Schluss (gemessen: 3,0 s bei einem Auftrag von 3 s). Animierte GIFs zeigen das erste Bild.
+  - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, Frist, Beenden, gehaltene Taste, die echte Karte
+    im Bild). Die echte Taste je Plattform ist nicht gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

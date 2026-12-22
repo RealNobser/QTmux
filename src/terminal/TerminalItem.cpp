@@ -1,6 +1,6 @@
 #include "TerminalItem.h"
 #include "DropText.h"
-#include "PastedImages.h"
+#include "StoredImage.h"
 #include "ImageProbe.h"
 #include "KeyEncoding.h"
 #include "AltScroll.h"
@@ -12,10 +12,8 @@
 #include "FileManagerReveal.h"
 #include "ExecutableTarget.h"
 
-#include <QBuffer>
 #include <QDesktopServices>
 #include <QDir>
-#include <QImageWriter>
 #include <QLocale>
 #include <QMimeData>
 #include <QHoverEvent>
@@ -223,11 +221,7 @@ TerminalItem::TerminalItem(QQuickItem *parent) : QQuickItem(parent) {
 
     // Dieselbe Taste wie für den Link-Klick; Qt nennt ⌘ auf dem Mac ebenfalls „Control“. Das System
     // gefragt, nicht das letzte Ereignis: Das kann von vor dem Fensterwechsel stammen.
-    // Nur im Vordergrund: Die Tasten eines anderen Programms gehen QTmux nichts an.
-    m_previewKeyHeld = [] {
-        return QGuiApplication::applicationState() == Qt::ApplicationActive
-            && QGuiApplication::queryKeyboardModifiers() == Qt::ControlModifier;
-    };
+    m_previewKeyHeld = [] { return previewKeyCounts(QGuiApplication::applicationState(), QGuiApplication::queryKeyboardModifiers()); };
     m_previewTimer.setInterval(100);
     connect(&m_previewTimer, &QTimer::timeout, this, &TerminalItem::updatePreview);
     connect(&m_preview, &ImagePreview::ready, this, [this](const QString &path, const ImagePreview::Result &r) {
@@ -1006,10 +1000,13 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
 }
 
 QString TerminalItem::previewCandidate() const {
+    // Nur aus dem Text, ohne die Datei anzufassen: Das läuft beim Überfahren im Oberflächen-Thread, und eine Datei
+    // auf einem Netzlaufwerk könnte ihn anhalten. Alles Weitere prüft `ImagePreview` im Hintergrund.
     if (!m_session || m_session->type() != Session::Type::Shell || !imageprobe::looksLikeImage(m_hoverTarget)) return {};
-    // Prüft Netzpfade vor dem ersten Zugriff und sagt bei Webadressen nein. `file:` nennt nie ein Programm
-    // selbst (OSC 8), nur sichtbarer Text.
-    return FileManagerReveal::localPathFor(m_hoverTarget);
+    // `file:` nennt nie ein Programm selbst (OSC 8), nur sichtbarer Text.
+    const bool url = m_hoverTarget.startsWith(QLatin1String("file:"), Qt::CaseInsensitive);
+    const QString path = url ? QUrl(m_hoverTarget).toLocalFile() : m_hoverTarget;
+    return QDir::isAbsolutePath(path) && !LinkDetector::isNetworkPath(path) ? path : QString();
 }
 
 void TerminalItem::updatePreview() {
@@ -1240,6 +1237,14 @@ void TerminalItem::copy() {
 
 void TerminalItem::paste() {
     const QString t = QGuiApplication::clipboard()->text();
+    // Im Dateimanager kopierte Dateien: wie auf das Pane gezogen. Als Text käme nur der Name, als Bild ihr Symbol.
+    if (const QMimeData *clip = QGuiApplication::clipboard()->mimeData(); clip && clip->hasUrls()) {
+        const QList<QUrl> urls = clip->urls();
+        if (!urls.isEmpty() && std::all_of(urls.begin(), urls.end(), [](const QUrl &u) { return u.isLocalFile(); })) {
+            dropUrls(urls);
+            return;
+        }
+    }
     if (t.isEmpty()) { pasteImage(); return; }   // Text geht vor: Tabellen und Texte bringen oft auch ein Bild mit
     QByteArray data = t.toUtf8();
     data.replace("\r\n", "\r");
@@ -1303,26 +1308,47 @@ bool TerminalItem::pasteImage() {
                                              .arg(QDir::toNativeSeparators(dir)));
         return false;
     }
+    if (m_storing) {
+        showLinkNotice(QCoreApplication::translate("TerminalItem", "Das vorige Bild wird noch abgelegt."));
+        return false;
+    }
+    // Die Maße gibt die Zwischenablage erst mit dem ganzen Bild her (`QMimeData` kennt sie vorher nicht).
     const QImage image = qvariant_cast<QImage>(clip->imageData());
-    constexpr qint64 kMaxPixels = 64 * 1000 * 1000;
-    if (image.isNull() || qint64(image.width()) * image.height() > kMaxPixels) {
+    if (image.isNull() || qint64(image.width()) * image.height() > imageprobe::kMaxPixels) {
         showLinkNotice(image.isNull() ? QCoreApplication::translate("TerminalItem", "Das Bild aus der Zwischenablage ließ sich nicht lesen.")
                                       : QCoreApplication::translate("TerminalItem", "Das Bild ist zu groß (%1 × %2 Punkte).").arg(image.width()).arg(image.height()));
         return false;
     }
-    QByteArray png;
-    QBuffer buffer(&png);
-    QImageWriter writer(&buffer, "png");
-    writer.setQuality(85);   // schwach gepackt: Der Mensch wartet, die Datei lebt eine Woche
-    if (!writer.write(image)) png.clear();
-    const pastedimages::Result stored = pastedimages::store(dir, png);
+    // Packen und Schreiben neben dem Oberflächen-Thread; der Pfad folgt, wenn die Datei steht.
+    m_storing = true;
+    auto *back = new StoredImage(this);
+    connect(back, &StoredImage::done, this, [this, back, size = image.size(), session = m_session, serial = m_session->inputSerial()](const pastedimages::Result &r) {
+        back->deleteLater();
+        m_storing = false;
+        imageStored(r, size, session, serial);
+    });
+    StoredImage::start(back, image, dir);
+    return true;
+}
+
+void TerminalItem::imageStored(const pastedimages::Result &stored, const QSize &size, Session *session, quint64 serial) {
     if (!stored.ok()) {
         showLinkNotice(stored.error);
-        return false;
+        return;
     }
-    return insertPath(text(stored.path), target,
-                      QCoreApplication::translate("TerminalItem", "Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.")
-                          .arg(image.width()).arg(image.height()).arg(pastedimages::kKeepDays));
+    // Noch einmal prüfen: Seit dem Einfügen ist Zeit vergangen. Was der Mensch dazwischen tippte, gehörte sonst mit
+    // in dieselbe Zeile, und womöglich liest inzwischen etwas anderes.
+    if (session && session == m_session && session->inputSerial() == serial && sessionTakesInput()) {
+        const pathreader::Target target = m_session->pathTarget();
+        const droptext::Result text = droptext::fromPaths({QDir::toNativeSeparators(stored.path)}, target, droptext::hostOs());
+        if (text.ok()) {
+            insertPath(text, target, QCoreApplication::translate("TerminalItem", "Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.")
+                                         .arg(size.width()).arg(size.height()).arg(pastedimages::kKeepDays));
+            return;
+        }
+    }
+    showLinkNotice(QCoreApplication::translate("TerminalItem", "Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1")
+                       .arg(QDir::toNativeSeparators(stored.path)));
 }
 
 void TerminalItem::confirmPaste() {

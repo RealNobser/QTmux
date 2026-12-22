@@ -390,6 +390,22 @@ private slots:
         QVERIFY(sh.during("stty -echo; touch geheim.laeuft; read x; stty echo", [&] { 
             return sh.has("geheim.laeuft") && sh.session.pathTarget().why == pathreader::Why::InputHidden;
         }));
+        sh.session.writeFromUser("stty echo\r");
+        {   // Ein Bild landet dann auch nicht auf der Platte.
+            QImage picture(32, 20, QImage::Format_ARGB32);
+            picture.fill(Qt::red);
+            QGuiApplication::clipboard()->setImage(picture);
+            const QString dir = sh.home.filePath("bilder");
+            sh.item.setPasteFolderForTest(dir);
+            QVERIFY(sh.during("stty -echo; touch geheim2.laeuft; read x; stty echo", [&] {
+                if (!sh.has("geheim2.laeuft") || sh.session.pathTarget().why != pathreader::Why::InputHidden) return false;
+                sh.item.paste();
+                return sh.item.linkNotice().contains("verdeckt");
+            }));
+            QTest::qWait(200);
+            QVERIFY(!QFileInfo::exists(dir));
+            QGuiApplication::clipboard()->clear();
+        }
         sh.session.writeFromUser("stty echo\r");   // der Abbruch ließ es aus; dash nähme am Prompt sonst nichts mehr an
         // Ohne Auftragssteuerung läuft ein Programm in der Gruppe der Shell: Es liest, nicht sie.
         if (!shell.endsWith("zsh")) {   // zsh lässt sie interaktiv nicht abschalten
@@ -472,6 +488,7 @@ private slots:
 
         copy(picture);
         a.item.paste();
+        QTRY_VERIFY(!a.backend->captured.isEmpty());
         QCOMPARE(files().size(), 1);
         const QString stored = dir + '/' + files().first();
         QCOMPARE(a.backend->captured, "\x1b[200~'" + stored.toUtf8() + "' \x1b[201~");   // nichts abgeschickt
@@ -506,12 +523,76 @@ private slots:
         one.item.setBroadcast(true);
         QSignalSpy all(&one.item, &TerminalItem::inputForBroadcast);
         one.item.paste();
+        QTRY_VERIFY(!one.backend->captured.isEmpty());
         QCOMPARE(all.count(), 0);
         QVERIFY(!one.backend->captured.isEmpty() && one.item.linkNotice().contains("Nur in dieses Pane"));
         QGuiApplication::clipboard()->clear();
         one.backend->captured.clear();
         one.item.paste();   // leer: nichts
         QVERIFY(one.backend->captured.isEmpty());
+    }
+
+    /// Zwischen Einfügen und fertiger Datei vergeht Zeit. Hat sich inzwischen etwas geändert, bleibt die Datei
+    /// liegen, in der Zeile steht nichts, und die Pille sagt, wo sie ist.
+    void imageIsNotInsertedIntoAChangedSituation_data()
+    {
+        QTest::addColumn<QString>("change");
+        for (const char *c : {"getippt", "andere Sitzung", "liest nicht mehr", "beendet"}) QTest::newRow(c) << QString::fromLatin1(c);
+    }
+    void imageIsNotInsertedIntoAChangedSituation()
+    {
+        QFETCH(QString, change);
+        QTemporaryDir store;
+        const QString dir = store.filePath("bilder");
+        QImage picture(320, 200, QImage::Format_ARGB32);
+        picture.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(picture);
+        Pane a, b;
+        a.item.setPasteFolderForTest(dir);
+        a.item.paste();   // die Antwort kommt frühestens in der nächsten Runde der Ereignisschleife
+        QByteArray typed;
+        if (change == "getippt") a.session.writeFromUser(typed = "x");
+        else if (change == "andere Sitzung") a.item.setSession(&b.session);
+        else if (change == "liest nicht mehr") a.session.screen()->inputWrite("\x1b[?2004l");
+        else a.backend->terminate();
+        QTRY_VERIFY2(a.item.linkNotice().contains("Nicht eingef"), qPrintable(a.item.linkNotice()));
+        const QStringList files = QDir(dir).entryList(QDir::Files);
+        QCOMPARE(files.size(), 1);
+        QVERIFY(a.item.linkNotice().contains(files.first()));
+        QCOMPARE(a.backend->captured, typed);
+        QVERIFY(b.backend->captured.isEmpty());
+        QGuiApplication::clipboard()->clear();
+    }
+
+    /// Im Dateimanager kopiert: der Pfad wie beim Ziehen, nicht der Name und nicht das Symbol.
+    void copiedFilesAreLikeDroppedOnes()
+    {
+        QTemporaryDir store;
+        const auto copy = [](const QList<QUrl> &urls) {
+            auto *m = new QMimeData;
+            m->setUrls(urls);
+            m->setText("a.txt");
+            QImage icon(32, 32, QImage::Format_ARGB32);
+            icon.fill(Qt::blue);
+            m->setImageData(icon);
+            QGuiApplication::clipboard()->setMimeData(m);
+        };
+#ifdef Q_OS_WIN
+        const QString file = "C:/x/a b.txt";
+#else
+        const QString file = "/x/a b.txt";
+#endif
+        Pane a;
+        a.item.setPasteFolderForTest(store.filePath("bilder"));
+        copy({QUrl::fromLocalFile(file)});
+        a.item.paste();
+        QCOMPARE(a.backend->captured, "\x1b[200~'" + file.toUtf8() + "' \x1b[201~");
+        a.backend->captured.clear();
+        copy({QUrl("https://example.invalid/a.txt")});   // ein Link: weiter sein Text
+        a.item.paste();
+        QVERIFY(a.backend->captured.contains("a.txt") && !a.backend->captured.contains("https"));
+        QVERIFY(!QFileInfo::exists(store.filePath("bilder")));
+        QGuiApplication::clipboard()->clear();
     }
 
     /// So lange wartet der Mensch bei einem Bildschirmfoto von 5120 × 2880 (Messwert im Lauf).
@@ -529,7 +610,9 @@ private slots:
         QElapsedTimer t;
         t.start();
         QVERIFY2(a.item.pasteImage(), qPrintable(a.item.linkNotice()));
-        qInfo("Bild %d x %d: %lld ms, %lld Bytes", shot.width(), shot.height(), t.elapsed(),
+        const qint64 blocked = t.elapsed();
+        QTRY_VERIFY_WITH_TIMEOUT(!a.backend->captured.isEmpty(), 20000);
+        qInfo("Bild %d x %d: Oberfläche %lld ms angehalten, Pfad nach %lld ms, %lld Bytes", shot.width(), shot.height(), blocked, t.elapsed(),
               QDir(store.path()).entryInfoList(QDir::Files).first().size());
         QVERIFY(t.elapsed() < 20000);
     }

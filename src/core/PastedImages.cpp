@@ -10,6 +10,9 @@
 #include <QTimeZone>
 
 #include <algorithm>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 
 namespace qtmux::pastedimages {
 
@@ -19,10 +22,13 @@ QString tr(const char *text) { return QCoreApplication::translate("qtmux::pasted
 
 const QString kStamp = QStringLiteral("yyyyMMdd-HHmmss");
 
-/// Ein echter Ordner, kein Link und kein Abzweig (Junction): Sonst schriebe und löschte QTmux woanders.
+/// Ein echter eigener Ordner, kein Link und kein Abzweig (Junction): Sonst schriebe und löschte QTmux woanders.
 bool isRealFolder(const QString &dir)
 {
     const QFileInfo fi(dir);
+#ifdef Q_OS_UNIX
+    if (fi.ownerId() != ::geteuid()) return false;
+#endif
     return fi.isDir() && !fi.isSymLink() && !fi.isJunction();
 }
 
@@ -55,7 +61,12 @@ Result store(const QString &dir, const QByteArray &png, const QDateTime &now)
         return {{}, tr("Das Bild ist zu groß (%1 MB, erlaubt sind %2 MB).").arg(png.size() / 1048576.0, 0, 'f', 1).arg(kMaxImageBytes / 1048576)};
     const auto failed = [](const QString &why) { return Result{{}, tr("Das Bild ließ sich nicht ablegen: %1").arg(why)}; };
     constexpr QFile::Permissions kPrivateDir = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
-    if (!QFileInfo::exists(dir) && !QFileInfo(dir).isSymLink()) QDir().mkpath(dir);
+    // Gleich mit engen Rechten angelegt. Zwischen der Prüfung und dem Schreiben könnte nur tauschen, wer im
+    // Ordner darüber schreiben darf, also der Benutzer selbst; Qt kann nicht „in genau diesem Ordner“ öffnen.
+    if (!QFileInfo::exists(dir) && !QFileInfo(dir).isSymLink()) {
+        QDir().mkpath(QFileInfo(dir).path());
+        QDir().mkdir(dir, kPrivateDir);
+    }
     if (!isRealFolder(dir)) return failed(tr("„%1“ ist kein gewöhnlicher Ordner.").arg(QDir::toNativeSeparators(dir)));
     QFile::setPermissions(dir, kPrivateDir);   // unter Windows ohne Wirkung; dort schützt der Benutzerordner
     // `NewOnly`: überschreibt nie, auch nichts, was jemand unter dem Namen hingelegt hat.
@@ -83,8 +94,10 @@ int cleanUp(const QString &dir, const QDateTime &now, const QString &keep)
     QList<Own> own;
     qint64 bytes = 0;
     for (const QFileInfo &fi : QDir(dir).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks)) {
-        const QDateTime when = timeOf(fi.fileName());
+        QDateTime when = timeOf(fi.fileName());
         if (!when.isValid() || !fi.isFile() || fi.isSymLink()) continue;
+        // Aus der Zukunft (die Uhr ging falsch): Sonst bliebe die Datei für immer. Dann zählt, wann sie geschrieben wurde.
+        if (when > now) when = qMin(now, fi.lastModified());
         own << Own{fi, when};
         bytes += fi.size();
     }

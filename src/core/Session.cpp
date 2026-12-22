@@ -563,6 +563,7 @@ void Session::start(int cols, int rows) {
 
 void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
+    ++m_inputSerial;
     observeInput(data);
     if (m_backend) m_backend->write(data);
 }

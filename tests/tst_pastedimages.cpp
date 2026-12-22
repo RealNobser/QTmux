@@ -81,9 +81,16 @@ private slots:
         left.sort();
         QCOMPARE(in(d.path()), left);
         QCOMPARE(pastedimages::cleanUp(d.filePath("fehlt"), m_now), 0);
-        // Ein Name aus der Zukunft (Uhr verstellt) bleibt.
-        QVERIFY(put(d.filePath(own(-30))));
+        // Ein Name aus der Zukunft (die Uhr ging falsch): Es zählt, wann die Datei geschrieben wurde.
+        const auto writtenAt = [&](const QString &n, const QDateTime &when) {
+            QFile f(d.filePath(n));
+            return f.open(QIODevice::ReadWrite) && f.setFileTime(when, QFileDevice::FileModificationTime);
+        };
+        QVERIFY(put(d.filePath(own(-30, 5))) && writtenAt(own(-30, 5), m_now.addDays(-2)));
         QCOMPARE(pastedimages::cleanUp(d.path(), m_now), 0);
+        QVERIFY(put(d.filePath(own(-30, 6))) && writtenAt(own(-30, 6), m_now.addDays(-8)));
+        QCOMPARE(pastedimages::cleanUp(d.path(), m_now), 1);
+        QVERIFY(!QFile::exists(d.filePath(own(-30, 6))));
     }
 
     /// Nie über einen Link hinweg: weder eine verlinkte Datei noch ein verlinkter Ordner.

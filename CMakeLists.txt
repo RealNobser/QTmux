@@ -85,6 +85,8 @@ add_library(qtmux_core STATIC
     src/core/PastedImages.h
     src/core/PastedImages.cpp
     src/core/ImageProbe.h
+    src/core/LocalVolume.h
+    src/core/LocalVolume.cpp
     src/core/ImageProbe.cpp
     src/core/TerminalSelection.h
     src/core/TerminalSelection.cpp
@@ -418,6 +420,8 @@ qt_add_qml_module(qtmux_app
         src/terminal/GlyphAtlas.h
         src/terminal/GlyphAtlas.cpp
         src/terminal/ImagePreview.h
+        src/terminal/StoredImage.h
+        src/terminal/StoredImage.cpp
         src/terminal/ImagePreview.cpp
         src/terminal/PreviewPicture.h
         src/viewmodels/SessionModel.h

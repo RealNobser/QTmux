@@ -10,6 +10,7 @@
 #include "GlyphAtlas.h"
 #include "ImagePreview.h"
 #include "LinkDetector.h"
+#include "PastedImages.h"
 #include "ScreenLinks.h"
 #include "TerminalSearch.h"
 #include "TerminalSelection.h"
@@ -340,6 +341,8 @@ private:
     bool m_appMouseHint = false;       // „Shift halten zum Markieren" gerade anzeigen?
     QTimer m_appMouseHintTimer;        // blendet den Hinweis wieder aus
     QPoint m_appMouseDragStart{-1, -1}; // Startzelle eines an die App gehenden Drags
+    void imageStored(const pastedimages::Result &stored, const QSize &size, Session *session, quint64 serial);
+    bool m_storing = false;             // ein eingefügtes Bild wird gerade abgelegt
     void updatePreview();
     void hidePreview();
     ImagePreview m_preview;
@@ -406,6 +409,10 @@ public:
     /// Lokales Bild unter der Maus, für das es eine Vorschau geben darf; leer = keins. Webadressen,
     /// Netzpfade und Sitzungen am anderen Ende nie: Dort meint der Pfad eine andere Datei.
     QString previewCandidate() const;
+    /// Zählt die gehaltene Taste? Nur sie allein, und nur im Vordergrund: Die Tasten eines anderen Programms gehen
+    /// QTmux nichts an.
+    static bool previewKeyCounts(Qt::ApplicationState state, Qt::KeyboardModifiers held)
+    { return state == Qt::ApplicationActive && held == Qt::ControlModifier; }
     void setPreviewKeyForTest(std::function<bool()> held) { m_previewKeyHeld = std::move(held); }
     QString linkNotice() const { return m_linkNotice; }
     qreal cellWidth() const { return m_cellW; }

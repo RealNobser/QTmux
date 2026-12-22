@@ -24,6 +24,7 @@ add_test(NAME test_terminalselection COMMAND test_terminalselection)
 qt_add_executable(test_terminalitem tst_terminalitem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/StoredImage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
 target_include_directories(test_terminalitem PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
 target_link_libraries(test_terminalitem PRIVATE qtmux_core Qt6::Gui Qt6::Quick Qt6::Test)
@@ -890,6 +891,7 @@ add_test(NAME test_droptext COMMAND test_droptext)
 qt_add_executable(test_panedrop tst_panedrop.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/StoredImage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
 target_include_directories(test_panedrop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
 target_compile_definitions(test_panedrop PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -908,6 +910,7 @@ qt_add_executable(test_imagepreview tst_imagepreview.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/PreviewPicture.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/StoredImage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
 target_include_directories(test_imagepreview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
 target_compile_definitions(test_imagepreview PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")

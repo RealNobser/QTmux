@@ -7,9 +7,10 @@ import QTmux
 Rectangle {
     id: card
     property var term                    // TerminalItem dieses Panes
-    readonly property bool hasPicture: picture.implicitWidth > 0
+    // In einem sehr niedrigen Pane bleibt für das Bild kein Platz; dann nur die Schrift.
+    readonly property bool hasPicture: picture.implicitWidth > 0 && parent.height >= 110
     readonly property real maxPictureWidth: Math.max(60, Math.min(480, parent.width - 32))
-    readonly property real maxPictureHeight: Math.max(40, Math.min(360, parent.height - 80))
+    readonly property real maxPictureHeight: Math.max(30, Math.min(360, parent.height - 80))
     // Kleine Bilder in ihrer Größe, große eingepasst.
     readonly property real pictureScale: hasPicture
         ? Math.min(1, maxPictureWidth / picture.implicitWidth, maxPictureHeight / picture.implicitHeight) : 0
@@ -18,12 +19,13 @@ Rectangle {
     width: Math.min(parent.width - 16, Math.max(hasPicture ? picture.implicitWidth * pictureScale : 0,
                                                 Math.min(label.implicitWidth, maxPictureWidth),
                                                 Math.min(info.implicitWidth, maxPictureWidth)) + 16)
-    height: column.height + 16
+    height: Math.min(parent.height, column.height + 16)
+    clip: true
     // Unter der Zeile, sonst darüber; nie aus dem Pane hinaus.
     readonly property real wantedY: term ? term.previewAnchor.y + term.cellHeight + 6 : 0
     x: Math.max(8, Math.min(parent.width - width - 8, term ? term.previewAnchor.x + 12 : 0))
     y: wantedY + height <= parent.height - 8 ? wantedY
-       : Math.max(8, (term ? term.previewAnchor.y - term.cellHeight : 0) - height)
+       : Math.max(0, Math.min(parent.height - height, Math.max(8, (term ? term.previewAnchor.y - term.cellHeight : 0) - height)))
     radius: 8
     color: Theme.bgElevated
     border.color: Theme.border
@@ -38,7 +40,7 @@ Rectangle {
             id: picture
             objectName: "previewPicture"
             visible: card.hasPicture
-            image: card.term.previewImage
+            Binding on image { when: !!card.term; value: card.term ? card.term.previewImage : undefined }
             anchors.horizontalCenter: parent.horizontalCenter
             width: card.hasPicture ? implicitWidth * card.pictureScale : 0
             height: card.hasPicture ? implicitHeight * card.pictureScale : 0

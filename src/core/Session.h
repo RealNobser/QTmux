@@ -375,6 +375,9 @@ public:
     /// genau wie ein getipptes Passwort (ssh liest es von seinem PTY, mit Echo aus).
     /// Vor start() setzen; NICHT persistiert (restaurierte Sessions füllen nicht erneut
     /// aus). Nur einmal senden vermeidet Lockout-Schleifen bei falschem Passwort.
+    /// Ändert sich mit jeder Eingabe, gleich von wem. Wer etwas später einsetzen will, sieht daran, ob dazwischen
+    /// jemand geschrieben hat.
+    quint64 inputSerial() const { return m_inputSerial; }
     void setSshPassword(const QString &pw);
 
     /// Setzt den Anzeigetitel (z. B. Portname für serielle Sessions).
@@ -597,6 +600,7 @@ private:
     bool m_reportedLocal = true;
     QString m_reportedDir;     // zuletzt gemeldeter Pfad (getrennt vom Anzeige-Cache)
     QString m_reportedHost;
+    quint64 m_inputSerial = 0;
     QString m_agentId;
     QString m_agentCommand;    // zuletzt erkannte Agenten-Kommandozeile (QTMUX-85)
     // Restore-Note für den Ehrlichkeits-Marker: 0 = kein wiederhergestellter Agent,
