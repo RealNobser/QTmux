@@ -1211,3 +1211,10 @@ qt_add_executable(test_projectsettingssetup tst_projectsettingssetup.cpp
 target_include_directories(test_projectsettingssetup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
 target_link_libraries(test_projectsettingssetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_projectsettingssetup COMMAND test_projectsettingssetup)
+
+# QTMUX-169: Schalter „Rechte durchsetzen“ und die Auskunft aus dem Protokoll.
+qt_add_executable(test_rolerights tst_rolerights.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleRights.cpp)
+target_include_directories(test_rolerights PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_rolerights PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_rolerights COMMAND test_rolerights)

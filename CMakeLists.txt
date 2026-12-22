@@ -496,6 +496,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/FamilySetup.cpp
     src/viewmodels/ProjectSettingsSetup.h
     src/viewmodels/ProjectSettingsSetup.cpp
+    src/viewmodels/RoleRights.h
+    src/viewmodels/RoleRights.cpp
 )
 # QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
 target_sources(qtmux_app PRIVATE

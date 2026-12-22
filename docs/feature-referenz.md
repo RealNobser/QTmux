@@ -1670,6 +1670,15 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ab (`target-unresolved`, Ausnahme `role-check-failed`): lieber nein als ungeprüft, sonst würde
   etwa eine gestrichene ungültige Quelle aus einer Liste „alle“. Test `test_roleenforce` als
   Tabelle über Modus, Aufbau, Aufrufer und Ablehnungsart.
+- **Schalter für den Menschen** (`viewmodels/RoleRights`): `setEnforcing` und `setUnknownCaller`
+  schreiben die Einstellung und gelten sofort (`HierarchyStore::saveRights`; der Server fragt den Modus
+  bei jedem Aufruf). Aus heißt `log`, nicht `off`: Die Auskunft daneben braucht das Protokoll. `refusals`
+  zählt daraus je Rolle und Werkzeug, was abgelehnt worden wäre (`wouldRefuse`) und was abgelehnt wurde
+  (`refused`; Einträge unter `enforce` tragen `enforced`). Gezählt werden Aufrufe, nicht Prüfungen,
+  ohne gekürzte Auflistungen und ohne nicht erkannte Aufrufer; keine Sitzung wird genannt. Wie weit das
+  zurückreicht, begrenzt nur die Größe (zwei Dateien zu je 1 MB); `complete` und `since` sagen es.
+  Unter Windows lässt sich „durchsetzen“ noch nicht einschalten (`roleenforce::switchable`), bis die
+  Zuordnung der Aufrufer dort in der CI belegt ist; ausschalten geht immer. Test: `test_rolerights`.
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit

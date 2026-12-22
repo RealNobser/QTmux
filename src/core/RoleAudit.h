@@ -134,6 +134,7 @@ struct Entry {
     QString error;         ///< bei `Error`: Schlüssel
     QString detail;        ///< bei `Error`: Kennungen, nie Inhalte
     QJsonObject decision;  ///< bei `Denied`: `Decision::toJson()`
+    bool enforced = false; ///< der Modus war `enforce`: wirklich abgelehnt, nicht „wäre“
     qint64 firstMs = 0;
     qint64 lastMs = 0;
     int count = 1;
@@ -162,6 +163,23 @@ struct AuditLimits {
 /// Namen. So ist er durch die Zahl der Werkzeuge begrenzt.
 inline constexpr const char kUnknownTool[] = "(unknown)";
 QString toolKey(const QString &tool);
+
+/// Was in einem Zeitraum abgelehnt wurde oder abgelehnt worden wäre, je Rolle und Werkzeug. Nennt
+/// keine Sitzung.
+struct RefusalSummary {
+    struct Row {
+        QString role;          ///< `hierarchy::roleKey`
+        QString tool;
+        qint64 wouldRefuse = 0;   ///< Aufrufe im Protokollmodus
+        qint64 refused = 0;       ///< Aufrufe unter `enforce`
+        qint64 lastMs = 0;
+        bool operator==(const Row &) const = default;
+    };
+    QList<Row> rows;           ///< die häufigsten zuerst
+    qint64 oldestMs = 0;       ///< ältester Eintrag im Protokoll überhaupt, 0 = es ist leer
+    bool rotated = false;      ///< Ältere Einträge können schon überschrieben sein
+    QString error;             ///< eine Datei ließ sich nicht lesen; die Zahlen sind dann unvollständig
+};
 
 class AuditLog {
 public:
@@ -193,6 +211,12 @@ public:
     void noteUnrecognized(const QString &tool) { ++m_unrecognized[toolKey(tool)]; }
     /// {"<werkzeug>": n}
     QJsonObject unrecognizedCalls() const;
+
+    /// Zusammenfassung ab `sinceMs` aus beiden Generationen der Datei und dem, was noch nicht
+    /// geschrieben ist. Gezählt werden Aufrufe, nicht Prüfungen: Nennt einer mehrere verbotene
+    /// Ziele, zählt er einmal. Gekürzte Auflistungen zählen nicht, sie werden nicht abgelehnt. Wie
+    /// weit das Protokoll zurückreicht, begrenzt allein seine Größe (`AuditLimits::maxFileBytes`).
+    RefusalSummary refusals(qint64 sinceMs) const;
 
     QString filePath() const { return m_path; }
     /// Letzter Schreibfehler (leer = keiner).

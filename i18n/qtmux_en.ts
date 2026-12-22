@@ -5444,6 +5444,11 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="337"/>
+        <source>Die Einstellung ließ sich nicht speichern.</source>
+        <translation>The setting couldn&apos;t be saved.</translation>
+    </message>
 </context>
 <context>
     <name>qtmux::McpServer</name>
@@ -6079,6 +6084,56 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/RoleOverview.cpp" line="845"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>This family doesn&apos;t exist.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::RoleRights</name>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="34"/>
+        <source>Unter Windows lässt sich das noch nicht einschalten: Ob QTmux dort jeden Aufruf sicher der richtigen Sitzung zuordnet, ist noch nicht belegt.</source>
+        <translation>This can&apos;t be turned on under Windows yet: it hasn&apos;t been proven that QTmux reliably matches every call to the right session there.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="46"/>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="56"/>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="80"/>
+        <source>Der Aufbau ist nicht verfügbar.</source>
+        <translation>The structure isn&apos;t available.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="58"/>
+        <source>Diese Stufe gibt es nicht.</source>
+        <translation>This level doesn&apos;t exist.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="65"/>
+        <source>Wie heute</source>
+        <translation>As today</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="66"/>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf.</source>
+        <translation>A program that QTmux can&apos;t match to a session may still do everything; roles only restrict recognized sessions.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="68"/>
+        <source>Nur lesen</source>
+        <translation>Read only</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="69"/>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts.</source>
+        <translation>A program that QTmux can&apos;t match to a session reads everything but changes nothing.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="70"/>
+        <source>Ablehnen</source>
+        <translation>Refuse</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleRights.cpp" line="71"/>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, wird immer abgelehnt, auch Agenten auf anderen Rechnern.</source>
+        <translation>A program that QTmux can&apos;t match to a session is always refused, including agents on other computers.</translation>
     </message>
 </context>
 <context>
@@ -7012,93 +7067,93 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::roleenforce</name>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="53"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
         <source>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</source>
         <translation>Only the human changes the structure of families, projects and roles.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="54"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="56"/>
         <source>Globale Einstellungen ändert nur der Mensch.</source>
         <translation>Only the human changes global settings.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
         <source>Diese Handlung passt nicht zu diesem Ziel.</source>
         <translation>This action does not fit this target.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="56"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
         <source>Das Ziel gehört zu keinem Projekt und keiner Familie.</source>
         <translation>The target belongs to no project and no family.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="59"/>
         <source>Diese Sitzung liegt außerhalb Ihres Blicks.</source>
         <translation>This session is outside your view.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
         <source>Diese Sitzung steuern Sie nicht.</source>
         <translation>You do not control this session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
         <source>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</source>
         <translation>Messages go upwards or to sessions you lead.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="61"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
         <source>Das gilt nur für die eigene Sitzung.</source>
         <translation>This applies only to your own session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="64"/>
         <source>Ihre Rolle legt hier keine Sitzungen an.</source>
         <translation>Your role does not create sessions here.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
         <source>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</source>
         <translation>The project has reached its maximum number of sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
         <source>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</source>
         <translation>“All, including future ones” is not possible for a role; name the sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="66"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
         <source>Das Ziel enthält keine Sitzung.</source>
         <translation>The target contains no session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="69"/>
         <source>Coordinators desselben Projekts steuern einander nicht.</source>
         <translation>Coordinators of the same project do not control each other.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="70"/>
         <source>Den Fokus wechselt nur der Mensch.</source>
         <translation>Only the human changes the focus.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="118"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</source>
         <translation>QTmux does not recognise the caller; calls without a recognised session are switched off.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="122"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="124"/>
         <source>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</source>
         <translation>QTmux does not recognise the caller; without a recognised session only reading is allowed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="136"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="138"/>
         <source>Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.</source>
         <translation>This target does not exist, or it lies outside your view.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="187"/>
-        <location filename="../src/core/RoleEnforce.cpp" line="197"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="189"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="199"/>
         <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
         <translation>The details of this call could not be checked; under the role rule it is therefore refused.</translation>
     </message>
