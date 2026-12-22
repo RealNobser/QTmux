@@ -1690,6 +1690,12 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 return fail(LoadResult::Error::Invalid, rd.why);
             t.history << e;
         }
+        // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
+        // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.
+        if (t.state == State::ReleaseApproved && (t.commit.isEmpty() || !t.release || t.release->commit != t.commit)) {
+            t.state = State::Approved;
+            t.release.reset();
+        }
         // Sicherheitsprüfung zu D11: Ein Buch von vorher kennt den Halt nach einer Rückgabe nicht.
         // Er folgt aus dem Verlauf (was war zuletzt: Rückgabe oder Meldung?); fehlt beides, gilt
         // ein Auftrag in Nachbesserung ohne aktuelle Beanstandung als zurückgegeben, einer in
