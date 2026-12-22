@@ -708,6 +708,35 @@ private slots:
 
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
     // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
+    // QTMUX-174: Endet der Puls, setzt er die Deckkraft des EIGENEN Teils zurück. Eine Animation
+    // hat kein `parent`; der Name fand den Elternteil der Kachel, also die Fläche der Liste.
+    void pulseStopTouchesOnlyItself() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 300; height: 200; visible: true\n"
+            "  property alias list: lv\n  property bool attention: true\n"
+            "  Component.onCompleted: App.reduceMotion = false\n"
+            "  Component.onDestruction: App.reduceMotion = true\n"
+            "  ListView { id: lv; width: 240; height: 200; model: ListModel { ListElement { windowId: 1; group: \"\" } }\n"
+            "    delegate: SidebarTile { windowObject: null; activeRow: 0; compact: true\n"
+            "      info: ({ title: \"T\", dir: \"\", prettyDir: \"\", branch: \"\", detached: false, queuedN: 0,\n"
+            "               queueNote: \"\", queueSid: -1, paneN: 1, runState: 1, attention: root.attention,\n"
+            "               controller: false, activeSid: 1, typingSid: -1, icon: \"robot\" }) } } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *lv = obj->property("list").value<QQuickItem *>();
+        auto *area = lv->property("contentItem").value<QQuickItem *>();
+        QVERIFY(area);
+        QTRY_COMPARE(lv->property("count").toInt(), 1);
+        area->setOpacity(0.5);
+        QTest::qWait(300);                    // der Puls läuft
+        obj->setProperty("attention", false);
+        QTest::qWait(1500);                   // ein Umlauf dauert 1,2 s und läuft zu Ende
+        QCOMPARE(area->opacity(), 0.5);
+    }
+
     void englishTexts_data() {
         QTest::addColumn<QString>("context");
         QTest::addColumn<QString>("source");

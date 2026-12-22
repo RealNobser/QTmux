@@ -401,6 +401,7 @@ Rectangle {
         // Statuspunkt oben rechts; Rand in Kachelfarbe, damit er auch
         // auf der ausgewählten Kachel abgesetzt bleibt.
         Rectangle {
+            id: compactDot
             width: 8; height: 8; radius: 4
             anchors.right: parent.right
             anchors.top: parent.top
@@ -420,7 +421,8 @@ Rectangle {
                 alwaysRunToEnd: true
                 NumberAnimation { to: 0.3; duration: 600 }
                 NumberAnimation { to: 1.0; duration: 600 }
-                onStopped: parent.opacity = 1.0
+                // Ziel beim Namen: Eine Animation hat kein `parent` (QTMUX-174).
+                onStopped: compactDot.opacity = 1.0
             }
         }
     }
@@ -462,6 +464,7 @@ Rectangle {
 
     // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.
     Rectangle {
+        id: attentionFrame
         anchors.fill: parent
         radius: 8
         color: "transparent"
@@ -474,7 +477,7 @@ Rectangle {
             alwaysRunToEnd: true
             NumberAnimation { to: 0.25; duration: 600 }
             NumberAnimation { to: 1.0; duration: 600 }
-            onStopped: parent.opacity = 1.0
+            onStopped: attentionFrame.opacity = 1.0
         }
     }
 }
