@@ -285,6 +285,29 @@ private slots:
         }
         QVERIFY(visibleAt(9));
         QVERIFY(menuItem(menu, 9)->property("height").toReal() > 10);
+        // Der Eintrag des Untermenüs sieht aus wie der darüber: Zeichen und Text an derselben Stelle,
+        // der Pfeil rechts vom Text.
+        {
+            const auto part = [&](int i, const char *cls) -> QQuickItem * {
+                auto *label = menuItem(menu, i)->property("contentItem").value<QQuickItem *>();
+                if (label)
+                    for (QQuickItem *c : label->childItems())
+                        if (c->inherits(cls)) return c;
+                return nullptr;
+            };
+            const auto place = [&](QQuickItem *x, int i) { return x->mapRectToItem(qobject_cast<QQuickItem *>(menuItem(menu, i)), x->boundingRect()); };
+            for (const char *cls : {"QQuickIconImage", "QQuickMnemonicLabel"})
+                QTRY_VERIFY(part(9, cls) && part(10, cls));
+            QTRY_COMPARE(part(9, "QQuickIconImage")->size(), QSizeF(16, 16));
+            QCOMPARE(place(part(10, "QQuickIconImage"), 10), place(part(9, "QQuickIconImage"), 9));
+            QCOMPARE(part(10, "QQuickIconImage")->property("color"), part(9, "QQuickIconImage")->property("color"));
+            QCOMPARE(place(part(10, "QQuickMnemonicLabel"), 10).topLeft(), place(part(9, "QQuickMnemonicLabel"), 9).topLeft());
+            auto *arrow = menuItem(menu, 10)->property("arrow").value<QQuickItem *>();
+            QVERIFY(arrow && arrow->isVisible());
+            QVERIFY(place(arrow, 10).left() >= place(part(10, "QQuickMnemonicLabel"), 10).right());
+            const QString dir = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR");
+            if (!dir.isEmpty()) qobject_cast<QQuickWindow *>(win.data())->grabWindow().save(dir + QStringLiteral("/kachelmenue.png"));
+        }
         menu->setProperty("isController", true);
         QVERIFY(visibleAt(19) && visibleAt(20));
         menu->setProperty("currentName", QString());

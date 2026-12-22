@@ -383,6 +383,13 @@ class TestOverviewMain : public QObject {
     {
         QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, row), Q_ARG(QString, kind), Q_ARG(QString, id));
     }
+    // Das Kontextmenü der Fenster-Kacheln.
+    QObject *windowMenu() const
+    {
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) return o;
+        return nullptr;
+    }
     // Wohin die Tasten gehen (oder gingen, sobald das System das Fenster aktiv macht): die Kette der
     // Fokusbereiche. `activeFocusItem` ist ohne aktives Fenster leer; damit sagte jede Prüfung nichts.
     QQuickItem *focusTarget() const
@@ -1340,9 +1347,7 @@ private slots:
         QCOMPARE(windowIds(), order);
 
         // Rechtsklick und „×“ treffen das Fenster der Kachel, nicht die Zeile der Leiste.
-        QObject *menu = nullptr;
-        for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) menu = o;
+        QObject *menu = windowMenu();
         QVERIFY(menu);
         QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t1));
         QTRY_VERIFY(menu->property("visible").toBool());
@@ -1903,6 +1908,20 @@ private slots:
                 theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
                 speak(lang);
                 m_win->setProperty("sidebarWidth", 280);
+                // Kontextmenü einer Kachel, einmal mit und einmal ohne Ziele für „Verschieben nach“.
+                {
+                    QObject *menu = windowMenu();
+                    QVERIFY(menu);
+                    const QString tail = QStringLiteral("-%1-%2").arg(QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(lang));
+                    QVERIFY(sceneStill(m_win));
+                    QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(windowIds().at(3))));
+                    QTRY_VERIFY(menu->property("opened").toBool());
+                    shoot(QStringLiteral("menue") + tail);
+                    menu->setProperty("moveTargets", QVariantList{});
+                    shoot(QStringLiteral("menue-ohne-ziele") + tail);
+                    QMetaObject::invokeMethod(menu, "close");
+                    QTRY_VERIFY(!menu->property("visible").toBool());
+                }
                 shoot(QStringLiteral("aufbau-%1-%2").arg(dark ? "dunkel" : "hell", QString::fromLatin1(lang)));
             }
         speak("de");

@@ -115,6 +115,10 @@ target_compile_definitions(test_sidebarqml PRIVATE
     QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
 add_dependencies(test_sidebarqml release_translations)
 target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+# Echte Symbole: Ohne sie misst kein Test, wie breit sie im Menü werden.
+qt_add_resources(test_sidebarqml "test_sidebarqml_icons"
+    PREFIX "/icons" BASE "${CMAKE_SOURCE_DIR}/resources/icons"
+    FILES "${CMAKE_SOURCE_DIR}/resources/icons/bookmark.svg" "${CMAKE_SOURCE_DIR}/resources/icons/robot.svg")
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
 set_tests_properties(test_sidebarqml PROPERTIES TIMEOUT 120)
 if(WIN32)
