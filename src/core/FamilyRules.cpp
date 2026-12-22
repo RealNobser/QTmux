@@ -74,11 +74,16 @@ Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const task
     };
     for (const taskbook::Task &t : book.tasks()) {
         if (taskbook::isClosed(t.state)) continue;
-        if (!taskbook::orphansOf(before, t).any() && taskbook::orphansOf(after, t).any()) ++out.detached;
-        if (taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions)
-            ++out.releaseChanged;
-        if (!unstaffed(before, t) && unstaffed(after, t)) ++out.gatesUnstaffed;
+        const bool detached = !taskbook::orphansOf(before, t).any() && taskbook::orphansOf(after, t).any();
+        const bool release = taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions;
+        const bool gate = !unstaffed(before, t) && unstaffed(after, t);
+        out.detached += detached;
+        out.releaseChanged += release;
+        out.gatesUnstaffed += gate;
+        if (detached || release || gate)
+            out.affected << taskbook::nodeKey(t.ref.node) + QLatin1Char('#') + QString::number(t.ref.number);
     }
+    out.affected.sort();
     return out;
 }
 

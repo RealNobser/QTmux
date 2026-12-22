@@ -457,6 +457,8 @@ target_include_directories(qtmux_app PUBLIC src/app src/terminal src/viewmodels 
 target_sources(qtmux_app PRIVATE
     src/viewmodels/RoleSetup.h
     src/viewmodels/RoleSetup.cpp
+    src/viewmodels/FamilySetup.h
+    src/viewmodels/FamilySetup.cpp
 )
 # QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
 target_sources(qtmux_app PRIVATE

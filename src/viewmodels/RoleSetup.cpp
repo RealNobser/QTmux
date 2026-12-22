@@ -468,7 +468,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
 
     if (p.projectExists && !familyIn.trimmed().isEmpty()
         && familyIn.trimmed().compare(p.familyName.trimmed(), Qt::CaseInsensitive) != 0)
-        return fail(tr("Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz."));
+        return fail(tr("Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht."));
 
     const hierarchy::Hierarchy snapshot = st->hierarchy();
     hierarchy::Hierarchy h = snapshot;

@@ -1605,10 +1605,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
   `task_assign` prüft zuerst, ob der Aufrufer an den Empfänger vergeben darf, mit derselben Regel für
   eine Sitzung, die es nicht gibt (sonst verriete der Grund, ob eine verborgene existiert).
-  Den Aufbau ändert der Mensch über `core/FamilyRules`: `create`, `rename` (Namen eindeutig, ohne
-  Rücksicht auf Groß- und Kleinschreibung), `moveProject`; `impactBetween` zählt vorher, was das für
-  offene Aufträge heißt (verwaist, andere freigebende Stelle, Tor ohne Prüfer). Tests:
-  `test_taskbookfamily`, `test_familyrules`, `test_mcptaskbook` (`familyWay`,
+  Die Regeln für den Aufbau stehen in `core/FamilyRules` (Namen eindeutig, ohne Rücksicht auf Groß-
+  und Kleinschreibung); die Anbindung ist `viewmodels/FamilySetup` (`createFamily`, `renameFamily`,
+  `planMove`, `moveProject`). `planMove` sagt vor dem Wechsel, was er für offene Aufträge heißt
+  (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
+  lehnt ab, wenn sich seither etwas geändert hat. ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
+  `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);

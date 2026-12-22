@@ -35,6 +35,7 @@ struct Impact {
     int detached = 0;          ///< Aufträge, deren Auftraggeber, Empfänger oder Knoten nicht mehr passt
     int releaseChanged = 0;    ///< Aufträge, über deren Auslieferung danach jemand anderes entscheidet
     int gatesUnstaffed = 0;    ///< Aufträge mit einem offenen Tor, für das es danach keinen Prüfer gibt
+    QStringList affected;      ///< welche (Knoten und Nummer), sortiert; für die Bestätigung
     bool any() const { return detached || releaseChanged || gatesUnstaffed; }
     bool operator==(const Impact &) const = default;
 };
