@@ -550,6 +550,7 @@ private slots:
             e.isDirectory = [&](const QString &d) { ++looks; return there && d == QLatin1String("//server/share/Neu"); };
             return e;
         };
+        rig.setup.setSessions(&rig.sessions);
         const QVariantMap p = rig.setup.planRoleSet("//server/share/Neu");
         QCOMPARE(p.value("dirUnchecked").toBool(), true);
         QCOMPARE(p.value("dirNote").toString(), QStringLiteral("Netzpfad, wird erst beim Anlegen geprüft."));
