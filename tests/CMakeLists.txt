@@ -130,6 +130,12 @@ qt_add_executable(test_hierarchy tst_hierarchy.cpp)
 target_link_libraries(test_hierarchy PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_hierarchy COMMAND test_hierarchy)
 
+# QTMUX-169 (Stufe 4, Teil 1): Projekteinstellungen — Vorgabe „nur der Mensch“, Schlüssel je
+# Tor, wer über ein Tor urteilt, Befunde an der Prüfkette, älterer Bestand lädt unverändert.
+qt_add_executable(test_projectsettings tst_projectsettings.cpp)
+target_link_libraries(test_projectsettings PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_projectsettings COMMAND test_projectsettings)
+
 # QTMUX-167: Projektvorschlag aus Git-Wurzeln und aus Gruppen, ohne Platte (GitSource-Attrappe).
 qt_add_executable(test_projectproposal tst_projectproposal.cpp)
 target_link_libraries(test_projectproposal PRIVATE qtmux_core Qt6::Test)
@@ -863,4 +869,129 @@ if(DEFINED _qtmux_helper)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckHelperBuildId.cmake")
     set_tests_properties(test_update_helper_build_id_bites PROPERTIES
         PASS_REGULAR_EXPRESSION "HELPER-BUILD-ID FAIL:")
+endif()
+
+# QTMUX-167/172, Stufe 2, Tranche 5: Rollenbrief und Rollensatz (Kern, ohne Platte).
+qt_add_executable(test_rolebrief tst_rolebrief.cpp)
+target_link_libraries(test_rolebrief PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_rolebrief COMMAND test_rolebrief)
+
+# Rollenbrief am echten MCP-Server (Wege 1 bis 3), HTTP auf Port 0 im eigenen Prozess.
+qt_add_executable(test_rolebriefserver tst_rolebriefserver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolebriefserver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_rolebriefserver qtmux_buildid)
+target_link_libraries(test_rolebriefserver PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_rolebriefserver COMMAND test_rolebriefserver)
+if(WIN32)
+    # Konsolenprogramm wie die übrigen Server-Tests (Begründung oben bei test_mcproleaudit).
+    set_target_properties(test_rolebriefserver PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+qt_add_executable(test_roleset tst_roleset.cpp)
+target_link_libraries(test_roleset PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleset COMMAND test_roleset)
+
+# Anbindung Projekt anlegen und Rollensatz (RoleSetup liegt im QML-Modul: .cpp direkt mit).
+qt_add_executable(test_rolesetup tst_rolesetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleSetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolesetup PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_rolesetup qtmux_buildid)
+target_link_libraries(test_rolesetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_rolesetup COMMAND test_rolesetup)
+if(WIN32)
+    set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-169, Stufe 4, Teil 2: Auftragsbuch (Regeln als Tabelle über Rollen und Zustände,
+# Verläufe, Grenzen, Laden als Daten) und seine Ablage (beschädigt, neuer, zu groß).
+qt_add_executable(test_taskbook tst_taskbook.cpp)
+target_link_libraries(test_taskbook PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_taskbook COMMAND test_taskbook)
+qt_add_executable(test_taskbookstore tst_taskbookstore.cpp)
+target_link_libraries(test_taskbookstore PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_taskbookstore COMMAND test_taskbookstore)
+
+# QTMUX-169, Stufe 4, Teil 3: Auftragsbuch über den MCP-Server (drei Abläufe, Ablehnungen,
+# Benachrichtigungen bis in den Posteingang), HTTP auf Port 0 im eigenen Prozess.
+qt_add_executable(test_mcptaskbook tst_mcptaskbook.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcptaskbook PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcptaskbook qtmux_buildid)
+target_link_libraries(test_mcptaskbook PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcptaskbook COMMAND test_mcptaskbook)
+if(WIN32)
+    set_target_properties(test_mcptaskbook PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten, ohne QML (TaskBoard liegt im
+# QML-Modul: .cpp direkt mit).
+qt_add_executable(test_taskboard tst_taskboard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_taskboard PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_taskboard qtmux_buildid)
+target_link_libraries(test_taskboard PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_taskboard COMMAND test_taskboard)
+if(WIN32)
+    set_target_properties(test_taskboard PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen, Kern (Urteil als Tabelle, Schalter für
+# nicht erkannte Aufrufer, „ändert nichts“).
+qt_add_executable(test_roleenforce tst_roleenforce.cpp)
+target_link_libraries(test_roleenforce PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleenforce COMMAND test_roleenforce)
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen am echten Server (je Rolle über HTTP,
+# Stufen für nicht erkannte Aufrufer, Kürzen, Filtern, neue Sitzungen, kein Aussperren).
+qt_add_executable(test_mcpenforce tst_mcpenforce.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcpenforce PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcpenforce qtmux_buildid)
+target_link_libraries(test_mcpenforce PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcpenforce COMMAND test_mcpenforce)
+if(WIN32)
+    set_target_properties(test_mcpenforce PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()

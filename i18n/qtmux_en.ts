@@ -3673,47 +3673,48 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Agent stalled for %1 min — hidden system dialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="613"/>
+        <location filename="../src/core/Session.cpp" line="615"/>
         <source>unbekanntem Absender</source>
         <translation>an unknown sender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="617"/>
+        <location filename="../src/core/Session.cpp" line="619"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>From %1 — message waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="618"/>
+        <location filename="../src/core/Session.cpp" line="620"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>From %2 first — %1 messages waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="641"/>
+        <location filename="../src/server/McpServer.cpp" line="313"/>
+        <location filename="../src/core/Session.cpp" line="644"/>
         <source>Nachricht zugestellt</source>
         <translation>Message delivered</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="642"/>
+        <location filename="../src/core/Session.cpp" line="645"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1097"/>
+        <location filename="../src/core/Session.cpp" line="1100"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1102"/>
+        <location filename="../src/core/Session.cpp" line="1105"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1114"/>
+        <location filename="../src/core/Session.cpp" line="1117"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1117"/>
+        <location filename="../src/core/Session.cpp" line="1120"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -4122,12 +4123,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The saved structure is not used (%1). QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="213"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="241"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>The backup “%1” could not be created; the structure is not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="252"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="280"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
@@ -4135,14 +4136,53 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="399"/>
+        <location filename="../src/server/McpServer.cpp" line="931"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="404"/>
+        <location filename="../src/server/McpServer.cpp" line="936"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::RoleSetup</name>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="186"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="335"/>
+        <source>Der Aufbau ist nicht verfügbar.</source>
+        <translation>The hierarchy is not available.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="190"/>
+        <source>Diesen Vorschlag gibt es nicht mehr.</source>
+        <translation>This proposal no longer exists.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="202"/>
+        <source>Die Sitzungen dieses Vorschlags laufen nicht mehr.</source>
+        <translation>The sessions of this proposal are no longer running.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="338"/>
+        <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
+        <translation>Something has changed since it was shown. Please review the role set again.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="339"/>
+        <source>Der Rollensatz lässt sich so nicht anlegen.</source>
+        <translation>The role set cannot be created like this.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="393"/>
+        <source>Eine Sitzung ließ sich nicht anlegen.</source>
+        <translation>A session could not be created.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="427"/>
+        <source>Eine Sitzung bekam kein Fenster.</source>
+        <translation>A session got no window.</translation>
     </message>
 </context>
 <context>
@@ -4261,6 +4301,52 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/SftpClient.cpp" line="220"/>
         <source>Lade hoch: %1 …</source>
         <translation>Uploading: %1 …</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::TaskBoard</name>
+    <message>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="141"/>
+        <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
+        <translation>You fill a vacant position through the roles, not here.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="146"/>
+        <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
+        <translation>This item is no longer waiting for you.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::TaskBookStore</name>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="74"/>
+        <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherte Aufträge und schreibt diese Datei nicht.</source>
+        <translation>“%1” is not a regular file. QTmux works without stored tasks and does not write this file.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="83"/>
+        <source>Die gespeicherten Aufträge wurden nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
+        <translation>The stored tasks were not read: %1 QTmux does not write the file while it runs.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="98"/>
+        <source>Die gespeicherten Aufträge sind nicht lesbar (%1). QTmux arbeitet ohne sie und legt vor dem ersten Schreiben eine Sicherung an.</source>
+        <translation>The stored tasks cannot be read (%1). QTmux works without them and makes a backup before writing for the first time.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="105"/>
+        <source>Die gespeicherten Aufträge werden nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
+        <translation>The stored tasks are not used (%1). QTmux does not write the file while it runs.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="172"/>
+        <source>Die Sicherung „%1“ ließ sich nicht anlegen; die Aufträge werden nicht gespeichert.</source>
+        <translation>The backup “%1” could not be made; the tasks are not saved.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="211"/>
+        <source>Die Aufträge ließen sich nicht speichern: %1</source>
+        <translation>The tasks could not be saved: %1</translation>
     </message>
 </context>
 <context>
@@ -4413,69 +4499,69 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The maximum number of sessions must be between 0 and %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="376"/>
+        <location filename="../src/core/Hierarchy.cpp" line="408"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>The structure would become too large (%1 bytes, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="699"/>
+        <location filename="../src/core/Hierarchy.cpp" line="744"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>There is no saved structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="705"/>
+        <location filename="../src/core/Hierarchy.cpp" line="750"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure is too large (%1 bytes, %2 allowed). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="713"/>
+        <location filename="../src/core/Hierarchy.cpp" line="758"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>The saved structure is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="718"/>
+        <location filename="../src/core/Hierarchy.cpp" line="763"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>The data is not a structure saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="723"/>
-        <location filename="../src/core/Hierarchy.cpp" line="729"/>
-        <location filename="../src/core/Hierarchy.cpp" line="743"/>
+        <location filename="../src/core/Hierarchy.cpp" line="768"/>
+        <location filename="../src/core/Hierarchy.cpp" line="774"/>
+        <location filename="../src/core/Hierarchy.cpp" line="788"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>The version of the saved structure is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="737"/>
+        <location filename="../src/core/Hierarchy.cpp" line="782"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure comes from a newer QTmux version (format %1, known is %2). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="762"/>
+        <location filename="../src/core/Hierarchy.cpp" line="807"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>The family “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="808"/>
+        <location filename="../src/core/Hierarchy.cpp" line="853"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>A review profile is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="817"/>
+        <location filename="../src/core/Hierarchy.cpp" line="862"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>The maximum number of sessions is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="828"/>
+        <location filename="../src/core/Hierarchy.cpp" line="873"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>The project “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="850"/>
+        <location filename="../src/core/Hierarchy.cpp" line="895"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>The role “%1” is unknown.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="857"/>
+        <location filename="../src/core/Hierarchy.cpp" line="902"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>
@@ -4503,6 +4589,673 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/core/Hierarchy.cpp" line="270"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Field “%1” has the unknown value “%2”.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::rolebrief</name>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="73"/>
+        <source>(läuft gerade nicht)</source>
+        <translation>(not running right now)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="92"/>
+        <source>Sie halten die Projekte der Familie auf gleichem Stand und weisen nur deren Coordinators an.</source>
+        <translation>You keep the family&apos;s projects in step and instruct only their coordinators.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="95"/>
+        <source>Sie führen das Projekt und verteilen die Arbeit an seine Sitzungen.</source>
+        <translation>You lead the project and distribute the work among its sessions.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="97"/>
+        <source>Sie setzen um, was Ihnen aufgetragen wird, und melden Ergebnis und Fragen nach oben.</source>
+        <translation>You carry out what you are asked to do and report results and questions upwards.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="100"/>
+        <source>Sie prüfen und melden Befunde nach oben; ändern muss der Worker.</source>
+        <translation>You review and report findings upwards; the worker makes the changes.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="102"/>
+        <source>Sie prüfen, ob es läuft, und melden Befunde nach oben.</source>
+        <translation>You test whether it works and report findings upwards.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="160"/>
+        <source>Meta-Coordinator</source>
+        <translation>Meta-Coordinator</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="161"/>
+        <source>Coordinator</source>
+        <translation>Coordinator</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="162"/>
+        <source>Worker</source>
+        <translation>Worker</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="163"/>
+        <source>Reviewer</source>
+        <translation>Reviewer</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="164"/>
+        <source>Tester</source>
+        <translation>Tester</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="165"/>
+        <source>ohne Rolle</source>
+        <translation>no role</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="287"/>
+        <source>QTmux-Rollenbrief: Sie sind %1. Den Knoten Ihrer Zugehörigkeit kennt QTmux nicht; bis der Mensch das klärt, entscheidet er.</source>
+        <translation>QTmux role brief: You are %1. QTmux does not know the node of your membership; until the human clears this up, the human decides.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="291"/>
+        <source>QTmux-Rollenbrief: Sie sind %1 der Familie „%2“.</source>
+        <translation>QTmux role brief: You are %1 of the family “%2”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="294"/>
+        <source>im Projekt „%1“</source>
+        <translation>in the project “%1”</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="295"/>
+        <source>im Projekt „%1“ (%2)</source>
+        <translation>in the project “%1” (%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="296"/>
+        <source>, Familie „%1“</source>
+        <translation>, family “%1”</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="297"/>
+        <source>QTmux-Rollenbrief: Sie sind %1 %2.</source>
+        <translation>QTmux role brief: You are %1 %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="299"/>
+        <source>Ihre Sitzungsnummer: #%1.</source>
+        <translation>Your session number: #%1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="302"/>
+        <source>Prüfprofil: %1.</source>
+        <translation>Review profile: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="308"/>
+        <source>Sie melden an: %1 (die Stelle ist mehrfach besetzt; melden Sie an jede).</source>
+        <translation>You report to: %1 (the position is held more than once; report to each).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="309"/>
+        <source>Sie melden an: %1.</source>
+        <translation>You report to: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="313"/>
+        <source>Über Ihnen steht kein Agent: Sie melden an den Menschen.</source>
+        <translation>No agent stands above you: you report to the human.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="316"/>
+        <source>Die Stelle über Ihnen ist unbesetzt; bis sie besetzt ist, entscheidet der Mensch.</source>
+        <translation>The position above you is vacant; until it is filled, the human decides.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="320"/>
+        <source>Ihre Zugehörigkeit ist unvollständig; bis der Mensch sie klärt, entscheidet er.</source>
+        <translation>Your membership is incomplete; until the human clears it up, the human decides.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="326"/>
+        <source>Weitere Beteiligte: keine.</source>
+        <translation>Other participants: none.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="328"/>
+        <source>Weitere Beteiligte: %1 und %2 weitere.</source>
+        <translation>Other participants: %1 and %2 more.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="330"/>
+        <source>Weitere Beteiligte: %1.</source>
+        <translation>Other participants: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="334"/>
+        <source>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</source>
+        <translation>Report with the QTmux MCP tool send_message (id = session number), not through the input line of another session. whoami and list_team give the current state.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="337"/>
+        <source>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</source>
+        <translation>This brief is context; what is allowed is decided by QTmux at its interface.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="416"/>
+        <source>neu: %1</source>
+        <translation>new: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="417"/>
+        <source>nicht mehr dabei: %1</source>
+        <translation>no longer part: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="418"/>
+        <source>andere Rolle: %1</source>
+        <translation>other role: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="419"/>
+        <source>und %1 weitere</source>
+        <translation>and %1 more</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="420"/>
+        <source>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</source>
+        <translation>QTmux: Your team has changed (%1). list_team gives the details.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="460"/>
+        <source>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
+        <translation>QTmux: You no longer have a role (before: %1, “%2”). You work like a session without a role again.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="463"/>
+        <source>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
+        <translation>QTmux: You no longer have a role (before: %1). You work like a session without a role again.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="471"/>
+        <source>QTmux: Sie haben eine Rolle bekommen.</source>
+        <translation>QTmux: You have been given a role.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="473"/>
+        <source>QTmux: Ihre Rolle hat sich geändert.</source>
+        <translation>QTmux: Your role has changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="475"/>
+        <source>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</source>
+        <translation>QTmux: The position you report to has changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="477"/>
+        <source>QTmux: Ihr Team hat sich geändert.</source>
+        <translation>QTmux: Your team has changed.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::roleenforce</name>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="53"/>
+        <source>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</source>
+        <translation>Only the human changes the structure of families, projects and roles.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="54"/>
+        <source>Globale Einstellungen ändert nur der Mensch.</source>
+        <translation>Only the human changes global settings.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
+        <source>Diese Handlung passt nicht zu diesem Ziel.</source>
+        <translation>This action does not fit this target.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="56"/>
+        <source>Das Ziel gehört zu keinem Projekt und keiner Familie.</source>
+        <translation>The target belongs to no project and no family.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
+        <source>Diese Sitzung liegt außerhalb Ihres Blicks.</source>
+        <translation>This session is outside your view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
+        <source>Diese Sitzung steuern Sie nicht.</source>
+        <translation>You do not control this session.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
+        <source>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</source>
+        <translation>Messages go upwards or to sessions you lead.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="61"/>
+        <source>Das gilt nur für die eigene Sitzung.</source>
+        <translation>This applies only to your own session.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
+        <source>Ihre Rolle legt hier keine Sitzungen an.</source>
+        <translation>Your role does not create sessions here.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
+        <source>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</source>
+        <translation>The project has reached its maximum number of sessions.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
+        <source>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</source>
+        <translation>“All, including future ones” is not possible for a role; name the sessions.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="66"/>
+        <source>Das Ziel enthält keine Sitzung.</source>
+        <translation>The target contains no session.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
+        <source>Coordinators desselben Projekts steuern einander nicht.</source>
+        <translation>Coordinators of the same project do not control each other.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
+        <source>Den Fokus wechselt nur der Mensch.</source>
+        <translation>Only the human changes the focus.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="99"/>
+        <source>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</source>
+        <translation>QTmux does not recognise the caller; calls without a recognised session are switched off.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="103"/>
+        <source>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</source>
+        <translation>QTmux does not recognise the caller; without a recognised session only reading is allowed.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="130"/>
+        <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
+        <translation>The details of this call could not be checked; under the role rule it is therefore refused.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::roleset</name>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="83"/>
+        <source>Die Vorlage ist zu groß.</source>
+        <translation>The template is too large.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="89"/>
+        <source>Die Vorlage ist kein gültiges JSON.</source>
+        <translation>The template is not valid JSON.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="94"/>
+        <source>Das ist keine Vorlage für einen Rollensatz.</source>
+        <translation>This is not a template for a role set.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="98"/>
+        <source>Die Fassung der Vorlage ist unbekannt.</source>
+        <translation>The version of the template is unknown.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="103"/>
+        <source>Die Vorlage hat keine Liste „slots“.</source>
+        <translation>The template has no list “slots”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="108"/>
+        <source>Die Vorlage hat zu viele Zeilen (%1, erlaubt sind %2).</source>
+        <translation>The template has too many rows (%1, %2 are allowed).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="117"/>
+        <source>Eine Zeile der Vorlage nennt keine bekannte Rolle.</source>
+        <translation>A row of the template names no known role.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="121"/>
+        <source>Die Rolle „%1“ gehört nicht an ein Projekt.</source>
+        <translation>The role “%1” does not belong to a project.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="131"/>
+        <source>Eine Zeile der Vorlage nennt keinen gültigen Agenten.</source>
+        <translation>A row of the template names no valid agent.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="135"/>
+        <source>Das Modell „%1“ darf nicht in eine Startzeile.</source>
+        <translation>The model “%1” may not go into a start line.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="139"/>
+        <source>Die Zusatzoptionen einer Zeile enthalten Zeichen, die QTmux nicht in eine Startzeile schreibt.</source>
+        <translation>The extra options of a row contain characters that QTmux does not write into a start line.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="183"/>
+        <source>Das Verzeichnis gibt es nicht.</source>
+        <translation>The directory does not exist.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="184"/>
+        <source>Das Heimatverzeichnis und die Wurzel sind kein Projektverzeichnis.</source>
+        <translation>The home directory and the root are not project directories.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="185"/>
+        <source>Die Vorlage des Rollensatzes ist leer.</source>
+        <translation>The role set template is empty.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="186"/>
+        <source>Das Projekt erlaubt höchstens %1 Sitzungen.</source>
+        <translation>The project allows at most %1 sessions.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="187"/>
+        <source>Es bleibt keine Sitzung zum Anlegen.</source>
+        <translation>No session is left to create.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="189"/>
+        <source>Projekt hat schon einen Coordinator.</source>
+        <translation>Project already has a coordinator.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="190"/>
+        <source>Projekt hat schon einen (#%1)</source>
+        <translation>Project already has one (#%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="191"/>
+        <source>QTmux kennt den Agenten „%1“ nicht.</source>
+        <translation>QTmux does not know the agent “%1”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="192"/>
+        <source>„%1“ ist auf diesem Rechner nicht aufrufbar.</source>
+        <translation>“%1” cannot be run on this computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="193"/>
+        <source>Das Modell darf nicht in eine Startzeile.</source>
+        <translation>The model may not go into a start line.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="194"/>
+        <source>Die Zusatzoptionen dürfen nicht in eine Startzeile.</source>
+        <translation>The extra options may not go into a start line.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="196"/>
+        <source>%1 nimmt keine Modellangabe; er startet mit seinem eigenen Modell.</source>
+        <translation>%1 takes no model setting; it starts with its own model.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="198"/>
+        <source>%1 nimmt keine vorgegebene Kennung; nach einem Neustart kommt das Gespräch nicht exakt zurück.</source>
+        <translation>%1 takes no given ID; after a restart the conversation does not come back exactly.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::taskbook</name>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="73"/>
+        <source>bestanden</source>
+        <translation>passed</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="73"/>
+        <source>beanstandet</source>
+        <translation>flagged</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="84"/>
+        <source>Auftrag %1 „%2“</source>
+        <translation>Task %1 “%2”</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="184"/>
+        <source>QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.</source>
+        <translation>QTmux does not recognise the caller; only recognised sessions handle tasks.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="186"/>
+        <source>QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er lesen, aber nichts ändern.</source>
+        <translation>QTmux does not recognise the caller as a session; the caller only names one. It can read the task book but change nothing.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="189"/>
+        <source>Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.</source>
+        <translation>This session has no role; sessions without a role handle no tasks.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="191"/>
+        <source>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</source>
+        <translation>Only the coordinator assigns tasks (the meta-coordinator assigns to coordinators).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="193"/>
+        <source>An diese Sitzung dürfen Sie keinen Auftrag vergeben.</source>
+        <translation>You may not assign a task to this session.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="195"/>
+        <source>Einen Auftrag an sich selbst vergibt niemand.</source>
+        <translation>Nobody assigns a task to themselves.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="197"/>
+        <source>Das meldet nur die Sitzung, die den Auftrag hat.</source>
+        <translation>Only the session that holds the task reports this.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="199"/>
+        <source>Das meldet nur der Auftraggeber oder der Mensch.</source>
+        <translation>Only the assigner or the human reports this.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="201"/>
+        <source>Das können nur Auftraggeber und Empfänger.</source>
+        <translation>Only the assigner and the recipient can do this.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="203"/>
+        <source>Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</source>
+        <translation>Your role or review profile does not judge this gate.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="205"/>
+        <source>Über den eigenen Auftrag urteilt niemand.</source>
+        <translation>Nobody judges their own task.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="207"/>
+        <source>Sie gehören nicht zum Projekt dieses Auftrags.</source>
+        <translation>You do not belong to the project of this task.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="209"/>
+        <source>Das entscheidet nur der Mensch.</source>
+        <translation>Only the human decides this.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="211"/>
+        <source>In diesem Projekt gibt nur der Mensch die Auslieferung frei.</source>
+        <translation>In this project only the human approves the release.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="213"/>
+        <source>Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.</source>
+        <translation>The next higher position approves the release, not you.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="215"/>
+        <source>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</source>
+        <translation>The task does not allow this in its current state.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="217"/>
+        <source>Diesen Auftrag gibt es nicht.</source>
+        <translation>This task does not exist.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="219"/>
+        <source>Dieses Tor steht nicht in der Prüfkette des Projekts.</source>
+        <translation>This gate is not in the project&apos;s review chain.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="221"/>
+        <source>Bitte den Commit angeben.</source>
+        <translation>Please give the commit.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="223"/>
+        <source>Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).</source>
+        <translation>This is not a commit id (7 to 64 hex characters).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="225"/>
+        <source>Das ist nicht der Commit, der zur Prüfung steht.</source>
+        <translation>This is not the commit under review.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="227"/>
+        <source>Dieser Commit steht schon zur Prüfung.</source>
+        <translation>This commit is already under review.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="229"/>
+        <source>Für dieses Tor ist keine Ausnahme erbeten.</source>
+        <translation>No exception has been requested for this gate.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="231"/>
+        <source>Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.</source>
+        <translation>An exception for this gate has already been requested or granted.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="233"/>
+        <source>Der Text ist zu lang.</source>
+        <translation>The text is too long.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="235"/>
+        <source>Bitte einen Titel angeben.</source>
+        <translation>Please give a title.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="237"/>
+        <source>Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.</source>
+        <translation>The task book is full; please wait for tasks to close or withdraw some.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="239"/>
+        <source>Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.</source>
+        <translation>This id matches several tasks; please give the node.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::taskbook::Book</name>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="639"/>
+        <source>%1: Sie haben einen Auftrag bekommen.</source>
+        <translation>%1: You have been assigned a task.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="640"/>
+        <source>Verweis: %1</source>
+        <translation>Pointer: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="756"/>
+        <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
+        <translation>%1: The exception for gate %2 is declined.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="772"/>
+        <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
+        <translation>%1: The human has waived gate %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="814"/>
+        <source>%1: in Arbeit.</source>
+        <translation>%1: in progress.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="817"/>
+        <source>%1: zur Prüfung, Commit %2.</source>
+        <translation>%1: in review, commit %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="821"/>
+        <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
+        <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="825"/>
+        <source>%1: Tor %2 %3 (Commit %4).</source>
+        <translation>%1: gate %2 %3 (commit %4).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="830"/>
+        <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
+        <translation>%1: exception for gate %2 requested from the human.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="834"/>
+        <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
+        <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="836"/>
+        <source>%1: Auslieferung freigegeben (Commit %2).</source>
+        <translation>%1: release approved (commit %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="839"/>
+        <source>%1: ausgeliefert.</source>
+        <translation>%1: released.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="842"/>
+        <source>%1: zurückgezogen.</source>
+        <translation>%1: withdrawn.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="849"/>
+        <location filename="../src/core/TaskBook.cpp" line="852"/>
+        <source>%1: zur Nachbesserung zurückgegeben.</source>
+        <translation>%1: sent back for rework.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="850"/>
+        <source>%1: beanstandet, bitte nachbessern.</source>
+        <translation>%1: flagged, please rework.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="857"/>
+        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
+        <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="860"/>
+        <source>%1: freigegeben (Commit %2).</source>
+        <translation>%1: approved (commit %2).</translation>
     </message>
 </context>
 <context>

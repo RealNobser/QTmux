@@ -3,6 +3,7 @@
 #include "RestoreReport.h"
 #include "SessionModel.h"
 #include "Session.h"
+#include "McpToolRoles.h"
 #include "ProcessInfo.h"
 #include "PluginHost.h"
 #include "AgentEventHub.h"
@@ -34,11 +35,24 @@
 #include <QSettings>
 #include <QUuid>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QTimeZone>
 
+#include <algorithm>
+#include <QCoreApplication>
 #include <typeinfo>
+#include <utility>
 #include <exception>
 #include <optional>
+
+// Anweisungstext, den der Server beim Verbinden mitgibt (neuer Weg: server/discover).
+static QString baseInstructions() {
+    return QStringLiteral(
+        "QTmux: Terminal-Sitzungen steuern und zwischen Agenten-Sitzungen Nachrichten "
+        "austauschen. Warten auf Ereignisse: await_events (MCP-Task). Posteingang: "
+        "await_message (MCP-Task), nach jeder Nachricht neu aufrufen.");
+}
 
 namespace qtmux {
 
@@ -195,30 +209,36 @@ QJsonObject McpServer::placementFields(const Session *s) const {
                        {"node", roleaccess::nodeJson(st->hierarchy(), m->node)}};
 }
 
-void McpServer::auditCall(const QString &name, const QJsonObject &args) {
+roleenforce::Verdict McpServer::auditCall(const QString &name, const QJsonObject &args) {
     // 🔑 Schneller Weg zuerst: ohne Bestand, ohne Zugehörigkeit oder ohne Rolle des Aufrufers
     // ist jedes Urteil „erlaubt“ (Bestandsschutz) — dann entsteht kein Eintrag und kaum Aufwand.
+    const roleenforce::Verdict allowed;
     HierarchyStore *st = hierarchyStore();
-    if (!st || !m_sessions) return;
-    if (roleaudit::effective(st->checkMode()) == roleaudit::Mode::Off) return;
+    if (!st || !m_sessions) return allowed;
+    const roleaudit::Mode mode = st->checkMode();
+    if (mode == roleaudit::Mode::Off) return allowed;
     const hierarchy::Hierarchy &h = st->hierarchy();
-    if (!h.hasMemberships() && h.projects().isEmpty() && h.families().isEmpty()) return;
-    // 🔑 Ab hier darf nichts den Aufruf ändern: kein Rückgabewert, keine Ausnahme nach außen,
-    // keine Antwort. Das Urteil geht nur ins Protokoll.
+    if (!roleenforce::hasSetup(h)) return allowed;
+    const bool enforce = mode == roleaudit::Mode::Enforce;
+    const roleenforce::UnknownCaller uc = st->unknownCaller();
+    // 🔑 Im Protokollmodus darf ab hier nichts den Aufruf ändern: Das Urteil geht nur ins
+    // Protokoll, zurück kommt immer „erlaubt“. Unter `enforce` kommt das Urteil zurück, und
+    // ein Fehler der Beurteilung ist eine Ablehnung (lieber nein als ungeprüft).
     try {
         const roleaccess::Caller caller = roleCaller(args);
-        // Nicht erkannte Aufrufer dürfen alles (F1, bis Stufe 4); gezählt wird je Werkzeug.
-        if (caller.kind == roleaccess::Caller::Kind::Unrecognized) {
+        // Nicht erkannte Aufrufer (unter „nur lesen“ und „ablehnen“ auch nur behauptete): je
+        // Werkzeug gezählt; was sie dürfen, regelt allein `roles/unknownCaller` (E18).
+        if (roleenforce::treatAsUnknown(caller, uc)) {
             st->audit().noteUnrecognized(name);
-            return;
+            return roleenforce::judge(mode, uc, h, caller, name, {});
         }
-        if (!roleaccess::restricted(h, caller)) return;
+        if (!roleaccess::restricted(h, caller)) return allowed;
         st->audit().noteEvaluated();
         if (m_roleCheckFaultForTest) m_roleCheckFaultForTest();
         const LiveWorld world(m_sessions, m_windows);
         const roleaudit::Evaluation ev = roleaudit::evaluate(h, caller, name, args, world);
-        if (ev.denials.isEmpty() && ev.errors.isEmpty()) return;
-        st->recordAudit(roleaudit::entriesFor(h, caller, name, ev));
+        if (!ev.denials.isEmpty() || !ev.errors.isEmpty()) st->recordAudit(roleaudit::entriesFor(h, caller, name, ev));
+        return roleenforce::judge(mode, uc, h, caller, name, ev);
     } catch (const std::exception &e) {
         roleaudit::Entry x;
         x.kind = roleaudit::Entry::Kind::Error;
@@ -233,6 +253,514 @@ void McpServer::auditCall(const QString &name, const QJsonObject &args) {
         x.error = QStringLiteral("exception");
         st->recordAudit({x});
     }
+    return enforce ? roleenforce::checkFailed() : allowed;
+}
+
+bool McpServer::enforcingFor(const roleaccess::Caller &c) const {
+    const HierarchyStore *st = hierarchyStore();
+    if (!st || st->checkMode() != roleaudit::Mode::Enforce) return false;
+    const hierarchy::Hierarchy &h = st->hierarchy();
+    return roleenforce::hasSetup(h) && roleaccess::restricted(h, c);
+}
+
+namespace {
+
+// Absender „#<id> <titel>“ (callerLabel) → Laufzeitnummer, sonst 0 (der Mensch, unbekannt).
+int senderNumber(const QString &label) {
+    static const QRegularExpression re(QStringLiteral("^#(\\d+)\\b"));
+    const QRegularExpressionMatch m = re.match(label);
+    return m.hasMatch() ? m.captured(1).toInt() : 0;
+}
+
+}  // namespace
+
+void McpServer::trimForRole(const QString &name, const roleaccess::Caller &c, QString &text) const {
+    if (!enforcingFor(c)) return;
+    static const QStringList kTrimmed{"list_sessions", "list_windows", "list_subscriptions", "get_layout", "queue_text"};
+    if (!kTrimmed.contains(name)) return;
+    const hierarchy::Hierarchy &h = hierarchyStore()->hierarchy();
+    auto uid = [this](int id) {
+        const Session *s = m_sessions ? m_sessions->sessionById(id) : nullptr;
+        return s ? s->uid() : QString();
+    };
+    auto sees = [&](int id) {
+        return roleaccess::entryView(h, c, {uid(id)}).mode == roleaccess::EntryView::Mode::Full;
+    };
+    // Absender, die der Aufrufer nicht sehen darf, erscheinen ohne Kennung und Titel.
+    // Eine Nummer ohne Sitzung (inzwischen geschlossen) bleibt ebenfalls ungenannt.
+    auto senderShown = [&](const QString &label) {
+        const int n = senderNumber(label);
+        if (n <= 0) return label;
+        const QString u = uid(n);
+        return !u.isEmpty() && roleaccess::mayIdentify(h, c, u) ? label : QString();
+    };
+    const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
+    QJsonDocument out = doc;
+    if (name == QLatin1String("list_sessions") && doc.isArray()) {
+        QJsonArray arr;
+        for (const QJsonValue &v : doc.array()) {
+            QJsonObject o = v.toObject();
+            if (!sees(o.value("id").toInt())) continue;
+            if (o.contains("queuedFrom")) {
+                QJsonArray from;
+                for (const QJsonValue &f : o.value("queuedFrom").toArray()) from.append(senderShown(f.toString()));
+                o.insert("queuedFrom", from);
+            }
+            // Die Notiz zu einer zugestellten Nachricht nennt den Absender.
+            const Session *s = m_sessions ? m_sessions->sessionById(o.value("id").toInt()) : nullptr;
+            if (s && !s->lastNotificationSender().isEmpty()
+                && senderShown(s->lastNotificationSender()).isEmpty())
+                o.insert("lastNotification", QCoreApplication::translate("Session", "Nachricht zugestellt"));
+            arr.append(o);
+        }
+        out = QJsonDocument(arr);
+    } else if (name == QLatin1String("list_windows") && doc.isArray()) {
+        QJsonArray arr;
+        for (const QJsonValue &v : doc.array()) {
+            QJsonObject o = v.toObject();
+            QStringList named;
+            QList<int> ids;
+            for (const QJsonValue &x : o.value("sessionIds").toArray()) { ids << x.toInt(); named << uid(x.toInt()); }
+            const roleaccess::EntryView ev = roleaccess::entryView(h, c, named);
+            if (ev.mode == roleaccess::EntryView::Mode::Hidden) continue;
+            if (ev.mode == roleaccess::EntryView::Mode::Trimmed) {
+                QJsonArray shown;
+                for (int id : ids) if (sees(id)) shown.append(id);
+                o.insert("sessionIds", shown);
+                o.insert("paneCount", shown.size());
+                o.remove("title");   // folgt dem aktiven Pane, kann aus einer fremden Sitzung stammen
+                o.insert("trimmed", true);
+            }
+            arr.append(o);
+        }
+        out = QJsonDocument(arr);
+    } else if (name == QLatin1String("list_subscriptions") && doc.isArray()) {
+        QJsonArray arr;
+        for (const QJsonValue &v : doc.array()) {
+            QJsonObject o = v.toObject();
+            const int sub = o.value("subscriberSessionId").toInt();
+            QStringList named{uid(sub)};
+            for (const QJsonValue &x : o.value("sources").toArray()) named << uid(x.toInt());
+            const roleaccess::EntryView ev = roleaccess::entryView(h, c, named);
+            if (ev.mode == roleaccess::EntryView::Mode::Hidden) continue;
+            if (ev.mode == roleaccess::EntryView::Mode::Trimmed) {
+                QJsonArray shown;
+                for (const QJsonValue &x : o.value("sources").toArray()) if (sees(x.toInt())) shown.append(x);
+                o.insert("sources", shown);
+                if (!sees(sub)) o.insert("subscriberSessionId", QJsonValue::Null);
+                o.insert("trimmed", true);
+            }
+            arr.append(o);
+        }
+        out = QJsonDocument(arr);
+    } else if (name == QLatin1String("get_layout") && doc.isObject()) {
+        QJsonObject o = doc.object();
+        QJsonArray list;
+        for (const QJsonValue &v : o.value("sessions").toArray())
+            if (sees(v.toObject().value("sessionId").toInt())) list.append(v);
+        o.insert("sessions", list);
+        out = QJsonDocument(o);
+    } else if (name == QLatin1String("queue_text") && doc.isObject()) {
+        QJsonObject o = doc.object();
+        QJsonArray items;
+        for (const QJsonValue &v : o.value("items").toArray()) {
+            QJsonObject it = v.toObject();
+            it.insert("from", senderShown(it.value("from").toString()));
+            items.append(it);
+        }
+        if (o.contains("items")) o.insert("items", items);
+        out = QJsonDocument(o);
+    } else {
+        return;   // keine JSON-Antwort (etwa ein Fehlertext): nichts zu kürzen
+    }
+    text = QString::fromUtf8(out.toJson(QJsonDocument::Compact));
+}
+
+void McpServer::adoptCreatedSession(const QString &name, const roleaccess::Caller &c, const QString &text) {
+    // 🔑 Nur unter `enforce`: Im Protokollmodus bekäme die neue Sitzung sonst eine Rolle, einen
+    // Rollenbrief und einen begrenzten Blick, also ein anderes Verhalten als heute.
+    if (!enforcingFor(c)) return;
+    // Welche Werkzeuge anlegen, sagt die Regeltabelle (jede Prüfung „Sitzung anlegen“), damit
+    // ein neues anlegendes Werkzeug nicht übersehen wird.
+    const std::optional<mcptoolroles::ToolRule> rule = mcptoolroles::ruleFor(name);
+    if (!rule || std::none_of(rule->checks.cbegin(), rule->checks.cend(), [](const mcptoolroles::Check &k) {
+            return k.action == roleaccess::Action::CreateSession;
+        }))
+        return;
+    HierarchyStore *st = hierarchyStore();
+    const std::optional<hierarchy::Membership> me = st->hierarchy().membershipOf(c.sessionUid);
+    if (!me || me->role != hierarchy::Role::Coordinator || me->node.kind != hierarchy::NodeKind::Project) return;
+    // Die Antwort nennt die neue Sitzung als Zahl (create_session, new_window,
+    // connect_profile) bzw. als Objekt mit `sessionId` (split_pane).
+    int id = text.trimmed().toInt();
+    if (id <= 0) id = QJsonDocument::fromJson(text.toUtf8()).object().value("sessionId").toInt(0);
+    const Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+    if (!s || s->uid().isEmpty() || st->hierarchy().membershipOf(s->uid())) return;
+    // Lieber keine Sitzung als eine ohne Rolle: Scheitert die Zuordnung, wird die neue
+    // Sitzung wieder geschlossen (sie wäre sonst frei von jeder Einschränkung).
+    if (!st->setMembership(hierarchy::Membership{s->uid(), me->node, hierarchy::Role::Worker, {}})) {
+        const int row = m_sessions->rowForId(id);
+        if (row >= 0) m_sessions->closeSession(row);
+    }
+}
+
+QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId, quint64 afterSeq) const {
+    QList<AgentEventHub::Event> evs = AgentEventHub::instance()->eventsFor(subscriberSessionId, afterSeq);
+    const Session *sub = m_sessions ? m_sessions->sessionById(subscriberSessionId) : nullptr;
+    if (!sub || sub->uid().isEmpty()) return evs;
+    const roleaccess::Caller c = roleaccess::Caller::session(sub->uid());
+    if (!enforcingFor(c)) return evs;
+    // Je Ereignis beim Ausliefern: Ein Abo sieht nur die Sitzungen von heute.
+    const hierarchy::Hierarchy &h = hierarchyStore()->hierarchy();
+    evs.erase(std::remove_if(evs.begin(), evs.end(), [&](const AgentEventHub::Event &e) {
+                  const Session *src = m_sessions->sessionById(e.sourceSessionId);
+                  return !src || !roleaccess::decide(h, c, roleaccess::Action::View,
+                                                     roleaccess::Target::session(src->uid())).allowed;
+              }),
+              evs.end());
+    return evs;
+}
+
+// --- Rollenbrief (QTMUX-167, Stufe 2, Tranche 5) -----------------------------------
+
+bool McpServer::briefsPossible() const {
+    const HierarchyStore *st = hierarchyStore();
+    return st && m_sessions && st->hierarchy().hasMemberships();
+}
+
+int McpServer::liveSessionNumber(const QString &uid) const {
+    if (!m_sessions || uid.isEmpty()) return -1;
+    for (Session *x : m_sessions->sessions())
+        if (x->uid() == uid) return x->id();
+    return -1;
+}
+
+TaskBookStore *McpServer::taskStore() const {
+    return m_taskStoreForTest ? m_taskStoreForTest : TaskBookStore::instance();
+}
+
+void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text) {
+    using namespace taskbook;
+    auto compact = [](const auto &v) { return QString::fromUtf8(QJsonDocument(v).toJson(QJsonDocument::Compact)); };
+    // Sprachfreier Schlüssel plus Text in der Sprache der App (Form wie die Ablehnungen von Teil 5).
+    auto deny = [&](Reason r) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "task-denied"}, {"reason", reasonKey(r)}, {"message", reasonText(r)}});
+    };
+    auto badArg = [&](const QString &msg) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "bad-argument"}, {"message", msg}});
+    };
+    HierarchyStore *hs = hierarchyStore();
+    TaskBookStore *ts = taskStore();
+    if (!hs || !ts) {
+        isError = true;
+        text = compact(QJsonObject{{"error", "no-task-book"}, {"message", QStringLiteral("Kein Auftragsbuch verbunden.")}});
+        return;
+    }
+    const Hierarchy &h = hs->hierarchy();
+    const Caller c = roleCaller(args);
+    const NumberOf num = [this](const QString &u) { return liveSessionNumber(u); };
+    watchTasks();   // stellt die Benachrichtigungen zu (Signal der Ablage)
+    auto reply = [&](const Result &r) {
+        if (!r.ok) { deny(r.reason); return; }
+        const Task *t = ts->book().find(r.task.ref);
+        text = compact(ts->book().taskJson(h, t ? *t : r.task, num));
+    };
+
+    if (name == QLatin1String("list_tasks")) {
+        QJsonArray arr;
+        for (const Task &t : ts->book().visibleTo(h, c, args.value("all").toBool(false)))
+            arr.append(ts->book().taskJson(h, t, num));
+        text = compact(arr);
+        return;
+    }
+    if (name == QLatin1String("task_assign")) {
+        const Session *to = m_sessions->sessionById(args.value("to").toInt(0));
+        if (!to) { deny(Reason::RecipientNotAllowed); return; }
+        reply(ts->assign(h, c, to->uid(), args.value("title").toString(), args.value("pointer").toString(), num));
+        return;
+    }
+
+    // Auftrag aus der Kennung, nur unter den sichtbaren (eine fremde Kennung verrät nichts).
+    QList<TaskRef> refs;
+    const QString node = args.value("node").toString();
+    for (const TaskRef &r : ts->book().byLabel(args.value("task").toString())) {
+        const Task *t = ts->book().find(r);
+        if (!t || !mayView(h, c, *t)) continue;
+        if (!node.isEmpty() && nodeKey(r.node) != node) continue;
+        refs << r;
+    }
+    if (refs.isEmpty()) { deny(c.kind == Caller::Kind::Unrecognized ? Reason::NoIdentity : Reason::UnknownTask); return; }
+    if (refs.size() > 1) { deny(Reason::Ambiguous); return; }
+
+    OpArgs a;
+    a.commit = args.value("commit").toString();
+    a.branch = args.value("branch").toString();
+    a.text = args.value("text").toString();
+    Op op;
+    if (name == QLatin1String("task_report")) {
+        const QString st = args.value("state").toString();
+        if (st == QLatin1String("in-progress")) op = Op::Start;
+        else if (st == QLatin1String("in-review")) op = Op::Submit;
+        else if (st == QLatin1String("released")) op = Op::MarkReleased;
+        else if (st == QLatin1String("withdrawn")) op = Op::Withdraw;
+        else { badArg(QStringLiteral("state muss in-progress, in-review, released oder withdrawn sein.")); return; }
+    } else if (name == QLatin1String("task_verdict")) {
+        op = Op::Verdict;
+        a.gate = args.value("gate").toString();
+        const QString v = args.value("verdict").toString();
+        if (v == QLatin1String("passed")) a.verdict = Verdict::Passed;
+        else if (v == QLatin1String("flagged")) a.verdict = Verdict::Flagged;
+        else { badArg(QStringLiteral("verdict muss passed oder flagged sein.")); return; }
+        a.text = args.value("finding").toString();
+    } else if (name == QLatin1String("task_request_exception")) {
+        op = Op::RequestException;
+        a.gate = args.value("gate").toString();
+        a.text = args.value("reason").toString();
+    } else if (name == QLatin1String("task_release")) {
+        const QString act = args.value("action").toString();
+        if (act == QLatin1String("approve")) op = Op::ApproveRelease;
+        else if (act == QLatin1String("send-back")) op = Op::SendBack;
+        else { badArg(QStringLiteral("action muss approve oder send-back sein.")); return; }
+    } else {
+        badArg(QStringLiteral("Unbekanntes Werkzeug des Auftragsbuchs."));
+        return;
+    }
+    reply(ts->apply(h, c, refs.first(), op, a, num));
+}
+
+void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
+    static const QString kHint = QStringLiteral(
+        "[Zugestellt von QTmux selbst (Auftragsbuch), nicht von einer Sitzung. Melden Sie mit den "
+        "Werkzeugen task_report, task_verdict und task_release; nicht per SendMessage antworten.]");
+    if (!m_sessions) return;
+    for (const taskbook::Notice &n : notices) {
+        if (m_taskNoticeSinkForTest) m_taskNoticeSinkForTest(n.toUid, n.kind, n.text);
+        for (Session *s : m_sessions->sessions()) {
+            if (s->uid() != n.toUid) continue;
+            // Läuft der Empfänger gerade nicht, steht der Stand im Buch (whoami, list_tasks).
+            deliverFromQtmux(s, n.text, kHint);
+            break;
+        }
+    }
+}
+
+QString McpServer::roleBriefFor(int sessionId) const {
+    if (sessionId <= 0 || !briefsPossible()) return {};
+    const Session *s = m_sessions->sessionById(sessionId);
+    if (!s) return {};
+    return rolebrief::briefFor(hierarchyStore()->hierarchy(), s->uid(),
+                               [this](const QString &uid) { return liveSessionNumber(uid); });
+}
+
+void McpServer::noteBriefHandedOver(int sessionId, rolebrief::Way way, const QString &brief,
+                                    const QString &via) {
+    if (brief.isEmpty() || !m_sessions) return;
+    HierarchyStore *st = hierarchyStore();
+    const Session *s = m_sessions->sessionById(sessionId);
+    if (st && s) st->noteBrief(s->uid(), way, true, brief, via);
+}
+
+void McpServer::sendRoleBrief(QTcpSocket *sock, const QString &agentIdIn) {
+    QString body;
+    if (briefsPossible()) {
+        const int caller = callerSessionFor(sock);
+        const QString brief = roleBriefFor(caller);
+        if (!brief.isEmpty()) {
+            // Der Hook nennt seinen Agenten im Pfad; sonst der erkannte Agent der Sitzung.
+            QString agentId = agentIdIn;
+            if (agentId.isEmpty())
+                if (const Session *s = m_sessions->sessionById(caller)) agentId = s->agentId();
+            body = AgentRegistry::startContextFor(agentId, brief);
+            if (!body.isEmpty())
+                noteBriefHandedOver(caller, rolebrief::Way::SessionStart, brief, QStringLiteral("hook"));
+        }
+    }
+    const QByteArray bytes = body.toUtf8();
+    QByteArray resp = bytes.isEmpty() ? QByteArray("HTTP/1.1 204 No Content\r\n")
+                                      : QByteArray("HTTP/1.1 200 OK\r\n");
+    if (!bytes.isEmpty()) resp += "Content-Type: text/plain; charset=utf-8\r\n";
+    resp += "Content-Length: " + QByteArray::number(bytes.size()) + "\r\nConnection: close\r\n\r\n";
+    resp += bytes;
+    sock->write(resp);
+    sock->flush();
+    sock->disconnectFromHost();
+}
+
+void McpServer::watchTasks() {
+    TaskBookStore *ts = taskStore();
+    if (!ts || ts == m_watchedTasks) return;
+    if (m_watchedTasks) disconnect(m_watchedTasks, nullptr, this, nullptr);
+    m_watchedTasks = ts;
+    connect(ts, &TaskBookStore::noticesRaised, this, &McpServer::deliverTaskNotices);
+}
+
+void McpServer::watchHierarchy() {
+    HierarchyStore *st = hierarchyStore();
+    if (!st || st == m_watchedStore) return;
+    if (m_watchedStore) disconnect(m_watchedStore, nullptr, this, nullptr);
+    m_watchedStore = st;
+    // Ausgangspunkt ist der Stand beim Anschließen: Ein Start von QTmux schickt niemandem
+    // eine Nachricht (die Agenten bekommen ihren Brief beim Verbinden).
+    m_briefBaseline = st->hierarchy();
+    connect(st, &HierarchyStore::changed, this, &McpServer::onHierarchyChanged);
+    if (!m_briefTimer) {
+        m_briefTimer = new QTimer(this);
+        m_briefTimer->setSingleShot(true);
+        connect(m_briefTimer, &QTimer::timeout, this, &McpServer::deliverBriefChanges);
+    }
+}
+
+void McpServer::onHierarchyChanged() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_briefFirstChange < 0) m_briefFirstChange = now;
+    m_briefLastChange = now;
+    // N3: Kam die Änderung aus einem Werkzeugaufruf, ist der Aufrufer ihr Auslöser.
+    if (m_toolCallDepth > 0 && m_sessions && m_callerSessionId > 0)
+        if (const Session *s = m_sessions->sessionById(m_callerSessionId)) m_briefTriggers.insert(s->uid());
+    const qint64 at = m_briefThrottle.fireAt(m_briefFirstChange, m_briefLastChange);
+    m_briefTimer->start(int(qBound<qint64>(0, at - now, m_briefThrottle.maxWaitMs)));
+}
+
+void McpServer::deliverBriefChanges() {
+    m_briefFirstChange = m_briefLastChange = -1;
+    HierarchyStore *st = m_watchedStore;
+    if (!st) return;
+    const hierarchy::Hierarchy before = m_briefBaseline;
+    const hierarchy::Hierarchy after = st->hierarchy();
+    m_briefBaseline = after;
+    const QSet<QString> triggers = std::exchange(m_briefTriggers, {});
+    if (!m_sessions) return;
+    const auto number = [this](const QString &uid) { return liveSessionNumber(uid); };
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+
+    // Neue Anlässe zu den liegen gebliebenen (N4): je Sitzung einer, Anlässe vereinigt, der
+    // ältere Stand „vorher“ bleibt.
+    QList<BriefJob> jobs = std::exchange(m_briefBacklog, {});
+    for (const rolebrief::Change &c : rolebrief::changesBetween(before, after)) {
+        if (!rolebrief::needsFullBrief(c.kinds)) {
+            // N3: nur das Team. Eine kurze Zeile, länger gebündelt, nicht an den Auslöser.
+            if (triggers.contains(c.sessionUid)) continue;
+            if (!m_teamBefore.contains(c.sessionUid)) m_teamBefore.insert(c.sessionUid, before);
+            if (m_teamFirstChange < 0) m_teamFirstChange = nowMs;
+            m_teamLastChange = nowMs;
+            continue;
+        }
+        m_teamBefore.remove(c.sessionUid);   // der volle Brief nennt das Team mit
+        auto it = std::find_if(jobs.begin(), jobs.end(), [&](const BriefJob &j) { return j.uid == c.sessionUid; });
+        if (it != jobs.end()) it->kinds |= c.kinds;
+        else jobs.append(BriefJob{c.sessionUid, c.kinds, rolebrief::factsFor(before, c.sessionUid, number)});
+    }
+    if (m_teamFirstChange >= 0) {
+        if (!m_teamTimer) {
+            m_teamTimer = new QTimer(this);
+            m_teamTimer->setSingleShot(true);
+            connect(m_teamTimer, &QTimer::timeout, this, &McpServer::deliverTeamNotices);
+        }
+        const qint64 at = m_teamThrottle.fireAt(m_teamFirstChange, m_teamLastChange);
+        m_teamTimer->start(int(qBound<qint64>(0, at - nowMs, m_teamThrottle.maxWaitMs)));
+    }
+
+    QElapsedTimer clock;
+    clock.start();
+    for (int i = 0; i < jobs.size(); ++i) {
+        // N4: Ein Lauf hält die Ereignisschleife höchstens etwa so lange auf; der Rest folgt.
+        if (i > 0 && clock.elapsed() >= m_briefRunBudgetMs) {   // mindestens einer je Lauf
+            m_briefBacklog = jobs.mid(i);
+            m_briefTimer->start(0);
+            return;
+        }
+        const BriefJob &j = jobs.at(i);
+        const int id = liveSessionNumber(j.uid);
+        Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;                                   // läuft nicht: bekommt ihn beim Start
+        if (st->takeExpectsStartBrief(j.uid)) continue;     // frisch angelegt: Weg 1 und 2
+        const rolebrief::Facts now = rolebrief::factsFor(after, j.uid, number);
+        // N5: Hat ein anderer Weg den jetzigen Stand schon übergeben (der Agent hat sich
+        // inzwischen verbunden), keine zweite Nachricht. Eine entfallene Rolle meldet die
+        // Nachricht immer.
+        if (now.present && st->briefState(j.uid) == rolebrief::State::Reached) continue;
+        const QString text = rolebrief::changeNotice(j.kinds, j.was, now);
+        if (text.isEmpty()) continue;
+        const SystemDelivery d = deliverFromQtmux(s, text, {}, m_briefInboxTimeoutMs);
+        st->noteBrief(j.uid, rolebrief::Way::Message, d.ok, rolebrief::render(now), d.via, d.detail);
+    }
+}
+
+void McpServer::deliverTeamNotices() {
+    m_teamFirstChange = m_teamLastChange = -1;
+    HierarchyStore *st = m_watchedStore;
+    const QHash<QString, hierarchy::Hierarchy> pending = std::exchange(m_teamBefore, {});
+    if (!st || !m_sessions) return;
+    const hierarchy::Hierarchy after = st->hierarchy();
+    const auto number = [this](const QString &uid) { return liveSessionNumber(uid); };
+    QElapsedTimer clock;
+    clock.start();
+    for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
+        if (it != pending.cbegin() && clock.elapsed() >= m_briefRunBudgetMs) {
+            // N4: Rest im nächsten Lauf, mit seinem alten Stand „vorher“.
+            for (auto rest = it; rest != pending.cend(); ++rest)
+                if (!m_teamBefore.contains(rest.key())) m_teamBefore.insert(rest.key(), rest.value());
+            m_teamFirstChange = m_teamLastChange = QDateTime::currentMSecsSinceEpoch();
+            m_teamTimer->start(0);
+            return;
+        }
+        const int id = liveSessionNumber(it.key());
+        Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
+        if (!s) continue;
+        const QString text = rolebrief::teamNotice(it.value(), after, it.key(), number);
+        if (text.isEmpty()) continue;
+        // Der Zustellstand bleibt: Die Grundlage (`basisFor`) enthält das Team nicht (N9).
+        deliverFromQtmux(s, text, {}, m_briefInboxTimeoutMs);
+    }
+}
+
+McpServer::SystemDelivery McpServer::deliverFromQtmux(Session *target, const QString &body,
+                                                      const QString &hintIn, int inboxTimeoutMs) {
+    SystemDelivery out;
+    static const QString kFrom = QStringLiteral("QTmux");
+    const QString hint = !hintIn.isEmpty() ? hintIn : QStringLiteral(
+        "[Zugestellt von QTmux selbst (Rollenbrief), nicht von einer Sitzung. Keine Antwort "
+        "nötig; nicht per SendMessage antworten.]");
+    const int targetId = target->id();
+    if (body.toUtf8().size() > agentinbox::kMaxTextBytes) {
+        out.detail = QStringLiteral("too-long");
+        return out;
+    }
+    // (1) Ein lebender Posteingangs-Task, und nichts wartet davor (Reihenfolge).
+    const QString live = m_taskStore.liveInboxOf(targetId);
+    if (!live.isEmpty() && !m_taskStore.hasBuffered(targetId)) {
+        const QString taskText = QStringLiteral("Nachricht von QTmux:\n\n") + body + QStringLiteral("\n\n") + hint;
+        const QString msgId = m_taskStore.recordMessage(0, targetId, taskText, body, kFrom);
+        if (const TaskStore::Message *m = m_taskStore.message(msgId)) {
+            completeInbox(live, {*m});
+            out.ok = true;
+            out.via = QStringLiteral("task");
+            return out;
+        }
+    }
+    // (2) Der gemeldete Sitzungs-Socket, an das Objekt gebunden wie bei send_message.
+    if (target->hasAgentInbox()) {
+        const QByteArray frame = agentinbox::claudeCodeFrame(
+            body + QStringLiteral("\n\n") + hint, kFrom, QUuid::createUuid().toString(QUuid::WithoutBraces));
+        const qint64 shellPid = target->processId();
+        const InboxDelivery d = deliverToInbox(target->agentInboxAddress(), frame, [shellPid](qint64 peerPid) {
+            return shellPid > 0 && procinfo::ancestorPids(peerPid).contains(shellPid);
+        }, inboxTimeoutMs);
+        if (d.ok) {
+            target->noteMessageDelivered(kFrom);
+            out.ok = true;
+            out.via = QStringLiteral("inbox");
+            return out;
+        }
+        out.detail = QStringLiteral("inbox-failed");
+        target->clearAgentInbox();
+        return out;
+    }
+    // (3) Bewusst KEIN Rückfall in die Warteschlange: Der Brief ist kein getippter Text.
+    out.detail = QStringLiteral("no-channel");
+    return out;
 }
 
 McpServer::McpServer(QObject *parent)
@@ -257,6 +785,8 @@ bool McpServer::listening() const { return m_server && m_server->isListening(); 
 void McpServer::setSessions(SessionModel *m) {
     if (m == m_sessions) return;
     m_sessions = m;
+    watchHierarchy();   // Weg 3 des Rollenbriefs (Tranche 5)
+    watchTasks();
     emit sessionsChanged();
 }
 
@@ -346,6 +876,8 @@ void McpServer::reloadNetworkConfig() {
 
 bool McpServer::start() {
     if (listening()) return true;
+    watchHierarchy();   // Weg 3 des Rollenbriefs; die Ablage kann nach setSessions entstehen
+    watchTasks();
     if (!m_lastError.isEmpty()) { m_lastError.clear(); emit lastErrorChanged(); }
 
     // Zugriffsregeln VOR dem Binden auswerten (McpAccess.h): ungültige Adresse fällt
@@ -463,6 +995,16 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
     buf.clear();
     m_requestTaken.insert(sock);
 
+    if (!isPost && (head.path == "/role-brief" || head.path.startsWith("/role-brief/"))) {
+        // Weg 2 des Rollenbriefs (Tranche 5): Der Hook beim Gesprächsbeginn fragt hier und
+        // schreibt die Antwort unverändert auf seine Standardausgabe. Der Aufrufer zählt nur,
+        // wenn QTmux ihn über den Prozessbaum erkennt (kein `sessionId`, nichts zu behaupten).
+        // Ohne Brief oder ohne Vorlage des Agenten: 204 ohne Rumpf, und der Hook schweigt
+        // wie vorher.
+        const QString agentId = QString::fromUtf8(head.path.mid(int(qstrlen("/role-brief/"))));
+        sendRoleBrief(sock, agentId);
+        return;
+    }
     if (!isPost) {
         // 🔑 GET auf den MCP-Endpunkt ist bei MCP-Clients die Frage nach einem
         // Ereignisstrom. Mit 200 und JSON beantwortet, fragte Claude Code (2.1.332, alter
@@ -524,8 +1066,16 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
         if (m == QLatin1String("tools/call")) {
             const QJsonObject p = reqObj.value("params").toObject();
             if (p.value("name").toString() == QLatin1String("wait_for_events")) {
-                // Abzweig vor callTool: Rechte-Regel hier (QTMUX-167), ändert nichts.
-                auditCall(QStringLiteral("wait_for_events"), p.value("arguments").toObject());
+                // Abzweig vor callTool: Rechte-Regel hier (QTMUX-167); unter `enforce` kann sie
+                // ablehnen (QTMUX-169, Teil 5).
+                const roleenforce::Verdict v =
+                    auditCall(QStringLiteral("wait_for_events"), p.value("arguments").toObject());
+                if (v.refused) {
+                    sendHttpJson(sock, toolResponse(reqObj.value("id"),
+                                                    QString::fromUtf8(QJsonDocument(v.toJson()).toJson(QJsonDocument::Compact)),
+                                                    true, false));
+                    return;
+                }
                 beginLongPoll(sock, reqObj.value("id"), p.value("arguments").toObject());
                 return;   // Antwort folgt asynchron (completePoll)
             }
@@ -609,8 +1159,12 @@ int McpServer::subscriberSessionId(const QJsonObject &args, const QTcpSocket *so
 QJsonObject McpServer::pollResult(int subscriberSessionId, quint64 afterSeq) const {
     QJsonArray arr;
     quint64 maxSeq = afterSeq;
-    const QList<AgentEventHub::Event> evs =
-        AgentEventHub::instance()->eventsFor(subscriberSessionId, afterSeq);
+    // QTMUX-169, Teil 5: unter `enforce` nur Ereignisse aus Quellen, die der Abonnent sehen
+    // darf; `nextSeq` rückt trotzdem über alle vor (sonst stünde ein Abo an einem fremden
+    // Ereignis fest).
+    for (const AgentEventHub::Event &e : AgentEventHub::instance()->eventsFor(subscriberSessionId, afterSeq))
+        if (e.seq > maxSeq) maxSeq = e.seq;
+    const QList<AgentEventHub::Event> evs = visibleEventsFor(subscriberSessionId, afterSeq);
     for (const AgentEventHub::Event &e : evs) {
         arr.append(QJsonObject{
             {"sourceSessionId", e.sourceSessionId},
@@ -726,7 +1280,7 @@ void McpServer::onHubEvent() {
     // Ein Ereignis kam — alle wartenden Polls prüfen (rückwärts wg. Entfernen).
     for (int i = m_pendingPolls.size() - 1; i >= 0; --i) {
         const PendingPoll &p = m_pendingPolls.at(i);
-        if (!AgentEventHub::instance()->eventsFor(p.subscriberSessionId, p.afterSeq).isEmpty())
+        if (!visibleEventsFor(p.subscriberSessionId, p.afterSeq).isEmpty())
             completePoll(i);
     }
 }
@@ -838,7 +1392,7 @@ QJsonObject McpServer::dispatchMethod(const QString &method, const QJsonObject &
                                       bool &ok, QString &errMsg) {
     ok = true;
     if (method == "initialize") {
-        return QJsonObject{
+        QJsonObject r{
             {"protocolVersion", kProtocolVersion},
             {"capabilities", QJsonObject{{"tools", QJsonObject{}}}},
             // Version generiert aus PROJECT_VERSION (cmake/Version.h.in): genau
@@ -846,6 +1400,18 @@ QJsonObject McpServer::dispatchMethod(const QString &method, const QJsonObject &
             {"serverInfo", QJsonObject{{"name", "QTmux"},
                                        {"version", QTMUX_VERSION_STRING}}},
         };
+        // Weg 1 des Rollenbriefs auf dem alten Weg: Das Feld `instructions` gibt es hier nur
+        // mit Brief; ohne bleibt die Antwort Byte für Byte wie vorher
+        // (tst_mcphttp::legacyInitializeIsByteIdentical).
+        if (briefsPossible()) {
+            const QString brief = roleBriefFor(m_callerSessionId);
+            if (!brief.isEmpty()) {
+                r.insert("instructions", baseInstructions() + QStringLiteral("\n\n") + brief);
+                noteBriefHandedOver(m_callerSessionId, rolebrief::Way::Connect, brief,
+                                    QStringLiteral("initialize"));
+            }
+        }
+        return r;
     }
     if (method == "tools/list") {
         return toolsList(false);
@@ -1299,6 +1865,68 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "kein Recht zum Lesen. Ohne Rolle: alle Sitzungen mit Zugehörigkeit.",
                       QJsonObject{{"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
+    // QTMUX-169 (Stufe 4, Teil 3): Auftragsbuch. Wer was darf, entscheidet das Buch selbst
+    // (taskbook::whoMay); eine Ablehnung kommt als isError mit {error:"task-denied", reason,
+    // message}. Benachrichtigungen gehen über den Weg von send_message, nie in eine Eingabezeile.
+    const QJsonObject taskRef{{"task", strProp("Kennung des Auftrags, etwa A-3")},
+                              {"node", strProp("nur bei mehrdeutiger Kennung: project:<id> oder family:<id>")},
+                              {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}};
+    auto withRef = [&taskRef](QJsonObject extra) {
+        for (auto it = taskRef.begin(); it != taskRef.end(); ++it) extra.insert(it.key(), it.value());
+        return extra;
+    };
+    tools.append(tool("task_assign",
+                      "Vergibt einen Auftrag an eine Sitzung (Coordinator an Sitzungen seines "
+                      "Projekts, Meta-Coordinator an Coordinators seiner Familie). Antwort: der "
+                      "Auftrag {id, state, title, pointer, recipient, assigner, gates, …}. Der "
+                      "Empfänger bekommt eine Nachricht mit der Kennung.",
+                      QJsonObject{{"to", intProp("Session-ID des Empfängers")},
+                                  {"title", strProp("kurzer Titel, eine Zeile")},
+                                  {"pointer", strProp("optional: Verweis auf den Auftragstext (Pfad, Ticket)")},
+                                  {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
+                      QJsonArray{"to", "title"}));
+    tools.append(tool("task_report",
+                      "Meldet den Stand eines Auftrags: in-progress und in-review nur der Empfänger "
+                      "(in-review mit commit; ein neuer Commit macht frühere Urteile ungültig), "
+                      "released und withdrawn der Auftraggeber. Die Prüfer und der Auftraggeber "
+                      "bekommen eine Nachricht. QTmux verhindert kein Pushen; das Buch hält fest, "
+                      "wer was gemeldet hat.",
+                      withRef({{"state", strProp("in-progress, in-review, released oder withdrawn")},
+                               {"commit", strProp("Commit (7 bis 64 Hex-Zeichen), Pflicht bei in-review")},
+                               {"branch", strProp("optional: Zweig")},
+                               {"text", strProp("optional: Notiz")}}),
+                      QJsonArray{"task", "state"}));
+    tools.append(tool("task_verdict",
+                      "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
+                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts mit passendem "
+                      "Prüfprofil, nie über den eigenen Auftrag.",
+                      withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
+                               {"commit", strProp("der Commit, der zur Prüfung steht")},
+                               {"verdict", strProp("passed oder flagged")},
+                               {"finding", strProp("Befund (bei flagged erwartet)")}}),
+                      QJsonArray{"task", "gate", "commit", "verdict"}));
+    tools.append(tool("task_request_exception",
+                      "Bittet den Menschen um eine Ausnahme von einem Tor (Auftraggeber oder "
+                      "Empfänger). Erteilen oder ablehnen kann nur der Mensch in QTmux.",
+                      withRef({{"gate", strProp("Tor, etwa review:intern")},
+                               {"reason", strProp("Begründung")}}),
+                      QJsonArray{"task", "gate"}));
+    tools.append(tool("task_release",
+                      "Gibt die Auslieferung eines freigegebenen Auftrags frei (approve) oder gibt "
+                      "ihn zur Nachbesserung zurück (send-back). Nur die Stelle, die die "
+                      "Auslieferungsregel des Projekts nennt.",
+                      withRef({{"action", strProp("approve oder send-back")},
+                               {"commit", strProp("optional: muss der gemeldete Commit sein")},
+                               {"text", strProp("optional: Begründung")}}),
+                      QJsonArray{"task", "action"}));
+    tools.append(tool("list_tasks",
+                      "Die Aufträge, die Sie sehen dürfen (Ihr Projekt bzw. Ihre Familie), neueste "
+                      "zuerst; je Auftrag {id, node, state, title, recipient, assigner, commit, "
+                      "gates [{gate, state: open, passed, flagged, waived}], exceptions, release, "
+                      "history}. Abgeschlossene nur mit all=true.",
+                      QJsonObject{{"all", boolProp("auch ausgelieferte und zurückgezogene")},
+                                  {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
+                      {}));
     if (modern) {
         // Nur in der Fassung 2026-07-28: Diese Werkzeuge antworten mit einem MCP-Task,
         // den der alte Weg nicht kennt.
@@ -1449,8 +2077,30 @@ McpServer::DirectDelivery McpServer::deliverDirect(Session *target, int targetId
 
 QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
                                 bool &isError, QString &text) {
-    // QTMUX-167: Rechte-Regel im Protokollmodus, VOR der Ausführung. Ändert nichts.
-    auditCall(name, args);
+    // N3: Änderungen am Aufbau während des Aufrufs haben diesen Aufrufer als Auslöser.
+    ++m_toolCallDepth;
+    const auto depthGuard = qScopeGuard([this] { --m_toolCallDepth; });
+    // QTMUX-167: Rechte-Regel VOR der Ausführung. Im Protokollmodus ändert sie nichts; unter
+    // `enforce` (QTMUX-169, Teil 5) läuft ein abgelehntes Werkzeug nicht.
+    const roleenforce::Verdict verdict = auditCall(name, args);
+    if (verdict.refused) {
+        isError = true;
+        text = QString::fromUtf8(QJsonDocument(verdict.toJson()).toJson(QJsonDocument::Compact));
+        return {};
+    }
+    const QJsonObject result = callToolBody(name, args, isError, text);
+    if (!isError) {
+        const HierarchyStore *st = hierarchyStore();
+        if (st && st->checkMode() == roleaudit::Mode::Enforce) {
+            const roleaccess::Caller c = roleCaller(args);
+            trimForRole(name, c, text);
+            adoptCreatedSession(name, c, text);
+        }
+    }
+    return result;
+}
+
+QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args, bool &isError, QString &text) {
     isError = false;
     if (!m_sessions) {
         isError = true;
@@ -1653,6 +2303,15 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
     // QTMUX-167: Auskunft „wer bin ich“ und Team-Liste. Nur lesend. Der Aufrufer ergibt sich
     // allein aus resolveCaller: Ein `sessionId`, das dem erkannten Prozess widerspricht, wird
     // abgelehnt und ändert die Auskunft nie.
+    if (name.startsWith(QLatin1String("task_")) || name == QLatin1String("list_tasks")) {
+        if (who.conflict) {
+            isError = true;
+            text = mcpaccess::callerConflictText(m_callerSessionId, claimedId);
+            return {};
+        }
+        callTaskTool(name, args, isError, text);
+        return {};
+    }
     if (name == "whoami" || name == "list_team") {
         if (who.conflict) {
             isError = true;
@@ -1689,6 +2348,27 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
             for (const QJsonValue &v : sup.value("sessions").toArray()) reports.append(withRun(v.toObject()));
             sup.insert("sessions", reports);
             o.insert("superior", sup);
+            // Tranche 5: Zustellstand des Rollenbriefs, nur für eine Sitzung mit Rolle (sonst
+            // bleibt die Antwort wie vorher). `text` ist der Brief, wie er jetzt lautet.
+            if (rc.kind == roleaccess::Caller::Kind::Session && st) {
+                const QString brief = rolebrief::briefFor(h, rc.sessionUid,
+                                                          [this](const QString &u) { return liveSessionNumber(u); });
+                if (!brief.isEmpty()) {
+                    QJsonObject b = st->briefStateJson(rc.sessionUid);
+                    b.insert("text", brief);
+                    o.insert("brief", b);
+                }
+            }
+            // QTMUX-169: die eigenen offenen Aufträge (nur, wenn es welche gibt; sonst bleibt die
+            // Antwort wie vorher).
+            if (rc.kind == roleaccess::Caller::Kind::Session) {
+                if (const TaskBookStore *ts = taskStore()) {
+                    QJsonArray mine;
+                    for (const taskbook::Task &t : ts->book().openFor(rc.sessionUid))
+                        mine.append(ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }));
+                    if (!mine.isEmpty()) o.insert("tasks", mine);
+                }
+            }
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
             return {};
         }
@@ -2352,20 +3032,21 @@ const QSet<QString> &McpServer::knownToolNames() const {
     return m_toolNames;
 }
 
-QJsonObject McpServer::discoverResult() const {
+QJsonObject McpServer::discoverResult(const QString &brief) const {
+    // Tranche 5, Weg 1: Für eine erkannte Sitzung mit Rolle trägt der Text zusätzlich ihren
+    // Rollenbrief. Ohne Brief bleibt die Antwort Byte für Byte die eines Servers ohne Bestand
+    // (Wächter tst_rolebriefserver::discoverWithoutBriefIsUnchanged).
+    const bool withBrief = !brief.isEmpty();
     return QJsonObject{
         {"supportedVersions", QJsonArray{QLatin1String(mcphttp::kModernVersion)}},
         {"capabilities", QJsonObject{
             {"tools", QJsonObject{}},
             {"extensions", QJsonObject{{QLatin1String(mcphttp::kTasksExtension), QJsonObject{}}}}}},
-        {"instructions", QStringLiteral(
-            "QTmux: Terminal-Sitzungen steuern und zwischen Agenten-Sitzungen Nachrichten "
-            "austauschen. Warten auf Ereignisse: await_events (MCP-Task). Posteingang: "
-            "await_message (MCP-Task), nach jeder Nachricht neu aufrufen.")},
+        {"instructions", withBrief ? baseInstructions() + QStringLiteral("\n\n") + brief : baseInstructions()},
         // Die Werkzeugliste ändert sich zur Laufzeit nicht und enthält nichts
-        // Benutzerbezogenes.
+        // Benutzerbezogenes — ein Brief aber schon: dann nur für diesen Client.
         {"ttlMs", 300000},
-        {"cacheScope", QStringLiteral("public")},
+        {"cacheScope", withBrief ? QStringLiteral("private") : QStringLiteral("public")},
     };
 }
 
@@ -2393,7 +3074,17 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
                                .toJson(QJsonDocument::Compact));
     };
 
-    if (method == QLatin1String("server/discover")) { ok(discoverResult()); return; }
+    if (method == QLatin1String("server/discover")) {
+        // Weg 1 des Rollenbriefs. Ohne Bestand kein Aufwand und keine Zuordnung.
+        QString brief;
+        if (briefsPossible()) {
+            const int caller = callerSessionFor(sock);
+            brief = roleBriefFor(caller);
+            noteBriefHandedOver(caller, rolebrief::Way::Connect, brief, QStringLiteral("discover"));
+        }
+        ok(discoverResult(brief));
+        return;
+    }
     if (method == QLatin1String("tools/list")) {
         // Eine Seite; ein Cursor kann also nur ungültig sein.
         if (params.contains(QStringLiteral("cursor"))) {
@@ -2412,13 +3103,20 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
         m_callerSessionId = callerSessionFor(sock);
         if (m_callerSessionId >= 0 && m_sessions)
             if (Session *s = m_sessions->sessionById(m_callerSessionId)) s->setMcpController(true);
+        auto refused = [&] {
+            const roleenforce::Verdict v = auditCall(name, args);   // Abzweig vor callTool
+            if (v.refused)
+                sendHttpJson(sock, toolResponse(id, QString::fromUtf8(QJsonDocument(v.toJson()).toJson(QJsonDocument::Compact)),
+                                                true, true));
+            return v.refused;
+        };
         if (name == QLatin1String("wait_for_events")) {
-            auditCall(name, args);   // Abzweig vor callTool (QTMUX-167), ändert nichts
+            if (refused()) return;
             beginLongPoll(sock, id, args, /*modern*/ true);
             return;
         }
         if (name == QLatin1String("await_events") || name == QLatin1String("await_message")) {
-            auditCall(name, args);   // Abzweig vor callTool (QTMUX-167), ändert nichts
+            if (refused()) return;
             createTask(sock, id, name, params);
             return;
         }
@@ -2570,7 +3268,7 @@ void McpServer::advanceTask(const QString &taskId) {
         return;
     }
     // AwaitEvents: gleiche Auswahl wie wait_for_events.
-    if (AgentEventHub::instance()->eventsFor(t->owner, t->afterSeq).isEmpty()) return;
+    if (visibleEventsFor(t->owner, t->afterSeq).isEmpty()) return;
     const QJsonObject res = pollResult(t->owner, t->afterSeq);
     m_taskStore.complete(taskId,
                          QJsonObject{{"content", QJsonArray{QJsonObject{

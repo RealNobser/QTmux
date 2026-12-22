@@ -6,6 +6,7 @@
 #include <QList>
 #include <QByteArray>
 #include <QJsonValue>
+#include <QPointer>
 #include <qqmlintegration.h>
 
 #include <functional>
@@ -14,6 +15,9 @@
 #include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
 #include "TaskStore.h"
 #include "HierarchyStore.h"
+#include "TaskBookStore.h"
+#include "AgentEventHub.h"
+#include "RoleEnforce.h"
 
 class QTcpServer;
 class QTcpSocket;
@@ -171,6 +175,9 @@ private:
     friend class TestMcpMessage; // tests/tst_mcpmessage.cpp: callTool + Aufrufer-Session
     friend class TestMcpHttp;    // tests/tst_mcphttp.cpp: über die HTTP-Leitung
     friend class TestMcpRoleAudit; // tests/tst_mcproleaudit.cpp: Rechte-Regel im Protokollmodus
+    friend class TestRoleBriefServer; // tests/tst_rolebriefserver.cpp: Rollenbrief, Wege 1 bis 3
+    friend class TestMcpTaskBook;  // tests/tst_mcptaskbook.cpp: Auftragsbuch über MCP (QTMUX-169)
+    friend class TestMcpEnforce;   // tests/tst_mcpenforce.cpp: Rechte-Regel durchsetzen (QTMUX-169)
 
     void onReadyRead(QTcpSocket *sock);
     void sendHttpJson(QTcpSocket *sock, const QByteArray &json, int status = 200,
@@ -197,7 +204,8 @@ private:
     // --- Revision 2026-07-28 (QTMUX-162) ---
     /// Bedient eine geprüfte Anfrage der neuen Fassung (classify() == Modern).
     void handleModern(QTcpSocket *sock, const QJsonObject &req);
-    QJsonObject discoverResult() const;
+    /// `brief`: Rollenbrief des Aufrufers (Tranche 5, Weg 1); leer = Antwort wie vorher.
+    QJsonObject discoverResult(const QString &brief = {}) const;
     /// Ergebnis der neuen Fassung: `resultType` (sofern nicht gesetzt) und serverInfo in `_meta`.
     static QJsonObject modernResult(QJsonObject r);
     /// Werkzeug-Antwort (CallToolResult) als JSON-RPC-Antwort, je nach Fassung.
@@ -239,11 +247,24 @@ private:
     /// Der Bestand: die Instanz der Anwendung (`HierarchyStore::instance()`), im Test die
     /// eigene (`m_storeForTest`). nullptr = keine Hierarchie bekannt.
     HierarchyStore *hierarchyStore() const;
-    /// Rechte-Regel im Protokollmodus: beurteilt den Aufruf VOR der Ausführung und hält
-    /// Ablehnungen fest. Ändert NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
-    /// Fehler der Beurteilung). Aufgerufen am Anfang von callTool und an den Abzweigen davor
-    /// (wait_for_events, await_events, await_message).
-    void auditCall(const QString &name, const QJsonObject &args);
+    /// Rechte-Regel: beurteilt den Aufruf VOR der Ausführung und hält Ablehnungen fest. Im
+    /// Protokollmodus ändert sie NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
+    /// Fehler der Beurteilung). Unter `enforce` (QTMUX-169, Teil 5) kommt das Urteil zurück;
+    /// ist es eine Ablehnung, läuft das Werkzeug nicht. Aufgerufen am Anfang von callTool und
+    /// an den Abzweigen davor (wait_for_events, await_events, await_message).
+    roleenforce::Verdict auditCall(const QString &name, const QJsonObject &args);
+    /// Gilt `enforce` mit Bestand, und ist der Aufrufer begrenzt (Sitzung mit Rolle)? Dann
+    /// kürzt der Server Auflistungen und filtert Ereignisse.
+    bool enforcingFor(const roleaccess::Caller &c) const;
+    /// Unter `enforce`: Auflistungen auf das kürzen, was der Aufrufer sehen darf (F16), und
+    /// Absender ohne Kennung nennen, die er nicht sehen darf. Ändert sonst nichts.
+    void trimForRole(const QString &name, const roleaccess::Caller &c, QString &text) const;
+    /// Unter `enforce`: Eine Sitzung, die ein Coordinator anlegt, gehört zu seinem Projekt,
+    /// zunächst als Worker (F11).
+    void adoptCreatedSession(const QString &name, const roleaccess::Caller &c, const QString &text);
+    /// Ereignisse, die der Abonnent sehen darf (unter `enforce` je Quelle gefiltert).
+    QList<AgentEventHub::Event> visibleEventsFor(int subscriberSessionId, quint64 afterSeq) const;
+    QJsonObject callToolBody(const QString &name, const QJsonObject &args, bool &isError, QString &text);
     /// Aufrufer im Sinn der Rechte-Regel (aus mcpaccess::resolveCaller über m_callerSessionId).
     roleaccess::Caller roleCaller(const QJsonObject &args) const;
     /// Rolle und Knoten einer Sitzung, Schlüssel wie in whoami: {role, node}.
@@ -251,6 +272,38 @@ private:
 
     /// Aufrufer-Session des Sockets (Test-Naht m_callerResolverForTest, sonst Heuristik).
     int callerSessionFor(const QTcpSocket *sock) const;
+
+    // --- Rollenbrief (Tranche 5) ---
+    /// Gibt es überhaupt einen Bestand mit Zugehörigkeiten? Sonst kein Aufwand auf den Wegen.
+    bool briefsPossible() const;
+    /// Der Brief der Sitzung mit dieser Laufzeitnummer (leer = keiner: ohne Rolle, unbekannt).
+    QString roleBriefFor(int sessionId) const;
+    /// Laufende Nummer zu einer dauerhaften Kennung (-1 = läuft nicht).
+    int liveSessionNumber(const QString &uid) const;
+    /// Vermerkt eine Übergabe im Zustellstand (nichts, wenn der Brief leer ist).
+    void noteBriefHandedOver(int sessionId, rolebrief::Way way, const QString &brief, const QString &via);
+    /// GET /role-brief/<agent>: Weg 2. Antwortet selbst (200 Text bzw. 204).
+    void sendRoleBrief(QTcpSocket *sock, const QString &agentId);
+    /// Weg 3: Änderungen des Aufbaus gebündelt an die Betroffenen.
+    void watchHierarchy();
+    /// QTMUX-169: Benachrichtigungen des Auftragsbuchs zustellen, aus jeder Quelle.
+    void watchTasks();
+    TaskBookStore *m_watchedTasks = nullptr;
+    void onHierarchyChanged();
+    void deliverBriefChanges();
+    /// Eine Nachricht von QTmux selbst: Posteingangs-Task, sonst Sitzungs-Socket, NIE die
+    /// Eingabezeile. `via` = task | inbox; bei !ok der Grund in `detail`.
+    struct SystemDelivery {
+        bool ok = false;
+        QString via;
+        QString detail;
+    };
+    /// `hint`: Schlusszeile für den Empfänger (leer = die des Rollenbriefs).
+    /// `inboxTimeoutMs`: Frist des Sitzungs-Sockets; der Weg ist synchron (N4).
+    SystemDelivery deliverFromQtmux(Session *target, const QString &body, const QString &hint = {},
+                                    int inboxTimeoutMs = 750);
+    /// Weg 3, reine Team-Änderungen (N3): eine kurze Zeile, länger gebündelt.
+    void deliverTeamNotices();
 
     // Inter-Agenten-Benachrichtigung: Long-Poll wait_for_events. Der Socket bleibt
     // offen, bis ein passendes Ereignis vorliegt oder der Timeout greift.
@@ -334,7 +387,44 @@ private:
     std::function<bool(const QTcpSocket *)> m_peerIsNetworkForTest;
     // Rollen (QTMUX-167): eigener Bestand und eine Fehler-Naht für die Beurteilung.
     HierarchyStore *m_storeForTest = nullptr;
+    /// QTMUX-169: Auftragsbuch; nullptr = `TaskBookStore::instance()`.
+    TaskBookStore *m_taskStoreForTest = nullptr;
+    /// Test-Naht: sieht jede Benachrichtigung des Auftragsbuchs (Empfänger-uid, Art, Text), auch
+    /// für einen Empfänger, der gerade nicht läuft. Die Zustellung läuft trotzdem.
+    std::function<void(const QString &, const QString &, const QString &)> m_taskNoticeSinkForTest;
+    TaskBookStore *taskStore() const;
+    /// Die Werkzeuge `task_*` und `list_tasks` (Stufe 4, Teil 3).
+    void callTaskTool(const QString &name, const QJsonObject &args, bool &isError, QString &text);
+    /// Benachrichtigungen des Auftragsbuchs über den Weg von `send_message` (nie Eingabezeile).
+    void deliverTaskNotices(const QList<taskbook::Notice> &notices);
     std::function<void()> m_roleCheckFaultForTest;
+    // Weg 3 (Tranche 5): beobachtete Ablage, Stand der letzten Zustellung, Bündelung.
+    QPointer<HierarchyStore> m_watchedStore;
+    hierarchy::Hierarchy m_briefBaseline;
+    QTimer *m_briefTimer = nullptr;
+    qint64 m_briefFirstChange = -1;
+    qint64 m_briefLastChange = -1;
+    rolebrief::Throttle m_briefThrottle;
+    // N4: Was in einem Lauf nicht mehr zugestellt wurde, kommt im nächsten (nach einem Umlauf
+    // der Ereignisschleife). Je Sitzung höchstens ein Eintrag, Anlässe vereinigt.
+    struct BriefJob {
+        QString uid;
+        rolebrief::ChangeKinds kinds;
+        rolebrief::Facts was;
+    };
+    QList<BriefJob> m_briefBacklog;
+    int m_briefRunBudgetMs = 1000;    // danach endet ein Lauf (Rest im nächsten)
+    int m_briefInboxTimeoutMs = 750;  // Frist je Sitzungs-Socket
+    // N3: reine Team-Änderungen. Je Sitzung der Bestand vor der ersten noch nicht gemeldeten
+    // Änderung (Hierarchy teilt seine Daten beim Kopieren).
+    QHash<QString, hierarchy::Hierarchy> m_teamBefore;
+    QTimer *m_teamTimer = nullptr;
+    qint64 m_teamFirstChange = -1;
+    qint64 m_teamLastChange = -1;
+    rolebrief::Throttle m_teamThrottle{rolebrief::kTeamQuietMs, rolebrief::kTeamMaxWaitMs};
+    // N3: Wer eine Änderung über ein Werkzeug auslöste, bekommt dazu keine Team-Zeile.
+    int m_toolCallDepth = 0;
+    QSet<QString> m_briefTriggers;
 };
 
 } // namespace qtmux

@@ -253,7 +253,7 @@ private slots:
         // ein optionales `model` und beschreibt den Zeichenvorrat von `ref`. Seit QTMUX-167
         // (Stufe 2): whoami und list_team nach message_status (Auskunft über Rolle und Team,
         // nur lesend), list_sessions nennt role und node. Sonst nichts.
-        QCOMPARE(after.size(), before.size() + 3);
+        QCOMPARE(after.size(), before.size() + 9);   // + Auftragsbuch (QTMUX-169)
         for (int i = 0; i < before.size(); ++i) {
             QJsonObject b = before.at(i).toObject();
             QJsonObject a = after.at(i).toObject();
@@ -308,6 +308,11 @@ private slots:
         QCOMPARE(after.at(before.size()).toObject().value("name").toString(), QStringLiteral("message_status"));
         QCOMPARE(after.at(before.size() + 1).toObject().value("name").toString(), QStringLiteral("whoami"));
         QCOMPARE(after.at(before.size() + 2).toObject().value("name").toString(), QStringLiteral("list_team"));
+        // QTMUX-169: die Werkzeuge des Auftragsbuchs, in beiden Fassungen.
+        const QStringList taskTools{"task_assign", "task_report", "task_verdict",
+                                    "task_request_exception", "task_release", "list_tasks"};
+        for (int i = 0; i < taskTools.size(); ++i)
+            QCOMPARE(after.at(before.size() + 3 + i).toObject().value("name").toString(), taskTools.at(i));
         for (const QJsonValue &t : after)
             QVERIFY(!t.toObject().value("name").toString().startsWith(QLatin1String("await_")));
     }
@@ -1431,13 +1436,28 @@ private slots:
         QTcpServer capture;
         QVERIFY(capture.listen(QHostAddress::LocalHost, 0));
         QList<QByteArray> bodies;
+        QList<QByteArray> gets;   // Pfade der GET-Anfragen (Rollenbrief, Tranche 5)
+        // Antwort auf GET: Vorgabe wie ein QTmux, das den Pfad nicht kennt (Status als JSON).
+        // (Die Länge wird gerechnet: Eine falsche Content-Length prüfte vorher curls Umgang mit
+        // einer kaputten Antwort, nicht den Fall „älteres QTmux“.)
+        const QByteArray statusJson = "{\"name\":\"QTmux\"}";
+        QByteArray getReply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                              + QByteArray::number(statusJson.size()) + "\r\n\r\n" + statusJson;
         connect(&capture, &QTcpServer::newConnection, this, [&] {
             QTcpSocket *c = capture.nextPendingConnection();
             auto *buf = new QByteArray;
-            connect(c, &QTcpSocket::readyRead, this, [&bodies, c, buf] {
+            connect(c, &QTcpSocket::readyRead, this, [&bodies, &gets, &getReply, c, buf] {
                 *buf += c->readAll();
                 const int he = buf->indexOf("\r\n\r\n");
                 if (he < 0) return;
+                if (buf->startsWith("GET ")) {
+                    gets.append(buf->mid(4, buf->indexOf(' ', 4) - 4));
+                    buf->clear();
+                    if (getReply.isEmpty()) return;   // hängender Server: nimmt an, antwortet nie
+                    c->write(getReply);
+                    c->disconnectFromHost();
+                    return;
+                }
                 const int cl = buf->left(he).toLower().indexOf("content-length:");
                 const int len = cl < 0 ? 0 : buf->mid(cl + 15, buf->indexOf('\r', cl) - cl - 15).trimmed().toInt();
                 if (buf->size() < he + 4 + len) return;
@@ -1447,6 +1467,7 @@ private slots:
             });
             connect(c, &QTcpSocket::disconnected, c, [c, buf] { delete buf; c->deleteLater(); });
         });
+        QByteArray hookOut;
         auto run = [&](const QByteArray &input, const QString &sessionId) {
             QProcess p;
             QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
@@ -1460,6 +1481,7 @@ private slots:
             p.closeWriteChannel();
             for (int i = 0; i < 150 && p.state() != QProcess::NotRunning; ++i) QTest::qWait(100);
             if (p.state() != QProcess::NotRunning) { p.kill(); p.waitForFinished(2000); return -98; }
+            hookOut = p.readAllStandardOutput();
             return p.exitCode();
         };
         const QByteArray good = R"({"session_id":"cccccccc-2222-4333-8444-555555555555","source":"startup","model":"m-1"})";
@@ -1486,6 +1508,54 @@ private slots:
         QCOMPARE(bodies.size(), 2);
         args = QJsonDocument::fromJson(bodies.at(1)).object().value("params").toObject().value("arguments").toObject();
         QCOMPARE(args, (QJsonObject{{"ref", "dddd"}, {"model", ""}, {"sessionId", 7}}));
+
+        // Rollenbrief (Tranche 5): Der Hook fragt nach der Meldung GET /role-brief/claude.
+        // Ein älteres QTmux antwortet mit seinem Status als JSON: keine Ausgabe (sonst läse
+        // der Agent das als Kontext). 204: keine Ausgabe. text/plain: der Rumpf, unverändert.
+        QVERIFY2(gets.contains("/role-brief/claude"), gets.join(' ').constData());
+        QVERIFY2(hookOut.isEmpty(), hookOut.constData());
+        getReply = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n";
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hookOut.isEmpty(), hookOut.constData());
+        const QByteArray brief = "QTmux-Rollenbrief: Sie sind Tester.\nZweite Zeile.";
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: "
+                   + QByteArray::number(brief.size()) + "\r\n\r\n" + brief;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QCOMPARE(hookOut, brief + "\n");
+
+        // Ein hängender Server: Der Hook gibt nach seiner Frist auf (2 s), still und mit 0.
+        getReply.clear();
+        QElapsedTimer hang;
+        hang.start();
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hang.elapsed() < 8000, QByteArray::number(hang.elapsed()).constData());
+        QVERIFY2(hookOut.isEmpty(), hookOut.constData());
+
+        // Über der Grenze (8 KiB) mit angekündigter Länge: nichts. Ohne Längenangabe (bis zum
+        // Verbindungsende): höchstens 8 KiB, nie mehr.
+        const QByteArray big(9000, 'x');
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: "
+                   + QByteArray::number(big.size()) + "\r\n\r\n" + big;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hookOut.isEmpty(), QByteArray::number(hookOut.size()).constData());
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\n" + big;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QVERIFY2(hookOut.size() <= 8192, QByteArray::number(hookOut.size()).constData());
+
+        // Grenze, festgehalten (nicht gelöst): Ein fremder Dienst auf dem Port, der mit
+        // text/plain antwortet, kommt als Kontext durch. Der Hook kann den Absender nicht
+        // prüfen; er hängt am Port aus QTMUX_MCP_PORT wie die Meldung davor.
+        const QByteArray foreign = "kein QTmux";
+        getReply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                   + QByteArray::number(foreign.size()) + "\r\n\r\n" + foreign;
+        QCOMPARE(run(good, QStringLiteral("7")), 0);
+        QCOMPARE(hookOut, foreign + "\n");
+
+        // Ohne QTmux-Sitzung wird gar nicht erst gefragt.
+        const int before = int(gets.size());
+        QCOMPARE(run(good, QString()), 0);
+        QCOMPARE(int(gets.size()), before);
+        QVERIFY(hookOut.isEmpty());
 #endif
     }
 };

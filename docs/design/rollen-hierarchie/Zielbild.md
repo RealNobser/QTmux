@@ -89,11 +89,11 @@ werden.
 
 Der Anwender hat die offenen Fragen zur Rechte-Regel entschieden. Vier Punkte ändern die
 Regel, die übrigen bestätigen sie. Im Code tragen die Stellen „ENTSCHIEDEN (Owner 2026-12-20,
-Fn)“. Offen ist nur F1.
+Fn)“. F1 ist seit dem 2026-12-21 entschieden (E18, Abschnitt „Entscheide vom 2026-12-21 (mittags)“).
 
 | Nr. | Thema | Entscheid |
 |---|---|---|
-| F1 | Nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) | Offen bis zum Durchsetzen: Er darf alles wie heute. Das Protokoll zählt seine Aufrufe je Werkzeug, sobald der Aufbau nicht leer ist, damit die Entscheidung Zahlen hat. |
+| F1 | Nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Sitzung) | **Entschieden 2026-12-21 (E18):** Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. Bis zum Durchsetzen darf er alles wie heute. Das Protokoll zählt seine Aufrufe je Werkzeug, sobald der Aufbau nicht leer ist, damit die Entscheidung Zahlen hat. |
 | F2 | Globale Einstellungen (Design) | Nur der Mensch und Sitzungen ohne Rolle. |
 | F3 | Über sich selbst | Jede Sitzung verfügt über sich selbst (sehen, lesen, Eingabe, schließen, umbenennen), auch Reviewer und Tester. Ausgenommen ist der Fokus (F12). |
 | F4 | Ziel ohne Zugehörigkeit | Für jede Rolle fremd, auch für Nachrichten. |
@@ -144,7 +144,7 @@ schließt, und mit der Oberfläche der Mensch in der Übersicht.
 | Nr. | Thema | Entscheid |
 |---|---|---|
 | F19 | Protokoll der Rechte-Regel über MCP lesen | Nein, nur als Datei. Ein Lesewerkzeug bräuchte selbst eine Regel, wer fremde Versuche sehen darf. |
-| F20 | Nicht erkannter Aufrufer gibt bei `whoami` und `list_team` eine Sitzung an | Bis zum Durchsetzen zulässig, in Antwort und Protokoll als behauptet gekennzeichnet. Wird mit F1 entschieden. |
+| F20 | Nicht erkannter Aufrufer gibt bei `whoami` und `list_team` eine Sitzung an | Bis zum Durchsetzen zulässig, in Antwort und Protokoll als behauptet gekennzeichnet. F1 ist entschieden (E18); unter „ablehnen“ und „nur lesen“ gilt die Stufe auch hier. |
 | F21 | Ereignisse (`await_events`, `wait_for_events`) | Bis zum Durchsetzen wird nur der Aufruf beurteilt, nicht jedes ausgelieferte Ereignis. |
 | F22 | Worker und sein Coordinator in `list_sessions` | Bleibt: Der Worker sieht ihn dort nicht und kennt ihn über `list_team`, das die Sitzungsnummer nennt. |
 | F23 | Meldung über einen unlesbaren Aufbau nach einem Sprachwechsel | Bleibt in der Sprache des Starts; der Zustand ist sprachfrei abfragbar. |
@@ -329,3 +329,94 @@ liest. Deshalb werden Weg 1 und Weg 2 zusammen gebaut. Einplanung: Stufe 2, zusa
 - MCP: Der Versuch, sich per Argument als fremde Sitzung auszugeben, muss scheitern; ab Stufe 2
   das Protokoll der Rechteprüfung lesen, ab Stufe 4 die Ablehnung je Rolle messen.
 - Oberfläche: Bildbeleg in beiden Designs; Abnahme-Rezepte in `docs/owner-abnahmen.md`.
+
+## Entscheide vom 2026-12-21 (mittags)
+
+Der Anwender hat die Fragen der Nacht nach Empfehlung entschieden („Alle Empfehlungen passen so.
+Umsetzen.“). Damit sind die Annahmen A1 bis A16 unten entschieden.
+
+| Nr. | Thema | Entscheid |
+|---|---|---|
+| E4 | Modelle in der Vorlage des Rollensatzes | Volle Kennungen. |
+| E5 | Team ändert sich | Kurze, gebündelte Zeile mit Verweis auf `list_team`; voller Brief nur bei eigener Rolle oder eigener vorgesetzter Stelle. |
+| E6 | Sitzung verliert ihre Rolle | Sie bekommt einen Satz dazu. |
+| E7 | „Nicht mehr vorschlagen“ | Gilt auch für Vorschläge aus Gruppen, je Profil, zurückholbar. |
+| E8 | Rollensatz, einer Zeile fehlt etwas | Zeile überspringen, im Plan deutlich zeigen. |
+| E9 | Rollensatz ohne Git | Erlaubt (nicht Heimatverzeichnis, nicht Wurzel). |
+| E10 | `QTMUX_AGENT_ID` im Hook | Entfernen. |
+| E11 | Totes Kontextmenü `sessionMenu` in `Main.qml` | Löschen, eigener kleiner Commit. |
+| E12 | Zwei Puls-Animationen der Kachel | Wortgleich übernehmen; Behebung ist QTMUX-174. |
+| E13 | Kachel zeigt keinen Fortschritt | Kleine Aufgabe zur Kachel in Stufe 3. |
+| E14 | Ausnahme von der Prüfkette nach Nachbesserung | Gilt über den neuen Commit hinweg. |
+| E15 | Urteilt der Mensch selbst über ein Tor | Nein, er erteilt nur Ausnahmen. |
+| E16 | Projekt ohne Tore | Auftrag nach der Fertigmeldung sofort „freigegeben“. |
+| E17 | Pushen verhindern | Nicht Sache von QTmux; das Auftragsbuch hält fest, wer freigegeben und gemeldet hat. |
+| E18 | Nicht erkannter Aufrufer beim Durchsetzen (bisher offene Frage F1) | Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. |
+
+## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
+
+Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entscheiden vom
+2026-12-21 (mittags) bestätigt. Jede ist im Code an einer Stelle umstellbar.
+
+- **A1** Ein Verzeichnis ohne Repository wird beim Rollensatz als Projekt mit genau diesem
+  Verzeichnis vorgeschlagen (Name = Ordnername).
+- **A2** Hat das Projekt schon einen Coordinator, entfällt nur diese Zeile des Rollensatzes;
+  ebenso eine Zeile mit unbekanntem oder nicht aufrufbarem Agenten. Blockierend ist nur, was
+  den ganzen Satz unmöglich macht.
+- **A3** „Nicht mehr vorschlagen“ gilt für Gruppen genauso wie für Git-Wurzeln.
+- **A4** Ändert sich das Team (eine Sitzung kommt dazu oder geht), bekommen alle übrigen
+  Sitzungen am Knoten eine Nachricht mit dem neuen Brief, gebündelt. **Geändert mit der
+  Nachbesserung (2026-12-21), entschieden (E5):** Den vollen Brief bekommt nur, wessen eigene
+  Rolle, Knoten oder Stelle darüber sich ändert; eine reine Team-Änderung ergibt eine kurze
+  Zeile mit Verweis auf `list_team`, gebündelt 30 s still, spätestens 3 min, nicht an den
+  Auslöser.
+- **A5** Fällt die Rolle weg, bekommt die Sitzung einen kurzen Satz („keine Rolle mehr“).
+- **A6** In der Vorlage stehen die vollen Modellkennungen der Familie, keine Kurznamen.
+- **A7** Mit Brief antwortet `server/discover` mit `cacheScope: "private"`.
+- **A8** (Nachbesserung) `GET /role-brief/<agent>` antwortet auch bei leerem Bestand mit `204`;
+  vorher bekam jeder fremde GET-Pfad `200` mit dem Status als JSON. Gewollte Abweichung, nur
+  für diesen Pfad.
+- **A9** (Nachbesserung) Im Netz-Modus mit Token entfällt Weg 2 still: Das Hook-Skript schickt
+  kein Token.
+- **A10** (Stufe 4, Auftragsbuch) Der Mensch darf vergeben, Ausnahmen gewähren und ablehnen,
+  freigeben, zurückgeben, „ausgeliefert“ melden und zurückziehen; er urteilt nicht über Tore
+  (E15) und meldet nicht „in Arbeit“ oder „zur Prüfung“.
+- **A11** Neben „ausgeliefert“ gibt es den Endzustand „zurückgezogen“ (Auftraggeber oder Mensch).
+- **A12** Die Regeln des Auftragsbuchs gelten in jedem Modus, auch im Protokollmodus (das Buch ist
+  neu, kein heutiges Verhalten ändert sich). Ohne Rolle hält niemand Aufträge.
+- **A13** Eine gewährte Ausnahme gilt für das Tor über Commits hinweg (E14); ein Urteil nur für
+  seinen Commit.
+- **A14** Unter „nächsthöhere Stelle“ gibt frei, wer über dem Auftraggeber steht; gibt es dort
+  niemanden, nur der Mensch.
+- **A15** Ein Coordinator vergibt nicht an sich selbst und nicht an einen anderen Coordinator; der
+  Meta-Coordinator nur an Coordinators der Projekte seiner Familie.
+- **A16** Ein Projekt ohne Tore ist mit der Meldung „zur Prüfung“ sofort „freigegeben“ (E16).
+
+## Annahme nach dem 2026-12-21 (offen, Frage an den Owner)
+
+- **A17** Am Auftragsbuch ändert nur ein ERKANNTER Aufrufer etwas. Wer seine Sitzung nur nennt
+  (`sessionId`), ohne dass QTmux die Verbindung einer Sitzung zuordnet (Herkunft „claimed“), wird
+  bei `task_assign`, `task_report`, `task_verdict`, `task_request_exception` und `task_release`
+  abgelehnt (Grund `claimed-identity`), in jedem Modus der Rechte-Regel und unabhängig von
+  `roles/unknownCaller`. Lesen darf er wie bei `whoami` und `list_team` (F20): `list_tasks` und
+  `whoami.tasks` zeigen, was der genannten Sitzung zusteht, nicht mehr; wer nichts nennt, sieht
+  keinen Auftrag. Grund: Für neue Werkzeuge gibt es kein heutiges Verhalten zu schützen, und ein
+  Urteil oder eine Freigabe darf nicht an einer Selbstauskunft hängen.
+  **Frage an den Owner:** Agenten, die QTmux nicht erkennt (etwa über das Netz verbunden), können
+  am Auftragsbuch damit nur lesen. Passt das so?
+- **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
+  Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
+  sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),
+  auch `post_event` und `send_message`. Unter `read` und `deny` zählt eine nur behauptete Sitzung
+  wie eine nicht erkannte; unter `allow` gelten für sie die Rechte der genannten Sitzung, wie
+  bisher. Grund: Die Stufe soll einen nicht erkannten Prozess vom Steuern abhalten, und eine
+  Selbstauskunft ist keine Erkennung.
+- **A19** Was ein Coordinator unter `enforce` anlegt (`create_session`, `new_window`,
+  `split_pane`, `connect_profile`: jedes Werkzeug mit der Prüfung „Sitzung anlegen“), gehört sofort als Worker zu seinem Projekt (F11). Unter `log` bekommt eine neue
+  Sitzung keine Zugehörigkeit, denn das änderte heutiges Verhalten: Die Sitzung wäre danach
+  eingeschränkt und zählte für die Höchstzahl. Der Rollensatz legt Zugehörigkeiten wie bisher
+  selbst an.
+- **A20** Ereignisse filtert QTmux unter `enforce` beim Ausliefern je Quelle, auch für Abos, die
+  vor dem Umschalten bestanden. `nextSeq` rückt über verborgene Ereignisse vor; ein Abonnent
+  erkennt daran nur, dass irgendwo etwas geschah, nicht wo und was. Ohne das Vorrücken
+  hinge er an einem verborgenen Ereignis fest.

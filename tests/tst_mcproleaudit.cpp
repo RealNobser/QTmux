@@ -362,7 +362,8 @@ public:
     /// HTTP-Leitung (beide Fassungen, also auch die Abzweige vor callTool), aus drei Aufrufern:
     /// Worker w1, Coordinator c, Sitzung f ohne Zugehörigkeit. Läuft in einem frischen
     /// Kindprozess, damit Sitzungsnummern und Reihenfolgen in jedem Lauf gleich sind.
-    /// `mode`: `empty` (kein Bestand), `off` (Bestand, Prüfung aus), `log` (Bestand, Prüfung an).
+    /// `mode`: `empty` (kein Bestand), `off` (Bestand, Prüfung aus), `log` (Bestand, Prüfung an),
+    /// `enforce-empty` (kein Bestand, Durchsetzen an, nicht erkannte Aufrufer abgelehnt).
     static int runSequence(const QByteArray &mode)
     {
         // Selbsttests der Diagnose (childFailuresAreReadable): ein Fehlschlag und ein qFatal.
@@ -372,8 +373,13 @@ public:
             return 3;
         }
         if (mode == "selftest-fatal") qFatal("runSequence: absichtlicher qFatal");
-        Rig rig(mode != "empty");
+        Rig rig(mode != "empty" && mode != "enforce-empty");
         if (mode == "off") rig.store.setCheckMode(roleaudit::Mode::Off);
+        // QTMUX-169, Teil 5: „durchsetzen“ und „nicht erkannte ablehnen“ ohne Bestand ändern nichts.
+        if (mode == "enforce-empty") {
+            rig.store.setCheckMode(roleaudit::Mode::Enforce);
+            rig.store.setUnknownCaller(roleenforce::UnknownCaller::Deny);
+        }
         const int f = rig.add(QStringLiteral("f0000000-0000-4000-8000-000000000005"));
         if (Session *s = rig.sessions.sessionById(f)) s->setWindowId(12);
         const int c = rig.ids.value("c0000000-0000-4000-8000-000000000001"), w1 = rig.ids.value("a1000000-0000-4000-8000-000000000002"),
@@ -415,6 +421,14 @@ public:
             add(who, "list_profiles");
             add(who, "whoami");
             add(who, "list_team");
+            // QTMUX-169: Auftragsbuch. Der Kindprozess hat kein Buch; die Regeln des Buchs gelten
+            // in jedem Modus gleich (Abläufe: tst_mcptaskbook).
+            add(who, "task_assign", {{"to", other}, {"title", "GEHEIM-AUFTRAG"}});
+            add(who, "task_report", {{"task", "A-1"}, {"state", "in-progress"}});
+            add(who, "task_verdict", {{"task", "A-1"}, {"gate", "test"}, {"commit", "abcdef1"}, {"verdict", "passed"}});
+            add(who, "task_request_exception", {{"task", "A-1"}, {"gate", "test"}});
+            add(who, "task_release", {{"task", "A-1"}, {"action", "approve"}});
+            add(who, "list_tasks");
             add(who, "read_screen", {{"id", other}});
             add(who, "read_screen", {{"id", x}, {"scrollback", true}});
             add(who, "send_text", {{"id", other}, {"text", "GEHEIM-SEQ-1"}, {"enterDelayMs", 0}});
@@ -690,7 +704,8 @@ private slots:
         const SeqResult log = childRun("log");
         const SeqResult log2 = childRun("log");
         const SeqResult empty = childRun("empty");
-        for (const SeqResult *r : {&off, &log, &log2, &empty})
+        const SeqResult enforceEmpty = childRun("enforce-empty");
+        for (const SeqResult *r : {&off, &log, &log2, &empty, &enforceEmpty})
             QVERIFY2(!r->answers.isEmpty() && r->denied >= 0, qPrintable(QStringLiteral("Kindprozess lief nicht. ") + r->diag));
         // Alle Werkzeuge beider Fassungen kommen vor; keine veraltete Ausnahme.
         QVERIFY2(log.listed >= 47, qPrintable(QString::number(log.listed) + QLatin1Char('\n') + log.diag));
@@ -714,6 +729,10 @@ private slots:
         QVERIFY2(nondet.isEmpty(), qPrintable(QStringLiteral("zwei gleiche Läufe weichen ab: ") + nondet));
         const QString changed = firstDifference(off.answers, log.answers);
         QVERIFY2(changed.isEmpty(), qPrintable(QStringLiteral("der Protokollmodus ändert eine Antwort: ") + changed));
+        // Teil 5: ohne Bestand ändert auch „durchsetzen“ samt „ablehnen“ keine Antwort.
+        const QString enforced = firstDifference(empty.answers, enforceEmpty.answers);
+        QVERIFY2(enforced.isEmpty(), qPrintable(QStringLiteral("durchsetzen ohne Bestand ändert eine Antwort: ") + enforced));
+        QCOMPARE(enforceEmpty.evaluated, quint64(0));
         QVERIFY(log.answers.contains("\"tool\":\"send_text\""));
         QVERIFY(log.answers.contains("\"modern\":true"));
     }
@@ -1006,11 +1025,11 @@ private slots:
         rig.call(QStringLiteral("read_screen"), {{"id", rig.ids.value("a2000000-0000-4000-8000-000000000003")}});
         QVERIFY(rig.store.audit().recent().isEmpty());
         QCOMPARE(rig.store.audit().evaluatedCalls(), quint64(0));
-        // „durchsetzen“ wirkt in dieser Stufe wie „protokollieren“.
+        // „durchsetzen“ protokolliert wie „protokollieren“ und lehnt seit Stufe 4, Teil 5 wirklich ab.
         rig.store.setCheckMode(roleaudit::Mode::Enforce);
-        bool err = true;
+        bool err = false;
         rig.call(QStringLiteral("read_screen"), {{"id", rig.ids.value("a2000000-0000-4000-8000-000000000003")}}, &err);
-        QVERIFY(!err);
+        QVERIFY(err);
         QCOMPARE(rig.store.audit().recent().size(), 1);
         // Sitzung ohne Zugehörigkeit: frei, kein Eintrag.
         rig.store.setCheckMode(roleaudit::Mode::Log);

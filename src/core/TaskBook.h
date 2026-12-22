@@ -1,0 +1,339 @@
+#pragma once
+
+#include "Hierarchy.h"
+#include "RoleAccess.h"
+
+#include <QByteArray>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QMap>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+#include <optional>
+
+/// Auftragsbuch (QTMUX-169, Stufe 4, Teil 2). Gui-frei, reine Daten und Regeln über dem
+/// Bestand aus `Hierarchy`; die Ablage in einer Datei des Profils macht `TaskBookStore`.
+///
+/// Zustände (Zielbild, Abschnitt „Auftragsbuch“): beauftragt → in Arbeit → zur Prüfung →
+/// Nachbesserung oder freigegeben → Auslieferung freigegeben → ausgeliefert. Dazu
+/// „zurückgezogen“ (ANNAHME A11: Der Auftraggeber oder der Mensch zieht einen Auftrag zurück;
+/// ohne diesen Ausgang bliebe ein überholter Auftrag für immer offen).
+///
+/// 🔑 Ein Urteil gilt für genau den Commit, der zur Prüfung gemeldet wurde. Meldet der
+/// Empfänger einen neuen Commit, zählen die Urteile über den alten nicht mehr (sie bleiben im
+/// Verlauf stehen). „Freigegeben“ entsteht nur, wenn jedes Tor der Kette für den gemeldeten
+/// Commit bestanden oder vom Menschen ausgenommen ist; eine Kette ohne Tore ist mit der Meldung
+/// sofort freigegeben. Eine Freigabe der Auslieferung gilt ebenso nur für ihren Commit.
+///
+/// 🔑 Wer welchen Übergang auslösen darf, steht an EINER Stelle (`whoMay`, Grund je
+/// Ablehnung), getrennt davon, in welchem Zustand er möglich ist (`stateAllows`). Beides gilt
+/// in JEDEM Modus der Rechte-Regel: Das Buch ist neu, es gibt kein heutiges Verhalten zu
+/// schützen, und ein Urteil eines Unbefugten machte das Buch wertlos (ANNAHME A12).
+///
+/// Grenze (Zielbild): QTmux kann einen Push nicht verhindern. Die Freigabe der Auslieferung
+/// wird verlangt, festgehalten und angezeigt, mehr nicht.
+namespace qtmux::taskbook {
+
+using hierarchy::Hierarchy;
+using hierarchy::NodeRef;
+using hierarchy::Role;
+using roleaccess::Caller;
+
+enum class State {
+    Assigned,         ///< beauftragt
+    InProgress,       ///< in Arbeit
+    InReview,         ///< zur Prüfung
+    Rework,           ///< Nachbesserung
+    Approved,         ///< freigegeben (alle Tore bestanden oder ausgenommen)
+    ReleaseApproved,  ///< Auslieferung freigegeben
+    Released,         ///< ausgeliefert (abgeschlossen)
+    Withdrawn         ///< zurückgezogen (abgeschlossen)
+};
+QString stateKey(State s);
+std::optional<State> stateFromKey(const QString &key);
+QList<State> allStates();
+inline bool isClosed(State s) { return s == State::Released || s == State::Withdrawn; }
+
+/// Handgriffe am Buch.
+enum class Op {
+    Assign,            ///< vergeben (ohne bestehenden Auftrag)
+    Start,             ///< „in Arbeit“ melden
+    Submit,            ///< „zur Prüfung“ melden, mit Commit
+    Verdict,           ///< über ein Tor urteilen
+    RequestException,  ///< Ausnahme von einem Tor erbitten
+    GrantException,    ///< Ausnahme erteilen
+    DeclineException,  ///< Ausnahme ablehnen
+    ApproveRelease,    ///< Auslieferung freigeben
+    SendBack,          ///< Auslieferung zurückweisen (→ Nachbesserung)
+    MarkReleased,      ///< „ausgeliefert“ melden
+    Withdraw           ///< zurückziehen
+};
+QString opKey(Op o);
+QList<Op> allOps();
+
+/// Fester Grundschlüssel einer Ablehnung (sprachfrei; Text über `reasonText`).
+enum class Reason {
+    None,
+    NoIdentity,            ///< Aufrufer nicht erkannt
+    ClaimedIdentity,       ///< Identität nur behauptet (`sessionId`), nicht erkannt: ändert nichts
+    NotMember,             ///< Sitzung ohne Zugehörigkeit oder ohne Rolle führt keine Aufträge
+    AssignNotPermitted,    ///< diese Rolle vergibt keine Aufträge
+    RecipientNotAllowed,   ///< an diesen Empfänger darf der Aufrufer nicht vergeben
+    RecipientIsSelf,       ///< an sich selbst vergibt niemand
+    RecipientOnly,         ///< das meldet nur der Empfänger
+    AssignerOnly,          ///< das meldet nur der Auftraggeber (oder der Mensch)
+    PartyOnly,             ///< nur Auftraggeber oder Empfänger
+    NotAJudge,             ///< über dieses Tor urteilt diese Rolle bzw. dieses Prüfprofil nicht
+    OwnTask,               ///< über den eigenen Auftrag urteilt niemand
+    NotOnNode,             ///< der Prüfer sieht den Knoten des Auftrags nicht
+    HumanOnly,             ///< nur der Mensch (Ausnahmen)
+    ReleaseHumanOnly,      ///< in diesem Projekt gibt nur der Mensch die Auslieferung frei
+    NotReleaseApprover,    ///< nicht die Stelle, die nach der Auslieferungsregel freigibt
+    WrongState,            ///< in diesem Zustand nicht möglich
+    UnknownTask,
+    UnknownGate,           ///< das Tor steht nicht in der Prüfkette
+    CommitMissing,
+    BadCommit,             ///< kein Commit-Kennzeichen (Hex, 7 bis 64 Zeichen)
+    CommitMismatch,        ///< nicht der zur Prüfung gemeldete Commit
+    Unchanged,             ///< derselbe Commit steht schon zur Prüfung
+    NoPendingException,
+    ExceptionPending,      ///< für dieses Tor ist schon eine Ausnahme erbeten oder erteilt
+    TextTooLong,
+    TitleMissing,
+    BookFull,              ///< eine Grenze des Buchs ist erreicht
+    Ambiguous              ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
+};
+QString reasonKey(Reason r);
+/// Grund in der Sprache der App (`QCoreApplication::translate("qtmux::taskbook", …)`).
+QString reasonText(Reason r);
+
+enum class Verdict { Passed, Flagged };
+QString verdictKey(Verdict v);
+
+/// Stand eines Tores für den gemeldeten Commit.
+enum class GateState { Open, Passed, Flagged, Waived };
+QString gateStateKey(GateState g);
+
+struct Judgement {
+    QString gate;        ///< `hierarchy::gateKey`
+    Verdict verdict = Verdict::Passed;
+    QString commit;
+    QString byUid;
+    QString finding;     ///< Befund als Text
+    qint64 atMs = 0;
+    bool operator==(const Judgement &) const = default;
+};
+
+struct Exception {
+    enum class Status { Pending, Granted, Declined };
+    QString gate;
+    QString reason;          ///< Begründung des Erbittenden
+    QString requestedBy;     ///< Sitzungskennung
+    qint64 requestedMs = 0;
+    Status status = Status::Pending;
+    QString note;            ///< Begründung der Ablehnung
+    qint64 decidedMs = 0;
+    bool operator==(const Exception &) const = default;
+};
+
+struct ReleaseApproval {
+    QString commit;
+    QString byUid;           ///< leer = der Mensch
+    qint64 atMs = 0;
+    bool operator==(const ReleaseApproval &) const = default;
+};
+
+/// Ein Eintrag im Verlauf.
+struct Event {
+    qint64 atMs = 0;
+    QString op;              ///< `opKey`
+    QString byUid;           ///< leer = der Mensch
+    QString state;           ///< Zustand danach
+    QString detail;          ///< Commit, Tor, Urteil … (nie mehr als `limits::kMaxDetail`)
+    bool operator==(const Event &) const = default;
+};
+
+/// Auf einen Auftrag zeigen: Knoten + laufende Nummer (Kennung „A-<n>“ ist je Knoten eindeutig).
+struct TaskRef {
+    NodeRef node;
+    int number = 0;
+    bool operator==(const TaskRef &) const = default;
+};
+
+struct Task {
+    TaskRef ref;
+    QString projectId;       ///< Projekt, dessen Prüfkette und Auslieferungsregel gelten
+    QString assignerUid;     ///< leer = der Mensch
+    QString recipientUid;
+    QString title;
+    QString pointer;         ///< optionaler Verweis (Pfad oder Text)
+    State state = State::Assigned;
+    QString commit;          ///< zur Prüfung gemeldeter Commit (leer = noch keiner)
+    QString branch;          ///< optional mit gemeldet
+    qint64 submittedMs = 0;
+    QList<Judgement> judgements;
+    QList<Exception> exceptions;
+    std::optional<ReleaseApproval> release;
+    QList<Event> history;
+    int historyDropped = 0;  ///< wie viele älteste Verlaufseinträge der Grenze wegen fehlen
+    qint64 createdMs = 0;
+    qint64 updatedMs = 0;
+
+    /// „A-15“
+    QString label() const { return QStringLiteral("A-%1").arg(ref.number); }
+    bool assignedByHuman() const { return assignerUid.isEmpty(); }
+    bool operator==(const Task &) const = default;
+};
+
+namespace limits {
+inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
+/// Offene Aufträge: darüber lehnt das Buch eine Vergabe ab (`BookFull`).
+inline constexpr int kMaxOpenTasks = 2000;
+/// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
+/// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
+/// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
+inline constexpr int kMaxClosedTasks = 1000;
+inline constexpr int kMaxHistory = 200;      ///< je Auftrag, älteste fallen weg (gezählt)
+inline constexpr int kMaxJudgements = 256;   ///< je Auftrag, zuerst die über alte Commits
+inline constexpr int kMaxExceptions = 64;    ///< je Auftrag
+inline constexpr int kMaxTitle = 512;
+inline constexpr int kMaxPointer = 4096;
+inline constexpr int kMaxFinding = 8192;
+inline constexpr int kMaxReason = 4096;
+inline constexpr int kMaxDetail = 512;
+inline constexpr int kMaxBranch = 256;
+inline constexpr int kMaxCounters = 4096;
+}  // namespace limits
+
+inline constexpr int kFormatVersion = 1;
+
+/// Ist das ein Commit-Kennzeichen (Hex, 7 bis 64 Zeichen)? Gespeichert wird klein geschrieben.
+bool validCommit(const QString &commit);
+
+/// Eine Benachrichtigung an eine Sitzung. Jede trägt die Kennung des Auftrags im Text.
+struct Notice {
+    QString toUid;
+    QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
+    QString text;     ///< in der Sprache der App
+    bool operator==(const Notice &) const = default;
+};
+
+/// Argumente eines Handgriffs.
+struct OpArgs {
+    QString commit;
+    QString branch;
+    QString gate;     ///< `hierarchy::gateKey`
+    Verdict verdict = Verdict::Passed;
+    QString text;     ///< Befund, Begründung oder Notiz
+};
+
+/// Was ein Aufruf bewirkt hat.
+struct Result {
+    bool ok = false;
+    Reason reason = Reason::None;
+    Task task;                  ///< der Auftrag danach (bei Erfolg)
+    QList<Notice> notices;
+    bool ok_() const { return ok; }
+};
+
+/// Wer gibt die Auslieferung dieses Auftrags frei? Leer + `human = true` = der Mensch.
+struct ReleaseApprovers {
+    bool human = true;          ///< der Mensch darf immer (bei „nur der Mensch“ nur er)
+    QStringList sessions;       ///< Sitzungen nach der Regel „nächsthöhere Stelle“
+};
+ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t);
+
+/// Die Tore, die für den Auftrag gelten: die Prüfkette seines Projekts, je Schlüssel einmal,
+/// in Reihenfolge. Fehlt das Projekt, ist die Kette leer.
+QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
+/// Stand je Tor für den gemeldeten Commit.
+GateState gateState(const Task &t, const QString &gateKey);
+
+/// Regel „wer darf“ (ohne Zustand). `gate` nur bei Urteil und Ausnahme. Bei `Assign` ist `t`
+/// ein Entwurf mit `recipientUid`. Reine Funktion.
+Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate = {});
+/// Regel „in welchem Zustand“. `Assign` ist nur ohne Auftrag möglich (immer true).
+bool stateAllows(Op op, State s);
+
+/// Darf der Aufrufer den Auftrag sehen? Der Mensch alles; eine Sitzung mit Rolle als
+/// Auftraggeber, Empfänger, freigebende Stelle oder wenn sie den Empfänger sehen darf
+/// (`roleaccess::decide`, `View`): Ein Worker also nur seine eigenen.
+bool mayView(const Hierarchy &h, const Caller &c, const Task &t);
+
+/// Bezüge, die nicht mehr tragen (Sitzung ohne Zugehörigkeit, Projekt gelöscht). Gekennzeichnet,
+/// nie gelöscht.
+struct Orphans {
+    bool assigner = false;
+    bool recipient = false;
+    bool node = false;
+    bool project = false;
+    bool any() const { return assigner || recipient || node || project; }
+};
+Orphans orphansOf(const Hierarchy &h, const Task &t);
+
+/// Laufzeitnummer zu einer Sitzungskennung für Texte und Auskunft (-1 = läuft nicht).
+using NumberOf = std::function<int(const QString &uid)>;
+
+struct LoadResult {
+    enum class Error { None, Empty, TooLarge, NotJson, Foreign, NewerVersion, BadVersion, Invalid, TooMany };
+    Error error = Error::None;
+    QString message;
+    int version = 0;
+    bool ok() const { return error == Error::None; }
+    /// wie `hierarchy::LoadResult::overwrite`
+    hierarchy::LoadResult::Overwrite overwrite() const;
+};
+
+class Book {
+public:
+    const QList<Task> &tasks() const { return m_tasks; }
+    const Task *find(const TaskRef &ref) const;
+    /// Aufträge mit der Kennung „A-<n>“ (über alle Knoten).
+    QList<TaskRef> byLabel(const QString &label) const;
+    int openCount() const;
+
+    /// Vergeben. Knoten und Projekt folgen aus dem Aufrufer: Coordinator → sein Projekt;
+    /// Meta-Coordinator → seine Familie (Projekt = das des Empfängers); der Mensch → der Knoten
+    /// des Empfängers.
+    Result assign(const Hierarchy &h, const Caller &c, const QString &recipientUid,
+                  const QString &title, const QString &pointer, qint64 nowMs,
+                  const NumberOf &number = {});
+    /// Jeder andere Handgriff.
+    Result apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
+                 const OpArgs &args, qint64 nowMs, const NumberOf &number = {});
+
+    /// Aufträge, die der Aufrufer sehen darf, neueste zuerst.
+    QList<Task> visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed = true) const;
+    /// Offene Aufträge, deren Empfänger die Sitzung ist.
+    QList<Task> openFor(const QString &recipientUid) const;
+
+    /// Auskunft über einen Auftrag (feste Schlüssel, für MCP und Oberfläche).
+    QJsonObject taskJson(const Hierarchy &h, const Task &t, const NumberOf &number = {}) const;
+
+    QByteArray toJson() const;
+    static LoadResult fromJson(const QByteArray &json, Book *out);
+
+    bool operator==(const Book &o) const { return m_tasks == o.m_tasks && m_counters == o.m_counters; }
+
+    /// Test-Naht: Größengrenze für Buchtests ohne 8 MB (0 = `limits::kMaxJsonBytes`).
+    void setMaxBytesForTest(qint64 n) { m_maxBytesForTest = n; }
+
+private:
+    Task *findMutable(const TaskRef &ref);
+    void recompute(const Hierarchy &h, Task &t) const;
+    void pruneClosed();
+    void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
+    bool fits(const Book &candidate) const;
+
+    QList<Task> m_tasks;
+    QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
+    qint64 m_maxBytesForTest = 0;
+};
+
+/// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.
+QString nodeKey(const NodeRef &n);
+
+}  // namespace qtmux::taskbook

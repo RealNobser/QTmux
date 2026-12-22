@@ -20,7 +20,11 @@
 #
 # Läuft der Agent NICHT in einer QTmux-Session oder fehlt die Kennung, tut das Skript
 # nichts und endet mit 0: Ein Hook darf den Agenten nie blockieren oder scheitern lassen.
-# Es schreibt nichts auf die Standardausgabe (die läse Claude Code als Zusatzkontext).
+# Auf die Standardausgabe (die Claude Code als Zusatzkontext liest) schreibt es nur den
+# Rollenbrief: Hat diese Sitzung in QTmux eine Rolle, holt es ihn mit GET /role-brief/<agent>
+# und gibt ihn unverändert weiter. Ohne Rolle antwortet QTmux mit 204 ohne Rumpf. Ein älteres
+# QTmux kennt den Pfad nicht und antwortet mit seinem Status als JSON: Angenommen wird darum
+# nur eine Antwort mit Content-Type text/plain, alles andere ergibt keine Ausgabe, wie vorher.
 #
 # Nur macOS/Linux. Bewusst POSIX-sh und ohne jq — wie qtmux-emit.sh.
 PORT="${QTMUX_MCP_PORT:-7345}"
@@ -57,5 +61,20 @@ curl -s --noproxy '*' --max-time 5 \
      -H 'Content-Type: application/json' \
      -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"set_agent_session\",\"arguments\":$ARGS}}" \
      >/dev/null 2>&1
+
+# Rollenbrief (QTMUX-167): kurze Frist, Fehler still, höchstens 8 KiB. QTmux erkennt die
+# Sitzung am Prozessbaum; behauptet wird hier nichts. Dieses Skript ist ein Hook von Claude
+# Code, der Agent steht damit fest.
+AGENT=claude
+# Die letzte Zeile der Ausgabe ist der Content-Type (-w), davor steht der Rumpf.
+OUT=$(curl -s -f --noproxy '*' --max-time 2 --max-filesize 8192 -w '\n%{content_type}' \
+           "http://127.0.0.1:$PORT/role-brief/$AGENT" 2>/dev/null) || exit 0
+CT=${OUT##*"
+"}
+BODY=${OUT%"
+"*}
+case "$CT" in text/plain*) ;; *) exit 0 ;; esac
+[ "$BODY" = "$OUT" ] && exit 0
+[ -n "$BODY" ] && printf '%s\n' "$BODY" | head -c 8192
 
 exit 0

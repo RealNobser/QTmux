@@ -59,6 +59,16 @@ struct AgentInfo {
     // Prompt steht, meldete jeden Agenten in der Mittagspause als „hängt".
     QStringList workingMarkers;
 
+    // --- Modell und Rollenbrief (QTMUX-167/172, Stufe 2, Tranche 5) ----------
+    // Wie dieser Agent beim Start sein Modell bekommt; MUSS {model} enthalten. LEER heißt:
+    // nicht belegt, ein Rollensatz kann das Modell dann nicht vorgeben (der Plan sagt es).
+    QString modelArgs;
+    // Wie der Agent beim Beginn eines Gesprächs Zusatzkontext von einem Hook annimmt; MUSS
+    // {brief} enthalten und beschreibt, was der Hook auf die Standardausgabe schreibt.
+    // LEER heißt: kann der Agent nicht (oder nicht gemessen) — dann liefert QTmux auf diesem
+    // Weg keinen Rollenbrief.
+    QString startContextFormat;
+
     /// Passt ein Kommando-Basisname (ohne Pfad und ohne .exe/.cmd/.bat) auf diesen
     /// Agenten? Vergleicht `command` UND alle `aliases`, Groß-/Kleinschreibung egal.
     bool matches(const QString &base) const;
@@ -187,6 +197,17 @@ public:
     /// Dasselbe für den Namen eines Modells (zusätzlich `/ @ [ ]`).
     static bool isSafeModelName(const QString &model);
 
+    /// Ein Wort für eine Startzeile, die in eine Shell getippt wird (N2, Tranche 5): bleibt
+    /// wie es ist, wenn es nur aus Buchstaben, Ziffern und `. _ : / - = +` besteht und nicht
+    /// mit `=` beginnt; sonst steht es in doppelten Anführungszeichen. Damit deutet keine Shell
+    /// es: zsh und bash kein Muster (`[1m]`), zsh keine `=`-Erweiterung, PowerShell kein `@`
+    /// am Wortanfang und kein Komma als Liste, und cmd nimmt die Anführungszeichen beim
+    /// Zerlegen der Argumente weg.
+    /// ⚠️ Nur für Text, der schon durch `isSafeModelName`, `isSafeSessionRef` oder eine
+    /// gleich strenge Regel ging: Ein `"`, `$`, `` ` ``, `\`, `!` oder `%` darin trügen auch
+    /// doppelte Anführungszeichen nicht.
+    static QString shellWord(const QString &word);
+
     /// Kann dieser Agent den Modus überhaupt? (leere Vorlage = nein) — die UI kann
     /// damit erklären, warum ein Agent trotz gesetztem Modus frisch startet.
     static bool supportsResumeMode(const AgentInfo &a, ResumeMode mode);
@@ -204,6 +225,20 @@ public:
     /// Merkmale „arbeitet gerade" des Agenten `agentId` (QTMUX-139); leer = keine
     /// Stillstand-Erkennung für ihn.
     static QStringList workingMarkersFor(const QString &agentId);
+
+    /// Der Agent mit diesem Schlüssel (`AgentInfo::id`), oder nullptr.
+    static const AgentInfo *byId(const QString &agentId);
+
+    /// Die Argumente, mit denen der Agent `agentId` das Modell `model` bekommt
+    /// (`AgentInfo::modelArgs`, Platzhalter durch `shellWord(model)` ersetzt). Leer, wenn der
+    /// Agent das nicht belegt hat, das Modell leer ist oder es nicht in eine Startzeile darf
+    /// (`isSafeModelName`).
+    static QString modelArgsFor(const QString &agentId, const QString &model);
+
+    /// Was ein Hook beim Gesprächsbeginn auf die Standardausgabe schreibt, damit der Agent
+    /// `agentId` den Text `brief` als Zusatzkontext bekommt (`AgentInfo::startContextFormat`).
+    /// Leer, wenn der Agent das nicht kann oder `brief` leer ist.
+    static QString startContextFor(const QString &agentId, const QString &brief);
 };
 
 } // namespace qtmux

@@ -70,12 +70,26 @@ struct ProjectDir {
 
 enum class GateKind { Test, Review };
 
-/// Ein Tor der Prüfkette. Bei `Review` nennt `profile` das Prüfprofil.
+/// Ein Tor der Prüfkette. Bei `Review` nennt `profile` das Prüfprofil; leer = jeder Reviewer
+/// des Knotens. Bei `Test` ist `profile` nur eine Beschriftung (Tester tragen kein Prüfprofil).
 struct Gate {
     GateKind kind = GateKind::Test;
     QString profile;
     bool operator==(const Gate &) const = default;
 };
+
+/// Fester Schlüssel eines Tores (QTMUX-169): `test`, `test:<profil>`, `review`,
+/// `review:<profil>`. Urteile im Auftragsbuch hängen an diesem Schlüssel, nicht an der
+/// Stelle in der Kette: Wird die Kette umgestellt, bleibt ein Urteil seinem Tor zugeordnet.
+/// Zwei Tore mit demselben Schlüssel meldet `check()` (`DuplicateGate`); das Auftragsbuch
+/// behandelt sie als EIN Tor.
+QString gateKey(const Gate &g);
+/// Schlüssel → Tor; unbekannt oder leer → `std::nullopt`.
+std::optional<Gate> gateFromKey(const QString &key);
+/// Darf eine Sitzung mit dieser Rolle (und diesem Prüfprofil) über das Tor urteilen?
+/// Test-Tor: jeder Tester. Review-Tor: jeder Reviewer, bei gesetztem Prüfprofil nur einer mit
+/// genau diesem Profil. Wo die Sitzung hängt, prüft das Auftragsbuch.
+bool gateAccepts(const Gate &g, Role role, const QString &reviewProfile);
 
 /// Wer gibt die Auslieferung frei?
 enum class ReleaseRule {
@@ -92,7 +106,10 @@ struct Project {
     QList<Gate> gates;            ///< geordnet, im Modell nicht begrenzt (Entscheid 16)
     QStringList reviewProfiles;
     int maxSessions = 0;          ///< 0 = keine Höchstzahl
-    ReleaseRule release = ReleaseRule::NextHigher;
+    /// Vorgabe für ein NEUES Projekt: nur der Mensch (QTMUX-169). Fehlt das Feld in einer
+    /// Ablage, liest `fromJson` weiter `next-higher` (so stand es bis Stufe 2 in jeder Datei,
+    /// geschrieben wird das Feld immer): Ein Bestand lädt unverändert.
+    ReleaseRule release = ReleaseRule::HumanOnly;
     bool operator==(const Project &) const = default;
 };
 
@@ -148,7 +165,9 @@ struct Finding {
         UnknownFamily,             ///< Projekt in einer Familie, die es nicht gibt
         SharedDirectory,           ///< dasselbe Verzeichnis in zwei Projekten
         MisplacedRole,             ///< Rolle am falschen Knoten
-        UnknownReviewProfile       ///< Reviewer mit einem Prüfprofil, das sein Projekt nicht kennt
+        UnknownReviewProfile,      ///< Reviewer mit einem Prüfprofil, das sein Projekt nicht kennt
+        DuplicateGate,             ///< zwei Tore mit demselben Schlüssel (`gateKey`) in einer Kette
+        UnknownGateProfile         ///< Review-Tor mit einem Prüfprofil, das das Projekt nicht führt
     };
     Kind kind;
     NodeRef node;                  ///< betroffener Knoten (bei SharedDirectory das erste Projekt)

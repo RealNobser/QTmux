@@ -154,6 +154,26 @@ add_library(qtmux_core STATIC
 )
 target_include_directories(qtmux_core PUBLIC src/core src/plugins)
 target_link_libraries(qtmux_core PUBLIC Qt6::Core Qt6::SerialPort PRIVATE vterm::vterm)
+# QTMUX-167/172, Stufe 2, Tranche 5: Rollenbrief, Rollensatz. Als eigener Block angehängt,
+# damit parallele Zweige die Liste oben nicht gegeneinander umsortieren.
+target_sources(qtmux_core PRIVATE
+    src/core/RoleBrief.h
+    src/core/RoleBrief.cpp
+    src/core/RoleSet.h
+    src/core/RoleSet.cpp
+)
+# QTMUX-169, Stufe 4: Auftragsbuch und seine Ablage. Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/TaskBook.h
+    src/core/TaskBook.cpp
+    src/core/TaskBookStore.h
+    src/core/TaskBookStore.cpp
+)
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen. Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/RoleEnforce.h
+    src/core/RoleEnforce.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,
@@ -435,6 +455,17 @@ qt_add_qml_module(qtmux_app
 )
 target_include_directories(qtmux_app PUBLIC src/app src/terminal src/viewmodels src/server
                                            "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# QTMUX-167/172, Stufe 2, Tranche 5: Anbindung für Projekt anlegen und Rollensatz. Angehängt,
+# damit parallele Zweige die SOURCES-Liste oben nicht gegeneinander umsortieren.
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/RoleSetup.h
+    src/viewmodels/RoleSetup.cpp
+)
+# QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/TaskBoard.h
+    src/viewmodels/TaskBoard.cpp
+)
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.
 add_dependencies(qtmux_app qtmux_buildid)

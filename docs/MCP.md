@@ -932,8 +932,8 @@ Sitzungen mit Zugehörigkeit.
 
 ### Protokollmodus
 
-Einstellung `roles/checkMode`: `off` oder `log` (Vorgabe). `enforce` ist vorgesehen, wirkt in
-dieser Fassung wie `log`. Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
+Einstellung `roles/checkMode`: `off`, `log` (Vorgabe) oder `enforce` (Abschnitt
+„Durchsetzen“ unten). Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
 Warte-Werkzeuge, die im Server vor der Werkzeug-Verteilung abzweigen (`wait_for_events`,
 `await_events`, `await_message`). Das Ergebnis des Aufrufs ändert sich dadurch nicht: keine
 Ablehnung, kein Filter. Ohne Aufbau kostet das eine Abfrage. Ein Fehler in der Beurteilung
@@ -977,6 +977,141 @@ Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
 Argumentnamen. Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Session)
 werden nur je Werkzeug gezählt, sobald ein Aufbau besteht. Das Protokoll ist über MCP nicht
 lesbar.
+
+### Durchsetzen (QTMUX-169, Stufe 4)
+
+Mit `roles/checkMode=enforce` und einem Aufbau (mindestens eine Familie, ein Projekt oder eine
+Zugehörigkeit) lehnt QTmux einen Aufruf ab, bevor das Werkzeug läuft. Das Protokoll führt die
+Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
+
+```json
+{"error":"role-denied","reason":"not-controllable","message":"Diese Sitzung steuern Sie nicht."}
+```
+
+`reason` ist einer der Gründe oben oder `unknown-caller`, `unknown-caller-read-only`,
+`target-unresolved` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
+Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
+
+- **Nicht betroffen:** der Mensch an der Oberfläche (sie geht nicht über MCP), Sitzungen ohne
+  Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
+- **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
+  scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
+- **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
+  `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
+  `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
+  `title`, der dem aktiven Pane folgt), mit `"trimmed": true`, einer ohne sichtbare Sitzung gar
+  nicht. Absender in Warteschlangen (`queuedFrom`, `queue_text.items[].from`), die der Aufrufer
+  nicht sehen darf (auch solche, deren Sitzung es nicht mehr gibt), erscheinen leer; die
+  Notiz zu einer zugestellten Nachricht (`lastNotification`) nennt ihn dann nicht.
+- **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
+  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor.
+- **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
+  oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
+  Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
+- **Nicht erkannte Aufrufer** (Einstellung `roles/unknownCaller`, nur unter `enforce` mit
+  Aufbau): `allow` (Vorgabe, wie bisher), `read` (nur Werkzeuge, die nichts ändern: Prüfungen
+  ausschließlich Sehen oder Bildschirm-Lesen, dazu `whoami` und `message_status`), `deny`
+  (nichts). Unter `read` und `deny` zählt eine nur behauptete Sitzung (`callerSource:
+  "claimed"`) als nicht erkannt; unter `allow` gelten für sie die Rechte der genannten Sitzung.
+- **Kein Werkzeug schaltet um:** Weder `roles/checkMode` noch `roles/unknownCaller` lässt sich
+  über MCP setzen; beides steht nur in den Einstellungen des Menschen.
+
+**Was die Erkennung des Aufrufers leistet und wo sie endet.** QTmux ordnet eine Verbindung
+einer Sitzung zu, wenn der verbindende Prozess im Prozessbaum ihrer Shell liegt. Daraus folgt:
+
+- Jeder Prozess in diesem Baum gilt als diese Sitzung, auch einer, den der Agent dort startet.
+  QTmux unterscheidet nicht zwischen Agent und anderen Programmen derselben Sitzung.
+- Eine Verbindung aus dem Netz und ein Prozess, der sich vom Baum gelöst hat oder außerhalb
+  jeder Sitzung läuft, sind nicht erkannt. Was sie dürfen, regelt allein `roles/unknownCaller`.
+- Das Argument `sessionId` macht niemanden zu einer anderen Sitzung: Ein Widerspruch zum
+  erkannten Prozess wird abgelehnt. Ohne erkannten Prozess ist die Angabe nur eine Behauptung.
+- Die Regel gilt für MCP. Was ein Agent in seinem eigenen Terminal tut, prüft sie nicht; QTmux
+  verhindert etwa kein Pushen.
+
+### Rollenbrief (Tranche 5)
+
+Eine Sitzung mit Rolle erfährt Rolle, Projekt, die Stelle, an die sie meldet, und die übrigen
+Beteiligten von selbst, auf drei Wegen. Ohne Bestand und für Sitzungen ohne Rolle ändert
+sich an keiner Antwort etwas.
+
+- **Beim Verbinden:** Für eine erkannte Sitzung mit Rolle tragen die `instructions` den Brief
+  hinter dem gewohnten Text: bei `server/discover` (dann mit `cacheScope: "private"`), auf dem
+  alten Weg bei `initialize` (das Feld `instructions` gibt es dort nur mit Brief).
+- **Beim Gesprächsbeginn:** `GET /role-brief/<agent>` antwortet `200 text/plain` mit dem Brief,
+  so wie der Agent Startkontext nimmt (Registry, `startContextFormat`; leer = kann der Agent
+  nicht), sonst `204`. Der Aufrufer zählt nur über den Prozessbaum. Das Hook-Skript
+  `qtmux-agent-session.sh` fragt dort und gibt nur eine `text/plain`-Antwort aus: Ein QTmux
+  vor dieser Fassung antwortet auf jeden fremden GET mit seinem Status als JSON.
+  🔑 **Gewollte Abweichung:** Vorher bekam jeder fremde GET-Pfad `200` mit dem Status als
+  JSON, auch `/role-brief/…`; jetzt antwortet dieser Pfad auch bei leerem Bestand mit `204`.
+  Andere GET-Pfade antworten wie vorher.
+  ⚠️ **Im Netz-Modus mit Token** schickt das Hook-Skript kein Token: Die Anfrage scheitert
+  (401), das Skript gibt still nichts aus, Weg 2 entfällt dort (ebenso die Meldung der
+  Kennung davor). Weg 1 und 3 bleiben.
+  ⚠️ Das Skript prüft den Absender nicht: Antwortet auf dem Port aus `QTMUX_MCP_PORT` ein
+  fremder Dienst mit `text/plain`, gibt es dessen Text (höchstens 8 KiB) als Kontext aus
+  (Grenze, in `tst_mcphttp` festgehalten).
+- **Bei einer Änderung des Aufbaus:** Den vollen Brief bekommt nur eine Sitzung, deren eigene
+  Rolle, deren Knoten (auch Name, Kürzel, Familie) oder deren Stelle darüber sich ändert:
+  gebündelt (still 1,5 s, spätestens 10 s nach der ersten Änderung) EINE Nachricht von QTmux
+  selbst, über den Posteingangs-Task oder den gemeldeten Sitzungs-Socket, nie über die
+  Eingabezeile. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
+  geändert (neu: …; nicht mehr dabei: …). Einzelheiten nennt list_team.“, höchstens sechs
+  Namen), länger gebündelt (still 30 s, spätestens 3 min) und nicht an die Sitzung, deren
+  Werkzeugaufruf die Änderung auslöste. Keine zweite Nachricht, wenn ein anderer Weg den
+  jetzigen Stand schon übergeben hat. Ein Lauf hält die Ereignisschleife höchstens etwa eine
+  Sekunde auf (Frist je Sitzungs-Socket 750 ms); der Rest folgt im nächsten Lauf. Sitzungen,
+  die ein Rollensatz gerade angelegt hat, bekommen ihren Brief beim Verbinden und
+  Gesprächsbeginn statt als Nachricht. Projekt- und Familiennamen kommen ohne Steuerzeichen,
+  Zeilenumbrüche und Richtungszeichen in den Brief.
+
+`whoami` nennt für eine Sitzung mit Rolle zusätzlich `brief`: `{state, current, text, ways}`,
+`state` = `pending` | `reached` | `stale` | `unreached`, `ways` je `connect`, `sessionStart`,
+`message` mit `ok`, `at`, `current`, `via` (`initialize`, `discover`, `hook`, `task`, `inbox`)
+und bei einem Fehlschlag `detail`. „Übergeben“ heißt an den Client gegeben, nicht gelesen.
+Verglichen wird der Brief ohne Sitzungsnummern und ohne die übrigen Beteiligten: Ein Neustart
+einer Nachbarsitzung oder eine reine Änderung im Team lässt `reached` stehen.
+
+### Auftragsbuch (QTMUX-169, Stufe 4)
+
+Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
+
+| Werkzeug | Wer | Wirkung |
+|---|---|---|
+| `task_assign {to, title, pointer?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben) |
+| `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
+| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
+| `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
+| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved`, `send-back` → `rework` |
+| `list_tasks {all?}` | jeder | die sichtbaren Aufträge, abgeschlossene nur mit `all` |
+
+`task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
+(`project:<id>` bzw. `family:<id>`). Einen Auftrag, den der Aufrufer nicht sehen darf, gibt es für
+ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `rework`,
+`approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
+pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
+judgements, exceptions, release, history, orphans?}.
+
+**Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
+`reason` ist sprachfrei (etwa `recipient-only`, `not-a-judge`, `own-task`,
+`release-human-only`, `commit-mismatch`, `wrong-state`), `message` in der Sprache der App.
+Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`, ohne Buch
+`{"error":"no-task-book",…}`. Die Regeln des Buchs gelten in jedem Modus der Rechte-Regel.
+
+**Nur erkannte Aufrufer ändern etwas.** Gehört die Verbindung zu keiner Sitzung und nennt nur das
+Argument `sessionId` eine (in `whoami` `callerSource: "claimed"`), lehnen die fünf ändernden
+Werkzeuge ab (`reason: "claimed-identity"`), in jedem Modus. `list_tasks` und `whoami.tasks`
+zeigen dann, was der genannten Sitzung zusteht; ohne `sessionId` sieht ein nicht erkannter
+Aufrufer keinen Auftrag. Ein Agent, den QTmux nicht erkennt (etwa über das Netz), kann am
+Auftragsbuch also nur lesen.
+
+**Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
+(Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
+eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
+jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
+bei `approved`. Läuft der Empfänger gerade nicht, steht der Stand im Buch; nachgereicht wird nichts.
+`whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
+QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
 
 ## Beispiel (curl)
 

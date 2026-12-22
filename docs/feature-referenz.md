@@ -1440,8 +1440,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
   `RunningCheck`, sonst -1). Beim Start gleicht QTmux nichts ab (Entscheid, Zielbild,
   Abschnitt „F18“). Den Aufbau ändert kein MCP-Werkzeug.
-- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
-  vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
+- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` lehnt
+  seit Stufe 4 ab, nächster Abschnitt). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
   `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
   `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`: dieselbe Folge über alle Werkzeuge aus
@@ -1483,6 +1483,114 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (offen bis zum Durchsetzen). Ereignisse aus `await_events` und `wait_for_events` werden beim
   Ausliefern nicht je Quelle beurteilt, nur der Aufruf selbst. Das Protokoll ist über MCP nicht
   lesbar.
+
+### Rollenbrief, Rollensatz, Projekt anlegen (QTMUX-167/172, Stufe 2, Tranche 5, ohne Oberfläche)
+
+- **Brief** (`core/RoleBrief`): aus Aufbau und laufenden Sitzungsnummern; Rolle, Projekt oder
+  Familie, Pflicht der Rolle, Stelle darüber (mehrfach besetzt: alle; unbesetzt, Mensch,
+  unklar je eigener Satz), höchstens zwölf übrige Beteiligte, Weg der Meldung. Keine dauerhaften
+  Kennungen, keine zugesagten Rechte. Höchstens 1200 Zeichen: erst fallen Beteiligte weg (sie
+  zählen bei „und N weitere“), dann Vorgesetzte bis auf einen, zuletzt wird hart gekürzt. Ohne
+  Rolle kein Brief. Übersetzung im Kontext `qtmux::rolebrief`.
+- **Änderungen** (`changesBetween`): je Sitzung, deren Brief sich ändert: hinzugekommen,
+  entfernt, Rolle, Platz, Stelle darüber, Team. `changeNotice` setzt eine Kopfzeile davor;
+  entfernt gibt einen eigenen Satz ohne Brief. Den vollen Brief braucht nur eine eigene
+  Änderung (`needsFullBrief`); eine reine Team-Änderung ergibt `teamNotice`, eine Zeile mit
+  neu, nicht mehr dabei, andere Rolle (höchstens `kMaxTeamNames` Namen). Fremde Namen gehen
+  durch `cleanName` (Steuerzeichen, Zeilenumbrüche, Richtungszeichen fallen weg). Zustellung
+  im Server (`deliverBriefChanges`, `deliverTeamNotices`): Team-Zeilen länger gebündelt und nie
+  an den Auslöser (Aufrufer des Werkzeugs, das den Aufbau änderte), ein Zeitbudget je Lauf mit
+  Rest im nächsten, keine Nachricht, wenn der Stand schon `reached` ist.
+- **Zustellstand** (`rolebrief::Ledger` im `HierarchyStore`, nur zur Laufzeit): je Sitzung und
+  Weg der letzte Versuch mit Abdruck der Grundlage `basisFor` (Brief ohne Sitzungsnummern und
+  ohne die übrigen Beteiligten; abgefragt über `HierarchyStore::briefState`). `reached`, wenn
+  ein gelungener Versuch den heutigen Stand trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
+  `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
+  „Rollenbrief“.
+- **Rollensatz** (`core/RoleSet`): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
+  Zeilen; Rolle muss an ein Projekt gehören, Modell und Zusatzoptionen dürfen nur Zeichen
+  enthalten, die gefahrlos in eine Startzeile gehen). Vorgabe Coordinator (Opus), Reviewer
+  (Fable), Tester (Opus), alle Claude Code. Der Plan ist rein: Projekt neu (Vorschlag aus der
+  Git-Wurzel, ohne Repository das Verzeichnis selbst) oder vorhanden, je Zeile Titel,
+  Startzeile aus den Registry-Vorlagen `modelArgs` und `startIdArgs` mit vorgegebener Kennung.
+  Blockierend: kein Verzeichnis, Heimatverzeichnis oder Wurzel, leere Vorlage, Höchstzahl
+  überschritten, nichts anzulegen. Nur die Zeile überspringend: Coordinator schon da, Agent
+  unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
+  lässt die zufälligen Kennungen aus.
+- **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
+  `ProjectProposal` als Liste; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
+  Rolle zu, die Gruppen der Seitenleiste bleiben; „Später“ gilt bis zum Neustart, „Nicht mehr
+  vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
+  (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
+  nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
+  der exakten Wiederherstellung (Startzeile als Startskript, Kennung und Modell vermerkt;
+  Modell und Zusatzoptionen gequotet über `AgentRegistry::shellWord`, sobald eine Shell sie
+  deuten könnte), Fenster über `sessionCreated` wie jede neue Sitzung. Das Window entsteht
+  erst nach der Rückkehr (QML); das Ergebnis sagt `placement: pending`, `roleSetPlaced` meldet
+  danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
+  hat; geschlossen wird dann nichts. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
+  nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
+  laufenden Sitzungen ab. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
+  (1,5 s), nicht synchron beim Binden.
+- **Gemessen an echtem Claude Code 2.1.353** (isolierte Instanz, 2026-12-21): Brief in den
+  Anweisungen und im Hook-Kontext kommen beim Start an; nach `/clear` läuft der Hook erneut,
+  die Verbindung nicht, die Anweisungen bleiben im Kontext; nach `--resume` verbindet sich der
+  Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
+  Eintrag.
+
+### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
+
+- **Urteil im Kern** (`core/RoleEnforce`): `judge(modus, unknownCaller, bestand, aufrufer,
+  werkzeug, evaluation)`. Abgelehnt wird nur unter `enforce` mit Aufbau, nie für den Menschen und
+  für Sitzungen ohne Rolle. Für eine Sitzung mit Rolle lehnt die erste Ablehnung ab, die keine
+  Auflistung ist (`AllSessions`, `Senders` kürzt der Server). Ein Fehler der Beurteilung lehnt
+  ab (`target-unresolved`, Ausnahme `role-check-failed`): lieber nein als ungeprüft, sonst würde
+  etwa eine gestrichene ungültige Quelle aus einer Liste „alle“. Test `test_roleenforce` als
+  Tabelle über Modus, Aufbau, Aufrufer und Ablehnungsart.
+- **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
+  (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
+  `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
+  (F20).
+- **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
+  `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
+  `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
+  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle.
+  Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
+  `callTool` und in den Funktionen selbst).
+- **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit
+  Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
+  Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
+
+### Auftragsbuch (QTMUX-169, Stufe 4)
+
+- **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
+  Knoten, nie wieder vergeben, überlebt den Neustart). Wer was darf, ist eine reine Regel
+  (`whoMay`, je Ablehnung ein eigener Grund), in welchem Zustand, eine zweite (`stateAllows`).
+  Ein Urteil gilt nur für seinen Commit; eine Ausnahme des Menschen gilt über Commits hinweg (E14);
+  nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw. `approved` (nicht nach einer
+  Rückgabe). Benachrichtigungen entstehen im Kern, immer einzeilig.
+- **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
+  Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
+  höchstens 2000 offene Aufträge, 1000 geschlossene (die ältesten fallen weg, offene nie); Datei
+  höchstens 8 MB. Begründung: Das Buch wird bei jeder Änderung ganz
+  geschrieben und bei jedem Start ganz gelesen. Ein Auftrag mit Verlauf braucht in der Regel 1
+  bis 4 KB, 1000 geschlossene bleiben damit unter 4 MB, der Hälfte der Grenze. Würde eine
+  Änderung das Buch über 8 MB bringen, lehnt das Buch sie ab (`book-full`), statt still zu
+  kürzen. Gemessen sind die Größen nicht, nur gerechnet. Verwaiste Verweise (Sitzung ohne
+  Zugehörigkeit, Projekt gelöscht) werden gekennzeichnet (`orphans`), nie gelöscht.
+- **Ablage** (`core/TaskBookStore`, `taskbook.json` je Profil): Muster `HierarchyStore`
+  (`safefile::read`, Sicherung vor dem ersten Schreiben über eine kaputte Datei, nie über eine
+  neuere Fassung, eine zu große oder keine reguläre Datei; atomar, verzögert, beim Beenden).
+- **MCP:** sechs Werkzeuge, Fehlerform und Zustellung in MCP.md, „Auftragsbuch“.
+  Zugestellt wird über das Signal `TaskBookStore::noticesRaised`, gleich ob ein Agent über MCP
+  oder der Mensch an der Oberfläche gehandelt hat (`McpServer::watchTasks`).
+- **„Wartet auf Sie“ und Kacheln** (`viewmodels/TaskBoard`, ohne Oberfläche): drei Fälle —
+  erbetene Ausnahme, Auslieferung, die nur der Mensch freigibt (Regel „nur der Mensch“ oder
+  niemand über dem Auftraggeber), unbesetzte Stelle (Projekt mit Beteiligten, ohne Coordinator;
+  nur „Später“). Der Mensch handelt als `Caller::human()`, die Regeln prüft das Buch; ein Schlüssel,
+  der nicht mehr wartet, handelt nicht. „Später“ gilt bis zum nächsten Start. Kachel je Sitzung:
+  der zuletzt geänderte offene Auftrag mit Zustand und Toren, ab fünf Toren die Zählform.
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 

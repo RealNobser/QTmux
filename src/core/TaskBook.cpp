@@ -1,0 +1,1196 @@
+#include "TaskBook.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonValue>
+#include <QSet>
+#include <QTimeZone>
+
+#include <algorithm>
+
+// Übersetzung: Jeder Text nennt seinen Kontext ausdrücklich („qtmux::taskbook“), damit der
+// Aufruf zur Laufzeit denselben Kontext fragt, unter dem lupdate den Text ablegt (Wächter
+// `test_coretranslations`).
+
+namespace qtmux::taskbook {
+
+using hierarchy::Gate;
+using hierarchy::Membership;
+using hierarchy::NodeKind;
+
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("qtmux::taskbook", text);
+}
+
+constexpr const char *kFormat = "qtmux-taskbook";
+
+/// Fremder Text für Titel, Kennungen im Text und Verlauf: keine Steuerzeichen, keine
+/// Zeilenumbrüche (ein Titel landet in Benachrichtigungen an Agenten).
+QString oneLine(const QString &s)
+{
+    QString out;
+    out.reserve(s.size());
+    for (const QChar c : s) {
+        const ushort u = c.unicode();
+        const bool bidi = (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)
+                          || u == 0x200E || u == 0x200F || u == 0x061C;
+        if (c.category() == QChar::Other_Control || c.category() == QChar::Separator_Line
+            || c.category() == QChar::Separator_Paragraph || bidi)
+            out += QLatin1Char(' ');
+        else
+            out += c;
+    }
+    return out.simplified();
+}
+
+/// Wie `oneLine`, aber Zeilenumbrüche bleiben (Befunde, Begründungen).
+QString multiLine(const QString &s)
+{
+    QString out;
+    out.reserve(s.size());
+    for (const QChar c : s) {
+        const ushort u = c.unicode();
+        if (u == '\n') { out += c; continue; }
+        const bool bidi = (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)
+                          || u == 0x200E || u == 0x200F || u == 0x061C;
+        if (c.category() == QChar::Other_Control || bidi) out += QLatin1Char(' ');
+        else out += c;
+    }
+    return out.trimmed();
+}
+
+QString iso(qint64 ms)
+{
+    return ms > 0 ? QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::UTC).toString(Qt::ISODate) : QString();
+}
+
+bool isJudgeRole(Role r) { return r == Role::Reviewer || r == Role::Tester; }
+
+QString verdictText(Verdict v) { return v == Verdict::Passed ? tr("bestanden") : tr("beanstandet"); }
+
+/// „ Text“ oder nichts.
+QString suffix(const QString &text)
+{
+    return text.isEmpty() ? QString() : QStringLiteral(" ") + text;
+}
+
+/// „Auftrag A-3 „Titel““ für Benachrichtigungen.
+QString head(const Task &t)
+{
+    return tr("Auftrag %1 „%2“").arg(t.label(), t.title);
+}
+
+}  // namespace
+
+// --- Schlüssel -------------------------------------------------------------------
+
+QString stateKey(State s)
+{
+    switch (s) {
+    case State::Assigned: return QStringLiteral("assigned");
+    case State::InProgress: return QStringLiteral("in-progress");
+    case State::InReview: return QStringLiteral("in-review");
+    case State::Rework: return QStringLiteral("rework");
+    case State::Approved: return QStringLiteral("approved");
+    case State::ReleaseApproved: return QStringLiteral("release-approved");
+    case State::Released: return QStringLiteral("released");
+    case State::Withdrawn: return QStringLiteral("withdrawn");
+    }
+    return {};
+}
+
+QList<State> allStates()
+{
+    return {State::Assigned, State::InProgress, State::InReview, State::Rework,
+            State::Approved, State::ReleaseApproved, State::Released, State::Withdrawn};
+}
+
+std::optional<State> stateFromKey(const QString &key)
+{
+    for (State s : allStates())
+        if (stateKey(s) == key) return s;
+    return std::nullopt;
+}
+
+QString opKey(Op o)
+{
+    switch (o) {
+    case Op::Assign: return QStringLiteral("assign");
+    case Op::Start: return QStringLiteral("start");
+    case Op::Submit: return QStringLiteral("submit");
+    case Op::Verdict: return QStringLiteral("verdict");
+    case Op::RequestException: return QStringLiteral("request-exception");
+    case Op::GrantException: return QStringLiteral("grant-exception");
+    case Op::DeclineException: return QStringLiteral("decline-exception");
+    case Op::ApproveRelease: return QStringLiteral("approve-release");
+    case Op::SendBack: return QStringLiteral("send-back");
+    case Op::MarkReleased: return QStringLiteral("released");
+    case Op::Withdraw: return QStringLiteral("withdraw");
+    }
+    return {};
+}
+
+QList<Op> allOps()
+{
+    return {Op::Assign, Op::Start, Op::Submit, Op::Verdict, Op::RequestException, Op::GrantException,
+            Op::DeclineException, Op::ApproveRelease, Op::SendBack, Op::MarkReleased, Op::Withdraw};
+}
+
+QString reasonKey(Reason r)
+{
+    switch (r) {
+    case Reason::None: return QStringLiteral("none");
+    case Reason::NoIdentity: return QStringLiteral("no-identity");
+    case Reason::ClaimedIdentity: return QStringLiteral("claimed-identity");
+    case Reason::NotMember: return QStringLiteral("not-member");
+    case Reason::AssignNotPermitted: return QStringLiteral("assign-not-permitted");
+    case Reason::RecipientNotAllowed: return QStringLiteral("recipient-not-allowed");
+    case Reason::RecipientIsSelf: return QStringLiteral("recipient-is-self");
+    case Reason::RecipientOnly: return QStringLiteral("recipient-only");
+    case Reason::AssignerOnly: return QStringLiteral("assigner-only");
+    case Reason::PartyOnly: return QStringLiteral("party-only");
+    case Reason::NotAJudge: return QStringLiteral("not-a-judge");
+    case Reason::OwnTask: return QStringLiteral("own-task");
+    case Reason::NotOnNode: return QStringLiteral("not-on-node");
+    case Reason::HumanOnly: return QStringLiteral("human-only");
+    case Reason::ReleaseHumanOnly: return QStringLiteral("release-human-only");
+    case Reason::NotReleaseApprover: return QStringLiteral("not-release-approver");
+    case Reason::WrongState: return QStringLiteral("wrong-state");
+    case Reason::UnknownTask: return QStringLiteral("unknown-task");
+    case Reason::UnknownGate: return QStringLiteral("unknown-gate");
+    case Reason::CommitMissing: return QStringLiteral("commit-missing");
+    case Reason::BadCommit: return QStringLiteral("bad-commit");
+    case Reason::CommitMismatch: return QStringLiteral("commit-mismatch");
+    case Reason::Unchanged: return QStringLiteral("unchanged");
+    case Reason::NoPendingException: return QStringLiteral("no-pending-exception");
+    case Reason::ExceptionPending: return QStringLiteral("exception-pending");
+    case Reason::TextTooLong: return QStringLiteral("text-too-long");
+    case Reason::TitleMissing: return QStringLiteral("title-missing");
+    case Reason::BookFull: return QStringLiteral("book-full");
+    case Reason::Ambiguous: return QStringLiteral("ambiguous");
+    }
+    return {};
+}
+
+QString reasonText(Reason r)
+{
+    switch (r) {
+    case Reason::None: return {};
+    case Reason::NoIdentity:
+        return tr("QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.");
+    case Reason::ClaimedIdentity:
+        return tr("QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er "
+                  "lesen, aber nichts ändern.");
+    case Reason::NotMember:
+        return tr("Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.");
+    case Reason::AssignNotPermitted:
+        return tr("Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).");
+    case Reason::RecipientNotAllowed:
+        return tr("An diese Sitzung dürfen Sie keinen Auftrag vergeben.");
+    case Reason::RecipientIsSelf:
+        return tr("Einen Auftrag an sich selbst vergibt niemand.");
+    case Reason::RecipientOnly:
+        return tr("Das meldet nur die Sitzung, die den Auftrag hat.");
+    case Reason::AssignerOnly:
+        return tr("Das meldet nur der Auftraggeber oder der Mensch.");
+    case Reason::PartyOnly:
+        return tr("Das können nur Auftraggeber und Empfänger.");
+    case Reason::NotAJudge:
+        return tr("Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.");
+    case Reason::OwnTask:
+        return tr("Über den eigenen Auftrag urteilt niemand.");
+    case Reason::NotOnNode:
+        return tr("Sie gehören nicht zum Projekt dieses Auftrags.");
+    case Reason::HumanOnly:
+        return tr("Das entscheidet nur der Mensch.");
+    case Reason::ReleaseHumanOnly:
+        return tr("In diesem Projekt gibt nur der Mensch die Auslieferung frei.");
+    case Reason::NotReleaseApprover:
+        return tr("Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.");
+    case Reason::WrongState:
+        return tr("In seinem jetzigen Zustand lässt der Auftrag das nicht zu.");
+    case Reason::UnknownTask:
+        return tr("Diesen Auftrag gibt es nicht.");
+    case Reason::UnknownGate:
+        return tr("Dieses Tor steht nicht in der Prüfkette des Projekts.");
+    case Reason::CommitMissing:
+        return tr("Bitte den Commit angeben.");
+    case Reason::BadCommit:
+        return tr("Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).");
+    case Reason::CommitMismatch:
+        return tr("Das ist nicht der Commit, der zur Prüfung steht.");
+    case Reason::Unchanged:
+        return tr("Dieser Commit steht schon zur Prüfung.");
+    case Reason::NoPendingException:
+        return tr("Für dieses Tor ist keine Ausnahme erbeten.");
+    case Reason::ExceptionPending:
+        return tr("Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.");
+    case Reason::TextTooLong:
+        return tr("Der Text ist zu lang.");
+    case Reason::TitleMissing:
+        return tr("Bitte einen Titel angeben.");
+    case Reason::BookFull:
+        return tr("Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.");
+    case Reason::Ambiguous:
+        return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
+    }
+    return {};
+}
+
+QString verdictKey(Verdict v) { return v == Verdict::Passed ? QStringLiteral("passed") : QStringLiteral("flagged"); }
+
+QString gateStateKey(GateState g)
+{
+    switch (g) {
+    case GateState::Open: return QStringLiteral("open");
+    case GateState::Passed: return QStringLiteral("passed");
+    case GateState::Flagged: return QStringLiteral("flagged");
+    case GateState::Waived: return QStringLiteral("waived");
+    }
+    return {};
+}
+
+QString nodeKey(const NodeRef &n)
+{
+    return (n.kind == NodeKind::Family ? QStringLiteral("family:") : QStringLiteral("project:")) + n.id;
+}
+
+bool validCommit(const QString &commit)
+{
+    if (commit.size() < 7 || commit.size() > 64) return false;
+    for (const QChar c : commit) {
+        const ushort u = c.unicode();
+        if (!((u >= '0' && u <= '9') || (u >= 'a' && u <= 'f') || (u >= 'A' && u <= 'F'))) return false;
+    }
+    return true;
+}
+
+hierarchy::LoadResult::Overwrite LoadResult::overwrite() const
+{
+    hierarchy::LoadResult r;
+    switch (error) {
+    case Error::None: r.error = hierarchy::LoadResult::Error::None; break;
+    case Error::Empty: r.error = hierarchy::LoadResult::Error::Empty; break;
+    case Error::TooLarge: r.error = hierarchy::LoadResult::Error::TooLarge; break;
+    case Error::NotJson: r.error = hierarchy::LoadResult::Error::NotJson; break;
+    case Error::Foreign: r.error = hierarchy::LoadResult::Error::Foreign; break;
+    case Error::NewerVersion: r.error = hierarchy::LoadResult::Error::NewerVersion; break;
+    case Error::BadVersion: r.error = hierarchy::LoadResult::Error::BadVersion; break;
+    case Error::Invalid: r.error = hierarchy::LoadResult::Error::Invalid; break;
+    case Error::TooMany: r.error = hierarchy::LoadResult::Error::TooMany; break;
+    }
+    return r.overwrite();
+}
+
+// --- Regeln ----------------------------------------------------------------------
+
+QList<Gate> gatesOf(const Hierarchy &h, const Task &t)
+{
+    QList<Gate> out;
+    const hierarchy::Project *p = h.project(t.projectId);
+    if (!p) return out;
+    QSet<QString> seen;
+    for (const Gate &g : p->gates) {
+        const QString k = hierarchy::gateKey(g);
+        if (seen.contains(k)) continue;
+        seen.insert(k);
+        out << g;
+    }
+    return out;
+}
+
+GateState gateState(const Task &t, const QString &gateKey)
+{
+    for (const Exception &e : t.exceptions)
+        if (e.gate == gateKey && e.status == Exception::Status::Granted) return GateState::Waived;
+    if (t.commit.isEmpty()) return GateState::Open;
+    // Das jüngste Urteil über GENAU den gemeldeten Commit zählt.
+    for (auto it = t.judgements.crbegin(); it != t.judgements.crend(); ++it)
+        if (it->gate == gateKey && it->commit == t.commit)
+            return it->verdict == Verdict::Passed ? GateState::Passed : GateState::Flagged;
+    return GateState::Open;
+}
+
+ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
+{
+    ReleaseApprovers r;
+    const hierarchy::Project *p = h.project(t.projectId);
+    // Ohne Projekt (gelöscht) oder bei „nur der Mensch“: nur er.
+    if (!p || p->release == hierarchy::ReleaseRule::HumanOnly) return r;
+    // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst.
+    if (!t.assignerUid.isEmpty()) r.sessions = roleaccess::reportTargets(h, t.assignerUid);
+    return r;
+}
+
+namespace {
+
+std::optional<Membership> roleOf(const Hierarchy &h, const Caller &c)
+{
+    if (c.kind != Caller::Kind::Session) return std::nullopt;
+    const std::optional<Membership> m = h.membershipOf(c.sessionUid);
+    if (!m || m->role == Role::None) return std::nullopt;
+    return m;
+}
+
+bool gateInChain(const Hierarchy &h, const Task &t, const QString &key)
+{
+    for (const Gate &g : gatesOf(h, t))
+        if (hierarchy::gateKey(g) == key) return true;
+    return false;
+}
+
+}  // namespace
+
+Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
+{
+    if (c.kind == Caller::Kind::Unrecognized) return Reason::NoIdentity;
+    // Ein Urteil, eine Freigabe oder eine Meldung hängt nie an einer Selbstauskunft: Wer nur
+    // `sessionId` nennt, ohne dass QTmux den Prozess einer Sitzung zuordnet, liest höchstens
+    // (mayView), in jedem Modus der Rechte-Regel (A17).
+    if (c.kind == Caller::Kind::Session && c.source == Caller::Source::Claimed) return Reason::ClaimedIdentity;
+    const bool human = c.kind == Caller::Kind::Human;
+    std::optional<Membership> me;
+    if (!human) {
+        me = roleOf(h, c);
+        if (!me) return Reason::NotMember;
+    }
+    const QString uid = human ? QString() : c.sessionUid;
+
+    switch (op) {
+    case Op::Assign: {
+        const std::optional<Membership> to = h.membershipOf(t.recipientUid);
+        if (!human && t.recipientUid == uid) return Reason::RecipientIsSelf;
+        if (human) return to && to->role != Role::None ? Reason::None : Reason::RecipientNotAllowed;
+        if (me->role == Role::Coordinator) {
+            // An Sitzungen seines Projekts, nicht an einen zweiten Coordinator.
+            if (!to || to->role == Role::None || to->node != me->node || to->role == Role::Coordinator)
+                return Reason::RecipientNotAllowed;
+            return Reason::None;
+        }
+        if (me->role == Role::MetaCoordinator) {
+            // Nur an Coordinators der Projekte seiner Familie.
+            if (!to || to->role != Role::Coordinator || to->node.kind != NodeKind::Project)
+                return Reason::RecipientNotAllowed;
+            const hierarchy::Project *p = h.project(to->node.id);
+            if (!p || me->node.kind != NodeKind::Family || p->familyId != me->node.id)
+                return Reason::RecipientNotAllowed;
+            return Reason::None;
+        }
+        return Reason::AssignNotPermitted;
+    }
+    case Op::Start:
+    case Op::Submit:
+        return !human && uid == t.recipientUid ? Reason::None : Reason::RecipientOnly;
+    case Op::Verdict: {
+        if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
+        if (me->node != NodeRef{NodeKind::Project, t.projectId}) return Reason::NotOnNode;
+        if (uid == t.recipientUid || uid == t.assignerUid) return Reason::OwnTask;
+        const std::optional<Gate> g = hierarchy::gateFromKey(gate);
+        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) return Reason::UnknownGate;
+        if (!hierarchy::gateAccepts(*g, me->role, me->reviewProfile)) return Reason::NotAJudge;
+        return Reason::None;
+    }
+    case Op::RequestException:
+        return !human && (uid == t.recipientUid || (!t.assignerUid.isEmpty() && uid == t.assignerUid))
+                   ? Reason::None
+                   : Reason::PartyOnly;
+    case Op::GrantException:
+    case Op::DeclineException:
+        return human ? Reason::None : Reason::HumanOnly;
+    case Op::ApproveRelease:
+    case Op::SendBack: {
+        if (human) return Reason::None;
+        const ReleaseApprovers a = releaseApprovers(h, t);
+        const hierarchy::Project *p = h.project(t.projectId);
+        if (!p || p->release == hierarchy::ReleaseRule::HumanOnly) return Reason::ReleaseHumanOnly;
+        return a.sessions.contains(uid) ? Reason::None : Reason::NotReleaseApprover;
+    }
+    case Op::MarkReleased:
+    case Op::Withdraw:
+        if (human) return Reason::None;
+        return !t.assignerUid.isEmpty() && uid == t.assignerUid ? Reason::None : Reason::AssignerOnly;
+    }
+    return Reason::NoIdentity;
+}
+
+bool stateAllows(Op op, State s)
+{
+    switch (op) {
+    case Op::Assign: return true;
+    case Op::Start: return s == State::Assigned || s == State::Rework;
+    case Op::Submit:
+        return s == State::InProgress || s == State::Rework || s == State::InReview || s == State::Approved
+               || s == State::ReleaseApproved;
+    case Op::Verdict: return s == State::InReview;
+    case Op::RequestException:
+    case Op::GrantException:
+    case Op::DeclineException: return s == State::InReview || s == State::Rework;
+    case Op::ApproveRelease: return s == State::Approved;
+    case Op::SendBack: return s == State::Approved || s == State::ReleaseApproved;
+    case Op::MarkReleased: return s == State::ReleaseApproved;
+    case Op::Withdraw: return !isClosed(s);
+    }
+    return false;
+}
+
+bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
+{
+    if (c.kind == Caller::Kind::Human) return true;
+    const std::optional<Membership> me = roleOf(h, c);
+    if (!me) return false;
+    const QString &uid = c.sessionUid;
+    if (uid == t.recipientUid || uid == t.assignerUid) return true;
+    if (releaseApprovers(h, t).sessions.contains(uid)) return true;
+    switch (me->role) {
+    case Role::Coordinator:
+    case Role::Reviewer:
+    case Role::Tester:
+        // Die Aufträge des eigenen Projekts (Prüfer müssen wissen, was zur Prüfung steht).
+        return me->node == NodeRef{NodeKind::Project, t.projectId} || me->node == t.ref.node;
+    case Role::MetaCoordinator: {
+        if (me->node == t.ref.node) return true;
+        const hierarchy::Project *p = h.project(t.projectId);
+        return p && me->node.kind == NodeKind::Family && p->familyId == me->node.id;
+    }
+    case Role::Worker:
+    case Role::None:
+        return false;   // ein Worker sieht nur seine eigenen
+    }
+    return false;
+}
+
+Orphans orphansOf(const Hierarchy &h, const Task &t)
+{
+    Orphans o;
+    auto gone = [&h](const QString &uid) {
+        const std::optional<Membership> m = h.membershipOf(uid);
+        return !m || m->role == Role::None;
+    };
+    o.assigner = !t.assignerUid.isEmpty() && gone(t.assignerUid);
+    o.recipient = gone(t.recipientUid);
+    o.node = !h.hasNode(t.ref.node);
+    o.project = !t.projectId.isEmpty() && !h.project(t.projectId);
+    return o;
+}
+
+// --- Buch ------------------------------------------------------------------------
+
+const Task *Book::find(const TaskRef &ref) const
+{
+    for (const Task &t : m_tasks)
+        if (t.ref == ref) return &t;
+    return nullptr;
+}
+
+Task *Book::findMutable(const TaskRef &ref)
+{
+    for (Task &t : m_tasks)
+        if (t.ref == ref) return &t;
+    return nullptr;
+}
+
+QList<TaskRef> Book::byLabel(const QString &label) const
+{
+    QList<TaskRef> out;
+    QString s = label.trimmed();
+    if (s.startsWith(QLatin1String("A-"), Qt::CaseInsensitive)) s = s.mid(2);
+    bool ok = false;
+    const int n = s.toInt(&ok);
+    if (!ok || n <= 0) return out;
+    for (const Task &t : m_tasks)
+        if (t.ref.number == n) out << t.ref;
+    return out;
+}
+
+int Book::openCount() const
+{
+    return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return !isClosed(t.state); }));
+}
+
+void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const
+{
+    Event e;
+    e.atMs = nowMs;
+    e.op = opKey(op);
+    e.byUid = c.kind == Caller::Kind::Session ? c.sessionUid : QString();
+    e.state = stateKey(t.state);
+    e.detail = oneLine(detail).left(limits::kMaxDetail);
+    t.history << e;
+    while (t.history.size() > limits::kMaxHistory) {
+        t.history.removeFirst();
+        ++t.historyDropped;
+    }
+    t.updatedMs = nowMs;
+}
+
+void Book::recompute(const Hierarchy &h, Task &t) const
+{
+    // Nur aus „zur Prüfung“ und „Nachbesserung“ kann eine Prüfkette „freigegeben“ ergeben.
+    if (t.state != State::InReview && t.state != State::Rework) return;
+    if (t.commit.isEmpty()) return;
+    bool allDone = true, anyFlag = false;
+    for (const Gate &g : gatesOf(h, t)) {
+        const GateState s = gateState(t, hierarchy::gateKey(g));
+        if (s == GateState::Flagged) anyFlag = true;
+        if (s != GateState::Passed && s != GateState::Waived) allDone = false;
+    }
+    if (anyFlag) t.state = State::Rework;
+    else if (allDone) t.state = State::Approved;
+}
+
+void Book::pruneClosed()
+{
+    QList<int> closed;
+    for (int i = 0; i < m_tasks.size(); ++i)
+        if (isClosed(m_tasks.at(i).state)) closed << i;
+    if (closed.size() <= limits::kMaxClosedTasks) return;
+    std::sort(closed.begin(), closed.end(), [this](int a, int b) {
+        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
+    });
+    const int drop = int(closed.size()) - limits::kMaxClosedTasks;
+    QList<int> gone = closed.mid(0, drop);
+    std::sort(gone.begin(), gone.end(), std::greater<int>());
+    for (int i : gone) m_tasks.removeAt(i);
+}
+
+bool Book::fits(const Book &candidate) const
+{
+    const qint64 limit = m_maxBytesForTest > 0 ? m_maxBytesForTest : limits::kMaxJsonBytes;
+    return candidate.toJson().size() <= limit;
+}
+
+namespace {
+
+/// Wer über ein offenes Tor des Auftrags urteilen darf (für „zur Prüfung“).
+QStringList judgesFor(const Hierarchy &h, const Task &t)
+{
+    QStringList out;
+    const QList<Gate> gates = gatesOf(h, t);
+    for (const QString &uid : h.sessionsOf(NodeRef{NodeKind::Project, t.projectId})) {
+        if (uid == t.recipientUid || uid == t.assignerUid) continue;
+        const std::optional<Membership> m = h.membershipOf(uid);
+        if (!m || !isJudgeRole(m->role)) continue;
+        for (const Gate &g : gates) {
+            if (gateState(t, hierarchy::gateKey(g)) != GateState::Open) continue;
+            if (hierarchy::gateAccepts(g, m->role, m->reviewProfile)) { out << uid; break; }
+        }
+    }
+    out.sort();
+    return out;
+}
+
+}  // namespace
+
+Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipientUid,
+                    const QString &titleIn, const QString &pointerIn, qint64 nowMs, const NumberOf &)
+{
+    Result r;
+    Task t;
+    t.recipientUid = recipientUid;
+    r.reason = whoMay(h, c, Op::Assign, t);
+    if (r.reason != Reason::None) return r;
+
+    const QString title = oneLine(titleIn);
+    const QString pointer = oneLine(pointerIn);
+    if (title.isEmpty()) { r.reason = Reason::TitleMissing; return r; }
+    if (title.size() > limits::kMaxTitle || pointer.size() > limits::kMaxPointer) {
+        r.reason = Reason::TextTooLong;
+        return r;
+    }
+    if (openCount() >= limits::kMaxOpenTasks) { r.reason = Reason::BookFull; return r; }
+
+    const Membership to = *h.membershipOf(recipientUid);   // whoMay hat sie geprüft
+    if (c.kind == Caller::Kind::Human) {
+        t.ref.node = to.node;
+        t.assignerUid.clear();
+    } else {
+        const Membership me = *h.membershipOf(c.sessionUid);
+        t.ref.node = me.node;
+        t.assignerUid = c.sessionUid;
+    }
+    t.projectId = to.node.kind == NodeKind::Project ? to.node.id : QString();
+
+    const QString key = nodeKey(t.ref.node);
+    if (!m_counters.contains(key) && m_counters.size() >= limits::kMaxCounters) {
+        r.reason = Reason::BookFull;
+        return r;
+    }
+    Book next = *this;
+    const int number = next.m_counters.value(key, 0) + 1;
+    next.m_counters.insert(key, number);
+    t.ref.number = number;
+    t.title = title;
+    t.pointer = pointer;
+    t.state = State::Assigned;
+    t.createdMs = nowMs;
+    addEvent(t, Op::Assign, c, QString(), nowMs);
+    next.m_tasks.append(t);
+    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
+    m_tasks = std::move(next.m_tasks);
+    m_counters = std::move(next.m_counters);
+
+    r.ok = true;
+    r.task = t;
+    r.notices << Notice{t.recipientUid, QStringLiteral("assigned"),
+                        oneLine(tr("%1: Sie haben einen Auftrag bekommen.").arg(head(t))
+                                + suffix(t.pointer.isEmpty() ? QString() : tr("Verweis: %1").arg(t.pointer)))};
+    return r;
+}
+
+Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
+                   const OpArgs &args, qint64 nowMs, const NumberOf &)
+{
+    Result r;
+    if (op == Op::Assign) { r.reason = Reason::WrongState; return r; }
+    const Task *found = find(ref);
+    if (!found) { r.reason = Reason::UnknownTask; return r; }
+    Task t = *found;
+
+    r.reason = whoMay(h, c, op, t, args.gate);
+    if (r.reason != Reason::None) return r;
+    if (!stateAllows(op, t.state)) { r.reason = Reason::WrongState; return r; }
+
+    const QString me = c.kind == Caller::Kind::Session ? c.sessionUid : QString();
+    const QString commitIn = args.commit.trimmed().toLower();
+    QString detail;
+    QList<Notice> notices;
+    auto notify = [&](const QString &to, const QString &kind, const QString &text) {
+        if (to.isEmpty() || to == me) return;   // der Mensch hat seine Liste, sich selbst niemand
+        for (const Notice &n : std::as_const(notices))
+            if (n.toUid == to && n.kind == kind) return;
+        // Eine Benachrichtigung geht als EINE Zeile in den Posteingang eines Agenten: Begründung
+        // und Befund dürfen mehrzeilig gespeichert sein, aber keine eigene Zeile vortäuschen
+        // (etwa „QTmux: …“).
+        notices << Notice{to, kind, oneLine(text)};
+    };
+    const State before = t.state;
+
+    switch (op) {
+    case Op::Assign:
+        break;
+    case Op::Start:
+        t.state = State::InProgress;
+        break;
+    case Op::Submit: {
+        if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
+        if (!validCommit(commitIn)) { r.reason = Reason::BadCommit; return r; }
+        if (commitIn == t.commit) { r.reason = Reason::Unchanged; return r; }
+        const QString branch = oneLine(args.branch);
+        if (branch.size() > limits::kMaxBranch) { r.reason = Reason::TextTooLong; return r; }
+        // 🔑 Ein neuer Commit: Urteile über den alten zählen nicht mehr (gateState vergleicht
+        // den Commit), eine Freigabe der Auslieferung verfällt.
+        t.commit = commitIn;
+        t.branch = branch;
+        t.submittedMs = nowMs;
+        t.release.reset();
+        t.state = State::InReview;
+        detail = commitIn;
+        break;
+    }
+    case Op::Verdict: {
+        const QString gate = hierarchy::gateKey(*hierarchy::gateFromKey(args.gate));   // whoMay prüfte
+        if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
+        if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        const QString finding = multiLine(args.text);
+        if (finding.size() > limits::kMaxFinding) { r.reason = Reason::TextTooLong; return r; }
+        t.judgements << Judgement{gate, args.verdict, t.commit, me, finding, nowMs};
+        // Grenze: zuerst Urteile über alte Commits, dann die ältesten.
+        while (t.judgements.size() > limits::kMaxJudgements) {
+            auto old = std::find_if(t.judgements.begin(), t.judgements.end(),
+                                    [&t](const Judgement &j) { return j.commit != t.commit; });
+            t.judgements.erase(old != t.judgements.end() ? old : t.judgements.begin());
+        }
+        if (args.verdict == Verdict::Flagged) t.state = State::Rework;
+        detail = gate + QLatin1Char(' ') + verdictKey(args.verdict);
+        break;
+    }
+    case Op::RequestException: {
+        const std::optional<Gate> g = hierarchy::gateFromKey(args.gate);
+        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) { r.reason = Reason::UnknownGate; return r; }
+        const QString gate = hierarchy::gateKey(*g);
+        for (const Exception &e : std::as_const(t.exceptions))
+            if (e.gate == gate && e.status != Exception::Status::Declined) {
+                r.reason = Reason::ExceptionPending;
+                return r;
+            }
+        const QString reason = multiLine(args.text);
+        if (reason.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
+        if (t.exceptions.size() >= limits::kMaxExceptions) {
+            auto old = std::find_if(t.exceptions.begin(), t.exceptions.end(),
+                                    [](const Exception &e) { return e.status == Exception::Status::Declined; });
+            if (old == t.exceptions.end()) { r.reason = Reason::BookFull; return r; }
+            t.exceptions.erase(old);
+        }
+        Exception e;
+        e.gate = gate;
+        e.reason = reason;
+        e.requestedBy = me;
+        e.requestedMs = nowMs;
+        t.exceptions << e;
+        detail = gate;
+        break;
+    }
+    case Op::GrantException:
+    case Op::DeclineException: {
+        const std::optional<Gate> g = hierarchy::gateFromKey(args.gate);
+        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) { r.reason = Reason::UnknownGate; return r; }
+        const QString gate = hierarchy::gateKey(*g);
+        const QString note = multiLine(args.text);
+        if (note.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
+        Exception *pending = nullptr;
+        for (Exception &e : t.exceptions) {
+            if (e.gate != gate) continue;
+            if (e.status == Exception::Status::Granted) { r.reason = Reason::ExceptionPending; return r; }
+            if (e.status == Exception::Status::Pending) pending = &e;
+        }
+        if (op == Op::DeclineException) {
+            if (!pending) { r.reason = Reason::NoPendingException; return r; }
+            pending->status = Exception::Status::Declined;
+            pending->note = note;
+            pending->decidedMs = nowMs;
+            notify(pending->requestedBy, QStringLiteral("exception-declined"),
+                   tr("%1: Die Ausnahme für das Tor %2 ist abgelehnt.").arg(head(t), gate)
+                       + suffix(oneLine(note)));
+        } else {
+            // Der Mensch darf auch ohne Bitte ausnehmen.
+            if (!pending) {
+                if (t.exceptions.size() >= limits::kMaxExceptions) { r.reason = Reason::BookFull; return r; }
+                Exception e;
+                e.gate = gate;
+                e.requestedMs = nowMs;
+                t.exceptions << e;
+                pending = &t.exceptions.last();
+            }
+            pending->status = Exception::Status::Granted;
+            pending->note = note;
+            pending->decidedMs = nowMs;
+            notify(pending->requestedBy, QStringLiteral("exception-granted"),
+                   tr("%1: Das Tor %2 ist vom Menschen ausgenommen.").arg(head(t), gate));
+        }
+        detail = gate;
+        break;
+    }
+    case Op::ApproveRelease:
+        if (!commitIn.isEmpty() && commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        t.release = ReleaseApproval{t.commit, me, nowMs};
+        t.state = State::ReleaseApproved;
+        detail = t.commit;
+        break;
+    case Op::SendBack: {
+        const QString note = multiLine(args.text);
+        if (note.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
+        t.release.reset();
+        t.state = State::Rework;
+        detail = note;
+        break;
+    }
+    case Op::MarkReleased:
+        if (!commitIn.isEmpty() && t.release && commitIn != t.release->commit) {
+            r.reason = Reason::CommitMismatch;
+            return r;
+        }
+        t.state = State::Released;
+        detail = t.release ? t.release->commit : QString();
+        break;
+    case Op::Withdraw:
+        t.state = State::Withdrawn;
+        detail = oneLine(args.text);
+        break;
+    }
+
+    // Eine Rückgabe ist ein Entscheid über den Auftrag, nicht über die Tore: Sind alle Tore
+    // erledigt, machte die Neuberechnung sonst sofort wieder „freigegeben“ daraus.
+    if (op != Op::SendBack) recompute(h, t);
+    addEvent(t, op, c, detail, nowMs);
+
+    // Benachrichtigungen (Teil 3 stellt sie zu). Jede trägt die Kennung im Text.
+    const QString commitShort = t.commit.left(12);
+    switch (op) {
+    case Op::Start:
+        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
+        break;
+    case Op::Submit:
+        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
+        if (t.state == State::InReview)
+            for (const QString &j : judgesFor(h, t))
+                notify(j, QStringLiteral("review-requested"),
+                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort));
+        break;
+    case Op::Verdict:
+        notify(t.assignerUid, QStringLiteral("judged"),
+               tr("%1: Tor %2 %3 (Commit %4).")
+                   .arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate)), verdictText(args.verdict), commitShort));
+        break;
+    case Op::RequestException:
+        notify(t.assignerUid, QStringLiteral("reported"),
+               tr("%1: Ausnahme für das Tor %2 beim Menschen erbeten.").arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate))));
+        break;
+    case Op::ApproveRelease:
+        notify(t.assignerUid, QStringLiteral("release-approved"),
+               tr("%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.").arg(head(t), commitShort));
+        notify(t.recipientUid, QStringLiteral("release-approved"),
+               tr("%1: Auslieferung freigegeben (Commit %2).").arg(head(t), commitShort));
+        break;
+    case Op::MarkReleased:
+        notify(t.recipientUid, QStringLiteral("closed"), tr("%1: ausgeliefert.").arg(head(t)));
+        break;
+    case Op::Withdraw:
+        notify(t.recipientUid, QStringLiteral("closed"), tr("%1: zurückgezogen.").arg(head(t)));
+        break;
+    default:
+        break;
+    }
+    if (t.state == State::Rework && before != State::Rework) {
+        notify(t.recipientUid, QStringLiteral("rework"),
+               op == Op::SendBack ? tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)) + suffix(detail)
+                                  : tr("%1: beanstandet, bitte nachbessern.").arg(head(t)));
+        if (op == Op::SendBack)
+            notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
+    }
+    if (t.state == State::Approved && before != State::Approved) {
+        for (const QString &a : releaseApprovers(h, t).sessions)
+            notify(a, QStringLiteral("approved"),
+                   tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
+                       .arg(head(t), commitShort));
+        notify(t.assignerUid, QStringLiteral("approved"),
+               tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
+    }
+
+    Book next = *this;
+    *next.findMutable(ref) = t;
+    next.pruneClosed();
+    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
+    m_tasks = std::move(next.m_tasks);
+
+    r.ok = true;
+    r.task = t;
+    r.notices = notices;
+    return r;
+}
+
+QList<Task> Book::visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed) const
+{
+    QList<Task> out;
+    for (const Task &t : m_tasks)
+        if ((includeClosed || !isClosed(t.state)) && mayView(h, c, t)) out << t;
+    std::sort(out.begin(), out.end(), [](const Task &a, const Task &b) {
+        if (a.createdMs != b.createdMs) return a.createdMs > b.createdMs;
+        return nodeKey(a.ref.node) + QString::number(a.ref.number) > nodeKey(b.ref.node) + QString::number(b.ref.number);
+    });
+    return out;
+}
+
+QList<Task> Book::openFor(const QString &recipientUid) const
+{
+    QList<Task> out;
+    for (const Task &t : m_tasks)
+        if (!isClosed(t.state) && t.recipientUid == recipientUid) out << t;
+    return out;
+}
+
+// --- Auskunft --------------------------------------------------------------------
+
+namespace {
+
+QJsonObject nodeJson(const NodeRef &n)
+{
+    return QJsonObject{{"kind", n.kind == NodeKind::Family ? "family" : "project"}, {"id", n.id}};
+}
+
+QJsonObject partyJson(const QString &uid, const NumberOf &number)
+{
+    if (uid.isEmpty()) return QJsonObject{{"human", true}};
+    const int n = number ? number(uid) : -1;
+    QJsonObject o{{"uid", uid}, {"running", n > 0}};
+    if (n > 0) o.insert("session", n);
+    return o;
+}
+
+}  // namespace
+
+QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number) const
+{
+    QJsonObject o{{"id", t.label()},
+                  {"node", nodeJson(t.ref.node)},
+                  {"project", t.projectId},
+                  {"state", stateKey(t.state)},
+                  {"title", t.title},
+                  {"assigner", partyJson(t.assignerUid, number)},
+                  {"recipient", partyJson(t.recipientUid, number)},
+                  {"created", iso(t.createdMs)},
+                  {"updated", iso(t.updatedMs)}};
+    if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
+    if (!t.commit.isEmpty()) o.insert("commit", t.commit);
+    if (!t.branch.isEmpty()) o.insert("branch", t.branch);
+    QJsonArray gates;
+    for (const Gate &g : gatesOf(h, t)) {
+        const QString k = hierarchy::gateKey(g);
+        gates.append(QJsonObject{{"gate", k}, {"state", gateStateKey(gateState(t, k))}});
+    }
+    o.insert("gates", gates);
+    QJsonArray judgements;
+    for (const Judgement &j : t.judgements) {
+        QJsonObject e{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+                      {"by", j.byUid}, {"at", iso(j.atMs)}, {"current", j.commit == t.commit}};
+        if (!j.finding.isEmpty()) e.insert("finding", j.finding);
+        judgements.append(e);
+    }
+    o.insert("judgements", judgements);
+    QJsonArray exceptions;
+    for (const Exception &e : t.exceptions) {
+        const char *st = e.status == Exception::Status::Pending ? "pending"
+                         : e.status == Exception::Status::Granted ? "granted" : "declined";
+        QJsonObject x{{"gate", e.gate}, {"status", st}};
+        if (!e.reason.isEmpty()) x.insert("reason", e.reason);
+        if (!e.requestedBy.isEmpty()) x.insert("requestedBy", e.requestedBy);
+        if (!e.note.isEmpty()) x.insert("note", e.note);
+        exceptions.append(x);
+    }
+    o.insert("exceptions", exceptions);
+    if (t.release) {
+        QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
+        if (t.release->byUid.isEmpty()) rel.insert("human", true);
+        else rel.insert("by", t.release->byUid);
+        o.insert("release", rel);
+    }
+    const ReleaseApprovers a = releaseApprovers(h, t);
+    QJsonArray approvers;
+    for (const QString &s : a.sessions) approvers.append(partyJson(s, number));
+    o.insert("releaseBy", QJsonObject{{"humanOnly", a.sessions.isEmpty()}, {"sessions", approvers}});
+    const Orphans orph = orphansOf(h, t);
+    if (orph.any())
+        o.insert("orphans", QJsonObject{{"assigner", orph.assigner}, {"recipient", orph.recipient},
+                                        {"node", orph.node}, {"project", orph.project}});
+    QJsonArray hist;
+    for (const Event &e : t.history) {
+        QJsonObject x{{"at", iso(e.atMs)}, {"op", e.op}, {"state", e.state}};
+        x.insert("by", e.byUid.isEmpty() ? QJsonValue(QStringLiteral("human")) : QJsonValue(e.byUid));
+        if (!e.detail.isEmpty()) x.insert("detail", e.detail);
+        hist.append(x);
+    }
+    o.insert("history", hist);
+    if (t.historyDropped > 0) o.insert("historyDropped", t.historyDropped);
+    return o;
+}
+
+// --- Ablage ----------------------------------------------------------------------
+
+QByteArray Book::toJson() const
+{
+    QJsonObject counters;
+    for (auto it = m_counters.cbegin(); it != m_counters.cend(); ++it) counters.insert(it.key(), it.value());
+    QJsonArray tasks;
+    for (const Task &t : m_tasks) {
+        QJsonObject o{{"node", nodeJson(t.ref.node)},
+                      {"number", t.ref.number},
+                      {"project", t.projectId},
+                      {"assigner", t.assignerUid},
+                      {"recipient", t.recipientUid},
+                      {"title", t.title},
+                      {"pointer", t.pointer},
+                      {"state", stateKey(t.state)},
+                      {"commit", t.commit},
+                      {"branch", t.branch},
+                      {"submitted", double(t.submittedMs)},
+                      {"created", double(t.createdMs)},
+                      {"updated", double(t.updatedMs)},
+                      {"historyDropped", t.historyDropped}};
+        QJsonArray js;
+        for (const Judgement &j : t.judgements)
+            js.append(QJsonObject{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+                                  {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}});
+        o.insert("judgements", js);
+        QJsonArray xs;
+        for (const Exception &e : t.exceptions) {
+            const char *st = e.status == Exception::Status::Pending ? "pending"
+                             : e.status == Exception::Status::Granted ? "granted" : "declined";
+            xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
+                                  {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
+                                  {"decided", double(e.decidedMs)}});
+        }
+        o.insert("exceptions", xs);
+        if (t.release)
+            o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
+                                            {"at", double(t.release->atMs)}});
+        QJsonArray hs;
+        for (const Event &e : t.history)
+            hs.append(QJsonObject{{"at", double(e.atMs)}, {"op", e.op}, {"by", e.byUid},
+                                  {"state", e.state}, {"detail", e.detail}});
+        o.insert("history", hs);
+        tasks.append(o);
+    }
+    return QJsonDocument(QJsonObject{{"format", kFormat}, {"version", kFormatVersion},
+                                     {"counters", counters}, {"tasks", tasks}})
+        .toJson(QJsonDocument::Compact);
+}
+
+namespace {
+
+struct Reader {
+    QString why;
+    bool str(const QJsonObject &o, const char *key, QString *out, int max)
+    {
+        const QJsonValue v = o.value(QLatin1String(key));
+        if (v.isUndefined()) { out->clear(); return true; }
+        if (!v.isString() || v.toString().size() > max) { why = QString::fromLatin1(key); return false; }
+        *out = v.toString();
+        return true;
+    }
+    bool ms(const QJsonObject &o, const char *key, qint64 *out)
+    {
+        const QJsonValue v = o.value(QLatin1String(key));
+        if (v.isUndefined()) { *out = 0; return true; }
+        const double d = v.toDouble(-1);
+        if (!v.isDouble() || d < 0 || d > 9.0e15) { why = QString::fromLatin1(key); return false; }
+        *out = qint64(d);
+        return true;
+    }
+    bool node(const QJsonValue &v, NodeRef *out)
+    {
+        const QJsonObject o = v.toObject();
+        const QString kind = o.value(QStringLiteral("kind")).toString();
+        const QString id = o.value(QStringLiteral("id")).toString();
+        if (!v.isObject() || (kind != QLatin1String("project") && kind != QLatin1String("family")) || id.isEmpty()
+            || id.size() > 256) {
+            why = QStringLiteral("node");
+            return false;
+        }
+        *out = NodeRef{kind == QLatin1String("family") ? NodeKind::Family : NodeKind::Project, id};
+        return true;
+    }
+};
+
+}  // namespace
+
+LoadResult Book::fromJson(const QByteArray &json, Book *out)
+{
+    LoadResult r;
+    auto fail = [&r](LoadResult::Error e, const QString &m) {
+        r.error = e;
+        r.message = m;
+        return r;
+    };
+    if (json.trimmed().isEmpty()) return fail(LoadResult::Error::Empty, QStringLiteral("empty"));
+    if (json.size() > limits::kMaxJsonBytes) return fail(LoadResult::Error::TooLarge, QStringLiteral("too large"));
+    QJsonParseError pe{};
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
+    if (pe.error != QJsonParseError::NoError || !doc.isObject())
+        return fail(LoadResult::Error::NotJson, pe.errorString());
+    const QJsonObject root = doc.object();
+    if (root.value(QStringLiteral("format")).toString() != QLatin1String(kFormat))
+        return fail(LoadResult::Error::Foreign, QStringLiteral("format"));
+    const QJsonValue vv = root.value(QStringLiteral("version"));
+    if (!vv.isDouble() || vv.toDouble() != double(vv.toInt()) || vv.toInt() < 1)
+        return fail(LoadResult::Error::BadVersion, QStringLiteral("version"));
+    r.version = vv.toInt();
+    if (r.version > kFormatVersion) return fail(LoadResult::Error::NewerVersion, QStringLiteral("newer"));
+
+    Book b;
+    Reader rd;
+    const QJsonObject counters = root.value(QStringLiteral("counters")).toObject();
+    if (counters.size() > limits::kMaxCounters) return fail(LoadResult::Error::TooMany, QStringLiteral("counters"));
+    for (auto it = counters.constBegin(); it != counters.constEnd(); ++it) {
+        if (!it.value().isDouble() || it.value().toInt() < 0 || it.key().size() > 300)
+            return fail(LoadResult::Error::Invalid, QStringLiteral("counters"));
+        b.m_counters.insert(it.key(), it.value().toInt());
+    }
+    const QJsonArray tasks = root.value(QStringLiteral("tasks")).toArray();
+    if (tasks.size() > limits::kMaxOpenTasks + limits::kMaxClosedTasks)
+        return fail(LoadResult::Error::TooMany, QStringLiteral("tasks"));
+    QSet<QString> seen;
+    for (const QJsonValue &tv : tasks) {
+        if (!tv.isObject()) return fail(LoadResult::Error::Invalid, QStringLiteral("task"));
+        const QJsonObject o = tv.toObject();
+        Task t;
+        if (!rd.node(o.value(QStringLiteral("node")), &t.ref.node)) return fail(LoadResult::Error::Invalid, rd.why);
+        t.ref.number = o.value(QStringLiteral("number")).toInt(0);
+        if (t.ref.number <= 0) return fail(LoadResult::Error::Invalid, QStringLiteral("number"));
+        const QString id = nodeKey(t.ref.node) + QLatin1Char('#') + QString::number(t.ref.number);
+        if (seen.contains(id)) return fail(LoadResult::Error::Invalid, QStringLiteral("duplicate"));
+        seen.insert(id);
+        QString state;
+        if (!rd.str(o, "project", &t.projectId, 256) || !rd.str(o, "assigner", &t.assignerUid, 256)
+            || !rd.str(o, "recipient", &t.recipientUid, 256) || !rd.str(o, "title", &t.title, limits::kMaxTitle)
+            || !rd.str(o, "pointer", &t.pointer, limits::kMaxPointer) || !rd.str(o, "state", &state, 64)
+            || !rd.str(o, "commit", &t.commit, 64) || !rd.str(o, "branch", &t.branch, limits::kMaxBranch)
+            || !rd.ms(o, "submitted", &t.submittedMs) || !rd.ms(o, "created", &t.createdMs)
+            || !rd.ms(o, "updated", &t.updatedMs))
+            return fail(LoadResult::Error::Invalid, rd.why);
+        const std::optional<State> s = stateFromKey(state);
+        if (!s || t.recipientUid.isEmpty() || (!t.commit.isEmpty() && !validCommit(t.commit)))
+            return fail(LoadResult::Error::Invalid, QStringLiteral("state"));
+        t.state = *s;
+        t.historyDropped = std::max(0, o.value(QStringLiteral("historyDropped")).toInt(0));
+
+        const QJsonArray js = o.value(QStringLiteral("judgements")).toArray();
+        if (js.size() > limits::kMaxJudgements) return fail(LoadResult::Error::TooMany, QStringLiteral("judgements"));
+        for (const QJsonValue &jv : js) {
+            const QJsonObject jo = jv.toObject();
+            Judgement j;
+            QString verdict;
+            if (!rd.str(jo, "gate", &j.gate, 300) || !rd.str(jo, "verdict", &verdict, 16)
+                || !rd.str(jo, "commit", &j.commit, 64) || !rd.str(jo, "by", &j.byUid, 256)
+                || !rd.str(jo, "finding", &j.finding, limits::kMaxFinding) || !rd.ms(jo, "at", &j.atMs))
+                return fail(LoadResult::Error::Invalid, rd.why);
+            if (verdict != QLatin1String("passed") && verdict != QLatin1String("flagged"))
+                return fail(LoadResult::Error::Invalid, QStringLiteral("verdict"));
+            j.verdict = verdict == QLatin1String("passed") ? Verdict::Passed : Verdict::Flagged;
+            t.judgements << j;
+        }
+        const QJsonArray xs = o.value(QStringLiteral("exceptions")).toArray();
+        if (xs.size() > limits::kMaxExceptions) return fail(LoadResult::Error::TooMany, QStringLiteral("exceptions"));
+        for (const QJsonValue &xv : xs) {
+            const QJsonObject xo = xv.toObject();
+            Exception e;
+            QString st;
+            if (!rd.str(xo, "gate", &e.gate, 300) || !rd.str(xo, "reason", &e.reason, limits::kMaxReason)
+                || !rd.str(xo, "requestedBy", &e.requestedBy, 256) || !rd.ms(xo, "requested", &e.requestedMs)
+                || !rd.str(xo, "status", &st, 16) || !rd.str(xo, "note", &e.note, limits::kMaxReason)
+                || !rd.ms(xo, "decided", &e.decidedMs))
+                return fail(LoadResult::Error::Invalid, rd.why);
+            if (st == QLatin1String("pending")) e.status = Exception::Status::Pending;
+            else if (st == QLatin1String("granted")) e.status = Exception::Status::Granted;
+            else if (st == QLatin1String("declined")) e.status = Exception::Status::Declined;
+            else return fail(LoadResult::Error::Invalid, QStringLiteral("status"));
+            t.exceptions << e;
+        }
+        const QJsonValue rv = o.value(QStringLiteral("release"));
+        if (rv.isObject()) {
+            ReleaseApproval a;
+            if (!rd.str(rv.toObject(), "commit", &a.commit, 64) || !rd.str(rv.toObject(), "by", &a.byUid, 256)
+                || !rd.ms(rv.toObject(), "at", &a.atMs))
+                return fail(LoadResult::Error::Invalid, rd.why);
+            t.release = a;
+        } else if (!rv.isUndefined() && !rv.isNull()) {
+            return fail(LoadResult::Error::Invalid, QStringLiteral("release"));
+        }
+        const QJsonArray hs = o.value(QStringLiteral("history")).toArray();
+        if (hs.size() > limits::kMaxHistory) return fail(LoadResult::Error::TooMany, QStringLiteral("history"));
+        for (const QJsonValue &hv : hs) {
+            const QJsonObject ho = hv.toObject();
+            Event e;
+            if (!rd.ms(ho, "at", &e.atMs) || !rd.str(ho, "op", &e.op, 64) || !rd.str(ho, "by", &e.byUid, 256)
+                || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
+                return fail(LoadResult::Error::Invalid, rd.why);
+            t.history << e;
+        }
+        // Der Zähler eines Knotens liegt nie unter seiner höchsten Nummer: eine Kennung wird
+        // nie zweimal vergeben, auch nach einer Hand-Bearbeitung der Datei nicht.
+        const QString key = nodeKey(t.ref.node);
+        if (b.m_counters.value(key, 0) < t.ref.number) b.m_counters.insert(key, t.ref.number);
+        b.m_tasks << t;
+    }
+    if (b.m_counters.size() > limits::kMaxCounters) return fail(LoadResult::Error::TooMany, QStringLiteral("counters"));
+    if (b.openCount() > limits::kMaxOpenTasks) return fail(LoadResult::Error::TooMany, QStringLiteral("open"));
+    if (out) {
+        b.m_maxBytesForTest = out->m_maxBytesForTest;
+        *out = std::move(b);
+    }
+    return r;
+}
+
+}  // namespace qtmux::taskbook

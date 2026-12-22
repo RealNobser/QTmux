@@ -2,9 +2,12 @@
 
 #include "Hierarchy.h"
 #include "RoleAudit.h"
+#include "RoleBrief.h"
+#include "RoleEnforce.h"
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <functional>
@@ -100,6 +103,27 @@ public:
     /// im Zielbild, Abschnitt „F18“). Gekennzeichnet wird das in `list_team`/`whoami` (`running`).
     void sessionClosed(const QString &sessionUid);
 
+    // --- Rollenbrief (Tranche 5): Zustellstand je Sitzung, nur zur Laufzeit ---
+    /// Welcher Brief über welchen Weg ging (`rolebrief::Ledger`). Server und Oberfläche lesen
+    /// hier; `noteBrief` meldet jede Änderung mit `briefStateChanged`.
+    /// 🔑 Vermerkt und verglichen wird nicht der Text, sondern seine Grundlage im jetzigen
+    /// Bestand (`rolebrief::basisFor`, N9): ohne Sitzungsnummern und ohne die übrigen
+    /// Beteiligten. `text` sagt nur, ob es einen Brief gab (leer = nichts vermerken).
+    const rolebrief::Ledger &briefLedger() const { return m_ledger; }
+    void noteBrief(const QString &sessionUid, rolebrief::Way way, bool ok, const QString &text,
+                   const QString &via = {}, const QString &detail = {});
+    /// Zustellstand gegen den jetzigen Bestand.
+    rolebrief::State briefState(const QString &sessionUid) const;
+    QJsonObject briefStateJson(const QString &sessionUid) const;
+    /// Sitzungen, die gerade erst mit Rolle angelegt wurden (Rollensatz): Sie bekommen ihren
+    /// Brief beim Verbinden und beim Gesprächsbeginn, nicht als Nachricht (ihr Agent hat noch
+    /// keinen Eingang). `takeExpectsStartBrief` liefert und vergisst den Vermerk.
+    void expectStartBrief(const QString &sessionUid) { m_expectStart.insert(sessionUid); }
+    bool takeExpectsStartBrief(const QString &sessionUid) { return m_expectStart.remove(sessionUid); }
+    bool expectsStartBrief(const QString &sessionUid) const { return m_expectStart.contains(sessionUid); }
+    /// Wie viele Sitzungen gerade einen Brief beim Start erwarten (Tests, Aufräumen).
+    int expectedStartBriefs() const { return int(m_expectStart.size()); }
+
     // --- Schreiben ---
     void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }
     int saveDelayMs() const { return m_saveDelayMs; }
@@ -115,10 +139,13 @@ public:
     roleaudit::AuditLog &audit() { return *m_audit; }
     const roleaudit::AuditLog &audit() const { return *m_audit; }
     roleaudit::Mode checkMode() const { return m_mode; }
+    /// Was ein nicht erkannter Aufrufer unter `enforce` darf (E18, `roles/unknownCaller`).
+    roleenforce::UnknownCaller unknownCaller() const { return m_unknownCaller; }
     /// Liest den Modus aus der Einstellung `roleaudit::kSettingKey` neu.
     void reloadSettings();
     /// Für Tests; persistiert nicht.
     void setCheckMode(roleaudit::Mode m) { m_mode = m; }
+    void setUnknownCaller(roleenforce::UnknownCaller u) { m_unknownCaller = u; }
     /// Nimmt die Einträge eines Urteils ins Protokoll und stellt das Schreiben der Datei ein.
     void recordAudit(const QList<roleaudit::Entry> &entries);
 
@@ -131,6 +158,8 @@ public:
 signals:
     void changed();
     void saveFailed(const QString &reason);
+    /// Der Zustellstand des Rollenbriefs einer Sitzung hat sich geändert.
+    void briefStateChanged(const QString &sessionUid);
 
 private:
     void touch();
@@ -149,7 +178,10 @@ private:
     QTimer *m_auditTimer = nullptr;
     std::unique_ptr<roleaudit::AuditLog> m_audit;
     roleaudit::Mode m_mode = roleaudit::Mode::Log;
+    roleenforce::UnknownCaller m_unknownCaller = roleenforce::UnknownCaller::Allow;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
+    rolebrief::Ledger m_ledger;
+    QSet<QString> m_expectStart;
 };
 
 }  // namespace qtmux

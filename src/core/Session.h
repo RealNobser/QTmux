@@ -328,6 +328,9 @@ public:
     /// zuerst hier fragen: ungemeldet heißt **unbekannt**, nicht „arbeitet".
     bool activityReported() const { return m_activityReported; }
     QString lastNotification() const { return m_lastNotification; }
+    /// Absender, den `lastNotification` nennt („#<id> <titel>“), sonst leer. Damit kann der
+    /// MCP-Server ihn unter der Rechte-Regel schwärzen (QTMUX-169).
+    QString lastNotificationSender() const { return m_lastNotificationSender; }
     bool mcpController() const { return m_mcpController; }
     bool progressActive() const { return m_progressActive; }
     int progressState() const { return m_progressState; }
@@ -658,6 +661,7 @@ private:
     /// was an activityChanged hängt (Ruhezustands-Sperre, QTMUX-89), liefe nie an.
     void markActivityReported();
     QString m_lastNotification;
+    QString m_lastNotificationSender;
     bool m_commandRunning = false;   // zwischen OSC 133;C und ;D
     bool m_enterPending = false;     // abgesetztes Enter noch offen (QTMUX-31)
     int m_cols = 80;

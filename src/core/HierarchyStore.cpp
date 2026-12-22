@@ -130,7 +130,8 @@ QJsonObject HierarchyStore::status() const
                        {"backup", m_backupPath},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
-                       {"checkMode", roleaudit::modeKey(m_mode)}};
+                       {"checkMode", roleaudit::modeKey(m_mode)},
+                       {"unknownCaller", roleenforce::unknownCallerKey(m_unknownCaller)}};
 }
 
 void HierarchyStore::touch()
@@ -195,8 +196,35 @@ void HierarchyStore::replace(const hierarchy::Hierarchy &h)
 
 void HierarchyStore::sessionClosed(const QString &sessionUid)
 {
-    if (sessionUid.isEmpty() || !m_h.membershipOf(sessionUid)) return;
+    if (sessionUid.isEmpty()) return;
+    m_expectStart.remove(sessionUid);
+    if (!m_ledger.isEmpty()) {
+        m_ledger.forget(sessionUid);
+        emit briefStateChanged(sessionUid);
+    }
+    if (!m_h.membershipOf(sessionUid)) return;
     clearMembership(sessionUid);
+}
+
+void HierarchyStore::noteBrief(const QString &sessionUid, rolebrief::Way way, bool ok,
+                               const QString &text, const QString &via, const QString &detail)
+{
+    if (sessionUid.isEmpty() || text.isEmpty()) return;
+    const QString basis = rolebrief::basisFor(m_h, sessionUid);
+    if (basis.isEmpty()) return;
+    m_ledger.note(sessionUid, way, ok, QDateTime::currentMSecsSinceEpoch(), basis, via, detail);
+    if (ok) m_expectStart.remove(sessionUid);
+    emit briefStateChanged(sessionUid);
+}
+
+rolebrief::State HierarchyStore::briefState(const QString &sessionUid) const
+{
+    return m_ledger.state(sessionUid, rolebrief::basisFor(m_h, sessionUid));
+}
+
+QJsonObject HierarchyStore::briefStateJson(const QString &sessionUid) const
+{
+    return m_ledger.toJson(sessionUid, rolebrief::basisFor(m_h, sessionUid));
 }
 
 bool HierarchyStore::makeBackup()
@@ -263,6 +291,8 @@ void HierarchyStore::reloadSettings()
 {
     QSettings s;
     m_mode = roleaudit::modeFromKey(s.value(QLatin1String(roleaudit::kSettingKey)).toString());
+    m_unknownCaller =
+        roleenforce::unknownCallerFromKey(s.value(QLatin1String(roleenforce::kUnknownCallerKey)).toString());
 }
 
 void HierarchyStore::recordAudit(const QList<roleaudit::Entry> &entries)

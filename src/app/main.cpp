@@ -50,6 +50,7 @@
 #include "UpdateSelfTest.h"
 #include "GlobalHotkey.h"
 #include "HierarchyStore.h"
+#include "TaskBookStore.h"
 
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -475,6 +476,11 @@ int main(int argc, char *argv[])
     qtmux::HierarchyStore::setInstance(&hierarchyStore);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &hierarchyStore,
                      [&hierarchyStore] { hierarchyStore.saveNow(); });
+    // QTMUX-169: Auftragsbuch je Profil, neben dem Bestand.
+    qtmux::TaskBookStore taskBookStore(roleFile(qtmux::TaskBookStore::fileName()));
+    qtmux::TaskBookStore::setInstance(&taskBookStore);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &taskBookStore,
+                     [&taskBookStore] { taskBookStore.saveNow(); });
 
     QQmlApplicationEngine engine;
     // Farbschema-Registry als globale Context-Property verfügbar machen (dieselbe
@@ -545,6 +551,7 @@ int main(int argc, char *argv[])
     // Meldung nicht nach, wie jede andere bereits ausgegebene Meldung; ihr Zustand steht
     // sprachfrei in `status().state`.
     hierarchyStore.load();
+    taskBookStore.load();   // aus demselben Grund erst hier (QTMUX-169)
 
     // Online-Update, Vertrag V2 (K2): der gemeinsame Ablauf des Hubs mit QTmux'
     // Verdrahtung (UpdateBridge). Gleiche Context-Property-Brücke wie oben — bewusst
