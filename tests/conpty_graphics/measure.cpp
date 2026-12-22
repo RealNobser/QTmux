@@ -1,7 +1,8 @@
 // MESSUNG, kein Test des Produkts (QTMUX-171): Welche Grafik-Folgen lässt ConPTY durch, und kommen Antworten beim
 // Programm an? Je Folge zweimal: so, wie QTmux die Pseudo-Konsole anlegt (flags 0), und mit dem Durchreich-Modus
 // (PSEUDOCONSOLE_PASSTHROUGH_MODE, 0x8; nicht dokumentiert, je nach Windows abgelehnt oder ohne Wirkung).
-//   measure <emitter.exe> <Berichtsdatei>
+//   measure <emitter.exe> <Berichtsdatei> [<conpty.dll>]
+// Mit dem dritten Wort misst es dieselben Fälle mit der Konsole aus dieser DLL (und OpenConsole.exe daneben) statt mit der des Systems.
 // Endet nur dann mit einem Fehler, wenn die KONTROLLE fehlt: Kommt nicht einmal einfacher Text an, ist die Messung blind.
 #include <windows.h>
 
@@ -20,6 +21,11 @@ struct Case {
 };
 
 std::string g_report;
+
+// Die Konsole, gegen die gemessen wird: die des Systems oder eine geladene.
+HRESULT (WINAPI *g_create)(COORD, HANDLE, HANDLE, DWORD, HPCON *) = CreatePseudoConsole;
+HRESULT (WINAPI *g_resize)(HPCON, COORD) = ResizePseudoConsole;
+void (WINAPI *g_close)(HPCON) = ClosePseudoConsole;
 
 void say(const std::string &line)
 {
@@ -92,7 +98,7 @@ std::string pass(const std::wstring &emitter, const std::string &sent, const std
     CreatePipe(&inRead, &inWrite, nullptr, 0);
     CreatePipe(&outRead, &outWrite, nullptr, 0);
     HPCON pc = nullptr;
-    const HRESULT hr = CreatePseudoConsole(COORD{100, 30}, inRead, outWrite, flags, &pc);
+    const HRESULT hr = g_create(COORD{100, 30}, inRead, outWrite, flags, &pc);
     CloseHandle(inRead);
     CloseHandle(outWrite);
     if (FAILED(hr)) {
@@ -127,7 +133,7 @@ std::string pass(const std::wstring &emitter, const std::string &sent, const std
         // Eine Größenänderung lässt die Konsole neu malen: Was bleibt von einem Bild?
         if (resize) {
             reader.got += "[[GROESSE]]";   // nur eine Marke; der Lesefaden schreibt hier gerade nicht
-            ResizePseudoConsole(pc, COORD{90, 25});
+            g_resize(pc, COORD{90, 25});
         }
         if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_TIMEOUT) {
             *error = "Programm endete nicht";
@@ -141,7 +147,7 @@ std::string pass(const std::wstring &emitter, const std::string &sent, const std
         Sleep(200);   // der letzte Bildaufbau der Konsole
     }
     DeleteProcThreadAttributeList(si.lpAttributeList);
-    ClosePseudoConsole(pc);   // danach endet der Lesefaden
+    g_close(pc);   // danach endet der Lesefaden
     if (WaitForSingleObject(thread, 10000) == WAIT_TIMEOUT) *error += " (Lesefaden haengt)";
     CloseHandle(thread);
     CloseHandle(inWrite);
@@ -177,6 +183,17 @@ std::string repeat(const std::string &s, size_t n)
 static int run(int argc, wchar_t **argv)
 {
     if (argc < 3) return 2;
+    if (argc > 3) {
+        const HMODULE dll = LoadLibraryExW(argv[3], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        g_create = dll ? reinterpret_cast<decltype(g_create)>(GetProcAddress(dll, "ConptyCreatePseudoConsole")) : nullptr;
+        g_resize = dll ? reinterpret_cast<decltype(g_resize)>(GetProcAddress(dll, "ConptyResizePseudoConsole")) : nullptr;
+        g_close = dll ? reinterpret_cast<decltype(g_close)>(GetProcAddress(dll, "ConptyClosePseudoConsole")) : nullptr;
+        if (!g_create || !g_resize || !g_close) {
+            spit(argv[2], "Die geladene Konsole laesst sich nicht benutzen, Fehler " + std::to_string(GetLastError()) + "\n");
+            return 3;
+        }
+        say("GELADENE KONSOLE, nicht die des Systems");
+    }
     const std::string E = "\x1b", ST = "\x1b\\";
     // 200 KB in Stücken zu 4096 Zeichen, wie Kitty sie verlangt. Jedes Stück trägt seine Nummer: So zeigt sich, ob eines fehlt.
     std::string chunks;
@@ -209,9 +226,11 @@ static int run(int argc, wchar_t **argv)
         say("== flags " + std::to_string(flags) + (flags ? " (Durchreichen)" : " (wie QTmux heute)"));
         for (const Case &c : cases) {
             std::string input, error;
+            const DWORD start = GetTickCount();
             const std::string got = pass(argv[1], c.sent, c.reply, flags, &input, &error);
+            const DWORD took = GetTickCount() - start;   // der Sender wartet selbst 1500 ms
             const bool through = got.find(c.needle) != std::string::npos;
-            std::string line = std::string(through ? "KOMMT AN  " : "FEHLT     ") + c.name + " | gesendet " + std::to_string(c.sent.size()) + " B, im Strom " + std::to_string(got.size()) + " B";
+            std::string line = std::string(through ? "KOMMT AN  " : "FEHLT     ") + c.name + " | gesendet " + std::to_string(c.sent.size()) + " B, im Strom " + std::to_string(got.size()) + " B, " + std::to_string(took) + " ms";
             if (c.replyNeedle) line += input.find(c.replyNeedle) != std::string::npos ? " | Antwort KOMMT AN" : " | Antwort FEHLT";
             // Steht die Folge an ihrem Platz, zwischen „vor“ und „nach“? Sonst ließe sich ein Bild nicht platzieren.
             const size_t before = got.find("vor"), at = got.find(c.needle), after = got.find("nach");
@@ -285,7 +304,7 @@ static int run(int argc, wchar_t **argv)
     const auto place = [&](const char *name, const std::string &sent, bool resize) {
         std::string input, error;
         say(std::string("PLATZ     ") + name);
-        say("    Strom:   " + shown(pass(argv[1], sent, "", 0, &input, &error, resize), 1600) + (error.empty() ? "" : " | FEHLER: " + error));
+        say("    Strom:   " + shown(pass(argv[1], sent, "", 0, &input, &error, resize), 3000) + (error.empty() ? "" : " | FEHLER: " + error));
     };
     place("Bild, dann vier Zeilen Platz vom Programm, dann Text", "oben\r\n" + image + "\r\n\r\n\r\n\r\nunten", false);
     place("erst Platz schaffen, vier hoch, Bild, wieder hinunter", "oben\r\n\n\n\n\n" + E + "[4A" + image + E + "[4Bunten", false);
@@ -293,6 +312,15 @@ static int run(int argc, wchar_t **argv)
     place("Bild am unteren Rand", repeat("zeile\r\n", 29) + image + "\r\n\r\n\r\n\r\nunten", false);
     place("Bild, dann neue Fenstergroesse", "oben\r\n" + image + "\r\n\r\n\r\n\r\nunten", true);
     place("Bild im Alternativpuffer, dann zurueck", E + "[?1049h" + E + "[H" + image + "\r\n\r\nunten" + E + "[?1049l", false);
+    // Was test_conptyreplay voraussetzt: Beginn mit Löschen, Fortsetzungen am Rand, und was eine neue Größe malt. 100 Spalten.
+    const std::string full = repeat("A", 100);
+    place("Umbruch: volle Zeile mit Zeilenende, volle ohne, 150 am Stueck", full + "\r\nnach1\r\n" + full + "nach2\r\n" + repeat("B", 150) + "\r\nnach3", false);
+    place("Umbruch: volle Zeile, dann Cursor hinunter, dann Position", full + "\r" + E + "[Bnach1\r\n" + full + E + "[6;1Hnach2", false);
+    place("Umbruch: 99 Zeichen und ein breites", repeat("A", 99) + "\xE4\xB8\x80" "nach", false);
+    std::string numbered;
+    for (int i = 1; i <= 40; ++i) numbered += "Zeile " + std::to_string(i) + "\r\n";
+    place("40 Zeilen, dann neue Groesse", numbered, true);
+    place("lange Zeile, dann schmaler", repeat("C", 150) + "\r\nende", true);
     say(blind ? "KONTROLLE FEHLT: Die Messung ist blind, ihre Ergebnisse zaehlen nicht." : "Kontrolle kam an.");
     say("ENDE DER MESSUNG");
     spit(argv[2], g_report);
