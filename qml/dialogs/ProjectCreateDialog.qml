@@ -95,15 +95,13 @@ AppDialog {
     // „Anderes Verzeichnis …“ (`askedDir`) fragt der Kern für ihr Verzeichnis neu.
     function freshOf(cur) {
         if (!cur || !dlg.setup) return null
-        // Zuerst neu zählen: Schlägt der Kern dieselbe Wurzel schon vor, nimmt er beim Anlegen
-        // seinen gemerkten Vorschlag, und ein älterer kennte die gezeigten Sitzungen nicht.
-        dlg.setup.refreshProposals()
         if (cur.askedDir) {
             const p = dlg.setup.proposalForDirectory(cur.askedDir)
             if (p.error && p.error.length > 0) return null
             p.askedDir = cur.askedDir
             return p.key === cur.key ? p : null
         }
+        dlg.setup.refreshProposals()
         const ps = dlg.setup.proposals()
         for (let i = 0; i < ps.length; ++i) if (ps[i].key === cur.key) return ps[i]
         return null
