@@ -140,13 +140,6 @@ ApplicationWindow {
     function openRoleSetDialog(dir) {
         roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
     }
-    // Ergebnis eines Ordnerdialogs (URL) als lokaler Pfad.
-    function localPathOf(u) {
-        let p = decodeURIComponent(u.toString())
-        if (p.startsWith("file://")) p = p.substring(7)
-        if (/^\/[A-Za-z]:/.test(p)) p = p.substring(1)   // Windows: /C:/… → C:/…
-        return p
-    }
     // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
     function projectLineOf(sid) {
         if (sid < 0) return ""
@@ -4216,7 +4209,7 @@ ApplicationWindow {
     FolderDialog {
         id: projectFolderDialog
         title: qsTr("Verzeichnis für das Projekt")
-        onAccepted: projectDialog.useDirectory(window.localPathOf(selectedFolder))
+        onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))
     }
     RoleSetDialog {
         id: roleSetDialog
@@ -4224,7 +4217,7 @@ ApplicationWindow {
         prettyPath: function(p) { return window.prettyDir(p) }
         onChooseFolderRequested: {
             if (roleSetDialog.dir.length > 0)
-                roleSetFolderDialog.currentFolder = "file://" + (roleSetDialog.dir.startsWith("/") ? "" : "/") + roleSetDialog.dir
+                roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)
             roleSetFolderDialog.open()
         }
         onRoleSetCreated: (name, n) => window.notifyToast(
@@ -4234,7 +4227,7 @@ ApplicationWindow {
     FolderDialog {
         id: roleSetFolderDialog
         title: qsTr("Verzeichnis für den Rollensatz")
-        onAccepted: roleSetDialog.setDirectory(window.localPathOf(selectedFolder))
+        onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))
     }
 
     ExecOpenDialog {

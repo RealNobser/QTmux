@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QUrl>
 #include <QVariant>
 #include <qqmlintegration.h>
 
@@ -79,6 +80,10 @@ public:
     /// aus `C:\Pfad` unter Windows ein gültiges `file:///C:/Pfad`.
     /// Liefert false, wenn der Pfad leer ist oder das System das Öffnen ablehnt.
     Q_INVOKABLE bool openLocalPath(const QString &path) const;
+    /// Ergebnis eines Ordnerdialogs als lokaler Pfad bzw. ein Pfad als URL für dessen
+    /// Startordner (Regeln: `LocalPaths.h`).
+    Q_INVOKABLE QString localPathOf(const QUrl &url) const;
+    Q_INVOKABLE QUrl folderUrl(const QString &path) const;
 
     /// „Im Finder/Explorer/Dateimanager zeigen" (QTMUX-138): true, wenn `target` (Link-Ziel:
     /// absoluter Pfad oder file://-URL) lokal existiert — steuert Kontextmenü und Pille.
