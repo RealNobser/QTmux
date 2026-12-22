@@ -3354,7 +3354,7 @@ Qt %1</translation>
     <message>
         <location filename="../qml/overview/OverviewView.qml" line="155"/>
         <source>%1 · Freigabe durch %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · approval by %2</translation>
     </message>
     <message>
         <location filename="../qml/overview/OverviewView.qml" line="156"/>
@@ -4207,7 +4207,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="64"/>
         <source>Familie „%1“ (gibt es nicht mehr)</source>
-        <translation type="unfinished"></translation>
+        <translation>Family “%1” (no longer exists)</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="65"/>
@@ -4242,7 +4242,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="364"/>
         <source>Die Sitzung ist beendet. Hier wird nichts mehr geändert.</source>
-        <translation type="unfinished"></translation>
+        <translation>The session has ended. Nothing is changed here any more.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="387"/>
@@ -4701,7 +4701,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="39"/>
         <source>Auslieferung von Commit %1 freigeben?</source>
-        <translation type="unfinished"></translation>
+        <translation>Approve the release of commit %1?</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="40"/>
@@ -4776,7 +4776,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="206"/>
         <source>Commit %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Commit %1</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="234"/>
@@ -5098,7 +5098,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="385"/>
         <source>Loslassen: in „%1“ aufnehmen, andere Rolle wählen …</source>
-        <translation type="unfinished"></translation>
+        <translation>Drop: add to “%1”, choose another role …</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="390"/>
@@ -5326,7 +5326,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="707"/>
         <source>Mehrere Meta-Coordinatoren: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Several meta-coordinators: %1</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="750"/>
@@ -5346,7 +5346,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="769"/>
         <source>Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.</source>
-        <translation type="unfinished"></translation>
+        <translation>This session is no longer running. Nothing was changed.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="785"/>
@@ -5586,7 +5586,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/TaskBoard.cpp" line="278"/>
         <source>läuft nicht</source>
-        <translation type="unfinished">not running</translation>
+        <translation>not running</translation>
     </message>
 </context>
 <context>
