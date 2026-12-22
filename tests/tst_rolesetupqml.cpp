@@ -544,6 +544,59 @@ private slots:
         QCOMPARE(rig.sessions.count(), stuck ? 1 : 0);
     }
 
+    /// `onDisk`: Was auf der Platte gilt, wenn das Speichern scheitert, steht im Dialog, einmal und
+    /// wörtlich der Satz des Kerns. "role-set": der ganze Satz liegt noch dort (Rücknahme nach dem
+    /// Warten); "before": der Stand von vorher (gescheitert mitten im Anlegen, eine Sitzung bleibt).
+    void failureTellsWhatIsOnDisk_data()
+    {
+        QTest::addColumn<QString>("onDisk");
+        QTest::addColumn<QString>("sentence");
+        QTest::newRow("gespeichert") << QStringLiteral("current") << QString();
+        QTest::newRow("Satz noch da") << QStringLiteral("role-set") << QStringLiteral("nach einem Neustart kann der alte Stand wieder da sein");
+        QTest::newRow("Stand von vorher") << QStringLiteral("before") << QStringLiteral("Gespeichert ist der Stand von vorher");
+    }
+    void failureTellsWhatIsOnDisk()
+    {
+        QFETCH(QString, onDisk);
+        QFETCH(QString, sentence);
+        Rig rig(m_dir.path());
+        rig.setup.m_placementTimeoutMs = 50;
+        const auto full = [](const QString &, const QByteArray &, QString *why) { if (why) *why = QStringLiteral("Platte voll"); return false; };
+        int creates = 0;
+        rig.setup.m_createForTest = [&](const QString &, const QString &) {
+            if (onDisk == QLatin1String("before") && ++creates == 3) return -1;
+            return rig.serial();
+        };
+        QString stuck;
+        if (onDisk != QLatin1String("current"))
+            rig.setup.m_closeForTest = [&](int row) {
+                rig.store.setWriterForTest(full);           // ab der Rücknahme lässt sich nichts speichern
+                const QString uid = static_cast<Session *>(rig.sessions.sessionAt(row))->uid();
+                if (onDisk == QLatin1String("before") && stuck.isEmpty()) stuck = uid;
+                if (uid != stuck) rig.sessions.closeSession(row);
+            };
+        QVERIFY(rig.open("RoleSetDialog"));
+        // Das Ergebnis, das der Dialog bekommt: beim Warten als Signal, sonst als Antwort.
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_VERIFY(!textOf(rig.dlg, "errorText").isEmpty());
+        const QString said = textOf(rig.dlg, "errorText");
+        if (onDisk != QLatin1String("before")) {
+            QCOMPARE(placed.count(), 1);
+            const QVariantMap r = placed.first().first().toMap();
+            QCOMPARE(r.value("onDisk").toString(), onDisk);     // der Fall ist wirklich der gemeinte
+            QCOMPARE(said, r.value("error").toString());
+        } else {
+            QCOMPARE(placed.count(), 0);
+            QCOMPARE(rig.sessions.count(), 1);
+        }
+        if (sentence.isEmpty()) QVERIFY2(!said.contains(QStringLiteral("speichern")), qPrintable(said));
+        else QVERIFY2(said.count(sentence) == 1, qPrintable(said));
+        rig.store.setWriterForTest({});
+    }
+
     /// Q3: Lässt sich etwas nicht zurücknehmen, steht im Dialog, was bleibt, mit Namen und einmal.
     void incompleteRollbackNamesWhatRemains()
     {
