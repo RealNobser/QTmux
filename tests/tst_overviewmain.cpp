@@ -1883,12 +1883,19 @@ private slots:
             QObject *dlg = byId(id);
             QVERIFY(dlg && QMetaObject::invokeMethod(dlg, "open"));
             if (!QTest::qWaitFor([&] { return dlg->property("opened").toBool(); })) { bad << id + QStringLiteral(": öffnet nicht"); continue; }
+            if (!sceneStill(m_win)) bad << id + QStringLiteral(": kommt nicht zur Ruhe");
             auto *content = dlg->property("contentItem").value<QQuickItem *>();
             QQuickItem *face = content->parentItem();
             const QRectF at = face->mapRectToScene(QRectF(0, 0, face->width(), face->height()));
             const QString size = QStringLiteral("%1: %2×%3 bei %4,%5").arg(id).arg(at.width()).arg(at.height()).arg(at.x()).arg(at.y());
-            if (qEnvironmentVariableIsSet("QTMUX_TEST_SIZES")) qInfo().noquote() << size;
-            if (!QRectF(QPointF(), QSizeF(least)).contains(at)) bad << size;
+            if (qEnvironmentVariableIsSet("QTMUX_TEST_SIZES")) qInfo().noquote() << size << dlg->property("implicitHeight").toReal();
+            // Qt staucht einen zu hohen Dialog auf das Fenster; dann fehlt ihm unten etwas.
+            const qreal wants = dlg->property("implicitHeight").toReal();
+            // Wer seinen Inhalt rollt, darf niedriger sein; seine Knopfreihe steht dann fest im Bild.
+            auto *row = dlg->property("buttonArea").value<QQuickItem *>();
+            const bool rolls = row && at.contains(row->mapRectToScene(QRectF(0, 0, row->width(), row->height())));
+            if (!QRectF(QPointF(), QSizeF(least)).contains(at) || (wants > at.height() + 1 && !rolls))
+                bad << size + QStringLiteral(" (braucht %1)").arg(wants);
             QMetaObject::invokeMethod(dlg, "close");
             QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); });
         }
