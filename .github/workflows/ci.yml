@@ -185,7 +185,7 @@ jobs:
       - name: Shells gegen beide Konsolen messen (Windows)
         if: matrix.host == 'windows'
         continue-on-error: true
-        timeout-minutes: 16
+        timeout-minutes: 18
         shell: powershell
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -203,7 +203,7 @@ jobs:
             if ($name -ne 'cmd') { Write-Output "$name $((Get-Command "$name.exe").Version)" }
             $p = Start-Process -FilePath $shells.FullName -ArgumentList "$name `"$report`" `"$env:KONSOLE`"" -PassThru -WindowStyle Hidden
             $null = $p.Handle
-            if (-not $p.WaitForExit(250000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output "Frist abgelaufen: $name" }
+            if (-not $p.WaitForExit(310000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output "Frist abgelaufen: $name" }
             if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output "KEIN BERICHT: $name" }
             Write-Output "Exit $name $($p.ExitCode)"
             if ($p.ExitCode -ne 0) { $worst = $p.ExitCode }

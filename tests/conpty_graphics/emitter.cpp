@@ -2,6 +2,7 @@
 // zurückkommt. Konsolenprogramm ohne Qt.
 //   emitter <Datei mit den Bytes> <Datei für die Antwort> <Wartezeit in ms>
 //   emitter --vollbild    wechselt für anderthalb Sekunden in den anderen Bildschirm und zurück
+//   emitter --gemischt    Zeilen, an denen sich ein Umbruch entscheidet
 //   emitter --klassisch   schreibt mit Cursor-Positionen der alten Konsolen-Schnittstelle, ohne VT
 #include <windows.h>
 
@@ -55,6 +56,36 @@ static int classic()
     return 0;
 }
 
+/// Sechzehn Zeilen, jede mit „Misch <n>“ am Anfang, für ein Fenster mit 80 Spalten.
+static int mixed()
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0, n = 0;
+    GetConsoleMode(out, &mode);
+    SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    for (int i = 1; i <= 16; ++i) {
+        std::wstring line = L"Misch " + std::to_wstring(i) + L" ";
+        const auto fill = [&line](size_t to, const std::wstring &with) { while (line.size() < to) line += with; line.resize(to); };
+        std::wstring end = L"\r\n";
+        switch (i % 8) {
+        case 1: fill(80, L"voll "); break;                        // genau voll
+        case 2: fill(81, L"eins mehr "); break;
+        case 3: fill(200, L"sehr lang "); break;
+        case 4: fill(30, L"kurz "); fill(80, L" "); break;          // bis an den Rand mit Leerraum
+        case 5: fill(80, L"per Cursor "); end = L"\r\x1b[1B"; break;  // volle Zeile, verlassen ohne Zeilenende
+        case 6: for (int k = 0; k < 45; ++k) line += L"\x4e2d"; break; // breite Zeichen über den Rand
+        case 7: line += L"\x1b[31mrot\x1b[0m und wieder nicht"; break;
+        default: fill(79, L"fast voll "); break;
+        }
+        // Am unteren Rand rollt `ESC[1B` nicht: Platz schaffen, bevor die Zeile kommt.
+        if (i % 8 == 5) WriteConsoleW(out, L"\r\n\r\n\x1b[2A", 8, &n, nullptr);
+        line += end;
+        WriteConsoleW(out, line.data(), DWORD(line.size()), &n, nullptr);
+    }
+    SetConsoleMode(out, mode);
+    return 0;
+}
+
 static int fullscreen()
 {
     const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -73,6 +104,7 @@ int wmain(int argc, wchar_t **argv)
 {
     if (argc == 2 && std::wstring(argv[1]) == L"--klassisch") return classic();
     if (argc == 2 && std::wstring(argv[1]) == L"--vollbild") return fullscreen();
+    if (argc == 2 && std::wstring(argv[1]) == L"--gemischt") return mixed();
     if (argc < 4) return 2;
     // Ausdrücklich die Pseudo-Konsole, nicht geerbte Standardgriffe.
     const HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
