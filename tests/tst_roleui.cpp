@@ -1357,9 +1357,23 @@ private slots:
 
     // R8: Ändert jemand anderes die Zugehörigkeit, sperrt sich der offene Dialog, sagt den neuen
     // Stand und lädt auf Wunsch neu. Eine Änderung an einer anderen Sitzung sperrt nichts.
+    void dialogNoticesAChangeFromOutside_data()
+    {
+        QTest::addColumn<int>("spacing");
+        QTest::newRow("wie-gewohnt") << 100;
+        QTest::newRow("breite-zeichen") << 220;   // wie der Windows-Runner ohne Schriften: Die Knöpfe brechen um
+    }
     void dialogNoticesAChangeFromOutside()
     {
+        QFETCH(int, spacing);
         setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        if (spacing != 100) {
+            QFont wide = before;
+            wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
+            QGuiApplication::setFont(wide);
+        }
         DialogRig rig;
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
         rig.click("role-reviewer");
@@ -1377,10 +1391,22 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Return);
         QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Tester);
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));   // die Wahl bleibt sichtbar
-        // Drei Knöpfe nebeneinander, der Hauptknopf rechts; erst wenn sie stehen, wird geklickt.
-        const auto x = [&](const char *n) { return rig.item(n)->mapToScene(QPointF(0, 0)).x(); };
-        QTRY_VERIFY(x("reloadButton") < x("cancelButton") && x("cancelButton") < x("applyButton"));
-        QCOMPARE(rig.item("reloadButton")->mapToScene(QPointF(0, 0)).y(), rig.item("applyButton")->mapToScene(QPointF(0, 0)).y());
+        // Drei Knöpfe in Lesereihenfolge (Zeile, dann von links), der Hauptknopf zuletzt. Eine Zeile,
+        // solange sie hineinpassen; bei breiten Zeichen brechen sie um.
+        QVERIFY(sceneStill(rig.win));
+        const auto sceneRect = [](QQuickItem *i) { return i->mapRectToScene(QRectF(0, 0, i->width(), i->height())); };
+        const QRectF reload = sceneRect(rig.item("reloadButton")), cancel = sceneRect(rig.item("cancelButton")),
+                     apply = sceneRect(rig.item("applyButton"));
+        const auto reads = [](const QRectF &a, const QRectF &b) {
+            return b.top() >= a.bottom() || (qFuzzyCompare(1 + a.top(), 1 + b.top()) && b.left() >= a.right());
+        };
+        const auto at = [](const QRectF &r) { return QStringLiteral("%1,%2 (%3 breit)").arg(r.x()).arg(r.y()).arg(r.width()); };
+        const QString where = QStringLiteral("Neu laden %1, Abbrechen %2, Übernehmen %3").arg(at(reload), at(cancel), at(apply));
+        QVERIFY2(reads(reload, cancel) && reads(cancel, apply), qPrintable(where));
+        const qreal needed = reload.width() + cancel.width() + apply.width() + 2 * 8;
+        const bool fits = needed <= rig.dlg->property("availableWidth").toReal();
+        QVERIFY2((reload.top() == apply.top()) == fits, qPrintable(where));
+        if (spacing != 100) QVERIFY2(!fits, qPrintable("Positivkontrolle: Die Knöpfe sollten hier nicht nebeneinander passen. " + where));
         rig.click("reloadButton");
         QTRY_COMPARE(rig.dlg->property("role").toString(), QStringLiteral("tester"));
         QVERIFY(!rig.item("outsideLabel")->isVisible() && !rig.item("reloadButton")->isVisible());
@@ -2004,6 +2030,40 @@ private slots:
             const qreal l = it->mapToScene(QPointF(0, 0)).x(), r = it->mapToScene(QPointF(it->width(), 0)).x();
             QVERIFY2(l >= 8 && r <= 312, qPrintable(QStringLiteral("%1: %2 bis %3").arg(QString::fromLatin1(n)).arg(l).arg(r)));
         }
+    }
+
+    // In einem niedrigen Fenster rollt der obere Teil; Knöpfe und Meldungen bleiben im Fenster und
+    // bedienbar, und die Tastatur rollt das Feld mit Fokus in die Sicht.
+    void dialogFitsALowWindow()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QQuickItem *scroll = rig.item("dialogScroll");
+        QVERIFY(scroll);
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(!scroll->property("interactive").toBool());   // passt er, ist alles wie immer
+        QVERIFY(!rig.item("dialogScrollBar")->isVisible());
+        rig.win->resize(560, 360);
+        QTRY_COMPARE(rig.dlg->property("height").toReal(), 344.0);
+        QVERIFY(sceneStill(rig.win));
+        shoot(rig.win, QStringLiteral("dialog-niedrig"));
+        QVERIFY(scroll->property("interactive").toBool() && rig.item("dialogScrollBar")->isVisible());
+        for (const char *n : {"applyButton", "cancelButton"}) {
+            const QPointF end = rig.item(n)->mapToScene(QPointF(0, rig.item(n)->height()));
+            QVERIFY2(end.y() <= 352, qPrintable(QStringLiteral("%1 endet bei %2").arg(QString::fromLatin1(n)).arg(end.y())));
+        }
+        QQuickItem *last = rig.item("role-reviewer");
+        last->forceActiveFocus(Qt::TabFocusReason);
+        const auto seen = [&] {
+            const qreal y = last->mapToItem(scroll, QPointF(0, 0)).y();
+            return y >= -0.5 && y + last->height() <= scroll->height() + 0.5;
+        };
+        QTRY_VERIFY(seen());
+        scroll->setProperty("contentY", 0);
+        rig.click("role-tester");
+        rig.click("applyButton");
+        QTRY_COMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Tester);
     }
 
     // Filter nach Text und nach Rolle, „Alles einklappen“, Zoom 50–150 %.
