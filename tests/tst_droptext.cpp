@@ -34,11 +34,12 @@ public:
 class TestDropText : public QObject {
     Q_OBJECT
     static QUrl f(const QString &p) { return QUrl::fromLocalFile(p); }
-    static Target to(Style s, bool clean = true)
+    static Target to(Style s, pathreader::Why why = pathreader::Why::LineNotEmpty)
     {
         Target t;
+        t.accepts = true;
         t.style = s;
-        t.lineClean = clean;
+        t.why = s == Style::Strict ? why : pathreader::Why::Free;
         return t;
     }
     /// Ein absoluter Pfad dieses Systems.
@@ -50,32 +51,37 @@ class TestDropText : public QObject {
 private slots:
     void filesBecomeWords()
     {
-        const auto unix = droptext::fromPaths({"/a/eins.txt", "/a/zwei drei", "/a/Jörg's"}, to(Style::Posix), Os::Unix);
-        QCOMPARE(unix.text, QStringLiteral("/a/eins.txt '/a/zwei drei' '/a/Jörg'\\''s' "));
-        // Z1: Gewöhnliche Windows-Pfade gehen, obwohl dort nie bekannt ist, wer liest.
-        const auto win = droptext::fromPaths({"C:\\Users\\Jörg's\\a b.txt", "D:\\x.txt"}, to(Style::Unknown), Os::Windows);
-        QVERIFY2(win.ok(), qPrintable(win.error));
-        QCOMPARE(win.text, QStringLiteral("\"C:\\Users\\Jörg's\\a b.txt\" \"D:\\x.txt\" "));
+        const auto quoted = droptext::fromPaths({"/a/eins.txt", "/a/zwei drei", "/a/Jörg's"}, to(Style::Posix), Os::Unix);
+        QCOMPARE(quoted.text, QStringLiteral("/a/eins.txt '/a/zwei drei' '/a/Jörg'\\''s' "));
+        // Streng: ohne jede Maskierung, ein Windows-Pfad mit `/`.
+        const auto plain = droptext::fromPaths({"C:\\Users\\Jörg\\b.txt", "\\\\srv\\x"}, to(Style::Strict), Os::Windows);
+        QVERIFY2(plain.ok(), qPrintable(plain.error));
+        QCOMPARE(plain.text, QStringLiteral("C:/Users/Jörg/b.txt //srv/x "));
         // Dieses System, von der Adresse her.
-        const auto here = droptext::fromUrls({f(abs("a/zwei drei"))}, to(Style::Unknown));
-        QVERIFY2(here.ok(), qPrintable(here.error));
-        QVERIFY(here.text.contains("zwei drei") && here.text.endsWith(QLatin1Char(' ')));
-        QVERIFY(!here.text.contains(QLatin1Char('\r')) && !here.text.contains(QLatin1Char('\n')));
-        const auto local = droptext::fromUrls({QUrl("file://localhost/" + (droptext::hostOs() == Os::Windows ? QString("C:/a") : QString("a")))}, to(Style::Unknown));
+        const auto here = droptext::fromUrls({f(abs("a/zwei"))}, to(Style::Strict));
+        QCOMPARE(here.text, abs("a/zwei") + QLatin1Char(' '));
+        const auto local = droptext::fromUrls({QUrl("file://localhost/" + (droptext::hostOs() == Os::Windows ? QString("C:/a") : QString("a")))}, to(Style::Strict));
         QVERIFY2(local.ok() && !local.text.contains("localhost"), qPrintable(local.error));
     }
 
-    /// Der Satz nennt den wirklichen Grund.
-    void refusalsNameTheReason()
+    /// Der Satz nennt das Stück des Pfads, das ihn auslöst, den wahren Grund und den Weg.
+    void refusalsNamePieceReasonAndWay()
     {
-        const auto unknown = droptext::fromPaths({"\\\\srv\\frei\\x.txt"}, to(Style::Unknown), Os::Windows);
-        QVERIFY2(unknown.error.contains("nicht bekannt, welche Shell liest") && unknown.error.contains("x.txt"), qPrintable(unknown.error));
-        const auto open = droptext::fromPaths({"/a b"}, to(Style::Posix, false), Os::Unix);
-        QVERIFY2(open.error.contains("Strg+C"), qPrintable(open.error));
-        QVERIFY(droptext::fromPaths({"/ab"}, to(Style::Posix, false), Os::Unix).ok());
-        Target closed = to(Style::Unknown);
-        closed.accepts = false;
-        QVERIFY(droptext::fromPaths({"/ab"}, closed, Os::Unix).error.contains("keine Einfügung erwartet"));
+        using pathreader::Why;
+        const auto say = [](const char *path, Why why) { return droptext::fromPaths({QString::fromUtf8(path)}, to(Style::Strict, why), Os::Unix).error; };
+        const QString folder = say("/Eigene Dateien/x.txt", Why::LineNotEmpty);
+        QVERIFY2(folder.contains("„Eigene Dateien“") && !folder.contains("x.txt") && folder.contains("Strg+C"), qPrintable(folder));
+        QVERIFY(say("/a b", Why::NoShellMarks).contains("Shell-Integration"));
+        QVERIFY(say("/a b", Why::OtherProgram).contains("Gerade liest ein Programm"));
+        QVERIFY(say("/a b", Why::ShellUnknown).contains("kennt QTmux nicht"));
+        QVERIFY(say("/ab", Why::NoShellMarks).isEmpty());
+        for (const Why why : {Why::OtherProgram, Why::LineNotEmpty, Why::NoShellMarks}) {
+            Target t = to(Style::Strict, why);
+            t.accepts = false;
+            const auto r = droptext::fromPaths({"/ab"}, t, Os::Unix);
+            QVERIFY(!r.ok() && r.text.isEmpty());
+            QCOMPARE(r.error.contains("keine Einfügung erwartet"), why == Why::OtherProgram);
+        }
     }
 
     /// Nichts wird angesehen: kein Zugriff auf das Dateisystem, auch nicht für einen Netzpfad.
@@ -89,7 +95,7 @@ private slots:
         QVERIFY(disk.calls > 0);   // Positivkontrolle: Die Attrappe sieht Zugriffe
         disk.calls = 0;
         droptext::fromUrls({f(abs("gibt/es nicht")), QUrl("file://server.invalid/freigabe/a%20b")}, to(Style::Posix));
-        droptext::fromUrls({f(abs("gibt/es nicht"))}, to(Style::Unknown));
+        droptext::fromUrls({f(abs("gibt/esnicht"))}, to(Style::Strict));
         droptext::fromPaths({"\\\\server.invalid\\freigabe\\a b"}, to(Style::PowerShell), Os::Windows);
         QVERIFY2(disk.calls == 0, qPrintable(disk.last));
 #endif
@@ -104,9 +110,9 @@ private slots:
             QVERIFY(r.text.isEmpty());
         }
         QVERIFY(!droptext::fromUrls({}, to(Style::Posix)).ok());
-        const auto far = droptext::fromUrls({QUrl("file://server.invalid/freigabe/a")}, to(Style::PowerShell));
-        QCOMPARE(far.ok(), droptext::hostOs() == Os::Windows);
-        if (!far.ok()) QVERIFY(far.error.contains("server.invalid"));
+        const auto remote = droptext::fromUrls({QUrl("file://server.invalid/freigabe/a")}, to(Style::Strict));
+        QCOMPARE(remote.ok(), droptext::hostOs() == Os::Windows);
+        if (!remote.ok()) QVERIFY(remote.error.contains("server.invalid"));
     }
 
     /// Z6: Nur absolute Pfade, denn `-rf` bliebe auch in Anführungszeichen eine Option. Die Quelle setzt
@@ -155,9 +161,8 @@ private slots:
         const QString longName(droptext::kMaxTextBytes / 2 - 10, QLatin1Char('x'));
         QVERIFY(droptext::fromPaths({"/" + longName}, to(Style::Posix), Os::Unix).ok());
         QVERIFY(!droptext::fromPaths({"/" + longName, "/a" + longName, "/" + QString(100, 'b')}, to(Style::Posix), Os::Unix).ok());
-        // Gezählt werden Bytes; Windows und eine zeilenweise gelesene Eingabe haben eigene Grenzen.
+        // Gezählt werden Bytes; wo zeilenweise gelesen wird, gilt eine eigene Grenze.
         QVERIFY(!droptext::fromPaths({"/" + QString(droptext::kMaxTextBytes / 2, QChar(0xFC))}, to(Style::Posix), Os::Unix).ok());
-        QVERIFY(!droptext::fromPaths({"C:\\" + longName}, to(Style::Unknown), Os::Windows).ok());
         Target line = to(Style::Posix);
         line.maxBytes = 10;
         QVERIFY(droptext::fromPaths({"/12345678"}, line, Os::Unix).ok());

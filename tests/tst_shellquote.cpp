@@ -6,6 +6,7 @@
 #include <QtTest>
 
 #include "ShellQuote.h"
+#include "TestSpeaks.h"
 
 using namespace qtmux;
 using shellquote::Refusal;
@@ -31,81 +32,84 @@ QStringList nastyNames()
 
 class TestShellQuote : public QObject {
     Q_OBJECT
+    QStringList m_missing;
 
 private slots:
+    /// Eine Zeile am Ende, welche Shells hier nicht gelesen wurden.
+    void cleanupTestCase()
+    {
+        m_missing.removeDuplicates();
+        qInfo("NICHT GELESEN, weil auf diesem Rechner nicht vorhanden: %s",
+              m_missing.isEmpty() ? "keine" : qPrintable(m_missing.join(QStringLiteral(", "))));
+    }
     void table_data()
     {
         QTest::addColumn<QString>("name");
         QTest::addColumn<QString>("posix");
         QTest::addColumn<QString>("fish");
         QTest::addColumn<QString>("powershell");
-        QTest::addColumn<QString>("unknown");
+        QTest::addColumn<QString>("strict");
         const auto row = [](const char *tag, const char *n, const char *p, const char *f, const char *ps, const char *u) {
             QTest::newRow(tag) << QString::fromUtf8(n) << QString::fromUtf8(p) << QString::fromUtf8(f)
                                << QString::fromUtf8(ps) << QString::fromUtf8(u);
         };
         row("schlicht", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt", "/a/b-1_c.txt");
-        row("Windows", "C:\\a\\b.txt", "'C:\\a\\b.txt'", "'C:\\\\a\\\\b.txt'", "'C:\\a\\b.txt'", "\"C:\\a\\b.txt\"");
-        row("Leerzeichen", "/a b", "'/a b'", "'/a b'", "'/a b'", "\"/a b\"");
-        row("Apostroph", "/a'b", "'/a'\\''b'", "'/a\\'b'", "'/a''b'", "\"/a'b\"");
+        row("Windows", "C:\\a\\b.txt", "'C:\\a\\b.txt'", "'C:\\\\a\\\\b.txt'", "'C:\\a\\b.txt'", "!");
+        row("Windows mit /", "C:/a/b.txt", "'C:/a/b.txt'", "'C:/a/b.txt'", "'C:/a/b.txt'", "C:/a/b.txt");
+        row("Leerzeichen", "/a b", "'/a b'", "'/a b'", "'/a b'", "!");
+        row("Apostroph", "/a'b", "'/a'\\''b'", "'/a\\'b'", "'/a''b'", "!");
         row("Anführungszeichen", "/a\"b", "'/a\"b'", "'/a\"b'", "'/a\"b'", "!");
         row("Dollar", "/$HOME", "'/$HOME'", "'/$HOME'", "'/$HOME'", "!");
         row("Gravis", "/`id`", "'/`id`'", "'/`id`'", "'/`id`'", "!");
         row("Ausruf", "/a!", "'/a!'", "'/a!'", "'/a!'", "!");
-        row("Prozent", "/100%", "'/100%'", "'/100%'", "'/100%'", "!");
-        row("Und", "/a&b", "'/a&b'", "'/a&b'", "'/a&b'", "\"/a&b\"");
-        row("Semikolon", "/a;b", "'/a;b'", "'/a;b'", "'/a;b'", "\"/a;b\"");
-        row("Pipe", "/a|b", "'/a|b'", "'/a|b'", "'/a|b'", "\"/a|b\"");
-        row("Stern", "/*", "'/*'", "'/*'", "'/*'", "\"/*\"");
-        row("Tilde", "~/x", "'~/x'", "'~/x'", "'~/x'", "\"~/x\"");
-        row("Umlaut", "/ü", "'/ü'", "'/ü'", "'/ü'", "\"/ü\"");
+        row("Semikolon", "/a;b", "'/a;b'", "'/a;b'", "'/a;b'", "!");
+        row("Stern", "/*", "'/*'", "'/*'", "'/*'", "!");
+        row("Tilde", "~/x", "'~/x'", "'~/x'", "'~/x'", "!");
+        row("Option", "-rf", "'-rf'", "'-rf'", "'-rf'", "!");
+        row("Umlaut", "/ü", "'/ü'", "'/ü'", "'/ü'", "/ü");
+        row("Schrift", "/日本語", "'/日本語'", "'/日本語'", "'/日本語'", "/日本語");
         row("Rückstrich am Ende", "C:\\a b\\", "'C:\\a b\\'", "'C:\\\\a b\\\\'", "'C:\\a b\\'", "!");
-        row("Netzpfad", "\\\\srv\\x", "'\\\\srv\\x'", "'\\\\\\\\srv\\\\x'", "'\\\\srv\\x'", "!");
-        row("typografisch", "/‘a’", "'/‘a’'", "'/‘a’'", "'/‘‘a’’'", "\"/‘a’\"");
+        row("typografisch", "/‘a’", "'/‘a’'", "'/‘a’'", "'/‘‘a’’'", "!");
         row("typografisch doppelt", "/“a”", "'/“a”'", "'/“a”'", "'/“a”'", "!");
     }
     void table()
     {
         QFETCH(QString, name);
         const QList<std::pair<Style, const char *>> styles{{Style::Posix, "posix"}, {Style::Fish, "fish"},
-            {Style::PowerShell, "powershell"}, {Style::Unknown, "unknown"}};
+            {Style::PowerShell, "powershell"}, {Style::Strict, "strict"}};
         for (const auto &[style, column] : styles) {
             const QString want = *static_cast<QString *>(QTest::qData(column, qMetaTypeId<QString>()));
             const shellquote::Result r = shellquote::quote(name, style);
             QVERIFY2(r.ok() == (want != U), column);
             if (r.ok()) QCOMPARE(r.text, want);
-            else QCOMPARE(r.refusal, Refusal::ReaderUnknown);
+            else QCOMPARE(r.refusal, Refusal::NeedsQuoting);
         }
     }
 
-    /// Kann davor eine Anführung offen sein, geht in jeder Schreibweise nur ein Name, der ohne
-    /// Anführungszeichen auskommt und auch darin nichts bewirkt.
-    void openQuoteAllowsOnlyInertNames()
+    /// Die Liste der strengen Form ist kurz und positiv: Von ASCII steht genau das darin.
+    void strictListIsExact()
     {
-        for (const Style st : {Style::Posix, Style::Fish, Style::PowerShell, Style::Unknown}) {
-            for (const char *good : {"/a/b-1_c.txt", "/Büro/日本語/😀.md"}) {
-                const shellquote::Result r = shellquote::quote(QString::fromUtf8(good), st, false);
-                QVERIFY2(r.ok(), good);
-                QCOMPARE(r.text, QString::fromUtf8(good));   // ohne Anführungszeichen
-            }
-            for (const char *bad : {"/a b", "/$(id)", "/a;b", "/a'b", "C:\\a.txt", "/a&b", "/*", "/a(b)", "/«a»", "/a\u00a0b", "-x"})
-                QCOMPARE(shellquote::quote(QString::fromUtf8(bad), st, false).refusal, Refusal::QuoteMayBeOpen);
-        }
+        QString ok;
+        for (char32_t c = 0; c < 128; ++c)
+            if (shellquote::isStrict(c)) ok += QChar(c);
+        QCOMPARE(ok, QStringLiteral("-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"));
+        for (const char32_t c : {U'ü', U'ß', U'日', U'٣', char32_t(0x0308)}) QVERIFY(shellquote::isStrict(c));
+        for (const char32_t c : {U'\u00a0', U'«', U'’', U'€', U'😀', char32_t(0xFE0F), char32_t(0xE0100)}) QVERIFY(!shellquote::isStrict(c));
     }
 
     /// Zeilenumbruch und Steuerzeichen: abgelehnt, in jeder Shell, nie bereinigt.
     void controlCharactersAreRefused()
     {
-        for (const Style s : {Style::Posix, Style::Fish, Style::PowerShell, Style::Unknown}) {
+        for (const Style s : {Style::Posix, Style::Fish, Style::PowerShell, Style::Strict}) {
             for (const char16_t bad : {u'\n', u'\r', u'\t', u'\0', u'\x1b', u'\x7f', u'\x85', u'\x9b', u'\u2028', u'\u2029',
-                                       u'\u202e', u'\u2066', u'\u200e', u'\u200f', u'\u061c', u'\ufffd', char16_t(0xD800), char16_t(0xDC00)}) {
+                                       u'\u202e', u'\u2066', u'\u200e', u'\u200f', u'\u061c', u'\ufffd', u'\u200b', u'\u200d', u'\u2060', u'\ufeff', u'\u00ad', u'\u3164', char16_t(0xD800), char16_t(0xDC00)}) {
                 const shellquote::Result r = shellquote::quote(QStringLiteral("/a") + QChar(bad) + QStringLiteral("b"), s);
                 QCOMPARE(r.refusal, Refusal::ControlCharacter);
                 QVERIFY(r.text.isEmpty());
             }
             QCOMPARE(shellquote::quote({}, s).refusal, Refusal::Empty);
-            // Zusammengesetzte Emoji (mit U+200D) sind gewöhnliche Namen.
-            QVERIFY(shellquote::quote(QStringLiteral("/👩\u200d💻"), s).ok());
+            // Unsichtbare Zeichen jenseits der ersten Ebene (Tags).
+            QCOMPARE(shellquote::quote(QStringLiteral("/a") + QString::fromUcs4(U"\U000E0041"), s).refusal, Refusal::ControlCharacter);
         }
     }
 
@@ -117,7 +121,7 @@ private slots:
         QCOMPARE(shellquote::styleForProgram("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"), Style::PowerShell);
         QCOMPARE(shellquote::styleForProgram("pwsh"), Style::PowerShell);
         for (const char *other : {"", "cmd.exe", "tcsh", "csh", "nu", "vim", "elvish", "wsl.exe"})
-            QCOMPARE(shellquote::styleForProgram(QString::fromLatin1(other)), Style::Unknown);
+            QCOMPARE(shellquote::styleForProgram(QString::fromLatin1(other)), Style::Strict);
     }
 
     /// An echten Shells: Das Wort kommt als EIN Argument und Zeichen für Zeichen an. Der Test startet
@@ -141,13 +145,13 @@ private slots:
         row("bash getippt", "bash", {"--norc", "--noprofile", "-i"}, Style::Posix, true);
         row("fish", "fish", {"--no-config", "-c"}, Style::Fish);
         row("pwsh", "pwsh", {"-NoProfile", "-Command"}, Style::PowerShell);
-        row("sh, Shell unbekannt", "/bin/sh", {"-c"}, Style::Unknown);
-        row("bash getippt, Shell unbekannt", "bash", {"--norc", "--noprofile", "-i"}, Style::Unknown, true);
-        row("fish, Shell unbekannt", "fish", {"--no-config", "-c"}, Style::Unknown);
+        row("sh, strenge Form", "/bin/sh", {"-c"}, Style::Strict);
+        row("bash getippt, strenge Form", "bash", {"--norc", "--noprofile", "-i"}, Style::Strict, true);
+        row("fish, strenge Form", "fish", {"--no-config", "-c"}, Style::Strict);
 #else
         row("powershell", "powershell", {"-NoProfile", "-Command"}, Style::PowerShell);
-        row("powershell, Shell unbekannt", "powershell", {"-NoProfile", "-Command"}, Style::Unknown);
-        row("cmd, Shell unbekannt", "cmd", {}, Style::Unknown);
+        row("powershell, strenge Form", "powershell", {"-NoProfile", "-Command"}, Style::Strict);
+        row("cmd, strenge Form", "cmd", {}, Style::Strict);
 #endif
     }
     void readBack()
@@ -157,6 +161,7 @@ private slots:
         QFETCH(Style, style);
         QFETCH(bool, typed);
         const QString exe = QStandardPaths::findExecutable(shell);
+        if (exe.isEmpty()) m_missing << shell;
         if (exe.isEmpty()) QSKIP(qPrintable(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell)));
         const QString self = QCoreApplication::applicationFilePath();
         const bool ps = shell.contains(QLatin1String("pwsh")) || shell.contains(QLatin1String("powershell"));
@@ -169,7 +174,7 @@ private slots:
             if (ps && name.endsWith(QLatin1Char('\\')) && name.contains(QLatin1Char(' '))) continue;
             const shellquote::Result q = shellquote::quote(name, style);
             if (!q.ok()) {
-                QVERIFY(style == Style::Unknown);
+                QVERIFY(style == Style::Strict);
                 continue;
             }
             ++sent;
@@ -199,7 +204,7 @@ private slots:
             QVERIFY2(got == QStringList{name}, qPrintable(QStringLiteral("%1 schrieb %2, an kam: %3 | %4")
                          .arg(shell, q.text.left(200), got.join(" , ").left(200), QString::fromUtf8(p.readAllStandardError()).right(200))));
         }
-        QVERIFY(sent >= 8);
+        QVERIFY(sent >= (style == Style::Strict ? 1 : 8));
     }
 };
 

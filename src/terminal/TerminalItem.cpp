@@ -1202,7 +1202,7 @@ bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
         showLinkNotice(r.error);
         return false;
     }
-    m_session->pasteWordsFromUser(r.text.toUtf8());
+    m_session->pasteFromUser(r.text.toUtf8());
     QStringList notes;
     if (m_broadcast)
         notes << QCoreApplication::translate("TerminalItem", "Nur in dieses Pane eingefügt, nicht in alle.");

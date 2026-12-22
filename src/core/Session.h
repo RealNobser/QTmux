@@ -273,8 +273,6 @@ public:
     /// Wer liest, was jetzt in die Eingabezeile DIESER Sitzung eingefügt wird, und wie muss ein Pfad
     /// dafür geschrieben sein (QTMUX-171)? Die Messwerte dieser Sitzung in `pathreader::decide`.
     pathreader::Target pathTarget() const;
-    /// Fügt fertig maskierte Wörter ein (wie `pasteFromUser`), ohne die Zeile für unklar zu halten.
-    void pasteWordsFromUser(const QByteArray &words);
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
     /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.
     void refreshAgentPresence();
@@ -623,7 +621,10 @@ private:
     QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug
     bool m_programIsAgent = false;      // der Prozess der Sitzung ist selbst der Agent
     bool m_agentStateKnown = false;     // s. agentStateKnown()
-    pathreader::LineTrack m_line;       // was seit dem letzten Prompt eingegeben wurde
+    /// 🔑 Der EINE Weg zum Programm: Tasten, Einfügen, MCP, Warteschlange, Startskript, Antworten des
+    /// Terminals. Nie `m_backend->write` direkt rufen, sonst gilt eine Zeile zu Unrecht als leer (QTMUX-171).
+    void toProgram(const QByteArray &data);
+    pathreader::EmptyLine m_emptyLine;
     bool m_promptMarkersSeen = false;   // die Shell meldet ihren Zustand (OSC 133)
     bool m_agentSeenRunning = false;    // seit dem Start lief ein Programm im Vordergrund
     qint64 m_agentGroup = -1;           // dessen Prozessgruppe

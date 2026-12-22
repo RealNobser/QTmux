@@ -238,8 +238,7 @@ void Session::attachBackend(ITerminalBackend *backend, Type type, int cols, int 
                 scanForPasswordPrompt(data);
                 armLoginScript();
             });
-    connect(m_screen.get(), &VtScreen::outputToPty,
-            m_backend.get(), &ITerminalBackend::write);
+    connect(m_screen.get(), &VtScreen::outputToPty, this, &Session::toProgram);   // Antworten, Maus, Klammer
     connect(m_screen.get(), &VtScreen::titleChanged, this, &Session::setTitle);
     connect(m_screen.get(), &VtScreen::bell, this, &Session::onBell);
     connect(m_screen.get(), &VtScreen::notify, this, &Session::onNotify);
@@ -519,7 +518,6 @@ void Session::onPromptMarker(char kind, int exitCode) {
     case 'C':                       // Befehl beginnt Ausgabe
         if (agentByMarkers) m_agentSeenRunning = true;
         m_commandRunning = true;
-        m_line.commandStarted();
         setActivity(Activity::Running);   // beschäftigt (grün)
         break;
     case 'D':                       // Befehl beendet (exitCode)
@@ -536,7 +534,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
         // Prompt = bereit/untätig (dim). Einen Fehler des letzten Kommandos NICHT löschen —
         // er bleibt am Prompt sichtbar, erst das nächste Kommando (C) setzt ihn zurück.
         if (m_activity != Activity::Error) setActivity(Activity::Idle);
-        if (kind == 'A') m_line.promptShown();
+        if (kind == 'A') m_emptyLine.promptShown();
         // Shell-Integration meldet die erste Eingabebereitschaft → exakter Zeitpunkt
         // fürs Login-Script (sicherer als der Fallback-Timer, z. B. nach Passwortabfrage).
         runLoginScript();
@@ -567,13 +565,18 @@ void Session::start(int cols, int rows) {
 void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
-    m_line.feed(data);
+    toProgram(data);
+}
+
+void Session::toProgram(const QByteArray &data) {
+    m_emptyLine.sent(data);
     if (m_backend) m_backend->write(data);
 }
 
 void Session::writeFromUser(const QByteArray &data) {
     humanInput(data, HumanInputKind::Key);
     write(data);
+    if (data == "\x03") m_emptyLine.interruptKey();   // die Taste allein, nicht das Byte in einem Text
 }
 
 void Session::pasteFromUser(const QByteArray &data) {
@@ -813,8 +816,7 @@ void Session::agentGone() {
         m_resumeFallbackRef.clear();
         m_agentRestoreNote = 3;
         m_agentStartAgeForTest = -1;
-        m_line.feed(line.toUtf8() + '\r');
-        m_backend->write(line.toUtf8() + '\r');
+        toProgram(line.toUtf8() + '\r');
         markAgentLaunched();
         noteResumeFailed();
         emit agentResumeFailed();
@@ -918,32 +920,17 @@ Foreground Session::foreground() const {
 
 pathreader::Target Session::pathTarget() const {
     pathreader::Probe p;
-    p.localShell = m_type == Type::Shell;
-    p.programIsAgent = m_programIsAgent;
-    p.atPrompt = m_line.atPrompt();
-    p.lineClean = m_line.clean();
+    p.local = m_type == Type::Shell;
+    p.emptyLine = m_emptyLine.proven();
+    p.promptSeen = m_emptyLine.promptSeen();
     p.pasteFrame = m_screen && m_screen->pasteFrameWanted();
-    if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && p.localShell) {
-        p.own = pty->processId();
+    if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && p.local) {
         p.foreground = pty->foregroundProcessGroup();
-        // Die Gruppe des Agenten, wie sie nach dem Start gesehen wurde: „irgendetwas anderes als die
-        // Shell“ genügt nicht, er kann längst beendet sein.
-        if (!m_agentId.isEmpty() && m_agentSeenRunning) p.agentGroup = m_agentGroup;
         p.name = Pty::processName(p.foreground);
         p.others = Pty::processGroupHasOthers(p.foreground);
-        if (const int limit = pty->lineLimit(); limit > 0) p.lineLimit = std::max(1, limit - m_line.length());
+        p.lineLimit = pty->lineLimit();
     }
     return pathreader::decide(p);
-}
-
-void Session::pasteWordsFromUser(const QByteArray &words) {
-    // Vollständig maskierte Wörter: Eine Zeile ohne offene Anführung bleibt eine.
-    pathreader::LineTrack before = m_line;
-    pasteFromUser(words);
-    if (before.clean()) {
-        before.feed(QByteArray(words.size(), 'x'));
-        m_line = before;
-    }
 }
 
 InputGate Session::inputGate() const {
@@ -1033,7 +1020,7 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     const QByteArray pw = m_sshPassword.toUtf8();
     m_sshPassword.clear();
     m_promptScan.clear();
-    if (m_backend) m_backend->write(pw + '\r');
+    toProgram(pw + '\r');
 }
 
 void Session::armLoginScript() {
@@ -1074,8 +1061,7 @@ void Session::runLoginScript() {
             }
         }
     }
-    m_line.feed(out);
-    if (!out.isEmpty() && m_backend) m_backend->write(out);
+    toProgram(out);
 }
 
 void Session::onBackendData(const QByteArray &data) {

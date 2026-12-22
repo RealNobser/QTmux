@@ -1,6 +1,7 @@
 #include "ShellQuote.h"
 
 #include <QChar>
+#include <QList>
 
 #include <algorithm>
 
@@ -8,30 +9,31 @@ namespace qtmux::shellquote {
 
 bool hasForbidden(const QString &s)
 {
-    for (qsizetype i = 0; i < s.size(); ++i) {
-        const QChar c = s.at(i);
-        if (c.isHighSurrogate()) {
-            if (i + 1 >= s.size() || !s.at(i + 1).isLowSurrogate()) return true;
-            ++i;
-            continue;
-        }
-        if (c.isLowSurrogate()) return true;
-        switch (c.category()) {
+    for (const char32_t c : s.toUcs4()) {
+        switch (QChar::category(c)) {
         case QChar::Other_Control:        // U+0000–001F, U+007F–009F
+        case QChar::Other_Format:         // Richtungszeichen, Nullbreite, Tags
+        case QChar::Other_Surrogate:      // halbes Zeichen
         case QChar::Separator_Line:       // U+2028
         case QChar::Separator_Paragraph:  // U+2029
             return true;
         default:
             break;
         }
-        const char16_t u = c.unicode();
-        // Richtungszeichen. U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind; der Name
-        // zeigte auf eine andere Datei.
-        if ((u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069) || u == 0x200E || u == 0x200F || u == 0x061C
-            || u == 0xFFFD)
-            return true;
+        // U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind; der Name zeigte auf eine andere
+        // Datei. Dazu Buchstaben, die man nicht sieht (Hangul-Füller).
+        if (c == 0xFFFD || c == 0x115F || c == 0x1160 || c == 0x3164 || c == 0xFFA0 || c == 0x034F) return true;
     }
     return false;
+}
+
+bool isStrict(char32_t c)
+{
+    if (c < 0x80)
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == '.' || c == '_'
+               || c == '-' || c == ':';
+    const bool selector = (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0100 && c <= 0xE01EF) || (c >= 0x180B && c <= 0x180F);
+    return (QChar::isLetterOrNumber(c) || QChar::isMark(c)) && !selector;
 }
 
 namespace {
@@ -49,23 +51,14 @@ bool isPlain(const QString &s)
     return !s.startsWith(QLatin1Char('-')) && std::all_of(s.cbegin(), s.cend(), isAsciiWord);
 }
 
-/// Wirkt auch innerhalb einer offenen Anführung nicht: dazu Buchstaben und Ziffern anderer Schriften.
-bool isInert(const QString &s)
-{
-    return !s.startsWith(QLatin1Char('-')) && std::all_of(s.cbegin(), s.cend(), [](QChar c) {
-        return isAsciiWord(c) || (c.unicode() >= 0xA0 && (c.isLetterOrNumber() || c.isMark() || c.isSurrogate()));
-    });
-}
-
 QString inSingle(const QString &body) { return QLatin1Char('\'') + body + QLatin1Char('\''); }
 
 }  // namespace
 
-Result quote(const QString &path, Style style, bool lineClean)
+Result quote(const QString &path, Style style)
 {
     if (path.isEmpty()) return {Refusal::Empty, {}};
     if (hasForbidden(path)) return {Refusal::ControlCharacter, {}};
-    if (!lineClean) return isInert(path) ? Result{Refusal::None, path} : Result{Refusal::QuoteMayBeOpen, {}};
 
     switch (style) {
     case Style::Posix: {
@@ -96,22 +89,14 @@ Result quote(const QString &path, Style style, bool lineClean)
         }
         return {Refusal::None, inSingle(body)};
     }
-    case Style::Unknown: {
-        if (isPlain(path)) return {Refusal::None, path};
-        // Doppelte Anführungszeichen kennen alle. Darin bleibt nur stehen, was keine von ihnen deutet:
-        // nicht `$ ` " ! %`, nicht die typografischen `„ “ ”` (PowerShell). Ein `\` bleibt stehen, solange
-        // ihm kein weiteres folgt und er nicht am Ende steht (bash und fish lasen `\\` als einen, `\"` als
-        // Anführungszeichen). So geht ein gewöhnlicher Windows-Pfad, ein Netzpfad `\\server` nicht.
-        for (qsizetype i = 0; i < path.size(); ++i) {
-            const char16_t u = path.at(i).unicode();
-            const bool pair = u == '\\' && (i + 1 >= path.size() || path.at(i + 1) == QLatin1Char('\\'));
-            if (pair || u == '$' || u == '`' || u == '"' || u == '!' || u == '%' || (u >= 0x201C && u <= 0x201E))
-                return {Refusal::ReaderUnknown, {}};
-        }
-        return {Refusal::None, QLatin1Char('"') + path + QLatin1Char('"')};
+    case Style::Strict: {
+        const auto points = path.toUcs4();
+        const bool option = path.startsWith(QLatin1Char('-'));
+        return !option && std::all_of(points.cbegin(), points.cend(), isStrict) ? Result{Refusal::None, path}
+                                                                               : Result{Refusal::NeedsQuoting, {}};
     }
     }
-    return {Refusal::ReaderUnknown, {}};
+    return {Refusal::NeedsQuoting, {}};
 }
 
 Style styleForProgram(const QString &program)
@@ -124,7 +109,7 @@ Style styleForProgram(const QString &program)
         if (n == QLatin1String(p)) return Style::Posix;
     if (n == QLatin1String("fish")) return Style::Fish;
     if (n == QLatin1String("pwsh") || n == QLatin1String("powershell")) return Style::PowerShell;
-    return Style::Unknown;
+    return Style::Strict;
 }
 
 }  // namespace qtmux::shellquote

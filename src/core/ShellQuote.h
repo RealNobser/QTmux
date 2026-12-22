@@ -15,17 +15,16 @@ enum class Style {
     Posix,       ///< sh, bash, zsh, dash, ksh
     Fish,
     PowerShell,
-    /// Nicht bekannt, wer liest (unter Windows immer): nur, was sh, bash, zsh, fish, PowerShell und cmd
-    /// gleich lesen, in doppelten Anführungszeichen. Alles, was in irgendeiner davon wirkt, lehnt es ab.
-    Unknown
+    /// Nicht bekannt, wer liest, oder ob davor eine Anführung offen ist: ohne jede Maskierung, nur Zeichen,
+    /// die in jeder Shell und in jeder Lage für sich selbst stehen.
+    Strict
 };
 
 enum class Refusal {
     None,
     Empty,
-    ControlCharacter,   ///< Zeilenumbruch, Steuerzeichen, Richtungszeichen, ersetztes oder halbes Zeichen
-    ReaderUnknown,      ///< enthält ein Zeichen, das nicht jede Shell gleich liest
-    QuoteMayBeOpen      ///< bräuchte Anführungszeichen, und davor kann schon eines offen sein
+    ControlCharacter,   ///< Zeilenumbruch, Steuerzeichen, unsichtbares, ersetztes oder halbes Zeichen
+    NeedsQuoting        ///< bräuchte eine Maskierung, und die ist hier nicht sicher
 };
 
 struct Result {
@@ -38,12 +37,14 @@ struct Result {
 /// anderes an, als dasteht, oder stehen für einen Namen, der nicht lesbar war (U+FFFD).
 bool hasForbidden(const QString &s);
 
-/// `path` als ein Wort für `style`. `lineClean` = in der Zeile davor ist sicher keine Anführung offen;
-/// sonst geht nur ein Name, der ohne Anführungszeichen auskommt und auch INNERHALB einer nichts bewirkt.
-Result quote(const QString &path, Style style, bool lineClean = true);
+/// Darf das Zeichen in der strengen Form stehen? Buchstaben und Ziffern jeder Schrift, dazu `/ . _ - :`.
+bool isStrict(char32_t c);
+
+/// `path` als ein Wort für `style`.
+Result quote(const QString &path, Style style);
 
 /// Stil zu einem Programm- oder Prozessnamen („/bin/zsh“, „-bash“, „powershell.exe“). Shells mit
-/// anderen Regeln (cmd, csh, nu, xonsh, elvish) und alles Fremde: `Unknown`.
+/// anderen Regeln (cmd, csh, nu, xonsh, elvish) und alles Fremde: `Strict`.
 Style styleForProgram(const QString &program);
 
 }  // namespace qtmux::shellquote

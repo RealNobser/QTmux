@@ -356,39 +356,38 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   die Adressen an `TerminalItem::dropUrls`; `core/DropText` macht daraus Text, `core/ShellQuote`
   maskiert je Shell. Eingefügt wird über `Session::pasteFromUser`, nie mit Enter, mit einem
   Leerzeichen am Ende, und immer nur in dieses Pane, auch bei „Eingabe an alle Sessions“.
-  - 🔑 Leitregel: im Zweifel die strengste Schreibweise oder gar nichts, mit einem Satz. Die Regeln stehen
-    rein in `core/PathReader` (`decide`), die Messwerte liefert `Session::pathTarget`.
-  - **Wer liest?** Die Schreibweise einer bestimmten Shell gilt nur, wenn sie im Vordergrund steht, nichts
-    in ihrer Gruppe läuft UND sie selbst ihren Prompt gemeldet hat (OSC 133;A der Shell-Integration, seither
-    nichts abgeschickt). Der Prozess allein genügt nicht: Eine Shell in `read` sieht genauso aus. Ein
-    vermerkter Agent zählt, solange seine Prozessgruppe das Terminal hält; dann POSIX (Annahme, an keinem
-    Agenten gemessen). Sonst, und unter SSH, seriell, bei Plugins, ohne Shell-Integration und **unter Windows
-    immer** (dort ist nicht messbar, wer liest): doppelte Anführungszeichen und nur, was sh, bash, zsh, fish,
-    PowerShell und cmd gleich lesen. Abgelehnt werden dann ``$ ` " ! %``, `„ “ ”`, zwei `\` hintereinander und
-    einer am Ende. Ein gewöhnlicher Windows-Pfad geht, ein Netzpfad `\\server\…` nicht.
-  - Ein Programm, das keine Shell ist (oder ein Skript darin), bekommt nur etwas, wenn es die Einfügeklammer
-    (Modus 2004) angefordert hat; `cat` oder `sleep` also nichts.
-  - **Zustand der Zeile:** Die Maskierung setzt voraus, dass davor keine Anführung offen ist. `LineTrack`
-    verfolgt alles, was in die Sitzung geschrieben wurde: Kam nichts, was eine öffnen oder eine Zeile von
-    anderswo holen kann (Anführungszeichen, `\`, `$`, Tab, Verlauf, auch Pfeil rechts und Ende, mit denen Shells einen Vorschlag übernehmen), ist sie sicher zu. Sonst geht nur ein Name,
-    der ohne Anführungszeichen auskommt; die Pille bittet, die Zeile mit Strg+C zu leeren. Ein gemeldeter
-    Prompt räumt den Zweifel, aber nur für EINE abgeschickte Zeile: QTmux zählt mit und hält die Shell erst für
-    am Prompt, wenn keine Zeile mehr aussteht.
-  - ⚠️ **Nicht lösbar, nur so gut wie die Meldung:** Was ein Programm selbst in die Zeile schreibt (`print -z`), sieht
-    QTmux nicht. Nach einem mehrzeiligen Kommando und nach
-    Eingaben an ein Programm (`vim`, ein Agent) stehen für QTmux Zeilen aus, zu denen kein Prompt kommt: Dann gilt bis
-    Strg+C die strenge Form. Ein Programm, das selbst Prompt-Marken ausgibt, kann die Zählung stören. Ohne Shell-Integration bleibt der Zweifel nach jedem
-    getippten Anführungszeichen, auch nach einem in `vim`, bis Strg+C.
-  - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer- und Richtungszeichen lehnen das Ganze ab, die Pille nennt
-    den Grund. Ebenso U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name
-    zeigte auf eine andere Datei.
+  - 🔑 **Zwei Zustände, mehr nicht** (`core/PathReader`; die Messwerte liefert `Session::pathTarget`). Ein früheres
+    Verfolgen der getippten Zeichen hatte in jeder Prüfung eine neue Lücke; nicht wieder einführen.
+
+    | Zustand | Wann | Was eingefügt wird |
+    |---|---|---|
+    | **frei** | Der gemessene Vordergrund ist eine Shell, sie hat ihren Prompt gemeldet (OSC 133;A), und seither ging kein Byte hinaus | jeder Name, maskiert nach den Regeln dieser Shell |
+    | **streng** | sonst, aber nur, wenn das Programm die Einfügeklammer (Modus 2004) angefordert hat | nur Pfade aus Buchstaben und Ziffern (jeder Schrift) und `/ . _ - :`, ohne jede Maskierung |
+    | nichts | sonst | die Pille nennt den Grund und den Weg |
+
+  - Jedes Byte zählt, gleich woher (Taste, Einfügen, MCP, Warteschlange, Startskript, Antwort des Terminals): Alles geht
+    durch `Session::toProgram`. ⚠️ Nie `m_backend->write` direkt rufen.
+  - Vorausgetipptes geht VOR der Marke hinaus und steht danach trotzdem in der Zeile. Darum gilt eine Marke nur, wenn seit
+    der letzten gültigen höchstens eine Zeile abging und nach ihrem Enter nichts mehr. Nach einem mehrzeiligen Kommando,
+    nach Eingaben an `vim` oder einen Agenten und wenn ein Programm das Terminal befragt hat, gilt erst wieder eine, wenn der
+    Mensch Strg+C drückt (die Taste, nicht das Byte in einem Text).
+  - **Was damit nicht geht** (bewusst): ein Name mit Leerzeichen hinter einem schon getippten Befehl (erst die Datei auf
+    die leere Zeile, dann den Befehl davor) oder in einem Agenten; `cmd`, PowerShell und jede Shell unter Windows, die keine
+    Klammer anfordert (dort ist der Vordergrund nicht messbar); eine Shell ohne Shell-Integration, deren Zeileneditor
+    keine Klammer anfordert (bash 3.2 von macOS, dash); `sleep`, `cat` und andere Programme ohne Klammer.
+  - Windows-Pfade stehen in der strengen Form mit `/` (`C:/a/b`): `\` deuten viele Shells, Programme lesen beides als dieselbe
+    Datei. Shells, deren Schreibweise QTmux nicht kennt (nu, xonsh, elvish, csh), bekommen auch auf leerer Zeile die strenge.
+  - ⚠️ **Rest:** Schreibt ein Befehl in der Shell selbst eine Marke und liest dann (`printf …133;A…; read x`), landet der
+    maskierte Name in dieser Abfrage.
+  - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer-, Richtungs- und unsichtbare Zeichen lehnen das Ganze ab. Ebenso U+FFFD:
+    `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name zeigte auf eine andere Datei.
   - Nur `file:`-Adressen, die einen absoluten Pfad dieses Rechners ergeben, ohne `#…` und `?…`; ein relativer
     Name könnte mit `-` beginnen und wäre auch in Anführungszeichen eine Option. `file://host/…` nur unter
     Windows. QTmux sieht nie nach, ob es die Datei gibt. Webadressen lehnt es ab (ein Bild aus dem Browser
     sieht aus wie eine Datei).
-  - Höchstens 100 Dateien und 16 KiB, unter Windows 7000 Zeichen (cmd). Liest ein Programm zeilenweise über
-    den Kern (`dash`, `sh` ohne Zeileneditor), höchstens dessen Zeilengrenze: macOS 1024 Bytes, Linux 4095;
-    was darüber ist, verschwände still (`Pty::lineLimit`; macOS gemessen).
+  - Höchstens 100 Dateien und 16 KiB. Wo nicht messbar ist, wer liest (SSH, seriell, Plugin, Windows), 1000 Bytes; wo
+    lokal zeilenweise über den Kern gelesen wird (dash), dessen Grenze: macOS 1024, Linux 4095. Was darüber ist,
+    verschwände still (`Pty::lineLimit`; macOS gemessen).
   - Der Mensch erfährt, dass der Pfad am anderen Ende nicht gilt: bei SSH, seriell, Plugins und wenn lokal
     `ssh`, `mosh`, `telnet`, `docker`, `podman` oder `kubectl` das Terminal hält. Bei „Eingabe an alle“ sagt die Pille,
     dass nur dieses Pane den Text bekam.

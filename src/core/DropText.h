@@ -16,9 +16,6 @@ namespace qtmux::droptext {
 /// Darüber wird abgelehnt, nicht gekürzt.
 inline constexpr int kMaxFiles = 100;
 inline constexpr int kMaxTextBytes = 16 * 1024;
-/// Unter Windows kann cmd lesen: höchstens 8191 Zeichen je Zeile; etwas bleibt für das Kommando davor.
-inline constexpr int kMaxTextWindows = 7000;
-
 enum class Os { Unix, Windows };
 constexpr Os hostOs()
 {
@@ -44,7 +41,8 @@ struct Result {
 /// Webadressen lehnt es ab: Ein Bild aus dem Browser zu ziehen, sieht aus wie eine Datei, ist aber
 /// eine Adresse, die ein Programm im Pane abrufen würde.
 Result fromUrls(const QList<QUrl> &urls, const pathreader::Target &target);
-/// Dasselbe ab den Pfaden, wie das System `os` sie schreibt (auf jeder Plattform prüfbar).
+/// Dasselbe ab den Pfaden, wie das System `os` sie schreibt (auf jeder Plattform prüfbar). In der strengen
+/// Form steht ein Windows-Pfad mit `/`: `\` deuten viele Shells, `C:/a` lesen Programme als dieselbe Datei.
 Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os os);
 
 }  // namespace qtmux::droptext

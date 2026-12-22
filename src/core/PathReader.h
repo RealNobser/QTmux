@@ -7,55 +7,68 @@
 
 namespace qtmux::pathreader {
 
-// Wer liest den Text, den ein gezogener Pfad ergibt, und in welchem Zustand ist die Zeile davor
-// (QTMUX-171)? Reine Regeln; die Messwerte liefert `Session::pathTarget`.
+// Wer liest den Text, den ein gezogener Pfad ergibt, und ist die Zeile davor leer (QTMUX-171)? Reine
+// Regeln; die Messwerte liefert `Session::pathTarget`.
 //
-// 🔑 Im Zweifel die strengste Schreibweise oder gar nichts, mit einem Satz.
+// 🔑 Zwei Zustände, mehr nicht. FREI: Eine Shell steht belegt am Prompt, und die Zeile ist leer; dann
+// gilt ihre Schreibweise. Sonst STRENG: nur Namen, die ohne jede Maskierung überall dasselbe bedeuten,
+// und nur in ein Programm, das eine Einfügung angefordert hat. Ein früheres Verfolgen der getippten
+// Zeichen hatte in jeder Prüfung eine neue Lücke; nicht wieder einführen.
 
-/// Verfolgt, was seit dem letzten Prompt in die Sitzung geschrieben wurde. `clean` heißt: In der
-/// Zeile kann keine Anführung offen sein, denn es kam nichts, was eine öffnet oder eine Zeile von
-/// anderswo holt (Verlauf, Ergänzung). Nur dann bedeutet ein maskierter Pfad überall dasselbe.
-class LineTrack {
+/// Der Beleg für die leere Zeile. Alles, was zum Programm geht, läuft über `sent`, gleich woher.
+///
+/// Leer ist die Zeile, wenn seit der letzten Marke 133;A kein Byte hinausging und die Marke gilt. Das
+/// Zweite ist nötig, weil Vorausgetipptes VOR der Marke hinausgeht und danach trotzdem in der Zeile
+/// steht (`sleep 9⏎echo "`). Eine Marke gilt darum nur, wenn seit der letzten gültigen höchstens EINE
+/// Zeile abging und nach ihrem Enter nichts mehr. Sonst gilt keine mehr, bis der Mensch Strg+C drückt:
+/// Das verwirft die Zeile und alles, was die Shell noch nicht gelesen hat.
+class EmptyLine {
 public:
-    void feed(const QByteArray &data);
-    /// OSC 133;C bzw. 133;A/B der Shell-Integration.
-    void commandStarted();
+    void sent(const QByteArray &data);
+    /// Der Mensch drückt Strg+C (die Taste; dasselbe Byte in einer Einfügung oder über MCP zählt nicht).
+    void interruptKey();
     void promptShown();
-    bool clean() const { return !m_line && !m_carry; }
-    /// Die Shell hat gemeldet, dass sie am Prompt steht, und seither wurde nichts abgeschickt.
-    bool atPrompt() const { return m_fresh && !m_running; }
-    /// Bytes seit dem letzten Abschicken.
-    int length() const { return m_length; }
+    bool proven() const { return m_proven; }
+    /// Kam je eine Marke? Sonst fehlt die Shell-Integration.
+    bool promptSeen() const { return m_seen; }
 
 private:
-    bool m_line = false;      ///< in dieser Zeile kam etwas, das eine Anführung öffnen könnte
-    bool m_carry = false;     ///< in einer früheren seit dem letzten Prompt
-    bool m_running = false;
-    int m_pending = 0;        ///< abgeschickte Zeilen, zu denen noch kein Prompt kam
-    bool m_fresh = false;
-    int m_length = 0;
+    bool m_proven = false;
+    bool m_seen = false;
+    bool m_nextCounts = true;   ///< gilt die nächste Marke?
+    bool m_ended = true;        ///< davor darf nichts mehr hinausgehen (Enter, Strg+C, Beginn)
+    bool m_interrupted = false; ///< Strg+C, auf das noch kein Prompt kam
 };
 
 struct Probe {
-    bool localShell = false;       ///< lokale Sitzung im PTY; sonst SSH, seriell, Plugin
-    bool programIsAgent = false;   ///< das Programm der Sitzung ist selbst der Agent
-    qint64 own = -1;               ///< Prozess der Sitzung
-    qint64 foreground = -1;        ///< Vordergrund-Prozessgruppe, -1 = nicht messbar (Windows)
-    qint64 agentGroup = -1;        ///< Gruppe des vermerkten Agenten, wie nach dem Start gesehen
-    QString name;                  ///< Prozessname zu `foreground`
-    bool others = false;           ///< in dieser Gruppe laufen Nachfahren (Skript)
-    bool atPrompt = false;         ///< `LineTrack::atPrompt`
-    bool lineClean = false;        ///< `LineTrack::clean`
-    bool pasteFrame = false;       ///< das Programm hat die Einfügeklammer angefordert (Modus 2004)
-    int lineLimit = 0;             ///< zeilenweiser Modus: so viele Bytes passen noch; 0 = keine Grenze
+    bool local = false;       ///< lokale Sitzung im PTY; sonst SSH, seriell, Plugin
+    qint64 foreground = -1;   ///< Vordergrund-Prozessgruppe, -1 = nicht messbar (Windows)
+    QString name;             ///< Prozessname dazu
+    bool others = false;      ///< in dieser Gruppe laufen Nachfahren (Skript)
+    bool emptyLine = false;   ///< `EmptyLine::proven`
+    bool promptSeen = false;  ///< `EmptyLine::promptSeen`
+    bool pasteFrame = false;  ///< das Programm hat die Einfügeklammer angefordert (Modus 2004)
+    int lineLimit = 0;        ///< liest zeilenweise über den Kern: dessen Grenze; 0 = nein oder nicht messbar
 };
 
+/// Warum die strenge Form gilt bzw. nichts angenommen wird; die Sätze dazu stehen in `DropText`.
+enum class Why {
+    Free,             ///< die freie Form gilt
+    OtherProgram,     ///< ein Programm hält das Terminal
+    LineNotEmpty,     ///< die Shell meldet Prompts, aber die Zeile ist nicht belegt leer
+    NoShellMarks,     ///< es kam nie eine Marke
+    ShellUnknown      ///< leer und belegt, aber diese Shell schreibt anders (nu, xonsh, elvish, csh)
+};
+
+/// Wo nicht messbar ist, wer am anderen Ende liest, gilt die kleinste bekannte Zeilengrenze (macOS).
+inline constexpr int kUnmeasuredLimit = 1000;
+
 struct Target {
-    bool accepts = true;           ///< false: Ein Programm liest, das keine Einfügung erwartet
-    shellquote::Style style = shellquote::Style::Unknown;
-    bool lineClean = false;        ///< false: Eine Anführung kann offen sein
-    bool elsewhere = false;        ///< Der Leser läuft (soweit erkennbar) nicht auf diesem Rechner
-    int maxBytes = 0;              ///< 0 = keine eigene Grenze
+    bool accepts = false;
+    shellquote::Style style = shellquote::Style::Strict;
+    Why why = Why::NoShellMarks;
+    bool elsewhere = false;   ///< der Leser läuft (soweit erkennbar) nicht auf diesem Rechner
+    int maxBytes = 0;         ///< 0 = keine eigene Grenze
 };
 
 Target decide(const Probe &p);
