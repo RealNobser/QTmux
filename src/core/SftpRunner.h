@@ -3,6 +3,7 @@
 #include "Pty.h"
 
 #include <QObject>
+#include <QProcess>
 #include <QStringList>
 #include <QTimer>
 
@@ -29,18 +30,22 @@ public:
         QString identity;
         QString password;
         QString program = QStringLiteral("sftp");
+        QString ssh;                             ///< fragt damit nach, ob ein Zwischenrechner eingestellt ist (`ssh -G`); leer = nicht
         QStringList testServer;                  ///< nur für Tests: ersetzt das Ziel (`-D`, lokaler `sftp-server`)
     };
     /// `ok` heißt nur: Der Befehl lief zu Ende. Ob er gelang, sagt `sftp` nicht verlässlich; das prüft der Aufrufer
     /// am Ergebnis (nachsehen statt Fehlertexte deuten). Bei einem Fehlschlag bleibt `text` leer: Was vor der
     /// Anmeldung auf dem Terminal stand, ist fremd und gehört in keine Meldung.
-    struct Reply { bool ok = false; QString text; bool passwordSent = false; };
+    /// Warum es nicht ging, soweit es feststeht. `Rejected` nur, wenn ssh es sagt oder dieselbe Frage noch einmal kommt.
+    enum class Why { None, Rejected, NeedsMore, OtherHost, Broken };
+    struct Reply { bool ok = false; QString text; bool passwordSent = false; Why why = Why::None; };
     using Callback = std::function<void(const Reply &)>;
 
     explicit SftpRunner(QObject *parent = nullptr);
     ~SftpRunner() override;
 
     static QStringList arguments(const Options &o);
+    static QStringList environment();
     /// Lassen sich Rechner und Benutzer übergeben, ohne dass `sftp` sie anders zerlegt?
     static bool isPlainTarget(const Options &o);
 
@@ -55,6 +60,7 @@ public:
     void interrupt();
     /// Beendet alles sofort. Ein wartender Aufrufer erfährt es.
     void kill();
+    bool holdsPasswordForTest() const { return !m_password.isEmpty(); }
 
 signals:
     void progress(int percent);
@@ -62,6 +68,10 @@ signals:
 private:
     void onData(const QByteArray &data);
     void finish(const Reply &r);
+    void giveUp(Why why);
+    void answer();
+    void launch(const Options &o);
+    QByteArray lastLine() const { return m_buffer.mid(m_buffer.lastIndexOf('\n') + 1).trimmed().toLower(); }
 
     Pty m_pty;
     QTimer m_idle;
@@ -71,6 +81,14 @@ private:
     Callback m_done;
     bool m_open = false;
     bool m_passwordSent = false;
+    QByteArray m_question;  // die beantwortete Frage
+    bool m_denied = false;
+    bool m_interrupted = false;
+    int m_helperSeen = 0;
+    qsizetype m_after = 0;  // ab hier steht im Puffer, was nach der Antwort kam
+    QTimer m_answer;
+    QProcess m_config;
+    quint64 m_opening = 0;
     QString m_seen;        // zuletzt gemeldeter Stand der Übertragung
 };
 

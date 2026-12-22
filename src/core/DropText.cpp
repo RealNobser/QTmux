@@ -47,6 +47,22 @@ bool isAbsolute(const QString &path, Os os)
     return path.size() >= 3 && separator(path.at(0)) && separator(path.at(1)) && !separator(path.at(2));
 }
 
+bool onlyNames(const QString &text, const QList<QUrl> &urls)
+{
+    QStringList names;
+    for (const QUrl &u : urls)
+        names << u.toLocalFile() << QString(u.toLocalFile()).replace(QLatin1Char('/'), QLatin1Char('\\')) << u.fileName() << u.toString() << u.toString(QUrl::FullyEncoded)
+              << QString::fromLatin1(u.toEncoded());
+    bool any = false;
+    for (QStringView line : QStringView(text).split(QLatin1Char('\n'))) {
+        line = line.trimmed();
+        if (line.isEmpty()) continue;
+        if (!names.contains(line)) return false;
+        any = true;
+    }
+    return any;
+}
+
 Result fromUrls(const QList<QUrl> &urls, const pathreader::Target &target)
 {
     QStringList paths;

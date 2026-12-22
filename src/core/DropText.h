@@ -41,6 +41,9 @@ struct Result {
 /// Webadressen lehnt es ab: Ein Bild aus dem Browser zu ziehen, sieht aus wie eine Datei, ist aber
 /// eine Adresse, die ein Programm im Pane abrufen würde.
 Result fromUrls(const QList<QUrl> &urls, const pathreader::Target &target);
+/// Ist `text` nichts als eine Schreibweise dieser Adressen: Pfad, Adresse oder Dateiname, eine je Zeile? Manche
+/// Dateimanager legen das neben den Verweis. In einer Passwortabfrage ist es dann kein Text.
+bool onlyNames(const QString &text, const QList<QUrl> &urls);
 /// Dasselbe ab den Pfaden, wie das System `os` sie schreibt (auf jeder Plattform prüfbar). Ein Windows-Pfad
 /// steht danach mit `/`: `\` deuten viele Shells, `C:/a` lesen Programme als dieselbe Datei.
 Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os os);

@@ -37,7 +37,8 @@ public:
     /// Falsch: Es läuft schon einer, oder alle Fäden hängen. Sonst folgt genau eines: der Bericht des Auftrags oder
     /// `timedOut`. Die Frist zählt ab Beginn der Arbeit; wartet er so lange auf einen Faden, ist das auch eine, und er
     /// beginnt dann nicht mehr.
-    bool start(Job job, int limitMs);
+    /// `keep` falsch: Beim Beenden wartet niemand darauf, das Ergebnis wäre dann nutzlos.
+    bool start(Job job, int limitMs, bool keep = true);
     bool isBusy() const { return m_current != nullptr; }
     static bool allStuck(Lane lane);
     /// Als Letztes in `main`, wenn alles gesichert und abgebaut ist: Arbeitet noch ein Faden, endet der Prozess hier

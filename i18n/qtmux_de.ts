@@ -2573,7 +2573,7 @@ Version %1</translation>
         <translation type="vanished">%1 Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5437"/>
+        <location filename="../qml/Main.qml" line="5446"/>
         <source>… und %1 weitere</source>
         <translation>… und %1 weitere</translation>
     </message>
@@ -2741,12 +2741,17 @@ Version %1</translation>
         <translation>z. B. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5409"/>
+        <location filename="../qml/Main.qml" line="5410"/>
+        <source>Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.</source>
+        <translation>Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="5418"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5412"/>
+        <location filename="../qml/Main.qml" line="5421"/>
         <source>Offene Sitzungen:</source>
         <translation>Offene Sitzungen:</translation>
     </message>
@@ -3712,52 +3717,52 @@ ame</translation>
 <context>
     <name>Session</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="418"/>
+        <location filename="../src/core/Session.cpp" line="430"/>
         <source>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</source>
         <translation>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="617"/>
+        <location filename="../src/core/Session.cpp" line="629"/>
         <source>unbekanntem Absender</source>
         <translation>unbekanntem Absender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="621"/>
+        <location filename="../src/core/Session.cpp" line="633"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>Von %1 — Nachricht wartet</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="622"/>
+        <location filename="../src/core/Session.cpp" line="634"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>Von %2 zuerst — %1 Nachrichten warten</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="645"/>
+        <location filename="../src/core/Session.cpp" line="657"/>
         <source>Nachricht zugestellt</source>
         <translation>Nachricht zugestellt</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="646"/>
+        <location filename="../src/core/Session.cpp" line="658"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Nachricht zugestellt — von %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1149"/>
+        <location filename="../src/core/Session.cpp" line="1161"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1154"/>
+        <location filename="../src/core/Session.cpp" line="1166"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1166"/>
+        <location filename="../src/core/Session.cpp" line="1178"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1169"/>
+        <location filename="../src/core/Session.cpp" line="1181"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</translation>
     </message>
@@ -3765,13 +3770,13 @@ ame</translation>
 <context>
     <name>Shells</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="38"/>
+        <location filename="../src/core/Session.cpp" line="44"/>
         <location filename="../src/core/ShellRegistry.cpp" line="105"/>
         <source>Eingabeaufforderung (Clink)</source>
         <translation>Eingabeaufforderung (Clink)</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="60"/>
+        <location filename="../src/core/Session.cpp" line="66"/>
         <location filename="../src/core/ShellRegistry.cpp" line="88"/>
         <source>Eingabeaufforderung</source>
         <translation>Eingabeaufforderung</translation>
@@ -4228,78 +4233,97 @@ ame</translation>
 <context>
     <name>qtmux::RemoteFiles</name>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="163"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="181"/>
         <source>Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).</source>
         <translation>Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="175"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="193"/>
         <source>Auf %1 ließ sich kein Ordner für eingefügte Bilder anlegen.</source>
         <translation>Auf %1 ließ sich kein Ordner für eingefügte Bilder anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="194"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="212"/>
         <source>Der Ordner „%1“ auf %2 ist kein eigener, gewöhnlicher Ordner. Es wurde nichts übertragen.</source>
         <translation>Der Ordner „%1“ auf %2 ist kein eigener, gewöhnlicher Ordner. Es wurde nichts übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="209"/>
-        <location filename="../src/core/RemoteFiles.cpp" line="293"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="227"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="317"/>
         <source>Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen.</source>
         <translation>Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="215"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="233"/>
         <source>Das Bild ließ sich nicht zwischenspeichern: %1</source>
         <translation>Das Bild ließ sich nicht zwischenspeichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="229"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="247"/>
         <source>Das Bild kam auf %1 nicht vollständig an.</source>
         <translation>Das Bild kam auf %1 nicht vollständig an.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="265"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="289"/>
         <source>Dieser Pfad lässt sich nicht sicher übertragen.</source>
         <translation>Dieser Pfad lässt sich nicht sicher übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="269"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="293"/>
         <source>Kein SFTP-Zugang zu %1 ohne Rückfrage.</source>
         <translation>Kein SFTP-Zugang zu %1 ohne Rückfrage.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="277"/>
-        <location filename="../src/core/RemoteFiles.cpp" line="302"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="301"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="326"/>
         <source>Auf %1 gibt es dort keine lesbare Datei.</source>
         <translation>Auf %1 gibt es dort keine lesbare Datei.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="281"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="305"/>
         <source>Die Datei ist zu groß für die Vorschau (%1 MB, erlaubt sind %2 MB).</source>
         <translation>Die Datei ist zu groß für die Vorschau (%1 MB, erlaubt sind %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="345"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="371"/>
+        <source>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn der Eintrag dort neu gespeichert ist.</source>
+        <translation>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn der Eintrag dort neu gespeichert ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="386"/>
+        <source>Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</source>
+        <translation>Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="388"/>
+        <source>%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</source>
+        <translation>%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="389"/>
+        <source>Die Anmeldung an %1 brach ab.</source>
+        <translation>Die Anmeldung an %1 brach ab.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="390"/>
         <source>Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.</source>
         <translation>Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="346"/>
         <source>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</source>
-        <translation>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</translation>
+        <translation type="vanished">%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</translation>
     </message>
     <message>
         <source>%1 hat das Passwort aus dem Tresor abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</source>
         <translation type="vanished">%1 hat das Passwort aus dem Tresor abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="370"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="403"/>
         <source>Der eigene Ordner auf %1 lässt sich nicht sicher ansprechen.</source>
         <translation>Der eigene Ordner auf %1 lässt sich nicht sicher ansprechen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="381"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="414"/>
         <source>Die Verbindung zu %1 ist abgerissen.</source>
         <translation>Die Verbindung zu %1 ist abgerissen.</translation>
     </message>
@@ -4531,70 +4555,70 @@ ame</translation>
         <translation type="vanished">Die Schreibweise dieser Shell kennt QTmux nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="55"/>
-        <location filename="../src/core/DropText.cpp" line="82"/>
-        <location filename="../src/core/DropText.cpp" line="96"/>
+        <location filename="../src/core/DropText.cpp" line="71"/>
+        <location filename="../src/core/DropText.cpp" line="98"/>
+        <location filename="../src/core/DropText.cpp" line="112"/>
         <source>Hier lassen sich nur Dateien und Ordner ablegen.</source>
         <translation>Hier lassen sich nur Dateien und Ordner ablegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="57"/>
-        <location filename="../src/core/DropText.cpp" line="87"/>
+        <location filename="../src/core/DropText.cpp" line="73"/>
+        <location filename="../src/core/DropText.cpp" line="103"/>
         <source>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</source>
         <translation>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="61"/>
+        <location filename="../src/core/DropText.cpp" line="77"/>
         <source>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</source>
         <translation>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="74"/>
+        <location filename="../src/core/DropText.cpp" line="90"/>
         <source>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</source>
         <translation>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="76"/>
+        <location filename="../src/core/DropText.cpp" line="92"/>
         <source>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</source>
         <translation>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="78"/>
+        <location filename="../src/core/DropText.cpp" line="94"/>
         <source>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</source>
         <translation>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="80"/>
+        <location filename="../src/core/DropText.cpp" line="96"/>
         <source>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</source>
         <translation>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="100"/>
+        <location filename="../src/core/DropText.cpp" line="116"/>
         <source>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</source>
         <translation>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="102"/>
+        <location filename="../src/core/DropText.cpp" line="118"/>
         <source>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</source>
         <translation>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="104"/>
+        <location filename="../src/core/DropText.cpp" line="120"/>
         <source>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</source>
         <translation>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="84"/>
+        <location filename="../src/core/DropText.cpp" line="100"/>
         <source>Zu viele Dateien auf einmal: %1, höchstens %2.</source>
         <translation>Zu viele Dateien auf einmal: %1, höchstens %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="91"/>
+        <location filename="../src/core/DropText.cpp" line="107"/>
         <source>Bitte umbenennen oder den Pfad selbst tippen.</source>
         <translation>Bitte umbenennen oder den Pfad selbst tippen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="98"/>
+        <location filename="../src/core/DropText.cpp" line="114"/>
         <source>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</source>
         <translation>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</translation>
     </message>
@@ -4623,7 +4647,7 @@ ame</translation>
         <translation type="vanished">Mehrere Namen mit „%“ lassen sich in dieser Shell nicht zusammen einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="111"/>
+        <location filename="../src/core/DropText.cpp" line="127"/>
         <source>Die Pfade sind zusammen zu lang für eine Eingabezeile.</source>
         <translation>Die Pfade sind zusammen zu lang für eine Eingabezeile.</translation>
     </message>

@@ -4,9 +4,11 @@
 #include <QElapsedTimer>
 #include <QList>
 #include <QMutex>
+#include <QScopeGuard>
 #include <QThreadPool>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -24,6 +26,7 @@ struct Pool {
     QThreadPool threads;
     QMutex mutex;
     QList<std::shared_ptr<Running>> running;
+    std::atomic_int kept = 0;   // eingereiht oder in Arbeit, und beim Beenden zu Ende zu bringen
     int overdue()
     {
         const QMutexLocker lock(&mutex);
@@ -46,7 +49,7 @@ Pool &pool(ImageWork::Lane lane)
                 // Auf einen, der seine Frist schon hinter sich hat, wartet niemand mehr.
                 QElapsedTimer t;
                 t.start();
-                while (!pools[int(l)]->threads.waitForDone(50) && t.elapsed() < ImageWork::quitWaitMs(l) && !ImageWork::allStuck(l)) { }
+                while (!pools[int(l)]->threads.waitForDone(50) && t.elapsed() < ImageWork::quitWaitMs(l) && !ImageWork::allStuck(l) && pools[int(l)]->kept > 0) { }
             }
         });
         return true;
@@ -98,13 +101,15 @@ void ImageWork::leaveIfRunning(int exitCode)
     }
 }
 
-bool ImageWork::start(Job job, int limitMs)
+bool ImageWork::start(Job job, int limitMs, bool keep)
 {
     if (isBusy() || allStuck(m_lane)) return false;
     auto t = m_current = std::make_shared<Ticket>();
     t->owner = this;
     m_timer.start(limitMs);
-    pool(m_lane).threads.start([t, lane = m_lane, limitMs, job = std::move(job)]() mutable {
+    if (keep) ++pool(m_lane).kept;
+    pool(m_lane).threads.start([t, lane = m_lane, limitMs, keep, job = std::move(job)]() mutable {
+        const auto over = qScopeGuard([lane, keep] { if (keep) --pool(lane).kept; });
         {
             const QMutexLocker lock(&t->mutex);
             // Die Frist lief ab, bevor er an der Reihe war: Dem Menschen ist schon gesagt, dass nichts daraus wurde. Verschwand

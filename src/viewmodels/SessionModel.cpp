@@ -1164,6 +1164,10 @@ void SessionModel::setPreventSleep(bool on) {
 
 bool SessionModel::sleepInhibited() const { return m_sleepInhibitor.isActive(); }
 
+bool SessionModel::transferring() const {
+    return std::any_of(m_sessions.cbegin(), m_sessions.cend(), [](const auto &s) { return s && s->pastesRemotely(); });
+}
+
 bool SessionModel::sleepInhibitSupported() const { return SleepInhibitor::isSupported(); }
 
 void SessionModel::updateSleepInhibit() {
