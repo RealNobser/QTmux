@@ -77,6 +77,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <io.h>
 #endif
 
 namespace qtmux_test {
@@ -89,7 +90,8 @@ inline void rawWrite(const char *s)
     const size_t n = std::strlen(s);
 #if defined(Q_OS_WIN)
     DWORD done = 0;
-    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, static_cast<DWORD>(n), &done, nullptr);
+    // Der Griff der C-Laufzeit: Den Eintrag des Prozesses nimmt WinTestChildren.cpp heraus.
+    WriteFile(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stderr))), s, static_cast<DWORD>(n), &done, nullptr);
 #else
     (void)!::write(2, s, n);
 #endif
