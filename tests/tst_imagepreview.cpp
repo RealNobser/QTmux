@@ -450,6 +450,29 @@ private slots:
         QVERIFY(!late);
     }
 
+    /// Lief die Frist ab, bevor er an der Reihe war, beginnt der Auftrag nicht mehr: Dem Menschen ist schon gesagt, dass
+    /// nichts daraus wurde. Und ein hängender zählt auch dann, wenn sein Pane verschwunden ist.
+    void expiredWorkNeverStarts()
+    {
+        std::atomic_bool release = false, started = false;
+        auto a = std::make_unique<ImageWork>(ImageWork::Lane::Store);
+        ImageWork b(ImageWork::Lane::Store);
+        bool late = false;
+        connect(&b, &ImageWork::timedOut, this, [&] { late = true; });
+        QVERIFY(a->start([&]() -> ImageWork::Report { while (!release) QThread::msleep(5); return {}; }, 400));
+        QTest::qWait(50);
+        QVERIFY(b.start([&]() -> ImageWork::Report { started = true; return {}; }, 150));
+        a.reset();
+        QVERIFY(!ImageWork::allStuck(ImageWork::Lane::Store));
+        QTRY_VERIFY(late);
+        QTRY_VERIFY(ImageWork::allStuck(ImageWork::Lane::Store));
+        QVERIFY(!b.start([]() -> ImageWork::Report { return {}; }, 100));
+        release = true;
+        QTRY_VERIFY(!ImageWork::allStuck(ImageWork::Lane::Store));
+        QTest::qWait(100);
+        QVERIFY(!started);
+    }
+
     void hangingStoreFreesThePane()
     {
         std::atomic_bool release = false;
@@ -490,7 +513,7 @@ private slots:
         QVERIFY(own >= 0 && own < 1500);
         QVERIFY(busy >= 0 && busy < 1500);
         QVERIFY(shared >= 2500);
-        QVERIFY(store >= 0 && store < 2900);
+        QVERIFY(store >= 3100 && store < 9000);   // länger als eine kurze Wartezeit, und beide werden fertig
         QCOMPARE(QDir(path("ende")).entryList(QDir::Files).size(), 2);   // auch das eingereihte
         QVERIFY(QDir(path("ende")).entryList({"*.part"}, QDir::Files).isEmpty());
 #ifndef Q_OS_WIN
@@ -697,7 +720,7 @@ int main(int argc, char **argv)
             else if (mode == "--quit-store") {
                 QImage image(400, 400, QImage::Format_RGB32);
                 image.fill(Qt::red);
-                const auto slow = [&runs](const QString &d, const QByteArray &png) { runs = true; QThread::msleep(300); return pastedimages::store(d, png); };
+                const auto slow = [&runs](const QString &d, const QByteArray &png) { runs = true; QThread::msleep(1700); return pastedimages::store(d, png); };
                 first.setStorerForTest(slow, 10000);
                 second.setStorerForTest(slow, 10000);
                 first.start(image, dir + "/ende");

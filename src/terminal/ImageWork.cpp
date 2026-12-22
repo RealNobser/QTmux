@@ -1,10 +1,12 @@
 #include "ImageWork.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QList>
 #include <QMutex>
 #include <QThreadPool>
 
-#include <atomic>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -13,9 +15,19 @@ namespace qtmux {
 
 namespace {
 
+/// Seit wann ein Auftrag läuft und wie lange er darf. Unabhängig vom Auftraggeber: Auch ein Auftrag, dessen Pane
+/// verschwand, hält seinen Faden.
+struct Running { QElapsedTimer since; int limitMs = 0; };
+
 struct Pool {
     QThreadPool threads;
-    std::atomic_int stuck = 0;
+    QMutex mutex;
+    QList<std::shared_ptr<Running>> running;
+    int overdue()
+    {
+        const QMutexLocker lock(&mutex);
+        return int(std::count_if(running.cbegin(), running.cend(), [](const auto &r) { return r->since.elapsed() >= r->limitMs; }));
+    }
 };
 
 /// Nie abgebaut: Der Abbau eines Vorrats wartet auf seine Fäden, ohne Grenze.
@@ -29,8 +41,12 @@ Pool &pool(ImageWork::Lane lane)
         }
         qAddPostRoutine([] {
             pools[int(ImageWork::Lane::Preview)]->threads.clear();
-            for (const auto l : {ImageWork::Lane::Store, ImageWork::Lane::Preview})
-                pools[int(l)]->threads.waitForDone(ImageWork::quitWaitMs(l));
+            for (const auto l : {ImageWork::Lane::Store, ImageWork::Lane::Preview}) {
+                // Auf einen, der seine Frist schon hinter sich hat, wartet niemand mehr.
+                QElapsedTimer t;
+                t.start();
+                while (!pools[int(l)]->threads.waitForDone(50) && t.elapsed() < ImageWork::quitWaitMs(l) && !ImageWork::allStuck(l)) { }
+            }
         });
         return true;
     }();
@@ -45,7 +61,7 @@ Pool &pool(ImageWork::Lane lane)
 struct ImageWork::Ticket {
     QMutex mutex;
     ImageWork *owner = nullptr;
-    bool began = false, ended = false, overdue = false;
+    bool began = false, ended = false, dropped = false;
 };
 
 ImageWork::ImageWork(Lane lane, QObject *parent) : QObject(parent), m_lane(lane)
@@ -57,8 +73,7 @@ ImageWork::ImageWork(Lane lane, QObject *parent) : QObject(parent), m_lane(lane)
         {
             const QMutexLocker lock(&t->mutex);
             t->owner = nullptr;
-            t->overdue = t->began && !t->ended;
-            if (t->overdue) ++pool(m_lane).stuck;
+            t->dropped = !t->began;
         }
         emit timedOut();
     });
@@ -71,7 +86,7 @@ ImageWork::~ImageWork()
     m_current->owner = nullptr;
 }
 
-bool ImageWork::allStuck(Lane lane) { return pool(lane).stuck >= threads(lane); }
+bool ImageWork::allStuck(Lane lane) { return pool(lane).overdue() >= threads(lane); }
 
 void ImageWork::leaveIfRunning(int exitCode)
 {
@@ -91,17 +106,28 @@ bool ImageWork::start(Job job, int limitMs)
     pool(m_lane).threads.start([t, lane = m_lane, limitMs, job = std::move(job)]() mutable {
         {
             const QMutexLocker lock(&t->mutex);
-            // Niemand wartet mehr darauf. Nur eine Vorschau entfällt dann; ein Bild, das der Mensch einfügte, wird abgelegt.
-            if (!t->owner && lane == Lane::Preview) return;
+            // Die Frist lief ab, bevor er an der Reihe war: Dem Menschen ist schon gesagt, dass nichts daraus wurde. Verschwand
+            // nur das Pane, entfällt eine Vorschau; ein eingefügtes Bild wird trotzdem abgelegt.
+            if (t->dropped || (!t->owner && lane == Lane::Preview)) return;
             t->began = true;
             if (t->owner)
                 QMetaObject::invokeMethod(t->owner, [self = t->owner, t, limitMs] { if (self->m_current == t) self->m_timer.start(limitMs); }, Qt::QueuedConnection);
         }
+        const auto run = std::make_shared<Running>();
+        run->limitMs = limitMs;
+        run->since.start();
+        {
+            const QMutexLocker lock(&pool(lane).mutex);
+            pool(lane).running << run;
+        }
         const Report report = job();
+        {
+            const QMutexLocker lock(&pool(lane).mutex);
+            pool(lane).running.removeOne(run);
+        }
         job = nullptr;   // gibt frei, was der Auftrag hielt, bevor der Bericht wartet
         const QMutexLocker lock(&t->mutex);
         t->ended = true;
-        if (t->overdue) --pool(lane).stuck;
         if (t->owner) QMetaObject::invokeMethod(t->owner, [self = t->owner, t, report] { self->finish(t, report); }, Qt::QueuedConnection);
     });
     return true;

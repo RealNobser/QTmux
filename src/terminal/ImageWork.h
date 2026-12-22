@@ -22,9 +22,10 @@ class ImageWork : public QObject {
 public:
     enum class Lane { Preview, Store };
     static constexpr int threads(Lane lane) { return lane == Lane::Preview ? 2 : 1; }
-    /// Beim Beenden wartet die App so lange auf laufende Aufträge. Auf das Ablegen länger: Dort wartet ein Mensch
-    /// auf seine Datei. Eine Vorschau braucht dann niemand mehr.
-    static constexpr int quitWaitMs(Lane lane) { return lane == Lane::Preview ? 300 : 3000; }
+    /// Beim Beenden wartet die App höchstens so lange auf laufende Aufträge. Eine Vorschau braucht dann niemand mehr. Auf
+    /// das Ablegen wartet sie bis zu dessen Frist: Der Mensch hat es eben ausgelöst, und nach dem Ende könnte ihm
+    /// niemand mehr sagen, dass nichts daraus wurde. Gewöhnlich ist das eine viertel Sekunde.
+    static constexpr int quitWaitMs(Lane lane) { return lane == Lane::Preview ? 300 : 20000; }
 
     using Report = std::function<void()>;    ///< läuft danach im Oberflächen-Thread
     using Job = std::function<Report()>;     ///< läuft im Hintergrund
@@ -33,7 +34,8 @@ public:
     ~ImageWork() override;
 
     /// Falsch: Es läuft schon einer, oder alle Fäden hängen. Sonst folgt genau eines: der Bericht des Auftrags oder
-    /// `timedOut`. Die Frist zählt ab Beginn der Arbeit; wartet er so lange auf einen Faden, ist das auch eine.
+    /// `timedOut`. Die Frist zählt ab Beginn der Arbeit; wartet er so lange auf einen Faden, ist das auch eine, und er
+    /// beginnt dann nicht mehr.
     bool start(Job job, int limitMs);
     bool isBusy() const { return m_current != nullptr; }
     static bool allStuck(Lane lane);
