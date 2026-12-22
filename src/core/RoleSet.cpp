@@ -1,6 +1,7 @@
 #include "RoleSet.h"
 
 #include "AgentRegistry.h"
+#include "LinkDetector.h"
 #include "RoleBrief.h"
 
 #include <QCoreApplication>
@@ -230,7 +231,7 @@ QByteArray Plan::fingerprint() const
     QJsonArray ds;
     for (const auto &d : dirs)
         ds.append(QJsonObject{{"path", d.path}, {"worktree", d.kind == hierarchy::DirKind::Worktree}});
-    const QJsonObject o{{"dir", dir}, {"exists", projectExists}, {"id", projectId}, {"name", name},
+    const QJsonObject o{{"dir", dir}, {"unchecked", dirUnchecked}, {"exists", projectExists}, {"id", projectId}, {"name", name},
                         {"short", shortName}, {"family", familyName}, {"dirs", ds}, {"sessions", ss},
                         {"issues", is}};
     return QCryptographicHash::hash(QJsonDocument(o).toJson(QJsonDocument::Compact),
@@ -239,15 +240,37 @@ QByteArray Plan::fingerprint() const
         .left(32);
 }
 
-Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const Environment &env)
+QString uncheckedDirText() { return tr("Netzpfad, wird erst beim Anlegen geprüft."); }
+
+namespace {
+/// Ein Netzpfad als reiner Text vereinheitlicht: Schrägstriche, Punkt-Segmente, führendes `//` bleibt.
+QString networkPathText(const QString &path)
+{
+    QString s = path;
+    s.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    if (s.startsWith(QLatin1String("/??/"))) return s;
+    s = QDir::cleanPath(s);
+    return s.startsWith(QLatin1String("//")) ? s : QLatin1Char('/') + s;
+}
+}  // namespace
+
+Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const Environment &envIn)
 {
     Plan p;
-    const hierarchy::PathNormalizer norm = env.git.normalize ? env.git.normalize : hierarchy::lexicalNormalizer;
-    p.dir = dirIn.isEmpty() ? QString() : norm(dirIn);
+    // J8: Kein Schritt des Plans fasst einen Netzpfad an, auch keinen, der als Verzeichnis eines
+    // vorhandenen Projekts gespeichert ist.
+    Environment env = envIn;
+    const hierarchy::PathNormalizer disk = env.git.normalize ? env.git.normalize : hierarchy::lexicalNormalizer;
+    const hierarchy::PathNormalizer norm = [disk](const QString &path) {
+        return LinkDetector::isNetworkPath(path) ? networkPathText(path) : disk(path);
+    };
+    env.git.normalize = norm;
+    p.dirUnchecked = LinkDetector::isNetworkPath(dirIn.trimmed());
+    p.dir = p.dirUnchecked ? norm(dirIn.trimmed()) : dirIn.isEmpty() ? QString() : norm(dirIn);
     auto number = [&env](const QString &uid) { return env.sessionNumber ? env.sessionNumber(uid) : -1; };
 
     // Das Verzeichnis.
-    const bool isDir = !p.dir.isEmpty() && env.isDirectory && env.isDirectory(p.dir);
+    const bool isDir = p.dirUnchecked || (!p.dir.isEmpty() && env.isDirectory && env.isDirectory(p.dir));
     if (!isDir) {
         p.issues << Issue{Problem::NoDirectory, -1, {}, true};
     } else {
@@ -277,8 +300,10 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
                 if (const auto m = h.membershipOf(uid); m && m->role == Role::Coordinator)
                     existingCoordinators << uid;
         } else {
-            const QList<proposal::Proposal> props = proposal::fromGitRoots(
-                {proposal::SessionInfo{QStringLiteral("rollensatz-plan"), p.dir, {}}}, h, {}, env.git);
+            const QList<proposal::Proposal> props =
+                p.dirUnchecked ? QList<proposal::Proposal>{}
+                               : proposal::fromGitRoots({proposal::SessionInfo{QStringLiteral("rollensatz-plan"), p.dir, {}}},
+                                                        h, {}, env.git);
             QStringList taken;
             for (const hierarchy::Project &pr : h.projects()) taken << pr.shortName;
             if (!props.isEmpty()) {

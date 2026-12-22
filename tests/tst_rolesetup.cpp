@@ -539,6 +539,35 @@ private slots:
         QCOMPARE(rig.store.hierarchy().sessionsOf(m->node).size(), 1);
     }
 
+    /// J8: Ein Netzpfad wird beim Planen nur genannt; geprüft wird er, wenn der Mensch anlegt.
+    void networkPathIsCheckedOnlyWhenCreating()
+    {
+        Rig rig;
+        int looks = 0;
+        bool there = false;
+        rig.setup.m_envForTest = [&] {
+            roleset::Environment e = fakeEnv();
+            e.isDirectory = [&](const QString &d) { ++looks; return there && d == QLatin1String("//server/share/Neu"); };
+            return e;
+        };
+        const QVariantMap p = rig.setup.planRoleSet("//server/share/Neu");
+        QCOMPARE(p.value("dirUnchecked").toBool(), true);
+        QCOMPARE(p.value("dirNote").toString(), QStringLiteral("Netzpfad, wird erst beim Anlegen geprüft."));
+        QCOMPARE(p.value("executable").toBool(), true);
+        QCOMPARE(looks, 0);
+        const QString print = p.value("fingerprint").toString();
+        const QVariantMap no = rig.setup.executeRoleSet("//server/share/Neu", print, "Neu", "NE", {});
+        QCOMPARE(no.value("ok").toBool(), false);
+        QCOMPARE(no.value("error").toString(), QStringLiteral("Dieses Verzeichnis gibt es nicht."));
+        QCOMPARE(looks, 1);
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        there = true;
+        QVERIFY(rig.setup.executeRoleSet("//server/share/Neu", print, "Neu", "NE", {}).value("ok").toBool());
+        const QVariantMap local = rig.setup.planRoleSet("/w/alpha");
+        QVERIFY(!local.value("dirUnchecked").toBool() && local.value("dirNote").toString().isEmpty());
+    }
+
     /// J4: „Gelungen“ heißt gespeichert, beim Übernehmen eines Vorschlags und beim Rollensatz.
     void nothingIsDoneThatIsNotSaved()
     {

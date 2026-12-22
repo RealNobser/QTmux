@@ -135,6 +135,44 @@ private slots:
         QVERIFY(p.sessions.at(0).ref != p.sessions.at(2).ref);
     }
 
+    /// J8: Planen fasst keinen Netzpfad an, in keiner Schreibweise und auf jeder Plattform (reine
+    /// Textprüfung), auch nicht den eines vorhandenen Projekts. Der Plan sagt es in einem eigenen Feld.
+    void planningNeverTouchesANetworkPath()
+    {
+        QStringList touched;
+        Environment e = env();
+        const auto note = [&touched](const QString &d) { touched << d; };
+        e.isDirectory = [note](const QString &d) { note(d); return d.startsWith(QLatin1String("/w/")); };
+        e.git.normalize = [note](const QString &d) { note(d); return lexicalNormalizer(d); };
+        const auto locate = e.git.locate;
+        e.git.locate = [note, locate](const QString &d) { note(d); return locate(d); };
+        for (const auto &[typed, dir] : std::initializer_list<std::pair<const char *, const char *>>{
+                 {"//server/share/Projekt", "//server/share/Projekt"},
+                 {"\\\\server\\share\\Projekt", "//server/share/Projekt"},
+                 {"  //server/share/x/../Projekt/ ", "//server/share/Projekt"},
+                 {"/w/..//server/share/Projekt", "//server/share/Projekt"}}) {
+            const Plan p = plan(QString::fromLatin1(typed), defaultTemplate(), Hierarchy{}, e);
+            QVERIFY2(p.dirUnchecked && !has(p, Problem::NoDirectory), typed);
+            QCOMPARE(p.dir, QString::fromLatin1(dir));
+            QCOMPARE(p.name, QStringLiteral("Projekt"));
+            QCOMPARE(p.dirs, (QList<ProjectDir>{{p.dir, DirKind::GitRoot}}));
+            QVERIFY(p.executable());
+        }
+        // Ein Projekt mit einem Netzpfad: wiedererkannt am Text, auch beim Planen eines anderen.
+        Hierarchy h;
+        Project net;
+        net.id = net.name = QStringLiteral("Netz");
+        net.dirs = {{QStringLiteral("//server/share/Projekt"), DirKind::GitRoot}};
+        QVERIFY(h.upsertProject(net));
+        QCOMPARE(plan(QStringLiteral("//server/share/Projekt/unten"), defaultTemplate(), h, e).projectId, net.id);
+        for (const QString &d : std::as_const(touched))
+            QVERIFY2(d == QLatin1String("/home/u"), qPrintable(d));   // nur das Heimatverzeichnis
+        const Plan local = plan("/w/alpha", defaultTemplate(), h, e);
+        QVERIFY(!local.dirUnchecked && !local.projectExists);
+        QVERIFY(touched.contains(QStringLiteral("/w/alpha")));   // Positivkontrolle der Attrappe
+        for (const QString &d : std::as_const(touched)) QVERIFY2(!d.contains(QLatin1String("server")), qPrintable(d));
+    }
+
     void planBlocksWithoutProperDirectory()
     {
         for (const QString &d : {QStringLiteral("/nirgends"), QString()}) {

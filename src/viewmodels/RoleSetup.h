@@ -96,7 +96,9 @@ public:
     Q_INVOKABLE QStringList familyNames() const;
     /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName, family,
     /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
-    /// skipped}], issues: [{kind, slot, text, blocking}]}.
+    /// skipped}], issues: [{kind, slot, text, blocking}]}. Dazu `dirUnchecked` und `dirNote` (J8): Ein
+    /// Netzpfad wird beim Planen nicht angefasst, erst beim Anlegen; `dirNote` ist der Satz dafür,
+    /// sonst leer.
     Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
     /// `family` (Stufe 5) nur für ein neues Projekt: leer = ohne Familie, ein unbekannter Name legt
     /// sie an. Für ein vorhandenes Projekt lehnt eine andere Familie den Lauf ab; wechseln lässt

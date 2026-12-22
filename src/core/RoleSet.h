@@ -133,6 +133,10 @@ struct PlannedSession {
 
 struct Plan {
     QString dir;                        ///< normalisiert
+    /// J8: Netzpfad (`//server/…` oder `\\server\…`): Der Plan fasst ihn nicht an, denn schon das
+    /// Nachsehen kann lange warten und meldet den Benutzer am fremden Rechner an. Ob es ihn gibt, zeigt
+    /// sich erst beim ausdrücklichen Anlegen; Repository und Worktrees liest QTmux dort nie.
+    bool dirUnchecked = false;
     bool projectExists = false;
     QString projectId;                  ///< bei `projectExists`
     QString name;                       ///< Vorschlag bzw. Name des vorhandenen Projekts
@@ -150,7 +154,9 @@ struct Plan {
     QByteArray fingerprint() const;
 };
 
-/// Der Plan. Rein; ändert nichts.
+/// Der Satz dazu für den Dialog („Netzpfad, wird erst beim Anlegen geprüft.“).
+QString uncheckedDirText();
+/// Der Plan. Rein; ändert nichts und fasst keinen Netzpfad an.
 Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env);
 
 }  // namespace qtmux::roleset

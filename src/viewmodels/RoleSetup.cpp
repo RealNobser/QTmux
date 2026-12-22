@@ -449,7 +449,8 @@ QVariantMap RoleSetup::planRoleSet(const QString &dir) const
     for (const roleset::Issue &i : p.issues)
         issues << QVariantMap{{"kind", roleset::problemKey(i.kind)}, {"slot", i.slot},
                               {"text", roleset::issueText(i)}, {"blocking", i.blocking}};
-    return QVariantMap{{"dir", p.dir}, {"projectExists", p.projectExists}, {"name", p.name},
+    return QVariantMap{{"dir", p.dir}, {"dirUnchecked", p.dirUnchecked},
+                       {"dirNote", p.dirUnchecked ? roleset::uncheckedDirText() : QString()}, {"projectExists", p.projectExists}, {"name", p.name},
                        {"shortName", p.shortName}, {"family", p.familyName}, {"executable", p.executable() && st && m_sessions},
                        {"fingerprint", QString::fromLatin1(p.fingerprint())},
                        {"sessions", sessions}, {"issues", issues}};
@@ -466,6 +467,9 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     if (QString::fromLatin1(p.fingerprint()) != fingerprint)
         return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
     if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
+    // J8: Einen Netzpfad hat der Plan nicht angefasst; jetzt hat der Mensch ausdrücklich angelegt.
+    if (const roleset::Environment env = environment(); p.dirUnchecked && (!env.isDirectory || !env.isDirectory(p.dir)))
+        return fail(tr("Dieses Verzeichnis gibt es nicht."));
 
     if (p.projectExists && !familyIn.trimmed().isEmpty()
         && familyIn.trimmed().compare(p.familyName.trimmed(), Qt::CaseInsensitive) != 0)
