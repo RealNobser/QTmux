@@ -5,6 +5,7 @@
 
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
+#include "MembershipInfo.h"
 #include "RoleAccess.h"
 #include "RoleOverview.h"
 #include "Session.h"
@@ -258,6 +259,93 @@ private slots:
 
     // Nachbesserung P6, P11: Gezählt wird, was die Übersicht zeigt, gebündelt; Fremdes zählt
     // nicht, und bei `active == false` zählt nichts.
+    // Zweite Nachbesserung, R6: Übersicht und Seitenleiste/Flyout sagen über dieselbe Sitzung
+    // dasselbe, für jede Rolle, am Projekt, an der Familie, ohne Rolle und an einem Knoten, den
+    // es nicht mehr gibt.
+    void overviewAndSidebarReadTheSame()
+    {
+        Rig rig;
+        rig.set(5, NodeKind::Project, "solo", Role::Reviewer);
+        rig.set(6, NodeKind::Project, "solo", Role::None);
+        const auto &h = rig.store.hierarchy();
+        int compared = 0;
+        auto same = [&](const QVariantMap &s, const QVariantMap &node, bool family) {
+            const QVariantMap e = membershipinfo::entry(h, s.value("uid").toString());
+            QVERIFY(!e.isEmpty());
+            for (const char *k : {"role", "nodeKind", "nodeId"})
+                QCOMPARE(s.value(QLatin1String(k)), e.value(QLatin1String(k)));
+            if (e.value("role").toString() != QLatin1String("none")) QCOMPARE(s.value("roleName"), e.value("roleName"));
+            QCOMPARE(node.value("name"), e.value(family ? "familyName" : "projectName"));
+            if (!family) QCOMPARE(node.value("familyName").toString(), e.value("familyName").toString());
+            ++compared;
+        };
+        const QVariantMap st = rig.view.structure();
+        QVariantList projects = st.value("projects").toList();
+        for (const QVariant &f : st.value("families").toList()) {
+            for (const QVariant &s : f.toMap().value("sessions").toList()) same(s.toMap(), f.toMap(), true);
+            projects += f.toMap().value("projects").toList();
+        }
+        for (const QVariant &p : projects)
+            for (const char *group : {"coordinators", "doers", "checkers", "others"})
+                for (const QVariant &s : p.toMap().value(QLatin1String(group)).toList()) same(s.toMap(), p.toMap(), false);
+        QCOMPARE(compared, 7);
+        QCOMPARE(rig.view.session(uid(6)).value("roleName").toString(), QStringLiteral("ohne Rolle"));
+    }
+
+    // R7: Was kostet ein Öffnen der Übersicht und eine Änderung bei 60 Sitzungen und zehn
+    // Projekten (je zwei Verzeichnisse, die es gibt)? Die Zeiten stehen im Log; hart geprüft wird
+    // nur die Zahl der Plattenzugriffe, denn Zeiten schwanken mit dem Rechner.
+    void costOfOpeningAndChanging()
+    {
+        QTemporaryDir disk;
+        Rig rig;
+        for (int n = 8; n <= 61; ++n) rig.addRunning(uid(n));
+        for (int p = 0; p < 7; ++p) {
+            Project x;
+            x.id = QStringLiteral("p%1").arg(p);
+            x.name = x.id;
+            if (p % 2) x.familyId = QStringLiteral("fam");
+            QVERIFY(rig.store.upsertProject(x));
+        }
+        QStringList ids;
+        for (const Project &p : rig.store.hierarchy().projects()) ids << p.id;
+        QCOMPARE(ids.size(), 10);
+        for (const QString &id : ids) {
+            Project x = *rig.store.hierarchy().project(id);
+            for (int d = 0; d < 2; ++d) {
+                const QString path = disk.filePath(QStringLiteral("%1/%2/quellen").arg(id).arg(d));
+                QVERIFY(QDir().mkpath(path));
+                x.dirs << hierarchy::ProjectDir{path, d ? hierarchy::DirKind::Worktree : hierarchy::DirKind::GitRoot};
+            }
+            x.maxSessions = 0;
+            QVERIFY(rig.store.upsertProject(x));
+        }
+        for (int n = 8; n <= 57; ++n)
+            rig.set(n, NodeKind::Project, qPrintable(ids.at(n % 10)), n % 3 ? Role::Worker : Role::Tester);
+        QCOMPARE(rig.sessions.rowCount(), 60);
+        auto timed = [&](const char *what, int lookups) {
+            const int before = rig.view.diskLookups();
+            QElapsedTimer t;
+            t.start();
+            const QVariantMap st = rig.view.structure();
+            const double ms = double(t.nsecsElapsed()) / 1e6;
+            QVERIFY(!st.isEmpty());
+            qInfo("%s: %.2f ms, %d Verzeichnisse aufgelöst", what, ms, rig.view.diskLookups() - before);
+            QCOMPARE(rig.view.diskLookups() - before, lookups);
+        };
+        timed("Öffnen (erstes Mal)", 20);
+        timed("Öffnen (wieder)", 0);
+        rig.set(57, NodeKind::Project, "p0", Role::Worker);
+        timed("nach einer Änderung der Zugehörigkeit", 20);
+        static_cast<Session *>(rig.sessions.sessionAt(3))->setTitle(QStringLiteral("neuer Titel"));
+        timed("nach einem neuen Titel", 0);
+        QElapsedTimer t;
+        t.start();
+        rig.view.roleOptions(uid(9), "project", "p1");
+        rig.view.capabilities(uid(9), "project", "p1", "worker");
+        qInfo("Dialog, je Wahl: %.2f ms", double(t.nsecsElapsed()) / 1e6);
+    }
+
     void revisionFollowsChanges()
     {
         Rig rig;

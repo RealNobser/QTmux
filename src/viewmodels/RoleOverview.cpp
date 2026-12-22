@@ -214,8 +214,10 @@ QString RoleOverview::nodeName(const Hierarchy &h, const NodeRef &n) const
 QVariantMap RoleOverview::sessionEntry(const QString &uid, const Membership *m) const
 {
     Session *s = live(uid);
-    const QString role = m ? hierarchy::roleKey(m->role) : QStringLiteral("none");
     const HierarchyStore *st = store();
+    // Rolle und Platz aus der EINEN Lesart, die auch Seitenleiste und Flyout nehmen.
+    const QVariantMap place = m && st ? membershipinfo::entry(st->hierarchy(), uid) : QVariantMap();
+    const QString role = place.value(QStringLiteral("role"), QStringLiteral("none")).toString();
     return QVariantMap{
         {QStringLiteral("uid"), uid},
         {QStringLiteral("id"), s ? s->id() : -1},
@@ -227,8 +229,8 @@ QVariantMap RoleOverview::sessionEntry(const QString &uid, const Membership *m) 
         {QStringLiteral("briefState"),
          st ? rolebrief::stateKey(st->briefState(uid)) : QStringLiteral("none")},
         {QStringLiteral("reviewProfile"), m ? m->reviewProfile : QString()},
-        {QStringLiteral("nodeKind"), m ? nodeKindKey(m->node.kind) : QStringLiteral("none")},
-        {QStringLiteral("nodeId"), m ? m->node.id : QString()},
+        {QStringLiteral("nodeKind"), place.value(QStringLiteral("nodeKind"), QStringLiteral("none"))},
+        {QStringLiteral("nodeId"), place.value(QStringLiteral("nodeId"), QString())},
     };
 }
 
