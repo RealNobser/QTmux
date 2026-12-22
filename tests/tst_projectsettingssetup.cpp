@@ -122,7 +122,7 @@ class TestProjectSettingsSetup : public QObject {
             const QVariantMap r = plan(c);
             if (!r.value("ok").toBool()) qFatal("plan: %s", qPrintable(r.value("error").toString()));
             notices.clear();
-            const QVariantMap did = setup.applyChange("P1", c, r.value("confirm").toString());
+            const QVariantMap did = setup.applyChange("P1", c, r.value("confirm").toString(), r.value("severe").toBool());
             if (!did.value("ok").toBool()) qFatal("apply: %s", qPrintable(did.value("error").toString()));
             int review = 0, rework = 0, approved = 0;
             for (const taskbook::Task &t : old.tasks()) {
@@ -418,6 +418,27 @@ private slots:
         QCOMPARE(rig.h(), before);
         rig.run(change);
         QCOMPARE(rig.state(open), State::Approved);
+    }
+
+    /// Z8: Bei schweren Folgen genügt der Schlüssel nicht; der Aufrufer sagt ausdrücklich, dass der
+    /// Mensch sie bestätigt hat. Sonst geht ein Aufruf ohne diese Angabe wie bisher.
+    void severeNeedsAnExplicitWord()
+    {
+        Rig rig;
+        const auto apply = [&](const QVariantMap &c, auto... more) {
+            return rig.setup.applyChange("P1", c, rig.plan(c).value("confirm").toString(), more...);
+        };
+        const Hierarchy before = rig.h();
+        QVERIFY(rig.plan(chain({})).value("severe").toBool());
+        QVariantMap r = apply(chain({}));
+        QVERIFY(!r.value("ok").toBool() && r.value("error").toString().contains(QStringLiteral("ausdrücklich")));
+        QVERIFY(!apply(chain({}), false).value("ok").toBool());
+        QCOMPARE(rig.h(), before);
+        QVERIFY(!rig.setup.applyChange("P1", chain({}), "falsch", true).value("ok").toBool());   // ersetzt den Schlüssel nicht
+        QCOMPARE(rig.h(), before);
+        QVERIFY(apply({{"maxSessions", 9}}).value("ok").toBool());
+        QVERIFY(apply(chain({}), true).value("ok").toBool());
+        QVERIFY(rig.p().gates.isEmpty());
     }
 
     void doneMeansSaved()

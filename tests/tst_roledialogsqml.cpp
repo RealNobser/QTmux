@@ -382,7 +382,7 @@ private slots:
         auto slot = [](int n, const QString &role, bool skipped) {
             return QVariantMap{{"slot", n}, {"role", role}, {"roleName", role}, {"agent", "claude"},
                                {"model", n == 0 ? QString() : QStringLiteral("opus")},
-                               {"title", role}, {"line", "claude"}, {"skipped", skipped}};
+                               {"title", role}, {"line", "claude"}, {"extraArgs", ""}, {"skipped", skipped}};
         };
         mock->setProperty("plan", QVariantMap{
             {"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
@@ -487,7 +487,7 @@ private slots:
             {"dir", "/w"}, {"suggestedDir", "/w"}, {"familyId", "f1"}, {"projectExists", false}, {"name", "Planname"}, {"shortName", ""},
             {"family", "Werk"}, {"executable", true}, {"fingerprint", "ff"},
             {"sessions", QVariantList{QVariantMap{{"slot", 0}, {"role", "meta-coordinator"}, {"roleName", "Meta-Coordinator"}, {"agent", "claude"},
-                                                  {"model", "opus"}, {"title", "M"}, {"line", "claude --model opus"}, {"skipped", false}}}},
+                                                  {"model", "opus"}, {"title", "M"}, {"line", "claude --model opus"}, {"extraArgs", ""}, {"skipped", false}}}},
             {"issues", QVariantList{QVariantMap{{"kind", "home-or-root"}, {"slot", -1}, {"text", "Hinweis"}, {"blocking", false}}}}});
         QSignalSpy family(dlg, SIGNAL(familySetCreated(QString,int))), project(dlg, SIGNAL(roleSetCreated(QString,int)));
         QVERIFY(QMetaObject::invokeMethod(dlg, "startFamily", Q_ARG(QVariant, QStringLiteral("f1"))));
@@ -510,7 +510,7 @@ private slots:
         QVERIFY(calls(mock).last() == QStringLiteral("plan /w/p"));
     }
 
-    // Die Startzeile steht im Plan, ungekürzt, auch wenn die Zusatzoptionen mit dem Modellwort enden.
+    // Die Startzeile steht im Plan, ungekürzt, auch wenn die Zusatzoptionen mit dem Modellwort enden; ohne sie bleibt sie weg.
     void extraOptionsAreShownBeforeTheStart() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
@@ -519,21 +519,32 @@ private slots:
         QObject *mock = win->property("mock").value<QObject *>();
         QObject *dlg = win->property("dlg").value<QObject *>();
         const QString extra = QStringLiteral("claude --model opus --option-") + QString(80, QLatin1Char('x'));
-        const auto slot = [](int n, const QString &model, const QString &line) {
+        const auto slot = [](int n, const QString &model, const QString &line, const QString &extraArgs = {}) {
             return QVariantMap{{"slot", n}, {"role", "tester"}, {"roleName", "Tester"}, {"agent", "claude"}, {"model", model},
-                               {"title", "T"}, {"line", line}, {"skipped", false}};
+                               {"title", "T"}, {"line", line}, {"extraArgs", extraArgs}, {"skipped", false}};
         };
         mock->setProperty("plan", QVariantMap{{"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
             {"executable", true}, {"fingerprint", "f1"}, {"issues", QVariantList{}},
-            {"sessions", QVariantList{slot(0, "opus", "claude --model opus"), slot(1, "opus", extra),
-                                      slot(2, "opus", "claude --model opus --z opus"), slot(3, "", "claude --y")}}});
+            {"sessions", QVariantList{slot(0, "opus", "claude --model opus"), slot(1, "opus", extra, "--option-x"),
+                                      slot(2, "opus", "claude --model opus --z opus", "--z opus"), slot(3, "", "claude --y", "--y")}}});
         QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
         QTRY_COMPARE(all(dlg, "slotLine").size(), 4);
         const QList<QObject *> lines = all(dlg, "slotLine");
-        for (QObject *l : lines) QTRY_VERIFY(l->property("visible").toBool());
+        QTRY_VERIFY(!lines[0]->property("visible").toBool());
+        for (int i = 1; i < 4; ++i) QVERIFY(lines[i]->property("visible").toBool());
+        // Der Hinweis oben steht auch dann im Bild, wenn die Zeile selbst erst hinuntergerollt sichtbar wird.
+        QVERIFY(child(dlg, "extraHint")->property("visible").toBool());
         QVERIFY(lines[2]->property("text").toString().endsWith(QStringLiteral("claude --model opus --z opus")));
         QVERIFY(lines[1]->property("text").toString().endsWith(extra));
         QVERIFY(!lines[1]->property("truncated").toBool());
+        // Eine übersprungene Zeile startet nichts, für sie allein gibt es keinen Hinweis.
+        QVariantMap skipped = slot(0, "opus", "claude --model opus --y", "--y");
+        skipped["skipped"] = true;
+        QVariantMap plan = mock->property("plan").toMap();
+        plan["sessions"] = QVariantList{skipped, slot(1, "opus", "claude --model opus")};
+        mock->setProperty("plan", plan);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "replan", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(!child(dlg, "extraHint")->property("visible").toBool());
     }
 
     void tabMovesThroughFields() {
@@ -603,7 +614,7 @@ private slots:
             {"executable", true}, {"fingerprint", "f1"},
             {"sessions", QVariantList{QVariantMap{{"slot", 0}, {"role", "Coordinator"}, {"roleName", "Coordinator"},
                                                   {"agent", "claude"}, {"model", "opus"}, {"title", "C"},
-                                                  {"line", "claude"}, {"skipped", false}}}},
+                                                  {"line", "claude"}, {"extraArgs", ""}, {"skipped", false}}}},
             {"issues", QVariantList{}}});
         QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
         QTRY_VERIFY(dlg->property("opened").toBool());
@@ -701,7 +712,7 @@ private slots:
         QVariantList slots_;
         for (int i = 0; i < 8; ++i)
             slots_ << QVariantMap{{"slot", i}, {"role", "worker"}, {"roleName", "Worker"}, {"agent", "claude"}, {"model", "opus"},
-                                  {"title", "W"}, {"line", "claude"}, {"skipped", false}};
+                                  {"title", "W"}, {"line", "claude"}, {"extraArgs", ""}, {"skipped", false}};
         mock->setProperty("plan", QVariantMap{{"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
             {"executable", true}, {"fingerprint", "f1"}, {"sessions", slots_}, {"issues", QVariantList{}}});
         QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, project ? QVariant(true) : QVariant(QStringLiteral("/w/p")))));

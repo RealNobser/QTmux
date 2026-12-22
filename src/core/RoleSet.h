@@ -130,6 +130,7 @@ struct PlannedSession {
     Role role = Role::Worker;
     QString agentId;
     QString model;
+    QString extraArgs;    ///< Zusatzoptionen der Zeile; der Mensch sieht sie vor dem Anlegen
     QString title;        ///< Vorschlag für den Namen des Windows („QT Coordinator“)
     QString baseLine;     ///< Startzeile ohne vorgegebene Kennung (für den Abdruck)
     QString startLine;    ///< abzusetzende Zeile (mit vorgegebener Kennung, wo der Agent sie nimmt)

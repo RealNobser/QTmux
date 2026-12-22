@@ -489,7 +489,7 @@ QVariantMap RoleSetup::planMap(const roleset::Plan &p) const
     for (const roleset::PlannedSession &s : p.sessions)
         sessions << QVariantMap{{"slot", s.slot}, {"role", hierarchy::roleKey(s.role)},
                                 {"roleName", rolebrief::roleName(s.role)}, {"agent", s.agentId},
-                                {"model", s.model}, {"title", s.title}, {"line", s.baseLine},
+                                {"model", s.model}, {"extraArgs", s.extraArgs}, {"title", s.title}, {"line", s.baseLine},
                                 {"skipped", s.skipped}};
     QVariantList issues;
     for (const roleset::Issue &i : p.issues)

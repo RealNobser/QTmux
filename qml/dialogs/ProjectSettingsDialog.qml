@@ -114,7 +114,7 @@ AppDialog {
     }
     function apply() {
         if (!canApply) return
-        const r = setup.applyChange(projectId, change, plan.confirm)
+        const r = setup.applyChange(projectId, change, plan.confirm, severeCheck.checked)
         if (r.ok) { close(); return }
         rebase(r.error)
     }

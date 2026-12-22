@@ -211,6 +211,18 @@ AppDialog {
                       : qsTr("Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.")
             }
 
+            // Oben, weil die Zeile selbst weiter unten in der rollenden Liste stehen kann.
+            Text {
+                objectName: "extraHint"
+                textFormat: Text.PlainText
+                visible: dlg.plan !== null && dlg.plan.sessions.some(s => !s.skipped && s.extraArgs.length > 0)
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.warn
+                font.pixelSize: 13
+                text: qsTr("Mindestens eine Sitzung startet mit zusätzlichen Optionen; sie stehen unten bei der Sitzung.")
+            }
+
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
@@ -364,17 +376,17 @@ AppDialog {
                                                                          : qsTr("Modell des Agenten"))
                             }
                         }
-                        // 🔑 Die ganze Startzeile, immer und ungekürzt: Zusatzoptionen können aus einer importierten
+                        // 🔑 Mit Zusatzoptionen steht die ganze Startzeile da, ungekürzt: Sie können aus einer importierten
                         // Einstellungsdatei stammen und dem Agenten Rückfragen abnehmen. Ob welche dabei sind,
-                        // wird nicht aus der Zeile geraten; eine Zeile zu viel ist besser als eine verborgene.
+                        // sagt der Kern (`extraArgs`); aus der Zeile raten lässt es sich nicht.
                         Text {
                             textFormat: Text.PlainText
                             objectName: "slotLine"
                             readonly property string line: row.modelData.line || ""
-                            visible: line.length > 0
+                            visible: row.modelData.extraArgs.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.WrapAnywhere
-                            color: Theme.muted
+                            color: Theme.warn
                             font.pixelSize: 12
                             text: qsTr("Startet mit: %1").arg(line)
                         }

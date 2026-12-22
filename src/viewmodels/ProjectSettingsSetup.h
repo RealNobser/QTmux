@@ -43,8 +43,11 @@ public:
     /// Agenten geben frei), text (fertige Rückfrage, nennt die Aufträge), confirm}.
     Q_INVOKABLE QVariantMap planChange(const QString &projectId, const QVariantMap &change) const;
 
-    /// Führt die Änderung aus, wenn `confirm` aus `planChange` noch stimmt. {ok, error}
-    Q_INVOKABLE QVariantMap applyChange(const QString &projectId, const QVariantMap &change, const QString &confirm);
+    /// Führt die Änderung aus, wenn `confirm` aus `planChange` noch stimmt. {ok, error}. Ist sie
+    /// `severe`, muss der Aufrufer mit `acknowledged` ausdrücklich sagen, dass der Mensch die Folgen
+    /// bestätigt hat; sonst lehnt sie ab, auch mit gültigem `confirm`.
+    Q_INVOKABLE QVariantMap applyChange(const QString &projectId, const QVariantMap &change, const QString &confirm,
+                                        bool acknowledged = false);
 
     /// Projekt löschen: was das bedeutet; ändert nichts. {ok, error, project, openTasks (offene Aufträge
     /// des Projekts, auch Teile eines Familien-Auftrags), familyTasks (offene Familien-Aufträge an

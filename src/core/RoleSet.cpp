@@ -421,6 +421,7 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
         s.role = slot.role;
         s.agentId = slot.agentId;
         s.model = slot.model;
+        s.extraArgs = slot.extraArgs.simplified();
         auto skip = [&](Problem kind, const QString &detail = {}) {
             s.skipped = true;
             p.issues << Issue{kind, i, detail, false};
@@ -519,6 +520,7 @@ Plan planFamily(const QString &familyId, const QString &dirIn, const Template &t
     s.role = Role::MetaCoordinator;
     s.agentId = tpl.family.agentId;
     s.model = tpl.family.model;
+    s.extraArgs = tpl.family.extraArgs.simplified();
     s.title = rolebrief::cleanName(f->name) + QLatin1Char(' ') + rolebrief::roleName(s.role);
     for (const QString &uid : h.sessionsOf(NodeRef{NodeKind::Family, familyId})) {
         if (const auto m = h.membershipOf(uid); s.skipped || !m || m->role != Role::MetaCoordinator) continue;

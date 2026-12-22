@@ -209,6 +209,24 @@ private slots:
         QVERIFY(rig.setup.roleSetTemplate().contains(QStringLiteral("coordinator")));
     }
 
+    /// Z7: Was über Agent und Modell hinaus gestartet wird, steht je Zeile für sich im Plan, auch wenn
+    /// es mit dem Modellwort endet; ebenso für die Familie.
+    void planNamesTheExtraOptions()
+    {
+        Rig rig;
+        hierarchy::Hierarchy h;
+        h.upsertFamily({"F", "Werkzeuge"});
+        rig.store.replace(h);
+        QCOMPARE(rig.setup.setRoleSetTemplate(R"({"format":"qtmux-roleset","version":1,
+            "slots":[{"role":"tester","agent":"claude","model":"opus","extraArgs":"  --add-dir   x --fallback-model opus "},{"role":"worker","agent":"claude","model":"opus"}],
+            "family":{"role":"meta-coordinator","agent":"claude","extraArgs":"--verbose"}})"), QString());
+        const QVariantList rows = rig.setup.planRoleSet("/w/alpha").value("sessions").toList();
+        QCOMPARE(rows.at(0).toMap().value("extraArgs").toString(), QStringLiteral("--add-dir x --fallback-model opus"));
+        QVERIFY(rows.at(1).toMap().contains("extraArgs") && rows.at(1).toMap().value("extraArgs").toString().isEmpty());
+        const QVariantList family = rig.setup.planFamilySet("F", "/w/x").value("sessions").toList();
+        QCOMPARE(family.first().toMap().value("extraArgs").toString(), QStringLiteral("--verbose"));
+    }
+
     void roleSetCreatesEverythingOrNothing()
     {
         Rig rig;

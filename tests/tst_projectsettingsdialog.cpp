@@ -247,8 +247,7 @@ private slots:
         QVERIFY(r.canApply());
         // Eine Änderung ohne eigene Zeile im Text erbt das Häkchen nicht.
         const QString before = r.text("planText");
-        r.click("addProfile");
-        r.type("profileName", QStringLiteral("neu"), 2);
+        r.type("profileName", QStringLiteral("extern-neu"), 1);   // ein Schritt, sonst fiele es durch den Zwischenstand
         QCOMPARE(r.text("planText"), before);
         QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.canApply());
         r.item("severeCheck")->setProperty("checked", true);
