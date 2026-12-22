@@ -85,6 +85,12 @@ add_library(qtmux_core STATIC
     src/core/PastedImages.h
     src/core/PastedImages.cpp
     src/core/ImageProbe.h
+    src/core/Inflate.h
+    src/core/Inflate.cpp
+    src/core/KittyGraphics.h
+    src/core/KittyGraphics.cpp
+    src/core/ImageStore.h
+    src/core/ImageStore.cpp
     src/core/SftpRunner.h
     src/core/SftpRunner.cpp
     src/core/RemoteFiles.h

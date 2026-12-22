@@ -908,6 +908,10 @@ set_target_properties(test_pastedimages PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_pastedimages COMMAND test_pastedimages)
 
 # QTMUX-171: Bilder über sftp, gegen den echten sftp-server ohne Netz.
+qt_add_executable(test_kittygraphics tst_kittygraphics.cpp)
+target_link_libraries(test_kittygraphics PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_kittygraphics COMMAND test_kittygraphics)
+
 qt_add_executable(test_remotefiles tst_remotefiles.cpp)
 target_link_libraries(test_remotefiles PRIVATE qtmux_core Qt6::Network Qt6::Test)
 set_target_properties(test_remotefiles PROPERTIES WIN32_EXECUTABLE FALSE)

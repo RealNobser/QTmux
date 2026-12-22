@@ -492,6 +492,17 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Fällen ab, danach in keinem von 500.
   - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, Frist, Beenden, gehaltene Taste, die echte Karte
     im Bild). Die echte Taste je Plattform ist nicht gemessen.
+- **Bilder aus der Ausgabe eines Programms (QTMUX-171), nur die Kerne:** `core/KittyGraphics` (Kittys Protokoll lesen,
+  zusammensetzen, prüfen, beantworten), `core/Inflate` (zlib mit fester Obergrenze), `core/ImageStore` (dekodierte Bilder je
+  Sitzung). **Kein Produktweg ruft sie, QTmux zeigt noch keine solchen Bilder.**
+  - 🔑 Nur direkte Daten. Datei, temporäre Datei und gemeinsamer Speicher sind abgelehnt, auch lokal: Sonst bestimmte das
+    Programm, welche Datei QTmux liest.
+  - 🔑 Eigener Entpacker, weil `qUncompress` keine Obergrenze kennt; die genannte Länge ist dort nur ein Vorschlag.
+  - Grenzen: 16 MiB je Übertragung, 1 KiB Kopf, 8192 je Seite, 32 Millionen Punkte, 64 MiB und 256 Bilder je Sitzung, 256 MiB in
+    der App; dann geht das am längsten nicht gezeigte. Zehn Sekunden ohne nächstes Stück, und die Übertragung verfällt.
+  - Eine Kennung gilt nur in ihrer Sitzung. Eine Antwort trägt nur Zahlen und feste Wörter.
+  - Eine Folge ohne Ende braucht keinen Abbruch: libvterm verschluckt sie, ohne dass Speicher wächst (je 512 MB gemessen: APC, DCS,
+    OSC), und jedes CAN oder ESC beendet sie. Ein Abbruch gäbe den Rest als Text aus.
 - **Bild einfügen und Vorschau über SSH (QTMUX-171):** in Sitzungen, die QTmux selbst als SSH-Verbindung geöffnet
   hat; nur dort kennt es Rechner, Port, Benutzer und Schlüssel. Je Sitzung eine eigene `sftp`-Verbindung
   (`core/SftpRunner`, `core/RemoteFiles`), beim ersten Gebrauch geöffnet, nach fünf Minuten Ruhe geschlossen.
