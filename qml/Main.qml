@@ -2715,10 +2715,8 @@ ApplicationWindow {
 
             // 1) Aktive Session: Statuspunkt, #id, Titel, Arbeitsverzeichnis.
             StatusField {
-                readonly property var actWin: (window.windowsRevision,
-                                               windows.windowById(window.activeWindowId))
-                readonly property int actSid: (window.sessionsRevision,
-                                               window.windowActiveSessionId(actWin))
+                readonly property var actWin: window.windowsRevision >= 0 ? windows.windowById(window.activeWindowId) : null
+                readonly property int actSid: window.sessionsRevision >= 0 ? window.windowActiveSessionId(actWin) : -1
                 dotColor: {
                     const st = window.windowRunState(actWin)
                     return window.windowAttention(actWin) ? Theme.accent

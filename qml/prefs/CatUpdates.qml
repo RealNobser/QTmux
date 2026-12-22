@@ -16,7 +16,7 @@ import QTmux
 CatPage {
     id: page
     // Sätze mit der Textrevision lesen, damit ein Sprachwechsel neu auswertet.
-    function t(key, args) { return (Updates.textRevision, Updates.text(key, args || {})) }
+    function t(key, args) { return Updates.textRevision >= 0 ? Updates.text(key, args || {}) : "" }
 
     heading: t("set.section")
     subtitle: ""

@@ -111,7 +111,7 @@ Window {
         { id: "allgemein",       icon: "gear",            label: qsTr("Allgemein") },
         // Online-Update, Vertrag V2 (K2): eigene Seite wie in den Widgets-Apps; der Name
         // kommt aus dem Hub-Katalog wie jeder Satz der Seite.
-        { id: "updates",         icon: "arrow-circle-up", label: (Updates.textRevision, Updates.text("set.section")) },
+        { id: "updates",         icon: "arrow-circle-up", label: Updates.textRevision >= 0 ? Updates.text("set.section") : "" },
         { id: "erscheinungsbild",icon: "moon",            label: qsTr("Erscheinungsbild") },
         { id: "terminal",        icon: "terminal-window", label: qsTr("Darstellung & Shell") },
         { id: "eingabe",         icon: "clipboard",       label: qsTr("Eingabe & Zwischenablage") },
@@ -216,8 +216,8 @@ Window {
             { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Sessions beim Start wiederherstellen"), keywords: "sessions sitzungen wiederherstellen restore start neustart layout fenster panes verlauf scrollback leer" },
             { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Quake-Modus"),                       keywords: "quake hotkey einblenden ausblenden global" },
             { cat: "allgemein",        key: "allgemein.energie",     label: qsTr("Ruhezustand verhindern"),            keywords: "ruhezustand schlaf sleep energie akku wach standby agenten arbeiten" },
-            { cat: "updates",          key: "updates.check",         label: (Updates.textRevision, Updates.text("set.auto")),                  keywords: "update updates aktualisierung version neu download herunterladen installer prüfen" },
-            { cat: "updates",          key: "updates.proxy",         label: (Updates.textRevision, Updates.text("set.proxy.group")),           keywords: "proxy netzwerk firma http socks5 server port anmeldung passwort" },
+            { cat: "updates",          key: "updates.check",         label: Updates.textRevision >= 0 ? Updates.text("set.auto") : "",                  keywords: "update updates aktualisierung version neu download herunterladen installer prüfen" },
+            { cat: "updates",          key: "updates.proxy",         label: Updates.textRevision >= 0 ? Updates.text("set.proxy.group") : "",           keywords: "proxy netzwerk firma http socks5 server port anmeldung passwort" },
             { cat: "erscheinungsbild", key: "erscheinung.schemes",   label: qsTr("Farbschema (Dunkel)"),               keywords: "farbschema schema dunkel ansi farben iterm ghostty xresources import" },
             { cat: "erscheinungsbild", key: "erscheinung.schemes",   label: qsTr("Farbschema (Hell)"),                 keywords: "farbschema schema hell ansi farben import" },
             { cat: "terminal",         key: "terminal.options",      label: qsTr("Schriftart"),                        keywords: "schrift font monospace terminal" },

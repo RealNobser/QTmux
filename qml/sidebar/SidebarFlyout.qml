@@ -89,7 +89,7 @@ Popup {
             // Zustand steht als TEXT da, nicht nur als Punktfarbe
             // (D4: kein Informationsverlust allein über Farbe).
             // `flyout.tick` ist der Anker, der die Dauer weiterzählt.
-            text: (flyout.tick, flyout.stateText(flyout.activeSid))
+            text: flyout.tick >= 0 ? flyout.stateText(flyout.activeSid) : ""
             color: Theme.textDim
             font.pixelSize: 11
             Layout.fillWidth: true
@@ -124,7 +124,7 @@ Popup {
         Text {
             textFormat: Text.PlainText
             readonly property int prediction:
-                (flyout.tick, flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0)
+                flyout.tick >= 0 && flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0
             visible: prediction !== 0 && prediction !== 7
             text: prediction === 1 ? qsTr("Exakt wiederherstellbar")
                                    : qsTr("Nicht exakt wiederherstellbar")
@@ -135,7 +135,7 @@ Popup {
         Text {
             textFormat: Text.PlainText
             readonly property int prediction:
-                (flyout.tick, flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0)
+                flyout.tick >= 0 && flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0
             visible: text.length > 0
             text: flyout.restoreReason(prediction)
             color: Theme.textDim
