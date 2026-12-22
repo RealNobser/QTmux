@@ -4,6 +4,7 @@
 #include "SafeFileRead.h"
 #include "HistoryDump.h"
 #include "HierarchyStore.h"
+#include "RoleBrief.h"
 #include "AgentRegistry.h"
 #include "Session.h"
 #include "VtScreen.h"
@@ -27,6 +28,9 @@
 namespace qtmux {
 
 SessionModel::SessionModel(QObject *parent) : QAbstractListModel(parent) {
+    // QTMUX-167, Tranche 6: Flyout und Toast lesen die Zugehörigkeit über membershipFor.
+    if (HierarchyStore *st = HierarchyStore::instance())
+        connect(st, &HierarchyStore::changed, this, &SessionModel::membershipsChanged);
     // Arbeitsverzeichnis der Shell-Sessions periodisch nachführen. CWD ändert sich
     // nur gelegentlich (nach cd), daher genügt ein träges Intervall; jede Session
     // meldet via workingDirectoryChanged nur echte Änderungen (kein Repaint-Spam).
@@ -1201,6 +1205,28 @@ void SessionModel::pruneHistoryExcept(const QList<int> &keys) const {
         const int n = f.left(f.size() - 4).toInt(&ok);   // "<n>.ans" -> n
         if (ok && !keys.contains(n)) QFile::remove(d.filePath(f));
     }
+}
+
+QVariantMap SessionModel::membershipFor(int sessionId) const
+{
+    const HierarchyStore *st = HierarchyStore::instance();
+    const Session *s = sessionById(sessionId);
+    if (!st || !s) return {};
+    const hierarchy::Hierarchy &h = st->hierarchy();
+    const auto m = h.membershipOf(s->uid());
+    if (!m) return {};
+    QVariantMap out{{"role", hierarchy::roleKey(m->role)},
+                    {"roleName", m->role == hierarchy::Role::None ? QString() : rolebrief::roleName(m->role)}};
+    if (m->node.kind == hierarchy::NodeKind::Project) {
+        if (const hierarchy::Project *p = h.project(m->node.id)) {
+            out.insert("projectId", p->id);
+            out.insert("projectName", p->name);
+            if (const hierarchy::Family *f = h.family(p->familyId)) out.insert("familyName", f->name);
+        }
+    } else if (const hierarchy::Family *f = h.family(m->node.id)) {
+        out.insert("familyName", f->name);
+    }
+    return out;
 }
 
 } // namespace qtmux

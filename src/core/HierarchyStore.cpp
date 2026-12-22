@@ -130,7 +130,8 @@ QJsonObject HierarchyStore::status() const
                        {"backup", m_backupPath},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
-                       {"checkMode", roleaudit::modeKey(m_mode)}};
+                       {"checkMode", roleaudit::modeKey(m_mode)},
+                       {"unknownCaller", roleenforce::unknownCallerKey(m_unknownCaller)}};
 }
 
 void HierarchyStore::touch()
@@ -290,6 +291,8 @@ void HierarchyStore::reloadSettings()
 {
     QSettings s;
     m_mode = roleaudit::modeFromKey(s.value(QLatin1String(roleaudit::kSettingKey)).toString());
+    m_unknownCaller =
+        roleenforce::unknownCallerFromKey(s.value(QLatin1String(roleenforce::kUnknownCallerKey)).toString());
 }
 
 void HierarchyStore::recordAudit(const QList<roleaudit::Entry> &entries)

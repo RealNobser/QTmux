@@ -188,13 +188,59 @@ private slots:
         h.setMembership(Membership{QStringLiteral("f0000000-0000-4000-8000-00000000000a"),
                                    NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
         meta.store.replace(h);
+        meta.sessions.setNextSessionUid(QStringLiteral("f0000000-0000-4000-8000-00000000000a"));
+        const int metaRow = meta.sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
         const taskbook::TaskRef r3 = meta.inReview();
         QCOMPARE(meta.book.book().find(r3)->state, taskbook::State::Approved);
         QVERIFY(meta.only("release").isEmpty());
+        // Stufe 5: Läuft der Meta-Coordinator nicht (Sitzung geschlossen), wartet die Freigabe
+        // auf den Menschen, mit Grund.
+        QSignalSpy changed(&meta.board, &TaskBoard::waitingChanged);
+        meta.sessions.closeSession(metaRow);
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(meta.only("release").value("why").toString(), QStringLiteral("not-running"));
+        QVERIFY(meta.board.grant(meta.only("release").value("key").toString()).isEmpty());
+        QCOMPARE(meta.book.book().find(r3)->state, taskbook::State::ReleaseApproved);
         // Ohne jemanden darüber bleibt es beim Menschen.
         Rig alone({}, hierarchy::ReleaseRule::NextHigher);
         alone.inReview();
         QVERIFY(!alone.only("release").isEmpty());
+        QCOMPARE(alone.only("release").value("why").toString(), QStringLiteral("human-only"));
+        // Projekt in einer Familie ohne Meta-Coordinator: die Stelle ist unbesetzt.
+        Rig vacant({}, hierarchy::ReleaseRule::NextHigher);
+        hierarchy::Hierarchy hv = vacant.store.hierarchy();
+        hv.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+        hierarchy::Project pv = *hv.project(QStringLiteral("P1"));
+        pv.familyId = QStringLiteral("F1");
+        hv.upsertProject(pv);
+        vacant.store.replace(hv);
+        vacant.inReview();
+        QCOMPARE(vacant.only("release").value("why").toString(), QStringLiteral("vacant"));
+    }
+
+    /// Stufe 5: Eine Familie mit Sitzungen an ihr, aber ohne Meta-Coordinator ist eine
+    /// unbesetzte Stelle; mit Meta-Coordinator nicht, ohne Sitzungen an ihr auch nicht.
+    void familyVacancy()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        hierarchy::Hierarchy h = rig.store.hierarchy();
+        h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+        rig.store.replace(h);
+        auto familyVacancies = [&] {
+            int n = 0;
+            for (const QVariant &v : rig.board.waiting())
+                n += v.toMap().value("key").toString() == QLatin1String("vacancy|family:F1|meta-coordinator");
+            return n;
+        };
+        QCOMPARE(familyVacancies(), 0);   // leere Familie
+        h.setMembership(Membership{QStringLiteral("e0000000-0000-4000-8000-00000000000e"),
+                                   NodeRef{NodeKind::Family, "F1"}, Role::Reviewer, QStringLiteral("a")});
+        rig.store.replace(h);
+        QCOMPARE(familyVacancies(), 1);
+        h.setMembership(Membership{QStringLiteral("f0000000-0000-4000-8000-00000000000a"),
+                                   NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+        rig.store.replace(h);
+        QCOMPARE(familyVacancies(), 0);
     }
 
     void vacancyOnlyLater()

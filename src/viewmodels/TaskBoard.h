@@ -22,9 +22,13 @@ class TaskBookStore;
 /// Einträge von „Wartet auf Sie“ (`waiting()`), je {key, kind, taskId, node, projectId,
 /// projectName, title, gate, reason, bySession, byTitle, commit}:
 /// - `exception`: eine Sitzung bittet um eine Ausnahme von einem Tor → `grant` / `decline`.
-/// - `release`: ein freigegebener Auftrag, dessen Auslieferung nur der Mensch freigibt →
-///   `grant` (freigeben) / `decline` (zur Nachbesserung zurück).
-/// - `vacancy`: ein Projekt mit Beteiligten, aber ohne Coordinator (Stelle unbesetzt). Weder
+/// - `release`: ein freigegebener Auftrag, dessen Auslieferung jetzt nur der Mensch freigeben
+///   kann → `grant` (freigeben) / `decline` (zur Nachbesserung zurück). `why`: `human-only`
+///   (Regel des Projekts, oder über dem Auftraggeber steht nur der Mensch), `vacant` (Projekt
+///   einer Familie ohne Meta-Coordinator) oder `not-running` (eingetragen, aber keine dieser
+///   Sitzungen läuft; Stufe 5).
+/// - `vacancy`: ein Projekt mit Beteiligten, aber ohne Coordinator, oder eine Familie mit
+///   Sitzungen an ihr, aber ohne Meta-Coordinator (dann `familyId`, `familyName`). Weder
 ///   erteilen noch ablehnen; nur „Später“. Besetzt wird über die Rollen.
 /// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
 class TaskBoard : public QObject {

@@ -1,0 +1,776 @@
+// QTMUX-167, Stufe 2, Tranche 4: Die Seitenleiste steht in eigenen Dateien unter qml/sidebar/.
+//
+// Der Test lädt die ECHTEN Dateien (byte-gleich kopiert) in ein Attrappen-Modul „QTmux“ mit
+// Theme- und App-Stub, wie test_execopendialog und test_combowidth. Er wird rot, wenn
+//   1. eine Datei fehlt oder nicht lädt (Tippfehler in einer Eigenschaft, falscher Typ,
+//      fehlender Import): QQmlComponent meldet einen Fehler, oder eine Warnung mit
+//      ReferenceError/TypeError/„Unable to assign“ fällt (failOnWarning);
+//   2. die Schnittstelle sich ändert (Eigenschaften, Signale und ihre Argumente);
+//   3. ein gewanderter Text seine englische Fassung verliert: Die Texte tragen den Dateinamen
+//      als Kontext, und der Test fragt sie mit der GEBAUTEN qtmux_en.qm ab.
+// Ob die Datei auch in QML_FILES steht, prüft er nicht (das Modul hier ist ein eigenes); das
+// tut test_updatequit, der die echte App mit dem echten Main.qml startet.
+#include <QDir>
+#include <functional>
+#include <QDirIterator>
+#include <QFile>
+#include <QGuiApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQmlProperty>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTranslator>
+#include <QtTest>
+
+class tst_sidebarqml : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_dir;
+    QStringList m_types;
+
+    bool writeFile(const QString &rel, const QByteArray &content) {
+        QFile f(m_dir.filePath(rel));
+        if (!f.open(QIODevice::WriteOnly))
+            return false;
+        return f.write(content) == content.size();
+    }
+    bool copyReal(const QString &source) {
+        QFile real(QStringLiteral(QTMUX_SOURCE_DIR "/") + source);
+        if (!real.open(QIODevice::ReadOnly))
+            return false;
+        const QString base = QFileInfo(source).fileName();
+        m_types << QFileInfo(source).completeBaseName();
+        return writeFile(QStringLiteral("QTmux/") + base, real.readAll());
+    }
+
+    // Erzeugt ein Objekt aus QML-Text im Attrappen-Modul; nullptr mit Meldung bei Fehlern.
+    QObject *create(QQmlEngine &engine, const QByteArray &qml) {
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n" + qml,
+                     QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("probe.qml"))));
+        QObject *o = comp.create();
+        if (!o)
+            qWarning().noquote() << "Laden scheiterte:" << comp.errorString();
+        return o;
+    }
+
+    static QObject *menuItem(QObject *menu, int i) {
+        QQuickItem *it = nullptr;
+        QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+        return it;
+    }
+    // Texte eines Menüs der Reihe nach (Trenner als „—“).
+    static QStringList menuTexts(QObject *menu) {
+        QStringList out;
+        const int n = menu->property("count").toInt();
+        for (int i = 0; i < n; ++i) {
+            QObject *it = menuItem(menu, i);
+            if (!it) { out << QStringLiteral("?"); continue; }
+            const QString cls = QString::fromLatin1(it->metaObject()->className());
+            out << (cls.contains(QLatin1String("MenuSeparator")) ? QStringLiteral("—")
+                                                                   : it->property("text").toString());
+        }
+        return out;
+    }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(m_dir.isValid());
+        QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
+        // Echte Bausteine, die die Leiste benutzt.
+        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/AppMenuItem.qml",
+                              "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
+                              "qml/Ui/AppToolTip.qml"})
+            QVERIFY2(copyReal(QString::fromLatin1(f)), f);
+        // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
+        // rot), weitere werden mitgeladen.
+        const QStringList expected = {QStringLiteral("GroupContextMenu.qml"),
+                                       QStringLiteral("WindowContextMenu.qml"),
+                                       QStringLiteral("SidebarGroupHeader.qml"),
+                                       QStringLiteral("SidebarTile.qml"),
+                                       QStringLiteral("SidebarFlyout.qml"),
+                                       QStringLiteral("Sidebar.qml"),
+                                       QStringLiteral("ProjectHint.qml")};
+        QStringList found;
+        for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
+                             QDir::Files); it.hasNext();) {
+            it.next();
+            found << it.fileName();
+            QVERIFY2(copyReal(QStringLiteral("qml/sidebar/") + it.fileName()), qPrintable(it.fileName()));
+        }
+        for (const QString &e : expected)
+            QVERIFY2(found.contains(e), qPrintable(QStringLiteral("fehlt: qml/sidebar/") + e));
+
+        QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nsingleton App 1.0 App.qml\n";
+        for (const QString &t : std::as_const(m_types))
+            qmldir += t.toUtf8() + " 1.0 " + t.toUtf8() + ".qml\n";
+        QVERIFY(writeFile(QStringLiteral("QTmux/qmldir"), qmldir));
+        QVERIFY(writeFile(QStringLiteral("QTmux/Theme.qml"),
+                          "pragma Singleton\nimport QtQuick\nQtObject {\n"
+                          "  property bool dark: false\n"
+                          "  property color accent: \"#2266dd\"\n"
+                          "  property color accentText: \"#ffffff\"\n"
+                          "  property color bgElevated: \"#ffffff\"\n"
+                          "  property color bgSidebar: \"#f0f0f0\"\n"
+                          "  property color border: \"#d0d0d0\"\n"
+                          "  property color danger: \"#cc2222\"\n"
+                          "  property color menuIcon: \"#333333\"\n"
+                          "  property color muted: \"#888888\"\n"
+                          "  property color ok: \"#22aa44\"\n"
+                          "  property color sidebarHover: \"#e0e0e0\"\n"
+                          "  property color sidebarSelected: \"#c8d8f8\"\n"
+                          "  property color textBright: \"#111111\"\n"
+                          "  property color textDim: \"#666666\"\n"
+                          "  property color warn: \"#cc8800\"\n"
+                          "}\n"));
+        QVERIFY(writeFile(QStringLiteral("QTmux/App.qml"),
+                          "pragma Singleton\nimport QtQuick\nQtObject {\n"
+                          "  property bool reduceMotion: true\n"
+                          "  function shortcutText(s) { return String(s) }\n"
+                          "  function copyToClipboard(t) {}\n"
+                          "}\n"));
+    }
+
+    void init() {
+        // Ein stiller Bindungsfehler zeigt sich nur als Warnung; hier wird er rot.
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|"
+                                                               "is not defined|Cannot read property")));
+    }
+
+    // Gruppenmenü: vier Einträge und ein Trenner in fester Reihenfolge, jeder Eintrag meldet
+    // genau sein Signal mit dem Gruppennamen.
+    void groupContextMenu() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> menu(create(engine, "GroupContextMenu { groupName: \"Alpha\" }\n"));
+        QVERIFY(menu);
+        QCOMPARE(menuTexts(menu.data()),
+                 (QStringList{QStringLiteral("Gruppe nach oben"), QStringLiteral("Gruppe nach unten"),
+                              QStringLiteral("—"), QStringLiteral("Gruppe umbenennen …"),
+                              QStringLiteral("Gruppe auflösen")}));
+
+        QSignalSpy move(menu.data(), SIGNAL(moveRequested(QString,int)));
+        QSignalSpy rename(menu.data(), SIGNAL(renameRequested(QString)));
+        QSignalSpy dissolve(menu.data(), SIGNAL(dissolveRequested(QString)));
+        QVERIFY(move.isValid() && rename.isValid() && dissolve.isValid());
+        for (int i : {0, 1, 3, 4})
+            QVERIFY(QMetaObject::invokeMethod(menuItem(menu.data(), i), "triggered"));
+        QCOMPARE(move.count(), 2);
+        QCOMPARE(move.at(0), (QVariantList{QStringLiteral("Alpha"), -1}));
+        QCOMPARE(move.at(1), (QVariantList{QStringLiteral("Alpha"), 1}));
+        QCOMPARE(rename.count(), 1);
+        QCOMPARE(rename.at(0).at(0).toString(), QStringLiteral("Alpha"));
+        QCOMPARE(dissolve.count(), 1);
+        QCOMPARE(dissolve.at(0).at(0).toString(), QStringLiteral("Alpha"));
+
+        QObject *x = menuItem(menu.data(), 4);
+        QVERIFY(x);
+        QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
+                 QUrl(QStringLiteral("qrc:/icons/x.svg")));
+    }
+
+    // Window-Menü: Einträge in fester Reihenfolge, die Gruppen aus groupList als Haken-Einträge,
+    // `enabled` aus den Eigenschaften, der Controller-Eintrag nur bei isController, und jeder
+    // Eintrag meldet sein Signal mit den Werten, die beim Öffnen gesetzt waren.
+    void windowContextMenu() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        // In einem Fenster und GEÖFFNET: `visible` eines Eintrags ist die wirksame Sichtbarkeit,
+        // bei geschlossenem Menü also immer falsch (eine Prüfung darauf wäre blind).
+        QScopedPointer<QObject> win(create(engine,
+            "Window { width: 500; height: 900; visible: true\n"
+            "  property alias menu: m\n"
+            "  WindowContextMenu { id: m; row: 3; windowId: 7; currentName: \"Build\"; currentGroup: \"Beta\";\n"
+            "    groupList: [\"Alpha\", \"Beta\"]; currentDir: \"/tmp/x\"; queueSid: 4; typingSid: -1 } }\n"));
+        QVERIFY(win);
+        QPointer<QObject> m = win->property("menu").value<QObject *>();
+        QVERIFY(m);
+        QObject *menu = m.data();
+        QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QStringList base = {QStringLiteral("Wartende Nachrichten …"),
+                                  QStringLiteral("Eingabe freigeben (Zeile ist leer)"), QStringLiteral("—"),
+                                  QStringLiteral("Umbenennen …"), QStringLiteral("Automatischer Name"),
+                                  QStringLiteral("—"), QStringLiteral("Arbeitsverzeichnis öffnen"),
+                                  QStringLiteral("Pfad kopieren"), QStringLiteral("Rollensatz anlegen …"),
+                                  QStringLiteral("—"), QString(),
+                                  QStringLiteral("Alpha"), QStringLiteral("Beta"),
+                                  QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen"),
+                                  QStringLiteral("—"), QStringLiteral("Fenster schließen"),
+                                  QStringLiteral("—"), QStringLiteral("Controller-Markierung entfernen")};
+        QTRY_COMPARE(menuTexts(menu), base);
+        // Die Kopfzeile „Gruppe“ ist ein deaktivierter Eintrag mit eigenem Text-Inhalt.
+        QObject *hdr = menuItem(menu, 10);
+        QVERIFY(hdr);
+        QCOMPARE(hdr->property("enabled").toBool(), false);
+        QObject *hdrText = hdr->property("contentItem").value<QObject *>();
+        QVERIFY(hdrText);
+        QCOMPARE(hdrText->property("text").toString(), QStringLiteral("Gruppe"));
+
+        auto enabledAt = [&](int i) { QObject *it = menuItem(menu, i); return it && it->property("enabled").toBool(); };
+        auto visibleAt = [&](int i) { QObject *it = menuItem(menu, i); return it && it->property("visible").toBool(); };
+        QVERIFY(enabledAt(0));    // queueSid 4
+        QVERIFY(!enabledAt(1));   // typingSid -1
+        QVERIFY(enabledAt(4));    // Name gesetzt
+        QVERIFY(enabledAt(6) && enabledAt(7) && enabledAt(8));
+        QVERIFY(enabledAt(14));   // in einer Gruppe
+        QVERIFY(!visibleAt(17) && !visibleAt(18));
+        menu->setProperty("isController", true);
+        QVERIFY(visibleAt(17) && visibleAt(18));
+        menu->setProperty("currentName", QString());
+        menu->setProperty("currentDir", QString());
+        menu->setProperty("currentGroup", QString());
+        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(14));
+        menu->setProperty("currentName", QStringLiteral("Build"));
+        menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
+        menu->setProperty("currentGroup", QStringLiteral("Beta"));
+        menu->setProperty("typingSid", 5);
+
+        QSignalSpy queue(menu, SIGNAL(queueViewRequested(int)));
+        QSignalSpy release(menu, SIGNAL(releaseDraftRequested(int)));
+        QSignalSpy rename(menu, SIGNAL(renameRequested(int,QString)));
+        QSignalSpy autoName(menu, SIGNAL(autoNameRequested(int)));
+        QSignalSpy openDir(menu, SIGNAL(openDirRequested(QString)));
+        QSignalSpy copyPath(menu, SIGNAL(copyPathRequested(QString)));
+        QSignalSpy group(menu, SIGNAL(groupRequested(int,QString)));
+        QSignalSpy newGroup(menu, SIGNAL(newGroupRequested(int)));
+        QSignalSpy close(menu, SIGNAL(closeRequested(int)));
+        QSignalSpy ctrl(menu, SIGNAL(clearControllerRequested(int)));
+        QSignalSpy roleSet(menu, SIGNAL(roleSetRequested(QString)));
+        for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
+                              &newGroup, &close, &ctrl, &roleSet})
+            QVERIFY(s->isValid());
+        for (int i : {0, 1, 3, 4, 6, 7, 8, 11, 12, 13, 14, 16, 18})
+            QVERIFY2(QMetaObject::invokeMethod(menuItem(menu, i), "triggered"), qPrintable(QString::number(i)));
+        QCOMPARE(queue.count(), 1);    QCOMPARE(queue.at(0).at(0).toInt(), 4);
+        QCOMPARE(release.count(), 1);  QCOMPARE(release.at(0).at(0).toInt(), 5);
+        QCOMPARE(rename.count(), 1);
+        QCOMPARE(rename.at(0), (QVariantList{7, QStringLiteral("Build")}));
+        QCOMPARE(autoName.count(), 1); QCOMPARE(autoName.at(0).at(0).toInt(), 7);
+        QCOMPARE(openDir.count(), 1);  QCOMPARE(openDir.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
+        // entfernen“ ebenso.
+        QCOMPARE(group.count(), 3);
+        QCOMPARE(group.at(0), (QVariantList{3, QStringLiteral("Alpha")}));
+        QCOMPARE(group.at(1), (QVariantList{3, QString()}));
+        QCOMPARE(group.at(2), (QVariantList{3, QString()}));
+        QCOMPARE(newGroup.count(), 1); QCOMPARE(newGroup.at(0).at(0).toInt(), 3);
+        QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
+        QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
+
+        QObject *x = menuItem(menu, 16);
+        QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
+                 QUrl(QStringLiteral("qrc:/icons/x.svg")));
+    }
+
+    // Gruppenkopf in einem echten Fenster, bedient mit QTest-Maus-Ereignissen ans Fenster:
+    // Klick → toggleRequested, Rechtsklick → menuRequested, Ziehen → dropRequested mit dem
+    // y-Mittelpunkt der gezogenen Lage; eingeklappte Leiste → 9 px Trenner, leere Gruppe → 0.
+    void groupHeaderInWindow() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { width: 240; height: 300; visible: true\n"
+            "  property alias header: h\n"
+            "  SidebarGroupHeader { id: h; y: 100; width: 240; section: \"Alpha\"; groupCount: 3;\n"
+            "    groupColor: \"red\" } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QObject *h = obj->property("header").value<QObject *>();
+        QVERIFY(h);
+        QCOMPARE(h->property("height").toReal(), 26.0);
+        QVERIFY(h->property("visible").toBool());
+        // Inhalt: Pfeil, Name, Anzahl
+        QStringList texts;
+        for (QQuickItem *t : h->findChildren<QQuickItem *>())
+            if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
+                && t->isVisible())
+                texts << t->property("text").toString();
+        QCOMPARE(texts, (QStringList{QStringLiteral("▾"), QStringLiteral("Alpha"), QStringLiteral("3")}));
+        h->setProperty("collapsed", true);
+        texts.clear();
+        for (QQuickItem *t : h->findChildren<QQuickItem *>())
+            if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
+                && t->isVisible())
+                texts << t->property("text").toString();
+        QCOMPARE(texts.value(0), QStringLiteral("▸"));
+
+        QSignalSpy toggle(h, SIGNAL(toggleRequested()));
+        QSignalSpy menu(h, SIGNAL(menuRequested()));
+        QSignalSpy drop(h, SIGNAL(dropRequested(double)));
+        QVERIFY(toggle.isValid() && menu.isValid() && drop.isValid());
+        const QPoint mid(120, 100 + 13);
+        QTest::mouseClick(win, Qt::LeftButton, {}, mid);
+        QTRY_COMPARE(toggle.count(), 1);
+        QTest::qWait(400);   // kein Doppelklick
+        QTest::mouseClick(win, Qt::RightButton, {}, mid);
+        QTRY_COMPARE(menu.count(), 1);
+        QCOMPARE(toggle.count(), 1);
+        QCOMPARE(drop.count(), 0);
+
+        // Ziehen um 80 px nach unten, in Schritten wie ein Mensch.
+        QTest::qWait(400);
+        QTest::mousePress(win, Qt::LeftButton, {}, mid);
+        for (int dy = 4; dy <= 80; dy += 4) {
+            QTest::mouseMove(win, mid + QPoint(0, dy), 16);
+        }
+        QTRY_VERIFY(h->property("dragDy").toReal() > 40);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, mid + QPoint(0, 80));
+        QTRY_COMPARE(drop.count(), 1);
+        // y 100 + Versatz (≈ 80 minus Ziehschwelle) + halbe Höhe 13
+        const double cy = drop.at(0).at(0).toDouble();
+        QVERIFY2(cy > 100 + 13 + 40 && cy <= 100 + 13 + 80, qPrintable(QString::number(cy)));
+        QCOMPARE(h->property("dragDy").toReal(), 0.0);
+        QCOMPARE(toggle.count(), 1);
+
+        // Eingeklappte Leiste: Trenner von 9 px; ohne Gruppe: unsichtbar, Höhe 0.
+        h->setProperty("compact", true);
+        QCOMPARE(h->property("height").toReal(), 9.0);
+        h->setProperty("section", QString());
+        QCOMPARE(h->property("height").toReal(), 0.0);
+        QVERIFY(!h->property("visible").toBool());
+    }
+
+    // Alle sichtbaren Textinhalte unter einem Item (rekursiv über childItems, damit auch das
+    // Overlay mit offenen Popups erfasst wird).
+    static void collectTexts(QQuickItem *it, QList<QQuickItem *> &out) {
+        if (!it) return;
+        // inherits statt Klassenname: Knöpfe zeichnen ihren Text über QQuickMnemonicLabel.
+        if (it->inherits("QQuickText") && it->isVisible())
+            out << it;
+        for (QQuickItem *c : it->childItems())
+            collectTexts(c, out);
+    }
+    static QQuickItem *visibleText(QQuickWindow *win, const QString &text) {
+        QList<QQuickItem *> all;
+        collectTexts(win->contentItem(), all);
+        for (QQuickItem *t : std::as_const(all))
+            if (t->property("text").toString() == text && t->isVisible()) {
+                // sichtbar heißt hier auch: alle Vorfahren sichtbar und nicht eingeklappt
+                bool ok = true;
+                for (QQuickItem *p = t; p; p = p->parentItem())
+                    if (!p->isVisible() || p->opacity() <= 0.0) { ok = false; break; }
+                if (ok) return t;
+            }
+        return nullptr;
+    }
+    static QPoint centerOf(QQuickItem *it) {
+        return it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint();
+    }
+
+    // Kacheln in einer echten ListView, bedient mit Maus-Ereignissen ans Fenster: Klick,
+    // Rechtsklick, Abzeichen der Warteschlange, Schließen, Ziehen mit Klemme an beiden Enden
+    // (die Klemme liest die Inhaltshöhe über das ListView-Anhängsel der Kachel), eingeklappt
+    // das Hover-Flyout rechts neben der Kachel.
+    void tileInList() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 560; height: 400; visible: true\n"
+            "  property alias list: lv\n"
+            "  property bool compact: false\n"
+            "  property var log: []\n"
+            "  function add(s) { log = log.concat([s]) }\n"
+            "  ListView { id: lv; width: 240; height: 400; interactive: false\n"
+            "    model: ListModel {\n"
+            "      ListElement { windowId: 11; group: \"\" }\n"
+            "      ListElement { windowId: 12; group: \"\" }\n"
+            "      ListElement { windowId: 13; group: \"Alpha\" } }\n"
+            "    delegate: SidebarTile { id: t; windowObject: null; activeRow: 0; compact: root.compact\n"
+            "      info: ({ title: \"T\" + t.windowId, dir: \"/d\" + t.windowId, prettyDir: \"~/d\" + t.windowId,\n"
+            "               branch: \"main\", detached: false, queuedN: t.windowId === 12 ? 2 : 0,\n"
+            "               queueNote: \"\", queueSid: t.windowId === 12 ? 5 : -1, paneN: 1, runState: 1,\n"
+            "               attention: false, controller: false, activeSid: t.windowId - 10, typingSid: -1,\n"
+            "               icon: \"robot\" })\n"
+            "      stateText: function(sid) { return \"Zustand \" + sid }\n"
+            "      onActivateRequested: root.add(\"act \" + t.index)\n"
+            "      onContextMenuRequested: root.add(\"ctx \" + t.index)\n"
+            "      onCloseRequested: root.add(\"close \" + t.index)\n"
+            "      onQueueViewRequested: (sid) => root.add(\"queue \" + sid)\n"
+            "      onDropRequested: (cy) => root.add(\"drop \" + t.index + \" \" + Math.round(cy)) } } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto log = [&] { return obj->property("log").toStringList(); };
+        auto *lv = obj->property("list").value<QQuickItem *>();
+        QVERIFY(lv);
+        QTRY_COMPARE(lv->property("count").toInt(), 3);
+        QCOMPARE(lv->property("contentHeight").toReal(), 156.0);
+
+        QVERIFY(visibleText(win, QStringLiteral("T11")));
+        QVERIFY(visibleText(win, QStringLiteral("~/d12")));
+        QVERIFY(visibleText(win, QStringLiteral("⎇ main")));
+        QVERIFY(visibleText(win, QStringLiteral("#3")));
+
+        QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(120, 26));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("act 0")});
+        QTest::qWait(400);
+        QTest::mouseClick(win, Qt::RightButton, {}, QPoint(120, 78));
+        QTRY_VERIFY(log().contains(QStringLiteral("ctx 1")));
+
+        QQuickItem *badge = visibleText(win, QStringLiteral("⏱ 2"));
+        QVERIFY(badge);
+        QTest::qWait(400);
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(badge));
+        QTRY_VERIFY(log().contains(QStringLiteral("queue 5")));
+
+        // Schließen: auf der ausgewählten Kachel (Zeile 0) sichtbar, ganz rechts.
+        QTest::qWait(400);
+        QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(240 - 10 - 10, 26));
+        QTRY_VERIFY(log().contains(QStringLiteral("close 0")));
+
+        // Ziehen: Zeile 0 um 150 px nach unten → geklemmt auf contentHeight − Höhe − y = 104.
+        auto itemAt = [&](int i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(lv, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            return it;
+        };
+        QQuickItem *tile0 = itemAt(0);
+        QQuickItem *tile2 = itemAt(2);
+        QVERIFY(tile0 && tile2);
+        QTest::qWait(400);
+        obj->setProperty("log", QVariantList{});
+        QPoint p(120, 26);
+        QTest::mousePress(win, Qt::LeftButton, {}, p);
+        for (int dy = 5; dy <= 150; dy += 5)
+            QTest::mouseMove(win, p + QPoint(0, dy), 16);
+        QTRY_COMPARE(tile0->property("dragDy").toReal(), 104.0);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, p + QPoint(0, 150));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("drop 0 130")});
+        QCOMPARE(tile0->property("dragDy").toReal(), 0.0);
+
+        // Letzte Zeile (y 104) um 200 px nach oben → geklemmt auf −y = −104.
+        QTest::qWait(400);
+        obj->setProperty("log", QVariantList{});
+        p = QPoint(120, 130);
+        QTest::mousePress(win, Qt::LeftButton, {}, p);
+        for (int dy = 5; dy <= 200; dy += 5)
+            QTest::mouseMove(win, p - QPoint(0, dy), 16);
+        QTRY_COMPARE(tile2->property("dragDy").toReal(), -104.0);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, p - QPoint(0, 200));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("drop 2 26")});
+
+        // Eingeklappt: 44 px je Kachel, Hover öffnet nach 350 ms das Flyout rechts daneben.
+        obj->setProperty("compact", true);
+        QTRY_COMPARE(tile0->height(), 44.0);
+        QVERIFY(!visibleText(win, QStringLiteral("T11")));
+        QTest::qWait(400);
+        QTest::mouseMove(win, QPoint(120, 22));
+        QQuickItem *state = nullptr;
+        QTRY_VERIFY((state = visibleText(win, QStringLiteral("Zustand 1"))));
+        QVERIFY(visibleText(win, QStringLiteral("T11")));
+        QCOMPARE(qRound(state->mapToScene(QPointF(0, 0)).x()) >= 240 + 8, true);
+        QTest::mouseMove(win, QPoint(400, 390));
+        QTRY_VERIFY(!visibleText(win, QStringLiteral("Zustand 1")));
+    }
+
+    // Die ganze Leiste mit Attrappen-Modell: Kopfzeile, Gruppenkopf, Kacheln, Neu-Knopfzeile.
+    // Jede Handlung kommt als Signal mit den richtigen Werten heraus; die Leiste ruft nichts
+    // selbst auf. rowNearestTo wohnt jetzt hier und liest die eigene Liste.
+    // Texte von Programmen (Sitzungs- und Fenstertitel, Verzeichnis, Branch, Notiz, Gruppe)
+    // zeigt die Seitenleiste wörtlich: Jedes Text-Element in Kachel, Flyout, Gruppenkopf und
+    // Tooltip steht auf PlainText, auch die gerade unsichtbaren (eingeklappt, Flyout zu). Ein
+    // Titel wie „<img src=…>“ würde sonst als Rich Text gelesen und lüde eine Adresse.
+    static void collectAllTexts(QQuickItem *it, QList<QQuickItem *> &out) {
+        if (!it) return;
+        if (QByteArray(it->metaObject()->className()) == "QQuickText") out << it;
+        for (QQuickItem *c : it->childItems()) collectAllTexts(c, out);
+    }
+    void programTextsArePlain() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { width: 300; height: 200; visible: true\n"
+            "  property alias tile: t\n  property alias header: h\n"
+            "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0; compact: false\n"
+            "    info: ({ title: \"<b>Titel</b>\", dir: \"/d\", prettyDir: \"<i>~/d</i>\",\n"
+            "             branch: \"<u>main</u>\", detached: false, queuedN: 1, queueNote: \"<s>Notiz</s>\",\n"
+            "             queueSid: 2, paneN: 2, runState: 1, attention: false, controller: false, activeSid: 1,\n"
+            "             typingSid: -1, icon: \"robot\", projectLine: \"<b>Projekt</b>\" })\n"
+            "    stateText: function(sid) { return \"<b>Zustand</b>\" } }\n"
+            "  SidebarGroupHeader { id: h; y: 120; width: 240; section: \"<b>Alpha</b>\"; groupCount: 2 } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QQuickItem *tile = obj->property("tile").value<QQuickItem *>();
+        QQuickItem *header = obj->property("header").value<QQuickItem *>();
+        QVERIFY(tile && header);
+        QList<QQuickItem *> texts;
+        collectAllTexts(tile, texts);
+        collectAllTexts(header, texts);
+        int popups = 0;
+        for (QObject *o : tile->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            ++popups;
+            QQuickItem *ci = o->property("contentItem").value<QQuickItem *>();
+            QVERIFY2(ci, o->metaObject()->className());
+            collectAllTexts(ci, texts);
+            if (o->inherits("QQuickToolTip"))
+                QCOMPARE(o->property("textFormat").toInt(), int(Qt::PlainText));
+        }
+        QVERIFY2(popups >= 2, "Flyout und Tooltip der Kachel nicht gefunden");
+        QStringList seen;
+        for (QQuickItem *t : std::as_const(texts)) {
+            const QString txt = t->property("text").toString();
+            seen << txt;
+            QVERIFY2(t->property("textFormat").toInt() == int(Qt::PlainText), qPrintable(txt));
+        }
+        // Die Prüfung erreicht die Stellen, um die es geht (sonst wäre sie blind).
+        for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>"})
+            QVERIFY2(seen.contains(QString::fromUtf8(want)), want);
+    }
+
+    // Zustände einer Kachel, die sich zur Laufzeit ändern (Durchsicht Tranche 4): `info` neu
+    // gesetzt → neuer Titel; Aufmerksamkeit OHNE reduceMotion → Puls läuft, endet wieder bei
+    // voller Deckkraft, ohne Konsolenmeldung (failOnWarning); Vorhersage ≠ 0 im Flyout;
+    // eingeklappte Gruppe → Kachel ohne Höhe und unsichtbar.
+    void tileRuntimeStates() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 600; height: 200; visible: true\n"
+            "  property string title: \"Erst\"\n  property bool attention: false\n"
+            "  property int prediction: 1\n  property bool motion: false\n"
+            "  onMotionChanged: App.reduceMotion = !motion\n"
+            "  Component.onDestruction: App.reduceMotion = true\n"
+            "  ListView { width: 240; height: 200; interactive: false\n"
+            "    model: ListModel { ListElement { windowId: 1; group: \"Alpha\" } }\n"
+            "    delegate: SidebarTile { id: t; windowObject: null; activeRow: 0; compact: false\n"
+            "      groupCollapsed: false\n"
+            "      info: ({ title: root.title, dir: \"/d\", prettyDir: \"~/d\", branch: \"\", detached: false,\n"
+            "               queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1, runState: 1,\n"
+            "               attention: root.attention, controller: false, activeSid: 1, typingSid: -1, icon: \"robot\" })\n"
+            "      restorePrediction: function(sid) { return root.prediction }\n"
+            "      restoreReason: function(p) { return p === 1 ? \"\" : \"Grund \" + p } } } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Erst")));
+        obj->setProperty("title", QStringLiteral("Zweit"));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Zweit")));
+        QVERIFY(!visibleText(win, QStringLiteral("Erst")));
+
+        // Puls: irgendein Teil der Kachel sinkt unter volle Deckkraft und kommt zurück.
+        obj->setProperty("motion", true);
+        obj->setProperty("attention", true);
+        QList<QQuickItem *> parts;
+        std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+            if (!it) return;
+            parts << it;
+            for (QQuickItem *c : it->childItems()) walk(c);
+        };
+        walk(win->contentItem());
+        auto dimmed = [&] {
+            for (QQuickItem *it : std::as_const(parts)) if (it->isVisible() && it->opacity() < 0.9) return true;
+            return false;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(dimmed(), 3000);
+        obj->setProperty("attention", false);
+        // alwaysRunToEnd: der begonnene Zyklus läuft fertig (höchstens 1,2 s), dann 1.0.
+        QTRY_VERIFY_WITH_TIMEOUT(!dimmed(), 3000);
+        // Auch die unsichtbar gewordenen Teile (Rahmen) laufen ihren Zyklus zu Ende.
+        auto allFull = [&] {
+            for (QQuickItem *it : std::as_const(parts)) if (it->opacity() < 0.999) return false;
+            return true;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(allFull(), 3000);
+
+        // Flyout: Vorhersage 1 → „Exakt wiederherstellbar“, 3 → „Nicht exakt …“ mit Grund.
+        QQuickItem *t = nullptr;
+        // Ein Delegat ist von außen nicht per Alias erreichbar: über den Titel suchen.
+        for (QQuickItem *p = visibleText(win, QStringLiteral("Zweit")); p; p = p->parentItem())
+            if (p->property("groupCollapsed").isValid()) { t = p; break; }
+        QVERIFY(t);
+        QObject *fly = nullptr;
+        for (QObject *o : t->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && !o->inherits("QQuickToolTip")) fly = o;
+        QVERIFY(fly);
+        QVERIFY(QMetaObject::invokeMethod(fly, "open"));
+        QTRY_VERIFY(fly->property("opened").toBool());
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Exakt wiederherstellbar")));
+        obj->setProperty("prediction", 3);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Nicht exakt wiederherstellbar")));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Grund 3")));
+        QVERIFY(QMetaObject::invokeMethod(fly, "close"));
+        QTRY_VERIFY(!fly->property("visible").toBool());
+
+        // Eingeklappte Gruppe: Kachel ohne Höhe, unsichtbar.
+        QCOMPARE(t->height(), 52.0);
+        t->setProperty("groupCollapsed", true);
+        QTRY_COMPARE(t->height(), 0.0);
+        QVERIFY(!t->isVisible());
+        QVERIFY(!visibleText(win, QStringLiteral("Zweit")));
+    }
+
+    void sidebarInWindow() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 560; height: 420; visible: true\n"
+            "  property alias bar: sb\n"
+            "  property var log: []\n"
+            "  function add(s) { log = log.concat([s]) }\n"
+            "  ListModel { id: lm\n"
+            "    ListElement { windowId: 11; group: \"\"; windowObject: 11 }\n"
+            "    ListElement { windowId: 12; group: \"\"; windowObject: 12 }\n"
+            "    ListElement { windowId: 13; group: \"Alpha\"; windowObject: 13 } }\n"
+            "  Sidebar { id: sb; width: 240; height: 420; windowModel: lm; activeRow: 0\n"
+            "    newTypeLabel: \"Zsh\"; toggleShortcutText: \"Ctrl+B\"\n"
+            "    describeWindow: function(w) { return { title: \"T\" + w, dir: \"\", prettyDir: \"~/d\" + w,\n"
+            "      branch: \"\", detached: false, queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1,\n"
+            "      runState: 1, attention: false, controller: false, activeSid: w - 10, typingSid: -1,\n"
+            "      icon: \"robot\" } }\n"
+            "    isGroupCollapsed: function(name) { return false }\n"
+            "    groupSize: function(name) { return name === \"Alpha\" ? 1 : 0 }\n"
+            "    onToggleRequested: root.add(\"toggle\")\n"
+            "    onNewSessionRequested: root.add(\"new\")\n"
+            "    onTypeMenuRequested: (a) => root.add(\"type \" + (a ? Math.round(a.height) : -1))\n"
+            "    onGroupToggleRequested: (n) => root.add(\"gtoggle \" + n)\n"
+            "    onGroupMenuRequested: (n) => root.add(\"gmenu \" + n)\n"
+            "    onGroupMoveRequested: (n, r) => root.add(\"gmove \" + n + \" \" + r)\n"
+            "    onWindowActivated: (r) => root.add(\"act \" + r)\n"
+            "    onWindowCloseRequested: (r) => root.add(\"close \" + r)\n"
+            "    onWindowMoveRequested: (f, t) => root.add(\"move \" + f + \" \" + t)\n"
+            "    onWindowContextMenuRequested: (t) => root.add(\"ctx \" + t.index + \" \" + t.windowId)\n"
+            "    onQueueViewRequested: (s) => root.add(\"queue \" + s) } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto log = [&] { return obj->property("log").toStringList(); };
+        auto clear = [&] { obj->setProperty("log", QVariantList{}); QTest::qWait(400); };
+        QObject *bar = obj->property("bar").value<QObject *>();
+        QVERIFY(bar);
+
+        QVERIFY(visibleText(win, QStringLiteral("QTmux")));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("T11")));
+        QVERIFY(visibleText(win, QStringLiteral("T13")));
+        QVERIFY(visibleText(win, QStringLiteral("Alpha")));
+
+        QQuickItem *t12 = visibleText(win, QStringLiteral("T12"));
+        QVERIFY(t12);
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(t12));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("act 1")});
+        clear();
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(t12));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("ctx 1 12")});
+        clear();
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("gtoggle Alpha")});
+        clear();
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("gmenu Alpha")});
+        clear();
+        QQuickItem *zsh = visibleText(win, QStringLiteral("Zsh"));
+        QVERIFY(zsh);
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(zsh));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("new")});
+        clear();
+        // Caret rechts neben dem Neu-Knopf (32 px breit, gleiche Zeile)
+        const QPoint caret(240 - 12 - 16, centerOf(zsh).y());
+        QTest::mouseClick(win, Qt::LeftButton, {}, caret);
+        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("type ")));
+        QVERIFY(log().value(0) != QStringLiteral("type -1"));
+        clear();
+        // Chevron oben rechts in der Kopfzeile
+        QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(240 - 12 - 11, 12 + 11));
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("toggle")});
+        clear();
+
+        // Ziehen: erste Kachel deutlich nach unten → Zeile aus rowNearestTo der Leiste.
+        QQuickItem *t11 = visibleText(win, QStringLiteral("T11"));
+        QVERIFY(t11);
+        const QPoint p = centerOf(t11);
+        QTest::mousePress(win, Qt::LeftButton, {}, p);
+        for (int dy = 5; dy <= 120; dy += 5)
+            QTest::mouseMove(win, p + QPoint(0, dy), 16);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, p + QPoint(0, 120));
+        QTRY_VERIFY(log().value(0).startsWith(QStringLiteral("move 0 ")));
+        QVERIFY(log().value(0) != QStringLiteral("move 0 0"));
+        clear();
+
+        // Eingeklappt: Schriftzug weg, Neu-Knopf ohne Text.
+        bar->setProperty("compact", true);
+        QTRY_VERIFY(!visibleText(win, QStringLiteral("QTmux")));
+        QVERIFY(!visibleText(win, QStringLiteral("Zsh")));
+    }
+
+    // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
+    // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
+    void englishTexts_data() {
+        QTest::addColumn<QString>("context");
+        QTest::addColumn<QString>("source");
+        QTest::addColumn<QString>("english");
+        auto row = [](const char *ctx, const char *src, const char *en) {
+            QTest::newRow((QByteArray(ctx) + ": " + src).constData())
+                << QString::fromUtf8(ctx) << QString::fromUtf8(src) << QString::fromUtf8(en);
+        };
+        row("GroupContextMenu", "Gruppe nach oben", "Move Group Up");
+        row("GroupContextMenu", "Gruppe nach unten", "Move Group Down");
+        row("GroupContextMenu", "Gruppe umbenennen …", "Rename group …");
+        row("GroupContextMenu", "Gruppe auflösen", "Dissolve group");
+        row("WindowContextMenu", "Wartende Nachrichten …", "Waiting messages …");
+        row("WindowContextMenu", "Eingabe freigeben (Zeile ist leer)", "Release input (line is empty)");
+        row("WindowContextMenu", "Umbenennen …", "Rename …");
+        row("WindowContextMenu", "Automatischer Name", "Automatic Name");
+        row("WindowContextMenu", "Arbeitsverzeichnis öffnen", "Open working directory");
+        row("WindowContextMenu", "Pfad kopieren", "Copy path");
+        row("WindowContextMenu", "Gruppe", "Group");
+        row("WindowContextMenu", "Neue Gruppe …", "New group …");
+        row("WindowContextMenu", "Aus Gruppe entfernen", "Remove from group");
+        row("WindowContextMenu", "Fenster schließen", "Close Window");
+        row("WindowContextMenu", "Controller-Markierung entfernen", "Remove Controller Marker");
+        row("SidebarTile", "%1 Panes", "%1 panes");
+        row("SidebarTile", "Commit: %1", "Commit: %1");
+        row("SidebarTile", "Branch: %1", "Branch: %1");
+        row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
+        row("SidebarFlyout", "%1 Panes", "%1 panes");
+        row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
+        row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");
+        row("SidebarFlyout", "Gruppe: %1", "Group: %1");
+        row("SidebarFlyout", "Exakt wiederherstellbar", "Can be restored exactly");
+        row("SidebarFlyout", "Nicht exakt wiederherstellbar", "Can't be restored exactly");
+    }
+    void englishTexts() {
+        QFETCH(QString, context);
+        QFETCH(QString, source);
+        QFETCH(QString, english);
+        QTranslator en;
+        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
+        QCOMPARE(en.translate(context.toUtf8().constData(), source.toUtf8().constData()), english);
+    }
+
+    // Und im geladenen Objekt: Mit dem Übersetzer installiert zeigt das Menü Englisch.
+    void englishAtRuntime() {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QVERIFY(QCoreApplication::installTranslator(&en));
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> menu(create(engine, "GroupContextMenu {}\n"));
+        QCoreApplication::removeTranslator(&en);
+        QVERIFY(menu);
+        QCOMPARE(menuTexts(menu.data()).first(), QStringLiteral("Move Group Up"));
+    }
+};
+
+int main(int argc, char **argv) {
+    // Ohne Display lauffähig (CI, SSH): offscreen, sofern nichts anderes verlangt ist.
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    QGuiApplication app(argc, argv);
+    tst_sidebarqml t;
+    return QTest::qExec(&t, argc, argv);
+}
+#include "tst_sidebarqml.moc"

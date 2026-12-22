@@ -1144,6 +1144,35 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `%n Einträge`) sind inzwischen von Hand nachgetragen (beide `.ts` stehen auf
   0 unfinished). Bei neuen Plural-Strings also entweder die Zahl erst ab 2 anzeigen und
   eine feste Form nehmen, oder die deutschen Pluralformen direkt mitpflegen.
+- **Seitenleiste in eigenen Dateien (QTMUX-167, Stufe 2, Tranche 4, 2026-12-21):** Die Leiste
+  steht unter `qml/sidebar/`: [Sidebar.qml](qml/sidebar/Sidebar.qml) (Kopfzeile, Liste,
+  Neu-Knopfzeile; dazu `rowNearestTo` und `groupColor`),
+  [SidebarGroupHeader.qml](qml/sidebar/SidebarGroupHeader.qml),
+  [SidebarTile.qml](qml/sidebar/SidebarTile.qml),
+  [SidebarFlyout.qml](qml/sidebar/SidebarFlyout.qml),
+  [WindowContextMenu.qml](qml/sidebar/WindowContextMenu.qml) und
+  [GroupContextMenu.qml](qml/sidebar/GroupContextMenu.qml). Regel: **Die Dateien zeigen nur
+  und melden.** Zustand (Breite, eingeklappt, eingeklappte Gruppen, `Settings`), Splitter,
+  Dialoge, Toast und jeder Modellaufruf bleiben in `Main.qml`, das die Signale mit dem Code
+  von vorher behandelt. Kein Bezeichner aus `Main.qml` steht in `qml/sidebar/`.
+  - Was eine Kachel zeigt, kommt als **ein** Objekt aus `describeWindow(w)` in `Main.qml`;
+    gebunden mit `(sessionsRevision, windowsRevision, describeWindow(…))`. Der Rechtsklick
+    beschreibt das Window **im Moment des Klicks** neu (Verzeichnis, tippende Session).
+  - Auskünfte aus `Main.qml` reisen als Funktions-Eigenschaften
+    (`stateText: function(sid) { return window.sidebarStateText(sid) }`, Muster aus
+    `RestoreNotice.groupOf`); Bindungen verfolgen auch die Lesezugriffe darin.
+  - Die Klemme beim Ziehen liest `tile.ListView.view.contentHeight`, das Anhängsel der
+    Delegat-Wurzel. Im `DragHandler` ist `ListView.view` nicht gesetzt.
+  - Die Menü-**Instanzen** bleiben in `Main.qml` (Elternteil und Fokusrückgabe der Popups
+    unverändert); die Leiste meldet nur, welches Menü sie braucht. Der Chevron löst
+    `actToggleSidebar.trigger()` aus, bleibt also gesperrt, solange ein Kürzel aufgenommen wird.
+  - Die Hilfsfunktion für Icons heißt in den Dateien `iconSrc`, weil `icon` an einer
+    Menü-Wurzel mit `Menu.icon` kollidiert; `test_icons` erfasst beide Namen.
+  - ⚠️ Bekannt (QTMUX-174): In den beiden Puls-Animationen der Kachel setzt
+    `onStopped: parent.opacity = 1.0` das `parent` der Kachel, nicht Punkt bzw. Rahmen
+    (auf einer Animation gibt es kein `parent`). qmllint meldet es in `SidebarTile.qml`.
+  - Test `test_sidebarqml` lädt die echten Dateien in ein Attrappen-Modul und bedient Menüs,
+    Gruppenkopf, Kacheln in einer echten `ListView` und die ganze Leiste mit Maus-Ereignissen.
 - **Einklappbare Seitenleiste + Statusleiste (Design 1a/2a, 2026-07-30):** Zustand in einem
   **zweiten** `Settings`-Block `ui/*` (`sidebarWidth`, `sidebarCollapsed`, `statusBarVisible`).
   Breite [180, 420]; **unter 140 px rastet sie ein** (52 px), Zwischenwerte werden nicht
@@ -1411,8 +1440,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
   `RunningCheck`, sonst -1). Beim Start gleicht QTmux nichts ab (Entscheid, Zielbild,
   Abschnitt „F18“). Den Aufbau ändert kein MCP-Werkzeug.
-- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
-  vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
+- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` lehnt
+  seit Stufe 4 ab, nächster Abschnitt). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
   `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
   `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`: dieselbe Folge über alle Werkzeuge aus
@@ -1499,16 +1528,51 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   deuten könnte), Fenster über `sessionCreated` wie jede neue Sitzung. Das Window entsteht
   erst nach der Rückkehr (QML); das Ergebnis sagt `placement: pending`, `roleSetPlaced` meldet
   danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
-  hat; geschlossen wird dann nichts. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  hat. Dann nimmt der Kern den Lauf zurück (Z3, Annahme, Owner-Frage im Zielbild): Er
+  schließt die Sitzungen dieses Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn
+  der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`); das Signal
+  trägt `rolledBack` und den Satz. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
-  laufenden Sitzungen ab. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
+  laufenden Sitzungen ab. Auswahl beim Übernehmen (Z1): `acceptProposal` nimmt optional die
+  Verzeichnisse und die Sitzungen (`uid`), die übernommen werden; was nicht zum Vorschlag
+  gehört oder nicht mehr läuft, lehnt ab. `proposalForDirectory(dir)` (Z2) liefert einen
+  Vorschlag für ein beliebiges Verzeichnis (Git-Wurzel mit Worktrees, sonst das Verzeichnis
+  selbst, Schlüssel `dir:<pfad>`), auch ohne Sitzung dort und auch für eine abgelehnte Wurzel;
+  gehört das Verzeichnis oder ein Worktree seines Repositorys schon zu einem Projekt, kommt
+  dessen Name in der Ablehnung. **Testhilfe** (Z4): Mit gesetztem `QTMUX_PROFILE` lässt
+  `QTMUX_ROLESET_FAIL_AT=<n>` den Rollensatz nach dem Anlegen der Sitzung in Zeile n
+  scheitern, damit die Rücknahme am echten Ablauf zu sehen ist; ohne Profil (auch leer
+  gesetzt) wirkt die Variable nie. Gezählt wird nach jeder Einfügung (Wiederherstellung) gebündelt
   (1,5 s), nicht synchron beim Binden.
 - **Gemessen an echtem Claude Code 2.1.353** (isolierte Instanz, 2026-12-21): Brief in den
   Anweisungen und im Hook-Kontext kommen beim Start an; nach `/clear` läuft der Hook erneut,
   die Verbindung nicht, die Anweisungen bleiben im Kontext; nach `--resume` verbindet sich der
   Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
   Eintrag.
+
+### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
+
+- **Urteil im Kern** (`core/RoleEnforce`): `judge(modus, unknownCaller, bestand, aufrufer,
+  werkzeug, evaluation)`. Abgelehnt wird nur unter `enforce` mit Aufbau, nie für den Menschen und
+  für Sitzungen ohne Rolle. Für eine Sitzung mit Rolle lehnt die erste Ablehnung ab, die keine
+  Auflistung ist (`AllSessions`, `Senders` kürzt der Server). Ein Fehler der Beurteilung lehnt
+  ab (`target-unresolved`, Ausnahme `role-check-failed`): lieber nein als ungeprüft, sonst würde
+  etwa eine gestrichene ungültige Quelle aus einer Liste „alle“. Test `test_roleenforce` als
+  Tabelle über Modus, Aufbau, Aufrufer und Ablehnungsart.
+- **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
+  (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
+  `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
+  (F20).
+- **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
+  `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
+  `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
+  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle.
+  Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
+  `callTool` und in den Funktionen selbst).
+- **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit
+  Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
+  Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
 
 ### Auftragsbuch (QTMUX-169, Stufe 4)
 

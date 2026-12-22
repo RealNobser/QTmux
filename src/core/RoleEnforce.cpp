@@ -1,0 +1,134 @@
+#include "RoleEnforce.h"
+
+#include <QCoreApplication>
+
+#include <algorithm>
+#include <optional>
+
+namespace qtmux::roleenforce {
+
+using roleaccess::Action;
+using roleaccess::Caller;
+using roleaccess::Reason;
+using mcptoolroles::TargetKind;
+
+namespace {
+
+QString tr(const char *text) { return QCoreApplication::translate("qtmux::roleenforce", text); }
+
+}  // namespace
+
+QString unknownCallerKey(UnknownCaller u)
+{
+    switch (u) {
+    case UnknownCaller::Allow: return QStringLiteral("allow");
+    case UnknownCaller::Read: return QStringLiteral("read");
+    case UnknownCaller::Deny: return QStringLiteral("deny");
+    }
+    return QStringLiteral("allow");
+}
+
+UnknownCaller unknownCallerFromKey(const QString &key)
+{
+    const QString k = key.trimmed().toLower();
+    if (k == QLatin1String("read")) return UnknownCaller::Read;
+    if (k == QLatin1String("deny")) return UnknownCaller::Deny;
+    return UnknownCaller::Allow;
+}
+
+bool changesNothing(const QString &tool)
+{
+    if (tool == QLatin1String("whoami") || tool == QLatin1String("message_status")) return true;
+    const std::optional<mcptoolroles::ToolRule> rule = mcptoolroles::ruleFor(tool);
+    if (!rule || rule->checks.isEmpty()) return false;
+    for (const mcptoolroles::Check &c : rule->checks)
+        if (c.action != Action::View && c.action != Action::ReadScreen) return false;
+    return true;
+}
+
+QString reasonText(Reason r)
+{
+    switch (r) {
+    case Reason::None: return {};
+    case Reason::StructureHumanOnly: return tr("Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.");
+    case Reason::GlobalSettingHumanOnly: return tr("Globale Einstellungen ändert nur der Mensch.");
+    case Reason::BadTarget: return tr("Diese Handlung passt nicht zu diesem Ziel.");
+    case Reason::TargetOutsideHierarchy: return tr("Das Ziel gehört zu keinem Projekt und keiner Familie.");
+    case Reason::NotVisible: return tr("Diese Sitzung liegt außerhalb Ihres Blicks.");
+    case Reason::NotControllable: return tr("Diese Sitzung steuern Sie nicht.");
+    case Reason::MessageOutsideChain:
+        return tr("Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.");
+    case Reason::OnlyForSelf: return tr("Das gilt nur für die eigene Sitzung.");
+    case Reason::CreateNotPermitted: return tr("Ihre Rolle legt hier keine Sitzungen an.");
+    case Reason::SessionLimitReached: return tr("Das Projekt hat die Höchstzahl an Sitzungen erreicht.");
+    case Reason::UnboundedTarget:
+        return tr("„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.");
+    case Reason::EmptyTarget: return tr("Das Ziel enthält keine Sitzung.");
+    case Reason::PeerCoordinator: return tr("Coordinators desselben Projekts steuern einander nicht.");
+    case Reason::FocusHumanOnly: return tr("Den Fokus wechselt nur der Mensch.");
+    }
+    return {};
+}
+
+QJsonObject Verdict::toJson() const
+{
+    return QJsonObject{{"error", "role-denied"}, {"reason", reason}, {"message", message}};
+}
+
+bool hasSetup(const Hierarchy &h)
+{
+    return h.hasMemberships() || !h.projects().isEmpty() || !h.families().isEmpty();
+}
+
+bool treatAsUnknown(const Caller &c, UnknownCaller u)
+{
+    if (c.kind == Caller::Kind::Unrecognized) return true;
+    return c.kind == Caller::Kind::Session && c.source == Caller::Source::Claimed && u != UnknownCaller::Allow;
+}
+
+Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const Caller &c, const QString &tool,
+              const roleaudit::Evaluation &ev)
+{
+    Verdict v;
+    if (mode != roleaudit::Mode::Enforce || !hasSetup(h)) return v;
+    if (c.kind == Caller::Kind::Human) return v;
+    if (treatAsUnknown(c, uc)) {
+        if (uc == UnknownCaller::Deny) {
+            v.refused = true;
+            v.reason = QStringLiteral("unknown-caller");
+            v.message = tr("QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.");
+        } else if (uc == UnknownCaller::Read && !changesNothing(tool)) {
+            v.refused = true;
+            v.reason = QStringLiteral("unknown-caller-read-only");
+            v.message = tr("QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.");
+        }
+        return v;
+    }
+    for (const roleaudit::Denial &d : ev.denials) {
+        if (d.targetKind == TargetKind::AllSessions || d.targetKind == TargetKind::Senders) continue;
+        v.refused = true;
+        v.reason = roleaccess::reasonKey(d.decision.reason);
+        v.message = reasonText(d.decision.reason);
+        return v;
+    }
+    // 🔑 Lieber nein als ungeprüft: Ließ sich eine Prüfung nicht beurteilen (Ziel nicht
+    // auflösbar, ungültige Kennung), lehnt `enforce` ab. Sonst wäre eine fehlerhafte Angabe
+    // der Weg an der Regel vorbei (eine gestrichene Quelle macht aus einer Liste „alle“).
+    if (!ev.errors.isEmpty()) {
+        v.refused = true;
+        v.reason = ev.errors.first().key.isEmpty() ? QStringLiteral("role-check-failed") : ev.errors.first().key;
+        v.message = tr("Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.");
+    }
+    return v;
+}
+
+Verdict checkFailed()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QStringLiteral("role-check-failed");
+    v.message = tr("Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.");
+    return v;
+}
+
+}  // namespace qtmux::roleenforce

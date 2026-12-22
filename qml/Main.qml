@@ -108,11 +108,53 @@ ApplicationWindow {
     property int dragOverPaneId: -1
     property var dragScenePt: null
 
-    SessionModel { id: sessions }
+    SessionModel {
+        id: sessions
+        // QTMUX-167, Tranche 6: Zugehörigkeit im Flyout (describeWindow) neu lesen.
+        onMembershipsChanged: window.sessionsRevision++
+    }
     // Per-Window-Layouts (QTMUX-83, Stufe 2): die künftige Sidebar-Quelle. Vorerst
     // instanziiert, aber noch NICHT verdrahtet — der Flip (Sidebar/Layout auf Windows)
     // folgt zusammenhängend. So bleibt die App auf dem alten Modell lauffähig.
     WindowModel { id: windows }
+
+    // Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6). Zählt nur Vorschläge;
+    // ob ein Dialog kommt, entscheidet allein der Mensch (Hinweis, Menü, Palette).
+    RoleSetup {
+        id: roleSetup
+        sessions: sessions
+        windows: windows
+        onProposalsChanged: window.proposalsRevision++
+    }
+    property int proposalsRevision: 0
+    // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis.
+    readonly property string firstProposalName: {
+        if ((window.proposalsRevision, !roleSetup.hasProposals)) return ""
+        const ps = roleSetup.proposals()
+        return ps.length > 0 ? ps[0].name : ""
+    }
+    function openProjectDialog(withRejected) {
+        if (withRejected) roleSetup.refreshProposals()
+        projectDialog.start(withRejected)
+    }
+    function openRoleSetDialog(dir) {
+        roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
+    }
+    // Ergebnis eines Ordnerdialogs (URL) als lokaler Pfad.
+    function localPathOf(u) {
+        let p = decodeURIComponent(u.toString())
+        if (p.startsWith("file://")) p = p.substring(7)
+        if (/^\/[A-Za-z]:/.test(p)) p = p.substring(1)   // Windows: /C:/… → C:/…
+        return p
+    }
+    // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
+    function projectLineOf(sid) {
+        if (sid < 0) return ""
+        const m = sessions.membershipFor(sid)
+        if (!m.projectName) return ""
+        return m.roleName ? qsTr("Projekt: %1 · %2").arg(m.projectName).arg(m.roleName)
+                          : qsTr("Projekt: %1").arg(m.projectName)
+    }
 
     // Nicht-modales Einstellungsfenster (QTMUX-47). Öffnen über actSettings/Toolbar/
     // Palette per prefs.open(kategorie) — ersetzt die früheren settingsDialog/
@@ -614,26 +656,6 @@ ApplicationWindow {
         collapsedGroupsJson = JSON.stringify(list)
     }
     function groupSize(name) { return windows.groupSize(name) }
-    // Farbe deterministisch aus dem Namen ableiten: gleiche Gruppe = gleiche Farbe,
-    // über Neustarts hinweg und ohne dass irgendwo eine Zuordnung gepflegt werden muss.
-    function groupColor(name) {
-        let h = 0
-        for (let i = 0; i < name.length; ++i) h = (h * 31 + name.charCodeAt(i)) % 360
-        return Qt.hsla(h / 360, 0.55, Theme.dark ? 0.62 : 0.45, 1.0)
-    }
-    // Zeile, deren Kachel dem übergebenen y-Mittelpunkt am nächsten liegt
-    // (`exclude` = die gerade gezogene). Ignoriert eingeklappte Kacheln (Höhe 0).
-    function rowNearestTo(cy, exclude) {
-        let best = -1, bestD = Number.MAX_VALUE
-        for (let i = 0; i < windows.count; ++i) {
-            if (i === exclude) continue
-            const it = sessionList.itemAtIndex(i)
-            if (!it || it.height <= 0) continue
-            const d = Math.abs(it.y + it.height / 2 - cy)
-            if (d < bestD) { bestD = d; best = i }
-        }
-        return best
-    }
 
     // Mehrzeilige Einfügung: das betroffene Terminal merken und nachfragen.
     property var pendingPasteTerm: null
@@ -1113,6 +1135,33 @@ ApplicationWindow {
     }
     // Aggregierter Laufzustand (wie Session.state: 0 Start,1 Run,2 Warte,3 Fehler,4 Zu),
     // höchste Dringlichkeit gewinnt: Fehler > WartetEingabe > Läuft > Start > Zu.
+    // Anzeige einer Kachel der Seitenleiste in EINEM Objekt (QTMUX-167, Stufe 2, Tranche 4).
+    // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
+    // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
+    // und werfen nicht; ein Wurf hier leerte sonst alle Felder auf einmal.
+    function describeWindow(w) {
+        const dir = window.windowWorkingDir(w)
+        const activeSid = window.windowActiveSessionId(w)
+        return {
+            title: window.windowTitle(w),
+            dir: dir,
+            prettyDir: window.prettyDir(dir),
+            branch: window.windowGitBranch(w),
+            detached: window.windowGitDetached(w),
+            queuedN: window.windowQueuedCount(w),
+            queueNote: window.windowQueueNote(w),
+            queueSid: window.windowQueueSid(w),
+            paneN: w ? w.sessionIds().length : 0,
+            runState: window.windowRunState(w),
+            attention: window.windowAttention(w),
+            controller: window.windowController(w),
+            activeSid: activeSid,
+            typingSid: window.windowOwnerTypingSid(w),
+            icon: window.sidebarIconFor(activeSid),
+            projectLine: window.projectLineOf(activeSid)
+        }
+    }
+
     function windowRunState(w) {
         if (!w) return 0
         const ids = w.sessionIds(); let best = -1
@@ -2960,6 +3009,9 @@ ApplicationWindow {
                                   App.copyToClipboard(d); window.notifyToast(qsTr("Pfad kopiert: %1").arg(d)) } },
                             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
                             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
+                            // QTMUX-167/172: dieselben Wege wie im Menü.
+                            { title: qsTr("Projekt anlegen …"),          sub: "",             icon: "bookmark",        run: function(){ window.openProjectDialog(true) } },
+                            { title: qsTr("Rollensatz anlegen …"),       sub: "",             icon: "robot",           run: function(){ window.openRoleSetDialog() } },
                             { title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
                             // Seit 2026-08-13 wieder da (Stufe 2b, QTMUX-132): Das Fortsetzen
                             // wirkt wieder, also darf die Palette es wieder anbieten.
@@ -3354,6 +3406,13 @@ ApplicationWindow {
             ShortcutMenuItem { action: actToggleSidebar }
             ShortcutMenuItem { action: actToggleStatusBar }
             ShortcutMenuItem { action: actOverview }   // QTMUX-168
+            MenuSeparator {}
+            // QTMUX-167: Projekt aus einem Vorschlag anlegen; abgelehnte zurückholen.
+            ShortcutMenuItem {
+                text: qsTr("Projekt anlegen …")
+                icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                onTriggered: window.openProjectDialog(true)
+            }
         }
         ThemedMenu {
             title: qsTr("&Session")
@@ -3409,6 +3468,12 @@ ApplicationWindow {
                 onTriggered: window.newSession()
             }
             ShortcutMenuItem { action: actAgentEvents; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
+            // QTMUX-172: je Rolle der Vorlage eine Sitzung für ein Verzeichnis.
+            ShortcutMenuItem {
+                text: qsTr("Rollensatz anlegen …")
+                icon.source: window.icon("robot"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                onTriggered: window.openRoleSetDialog()
+            }
             MenuSeparator {}
             // Befehl, kein Zustand: der Text benennt, was der Klick TUT.
             ShortcutMenuItem { action: actMcpToggle; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
@@ -3439,788 +3504,52 @@ ApplicationWindow {
         spacing: 0
 
         // --- Vertikale Sidebar ----------------------------------------------
-        Rectangle {
+        Sidebar {
             id: sidebar
-            // Weicher Übergang zwischen Icon-Breite und Liste; bei „Bewegung reduzieren"
-            // sofort (dieselbe Linie wie die Sidebar-Pulse, QTMUX-47).
-            // 🔑 Das `Behavior` MUSS auf einer eigenen Property sitzen: auf einer
-            // *attached property* (`Layout.preferredWidth`) ist es nicht erlaubt und
-            // macht die Datei unparsebar (die Arbeitsanweisung schlug genau das vor).
-            property real animWidth: window.sidebarEffectiveWidth
-            Behavior on animWidth {
-                enabled: !App.reduceMotion
-                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            windowModel: windows
+            activeRow: windows.activeRow
+            compact: window.sidebarCollapsed
+            targetWidth: window.sidebarEffectiveWidth
+            sessionsRevision: window.sessionsRevision
+            windowsRevision: window.windowsRevision
+            groupsRevision: window.groupsRevision
+            monoFamily: window.terminalFontFamily
+            newTypeLabel: window.typeLabel(window.newSessionType)
+            toggleShortcutText: App.shortcutText(actToggleSidebar.shortcut)
+            describeWindow: function(w) { return window.describeWindow(w) }
+            isGroupCollapsed: function(name) { return window.isGroupCollapsed(name) }
+            groupSize: function(name) { return window.groupSize(name) }
+            stateText: function(sid) { return window.sidebarStateText(sid) }
+            restorePrediction: function(sid) { return window.restorePredictionOf(sid) }
+            restoreReason: function(p) { return window.restorePredictionReason(p) }
+            // Der Chevron schaltet über die Aktion (sie trägt `enabled: !prefs.capturing`).
+            onToggleRequested: actToggleSidebar.trigger()
+            onNewSessionRequested: window.openNewSession(window.newSessionType)
+            onTypeMenuRequested: (anchor) => typeMenu.popup(anchor, 0, anchor.height)
+            onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
+            onGroupMenuRequested: (name) => { groupMenu.groupName = name; groupMenu.popup() }
+            onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
+            onWindowActivated: (row) => window.loadWindowRow(row)
+            onWindowCloseRequested: (row) => window.closeWindowRow(row)
+            onWindowMoveRequested: (from, to) => window.moveWindowRow(from, to)
+            // Rechtsklick: Window-Kontextmenü. Was die Kachel bisher im Moment des
+            // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
+            onWindowContextMenuRequested: (tile) => {
+                const now = window.describeWindow(tile.wobj)
+                windowMenu.row = tile.index
+                windowMenu.windowId = tile.windowId
+                windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
+                windowMenu.currentGroup = tile.group
+                windowMenu.isController = tile.controller
+                windowMenu.currentDir = now.dir
+                windowMenu.queueSid = tile.queueSid
+                windowMenu.typingSid = now.typingSid
+                windowMenu.groupList = windows.groups()
+                windowMenu.popup()
             }
-            Layout.preferredWidth: animWidth
-            Layout.fillHeight: true
-            color: Theme.bgSidebar
-            clip: true      // beim Einklappen darf nichts über die Kante hinausragen
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: window.sidebarCollapsed ? 6 : 12
-                spacing: 8
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 8
-                    spacing: 6
-                    Text {
-                        // Eingeklappt weicht der Schriftzug dem Chevron: In der 52-px-Leiste
-                        // ist nur EIN Element sinnvoll unterzubringen, und das muss die
-                        // Bedienung sein, nicht die Marke.
-                        text: "QTmux"
-                        visible: !window.sidebarCollapsed
-                        color: Theme.textBright
-                        font.pixelSize: 18
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    // Chevron: klappt ein UND aus. Die Spitze zeigt, was der Klick TUT —
-                    // nach links = einklappen, nach rechts = ausklappen.
-                    // 🔑 Eingeklappt war er früher ausgeblendet („kein Platz, Splitter/Kürzel/
-                    //    Menü bleiben als Wege"). Das trug nicht: Ohne sichtbaren Knopf findet
-                    //    man den Rückweg nicht — Kürzel und Menü muss man erst kennen, und der
-                    //    Splitter ist eine unbeschriftete Kante. Deshalb ist er jetzt immer da
-                    //    und der Schriftzug weicht.
-                    // 🔑 Zwei Fehler steckten hier, beide erst am Bild aufgefallen:
-                    //   (1) `rotation: -90` dreht die Spitze nach RECHTS. Positive Rotation
-                    //       ist im Bildschirm-Koordinatensystem (y nach unten) im
-                    //       Uhrzeigersinn — „unten" wird also erst bei +90 zu „links".
-                    //   (2) Das Tinting lief über `layer.effect` OHNE `brightness: 1.0` und
-                    //       ließ das schwarze SVG im Dunkel-Design dunkel: colorize wichtet
-                    //       mit der Quell-Luminanz (bei Schwarz ≈ 0). Deshalb die explizite
-                    //       Form mit versteckter Quelle — dieselbe wie in der Befehlspalette.
-                    Rectangle {
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        // Eingeklappt ist er das einzige Element der Zeile und gehört mittig.
-                        Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-                        radius: 11
-                        color: chevHover.hovered ? Theme.sidebarHover : "transparent"
-                        Item {
-                            anchors.centerIn: parent
-                            width: 14; height: 14
-                            rotation: window.sidebarCollapsed ? -90 : 90
-                            Image {
-                                id: chevIcon
-                                anchors.fill: parent
-                                source: window.icon("caret-down")
-                                sourceSize.width: 14; sourceSize.height: 14
-                                visible: false
-                            }
-                            MultiEffect {
-                                anchors.fill: parent
-                                source: chevIcon
-                                brightness: 1.0
-                                colorization: 1.0
-                                colorizationColor: chevHover.hovered ? Theme.textBright : Theme.textDim
-                            }
-                        }
-                        HoverHandler { id: chevHover }
-                        TapHandler { onTapped: actToggleSidebar.trigger() }
-                        AppToolTip {
-                            visible: chevHover.hovered
-                            text: (window.sidebarCollapsed ? qsTr("Seitenleiste ausklappen (%1)")
-                                                           : qsTr("Seitenleiste einklappen (%1)"))
-                                  .arg(App.shortcutText(actToggleSidebar.shortcut))
-                        }
-                    }
-                }
-
-                ListView {
-                    id: sessionList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: 4
-                    // Sidebar = Windows (Tabs, QTMUX-83). Jede Kachel ist ein Window mit
-                    // eigenem Split-Layout; Klick aktiviert das Window. Gruppen (Window-
-                    // Gruppen, Stufe 5) über ListView-Sections — das Model hält sie als
-                    // zusammenhängende Blöcke.
-                    model: windows
-                    currentIndex: windows.activeRow
-
-                    section.property: "group"
-                    section.criteria: ViewSection.FullString
-                    section.delegate: Item {
-                        id: groupHeader
-                        required property string section
-                        width: sessionList.width
-                        // Eingeklappt (Design 2a) wird aus der Kopfzeile ein 1-px-Trenner:
-                        // Der Gruppenname hätte auf 52 px keinen Platz, die Zugehörigkeit
-                        // trägt dort die Farbmarke an der Kachel.
-                        height: section.length === 0 ? 0 : (window.sidebarCollapsed ? 9 : 26)
-                        visible: section.length > 0
-
-                        Rectangle {
-                            visible: window.sidebarCollapsed
-                            width: 28; height: 1
-                            color: Theme.border
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        readonly property bool collapsed: window.isGroupCollapsed(section)
-                        z: hdrDrag.active ? 3 : 0
-                        opacity: hdrDrag.active ? 0.85 : 1.0
-                        property real dragDy: 0
-                        transform: Translate { y: groupHeader.dragDy }
-
-                        Rectangle {
-                            visible: !window.sidebarCollapsed
-                            anchors.fill: parent
-                            anchors.topMargin: 4
-                            anchors.bottomMargin: 2
-                            radius: 6
-                            color: hdrDrag.active ? Theme.sidebarSelected
-                                 : hdrHover.hovered ? Theme.sidebarHover : "transparent"
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 6
-                                Text {
-                                    text: groupHeader.collapsed ? "▸" : "▾"
-                                    color: window.groupColor(groupHeader.section)
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    text: groupHeader.section
-                                    color: Theme.textBright
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
-                                }
-                                Text {
-                                    text: (window.groupsRevision, window.groupSize(groupHeader.section))
-                                    color: Theme.textDim
-                                    font.pixelSize: 10
-                                }
-                            }
-                            HoverHandler { id: hdrHover }
-                            TapHandler { onTapped: window.toggleGroupCollapsed(groupHeader.section) }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: { groupMenu.groupName = groupHeader.section; groupMenu.popup() }
-                            }
-                            DragHandler {
-                                id: hdrDrag
-                                // Wie beim Kachel-Drag: nicht die Position des vom ListView
-                                // verwalteten Elements anfassen, sondern nur eine Transform.
-                                target: null
-                                xAxis.enabled: false
-                                yAxis.enabled: true
-                                onActiveTranslationChanged: if (active) groupHeader.dragDy = activeTranslation.y
-                                onActiveChanged: {
-                                    if (active) { groupHeader.dragDy = 0; return }
-                                    const cy = groupHeader.y + groupHeader.dragDy + groupHeader.height / 2
-                                    groupHeader.dragDy = 0
-                                    const target = window.rowNearestTo(cy, -1)
-                                    if (target >= 0) window.moveGroupToRow(groupHeader.section, target)
-                                    sessionList.forceLayout()
-                                }
-                            }
-                        }
-                    }
-
-                    delegate: Rectangle {
-                        id: tile
-                        required property int index
-                        required property int windowId
-                        required property string group
-                        required property var windowObject
-                        readonly property var wobj: windowObject
-                        // Aggregierte Anzeige aus den Panes/Sessions — in QML berechnet;
-                        // die Revision-Anker (sessionsRevision/windowsRevision) halten die
-                        // Bindungen live (analog groupsRevision).
-                        readonly property string dispTitle: (window.sessionsRevision, window.windowsRevision, window.windowTitle(wobj))
-                        // Arbeitsverzeichnis des aktiven Panes. `sessionsRevision` genügt als
-                        // Anker: SessionModel meldet die CWD-Änderung als dataChanged auf
-                        // WorkingDirRole (Poll alle 1500 ms), und der Handler erhöht die Revision.
-                        readonly property string dispDir: (window.sessionsRevision, window.windowsRevision, window.windowWorkingDir(wobj))
-                        // QTMUX-58: Branch des aktiven Panes. Gleicher Anker wie dispDir —
-                        // SessionModel meldet die Aenderung als dataChanged auf GitBranchRole.
-                        readonly property string dispBranch: (window.sessionsRevision, window.windowsRevision, window.windowGitBranch(wobj))
-                        readonly property bool dispDetached: (window.sessionsRevision, window.windowsRevision, window.windowGitDetached(wobj))
-                        readonly property int queuedN: (window.sessionsRevision, window.windowsRevision, window.windowQueuedCount(wobj))
-                        // „Von … — Nachricht wartet“: steht, solange ein Eintrag nur auf
-                        // den Menschen wartet (er hat getippt und nicht abgeschickt).
-                        readonly property string queueNote: (window.sessionsRevision, window.windowsRevision, window.windowQueueNote(wobj))
-                        readonly property int queueSid: (window.sessionsRevision, window.windowsRevision, window.windowQueueSid(wobj))
-                        readonly property int paneN: (window.windowsRevision, wobj ? wobj.sessionIds().length : 0)
-                        readonly property int aggState: (window.sessionsRevision, window.windowRunState(wobj))
-                        readonly property bool attention: (window.sessionsRevision, window.windowAttention(wobj))
-                        readonly property bool controller: (window.sessionsRevision, window.windowController(wobj))
-                        readonly property int activeSid: (window.sessionsRevision, window.windowsRevision, window.windowActiveSessionId(wobj))
-                        readonly property bool selected: tile.index === windows.activeRow
-                        // Eingeklappte Gruppen: Kachel verschwindet (Window läuft weiter).
-                        readonly property bool hidden: group.length > 0 && window.isGroupCollapsed(group)
-                        // Gruppierte Kacheln eingerückt (QTMUX-45-Muster): Zugehörigkeit an der
-                        // Form erkennbar; die Farbmarke sitzt in der Einzugsspalte.
-                        readonly property real groupIndent: group.length > 0 ? 12 : 0
-
-                        width: ListView.view.width
-                        visible: !hidden
-                        // Eingeklappt (Design 2a) eine kompaktere Zeile: 44 statt 52 px.
-                        height: hidden ? 0 : (window.sidebarCollapsed ? 44 : 52)
-                        color: "transparent"      // Kachel-Optik liegt im `card`
-
-                        z: dragH.active ? 2 : 0
-                        opacity: dragH.active ? 0.85 : 1.0
-                        scale: dragH.active ? 1.02 : 1.0
-                        // Optischer Versatz beim Ziehen. Bewusst eine Transform statt einer
-                        // Positionsänderung: die Layout-Position gehört dem ListView (s. dragH).
-                        property real dragDy: 0
-                        transform: Translate { y: tile.dragDy }
-
-                        HoverHandler { id: hover }
-                        TapHandler { onTapped: window.loadWindowRow(tile.index) }
-                        // Voller Titel + Verzeichnis + Session-ID (QTMUX-101): Die Kachel
-                        // elidiert lange Titel, und bei mehreren Agenten im selben Projekt
-                        // sind die Titel vorne identisch — ohne ToolTip ist nicht
-                        // unterscheidbar, welche Kachel welche ist.
-                        AppToolTip {
-                            // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
-                            // übereinander (am Bild gesehen, 2026-07-30).
-                            visible: hover.hovered && !dragH.active && text.length > 0
-                                     && !window.sidebarCollapsed
-                            text: {
-                                const dir = window.windowWorkingDir(tile.wobj)
-                                let t = tile.dispTitle
-                                if (tile.activeSid >= 0) t += "  #" + tile.activeSid
-                                // Bewusst kein qsTr-Plural: Der Zähler erscheint erst ab 2,
-                                // und die Pluralformen der Quellsprache bleiben beim
-                                // automatischen Finalisieren leer (numerusform ohne Inhalt).
-                                if (tile.paneN > 1) t += "  (" + qsTr("%1 Panes").arg(tile.paneN) + ")"
-                                if (dir.length > 0) t += "\n" + dir
-                                // Branch ungekürzt (QTMUX-58) — auf der Kachel ist er auf die
-                                // halbe Zeile gedeckelt, hier steht er vollständig.
-                                if (tile.dispBranch.length > 0)
-                                    t += "\n" + (tile.dispDetached ? qsTr("Commit: %1") : qsTr("Branch: %1"))
-                                              .arg(tile.dispBranch)
-                                if (tile.queueNote.length > 0)
-                                    t += "\n" + tile.queueNote + " — " + qsTr("Klick auf ⏱ zeigt den Text")
-                                return t
-                            }
-                        }
-                        // Rechtsklick: Window-Kontextmenü (umbenennen/Gruppe/schließen).
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: {
-                                windowMenu.row = tile.index
-                                windowMenu.windowId = tile.windowId
-                                windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
-                                windowMenu.currentGroup = tile.group
-                                windowMenu.isController = tile.controller
-                                windowMenu.currentDir = window.windowWorkingDir(tile.wobj)
-                                windowMenu.queueSid = tile.queueSid
-                                windowMenu.typingSid = window.windowOwnerTypingSid(tile.wobj)
-                                windowMenu.groupList = windows.groups()
-                                windowMenu.popup()
-                            }
-                        }
-                        // Drag-to-Reorder: vertikal ziehen, Zielzeile aus der Position bestimmen.
-                        DragHandler {
-                            id: dragH
-                            // ⚠️ `target` bleibt NULL — die Kachel wird optisch über eine
-                            // Translate-Transform versetzt (s. `transform` oben), nicht über
-                            // ihre Position. Ein ListView vergibt die `y` seiner Delegates
-                            // selbst und leitet daraus die Ausdehnung des Inhalts ab; wird
-                            // die LETZTE Kachel per `target` nach oben gezogen, schrumpft
-                            // diese Ausdehnung, Flickable korrigiert `contentY` ins Negative
-                            // und schiebt damit alle übrigen Kacheln nach unten. Die
-                            // Korrektur verschiebt die gezogene Kachel erneut gegenüber dem
-                            // Zeiger → nächste Korrektur: die Liste läuft weg, bis nichts
-                            // mehr im Bild ist. Gemessen: contentY 0 → −6 → −52 → −100 →
-                            // −163 → −213 …, und nur beim Ziehen der letzten Kachel.
-                            // Eine Transform ist rein visuell und lässt das Layout in Ruhe.
-                            target: null
-                            xAxis.enabled: false
-                            yAxis.enabled: true
-                            // Versatz auf den Inhaltsbereich der Liste begrenzen (QTMUX-102):
-                            // sonst lässt sich die Kachel beliebig weit hinausziehen (gemessen
-                            // −372 px bei 164 px Listenhöhe) und man sieht nicht mehr, was man
-                            // gerade zieht. Geklemmt wird der optische Versatz, nicht die Geste.
-                            onActiveTranslationChanged: {
-                                if (!active) return
-                                const minDy = -tile.y
-                                const maxDy = Math.max(minDy, sessionList.contentHeight - tile.height - tile.y)
-                                tile.dragDy = Math.max(minDy, Math.min(maxDy, activeTranslation.y))
-                            }
-                            onActiveChanged: {
-                                if (active) { tile.dragDy = 0; return }
-                                const from = tile.index
-                                // Zielzeile aus der GEZOGENEN Lage (Layout-y + optischer Versatz).
-                                const ni = window.rowNearestTo(tile.y + tile.dragDy + tile.height / 2, from)
-                                tile.dragDy = 0
-                                if (ni >= 0 && ni !== from) window.moveWindowRow(from, ni)
-                                sessionList.forceLayout()
-                            }
-                        }
-
-                        // Kachelfläche (Auswahl/Hover) — respektiert den Einzug.
-                        Rectangle {
-                            id: card
-                            anchors.fill: parent
-                            anchors.leftMargin: tile.groupIndent
-                            radius: 8
-                            color: tile.selected ? Theme.sidebarSelected
-                                 : hover.hovered ? Theme.sidebarHover : "transparent"
-                        }
-
-                        // Farbmarke der Gruppe (in der Einzugsspalte links vor der Kachel).
-                        Rectangle {
-                            visible: tile.group.length > 0
-                            width: 3; radius: 1.5
-                            color: window.groupColor(tile.group)
-                            anchors.left: parent.left
-                            anchors.leftMargin: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: parent.height - 14
-                        }
-
-                        // Roter Tab: irgendein Pane dieses Windows ist MCP-Controller.
-                        Rectangle {
-                            visible: tile.controller
-                            width: 3; radius: 1.5
-                            color: Theme.danger
-                            anchors.left: parent.left
-                            anchors.leftMargin: tile.groupIndent
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: parent.height - 14
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10 + tile.groupIndent
-                            anchors.rightMargin: 10
-                            spacing: 10
-                            visible: !window.sidebarCollapsed
-
-                            // Aggregierter Status-Ring: Aufmerksamkeit (blau, pulsierend) hat
-                            // Vorrang, sonst der dringlichste Pane-Zustand
-                            // (0=Start 1=Läuft 2=WartetEingabe 3=Fehler 4=Zu).
-                            Rectangle {
-                                id: statusRing
-                                // In einem Layout ist die Größe fremdverwaltet: `width`/`height`
-                                // hier zu setzen ist laut Qt undefiniertes Verhalten (der Punkt
-                                // kann beim nächsten Neuaufbau auf 0 zusammenfallen). Die
-                                // implicit-Werte sind das, woraus das Layout die Größe ableitet.
-                                implicitWidth: 10; implicitHeight: 10; radius: 5
-                                color: tile.attention ? Theme.accent
-                                     : tile.aggState === 1 ? Theme.ok
-                                     : tile.aggState === 2 ? Theme.warn
-                                     : tile.aggState === 3 ? Theme.danger
-                                     : tile.aggState === 4 ? Theme.muted
-                                     : Theme.textDim
-                                SequentialAnimation on opacity {
-                                    running: tile.attention && !App.reduceMotion
-                                    loops: Animation.Infinite
-                                    alwaysRunToEnd: true
-                                    NumberAnimation { to: 0.3; duration: 600 }
-                                    NumberAnimation { to: 1.0; duration: 600 }
-                                    onStopped: statusRing.opacity = 1.0
-                                }
-                            }
-                            ColumnLayout {
-                                spacing: 1
-                                Layout.fillWidth: true
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-                                    Text {
-                                        text: tile.dispTitle
-                                        color: Theme.textBright
-                                        font.pixelSize: 13
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    // Pane-Zahl (nur bei Splits) als kleines Badge.
-                                    Text {
-                                        visible: tile.paneN > 1
-                                        text: "▦ " + tile.paneN
-                                        color: Theme.textDim
-                                        font.pixelSize: 10
-                                        Layout.alignment: Qt.AlignVCenter
-                                    }
-                                    // Stabile SESSION-ID des aktiven Panes (QTMUX-44): genau
-                                    // die Nummer für send_text/read_screen. Bewusst NICHT die
-                                    // Window-ID — die ist ein internes, stetig wachsendes
-                                    // Adress-Token und wirkte als Kachel-Nummer wie ein
-                                    // durchlaufender Zähler (QTMUX-87).
-                                    // Warteschlange (QTMUX-90): Abzeichen mit der Anzahl
-                                    // wartender Eingaben. Nur sichtbar, wenn wirklich etwas
-                                    // ansteht — im Normalfall soll die Kachel ruhig bleiben.
-                                    Rectangle {
-                                        visible: tile.queuedN > 0
-                                        Layout.alignment: Qt.AlignVCenter
-                                        implicitWidth: qLabel.implicitWidth + 8
-                                        implicitHeight: 14
-                                        radius: 7
-                                        color: Theme.accent
-                                        Text {
-                                            id: qLabel
-                                            anchors.centerIn: parent
-                                            text: "⏱ " + tile.queuedN
-                                            color: Theme.accentText
-                                            font.pixelSize: 9
-                                        }
-                                        // Klick zeigt, was wartet und von wem.
-                                        TapHandler { onTapped: queueViewDialog.start(tile.queueSid) }
-                                    }
-                                    Text {
-                                        text: tile.activeSid >= 0 ? "#" + tile.activeSid : ""
-                                        color: Theme.textDim
-                                        font.pixelSize: 10
-                                        font.family: window.terminalFontFamily
-                                        Layout.alignment: Qt.AlignVCenter
-                                    }
-                                }
-                                // Arbeitsverzeichnis als zweite Zeile: Der Titel kommt
-                                // ausschließlich aus dem OSC-Titel der Shell und sagt nichts
-                                // über den Ort — Claude Code schreibt dort das Gesprächsthema,
-                                // `cmd.exe` gar nichts. Für den direkten Blick braucht die
-                                // Kachel das Verzeichnis darum selbst.
-                                // ElideLeft, weil bei Pfaden das ENDE die Information trägt;
-                                // den vollen Pfad zeigt weiter der ToolTip (QTMUX-101).
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 5
-                                    // Git-Branch (QTMUX-58) VOR dem Verzeichnis: Laufen mehrere
-                                    // Agenten im selben Repo, sind Titel und Pfad identisch und
-                                    // der Branch ist das einzige Unterscheidungsmerkmal — er darf
-                                    // also nicht als Erstes wegelidiert werden.
-                                    // 🔑 Beide Texte brauchen elide UND eine Grenze; sonst quetscht
-                                    // einer den anderen auf null (Lektion aus QTMUX-96/-121).
-                                    // Wartet eine Nachricht auf den Menschen, steht das HIER statt
-                                    // Branch und Verzeichnis: Die Kachel ist zwei Zeilen hoch,
-                                    // und diese Auskunft ist die dringendere (beides zeigt der
-                                    // ToolTip weiterhin).
-                                    Text {
-                                        visible: tile.queueNote.length > 0
-                                        text: "✉ " + tile.queueNote
-                                        color: Theme.warn
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    Text {
-                                        visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0
-                                        text: (tile.dispDetached ? "➟ " : "⎇ ") + tile.dispBranch
-                                        color: Theme.textDim
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
-                                        Layout.maximumWidth: parent.width * 0.5
-                                    }
-                                    Text {
-                                        visible: tile.dispDir.length > 0 && tile.queueNote.length === 0
-                                        text: window.prettyDir(tile.dispDir)
-                                        color: Theme.textDim
-                                        font.pixelSize: 10
-                                        elide: Text.ElideLeft
-                                        Layout.fillWidth: true
-                                    }
-                                }
-                            }
-
-                            // Schließen-Button (×) — schließt das ganze Window (alle Panes).
-                            Rectangle {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 4
-                                visible: hover.hovered || tile.selected
-                                color: closeHover.hovered ? Theme.border : "transparent"
-                                Image {
-                                    anchors.centerIn: parent
-                                    source: window.icon("x")
-                                    sourceSize.width: 12
-                                    sourceSize.height: 12
-                                    layer.enabled: true
-                                    layer.effect: MultiEffect {
-                                        brightness: 1.0
-                                        colorization: 1.0
-                                        colorizationColor: Theme.textDim
-                                    }
-                                }
-                                HoverHandler { id: closeHover }
-                                TapHandler { onTapped: window.closeWindowRow(tile.index) }
-                            }
-                        }
-
-                        // --- Eingeklappte Darstellung (52 px, Design 2a) --------------
-                        // Bewusst KEIN zweites Delegate, sondern ein zweiter Inhalt in
-                        // DERSELBEN Kachel: Drag-Reorder, Gruppen-Sections und die
-                        // Aufmerksamkeits-Animation bleiben damit an EINER Stelle. Ein
-                        // eigenes Delegate müsste die Rückkopplungs-Falle aus QTMUX-100
-                        // (kein ListView-Delegat als DragHandler.target) ein zweites Mal
-                        // richtig vermeiden — genau die Art Doppelführung, die hier schon
-                        // einmal auseinandergelaufen ist.
-                        Item {
-                            anchors.fill: parent
-                            visible: window.sidebarCollapsed
-
-                            Image {
-                                anchors.centerIn: parent
-                                anchors.verticalCenterOffset: -5
-                                source: window.icon(window.sidebarIconFor(tile.activeSid))
-                                sourceSize.width: 18; sourceSize.height: 18
-                                layer.enabled: true
-                                layer.effect: MultiEffect {
-                                    brightness: 1.0
-                                    colorization: 1.0
-                                    colorizationColor: tile.selected ? Theme.textBright : Theme.textDim
-                                }
-                            }
-                            // Session-Nummer darunter — ohne „#", dafür ist kein Platz.
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 3
-                                text: tile.activeSid >= 0 ? tile.activeSid : ""
-                                font.pixelSize: 9
-                                font.family: window.terminalFontFamily
-                                color: tile.selected ? Theme.textBright : Theme.textDim
-                            }
-                            // Statuspunkt oben rechts; Rand in Kachelfarbe, damit er auch
-                            // auf der ausgewählten Kachel abgesetzt bleibt.
-                            Rectangle {
-                                width: 8; height: 8; radius: 4
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.rightMargin: 2
-                                anchors.topMargin: 2
-                                color: tile.attention ? Theme.accent
-                                     : tile.aggState === 1 ? Theme.ok
-                                     : tile.aggState === 2 ? Theme.warn
-                                     : tile.aggState === 3 ? Theme.danger
-                                     : tile.aggState === 4 ? Theme.muted
-                                     : Theme.textDim
-                                border.width: 1.5
-                                border.color: tile.selected ? Theme.sidebarSelected : Theme.bgSidebar
-                                SequentialAnimation on opacity {
-                                    running: tile.attention && !App.reduceMotion
-                                    loops: Animation.Infinite
-                                    alwaysRunToEnd: true
-                                    NumberAnimation { to: 0.3; duration: 600 }
-                                    NumberAnimation { to: 1.0; duration: 600 }
-                                    onStopped: parent.opacity = 1.0
-                                }
-                            }
-                        }
-
-                        // Hover-Flyout (Design 2a, D3): ersetzt im eingeklappten Zustand
-                        // den ToolTip — auf 52 px ist sonst nicht erkennbar, welche Kachel
-                        // welche Session ist. 350 ms Verzögerung wie spezifiziert.
-                        Timer {
-                            id: flyTimer
-                            interval: 350
-                            onTriggered: if (hover.hovered && window.sidebarCollapsed) flyout.open()
-                        }
-                        Connections {
-                            target: hover
-                            function onHoveredChanged() {
-                                if (hover.hovered && window.sidebarCollapsed && !dragH.active)
-                                    flyTimer.restart()
-                                else { flyTimer.stop(); flyout.close() }
-                            }
-                        }
-                        Popup {
-                            id: flyout
-                            x: tile.width + 8
-                            y: -6
-                            width: 250
-                            padding: 10
-                            closePolicy: Popup.NoAutoClose
-                            background: AppPopupBg {}
-                            // 🔑 Der Popup-INHALT entsteht mit der Kachel, nicht beim
-                            // Öffnen — und `Date.now()` ist keine reaktive Größe. Ohne
-                            // diesen Takt wurde die Dauer EINMAL beim App-Start gerechnet
-                            // und stand danach für immer auf „seit 0 s" (am Bild gesehen).
-                            property int tick: 0
-                            onOpened: tick++
-                            Timer {
-                                running: flyout.opened
-                                interval: 1000
-                                repeat: true
-                                onTriggered: flyout.tick++
-                            }
-                            contentItem: ColumnLayout {
-                                spacing: 4
-                                RowLayout {
-                                    spacing: 6
-                                    Rectangle {
-                                        // s. statusRing: im Layout zählen die implicit-Werte.
-                                        implicitWidth: 8; implicitHeight: 8; radius: 4
-                                        Layout.alignment: Qt.AlignVCenter
-                                        color: tile.attention ? Theme.accent
-                                             : tile.aggState === 1 ? Theme.ok
-                                             : tile.aggState === 2 ? Theme.warn
-                                             : tile.aggState === 3 ? Theme.danger
-                                             : tile.aggState === 4 ? Theme.muted
-                                             : Theme.textDim
-                                    }
-                                    Text {
-                                        text: tile.dispTitle
-                                        color: Theme.textBright
-                                        font.pixelSize: 13
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    Text {
-                                        text: tile.activeSid >= 0 ? "#" + tile.activeSid : ""
-                                        color: Theme.textDim
-                                        font.pixelSize: 10
-                                        font.family: window.terminalFontFamily
-                                    }
-                                }
-                                Text {
-                                    visible: text.length > 0
-                                    text: window.prettyDir(tile.dispDir)
-                                    color: Theme.textDim
-                                    font.pixelSize: 11
-                                    elide: Text.ElideLeft
-                                    Layout.fillWidth: true
-                                }
-                                Text {
-                                    visible: text.length > 0
-                                    // Zustand steht als TEXT da, nicht nur als Punktfarbe
-                                    // (D4: kein Informationsverlust allein über Farbe).
-                                    // `flyout.tick` ist der Anker, der die Dauer weiterzählt.
-                                    text: (flyout.tick, window.sidebarStateText(tile.activeSid))
-                                    color: Theme.textDim
-                                    font.pixelSize: 11
-                                    Layout.fillWidth: true
-                                }
-                                Text {
-                                    visible: tile.paneN > 1
-                                    text: qsTr("%1 Panes").arg(tile.paneN)
-                                    color: Theme.textDim
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    visible: tile.group.length > 0
-                                    text: qsTr("Gruppe: %1").arg(tile.group)
-                                    color: window.groupColor(tile.group)
-                                    font.pixelSize: 11
-                                }
-                                // QTMUX-166: Käme der Agent dieser Sitzung nach einem
-                                // Neustart mit genau seinem Gespräch zurück? `flyout.tick`
-                                // hält die Auskunft frisch, solange das Flyout offen ist.
-                                Text {
-                                    readonly property int prediction:
-                                        (flyout.tick, flyout.opened ? window.restorePredictionOf(tile.activeSid) : 0)
-                                    visible: prediction !== 0 && prediction !== 7
-                                    text: prediction === 1 ? qsTr("Exakt wiederherstellbar")
-                                                           : qsTr("Nicht exakt wiederherstellbar")
-                                    color: prediction === 1 ? Theme.textDim : Theme.warn
-                                    font.pixelSize: 11
-                                    Layout.fillWidth: true
-                                }
-                                Text {
-                                    readonly property int prediction:
-                                        (flyout.tick, flyout.opened ? window.restorePredictionOf(tile.activeSid) : 0)
-                                    visible: text.length > 0
-                                    text: window.restorePredictionReason(prediction)
-                                    color: Theme.textDim
-                                    font.pixelSize: 11
-                                    wrapMode: Text.WordWrap
-                                    Layout.fillWidth: true
-                                }
-                            }
-                        }
-
-                        // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 8
-                            color: "transparent"
-                            visible: tile.attention
-                            border.color: Theme.accent
-                            border.width: 2
-                            SequentialAnimation on opacity {
-                                running: tile.attention && !App.reduceMotion
-                                loops: Animation.Infinite
-                                alwaysRunToEnd: true
-                                NumberAnimation { to: 0.25; duration: 600 }
-                                NumberAnimation { to: 1.0; duration: 600 }
-                                onStopped: parent.opacity = 1.0
-                            }
-                        }
-                    }
-                }
-
-                // Split-Button: "+ <Typ>" öffnet den gewählten Typ; Caret "▾" wählt den Typ.
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: 40
-                    Layout.maximumHeight: 40
-                    spacing: 1
-
-                    Button {
-                        id: newBtn
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        // Eingeklappt bleibt nur das „+" (Design 2a): gleiche Aktion,
-                        // nur ohne Beschriftung — der Typ wird dann über die Toolbar
-                        // oder die Palette gewählt.
-                        text: window.sidebarCollapsed ? "" : window.typeLabel(window.newSessionType)
-                        icon.source: window.icon("plus")
-                        icon.color: Theme.textBright
-                        icon.width: 15; icon.height: 15
-                        display: window.sidebarCollapsed ? AbstractButton.IconOnly
-                                                         : AbstractButton.TextBesideIcon
-                        spacing: 6
-                        palette.buttonText: Theme.textBright
-                        font.pixelSize: 13
-                        onClicked: window.openNewSession(window.newSessionType)
-                        background: Rectangle {
-                            // links abgerundet, rechts eckig (verschmilzt mit dem Caret).
-                            radius: 8
-                            color: newBtn.down ? Theme.sidebarSelected
-                                 : newBtn.hovered ? Theme.sidebarHover : Theme.bgElevated
-                            border.color: Theme.border
-                            border.width: 1
-                            Rectangle {
-                                anchors.right: parent.right
-                                width: parent.radius; height: parent.height
-                                color: parent.color
-                                border.color: parent.border.color
-                                border.width: parent.border.width
-                            }
-                        }
-                    }
-
-                    Button {
-                        id: caretBtn
-                        visible: !window.sidebarCollapsed   // kein Platz auf 52 px
-                        Layout.preferredWidth: 32
-                        Layout.fillHeight: true
-                        display: AbstractButton.IconOnly
-                        icon.source: window.icon("caret-down")
-                        icon.color: Theme.textBright
-                        icon.width: 14; icon.height: 14
-                        onClicked: typeMenu.popup(caretBtn, 0, caretBtn.height)
-                        background: Rectangle {
-                            // rechts abgerundet, links eckig.
-                            radius: 8
-                            color: caretBtn.down ? Theme.sidebarSelected
-                                 : caretBtn.hovered ? Theme.sidebarHover : Theme.bgElevated
-                            border.color: Theme.border
-                            border.width: 1
-                            Rectangle {
-                                anchors.left: parent.left
-                                width: parent.radius; height: parent.height
-                                color: parent.color
-                                border.color: parent.border.color
-                                border.width: parent.border.width
-                            }
-                        }
-                    }
-                }
-            }
+            onQueueViewRequested: (sid) => queueViewDialog.start(sid)
+            proposalName: window.firstProposalName
+            onProposalViewRequested: window.openProjectDialog(false)
         }
 
         // --- Splitter: Breite ziehen, unter 140 px einrasten ------------------
@@ -4874,6 +4203,39 @@ ApplicationWindow {
     }
 
     // --- Rückfrage vor dem Öffnen einer ausführbaren Datei (QTMUX-151) -----
+    // --- Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6) -------------------
+    ProjectCreateDialog {
+        id: projectDialog
+        setup: roleSetup
+        prettyPath: function(p) { return window.prettyDir(p) }
+        onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
+        onChooseFolderRequested: projectFolderDialog.open()
+        onClosed: window.focusActivePane()
+    }
+    FolderDialog {
+        id: projectFolderDialog
+        title: qsTr("Verzeichnis für das Projekt")
+        onAccepted: projectDialog.useDirectory(window.localPathOf(selectedFolder))
+    }
+    RoleSetDialog {
+        id: roleSetDialog
+        setup: roleSetup
+        prettyPath: function(p) { return window.prettyDir(p) }
+        onChooseFolderRequested: {
+            if (roleSetDialog.dir.length > 0)
+                roleSetFolderDialog.currentFolder = "file://" + (roleSetDialog.dir.startsWith("/") ? "" : "/") + roleSetDialog.dir
+            roleSetFolderDialog.open()
+        }
+        onRoleSetCreated: (name, n) => window.notifyToast(
+            qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
+        onClosed: window.focusActivePane()
+    }
+    FolderDialog {
+        id: roleSetFolderDialog
+        title: qsTr("Verzeichnis für den Rollensatz")
+        onAccepted: roleSetDialog.setDirectory(window.localPathOf(selectedFolder))
+    }
+
     ExecOpenDialog {
         id: execOpenDialog
         onAccepted: if (window.pendingExecTerm) window.pendingExecTerm.confirmOpenExecutable()
@@ -4987,6 +4349,8 @@ ApplicationWindow {
         Text {
             id: toastText
             anchors.centerIn: parent
+            // Toasts nennen Namen von Projekten, Gruppen und Pfaden: nie als Rich Text lesen.
+            textFormat: Text.PlainText
             text: toast.text
             color: Theme.textBright
             font.pixelSize: 12
@@ -4995,105 +4359,14 @@ ApplicationWindow {
     }
 
     // --- Gruppen-Kontextmenüs (QTMUX-42) ------------------------------------
-    // Rechtsklick auf eine Kachel: Gruppe zuordnen, wechseln oder verlassen.
-    ThemedMenu {
-        id: sessionMenu
-        property int row: -1
-        property string currentGroup: ""
-        property bool isController: false
-
-        MenuItem {
-            enabled: false
-            height: 26
-            contentItem: Text {
-                text: qsTr("Gruppe")
-                color: Theme.textDim
-                font.pixelSize: 10
-                font.bold: true
-                verticalAlignment: Text.AlignVCenter
-                leftPadding: 8
-            }
-        }
-        // Bestehende Gruppen als Ziele — beim Öffnen frisch geholt (s. popup unten).
-        property var groupList: []
-        Repeater {
-            model: sessionMenu.groupList
-            delegate: AppMenuItem {
-                id: groupItem
-                required property string modelData
-                text: modelData
-                checkable: true
-                // Klick auf die BEREITS angehakte Gruppe = daraus entfernen (""); jede andere
-                // = dorthin verschieben. Vergleich über currentGroup (Modellwahrheit beim
-                // Öffnen), NICHT über den getoggelten `checked`-Zustand — der wechselt beim
-                // Klick und wäre hier schon invertiert. Ohne diese Fallunterscheidung rief das
-                // Abwählen setSessionGroup(row, gleicheGruppe) → No-op (früher Return im Model),
-                // der Haken verschwand, aber Farbmarke/Einrückung blieben stehen.
-                onTriggered: sessions.setSessionGroup(sessionMenu.row,
-                                 groupItem.modelData === sessionMenu.currentGroup ? "" : groupItem.modelData)
-                // Haken BINDUNGSSICHER: ein Klick setzt `checked` imperativ und zerstört eine
-                // gewöhnliche `checked:`-Bindung; zudem recycelt der Repeater Delegates gleicher
-                // Länge (statt sie neu zu bauen), sodass der Haken sonst auf dem zuletzt
-                // getoggelten Stand einfror (Gruppe angehakt selbst bei ungruppierten Shells).
-                // Das Binding-Element erzwingt den Wert erneut — inklusive `sessionMenu.opened`,
-                // damit es bei JEDEM Öffnen neu greift, auch wenn currentGroup unverändert bleibt.
-                Binding {
-                    target: groupItem
-                    property: "checked"
-                    value: sessionMenu.opened && groupItem.modelData === sessionMenu.currentGroup
-                }
-            }
-        }
-        AppMenuItem {
-            text: qsTr("Neue Gruppe …")
-            // In-Window-Kontextmenü → App-Theme-Tönung (AppMenuItem-Default Theme.textBright),
-            // NICHT Theme.menuIcon: das folgt auf macOS dem System und wäre bei App=Dunkel/
-            // System=Hell dunkel auf dunklem Grund.
-            icon.source: window.icon("plus")
-            onTriggered: groupNameDialog.start(sessionMenu.row)
-        }
-        AppMenuItem {
-            text: qsTr("Aus Gruppe entfernen")
-            enabled: sessionMenu.currentGroup.length > 0
-            icon.source: window.icon("x")
-            onTriggered: sessions.setSessionGroup(sessionMenu.row, "")
-        }
-        // Roter MCP-Controller-Tab lässt sich sonst vom Menschen nicht zurücksetzen
-        // (attach_controller ist MCP-only) — bleibt ein steuernder Agent ohne Abmeldung
-        // weg, hängt der Tab. Nur sichtbar, wenn diese Kachel gerade Controller ist.
-        MenuSeparator { visible: sessionMenu.isController }
-        AppMenuItem {
-            text: qsTr("Controller-Markierung entfernen")
-            visible: sessionMenu.isController
-            height: visible ? implicitHeight : 0
-            icon.source: window.icon("robot")
-            onTriggered: sessions.clearMcpController(sessionMenu.row)
-        }
-    }
-
-    // Rechtsklick auf eine Gruppen-Kopfzeile: umbenennen oder auflösen.
-    ThemedMenu {
+    // Rechtsklick auf eine Gruppen-Kopfzeile: verschieben, umbenennen oder auflösen
+    // (qml/sidebar/GroupContextMenu.qml). Die Instanz bleibt hier, damit Elternteil und
+    // Fokusrückgabe des Popups unverändert bleiben.
+    GroupContextMenu {
         id: groupMenu
-        property string groupName: ""
-        AppMenuItem {
-            text: qsTr("Gruppe nach oben")
-            onTriggered: window.moveGroupBy(groupMenu.groupName, -1)
-        }
-        AppMenuItem {
-            text: qsTr("Gruppe nach unten")
-            onTriggered: window.moveGroupBy(groupMenu.groupName, 1)
-        }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Gruppe umbenennen …")
-            onTriggered: groupNameDialog.startRename(groupMenu.groupName)
-        }
-        AppMenuItem {
-            text: qsTr("Gruppe auflösen")
-            icon.source: window.icon("x")   // App-Theme-Tönung (s. sessionMenu oben)
-            // Auflösen betrifft nur die Zuordnung — die Windows/Sessions laufen weiter.
-            onTriggered: windows.renameGroup(groupMenu.groupName, "")
-        }
+        onMoveRequested: (name, dir) => window.moveGroupBy(name, dir)
+        onRenameRequested: (name) => groupNameDialog.startRename(name)
+        onDissolveRequested: (name) => windows.renameGroup(name, "")
     }
 
     // Name für eine neue Gruppe bzw. für das Umbenennen einer bestehenden.
@@ -5300,131 +4573,34 @@ ApplicationWindow {
     }
 
     // --- Window-Kontextmenü (QTMUX-83) --------------------------------------
-    // Rechtsklick auf eine Sidebar-Kachel (= Window): umbenennen oder schließen.
-    ThemedMenu {
+    // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die
+    // Instanz bleibt hier, damit Elternteil und Fokusrückgabe des Popups unverändert bleiben;
+    // die Handler sind der Code, der vorher in den Einträgen stand.
+    WindowContextMenu {
         id: windowMenu
-        property int row: -1
-        property int windowId: -1
-        property string currentName: ""
-        property string currentGroup: ""
-        property var groupList: []
-        property bool isController: false
-        // Arbeitsverzeichnis des aktiven Panes (QTMUX-103) — beim Öffnen des Menüs gesetzt,
-        // damit die beiden Einträge nicht bei jedem Zeichnen einen Getter aufrufen.
-        property string currentDir: ""
-        // Vorrang der Eingabe des Menschen: Session mit wartenden Einträgen bzw. mit
-        // getipptem, nicht abgeschicktem Text (-1 = keine).
-        property int queueSid: -1
-        property int typingSid: -1
-        AppMenuItem {
-            text: qsTr("Wartende Nachrichten …")
-            enabled: windowMenu.queueSid >= 0
-            icon.source: window.icon("broadcast")
-            onTriggered: queueViewDialog.start(windowMenu.queueSid)
+        onQueueViewRequested: (sid) => queueViewDialog.start(sid)
+        onReleaseDraftRequested: (sid) => {
+            const row = window.rowForSessionId(sid)
+            if (row >= 0) sessions.releaseOwnerDraft(row)
         }
-        AppMenuItem {
-            // Der Ausweg aus einem Merker, der ohne Entwurf steht (eine einzelne Taste in
-            // einem Auswahldialog sieht für QTmux wie ein angefangener Entwurf aus).
-            text: qsTr("Eingabe freigeben (Zeile ist leer)")
-            enabled: windowMenu.typingSid >= 0
-            icon.source: window.icon("terminal-window")
-            onTriggered: {
-                const row = window.rowForSessionId(windowMenu.typingSid)
-                if (row >= 0) sessions.releaseOwnerDraft(row)
-            }
+        onRenameRequested: (windowId, currentName) => windowRenameDialog.start(windowId, currentName)
+        onAutoNameRequested: (windowId) => { const w = windows.windowById(windowId); if (w) w.name = "" }
+        onOpenDirRequested: (dir) => window.openWorkingDir(dir)
+        onCopyPathRequested: (dir) => {
+            App.copyToClipboard(dir)
+            window.notifyToast(qsTr("Pfad kopiert: %1").arg(dir))
         }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Umbenennen …")
-            icon.source: window.icon("terminal-window")
-            onTriggered: windowRenameDialog.start(windowMenu.windowId, windowMenu.currentName)
-        }
-        AppMenuItem {
-            text: qsTr("Automatischer Name")
-            enabled: windowMenu.currentName.length > 0
-            icon.source: window.icon("x")
-            onTriggered: { const w = windows.windowById(windowMenu.windowId); if (w) w.name = "" }
-        }
-        MenuSeparator {}
-        // --- Arbeitsverzeichnis (QTMUX-103) ---
-        // Beide deaktiviert, wenn es keines gibt: serielle Sessions und Plugin-Backends
-        // haben kein Verzeichnis, ein ausgegrauter Eintrag erklärt das besser als ein
-        // fehlender.
-        AppMenuItem {
-            text: qsTr("Arbeitsverzeichnis öffnen")
-            enabled: windowMenu.currentDir.length > 0
-            icon.source: window.icon("bookmark")
-            onTriggered: window.openWorkingDir(windowMenu.currentDir)
-        }
-        AppMenuItem {
-            text: qsTr("Pfad kopieren")
-            enabled: windowMenu.currentDir.length > 0
-            icon.source: window.icon("copy")
-            onTriggered: {
-                App.copyToClipboard(windowMenu.currentDir)
-                window.notifyToast(qsTr("Pfad kopiert: %1").arg(windowMenu.currentDir))
-            }
-        }
-        MenuSeparator {}
-        // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
-        MenuItem {
-            enabled: false
-            height: 26
-            contentItem: Text {
-                text: qsTr("Gruppe"); color: Theme.textDim
-                font.pixelSize: 10; font.bold: true
-                verticalAlignment: Text.AlignVCenter; leftPadding: 8
-            }
-        }
-        Repeater {
-            model: windowMenu.groupList
-            delegate: AppMenuItem {
-                id: wGroupItem
-                required property string modelData
-                text: modelData
-                checkable: true
-                onTriggered: windows.setWindowGroup(windowMenu.row,
-                                 wGroupItem.modelData === windowMenu.currentGroup ? "" : wGroupItem.modelData)
-                Binding {
-                    target: wGroupItem
-                    property: "checked"
-                    value: windowMenu.opened && wGroupItem.modelData === windowMenu.currentGroup
-                }
-            }
-        }
-        AppMenuItem {
-            text: qsTr("Neue Gruppe …")
-            icon.source: window.icon("plus")
-            onTriggered: groupNameDialog.start(windowMenu.row)
-        }
-        AppMenuItem {
-            text: qsTr("Aus Gruppe entfernen")
-            enabled: windowMenu.currentGroup.length > 0
-            icon.source: window.icon("x")
-            onTriggered: windows.setWindowGroup(windowMenu.row, "")
-        }
-        MenuSeparator {}
-        AppMenuItem {
-            text: qsTr("Fenster schließen")
-            icon.source: window.icon("x")
-            onTriggered: window.closeWindowRow(windowMenu.row)
-        }
-        // Roter MCP-Controller-Tab lässt sich sonst vom Menschen nicht zurücksetzen
-        // (attach_controller ist MCP-only) — für alle Panes des Windows entfernen.
-        MenuSeparator { visible: windowMenu.isController }
-        AppMenuItem {
-            text: qsTr("Controller-Markierung entfernen")
-            visible: windowMenu.isController
-            height: visible ? implicitHeight : 0
-            icon.source: window.icon("robot")
-            onTriggered: {
-                const w = windows.windowById(windowMenu.windowId)
-                if (!w) return
-                const ids = w.sessionIds()
-                for (let i = 0; i < ids.length; ++i) {
-                    const r = window.rowForSessionId(ids[i])
-                    if (r >= 0) sessions.clearMcpController(r)
-                }
+        onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
+        onNewGroupRequested: (row) => groupNameDialog.start(row)
+        onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onCloseRequested: (row) => window.closeWindowRow(row)
+        onClearControllerRequested: (windowId) => {
+            const w = windows.windowById(windowId)
+            if (!w) return
+            const ids = w.sessionIds()
+            for (let i = 0; i < ids.length; ++i) {
+                const r = window.rowForSessionId(ids[i])
+                if (r >= 0) sessions.clearMcpController(r)
             }
         }
     }

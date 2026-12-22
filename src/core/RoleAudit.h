@@ -29,8 +29,8 @@ using hierarchy::Hierarchy;
 
 // --- Schalter ---------------------------------------------------------------
 
-/// Modus der Rechte-Regel. `Enforce` ist als Wert vorgesehen, in dieser Stufe aber nicht
-/// wählbar und ohne Wirkung: Er wirkt wie `Log` (`effective`).
+/// Modus der Rechte-Regel. `Enforce` lehnt seit Stufe 4, Teil 5 wirklich ab
+/// (`roleenforce::judge`); protokolliert wird in `Log` und `Enforce` gleich.
 enum class Mode { Off, Log, Enforce };
 
 /// Einstellung, in der der Modus steht (Werte `off`, `log`, `enforce`).
@@ -39,8 +39,6 @@ inline constexpr const char *kSettingKey = "roles/checkMode";
 QString modeKey(Mode m);
 /// Unbekannt oder leer → `Log` (Vorgabe).
 Mode modeFromKey(const QString &key);
-/// Was der Modus heute bewirkt: `Enforce` → `Log`.
-inline Mode effective(Mode m) { return m == Mode::Enforce ? Mode::Log : m; }
 
 // --- Laufzeitzustand, den die Anbindung liefert ------------------------------
 

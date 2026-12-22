@@ -17,6 +17,9 @@ Layout-Serialisierer.
 ## Abbaupfad (in dieser Reihenfolge)
 
 1. Sidebar (~735 LOC) und Inline-Dialoge (~945 LOC) in eigene QML-Dateien ziehen.
+   **Erste Hälfte erledigt (QTMUX-167, 2026-12-21):** Die Seitenleiste steht unter
+   `qml/sidebar/` (Mechanik in der Feature-Referenz), `Main.qml` ging von 5.445 auf
+   4.524 Zeilen. Die Inline-Dialoge stehen noch aus.
 2. Layout-Baum und Persistenz als **testbare C++-Klasse** in `core`.
 3. Damit entfällt die QML-Brücke — **13 der 39 MCP-Tools brauchen heute die geladene UI**,
    weshalb der `McpServer` keinen einzigen Test hat. **25 Tools wären schon jetzt testbar.**

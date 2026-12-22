@@ -1,0 +1,102 @@
+import QtQuick
+import QtQuick.Layouts
+import QTmux
+
+// Kopfzeile einer Window-Gruppe in der Seitenleiste (ListView-Section, QTMUX-83 Stufe 5):
+// Pfeil in der Gruppenfarbe, Name, Anzahl. Klick klappt die Gruppe ein oder aus, Rechtsklick
+// öffnet das Gruppenmenü, Ziehen verschiebt die ganze Gruppe. Die Datei zeigt nur und meldet;
+// Zielzeile, Umordnen und Menü entscheidet der Besitzer (Main.qml) über die Signale
+// (QTMUX-167, Stufe 2, Tranche 4).
+Item {
+    id: groupHeader
+    // Gruppenname; setzt die ListView (Section-Delegat). Leer = Windows ohne Gruppe.
+    required property string section
+    // Seitenleiste eingeklappt (Design 2a): aus der Kopfzeile wird ein 1-px-Trenner.
+    property bool compact: false
+    // Gruppe eingeklappt (Pfeil ▸ statt ▾).
+    property bool collapsed: false
+    property color groupColor: Theme.textDim
+    property int groupCount: 0
+
+    signal toggleRequested()
+    signal menuRequested()
+    // Losgelassen nach dem Ziehen: y-Mittelpunkt der Kopfzeile in Koordinaten der Liste.
+    signal dropRequested(real centerY)
+
+    // Eingeklappt (Design 2a) wird aus der Kopfzeile ein 1-px-Trenner:
+    // Der Gruppenname hätte auf 52 px keinen Platz, die Zugehörigkeit
+    // trägt dort die Farbmarke an der Kachel.
+    height: section.length === 0 ? 0 : (groupHeader.compact ? 9 : 26)
+    visible: section.length > 0
+
+    Rectangle {
+        visible: groupHeader.compact
+        width: 28; height: 1
+        color: Theme.border
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+    }
+
+    z: hdrDrag.active ? 3 : 0
+    opacity: hdrDrag.active ? 0.85 : 1.0
+    property real dragDy: 0
+    transform: Translate { y: groupHeader.dragDy }
+
+    Rectangle {
+        visible: !groupHeader.compact
+        anchors.fill: parent
+        anchors.topMargin: 4
+        anchors.bottomMargin: 2
+        radius: 6
+        color: hdrDrag.active ? Theme.sidebarSelected
+             : hdrHover.hovered ? Theme.sidebarHover : "transparent"
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 6
+            anchors.rightMargin: 6
+            spacing: 6
+            Text {
+                textFormat: Text.PlainText
+                text: groupHeader.collapsed ? "▸" : "▾"
+                color: groupHeader.groupColor
+                font.pixelSize: 11
+            }
+            Text {
+                textFormat: Text.PlainText
+                text: groupHeader.section
+                color: Theme.textBright
+                font.pixelSize: 11
+                font.bold: true
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            Text {
+                textFormat: Text.PlainText
+                text: groupHeader.groupCount
+                color: Theme.textDim
+                font.pixelSize: 10
+            }
+        }
+        HoverHandler { id: hdrHover }
+        TapHandler { onTapped: groupHeader.toggleRequested() }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: groupHeader.menuRequested()
+        }
+        DragHandler {
+            id: hdrDrag
+            // Wie beim Kachel-Drag: nicht die Position des vom ListView
+            // verwalteten Elements anfassen, sondern nur eine Transform.
+            target: null
+            xAxis.enabled: false
+            yAxis.enabled: true
+            onActiveTranslationChanged: if (active) groupHeader.dragDy = activeTranslation.y
+            onActiveChanged: {
+                if (active) { groupHeader.dragDy = 0; return }
+                const cy = groupHeader.y + groupHeader.dragDy + groupHeader.height / 2
+                groupHeader.dragDy = 0
+                groupHeader.dropRequested(cy)
+            }
+        }
+    }
+}

@@ -112,7 +112,6 @@ private slots:
         QCOMPARE(modeFromKey(" OFF "), Mode::Off);
         QCOMPARE(modeFromKey("log"), Mode::Log);
         QCOMPARE(modeFromKey("enforce"), Mode::Enforce);
-        QCOMPARE(effective(Mode::Enforce), Mode::Log);
         for (Mode m : {Mode::Off, Mode::Log, Mode::Enforce}) QCOMPARE(modeFromKey(modeKey(m)), m);
     }
 

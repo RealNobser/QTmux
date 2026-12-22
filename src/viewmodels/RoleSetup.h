@@ -66,8 +66,19 @@ public:
     /// Übernimmt den Vorschlag: Projekt im Aufbau, die Sitzungen OHNE Rolle zugeordnet. Die
     /// Gruppen der Seitenleiste bleiben, wie sie sind. `family` leer = ohne Familie; ein
     /// unbekannter Name legt sie an. Leerer Rückgabewert = gelungen, sonst der Grund.
+    /// Z1: `dirs` (Pfade wie in `proposals()`) und `sessions` (`uid`) wählen aus, was übernommen
+    /// wird; nicht angegeben (undefined) = alles, eine leere Liste = nichts davon. Was nicht zum
+    /// Vorschlag gehört oder nicht mehr läuft, lehnt den ganzen Aufruf ab (nichts still
+    /// übergangen). Ohne Auswahl gilt wie bisher: inzwischen geschlossene Sitzungen fallen weg.
     Q_INVOKABLE QString acceptProposal(const QString &key, const QString &name,
-                                       const QString &shortName, const QString &family = {});
+                                       const QString &shortName, const QString &family = {},
+                                       const QVariant &dirs = {}, const QVariant &sessions = {});
+    /// Z2: Vorschlag für ein beliebiges Verzeichnis im Format eines Eintrags von `proposals()`,
+    /// dazu `error` (leer = gelungen; sonst der Satz, bei „gehört schon zu“ mit `projectId` und
+    /// `projectName`). Git-Wurzel mit Worktrees, sonst das Verzeichnis selbst (E9); auch ohne
+    /// laufende Sitzung und auch, wenn der Vorschlag abgelehnt war. Angenommen wird über
+    /// `acceptProposal` mit dem `key` (gilt bis zum nächsten Aufruf für dasselbe Verzeichnis).
+    Q_INVOKABLE QVariantMap proposalForDirectory(const QString &dir);
     /// „Später“: bis zum nächsten Start von QTmux nicht mehr vorgeschlagen.
     Q_INVOKABLE void postponeProposal(const QString &key);
     /// „Nicht mehr vorschlagen“: je Profil gespeichert, widerrufbar.
@@ -91,9 +102,14 @@ public:
     /// 🔑 Ein Window bekommt eine neue Sitzung erst NACH der Rückkehr (die Oberfläche legt es
     /// beim Einfügen der Zeile verzögert an). Darum hängt das Ergebnis nicht daran: Sobald jede
     /// angelegte Sitzung ein Window hat, setzt RoleSetup dessen Gruppe und meldet
-    /// `roleSetPlaced` ({ok, projectId, sessions, unplaced: [id]}); kommt ein Window nicht binnen
-    /// `placementTimeoutMs`, meldet es ok=false mit den Sitzungen ohne Window. Die Sitzungen
-    /// bleiben dann stehen (sie laufen schon, ihr Agent hat sich womöglich verbunden).
+    /// `roleSetPlaced` ({ok, projectId, sessions, unplaced: [id], rolledBack}); kommt ein Window
+    /// nicht binnen `placementTimeoutMs`, meldet es ok=false mit den Sitzungen ohne Window und
+    /// nimmt den Lauf zurück wie bei einem Fehlschlag in der Mitte (Z3, Annahme): Es schließt die
+    /// Sitzungen DIESES Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn der Lauf es
+    /// angelegt hat und niemand sonst darin steht (sonst `projectKept`).
+    /// Z4 (Testhilfe): Mit gesetztem `QTMUX_PROFILE` lässt `QTMUX_ROLESET_FAIL_AT=<n>` den Lauf
+    /// nach dem Anlegen der Sitzung in Zeile n (ab 1, wie `slot`+1) scheitern; im
+    /// Standardprofil wirkt die Variable nie.
     Q_INVOKABLE QVariantMap executeRoleSet(const QString &dir, const QString &fingerprint,
                                            const QString &name = {}, const QString &shortName = {});
 
@@ -120,8 +136,11 @@ private:
     QList<proposal::SessionInfo> sessionInfos() const;
     static QString keyOf(const proposal::Proposal &p);
     void scheduleRefresh();
-    void watchPlacement(const QList<int> &ids, const QString &group, const QString &projectId,
-                        const QVariantList &sessions);
+    void watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
+                        const QString &projectId, bool projectCreated, const QVariantList &sessions);
+    QVariantMap proposalMap(const proposal::Proposal &p) const;
+    const proposal::Proposal *findProposal(const QString &key) const;
+    static int failAtForTest();
 
     QPointer<SessionModel> m_sessions;
     QPointer<WindowModel> m_windows;
@@ -131,6 +150,7 @@ private:
     int m_refreshDelayMs = 1500;
     int m_placementTimeoutMs = 10000;
     QList<proposal::Proposal> m_proposals;
+    QList<proposal::Proposal> m_dirProposals;   ///< aus `proposalForDirectory`, je Schlüssel einer
     QSet<QString> m_postponed;
     // Test-Nähte.
     HierarchyStore *m_storeForTest = nullptr;

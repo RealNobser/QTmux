@@ -1,0 +1,370 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Dialog „Rollensatz anlegen“ (QTMUX-172, Stufe 2, Tranche 6). Für ihn gibt es keinen Entwurf
+// des Designers: Aufbau und Maße wie „Projekt anlegen“ (Breite 440, Innenabstand 20,
+// Blockabstand 14, Felder und Knöpfe 28 px). Texte sind Vorschläge (Bericht der Tranche 6).
+//
+// Ablauf: Verzeichnis (Vorgabe das der aktiven Sitzung, änderbar) → Plan (`planRoleSet`) zeigen
+// → erst der Hauptknopf führt aus (`executeRoleSet`). Die Fenster der Sitzungen entstehen erst
+// nach der Rückkehr; der Dialog wartet auf `roleSetPlaced` und schließt erst danach.
+// Ein Fehler steht im Klartext im Dialog; der Dialog selbst schließt keine Sitzung: Scheitert
+// der Lauf in der Mitte oder bekommt eine Sitzung kein Fenster (Z3), nimmt der Kern zurück und
+// liefert den Satz; bleibt das Projekt stehen (`projectKept`), sagt der Dialog es dazu.
+AppDialog {
+    id: dlg
+
+    property var setup: null
+    property var prettyPath: function(p) { return p }
+
+    property string dir: ""
+    property var plan: null
+    property bool busy: false
+    property string errorText: ""
+    property string pendingProjectId: ""
+    property string pendingName: ""
+    property int pendingCount: 0
+
+    signal chooseFolderRequested()
+    signal roleSetCreated(string projectName, int count)
+
+    width: 440
+    padding: 20
+    header: null
+    standardButtons: Dialog.NoButton
+    // Während auf die Fenster gewartet wird, schließt nichts den Dialog.
+    closePolicy: dlg.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+    readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
+
+    function start(startDir) {
+        dlg.busy = false
+        dlg.errorText = ""
+        dlg.dir = startDir || ""
+        dirField.text = dlg.dir
+        dlg.replan()
+        dlg.open()
+    }
+    // Vom Ordnerdialog in Main.qml.
+    function setDirectory(d) {
+        dlg.dir = d
+        dirField.text = d
+        dlg.errorText = ""
+        dlg.replan()
+    }
+    function replan() {
+        dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
+        nameField.text = dlg.plan ? dlg.plan.name : ""
+        shortField.text = dlg.plan ? dlg.plan.shortName : ""
+    }
+    readonly property bool newProject: dlg.plan !== null && !dlg.plan.projectExists
+    readonly property bool canRun: !dlg.busy && dlg.plan !== null && dlg.plan.executable === true
+                                   && (!dlg.newProject || (nameField.text.trim().length > 0
+                                                           && shortField.text.trim().length > 0))
+    readonly property var blocking: {
+        const out = []
+        const is = dlg.plan ? dlg.plan.issues : []
+        for (let i = 0; i < is.length; ++i) if (is[i].blocking) out.push(is[i].text)
+        return out
+    }
+    // Befunde einer Zeile (übersprungen oder Hinweis), als ein Satz.
+    function issuesOfSlot(slot) {
+        const out = []
+        const is = dlg.plan ? dlg.plan.issues : []
+        for (let i = 0; i < is.length; ++i)
+            if (!is[i].blocking && is[i].slot === slot) out.push(is[i].text)
+        return out.join(" ")
+    }
+    function created() {
+        const ss = dlg.plan ? dlg.plan.sessions : []
+        let n = 0
+        for (let i = 0; i < ss.length; ++i) if (!ss[i].skipped) n++
+        return n
+    }
+
+    function execute() {
+        if (replanTimer.running) { replanTimer.stop(); dlg.replan(); return }
+        if (!dlg.canRun) return
+        const name = dlg.newProject ? nameField.text.trim() : dlg.plan.name
+        const r = dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
+                                           dlg.newProject ? name : "",
+                                           dlg.newProject ? shortField.text.trim() : "")
+        if (!r.ok) {
+            dlg.errorText = r.error
+            dlg.replan()
+            return
+        }
+        dlg.errorText = ""
+        dlg.pendingProjectId = r.projectId
+        dlg.pendingName = name
+        dlg.pendingCount = r.sessions ? r.sessions.length : 0
+        dlg.busy = true
+    }
+
+    Connections {
+        target: dlg.setup
+        ignoreUnknownSignals: true
+        function onRoleSetPlaced(result) {
+            if (!dlg.busy || result.projectId !== dlg.pendingProjectId) return
+            dlg.busy = false
+            if (result.ok) {
+                dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount)
+                dlg.close()
+            } else {
+                let t = result.error && result.error.length > 0
+                        ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
+                if (result.projectKept === true)
+                    t += " " + qsTr("Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.")
+                dlg.errorText = t
+                dlg.replan()
+            }
+        }
+    }
+
+    Timer {
+        id: replanTimer
+        interval: 300
+        onTriggered: dlg.replan()
+    }
+
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: dlg.visible && !dlg.busy
+        // Im Verzeichnisfeld zeigt Enter nur den Plan für das getippte Verzeichnis; ausgeführt
+        // wird erst danach (sonst liefe ein Plan, den der Mensch nicht gesehen hat).
+        onActivated: {
+            if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
+            else dlg.execute()
+        }
+    }
+
+    contentItem: ColumnLayout {
+        spacing: 14
+
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: qsTr("Rollensatz anlegen")
+            color: Theme.textBright
+            font.pixelSize: 15
+            font.bold: true
+        }
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.textBright
+            font.pixelSize: 13
+            text: qsTr("Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.")
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Text { textFormat: Text.PlainText; text: qsTr("Verzeichnis"); color: Theme.muted; font.pixelSize: 12 }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                DialogField {
+                    id: dirField
+                    objectName: "dirField"
+                    Layout.fillWidth: true
+                    enabled: !dlg.busy
+                    focus: true
+                    KeyNavigation.tab: chooseButton
+                    onTextEdited: { dlg.dir = text.trim(); dlg.errorText = ""; replanTimer.restart() }
+                    // Enter im Verzeichnisfeld zeigt nur den Plan; ausgeführt wird erst nach dem Ansehen.
+                    onAccepted: { replanTimer.stop(); dlg.replan() }
+                }
+                UpdateButton {
+                    id: chooseButton
+                    objectName: "chooseButton"
+                    implicitHeight: 28
+                    enabled: !dlg.busy
+                    text: qsTr("Auswählen …")
+                    onClicked: dlg.chooseFolderRequested()
+                }
+            }
+        }
+
+        // Projekt: vorhanden (nur nennen) oder neu (Name und Kürzel änderbar).
+        Text {
+            textFormat: Text.PlainText
+            objectName: "existingText"
+            visible: dlg.plan !== null && dlg.plan.projectExists
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.textBright
+            font.pixelSize: 13
+            text: dlg.plan ? qsTr("Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.")
+                                .arg(dlg.plan.name) : ""
+        }
+        RowLayout {
+            visible: dlg.newProject
+            Layout.fillWidth: true
+            spacing: 10
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { textFormat: Text.PlainText; text: qsTr("Neues Projekt"); color: Theme.muted; font.pixelSize: 12 }
+                DialogField {
+                    id: nameField
+                    objectName: "nameField"
+                    Layout.fillWidth: true
+                    enabled: !dlg.busy
+                    onAccepted: dlg.execute()
+                }
+            }
+            ColumnLayout {
+                Layout.preferredWidth: 64
+                spacing: 4
+                Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
+                DialogField {
+                    id: shortField
+                    objectName: "shortField"
+                    Layout.fillWidth: true
+                    maximumLength: 4
+                    enabled: !dlg.busy
+                    onAccepted: dlg.execute()
+                }
+            }
+        }
+
+        // Der Plan: je Zeile Rolle, Agent, Modell; übersprungene Zeilen blass mit Grund.
+        ColumnLayout {
+            visible: dlg.plan !== null && dlg.plan.sessions.length > 0
+            Layout.fillWidth: true
+            spacing: 4
+            Text { textFormat: Text.PlainText; text: qsTr("Sitzungen"); color: Theme.muted; font.pixelSize: 12 }
+            ListView {
+                id: planList
+                objectName: "planList"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, Math.max(80, dlg.maxBodyHeight - 360))
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: 4
+                ScrollBar.vertical: ScrollBar { policy: planList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                model: dlg.plan ? dlg.plan.sessions : []
+                delegate: ColumnLayout {
+                    id: row
+                    required property var modelData
+                    width: ListView.view.width - (planList.interactive ? 10 : 0)
+                    spacing: 1
+                    opacity: row.modelData.skipped ? 0.55 : 1.0
+                    readonly property string note: dlg.issuesOfSlot(row.modelData.slot)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Text {
+                            textFormat: Text.PlainText
+                            text: row.modelData.roleName
+                            color: Theme.textBright
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            font.strikeout: row.modelData.skipped
+                        }
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            color: Theme.muted
+                            font.pixelSize: 12
+                            text: row.modelData.agent + "  ·  "
+                                  + (row.modelData.model.length > 0 ? row.modelData.model
+                                                                     : qsTr("Modell des Agenten"))
+                        }
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        objectName: "slotNote"
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: row.modelData.skipped ? Theme.warn : Theme.muted
+                        font.pixelSize: 12
+                        text: row.modelData.skipped
+                              ? qsTr("Wird übersprungen: %1").arg(row.note.length > 0 ? row.note : qsTr("ohne Angabe"))
+                              : row.note
+                    }
+                }
+            }
+        }
+
+        // Was den ganzen Satz verhindert.
+        Repeater {
+            model: dlg.blocking
+            delegate: Text {
+                textFormat: Text.PlainText
+                required property string modelData
+                objectName: "blockingText"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.danger
+                font.pixelSize: 12
+                text: modelData
+            }
+        }
+
+        Text {
+            textFormat: Text.PlainText
+            objectName: "emptyDirText"
+            visible: dlg.plan === null && !dlg.busy
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.muted
+            font.pixelSize: 12
+            text: qsTr("Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.")
+        }
+
+        Text {
+            textFormat: Text.PlainText
+            objectName: "busyText"
+            visible: dlg.busy
+            Layout.fillWidth: true
+            color: Theme.textBright
+            font.pixelSize: 12
+            text: qsTr("Die Sitzungen werden angelegt …")
+        }
+
+        Text {
+            textFormat: Text.PlainText
+            objectName: "errorText"
+            visible: dlg.errorText.length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.danger
+            font.pixelSize: 12
+            text: dlg.errorText
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            UpdateButton {
+                id: cancelButton
+                objectName: "cancelButton"
+                implicitHeight: 28
+                enabled: !dlg.busy
+                text: qsTr("Abbrechen")
+                onClicked: dlg.close()
+            }
+            UpdateButton {
+                id: runButton
+                objectName: "runButton"
+                role: "Primary"
+                implicitHeight: 28
+                enabled: dlg.canRun
+                text: qsTr("Rollensatz anlegen")
+                onClicked: dlg.execute()
+            }
+        }
+    }
+
+    onOpened: { dirField.forceActiveFocus(); dirField.selectAll() }
+}

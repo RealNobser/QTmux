@@ -270,7 +270,12 @@ public:
     /// `affected` zählt davon die, die auch JETZT nicht exakt wiederherstellbar wären
     /// (für die Statusleiste; `mode`/`restoreAgents` wie bei restorePrediction).
     Q_INVOKABLE QVariantMap restoreReport(int mode, bool restoreAgents) const;
+    /// Zugehörigkeit der Sitzung `sessionId` im Aufbau (QTMUX-167, Tranche 6; nur lesen, für
+    /// Flyout und Toast): {projectId, projectName, familyName, role, roleName}; leer, wenn die
+    /// Sitzung zu nichts gehört. Ändert sich der Aufbau, kommt `membershipsChanged`.
+    Q_INVOKABLE QVariantMap membershipFor(int sessionId) const;
 signals:
+    void membershipsChanged();
     /// Ein Ergebnis hat sich geändert (Fortsetzen gescheitert, Agent beendet).
     void restoreReportChanged();
     /// Der Mensch hat in einer Sitzung zu tippen begonnen (für „15 s nach der ersten

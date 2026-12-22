@@ -89,6 +89,27 @@ target_compile_definitions(test_execopendialog PRIVATE
 target_link_libraries(test_execopendialog PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
 add_test(NAME test_execopendialog COMMAND test_execopendialog)
 
+# QTMUX-167, Stufe 2, Tranche 4: die Seitenleiste in qml/sidebar/. Lädt die echten Dateien in ein
+# Attrappen-Modul (wie test_execopendialog), prüft Schnittstelle, Signale und die englischen
+# Texte der neuen Kontexte gegen die gebaute qtmux_en.qm (release_translations baut sie vorher).
+qt_add_executable(test_sidebarqml tst_sidebarqml.cpp)
+target_compile_definitions(test_sidebarqml PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_sidebarqml release_translations)
+target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
+
+# QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
+# Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
+qt_add_executable(test_roledialogsqml tst_roledialogsqml.cpp)
+target_compile_definitions(test_roledialogsqml PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_roledialogsqml release_translations)
+target_link_libraries(test_roledialogsqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_roledialogsqml COMMAND test_roledialogsqml)
+
 # QTMUX-139: Stillstand-Erkennung fuer Agent-Sessions — Zeit injiziert, keine echten Minuten.
 qt_add_executable(test_stalldetector tst_stalldetector.cpp)
 target_link_libraries(test_stalldetector PRIVATE qtmux_core Qt6::Test)
@@ -908,6 +929,20 @@ if(WIN32)
     set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-167, Tranche 6: SessionModel::membershipFor (nur lesen, für Flyout und Toast).
+qt_add_executable(test_sessionmembership tst_sessionmembership.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp)
+target_include_directories(test_sessionmembership PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_sessionmembership qtmux_buildid)
+target_link_libraries(test_sessionmembership PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_sessionmembership COMMAND test_sessionmembership)
+if(WIN32)
+    set_target_properties(test_sessionmembership PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-169, Stufe 4, Teil 2: Auftragsbuch (Regeln als Tabelle über Rollen und Zustände,
 # Verläufe, Grenzen, Laden als Daten) und seine Ablage (beschädigt, neuer, zu groß).
 qt_add_executable(test_taskbook tst_taskbook.cpp)
@@ -1005,3 +1040,37 @@ add_test(NAME test_taskboard COMMAND test_taskboard)
 if(WIN32)
     set_target_properties(test_taskboard PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen, Kern (Urteil als Tabelle, Schalter für
+# nicht erkannte Aufrufer, „ändert nichts“).
+qt_add_executable(test_roleenforce tst_roleenforce.cpp)
+target_link_libraries(test_roleenforce PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_roleenforce COMMAND test_roleenforce)
+
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen am echten Server (je Rolle über HTTP,
+# Stufen für nicht erkannte Aufrufer, Kürzen, Filtern, neue Sitzungen, kein Aussperren).
+qt_add_executable(test_mcpenforce tst_mcpenforce.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_mcpenforce PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/server
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_mcpenforce qtmux_buildid)
+target_link_libraries(test_mcpenforce PRIVATE qtmux_core Qt6::Test Qt6::Qml Qt6::Network)
+add_test(NAME test_mcpenforce COMMAND test_mcpenforce)
+if(WIN32)
+    set_target_properties(test_mcpenforce PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-170, Stufe 5: Auftragsbuch an der Familie (Prüfer an der Familie, Familien-Aufträge,
+# „gehört zu“, Familienwechsel), ohne Platte.
+qt_add_executable(test_taskbookfamily tst_taskbookfamily.cpp)
+target_link_libraries(test_taskbookfamily PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_taskbookfamily COMMAND test_taskbookfamily)

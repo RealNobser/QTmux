@@ -283,6 +283,69 @@ QList<Proposal> proposeAll(const QList<SessionInfo> &sessions, const Hierarchy &
     return out;
 }
 
+DirectoryProposal forDirectory(const QString &dirIn, const QList<SessionInfo> &sessions,
+                               const Hierarchy &existing, const GitSource &git)
+{
+    using R = DirectoryProposal::Refusal;
+    DirectoryProposal r;
+    const QString dir = dirIn.trimmed().isEmpty() ? QString() : git.normalize(dirIn);
+    if (dir.isEmpty()) {
+        r.refusal = R::NoDirectory;
+        return r;
+    }
+    if (QDir(dir).isRoot() || (!git.homeDir.isEmpty() && dir == git.normalize(git.homeDir))) {
+        r.refusal = R::HomeOrRoot;
+        return r;
+    }
+    if (const QString pid = existing.projectForDirectory(dir, git.normalize); !pid.isEmpty()) {
+        r.refusal = R::InProject;
+        r.projectId = pid;
+        return r;
+    }
+    // Das Verzeichnis läuft als gedachte Sitzung durch dieselbe Erhebung wie die echten.
+    const QString probe = QStringLiteral("#verzeichnis");   // eine Session::uid ist eine UUID, nie so
+    QList<SessionInfo> all = sessions;
+    all.append(SessionInfo{probe, dir, {}});
+    const Survey sv(all, existing, git);
+    const QString root = sv.rootOf(probe);
+    Proposal &p = r.proposal;
+    p.source = Source::GitRoot;
+    if (!root.isEmpty()) {
+        const Repo &repo = sv.repo(root);
+        if (repo.inProject) {
+            for (const ProposedDir &d : repo.dirs) {
+                if (const QString pid = existing.projectForDirectory(d.path, git.normalize); !pid.isEmpty()) {
+                    r.refusal = R::InProject;
+                    r.projectId = pid;
+                    return r;
+                }
+            }
+        }
+        p.name = nameForRoot(repo);
+        p.repoRoots = {root};
+        p.dirs = repo.dirs;
+    }
+    if (p.name.isEmpty()) {
+        // Kein Repository (oder eines ohne Namen): das Verzeichnis selbst (Art „Git-Wurzel“,
+        // wie beim Rollensatz; das Modell kennt keine dritte).
+        p.name = QFileInfo(dir).fileName();
+        p.repoRoots.clear();
+        p.dirs = {ProposedDir{dir, DirKind::GitRoot}};
+    }
+    for (const SessionInfo &s : sv.freeSessions()) {
+        if (s.uid == probe)
+            continue;
+        const bool inside = !root.isEmpty() && !p.repoRoots.isEmpty()
+                                ? sv.rootOf(s.uid) == root
+                                : (!s.workingDir.isEmpty() && hierarchy::pathIsInside(git.normalize(s.workingDir), dir));
+        if (inside)
+            p.sessionUids.append(s.uid);
+    }
+    QStringList taken = takenShortNames(existing);
+    assignShortName(p, &taken);
+    return r;
+}
+
 QString suggestShortName(const QString &name, const QStringList &taken)
 {
     QString letters;

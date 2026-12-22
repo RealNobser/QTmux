@@ -3,6 +3,7 @@
 #include "Hierarchy.h"
 #include "RoleAudit.h"
 #include "RoleBrief.h"
+#include "RoleEnforce.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -138,10 +139,13 @@ public:
     roleaudit::AuditLog &audit() { return *m_audit; }
     const roleaudit::AuditLog &audit() const { return *m_audit; }
     roleaudit::Mode checkMode() const { return m_mode; }
+    /// Was ein nicht erkannter Aufrufer unter `enforce` darf (E18, `roles/unknownCaller`).
+    roleenforce::UnknownCaller unknownCaller() const { return m_unknownCaller; }
     /// Liest den Modus aus der Einstellung `roleaudit::kSettingKey` neu.
     void reloadSettings();
     /// Für Tests; persistiert nicht.
     void setCheckMode(roleaudit::Mode m) { m_mode = m; }
+    void setUnknownCaller(roleenforce::UnknownCaller u) { m_unknownCaller = u; }
     /// Nimmt die Einträge eines Urteils ins Protokoll und stellt das Schreiben der Datei ein.
     void recordAudit(const QList<roleaudit::Entry> &entries);
 
@@ -174,6 +178,7 @@ private:
     QTimer *m_auditTimer = nullptr;
     std::unique_ptr<roleaudit::AuditLog> m_audit;
     roleaudit::Mode m_mode = roleaudit::Mode::Log;
+    roleenforce::UnknownCaller m_unknownCaller = roleenforce::UnknownCaller::Allow;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
     rolebrief::Ledger m_ledger;
     QSet<QString> m_expectStart;

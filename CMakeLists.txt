@@ -169,6 +169,11 @@ target_sources(qtmux_core PRIVATE
     src/core/TaskBookStore.h
     src/core/TaskBookStore.cpp
 )
+# QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen. Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/RoleEnforce.h
+    src/core/RoleEnforce.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,
@@ -381,10 +386,21 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/ProxyAuthDialog.qml
         qml/dialogs/ExecOpenDialog.qml
         qml/dialogs/UpdateNotes.qml
+        qml/dialogs/ProjectCreateDialog.qml
+        qml/dialogs/RoleSetDialog.qml
         qml/Ui/UpdateIcon.qml
         qml/Ui/UpdateHint.qml
         qml/Ui/RestoreNotice.qml
+        qml/sidebar/GroupContextMenu.qml
+        qml/sidebar/WindowContextMenu.qml
+        qml/sidebar/SidebarGroupHeader.qml
+        qml/sidebar/SidebarTile.qml
+        qml/sidebar/SidebarFlyout.qml
+        qml/sidebar/Sidebar.qml
+        qml/sidebar/ProjectHint.qml
         qml/Ui/UpdateButton.qml
+        qml/Ui/DialogField.qml
+        qml/Ui/DialogCheck.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml
         qml/Ui/ShortcutMenuItem.qml

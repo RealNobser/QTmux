@@ -71,9 +71,14 @@ bool controllable(const Hierarchy &h, const Membership &c, const Membership &t)
         return false;
     switch (c.role) {
     case Role::Coordinator:
-        // Jede Sitzung seines Projekts, auch eine „ohne Rolle“ dort. Einen zweiten
+        // Die Sitzungen seines Projekts, auch eine „ohne Rolle“ dort. Einen zweiten
         // Coordinator desselben Projekts nicht: Das fängt `decide()` vorher mit eigenem
         // Grundschlüssel ab (ENTSCHIEDEN, Owner 2026-12-20, F14).
+        // ANNAHME D1 (Koordinator 2026-12-22, Owner-Frage): Prüfer steuert er nicht, weder
+        // Reviewer noch Tester, sonst könnte er die Tore umgehen. Mit ihnen spricht er über das
+        // Auftragsbuch und Nachrichten. Prüfer an der Familie stehen ohnehin nicht an seinem Knoten.
+        if (t.role == Role::Reviewer || t.role == Role::Tester)
+            return false;
         return t.node == c.node;
     case Role::MetaCoordinator:
         // Strikt mit Einblick: nur die Coordinators der Projekte seiner Familie.

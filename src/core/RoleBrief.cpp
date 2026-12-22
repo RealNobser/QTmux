@@ -92,7 +92,8 @@ QString dutyOf(Role r)
         return tr("Sie halten die Projekte der Familie auf gleichem Stand und weisen nur deren "
                   "Coordinators an.");
     case Role::Coordinator:
-        return tr("Sie führen das Projekt und verteilen die Arbeit an seine Sitzungen.");
+        return tr("Sie führen das Projekt und verteilen die Arbeit an seine Worker; mit Reviewern "
+                  "und Testern sprechen Sie über das Auftragsbuch und Nachrichten.");
     case Role::Worker:
         return tr("Sie setzen um, was Ihnen aufgetragen wird, und melden Ergebnis und Fragen "
                   "nach oben.");

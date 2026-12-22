@@ -1,0 +1,470 @@
+// QTMUX-167/172, Stufe 2, Tranche 6: die Dialoge „Projekt anlegen“ und „Rollensatz anlegen“.
+//
+// Der Test lädt die ECHTEN Dateien (byte-gleich kopiert) in ein Attrappen-Modul „QTmux“ mit
+// Theme-Stub, wie test_sidebarqml, und gibt ihnen statt RoleSetup eine Attrappe in QML, die jeden
+// Aufruf mitschreibt. Er wird rot, wenn
+//   1. eine Datei fehlt oder nicht lädt, oder eine Warnung mit ReferenceError/TypeError fällt;
+//   2. der Dialog den Kern anders aufruft (Schlüssel, Auswahl der Häkchen, „Später“, „Nicht mehr
+//      vorschlagen“, Zurückholen, Verzeichnis ohne Vorschlag, Plan vor Ausführen);
+//   3. Enter, Esc oder das Warten auf `roleSetPlaced` anders wirken (schließen, nicht schließen);
+//   4. der Dialog aus dem Fenster wächst (viele Sitzungen scrollen);
+//   5. ein Text seine englische Fassung verliert (Abfrage mit der GEBAUTEN qtmux_en.qm).
+// Ob die Dateien in QML_FILES stehen, prüft test_updatequit (echte App, echtes Main.qml).
+// Ohne Schrift-, Breiten- oder Zeilenende-Annahmen; läuft offscreen auf allen drei Systemen.
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQmlProperty>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTranslator>
+#include <QtTest>
+
+class tst_roledialogsqml : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_dir;
+    QStringList m_types;
+
+    bool writeFile(const QString &rel, const QByteArray &content) {
+        QFile f(m_dir.filePath(rel));
+        if (!f.open(QIODevice::WriteOnly)) return false;
+        return f.write(content) == content.size();
+    }
+    bool copyReal(const QString &source) {
+        QFile real(QStringLiteral(QTMUX_SOURCE_DIR "/") + source);
+        if (!real.open(QIODevice::ReadOnly)) return false;
+        m_types << QFileInfo(source).completeBaseName();
+        return writeFile(QStringLiteral("QTmux/") + QFileInfo(source).fileName(), real.readAll());
+    }
+
+    // Attrappe für RoleSetup: schreibt jeden Aufruf in `calls` (als Text) und liefert, was der
+    // Test in `next*` vorgibt.
+    static QByteArray mockQml() {
+        return
+            "  QtObject { id: m\n"
+            "    property var calls: []\n"
+            "    property var items: []\n"
+            "    property var rejectedKeys: []\n"
+            "    property string acceptAnswer: \"\"\n"
+            "    property var dirAnswer: ({})\n"
+            "    property var plan: null\n"
+            "    property var execAnswer: ({ok: true, error: \"\", projectId: \"p1\", sessions: [{id: 1}, {id: 2}, {id: 3}], placement: \"pending\"})\n"
+            "    signal roleSetPlaced(var result)\n"
+            "    function log(t) { const c = calls.slice(); c.push(t); calls = c }\n"
+            "    function proposals() { return items }\n"
+            "    function rejectedProposals() { return rejectedKeys }\n"
+            "    function refreshProposals() { log(\"refresh\") }\n"
+            "    function acceptProposal(key, name, shortName, family, dirs, sessions) {\n"
+            "      log(\"accept \" + key + \" \" + name + \" \" + shortName + \" n=\" + arguments.length\n"
+            "          + \" dirs=\" + (dirs === undefined ? \"*\" : JSON.stringify(dirs))\n"
+            "          + \" sessions=\" + (sessions === undefined ? \"*\" : JSON.stringify(sessions)))\n"
+            "      return acceptAnswer }\n"
+            "    function postponeProposal(key) { log(\"postpone \" + key) }\n"
+            "    function rejectProposal(key) { log(\"reject \" + key) }\n"
+            "    function unrejectProposal(key) { log(\"unreject \" + key)\n"
+            "      rejectedKeys = rejectedKeys.filter(function(k) { return k !== key }) }\n"
+            "    function proposalForDirectory(dir) { log(\"dir \" + dir); return dirAnswer }\n"
+            "    function planRoleSet(dir) { log(\"plan \" + dir); return plan }\n"
+            "    function executeRoleSet(dir, fp, name, shortName) {\n"
+            "      log(\"exec \" + dir + \" \" + fp + \" \" + name + \" \" + shortName); return execAnswer }\n"
+            "  }\n";
+    }
+    static QVariantMap proposal(const QString &key, const QString &source, const QString &name,
+                                int sessions, const QStringList &occasions = {}) {
+        QVariantList ss;
+        for (int i = 0; i < sessions; ++i)
+            ss << QVariantMap{{"id", i + 1}, {"uid", QStringLiteral("u%1").arg(i + 1)},
+                              {"title", QStringLiteral("Sitzung %1").arg(i + 1)}};
+        return QVariantMap{{"key", key}, {"source", source}, {"name", name}, {"shortName", "QT"},
+                           {"family", ""}, {"groupName", source == "group" ? name : QString()},
+                           {"dirs", QVariantList{QVariantMap{{"path", "/w/qt"}, {"worktree", false}},
+                                                 QVariantMap{{"path", "/w/qt-b"}, {"worktree", true}}}},
+                           {"sessions", ss}, {"occasions", QVariant(occasions)}};
+    }
+    static QStringList calls(QObject *mock) {
+        return mock->property("calls").toStringList();
+    }
+    QObject *create(QQmlEngine &engine, const QByteArray &dialog) {
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n"
+                     "Window { width: 800; height: 600; visible: true\n"
+                     "  property alias mock: m\n  property alias dlg: d\n"
+                     + mockQml() + "  " + dialog + "\n}\n",
+                     QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("probe.qml"))));
+        QObject *o = comp.create();
+        if (!o) qWarning().noquote() << "Laden scheiterte:" << comp.errorString();
+        return o;
+    }
+    // Kinder über den Item-Baum des Inhalts (Delegaten von ListView und Repeater hängen nicht
+    // als QObject-Kinder am Dialog).
+    static void collect(QQuickItem *it, const QString &name, QList<QObject *> &out) {
+        if (!it) return;
+        if (it->objectName() == name) out << it;
+        for (QQuickItem *c : it->childItems()) collect(c, name, out);
+    }
+    static QList<QObject *> all(QObject *dlg, const char *name) {
+        QList<QObject *> out;
+        collect(dlg->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(name), out);
+        return out;
+    }
+    static QObject *child(QObject *dlg, const char *name) {
+        const QList<QObject *> l = all(dlg, name);
+        return l.isEmpty() ? nullptr : l.first();
+    }
+    static bool click(QObject *dlg, const char *name) {
+        QObject *b = child(dlg, name);
+        return b && b->property("enabled").toBool() && b->property("visible").toBool()
+               && QMetaObject::invokeMethod(b, "clicked");
+    }
+    static bool isOpen(QObject *dlg) { return dlg->property("opened").toBool() || dlg->property("visible").toBool(); }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(m_dir.isValid());
+        QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
+        for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
+                              "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml",
+                              "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"})
+            QVERIFY2(copyReal(QString::fromLatin1(f)), f);
+        // UpdateIcon liest den Kontext „Updates“ der App; die Dialoge zeigen keine Zeichen,
+        // darum hier eine leere Fassung mit derselben Schnittstelle.
+        QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"),
+                          "import QtQuick\nItem { property string name: \"\"; property color color; property int size: 20 }\n"));
+        m_types << QStringLiteral("UpdateIcon");
+        QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\n";
+        for (const QString &t : std::as_const(m_types))
+            qmldir += t.toUtf8() + " 1.0 " + t.toUtf8() + ".qml\n";
+        QVERIFY(writeFile(QStringLiteral("QTmux/qmldir"), qmldir));
+        QVERIFY(writeFile(QStringLiteral("QTmux/Theme.qml"),
+                          "pragma Singleton\nimport QtQuick\nQtObject {\n"
+                          "  property color accent: \"#2266dd\"\n"
+                          "  property color accentText: \"#ffffff\"\n"
+                          "  property color bgElevated: \"#ffffff\"\n"
+                          "  property color bgMain: \"#fafafa\"\n"
+                          "  property color border: \"#d0d0d0\"\n"
+                          "  property color danger: \"#cc2222\"\n"
+                          "  property color muted: \"#888888\"\n"
+                          "  property color sidebarHover: \"#e0e0e0\"\n"
+                          "  property color sidebarSelected: \"#c8d8f8\"\n"
+                          "  property color textBright: \"#111111\"\n"
+                          "  property color textDim: \"#666666\"\n"
+                          "  property color warn: \"#cc8800\"\n"
+                          "}\n"));
+    }
+    void init() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|"
+                                                               "is not defined|Cannot read property")));
+    }
+
+    // Vorschlag annehmen mit Enter im Namensfeld: alles angehakt → keine Auswahl an den Kern,
+    // der geänderte Name geht mit, der Dialog schließt und meldet projectCreated.
+    void acceptWithEnter() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "ProjectCreateDialog { id: d; setup: m; prettyPath: function(p) { return p.replace('/w', '~') } }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", 3)});
+        QSignalSpy created(dlg, SIGNAL(projectCreated(QString)));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+
+        QCOMPARE(child(dlg, "sourceText")->property("text").toString(),
+                 QStringLiteral("QTmux hat in ~/qt ein Git-Projekt erkannt."));
+        QObject *name = child(dlg, "nameField");
+        QCOMPARE(name->property("text").toString(), QStringLiteral("QTmux"));
+        QTRY_VERIFY(name->property("activeFocus").toBool());
+        QVERIFY(!child(dlg, "pager")->property("visible").toBool());
+        QVERIFY(!child(dlg, "otherDirButton")->property("visible").toBool());
+        for (char c : {'N', 'e', 'u'}) QTest::keyClick(w, c);   // ganzer Name markiert → ersetzt
+        QTest::keyClick(w, Qt::Key_Return);
+        QTRY_COMPARE(created.count(), 1);
+        QCOMPARE(created.at(0).at(0).toString(), QStringLiteral("Neu"));
+        QCOMPARE(calls(mock), QStringList{QStringLiteral("accept root:/w/qt Neu QT n=4 dirs=* sessions=*")});
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // Häkchen: eine Sitzung abgewählt → sessions mit den übrigen uids, dirs bleibt „alles“.
+    // Eine Ablehnung des Kerns bleibt im Dialog stehen, der Dialog bleibt offen.
+    void checkboxesAndError() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("group:Alpha", "group", "Alpha", 3)});
+        mock->setProperty("acceptAnswer", QStringLiteral("Das Kürzel QT ist vergeben."));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(child(dlg, "sourceText")->property("text").toString(),
+                 QStringLiteral("Die Gruppe „Alpha“ kann ein Projekt werden."));
+
+        QList<QObject *> checks;
+        QTRY_COMPARE((checks = all(dlg, "sessionCheck")).size(), 3);
+        QCOMPARE(all(dlg, "dirCheck").size(), 2);
+        QObject *second = nullptr;
+        for (QObject *c : checks)
+            if (c->property("text").toString() == QStringLiteral("#2 Sitzung 2")) second = c;
+        QVERIFY(second);
+        QVERIFY(second->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(second, "toggle"));
+        QVERIFY(QMetaObject::invokeMethod(second, "toggled"));
+        QVERIFY(!second->property("checked").toBool());
+
+        QVERIFY(click(dlg, "createButton"));
+        QCOMPARE(calls(mock),
+                 QStringList{QStringLiteral("accept group:Alpha Alpha QT n=6 dirs=* sessions=[\"u1\",\"u3\"]")});
+        QObject *err = child(dlg, "errorText");
+        QCOMPARE(err->property("text").toString(), QStringLiteral("Das Kürzel QT ist vergeben."));
+        QVERIFY(err->property("visible").toBool());
+        QVERIFY(dlg->property("visible").toBool());
+    }
+
+    // „Später“, „Nicht mehr vorschlagen“ und Esc: je der passende Aufruf, Esc ohne Aufruf;
+    // ein leerer Name sperrt den Hauptknopf.
+    void laterNeverEscape() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", 1)});
+
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(click(dlg, "laterButton"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(click(dlg, "neverButton"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        child(dlg, "nameField")->setProperty("text", QString());
+        QVERIFY(!child(dlg, "createButton")->property("enabled").toBool());
+        QTest::keyClick(w, Qt::Key_Escape);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QCOMPARE(calls(mock), (QStringList{QStringLiteral("postpone root:/w/qt"),
+                                           QStringLiteral("reject root:/w/qt")}));
+    }
+
+    // Mehrere Vorschläge blättern; Grenzfälle je ein Satz; viele Sitzungen scrollen, der
+    // Dialog bleibt im Fenster.
+    void pagerOccasionsManySessions() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const QStringList cases = {"root-shared-by-groups", "group-spans-repos", "group-without-repo",
+                                 "repo-split-across-group", "root-already-in-project",
+                                 "ungrouped-in-several-groups", "no-free-short-name"};
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", 40),
+                                                proposal("group:Beta", "group", "Beta", 1, cases)});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(child(dlg, "pager")->property("visible").toBool());
+        QObject *list = child(dlg, "sessionList");
+        QTRY_VERIFY(list->property("contentHeight").toReal() > list->property("height").toReal());
+        QVERIFY(list->property("interactive").toBool());
+        QVERIFY(dlg->property("height").toReal() <= 600.0);
+        QVERIFY(!child(dlg, "prevButton")->property("enabled").toBool());
+
+        QVERIFY(click(dlg, "nextButton"));
+        QCOMPARE(dlg->property("index").toInt(), 1);
+        QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("Beta"));
+        QStringList texts;
+        QTRY_COMPARE(all(dlg, "occasion").size(), cases.size());
+        for (QObject *o : all(dlg, "occasion")) {
+            const QString t = o->property("text").toString();
+            QVERIFY2(t.size() > 10 && !texts.contains(t), qPrintable(t));   // jeder Fall eigener Satz
+            texts << t;
+        }
+    }
+
+    // Weg über das Menü: abgelehnte Vorschläge zurückholen, ein Verzeichnis ohne Vorschlag
+    // (Ablehnung des Kerns als Satz, sonst wird es der angezeigte Vorschlag).
+    void menuModeRejectedAndDirectory() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("rejectedKeys", QStringList{QStringLiteral("group:Alt")});
+        QSignalSpy choose(dlg, SIGNAL(chooseFolderRequested()));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(child(dlg, "emptyText")->property("visible").toBool());
+        QVERIFY(child(dlg, "rejectedBox")->property("visible").toBool());
+        QVERIFY(click(dlg, "otherDirButton"));
+        QCOMPARE(choose.count(), 1);
+        QTRY_VERIFY(child(dlg, "unrejectButton"));
+        QVERIFY(click(dlg, "unrejectButton"));
+        QTRY_VERIFY(!child(dlg, "rejectedBox")->property("visible").toBool());
+
+        mock->setProperty("dirAnswer", QVariantMap{{"error", QStringLiteral("Dieses Verzeichnis gehört schon zum Projekt „X“.")},
+                                                   {"projectId", "x"}, {"projectName", "X"}});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "useDirectory", Q_ARG(QVariant, QStringLiteral("/w/x"))));
+        QCOMPARE(child(dlg, "errorText")->property("text").toString(),
+                 QStringLiteral("Dieses Verzeichnis gehört schon zum Projekt „X“."));
+        QVariantMap p = proposal("dir:/w/neu", "root", "neu", 0);
+        p.insert("error", QString());
+        mock->setProperty("dirAnswer", p);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "useDirectory", Q_ARG(QVariant, QStringLiteral("/w/neu"))));
+        QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("neu"));
+        QVERIFY(!child(dlg, "errorText")->property("visible").toBool());
+        QVERIFY(click(dlg, "createButton"));
+        QCOMPARE(calls(mock), (QStringList{QStringLiteral("unreject group:Alt"), QStringLiteral("refresh"),
+                                           QStringLiteral("dir /w/x"), QStringLiteral("dir /w/neu"),
+                                           QStringLiteral("accept dir:/w/neu neu QT n=4 dirs=* sessions=*")}));
+    }
+
+    // Rollensatz: Plan beim Öffnen, Ausführen erst auf den Hauptknopf, dann warten (Esc schließt
+    // nicht), ein fremdes Ergebnis ändert nichts, das passende schließt und meldet.
+    void roleSetSuccess() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        auto slot = [](int n, const QString &role, bool skipped) {
+            return QVariantMap{{"slot", n}, {"role", role}, {"roleName", role}, {"agent", "claude"},
+                               {"model", n == 0 ? QString() : QStringLiteral("opus")},
+                               {"title", role}, {"line", "claude"}, {"skipped", skipped}};
+        };
+        mock->setProperty("plan", QVariantMap{
+            {"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"},
+            {"sessions", QVariantList{slot(0, "Coordinator", false), slot(1, "Reviewer", false),
+                                      slot(2, "Tester", true)}},
+            {"issues", QVariantList{QVariantMap{{"kind", "x"}, {"slot", 2}, {"text", QStringLiteral("Grund.")},
+                                                {"blocking", false}}}}});
+        QSignalSpy created(dlg, SIGNAL(roleSetCreated(QString,int)));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(calls(mock), QStringList{QStringLiteral("plan /w/p")});
+        QTRY_COMPARE(all(dlg, "slotNote").size(), 3);
+        bool skipShown = false;
+        for (QObject *n : all(dlg, "slotNote"))
+            skipShown |= n->property("text").toString() == QStringLiteral("Wird übersprungen: Grund.");
+        QVERIFY(skipShown);
+        // Enter im Verzeichnisfeld plant nur neu, führt nicht aus.
+        QTRY_VERIFY(child(dlg, "dirField")->property("activeFocus").toBool());
+        QTest::keyClick(w, Qt::Key_Return);
+        QCOMPARE(calls(mock).size(), 2);
+        QCOMPARE(calls(mock).last(), QStringLiteral("plan /w/p"));
+
+        QVERIFY(click(dlg, "runButton"));
+        QCOMPARE(calls(mock).last(), QStringLiteral("exec /w/p f1 p PP"));
+        QVERIFY(dlg->property("busy").toBool());
+        QVERIFY(child(dlg, "busyText")->property("visible").toBool());
+        QVERIFY(!child(dlg, "runButton")->property("enabled").toBool());
+        QTest::keyClick(w, Qt::Key_Escape);
+        QVERIFY(dlg->property("visible").toBool());
+        const QVariant other = QVariantMap{{"ok", true}, {"projectId", "anders"}};
+        const QVariant mine = QVariantMap{{"ok", true}, {"projectId", "p1"}};
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, other)));
+        QVERIFY(dlg->property("busy").toBool());
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, mine)));
+        QCOMPARE(created.count(), 1);
+        QCOMPARE(created.at(0), (QVariantList{QStringLiteral("p"), 3}));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // Rollensatz: blockierender Befund sperrt; Ablehnung beim Ausführen und Rücknahme nach dem
+    // Warten stehen im Klartext, der Dialog bleibt offen und schließt selbst nichts.
+    void roleSetFailures() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        QVariantMap plan{{"dir", "/w/p"}, {"projectExists", true}, {"name", "P"}, {"shortName", "PP"},
+                         {"executable", false}, {"fingerprint", "f1"}, {"sessions", QVariantList{}},
+                         {"issues", QVariantList{QVariantMap{{"kind", "k"}, {"slot", -1},
+                                                             {"text", QStringLiteral("Sperre.")}, {"blocking", true}}}}};
+        mock->setProperty("plan", plan);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(!child(dlg, "runButton")->property("enabled").toBool());
+        QVERIFY(child(dlg, "existingText")->property("visible").toBool());
+        QTRY_VERIFY(child(dlg, "blockingText"));
+        QCOMPARE(child(dlg, "blockingText")->property("text").toString(), QStringLiteral("Sperre."));
+
+        plan.insert("executable", true);
+        plan.insert("issues", QVariantList{});
+        mock->setProperty("plan", plan);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "replan"));
+        mock->setProperty("execAnswer", QVariantMap{{"ok", false}, {"error", QStringLiteral("Zeile 2 scheiterte; zurückgenommen.")}});
+        QVERIFY(click(dlg, "runButton"));
+        QCOMPARE(child(dlg, "errorText")->property("text").toString(),
+                 QStringLiteral("Zeile 2 scheiterte; zurückgenommen."));
+        QVERIFY(!dlg->property("busy").toBool());
+        QVERIFY(dlg->property("visible").toBool());
+
+        mock->setProperty("execAnswer", QVariantMap{{"ok", true}, {"projectId", "p1"}, {"sessions", QVariantList{}}});
+        QVERIFY(click(dlg, "runButton"));
+        QVERIFY(dlg->property("busy").toBool());
+        const QVariant failed = QVariantMap{{"ok", false}, {"projectId", "p1"}, {"rolledBack", true},
+                                            {"projectKept", true}, {"error", QStringLiteral("Kein Fenster.")}};
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, failed)));
+        QVERIFY(!dlg->property("busy").toBool());
+        QVERIFY(dlg->property("visible").toBool());
+        QCOMPARE(child(dlg, "errorText")->property("text").toString(),
+                 QStringLiteral("Kein Fenster. Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen."));
+        for (const QString &c : calls(mock)) QVERIFY2(!c.startsWith(QLatin1String("close")), qPrintable(c));
+    }
+
+    // Englische Texte aus der gebauten qtmux_en.qm (Kontext = Dateiname), Entwurfstexte wörtlich.
+    void englishTexts() {
+        QTranslator en;
+        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
+        auto t = [&](const char *ctx, const char *src) { return en.translate(ctx, src); };
+        QCOMPARE(t("ProjectCreateDialog", "Projekt anlegen"), QStringLiteral("Create project"));
+        QCOMPARE(t("ProjectCreateDialog", "QTmux hat in %1 ein Git-Projekt erkannt."), QStringLiteral("QTmux found a Git project in %1."));
+        QCOMPARE(t("ProjectCreateDialog", "Kürzel"), QStringLiteral("Short name"));
+        QCOMPARE(t("ProjectCreateDialog", "Verzeichnisse"), QStringLiteral("Directories"));
+        QCOMPARE(t("ProjectCreateDialog", "Git-Wurzel"), QStringLiteral("Git root"));
+        QCOMPARE(t("ProjectCreateDialog", "Sitzungen, die dazugehören würden"), QStringLiteral("Sessions that would belong to it"));
+        QCOMPARE(t("ProjectCreateDialog", "Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht."),
+                 QStringLiteral("The sessions don't get a role yet. Assign roles afterwards from the context menu or in the overview."));
+        QCOMPARE(t("ProjectCreateDialog", "Nicht mehr vorschlagen"), QStringLiteral("Don't suggest again"));
+        QCOMPARE(t("ProjectCreateDialog", "Später"), QStringLiteral("Later"));
+        QCOMPARE(t("ProjectHint", "Projekt erkannt: %1"), QStringLiteral("Project detected: %1"));
+        QCOMPARE(t("ProjectHint", "Ansehen …"), QStringLiteral("View …"));
+        QCOMPARE(t("RoleSetDialog", "Rollensatz anlegen"), QStringLiteral("Create role set"));
+        QCOMPARE(t("RoleSetDialog", "Die Sitzungen werden angelegt …"), QStringLiteral("Creating the sessions …"));
+        QCOMPARE(t("WindowContextMenu", "Rollensatz anlegen …"), QStringLiteral("Create role set …"));
+        QCOMPARE(t("Main", "Projekt: %1"), QStringLiteral("Project: %1"));
+    }
+};
+
+QTEST_MAIN(tst_roledialogsqml)
+#include "tst_roledialogsqml.moc"

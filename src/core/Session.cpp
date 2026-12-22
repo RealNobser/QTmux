@@ -435,6 +435,7 @@ void Session::onBell() {
 
 void Session::onNotify(const QString &text) {
     // OSC 9/777: Notification-Text merken (Sidebar) und Aufmerksamkeit anfordern.
+    m_lastNotificationSender.clear();
     m_lastNotification = text;
     emit notificationChanged();
     raiseAttention();
@@ -452,6 +453,7 @@ void Session::reportAgentEvent(const QString &kind, const QString &text) {
     const AgentEventHub::Kind k = AgentEventHub::kindFromString(kind);
     AgentEventHub::instance()->postEvent(m_id, k, text);
     // Lokal als Sidebar-Notiz spiegeln.
+    m_lastNotificationSender.clear();
     m_lastNotification = text.isEmpty() ? kind : QStringLiteral("%1: %2").arg(kind, text);
     emit notificationChanged();
     // Nur die „Mensch nötig"-Arten wecken die Kachel (Puls); done/info sind FYI und
@@ -462,7 +464,7 @@ void Session::reportAgentEvent(const QString &kind, const QString &text) {
 
 void Session::flagAttention(const QString &note) {
     // Explizite Aufmerksamkeits-Anforderung (MCP needs_attention).
-    if (!note.isEmpty()) { m_lastNotification = note; emit notificationChanged(); }
+    if (!note.isEmpty()) { m_lastNotificationSender.clear(); m_lastNotification = note; emit notificationChanged(); }
     raiseAttention();
 }
 
@@ -637,6 +639,7 @@ void Session::clearAgentInbox() {
 }
 
 void Session::noteMessageDelivered(const QString &sender) {
+    m_lastNotificationSender = sender;
     m_lastNotification = sender.isEmpty()
         ? QCoreApplication::translate("Session", "Nachricht zugestellt")
         : QCoreApplication::translate("Session", "Nachricht zugestellt — von %1").arg(sender);
