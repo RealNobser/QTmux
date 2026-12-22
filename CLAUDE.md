@@ -216,8 +216,8 @@ C CXX)` ist Pflicht (ohne `C` → leere `vterm.lib` → Linkfehler).
 > Durchreichung bis `get_cell`/`attrs_differ`). `VtScreen` → `Cell.faint`;
 > `TerminalItem::effectiveFg()` dimmt 45 % Richtung bg. Tests `trueColorRgb`/`faintAttribute`.
 >
-> **Patches 2–6** (Emoji-Presentation, DECSET 1007, Reflow-Absicherung, Hyperlink-Kennung für
-> OSC 8) mit Dateien, Tests und Mutationsproben: [src/core/CLAUDE.md](src/core/CLAUDE.md),
+> **Patches 2–6** (Emoji-Breite, DECSET 1007, Reflow, Hyperlink-Kennung für OSC 8,
+> Grenzen) mit Dateien, Tests und Mutationsproben: [src/core/CLAUDE.md](src/core/CLAUDE.md),
 > Abschnitt „libvterm: Patches 2–6“. **Vor jedem libvterm-Update dort lesen.**
 
 ## CI (GitHub Actions)

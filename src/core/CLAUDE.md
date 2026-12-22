@@ -74,9 +74,10 @@ der Suchbefehl):
 > Programm schreibt, bewegt weder Cursor noch Bereich aus dem Bildschirm und liest und schreibt nur in den eigenen
 > Feldern. Im Einzelnen: höchstens 32 Parameter je Steuerfolge, der Rest entfällt, eine Angabe mit Doppelpunkten nur
 > ganz, kein Wert über 9 999 999 · gesicherter Cursor und Rollbereich passen nach einer Größenänderung · leere
-> Bereiche tun nichts · eine Zeile ist nie 0 Spalten breit, ein Zeichen nie negativ breit · Wiederholen ohne Vorgänger
+> Bereiche tun nichts · eine Zeile ist nie 0 Spalten breit, ein Zeichen nie negativ breit, und eine Zelle trägt höchstens sechs Zeichen · Wiederholen ohne Vorgänger
 > tut nichts · nach Füllzeichen in Base64 beginnt eine neue Gruppe · die Länge eines Textstücks wird nie negativ, und jede Folge beginnt leer · vor jedem gelesenen
 > Zeichen ist Platz · wer während einer Größenänderung nach Zeilen fragt, bekommt die neuen. Vorlage war teils Vims
 > Fassung von libvterm (MIT wie diese). Nach jeder Änderung an libvterm `tst_vtscreen::anyBytesLeaveAWorkingScreen` unter
 > dem Speicherprüfer mit `QTMUX_FUZZ_SECONDS=240` fahren. Seine Stücke müssen jede feste Grenze erreichen
-> (gelesen werden 1024 Zeichen auf einmal).
+> (gelesen werden 1024 Zeichen auf einmal); er schreibt den Startwert vor jedem Lauf. Größen begrenzt für alle Wege
+> `TerminalGrid.h` (`kMaxCols`, `kMaxRows`).
