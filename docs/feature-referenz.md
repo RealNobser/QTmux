@@ -1557,7 +1557,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
   Rolle zu, die Gruppen der Seitenleiste bleiben; die Familie ist freiwillig (`familyNames`,
   Parameter `family` beim Übernehmen und beim Rollensatz: bekannter Name nimmt die vorhandene,
-  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ räumt bis zum Neustart nur den Hinweis fort (Menü, Palette und Übersicht zeigen den Vorschlag weiter), „Nicht mehr
+  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ räumt bis zum Neustart nur den Hinweis fort (Menü, Palette und Übersicht zeigen den Vorschlag weiter). 🔑 Gemerkt sind Schlüssel UND Verzeichnisse (`RoleSetup::Quiet`): In eine Gruppe gelegt, trägt derselbe Vorschlag einen anderen Schlüssel und käme sonst wieder; × am Hinweis (`dismissProposals`) merkt ebenso. Eine Gruppe mit etwas nie Gezeigtem meldet sich, „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
   nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
@@ -1611,7 +1611,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Sitzungsliste scrollt ab sechs Zeilen und wächst nicht aus dem Fenster. Über Menü Ansicht und
   Befehlspalette („Projekt anlegen …“) zählt der Dialog neu, zeigt auch die
   mit „Später“ zurückgestellten (`postponed`; „Später“ räumt nur den Hinweis weg) und zusätzlich die abgelehnten
-  Vorschläge mit „Wieder vorschlagen“ und „Anderes Verzeichnis …“ (Ordnerdialog,
+  Vorschläge; er beginnt beim ersten nicht zurückgestellten. **Er führt durch alle Vorschläge:** Nach jeder
+  Entscheidung („Später“ zählt mit) steht der nächste offene da, mit einem Satz, was eben geschah; nach dem
+  letzten schließt er. ‹ › und ×/Esc entscheiden nichts, nach jedem Wechsel gilt die Sperrzeit. Passt nur
+  der NAME eines vorhandenen Projekts (`joinNameOnly`), ist „hinzufügen“ angeboten, aber nicht vorbelegt.
+  Aus „Rolle und Zugehörigkeit“ (`startFor`) zeigt er nur das eine Verzeichnis, mit „Abbrechen“. Abgelehnte
+  holt man mit „Wieder vorschlagen“ zurück, dazu „Anderes Verzeichnis …“ (Ordnerdialog,
   `proposalForDirectory`; gehört das Verzeichnis schon zu einem Projekt, steht der Satz im Dialog).
   Ein Verzeichnis ohne Git-Projekt (`dir:`) heißt auch so und bietet kein „Nicht mehr
   vorschlagen“. 🔑 **Angenommen wird, was der Mensch gesehen hat:** Der Dialog schickt immer die

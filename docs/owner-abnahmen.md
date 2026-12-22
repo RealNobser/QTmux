@@ -98,7 +98,7 @@ Testordner erscheinen. Tut es das nicht, Teil B **nicht** ausführen.
    es öffnet sich **kein** Dialog. Seitenleiste ein- und ausklappen: eingeklappt fehlt der Hinweis.
 2. „Ansehen …“: Name „muster“, ein Kürzel, zwei Verzeichnisse (Git-Wurzel, Worktree), zwei Sitzungen
    mit denselben Namen wie in der Leiste. Tab wandert durch die Felder, Esc schließt ohne Änderung.
-3. „Ansehen …“ › „Später“: Hinweis weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag trotzdem
+3. „Ansehen …“ › „Später“: Der Dialog schließt (es gibt nur diesen Vorschlag), der Hinweis ist weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag trotzdem
    (Esc). QTmux beenden, `starten`: Der Hinweis ist wieder da.
 4. „Ansehen …“ › „Nicht mehr vorschlagen“: weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag
    unter „Nicht mehr vorgeschlagen“; „Wieder vorschlagen“ holt ihn zurück. Dialog schließen.
@@ -179,27 +179,37 @@ Links stehen jetzt sechs Fenster: `#1` ohne Projekt, `#2` bis `#4` in „geraet�
 Wer danach das Zehn-Minuten-Rezept durchgeht, räumt vorher auf (Block am Ende) und fügt die Vorbereitung
 noch einmal ein.
 
-- **N1, „Später“:** Über der Liste „Ansehen …“ › „Später“, bis der Hinweis fort ist (zweimal: „geraet“,
-  „auswertung“). Dann Ansicht › „Projekt anlegen …“. *Erwartet:* Beide Vorschläge stehen wieder da („Vorschlag
-  1 von 2“). Esc.
-- **N2, Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › unter „Gehört
-  zu“ ganz unten „Projekt aus „geraet“ anlegen …“ › „Projekt anlegen“. *Erwartet:* Der Rollen-Dialog kommt
-  zurück, „geraet“ ist gewählt. „Abbrechen“. Links steht der Kopf „geraet“ mit `#2` bis `#4`.
-- **N3, der neue Fehler:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“ › unter „Gehört zu“ von „Kein
-  Projekt“ auf „geraet“. *Erwartet:* Dort steht „geraet“, und „Übernehmen“ ist frei. (Vorher: „Projekt „“
-  (gibt es nicht mehr)“, gesperrt.) „Abbrechen“.
-- **N4, Gruppe gegen Projekt:** Rechtsklick auf `#1` › „Neue Gruppe …“, Name „geraet“, bestätigen.
-  *Erwartet:* Es öffnet sich **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“,
-  einer mit dem Kürzel im Kästchen. Kurz darauf sagt der Hinweis „Passt zu Projekt: geraet“. „Ansehen …“ ›
-  „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites Projekt gibt es nicht.
-- **N5, Mindestgröße:** Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 620 ist Schluss.
-  Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ und Datei › Neu › die SSH-Verbindung: Die Knöpfe sind jeweils
-  ganz zu sehen.
+- **N1, durch alle Vorschläge:** Über der Liste „Ansehen …“. *Erwartet:* „geraet“, „Vorschlag 1 von 2“. „Später“.
+  *Erwartet:* Der Dialog bleibt offen, oben steht „„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.“,
+  darunter „auswertung“, „Vorschlag 2 von 2“. Noch einmal „Später“ (die Knöpfe sind nach jedem Wechsel eine halbe
+  Sekunde gesperrt). *Erwartet:* Der Dialog schließt, der Hinweis ist fort. Dann Ansicht › „Projekt anlegen …“:
+  „Vorschlag 1 von 2“, mit „‹“ und „›“ erreichen Sie beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
+- **N2, erstes Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“. *Erwartet:* Den
+  Eintrag gibt es, obwohl noch kein Projekt da ist; der Dialog sagt „Noch gibt es kein Projekt. …“. Darunter „Projekt
+  aus „geraet“ anlegen …“. *Erwartet:* „Projekt anlegen“ öffnet sich nur für dieses Verzeichnis, ohne Blättern, mit
+  „Abbrechen“ statt „Später“. „Projekt anlegen“. *Erwartet:* Der Rollen-Dialog kommt zurück, „geraet“ ist gewählt.
+  „Abbrechen“. Links steht der Kopf „geraet“ mit `#2` bis `#4`.
+- **N3, Projekt im Rollen-Dialog wählen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“ › unter „Gehört zu“
+  von „Kein Projekt“ auf „geraet“. *Erwartet:* Dort steht „geraet“, und „Übernehmen“ ist frei. „Abbrechen“.
+- **N4, Gruppe gegen Projekt:** Rechtsklick auf `#1` › „Neue Gruppe …“, Name „geraet“, Enter. *Erwartet:* Es
+  öffnet sich **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“, einer mit dem Kürzel
+  im Kästchen. Kurz darauf steht oben „Passt zu Projekt: geraet“; das ist neu, denn `#1` stand bisher in keinem
+  Vorschlag. „auswertung“ meldet sich **nicht** wieder. „Ansehen …“. *Erwartet:* Das Häkchen „Zum vorhandenen
+  Projekt „geraet“ hinzufügen, statt ein neues anzulegen“ ist **nicht** gesetzt, darunter steht „Nur der Name passt;
+  …“. Häkchen setzen, „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites Projekt gibt es nicht,
+  der Hinweis ist fort.
+- **N5, Mindestgröße:** Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 620 ist Schluss (auf
+  einem kleineren Bildschirm früher: das Fenster ist nie größer als die freie Fläche). Rechtsklick auf `#2` › „Rolle
+  und Zugehörigkeit …“ und Datei › Neu › die SSH-Verbindung: Die Knöpfe sind jeweils ganz zu sehen.
+
+N1 bis N5 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach. Nicht darin: die native
+Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und die SSH-Verbindung (die misst
+`everyDialogFitsTheSmallestWindow`).
 
 **Aufbau (3 min)**
 
-1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Danach dasselbe
-   für „auswertung“. Links entstehen zwei Köpfe, darunter die Fenster; `#1` bleibt oben ohne Projekt.
+1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Der Dialog zeigt gleich
+   „auswertung“: noch einmal „Projekt anlegen“. Links entstehen zwei Köpfe, darunter die Fenster; `#1` bleibt oben ohne Projekt.
 2. **Übersicht** öffnen: ⌘⇧H (oder Ansicht › Übersicht). „Familie anlegen …“, Name „Messplatz“, Enter.
 3. An der Karte „geraet“ auf „Familie …“, „Messplatz“ wählen, „Zuordnen“. Ebenso „auswertung“. Beide
    Karten stehen jetzt im Rahmen der Familie.
