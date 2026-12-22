@@ -589,16 +589,66 @@ private slots:
     {
         const Hierarchy h = fixture();
         Book b;
-        b.setMaxBytesForTest(1200);
+        b.setMaxBytesForTest(8000);   // Knoten 2000, weich 7500
         int made = 0;
         Result r;
         while ((r = b.assign(h, S("c1"), "w1", QString(100, 'x'), {}, kT0)).ok) ++made;
         QVERIFY(made > 0);
+        QCOMPARE(r.reason, Reason::NodeFull);   // ein Projekt belegt höchstens ein Viertel
+        QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) <= 2000);
+        // Die übrigen Knoten haben Platz, bis die weiche Grenze erreicht ist.
+        int others = 0;
+        for (const char *to : {"w3", "w4"})
+            while ((r = b.assign(h, S(to == QByteArray("w3") ? "c2" : "c3"), to, QString(100, 'x'), {}, kT0)).ok) ++others;
+        QVERIFY(others > 0);
+        while ((r = b.assign(h, S("m1"), "c1", QString(100, 'x'), {}, kT0)).ok) ++others;
         QCOMPARE(r.reason, Reason::BookFull);
+        QVERIFY(b.bytes() <= 7500);
+        // Ein Handgriff, der wächst, ändert nichts, wenn er nicht passt.
         const Book before = b;
-        // Ein Handgriff, der das Buch über die Grenze brächte, ändert nichts.
-        QVERIFY(!b.apply(h, S("w1"), b.tasks().first().ref, Op::Start, {}, kT0).ok || b.toJson().size() <= 1200);
-        Q_UNUSED(before);
+        const Result start = b.apply(h, S("w1"), b.tasks().first().ref, Op::Start, {}, kT0);
+        if (!start.ok) QCOMPARE(b, before);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// Sicherheitsprüfung zu D4: Bevor das Buch ablehnt, fallen die am längsten abgeschlossenen
+    /// Aufträge weg, beim Knoten zuerst dessen eigene; offene nie.
+    void closedMakeRoomBeforeARefusal()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        b.setMaxBytesForTest(8000);
+        // P2: drei abgeschlossene, die ältesten des Buchs.
+        for (int i = 0; i < 3; ++i) {
+            const TaskRef ref = b.assign(h, S("c2"), "w3", QStringLiteral("alt-P2-%1").arg(i), {}, kT0 + i).task.ref;
+            QVERIFY(b.apply(h, S("c2"), ref, Op::Withdraw, {}, kT0 + i).ok);
+        }
+        // P1: zwei abgeschlossene, jünger.
+        QList<TaskRef> closedP1;
+        for (int i = 0; i < 2; ++i) {
+            const TaskRef ref = b.assign(h, S("c1"), "w1", QStringLiteral("alt-P1-%1").arg(i), {}, kT0 + 10 + i).task.ref;
+            QVERIFY(b.apply(h, S("c1"), ref, Op::Withdraw, {}, kT0 + 10 + i).ok);
+            closedP1 << ref;
+        }
+        // P1 bis an die Grenze des Knotens: zuerst fallen die eigenen abgeschlossenen weg, nicht die
+        // älteren aus P2.
+        Result r;
+        int made = 0;
+        while ((r = b.assign(h, S("c1"), "w1", QString(100, 'x'), {}, kT0 + 100)).ok) ++made;
+        QCOMPARE(r.reason, Reason::NodeFull);
+        QVERIFY(!b.find(closedP1.first()) && !b.find(closedP1.last()));
+        int p2closed = 0;
+        for (const Task &t : b.tasks()) p2closed += t.ref.node.id == "P2" && isClosed(t.state);
+        QCOMPARE(p2closed, 3);
+        for (const Task &t : b.tasks())
+            if (t.ref.node.id == "P1") QVERIFY(!isClosed(t.state));   // offene blieben alle
+        QCOMPARE(made, int(std::count_if(b.tasks().cbegin(), b.tasks().cend(),
+                                         [](const Task &t) { return t.ref.node.id == "P1"; })));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        Book again;
+        QVERIFY(Book::fromJson(b.toJson(), &again).ok());
+        QCOMPARE(again.bytesAt(NodeRef{NodeKind::Project, "P1"}), b.bytesAt(NodeRef{NodeKind::Project, "P1"}));
+        QCOMPARE(again.bytesAt(NodeRef{NodeKind::Project, "P2"}), b.bytesAt(NodeRef{NodeKind::Project, "P2"}));
     }
 
     void closedTasksArePruned()
@@ -670,22 +720,27 @@ private slots:
     {
         QJsonArray tasks;
         const QString detail(60, QLatin1Char('d'));
+        // Über vier Knoten verteilt (ein Knoten belegt höchstens ein Viertel der Grenze).
+        struct Slot { const char *kind; const char *id; const char *project; const char *assigner; const char *to; };
+        const Slot places[] = {{"project", "P1", "P1", "c1", "w1"}, {"project", "P2", "P2", "c2", "w3"},
+                              {"project", "P3", "P3", "c3", "w4"}, {"family", "F1", "P1", "m1", "c1"}};
         for (int i = 0; i < taskbook::limits::kMaxOpenTasks + taskbook::limits::kMaxClosedTasks; ++i) {
             const bool open = i < taskbook::limits::kMaxOpenTasks;
+            const Slot &sl = places[i % 4];
             QJsonArray hist;
             for (int e = 0; e < 14; ++e)
                 hist.append(QJsonObject{{"at", double(kT0 + e)}, {"op", "start"}, {"by", "w1"},
                                         {"state", "in-progress"}, {"detail", detail}});
-            tasks.append(QJsonObject{{"node", QJsonObject{{"kind", "project"}, {"id", "P1"}}},
-                                     {"number", i + 1}, {"project", "P1"}, {"assigner", "c1"},
-                                     {"recipient", "w1"}, {"title", QStringLiteral("Auftrag %1").arg(i)},
+            tasks.append(QJsonObject{{"node", QJsonObject{{"kind", sl.kind}, {"id", sl.id}}},
+                                     {"number", i / 4 + 1}, {"project", sl.project}, {"assigner", sl.assigner},
+                                     {"recipient", sl.to}, {"title", QStringLiteral("Auftrag %1").arg(i)},
                                      {"pointer", "docs/auftrag.md"}, {"state", open ? "in-progress" : "released"},
                                      {"commit", ""}, {"branch", ""}, {"submitted", 0.0}, {"created", double(kT0 + i)},
                                      {"updated", double(kT0 + i)}, {"historyDropped", 0},
                                      {"judgements", QJsonArray{}}, {"exceptions", QJsonArray{}}, {"history", hist}});
         }
         const QByteArray json = QJsonDocument(QJsonObject{{"format", "qtmux-taskbook"}, {"version", taskbook::kFormatVersion},
-                                                          {"counters", QJsonObject{{"project:P1", 3000}}},
+                                                          {"counters", QJsonObject{{"project:P1", 750}, {"project:P2", 750}, {"project:P3", 750}, {"family:F1", 750}}},
                                                           {"tasks", tasks}}).toJson(QJsonDocument::Compact);
         Book b;
         const taskbook::LoadResult lr = Book::fromJson(json, &b);
@@ -702,7 +757,7 @@ private slots:
         qint64 worstUs = 0;
         for (int i = 0; i < 20; ++i) {
             one.start();
-            const Result r = loaded.apply(h, S("w1"), TaskRef{ref.node, i + 1}, Op::Submit,
+            const Result r = loaded.apply(h, S("w1"), TaskRef{ref.node, i + 2}, Op::Submit,
                                           commit(QStringLiteral("aaaaaa%1").arg(i, 2, 10, QLatin1Char('0'))), kT0);
             worstUs = std::max(worstUs, qint64(one.nsecsElapsed() / 1000));
             QVERIFY2(r.ok, qPrintable(reasonKey(r.reason)));
@@ -834,12 +889,35 @@ private slots:
         Book b;
         const TaskRef done = toState(b, h, State::ReleaseApproved);
         const TaskRef open = b.assign(h, S("c1"), "w1", "offen", {}, kT0).task.ref;
-        b.setMaxBytesForTest(b.bytes());   // genau voll
-        QCOMPARE(b.apply(h, S("w1"), open, Op::Start, {}, kT0).reason, Reason::BookFull);
-        QCOMPARE(b.assign(h, S("c1"), "w1", "neu", {}, kT0).reason, Reason::BookFull);
+        // Die weiche Grenze genau auf dem heutigen Stand; die harte ein Sechzehntel darüber.
+        const qint64 max = (b.bytes() * taskbook::limits::kClearReserveDivisor)
+                           / (taskbook::limits::kClearReserveDivisor - 1) + 1;
+        b.setMaxBytesForTest(max);
+        QVERIFY(b.bytes() >= max - max / taskbook::limits::kClearReserveDivisor - 1);
+        const Book before = b;
+        QVERIFY(!b.apply(h, S("w1"), open, Op::Start, {}, kT0).ok);
+        QVERIFY(!b.assign(h, S("c1"), "w1", "neu", {}, kT0).ok);
+        QCOMPARE(b, before);
         QVERIFY(b.apply(h, S("c1"), open, Op::Withdraw, {}, kT0).ok);
         QVERIFY(b.apply(h, S("c1"), done, Op::MarkReleased, {}, kT0).ok);
         QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        QVERIFY(b.bytes() <= max);   // nie über die harte Grenze (sonst läse der Start die Datei nicht)
+        // An der harten Grenze selbst: Ein leerender Handgriff, der wächst und für den kein
+        // Abgeschlossener Platz macht, wird abgelehnt statt die Grenze zu reißen.
+        Book c;
+        const TaskRef only = c.assign(h, S("c1"), "w1", "einzig", {}, kT0).task.ref;
+        c.setMaxBytesForTest(c.bytes());
+        QCOMPARE(c.apply(h, S("c1"), only, Op::Withdraw, {}, kT0).reason, Reason::BookFull);
+        QVERIFY(c.bytes() <= c.maxBytes());
+        // Mit einem Abgeschlossenen daneben fällt dieser weg, und das Zurückziehen geht.
+        Book d;
+        const TaskRef old = d.assign(h, S("c2"), "w3", "alt", {}, kT0).task.ref;
+        QVERIFY(d.apply(h, S("c2"), old, Op::Withdraw, {}, kT0).ok);
+        const TaskRef now = d.assign(h, S("c1"), "w1", "jetzt", {}, kT0 + 1).task.ref;
+        d.setMaxBytesForTest(d.bytes());
+        QVERIFY(d.apply(h, S("c1"), now, Op::Withdraw, {}, kT0 + 1).ok);
+        QVERIFY(!d.find(old));
+        QVERIFY(d.bytes() <= d.maxBytes());
     }
 
     /// D4: Ein abgeschlossener Auftrag wird gekürzt (Verlauf, alte Urteile, lange Texte).
@@ -847,8 +925,10 @@ private slots:
     {
         const Hierarchy h = fixture();
         Book b;
-        const TaskRef ref = toState(b, h, State::InReview);
         const QString lang(4000, QLatin1Char('x'));
+        const TaskRef ref = b.assign(h, S("c1"), "w1", QStringLiteral("Titel"), lang, kT0).task.ref;
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Start, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0).ok);
         QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Flagged, lang), kT0).ok);
         for (int i = 0; i < 30; ++i)
             QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(QStringLiteral("%1").arg(i + 1, 8, 16, QLatin1Char('0'))), kT0).ok);
@@ -866,6 +946,7 @@ private slots:
         QCOMPARE(t->judgements.first().commit, last);
         QCOMPARE(t->judgements.first().finding.size(), taskbook::limits::kMaxClosedText);
         QCOMPARE(t->exceptions.first().reason.size(), taskbook::limits::kMaxClosedText);
+        QCOMPARE(t->pointer.size(), taskbook::limits::kMaxClosedText);
         // Offene bleiben ungekürzt.
         const TaskRef o = toState(b, h, State::InReview);
         QVERIFY(b.apply(h, S("t1"), o, Op::Verdict, verdict("test", A, Verdict::Flagged, lang), kT0).ok);

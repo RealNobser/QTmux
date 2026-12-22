@@ -209,6 +209,13 @@ inline constexpr int kMaxOpenTasksPerNode = 400;
 /// nur die Urteile über seinen letzten Commit, und Befunde und Begründungen gekürzt.
 inline constexpr int kMaxClosedHistory = 20;
 inline constexpr int kMaxClosedText = 512;
+/// Sicherheitsprüfung zu D4: Ein Sechzehntel der Größengrenze bleibt den Handgriffen vorbehalten,
+/// die das Buch leeren (zurückziehen, als ausgeliefert melden); alles andere endet davor. Ein
+/// Knoten (Projekt bzw. Familie) belegt höchstens ein Viertel der Grenze. Bevor das Buch
+/// ablehnt, fallen die am längsten abgeschlossenen Aufträge weg (beim Knoten zuerst dessen
+/// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
+inline constexpr int kClearReserveDivisor = 16;
+inline constexpr int kNodeShareDivisor = 4;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
@@ -358,6 +365,9 @@ public:
     qint64 bytes() const;
     /// Offene Aufträge an einem Knoten.
     int openCountAt(const hierarchy::NodeRef &node) const;
+    /// Bytes der Aufträge an einem Knoten (offene und abgeschlossene, ohne Trennzeichen).
+    qint64 bytesAt(const hierarchy::NodeRef &node) const;
+    qint64 maxBytes() const;
 
     /// Test-Naht: Größengrenze für Buchtests ohne 8 MB (0 = `limits::kMaxJsonBytes`).
     void setMaxBytesForTest(qint64 n) { m_maxBytesForTest = n; }
@@ -367,14 +377,22 @@ private:
     void recompute(const Hierarchy &h, Task &t) const;
     void pruneClosed();
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
-    qint64 maxBytes() const;
     static qint64 taskBytes(const Task &t);
+    qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
+    qint64 nodeMaxBytes() const { return maxBytes() / limits::kNodeShareDivisor; }
+    /// Welche abgeschlossenen Aufträge (am längsten abgeschlossen zuerst) müssten wegfallen, damit
+    /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
+    /// nicht. Indizes absteigend.
+    std::optional<QList<int>> planDrops(qint64 needTotal, qint64 needNode, const QString &node,
+                                        const TaskRef &keep) const;
+    void dropAt(const QList<int> &indicesDescending);
     static qint64 frameBytes(const QMap<QString, int> &counters);
 
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
     qint64 m_maxBytesForTest = 0;
-    mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet
+    mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet (dann auch m_nodeBytes nicht)
+    mutable QMap<QString, qint64> m_nodeBytes;
 };
 
 /// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.

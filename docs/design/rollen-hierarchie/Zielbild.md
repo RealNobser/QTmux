@@ -425,7 +425,8 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den
   Auftrag dann noch sehen darf.
 - **D4** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Grenzen je Projekt: höchstens 400
-  offene Aufträge je Projekt bzw. Familie, 2000 insgesamt. Ein wiederholtes Urteil derselben
+  offene Aufträge je Projekt bzw. Familie und höchstens ein Viertel der Größe des Buchs, 2000
+  insgesamt; bevor abgelehnt wird, fallen die am längsten abgeschlossenen Aufträge weg. Ein wiederholtes Urteil derselben
   Sitzung über dasselbe Tor und denselben Commit ersetzt das vorige. Zurückziehen und
   „ausgeliefert“ gehen auch an der Größengrenze. Abgeschlossene Aufträge werden gekürzt (20
   Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert

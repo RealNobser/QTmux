@@ -192,7 +192,11 @@ bool TaskBookStore::saveNow()
     const QByteArray data = m_book.toJson();
     QString err;
     bool ok = false;
-    if (m_writerForTest) {
+    if (data.size() > taskbook::limits::kMaxJsonBytes) {
+        // Nie eine Datei schreiben, die der nächste Start nicht mehr liest (das Buch hält die
+        // Grenze selbst ein; das hier ist nur die zweite Sicherung).
+        err = tr("Das Auftragsbuch ist größer als die Lesegrenze.");
+    } else if (m_writerForTest) {
         ok = m_writerForTest(m_path, data, &err);
     } else {
         QDir().mkpath(QFileInfo(m_path).absolutePath());

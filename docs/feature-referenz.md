@@ -1557,9 +1557,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit
   ein volles Projekt den übrigen Platz lässt), 1000 geschlossene (die ältesten fallen weg, offene
-  nie); Datei höchstens 8 MB. Würde eine Änderung das Buch über 8 MB bringen, lehnt das Buch sie
-  ab (`book-full`), statt still zu kürzen. Ausgenommen sind die Handgriffe, die das Buch leeren
-  (zurückziehen, als ausgeliefert melden): Sie gehen auch an der Grenze (D4).
+  nie); Datei höchstens 8 MB. Was wächst, endet für die üblichen Handgriffe bei 7,5 MB
+  (`book-full`), und ein Projekt bzw. eine Familie belegt höchstens ein Viertel, 2 MB
+  (`node-full`). Das letzte Sechzehntel bleibt den Handgriffen, die das Buch leeren (zurückziehen,
+  als ausgeliefert melden), sodass sie auch an der Grenze gehen, ohne dass die Datei je größer wird
+  als das, was der nächste Start liest. Bevor das Buch ablehnt, fallen die am längsten
+  abgeschlossenen Aufträge weg (bei der Grenze eines Knotens zuerst dessen eigene); offene nie.
+  Was schrumpft, geht immer. `saveNow` schreibt zur Sicherheit nie mehr als die Lesegrenze (D4,
+  Sicherheitsprüfung).
   Ein Auftrag wird beim Abschließen gekürzt: Er behält die letzten 20 Verlaufseinträge (der Rest
   wird gezählt), nur die Urteile über seinen letzten Commit, und Befunde und Begründungen auf 512
   Zeichen. Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit ersetzt das

@@ -1105,9 +1105,10 @@ ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
 judgements, exceptions, release, history, orphans?}.
 
-**Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie (`node-full`) und 2000
-insgesamt, das Buch höchstens 8 MB (`book-full`). Zurückziehen und „ausgeliefert“ gehen auch an
-der Größengrenze. Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+**Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
+(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
+fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
+an der Größengrenze. Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;

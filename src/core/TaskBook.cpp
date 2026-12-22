@@ -623,10 +623,54 @@ void Book::pruneClosed()
     const int drop = int(closed.size()) - limits::kMaxClosedTasks;
     QList<int> gone = closed.mid(0, drop);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
-    for (int i : gone) {
-        if (m_bytes >= 0) m_bytes -= taskBytes(m_tasks.at(i)) + 1;   // samt Komma (es bleiben viele)
+    dropAt(gone);
+}
+
+void Book::dropAt(const QList<int> &indicesDescending)
+{
+    for (int i : indicesDescending) {
+        if (m_bytes >= 0) {
+            const qint64 b = taskBytes(m_tasks.at(i));
+            m_bytes -= b + (m_tasks.size() > 1 ? 1 : 0);   // samt Komma
+            m_nodeBytes[nodeKey(m_tasks.at(i).ref.node)] -= b;
+        }
         m_tasks.removeAt(i);
     }
+}
+
+std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, const QString &node,
+                                          const TaskRef &keep) const
+{
+    if (needTotal <= 0 && needNode <= 0) return QList<int>{};
+    QList<int> closed;
+    for (int i = 0; i < m_tasks.size(); ++i)
+        if (isClosed(m_tasks.at(i).state) && !(m_tasks.at(i).ref == keep)) closed << i;
+    std::stable_sort(closed.begin(), closed.end(), [this](int a, int b) {
+        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
+    });
+    QList<int> pick;
+    qint64 freedTotal = 0;
+    qint64 freedNode = 0;
+    if (needNode > 0) {
+        for (int i : std::as_const(closed)) {
+            if (freedNode >= needNode) break;
+            if (nodeKey(m_tasks.at(i).ref.node) != node) continue;
+            const qint64 b = taskBytes(m_tasks.at(i));
+            pick << i;
+            freedNode += b;
+            freedTotal += b + 1;
+        }
+        if (freedNode < needNode) return std::nullopt;
+    }
+    for (int i : std::as_const(closed)) {
+        if (freedTotal >= needTotal) break;
+        if (pick.contains(i)) continue;
+        pick << i;
+        freedTotal += taskBytes(m_tasks.at(i)) + 1;
+    }
+    if (freedTotal < needTotal) return std::nullopt;
+    std::sort(pick.begin(), pick.end(), std::greater<int>());
+    return pick;
 }
 
 qint64 Book::maxBytes() const
@@ -646,6 +690,7 @@ void shortenClosed(Task &t)
         keep << j;
     }
     t.judgements = keep;
+    t.pointer = t.pointer.left(limits::kMaxClosedText);
     for (Exception &e : t.exceptions) {
         e.reason = e.reason.left(limits::kMaxClosedText);
         e.note = e.note.left(limits::kMaxClosedText);
@@ -733,13 +778,23 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
     t.state = State::Assigned;
     t.createdMs = nowMs;
     addEvent(t, Op::Assign, c, QString(), nowMs);
-    // D4: Die Größe wird fortgeschrieben, nicht das ganze Buch serialisiert.
-    const qint64 after = bytes() - frameBytes(m_counters) + frameBytes(counters) + taskBytes(t)
-                         + (m_tasks.isEmpty() ? 0 : 1);
-    if (after > maxBytes()) { r.reason = Reason::BookFull; return r; }
+    // D4: Die Größe wird fortgeschrieben, nicht das ganze Buch serialisiert. Vor einer
+    // Ablehnung fallen die am längsten abgeschlossenen Aufträge weg (Grenzen in `limits`).
+    const qint64 tb = taskBytes(t);
+    const qint64 frame = frameBytes(counters) - frameBytes(m_counters);
+    const qint64 needNode = bytesAt(t.ref.node) + tb - nodeMaxBytes();
+    const qint64 needTotal = bytes() + frame + tb + 1 - softMaxBytes();
+    const std::optional<QList<int>> drops = planDrops(needTotal, needNode, key, {});
+    if (!drops) {
+        r.reason = needNode > 0 && !planDrops(0, needNode, key, {}) ? Reason::NodeFull : Reason::BookFull;
+        return r;
+    }
+    dropAt(*drops);
+    const qint64 after = bytes() + frame + tb + (m_tasks.isEmpty() ? 0 : 1);
     m_tasks.append(t);
     m_counters = std::move(counters);
     m_bytes = after;
+    m_nodeBytes[key] += tb;
 
     r.ok = true;
     r.task = t;
@@ -981,11 +1036,23 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
     if (isClosed(t.state) && !isClosed(before)) shortenClosed(t);
+    // Sicherheitsprüfung zu D4: Was wächst, endet für die übrigen Handgriffe an der weichen
+    // Grenze und an der Grenze des Knotens; die leerenden haben die Reserve bis zur harten Grenze.
+    // Vorher fallen die am längsten abgeschlossenen Aufträge weg. Was schrumpft, geht immer.
     const bool clears = op == Op::Withdraw || op == Op::MarkReleased;
-    const qint64 after = bytes() - taskBytes(*found) + taskBytes(t);
-    if (!clears && after > maxBytes()) { r.reason = Reason::BookFull; return r; }
+    const QString key = nodeKey(ref.node);
+    const qint64 delta = taskBytes(t) - taskBytes(*found);
+    const qint64 needTotal = delta > 0 ? bytes() + delta - (clears ? maxBytes() : softMaxBytes()) : 0;
+    const qint64 needNode = delta > 0 && !clears ? bytesAt(ref.node) + delta - nodeMaxBytes() : 0;
+    const std::optional<QList<int>> drops = planDrops(needTotal, needNode, key, ref);
+    if (!drops) {
+        r.reason = needNode > 0 && !planDrops(0, needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
+        return r;
+    }
+    dropAt(*drops);   // `found` gilt danach nicht mehr
     *findMutable(ref) = t;
-    m_bytes = after;
+    m_bytes += delta;
+    m_nodeBytes[key] += delta;
     pruneClosed();
 
     r.ok = true;
@@ -1202,11 +1269,22 @@ qint64 Book::frameBytes(const QMap<QString, int> &counters)
     return document(counterObject(counters), {}).size();
 }
 
+qint64 Book::bytesAt(const NodeRef &node) const
+{
+    bytes();
+    return m_nodeBytes.value(nodeKey(node), 0);
+}
+
 qint64 Book::bytes() const
 {
     if (m_bytes < 0) {
         qint64 n = frameBytes(m_counters);
-        for (const Task &t : m_tasks) n += taskBytes(t);
+        m_nodeBytes.clear();
+        for (const Task &t : m_tasks) {
+            const qint64 b = taskBytes(t);
+            n += b;
+            m_nodeBytes[nodeKey(t.ref.node)] += b;
+        }
         if (!m_tasks.isEmpty()) n += m_tasks.size() - 1;   // Kommas zwischen den Aufträgen
         m_bytes = n;
     }
