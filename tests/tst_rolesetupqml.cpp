@@ -387,6 +387,50 @@ private slots:
         QCOMPARE(textOf(rig.dlg, "shortField"), QStringLiteral("MN"));
     }
 
+    /// Q3: Lässt sich etwas nicht zurücknehmen, steht im Dialog, was bleibt, mit Namen und einmal.
+    void incompleteRollbackNamesWhatRemains()
+    {
+        Rig rig(m_dir.path());
+        rig.setup.m_placementTimeoutMs = 50;
+        int closes = 0;
+        rig.setup.m_closeForTest = [&](int row) { if (++closes > 1) rig.sessions.closeSession(row); };
+        QVERIFY(rig.open("RoleSetDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(!r.value("rolledBack").toBool());
+        const QVariantList remaining = r.value("remaining").toList();
+        QVERIFY(!remaining.isEmpty());
+        QTRY_COMPARE(textOf(rig.dlg, "errorText"), r.value("error").toString());
+        for (const QVariant &v : remaining) {
+            const QString name = v.toMap().value("name").toString();
+            QVERIFY(!name.isEmpty());
+            QCOMPARE(textOf(rig.dlg, "errorText").count(name), 1);
+        }
+        QCOMPARE(rig.sessions.count(), 1);
+    }
+
+    /// Q3: Schließt der Mensch eine neue Sitzung, während der Dialog wartet, ist das kein
+    /// Fehlschlag; gemeldet werden nur die, die es noch gibt.
+    void closedByHandWhileWaiting()
+    {
+        Rig rig(m_dir.path());
+        QVERIFY(rig.open("RoleSetDialog"));
+        QSignalSpy created(rig.dlg, SIGNAL(roleSetCreated(QString,int)));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QCOMPARE(rig.sessions.count(), 3);
+        rig.sessions.closeSession(1);
+        for (Session *s : rig.sessions.sessions()) rig.addWindowFor(s);
+        QTRY_COMPARE(created.count(), 1);
+        QCOMPARE(created.first(), (QVariantList{QStringLiteral("alpha"), 2}));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+    }
+
     /// Q13: URL eines Ordnerdialogs ↔ lokaler Pfad.
     void localPaths_data()
     {

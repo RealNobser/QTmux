@@ -448,7 +448,7 @@ private slots:
         QVERIFY(!dlg->property("busy").toBool());
         QVERIFY(dlg->property("visible").toBool());
         QCOMPARE(child(dlg, "errorText")->property("text").toString(),
-                 QStringLiteral("Kein Fenster. Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen."));
+                 QStringLiteral("Kein Fenster."));
         for (const QString &c : calls(mock)) QVERIFY2(!c.startsWith(QLatin1String("close")), qPrintable(c));
     }
 

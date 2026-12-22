@@ -4222,8 +4222,9 @@ ApplicationWindow {
         }
         // Kein qsTr-Plural: Die Formen der Quellsprache bleiben beim Finalisieren leer.
         onRoleSetCreated: (name, n) => window.notifyToast(
-            n === 1 ? qsTr("Rollensatz angelegt: 1 Sitzung im Projekt „%1“.").arg(name)
-                    : qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
+            n === 0 ? qsTr("Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.").arg(name)
+          : n === 1 ? qsTr("Rollensatz angelegt: 1 Sitzung im Projekt „%1“.").arg(name)
+          : qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
         onClosed: window.focusActivePane()
     }
     FolderDialog {

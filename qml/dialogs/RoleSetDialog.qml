@@ -13,7 +13,7 @@ import QTmux
 // nach der Rückkehr; der Dialog wartet auf `roleSetPlaced` und schließt erst danach.
 // Ein Fehler steht im Klartext im Dialog; der Dialog selbst schließt keine Sitzung: Scheitert
 // der Lauf in der Mitte oder bekommt eine Sitzung kein Fenster (Z3), nimmt der Kern zurück und
-// liefert den Satz; bleibt das Projekt stehen (`projectKept`), sagt der Dialog es dazu.
+// liefert den fertigen Satz; er nennt auch, was sich nicht zurücknehmen ließ.
 AppDialog {
     id: dlg
 
@@ -115,14 +115,13 @@ AppDialog {
             if (!dlg.busy || result.projectId !== dlg.pendingProjectId) return
             dlg.busy = false
             if (result.ok) {
-                dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount)
+                // Was der Mensch inzwischen selbst geschlossen hat, zählt nicht mit.
+                dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount - (result.closed ? result.closed.length : 0))
                 dlg.close()
             } else {
-                let t = result.error && result.error.length > 0
+                // Der Satz des Kerns nennt, was zurückgenommen wurde und was bleibt (Z6).
+                dlg.errorText = result.error && result.error.length > 0
                         ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
-                if (result.projectKept === true)
-                    t += " " + qsTr("Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.")
-                dlg.errorText = t
                 dlg.replan(true)
             }
         }
