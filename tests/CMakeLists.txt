@@ -861,6 +861,12 @@ if(DEFINED _qtmux_helper)
         PASS_REGULAR_EXPRESSION "HELPER-BUILD-ID FAIL:")
 endif()
 
+# QTMUX-166: Die für die Agentenerkennung mitgeführte Eingabezeile ist begrenzt und führt bei
+# verborgener Eingabe (Passwortabfrage) nichts mit.
+qt_add_executable(test_typedline tst_typedline.cpp)
+target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_typedline COMMAND test_typedline)
+
 # QTMUX-171: Pfade je Shell maskieren (mit Rücklesen an echten Shells), aus gezogenen Adressen
 # Text machen, und ein künstliches Ziehen auf ein Fenster mit echtem TerminalItem.
 qt_add_executable(test_shellquote tst_shellquote.cpp)
