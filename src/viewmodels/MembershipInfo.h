@@ -8,9 +8,9 @@
 
 namespace qtmux::membershipinfo {
 
-/// Die EINE Lesart der Zugehörigkeit für die Oberfläche (QTMUX-168): Übersicht
-/// (`RoleOverview`), Flyout (`SessionModel::membershipFor`) und Seitenleiste (`SidebarModel`)
-/// lesen hier. Als Header, damit Programme, die nur `SessionModel.cpp` bauen, keine weitere
+/// Die EINE Lesart der Zugehörigkeit EINER Sitzung für die Oberfläche (QTMUX-168): Karten der
+/// Übersicht und Dialog (`RoleOverview::sessionEntry`), Flyout (`SessionModel::membershipFor`) und
+/// Seitenleiste (`SidebarModel`) lesen hier. Als Header, damit Programme, die nur `SessionModel.cpp` bauen, keine weitere
 /// Quelle brauchen.
 
 /// Anzeigename einer Rolle, Fassung des Entwurfs; ohne Rolle leer.

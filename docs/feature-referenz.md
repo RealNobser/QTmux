@@ -1648,7 +1648,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
   lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
   (`HierarchyStore::revision`). „Gelungen“ meldet `FamilySetup` nur, wenn gespeichert ist, sonst steht
-  der alte Stand wieder da (H5). ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
+  der alte Stand wieder da (H5). Anlegen, Umbenennen und Umhängen einer Familie haben noch keine
+  Bedienung; Familien anzeigen und Sitzungen ihnen zuordnen können Übersicht und Seitenleiste. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
@@ -1713,11 +1714,19 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Viewmodel** (`viewmodels/RoleOverview`): liest den Aufbau (`structure()`: Familien mit
   Projekten, lose Projekte, Sitzungen ohne Projekt, Verwaiste), prüft eine Änderung vorab
   (`dropCheck` → `{allowed, text}` mit „Loslassen: …“ bzw. „Nicht möglich: …“) und schreibt sie
-  (`assign`, Umbenennen/Entfernen). Die Regeln kommen aus `core/RoleAccess` und `Hierarchy`;
-  das Viewmodel formuliert nur. Was eine Rolle darf (`capabilities`), steht im Dialog.
+  (`assign`, Projekt umbenennen/entfernen; Familien benennt `FamilySetup` um). Die Regeln kommen
+  aus `core/RoleAccess`, `Hierarchy` und `FamilyRules`; das Viewmodel formuliert nur. Was eine
+  Rolle darf (`capabilities`), steht im Dialog. Rolle und Platz einer Sitzung liest jede Stelle
+  (Übersicht, Seitenleiste, Flyout) über `MembershipInfo.h`; Test `overviewAndSidebarReadTheSame`.
+  Kosten (60 Sitzungen, zehn Projekte, 20 Verzeichnisse, Debug): Öffnen rund 15 ms ohne QML,
+  Verzeichnisse werden nur nach einer Änderung am Aufbau neu aufgelöst.
 - **Dialog** (`qml/dialogs/RoleMembershipDialog.qml`, `openFor(uid, art, knoten, rolle)`):
   vorbelegt aus dem Ziehen oder leer (aktueller Knoten). Gesperrte Rollen bleiben sichtbar und
-  nennen den Grund. Fremder Text (Sitzungs- und Projektnamen) nur als `Text.PlainText`.
+  nennen den Grund. Fremder Text (Sitzungs- und Projektnamen) nur als `Text.PlainText`. Vor dem
+  Übernehmen nennt der Dialog, welche offenen Aufträge zurückbleiben (`consequences`, dieselbe
+  Regel wie beim Wechsel der Familie: Ein Auftrag gehört zu Knoten UND Rolle); ändert sich die
+  Antwort, während er offen ist, zeigt der erste Klick sie nur. Ändert jemand anderes die
+  Zugehörigkeit oder endet die Sitzung, sperrt er sich mit einem Satz („Neu laden“).
 - **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
   über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
   sind; nach dem Schließen bekommt das aktive Pane den Fokus zurück. Gemessen (E2E mit echten
@@ -1731,13 +1740,25 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   steht am Ziel **und** unter dem Mauszeiger (verboten in `Theme.danger`). Loslassen auf ein
   erlaubtes Ziel ändert nichts, sondern öffnet den Dialog vorbelegt — geschrieben wird erst
   mit „Übernehmen“. Ohne Ziehen erreichbar: Rechtsklick, Menütaste oder Umschalt+F10 auf einer
-  Karte öffnen denselben Dialog; Enter oder Klick öffnet das Terminal der Sitzung (das Fenster
-  über `openSessionById`, nicht gezielt das Pane).
+  Karte öffnen denselben Dialog; Enter oder Klick öffnet das Terminal der Sitzung
+  (`openSessionById`: Fenster und Pane; ein gezoomtes anderes Pane wird entzoomt).
 - **Seitenfeld „Wartet auf Sie“** (`qml/overview/WaitingPanel.qml`): Datenquelle als Eigenschaft
   `source` (Schnittstelle von `TaskBoard`), eigener leerer Zustand. Schlüssel kommen nur aus
   `waiting()`; ein veralteter wird vom Buch abgelehnt, das Feld zeigt den Satz und liest neu.
-  „Prüfen …“ bleibt aus (`reviewEnabled`), bis die Prüfdialoge da sind; „Rolle zuweisen …“
-  einer unbesetzten Stelle setzt nur den Filter auf das Projekt.
+  Freigeben, Zurückgeben, Gewähren und Ablehnen gehen über eine Rückfrage, die zu genau einem
+  Eintrag gehört: Der Schlüssel trägt Commit und Nummer der Meldung, ein neuer Commit ist ein neuer
+  Eintrag ohne Rückfrage. „Prüfen …“ bleibt aus (`reviewEnabled`), bis die Prüfdialoge da sind;
+  „Rolle zuweisen …“ einer unbesetzten Stelle setzt nur den Filter auf Projekt oder Familie. Ließ
+  sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“.
+- **Fokus und Kürzel** (`qml/overview/OverviewFocusGuard.qml`): Solange die Übersicht offen ist,
+  gehört die Tastatur ihr, einem Dialog, dem Befehlsfeld oder der Menüleiste; von überall sonst
+  holt die Wache sie zurück, und `focusActivePane()` gibt an sie ab. Kürzel, Menüpunkte und Knöpfe,
+  die auf das verdeckte Terminal wirkten, sind gesperrt; in der Befehlspalette steht nur, was dafür
+  ausdrücklich gekennzeichnet ist. Test `test_overviewmain` am echten `Main.qml`.
+- **Schmal** (unter 720 px Fläche; das Hauptfenster hat keine Mindestbreite, die Seitenleiste nimmt
+  bis 420 px): „Wartet auf Sie“ liegt ausklappbar über der Fläche (Knopf mit Zahl), die
+  Werkzeugleiste hat zwei Zeilen, der Dialog wird schmaler. Geprüft bis 320 px, auch mit sehr
+  breiter Schrift (`overviewWideFontStaysInside`).
 - **Layout:** Familienrahmen nur bei vorhandener Familie; Linien nur für „steuert“ (Meta-Coordinator
   zu den Projektspalten, Coordinator zu sichtbaren Untergebenen). Zoom 50–150 % skaliert die
   Leinwand, nicht das Seitenfeld. 🔑 **Eine `RowLayout` aus Wiederholungen hat als Mindestbreite
@@ -1745,9 +1766,31 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (gemessen: Rollenzeile 794 px Mindestbreite in einer 512 px breiten Spalte, die Karten liefen
   unter das Seitenfeld). Umbrechende Zeilen sind darum `Flow`s; Test
   `overviewNarrowStaysInside` misst die rechten Kanten bei 860 px Fensterbreite, auch bei 150 %.
-- **Nicht umgesetzt:** Tastenkürzel für den Zoom (Strg+Plus/Minus gehören dem Terminal),
-  der Filter „nur, was wartet“, Familienbefunde im Familienrahmen, „Projekt anlegen“ (bleibt
-  ausgegraut, `createProjectEnabled`).
+- **Nicht umgesetzt:** der Filter „nur, was wartet“ und „Projekt anlegen“ aus der leeren Übersicht
+  (ausgegraut, `createProjectEnabled`; der Weg ist Ansicht ▸ Projekt anlegen …).
+
+### Seitenleiste mit Aufbau (QTMUX-168, Stufe 3, Teil B)
+
+- **Anzeige-Modell** `viewmodels/SidebarModel` zwischen `WindowModel` und der Liste. An
+  `WindowModel` ändert es nichts (gespeicherte Reihenfolge, `list_windows`). **Ohne Aufbau ist es die
+  Identität**, die Leiste bleibt pixelgleich. Änderungen gehen als kleinste Zahl Verschiebungen
+  hinaus, nie als Zurücksetzen; Eigenschaftsprobe `randomSceneLosesNothing`.
+- **Platz eines Fensters:** Die erste Sitzung in Pane-Reihenfolge mit einer Zugehörigkeit
+  entscheidet, nicht die aktive (sonst spränge die Kachel beim Pane-Wechsel). Weitere Knoten zeigt
+  „+n“. Reihenfolge: ohne Projekt wie bisher mit Gruppen · je Familie ihre eigenen Sitzungen, dann
+  ihre Projekte · Projekte ohne Familie. Im Projekt steht der Coordinator oben, die übrigen
+  eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Ein Projekt ohne Fenster
+  erscheint nicht; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
+- **Köpfe** (`SidebarNodeHeader.qml`): Zähler, Einklappen (Einstellung `sidebar/collapsedNodes`),
+  „wartet“, solange eingeklappt. Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
+  im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
+  Reihenfolge.
+- **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
+  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4. Ohne Angabe wird nichts gezeichnet.
+- **Ziehen** auf einen anderen Kopf fragt dieselbe Probe wie die Übersicht (`dropCheck`); erlaubt
+  öffnet den Dialog vorbelegt, verboten nennt den Grund. 🔑 Das Ziel bestimmt der Mauszeiger, nicht
+  die (an den Rand geklemmte) Kachel, und der Satz steht an fester Stelle: Ein Satz am Ziel verschöbe
+  das Ziel unter der Maus.
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 

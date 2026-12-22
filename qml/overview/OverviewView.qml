@@ -9,9 +9,10 @@ import QTmux
 // darüber und wird beim Schließen ganz abgebaut (Loader in Main.qml).
 //
 // Lesen über `overview` (RoleOverview), Aufträge und „Wartet auf Sie“ über `board` (TaskBoard,
-// darf fehlen). Die Übersicht ändert selbst nichts: Jeder Handgriff endet im Dialog „Rolle und
-// Zugehörigkeit“ (`dialogRequested`), der Klick auf eine Karte öffnet das Terminal
-// (`sessionOpenRequested`). Esc bricht ein Ziehen ab, sonst schließt es die Übersicht.
+// darf fehlen). Den Aufbau ändert sie nicht selbst: Jeder Handgriff daran endet im Dialog „Rolle
+// und Zugehörigkeit“ (`dialogRequested`). Freigaben und Ausnahmen entscheidet der Mensch dagegen
+// hier, im Seitenfeld (`WaitingPanel`, mit Rückfrage). Der Klick auf eine Karte öffnet das Terminal
+// (`sessionOpenRequested`). Esc wirkt in Stufen: Ziehen, ausgeklapptes Seitenfeld, Filter, Schließen.
 FocusScope {
     id: ovRoot
     required property RoleOverview overview
