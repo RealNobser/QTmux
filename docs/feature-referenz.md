@@ -1744,6 +1744,20 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
+- **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
+  und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
+  Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
+  offene Aufträge bedeuten; `applyChange` verlangt dessen `confirm`. 🔑 Die Vorschau rechnet mit
+  `Book::reevaluate` auf einer Kopie des Buchs, sagt also genau das voraus, was danach geschieht.
+  `needsConfirm`: vorher fragen. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
+  beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
+  Prüfprofil ist ein neues Tor, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
+  wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte
+  oder mit Steuerzeichen versehene Namen, unbekannte Felder; dazu Kette und Auslieferungsregel, solange
+  das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
+  der fertige Vorschlag „Test und Review“ samt der Auskunft, ob es Prüfer dafür gibt. Ändert sich nur
+  die Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben
+  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). Test: `test_projectsettingssetup`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit

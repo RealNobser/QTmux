@@ -423,7 +423,11 @@ public:
     /// (eine Freigabe der Auslieferung verfällt), einer zur Prüfung ohne offenes Tor mehr wird
     /// freigegeben. Ein zurückgegebener Auftrag wartet weiter auf eine neue Meldung (D11).
     /// Liefert die Benachrichtigungen an die Betroffenen; `changed` die geänderten Aufträge.
-    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr);
+    /// `previous` ist der Aufbau der letzten Beurteilung: Hat das Projekt seither eine andere
+    /// Auslieferungsregel, bekommt eine neu zuständige Stelle Bescheid über das, was schon
+    /// freigegeben auf sie wartet. Am Auftrag selbst ändert sich dabei nichts.
+    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr,
+                             const Hierarchy *previous = nullptr);
 
     /// Aufträge, die der Aufrufer sehen darf, neueste zuerst.
     QList<Task> visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed = true) const;

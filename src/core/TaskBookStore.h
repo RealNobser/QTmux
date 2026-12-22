@@ -149,6 +149,7 @@ private:
     QTimer *m_retryTimer = nullptr;
     QList<taskbook::Notice> m_held;   // D5: bis zum gelungenen Schreiben
     QPointer<HierarchyStore> m_follow;   // D6
+    std::optional<hierarchy::Hierarchy> m_judgedBy;   // Aufbau der letzten Neubeurteilung
     bool m_reevaluatePending = false;    // eine Neubeurteilung wartet, bis das Buch wieder annimmt
     std::function<qint64()> m_clockForTest;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;

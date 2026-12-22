@@ -5489,6 +5489,170 @@ ame</translation>
     </message>
 </context>
 <context>
+    <name>qtmux::ProjectSettingsSetup</name>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="39"/>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="39"/>
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="105"/>
+        <source>%1 und %2 weitere</source>
+        <translation>%1 und %2 weitere</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="119"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="173"/>
+        <source>Der Aufbau ist nicht verfügbar.</source>
+        <translation>Der Aufbau ist nicht verfügbar.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="122"/>
+        <source>Dieses Projekt gibt es nicht.</source>
+        <translation>Dieses Projekt gibt es nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="142"/>
+        <source>Das Tor „%1“ steht zweimal in der Prüfkette; es zählt einmal.</source>
+        <translation>Das Tor „%1“ steht zweimal in der Prüfkette; es zählt einmal.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="144"/>
+        <source>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
+        <translation>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="146"/>
+        <source>Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
+        <translation>Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="148"/>
+        <source>Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</source>
+        <translation>Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="156"/>
+        <source>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Toren.</source>
+        <translation>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Toren.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="157"/>
+        <source>Es gibt noch keinen Tester; bis dahin warten Aufträge am Tor „Test“.</source>
+        <translation>Es gibt noch keinen Tester; bis dahin warten Aufträge am Tor „Test“.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="158"/>
+        <source>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Tor „Review“.</source>
+        <translation>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Tor „Review“.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="162"/>
+        <source>Test und Review</source>
+        <translation>Test und Review</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="175"/>
+        <source>Diese Änderung versteht QTmux nicht.</source>
+        <translation>Diese Änderung versteht QTmux nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="181"/>
+        <source>Es hat sich nichts geändert.</source>
+        <translation>Es hat sich nichts geändert.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="191"/>
+        <source>Das Projekt „%1“ bekommt andere Einstellungen.</source>
+        <translation>Das Projekt „%1“ bekommt andere Einstellungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="192"/>
+        <source>Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</source>
+        <translation>Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="193"/>
+        <source>Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</source>
+        <translation>Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="194"/>
+        <source>Die Auslieferung geben danach nur noch Sie frei.</source>
+        <translation>Die Auslieferung geben danach nur noch Sie frei.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="195"/>
+        <source>Gehen zurück zur Prüfung:</source>
+        <translation>Gehen zurück zur Prüfung:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="196"/>
+        <source>Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</source>
+        <translation>Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="197"/>
+        <source>Sind sofort freigegeben:</source>
+        <translation>Sind sofort freigegeben:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="198"/>
+        <source>Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</source>
+        <translation>Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="199"/>
+        <source>Haben Urteile oder Ausnahmen, die nicht mehr zählen:</source>
+        <translation>Haben Urteile oder Ausnahmen, die nicht mehr zählen:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="200"/>
+        <source>Haben eine erbetene Ausnahme, die sich damit erledigt:</source>
+        <translation>Haben eine erbetene Ausnahme, die sich damit erledigt:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="201"/>
+        <source>Warten an einem Tor, für das es keinen Prüfer gibt:</source>
+        <translation>Warten an einem Tor, für das es keinen Prüfer gibt:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="202"/>
+        <source>Über die Auslieferung entscheidet jemand anderes:</source>
+        <translation>Über die Auslieferung entscheidet jemand anderes:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
+        <source>Offene Aufträge sind nicht betroffen.</source>
+        <translation>Offene Aufträge sind nicht betroffen.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="207"/>
+        <source>Für das Tor „%1“ gibt es noch keinen Prüfer.</source>
+        <translation>Für das Tor „%1“ gibt es noch keinen Prüfer.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="210"/>
+        <source>Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</source>
+        <translation>Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="213"/>
+        <source>Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</source>
+        <translation>Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="238"/>
+        <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
+        <translation>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</translation>
+    </message>
+</context>
+<context>
     <name>qtmux::RoleOverview</name>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="196"/>
@@ -6283,22 +6447,22 @@ ame</translation>
         <translation>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="206"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="209"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>Das Auftragsbuch ist noch nicht gelesen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="210"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="213"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="418"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="421"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>Das Auftragsbuch ist größer als die Lesegrenze.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="436"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="439"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>Die Aufträge ließen sich nicht speichern: %1</translation>
     </message>
@@ -6384,39 +6548,67 @@ ame</translation>
 <context>
     <name>qtmux::familyrules</name>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="51"/>
+        <location filename="../src/core/FamilyRules.cpp" line="54"/>
+        <source>Das Prüfprofil „%1“ steht zweimal in der Liste.</source>
+        <translation>Das Prüfprofil „%1“ steht zweimal in der Liste.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="81"/>
         <source>Der Name der Familie darf nicht leer sein.</source>
         <translation>Der Name der Familie darf nicht leer sein.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="55"/>
+        <location filename="../src/core/FamilyRules.cpp" line="85"/>
         <source>Eine Familie „%1“ gibt es schon.</source>
         <translation>Eine Familie „%1“ gibt es schon.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="61"/>
+        <location filename="../src/core/FamilyRules.cpp" line="91"/>
         <source>Diese Familie gibt es schon.</source>
         <translation>Diese Familie gibt es schon.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="68"/>
-        <location filename="../src/core/FamilyRules.cpp" line="77"/>
+        <location filename="../src/core/FamilyRules.cpp" line="98"/>
+        <location filename="../src/core/FamilyRules.cpp" line="107"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>Diese Familie gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="76"/>
+        <location filename="../src/core/FamilyRules.cpp" line="106"/>
+        <location filename="../src/core/FamilyRules.cpp" line="134"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>Dieses Projekt gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="43"/>
+        <location filename="../src/core/FamilyRules.cpp" line="153"/>
+        <source>Dasselbe Tor steht zweimal in der Prüfkette.</source>
+        <translation>Dasselbe Tor steht zweimal in der Prüfkette.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="156"/>
+        <source>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
+        <translation>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="161"/>
+        <source>Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</source>
+        <translation>Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="73"/>
         <source>Der Name des Projekts darf nicht leer sein.</source>
         <translation>Der Name des Projekts darf nicht leer sein.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="45"/>
+        <location filename="../src/core/FamilyRules.cpp" line="51"/>
+        <source>Ein Prüfprofil braucht einen Namen.</source>
+        <translation>Ein Prüfprofil braucht einen Namen.</translation>
+    </message>
+    <message>
         <location filename="../src/core/FamilyRules.cpp" line="52"/>
+        <location filename="../src/core/FamilyRules.cpp" line="75"/>
+        <location filename="../src/core/FamilyRules.cpp" line="82"/>
+        <location filename="../src/core/FamilyRules.cpp" line="145"/>
         <source>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</source>
         <translation>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</translation>
     </message>
@@ -7232,6 +7424,11 @@ ame</translation>
         <translation>Vorlage %1 (submission).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="885"/>
+        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
+        <translation>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</translation>
+    </message>
+    <message>
         <location filename="../src/core/TaskBook.cpp" line="394"/>
         <source>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</source>
         <translation>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</translation>
@@ -7240,109 +7437,112 @@ ame</translation>
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="977"/>
+        <location filename="../src/core/TaskBook.cpp" line="984"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: Sie haben einen Auftrag bekommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="978"/>
+        <location filename="../src/core/TaskBook.cpp" line="985"/>
         <source>Verweis: %1</source>
         <translation>Verweis: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1127"/>
+        <location filename="../src/core/TaskBook.cpp" line="1134"/>
         <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
         <translation>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1144"/>
+        <location filename="../src/core/TaskBook.cpp" line="1151"/>
         <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
         <translation>%1: Das Tor %2 ist vom Menschen ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1199"/>
+        <location filename="../src/core/TaskBook.cpp" line="1206"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in Arbeit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1202"/>
+        <location filename="../src/core/TaskBook.cpp" line="1209"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: zur Prüfung, Commit %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1206"/>
-        <location filename="../src/core/TaskBook.cpp" line="1484"/>
+        <location filename="../src/core/TaskBook.cpp" line="1213"/>
+        <location filename="../src/core/TaskBook.cpp" line="1499"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1211"/>
+        <location filename="../src/core/TaskBook.cpp" line="1218"/>
         <source>%1: Tor %2 %3 (Commit %4).</source>
         <translation>%1: Tor %2 %3 (Commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1216"/>
+        <location filename="../src/core/TaskBook.cpp" line="1223"/>
         <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
         <translation>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1220"/>
+        <location filename="../src/core/TaskBook.cpp" line="1227"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1222"/>
+        <location filename="../src/core/TaskBook.cpp" line="1229"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: Auslieferung freigegeben (Commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1226"/>
-        <location filename="../src/core/TaskBook.cpp" line="1227"/>
+        <location filename="../src/core/TaskBook.cpp" line="1233"/>
+        <location filename="../src/core/TaskBook.cpp" line="1234"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: ausgeliefert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1230"/>
-        <location filename="../src/core/TaskBook.cpp" line="1231"/>
+        <location filename="../src/core/TaskBook.cpp" line="1237"/>
+        <location filename="../src/core/TaskBook.cpp" line="1238"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: zurückgezogen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1238"/>
-        <location filename="../src/core/TaskBook.cpp" line="1241"/>
+        <location filename="../src/core/TaskBook.cpp" line="1245"/>
+        <location filename="../src/core/TaskBook.cpp" line="1248"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: zur Nachbesserung zurückgegeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1239"/>
+        <location filename="../src/core/TaskBook.cpp" line="1246"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: beanstandet, bitte nachbessern.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1246"/>
-        <location filename="../src/core/TaskBook.cpp" line="1491"/>
-        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
-        <translation>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</translation>
+        <location filename="../src/core/TaskBook.cpp" line="1510"/>
+        <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
+        <translation>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1249"/>
-        <location filename="../src/core/TaskBook.cpp" line="1493"/>
+        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
+        <translation type="vanished">%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1255"/>
+        <location filename="../src/core/TaskBook.cpp" line="1507"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: freigegeben (Commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1476"/>
+        <location filename="../src/core/TaskBook.cpp" line="1491"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: Die Prüfkette des Projekts wurde geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1479"/>
-        <location filename="../src/core/TaskBook.cpp" line="1481"/>
+        <location filename="../src/core/TaskBook.cpp" line="1494"/>
+        <location filename="../src/core/TaskBook.cpp" line="1496"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>Der Auftrag steht wieder zur Prüfung.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1488"/>
+        <location filename="../src/core/TaskBook.cpp" line="1503"/>
         <source>Damit sind alle Tore bestanden oder ausgenommen.</source>
         <translation>Damit sind alle Tore bestanden oder ausgenommen.</translation>
     </message>

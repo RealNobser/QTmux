@@ -4,6 +4,9 @@
 #include "TaskBook.h"
 
 #include <QString>
+#include <QStringList>
+
+#include <optional>
 
 /// Regeln für den Aufbau der Familien-Ebene (QTMUX-170, Stufe 5). Gui-frei und rein: Die
 /// Oberfläche ändert damit eine Kopie des Aufbaus und legt sie mit `HierarchyStore::replace` ab.
@@ -44,5 +47,45 @@ struct Impact {
     bool operator==(const Impact &) const = default;
 };
 Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const taskbook::Book &book);
+
+/// Einstellungen eines Projekts, die ein Handgriff ändert; was fehlt, bleibt.
+struct SettingsChange {
+    std::optional<QList<hierarchy::Gate>> gates;      ///< die ganze Prüfkette, geordnet
+    std::optional<QStringList> profiles;              ///< alle Prüfprofile
+    std::optional<int> maxSessions;                   ///< 0 = keine Höchstzahl
+    std::optional<hierarchy::ReleaseRule> release;
+};
+/// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
+/// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
+/// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
+/// Änderung berührt: Ein alter Befund an der Prüfkette hält eine neue Höchstzahl nicht auf.
+bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why = nullptr);
+
+/// Was geänderte Einstellungen für die offenen Aufträge des Projekts bedeuten. Gerechnet mit
+/// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht. Jede Liste
+/// nennt die Aufträge als „A-3 „Titel““.
+struct SettingsImpact {
+    QStringList backToReview;     ///< waren freigegeben, stehen wieder zur Prüfung
+    QStringList backToRework;     ///< gehen in Nachbesserung: eine frühere Beanstandung gilt wieder
+    QStringList approvedNow;      ///< sind ohne weiteres Urteil freigegeben
+    QStringList flagsDropped;     ///< ein Tor, das beanstandet hat, fällt weg
+    QStringList verdictsUnused;   ///< ein Tor, das bestanden oder ausgenommen war, fällt weg
+    QStringList requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
+    QStringList gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
+    QStringList releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
+    bool chainEmptied = false;    ///< die Prüfkette ist danach leer und war es vorher nicht
+    bool agentsRelease = false;   ///< die nächsthöhere Stelle gibt frei, vorher nur der Mensch
+    QStringList affected;         ///< Knoten, Nummer, Vorlage und Zustand; für die Bestätigung
+    /// Muss der Mensch vorher bestätigen?
+    bool any() const { return chainEmptied || agentsRelease || !affected.isEmpty(); }
+    /// Etwas gilt danach als geprüft oder freigebbar, was es heute nicht ist.
+    bool severe() const { return chainEmptied || agentsRelease || !approvedNow.isEmpty() || !flagsDropped.isEmpty(); }
+};
+SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, const QString &projectId,
+                              const taskbook::Book &book, qint64 nowMs);
+
+/// Sitzungen, die über dieses Tor eines Auftrags im Projekt urteilen könnten: am Projekt und an
+/// dessen Familie. Das Tor muss nicht in der Prüfkette stehen.
+QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierarchy::Gate &gate);
 
 }  // namespace qtmux::familyrules

@@ -1158,7 +1158,9 @@ lässt; passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-misma
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
 Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
-(Verlaufseintrag `gates-changed`).
+(Verlaufseintrag `gates-changed`). Kehrt dabei ein Tor zurück, das diese Fassung schon beanstandet
+hat, steht der Auftrag wieder auf `rework`. Ändert er die Auslieferungsregel, bekommt die neu
+zuständige Stelle `approved` zu allem, was schon freigegeben ist.
 
 **Ein Buch, das sich nicht speichern lässt, nimmt nichts an:** Ist die Datei unlesbar, fremd,
 aus einer neueren Fassung oder zu groß, oder scheitert das Schreiben, lehnen die ändernden

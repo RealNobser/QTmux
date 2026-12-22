@@ -184,8 +184,11 @@ int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
     }
     m_reevaluatePending = false;
     QList<taskbook::TaskRef> changedRefs;
-    const QList<taskbook::Notice> notices = m_book.reevaluate(h, now(), &changedRefs);
-    if (changedRefs.isEmpty()) return 0;
+    const QList<taskbook::Notice> notices =
+        m_book.reevaluate(h, now(), &changedRefs, m_judgedBy ? &*m_judgedBy : nullptr);
+    m_judgedBy = h;
+    // Eine Notiz ohne geänderten Auftrag gibt es bei einer anderen Auslieferungsregel.
+    if (changedRefs.isEmpty() && notices.isEmpty()) return 0;
     m_held += notices;
     for (const taskbook::TaskRef &ref : std::as_const(changedRefs))
         emit taskChanged(taskbook::nodeKey(ref.node), ref.number);

@@ -353,6 +353,18 @@ Umsetzen.“). Damit sind die Annahmen A1 bis A16 unten entschieden.
 | E17 | Pushen verhindern | Nicht Sache von QTmux; das Auftragsbuch hält fest, wer freigegeben und gemeldet hat. |
 | E18 | Nicht erkannter Aufrufer beim Durchsetzen (bisher offene Frage F1) | Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. |
 
+## Entscheide vom 2026-12-22
+
+Der Anwender ist den Empfehlungen zweimal gefolgt („Ich folge deinen Empfehlungen … Umsetzen.“).
+Alles, was hier nicht steht, bleibt wie gebaut.
+
+| Thema | Entscheid |
+|---|---|
+| Projekteinstellungen (P1) | An der Oberfläche änderbar, mit Rückfrage zu den Folgen für offene Aufträge. |
+| Neues Projekt (P2) | Beginnt ohne Prüfkette; der Dialog bietet „Test und Review“ mit einem Klick an. |
+| Ein Tor fällt weg, das beanstandet hat | Der Auftrag wird frei, nur nach ausdrücklicher Bestätigung, die ihn nennt. |
+| Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
+
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
 
 Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entscheiden vom
