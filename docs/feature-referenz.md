@@ -1580,6 +1580,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `projectKept` ein Zusatz. Der Dialog schließt selbst nie eine Sitzung. Wege: Menü Agent,
   Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
   Oberfläche nicht änderbar.
+- **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in beiden Dialogen): Fenster, die entstehen oder
+  verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
+  den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf
+  gemessen). Der Wächter holt ihn zurück, solange der Dialog offen ist und nicht wartet, aber nur
+  von Inhalt außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Andere Dialoge
+  der App haben ihn nicht.
+- 🔑 **Hinweis unter stehendem Zeiger:** Erscheint der Hinweis neu unter einem Zeiger, der sich
+  seitdem nicht bewegt hat (etwa nach Annehmen mit Enter), nimmt sein `TapHandler` den ersten
+  Klick nicht an; nach einer Zeigerbewegung geht es (mit synthetischen Ereignissen gemessen,
+  mit echter Maus nicht).
 - **Flyout und Tooltip** zeigen „Projekt: {Name}“ bzw. „Projekt: {Name} · {Rolle}“ aus
   `SessionModel::membershipFor(sessionId)` (nur lesend, Signal `membershipsChanged` aus
   `HierarchyStore::changed`); ohne Zugehörigkeit keine Zeile.
