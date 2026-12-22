@@ -1554,6 +1554,8 @@ private slots:
         m_win->requestActivate();
         QTRY_VERIFY(m_win->isActive());
         QVERIFY(!terminalHasFocus());
+        QTRY_COMPARE(m_win->activeFocusItem(), cancel);
+        QVERIFY2(cancel->property("visualFocus").toBool(), "Der Knopf hat den Fokus, aber keinen Ring");
         QTest::keyClick(m_win, Qt::Key_X);
         afterEcho();
         QCOMPARE(snapshot(), before);

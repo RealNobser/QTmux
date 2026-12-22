@@ -278,6 +278,7 @@ private slots:
             QObject *drawn = menuItem(sub, 1)->property("contentItem").value<QObject *>();
             QVERIFY(drawn);
             QCOMPARE(drawn->property("text").toString(), QStringLiteral("<b>P</b>"));
+            QVERIFY(drawn->property("textFormat").isValid());   // fehlte sie, wäre 0 == PlainText
             QCOMPARE(drawn->property("textFormat").toInt(), int(Qt::PlainText));
             auto *drawnItem = qobject_cast<QQuickItem *>(drawn);
             QFontMetricsF fm(drawn->property("font").value<QFont>());
