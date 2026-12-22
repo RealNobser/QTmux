@@ -88,7 +88,7 @@ enum class Reason {
     PartyOnly,             ///< nur Auftraggeber oder Empfänger
     NotAJudge,             ///< über dieses Tor urteilt diese Rolle bzw. dieses Prüfprofil nicht
     OwnTask,               ///< über den eigenen Auftrag urteilt niemand
-    NotOnNode,             ///< der Prüfer sieht den Knoten des Auftrags nicht
+    NotOnNode,             ///< der Prüfer steht weder am Projekt des Auftrags noch an dessen Familie
     HumanOnly,             ///< nur der Mensch (Ausnahmen)
     ReleaseHumanOnly,      ///< in diesem Projekt gibt nur der Mensch die Auslieferung frei
     NotReleaseApprover,    ///< nicht die Stelle, die nach der Auslieferungsregel freigibt
@@ -104,7 +104,8 @@ enum class Reason {
     TextTooLong,
     TitleMissing,
     BookFull,              ///< eine Grenze des Buchs ist erreicht
-    Ambiguous              ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
+    Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
+    PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
 QString reasonKey(Reason r);
 /// Grund in der Sprache der App (`QCoreApplication::translate("qtmux::taskbook", …)`).
@@ -178,6 +179,9 @@ struct Task {
     QList<Exception> exceptions;
     std::optional<ReleaseApproval> release;
     QList<Event> history;
+    /// „Gehört zu“ (QTMUX-170, Stufe 5): der Familien-Auftrag, aus dem ein Coordinator diesen
+    /// Auftrag in seinem Projekt vergeben hat. Nur ein Verweis, keine Regel hängt daran.
+    std::optional<TaskRef> partOf;
     int historyDropped = 0;  ///< wie viele älteste Verlaufseinträge der Grenze wegen fehlen
     qint64 createdMs = 0;
     qint64 updatedMs = 0;
@@ -187,6 +191,11 @@ struct Task {
     bool assignedByHuman() const { return assignerUid.isEmpty(); }
     bool operator==(const Task &) const = default;
 };
+
+/// Ein Auftrag an der Familie (vom Meta-Coordinator an einen Coordinator, Stufe 5)? Er hat
+/// keine Tore (ANNAHME B3): Was er verlangt, liefern die Aufträge, die der Coordinator daraus in
+/// seinem Projekt vergibt, und die laufen durch dessen Kette.
+inline bool isFamilyTask(const Task &t) { return t.ref.node.kind == hierarchy::NodeKind::Family; }
 
 namespace limits {
 inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
@@ -247,10 +256,15 @@ struct ReleaseApprovers {
 ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t);
 
 /// Die Tore, die für den Auftrag gelten: die Prüfkette seines Projekts, je Schlüssel einmal,
-/// in Reihenfolge. Fehlt das Projekt, ist die Kette leer.
+/// in Reihenfolge. Fehlt das Projekt oder ist es ein Auftrag an der Familie, ist die Kette leer.
 QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
 /// Stand je Tor für den gemeldeten Commit.
 GateState gateState(const Task &t, const QString &gateKey);
+/// Wer über dieses Tor des Auftrags urteilen darf (Stufe 5): Reviewer bzw. Tester mit passendem
+/// Prüfprofil am Projekt des Auftrags ODER an dessen Familie, nie Empfänger oder Auftraggeber;
+/// sortiert. Leer = das Tor ist unbesetzt. Jeder genannte darf urteilen, ein Urteil genügt
+/// (ANNAHME B2). Ein Tor, das nicht in der Kette steht, hat niemanden.
+QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &gateKey);
 
 /// Regel „wer darf“ (ohne Zustand). `gate` nur bei Urteil und Ausnahme. Bei `Assign` ist `t`
 /// ein Entwurf mit `recipientUid`. Reine Funktion.
@@ -270,7 +284,10 @@ struct Orphans {
     bool recipient = false;
     bool node = false;
     bool project = false;
-    bool any() const { return assigner || recipient || node || project; }
+    /// Familien-Auftrag, dessen Projekt (das des Empfängers) nicht mehr zur Familie gehört
+    /// (Projekt hat die Familie gewechselt oder verlassen, Stufe 5).
+    bool family = false;
+    bool any() const { return assigner || recipient || node || project || family; }
 };
 Orphans orphansOf(const Hierarchy &h, const Task &t);
 
@@ -298,9 +315,13 @@ public:
     /// Vergeben. Knoten und Projekt folgen aus dem Aufrufer: Coordinator → sein Projekt;
     /// Meta-Coordinator → seine Familie (Projekt = das des Empfängers); der Mensch → der Knoten
     /// des Empfängers.
+    /// `partOf` (Stufe 5): ein offener Familien-Auftrag, dessen Empfänger der Vergebende ist;
+    /// sonst `PartOfNotAllowed`.
     Result assign(const Hierarchy &h, const Caller &c, const QString &recipientUid,
                   const QString &title, const QString &pointer, qint64 nowMs,
-                  const NumberOf &number = {});
+                  const NumberOf &number = {}, const std::optional<TaskRef> &partOf = std::nullopt);
+    /// Die Aufträge, die zu `ref` gehören (`partOf`), in Reihenfolge des Buchs.
+    QList<TaskRef> partsOf(const TaskRef &ref) const;
     /// Jeder andere Handgriff.
     Result apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
                  const OpArgs &args, qint64 nowMs, const NumberOf &number = {});

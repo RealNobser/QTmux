@@ -172,6 +172,7 @@ QString reasonKey(Reason r)
     case Reason::TitleMissing: return QStringLiteral("title-missing");
     case Reason::BookFull: return QStringLiteral("book-full");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
+    case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
     return {};
 }
@@ -237,6 +238,8 @@ QString reasonText(Reason r)
         return tr("Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.");
     case Reason::Ambiguous:
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
+    case Reason::PartOfNotAllowed:
+        return tr("„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.");
     }
     return {};
 }
@@ -292,7 +295,7 @@ QList<Gate> gatesOf(const Hierarchy &h, const Task &t)
 {
     QList<Gate> out;
     const hierarchy::Project *p = h.project(t.projectId);
-    if (!p) return out;
+    if (!p || isFamilyTask(t)) return out;
     QSet<QString> seen;
     for (const Gate &g : p->gates) {
         const QString k = hierarchy::gateKey(g);
@@ -336,6 +339,26 @@ std::optional<Membership> roleOf(const Hierarchy &h, const Caller &c)
     return m;
 }
 
+/// Steht der Prüfer `m` dort, wo er die Tore des Auftrags bedienen darf: am Projekt des Auftrags
+/// oder an dessen Familie (Stufe 5, F7)? Ein Auftrag an der Familie hat keine Tore.
+bool judgeCovers(const Hierarchy &h, const Membership &m, const Task &t)
+{
+    if (isFamilyTask(t) || !h.hasNode(m.node)) return false;
+    const hierarchy::Project *p = h.project(t.projectId);
+    if (!p) return false;
+    if (m.node == NodeRef{NodeKind::Project, p->id}) return true;
+    return m.node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == m.node.id;
+}
+
+/// Wer in Frage kommt: die Sitzungen am Projekt des Auftrags und an dessen Familie.
+QStringList judgeCandidates(const Hierarchy &h, const Task &t)
+{
+    QStringList out = h.sessionsOf(NodeRef{NodeKind::Project, t.projectId});
+    if (const hierarchy::Project *p = h.project(t.projectId); p && !p->familyId.isEmpty())
+        out << h.sessionsOf(NodeRef{NodeKind::Family, p->familyId});
+    return out;
+}
+
 bool gateInChain(const Hierarchy &h, const Task &t, const QString &key)
 {
     for (const Gate &g : gatesOf(h, t))
@@ -344,6 +367,23 @@ bool gateInChain(const Hierarchy &h, const Task &t, const QString &key)
 }
 
 }  // namespace
+
+QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
+{
+    QStringList out;
+    std::optional<Gate> gate;
+    for (const Gate &g : gatesOf(h, t))
+        if (hierarchy::gateKey(g) == key) gate = g;
+    if (!gate) return out;
+    for (const QString &uid : judgeCandidates(h, t)) {
+        if (uid == t.recipientUid || uid == t.assignerUid || out.contains(uid)) continue;
+        const std::optional<Membership> m = h.membershipOf(uid);
+        if (!m || !isJudgeRole(m->role) || !judgeCovers(h, *m, t)) continue;
+        if (hierarchy::gateAccepts(*gate, m->role, m->reviewProfile)) out << uid;
+    }
+    out.sort();
+    return out;
+}
 
 Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
 {
@@ -387,7 +427,7 @@ Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const Q
         return !human && uid == t.recipientUid ? Reason::None : Reason::RecipientOnly;
     case Op::Verdict: {
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
-        if (me->node != NodeRef{NodeKind::Project, t.projectId}) return Reason::NotOnNode;
+        if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
         if (uid == t.recipientUid || uid == t.assignerUid) return Reason::OwnTask;
         const std::optional<Gate> g = hierarchy::gateFromKey(gate);
         if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) return Reason::UnknownGate;
@@ -447,12 +487,21 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     if (releaseApprovers(h, t).sessions.contains(uid)) return true;
     switch (me->role) {
     case Role::Coordinator:
-    case Role::Reviewer:
-    case Role::Tester:
-        // Die Aufträge des eigenen Projekts (Prüfer müssen wissen, was zur Prüfung steht).
         return me->node == NodeRef{NodeKind::Project, t.projectId} || me->node == t.ref.node;
+    case Role::Reviewer:
+    case Role::Tester: {
+        // Die Aufträge des eigenen Projekts (Prüfer müssen wissen, was zur Prüfung steht); an
+        // einer Familie die der Projekte darin (Stufe 5, F7).
+        if (me->node == NodeRef{NodeKind::Project, t.projectId} || me->node == t.ref.node) return true;
+        if (isFamilyTask(t)) return false;
+        const hierarchy::Project *p = h.project(t.projectId);
+        return p && me->node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == me->node.id;
+    }
     case Role::MetaCoordinator: {
         if (me->node == t.ref.node) return true;
+        // Ein Auftrag an einer Familie gehört dieser Familie, auch wenn sein Projekt inzwischen
+        // in einer anderen steht (Stufe 5).
+        if (isFamilyTask(t)) return false;
         const hierarchy::Project *p = h.project(t.projectId);
         return p && me->node.kind == NodeKind::Family && p->familyId == me->node.id;
     }
@@ -474,6 +523,8 @@ Orphans orphansOf(const Hierarchy &h, const Task &t)
     o.recipient = gone(t.recipientUid);
     o.node = !h.hasNode(t.ref.node);
     o.project = !t.projectId.isEmpty() && !h.project(t.projectId);
+    if (isFamilyTask(t) && !t.projectId.isEmpty())
+        if (const hierarchy::Project *p = h.project(t.projectId)) o.family = p->familyId != t.ref.node.id;
     return o;
 }
 
@@ -503,6 +554,14 @@ QList<TaskRef> Book::byLabel(const QString &label) const
     if (!ok || n <= 0) return out;
     for (const Task &t : m_tasks)
         if (t.ref.number == n) out << t.ref;
+    return out;
+}
+
+QList<TaskRef> Book::partsOf(const TaskRef &ref) const
+{
+    QList<TaskRef> out;
+    for (const Task &t : m_tasks)
+        if (t.partOf && *t.partOf == ref) out << t.ref;
     return out;
 }
 
@@ -569,15 +628,11 @@ namespace {
 QStringList judgesFor(const Hierarchy &h, const Task &t)
 {
     QStringList out;
-    const QList<Gate> gates = gatesOf(h, t);
-    for (const QString &uid : h.sessionsOf(NodeRef{NodeKind::Project, t.projectId})) {
-        if (uid == t.recipientUid || uid == t.assignerUid) continue;
-        const std::optional<Membership> m = h.membershipOf(uid);
-        if (!m || !isJudgeRole(m->role)) continue;
-        for (const Gate &g : gates) {
-            if (gateState(t, hierarchy::gateKey(g)) != GateState::Open) continue;
-            if (hierarchy::gateAccepts(g, m->role, m->reviewProfile)) { out << uid; break; }
-        }
+    for (const Gate &g : gatesOf(h, t)) {
+        const QString k = hierarchy::gateKey(g);
+        if (gateState(t, k) != GateState::Open) continue;
+        for (const QString &uid : gateJudges(h, t, k))
+            if (!out.contains(uid)) out << uid;
     }
     out.sort();
     return out;
@@ -586,13 +641,25 @@ QStringList judgesFor(const Hierarchy &h, const Task &t)
 }  // namespace
 
 Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipientUid,
-                    const QString &titleIn, const QString &pointerIn, qint64 nowMs, const NumberOf &)
+                    const QString &titleIn, const QString &pointerIn, qint64 nowMs, const NumberOf &,
+                    const std::optional<TaskRef> &partOf)
 {
     Result r;
     Task t;
     t.recipientUid = recipientUid;
     r.reason = whoMay(h, c, Op::Assign, t);
     if (r.reason != Reason::None) return r;
+    if (partOf) {
+        // Nur ein offener Familien-Auftrag, den der Vergebende selbst erhalten hat (der
+        // Coordinator teilt ihn in seinem Projekt auf). Der Mensch verweist nicht.
+        const Task *parent = find(*partOf);
+        if (c.kind != Caller::Kind::Session || !parent || !isFamilyTask(*parent) || isClosed(parent->state)
+            || parent->recipientUid != c.sessionUid) {
+            r.reason = Reason::PartOfNotAllowed;
+            return r;
+        }
+        t.partOf = *partOf;
+    }
 
     const QString title = oneLine(titleIn);
     const QString pointer = oneLine(pointerIn);
@@ -926,6 +993,16 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
     if (!t.commit.isEmpty()) o.insert("commit", t.commit);
     if (!t.branch.isEmpty()) o.insert("branch", t.branch);
+    // „Gehört zu“ in beide Richtungen (Stufe 5); nur, wo es einen Bezug gibt.
+    if (t.partOf)
+        o.insert("partOf", QJsonObject{{"id", QStringLiteral("A-%1").arg(t.partOf->number)},
+                                       {"node", nodeJson(t.partOf->node)}});
+    if (const QList<TaskRef> parts = partsOf(t.ref); !parts.isEmpty()) {
+        QJsonArray pa;
+        for (const TaskRef &x : parts)
+            pa.append(QJsonObject{{"id", QStringLiteral("A-%1").arg(x.number)}, {"node", nodeJson(x.node)}});
+        o.insert("parts", pa);
+    }
     QJsonArray gates;
     for (const Gate &g : gatesOf(h, t)) {
         const QString k = hierarchy::gateKey(g);
@@ -964,7 +1041,8 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     const Orphans orph = orphansOf(h, t);
     if (orph.any())
         o.insert("orphans", QJsonObject{{"assigner", orph.assigner}, {"recipient", orph.recipient},
-                                        {"node", orph.node}, {"project", orph.project}});
+                                        {"node", orph.node}, {"project", orph.project},
+                                        {"family", orph.family}});
     QJsonArray hist;
     for (const Event &e : t.history) {
         QJsonObject x{{"at", iso(e.atMs)}, {"op", e.op}, {"state", e.state}};
@@ -999,6 +1077,8 @@ QByteArray Book::toJson() const
                       {"created", double(t.createdMs)},
                       {"updated", double(t.updatedMs)},
                       {"historyDropped", t.historyDropped}};
+        // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
+        if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
         QJsonArray js;
         for (const Judgement &j : t.judgements)
             js.append(QJsonObject{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
@@ -1125,6 +1205,14 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             return fail(LoadResult::Error::Invalid, QStringLiteral("state"));
         t.state = *s;
         t.historyDropped = std::max(0, o.value(QStringLiteral("historyDropped")).toInt(0));
+        if (const QJsonValue pv = o.value(QStringLiteral("partOf")); !pv.isUndefined()) {
+            TaskRef pr;
+            if (!rd.node(pv.toObject().value(QStringLiteral("node")), &pr.node))
+                return fail(LoadResult::Error::Invalid, QStringLiteral("partOf"));
+            pr.number = pv.toObject().value(QStringLiteral("number")).toInt(0);
+            if (pr.number <= 0) return fail(LoadResult::Error::Invalid, QStringLiteral("partOf"));
+            t.partOf = pr;
+        }
 
         const QJsonArray js = o.value(QStringLiteral("judgements")).toArray();
         if (js.size() > limits::kMaxJudgements) return fail(LoadResult::Error::TooMany, QStringLiteral("judgements"));

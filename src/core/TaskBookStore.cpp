@@ -124,9 +124,10 @@ QJsonObject TaskBookStore::status() const
 
 taskbook::Result TaskBookStore::assign(const hierarchy::Hierarchy &h, const roleaccess::Caller &c,
                                        const QString &recipientUid, const QString &title,
-                                       const QString &pointer, const taskbook::NumberOf &number)
+                                       const QString &pointer, const taskbook::NumberOf &number,
+                                       const std::optional<taskbook::TaskRef> &partOf)
 {
-    taskbook::Result r = m_book.assign(h, c, recipientUid, title, pointer, now(), number);
+    taskbook::Result r = m_book.assign(h, c, recipientUid, title, pointer, now(), number, partOf);
     if (r.ok) {
         touch();
         emit taskChanged(taskbook::nodeKey(r.task.ref.node), r.task.ref.number);

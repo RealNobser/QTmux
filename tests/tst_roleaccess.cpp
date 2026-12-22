@@ -153,10 +153,10 @@ class TestRoleAccess : public QObject {
             // Coordinator: sein Projekt ganz; meldet an m1.
             {"c1",      "view",         "...jjjjjj......"},
             {"c1",      "read-screen",  "...jjjjjj......"},
-            {"c1",      "send-input",   "...jjjjjj......"},
+            {"c1",      "send-input",   "...jjj..j......"},   // D1: Prüfer nicht
             {"c1",      "send-message", "j..jjjjjj......"},
-            {"c1",      "close-session","...jjjjjj......"},
-            {"c1",      "arrange",      "...jjjjjj......"},
+            {"c1",      "close-session","...jjj..j......"},
+            {"c1",      "arrange",      "...jjj..j......"},
             {"c1",      "report-self",  "...j..........."},
             // Meta-Coordinator: sieht die ganze Familie, steuert nur c1 und c2, schreibt dazu
             // den Sitzungen an der Familie (entschieden F6).
@@ -183,12 +183,42 @@ class TestRoleAccess : public QObject {
             {"ft",      "close-session","..j............"},
             {"ft",      "arrange",      "..j............"},
             {"ft",      "report-self",  "..j............"},
+            // Stufe 5 (QTMUX-170): die zweite Familie und ein zweites Projekt der ersten als
+            // Aufrufer; nichts sickert von einer Familie in die andere.
+            {"m2",      "view",         "...........jjj."},
+            {"m2",      "read-screen",  "...........jjj."},
+            {"m2",      "send-input",   "...........jj.."},
+            {"m2",      "send-message", "...........jj.."},
+            {"m2",      "close-session","...........jj.."},
+            {"m2",      "arrange",      "...........jj.."},
+            {"m2",      "report-self",  "...........j..."},
+            {"c3",      "view",         "............jj."},
+            {"c3",      "read-screen",  "............jj."},
+            {"c3",      "send-input",   "............jj."},
+            {"c3",      "send-message", "...........jjj."},
+            {"c3",      "close-session","............jj."},
+            {"c3",      "arrange",      "............jj."},
+            {"c3",      "report-self",  "............j.."},
+            {"w3",      "view",         ".............j."},
+            {"w3",      "read-screen",  ".............j."},
+            {"w3",      "send-input",   ".............j."},
+            {"w3",      "send-message", "............jj."},
+            {"w3",      "close-session",".............j."},
+            {"w3",      "arrange",      ".............j."},
+            {"w3",      "report-self",  ".............j."},
+            {"c2",      "view",         ".........jj...."},
+            {"c2",      "read-screen",  ".........jj...."},
+            {"c2",      "send-input",   ".........jj...."},
+            {"c2",      "send-message", "j........jj...."},
+            {"c2",      "close-session",".........jj...."},
+            {"c2",      "arrange",      ".........jj...."},
+            {"c2",      "report-self",  ".........j....."},
         };
         return rows;
     }
 
     static QStringList tableCallers() {
-        return {"human", "unknown", "u", "n1", "w1", "r1", "t1", "c1", "m1", "fr", "ft"};
+        return {"human", "unknown", "u", "n1", "w1", "r1", "t1", "c1", "m1", "fr", "ft", "m2", "c3", "w3", "c2"};
     }
 
     static QStringList uids(const QJsonArray &a) {
@@ -266,6 +296,10 @@ private slots:
             {"m1",      "....jj.."},
             {"fr",      "....jj.."},
             {"ft",      "....jj.."},
+            {"m2",      "....jj.."},
+            {"c3",      "....jj.."},   // erschafft nur an P3 (nicht in den Spalten)
+            {"w3",      "....jj.."},
+            {"c2",      ".j..jj.."},
         };
         for (const auto &r : rows)
             QTest::addRow("%s", r[0]) << QString::fromLatin1(r[0]) << QString::fromLatin1(r[1]);
@@ -542,7 +576,7 @@ private slots:
         const auto sc = [](const QJsonObject &r, const char *a, const char *s) {
             return r.value(QLatin1String(a)).toObject().value(QLatin1String(s)).toString();
         };
-        QCOMPARE(sc(c, "send-input", "node"), QStringLiteral("yes"));
+        QCOMPARE(sc(c, "send-input", "node"), QStringLiteral("some"));   // D1: nicht die Prüfer
         QCOMPARE(sc(c, "send-input", "other"), QStringLiteral("no"));
         QCOMPARE(sc(c, "send-message", "other"), QStringLiteral("some"));   // nur m1
         QCOMPARE(sc(c, "create-session", "node"), QStringLiteral("yes"));
@@ -824,7 +858,7 @@ private slots:
         row("reviewer liest", Role::Reviewer, false, "read-screen", "yes", "no");
         row("reviewer steuert", Role::Reviewer, false, "send-input", "no", "no");
         row("tester liest", Role::Tester, false, "read-screen", "yes", "no");
-        row("coordinator steuert", Role::Coordinator, false, "send-input", "yes", "no");
+        row("coordinator steuert", Role::Coordinator, false, "send-input", "some", "no");   // D1
         row("coordinator schreibt", Role::Coordinator, false, "send-message", "yes", "no");
         row("meta sieht", Role::MetaCoordinator, true, "view", "yes", "some");
         row("meta steuert", Role::MetaCoordinator, true, "send-input", "no", "some");
@@ -867,8 +901,9 @@ private slots:
                  QStringLiteral("undetermined"));
         QCOMPARE(r.value("create-session").toObject().value("other").toString(),
                  QStringLiteral("undetermined"));
-        // Am eigenen Knoten ließen sich die Proben anlegen: dort bleibt die Angabe bestimmt.
-        QCOMPARE(r.value("send-input").toObject().value("node").toString(), QStringLiteral("yes"));
+        // Am eigenen Knoten ließen sich die Proben anlegen: dort bleibt die Angabe bestimmt
+        // („some“: Worker ja, Prüfer nein, D1).
+        QCOMPARE(r.value("send-input").toObject().value("node").toString(), QStringLiteral("some"));
         QCOMPARE(r.value("create-session").toObject().value("node").toString(),
                  QStringLiteral("yes"));
     }
@@ -927,14 +962,14 @@ private slots:
                  QStringLiteral("not-controllable"));
         // Ein Bestand mit nur einem Coordinator ist davon nicht berührt.
         QVERIFY(decide(fixture(), Caller::session("c1"), Action::CloseSession, Target::session("w1")).allowed);
-        // whoAmI sagt es ehrlich: Mit dem zweiten Coordinator steuert c1 nur „some“ seines
-        // Projekts; allein (nur gedachte Proben) „yes“.
+        // whoAmI sagt es ehrlich: c1 steuert nur „some“ seines Projekts. Seit D1 gilt das auch
+        // allein, denn die gedachte Probe eines Prüfers an seinem Knoten ist nie steuerbar.
         const auto right = [](const Hierarchy &hh, const char *who) {
             return whoAmI(hh, Caller::session(who)).value("rights").toObject().value("send-input")
                 .toObject().value("node").toString();
         };
         QCOMPARE(right(h, "c1"), QStringLiteral("some"));
-        QCOMPARE(right(fixture(), "c1"), QStringLiteral("yes"));
+        QCOMPARE(right(fixture(), "c1"), QStringLiteral("some"));   // D1: r1, t1 nicht
     }
 
     /// Entschieden 2026-12-20 (F12): Der Fokus gehört dem Menschen. Jede Rolle, auch der

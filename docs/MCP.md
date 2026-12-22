@@ -992,6 +992,9 @@ Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
 `target-unresolved` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
 Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 
+- **Prüfer:** Ein Coordinator steuert Reviewer und Tester nicht (keine Eingabe, kein Schließen,
+  kein Anordnen, `not-controllable`); mit ihnen spricht er über das Auftragsbuch und
+  `send_message`. Worker und Sitzungen ohne Rolle seines Projekts steuert er weiter.
 - **Nicht betroffen:** der Mensch an der Oberfläche (sie geht nicht über MCP), Sitzungen ohne
   Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder

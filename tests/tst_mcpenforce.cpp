@@ -208,6 +208,12 @@ private slots:
         // Coordinator
         QCOMPARE(refusal(rig.as(kC, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
         QCOMPARE(refusal(rig.as(kC, "focus_window", {{"windowId", 1}})), QStringLiteral("focus-human-only"));
+        // D1: Prüfer steuert der Coordinator nicht (Eingabe, Schließen), Worker schon.
+        QCOMPARE(refusal(rig.as(kC, "send_keys", {{"id", rig.ids.value(kR)}, {"keys", QJsonArray{"enter"}}})),
+                 QStringLiteral("not-controllable"));
+        QCOMPARE(refusal(rig.as(kC, "close_session", {{"id", rig.ids.value(kT)}})), QStringLiteral("not-controllable"));
+        QCOMPARE(refusal(rig.as(kC, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})), QStringLiteral("<erlaubt>"));
+        QCOMPARE(refusal(rig.as(kC, "send_message", {{"id", rig.ids.value(kR)}, {"text", "Bitte prüfen"}})).startsWith(QLatin1Char('<')), true);
         // Worker
         QCOMPARE(refusal(rig.as(kW, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
         QCOMPARE(refusal(rig.as(kW, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}})),

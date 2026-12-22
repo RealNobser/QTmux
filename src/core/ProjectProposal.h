@@ -116,6 +116,24 @@ QList<Proposal> proposeAll(const QList<SessionInfo> &sessions,
                            const hierarchy::Hierarchy &existing,
                            const QStringList &rejectedRoots, const GitSource &git);
 
+/// Vorschlag für ein beliebiges Verzeichnis (Wunsch der Oberfläche Z2, „Projekt aus einem
+/// Verzeichnis“): die Git-Hauptwurzel mit ihren Worktrees, sonst das Verzeichnis selbst (E9).
+/// Entsteht auch, wenn keine Sitzung dort läuft oder die Wurzel abgelehnt war; die Sitzungen
+/// sind die noch nicht zugeordneten, die im Repository bzw. im Verzeichnis arbeiten.
+struct DirectoryProposal {
+    enum class Refusal {
+        None,
+        NoDirectory,   ///< leerer Pfad
+        HomeOrRoot,    ///< Dateisystemwurzel oder Heimatverzeichnis
+        InProject      ///< das Verzeichnis oder sein Repository gehört schon zu `projectId`
+    };
+    Refusal refusal = Refusal::None;
+    QString projectId;
+    Proposal proposal;   ///< nur bei `Refusal::None`; ohne Repository ist `repoRoots` leer
+};
+DirectoryProposal forDirectory(const QString &dir, const QList<SessionInfo> &sessions,
+                               const hierarchy::Hierarchy &existing, const GitSource &git);
+
 /// Kürzel-Vorschlag: die ersten zwei Buchstaben (oder Ziffern) des Namens, groß geschrieben.
 /// Ist das schon vergeben (`taken`, ohne Unterschied der Schreibung), dann der erste mit einem
 /// späteren Buchstaben, dann der erste mit einer Ziffer 2…9, dann der erste mit einem

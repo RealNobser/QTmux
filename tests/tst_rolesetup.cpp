@@ -282,7 +282,9 @@ private slots:
             QCOMPARE(static_cast<Window *>(windows.windowAt(row))->group(), QStringLiteral("AL"));
     }
 
-    void roleSetPlacementTimesOutWithoutClosing()
+    /// Z3 (Annahme): Läuft die Platzierung in den Zeitablauf, nimmt der Kern den Lauf zurück
+    /// wie bei einem Fehlschlag in der Mitte: Sitzungen, Zugehörigkeiten, das neue Projekt.
+    void roleSetPlacementTimeoutRollsBack()
     {
         Rig rig;
         rig.setup.m_placementTimeoutMs = 50;
@@ -291,14 +293,216 @@ private slots:
         QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
         const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
         QVERIFY(res.value("ok").toBool());
+        QCOMPARE(rig.sessions.count(), 3);
         QTRY_COMPARE(placed.count(), 1);
         const QVariantMap r = placed.first().first().toMap();
         QVERIFY(!r.value("ok").toBool());
+        QVERIFY(r.value("rolledBack").toBool());
+        QVERIFY(!r.value("projectKept").toBool());
         QCOMPARE(r.value("unplaced").toList().size(), 3);
-        QVERIFY(!r.value("error").toString().isEmpty());
-        QCOMPARE(rig.sessions.count(), 3);   // laufen weiter
+        QVERIFY(r.value("error").toString().contains(QStringLiteral("zurückgenommen")));
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        QVERIFY(!rig.store.hierarchy().hasMemberships());
+        QCOMPARE(rig.store.expectedStartBriefs(), 0);
         QTest::qWait(80);
         QCOMPARE(placed.count(), 1);         // genau einmal
+    }
+
+    /// Z3: Ein Projekt, das der Lauf nicht angelegt hat, bleibt; ebenso eines, in das inzwischen
+    /// jemand anderes gekommen ist, und die Sitzung, die der Mensch hineingetan hat.
+    void roleSetTimeoutKeepsWhatTheRunDidNotCreate()
+    {
+        {
+            Rig rig;
+            rig.setup.m_placementTimeoutMs = 50;
+            rig.setup.setSessions(&rig.sessions);
+            QCOMPARE(rig.setup.proposalForDirectory("/w/alpha").value("error").toString(), QString());
+            QCOMPARE(rig.setup.acceptProposal("root:/w/alpha", "Alpha", "AL"), QString());
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            QVERIFY(plan.value("projectExists").toBool());
+            QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+            QVERIFY(rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString()).value("ok").toBool());
+            QTRY_COMPARE(placed.count(), 1);
+            QVERIFY(placed.first().first().toMap().value("rolledBack").toBool());
+            QCOMPARE(rig.store.hierarchy().projects().size(), 1);   // war schon da
+            QVERIFY(!rig.store.hierarchy().hasMemberships());
+            QCOMPARE(rig.sessions.count(), 0);
+        }
+        {
+            Rig rig;
+            rig.setup.m_placementTimeoutMs = 80;
+            rig.setup.setSessions(&rig.sessions);
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+            const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+            QVERIFY(res.value("ok").toBool());
+            const QString pid = res.value("projectId").toString();
+            // Währenddessen ordnet der Mensch eine eigene Sitzung dem neuen Projekt zu.
+            const QString mine = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000031"), "/w/alpha", {});
+            hierarchy::Hierarchy h = rig.store.hierarchy();
+            QVERIFY(h.setMembership({mine, {NodeKind::Project, pid}, Role::Worker, {}}));
+            rig.store.replace(h);
+            QTRY_COMPARE(placed.count(), 1);
+            const QVariantMap r = placed.first().first().toMap();
+            QVERIFY(r.value("rolledBack").toBool());
+            QVERIFY(r.value("projectKept").toBool());
+            QVERIFY(rig.store.hierarchy().project(pid));
+            QCOMPARE(rig.store.hierarchy().sessionsOf({NodeKind::Project, pid}), QStringList{mine});
+            QCOMPARE(rig.sessions.count(), 1);   // nur die des Menschen
+        }
+    }
+
+    /// Z4: Die Test-Naht wirkt nur mit gesetztem Profil.
+    void failAtSeamOnlyWithProfile()
+    {
+        // Räumt die Umgebung auch, wenn ein Vergleich vorzeitig zurückkehrt (sonst träfe die
+        // Naht die folgenden Tests).
+        struct EnvGuard {
+            QByteArray profile = qgetenv("QTMUX_PROFILE");
+            bool had = qEnvironmentVariableIsSet("QTMUX_PROFILE");
+            ~EnvGuard()
+            {
+                qunsetenv("QTMUX_ROLESET_FAIL_AT");
+                if (had) qputenv("QTMUX_PROFILE", profile); else qunsetenv("QTMUX_PROFILE");
+            }
+        } guard;
+        qputenv("QTMUX_ROLESET_FAIL_AT", "2");
+        {
+            qunsetenv("QTMUX_PROFILE");
+            Rig rig;
+            rig.setup.setSessions(&rig.sessions);
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            QVERIFY(rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString()).value("ok").toBool());
+            QCOMPARE(rig.sessions.count(), 3);
+        }
+        {
+            qputenv("QTMUX_PROFILE", "   ");   // leer gesetzt zählt als kein Profil
+            Rig rig;
+            rig.setup.setSessions(&rig.sessions);
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            QVERIFY(rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString()).value("ok").toBool());
+        }
+        {
+            qputenv("QTMUX_PROFILE", "rollen-test");
+            Rig rig;
+            rig.setup.setSessions(&rig.sessions);
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+            QVERIFY(!res.value("ok").toBool());
+            QVERIFY(res.value("error").toString().contains(QStringLiteral("Zeile 2")));
+            QCOMPARE(rig.creates, 2);             // an Zeile 2, nach dem Anlegen
+            QCOMPARE(rig.sessions.count(), 0);
+            QVERIFY(rig.store.hierarchy().projects().isEmpty());
+            QCOMPARE(rig.store.expectedStartBriefs(), 0);
+        }
+    }
+
+    /// Z1: Auswahl beim Annehmen; was nicht zum Vorschlag gehört, lehnt ab.
+    void acceptTakesASelection()
+    {
+        Rig rig;
+        const QString a = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000021"), "/w/alpha", "Team");
+        const QString b = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000022"), "/w/alpha", "Team");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        const auto refuse = [&](const QVariant &dirs, const QVariant &sessions, const char *part) {
+            const QString why = rig.setup.acceptProposal("group:Team", {}, {}, {}, dirs, sessions);
+            QVERIFY2(why.contains(QString::fromUtf8(part)), qPrintable(why));
+            QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        };
+        refuse(QStringList{"/w/fremd"}, {}, "„/w/fremd“ gehört nicht zu diesem Vorschlag");
+        refuse({}, QStringList{QStringLiteral("x-nicht-dabei")}, "„x-nicht-dabei“ gehört nicht zu diesem Vorschlag");
+        // Eine ausgewählte, die inzwischen nicht mehr läuft.
+        rig.infos.removeLast();
+        refuse({}, QStringList{b}, "läuft nicht mehr");
+        rig.infos << proposal::SessionInfo{b, "/w/alpha", "Team"};
+
+        QCOMPARE(rig.setup.acceptProposal("group:Team", {}, {}, {}, QVariantList{}, QVariantList{QVariant(a)}), QString());
+        const auto &h = rig.store.hierarchy();
+        QCOMPARE(h.projects().size(), 1);
+        QVERIFY(h.projects().first().dirs.isEmpty());   // leere Liste = kein Verzeichnis
+        QVERIFY(h.membershipOf(a).has_value());
+        QVERIFY(!h.membershipOf(b).has_value());
+    }
+
+    /// Z2: Vorschlag aus einem beliebigen Verzeichnis.
+    void proposalForAnyDirectory()
+    {
+        Rig rig;
+        const QString a = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000041"), "/w/alpha/src", {});
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        rig.setup.rejectProposal("root:/w/alpha");   // abgelehnt: kommt trotzdem auf Anfrage
+        QVERIFY(!rig.setup.hasProposals());
+
+        const QVariantMap git = rig.setup.proposalForDirectory("/w/alpha/src/tief");
+        QCOMPARE(git.value("error").toString(), QString());
+        QCOMPARE(git.value("key").toString(), QStringLiteral("root:/w/alpha"));
+        QCOMPARE(git.value("dirs").toList().size(), 1);
+        QCOMPARE(git.value("dirs").toList().first().toMap().value("path").toString(), QStringLiteral("/w/alpha"));
+        QCOMPARE(git.value("sessions").toList().size(), 1);
+        QCOMPARE(git.value("sessions").toList().first().toMap().value("uid").toString(), a);
+
+        const QVariantMap plain = rig.setup.proposalForDirectory("/w/plain");
+        QCOMPARE(plain.value("error").toString(), QString());
+        QCOMPARE(plain.value("key").toString(), QStringLiteral("dir:/w/plain"));
+        QCOMPARE(plain.value("name").toString(), QStringLiteral("plain"));
+        QVERIFY(plain.value("sessions").toList().isEmpty());   // nichts offen dort
+        QCOMPARE(rig.setup.acceptProposal("dir:/w/plain", {}, {}), QString());
+        QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+        QCOMPARE(rig.store.hierarchy().projects().first().dirs.first().path, QStringLiteral("/w/plain"));
+
+        const QVariantMap inside = rig.setup.proposalForDirectory("/w/plain/unter");
+        QVERIFY(inside.value("error").toString().contains(QStringLiteral("„plain“")));
+        QCOMPARE(inside.value("projectName").toString(), QStringLiteral("plain"));
+        QVERIFY(!inside.value("projectId").toString().isEmpty());
+        QVERIFY(!rig.setup.proposalForDirectory("/gibt/es/nicht").value("error").toString().isEmpty());
+        QVERIFY(!rig.setup.proposalForDirectory({}).value("error").toString().isEmpty());
+
+        // Angenommen über dieselbe acceptProposal; danach gehört das Repository dazu.
+        QCOMPARE(rig.setup.acceptProposal("root:/w/alpha", "Alpha", "AL"), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(a).has_value());
+        QVERIFY(rig.setup.proposalForDirectory("/w/alpha").value("error").toString().contains(QStringLiteral("„Alpha“")));
+    }
+
+    /// Z2, Kern: Heimat und Wurzel nie; ein Repository, dessen ANDERER Worktree schon in einem
+    /// Projekt liegt, gehört dazu (nicht nur das Verzeichnis selbst).
+    void forDirectoryCore()
+    {
+        using R = proposal::DirectoryProposal::Refusal;
+        proposal::GitSource g = fakeEnv().git;
+        g.locate = [](const QString &dir) {
+            gitrepo::Location l;
+            const QString d = hierarchy::lexicalNormalizer(dir);
+            if (!hierarchy::pathIsInside(d, "/w/beta") && !hierarchy::pathIsInside(d, "/w/beta-wt")) return l;
+            l.valid = true;
+            l.mainRoot = QStringLiteral("/w/beta");
+            l.workTreeRoot = hierarchy::pathIsInside(d, "/w/beta-wt") ? QStringLiteral("/w/beta-wt") : l.mainRoot;
+            return l;
+        };
+        g.workTrees = [](const gitrepo::Location &) {
+            gitrepo::WorkTreeList out;
+            out.trees.append({QStringLiteral("/w/beta"), gitrepo::TreeKind::Main, true});
+            out.trees.append({QStringLiteral("/w/beta-wt"), gitrepo::TreeKind::Linked, true});
+            return out;
+        };
+        hierarchy::Hierarchy h;
+        QCOMPARE(proposal::forDirectory("/home/u", {}, h, g).refusal, R::HomeOrRoot);
+        QCOMPARE(proposal::forDirectory("/", {}, h, g).refusal, R::HomeOrRoot);
+        QCOMPARE(proposal::forDirectory("  ", {}, h, g).refusal, R::NoDirectory);
+        const proposal::DirectoryProposal free = proposal::forDirectory("/w/beta-wt/x", {}, h, g);
+        QCOMPARE(free.refusal, R::None);
+        QCOMPARE(free.proposal.dirs.size(), 2);
+        QCOMPARE(free.proposal.name, QStringLiteral("beta"));
+        hierarchy::Project pr;
+        pr.id = QStringLiteral("P");
+        pr.name = QStringLiteral("Beta");
+        pr.dirs = {hierarchy::ProjectDir{QStringLiteral("/w/beta"), hierarchy::DirKind::GitRoot}};
+        QVERIFY(h.upsertProject(pr));
+        const proposal::DirectoryProposal taken = proposal::forDirectory("/w/beta-wt", {}, h, g);
+        QCOMPARE(taken.refusal, R::InProject);
+        QCOMPARE(taken.projectId, QStringLiteral("P"));
     }
 
     /// N7 (a): Liefert das Anlegen eine fremde Kennung, wird auch diese Sitzung geschlossen,

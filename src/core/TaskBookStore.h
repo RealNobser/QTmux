@@ -49,7 +49,8 @@ public:
 
     taskbook::Result assign(const hierarchy::Hierarchy &h, const roleaccess::Caller &c,
                             const QString &recipientUid, const QString &title,
-                            const QString &pointer, const taskbook::NumberOf &number = {});
+                            const QString &pointer, const taskbook::NumberOf &number = {},
+                            const std::optional<taskbook::TaskRef> &partOf = std::nullopt);
     taskbook::Result apply(const hierarchy::Hierarchy &h, const roleaccess::Caller &c,
                            const taskbook::TaskRef &ref, taskbook::Op op,
                            const taskbook::OpArgs &args, const taskbook::NumberOf &number = {});

@@ -4,6 +4,8 @@
 #include "Session.h"
 #include "TaskBookStore.h"
 
+#include <algorithm>
+
 namespace qtmux {
 
 using hierarchy::NodeKind;
@@ -33,7 +35,16 @@ TaskBoard::TaskBoard(QObject *parent) : QObject(parent) { watch(); }
 void TaskBoard::setSessions(SessionModel *m)
 {
     if (m_sessions == m) return;
+    if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
     m_sessions = m;
+    // Öffnet oder schließt sich eine Sitzung, kann eine Freigabe auf den Menschen übergehen
+    // (freigebende Stelle läuft nicht, Stufe 5).
+    if (m_sessions) {
+        auto again = [this] { emit waitingChanged(); };
+        connect(m_sessions, &QAbstractItemModel::rowsInserted, this, again);
+        connect(m_sessions, &QAbstractItemModel::rowsRemoved, this, again);
+        connect(m_sessions, &QAbstractItemModel::modelReset, this, again);
+    }
     watch();
     emit sessionsChanged();
     emit waitingChanged();
@@ -104,12 +115,45 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 m.insert("byTitle", by ? by->title() : QString());
                 out << m;
             }
-            if (t.state == State::Approved && taskbook::releaseApprovers(h, t).sessions.isEmpty()) {
+            if (t.state == State::Approved) {
+                // Auf den Menschen wartet die Freigabe, wenn nur er freigibt, die Stelle unbesetzt
+                // ist oder keine freigebende Sitzung läuft (Stufe 5: Meta-Coordinator läuft nicht).
+                const QStringList approvers = taskbook::releaseApprovers(h, t).sessions;
+                const bool anyRunning = std::any_of(approvers.cbegin(), approvers.cend(),
+                                                    [&](const QString &u) { return sessionOf(u) != nullptr; });
+                if (anyRunning) continue;
                 const QString key = releaseKey(t);
                 if (hidden(key)) continue;
-                out << base(t, QStringLiteral("release"), key);
+                QVariantMap m = base(t, QStringLiteral("release"), key);
+                const hierarchy::Project *p = h.project(t.projectId);
+                // why: not-running (eingetragen, läuft nicht), vacant (Projekt in einer Familie,
+                // ein Coordinator hat vergeben, aber die Familie hat keinen Meta-Coordinator),
+                // sonst human-only (Regel des Projekts, oder es gibt keine Stelle darüber).
+                const bool vacant = p && p->release == hierarchy::ReleaseRule::NextHigher
+                                    && !p->familyId.isEmpty() && !t.assignerUid.isEmpty()
+                                    && !taskbook::isFamilyTask(t);
+                m.insert("why", !approvers.isEmpty() ? QStringLiteral("not-running")
+                                : vacant             ? QStringLiteral("vacant")
+                                                     : QStringLiteral("human-only"));
+                out << m;
             }
         }
+    }
+    // Unbesetzte Stelle an der Familie: Sitzungen mit Rolle an der Familie, aber kein
+    // Meta-Coordinator (an ihn melden sie, Stufe 5).
+    for (const hierarchy::Family &f : h.families()) {
+        bool members = false, meta = false;
+        for (const hierarchy::Membership &m : h.memberships()) {
+            if (m.node != hierarchy::NodeRef{NodeKind::Family, f.id} || m.role == Role::None) continue;
+            members = true;
+            meta |= m.role == Role::MetaCoordinator;
+        }
+        if (!members || meta) continue;
+        const QString key = QStringLiteral("vacancy|family:%1|meta-coordinator").arg(f.id);
+        if (hidden(key)) continue;
+        out << QVariantMap{{"key", key}, {"kind", "vacancy"}, {"node", QStringLiteral("family:") + f.id},
+                           {"familyId", f.id}, {"familyName", f.name},
+                           {"role", hierarchy::roleKey(Role::MetaCoordinator)}};
     }
     // Unbesetzte Stelle: Projekt mit Beteiligten, aber ohne Coordinator.
     for (const hierarchy::Project &p : h.projects()) {
