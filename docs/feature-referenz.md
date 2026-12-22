@@ -1812,7 +1812,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   öffnet den Dialog vorbelegt, verboten nennt den Grund. Hat das Fenster mehrere Panes, sagt der
   Dialog, welche Sitzung umgehängt wird und welche bleiben (`moveNote`). 🔑 Das Ziel bestimmt der Mauszeiger, nicht
   die (an den Rand geklemmte) Kachel, und der Satz steht an fester Stelle: Ein Satz am Ziel verschöbe
-  das Ziel unter der Maus.
+  das Ziel unter der Maus. Das Urteil steht nie nur in der Farbe: „✓“ oder „✕“ vor dem Satz, dazu
+  der Zeiger „nicht erlaubt“; in der schmalen Leiste steht der Satz rechts daneben. **Esc bricht das
+  Ziehen ab** (auch das einer Gruppe); das Kürzel gilt nur, solange gezogen wird, sonst gehört Esc
+  dem Terminal. Rückt das aktive Fenster an einen eingeklappten Knoten, klappt dessen Weg auf.
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 

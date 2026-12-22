@@ -28,7 +28,18 @@ Rectangle {
     property string dropKey: ""
     property bool dropAllowed: false
     property string dropText: ""
+    property real dropY: 0          // Höhe des Zeigers in der Leiste
     function clearDrop() { dropKey = ""; dropAllowed = false; dropText = "" }
+    // Was gerade gezogen wird (Kachel oder Gruppenkopf); Esc bricht es ab. Das Kürzel gilt nur so
+    // lange, sonst gehört Esc dem Terminal.
+    property Item dragItem: null
+    function trackDragging(item, on) { if (on) dragItem = item; else if (dragItem === item) dragItem = null }
+    function abortHeld(item) { if (item) item.abortDrag() }
+    Shortcut {
+        sequence: "Escape"
+        enabled: sidebar.dragItem !== null
+        onActivated: sidebar.abortHeld(sidebar.dragItem)
+    }
     function keyOfPlace(p) {
         if (!p || p.inHierarchy !== true) return ""
         return (p.nodeKind === "family" ? "f:" : "p:") + p.nodeId
@@ -53,6 +64,7 @@ Rectangle {
     // Liegt die gezogene Kachel über einem ANDEREN Knoten, trägt das Ziel das Urteil.
     function trackDrop(row, cy) {
         if (!structured) return
+        dropY = sidebar.mapFromItem(sessionList.contentItem, 0, cy).y
         const own = keyOfPlace(orderModel.place(row)) || "none"
         const key = nodeKeyAt(cy, row)
         if (key === "" || key === own) { clearDrop(); return }
@@ -278,6 +290,7 @@ Rectangle {
                         compact: sidebar.compact
                         collapsed: sidebar.isGroupCollapsed(plainHead.section)
                         groupColor: sidebar.groupColor(plainHead.section)
+                        onDraggingChanged: sidebar.trackDragging(plainHead, dragging)
                         groupCount: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.groupSize(plainHead.section) : 0)
                         onToggleRequested: sidebar.groupToggleRequested(plainHead.section)
                         onMenuRequested: sidebar.groupMenuRequested(plainHead.section)
@@ -299,6 +312,7 @@ Rectangle {
                 compact: sidebar.compact
                 collapsed: sidebar.isGroupCollapsed(groupHeader.section)
                 groupColor: sidebar.groupColor(groupHeader.section)
+                onDraggingChanged: sidebar.trackDragging(groupHeader, dragging)
                 groupCount: (sidebar.groupsRevision, sidebar.groupSize(groupHeader.section))
                 onToggleRequested: sidebar.groupToggleRequested(groupHeader.section)
                 onMenuRequested: sidebar.groupMenuRequested(groupHeader.section)
@@ -329,6 +343,7 @@ Rectangle {
                 dropTarget: sidebar.dropKey.length > 0 && sidebar.keyOfPlace(tile.place) === sidebar.dropKey
                 dropAllowed: sidebar.dropAllowed
                 onDragMoved: (pointerY) => sidebar.trackDrop(tile.index, pointerY)
+                onDraggingChanged: sidebar.trackDragging(tile, dragging)
                 onDragCanceled: sidebar.clearDrop()
                 onDropRequested: (centerY) => {
                     const from = tile.index
@@ -429,6 +444,29 @@ Rectangle {
         }
     }
 
+    readonly property string dropVerdict: dropText.length > 0 ? (dropAllowed ? "✓ " : "✕ ") + dropText : ""
+    // In der schmalen Leiste hat das Band keinen Platz; derselbe Satz steht rechts daneben.
+    AppToolTip {
+        objectName: "compactDropHint"
+        visible: sidebar.compact && sidebar.dropVerdict.length > 0
+        delay: 0
+        closePolicy: Popup.NoAutoClose
+        textFormat: Text.PlainText
+        x: sidebar.width + 8
+        y: Math.max(0, Math.min(sidebar.height - height, sidebar.dropY - height / 2))
+        text: sidebar.dropVerdict
+    }
+    // Zeiger über einem anderen Knoten. Eine eigene Fläche über der Leiste: Unter dem Zeiger liegt
+    // sonst mal die gezogene Kachel, mal das Ziel.
+    MouseArea {
+        objectName: "dropCursor"
+        anchors.fill: parent
+        z: 20
+        visible: sidebar.dropKey.length > 0
+        acceptedButtons: Qt.NoButton
+        cursorShape: sidebar.dropAllowed ? Qt.DragMoveCursor : Qt.ForbiddenCursor
+    }
+
     // Was beim Loslassen passiert bzw. warum es nicht geht. An fester Stelle über dem unteren
     // Rand der Liste, damit sich beim Ziehen nichts verschiebt.
     Rectangle {
@@ -450,7 +488,7 @@ Rectangle {
             objectName: "nodeDropText"
             anchors.fill: parent
             anchors.margins: 8
-            text: sidebar.dropText
+            text: sidebar.dropVerdict
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: sidebar.dropAllowed ? Theme.textBright : Theme.danger

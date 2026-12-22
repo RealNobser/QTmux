@@ -760,6 +760,155 @@ private slots:
         return n;
     }
 
+    // Leiste mit Aufbau (ein Projekt „Beta“, das nichts aufnimmt, und „Gamma“, das aufnimmt),
+    // darüber eine Kachel ohne Projekt und eine in der Gruppe „Alpha“. `keys` bekommt, was die
+    // Leiste nicht selbst verbraucht (in der App: das Terminal).
+    QObject *structuredBar(QQmlEngine &engine, bool compact) {
+        engine.addImportPath(m_dir.path());
+        return create(engine,
+            "Window { id: root; width: 560; height: 520; visible: true\n"
+            "  property alias bar: sb\n  property var log: []\n"
+            "  function add(s) { log = log.concat([s]) }\n"
+            "  Item { id: keys; focus: true; Keys.onPressed: (e) => root.add(\"key \" + e.key) }\n"
+            "  ListModel { id: lm\n"
+            "    property int revision: 0\n    property bool hasStructure: true\n"
+            "    function sourceRow(r) { return r }\n    function rowForSource(r) { return r }\n"
+            "    function place(r) { const s = r >= 0 && r < count ? get(r).section : \"\"; const h = s[0] === \"_\"\n"
+            "      return { inHierarchy: h, nested: h, collapsed: false, role: h ? \"worker\" : \"none\", nodeKind: h ? \"project\" : \"none\", nodeId: h ? s.substring(1) : \"\" } }\n"
+            "    function header(s) { const h = s[0] === \"_\"; const n = s === \"_beta\" ? \"Beta\" : \"Gamma\"\n"
+            "      return h ? { hierarchy: true, familyId: \"\", firstOfFamily: false, projectId: s.substring(1), projectName: n, projectShort: n.substring(0, 2), projectCount: 1 } : { hierarchy: false } }\n"
+            "    function waiting(k, i) { return { count: 0, loose: 0, attention: 0, text: \"\" } }\n"
+            "    function groupSize(s) { return 1 }\n"
+            "    function moveInNode(a, b) { root.add(\"node \" + a + \" \" + b); return true }\n"
+            "    ListElement { windowId: 11; group: \"\"; section: \"\"; windowObject: 11 }\n"
+            "    ListElement { windowId: 12; group: \"Alpha\"; section: \"Alpha\"; windowObject: 12 }\n"
+            "    ListElement { windowId: 13; group: \"\"; section: \"_beta\"; windowObject: 13 }\n"
+            "    ListElement { windowId: 14; group: \"\"; section: \"_gamma\"; windowObject: 14 } }\n"
+            "  Sidebar { id: sb; compact: " + QByteArray(compact ? "true; width: 52" : "false; width: 240") + "; height: 520; windowModel: lm; orderModel: lm; activeRow: 0\n"
+            "    describeWindow: function(w) { return { title: \"T\" + w, dir: \"\", prettyDir: \"\", branch: \"\", detached: false,\n"
+            "      queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1, runState: 1, attention: false, controller: false,\n"
+            "      activeSid: w, typingSid: -1, icon: \"robot\" } }\n"
+            "    dropCheck: function(row, k, id) { return id === \"beta\" ? { allowed: false, text: \"Nicht möglich: voll\" } : { allowed: true, text: \"Kommt zu Gamma\" } }\n"
+            "    onNodeDropRequested: (r, k, i) => root.add(\"drop \" + r + \" \" + i)\n"
+            "    onNodeDropRefused: (t) => root.add(\"refused\")\n"
+            "    onGroupMoveRequested: (n, r) => root.add(\"gmove\")\n"
+            "    onWindowMoveRequested: (f, t) => root.add(\"move \" + f + \" \" + t) } }\n");
+    }
+    static QQuickItem *findByLabel(QQuickItem *root, const QString &name, const QString &label) {
+        if (!root || !root->isVisible()) return nullptr;
+        if (root->objectName() == name && root->property("label").toString() == label) return root;
+        for (QQuickItem *c : root->childItems())
+            if (QQuickItem *hit = findByLabel(c, name, label)) return hit;
+        return nullptr;
+    }
+
+    // V5: Über einem Ziel sagen Zeiger UND Satz, ob es geht, auch in der schmalen Leiste; Esc
+    // bricht ab, das Loslassen legt dann nichts ab. Ohne Ziehen gehört Esc dem Terminal.
+    void dragSaysNoAndEscapeStopsIt_data() {
+        QTest::addColumn<bool>("compact");
+        QTest::addColumn<bool>("byKey");
+        QTest::newRow("breit-taste") << false << true;
+        QTest::newRow("schmal-taste") << true << true;
+        QTest::newRow("breit-ohne-aktives-fenster") << false << false;   // dieselbe Wirkung ohne Taste
+    }
+    void dragSaysNoAndEscapeStopsIt() {
+        QFETCH(bool, compact);
+        QFETCH(bool, byKey);
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, compact));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        auto log = [&] { return obj->property("log").toStringList(); };
+        QQuickItem *beta = nullptr, *gamma = nullptr;
+        QTRY_VERIFY((beta = findByLabel(bar, QStringLiteral("projectHead"), QStringLiteral("Beta"))));
+        QTRY_VERIFY((gamma = findByLabel(bar, QStringLiteral("projectHead"), QStringLiteral("Gamma"))));
+        const QPoint from(compact ? 26 : 100, centerOf(beta).y() - (compact ? 80 : 110));   // Kachel ohne Projekt
+        auto dragTo = [&](QQuickItem *head) {
+            const QPoint to(from.x(), centerOf(head).y());
+            QTest::mousePress(win, Qt::LeftButton, {}, from);
+            for (int i = 1; i <= 15; ++i) QTest::mouseMove(win, from + (to - from) * i / 15, 5);
+            return to;
+        };
+        auto *tip = bar->findChild<QObject *>(QStringLiteral("compactDropHint"));
+        QVERIFY(tip);
+        auto verdict = [&]() -> QString {
+            if (compact) return tip->property("visible").toBool() ? tip->property("text").toString() : QString();
+            QQuickItem *t = named(bar, QStringLiteral("nodeDropText"));
+            return t ? t->property("text").toString() : QString();
+        };
+        // Gesperrt: Satz mit Zeichen und der Zeiger „nicht erlaubt“; losgelassen ändert nichts.
+        QPoint at = dragTo(beta);
+        QTRY_COMPARE(verdict(), QStringLiteral("✕ Nicht möglich: voll"));
+        QTest::mouseMove(win, at + QPoint(1, 0));
+        QTRY_COMPARE(win->cursor().shape(), Qt::ForbiddenCursor);
+        if (compact) QVERIFY(tip->property("x").toReal() >= 52);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("refused")});
+        QTRY_COMPARE(verdict(), QString());
+        obj->setProperty("log", QVariantList{});
+
+        // Erlaubt, dann Esc: Die Kachel steht wieder an ihrem Platz, die Taste geht nirgends hin.
+        at = dragTo(gamma);
+        QTRY_COMPARE(verdict(), QStringLiteral("✓ Kommt zu Gamma"));
+        auto *held = bar->property("dragItem").value<QQuickItem *>();
+        QVERIFY(held);
+        QVERIFY(held->property("dragDy").toReal() > 20);
+        if (byKey) {
+            QVERIFY(QTest::qWaitForWindowActive(win));
+            QTest::keyClick(win, Qt::Key_Escape);
+        } else {
+            QVERIFY(QMetaObject::invokeMethod(held, "abortDrag"));
+        }
+        QTRY_VERIFY(!held->property("dragging").toBool());
+        QCOMPARE(held->property("dragDy").toReal(), 0.0);
+        QCOMPARE(verdict(), QString());
+        QTest::mouseMove(win, at - QPoint(0, 8));   // noch gedrückt: nichts lebt wieder auf
+        QCOMPARE(held->property("dragDy").toReal(), 0.0);
+        QCOMPARE(verdict(), QString());
+        QTest::mouseRelease(win, Qt::LeftButton, {}, at - QPoint(0, 8));
+        QTRY_VERIFY(!bar->property("dragItem").value<QQuickItem *>());
+        QCoreApplication::processEvents();
+        QCOMPARE(log(), QStringList());
+        // Positivkontrolle: dieselbe Bewegung ohne Esc legt ab, und Esc danach geht weiter.
+        at = dragTo(gamma);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(log(), QStringList{QStringLiteral("drop 0 gamma")});
+        if (byKey) {
+            QTest::keyClick(win, Qt::Key_Escape);
+            QTRY_COMPARE(log().size(), 2);
+            QCOMPARE(log().last(), QStringLiteral("key %1").arg(int(Qt::Key_Escape)));
+        }
+    }
+
+    // Dasselbe für den Kopf einer Gruppe.
+    void escapeStopsAGroupDrag() {
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, false));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        QQuickItem *name = nullptr;
+        QTRY_VERIFY((name = visibleText(win, QStringLiteral("Alpha"))));
+        const QPoint from = centerOf(name);
+        for (const bool esc : {true, false}) {
+            QTest::mousePress(win, Qt::LeftButton, {}, from);
+            for (int dy = 5; dy <= 60; dy += 5) QTest::mouseMove(win, from - QPoint(0, dy), 5);
+            auto *held = bar->property("dragItem").value<QQuickItem *>();
+            QVERIFY(held);
+            if (esc) {
+                QVERIFY(QTest::qWaitForWindowActive(win));
+                QTest::keyClick(win, Qt::Key_Escape);
+                QTRY_COMPARE(held->property("dragDy").toReal(), 0.0);
+            }
+            QTest::mouseRelease(win, Qt::LeftButton, {}, from - QPoint(0, 60));
+            QTRY_VERIFY(!bar->property("dragItem").value<QQuickItem *>());
+            QCOMPARE(obj->property("log").toStringList(), esc ? QStringList() : QStringList{QStringLiteral("gmove")});
+        }
+    }
+
     // QTMUX-168, Teil B: Rolle, Auftrag und Fortschritt an der Kachel; ohne sie zeichnet nichts.
     void tileRoleTaskProgress() {
         QQmlEngine engine;

@@ -1116,7 +1116,7 @@ private slots:
         drag(from, to, false);
         QQuickItem *bar = m_win->contentItem();
         QTRY_VERIFY(itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
-        QVERIFY2(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString().startsWith(QStringLiteral("Nicht möglich")),
+        QVERIFY2(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString().startsWith(QStringLiteral("✕ Nicht möglich")),
                  qPrintable(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString()));
         QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
         afterEcho();

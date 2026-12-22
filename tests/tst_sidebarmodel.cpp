@@ -472,6 +472,32 @@ private slots:
         QVERIFY(!r.model.reveal(r.windows.rowForId(r.win.value(1)->id())));   // ohne Projekt: nichts
     }
 
+    // V5: Kommt das AKTIVE Fenster an einen eingeklappten Knoten, klappt dessen Weg auf; ein
+    // anderes nicht, und wer den Kopf selbst zuklappt, behält ihn zu.
+    void activeWindowStaysVisibleWhenItMoves()
+    {
+        Rig r;
+        r.family("fam", "Mess");
+        r.project("ge", "Geraet", "fam");
+        r.project("au", "Auswertung", "fam");
+        for (int n = 1; n <= 4; ++n) r.addWindow(n);
+        r.set(3, NodeKind::Project, "ge", Role::Coordinator);
+        r.set(4, NodeKind::Project, "au", Role::Coordinator);
+        r.windows.setActiveRow(0);
+        const QString project = QStringLiteral("project"), family = QStringLiteral("family");
+        r.model.setCollapsed(project, QStringLiteral("ge"), true);
+        r.model.setCollapsed(project, QStringLiteral("au"), true);
+        r.model.setCollapsed(family, QStringLiteral("fam"), true);
+        r.set(2, NodeKind::Project, "ge", Role::Worker);   // nicht das aktive
+        QVERIFY(r.model.isCollapsed(project, QStringLiteral("ge")));
+        r.set(1, NodeKind::Project, "ge", Role::Worker);
+        QVERIFY(!r.at(r.model.rowForSource(0), SidebarModel::NodeCollapsedRole).toBool());
+        QVERIFY(!r.model.isCollapsed(project, QStringLiteral("ge")) && !r.model.isCollapsed(family, QStringLiteral("fam")));
+        QVERIFY(r.model.isCollapsed(project, QStringLiteral("au")));   // nur der eigene Weg
+        r.model.setCollapsed(project, QStringLiteral("ge"), true);
+        QVERIFY(r.at(r.model.rowForSource(0), SidebarModel::NodeCollapsedRole).toBool());
+    }
+
     // Umsortieren im Knoten: Leiste ändert sich, WindowModel nicht; Coordinator bleibt oben;
     // über Abschnittsgrenzen geht es nicht.
     void moveInNodeKeepsWindowModel()

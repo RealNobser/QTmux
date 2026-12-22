@@ -299,11 +299,18 @@ void SidebarModel::sync()
         placed.insert(w);
     }
 
+    // Rückt das aktive Fenster an einen eingeklappten Knoten (Ziehen, Dialog, assign_session),
+    // klappt dessen Weg auf: Es verschwände sonst unter der Hand. Klappt der Mensch den Kopf
+    // selbst zu, bleibt der Platz gleich, und er bleibt zu.
+    const Window *active = m_windows->windows().value(m_windows->activeRow());
+    bool revealActive = false;
+
     // Anzeigewerte je Zeile nachführen.
     for (int i = 0; i < m_rows.size(); ++i) {
         const Row &w = want.at(i);
         if (m_rows.at(i).window != w.window) continue;   // nicht erwartet; sameSet hat geprüft
         if (!m_rows.at(i).sameDisplay(w)) {
+            revealActive |= w.window == active && w.collapsed && w.section != m_rows.at(i).section;
             m_rows[i] = w;
             emit dataChanged(index(i), index(i));
             any = true;
@@ -311,6 +318,7 @@ void SidebarModel::sync()
     }
     m_syncing = false;
     if (any) bump();
+    if (revealActive) reveal(m_windows->activeRow());
 }
 
 void SidebarModel::bump()

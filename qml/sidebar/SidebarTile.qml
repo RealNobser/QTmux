@@ -145,9 +145,19 @@ Rectangle {
     height: hidden ? 0 : (tile.compact ? 44 : 52)
     color: "transparent"      // Kachel-Optik liegt im `card`
 
-    z: dragH.active ? 2 : 0
-    opacity: dragH.active ? 0.85 : 1.0
-    scale: dragH.active ? 1.02 : 1.0
+    // Wahr, solange die gezogene Kachel noch abgelegt würde (nach Esc nicht mehr, auch wenn die
+    // Taste noch gedrückt ist).
+    readonly property bool dragging: dragH.active && dragH.dropped
+    // Bricht das Ziehen ab: Die Kachel steht wieder an ihrem Platz, das Loslassen legt nichts ab.
+    function abortDrag() {
+        if (!dragging) return
+        dragH.dropped = false
+        tile.dragDy = 0
+        tile.dragCanceled()
+    }
+    z: dragging ? 2 : 0
+    opacity: dragging ? 0.85 : 1.0
+    scale: dragging ? 1.02 : 1.0
     // Optischer Versatz beim Ziehen. Bewusst eine Transform statt einer
     // Positionsänderung: die Layout-Position gehört dem ListView (s. dragH).
     property real dragDy: 0
@@ -222,7 +232,7 @@ Rectangle {
         // −372 px bei 164 px Listenhöhe) und man sieht nicht mehr, was man
         // gerade zieht. Geklemmt wird der optische Versatz, nicht die Geste.
         onActiveTranslationChanged: {
-            if (!active) return
+            if (!active || !dropped) return
             const minDy = -tile.y
             const maxDy = Math.max(minDy, tile.ListView.view.contentHeight - tile.height - tile.y)
             tile.dragDy = Math.max(minDy, Math.min(maxDy, activeTranslation.y))
@@ -232,7 +242,7 @@ Rectangle {
         }
         // Bricht das System das Ziehen ab (Fenster verliert die Maus), wird nichts abgelegt.
         property bool dropped: true
-        onCanceled: { dropped = false; tile.dragDy = 0; tile.dragCanceled() }
+        onCanceled: tile.abortDrag()
         onActiveChanged: {
             if (active) { tile.dragDy = 0; dropped = true; return }
             if (!dropped) return

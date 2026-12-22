@@ -37,8 +37,15 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
     }
 
-    z: hdrDrag.active ? 3 : 0
-    opacity: hdrDrag.active ? 0.85 : 1.0
+    // Wie an der Kachel: Esc bricht das Ziehen ab, das Loslassen legt dann nichts ab.
+    readonly property bool dragging: hdrDrag.active && !hdrDrag.aborted
+    function abortDrag() {
+        if (!dragging) return
+        hdrDrag.aborted = true
+        groupHeader.dragDy = 0
+    }
+    z: dragging ? 3 : 0
+    opacity: dragging ? 0.85 : 1.0
     property real dragDy: 0
     transform: Translate { y: groupHeader.dragDy }
 
@@ -48,7 +55,7 @@ Item {
         anchors.topMargin: 4
         anchors.bottomMargin: 2
         radius: 6
-        color: hdrDrag.active ? Theme.sidebarSelected
+        color: groupHeader.dragging ? Theme.sidebarSelected
              : hdrHover.hovered ? Theme.sidebarHover : "transparent"
         RowLayout {
             anchors.fill: parent
@@ -90,9 +97,12 @@ Item {
             target: null
             xAxis.enabled: false
             yAxis.enabled: true
-            onActiveTranslationChanged: if (active) groupHeader.dragDy = activeTranslation.y
+            property bool aborted: false
+            onCanceled: groupHeader.abortDrag()
+            onActiveTranslationChanged: if (active && !aborted) groupHeader.dragDy = activeTranslation.y
             onActiveChanged: {
-                if (active) { groupHeader.dragDy = 0; return }
+                if (active) { groupHeader.dragDy = 0; aborted = false; return }
+                if (aborted) return
                 const cy = groupHeader.y + groupHeader.dragDy + groupHeader.height / 2
                 groupHeader.dragDy = 0
                 groupHeader.dropRequested(cy)
