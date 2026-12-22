@@ -405,6 +405,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/DialogField.qml
         qml/Ui/DialogCheck.qml
         qml/Ui/DialogFocusGuard.qml
+        qml/Ui/NameMenuItem.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml
         qml/Ui/ShortcutMenuItem.qml

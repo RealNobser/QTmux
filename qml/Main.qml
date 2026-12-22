@@ -387,9 +387,9 @@ ApplicationWindow {
         background: AppPopupBg { implicitWidth: 200 }
         Repeater {
             model: sessions.availableShells()
-            delegate: AppMenuItem {
+            delegate: NameMenuItem {
                 required property var modelData
-                text: modelData.name
+                label: modelData.name
                 icon.source: window.icon("terminal-window")
                 checkable: true
                 checked: window.newSessionType === 0
@@ -418,9 +418,9 @@ ApplicationWindow {
         // Shell/SSH/Seriell wird hier sofort eine Session erzeugt (kein Default-Typ).
         Repeater {
             model: Plugins.backendTypes
-            delegate: AppMenuItem {
+            delegate: NameMenuItem {
                 required property var modelData
-                text: qsTr("%1 (Plugin)").arg(modelData.name)
+                label: qsTr("%1 (Plugin)").arg(modelData.name)
                 icon.source: window.icon("robot")
                 onTriggered: window.newPluginSession(modelData.pluginId, modelData.typeId)
             }
@@ -2913,6 +2913,7 @@ ApplicationWindow {
 
                     // Tastenkürzel-Hinweis.
                     Text {
+                        textFormat: Text.PlainText
                         text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
                         color: Theme.textDim
                         font.pixelSize: 10
@@ -3341,9 +3342,9 @@ ApplicationWindow {
                 // Plugin-Backends (QTMUX-8): je geladenem Typ ein Eintrag, wie im „+"-Menü.
                 Repeater {
                     model: Plugins.backendTypes
-                    delegate: ShortcutMenuItem {
+                    delegate: NameMenuItem {
                         required property var modelData
-                        text: qsTr("%1 (Plugin)").arg(modelData.name)
+                        label: qsTr("%1 (Plugin)").arg(modelData.name)
                         icon.source: window.icon("robot")
                         icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         onTriggered: window.newPluginSession(modelData.pluginId, modelData.typeId)
@@ -3433,9 +3434,9 @@ ApplicationWindow {
                 // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
                 Repeater {
                     model: (window.groupsRevision, windows.groups())
-                    delegate: ShortcutMenuItem {
+                    delegate: NameMenuItem {
                         required property string modelData
-                        text: modelData
+                        label: modelData
                         icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         checkable: true
                         checked: (window.groupsRevision, window.activeWindowGroup() === modelData)
@@ -3972,6 +3973,7 @@ ApplicationWindow {
                     onClicked: sftpClient.cdUp()
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: sftpClient.currentPath || "…"
                     color: Theme.textBright
@@ -4027,12 +4029,14 @@ ApplicationWindow {
                             }
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.name + (modelData.isDir ? "/" : "")
                             color: Theme.textBright
                             elide: Text.ElideRight
                         }
                         Label {
+                            textFormat: Text.PlainText
                             visible: !modelData.isDir
                             text: window.humanSize(modelData.size)
                             color: Theme.textDim
@@ -4070,6 +4074,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Label {
+                    textFormat: Text.PlainText
                     text: sftpDialog.lastError !== "" ? sftpDialog.lastError : sftpClient.status
                     color: sftpDialog.lastError !== "" ? Theme.danger : Theme.textDim
                     font.pixelSize: 11
@@ -4120,7 +4125,7 @@ ApplicationWindow {
             TextField { id: cpOld; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Aktuelles Master-Passwort") }
             TextField { id: cpNew; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Neues Master-Passwort") }
             TextField { id: cpConfirm; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Neues Passwort bestätigen") }
-            Text { visible: vaultChangePwDialog.err.length > 0; text: vaultChangePwDialog.err; color: Theme.warn; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { textFormat: Text.PlainText; visible: vaultChangePwDialog.err.length > 0; text: vaultChangePwDialog.err; color: Theme.warn; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Button {
                 text: qsTr("Ändern")
                 onClicked: {
@@ -4144,6 +4149,7 @@ ApplicationWindow {
             width: 380
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
@@ -4260,6 +4266,7 @@ ApplicationWindow {
         onAccepted: if (window.pendingPasteTerm) window.pendingPasteTerm.confirmPaste()
         onRejected: if (window.pendingPasteTerm) window.pendingPasteTerm.cancelPaste()
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.WordWrap
             color: Theme.textBright
@@ -4380,6 +4387,7 @@ ApplicationWindow {
         ColumnLayout {
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.preferredWidth: 500
                 wrapMode: Text.WordWrap
                 color: Theme.textDim
@@ -4412,6 +4420,7 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     elide: Label.ElideRight
                                     color: Theme.textBright
@@ -4437,6 +4446,7 @@ ApplicationWindow {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 14
@@ -4619,6 +4629,7 @@ ApplicationWindow {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: sessions.count > 8
                     color: Theme.textDim
                     font.pixelSize: 12

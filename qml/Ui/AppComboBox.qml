@@ -19,8 +19,8 @@ ComboBox {
     // Rechts Platz für den Caret samt seinem Rand (indicator.x unten: 10 px), damit
     // der längste Eintrag nicht unter dem Caret verschwindet.
     rightPadding: indicator.width + 16
-    // Wer Namen aus fremder Hand zeigt (Familien), setzt Text.PlainText; Vorgabe unverändert.
-    property int textFormat: Text.AutoText
+    // Reiner Text: Listen zeigen auch Namen aus fremder Hand (Profile, Familien).
+    property int textFormat: Text.PlainText
     background: Rectangle {
         radius: 6
         color: Theme.bgElevated

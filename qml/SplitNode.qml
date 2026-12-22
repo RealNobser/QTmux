@@ -329,6 +329,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: paneTerm.matchCount > 0 ? (paneTerm.currentMatch + "/" + paneTerm.matchCount)
                             : (findField.text.length ? qsTr("0") : "")
                         color: Theme.textDim

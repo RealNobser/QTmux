@@ -23,6 +23,7 @@ CatPage {
         Layout.fillWidth: true
         spacing: 10
         Text {
+            textFormat: Text.PlainText
             text: Vault.exists ? qsTr("Der Vault ist gesperrt. Master-Passwort eingeben:")
                                : qsTr("Noch kein Vault vorhanden. Legen Sie ein Master-Passwort fest:")
             color: Theme.textBright; Layout.fillWidth: true; wrapMode: Text.WordWrap
@@ -43,6 +44,7 @@ CatPage {
             onAccepted: vaultPrimaryBtn.clicked()
         }
         Text {
+            textFormat: Text.PlainText
             visible: page.vaultError.length > 0
             text: page.vaultError
             color: Theme.warn; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap
@@ -105,8 +107,9 @@ CatPage {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Text { text: secretRow.modelData; color: Theme.textBright; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Text { textFormat: Text.PlainText; text: secretRow.modelData; color: Theme.textBright; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
                         Text {
+                            textFormat: Text.PlainText
                             text: secretRow.revealed ? Vault.secret(secretRow.modelData) : "••••••••••"
                             color: Theme.textDim; font.pixelSize: 11; font.family: page.host.app.terminalFontFamily
                             elide: Text.ElideRight; Layout.fillWidth: true

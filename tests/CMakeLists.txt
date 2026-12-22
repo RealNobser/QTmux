@@ -110,6 +110,12 @@ add_dependencies(test_roledialogsqml release_translations)
 target_link_libraries(test_roledialogsqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_roledialogsqml COMMAND test_roledialogsqml)
 
+# QTMUX-167 (S1): jede QML-Datei zeigt Texte von außen als reinen Text.
+qt_add_executable(test_plaintext tst_plaintext.cpp)
+target_compile_definitions(test_plaintext PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_plaintext PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME test_plaintext COMMAND test_plaintext)
+
 # QTMUX-139: Stillstand-Erkennung fuer Agent-Sessions — Zeit injiziert, keine echten Minuten.
 qt_add_executable(test_stalldetector tst_stalldetector.cpp)
 target_link_libraries(test_stalldetector PRIVATE qtmux_core Qt6::Test)

@@ -32,6 +32,7 @@ AppDialog {
             text: qsTr("Diese Datei kann beim Öffnen ein Programm starten. Der Pfad stammt aus der Ausgabe im Terminal:")
         }
         Label {
+            textFormat: Text.PlainText
             objectName: "pathLabel"
             width: parent.width
             wrapMode: Text.WrapAnywhere

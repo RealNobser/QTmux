@@ -1639,18 +1639,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Flyout und Tooltip** zeigen „Projekt: {Name}“ bzw. „Projekt: {Name} · {Rolle}“ aus
   `SessionModel::membershipFor(sessionId)` (nur lesend, Signal `membershipsChanged` aus
   `HierarchyStore::changed`); ohne Zugehörigkeit keine Zeile.
-- **Texte von Programmen** (Sitzungs- und Fenstertitel, Verzeichnis, Branch, Notiz, Gruppen- und
-  Projektnamen) stehen in den Dateien unter `qml/sidebar/`, in beiden Dialogen und im Toast auf
-  `Text.PlainText`, ebenso in Pane-Kopfleiste, Statusleiste, Befehlspalette, Beenden-Rückfrage und
-  Wiederherstellungsbericht; `AppToolTip` hat dafür `textFormat` (Vorgabe unverändert `AutoText`).
-  Ein Menüeintrag liest Auszeichnung und verschluckt „&“; `WindowContextMenu.showPlain` stellt das
-  Label der Gruppen um.
+- **Texte von außen** erscheinen in der ganzen App als reiner Text, auch in „Wartende Nachrichten“,
+  der SFTP-Liste und den Einstellungen; Menüeinträge mit fremden Namen (Gruppen, Shells, Plugins)
+  sind `qml/Ui/NameMenuItem.qml`. Regel und Wächter (`test_plaintext`, liest jede QML-Datei):
+  `qml/CLAUDE.md`. Einzige Auszeichnung: die Änderungshinweise des Updaters, vom Hub maskiert.
 - **Tests:** `test_roledialogsqml` (beide Dialoge gegen eine Attrappe von `RoleSetup`: Aufrufe,
   Häkchen, Enter/Esc/Tab, Tasten beim Warten, Größe, englische Texte), `test_rolesetupqml`
   (dieselben Dialoge am echten `RoleSetup`: Auswahl als Liste, Fortgefallenes, tote Schlüssel,
   Rücknahme; die Verdrahtung in `Main.qml` nur am Quelltext, bedient in der E2E), `test_sidebarqml`
-  (Hinweis samt Klick, Menüeintrag, Texte als PlainText in der Leiste und am Quelltext auch
-  außerhalb, `tileRuntimeStates`), `test_sessionmembership`.
+  (Hinweis samt Klick, Menüeintrag, Texte als PlainText in der Leiste, `tileRuntimeStates`),
+  `test_plaintext` (alle QML-Dateien), `test_sessionmembership`.
 
 ### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
 

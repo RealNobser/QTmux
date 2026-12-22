@@ -41,6 +41,7 @@ MenuItem {
         color: smi.highlighted ? Theme.sidebarHover : "transparent"
     }
     Label {
+        textFormat: Text.PlainText
         visible: smi.shortcutText.length > 0
         anchors.right: parent.right
         anchors.rightMargin: 14

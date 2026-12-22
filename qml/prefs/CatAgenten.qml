@@ -178,6 +178,7 @@ CatPage {
         spacing: 6
         SectionLabel { text: qsTr("Benachrichtigungen") }
         Text {
+            textFormat: Text.PlainText
             text: qsTr("Zeile = Empfänger, Spalte = Quelle. Ein Häkchen bedeutet: der "
                      + "Empfänger wird über Ereignisse der Quelle benachrichtigt. Agenten "
                      + "abonnieren sich meist selbst per MCP (subscribe_events).")
@@ -216,6 +217,7 @@ CatPage {
                             Layout.preferredWidth: page.cellW
                             Layout.preferredHeight: 22
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: "#" + hcol.session.sessionId
                                 color: Theme.textDim
@@ -246,6 +248,7 @@ CatPage {
                         spacing: 0
 
                         Text {
+                            textFormat: Text.PlainText
                             Layout.preferredWidth: page.labelW
                             text: recv.title + "  #" + recv.session.sessionId
                             color: Theme.textBright
@@ -315,6 +318,7 @@ CatPage {
                                     border.color: on ? Theme.accent : Theme.border
                                     border.width: 1
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: chipText
                                         anchors.centerIn: parent
                                         text: chip.modelData.label

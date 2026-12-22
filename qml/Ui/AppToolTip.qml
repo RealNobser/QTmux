@@ -9,9 +9,8 @@ ToolTip {
     id: control
     delay: 600          // beim blossen Überfahren soll nichts aufblitzen
     padding: 8
-    // Wer Text von Programmen zeigt (Titel, Pfade), setzt Text.PlainText; die Vorgabe lässt
-    // alle übrigen ToolTips, wie sie waren.
-    property int textFormat: Text.AutoText
+    // Reiner Text: Viele ToolTips zeigen Titel und Pfade von Programmen; Auszeichnung nutzt keiner.
+    property int textFormat: Text.PlainText
     // Nicht über den Bildschirmrand hinaus laufen lassen; lange Pfade brechen um.
     contentItem: Text {
         text: control.text

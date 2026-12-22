@@ -51,6 +51,7 @@ Item {
                      : segHover.hovered ? Theme.sidebarHover : "transparent"
 
                 Text {
+                    textFormat: Text.PlainText
                     id: segLabel
                     anchors.centerIn: parent
                     text: segItem.modelData

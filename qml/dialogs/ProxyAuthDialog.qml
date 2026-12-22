@@ -69,6 +69,7 @@ Popup {
             Layout.fillWidth: true
             implicitHeight: 40
             Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
@@ -87,6 +88,7 @@ Popup {
                 spacing: 10
                 UpdateIcon { name: "lock-key"; color: Theme.accent; size: 20 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: dlg.a.title || ""
                     color: Theme.textBright
@@ -96,6 +98,7 @@ Popup {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.topMargin: 8
                 text: dlg.a.lead || ""
@@ -113,6 +116,7 @@ Popup {
                 color: Qt.alpha(Theme.danger, 0.14)
                 implicitHeight: rejText.implicitHeight + 24
                 Text {
+                    textFormat: Text.PlainText
                     id: rejText
                     anchors.fill: parent
                     anchors.margins: 12
@@ -127,6 +131,7 @@ Popup {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 16
                 text: dlg.a.userLabel || ""
                 color: Theme.textBright
@@ -142,6 +147,7 @@ Popup {
                 onAccepted: pwField.forceActiveFocus()
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 12
                 text: dlg.a.passwordLabel || ""
                 color: Theme.textBright
@@ -165,6 +171,7 @@ Popup {
                 palette.windowText: Theme.textBright
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 text: dlg.a.never || ""

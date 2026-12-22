@@ -14,7 +14,6 @@
 #include <functional>
 #include <QDirIterator>
 #include <QFile>
-#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -94,7 +93,7 @@ private slots:
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         // Echte Bausteine, die die Leiste benutzt.
-        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/AppMenuItem.qml",
+        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/AppToolTip.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
@@ -575,54 +574,17 @@ private slots:
         for (int i = 0; i < menu->property("count").toInt(); ++i)
             if (menuItem(menu, i)->property("text").toString().contains(QStringLiteral("Beta"))) item = menuItem(menu, i);
         QVERIFY(item);
-        QQuickItem *label = nullptr;
-        for (QQuickItem *c : item->property("contentItem").value<QQuickItem *>()->childItems())
-            if (c->inherits("QQuickText")) label = c;
+        auto *label = item->property("contentItem").value<QQuickItem *>();
         QVERIFY(label);
         QCOMPARE(label->property("textFormat").toInt(), int(Qt::PlainText));
-        // Gezeichnet wird der Name wörtlich (die Eigenschaft `text` trägt die verdoppelte Marke).
-        const QFontMetricsF fm(label->property("font").value<QFont>());
-        const qreal literal = fm.horizontalAdvance(QStringLiteral("<b>Beta</b> & Co"));
-        QVERIFY2(qAbs(label->property("contentWidth").toReal() - literal) < 3.0,
-                 qPrintable(QStringLiteral("%1 statt %2").arg(label->property("contentWidth").toReal()).arg(literal)));
+        QCOMPARE(label->property("text").toString(), QStringLiteral("<b>Beta</b> & Co"));
+        // Für die native Leiste mit verdoppelter Marke, der Name für Bedienungshilfen ohne.
+        QCOMPARE(item->property("text").toString(), QStringLiteral("<b>Beta</b> && Co"));
+        QCOMPARE(QQmlProperty::read(item, QStringLiteral("Accessible.name"), qmlContext(item)).toString(),
+                 QStringLiteral("<b>Beta</b> & Co"));
         QSignalSpy group(menu, SIGNAL(groupRequested(int,QString)));
         QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
         QCOMPARE(group.value(0).value(1).toString(), QStringLiteral("<b>Beta</b> & Co"));
-    }
-
-    // Texte von Programmen außerhalb der Leiste (Q17). Die Stellen leben in Main.qml und anderen
-    // Dateien, die nur im ganzen Programm laden; geprüft wird darum am Quelltext, ob das Element,
-    // das den Text zeigt, `textFormat: Text.PlainText` trägt.
-    void programTextsElsewhere_data() {
-        QTest::addColumn<QString>("file");
-        QTest::addColumn<QString>("binding");
-        QTest::newRow("Kopfleiste des Pane") << "qml/SplitNode.qml" << "text: paneTerm.session ? paneTerm.session.title : \"\"";
-        QTest::newRow("Statusleiste") << "qml/Main.qml" << "text: sf.label";
-        QTest::newRow("Befehlspalette, Titel") << "qml/Main.qml" << "text: cmdRow.modelData.title";
-        QTest::newRow("Befehlspalette, Zusatz") << "qml/Main.qml" << "text: cmdRow.modelData.sub";
-        QTest::newRow("Beenden-Rückfrage") << "qml/Main.qml" << "text: \"• \" + title";
-        QTest::newRow("Wiederherstellungsbericht, Titel") << "qml/Ui/RestoreNotice.qml" << "text: entry.modelData.title";
-        QTest::newRow("Wiederherstellungsbericht, Gruppe") << "qml/Ui/RestoreNotice.qml" << "text: entry.group";
-    }
-    void programTextsElsewhere() {
-        QFETCH(QString, file);
-        QFETCH(QString, binding);
-        QFile f(QStringLiteral(QTMUX_SOURCE_DIR "/") + file);
-        QVERIFY(f.open(QIODevice::ReadOnly));
-        const QString s = QString::fromUtf8(f.readAll());
-        QCOMPARE(s.count(binding + QLatin1Char('\n')), 1);   // genau eine Stelle, sonst prüfte er die falsche
-        const qsizetype at = s.indexOf(binding + QLatin1Char('\n'));
-        // Block des Elements: zurück bis zur öffnenden, vor bis zur schließenden Klammer.
-        qsizetype from = at, to = at;
-        for (int depth = 0; from > 0; --from) {
-            if (s.at(from) == QLatin1Char('}')) ++depth;
-            if (s.at(from) == QLatin1Char('{') && depth-- == 0) break;
-        }
-        for (int depth = 0; to < s.size(); ++to) {
-            if (s.at(to) == QLatin1Char('{')) ++depth;
-            if (s.at(to) == QLatin1Char('}') && depth-- == 0) break;
-        }
-        QVERIFY2(s.mid(from, to - from).contains(QStringLiteral("textFormat: Text.PlainText")), qPrintable(binding));
     }
 
     // Zustände einer Kachel, die sich zur Laufzeit ändern (Durchsicht Tranche 4): `info` neu

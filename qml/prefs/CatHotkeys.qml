@@ -114,6 +114,7 @@ CatPage {
                         Layout.fillWidth: true
                         spacing: 8
                         Text {
+                            textFormat: Text.PlainText
                             text: page.host.app.hotkeyLabel(row.modelData)
                             color: Theme.textBright
                             font.pixelSize: 13
@@ -143,6 +144,7 @@ CatPage {
                             border.width: 1
                             border.color: Theme.accent
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: page.capSeq.length > 0 ? page.capSeq : qsTr("Tasten drücken …")
                                 color: page.capSeq.length > 0 ? Theme.textBright : Theme.textDim
@@ -172,6 +174,7 @@ CatPage {
                         Layout.leftMargin: 8
                         spacing: 8
                         Text {
+                            textFormat: Text.PlainText
                             visible: page.capConflict.length > 0
                             text: qsTr("Bereits belegt von: %1").arg(page.host.app.hotkeyLabel(page.capConflict))
                             color: Theme.warn
@@ -197,6 +200,7 @@ CatPage {
     }
 
     Text {
+        textFormat: Text.PlainText
         text: qsTr("Mehrere nacheinander gedrückte Akkorde ergeben eine Tastenfolge (max. 4). "
                  + "Esc bricht ab, Eingabe bestätigt.")
         color: Theme.textDim

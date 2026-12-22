@@ -50,12 +50,14 @@ Flickable {
             Layout.fillWidth: true
             spacing: 3
             Text {
+                textFormat: Text.PlainText
                 text: page.heading
                 color: Theme.textBright
                 font.pixelSize: 22
                 font.bold: true
             }
             Text {
+                textFormat: Text.PlainText
                 visible: page.subtitle.length > 0
                 text: page.subtitle
                 color: Theme.textDim

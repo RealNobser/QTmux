@@ -335,6 +335,7 @@ Window {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: App.shortcutText("Ctrl+F")
                             color: Theme.textDim
                             font.pixelSize: 11
@@ -375,6 +376,7 @@ Window {
                                         anchors.rightMargin: 10
                                         spacing: 0
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: resRow.modelData.label
                                             color: Theme.textBright
                                             font.pixelSize: 13
@@ -382,6 +384,7 @@ Window {
                                             Layout.fillWidth: true
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: root.categoryLabel(resRow.modelData.cat)
                                             color: Theme.textDim
                                             font.pixelSize: 11
@@ -478,6 +481,7 @@ Window {
 
                             // Gruppen-Überschrift: Versalien, gedimmt, nicht anklickbar.
                             Text {
+                                textFormat: Text.PlainText
                                 visible: railItem.isHeading
                                 anchors.left: parent.left
                                 anchors.leftMargin: 12
@@ -538,6 +542,7 @@ Window {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: railTile.modelData.label
                                     color: railTile.ink
@@ -558,6 +563,7 @@ Window {
                                     implicitWidth: Math.min(badgeText.implicitWidth + 14, 84)
                                     implicitHeight: badgeText.implicitHeight + 4
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: badgeText
                                         anchors.centerIn: parent
                                         width: Math.min(implicitWidth, parent.width - 12)
@@ -579,6 +585,7 @@ Window {
                     // nach Reset/Import für vier Sekunden die Rückmeldung dazu (Stufe 6).
                     // Bewusst kein weiterer Dialog — bestätigen musste der Anwender schon.
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         Layout.leftMargin: 4
                         Layout.bottomMargin: 4
@@ -680,6 +687,7 @@ Window {
             root.ioStatus = qsTr("%1 Einstellungen zurückgesetzt.").arg(keys.length)
         }
         contentItem: Text {
+            textFormat: Text.PlainText
             text: qsTr("Alle Einstellungen gehen auf die Werkseinstellung zurück — Design, "
                      + "Sprache, Terminal, Kürzel, Farbschemata und Verbindungsprofile.\n\n"
                      + "Nicht angetastet werden: die offenen Fenster und Sessions sowie der "
@@ -707,6 +715,7 @@ Window {
         contentItem: ColumnLayout {
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: qsTr("Diese Schlüssel würden geändert (%1):").arg(root.importEntries.length)
                 color: Theme.textBright
@@ -728,6 +737,7 @@ Window {
                         anchors.fill: parent
                         spacing: 10
                         Text {
+                            textFormat: Text.PlainText
                             Layout.preferredWidth: 230
                             text: impRow.modelData.key
                             color: impRow.modelData.skipped ? Theme.textDim : Theme.textBright
@@ -736,6 +746,7 @@ Window {
                             elide: Text.ElideMiddle
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: impRow.modelData.skipped
                                   ? qsTr("wird übersprungen (unbekannter Schlüssel)")
@@ -758,6 +769,7 @@ Window {
         standardButtons: Dialog.Ok
         width: 440
         contentItem: Text {
+            textFormat: Text.PlainText
             text: SettingsIo.lastError
             color: Theme.textBright
             font.pixelSize: 13

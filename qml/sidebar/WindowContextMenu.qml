@@ -47,13 +47,6 @@ ThemedMenu {
     // `icon` genannt: Menu hat eine eigene Eigenschaft `icon`.
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
 
-    // Das Label des Standard-Eintrags liest Auszeichnung (AutoText) und bietet dafür keine
-    // Eigenschaft; ein eigenes contentItem bräche die Menübreite (siehe ShortcutMenuItem.qml).
-    function showPlain(content) {
-        for (let i = 0; i < content.children.length; ++i)
-            if (content.children[i].objectName === "label") content.children[i].textFormat = Text.PlainText
-    }
-
     AppMenuItem {
         text: qsTr("Wartende Nachrichten …")
         enabled: root.queueSid >= 0
@@ -117,13 +110,10 @@ ThemedMenu {
     }
     Repeater {
         model: root.groupList
-        delegate: AppMenuItem {
+        delegate: NameMenuItem {
             id: wGroupItem
             required property string modelData
-            // Gruppennamen kommen auch über MCP herein: wörtlich zeigen. „&“ wäre im Label die
-            // Marke für einen Zugriffsbuchstaben, darum verdoppelt.
-            text: modelData.replace(/&/g, "&&")
-            Component.onCompleted: root.showPlain(wGroupItem.contentItem)
+            label: modelData       // Gruppennamen kommen auch über MCP herein: wörtlich
             checkable: true
             onTriggered: root.groupRequested(root.row,
                              wGroupItem.modelData === root.currentGroup ? "" : wGroupItem.modelData)
