@@ -136,6 +136,8 @@ class TestPaneDrop : public QObject {
             pty->setProgram(program);
             pty->setWorkingDirectory(home.path());
             pty->setExtraEnv({"HOME=" + home.path(), "ZDOTDIR=" + home.path(), "HISTFILE=", "ENV=" + home.filePath(".shrc")});
+            // Manche Systeme rufen `compinit` für jeden Benutzer auf, und das fragt nach. Nur die eigenen Startdateien.
+            if (kind == QLatin1String("zsh")) put(".zshenv", "unsetopt GLOBAL_RCS\n");
             session.attachBackend(pty, Session::Type::Shell, 200, 24);
         }
         void start()
@@ -163,10 +165,17 @@ class TestPaneDrop : public QObject {
             for (int k = 0; k < 10; ++k) {
                 session.writeFromUser("\x03");
                 if (!QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId(); }, 1000)) continue;
+                // Liest die Shell selbst (`read`), hielt sie das Terminal die ganze Zeit: Dann ging nichts voraus, und der
+                // Befehl käme noch in derselben Lieferung wie Strg+C an. Darum etwas warten und nur ihn wiederholen.
                 const QString mark = QStringLiteral("wach.%1").arg(++m_marks);
-                session.writeFromUser("touch " + mark.toUtf8() + "\r");
-                if (QTest::qWaitFor([&] { return has(mark); }, 1000)) return true;
+                for (int n = 0; n < 3; ++n) {
+                    QTest::qWait(50);
+                    session.writeFromUser("touch " + mark.toUtf8() + "\r");
+                    if (QTest::qWaitFor([&] { return has(mark); }, 1000)) return true;
+                }
             }
+            qWarning("Nach Strg+C kein Lebenszeichen. Vordergrund %lld, Shell %lld, verdeckt %d, Bildschirm:\n%s", pty->foregroundProcessGroup(),
+                     pty->processId(), int(pty->hidesInput()), qPrintable(screen().trimmed()));
             return false;
         }
         /// Tippt das Kommando, bis `seen` gilt, und bricht es danach ab.
@@ -176,6 +185,9 @@ class TestPaneDrop : public QObject {
                 if (!waitPrompt()) return false;
                 session.writeFromUser(line + "\r");
                 const bool ok = QTest::qWaitFor(seen, 2000);
+                if (!ok)
+                    qWarning("Versuch %d, „%s“: Vordergrund %lld, Shell %lld, verdeckt %d, Grund %d", attempt, line.constData(),
+                             pty->foregroundProcessGroup(), pty->processId(), int(pty->hidesInput()), int(session.pathTarget().why));
                 if (!interrupt()) return false;
                 if (ok) return true;
             }
