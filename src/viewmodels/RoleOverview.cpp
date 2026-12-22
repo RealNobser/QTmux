@@ -1,4 +1,5 @@
 #include "RoleOverview.h"
+#include "MembershipInfo.h"
 
 #include "HierarchyStore.h"
 #include "RoleAccess.h"
@@ -195,11 +196,8 @@ QString RoleOverview::labelOf(const QString &uid) const
 
 QString RoleOverview::roleName(const QString &role) const
 {
-    if (role == QLatin1String("meta-coordinator")) return tr("Meta-Coordinator");
-    if (role == QLatin1String("coordinator")) return tr("Coordinator");
-    if (role == QLatin1String("worker")) return tr("Worker");
-    if (role == QLatin1String("reviewer")) return tr("Reviewer");
-    if (role == QLatin1String("tester")) return tr("Tester");
+    for (Role r : {Role::MetaCoordinator, Role::Coordinator, Role::Worker, Role::Reviewer, Role::Tester})
+        if (hierarchy::roleKey(r) == role) return membershipinfo::roleName(r);
     return tr("ohne Rolle");
 }
 

@@ -4,6 +4,7 @@
 #include "SafeFileRead.h"
 #include "HistoryDump.h"
 #include "HierarchyStore.h"
+#include "MembershipInfo.h"
 #include "RoleBrief.h"
 #include "AgentRegistry.h"
 #include "Session.h"
@@ -1212,21 +1213,7 @@ QVariantMap SessionModel::membershipFor(int sessionId) const
     const HierarchyStore *st = HierarchyStore::instance();
     const Session *s = sessionById(sessionId);
     if (!st || !s) return {};
-    const hierarchy::Hierarchy &h = st->hierarchy();
-    const auto m = h.membershipOf(s->uid());
-    if (!m) return {};
-    QVariantMap out{{"role", hierarchy::roleKey(m->role)},
-                    {"roleName", m->role == hierarchy::Role::None ? QString() : rolebrief::roleName(m->role)}};
-    if (m->node.kind == hierarchy::NodeKind::Project) {
-        if (const hierarchy::Project *p = h.project(m->node.id)) {
-            out.insert("projectId", p->id);
-            out.insert("projectName", p->name);
-            if (const hierarchy::Family *f = h.family(p->familyId)) out.insert("familyName", f->name);
-        }
-    } else if (const hierarchy::Family *f = h.family(m->node.id)) {
-        out.insert("familyName", f->name);
-    }
-    return out;
+    return membershipinfo::entry(st->hierarchy(), s->uid());
 }
 
 } // namespace qtmux

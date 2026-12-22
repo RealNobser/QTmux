@@ -80,6 +80,10 @@ private slots:
             QCOMPARE(ma.value("familyName").toString(), QStringLiteral("Messtechnik"));
             QCOMPARE(ma.value("role").toString(), hierarchy::roleKey(Role::Worker));
             QVERIFY(!ma.value("roleName").toString().isEmpty());
+            // Dieselbe Lesart für Seitenleiste und Übersicht (MembershipInfo.h, QTMUX-168).
+            QCOMPARE(ma.value("nodeKind").toString(), QStringLiteral("project"));
+            QCOMPARE(ma.value("nodeId").toString(), QStringLiteral("p1"));
+            QCOMPARE(ma.value("familyId").toString(), QStringLiteral("f1"));
 
             // Ohne Rolle: Projekt ja, Rollenname leer (das Flyout zeigt dann nur das Projekt).
             const QVariantMap mb = m.membershipFor(b);

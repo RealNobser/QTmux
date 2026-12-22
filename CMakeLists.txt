@@ -477,6 +477,7 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/RoleSetup.h
     src/viewmodels/RoleSetup.cpp
     # QTMUX-168, Stufe 3: Aufbau für Übersicht und Dialog „Rolle und Zugehörigkeit“
+    src/viewmodels/MembershipInfo.h
     src/viewmodels/RoleOverview.h
     src/viewmodels/RoleOverview.cpp
 )
