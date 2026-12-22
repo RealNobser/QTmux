@@ -404,6 +404,23 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - Tests: `test_pathreader` (wer annimmt, auch für Windows, auf jeder Plattform), `test_shellquote` (Tabelle,
     Rücklesen an echten Shells, offene Anführung), `test_droptext`, `test_panedrop` (künstliches Ziehen
     auf ein Fenster, echte Shell im PTY).
+- **Bild aus der Zwischenablage einfügen (QTMUX-171):** Liegt kein Text in der Zwischenablage, aber ein Bild,
+  legt Einfügen (Tastenkürzel, Menü) es als PNG ab und setzt den Pfad in die Eingabezeile
+  (`TerminalItem::pasteImage`), nach denselben Regeln wie beim Ziehen, nie abgeschickt, nur in dieses Pane.
+  Text geht vor: Tabellen und Textprogramme bringen oft auch ein Bild mit.
+  - **Ablage** (`core/PastedImages`): `<Profildaten>/pasted-images`, nur für den Benutzer lesbar, Name
+    `qtmux-<Zeit>-<Zufall>.png`. QTmux löscht Bilder nach sieben Tagen (nach der Zeit im Namen), darüber
+    hinaus die ältesten ab 100 Dateien oder 256 MB; beim Einfügen, kurz nach dem Start und alle sechs
+    Stunden. 🔑 Gelöscht wird nur eine gewöhnliche Datei mit genau diesem Namensmuster, nie ein Link und
+    nie über einen verlinkten Ordner hinweg.
+  - Erst wird geprüft, ob der Pfad eingefügt würde, dann abgelegt: Sonst läge ein Bild da, von dem niemand
+    weiß. Höchstens 64 Millionen Punkte und 32 MB. Ein Bildschirmfoto von 5120 × 2880 braucht rund eine
+    viertel Sekunde (gemessen, macOS).
+  - Über SSH, seriell und bei Plugins noch nicht: Die Datei läge auf dem falschen Rechner; die Pille sagt es.
+  - Unter macOS geht Ctrl+V weiter als Taste an das Programm; liest ein Agent die Zwischenablage selbst,
+    ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
+  - Tests: `test_pastedimages`, `test_panedrop` (`clipboardImageBecomesAPath`). Die echte Zwischenablage je
+    Plattform ist nicht gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

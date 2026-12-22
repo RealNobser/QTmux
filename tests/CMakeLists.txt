@@ -889,6 +889,12 @@ target_link_libraries(test_panedrop PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Qu
 set_target_properties(test_panedrop PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_panedrop COMMAND test_panedrop)
 
+# QTMUX-171: Bilder aus der Zwischenablage ablegen und aufräumen.
+qt_add_executable(test_pastedimages tst_pastedimages.cpp)
+target_link_libraries(test_pastedimages PRIVATE qtmux_core Qt6::Test)
+set_target_properties(test_pastedimages PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_pastedimages COMMAND test_pastedimages)
+
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
 if(WIN32)

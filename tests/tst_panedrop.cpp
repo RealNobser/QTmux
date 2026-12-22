@@ -1,6 +1,8 @@
 // QTMUX-171: Künstliches Ziehen auf ein Fenster mit der echten qml/Ui/PaneDropArea.qml und einem
 // echten TerminalItem samt Sitzung. Geprüft wird, was bei der Shell ankommt.
+#include <QClipboard>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFile>
@@ -408,6 +410,91 @@ private slots:
         QCOMPARE(silent.session.pathTarget().why, pathreader::Why::NoShellMarks);
         QVERIFY(!silent.item.dropUrls({QUrl::fromLocalFile("/tmp/x")}));
         QVERIFY(silent.item.linkNotice().contains("Shell-Integration"));
+    }
+
+    /// Ein Bild in der Zwischenablage wird zur Datei, ihr Pfad steht in der Zeile. Text geht vor.
+    void clipboardImageBecomesAPath()
+    {
+        QTemporaryDir store;
+        const QString dir = store.filePath("eigene bilder");
+        const auto files = [&] { return QDir(dir).entryList(QDir::Files); };
+        const auto copy = [](const QImage &image, const QString &text = {}) {
+            auto *m = new QMimeData;
+            m->setImageData(image);
+            if (!text.isEmpty()) m->setText(text);
+            QGuiApplication::clipboard()->setMimeData(m);
+        };
+        QImage picture(320, 200, QImage::Format_ARGB32);
+        picture.fill(Qt::red);
+        Pane a;
+        a.item.setPasteFolderForTest(dir);
+        copy(picture, "Text aus einer Tabelle");
+        a.item.paste();
+        QVERIFY(a.backend->captured.contains("Tabelle") && files().isEmpty());
+        a.backend->captured.clear();
+
+        copy(picture);
+        a.item.paste();
+        QCOMPARE(files().size(), 1);
+        const QString stored = dir + '/' + files().first();
+        QCOMPARE(a.backend->captured, "\x1b[200~'" + stored.toUtf8() + "' \x1b[201~");   // nichts abgeschickt
+        QCOMPARE(QImage(stored).size(), picture.size());
+        QCOMPARE(QImage(stored).pixelColor(5, 5), QColor(Qt::red));
+        QVERIFY2(a.item.linkNotice().contains("320") && a.item.linkNotice().contains("7 Tagen"), qPrintable(a.item.linkNotice()));
+
+        // Wo nichts eingefügt würde, liegt danach auch nichts da: niemand liest, anderes Ende, beendet.
+        a.backend->captured.clear();
+        a.session.screen()->inputWrite("\x1b[?2004l");
+        a.item.paste();
+        QVERIFY(a.item.linkNotice().contains("anfordert"));
+        Pane ssh(Session::Type::Ssh);
+        ssh.item.setPasteFolderForTest(dir);
+        ssh.item.paste();
+        QVERIFY(ssh.item.linkNotice().contains("noch nicht"));
+        a.session.screen()->inputWrite("\x1b[?2004h");
+        a.item.setPasteFolderForTest(store.filePath("O'Brien"));
+        a.item.paste();
+        QVERIFY2(a.item.linkNotice().contains("O'Brien"), qPrintable(a.item.linkNotice()));
+        QVERIFY(!QFileInfo::exists(store.filePath("O'Brien")));
+        a.item.setPasteFolderForTest(dir);
+        a.backend->terminate();
+        a.item.paste();
+        QVERIFY(a.item.linkNotice().contains("beendet"));
+        QVERIFY(a.backend->captured.isEmpty() && ssh.backend->captured.isEmpty());
+        QCOMPARE(files().size(), 1);
+
+        // Auch bei „Eingabe an alle“ nur in dieses Pane.
+        Pane one;
+        one.item.setPasteFolderForTest(dir);
+        one.item.setBroadcast(true);
+        QSignalSpy all(&one.item, &TerminalItem::inputForBroadcast);
+        one.item.paste();
+        QCOMPARE(all.count(), 0);
+        QVERIFY(!one.backend->captured.isEmpty() && one.item.linkNotice().contains("Nur in dieses Pane"));
+        QGuiApplication::clipboard()->clear();
+        one.backend->captured.clear();
+        one.item.paste();   // leer: nichts
+        QVERIFY(one.backend->captured.isEmpty());
+    }
+
+    /// So lange wartet der Mensch bei einem Bildschirmfoto von 5120 × 2880 (Messwert im Lauf).
+    void largeScreenshotIsQuick()
+    {
+        QTemporaryDir store;
+        QImage shot(5120, 2880, QImage::Format_ARGB32);
+        for (int y = 0; y < shot.height(); ++y) {   // weder leer noch Rauschen
+            auto *line = reinterpret_cast<QRgb *>(shot.scanLine(y));
+            for (int x = 0; x < shot.width(); ++x) line[x] = qRgb((x / 7) & 255, (y / 5) & 255, (x * y) & 63);
+        }
+        QGuiApplication::clipboard()->setImage(shot);
+        Pane a;
+        a.item.setPasteFolderForTest(store.path());
+        QElapsedTimer t;
+        t.start();
+        QVERIFY2(a.item.pasteImage(), qPrintable(a.item.linkNotice()));
+        qInfo("Bild %d x %d: %lld ms, %lld Bytes", shot.width(), shot.height(), t.elapsed(),
+              QDir(store.path()).entryInfoList(QDir::Files).first().size());
+        QVERIFY(t.elapsed() < 20000);
     }
 
     /// Die Grenze des Kerns gilt auch für den Drop: Eine Shell ohne Zeileneditor nähme mehr nicht an.

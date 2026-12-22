@@ -7,6 +7,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QTimer>
+#include <chrono>
 #include <QImage>
 #include <QDir>
 #include <QFileInfo>
@@ -50,6 +51,7 @@
 #include "UpdateSelfTest.h"
 #include "GlobalHotkey.h"
 #include "HierarchyStore.h"
+#include "PastedImages.h"
 
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -459,6 +461,16 @@ int main(int argc, char *argv[])
     std::unique_ptr<qtmux::UpdateBridge> updatesHolder;
 
     QQuickStyle::setStyle("Basic");
+
+    // Eingefügte Bilder älter als sieben Tage löschen (QTMUX-171), auch wenn niemand mehr eines einfügt:
+    // kurz nach dem Start und danach alle sechs Stunden. Nicht im Selbsttest, der liest fremde Ordner nie.
+    QTimer pastedImagesTimer;
+    if (updateSelfTestDir.isEmpty()) {
+        const auto tidy = [] { qtmux::pastedimages::cleanUp(qtmux::pastedimages::folder()); };
+        QObject::connect(&pastedImagesTimer, &QTimer::timeout, &app, tidy);
+        pastedImagesTimer.start(std::chrono::hours(6));
+        QTimer::singleShot(std::chrono::seconds(30), &app, tidy);
+    }
 
     // Rollen und Hierarchie (QTMUX-167, Stufe 2): der Bestand des Profils in einer eigenen
     // Datei, dazu das Protokoll der Rechte-Regel. Angelegt VOR der Engine (der McpServer im

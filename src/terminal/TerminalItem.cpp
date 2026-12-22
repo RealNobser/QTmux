@@ -1,5 +1,6 @@
 #include "TerminalItem.h"
 #include "DropText.h"
+#include "PastedImages.h"
 #include "KeyEncoding.h"
 #include "AltScroll.h"
 #include "AgentRegistry.h"
@@ -10,7 +11,11 @@
 #include "FileManagerReveal.h"
 #include "ExecutableTarget.h"
 
+#include <QBuffer>
 #include <QDesktopServices>
+#include <QDir>
+#include <QImageWriter>
+#include <QMimeData>
 #include <QHoverEvent>
 #include <QUrl>
 #include <QPainter>
@@ -1179,7 +1184,7 @@ void TerminalItem::copy() {
 
 void TerminalItem::paste() {
     const QString t = QGuiApplication::clipboard()->text();
-    if (t.isEmpty()) return;
+    if (t.isEmpty()) { pasteImage(); return; }   // Text geht vor: Tabellen und Texte bringen oft auch ein Bild mit
     QByteArray data = t.toUtf8();
     data.replace("\r\n", "\r");
     data.replace('\n', '\r');
@@ -1191,20 +1196,26 @@ void TerminalItem::paste() {
     doPaste(data);
 }
 
+bool TerminalItem::sessionTakesInput() {
+    if (m_session && m_session->state() != BackendState::Closed && m_session->state() != BackendState::Error) return true;
+    showLinkNotice(QCoreApplication::translate("TerminalItem", "Diese Sitzung ist beendet; es wurde nichts eingefügt."));
+    return false;
+}
+
 bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
-    if (!m_session || m_session->state() == BackendState::Closed || m_session->state() == BackendState::Error) {
-        showLinkNotice(QCoreApplication::translate(
-            "TerminalItem", "Diese Sitzung ist beendet; es wurde nichts eingefügt."));
-        return false;
-    }
+    if (!sessionTakesInput()) return false;
     const pathreader::Target target = m_session->pathTarget();
-    const droptext::Result r = droptext::fromUrls(urls, target);
+    return insertPath(droptext::fromUrls(urls, target), target);
+}
+
+bool TerminalItem::insertPath(const droptext::Result &r, const pathreader::Target &target, const QString &note) {
     if (!r.ok()) {
         showLinkNotice(r.error);
         return false;
     }
     m_session->pasteFromUser(r.text.toUtf8());
     QStringList notes;
+    if (!note.isEmpty()) notes << note;
     if (m_broadcast)
         notes << QCoreApplication::translate("TerminalItem", "Nur in dieses Pane eingefügt, nicht in alle.");
     // Der Pfad meint die Datei hier, der Leser drüben sieht sie nicht.
@@ -1214,6 +1225,48 @@ bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
         notes << QCoreApplication::translate("TerminalItem", "Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.");
     if (!notes.isEmpty()) showLinkNotice(notes.join(QLatin1Char(' ')));
     return true;
+}
+
+bool TerminalItem::pasteImage() {
+    const QMimeData *clip = QGuiApplication::clipboard()->mimeData();
+    if (!clip || !clip->hasImage()) return false;
+    if (!sessionTakesInput()) return false;
+    const pathreader::Target target = m_session->pathTarget();
+    if (target.elsewhere) {
+        showLinkNotice(QCoreApplication::translate(
+            "TerminalItem", "Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung."));
+        return false;
+    }
+    // Erst fragen, ob der Pfad überhaupt eingefügt würde: Sonst läge ein Bild da, von dem niemand weiß.
+    const QString dir = m_pasteFolderForTest.isEmpty() ? pastedimages::folder() : m_pasteFolderForTest;
+    const auto text = [&](const QString &path) { return droptext::fromPaths({QDir::toNativeSeparators(path)}, target, droptext::hostOs()); };
+    if (const droptext::Result probe = text(dir + QLatin1Char('/') + pastedimages::fileName(QDateTime::currentDateTime(), 0)); !probe.ok()) {
+        // Nimmt hier niemand an, sagt es der Satz. Sonst liegt es am Ordner, und umbenennen hülfe nicht.
+        showLinkNotice(!target.accepts ? probe.error
+                                       : QCoreApplication::translate("TerminalItem", "Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1")
+                                             .arg(QDir::toNativeSeparators(dir)));
+        return false;
+    }
+    const QImage image = qvariant_cast<QImage>(clip->imageData());
+    constexpr qint64 kMaxPixels = 64 * 1000 * 1000;
+    if (image.isNull() || qint64(image.width()) * image.height() > kMaxPixels) {
+        showLinkNotice(image.isNull() ? QCoreApplication::translate("TerminalItem", "Das Bild aus der Zwischenablage ließ sich nicht lesen.")
+                                      : QCoreApplication::translate("TerminalItem", "Das Bild ist zu groß (%1 × %2 Punkte).").arg(image.width()).arg(image.height()));
+        return false;
+    }
+    QByteArray png;
+    QBuffer buffer(&png);
+    QImageWriter writer(&buffer, "png");
+    writer.setQuality(85);   // schwach gepackt: Der Mensch wartet, die Datei lebt eine Woche
+    if (!writer.write(image)) png.clear();
+    const pastedimages::Result stored = pastedimages::store(dir, png);
+    if (!stored.ok()) {
+        showLinkNotice(stored.error);
+        return false;
+    }
+    return insertPath(text(stored.path), target,
+                      QCoreApplication::translate("TerminalItem", "Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.")
+                          .arg(image.width()).arg(image.height()).arg(pastedimages::kKeepDays));
 }
 
 void TerminalItem::confirmPaste() {

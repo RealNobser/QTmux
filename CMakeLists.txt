@@ -82,6 +82,8 @@ add_library(qtmux_core STATIC
     src/core/PathReader.cpp
     src/core/DropText.h
     src/core/DropText.cpp
+    src/core/PastedImages.h
+    src/core/PastedImages.cpp
     src/core/TerminalSelection.h
     src/core/TerminalSelection.cpp
     src/core/FileManagerReveal.h

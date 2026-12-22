@@ -3790,77 +3790,102 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>TerminalItem</name>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="978"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="984"/>
         <source>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</source>
         <translation>Not opened: the link is wrapped at the edge of the line, and its end cannot be told for certain</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="996"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1002"/>
         <source>Anzeigen geht nur bei lokalen Dateien: %1</source>
         <translation>Only local files can be shown: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1000"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1006"/>
         <source>Wird im Dateimanager angezeigt: %1</source>
         <translation>Showing in the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1004"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1010"/>
         <source>Dateimanager ließ sich nicht starten: %1</source>
         <translation>Could not start the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1020"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1294"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1026"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1348"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>This target is not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1043"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1049"/>
         <source>Wird geöffnet: %1</source>
         <translation>Opening: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1045"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1051"/>
         <source>Das System konnte das Ziel nicht öffnen: %1</source>
         <translation>The system could not open the target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1062"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1068"/>
         <source>Nicht geöffnet: %1</source>
         <translation>Not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1195"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1201"/>
         <source>Diese Sitzung ist beendet; es wurde nichts eingefügt.</source>
         <translation>This session has ended; nothing was inserted.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1208"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1220"/>
         <source>Nur in dieses Pane eingefügt, nicht in alle.</source>
         <translation>Inserted into this pane only, not into all.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1211"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1223"/>
         <source>Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>The path is valid on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1213"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1225"/>
         <source>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</source>
         <translation>If the program passes this on to another computer, the path is not valid there.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1236"/>
+        <source>Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
+        <translation>An image can&apos;t be pasted here yet: the file would be on this computer, not at the other end of the connection.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1246"/>
+        <source>Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1</source>
+        <translation>The folder for pasted images can&apos;t be written safely into the input line: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1253"/>
+        <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
+        <translation>The image from the clipboard couldn&apos;t be read.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1254"/>
+        <source>Das Bild ist zu groß (%1 × %2 Punkte).</source>
+        <translation>The image is too large (%1 × %2 pixels).</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1268"/>
+        <source>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</source>
+        <translation>Image stored (%1 × %2); QTmux deletes it after %3 days.</translation>
     </message>
     <message>
         <source>Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten.</source>
         <translation type="vanished">The path is valid on this computer, not on the remote one.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1301"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1355"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Not opened: the program names a file as the link target. QTmux opens files only when their path is visible in the text. Target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1322"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1376"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
     </message>
@@ -4049,7 +4074,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::SessionModel</name>
     <message>
-        <location filename="../src/viewmodels/SessionModel.cpp" line="676"/>
+        <location filename="../src/viewmodels/SessionModel.cpp" line="680"/>
         <source>Ihnen (Oberfläche)</source>
         <translation>you (user interface)</translation>
     </message>
@@ -4502,6 +4527,29 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/core/Hierarchy.cpp" line="270"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Field “%1” has the unknown value “%2”.</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::pastedimages</name>
+    <message>
+        <location filename="../src/core/PastedImages.cpp" line="53"/>
+        <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
+        <translation>The image from the clipboard couldn&apos;t be read.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/PastedImages.cpp" line="55"/>
+        <source>Das Bild ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
+        <translation>The image is too large (%1 MB, the limit is %2 MB).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/PastedImages.cpp" line="56"/>
+        <source>Das Bild ließ sich nicht ablegen: %1</source>
+        <translation>The image couldn&apos;t be stored: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/PastedImages.cpp" line="59"/>
+        <source>„%1“ ist kein gewöhnlicher Ordner.</source>
+        <translation>“%1” isn&apos;t an ordinary folder.</translation>
     </message>
 </context>
 <context>

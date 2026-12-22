@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPointer>
+#include "DropText.h"
 #include "GlyphAtlas.h"
 #include "LinkDetector.h"
 #include "ScreenLinks.h"
@@ -140,6 +141,11 @@ public:
     /// wenn die Eingabe an alle geht: Jede Shell brauchte eine eigene Maskierung. Bei `false` ist
     /// nichts eingefügt, und die Pille sagt warum.
     Q_INVOKABLE bool dropUrls(const QList<QUrl> &urls);
+    /// Ein Bild aus der Zwischenablage (QTMUX-171): als PNG in den Ordner von QTmux, den Pfad in die
+    /// Eingabezeile, nach denselben Regeln wie beim Ziehen und ohne abzuschicken. `paste()` ruft es, wenn
+    /// kein Text da ist. Bei `false` ist nichts abgelegt und nichts eingefügt.
+    bool pasteImage();
+    void setPasteFolderForTest(const QString &dir) { m_pasteFolderForTest = dir; }
     /// Führt eine zuvor zurückgehaltene (mehrzeilige) Einfügung aus.
     Q_INVOKABLE void confirmPaste();
     /// Verwirft eine zurückgehaltene Einfügung.
@@ -258,6 +264,10 @@ private:
     /// Führt die Geste auf `hit` aus und meldet das Ergebnis über linkNotice.
     void activateLink(ScreenLinks::Gesture gesture, const ScreenLinks::Hit &hit);
     void showLinkNotice(const QString &text);
+    /// Falsch, wenn die Sitzung beendet ist; dann sagt es die Pille.
+    bool sessionTakesInput();
+    /// Setzt den fertigen Text ein und sagt, was dazu zu wissen ist; `note` steht davor.
+    bool insertPath(const droptext::Result &r, const pathreader::Target &target, const QString &note = {});
     static QString cutLinkNotice();
     /// Ziel des Links unter `pos` (URL oder aufgelöster Dateipfad); leer, wenn dort keiner liegt.
     QString linkTargetAt(const QPointF &pos);
@@ -321,6 +331,7 @@ private:
     bool m_appMouseHint = false;       // „Shift halten zum Markieren" gerade anzeigen?
     QTimer m_appMouseHintTimer;        // blendet den Hinweis wieder aus
     QPoint m_appMouseDragStart{-1, -1}; // Startzelle eines an die App gehenden Drags
+    QString m_pasteFolderForTest;
     QByteArray m_pendingPaste;         // zurückgehaltene Einfügung (Multiline-Warnung)
 
     // Scrollback-Ansicht: 0 = Live-Boden, >0 = so viele Zeilen in die Historie.
