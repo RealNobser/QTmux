@@ -106,6 +106,44 @@ private:
     }
 
 private slots:
+    // Kopfmenü: Bei einer Familie fehlen die Einträge fürs Projekt, und kein Trenner steht doppelt oder am Rand.
+    void nodeMenuHasNoLooseSeparator_data() {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<int>("entries");
+        QTest::newRow("projekt") << QStringLiteral("project") << 5;
+        QTest::newRow("familie") << QStringLiteral("family") << 3;
+        QTest::newRow("gruppe") << QStringLiteral("group") << 3;
+    }
+    void nodeMenuHasNoLooseSeparator() {
+        QFETCH(QString, kind);
+        QFETCH(int, entries);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n"
+                     "ApplicationWindow { width: 400; height: 400; visible: true; property alias menu: m\n"
+                     "  NodeContextMenu { id: m; nodeId: \"x\"; dir: \"/w\" } }\n", QUrl(QStringLiteral("file:///nodemenu.qml")));
+        QScopedPointer<QObject> win(comp.create());
+        QVERIFY2(win, qPrintable(comp.errorString()));
+        auto *menu = win->property("menu").value<QObject *>();
+        menu->setProperty("kind", kind);
+        QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QStringList seen;
+        qreal hidden = 0;
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            QVERIFY(it);
+            if (!it->isVisible()) { hidden += it->height(); continue; }
+            seen << (it->inherits("QQuickMenuSeparator") ? QStringLiteral("-") : it->property("text").toString());
+        }
+        QCOMPARE(hidden, 0.0);
+        QCOMPARE(seen.size() - seen.count(QStringLiteral("-")), entries);
+        QVERIFY2(seen.first() != QLatin1String("-") && seen.last() != QLatin1String("-"), qPrintable(seen.join('|')));
+        QVERIFY2(!seen.join('|').contains(QLatin1String("-|-")), qPrintable(seen.join('|')));
+    }
+
     void initTestCase() {
         qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid());
