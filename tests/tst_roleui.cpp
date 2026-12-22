@@ -2257,9 +2257,18 @@ private slots:
     }
 
     // Erscheint „Ausgeliefert melden“ oder geht „Projekt löschen“ auf, bleiben die übrigen Knöpfe, wo sie sind,
-    // und an der Stelle des neuen stand keiner mit anderer Wirkung.
+    // und an der Stelle des neuen stand keiner mit anderer Wirkung. Auch, wenn die Reihe umbricht: Mit breiten
+    // Zeichen tut sie das schon im großen Fenster.
+    void buttonsKeepTheirPlace_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("breit") << 0;
+        QTest::newRow("umbrochen") << 280;
+        QTest::newRow("jeder-in-eigener-zeile") << 200;
+    }
     void buttonsKeepTheirPlace()
     {
+        QFETCH(int, width);
         setDark(false);
         DialogRig rig(3, false);
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
@@ -2268,20 +2277,26 @@ private slots:
         qtmux::TaskBookStore::setInstance(&book);
         const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
         QVERIFY2(openOverview(rig), qPrintable(m_why));
+        if (width > 0) rig.win->resize(width, 820);
+        const auto inRow = [&](const char *n) { QQuickItem *b = rig.item(QString::fromLatin1(n)); return QRectF(b->x(), b->y(), b->width(), b->height()); };
         const auto span = [&](const char *n) { QQuickItem *b = rig.item(QString::fromLatin1(n)); return b->mapRectToScene(QRectF(0, 0, b->width(), b->height())); };
         auto *closing = rig.root->property("closing").value<QObject *>();
         QVERIFY(QMetaObject::invokeMethod(closing, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
         QTRY_VERIFY(closing->property("opened").toBool());
         QVERIFY(sceneStill(rig.win));
         QVERIFY(!shown(rig, "closeTaskReleased"));
-        const QRectF withdraw = span("closeTaskWithdraw"), cancel = span("closeTaskCancel");
+        const QRectF withdraw = inRow("closeTaskWithdraw"), cancel = inRow("closeTaskCancel");
+        const qreal rowHeight = rig.item("closeTaskCancel")->parentItem()->height();
         QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
         QTRY_VERIFY(shown(rig, "closeTaskReleased"));
         QVERIFY(sceneStill(rig.win));
-        // Nur die Höhe des Dialogs ändert sich, also waagerecht gemessen.
-        QCOMPARE(span("closeTaskWithdraw").left(), withdraw.left());
-        QCOMPARE(span("closeTaskCancel").left(), cancel.left());
-        QVERIFY(span("closeTaskReleased").right() < cancel.left());
+        // In der Reihe gemessen: Die Meldung darüber darf den Dialog höher machen, die Reihe selbst wächst nicht.
+        QCOMPARE(inRow("closeTaskWithdraw"), withdraw);
+        QCOMPARE(inRow("closeTaskCancel"), cancel);
+        QCOMPARE(rig.item("closeTaskCancel")->parentItem()->height(), rowHeight);
+        const QRectF released = inRow("closeTaskReleased");
+        QVERIFY(!released.intersects(withdraw) && !released.intersects(cancel));
+        if (width > 0) QVERIFY2(released.top() > withdraw.top(), "die Reihe bricht hier gar nicht um");
         QTest::keyClick(rig.win, Qt::Key_Escape);
         QTRY_VERIFY(!closing->property("visible").toBool());
 

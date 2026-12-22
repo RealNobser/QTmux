@@ -79,6 +79,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     focusTarget: cancelButton
     ownEnter: true
+    buttonArea: buttonRow
     onEnterPressed: {
         for (const b of [cancelButton, withdrawButton, releasedButton])
             if (b.activeFocus && b.enabled) { b.clicked(); return }
@@ -179,7 +180,8 @@ AppDialog {
             layoutDirection: Qt.RightToLeft
             spacing: 8
             // „Ausgeliefert melden“ kommt und geht. Es steht zuletzt, also links: So bleibt jeder andere Knopf an
-            // seinem Platz, und es erscheint, wo keiner stand.
+            // seinem Platz, und es erscheint, wo keiner stand. Solange es fehlt, hält ein leeres Feld den Platz:
+            // Bräche die Reihe erst mit ihm um, wüchse der Dialog, und die übrigen Knöpfe rückten nach oben.
             UpdateButton {
                 id: withdrawButton
                 objectName: "closeTaskWithdraw"
@@ -212,6 +214,11 @@ AppDialog {
                 width: Math.min(implicitWidth, dlg.availableWidth)
                 enabled: !dlg.settling
                 onClicked: dlg.act(false)
+            }
+            Item {
+                visible: !dlg.gone && !releasedButton.visible
+                width: releasedButton.width
+                height: releasedButton.height
             }
         }
     }
