@@ -626,6 +626,8 @@ private slots:
         QTRY_VERIFY(ring->isVisible());
         w->resize(360, 600);
         QTRY_VERIFY(dlg->property("width").toReal() <= 360 - 32);
+        for (const char *b : {"neverButton", "laterButton", "createButton", "nameField", "shortField"})
+            QTRY_VERIFY2(rightOf(b) <= dlg->property("availableWidth").toReal() + 0.5, b);
     }
 
     // Englische Texte aus der gebauten qtmux_en.qm (Kontext = Dateiname), Entwurfstexte wörtlich.

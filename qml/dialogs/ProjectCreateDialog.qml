@@ -511,14 +511,24 @@ AppDialog {
             text: dlg.errorText
         }
 
-        RowLayout {
+        // Passen die Knöpfe nicht nebeneinander (schmales Fenster), stehen sie untereinander;
+        // sonst hielte die Zeile den ganzen Inhalt breiter als den Dialog (Q11).
+        GridLayout {
+            id: buttonRow
+            readonly property bool stacked: dlg.availableWidth
+                < createButton.implicitWidth + 2 * columnSpacing
+                  + (laterButton.visible ? laterButton.implicitWidth : 0)
+                  + (neverButton.visible ? neverButton.implicitWidth : 0)
             Layout.fillWidth: true
             Layout.topMargin: 4
-            spacing: 8
-            Item { Layout.fillWidth: true }
+            columnSpacing: 8
+            rowSpacing: 8
+            columns: buttonRow.stacked ? 1 : 4
+            Item { visible: !buttonRow.stacked; Layout.fillWidth: true }
             UpdateButton {
                 id: neverButton
                 objectName: "neverButton"
+                Layout.fillWidth: buttonRow.stacked
                 visible: dlg.current !== null && !dlg.onRequestOnly
                 implicitHeight: 28
                 text: qsTr("Nicht mehr vorschlagen")
@@ -527,6 +537,7 @@ AppDialog {
             UpdateButton {
                 id: laterButton
                 objectName: "laterButton"
+                Layout.fillWidth: buttonRow.stacked
                 visible: dlg.current !== null
                 implicitHeight: 28
                 text: dlg.onRequestOnly ? qsTr("Abbrechen") : qsTr("Später")
@@ -535,6 +546,7 @@ AppDialog {
             UpdateButton {
                 id: createButton
                 objectName: "createButton"
+                Layout.fillWidth: buttonRow.stacked
                 role: "Primary"
                 implicitHeight: 28
                 text: dlg.current ? qsTr("Projekt anlegen") : qsTr("Schließen")
