@@ -518,8 +518,10 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     case Role::Reviewer:
     case Role::Tester: {
         // Die Aufträge des eigenen Projekts (Prüfer müssen wissen, was zur Prüfung steht); an
-        // einer Familie die der Projekte darin (Stufe 5, F7).
-        if (me->node == NodeRef{NodeKind::Project, t.projectId} || me->node == t.ref.node) return true;
+        // einer Familie die der Projekte darin (Stufe 5, F7). Ein Familien-Auftrag an den
+        // Coordinator des Projekts gehört nicht dazu (E4): Er hat keine Tore, und sein
+        // Auftraggeber steht außerhalb des Blicks.
+        if (me->node == t.ref.node) return true;
         if (isFamilyTask(t)) return false;
         const hierarchy::Project *p = h.project(t.projectId);
         return p && me->node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == me->node.id;
@@ -527,6 +529,7 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     case Role::MetaCoordinator: {
         if (me->node == t.ref.node) return true;
         // Ein Auftrag an einer Familie gehört dieser Familie, auch wenn sein Projekt inzwischen
+        if (me->node == NodeRef{NodeKind::Project, t.projectId}) return true;
         // in einer anderen steht (Stufe 5).
         if (isFamilyTask(t)) return false;
         const hierarchy::Project *p = h.project(t.projectId);
@@ -1309,8 +1312,8 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
                   {"project", t.projectId},
                   {"state", stateKey(t.state)},
                   {"title", t.title},
-                  {"assigner", partyJson(t.assignerUid, number)},
-                  {"recipient", partyJson(t.recipientUid, number)},
+                  {"assigner", knownParty(t.assignerUid)},
+                  {"recipient", knownParty(t.recipientUid)},
                   {"created", iso(t.createdMs)},
                   {"updated", iso(t.updatedMs)}};
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);

@@ -374,6 +374,100 @@ private slots:
     }
 
     /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und
+    /// E1: „gibt es nicht“ und „gibt es, siehst du nicht“ sind an keiner Antwort des Auftragsbuchs zu
+    /// unterscheiden, Byte für Byte, je Werkzeug und Rolle, in beiden Modi.
+    void hiddenLooksLikeMissing()
+    {
+        for (const roleaudit::Mode mode : {roleaudit::Mode::Log, roleaudit::Mode::Enforce}) {
+            Rig rig;
+            Hierarchy h = rig.store.hierarchy();
+            h.upsertFamily({QStringLiteral("F2"), QStringLiteral("Fremde")});
+            hierarchy::Project p2 = *h.project("P1");
+            p2.id = p2.name = p2.shortName = QStringLiteral("P2");
+            p2.familyId = QStringLiteral("F2");
+            h.upsertProject(p2);
+            const NodeRef P2{NodeKind::Project, "P2"};
+            h.setMembership(Membership{kU, P2, Role::Coordinator, {}});
+            h.setMembership(Membership{QStringLiteral("fremder-worker"), P2, Role::Worker, {}});
+            rig.store.replace(h);
+            // Drei fremde Aufträge, der dritte zur Prüfung; P1 hat keinen A-3.
+            taskbook::TaskRef third;
+            for (int i = 0; i < 3; ++i)
+                third = rig.book.assign(h, roleaccess::Caller::session(kU), QStringLiteral("fremder-worker"), "geheim", {}).task.ref;
+            taskbook::OpArgs sub;
+            sub.commit = kA;
+            QVERIFY(rig.book.apply(h, roleaccess::Caller::session("fremder-worker"), third, taskbook::Op::Start, {}).ok);
+            QVERIFY(rig.book.apply(h, roleaccess::Caller::session("fremder-worker"), third, taskbook::Op::Submit, sub).ok);
+            rig.store.setCheckMode(mode);
+
+            const QList<QPair<QString, QJsonObject>> onTask{
+                {"task_report", {{"state", "in-progress"}}},
+                {"task_report", {{"state", "in-review"}, {"commit", kA}}},
+                {"task_report", {{"state", "released"}}},
+                {"task_report", {{"state", "withdrawn"}}},
+                {"task_report", {{"state", "unsinn"}}},
+                {"task_verdict", {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}},
+                {"task_verdict", {{"gate", "test"}, {"commit", kB}, {"verdict", "flagged"}, {"submission", 7}}},
+                {"task_request_exception", {{"gate", "test"}, {"reason", "x"}}},
+                {"task_release", {{"action", "approve"}, {"commit", kA}}},
+                {"task_release", {{"action", "send-back"}}}};
+            const auto raw = [&](const QString &who, const QString &tool, const QJsonObject &args) {
+                rig.mcp.m_callerSessionId = rig.ids.value(who);
+                bool err = false;
+                QString text;
+                rig.mcp.callTool(tool, args, err, text);
+                return (err ? QStringLiteral("!") : QStringLiteral(" ")) + text;
+            };
+            for (const QString &who : {kM, kC, kW, kT, kR}) {
+                for (const auto &c : onTask) {
+                    for (const char *node : {"", "project:P2"}) {
+                        QJsonObject hiddenArgs = c.second, missingArgs = c.second;
+                        hiddenArgs.insert("task", "A-3");
+                        missingArgs.insert("task", "A-77");
+                        if (*node) {
+                            hiddenArgs.insert("node", QLatin1String(node));
+                            missingArgs.insert("node", "project:P7");
+                        }
+                        const QString a = raw(who, c.first, hiddenArgs);
+                        QVERIFY2(a.startsWith(QLatin1Char('!')), qPrintable(a));
+                        QCOMPARE(a, raw(who, c.first, missingArgs));
+                    }
+                }
+                for (const QJsonObject &more : {QJsonObject{{"title", "x"}}, QJsonObject{{"title", ""}},
+                                                QJsonObject{{"title", QString(9999, 'x')}}, QJsonObject{{"title", "x"}, {"partOf", "A-3"}}}) {
+                    QJsonObject hiddenArgs = more, missingArgs = more;
+                    hiddenArgs.insert("to", rig.ids.value(kU));
+                    missingArgs.insert("to", 999999);
+                    const QString a = raw(who, "task_assign", hiddenArgs);
+                    QVERIFY2(a.startsWith(QLatin1Char('!')), qPrintable(a));
+                    QCOMPARE(a, raw(who, "task_assign", missingArgs));
+                }
+                QVERIFY(!raw(who, "list_tasks", {{"all", true}}).contains(QLatin1String("geheim")));
+            }
+        }
+    }
+
+    /// E4: Keine Auskunft nennt eine Sitzung mit Nummer, die der Fragende nicht sieht. Ein Prüfer am
+    /// Projekt sieht Familien-Aufträge nicht; der Coordinator behält einen, dessen Auftraggeber nach
+    /// einem Wechsel der Familie außerhalb seines Blicks steht, und liest dort nur die Rolle.
+    void taskNamesNobodyHidden()
+    {
+        Rig rig;
+        rig.ok(kM, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Familie"}});
+        for (const QString &who : {kT, kR, kW})
+            QCOMPARE(rig.call(who, "list_tasks", {}).toObject().value("total").toInt(-1), 0);
+        const auto assigner = [&] {
+            return rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject().value("assigner").toObject();
+        };
+        QCOMPARE(assigner().value("session").toInt(), rig.ids.value(kM));   // seine Stelle: bekannt
+        Hierarchy h = rig.store.hierarchy();
+        hierarchy::Project p = *h.project("P1");
+        p.familyId.clear();
+        h.upsertProject(p);
+        rig.store.replace(h);
+        QCOMPARE(assigner(), (QJsonObject{{"role", "meta-coordinator"}}));
+    }
+
     /// ohne Familie im Bestand kommt kein neues Feld dazu.
     void unrelatedFamilyChangesNothing()
     {

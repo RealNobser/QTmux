@@ -1007,10 +1007,19 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Ziele des Aufrufs: `not-visible` mit einem Satz. Das gilt auch für eine
   andere Ablehnung (steuern, Nachricht) an eine Sitzung, die die Rolle nicht kennt (nicht
   sichtbar und nicht die Stelle, der sie meldet). Die Unterscheidung steht nur im Protokoll des
-  Menschen. Ohne Rolle bleibt der genaue Grund.
-- **Auftragsauskunft:** `releaseBy.sessions[]` und `release.by` nennen die freigebende Stelle
-  einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der sie
-  meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer.
+  Menschen. Ohne Rolle bleibt der genaue Grund. Das Auftragsbuch hält dieselbe Regel mit seinen
+  eigenen Gründen, in jedem Modus: Ein fremder Auftrag ist `unknown-task` wie einer, den es nicht gibt,
+  eine fremde Sitzung als Empfänger `recipient-not-allowed` wie eine, die es nicht gibt.
+  ⚠️ **Grenze bei Gruppen** (E5): Eine Gruppe ist nur ihr Name, gleich für alle Fenster. Wer ein
+  Fenster oder eine Gruppe steuern darf und als Ziel einen Namen angibt (`set_window_group`,
+  `set_session_group`, `rename_group` mit `to`), bekommt für einen neuen Namen Erfolg, für einen
+  außerhalb seines Blicks schon vergebenen `not-visible`. Daran lässt sich erkennen, dass es eine
+  Gruppe dieses Namens gibt, sonst nichts über sie.
+- **Auftragsauskunft:** `assigner`, `recipient`, `releaseBy.sessions[]` und `release.by` nennen eine
+  Sitzung einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der
+  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Diese
+  Kürzung gilt **in jedem Modus**, auch bei `log` (E10): Das Auftragsbuch ist mit den Rollen neu
+  gekommen, es gibt kein Verhalten von vorher, das `log` zu bewahren hätte.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
   `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
   `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
