@@ -362,18 +362,30 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     | `Bericht.txt`, `Größe_2.png` | | der Pfad, wie er ist |
     | `Bildschirmfoto 2026-12-22 um 13.45.12.png`, `Foto - Kopie.png`, Ordner mit Leerzeichen | | der Pfad in einfachen Anführungszeichen |
     | | `Datei (1).pdf`, `Fotos & mehr`, `Jörg's Büro`, alles mit `$`, Gravis, `;`, `,`, `%`, Emoji | nichts; der Satz nennt den Namen und das Zeichen |
-    | | Leerzeichen am Ende eines Namens oder vor `-x`, `.x` | nichts, mit Satz |
+    | | Leerzeichen am Ende eines Namens oder vor `-x`, `.x`; ein `:` außer im Laufwerk (`C:`); Teile `.` und `..` | nichts, mit Satz |
 
-  - 🔑 **Ob die Zeile leer ist, fragt niemand** (`core/ShellQuote`). Eingefügt wird nur, was in jeder Lage
-    harmlos ist. Frühere Fassungen maskierten beliebige Namen und mussten dafür wissen, was in der Zeile
-    steht; jede Prüfung fand eine neue Lücke. Nicht wieder einführen. Der Rest: Steht davor eine offene
-    Anführung, zerfällt der Name in Wörter. Ausgeführt wird daraus nichts, und kein Wort ist eine Option
-    oder ein anderer absoluter Pfad; ein `rm` träfe aber andere Dateien als gemeint.
+  - 🔑 **Ob die Zeile leer ist, fragt niemand** (`core/ShellQuote`). Eingefügt wird nur, woraus in sh, bash, zsh,
+    dash, fish und PowerShell nichts ausgeführt wird, gleich was schon dasteht. Frühere Fassungen maskierten
+    beliebige Namen und mussten dafür wissen, was in der Zeile steht; jede Prüfung fand eine neue Lücke.
+    Nicht wieder einführen. Der Rest: Steht davor eine offene Anführung, zerfällt der Name in Wörter. Das
+    erste ist dann ein Stück des eigenen Pfads, den so niemand meinte; kein weiteres beginnt mit `/`, `.` oder
+    `-`. Nur ein einzelnes `-` („Foto - Kopie“) bleibt möglich, und manche Programme lesen es als
+    Standardeingabe. Ein `rm` träfe also andere Dateien als gemeint.
+  - ⚠️ **cmd unter Windows ist eine offene Grenze:** Der Pfad steht mit `/` da, und eingebaute cmd-Befehle lesen `/x`
+    auch mitten im Wort als Schalter. Hinter einem getippten cmd-Befehl kann ein gezogener Pfad darum etwas
+    anderes bedeuten als die Datei. Die Schreibweise unter Windows ist noch nicht entschieden.
   - **Wer annimmt** (`core/PathReader`, Messwerte aus `Session::pathTarget`): Das Programm hat die
     Einfügeklammer angefordert (Modus 2004: zsh, neue bash, fish, Agenten, vim), oder die Shell der Sitzung
-    meldet ihren Prompt (OSC 133, Shell-Integration; so nehmen auch die bash 3.2 von macOS und dash an).
-    Wer beides nicht hat (`sleep`, `cat`, eine Shell ohne Integration und ohne Klammer), bekommt nichts, mit
-    Satz. Die Marke belegt nur „hier liest eine Shell“, nie etwas über die Zeile.
+    meldet ihren Prompt (OSC 133, Shell-Integration; so nehmen auch die bash 3.2 von macOS und dash an) und
+    liest selbst: nicht nach `exec`, und nicht, solange ein Programm in ihrer Prozessgruppe läuft. Wer beides
+    nicht hat (`sleep`, `cat`, eine Shell ohne Integration und ohne Klammer), bekommt nichts, mit Satz. Die
+    Marke belegt nur „hier liest eine Shell“, nie etwas über die Zeile.
+  - **Verdeckte Eingabe** (`Pty::hidesInput`, etwa eine Passwortabfrage): nie, auch nicht mit Klammer oder Marke. Die
+    Klammer kann von einem abgeschossenen Programm stehen geblieben sein. Grenzen wie dort beschrieben:
+    unter Windows und am anderen Ende nicht erkennbar.
+  - **Am anderen Ende (SSH, seriell, Plugin) und unter Windows** ist nicht messbar, wer liest. Dort gilt ein einmal
+    gemeldeter Prompt, bis eine Marke etwas anderes sagt: Ein Programm, dessen Shell den Beginn eines Befehls
+    nicht meldet, bekommt den Text.
   - ⚠️ **Nachgeahmte Marke:** Jede Ausgabe kann eine enthalten. Damit lässt sich erreichen, dass ein Pfad,
     den der Mensch selbst zieht, in einer Abfrage landet, die keine Einfügung erwartet. Mehr nicht: Der
     Text ist derselbe harmlose Pfad, und abgeschickt wird er nicht.
@@ -385,7 +397,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     | PowerShell mit Shell-Integration | nimmt an. Sie meldet den Beginn eines Befehls nicht: Läuft gerade einer, geht der Text an ihn. Die Regel prüft `test_pathreader` auf jeder Plattform; an einer echten Sitzung unter Windows **noch nicht** gemessen |
     | PowerShell ohne, cmd | nur, wenn etwas die Einfügeklammer anfordert; ob ConPTY das durchreicht, ist **noch nicht** gemessen. Sonst nichts, mit Satz |
     | cmd und Namen mit Leerzeichen | cmd kennt keine einfachen Anführungszeichen; liest cmd selbst, zerfällt der Name in Wörter |
-    | Schreibweise | liest PowerShell wie gedacht, cmd ohne Leerzeichen ebenso (`test_shellquote` unter Windows) |
+    | Schreibweise | PowerShell liest sie wie gedacht. Für cmd belegt der Test nur, dass ein fremdes Programm einen Pfad ohne Leerzeichen und ohne Laufwerk unverändert bekommt, nichts über eingebaute Befehle (`test_shellquote` unter Windows) |
     | Ziehen aus dem Explorer | **noch nicht** gemessen |
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer-, Richtungs- und unsichtbare Zeichen lehnen das Ganze ab. Ebenso U+FFFD:
     `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name zeigte auf eine andere Datei.
@@ -415,7 +427,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     nie über einen verlinkten Ordner hinweg.
   - Erst wird geprüft, ob der Pfad eingefügt würde, dann abgelegt: Sonst läge ein Bild da, von dem niemand
     weiß. Höchstens 64 Millionen Punkte und 32 MB. Ein Bildschirmfoto von 5120 × 2880 braucht rund eine
-    viertel Sekunde (gemessen, macOS).
+    viertel Sekunde (gemessen, macOS); so lange steht die Oberfläche.
   - Über SSH, seriell und bei Plugins noch nicht: Die Datei läge auf dem falschen Rechner; die Pille sagt es.
   - Unter macOS geht Ctrl+V weiter als Taste an das Programm; liest ein Agent die Zwischenablage selbst,
     ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
@@ -887,6 +899,19 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   wird direkt exec't und bei argumentloser Angabe als Login-Shell markiert (`argv0 = "-claude"`),
   der Agent liefe ohne Shell-Umgebung und sein `exit` schlösse das Pane.
   Schalter `window/restoreAgents`, **Vorgabe AUS**.
+  - **Mitgeführte Eingabezeile** (`core/TypedLine`): Durch sie geht alles, was getippt wird, darum hält
+    sie so wenig wie möglich. Höchstens 8192 Zeichen; eine längere Zeile gilt nicht mehr als Agentenstart
+    (abgeschnitten wäre sie beim Wiederherstellen eine andere), bis zum nächsten Enter auch dann nicht,
+    wenn sie wieder kürzer wird. Solange das Terminal Eingaben verbirgt, wird nichts mitgeführt. Der
+    eigene Puffer der Zeile wird überschrieben, wenn sie wegfällt; Kopien auf dem Weg ins Terminal
+    (Schreibpuffer des PTY, Erkennung) nicht. „Verborgen“ erkennt
+    `Pty::hidesInput` am Zustand des Terminals: zeilenweises Lesen ohne Echo, wie bei sudo, ssh und
+    `read -s`. Kein Echo allein genügt nicht, das hat auch jede Shell am Prompt. ⚠️ Nicht erkannt:
+    unter Windows (ConPTY gibt den Modus nicht heraus), Abfragen auf einem anderen Rechner (sudo in einer
+    SSH-Sitzung), serielle Verbindungen und Plugins (kein PTY, also keine Prüfung) und Programme, die
+    ihre Abfrage selbst zeichnen (pinentry; vermutlich auch sudo mit Sternchen je Zeichen, nicht
+    gemessen). Gemessen sind sudo in der Vorgabe, `getpass` von Python, `stty -echo` und `read -s`. Dort bleibt die Zeile bis zum Enter im Speicher, gespeichert oder über MCP
+    gezeigt wird sie nie. Test: `test_typedline`.
 - ✅ **REAKTIVIERT seit 2026-08-13 (Owner-Entscheid Stufe 2b, QTMUX-132)** — nach der
   Abschaltung vom 2026-08-07 (`6788a82`, „arbeitete nicht zuverlässig"). 🔑 **Die
   Ursachen-Rekonstruktion in Stufe 2 ergab:** Die konkrete damalige Ursache ist nirgends

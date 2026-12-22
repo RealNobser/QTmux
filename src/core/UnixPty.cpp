@@ -298,12 +298,26 @@ int Pty::lineLimit() const {
 #endif
 }
 
+bool Pty::hidesInput() const {
+    if (!d || d->masterFd < 0) return false;
+    struct termios t {};
+    if (::tcgetattr(d->masterFd, &t) != 0) return false;
+    return (t.c_lflag & ICANON) && !(t.c_lflag & ECHO);
+}
+
 bool Pty::processGroupAlive(qint64 pgid) {
     if (pgid <= 1) return false;
     // Signal 0 prueft nur die Zustellbarkeit. EPERM heisst: die Gruppe gibt es, sie
     // gehoert bloss jemand anderem (sudo) — also lebend.
     if (::kill(-static_cast<pid_t>(pgid), 0) == 0) return true;
     return errno == EPERM;
+}
+
+bool Pty::processGroupHasOthers(qint64 pgid) {
+    if (pgid <= 0) return false;
+    for (const qint64 pid : procinfo::descendantPids(pgid))
+        if (::getpgid(static_cast<pid_t>(pid)) == static_cast<pid_t>(pgid)) return true;
+    return false;
 }
 
 QString Pty::processName(qint64 pid) {

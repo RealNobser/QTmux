@@ -2,7 +2,7 @@ import QtQuick
 import QTmux
 
 // Dateien auf ein Pane ziehen (QTMUX-171): Hebt das Ziel hervor und gibt die Adressen an das
-// Terminal. Maskieren, Grenzen und Ablehnungen liegen in core/DropText.
+// Terminal. Schreibweise, Grenzen und Ablehnungen liegen in core/DropText.
 //
 // Reagiert nur auf das Ziehen von außen. Das Umordnen der Panes, die Auswahl und Klicks an das
 // Programm laufen über Maus-Ereignisse, die eine DropArea nie bekommt.

@@ -3729,22 +3729,22 @@ ame</translation>
         <translation>Nachricht zugestellt — von %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1115"/>
+        <location filename="../src/core/Session.cpp" line="1117"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1120"/>
+        <location filename="../src/core/Session.cpp" line="1122"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1132"/>
+        <location filename="../src/core/Session.cpp" line="1134"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1135"/>
+        <location filename="../src/core/Session.cpp" line="1137"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</translation>
     </message>
@@ -4298,60 +4298,70 @@ ame</translation>
         <translation type="vanished">Die Schreibweise dieser Shell kennt QTmux nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="53"/>
-        <location filename="../src/core/DropText.cpp" line="78"/>
-        <location filename="../src/core/DropText.cpp" line="92"/>
+        <location filename="../src/core/DropText.cpp" line="55"/>
+        <location filename="../src/core/DropText.cpp" line="82"/>
+        <location filename="../src/core/DropText.cpp" line="96"/>
         <source>Hier lassen sich nur Dateien und Ordner ablegen.</source>
         <translation>Hier lassen sich nur Dateien und Ordner ablegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="55"/>
-        <location filename="../src/core/DropText.cpp" line="83"/>
+        <location filename="../src/core/DropText.cpp" line="57"/>
+        <location filename="../src/core/DropText.cpp" line="87"/>
         <source>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</source>
         <translation>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="59"/>
+        <location filename="../src/core/DropText.cpp" line="61"/>
         <source>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</source>
         <translation>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="72"/>
+        <location filename="../src/core/DropText.cpp" line="74"/>
         <source>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</source>
         <translation>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="74"/>
+        <location filename="../src/core/DropText.cpp" line="76"/>
         <source>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</source>
         <translation>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="76"/>
+        <location filename="../src/core/DropText.cpp" line="78"/>
+        <source>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</source>
+        <translation>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="80"/>
         <source>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</source>
         <translation>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="96"/>
+        <location filename="../src/core/DropText.cpp" line="100"/>
+        <source>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</source>
+        <translation>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="102"/>
         <source>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</source>
         <translation>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="98"/>
+        <location filename="../src/core/DropText.cpp" line="104"/>
         <source>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</source>
         <translation>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="80"/>
+        <location filename="../src/core/DropText.cpp" line="84"/>
         <source>Zu viele Dateien auf einmal: %1, höchstens %2.</source>
         <translation>Zu viele Dateien auf einmal: %1, höchstens %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="87"/>
+        <location filename="../src/core/DropText.cpp" line="91"/>
         <source>Bitte umbenennen oder den Pfad selbst tippen.</source>
         <translation>Bitte umbenennen oder den Pfad selbst tippen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="94"/>
+        <location filename="../src/core/DropText.cpp" line="98"/>
         <source>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</source>
         <translation>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</translation>
     </message>
@@ -4380,7 +4390,7 @@ ame</translation>
         <translation type="vanished">Mehrere Namen mit „%“ lassen sich in dieser Shell nicht zusammen einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="105"/>
+        <location filename="../src/core/DropText.cpp" line="111"/>
         <source>Die Pfade sind zusammen zu lang für eine Eingabezeile.</source>
         <translation>Die Pfade sind zusammen zu lang für eine Eingabezeile.</translation>
     </message>

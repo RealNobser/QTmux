@@ -146,6 +146,8 @@ add_library(qtmux_core STATIC
     src/core/GlobalHotkey.cpp
     src/core/Session.h
     src/core/Session.cpp
+    src/core/TypedLine.h
+    src/core/TypedLine.cpp
     src/core/AgentRegistry.h
     src/core/AgentRegistry.cpp
     src/core/AgentPresence.h

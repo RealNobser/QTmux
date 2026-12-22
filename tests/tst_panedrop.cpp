@@ -108,7 +108,7 @@ class TestPaneDrop : public QObject {
         return e.isAccepted() ? e.dropAction() : Qt::IgnoreAction;
     }
 
-    /// Eine Datei dieses Rechners. In der strengen Form steht ihr Pfad genau so in der Einfügung.
+    /// Eine Datei dieses Rechners. Ihr Pfad steht genau so in der Einfügung.
     static QString path(const QString &rest)
     {
         return droptext::hostOs() == droptext::Os::Windows ? QStringLiteral("C:/tmp/") + rest : QStringLiteral("/tmp/") + rest;
@@ -380,9 +380,23 @@ private slots:
         QVERIFY(sh.during("./claude 30", [&] { return foreign() && sh.accepts(); }));
         sh.session.screen()->inputWrite("\x1b[?2004l");   // der abgebrochene räumte seinen Modus nicht auf
 
+        // Eine verdeckte Abfrage, von der Shell selbst: nichts, obwohl sie ihren Prompt gemeldet hat.
+        QVERIFY(sh.during("stty -echo; touch geheim.laeuft; read x; stty echo", [&] { 
+            return sh.has("geheim.laeuft") && sh.session.pathTarget().why == pathreader::Why::InputHidden;
+        }));
+        sh.session.writeFromUser("stty echo\r");   // der Abbruch ließ es aus; dash nähme am Prompt sonst nichts mehr an
+        // Ohne Auftragssteuerung läuft ein Programm in der Gruppe der Shell: Es liest, nicht sie.
+        if (!shell.endsWith("zsh")) {   // zsh lässt sie interaktiv nicht abschalten
+            QVERIFY(sh.during("set +m; touch gruppe.laeuft; sleep 30", [&] { return sh.has("gruppe.laeuft") && !foreign() && !sh.accepts(); }));
+            QVERIFY(sh.during("set -m; touch gruppe.fertig", [&] { return sh.has("gruppe.fertig"); }));
+        }
+
         // Hinter einem getippten Befehl: ein Screenshot und ein Ordner, beide mit Leerzeichen. Ohne Enter läuft nichts.
         QVERIFY(sh.waitPrompt());
         sh.session.writeFromUser("./zahl ");
+        // Steht der Befehl da, ist der Prompt fertig: Davor startet bash dafür kurz selbst Programme.
+        QTRY_VERIFY(sh.screen().trimmed().endsWith("bereit> ./zahl"));
+        QVERIFY(sh.waitPrompt());
         const auto file = [&](const QString &n) { return QUrl::fromLocalFile(sh.home.filePath(n)); };
         QVERIFY2(sh.item.dropUrls({file(shot), file("Eigene Bilder")}), qPrintable(sh.item.linkNotice()));
         QTRY_VERIFY(sh.screen().contains("Eigene Bilder'"));
@@ -395,6 +409,23 @@ private slots:
         QTRY_VERIFY2(sh.screen().contains("ORDNER-KAM-AN"), qPrintable(sh.screen()));
         QVERIFY(sh.screen().contains("WORTE:2:") && sh.screen().contains("BILD-KAM-AN"));
         QVERIFY(!sh.has("AUSGEFUEHRT"));
+    }
+
+    /// Ersetzt ein Programm die Shell (`exec`), behält es deren Prozessnummer. Ihr Prompt von vorher zählt dann nicht.
+    void replacedShellTakesNothing()
+    {
+#ifdef Q_OS_WIN
+        SKIP_WITH_REASON(QStringLiteral("Braucht ein PTY mit messbarem Vordergrund; die Regel für Windows prüft tst_pathreader."));
+#endif
+        Shell sh("/bin/sh");
+        sh.start();
+        QVERIFY(sh.waitPrompt());
+        sh.session.writeFromUser("exec sleep 30\r");
+        QTRY_VERIFY(!sh.accepts());
+        QTest::qWait(300);
+        QVERIFY(!sh.accepts());
+        QCOMPARE(sh.pty->foregroundProcessGroup(), sh.pty->processId());
+        QCOMPARE(sh.session.pathTarget().why, pathreader::Why::NotAsked);
     }
 
     /// Eine Shell, die weder Prompt noch Klammer meldet, bekommt nichts, mit dem Satz dazu.

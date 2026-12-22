@@ -342,8 +342,10 @@ void Pty::terminate() {
 // der Shell-Integration aus (AgentPresence.h, Foreground::Unknown).
 qint64 Pty::foregroundProcessGroup() const { return -1; }
 int Pty::lineLimit() const { return 0; }
+bool Pty::hidesInput() const { return false; }   // ConPTY gibt den Eingabemodus nicht heraus
 bool Pty::processGroupAlive(qint64) { return false; }
 QString Pty::processName(qint64) { return {}; }
+bool Pty::processGroupHasOthers(qint64) { return false; }
 
 QString Pty::currentWorkingDirectory() const {
     // Arbeitsverzeichnis der Shell live aus ihrem PEB lesen (analog zum Unix-Pfad,

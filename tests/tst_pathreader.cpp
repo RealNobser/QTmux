@@ -39,6 +39,19 @@ private slots:
         row("Shell mit Marke, laut Marken beschäftigt", with(shell, false, true, true), Why::Accepted);
         row("Programm ohne Klammer, die Shell hat Marken", program, Why::NotAsked);
         row("Programm mit Klammer (Agent, vim)", with(program, true, true), Why::Accepted);
+        // Dieselbe Gruppe, aber es liest nicht die Shell: `exec vim`, oder ein Programm ohne Auftragssteuerung.
+        Probe replaced = with(shell, false, true);
+        replaced.shell = false;
+        row("Shell durch ein Programm ersetzt", replaced, Why::NotAsked);
+        Probe inside = with(shell, false, true);
+        inside.others = true;
+        row("Programm in der Gruppe der Shell", inside, Why::NotAsked);
+        // Verdeckte Abfrage: nie, auch wenn die Klammer von einem abgeschossenen Programm stehen blieb.
+        for (const bool frame : {false, true}) {
+            Probe secret = with(frame ? program : shell, frame, true);
+            secret.hidesInput = true;
+            row(frame ? "verdeckte Abfrage mit Klammer" : "verdeckte Abfrage der Shell", secret, Why::InputHidden);
+        }
         Probe nested = program;
         nested.shell = true;
         row("verschachtelte Shell ohne Klammer", nested, Why::NotAsked);

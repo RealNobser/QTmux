@@ -16,7 +16,9 @@ struct Probe {
     bool promptSeen = false;       ///< die Shell dieser Sitzung hat je einen Prompt gemeldet (OSC 133)
     bool commandRunning = false;   ///< laut diesen Marken läuft gerade ein Befehl
     bool measured = false;         ///< Vordergrund messbar? Nie unter Windows und am anderen Ende
+    bool hidesInput = false;       ///< das Terminal verbirgt gerade, was getippt wird (Passwortabfrage)
     bool ownShell = false;         ///< der Prozess der Sitzung selbst hält das Terminal
+    bool others = false;           ///< in seiner Gruppe läuft noch ein Nachfahre (ohne Auftragssteuerung liest der)
     bool shell = false;            ///< im Vordergrund steht eine Shell, auch eine verschachtelte
     bool knownAgent = false;       ///< im Vordergrund steht der erkannte Agent dieser Sitzung
     int lineLimit = 0;             ///< liest zeilenweise über den Kern: dessen Grenze; 0 = nein oder nicht messbar
@@ -27,6 +29,7 @@ enum class Why {
     Accepted,
     NoShellMarks,   ///< die Shell der Sitzung hält das Terminal, meldet aber keinen Prompt
     NotAsked,       ///< ein Programm, das keine Einfügung erwartet
+    InputHidden,    ///< verdeckte Eingabe: auch mit Klammer und Marke nichts
     ReaderHidden    ///< nicht messbar, wer liest, und keiner der Belege liegt vor
 };
 
