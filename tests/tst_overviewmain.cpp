@@ -39,6 +39,7 @@
 #include "Window.h"
 #include "WindowModel.h"
 
+#include "SceneStill.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJSValue>
@@ -272,8 +273,7 @@ class TestOverviewMain : public QObject {
     {
         if (!overviewOpen()) call("toggleOverview");
         QTRY_VERIFY(overviewItem());
-        if (m_win->isActive())
-            QTRY_VERIFY(overviewItem()->hasActiveFocus() || isInside(m_win->activeFocusItem(), overviewItem()));
+        QTRY_VERIFY(overviewHasFocus());
     }
     void closeOverview()
     {
@@ -377,8 +377,44 @@ class TestOverviewMain : public QObject {
     {
         QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, row), Q_ARG(QString, kind), Q_ARG(QString, id));
     }
-    // Ohne aktives Fenster gibt es darüber keine Aussage.
-    bool terminalHasFocus() const { return !m_win->isActive() || isInside(m_win->activeFocusItem(), child("paneTreeLoader")); }
+    // Wohin die Tasten gehen (oder gingen, sobald das System das Fenster aktiv macht): die Kette der
+    // Fokusbereiche. `activeFocusItem` ist ohne aktives Fenster leer; damit sagte jede Prüfung nichts.
+    QQuickItem *focusTarget() const
+    {
+        QQuickItem *i = m_win->contentItem();
+        while (QQuickItem *n = i->scopedFocusItem()) i = n;
+        return i;
+    }
+    bool terminalHasFocus() const { return isInside(focusTarget(), child("paneTreeLoader")); }
+    bool overviewHasFocus() const { return isInside(focusTarget(), overviewItem()); }
+    // Eine Taste direkt an das Element mit dem Fokus, ohne aktives Fenster.
+    void sendKey(Qt::Key key, const QString &text = {}, QQuickItem *to = nullptr)
+    {
+        if (!to) to = focusTarget();
+        QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, text), up(QEvent::KeyRelease, key, Qt::NoModifier, text);
+        QCoreApplication::sendEvent(to, &down);
+        QCoreApplication::sendEvent(to, &up);
+    }
+    // Was das Kürzel auslöst, ohne den Weg über das aktive Fenster: die Action bzw. der Shortcut
+    // selbst, mit seiner eigenen Sperre. false = gesperrt, fehlt es, scheitert der Fall.
+    bool fire(const QKeySequence &seq)
+    {
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            const bool action = o->inherits("QQuickAction");
+            if (!action && !o->inherits("QQuickShortcut")) continue;
+            if (QKeySequence(o->property(action ? "shortcut" : "sequence").toString()) != seq) continue;
+            if (!o->property("enabled").toBool()) return false;
+            return QMetaObject::invokeMethod(o, action ? "trigger" : "activated");
+        }
+        QTest::qFail(qPrintable(QStringLiteral("kein Kürzel ") + seq.toString()), __FILE__, __LINE__);
+        return false;
+    }
+    // Kürzel als Taste, wo das Fenster aktiv ist, sonst über `fire`.
+    void shortcut(const QKeySequence &seq)
+    {
+        if (m_win->isActive()) QTest::keySequence(m_win, seq);
+        else QVERIFY2(fire(seq), qPrintable(seq.toString()));
+    }
 
 private slots:
     void initTestCase()
@@ -581,6 +617,82 @@ private slots:
         QCOMPARE(m_windows->activeRow(), other == 0 ? 1 : 0);
     }
 
+    // Dieselben Regeln (P1, P2, R10) ohne aktives Fenster: Kürzel lösen ihre Action selbst aus,
+    // Tasten gehen direkt an das Element mit dem Fokus. So belegt sie auch ein Rechner, auf dem das
+    // Fenster nie aktiv wird (Windows-Runner); dass die Taste beim Kürzel ankommt, sagen nur die
+    // Fälle mit NEEDS_ACTIVE_WINDOW.
+    void overviewRulesHoldWithoutAnActiveWindow()
+    {
+        showWindow(0);
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        QTRY_VERIFY(terminalHasFocus());
+        if (m_win->isActive()) QCOMPARE(focusTarget(), m_win->activeFocusItem());   // die Kette stimmt
+        const int panes = prop("paneCount").toInt();
+
+        // Gegenprobe zuerst: Ohne Übersicht wirken Kürzel und Taste.
+        QVERIFY(fire(binding(QStringLiteral("actSplitH"))));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
+        QVERIFY(fire(binding(QStringLiteral("actClosePane"))));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes);
+        QTRY_VERIFY(terminalHasFocus());
+        const auto xs = screens().count(QLatin1Char('x'));
+        sendKey(Qt::Key_X, QStringLiteral("x"));
+        QTRY_VERIFY(anyOwnerTyping());
+        QTRY_VERIFY(screens().count(QLatin1Char('x')) > xs);
+        releaseDrafts();
+
+        openOverview();
+        QString before = snapshot();
+        for (const char *a : {"actClearScreen", "actResetInput", "actBroadcast", "actFind", "actSplitH", "actSplitV",
+                              "actClosePane", "actNextPane", "actPrevPane", "actZoomPane", "actRenameWindow"}) {
+            const QKeySequence seq = binding(QString::fromLatin1(a));
+            if (!seq.isEmpty()) QVERIFY2(!fire(seq), a);
+        }
+        sendKey(Qt::Key_Q, QStringLiteral("q"));
+        afterEcho();
+        QVERIFY(overviewOpen() && overviewHasFocus());
+        QCOMPARE(snapshot(), before);
+
+        // Ein neues Fenster im Vordergrund und das Ende seiner Sitzung lassen die Tastatur hier.
+        const int count = m_windows->count();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->count(), count + 1);
+        QPointer<qtmux::Session> ending = sessionOfWindow(count);
+        QTRY_VERIFY(ending && ending->screen()->screenText().contains(QStringLiteral("bereit>")));
+        afterEcho();
+        QVERIFY(overviewOpen() && overviewHasFocus());
+        ending->write("\rexit\r");   // die Marke aus afterEcho steht noch in der Zeile
+        QTRY_VERIFY(!ending || ending->state() != qtmux::BackendState::Running);
+        afterEcho();
+        QVERIFY(overviewOpen() && overviewHasFocus());
+        sendKey(Qt::Key_Escape);
+        QTRY_VERIFY(!overviewOpen());
+        QTRY_VERIFY(terminalHasFocus());
+        while (m_windows->count() > count) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+
+        // Was ein Fenster zeigt, schließt die Übersicht zuerst; „Schließen“ schließt nur sie.
+        openOverview();
+        const int other = m_windows->activeRow() == 0 ? 1 : 0;
+        QVERIFY(fire(QKeySequence(QStringLiteral("Ctrl+%1").arg(other + 1))));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(m_windows->activeRow(), other);
+        QTRY_VERIFY(terminalHasFocus());
+        openOverview();
+        QVERIFY(fire(binding(QStringLiteral("actNextSession"))));
+        QTRY_VERIFY(!overviewOpen());
+        QVERIFY(m_windows->activeRow() != other);
+        openOverview();
+        const int sessions = m_sessions->count();
+        QVERIFY(fire(binding(QStringLiteral("actCloseSession"))));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(m_sessions->count(), sessions);
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
     // P3: Eine Karte öffnet das Pane DIESER Sitzung, nicht das zuletzt aktive des Fensters.
     // Einmal im aktiven Fenster, einmal aus einem anderen Fenster heraus.
     void openingACardActivatesThatPane()
@@ -644,7 +756,7 @@ private slots:
             QTRY_COMPARE(prop("activePaneId").toInt(), ls[own ? 0 : 1].first);
             QCOMPARE(prop("zoomedPane").toInt(), own ? ls[0].first : -1);
             QTRY_VERIFY(terminalHasFocus());
-            if (m_win->isActive()) QVERIFY2(m_win->activeFocusItem()->isVisible(), "das Pane der Karte ist zu sehen");
+            QVERIFY2(focusTarget()->isVisible(), "das Pane der Karte ist zu sehen");
         }
         m_win->setProperty("zoomedPane", -1);
         for (auto *x : s) m_store->clearMembership(x->uid());
@@ -917,7 +1029,7 @@ private slots:
         const int w0 = int(m_qmlWarnings.size());
         openOverview();
         QTRY_VERIFY(itemNamed(overviewItem(), QStringLiteral("project-probe")));
-        QTest::qWait(100);
+        QVERIFY(sceneStill(m_win));
         int glyphs = 0;
         QList<QQuickItem *> all;
         allItems(overviewItem(), all);
@@ -1039,14 +1151,12 @@ private slots:
         QTRY_COMPARE(m_windows->activeRow(), 2);
         QVERIFY(t3->property("selected").toBool() && !t1->property("selected").toBool());
         QTRY_VERIFY(terminalHasFocus());
-        if (m_win->isActive()) {
-            QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+1")));
-            QTRY_COMPARE(m_windows->activeRow(), 3);
-            QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+3")));
-            QTRY_COMPARE(m_windows->activeRow(), 0);
-            QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
-            QTRY_COMPARE(m_windows->activeRow(), 1);
-        }
+        shortcut(QKeySequence(QStringLiteral("Ctrl+1")));
+        QTRY_COMPARE(m_windows->activeRow(), 3);
+        shortcut(QKeySequence(QStringLiteral("Ctrl+3")));
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        shortcut(binding(QStringLiteral("actNextSession")));
+        QTRY_COMPARE(m_windows->activeRow(), 1);
 
         // Fortschritt über die echte Sequenz am Bildschirm der Sitzung.
         s[0]->screen()->inputWrite(QByteArray("\x1b]9;4;1;40\x07"));
@@ -1081,7 +1191,7 @@ private slots:
             for (qtmux::Session *focus : {second, s[0]}) {
                 QVERIFY(QMetaObject::invokeMethod(m_win, "openSessionById", Q_ARG(QVariant, focus->id())));
                 QTRY_COMPARE(activePaneSid(), focus->id());
-                QTest::qWait(50);
+                QVERIFY(sceneStill(m_win));
                 QCOMPARE(info("activeSid").toInt(), s[0]->id());
                 QCOMPARE(t1->property("role").toString(), QStringLiteral("worker"));
                 QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
@@ -1154,7 +1264,7 @@ private slots:
         QTRY_VERIFY(t1->isVisible() && t3->isVisible());
 
         // Ziehen: Fenster 4 auf Beta (voll) → Grund am Kopf, nichts ändert sich.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(m_win));
         QObject *role = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
             if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid() && o->inherits("QQuickPopup")) role = o;
@@ -1184,13 +1294,13 @@ private slots:
         QCOMPARE(asked.count(), 0);
 
         // Über dem eigenen Projekt gibt es kein Ziel: kein Satz, keine Meldung.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(m_win));
         to = sceneCenter(headOf(QStringLiteral("Alpha")));
         drag(sceneCenter(t1), to, false);
-        QTest::qWait(50);
+        QVERIFY(sceneStill(m_win));
         QVERIFY(!itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
         QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
-        QTest::qWait(400);
+        QVERIFY(sceneStill(m_win));
         QCOMPARE(refused.count() + asked.count(), 1);
         QCOMPARE(windowIds(), order);
 
@@ -1198,7 +1308,7 @@ private slots:
         // bleibt die Reihenfolge der Fenster, wie sie ist.
         to = sceneCenter(t2) + QPoint(0, int(t2->height()));
         drag(sceneCenter(t4), to);
-        QTest::qWait(400);
+        QVERIFY(sceneStill(m_win));
         QCOMPARE(refused.count() + asked.count(), 1);
         QCOMPARE(windowIds(), order);
 
@@ -1223,7 +1333,17 @@ private slots:
         QQuickItem *t5 = tileOf(windowIds().at(4));
         QVERIFY(t5);
         QTRY_VERIFY(t5->property("selected").toBool());
-        QTest::qWait(400);
+        // Umsortieren im Knoten mit sichtbarer Wirkung: 5 über 1 gezogen steht danach darüber; die
+        // Reihenfolge der Fenster selbst bleibt.
+        QVERIFY(sceneStill(m_win));
+        QVERIFY(sceneCenter(t5).y() > sceneCenter(t1).y());
+        const QList<int> five = windowIds();
+        drag(sceneCenter(t5), QPoint(sceneCenter(t5).x(), sceneCenter(t1).y() - 8));
+        QTRY_VERIFY(tileOf(five.at(4)) && sceneCenter(tileOf(five.at(4))).y() < sceneCenter(tileOf(order[0])).y());
+        QVERIFY(sceneCenter(tileOf(five.at(4))).y() > sceneCenter(tileOf(order[2])).y());   // unter dem Coordinator
+        QCOMPARE(windowIds(), five);
+        t5 = tileOf(five.at(4));
+        QVERIFY(sceneStill(m_win));
         QTest::mouseClick(m_win, Qt::LeftButton, {}, t5->mapToScene(QPointF(t5->width() - 20, t5->height() / 2)).toPoint());
         QTRY_COMPARE(m_windows->count(), 4);
         QCOMPARE(windowIds(), order);
@@ -1231,16 +1351,15 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 0)));
 
         // Auf Alpha: Der Dialog öffnet mit dem Ziel vorbelegt; geändert ist noch nichts.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(m_win));
         drag(sceneCenter(t4), sceneCenter(headOf(QStringLiteral("Alpha"))));
         QTRY_VERIFY(role->property("opened").toBool());
         QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
         QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
         QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
-        if (m_win->isActive()) QTest::keyClick(m_win, Qt::Key_Escape);
-        else QMetaObject::invokeMethod(role, "close");
+        // Dass Esc hier schließt und der Fokus ins Terminal zurückgeht: escLeavesTheRoleDialog.
+        QMetaObject::invokeMethod(role, "close");
         QTRY_VERIFY(!role->property("visible").toBool());
-        QTRY_VERIFY(terminalHasFocus());
 
         // „Verschieben nach“ im Kontextmenü führt an dieselbe Stelle: derselbe Dialog, dasselbe Ziel.
         QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t4));
@@ -1283,6 +1402,8 @@ private slots:
         QMetaObject::invokeMethod(menu, "close");
         QTRY_VERIFY(!menu->property("visible").toBool());
         // Nach dem Menü geht es an derselben Zeile weiter.
+        // Ein Popup gibt den Fokus nur im aktiven Fenster zurück; sonst tut es hier der Test.
+        if (!m_win->isActive()) nav->forceActiveFocus();
         QVERIFY(nav->hasFocus());
         QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[2]));
         key(Qt::Key_Return);
@@ -1305,11 +1426,40 @@ private slots:
         QTRY_VERIFY(!model->hasStructure());
         // Projekte ohne Fenster behalten ihren Kopf (V7); fort sind sie erst ohne Projekt.
         QTRY_VERIFY(headOf(QStringLiteral("Alpha")) && headOf(QStringLiteral("Werkstatt")));
-        for (const auto &p : m_store->hierarchy().projects()) m_store->removeProject(p.id);
-        for (const auto &f : m_store->hierarchy().families()) m_store->removeFamily(f.id);
+        // Kopien: Die Listen des Speichers ändern sich beim Entfernen.
+        const QList<qtmux::hierarchy::Project> projects = m_store->hierarchy().projects();
+        for (const auto &p : projects) QVERIFY(m_store->removeProject(p.id));
+        const QList<qtmux::hierarchy::Family> families = m_store->hierarchy().families();
+        for (const auto &f : families) QVERIFY(m_store->removeFamily(f.id));
         QTRY_VERIFY(!model->hasNodes() && !headOf(QStringLiteral("Alpha")) && !headOf(QStringLiteral("Werkstatt")));
         QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(3)}), (QList<int>{0, 3}));
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+    }
+
+    // Esc im Rollen-Dialog über dem Terminal: Er schließt, die Tastatur geht zurück ins Terminal.
+    // Beides hängt am aktiven Fenster (ein Popup gibt nur einen Fokus zurück, den es hatte).
+    void escLeavesTheRoleDialog()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        QObject *role = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid() && o->inherits("QQuickPopup")) role = o;
+        QVERIFY(role);
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("esc");
+        p.name = QStringLiteral("Esc");
+        QVERIFY(m_store->upsertProject(p));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
+                                          Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, p.id)));
+        QTRY_VERIFY(role->property("opened").toBool());
+        QVERIFY2(!terminalHasFocus(), "Positivkontrolle: Im Dialog liegt die Tastatur im Dialog");
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!role->property("visible").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(!m_store->hierarchy().membershipOf(sessionOfWindow(0)->uid()));
+        QVERIFY(m_store->removeProject(p.id));
     }
 
     // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,
@@ -1467,7 +1617,7 @@ private slots:
             item->setParentItem(m_win->contentItem());
             item->setZ(1000);
             item->setSize(QSizeF(compact ? 52 : 240, m_win->height()));
-            QTest::qWait(300);   // Einklappen und Einblenden sind animiert
+            if (!sceneStill(m_win)) { qWarning() << "Szene kommt nicht zur Ruhe"; return QImage(); }
             int tiles = 0;       // jede Kachel steht im Bild, auch die mit Fortschritt
             QList<QQuickItem *> all;
             allItems(item, all);
@@ -1588,7 +1738,7 @@ private slots:
             m_engine->retranslate();
         };
         auto shoot = [&](const QString &name) {
-            QTest::qWait(500);   // Einklappen und Verschieben sind animiert
+            QVERIFY(sceneStill(m_win));
             const QImage img = m_win->grabWindow();
             const qreal d = img.devicePixelRatio();
             QVERIFY(img.copy(0, 0, int(520 * d), img.height()).save(dir + QLatin1Char('/') + name + QStringLiteral(".png")));

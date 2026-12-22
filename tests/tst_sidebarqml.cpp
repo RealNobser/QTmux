@@ -12,8 +12,10 @@
 // tut test_updatequit, der die echte App mit dem echten Main.qml startet.
 #include <QDir>
 #include <functional>
+#include <algorithm>
 #include <QDirIterator>
 #include <QFile>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -27,6 +29,8 @@
 #include <QTemporaryDir>
 #include <QTranslator>
 #include <QtTest>
+
+#include "SceneStill.h"
 
 class tst_sidebarqml : public QObject {
     Q_OBJECT
@@ -78,6 +82,17 @@ private:
                                                                    : it->property("text").toString());
         }
         return out;
+    }
+
+    static const char *oneTileQml() {
+        return
+            "Window { id: root; width: 300; height: 100; visible: true\n"
+            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n  property string name: \"T\"\n  property var others: []\n  property var wait: null\n"
+            "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
+            "    place: root.place\n"
+            "    info: ({ title: root.name, dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
+            "             queueNote: \"\", queueSid: -1, paneN: root.panes, runState: 1, attention: false, controller: false,\n"
+            "             activeSid: 1, typingSid: -1, icon: \"robot\", others: root.others, wait: root.wait, task: root.task, progress: root.progress }) } }\n";
     }
 
 private slots:
@@ -348,14 +363,14 @@ private slots:
         const QPoint mid(120, 100 + 13);
         QTest::mouseClick(win, Qt::LeftButton, {}, mid);
         QTRY_COMPARE(toggle.count(), 1);
-        QTest::qWait(400);   // kein Doppelklick
+        QVERIFY(sceneStill(win));
         QTest::mouseClick(win, Qt::RightButton, {}, mid);
         QTRY_COMPARE(menu.count(), 1);
         QCOMPARE(toggle.count(), 1);
         QCOMPARE(drop.count(), 0);
 
         // Ziehen um 80 px nach unten, in Schritten wie ein Mensch.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         QTest::mousePress(win, Qt::LeftButton, {}, mid);
         for (int dy = 4; dy <= 80; dy += 4) {
             QTest::mouseMove(win, mid + QPoint(0, dy), 16);
@@ -451,18 +466,18 @@ private slots:
 
         QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(120, 26));
         QTRY_COMPARE(log(), QStringList{QStringLiteral("act 0")});
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         QTest::mouseClick(win, Qt::RightButton, {}, QPoint(120, 78));
         QTRY_VERIFY(log().contains(QStringLiteral("ctx 1")));
 
         QQuickItem *badge = visibleText(win, QStringLiteral("⏱ 2"));
         QVERIFY(badge);
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(badge));
         QTRY_VERIFY(log().contains(QStringLiteral("queue 5")));
 
         // Schließen: auf der ausgewählten Kachel (Zeile 0) sichtbar, ganz rechts.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         QTest::mouseClick(win, Qt::LeftButton, {}, QPoint(240 - 10 - 10, 26));
         QTRY_VERIFY(log().contains(QStringLiteral("close 0")));
 
@@ -475,7 +490,7 @@ private slots:
         QQuickItem *tile0 = itemAt(0);
         QQuickItem *tile2 = itemAt(2);
         QVERIFY(tile0 && tile2);
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         obj->setProperty("log", QVariantList{});
         QPoint p(120, 26);
         QTest::mousePress(win, Qt::LeftButton, {}, p);
@@ -487,7 +502,7 @@ private slots:
         QCOMPARE(tile0->property("dragDy").toReal(), 0.0);
 
         // Letzte Zeile (y 104) um 200 px nach oben → geklemmt auf −y = −104.
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         obj->setProperty("log", QVariantList{});
         p = QPoint(120, 130);
         QTest::mousePress(win, Qt::LeftButton, {}, p);
@@ -501,7 +516,7 @@ private slots:
         obj->setProperty("compact", true);
         QTRY_COMPARE(tile0->height(), 44.0);
         QVERIFY(!visibleText(win, QStringLiteral("T11")));
-        QTest::qWait(400);
+        QVERIFY(sceneStill(win));
         QTest::mouseMove(win, QPoint(120, 22));
         QQuickItem *state = nullptr;
         QTRY_VERIFY((state = visibleText(win, QStringLiteral("Zustand 1"))));
@@ -709,7 +724,7 @@ private slots:
         QVERIFY(win);
         QVERIFY(QTest::qWaitForWindowExposed(win));
         auto log = [&] { return obj->property("log").toStringList(); };
-        auto clear = [&] { obj->setProperty("log", QVariantList{}); QTest::qWait(400); };
+        auto clear = [&] { obj->setProperty("log", QVariantList{}); QVERIFY(sceneStill(win)); };
         QObject *bar = obj->property("bar").value<QObject *>();
         QVERIFY(bar);
 
@@ -1050,14 +1065,7 @@ private slots:
     void tileRoleTaskProgress() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
-        QScopedPointer<QObject> obj(create(engine,
-            "Window { id: root; width: 300; height: 100; visible: true\n"
-            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n  property var others: []\n  property var wait: null\n"
-            "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
-            "    place: root.place\n"
-            "    info: ({ title: \"T\", dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
-            "             queueNote: \"\", queueSid: -1, paneN: root.panes, runState: 1, attention: false, controller: false,\n"
-            "             activeSid: 1, typingSid: -1, icon: \"robot\", others: root.others, wait: root.wait, task: root.task, progress: root.progress }) } }\n"));
+        QScopedPointer<QObject> obj(create(engine, oneTileQml()));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
         QVERIFY(QTest::qWaitForWindowExposed(win));
@@ -1201,23 +1209,40 @@ private slots:
         obj->setProperty("progress", QVariant());
         QTRY_VERIFY(!has("progressTrack"));
 
-        // Schmalste Leiste: Mit Einzug, zwei Panes, zweitem Knoten und Auswahl bleibt Platz für
-        // den Namen.
-        tile->setWidth(156);
-        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
-                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}});
-        obj->setProperty("panes", 2);
-        obj->setProperty("others", others);
-        QTRY_VERIFY(has("otherNodes"));
-        QTRY_VERIFY2(named(tile, "tileTitle")->width() >= 45, qPrintable(QString::number(named(tile, "tileTitle")->width())));
-        QVERIFY(!visibleText(win, QStringLiteral("▦ 2")));
-        tile->setWidth(240);
-        QTRY_VERIFY(visibleText(win, QStringLiteral("▦ 2")));
-
         // Eingeklappter Knoten: Kachel ohne Höhe.
         obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"role", "worker"}, {"collapsed", true}});
         QTRY_COMPARE(tile->height(), 0.0);
         QVERIFY(!tile->isVisible());
+    }
+
+    // Schmalste Leiste: Mit Einzug, zwei Panes, zweitem Knoten und Auswahl bleibt Platz für den
+    // Namen. Das ist eine Aussage über Schriftmaße, darum nur mit einer echten Schrift.
+    void narrowTileKeepsRoomForTheName() {
+        if (QFontDatabase::families().isEmpty()) QSKIP("Keine Schriften auf diesem Rechner; Breiten von Text sagen hier nichts.");
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine, oneTileQml()));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *tile = obj->property("tile").value<QQuickItem *>();
+        tile->setWidth(156);
+        tile->setProperty("monoFamily", QFontDatabase::systemFont(QFontDatabase::FixedFont).family());   // wie in der App
+        obj->setProperty("name", QStringLiteral("Ein langer Name, der Platz braucht"));
+        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
+                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}});
+        obj->setProperty("panes", 2);
+        obj->setProperty("others", QVariantList{QVariantMap{{"sid", 7}, {"title", "x"}, {"role", "tester"}, {"roleName", "Tester"}, {"place", "Beta"}}});
+        QTRY_VERIFY(named(tile, "otherNodes"));
+        // Die Maus nicht über der Kachel: Dort nähme das „×“ dem Namen Platz.
+        QTest::mouseMove(win, QPoint(280, 90));
+        QTRY_VERIFY(named(tile, "tileTitle")->width() > 12);
+        QVERIFY(sceneStill(win));
+        const qreal w = named(tile, "tileTitle")->width();
+        QVERIFY2(w >= 45, qPrintable(QString::number(w)));
+        QVERIFY(!visibleText(win, QStringLiteral("▦ 2")));
+        tile->setWidth(240);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("▦ 2")));
     }
 
     // Kopf für Familie und Projekt: Zähler, „wartet“ nur eingeklappt, Klick und Rechtsklick je
@@ -1343,9 +1368,21 @@ private slots:
         QVERIFY(area);
         QTRY_COMPARE(lv->property("count").toInt(), 1);
         area->setOpacity(0.5);
-        QTest::qWait(300);                    // der Puls läuft
+        // Der Puls läuft: Mindestens ein Teil ist gedimmt. Danach läuft der Umlauf zu Ende, und
+        // jeder Teil steht wieder auf voller Deckkraft; erst dann hat das Ende etwas gesetzt.
+        QList<QQuickItem *> parts;
+        const std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
+            for (QQuickItem *c : i->childItems()) { parts << c; walk(c); }
+        };
+        walk(area);
+        const auto dimmed = [&] {
+            return std::count_if(parts.cbegin(), parts.cend(), [](QQuickItem *i) { return i->isVisible() && i->opacity() < 0.95; });
+        };
+        QTRY_VERIFY(dimmed() > 0);
         obj->setProperty("attention", false);
-        QTest::qWait(1500);                   // ein Umlauf dauert 1,2 s und läuft zu Ende
+        QTRY_COMPARE(dimmed(), 0);
+        QTRY_VERIFY(std::all_of(parts.cbegin(), parts.cend(), [](QQuickItem *i) { return !i->isVisible() || i->opacity() == 1.0; }));
+        QVERIFY(sceneStill(win));
         QCOMPARE(area->opacity(), 0.5);
     }
 

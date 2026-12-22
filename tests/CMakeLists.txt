@@ -604,6 +604,12 @@ set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)
     set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
+else()
+    # Die Regeln zu Fokus und Tasten auch ohne aktives Fenster, wie es der Windows-Runner immer hat.
+    add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain
+        overviewRulesHoldWithoutAnActiveWindow sidebarFollowsTheStructure)
+    set_tests_properties(test_overviewmain_inactive PROPERTIES TIMEOUT 120
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_INACTIVE=1")
 endif()
 
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
