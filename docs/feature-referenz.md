@@ -1521,7 +1521,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   angelegte, leere Familie. Das Signal nennt, was wirklich geschah (Z6): `rolledBack` nur, wenn
   nichts übrig und der Stand gespeichert ist, sonst `remaining` und `saved`; der Satz in `error`
   nennt das Übrige. Schließt der Mensch vorher eine der Sitzungen, steht sie unter `closed` und gilt
-  nicht als Zeitablauf, der Rest des Satzes bleibt. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  nicht als Zeitablauf, der Rest des Satzes bleibt. Scheitert der Lauf schon beim Anlegen, trägt das
+  Ergebnis von `executeRoleSet` dieselben Felder (H7); eine Sitzung, die sich nicht schließen lässt,
+  behält Rolle und Projekt. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
   laufenden Sitzungen ab. Auswahl beim Übernehmen (Z1): `acceptProposal` nimmt optional die
@@ -1615,7 +1617,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   und Kleinschreibung); die Anbindung ist `viewmodels/FamilySetup` (`createFamily`, `renameFamily`,
   `planMove`, `moveProject`). `planMove` sagt vor dem Wechsel, was er für offene Aufträge heißt
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
-  lehnt ab, wenn sich seither etwas geändert hat. ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
+  lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
+  (`HierarchyStore::revision`). „Gelungen“ meldet `FamilySetup` nur, wenn gespeichert ist, sonst steht
+  der alte Stand wieder da (H5). ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096

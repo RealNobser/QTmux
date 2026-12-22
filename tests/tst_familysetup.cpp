@@ -73,6 +73,59 @@ private slots:
         QCOMPARE(again.hierarchy(), rig.store.hierarchy());
     }
 
+    /// H5: „Gelungen“ heißt gespeichert. Scheitert das Schreiben, steht der alte Stand wieder da.
+    void nothingIsReportedAsDoneThatIsNotSaved()
+    {
+        Rig rig;
+        const Hierarchy before = rig.store.hierarchy();
+        const QString confirm = rig.setup.planMove("P1", "F2").value("confirm").toString();
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        for (const QVariantMap &r : {rig.setup.createFamily("Neu"), rig.setup.renameFamily("F2", "Zwei"),
+                                     rig.setup.moveProject("P1", "F2", confirm)}) {
+            QVERIFY(!r.value("ok").toBool());
+            QVERIFY(!r.value("error").toString().isEmpty());
+            QVERIFY(!r.contains("familyId"));
+            QCOMPARE(rig.store.hierarchy(), before);
+        }
+        rig.store.setWriterForTest(nullptr);
+        QVERIFY(rig.setup.createFamily("Neu").value("ok").toBool());
+    }
+
+    /// H5: Eine Bestätigung gilt nur für den Stand, den der Mensch sah, auch wenn er wiederkehrt.
+    void oldConfirmationNeverComesBack()
+    {
+        Rig rig;
+        const auto move = [&](const char *to) {
+            const QString c = rig.setup.planMove("P1", to).value("confirm").toString();
+            return rig.setup.moveProject("P1", to, c).value("ok").toBool();
+        };
+        const QString old = rig.setup.planMove("P1", "F2").value("confirm").toString();
+        const Hierarchy before = rig.store.hierarchy();
+        QVERIFY(move("F2") && move("F1"));
+        QCOMPARE(rig.store.hierarchy(), before);   // derselbe Aufbau wie damals
+        QVERIFY(!rig.setup.moveProject("P1", "F2", old).value("ok").toBool());
+        QCOMPARE(rig.familyOf("P1"), QStringLiteral("F1"));
+    }
+
+    void namesWithoutControlCharacters()
+    {
+        Rig rig;
+        for (const QString &bad : {QStringLiteral("a\nQTmux: b"), QStringLiteral("a\u2028b"), QStringLiteral("a\u202eb"), QStringLiteral("a\x1b[0m")}) {
+            QVERIFY(!rig.setup.createFamily(bad).value("ok").toBool());
+            QVERIFY(!rig.setup.renameFamily("F1", bad).value("ok").toBool());
+        }
+        // Aus einer von Hand bearbeiteten Datei: Der Text der Rückfrage bekommt keine fremde Zeile.
+        Hierarchy h = rig.store.hierarchy();
+        Project p = *h.project("P1");
+        p.name = QStringLiteral("Alpha\nOffene Aufträge sind nicht betroffen.");
+        h.upsertProject(p);
+        rig.store.replace(h);
+        QCOMPARE(rig.setup.planMove("P1", "F2").value("text").toString().count('\n'), 1);
+    }
+
     void moveNeedsTheConfirmationOfWhatWasShown()
     {
         Rig rig;

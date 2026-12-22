@@ -2,6 +2,7 @@
 
 #include "FamilyRules.h"
 #include "HierarchyStore.h"
+#include "RoleBrief.h"
 #include "TaskBookStore.h"
 
 #include <QCryptographicHash>
@@ -16,6 +17,20 @@ namespace {
 
 QVariantMap failed(const QString &why) { return {{"ok", false}, {"error", why}}; }
 QVariantMap done() { return {{"ok", true}, {"error", QString()}}; }
+
+/// Ersetzt und schreibt sofort. Gelingt das nicht, steht wieder der alte Stand da, und der Satz sagt
+/// warum: Ein „gelungen“, das der nächste Start nicht kennt, wäre keins (H5).
+QString commit(HierarchyStore *st, const hierarchy::Hierarchy &h)
+{
+    const hierarchy::Hierarchy before = st->hierarchy();
+    st->replace(h);
+    if (st->saveNow()) return {};
+    st->replace(before);
+    return FamilySetup::tr("Die Änderung ließ sich nicht speichern und wurde zurückgenommen.");
+}
+
+/// Ein Name aus einer von Hand bearbeiteten Datei, für einen Text aus mehreren Zeilen.
+QString shown(const QString &name) { return rolebrief::cleanName(name); }
 
 }  // namespace
 
@@ -52,7 +67,7 @@ QVariantMap FamilySetup::createFamily(const QString &name)
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString why;
     if (!familyrules::create(&h, id, name, &why)) return failed(why);
-    st->replace(h);
+    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
     QVariantMap r = done();
     r.insert("familyId", id);
     return r;
@@ -65,7 +80,7 @@ QVariantMap FamilySetup::renameFamily(const QString &familyId, const QString &na
     hierarchy::Hierarchy h = st->hierarchy();
     QString why;
     if (!familyrules::rename(&h, familyId, name, &why)) return failed(why);
-    st->replace(h);
+    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
     return done();
 }
 
@@ -81,17 +96,17 @@ QVariantMap FamilySetup::planMove(const QString &projectId, const QString &famil
     if (p.familyId == familyId) return failed(tr("Das Projekt steht schon dort."));
     const auto nameOf = [&now](const QString &id) {
         const hierarchy::Family *f = now.family(id);
-        return f ? f->name : QString();
+        return f ? shown(f->name) : QString();
     };
     const QString from = nameOf(p.familyId), to = nameOf(familyId);
     static const taskbook::Book kEmpty;
     const TaskBookStore *ts = book();
     const familyrules::Impact i = familyrules::impactBetween(now, after, ts ? ts->book() : kEmpty);
 
-    QStringList lines{to.isEmpty() ? tr("Das Projekt „%1“ verlässt die Familie „%2“.").arg(p.name, from)
-                      : from.isEmpty() ? tr("Das Projekt „%1“ kommt in die Familie „%2“.").arg(p.name, to)
+    QStringList lines{to.isEmpty() ? tr("Das Projekt „%1“ verlässt die Familie „%2“.").arg(shown(p.name), from)
+                      : from.isEmpty() ? tr("Das Projekt „%1“ kommt in die Familie „%2“.").arg(shown(p.name), to)
                                        : tr("Das Projekt „%1“ wechselt von der Familie „%2“ in die Familie „%3“.")
-                                             .arg(p.name, from, to)};
+                                             .arg(shown(p.name), from, to)};
     if (i.detached)
         lines << tr("Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.").arg(i.detached);
     if (i.releaseChanged)
@@ -99,11 +114,13 @@ QVariantMap FamilySetup::planMove(const QString &projectId, const QString &famil
     if (i.gatesUnstaffed)
         lines << tr("Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
     if (!i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
-    // Der Abdruck deckt alles, was der Text sagt, und welche Aufträge gemeint sind.
+    // Der Abdruck deckt alles, was der Text sagt, welche Aufträge gemeint sind und den Stand des
+    // Aufbaus: Nach einem Hin- und Rückwechsel gilt eine alte Bestätigung nicht wieder (H5).
     const QString text = lines.join(QLatin1Char('\n'));
-    const QString print = QStringList{projectId, p.familyId, familyId, text, i.affected.join(QLatin1Char(','))}
+    const QString print = QStringList{projectId, p.familyId, familyId, text, i.affected.join(QLatin1Char(',')),
+                                      QString::number(st->revision())}
                               .join(QChar(0x1f));
-    return QVariantMap{{"ok", true}, {"error", QString()}, {"project", p.name}, {"from", from}, {"to", to},
+    return QVariantMap{{"ok", true}, {"error", QString()}, {"project", shown(p.name)}, {"from", from}, {"to", to},
                        {"detached", i.detached}, {"releaseChanged", i.releaseChanged},
                        {"gatesUnstaffed", i.gatesUnstaffed}, {"text", text},
                        {"confirm", QString::fromLatin1(
@@ -120,7 +137,7 @@ QVariantMap FamilySetup::moveProject(const QString &projectId, const QString &fa
     hierarchy::Hierarchy h = st->hierarchy();
     QString why;
     if (!familyrules::moveProject(&h, projectId, familyId, &why)) return failed(why);
-    st->replace(h);
+    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
     return done();
 }
 

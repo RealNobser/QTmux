@@ -327,6 +327,7 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     pr.id = newId();
     pr.name = nameIn.trimmed().isEmpty() ? p->name : nameIn.trimmed();
     pr.shortName = shortIn.trimmed().isEmpty() ? p->shortName : shortIn.trimmed();
+    if (const QString bad = familyrules::projectNameProblem(pr.name, pr.shortName); !bad.isEmpty()) return bad;
     for (const proposal::ProposedDir &d : std::as_const(dirs)) pr.dirs << hierarchy::ProjectDir{d.path, d.kind};
     QString why;
     if (!familyName.trimmed().isEmpty()) {
@@ -480,6 +481,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         pr.id = newId();
         pr.name = nameIn.trimmed().isEmpty() ? p.name : nameIn.trimmed();
         pr.shortName = shortIn.trimmed().isEmpty() ? p.shortName : shortIn.trimmed();
+        if (const QString bad = familyrules::projectNameProblem(pr.name, pr.shortName); !bad.isEmpty()) return fail(bad);
         pr.dirs = p.dirs;
         if (!familyIn.trimmed().isEmpty()) {
             pr.familyId = familyrules::familyByName(h, familyIn);
@@ -495,13 +497,41 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     const QString group = proj && !proj->shortName.isEmpty() ? proj->shortName : (proj ? proj->name : QString());
 
     QList<int> created;
+    QVariantList createdMaps;          // {id, title, role} jeder angelegten, auch der gescheiterten
     QStringList plannedUids;
     auto rollback = [&](const QString &reason) {
         // N7 (a): JEDE angelegte Sitzung schließen (auch eine mit falscher Kennung) und jeden
         // Start-Merker räumen.
-        for (int id : std::as_const(created)) {
+        QVariantList undone, stubborn;
+        for (const QVariant &v : std::as_const(createdMaps)) {
+            const int id = v.toMap().value("id").toInt();
             const int row = m_sessions->rowForId(id);
-            if (row >= 0) m_sessions->closeSession(row);
+            if (row < 0) continue;
+            if (m_closeForTest) m_closeForTest(row);
+            else m_sessions->closeSession(row);
+            if (m_sessions->sessionById(id)) stubborn << v;
+            else undone << QVariantMap{{"kind", "session"}, {"id", QString::number(id)},
+                                       {"name", tr("Sitzung „%1“").arg(v.toMap().value("title").toString())}};
+        }
+        if (!stubborn.isEmpty()) {
+            // H7: Eine Sitzung läuft noch. Ohne Zugehörigkeit wäre sie frei; sie behält Rolle und
+            // Projekt des Satzes, und das Ergebnis nennt beides, wie bei der Rücknahme nach Z6.
+            m_sessions->setNextSessionUid(QString());
+            QStringList uids = plannedUids;
+            for (const QVariant &v : std::as_const(stubborn)) {
+                const QString uid = m_sessions->sessionById(v.toMap().value("id").toInt())->uid();
+                if (!uids.contains(uid)) uids << uid;
+                if (!h.membershipOf(uid)) {
+                    const auto role = hierarchy::roleFromKey(v.toMap().value("role").toString());
+                    h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, role.value_or(Role::Worker), {}});
+                }
+            }
+            st->replace(h);
+            QVariantMap r = rollBackRoleSet(stubborn, uids, projectId, !p.projectExists, createdFamilyId, reason);
+            r.insert("undone", undone + r.value("undone").toList());
+            r.insert("ok", false);
+            refreshProposals();
+            return r;
         }
         for (const QString &uid : std::as_const(plannedUids)) st->takeExpectsStartBrief(uid);
         m_sessions->setNextSessionUid(QString());
@@ -509,7 +539,12 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         // hat (closeSession räumt Zugehörigkeiten), wird er zurückgesetzt; sonst schreibt der
         // Rückweg nichts und meldet keine Änderung.
         if (!(st->hierarchy() == snapshot)) st->replace(snapshot);
-        return fail(reason);
+        QVariantMap r = fail(reason);
+        r.insert("rolledBack", true);
+        r.insert("undone", undone);
+        r.insert("remaining", QVariantList());
+        r.insert("saved", true);   // der Satz stand noch nie in der Ablage
+        return r;
     };
 
     QVariantList out;
@@ -530,9 +565,12 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
                                         : m_sessions->createShellSession(p.dir, QString(), ps.startLine);
         m_sessions->setNextSessionUid(QString());
         Session *s = row >= 0 ? qobject_cast<Session *>(m_sessions->sessionAt(row)) : nullptr;
-        if (s) created << s->id();
+        if (s) {
+            created << s->id();
+            s->setTitle(ps.title);   // vor jeder Prüfung: Auch die Rücknahme nennt sie beim Titel
+            createdMaps << QVariantMap{{"id", s->id()}, {"title", ps.title}, {"role", hierarchy::roleKey(ps.role)}};
+        }
         if (!s || s->uid() != uid) return rollback(tr("Eine Sitzung ließ sich nicht anlegen."));
-        s->setTitle(ps.title);
         if (!ps.ref.isEmpty()) m_sessions->setAgentSessionRef(m_sessions->rowForId(s->id()), ps.ref);
         if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model);
         if (!group.isEmpty()) m_sessions->setSessionGroup(m_sessions->rowForId(s->id()), group);
@@ -573,7 +611,8 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
         QVariantMap r{{"ok", ok}, {"projectId", projectId}, {"sessions", sessions}, {"unplaced", unplaced},
                       {"closed", closed}, {"rolledBack", false}, {"error", QString()}};
         if (!ok) {
-            const QVariantMap back = rollBackRoleSet(sessions, uids, projectId, projectCreated, createdFamilyId);
+            const QVariantMap back = rollBackRoleSet(sessions, uids, projectId, projectCreated, createdFamilyId,
+                                                     tr("Eine Sitzung bekam kein Fenster."));
             for (auto it = back.cbegin(); it != back.cend(); ++it) r.insert(it.key(), it.value());
             refreshProposals();
         }
@@ -619,7 +658,7 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
 }
 
 QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
-                                      bool projectCreated, const QString &createdFamilyId)
+                                      bool projectCreated, const QString &createdFamilyId, const QString &reason)
 {
     // Z3 (Annahme, Owner-Frage): nichts halb stehen lassen. Zurück nimmt der Lauf nur, was ER
     // angelegt hat; was der Mensch inzwischen dazugetan hat, bleibt. Z6: Danach wird nachgesehen,
@@ -690,7 +729,7 @@ QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStri
                 else undone << entry("family", createdFamilyId, name);
             }
     }
-    QString text = tr("Eine Sitzung bekam kein Fenster.");
+    QString text = reason;
     text += QLatin1Char(' ');
     text += remaining.isEmpty() ? tr("Der Rollensatz wurde zurückgenommen.")
                                 : tr("Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.")
