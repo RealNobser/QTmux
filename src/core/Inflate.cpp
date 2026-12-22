@@ -1,6 +1,6 @@
 // GEÄNDERTE FASSUNG, nicht das Original: Der Entpacker folgt im Aufbau `puff.c` von Mark Adler (zlib, contrib/puff, 2.3).
-// Geändert: C++ und Qt, eigener Bitleser, feste Obergrenze der Ausgabe vor jedem Schreiben, zlib-Hülle mit Prüfsumme,
-// kein setjmp. Fehler darin sind unsere. Der Vermerk des Originals, wörtlich aus dessen puff.h:
+// Geändert: C++ und Qt, eigener Bitleser, feste Obergrenze der Ausgabe vor jedem Schreiben, zlib-Hülle mit Prüfsumme und
+// ohne Bytes dahinter, Obergrenze für die Zahl der Tabellen, feste Tabellen nur einmal gebaut, kein setjmp. Fehler darin sind unsere. Der Vermerk des Originals, wörtlich aus dessen puff.h:
 //
 // ALTERED VERSION, not the original software. Notice of the original:
 /* puff.h
@@ -28,6 +28,7 @@
 
 #include "Inflate.h"
 
+#include <algorithm>
 #include <array>
 
 namespace qtmux {
@@ -35,6 +36,7 @@ namespace qtmux {
 namespace {
 
 constexpr int kMaxBits = 15;
+constexpr qsizetype kFreeTables = 1024, kBytesPerTable = 256;
 
 struct Reader {
     const uchar *at;
@@ -122,7 +124,10 @@ bool codes(Reader &r, Output &out, const Huffman &lengths, const Huffman &distan
         if (d < 0 || d >= 30) return false;
         const qsizetype distance = kDistance[d] + r.bits(kDistanceExtra[d]);
         if (r.failed || distance > out.data.size() || !out.room(length)) return false;
-        for (int i = 0; i < length; ++i) out.data.append(out.data.at(out.data.size() - distance));   // darf sich überlappen
+        const qsizetype at = out.data.size();
+        out.data.resize(at + length);
+        char *to = out.data.data() + at;
+        for (int i = 0; i < length; ++i) to[i] = to[i - distance];   // darf sich überlappen
     }
 }
 
@@ -186,6 +191,8 @@ Inflated inflateZlib(const QByteArray &packed, qsizetype limit)
     if (packed.size() < 6 || limit < 0 || (p[0] & 0x0F) != 8 || (p[0] >> 4) > 7 || (p[0] * 256 + p[1]) % 31 != 0 || (p[1] & 0x20)) return {};
     Reader r{p + 2, p + packed.size()};
     Output out{{}, limit};
+    // Gleich im Ganzen, statt beim Wachsen bis zum Doppelten: Mehr als 1032 Bytes je Byte Eingabe gibt das Format nicht her.
+    out.data.reserve(std::min(limit, packed.size() * 1032));
     qsizetype tables = 0;
     for (bool last = false; !last;) {
         last = r.bits(1);
@@ -202,7 +209,8 @@ Inflated inflateZlib(const QByteArray &packed, qsizetype limit)
             r.at += n;
         } else if (type == 1 || type == 2) {
             // Tabellen zu bauen kostet weit mehr als die paar Bytes Eingabe, die es verlangen: Wer es oft tut, muss auch etwas liefern.
-            if (type == 2 && ++tables > 1024 + out.data.size() / 16) return {};
+            // Packer beginnen einen Block mit eigenen Tabellen erst nach Tausenden Bytes, oder wenn das Programm nach jeder Zeile spült.
+            if (type == 2 && ++tables > kFreeTables + out.data.size() / kBytesPerTable) return {};
             Huffman lengths, distances;
             if (type == 2 && !dynamicTables(r, lengths, distances)) return {};
             if (!(type == 1 ? codes(r, out, fixedTables().lengths, fixedTables().distances) : codes(r, out, lengths, distances))) return {};
@@ -214,6 +222,7 @@ Inflated inflateZlib(const QByteArray &packed, qsizetype limit)
     if (r.end - r.at != 4) return {};
     const quint32 sum = quint32(r.at[0]) << 24 | quint32(r.at[1]) << 16 | quint32(r.at[2]) << 8 | r.at[3];
     if (sum != adler32(out.data)) return {};
+    if (out.data.capacity() / 2 > out.data.size()) out.data.squeeze();
     return {true, out.data};
 }
 

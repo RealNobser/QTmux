@@ -51,15 +51,16 @@ quint32 ImageStore::insert(quint32 id, quint32 number, Picture picture)
     } else if (drop(id)) {
         gone << id;
     }
-    while (m_bytes + cost > kMaxBytes || count() >= kMaxImages || bytesInApp() + cost > kMaxBytesInApp) {
+    while (!hasRoom(cost)) {
         const quint32 old = oldest();
-        drop(old);
+        if (!drop(old)) break;
         gone << old;
     }
+    tell(gone);
+    if (!hasRoom(cost) || m_images.contains(id)) return 0;
     m_bytes += cost;
     const quint64 now = tick();
     m_images.insert(id, Entry{std::move(picture), number, now, now});
-    tell(gone);
     return id;
 }
 

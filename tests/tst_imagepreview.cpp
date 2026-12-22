@@ -475,6 +475,21 @@ private slots:
         QVERIFY(!ran);
     }
 
+    /// Ein eingefügtes Bild wird abgelegt, auch wenn sein Pane schließt, während es noch wartet. Ein leerer Auftrag ist keiner.
+    void waitingStoreRunsWithoutItsPane()
+    {
+        std::atomic_bool release = false, stored = false;
+        ImageWork busy(ImageWork::Lane::Store);
+        QVERIFY(!busy.start({}, 1000) && !busy.isBusy());
+        QVERIFY(busy.start([&]() -> ImageWork::Report { while (!release) QThread::msleep(5); return {}; }, 10000));
+        auto waiting = std::make_unique<ImageWork>(ImageWork::Lane::Store);
+        QVERIFY(waiting->start([&]() -> ImageWork::Report { stored = true; return {}; }, 10000));
+        waiting.reset();
+        QVERIFY(!stored);
+        release = true;
+        QTRY_VERIFY(stored);
+    }
+
     /// Lief die Frist ab, bevor er an der Reihe war, beginnt der Auftrag nicht mehr: Dem Menschen ist schon gesagt, dass
     /// nichts daraus wurde. Und ein hängender zählt auch dann, wenn sein Pane verschwunden ist.
     void expiredWorkNeverStarts()

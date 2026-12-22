@@ -6,6 +6,7 @@
 #include <QByteArrayView>
 #include <QSize>
 
+#include <memory>
 #include <optional>
 
 /// Kittys Grafik-Protokoll empfangen (QTMUX-171): `ESC _ G <Schlüssel=Wert,…> ; <Base64> ESC \\`. Rein und ohne Bildschirm:
@@ -21,18 +22,25 @@ namespace qtmux::kitty {
 /// Auflagen für den, der es an ein Terminal hängt:
 ///  - `expire` per Zeitgeber rufen, solange `isOpen()`; von selbst verfällt nichts.
 ///  - Vor jeder Antwort `mayReply` fragen: Liest das Programm seine Eingabe nicht, stauen sie sich sonst ohne Ende.
-///  - `prepare` nur im eigenen Vorrat (`ImageWork::Lane::Output`, ein Faden): So ist in der ganzen App höchstens ein Bild zugleich in
-///    Arbeit, mit höchstens 16 MiB Eingabe und 64 MiB Punkten.
+///  - `prepare` gehört in den eigenen Vorrat (`ImageWork::Lane::Output`, ein Faden), nicht in den Oberflächen-Thread.
+///  - `Transfer` und `Image` nicht zerlegen: `held` hält ihren Platz in der Rechnung der App, solange es sie gibt, auch wenn sie nur
+///    warten. Wer die Bytes herausnimmt und länger behält, muss `held` mitnehmen. Beim Dekodieren eines PNG entstehen
+///    Punkte außerhalb dieser Rechnung; die gehören mitgezählt (`Held` mit `Budget::Unpacked`), bevor es beginnt.
 
 /// Eine Übertragung über alle Stücke, gemessen nach Base64, vor dem Entpacken.
 inline constexpr qsizetype kMaxTransferBytes = 16 * 1024 * 1024;
-/// So viel sammeln alle Sitzungen zusammen höchstens; darüber scheitert die, die mehr will.
-inline constexpr qint64 kMaxHeldInApp = 64 * 1024 * 1024;
+/// So viel hält eine Übertragung höchstens; der Zuschlag ist der Rest einer Base64-Gruppe.
+inline constexpr qint64 kMaxTransferHeld = kMaxTransferBytes + 16;
+/// So viel halten alle Sitzungen zusammen höchstens, gesammelt oder fertig und wartend: vier der größten. Wer mehr will, scheitert.
+inline constexpr qint64 kMaxHeldInApp = 4 * kMaxTransferHeld;
+/// Und so viel ausgepackt, bis es im Bildspeicher liegt: zwei der größten.
+inline constexpr qint64 kMaxUnpackedInApp = 2 * ImageStore::kMaxBytes;
 /// Ausstehende Bytes an ein Programm, ab denen QTmux ihm nicht mehr antwortet.
 inline constexpr qint64 kMaxPendingReplies = 4096;
 inline constexpr qsizetype kMaxControlBytes = 1024;
 inline constexpr int kMaxSide = 8192;
-/// Was der Bildspeicher einer Sitzung nicht nähme, wird gar nicht erst entpackt.
+/// Was der Bildspeicher einer Sitzung nicht nähme, wird gar nicht erst entpackt. Für PNG gilt daneben, was sein Dekodieren kostet
+/// (`imageprobe::affordable`): Mit 16 Bit je Kanal ist deshalb schon bei weniger Punkten Schluss.
 inline constexpr qint64 kMaxPixels = ImageStore::kMaxBytes / 4;
 /// So lange dürfen Nutzdaten ausbleiben, und so lange darf eine Übertragung im Ganzen dauern; dann verfällt sie.
 inline constexpr qint64 kMaxPauseMs = 10000;
@@ -63,8 +71,24 @@ struct Parsed { Command command; Error error = Error::None; };
 /// Der Teil zwischen `G` und `;`. Auch bei einem Fehler stehen `id`, `number` und `quiet` drin, soweit lesbar: Für die Antwort.
 Parsed parseControl(QByteArrayView control);
 
+enum class Budget { Collected, Unpacked };
+/// Platz in einer der beiden Rechnungen der App. Kopien teilen ihn; er wird frei, wenn die letzte geht, in welchem Thread auch immer.
+class Held {
+public:
+    Held() = default;
+    explicit Held(Budget b);
+    /// Setzt die Menge. Falsch, wenn die Rechnung das nicht hergibt; dann bleibt die alte. Nur, solange es keine Kopien gibt.
+    bool set(qint64 bytes);
+    qint64 bytes() const;
+    static qint64 inApp(Budget b);
+
+private:
+    struct State;
+    std::shared_ptr<State> m_state;
+};
+
 /// Eine vollständige Übertragung oder ein Befehl ohne Daten.
-struct Transfer { Command command; QByteArray data; Error error = Error::None; };
+struct Transfer { Command command; Held held; QByteArray data; Error error = Error::None; };
 
 /// Setzt Stücke zusammen, wie libvterm sie meldet (`initial`, `final`), und mehrere Folgen mit `m=1` zu einer Übertragung.
 ///
@@ -82,8 +106,7 @@ public:
     void expire(qint64 nowMs);
     void reset();
     bool isOpen() const { return m_open; }
-    qint64 heldBytes() const { return m_held; }
-    static qint64 heldInApp();
+    qint64 heldBytes() const { return m_held.bytes(); }
 
 private:
     void take(QByteArrayView payload);
@@ -103,13 +126,13 @@ private:
     quint32 m_bits = 0;      // angefangene Base64-Gruppe
     int m_sextets = 0;
     bool m_padded = false;
-    qint64 m_held = 0;       // vorgehaltener Platz, zählt in der ganzen App
+    Held m_held{Budget::Collected};
     // Vergangene Zeit statt Zeitpunkten: Geht die Uhr zurück, zählt das als null.
     qint64 m_now = 0, m_pauseMs = 0, m_totalMs = 0;
 };
 
 /// Ein geprüftes Bild, bereit zum Dekodieren: PNG-Bytes oder Punkte in genau der richtigen Menge.
-struct Image { Error error = Error::None; bool png = false; int bytesPerPixel = 0; QSize size; QByteArray data; };
+struct Image { Error error = Error::None; bool png = false; int bytesPerPixel = 0; QSize size; Held held; QByteArray data; };
 /// Prüft Maße, Länge und Speicherbedarf und entpackt, alles vor dem Dekodieren.
 Image prepare(const Transfer &t);
 

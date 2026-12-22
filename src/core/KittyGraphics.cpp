@@ -4,6 +4,7 @@
 #include "Inflate.h"
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <utility>
 
@@ -109,25 +110,49 @@ Parsed parseControl(QByteArrayView control)
     return p;
 }
 
-namespace { qint64 g_held = 0; }   // nur im Oberflächen-Thread
+struct Held::State {
+    explicit State(Budget b) : budget(b) {}
+    ~State() { total(budget) -= bytes; }
+    static std::atomic<qint64> &total(Budget b)
+    {
+        static std::atomic<qint64> collected = 0, unpacked = 0;
+        return b == Budget::Collected ? collected : unpacked;
+    }
+    const Budget budget;
+    qint64 bytes = 0;
+};
 
-qint64 Receiver::heldInApp() { return g_held; }
+Held::Held(Budget b) : m_state(std::make_shared<State>(b)) {}
+qint64 Held::bytes() const { return m_state ? m_state->bytes : 0; }
+qint64 Held::inApp(Budget b) { return State::total(b); }
+
+bool Held::set(qint64 bytes)
+{
+    if (!m_state) return false;
+    std::atomic<qint64> &total = State::total(m_state->budget);
+    const qint64 more = bytes - m_state->bytes, limit = m_state->budget == Budget::Collected ? kMaxHeldInApp : kMaxUnpackedInApp;
+    // Erst buchen, dann nachsehen: Bucht ein anderer Thread dazwischen, sehen beide die Summe.
+    if (total.fetch_add(more) + more > limit && more > 0) {
+        total -= more;
+        return false;
+    }
+    m_state->bytes = bytes;
+    return true;
+}
 
 void Receiver::dropData()
 {
     m_data = {};
-    g_held -= std::exchange(m_held, 0);
+    m_held = Held(Budget::Collected);
 }
 
 /// Platz für `bytes` mehr. Wächst in eigenen Schritten: Der Vorrat von `QByteArray` ginge bis aufs Doppelte.
 bool Receiver::room(qsizetype bytes)
 {
-    const qsizetype need = m_data.size() + bytes;
-    if (need <= m_held) return true;
-    const qint64 next = std::min<qint64>(kMaxTransferBytes + 16, std::max<qint64>(need, 2 * m_held));
-    if (need > next || g_held - m_held + next > kMaxHeldInApp) return false;
-    g_held += next - m_held;
-    m_held = next;
+    const qint64 need = m_data.size() + bytes, held = m_held.bytes();
+    if (need <= held) return true;
+    const qint64 next = std::min(kMaxTransferHeld, std::max(need, 2 * held));
+    if (need > next || !m_held.set(next)) return false;
     m_data.reserve(next);
     return true;
 }
@@ -257,7 +282,8 @@ std::optional<Transfer> Receiver::finishSequence()
         if (m_sextets == 3) m_data.append(char(m_bits >> 2));
         if (m_data.size() > kMaxTransferBytes) m_error = Error::TooBig;
     }
-    Transfer t{m_command, m_error == Error::None ? std::move(m_data) : QByteArray(), m_error};
+    if (m_error != Error::None) dropData();
+    Transfer t{m_command, m_held, std::move(m_data), m_error};   // der Platz geht mit
     m_open = false;
     dropData();
     m_bits = 0;
@@ -277,9 +303,15 @@ Image prepare(const Transfer &t)
     if (t.command.format == 100) {
         QByteArray png = t.data;
         if (t.command.packed) {
+            Held own(Budget::Unpacked);
+            if (!own.set(kMaxTransferBytes)) return fail(Error::TooBig);
             Inflated i = inflateZlib(t.data, kMaxTransferBytes);
             if (!i.ok) return fail(Error::Invalid);
             png = std::move(i.data);
+            own.set(png.capacity());
+            out.held = own;
+        } else {
+            out.held = t.held;
         }
         const imageprobe::Info info = imageprobe::probe(png);
         if (info.format != imageprobe::Format::Png || !info.ok()) return fail(Error::Invalid);
@@ -296,10 +328,14 @@ Image prepare(const Transfer &t)
     out.size = QSize(int(t.command.width), int(t.command.height));
     const qsizetype expected = qsizetype(t.command.width) * qsizetype(t.command.height) * out.bytesPerPixel;
     if (t.command.packed) {
+        Held own(Budget::Unpacked);
+        if (!own.set(expected)) return fail(Error::TooBig);
         Inflated i = inflateZlib(t.data, expected);
         if (!i.ok) return fail(Error::Invalid);
         out.data = std::move(i.data);
+        out.held = own;
     } else {
+        out.held = t.held;
         out.data = t.data;
     }
     if (out.data.size() < expected) return fail(Error::Incomplete);

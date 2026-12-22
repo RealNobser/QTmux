@@ -29,11 +29,11 @@ public:
     ImageStore(const ImageStore &) = delete;
     ImageStore &operator=(const ImageStore &) = delete;
 
-    /// Nimmt ein Bild auf und ersetzt eines mit derselben Kennung; passt das neue nicht, bleibt das alte. `id == 0`: vergibt eine freie. `number` ist die Nummer, unter der
-    /// das Programm es später sucht. Liefert die Kennung, 0, wenn es nicht passt oder die Punkte nicht zu den Maßen passen.
+    /// Nimmt ein Bild auf und ersetzt eines mit derselben Kennung; passt das neue nicht, bleibt das alte. `id == 0`: vergibt
+    /// eine freie. `number` ist die Nummer, unter der das Programm es später sucht. Liefert die Kennung, 0, wenn es nicht passt oder die Punkte nicht zu den Maßen passen.
     quint32 insert(quint32 id, quint32 number, Picture picture);
     /// Zum Zeigen; zählt als gezeigt. Leer, wenn es das Bild hier nicht gibt. Die Punkte sind geteilt, nicht kopiert, und bleiben
-    /// gültig, auch wenn das Bild danach geht.
+    /// gültig, auch wenn das Bild danach geht. Bis dahin zählen sie dann in keiner Grenze: Wer zeichnet, hält sie nur fürs Zeichnen.
     Picture show(quint32 id);
     bool contains(quint32 id) const { return m_images.contains(id); }
     /// Das jüngste Bild mit dieser Nummer; 0, wenn keines.
@@ -44,7 +44,8 @@ public:
     int count() const { return int(m_images.size()); }
     static qint64 bytesInApp();
 
-    /// Wird gerufen, wenn ein Bild verdrängt wurde oder ging, erst wenn der Speicher wieder stimmt.
+    /// Wird gerufen, wenn ein Bild verdrängt, ersetzt oder entfernt ist. In diesem Moment gibt es unter der Kennung keines; ein
+    /// neues mit derselben kommt erst danach hinein. Den Speicher dabei zu füllen, kann das neue Bild kosten.
     std::function<void(quint32 id)> onGone;
 
 private:
@@ -53,6 +54,7 @@ private:
     /// Kennung des am längsten nicht gezeigten Bildes; 0 = keines.
     quint32 oldest() const;
     void tell(const QList<quint32> &gone);
+    bool hasRoom(qint64 cost) const { return m_bytes + cost <= kMaxBytes && count() < kMaxImages && bytesInApp() + cost <= kMaxBytesInApp; }
 
     QHash<quint32, Entry> m_images;
     qint64 m_bytes = 0;

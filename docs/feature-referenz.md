@@ -499,14 +499,18 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - 🔑 Nur direkte Daten. Datei, temporäre Datei und gemeinsamer Speicher sind abgelehnt, auch lokal: Sonst bestimmte das
     Programm, welche Datei QTmux liest.
   - 🔑 Entpacker nach Mark Adlers `puff.c` (zlib-Lizenz, geänderte Fassung, Vermerk in der Datei und in `NOTICE`), weil `qUncompress` keine Obergrenze kennt; die genannte Länge ist dort nur ein Vorschlag.
-  - Grenzen: 16 MiB je Übertragung (nach Base64, vor dem Entpacken), 64 MiB für alles, was die Sitzungen gerade sammeln, 1 KiB
-    Kopf. Ein Bild höchstens 8192 je Seite und 16,7 Millionen Punkte, also 64 MiB entpackt; das ist zugleich, was der Speicher einer
-    Sitzung fasst, und wird vor dem Entpacken geprüft. Dazu 256 Bilder je Sitzung und 256 MiB in der App.
+  - Grenzen: 16 MiB je Übertragung (nach Base64, vor dem Entpacken), 1 KiB Kopf. In der ganzen App vier der größten
+    Übertragungen, gesammelt oder fertig und wartend, und 128 MiB Ausgepacktes; `kitty::Held` reist mit den Daten und bucht aus,
+    wenn sie gehen. Ein Bild höchstens 8192 je Seite und 16,7 Millionen Punkte, also 64 MiB, was zugleich der Speicher einer Sitzung
+    fasst; geprüft vor dem Entpacken. Für PNG gilt daneben, was sein Dekodieren kostet (`imageprobe::affordable`): Mit 16 Bit je
+    Kanal ist bei 15 Millionen Punkten Schluss. Dazu 256 Bilder je Sitzung und 256 MiB in der App. Nicht gezählt: ein Bild,
+    das gerade gezeichnet wird, während es verdrängt wird.
   - 🔑 Keine Sitzung verdrängt Bilder einer anderen. Ist die App voll, wird abgelehnt.
   - Zehn Sekunden ohne Nutzdaten dieser Übertragung oder zehn Minuten im Ganzen, und sie verfällt; der Produktweg muss dafür
     `Receiver::expire` per Zeitgeber rufen. Bricht das Programm eine Folge ab, meldet libvterm kein Ende; die Übertragung endet
     dann mit dem Anfang der nächsten.
-  - Der Entpacker arbeitet linear: 16 MiB leere Blöcke 0,3 s (vorher 15 s, weil er die festen Tabellen je Block neu baute).
+  - Der Entpacker arbeitet linear: 16 MiB in der teuersten bekannten Form gut 0,2 s (optimiert gebaut, Mac mit M-Prozessor), rund
+    14 ns je Byte. Eigene Tabellen je Block kosten am meisten; erlaubt sind 1024 und eine weitere je 256 Bytes Ausgabe.
   - Eine Kennung gilt nur in ihrer Sitzung. Eine Antwort trägt nur Zahlen und feste Wörter. Stauen sich über 4 KiB, weil das
     Programm nicht liest, entfällt sie (`mayReply`).
   - Eine Folge ohne Ende braucht keinen Abbruch: libvterm verschluckt sie, ohne dass Speicher wächst (je 512 MB gemessen: APC, DCS,

@@ -25,7 +25,9 @@ libvterm — Copyright (c) 2008 Paul Evans <leonerd@leonerd.org.uk>
 puff — Copyright (C) 2002-2013 Mark Adler, all rights reserved
     src/core/Inflate.cpp is an ALTERED version of puff.c from the contrib
     directory of zlib: rewritten in C++ with Qt types, with a hard limit on the
-    output and the zlib wrapper added. It is not the original software.
+    output and on the number of tables, and with the zlib wrapper added (its
+    checksum is verified, trailing bytes are refused). It is not the original
+    software.
     License: zlib — the full notice is at the top of src/core/Inflate.cpp
     Source: https://github.com/madler/zlib/tree/master/contrib/puff
 

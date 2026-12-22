@@ -106,7 +106,7 @@ void ImageWork::leaveIfRunning(int exitCode)
 
 bool ImageWork::start(Job job, int limitMs, bool keep)
 {
-    if (isBusy() || allStuck(m_lane)) return false;
+    if (!job || isBusy() || allStuck(m_lane)) return false;
     auto t = m_current = std::make_shared<Ticket>();
     t->owner = this;
     t->job = std::move(job);
