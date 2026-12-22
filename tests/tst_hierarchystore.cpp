@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 
 #include <QDir>
 #include <QFile>
@@ -406,7 +407,8 @@ private slots:
         QCOMPARE(st.checkMode(), roleaudit::Mode::Off);
         QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("enforce"));
         st.reloadSettings();
-        QCOMPARE(st.checkMode(), roleaudit::Mode::Enforce);
+        // Wo es sich nicht einschalten lässt (Windows), wirkt auch der gespeicherte Wert nicht.
+        QCOMPARE(st.checkMode(), roleenforce::switchable() ? roleaudit::Mode::Enforce : roleaudit::Mode::Log);
         QCOMPARE(st.unknownCaller(), roleenforce::UnknownCaller::Allow);   // Vorgabe „wie heute“
         QSettings().setValue(QLatin1String(roleenforce::kUnknownCallerKey), QStringLiteral("deny"));
         st.reloadSettings();

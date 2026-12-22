@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>

@@ -1223,3 +1223,10 @@ qt_add_executable(test_rolerights tst_rolerights.cpp
 target_include_directories(test_rolerights PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
 target_link_libraries(test_rolerights PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_rolerights COMMAND test_rolerights)
+
+# Konsolenprogramme, sonst zeigt ctest unter Windows nur „Failed“ ohne den Fall (so geschehen mit
+# test_hierarchystore). test_procowner steht schon oben in einer solchen Liste.
+if(WIN32)
+    set_target_properties(test_hierarchystore test_projectsettingssetup test_rolerights test_taskbookstore
+                          PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()

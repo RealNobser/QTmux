@@ -647,7 +647,10 @@ private slots:
         QSettings().setValue(QLatin1String(roleenforce::kUnknownCallerKey), QStringLiteral("read"));
         Rig rig;
         rig.store.reloadSettings();
-        QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        // Wo es sich nicht einschalten lässt (Windows), gilt der gespeicherte Wert nicht; hier von Hand.
+        const roleaudit::Mode stored = roleenforce::effectiveMode(roleaudit::Mode::Enforce);
+        QCOMPARE(rig.store.checkMode(), stored);
+        rig.store.setCheckMode(roleaudit::Mode::Enforce);
         // D10: Ein Aufrufer, dessen Aufrufe JEDES Werkzeug wirklich erreichen: die Sitzung ohne
         // Rolle (unter `enforce` frei). Dazu der Meta-Coordinator als Rolle.
         int calls = 0, reached = 0;
@@ -676,7 +679,7 @@ private slots:
         QCOMPARE(QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(), QStringLiteral("enforce"));
         QCOMPARE(QSettings().value(QLatin1String(roleenforce::kUnknownCallerKey)).toString(), QStringLiteral("read"));
         rig.store.reloadSettings();
-        QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        QCOMPARE(rig.store.checkMode(), stored);
         QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
         QSettings().remove(QStringLiteral("roles"));
     }

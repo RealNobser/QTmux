@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QDir>
 #include <QFile>
 #include <QSettings>
@@ -72,10 +73,11 @@ private slots:
         QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
         QVERIFY(!rig.rights.setUnknownCaller("alles").isEmpty());
         QCOMPARE(changed.count(), 1);
-#if defined(Q_OS_WIN)
-        QVERIFY(!rig.rights.setEnforcing(true).isEmpty());
-        QCOMPARE(rig.store.checkMode(), Mode::Log);
-#else
+        if (!rig.rights.switchable()) {   // Windows
+            QVERIFY(!rig.rights.setEnforcing(true).isEmpty());
+            QCOMPARE(rig.store.checkMode(), Mode::Log);
+            return;
+        }
         QCOMPARE(rig.rights.setEnforcing(true), QString());
         QCOMPARE(rig.store.checkMode(), Mode::Enforce);   // ohne Neustart
         QCOMPARE(changed.count(), 2);
@@ -84,7 +86,6 @@ private slots:
         QCOMPARE(again.rights.unknownCaller(), QStringLiteral("read"));
         QCOMPARE(rig.rights.setEnforcing(false), QString());
         QCOMPARE(rig.store.checkMode(), Mode::Log);       // aus heißt: weiter protokollieren
-#endif
     }
 
     /// Unter Windows bleibt „ein“ gesperrt, bis die Zuordnung belegt ist; „aus“ geht immer.
