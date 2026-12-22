@@ -26,7 +26,7 @@ CatPage {
     property string errorText: ""
     // Gibt es eine eigene Vorlage? `keysForCategory` ist eine Funktion; `rev` stößt sie neu an.
     property int rev: 0
-    readonly property bool customized: (page.rev, SettingsIo.keysForCategory("rollensatz").indexOf("roles/roleSetTemplate") >= 0)
+    readonly property bool customized: page.rev >= 0 && SettingsIo.keysForCategory("rollensatz").indexOf("roles/roleSetTemplate") >= 0
     property bool saving: false
 
     function agentOf(id) { return page.agents.find(a => a.id === id) || null }

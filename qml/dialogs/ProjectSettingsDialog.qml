@@ -245,7 +245,7 @@ AppDialog {
                             objectName: "gateJudges"
                             textFormat: Text.PlainText
                             Layout.fillWidth: !gate.review
-                            text: (dlg.judgesRev, dlg.judgesText(gate.kind, gate.review ? dlg.profileName(gate.pid, gate.raw) : ""))
+                            text: dlg.judgesRev >= 0 ? dlg.judgesText(gate.kind, gate.review ? dlg.profileName(gate.pid, gate.raw) : "") : ""
                             color: Theme.muted
                             font.pixelSize: 12
                             elide: Text.ElideRight

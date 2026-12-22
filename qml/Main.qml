@@ -140,7 +140,7 @@ ApplicationWindow {
     // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis. Mit
     // „nie“ gibt es ihn auf keinem Weg, auch wenn der Dialog Vorschläge gezählt hat.
     readonly property string firstProposalName: {
-        if ((window.proposalsRevision, !roleSetup.hasProposals) || roleSetup.suggestMode === "never") return ""
+        if (window.proposalsRevision < 0 || !roleSetup.hasProposals || roleSetup.suggestMode === "never") return ""
         const p = roleSetup.proposals().find(x => !window.dismissedProposals.includes(x.key))
         return p ? p.name : ""
     }

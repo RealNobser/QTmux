@@ -177,6 +177,14 @@ private slots:
     {
         Rig r;
         LOAD(r, true);
+        // Die Prüferzahl folgt dem Tor des Entwurfs: umbenannt gibt es dafür noch keine Auskunft.
+        QCOMPARE(r.text("gateJudges"), QStringLiteral("1 Prüfer"));
+        QQuickItem *judges = r.item("gateJudges", 1);
+        QCOMPARE(judges->property("text").toString(), QStringLiteral("noch kein Prüfer"));
+        r.type("profileName", QStringLiteral("anders"));
+        QCOMPARE(judges->property("text").toString(), QString());
+        r.type("profileName", QStringLiteral("intern"));
+        QCOMPARE(judges->property("text").toString(), QStringLiteral("noch kein Prüfer"));
         r.type("profileName", QStringLiteral("extern"));       // kurz gleich dem zweiten
         QVERIFY(!r.canApply() && r.item("settingsError")->isVisible());
         r.type("profileName", QStringLiteral("extern-neu"));
