@@ -77,6 +77,7 @@ class TestRoleSetup : public QObject {
         int failCreateAt = -1;             // das n-te Anlegen scheitert
         bool wrongUidAt2 = false;          // das zweite Anlegen liefert eine fremde Kennung
         int creates = 0;
+        CaptureBackend *lastBackend = nullptr;
         Rig() : store(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")))
         {
             store.setSaveDelayMs(0);
@@ -98,7 +99,8 @@ class TestRoleSetup : public QObject {
         {
             const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
             auto *s = static_cast<Session *>(sessions.sessionAt(row));
-            s->attachBackend(new CaptureBackend, Session::Type::Shell, 80, 24);
+            lastBackend = new CaptureBackend;
+            s->attachBackend(lastBackend, Session::Type::Shell, 80, 24);
             s->start(80, 24);
             return row;
         }
@@ -642,6 +644,51 @@ private slots:
         };
         QTRY_COMPARE(keysNow(), (QStringList{"group:Alpha", "group:Delta"}));   // ohne Anstoß von Hand
         Q_UNUSED(old);
+    }
+
+    /// E11, Regel 8: die Grenzfälle des Umstiegs am echten Fenstermodell, ohne Attrappe für die
+    /// Sitzungen: Verzeichnis per OSC 7 wie von einer Shell gemeldet, Gruppe am Fenster.
+    void groupEdgeCasesOverTheRealModel()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;
+        const auto at = [&](int n, const char *dir, const QString &group) {
+            const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000%1").arg(n), {}, group);
+            emit rig.lastBackend->dataReceived("\x1b]7;file://localhost" + QByteArray(dir) + "\x07");
+            return uid;
+        };
+        at(41, "/w/alpha", "Team");
+        const QString loose = at(42, "/w/alpha/src", {});       // dasselbe Repository, ohne Gruppe
+        at(43, "/w/alpha", "Zweite");                            // Wurzel in zwei Gruppen
+        at(44, "/w/ohne-git", "Lose");                           // Gruppe ohne Repository
+        QCOMPARE(rig.sessions.sessions().first()->workingDirectory(), QStringLiteral("/w/alpha"));
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QHash<QString, QVariantMap> by;
+        for (const QVariant &v : rig.setup.proposals()) by.insert(v.toMap().value("key").toString(), v.toMap());
+        QStringList keys = by.keys();
+        keys.sort();
+        QCOMPARE(keys, (QStringList{"group:Lose", "group:Team", "group:Zweite"}));   // kein root: daneben
+        QVERIFY(by["group:Team"].value("occasions").toStringList().contains("root-shared-by-groups"));
+        QVERIFY(by["group:Lose"].value("occasions").toStringList().contains("group-without-repo"));
+        Q_UNUSED(loose);
+        // Nach dem Binden: Eine Fenstergruppe setzen zählt neu, ohne Anstoß von Hand.
+        for (int row = 0; row < rig.windows.count(); ++row)
+            if (static_cast<Window *>(rig.windows.windowAt(row))->group().isEmpty()) {
+                rig.windows.setWindowGroup(row, "Später");
+                break;
+            }
+        const auto has = [&](const char *key) {
+            for (const QVariant &v : rig.setup.proposals())
+                if (v.toMap().value("key").toString() == QString::fromUtf8(key)) return true;
+            return false;
+        };
+        QTRY_VERIFY(has("group:Später"));
+        // „Nicht mehr vorschlagen“ für eine Gruppe am Fenster.
+        rig.setup.rejectProposal("group:Zweite");
+        QVERIFY(!has("group:Zweite"));
+        QCOMPARE(rig.setup.acceptProposal("group:Später", {}, {}), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(loose));
     }
 
     /// N10: Gebunden vor dem Wiederherstellen (Modell leer), danach eingefügte Sitzungen werden
