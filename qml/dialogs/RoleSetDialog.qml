@@ -40,7 +40,9 @@ AppDialog {
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
 
     function start(startDir) {
-        dlg.busy = false
+    // 🔑 Ein offener Dialog startet nicht neu (Menü, Palette, Kontextmenü): Beim Warten ginge sonst
+    // das Ergebnis des laufenden Rollensatzes verloren, samt Fehlschlag und Rücknahme (Q4).
+        if (dlg.busy || dlg.visible) return
         dlg.errorText = ""
         dlg.dir = startDir || ""
         dirField.text = dlg.dir
@@ -54,9 +56,11 @@ AppDialog {
         dlg.errorText = ""
         dlg.replan()
     }
-    function replan() {
+    // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
+    function replan(keepNames) {
         dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
         nameField.text = dlg.plan ? dlg.plan.name : ""
+        if (keepNames === true && dlg.newProject) return
         shortField.text = dlg.plan ? dlg.plan.shortName : ""
     }
     readonly property bool newProject: dlg.plan !== null && !dlg.plan.projectExists
@@ -93,7 +97,7 @@ AppDialog {
                                            dlg.newProject ? shortField.text.trim() : "")
         if (!r.ok) {
             dlg.errorText = r.error
-            dlg.replan()
+            dlg.replan(true)
             return
         }
         dlg.errorText = ""
@@ -118,7 +122,7 @@ AppDialog {
                 if (result.projectKept === true)
                     t += " " + qsTr("Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.")
                 dlg.errorText = t
-                dlg.replan()
+                dlg.replan(true)
             }
         }
     }

@@ -3465,6 +3465,7 @@ ApplicationWindow {
                 onTriggered: window.newSession()
             }
             ShortcutMenuItem { action: actAgentEvents; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
+                enabled: !roleSetDialog.busy
             // QTMUX-172: je Rolle der Vorlage eine Sitzung für ein Verzeichnis.
             ShortcutMenuItem {
                 text: qsTr("Rollensatz anlegen …")

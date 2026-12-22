@@ -426,7 +426,7 @@ private slots:
         plan.insert("executable", true);
         plan.insert("issues", QVariantList{});
         mock->setProperty("plan", plan);
-        QVERIFY(QMetaObject::invokeMethod(dlg, "replan"));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "replan", Q_ARG(QVariant, false)));
         mock->setProperty("execAnswer", QVariantMap{{"ok", false}, {"error", QStringLiteral("Zeile 2 scheiterte; zurückgenommen.")}});
         QVERIFY(click(dlg, "runButton"));
         QCOMPARE(child(dlg, "errorText")->property("text").toString(),
