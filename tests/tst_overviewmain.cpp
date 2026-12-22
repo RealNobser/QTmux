@@ -468,6 +468,36 @@ private slots:
         const QStringList ws = m_qmlWarnings.mid(w0);
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
+    void overviewWithMembersLoadsWithoutWarnings()
+    {
+        auto *s1 = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(0));
+        auto *s2 = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(1));
+        QVERIFY(s1 && s2);
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("probe");
+        p.name = QStringLiteral("Probe");
+        QVERIFY(m_store->upsertProject(p));
+        QVERIFY(m_store->setMembership({s1->uid(), {qtmux::hierarchy::NodeKind::Project, p.id},
+                                        qtmux::hierarchy::Role::Coordinator, {}}));
+        QVERIFY(m_store->setMembership({s2->uid(), {qtmux::hierarchy::NodeKind::Project, p.id},
+                                        qtmux::hierarchy::Role::Worker, {}}));
+        const int w0 = int(m_qmlWarnings.size());
+        openOverview();
+        QTRY_VERIFY(itemNamed(overviewItem(), QStringLiteral("project-probe")));
+        QTest::qWait(100);
+        int glyphs = 0;
+        QList<QQuickItem *> all;
+        allItems(overviewItem(), all);
+        for (QQuickItem *it : all)
+            if (it->property("strokeOnly").isValid() && it->property("role").toString() == QLatin1String("worker"))
+                ++glyphs;
+        QVERIFY2(glyphs >= 1, "Positivkontrolle: ein Rollenzeichen wurde erzeugt");
+        const QStringList ws = m_qmlWarnings.mid(w0);
+        closeOverview();
+        m_store->clearMembership(s1->uid());
+        m_store->clearMembership(s2->uid());
+        QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+    }
 };
 
 QTEST_MAIN(TestOverviewMain)

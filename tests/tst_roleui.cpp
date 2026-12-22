@@ -673,7 +673,8 @@ private slots:
     // --- Übersicht ------------------------------------------------------------------------
 
 private:
-    /// Übersicht und Dialog im selben Fenster, verdrahtet wie in qml/Main.qml.
+    /// Übersicht und Dialog im selben Fenster, nachgebaut nach qml/Main.qml (nicht dieselbe
+    /// Verdrahtung: die echte prüft tst_overviewmain am geladenen Hauptfenster).
     bool openOverview(DialogRig &rig, int w = 1280, int h = 820)
     {
         QString err;
@@ -838,6 +839,22 @@ private slots:
         for (int n = 1; n <= 9; ++n)
             QVERIFY2(rig.item("card-" + uid(n)), qPrintable(uid(n)));
         QVERIFY(!rig.item("emptyState")->isVisible());
+        // „Befund-freier Stand“ belegt statt behauptet (P11): kein Befund an Familie und Projekten.
+        {
+            const QVariantMap st = rig.view.structure();
+            int nodes = 0;
+            auto none = [&](const QVariantMap &n) {
+                ++nodes;
+                QVERIFY2(n.value("findings").toList().isEmpty(), qPrintable(n.value("id").toString()));
+            };
+            for (const QVariant &f : st.value("families").toList()) {
+                none(f.toMap());
+                for (const QVariant &p : f.toMap().value("projects").toList()) none(p.toMap());
+            }
+            for (const QVariant &p : st.value("projects").toList()) none(p.toMap());
+            QCOMPARE(nodes, 4);   // Familie, Alpha, Beta, Gamma
+            QVERIFY(!rig.item("familyFinding"));
+        }
         // Zählwörter nach Einzahl und Mehrzahl (ein „1 Projekte“ fiel erst am englischen Bild auf).
         QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
                  QStringLiteral("Familie · %1 Sitzungen · 2 Projekte")
