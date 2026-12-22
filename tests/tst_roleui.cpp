@@ -585,6 +585,43 @@ private slots:
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
     }
 
+    // Nachbesserung P9: Namen in „Gehört zu“ sind reiner Text (die gemeinsame Auswahlbox deutete
+    // „<b>…</b>“ als Rich Text).
+    void dialogNodeNamesArePlainText()
+    {
+        setDark(false);
+        DialogRig rig;
+        qtmux::hierarchy::Project p;
+        p.id = "fett";
+        p.name = "<b>Fett</b>";
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
+        QQuickItem *box = rig.item("nodeBox");
+        QObject *popup = box->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        popup->setProperty("visible", true);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        auto *content = popup->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content);
+        // Das neue Projekt steht am Ende; die Liste legt nur sichtbare Einträge an.
+        QVERIFY(QMetaObject::invokeMethod(content, "positionViewAtEnd"));
+        QQuickItem *hit = nullptr;
+        const auto find = [&] {
+            QList<QQuickItem *> stack{content};
+            while (!stack.isEmpty() && !hit) {
+                QQuickItem *it = stack.takeLast();
+                if (it->property("text").toString() == QLatin1String("<b>Fett</b>")
+                    && it->property("textFormat").isValid())
+                    hit = it;
+                stack << it->childItems();
+            }
+            return hit != nullptr;
+        };
+        QVERIFY2(QTest::qWaitFor(find, 3000), "Eintrag „<b>Fett</b>“ in der offenen Liste");
+        QCOMPARE(hit->property("textFormat").toInt(), int(Qt::PlainText));
+        popup->setProperty("visible", false);
+    }
+
     // --- Übersicht ------------------------------------------------------------------------
 
 private:

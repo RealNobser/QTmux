@@ -30,6 +30,7 @@
 #include "TaskBookStore.h"
 #include "TestSpeaks.h"
 #include "UpdateBridge.h"
+#include "Theme.h"
 #include "VtScreen.h"
 #include "WindowModel.h"
 
@@ -38,6 +39,8 @@
 #include <QJSValue>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QQmlError>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -66,6 +69,24 @@ bool isInside(QQuickItem *item, QQuickItem *area)
         if (p == area) return true;
     return false;
 }
+
+// Alle Elemente unter `root` im Elementbaum (Delegates eines Repeaters hängen dort, nicht
+// zwingend als QObject-Kinder).
+void allItems(QQuickItem *root, QList<QQuickItem *> &out)
+{
+    if (!root) return;
+    out << root;
+    for (QQuickItem *c : root->childItems()) allItems(c, out);
+}
+QQuickItem *itemNamed(QQuickItem *root, const QString &name)
+{
+    QList<QQuickItem *> all;
+    allItems(root, all);
+    for (QQuickItem *it : all)
+        if (it->objectName() == name) return it;
+    return nullptr;
+}
+
 } // namespace
 
 class TestOverviewMain : public QObject {
@@ -81,6 +102,7 @@ class TestOverviewMain : public QObject {
     QQuickWindow *m_win = nullptr;
     qtmux::SessionModel *m_sessions = nullptr;
     qtmux::WindowModel *m_windows = nullptr;
+    QStringList m_qmlWarnings;   // alle Warnungen der Engine seit dem Laden (P9)
 
     QVariant prop(const char *name) const { return m_win->property(name); }
     bool overviewOpen() const { return prop("overviewVisible").toBool(); }
@@ -223,6 +245,10 @@ private slots:
         // Wie der stille Screenshot: beim Beenden nichts ins Profil schreiben.
         ctx->setContextProperty(QStringLiteral("qtmuxScreenshotMode"), true);
 
+        QObject::connect(m_engine.get(), &QQmlEngine::warnings, m_engine.get(),
+                         [this](const QList<QQmlError> &ws) {
+                             for (const QQmlError &e : ws) m_qmlWarnings << e.toString();
+                         });
         m_engine->loadFromModule("QTmux", "Main");
         QCOMPARE(m_engine->rootObjects().size(), 1);
         m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
@@ -415,6 +441,32 @@ private slots:
         QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
         QTest::qWait(150);
         QVERIFY2(!anyOwnerTyping(), "ein Zeichen kam im Terminal an");
+    }
+
+    // P9: Die Rollen-Dateien aus dem ECHTEN Modul (Unterordner qml/Ui, qml/overview), nicht flach
+    // kopiert wie in tst_roleui. RoleGlyph findet `Theme`, malt in der Rollenfarbe und folgt dem
+    // Design-Wechsel; die offene Übersicht mit besetztem Projekt erzeugt keine QML-Warnung.
+    void roleGlyphFromTheRealModuleFollowsTheDesign()
+    {
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        QVERIFY(theme);
+        const qtmux::Theme::Mode before = theme->mode();
+        theme->setMode(qtmux::Theme::Light);
+        const int w0 = int(m_qmlWarnings.size());
+        QQmlComponent c(m_engine.get());
+        c.setData("import QtQuick\nimport QTmux\nRoleGlyph { role: \"worker\" }\n",
+                  QUrl(QStringLiteral("qrc:/tst_overviewmain/glyph.qml")));
+        std::unique_ptr<QObject> g(c.create());
+        QVERIFY2(g, qPrintable(c.errorString()));
+        const QColor light = theme->roleColor(QStringLiteral("worker"));
+        QCOMPARE(g->property("color").value<QColor>(), light);
+        theme->setMode(qtmux::Theme::Dark);
+        const QColor dark = theme->roleColor(QStringLiteral("worker"));
+        QVERIFY2(dark != light, "Positivkontrolle: Hell und Dunkel haben verschiedene Rollenfarben");
+        QCOMPARE(g->property("color").value<QColor>(), dark);
+        theme->setMode(before);
+        const QStringList ws = m_qmlWarnings.mid(w0);
+        QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
 };
 

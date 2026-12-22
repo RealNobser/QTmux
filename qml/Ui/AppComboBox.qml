@@ -50,6 +50,9 @@ ComboBox {
                     && modelData[cb.textRole] !== undefined) return modelData[cb.textRole]
                 return (typeof model !== "undefined" && model) ? (model[cb.textRole] || "") : ""
             }
+            // Einträge sind Namen aus Programmen und Ablage (Projekte, Familien, Profile): nie
+            // als Rich Text deuten, sonst wird aus „<b>x</b>“ fette Schrift (QTMUX-168).
+            textFormat: Text.PlainText
             color: Theme.textBright
             font.pixelSize: 13
             verticalAlignment: Text.AlignVCenter

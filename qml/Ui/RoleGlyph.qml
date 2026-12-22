@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QTmux
 
 // Rollenzeichen (QTMUX-168, Entwurf „Rollen-Hierarchie“, Abschnitt „Farbrollen“): eine einfache
 // Form je Rolle im Raster 12 × 12, gefüllt in der Rollenfarbe; der Meta-Coordinator ist nur
@@ -14,7 +15,13 @@ Item {
 
     property string role: ""
     property real size: 10
-    property color color: Theme.roleColor(role)
+    // `Theme.roleColor()` ist eine Funktion: Eine Bindung nur an sie hinge an nichts, was sich
+    // beim Design-Wechsel meldet, und das Zeichen behielte die alte Farbe. Das Lesen von
+    // `Theme.dark` und `Theme.bgMain` (beide NOTIFY changed) bindet an den Wechsel.
+    property color color: {
+        Theme.dark; Theme.bgMain
+        return Theme.roleColor(role)
+    }
 
     // Pfade wörtlich aus dem Entwurf (README.md, „Zeichen als Pfade im Raster 12 × 12“).
     readonly property var paths: ({
