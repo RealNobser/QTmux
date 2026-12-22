@@ -512,6 +512,8 @@ private slots:
         QVariantMap r = run();
         QVERIFY(!r.value("ok").toBool() && r.value("rolledBack").toBool() && r.value("saved").toBool());
         QCOMPARE(r.value("undone").toList().size(), 2);
+        QVERIFY(r.value("error").toString().endsWith(QStringLiteral("Der Rollensatz wurde zurückgenommen.")));   // M3
+        QCOMPARE(r.value("onDisk").toString(), QStringLiteral("before"));
         QVERIFY(r.value("remaining").toList().isEmpty());
         QCOMPARE(rig.sessions.count(), 0);
         QVERIFY(rig.store.hierarchy().projects().isEmpty());
@@ -537,6 +539,140 @@ private slots:
         QVERIFY(m);
         QCOMPARE(m->role, Role::Reviewer);
         QCOMPARE(rig.store.hierarchy().sessionsOf(m->node).size(), 1);
+    }
+
+    /// M2: Scheitert das Speichern und bleibt dabei eine Sitzung offen, steht im Aufbau von Anfang an
+    /// nur, was bleibt, und der Satz sagt, dass auf der Platte der Stand von vorher liegt.
+    void unsavedRunWithAStubbornSession()
+    {
+        Rig rig;
+        rig.setup.setSessions(&rig.sessions);
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        int stubborn = -1;
+        rig.setup.m_closeForTest = [&](int row) {
+            const int id = static_cast<Session *>(rig.sessions.sessionAt(row))->id();
+            if (stubborn < 0) stubborn = id;
+            if (id != stubborn) rig.sessions.closeSession(row);
+        };
+        int most = 0;
+        connect(&rig.store, &HierarchyStore::changed, this, [&] {
+            for (const auto &p : rig.store.hierarchy().projects())
+                most = std::max(most, int(rig.store.hierarchy().sessionsOf(hierarchy::NodeRef{hierarchy::NodeKind::Project, p.id}).size()));
+        });
+        const QVariantMap r = rig.setup.executeRoleSet(
+            "/w/alpha", rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString(), "Alpha", "AL", {});
+        QVERIFY(!r.value("ok").toBool() && !r.value("saved").toBool() && !r.value("rolledBack").toBool());
+        QCOMPARE(r.value("onDisk").toString(), QStringLiteral("before"));
+        const QString text = r.value("error").toString();
+        QVERIFY2(text.contains(QStringLiteral("Stand von vorher")) && !text.contains(QStringLiteral("alte Stand")), qPrintable(text));
+        QCOMPARE(most, 1);   // nie der ganze Satz, auch nicht zwischendurch
+        QVERIFY(rig.store.hierarchy().membershipOf(rig.sessions.sessionById(stubborn)->uid()));
+        QVERIFY(!QFile::exists(rig.store.filePath()));
+    }
+
+    /// M3: Angenommen wird, was der zuletzt gelieferte Vorschlag zeigte: „Anderes Verzeichnis“ für eine
+    /// Wurzel, die schon vorgeschlagen ist, kennt auch die Sitzung, die seither dazukam.
+    void acceptsWhatWasShownLast()
+    {
+        Rig rig;
+        const QString a = QStringLiteral("a0000000-0000-4000-8000-000000000081"), b = QStringLiteral("a0000000-0000-4000-8000-000000000082");
+        rig.addSession(a, "/w/alpha", {});
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_COMPARE(rig.setup.proposals().size(), 1);
+        rig.setup.m_refreshDelayMs = 600000;   // ab jetzt zählt er nicht von selbst
+        QCoreApplication::processEvents();
+        rig.addSession(b, "/w/alpha", {});
+        const QVariantMap shown = rig.setup.proposalForDirectory("/w/alpha");
+        QCOMPARE(shown.value("sessions").toList().size(), 2);
+        QCOMPARE(shown.value("key"), rig.setup.m_proposals.first().repoRoots.isEmpty() ? QVariant() : QVariant(RoleSetup::keyOf(rig.setup.m_proposals.first())));
+        QCOMPARE(rig.setup.acceptProposal(shown.value("key").toString(), {}, {}, {}, {}, QStringList{a, b}), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(a) && rig.store.hierarchy().membershipOf(b));
+    }
+
+    /// M4: „Gespeichert“ meldet die Vorlage nur, wenn die Einstellungen sie angenommen haben.
+    void templateIsSavedOrRefused()
+    {
+        Rig rig;
+        const QString before = rig.setup.roleSetTemplate();
+        QJsonObject o = QJsonDocument::fromJson(before.toUtf8()).object();
+        QJsonArray e = o.value("slots").toArray();
+        e.removeLast();
+        o.insert("slots", e);
+        const QString other = QString::fromUtf8(QJsonDocument(o).toJson());
+        QSignalSpy changed(&rig.setup, &RoleSetup::roleSetTemplateChanged);
+        rig.setup.m_settingsFailForTest = true;
+        QCOMPARE(rig.setup.setRoleSetTemplate(other), QStringLiteral("Die Vorlage ließ sich nicht speichern."));
+        QCOMPARE(rig.setup.roleSetTemplate(), before);
+        QCOMPARE(changed.count(), 0);
+        rig.setup.m_settingsFailForTest = false;
+        QCOMPARE(rig.setup.setRoleSetTemplate(other), QString());
+        QVERIFY(rig.setup.roleSetTemplate() != before);
+        rig.setup.resetRoleSetTemplate();
+    }
+
+    /// J8: Ein Netzpfad wird beim Planen nur genannt; geprüft wird er, wenn der Mensch anlegt.
+    void networkPathIsCheckedOnlyWhenCreating()
+    {
+        Rig rig;
+        int looks = 0;
+        bool there = false;
+        rig.setup.m_envForTest = [&] {
+            roleset::Environment e = fakeEnv();
+            e.isDirectory = [&](const QString &d) { ++looks; return there && d == QLatin1String("//server/share/Neu"); };
+            return e;
+        };
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap p = rig.setup.planRoleSet("//server/share/Neu");
+        QCOMPARE(p.value("dirUnchecked").toBool(), true);
+        QCOMPARE(p.value("dirNote").toString(), QStringLiteral("Netzpfad, wird erst beim Anlegen geprüft."));
+        QCOMPARE(p.value("executable").toBool(), true);
+        QCOMPARE(looks, 0);
+        const QString print = p.value("fingerprint").toString();
+        const QVariantMap no = rig.setup.executeRoleSet("//server/share/Neu", print, "Neu", "NE", {});
+        QCOMPARE(no.value("ok").toBool(), false);
+        QCOMPARE(no.value("error").toString(), QStringLiteral("Dieses Verzeichnis gibt es nicht."));
+        QCOMPARE(looks, 1);
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        there = true;
+        QVERIFY(rig.setup.executeRoleSet("//server/share/Neu", print, "Neu", "NE", {}).value("ok").toBool());
+        const QVariantMap local = rig.setup.planRoleSet("/w/alpha");
+        QVERIFY(!local.value("dirUnchecked").toBool() && local.value("dirNote").toString().isEmpty());
+    }
+
+    /// J4: „Gelungen“ heißt gespeichert, beim Übernehmen eines Vorschlags und beim Rollensatz.
+    void nothingIsDoneThatIsNotSaved()
+    {
+        Rig rig;
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000071"), "/w/alpha", "Team");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QSignalSpy changed(&rig.store, &HierarchyStore::changed);
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QVERIFY(rig.setup.acceptProposal("group:Team", {}, {}).contains("Platte voll"));
+        const QString print = rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString();
+        const QVariantMap r = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", "Neu");
+        QVERIFY(!r.value("ok").toBool());
+        QVERIFY(r.value("error").toString().contains("Platte voll"));
+        QCOMPARE(r.value("rolledBack").toBool(), true);
+        QCOMPARE(r.value("undone").toList().size(), 3);
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QCOMPARE(rig.sessions.count(), 1);
+        QCOMPARE(rig.store.expectedStartBriefs(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty() && rig.store.hierarchy().families().isEmpty());
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(rig.setup.hasProposals());   // der Vorschlag ist noch da
+        rig.store.setWriterForTest(nullptr);
+        QCOMPARE(rig.setup.acceptProposal("group:Team", {}, {}), QString());
+        HierarchyStore again(rig.store.filePath());
+        again.load();
+        QCOMPARE(again.hierarchy(), rig.store.hierarchy());
     }
 
     void projectNamesWithoutControlCharacters()

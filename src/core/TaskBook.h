@@ -180,6 +180,10 @@ struct Task {
     QString recipientUid;
     /// H3: die Rolle, in der der Empfänger ihn bekam (`None` = Buch von vorher, unbekannt).
     hierarchy::Role recipientRole = hierarchy::Role::None;
+    /// J1: wer den Auftrag außer `assignerUid` und `recipientUid` je als Partei geführt hat (der
+    /// Nachfolger auf dem Platz des Auftraggebers, sobald er handelt oder eine Meldung dazu bekommt, M1). Hängt nicht am Verlauf, der
+    /// gekürzt wird. Voll (`kMaxParties`) gilt jede Sitzung als befangen, dann entscheidet der Mensch.
+    QStringList formerParties;
     QString title;
     QString pointer;         ///< optionaler Verweis (Pfad oder Text)
     State state = State::Assigned;
@@ -235,16 +239,22 @@ inline constexpr int kMaxClosedText = 512;
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
 inline constexpr int kNodeShareDivisor = 4;
-/// H8: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der kleinsten Form einer Rücknahme
-/// (beanstanden, zurückgeben, Ausnahme ablehnen: nur der neue Zustand, rund 50 Bytes). Er reicht für
-/// alle `kMaxOpenTasks` offenen Aufträge, darum kann die Größe eine Rücknahme nie verhindern.
-inline constexpr int kRestrictFloorDivisor = 64;
-/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten.
+/// H8, J6: Dieser Rest vor der harten Grenze (256 KiB) gehört allein der letzten Stufe einer
+/// Rücknahme (beanstanden, zurückgeben, Ausnahme ablehnen): dem Zustand ohne jede Spur, rund
+/// 50 Bytes, samt der Kennung, die M1 dabei festhält (rund 60).
+/// Meist braucht sie ihn nicht, denn davor gibt der Auftrag seinen Verlauf ab, und der ist nach einer
+/// Meldung zur Prüfung größer als das neue Urteil. Er schützt den Auftrag ohne Verlauf (nach G7 oder
+/// einer früheren kleinsten Form), wenn auch kein abgeschlossener mehr weichen kann, und reicht dann
+/// für alle `kMaxOpenTasks`. Beides hält `tst_taskbook::everyRestrictionFitsAtTheRealLimit` fest.
+inline constexpr int kRestrictFloorDivisor = 32;
+/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten, außer
+/// (J6) ein Abschluss oder eine Rücknahme scheiterte sonst; dann weicht der älteste von ihnen.
 inline constexpr int kKeptPerNode = 20;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
 inline constexpr int kMaxClosedTasks = 1000;
+inline constexpr int kMaxParties = 32;       ///< je Auftrag, neben Auftraggeber und Empfänger
 inline constexpr int kMaxHistory = 200;      ///< je Auftrag, älteste fallen weg (gezählt)
 inline constexpr int kMaxJudgements = 256;   ///< je Auftrag, zuerst die über alte Commits
 inline constexpr int kMaxExceptions = 64;    ///< je Auftrag
@@ -268,9 +278,13 @@ struct Notice {
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
     TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
-    /// H1: Der Auftrag ist damit zu Ende, und der Empfänger durfte ihn dabei sehen. Eine solche Notiz
-    /// gilt auch, wenn der Auftrag beim Zustellen schon aus dem Buch gefallen ist.
+    /// H1, J2: Der Auftrag ist damit zu Ende. Eine solche Notiz geht immer hinaus, auch wenn der
+    /// Auftrag beim Zustellen schon aus dem Buch gefallen ist oder der Empfänger seinen Platz verlassen
+    /// hat; darf er den Auftrag dann nicht sehen, mit `neutralEndText`.
     bool final = false;
+    /// M4: der Platz (Knoten und Rolle), auf dem der Empfänger beim Ende saß und den Auftrag sah; leer =
+    /// er sah ihn nicht. Ist der Auftrag fort, nennt ihn die Notiz nur, wenn er dort noch sitzt.
+    QString seat;
     bool operator==(const Notice &) const = default;
 };
 
@@ -293,6 +307,8 @@ struct Result {
     /// Sicherheitsprüfung zu D4: Ein einschränkender Handgriff ging an der Grenze nur ohne den
     /// Text des Aufrufers (Befund, Begründung); der Zustand hat sich trotzdem geändert.
     bool textDropped = false;
+    /// J6: Dabei gab der Auftrag außerdem Verlauf oder Urteile ab (`historyDropped`).
+    bool traceDropped = false;
     bool ok_() const { return ok; }
 };
 
@@ -306,6 +322,15 @@ bool holdsRecipientSeat(const Hierarchy &h, const Task &t);
 /// Hält `uid` heute den Platz, von dem aus der Auftrag vergeben wurde (Coordinator des Projekts
 /// bzw. Meta-Coordinator der Familie)? Bei einem Auftrag des Menschen nie.
 bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
+/// J1: Hat `uid` diesen Auftrag je als Auftraggeber oder Empfänger geführt? Dann ist sie für ihn
+/// befangen, gleich in welcher Rolle sie heute sitzt: kein Urteil, keine Freigabe.
+bool isParty(const Task &t, const QString &uid);
+/// J2: Das Ende eines Auftrags für jemanden, der ihn nicht (mehr) sehen darf: ohne Kennung und Titel.
+QString neutralEndText();
+/// Platz einer Sitzung als Text (`project:P1|worker`), leer ohne Rolle.
+QString seatOf(const Hierarchy &h, const QString &uid);
+/// M4: Darf die Notiz über das Ende eines Auftrags, der nicht mehr im Buch steht, ihn noch nennen?
+bool endNoticeMayName(const Hierarchy &h, const Notice &n);
 /// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
 /// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
 QStringList assignersToday(const Hierarchy &h, const Task &t);

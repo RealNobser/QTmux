@@ -1153,19 +1153,26 @@ private slots:
 
     /// H8: An der Grenze gehen alle Rücknahmen, für JEDEN offenen Auftrag, beim echten Grenzwert. Der Rest
     /// vor der harten Grenze reicht dafür, auch wenn kein Auftrag etwas abzugeben hat.
+    void everyRestrictionFitsAtTheRealLimit_data()
+    {
+        QTest::addColumn<bool>("withHistory");
+        QTest::newRow("mit Verlauf") << true;
+        QTest::newRow("ohne Verlauf") << false;
+    }
     void everyRestrictionFitsAtTheRealLimit()
     {
+        QFETCH(bool, withHistory);
         const Hierarchy h = fixture();
         Book b;
         const TaskRef one = toState(b, h, State::InReview);
-        // 2000 gleiche Aufträge zur Prüfung, ohne Verlauf und Urteile, bis an die Grenze aufgefüllt.
+        // 2000 gleiche Aufträge zur Prüfung, bis an die Grenze aufgefüllt.
         QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
         const QJsonObject tmpl = doc.value("tasks").toArray().first().toObject();
         QJsonArray ts;
         for (int i = 1; i <= taskbook::limits::kMaxOpenTasks; ++i) {
             QJsonObject t = tmpl;
             t.insert("number", i);
-            t.insert("history", QJsonArray{});
+            if (!withHistory) t.insert("history", QJsonArray{});
             ts.append(t);
         }
         const auto sized = [&](int pointer) {
@@ -1182,17 +1189,211 @@ private slots:
         QVERIFY(Book::fromJson(sized(int((target - empty) / ts.size())), &b).ok());
         QVERIFY(b.bytes() > target - 4 * ts.size());
         QCOMPARE(b.assign(h, S("c1"), "w1", "x", {}, kT0).ok, false);
-        int minimal = 0;
+        int minimal = 0, traced = 0;
         for (int i = 1; i <= taskbook::limits::kMaxOpenTasks; ++i) {
             const TaskRef ref{one.node, i};
             const Result r = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Flagged, "weil"), kT0 + i);
             QVERIFY2(r.ok, qPrintable(QStringLiteral("Auftrag %1: %2").arg(i).arg(reasonKey(r.reason))));
             QCOMPARE(b.find(ref)->state, State::Rework);
             minimal += b.find(ref)->judgements.isEmpty();
+            traced += r.traceDropped;
         }
-        QVERIFY(minimal > 0);                      // die kleinste Form kam wirklich vor
+        QCOMPARE(minimal > 0, !withHistory);       // J6: mit Verlauf bleibt das Urteil immer stehen
+        QVERIFY(traced > 0);
         QVERIFY(b.bytes() <= b.maxBytes());
         QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// J6: Die kleinste Form behält den Handgriff selbst und sagt, dass Verlauf wich. Bevor sie das
+    /// nicht mehr könnte, weicht der älteste geschützte Abgeschlossene eines anderen Knotens.
+    void lastFormKeepsItsOwnTrace()
+    {
+        const Hierarchy h = fixture();
+        for (const Op op : {Op::Verdict, Op::SendBack, Op::DeclineException}) {
+            Book b;
+            QList<TaskRef> foreign;
+            for (int i = 0; i < 5; ++i) {
+                const Result r = b.assign(h, S("c2"), "w3", QString(60, 'z'), {}, kT0 + i);
+                QVERIFY(r.ok && b.apply(h, S("c2"), r.task.ref, Op::Withdraw, {}, kT0 + i).ok);
+                foreign << r.task.ref;
+            }
+            const TaskRef ref = toState(b, h, op == Op::SendBack ? State::Approved : State::InReview);
+            if (op == Op::DeclineException)
+                QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("test", "bitte"), kT0).ok);
+            // Ohne Verlauf (frühere kleinste Form): Der Auftrag kann nichts abgeben und muss wachsen.
+            QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+            QJsonArray ts = doc.value("tasks").toArray();
+            QJsonObject t = ts.last().toObject();
+            t.insert("history", QJsonArray{});
+            t.insert("historyDropped", 3);
+            ts.replace(ts.size() - 1, t);
+            doc.insert("tasks", ts);
+            QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
+            b.setMaxBytesForTest(b.bytes());   // auf das Byte voll
+            const Result r = op == Op::Verdict
+                                 ? b.apply(h, S("t1"), ref, op, verdict("test", A, Verdict::Flagged, "weil"), kT0 + 50)
+                             : op == Op::SendBack ? b.apply(h, S("m1"), ref, op, gate({}, "zurück"), kT0 + 50)
+                                                  : b.apply(h, human(), ref, op, gate("test", "nein"), kT0 + 50);
+            QVERIFY2(r.ok, qPrintable(opKey(op) + QLatin1Char(' ') + reasonKey(r.reason)));
+            QVERIFY(r.textDropped);
+            const Task &now = *b.find(ref);
+            if (op == Op::Verdict) {
+                QCOMPARE(now.judgements.size(), 1);
+                QCOMPARE(now.judgements.first().verdict, Verdict::Flagged);
+                QCOMPARE(now.judgements.first().byUid, QStringLiteral("t1"));
+                QVERIFY(now.historyDropped > 3 && r.traceDropped);
+            } else {
+                QCOMPARE(now.history.size(), 1);
+                QCOMPARE(now.history.first().op, opKey(op));
+                QCOMPARE(now.historyDropped, 3);
+            }
+            if (op != Op::DeclineException) QVERIFY(now.awaitingSubmission && now.state == State::Rework);
+            QVERIFY(b.bytes() <= b.maxBytes());
+            QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+            // Der älteste wich. (Zurückgeben gibt die Urteile ab und braucht hier keinen Platz.)
+            QCOMPARE(b.find(foreign.first()) == nullptr, op != Op::SendBack);
+            QVERIFY(b.find(foreign.last()));
+        }
+    }
+
+    /// J6: „Nie die 20 jüngsten“ gilt auch bei der Zahl der Abgeschlossenen, solange anderes da ist;
+    /// sind nur noch geschützte übrig, weicht der älteste von ihnen, nie der eben abgeschlossene.
+    void closedCountSparesTheKeptWhilePossible()
+    {
+        Hierarchy h = fixture();
+        const int nodes = taskbook::limits::kMaxClosedTasks / taskbook::limits::kKeptPerNode;
+        const auto book = [&](int perNode) {
+            Book b;
+            const Result one = b.assign(h, S("c1"), "w1", "x", {}, kT0);
+            b.apply(h, S("c1"), one.task.ref, Op::Withdraw, {}, kT0);
+            QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+            const QJsonObject tmpl = doc.value("tasks").toArray().first().toObject();
+            QJsonArray ts;
+            for (int i = 0; i < taskbook::limits::kMaxClosedTasks; ++i) {
+                QJsonObject t = tmpl;
+                const QString id = QStringLiteral("N%1").arg(i / perNode);
+                t.insert("node", QJsonObject{{"kind", "project"}, {"id", id}});
+                t.insert("projectId", id);
+                t.insert("number", i % perNode + 1);
+                t.insert("updatedMs", double(kT0 + i));
+                ts.append(t);
+            }
+            doc.insert("tasks", ts);
+            const auto lr = Book::fromJson(QJsonDocument(doc).toJson(), &b);
+            if (!lr.ok()) qFatal("%s", qPrintable(lr.message));
+            return b;
+        };
+        const auto close = [&](Book &b) {
+            const Result r = b.assign(h, S("c2"), "w3", "neu", {}, kT0 + 5000);
+            return r.ok && b.apply(h, S("c2"), r.task.ref, Op::Withdraw, {}, kT0 + 5000).ok && b.find(r.task.ref);
+        };
+        const auto at = [](int node, int number) { return TaskRef{NodeRef{NodeKind::Project, QStringLiteral("N%1").arg(node)}, number}; };
+        Book roomy = book(taskbook::limits::kKeptPerNode * 2);   // N0 hat 40: 20 davon sind frei
+        QVERIFY(close(roomy));
+        QCOMPARE(roomy.tasks().size(), taskbook::limits::kMaxClosedTasks);
+        QVERIFY(!roomy.find(at(0, 1)) && roomy.find(at(0, 2)));
+        Book tight = book(taskbook::limits::kKeptPerNode);
+        QVERIFY(tight.find(at(nodes - 1, 1)));
+        QVERIFY(close(tight));
+        QCOMPARE(tight.tasks().size(), taskbook::limits::kMaxClosedTasks);
+        QVERIFY(!tight.find(at(0, 1)) && tight.find(at(0, 2)));
+    }
+
+    /// M4: Ein Stand von vorher ohne `formerParties`: Wer laut Verlauf als Partei handelte, ist befangen.
+    void olderTaskLearnsItsPartiesFromTheHistory()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        h.clearMembership("c1");
+        h.setMembership(Membership{"neu", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        QVERIFY(b.apply(h, Caller::session("neu"), ref, Op::RequestException, gate("test", "bitte"), kT0).ok);
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        QJsonObject t = ts.first().toObject();
+        QVERIFY(t.contains("formerParties"));
+        t.remove("formerParties");
+        ts.replace(0, t);
+        doc.insert("tasks", ts);
+        Book old;
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &old).ok());
+        QCOMPARE(old.find(ref)->formerParties, QStringList{"neu"});
+        QVERIFY(!isParty(*old.find(ref), "t1"));
+    }
+
+    /// M4: Ist der Auftrag fort, nennt ihn die Endnotiz nur dem, der noch auf seinem Platz sitzt.
+    void endNoticeNamesOnlyWhoStillSitsThere()
+    {
+        const Hierarchy h = fixture();
+        const NodeRef p1{NodeKind::Project, "P1"}, f1{NodeKind::Family, "F1"};
+        Notice n;
+        n.toUid = "c1";
+        n.ref = TaskRef{p1, 1};
+        n.final = true;
+        n.seat = seatOf(h, "c1");
+        QVERIFY(endNoticeMayName(h, n));
+        Hierarchy later = h;
+        later.setMembership(Membership{"c1", p1, Role::Worker, {}});   // selber Knoten, andere Rolle
+        QVERIFY(!endNoticeMayName(later, n));
+        later.clearMembership("c1");
+        QVERIFY(!endNoticeMayName(later, n));
+        n.seat.clear();   // sah ihn beim Ende nicht
+        QVERIFY(!endNoticeMayName(h, n));
+        // Ein Familien-Auftrag an den Coordinator: solange das Projekt in der Familie steht.
+        n.seat = seatOf(h, "c1");
+        n.ref = TaskRef{f1, 1};
+        QVERIFY(endNoticeMayName(h, n));
+        later = h;
+        hierarchy::Project p = *later.project("P1");
+        p.familyId.clear();
+        later.upsertProject(p);
+        QVERIFY(!endNoticeMayName(later, n));
+    }
+
+    /// M1: Auch die Meldung „Prüfkette geändert“ macht den Nachfolger auf dem Platz befangen; die Größe
+    /// des Buchs zählt das mit.
+    void gatesChangedNoticeMakesThePartial()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::Approved);
+        h.clearMembership("c1");
+        h.setMembership(Membership{"neu", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        QVERIFY(h.upsertProject(p));
+        QVERIFY(!isParty(*b.find(ref), "neu"));
+        const QList<Notice> ns = b.reevaluate(h, kT0 + 1);
+        QVERIFY(std::any_of(ns.cbegin(), ns.cend(), [](const Notice &n) { return n.toUid == QLatin1String("neu"); }));
+        QVERIFY(isParty(*b.find(ref), "neu"));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// J6: Ein Auftrag von vorher ohne die Rolle des Empfängers bekommt beim Anschluss an den Aufbau die
+    /// heutige; danach verliert auch ihn, wer die Rolle wechselt.
+    void olderTaskLearnsTheRecipientsRole()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = b.assign(h, S("c1"), "w1", "x", {}, kT0).task.ref;
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        QJsonObject t = ts.first().toObject();
+        QVERIFY(t.contains("recipientRole"));
+        t.remove("recipientRole");
+        ts.replace(0, t);
+        doc.insert("tasks", ts);
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
+        QList<TaskRef> changed;
+        QVERIFY(b.reevaluate(h, kT0 + 1, &changed).isEmpty());   // niemand muss das hören
+        QCOMPARE(changed, QList<TaskRef>{ref});
+        QCOMPARE(b.find(ref)->recipientRole, Role::Worker);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        changed.clear();
+        b.reevaluate(h, kT0 + 2, &changed);
+        QVERIFY(changed.isEmpty());
+        h.setMembership(Membership{"w1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        QVERIFY(!holdsRecipientSeat(h, *b.find(ref)));
     }
 
     /// H8: Auch an der Grenze von 256 Urteilen: Eine Beanstandung nimmt den Platz eines „bestanden“ ein,

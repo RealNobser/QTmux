@@ -18,17 +18,6 @@ namespace {
 QVariantMap failed(const QString &why) { return {{"ok", false}, {"error", why}}; }
 QVariantMap done() { return {{"ok", true}, {"error", QString()}}; }
 
-/// Ersetzt und schreibt sofort. Gelingt das nicht, steht wieder der alte Stand da, und der Satz sagt
-/// warum: Ein „gelungen“, das der nächste Start nicht kennt, wäre keins (H5).
-QString commit(HierarchyStore *st, const hierarchy::Hierarchy &h)
-{
-    const hierarchy::Hierarchy before = st->hierarchy();
-    st->replace(h);
-    if (st->saveNow()) return {};
-    st->replace(before);
-    return FamilySetup::tr("Die Änderung ließ sich nicht speichern und wurde zurückgenommen.");
-}
-
 /// Ein Name aus einer von Hand bearbeiteten Datei, für einen Text aus mehreren Zeilen.
 QString shown(const QString &name) { return rolebrief::cleanName(name); }
 
@@ -67,7 +56,7 @@ QVariantMap FamilySetup::createFamily(const QString &name)
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString why;
     if (!familyrules::create(&h, id, name, &why)) return failed(why);
-    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
+    if (!st->commit(h, &why)) return failed(why);
     QVariantMap r = done();
     r.insert("familyId", id);
     return r;
@@ -80,7 +69,7 @@ QVariantMap FamilySetup::renameFamily(const QString &familyId, const QString &na
     hierarchy::Hierarchy h = st->hierarchy();
     QString why;
     if (!familyrules::rename(&h, familyId, name, &why)) return failed(why);
-    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
+    if (!st->commit(h, &why)) return failed(why);
     return done();
 }
 
@@ -137,7 +126,7 @@ QVariantMap FamilySetup::moveProject(const QString &projectId, const QString &fa
     hierarchy::Hierarchy h = st->hierarchy();
     QString why;
     if (!familyrules::moveProject(&h, projectId, familyId, &why)) return failed(why);
-    if (const QString e = commit(st, h); !e.isEmpty()) return failed(e);
+    if (!st->commit(h, &why)) return failed(why);
     return done();
 }
 
