@@ -184,6 +184,49 @@ private slots:
         QVERIFY(third.setup.hasProposals());
     }
 
+    /// „Später“ räumt nur den Hinweis weg: Der Vorschlag bleibt in der Liste, gekennzeichnet, auch nach
+    /// dem nächsten Zählen, und lässt sich annehmen.
+    void laterHidesOnlyTheHint()
+    {
+        Rig rig;
+        const QString a = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000013"), "/w/alpha", "Team");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000014"), "/w/beta", "Zwei");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_COMPARE(rig.setup.proposalCount(), 2);
+        rig.setup.postponeProposal("group:Team");
+        QCOMPARE(rig.setup.proposalCount(), 1);
+        rig.setup.postponeProposal("group:Zwei");
+        QVERIFY(!rig.setup.hasProposals());
+        rig.setup.refreshProposals();
+        QVERIFY(!rig.setup.hasProposals());
+        const QVariantList all = rig.setup.proposals();
+        QCOMPARE(all.size(), 2);
+        for (const QVariant &p : all) QVERIFY(p.toMap().value("postponed").toBool());
+        QCOMPARE(rig.setup.acceptProposal("group:Team", "Alpha", "AL"), QString());
+        QVERIFY(rig.store.hierarchy().membershipOf(a));
+    }
+
+    /// Angebot „Projekt aus … anlegen“ je Sitzung: Git-Wurzel und bloßes Verzeichnis ja;
+    /// Heimatverzeichnis, fremdes Verzeichnis, unbekannte Sitzung und ein Projektverzeichnis nein.
+    void projectOfferPerSession()
+    {
+        Rig rig;
+        const QString git = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000015"), "/w/alpha/src", {});
+        const QString plain = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000016"), "/w/notizen", {});
+        const QString home = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000017"), "/home/u", {});
+        rig.setup.setSessions(&rig.sessions);
+        QCOMPARE(rig.setup.projectOfferFor(git).value("name").toString(), QStringLiteral("alpha"));
+        QCOMPARE(rig.setup.projectOfferFor(git).value("dir").toString(), QStringLiteral("/w/alpha/src"));
+        QCOMPARE(rig.setup.projectOfferFor(plain).value("name").toString(), QStringLiteral("notizen"));
+        QVERIFY(rig.setup.projectOfferFor(home).isEmpty());
+        QVERIFY(rig.setup.projectOfferFor(QStringLiteral("gibt-es-nicht")).isEmpty());
+        QCOMPARE(rig.setup.projectIdOfDirectory("/w/alpha/src"), QString());
+        const QVariantMap p = rig.setup.proposalForDirectory("/w/alpha/src");
+        QCOMPARE(rig.setup.acceptProposal(p.value("key").toString(), "Alpha", "AL"), QString());
+        QVERIFY(rig.setup.projectOfferFor(git).isEmpty());
+        QCOMPARE(rig.setup.projectIdOfDirectory("/w/alpha/src"), rig.store.hierarchy().projects().first().id);
+    }
+
     void suggestNeverCountsNothingAtStart()
     {
         Rig rig;

@@ -98,7 +98,8 @@ Testordner erscheinen. Tut es das nicht, Teil B **nicht** ausführen.
    es öffnet sich **kein** Dialog. Seitenleiste ein- und ausklappen: eingeklappt fehlt der Hinweis.
 2. „Ansehen …“: Name „muster“, ein Kürzel, zwei Verzeichnisse (Git-Wurzel, Worktree), zwei Sitzungen
    mit denselben Namen wie in der Leiste. Tab wandert durch die Felder, Esc schließt ohne Änderung.
-3. „Ansehen …“ › „Später“: Hinweis weg. QTmux beenden, `starten`: Er ist wieder da.
+3. „Ansehen …“ › „Später“: Hinweis weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag trotzdem
+   (Esc). QTmux beenden, `starten`: Der Hinweis ist wieder da.
 4. „Ansehen …“ › „Nicht mehr vorschlagen“: weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag
    unter „Nicht mehr vorgeschlagen“; „Wieder vorschlagen“ holt ihn zurück. Dialog schließen.
 5. „Ansehen …“ und bei **offenem** Dialog in der Menüleiste Datei › Neue Session. Dann „Projekt

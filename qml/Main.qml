@@ -144,7 +144,7 @@ ApplicationWindow {
     // „nie“ gibt es ihn auf keinem Weg, auch wenn der Dialog Vorschläge gezählt hat.
     readonly property string firstProposalName: {
         if (window.proposalsRevision < 0 || !roleSetup.hasProposals || roleSetup.suggestMode === "never") return ""
-        const p = roleSetup.proposals().find(x => !window.dismissedProposals.includes(x.key))
+        const p = roleSetup.proposals().find(x => !x.postponed && !window.dismissedProposals.includes(x.key))
         return p ? p.name : ""
     }
     // Mit × am Hinweis ausgeblendet, bis zum nächsten Start.
@@ -4374,7 +4374,16 @@ ApplicationWindow {
         prettyPath: function(p) { return window.prettyDir(p) }
         onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
         onChooseFolderRequested: projectFolderDialog.open()
-        onClosed: window.focusActivePane()
+        onClosed: {
+            const back = window.roleDialogAfter
+            window.roleDialogAfter = null
+            if (!back) { window.focusActivePane(); return }
+            // Zurück zu „Rolle und Zugehörigkeit“, mit dem neuen Projekt vorbelegt, wenn es eines gibt.
+            const id = roleSetup.projectIdOfDirectory(back.dir)
+            roleDialog.openFor(back.uid, id.length > 0 ? "project" : "", id)
+            roleDialog.windowNote = back.note
+            if (!roleDialog.visible) window.focusActivePane()   // die Sitzung ist inzwischen beendet
+        }
     }
     FolderDialog {
         id: projectFolderDialog
@@ -4416,7 +4425,18 @@ ApplicationWindow {
     // Gebündelt an EINER Stelle. Der Aufbau ändert sich nur hierüber und nie über MCP (F10).
     // P6: Gerechnet wird nur, solange Übersicht oder Dialog offen sind.
     RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
-    RoleMembershipDialog { id: roleDialog; overview: roleOverview }
+    property var roleDialogAfter: null
+    RoleMembershipDialog {
+        id: roleDialog
+        overview: roleOverview
+        projectOffer: function(uid) { return roleSetup.projectOfferFor(uid) }
+        onProjectRequested: (uid, dir) => {
+            window.roleDialogAfter = { uid: uid, dir: dir, note: roleDialog.windowNote }
+            roleDialog.close()
+            window.openProjectDialog(true)
+            projectDialog.useDirectory(dir)
+        }
+    }
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
     ProjectSettingsDialog { id: projectSettingsDialog; setup: ProjectSettingsSetup {} }
     function openProjectSettings(projectId) {

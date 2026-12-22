@@ -51,8 +51,9 @@ public:
     void setWindows(WindowModel *w);
 
     // --- Projekt anlegen (Vorschläge) -------------------------------------------
-    bool hasProposals() const { return !m_proposals.isEmpty(); }
-    int proposalCount() const { return int(m_proposals.size()); }
+    /// Beide zählen für den HINWEIS: ohne die mit „Später“ zurückgestellten.
+    bool hasProposals() const { return proposalCount() > 0; }
+    int proposalCount() const;
     /// „start“ (Vorgabe: beim Start melden, dass es Vorschläge gibt), „never“ (nur auf
     /// Anfrage). Je Profil gespeichert.
     QString suggestMode() const;
@@ -61,7 +62,9 @@ public:
     /// Vorschläge neu berechnen (aus den laufenden Sitzungen, ihren Gruppen und Git).
     Q_INVOKABLE void refreshProposals();
     /// Je Vorschlag {key, source: "group"|"root", name, shortName, family, groupName,
-    /// dirs: [{path, worktree}], sessions: [{id, uid, title}], occasions: [Schlüssel]}.
+    /// dirs: [{path, worktree}], sessions: [{id, uid, title}], occasions: [Schlüssel], postponed}.
+    /// Zurückgestellte („Später“) stehen mit `postponed: true` dabei: Wer den Dialog selbst öffnet,
+    /// findet sie wieder; nur der Hinweis lässt sie aus.
     Q_INVOKABLE QVariantList proposals() const;
     /// Übernimmt den Vorschlag: Projekt im Aufbau, die Sitzungen OHNE Rolle zugeordnet. Die
     /// Gruppen der Seitenleiste bleiben, wie sie sind. `family` leer = ohne Familie; ein
@@ -79,7 +82,13 @@ public:
     /// laufende Sitzung und auch, wenn der Vorschlag abgelehnt war. Angenommen wird über
     /// `acceptProposal` mit dem `key` (gilt bis zum nächsten Aufruf für dasselbe Verzeichnis).
     Q_INVOKABLE QVariantMap proposalForDirectory(const QString &dir);
-    /// „Später“: bis zum nächsten Start von QTmux nicht mehr vorgeschlagen.
+    /// Kann aus dem Arbeitsverzeichnis der laufenden Sitzung `uid` ein Projekt werden: {name, dir},
+    /// sonst leer (kein Verzeichnis, Heimatverzeichnis, gehört schon zu einem Projekt). Merkt nichts;
+    /// den Vorschlag selbst holt `proposalForDirectory(dir)`.
+    Q_INVOKABLE QVariantMap projectOfferFor(const QString &uid) const;
+    /// Projekt, zu dem das Verzeichnis gehört; leer = zu keinem.
+    Q_INVOKABLE QString projectIdOfDirectory(const QString &dir) const;
+    /// „Später“: Der Hinweis nennt ihn bis zum nächsten Start von QTmux nicht mehr.
     Q_INVOKABLE void postponeProposal(const QString &key);
     /// „Nicht mehr vorschlagen“: je Profil gespeichert, widerrufbar.
     Q_INVOKABLE void rejectProposal(const QString &key);
@@ -177,6 +186,7 @@ private:
                                 bool projectCreated, const QString &createdFamilyId, const QString &reason,
                                 bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
+    proposal::DirectoryProposal forDirectory(const QString &dir) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();
 

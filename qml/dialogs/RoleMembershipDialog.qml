@@ -22,6 +22,14 @@ AppDialog {
 
     required property RoleOverview overview
 
+    // Kann aus dem Verzeichnis der Sitzung ein Projekt werden: {name, dir}, sonst leer (in der App
+    // RoleSetup.projectOfferFor). Gefragt wird einmal beim Öffnen, denn es liest von der Platte. Gibt es
+    // eines, steht unter „Gehört zu“ zuletzt „Projekt aus „…“ anlegen …“: Diese Zeile ist keine Wahl,
+    // sondern führt weiter; der Aufrufer schließt hier, zeigt „Projekt anlegen“ und kommt zurück.
+    property var projectOffer: function(uid) { return ({}) }
+    property var offer: ({})
+    signal projectRequested(string uid, string dir)
+
     property string sessionUid: ""
     property string sessionLabel: ""
     property string nodeKind: "none"
@@ -111,6 +119,8 @@ AppDialog {
                                   label: nodeKind === "family"
                                          ? qsTr("Familie „%1“ (gibt es nicht mehr)").arg(nodeId)
                                          : qsTr("Projekt „%1“ (gibt es nicht mehr)").arg(nodeId)})
+        if (has && offer.dir)
+            choices.push({kind: "create", id: offer.dir, label: qsTr("Projekt aus „%1“ anlegen …").arg(offer.name)})
         keep("nodeChoices", choices)
         // Neue Rollenzeilen: Wer eben mit den Pfeiltasten wählte, bleibt bei den Rollen. Sonst ginge der Fokus
         // an „Gehört zu“, und der nächste Pfeil änderte das Projekt.
@@ -179,6 +189,7 @@ AppDialog {
     function openFor(uid, presetKind, presetId, presetRole) {
         const s = overview.session(uid)
         if (!s || !s.uid) return
+        offer = projectOffer(uid)
         sessionUid = uid
         sessionLabel = s.label
         openedRunning = s.running === true
@@ -282,6 +293,14 @@ AppDialog {
                     }
                     onActivated: (i) => {
                         const c = dlg.nodeChoices[i]
+                        if (c.kind === "create") {
+                            // Nur aus der offenen Liste: Pfeiltasten am geschlossenen Feld schalten durch
+                            // und dürfen keinen Dialog öffnen.
+                            const chosenInList = popup.visible
+                            currentIndex = indexFor(dlg.nodeKind, dlg.nodeId)
+                            if (chosenInList) dlg.projectRequested(dlg.sessionUid, dlg.offer.dir)
+                            return
+                        }
                         dlg.placeAt(c.kind, c.id)
                         dlg.error = ""
                     }

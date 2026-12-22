@@ -1557,7 +1557,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
   Rolle zu, die Gruppen der Seitenleiste bleiben; die Familie ist freiwillig (`familyNames`,
   Parameter `family` beim Übernehmen und beim Rollensatz: bekannter Name nimmt die vorhandene,
-  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ gilt bis zum Neustart, „Nicht mehr
+  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ räumt bis zum Neustart nur den Hinweis fort (Menü, Palette und Übersicht zeigen den Vorschlag weiter), „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
   nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
@@ -1609,7 +1609,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Hinweis „noch keine Rolle“. Knöpfe „Nicht mehr vorschlagen“, „Später“, Hauptknopf „Projekt
   anlegen“; Enter = Hauptknopf, Esc schließt ohne Änderung, danach Fokus ins aktive Pane. Die
   Sitzungsliste scrollt ab sechs Zeilen und wächst nicht aus dem Fenster. Über Menü Ansicht und
-  Befehlspalette („Projekt anlegen …“) zählt der Dialog neu, zeigt zusätzlich die abgelehnten
+  Befehlspalette („Projekt anlegen …“) zählt der Dialog neu, zeigt auch die
+  mit „Später“ zurückgestellten (`postponed`; „Später“ räumt nur den Hinweis weg) und zusätzlich die abgelehnten
   Vorschläge mit „Wieder vorschlagen“ und „Anderes Verzeichnis …“ (Ordnerdialog,
   `proposalForDirectory`; gehört das Verzeichnis schon zu einem Projekt, steht der Satz im Dialog).
   Ein Verzeichnis ohne Git-Projekt (`dir:`) heißt auch so und bietet kein „Nicht mehr

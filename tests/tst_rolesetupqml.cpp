@@ -887,7 +887,7 @@ private slots:
         for (const char *id : {"id: projectDialog", "id: roleSetDialog"}) {
             const qsizetype at = s.indexOf(QLatin1String(id));
             QVERIFY(at > 0);
-            QVERIFY2(s.mid(at, 1200).contains(QStringLiteral("onClosed: window.focusActivePane()")), id);
+            QVERIFY2(s.mid(at, 1200).contains(QStringLiteral("window.focusActivePane()")), id);
         }
     }
 };

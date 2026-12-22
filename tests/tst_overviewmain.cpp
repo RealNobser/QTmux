@@ -1499,6 +1499,96 @@ private slots:
         QVERIFY(m_store->removeProject(p.id));
     }
 
+    // Befund des Owners: „Später“ nahm den Vorschlag auf jedem Weg fort, und „Rolle und Zugehörigkeit“ bot
+    // kein Projekt aus dem Verzeichnis der Sitzung an. Am echten Fenster: Später → der Hinweis ist fort,
+    // der Menüweg zeigt den Vorschlag; Eintrag „Projekt aus …“ → Projekt anlegen → zurück, vorbelegt.
+    void projectFromTheRoleDialog()
+    {
+        showWindow(0);
+        auto *setup = m_win->findChild<qtmux::RoleSetup *>();
+        QObject *role = nullptr, *project = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid()) role = o;
+            if (o->property("onRequestOnly").isValid()) project = o;
+        }
+        QVERIFY(setup && role && project);
+        qtmux::Session *s = sessionOfWindow(0);
+        const QString was = s->workingDirectory();
+        QTemporaryDir place;
+        const QString dir = place.filePath(QStringLiteral("geraet"));
+        QVERIFY(QDir().mkpath(dir));
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {role, project}) QMetaObject::invokeMethod(d, "close");
+            const auto all = m_store->hierarchy().projects();
+            for (const auto &p : all) m_store->removeProject(p.id);
+            m_windows->setWindowGroup(0, QString());
+            s->write("cd " + was.toLocal8Bit() + "\r");
+            (void)QTest::qWaitFor([&] { return s->workingDirectory() == was; }, 5000);
+        });
+        s->write("\r");   // was frühere Fälle ohne Enter tippten, steht sonst vor dem Befehl
+        s->write("cd " + dir.toLocal8Bit() + "\r");
+        QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QStringLiteral("/geraet")), qPrintable(sessionReport()), 15000);
+
+        m_windows->setWindowGroup(0, QStringLiteral("Spaeterprobe"));
+        setup->refreshProposals();
+        auto hint = [&] { QQuickItem *h = child("projectHint"); return h && h->isVisible(); };
+        QTRY_VERIFY(hint());
+        setup->postponeProposal(QStringLiteral("group:Spaeterprobe"));
+        QTRY_VERIFY(!hint());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectDialog", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(project->property("opened").toBool());
+        QCOMPARE(project->property("current").toMap().value("key").toString(), QStringLiteral("group:Spaeterprobe"));
+        QVERIFY(QMetaObject::invokeMethod(project, "close"));
+        QTRY_VERIFY(!project->property("visible").toBool());
+        m_windows->setWindowGroup(0, QString());
+
+        for (const bool create : {false, true}) {
+            QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, s->uid()), Q_ARG(QVariant, QVariant()),
+                                              Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
+            QTRY_VERIFY(role->property("opened").toBool());
+            QCOMPARE(role->property("sessionUid").toString(), s->uid());
+            QQuickItem *box = nullptr;
+            QList<QQuickItem *> all;
+            allItems(role->property("contentItem").value<QQuickItem *>(), all);
+            for (QQuickItem *i : all) if (i->objectName() == QLatin1String("nodeBox")) box = i;
+            QVERIFY(box);
+            const QVariantList choices = box->property("model").toList();
+            QCOMPARE(choices.last().toMap().value("label").toString(), QStringLiteral("Projekt aus „geraet“ anlegen …"));
+            QObject *popup = box->property("popup").value<QObject *>();
+            QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+            QTRY_VERIFY(popup->property("opened").toBool());
+            QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, int(choices.size()) - 1)));
+            QTRY_VERIFY(project->property("opened").toBool());
+            QTRY_VERIFY(!role->property("visible").toBool());
+            QCOMPARE(project->property("current").toMap().value("name").toString(), QStringLiteral("geraet"));
+            if (create) {
+                QVERIFY(dialogsSettled(project));
+                QVERIFY(QMetaObject::invokeMethod(project, "createProject"));
+            } else {
+                QVERIFY(QMetaObject::invokeMethod(project, "close"));
+            }
+            // Zurück im Rollen-Dialog derselben Sitzung.
+            QTRY_VERIFY(role->property("opened").toBool() && !project->property("visible").toBool());
+            QCOMPARE(role->property("sessionUid").toString(), s->uid());
+            QCOMPARE(role->property("nodeKind").toString(), create ? QStringLiteral("project") : QStringLiteral("none"));
+            QCOMPARE(m_store->hierarchy().projects().size(), create ? 1 : 0);
+            if (create) {
+                QCOMPARE(role->property("nodeId").toString(), m_store->hierarchy().projects().first().id);
+                QVERIFY(m_store->hierarchy().membershipOf(s->uid()));
+            }
+            // Ein späteres „Projekt anlegen“ führt nicht noch einmal hierher.
+            QVERIFY(QMetaObject::invokeMethod(role, "close"));
+            QTRY_VERIFY(!role->property("visible").toBool());
+            QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectDialog", Q_ARG(QVariant, true)));
+            QTRY_VERIFY(project->property("opened").toBool());
+            QVERIFY(QMetaObject::invokeMethod(project, "close"));
+            QTRY_VERIFY(!project->property("visible").toBool());
+            QCoreApplication::processEvents();
+            QVERIFY(!role->property("visible").toBool());
+        }
+    }
+
     // Solange ein Dialog offen ist, landet keine Taste dahinter: auch nicht, wenn etwas anderes
     // (neues Fenster per MCP, Rollensatz) das aktive Pane fokussiert.
     void noKeyReachesTheTerminalBehindADialog_data()

@@ -26,6 +26,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QQmlExpression>
 #include <QRegularExpression>
 #include <QDirIterator>
 #include <QTranslator>
@@ -466,6 +467,15 @@ private:
         return true;
     }
 
+    // Denselben Dialog noch einmal öffnen (Eigenschaften, die der Test setzte, bleiben).
+    bool openDialogAgain(DialogRig &rig, const QString &who)
+    {
+        m_why = QStringLiteral("Dialog ging nicht wieder auf");
+        return QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QVariant()),
+                                         Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant()))
+               && QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); }, 3000);
+    }
+
 private slots:
     void dialogShowsLockedRolesWithReason_data()
     {
@@ -740,6 +750,68 @@ private slots:
         QVERIFY2(QTest::qWaitFor(find, 3000), "Eintrag „<b>Fett</b>“ in der offenen Liste");
         QCOMPARE(hit->property("textFormat").toInt(), int(Qt::PlainText));
         popup->setProperty("visible", false);
+    }
+
+    // „Gehört zu“ endet mit „Projekt aus … anlegen …“, wenn das Verzeichnis der Sitzung ein Projekt
+    // werden kann. Die Zeile ist keine Wahl: Aus der offenen Liste führt sie weiter, die Pfeiltaste am
+    // geschlossenen Feld öffnet nichts, und das Feld zeigt danach wieder, was gilt.
+    void nodeBoxOffersAProjectFromTheDirectory()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
+        QQuickItem *box = rig.item("nodeBox");
+        const auto labels = [&] {
+            QStringList out;
+            for (const QVariant &v : box->property("model").toList()) out << v.toMap().value("label").toString();
+            return out;
+        };
+        QCOMPARE(labels(), (QStringList{QStringLiteral("Kein Projekt"), QStringLiteral("Alpha")}));   // ohne Angebot
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "close"));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+
+        QQmlExpression give(rig.engine.contextForObject(rig.dlg), rig.dlg,
+                            QStringLiteral("projectOffer = function(u) { return {name: '<b>geraet</b>', dir: '/w/geraet'} }"));
+        give.evaluate();
+        QVERIFY2(!give.hasError(), qPrintable(give.error().toString()));
+        QVERIFY2(openDialogAgain(rig, uid(3)), qPrintable(m_why));
+        QCOMPARE(labels(), (QStringList{QStringLiteral("Kein Projekt"), QStringLiteral("Alpha"),
+                                        QStringLiteral("Projekt aus „<b>geraet</b>“ anlegen …")}));
+        QSignalSpy asked(rig.dlg, SIGNAL(projectRequested(QString,QString)));
+        QVERIFY(asked.isValid());
+        box->forceActiveFocus();
+        rig.press(Qt::Key_Down);
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
+        rig.press(Qt::Key_Down);
+        QCOMPARE(asked.count(), 0);
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
+        QCOMPARE(box->property("currentText").toString(), QStringLiteral("Alpha"));
+
+        // Mit der Maus und mit Enter aus der offenen Liste.
+        QObject *popup = box->property("popup").value<QObject *>();
+        for (const bool mouse : {true, false}) {
+            asked.clear();
+            box->forceActiveFocus();
+            rig.press(Qt::Key_Space);
+            QTRY_VERIFY(popup->property("opened").toBool());
+            auto *list = popup->property("contentItem").value<QQuickItem *>();
+            if (mouse) {
+                QQuickItem *entry = nullptr;
+                QTRY_VERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, entry), Q_ARG(int, 2)) && entry);
+                CLICK(rig.win, entry);
+            } else {
+                rig.press(Qt::Key_Down);
+                QTRY_COMPARE(box->property("highlightedIndex").toInt(), 2);
+                rig.press(Qt::Key_Return);
+            }
+            QTRY_COMPARE(asked.count(), 1);
+            QCOMPARE(asked.first().at(0).toString(), uid(3));
+            QCOMPARE(asked.first().at(1).toString(), QStringLiteral("/w/geraet"));
+            QTRY_VERIFY(!popup->property("visible").toBool());
+            QCOMPARE(box->property("currentText").toString(), QStringLiteral("Alpha"));
+            QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
+        }
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
     }
 
     // Wer in „Gehört zu“ von „Kein Projekt“ auf ein Projekt wechselt, bekommt genau dieses. Art und Kennung

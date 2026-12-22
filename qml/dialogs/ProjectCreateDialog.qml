@@ -55,14 +55,15 @@ AppDialog {
     // Nie aus dem Fenster wachsen: die Listen scrollen, der Rest bleibt stehen.
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
 
-    // Öffnen. `withRejected`: Weg über Menü oder Befehlspalette.
+    // Öffnen. `withRejected`: Der Mensch öffnet selbst (Menü, Befehlspalette, Übersicht). Dann steht auch
+    // da, was er mit „Später“ zurückgestellt hat; „Später“ räumt nur den Hinweis in der Seitenleiste weg.
     function start(withRejected) {
         dlg.showRejected = withRejected === true
         dlg.reload(0)
         dlg.open()
     }
     function reload(keepIndex) {
-        dlg.items = dlg.setup ? dlg.setup.proposals() : []
+        dlg.items = dlg.setup ? dlg.setup.proposals().filter(p => dlg.showRejected || p.postponed !== true) : []
         dlg.rejected = (dlg.showRejected && dlg.setup) ? dlg.setup.rejectedProposals() : []
         dlg.index = Math.max(0, Math.min(keepIndex || 0, dlg.items.length - 1))
         dlg.errorText = ""

@@ -295,6 +295,28 @@ private slots:
                                            QStringLiteral("reject root:/w/qt")}));
     }
 
+    // „Später“ räumt nur den Hinweis weg: Über den Hinweis fehlt der zurückgestellte Vorschlag, über Menü,
+    // Palette und Übersicht steht er wieder da.
+    void postponedShowsWhenAskedFor() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        QVariantMap later = proposal("root:/w/geraet", "root", "geraet", 1);
+        later["postponed"] = true;
+        mock->setProperty("items", QVariantList{later, proposal("root:/w/qt", "root", "QTmux", 1)});
+        for (const bool asked : {false, true}) {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, asked)));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QCOMPARE(dlg->property("items").toList().size(), asked ? 2 : 1);
+            QCOMPARE(child(dlg, "nameField")->property("text").toString(), asked ? QStringLiteral("geraet") : QStringLiteral("QTmux"));
+            QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+    }
+
     // Der zweite Klick eines Doppelklicks: Der erste wurde abgelehnt, oder der Vorschlag war fort und ein anderer
     // steht da. Keiner der drei Knöpfe wirkt, auch die Funktion dahinter nicht; danach schon.
     void theSecondClickDoesNothing_data() {

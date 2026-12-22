@@ -182,6 +182,12 @@ void RoleSetup::rememberTitles(const proposal::Proposal &p)
         if (const QString t = titleOf(uid); !t.isEmpty()) m_knownTitles.insert(uid, t);
 }
 
+int RoleSetup::proposalCount() const
+{
+    return int(std::count_if(m_proposals.cbegin(), m_proposals.cend(),
+                             [this](const proposal::Proposal &p) { return !m_postponed.contains(keyOf(p)); }));
+}
+
 void RoleSetup::refreshProposals()
 {
     const HierarchyStore *st = store();
@@ -202,7 +208,7 @@ void RoleSetup::refreshProposals()
         for (const proposal::Proposal &p : proposal::proposeAll(sessionInfos(), st->hierarchy(), rejectedRoots, git)) {
             const QString key = keyOf(p);
             // ANNAHME (Frage an den Owner): „Nicht mehr vorschlagen“ gilt auch für Gruppen.
-            if (rejected.contains(key) || m_postponed.contains(key)) continue;
+            if (rejected.contains(key)) continue;
             if (p.sessionUids.isEmpty()) continue;
             m_proposals << p;
             rememberTitles(p);
@@ -213,7 +219,7 @@ void RoleSetup::refreshProposals()
         return std::none_of(m_proposals.cbegin(), m_proposals.cend(), same)
                && std::none_of(m_dirProposals.cbegin(), m_dirProposals.cend(), same);
     });
-    if (had != hasProposals() || count != proposalCount() || hasProposals()) emit proposalsChanged();
+    if (had != hasProposals() || count != proposalCount() || !m_proposals.isEmpty()) emit proposalsChanged();
 }
 
 QVariantList RoleSetup::proposals() const
@@ -226,15 +232,38 @@ QVariantList RoleSetup::proposals() const
     return out;
 }
 
+proposal::DirectoryProposal RoleSetup::forDirectory(const QString &dir) const
+{
+    proposal::DirectoryProposal none;
+    none.refusal = proposal::DirectoryProposal::Refusal::NoDirectory;
+    const HierarchyStore *st = store();
+    const roleset::Environment env = environment();
+    if (!st || dir.trimmed().isEmpty() || !env.isDirectory || !env.isDirectory(dir)) return none;
+    return proposal::forDirectory(dir, sessionInfos(), st->hierarchy(), env.git);
+}
+
+QVariantMap RoleSetup::projectOfferFor(const QString &uid) const
+{
+    for (const proposal::SessionInfo &s : sessionInfos()) {
+        if (s.uid != uid) continue;
+        const proposal::DirectoryProposal d = forDirectory(s.workingDir);
+        if (d.refusal != proposal::DirectoryProposal::Refusal::None) return {};
+        return QVariantMap{{"name", d.proposal.name}, {"dir", s.workingDir}};
+    }
+    return {};
+}
+
+QString RoleSetup::projectIdOfDirectory(const QString &dir) const
+{
+    return forDirectory(dir).projectId;
+}
+
 QVariantMap RoleSetup::proposalForDirectory(const QString &dir)
 {
     using R = proposal::DirectoryProposal::Refusal;
     HierarchyStore *st = store();
     if (!st) return QVariantMap{{"error", tr("Der Aufbau ist nicht verfügbar.")}};
-    const roleset::Environment env = environment();
-    if (dir.trimmed().isEmpty() || !env.isDirectory || !env.isDirectory(dir))
-        return QVariantMap{{"error", tr("Dieses Verzeichnis gibt es nicht.")}};
-    const proposal::DirectoryProposal d = proposal::forDirectory(dir, sessionInfos(), st->hierarchy(), env.git);
+    const proposal::DirectoryProposal d = forDirectory(dir);
     switch (d.refusal) {
     case R::None:
         break;
@@ -282,7 +311,8 @@ QVariantMap RoleSetup::proposalMap(const proposal::Proposal &p) const
                            {"groupName", p.groupName},
                            {"dirs", dirs},
                            {"sessions", sessions},
-                           {"occasions", occasionKeys(p.occasions)}};
+                           {"occasions", occasionKeys(p.occasions)},
+                           {"postponed", m_postponed.contains(keyOf(p))}};
     }
 }
 
