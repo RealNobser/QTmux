@@ -1,4 +1,5 @@
 #include "TerminalItem.h"
+#include "DropText.h"
 #include "KeyEncoding.h"
 #include "AltScroll.h"
 #include "AgentRegistry.h"
@@ -1187,6 +1188,25 @@ void TerminalItem::paste() {
         return;
     }
     doPaste(data);
+}
+
+bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
+    if (!m_session || m_session->state() == BackendState::Closed || m_session->state() == BackendState::Error) {
+        showLinkNotice(QCoreApplication::translate(
+            "TerminalItem", "Diese Sitzung ist beendet; es wurde nichts eingefügt."));
+        return false;
+    }
+    const droptext::Result r = droptext::fromUrls(urls, m_session->pathStyle());
+    if (!r.ok()) {
+        showLinkNotice(r.error);
+        return false;
+    }
+    m_session->pasteFromUser(r.text.toUtf8());
+    // Der Pfad meint die Datei hier, die Shell drüben sieht sie nicht.
+    if (m_session->type() == Session::Type::Ssh)
+        showLinkNotice(QCoreApplication::translate(
+            "TerminalItem", "Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten."));
+    return true;
 }
 
 void TerminalItem::confirmPaste() {

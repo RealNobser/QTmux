@@ -58,6 +58,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/VtScreen.{h,cpp}` | libvterm-Wrapper; `Cell` Qt-freundlich; OSC-Parser (133/9/777/Maus) |
 | `src/core/LinkDetector.{h,cpp}` | Gui-freie Link-Heuristik (URLs + existierende Dateipfade, Scheme-Whitelist) für klickbare Links (QTMUX-39) |
 | `src/core/ScreenLinks.{h,cpp}` | Gui-frei: Zellen ↔ Link (Hyperlinks des Programms per OSC 8 zuerst, sonst logische Zeile über weiche Umbrüche, Emoji-feste Spalten; ein am Rand abgeschnittener Text-Link ist keiner) + Link-Gesten aller drei Plattformen |
+| `src/core/{ShellQuote,DropText}.{h,cpp}` | Gui-frei: Dateipfad je Shell maskieren, gezogene Dateien als Text (QTMUX-171) |
 | `src/core/TerminalSelection.{h,cpp}` | Gui-frei: Auswahl, die genau den markierten Text trägt oder verschwindet (stabile Zeilennummern + Inhaltsvergleich); wo beim Kopieren kein Zeilenumbruch steht, sagt `VtScreen::joinsPreviousLine` |
 | `src/core/FileManagerReveal.{h,cpp}` | Gui-frei: „Im Finder/Explorer/Dateimanager zeigen" — Befehl je Plattform + lokale Existenzprüfung (QTMUX-138, Mechanik in der Feature-Referenz) |
 | `src/core/ExecutableTarget.{h,cpp}` | Gui-frei: Würde das System die Datei beim Öffnen ausführen? Regel je Plattform (Endungen, Ausführungsrecht, Bündel, Datenströme) für die Rückfrage vor dem Klick auf einen Datei-Link (QTMUX-151); der Dialog ist `qml/dialogs/ExecOpenDialog.qml` |
@@ -83,7 +84,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167): Familie/Projekt/Rolle, Projektvorschlag aus Git, Ablage je Profil, Rechte-Regel, Zuordnung Werkzeug → Prüfung, Beurteilung jedes MCP-Aufrufs im Protokollmodus (ändert keinen Aufruf) |
-| `tests/` | **89** ctest-Tests auf macOS (Stand `main`, 2026-12-21). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **92** ctest-Tests auf macOS (Stand QTMUX-171). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -514,9 +515,7 @@ kein Aufwand, kein Aufruf ändert sich). Entscheide und offene Fragen (F1, F18):
 Rest der Stufe: Umstieg der Gruppen an der Oberfläche, Rollenbrief, Rollensatz. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
-und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
-Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
-parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
+und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
 verbindet es sich mit dem MCP-Server der Produktivinstanz.
 

@@ -20,6 +20,7 @@ public:
     static QString defaultShell();
 
     void setProgram(const QString &program) { m_program = program; }
+    QString program() const { return m_program; }
     void setArguments(const QStringList &args) { m_args = args; }
     void setExtraEnv(const QStringList &env) { m_env = env; }
     /// Startverzeichnis (leer = Home-Verzeichnis des Nutzers).

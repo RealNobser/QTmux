@@ -9,6 +9,7 @@
 #include "PromptQueue.h"
 #include "StallDetector.h"
 #include "AgentPresence.h"
+#include "ShellQuote.h"
 #include <memory>
 
 #include "ITerminalBackend.h"
@@ -269,6 +270,12 @@ public:
     bool agentStateKnown() const { return m_agentStateKnown; }
     /// Wer hält das Terminal gerade? Nur für lokale Shells feststellbar.
     Foreground foreground() const;
+    /// Nach welchen Regeln ein Pfad in die Eingabezeile DIESER Sitzung gehört (QTMUX-171). Im
+    /// laufenden Agenten die POSIX-Form (Annahme, an keinem Agenten gemessen); sonst die der Shell
+    /// am Prompt, auch einer verschachtelten. Unter SSH, seriell, bei Plugins und unbekannten
+    /// Shells `Unknown`: dann nur, was überall gleich ankommt. ⚠️ Unter Windows zählt die Shell, mit
+    /// der die Sitzung startete; eine darin gestartete andere erkennt QTmux nicht.
+    shellquote::Style pathStyle() const;
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
     /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.
     void refreshAgentPresence();

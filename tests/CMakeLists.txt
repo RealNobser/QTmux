@@ -852,3 +852,21 @@ if(DEFINED _qtmux_helper)
     set_tests_properties(test_update_helper_build_id_bites PROPERTIES
         PASS_REGULAR_EXPRESSION "HELPER-BUILD-ID FAIL:")
 endif()
+
+# QTMUX-171: Pfade je Shell maskieren (mit Rücklesen an echten Shells), aus gezogenen Adressen
+# Text machen, und ein künstliches Ziehen auf ein Fenster mit echtem TerminalItem.
+qt_add_executable(test_shellquote tst_shellquote.cpp)
+target_link_libraries(test_shellquote PRIVATE qtmux_core Qt6::Test)
+set_target_properties(test_shellquote PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_shellquote COMMAND test_shellquote)
+qt_add_executable(test_droptext tst_droptext.cpp)
+target_link_libraries(test_droptext PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_droptext COMMAND test_droptext)
+qt_add_executable(test_panedrop tst_panedrop.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp)
+target_include_directories(test_panedrop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
+target_compile_definitions(test_panedrop PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_panedrop PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+set_target_properties(test_panedrop PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_panedrop COMMAND test_panedrop)

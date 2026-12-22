@@ -3674,52 +3674,52 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>Session</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="415"/>
+        <location filename="../src/core/Session.cpp" line="416"/>
         <source>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</source>
         <translation>Agent stalled for %1 min — hidden system dialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="613"/>
+        <location filename="../src/core/Session.cpp" line="614"/>
         <source>unbekanntem Absender</source>
         <translation>an unknown sender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="617"/>
+        <location filename="../src/core/Session.cpp" line="618"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>From %1 — message waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="618"/>
+        <location filename="../src/core/Session.cpp" line="619"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>From %2 first — %1 messages waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="641"/>
+        <location filename="../src/core/Session.cpp" line="642"/>
         <source>Nachricht zugestellt</source>
         <translation>Message delivered</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="642"/>
+        <location filename="../src/core/Session.cpp" line="643"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1097"/>
+        <location filename="../src/core/Session.cpp" line="1113"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1102"/>
+        <location filename="../src/core/Session.cpp" line="1118"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1114"/>
+        <location filename="../src/core/Session.cpp" line="1130"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1117"/>
+        <location filename="../src/core/Session.cpp" line="1133"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -3727,13 +3727,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>Shells</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="36"/>
+        <location filename="../src/core/Session.cpp" line="37"/>
         <location filename="../src/core/ShellRegistry.cpp" line="105"/>
         <source>Eingabeaufforderung (Clink)</source>
         <translation>Command Prompt (Clink)</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="58"/>
+        <location filename="../src/core/Session.cpp" line="59"/>
         <location filename="../src/core/ShellRegistry.cpp" line="88"/>
         <source>Eingabeaufforderung</source>
         <translation>Command Prompt</translation>
@@ -3790,53 +3790,63 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>TerminalItem</name>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="977"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="978"/>
         <source>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</source>
         <translation>Not opened: the link is wrapped at the edge of the line, and its end cannot be told for certain</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="995"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="996"/>
         <source>Anzeigen geht nur bei lokalen Dateien: %1</source>
         <translation>Only local files can be shown: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="999"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1000"/>
         <source>Wird im Dateimanager angezeigt: %1</source>
         <translation>Showing in the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1003"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1004"/>
         <source>Dateimanager ließ sich nicht starten: %1</source>
         <translation>Could not start the file manager: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1019"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1268"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1020"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1288"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>This target is not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1042"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1043"/>
         <source>Wird geöffnet: %1</source>
         <translation>Opening: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1044"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1045"/>
         <source>Das System konnte das Ziel nicht öffnen: %1</source>
         <translation>The system could not open the target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1061"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1062"/>
         <source>Nicht geöffnet: %1</source>
         <translation>Not opened: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1275"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1195"/>
+        <source>Diese Sitzung ist beendet; es wurde nichts eingefügt.</source>
+        <translation>This session has ended; nothing was inserted.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1207"/>
+        <source>Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten.</source>
+        <translation>The path is valid on this computer, not on the remote one.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1295"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Not opened: the program names a file as the link target. QTmux opens files only when their path is visible in the text. Target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1296"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1316"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
     </message>
@@ -4012,12 +4022,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="397"/>
+        <location filename="../src/server/McpServer.cpp" line="399"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="402"/>
+        <location filename="../src/server/McpServer.cpp" line="404"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
     </message>
@@ -4214,6 +4224,41 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
 </context>
 <context>
+    <name>qtmux::droptext</name>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="30"/>
+        <location filename="../src/core/DropText.cpp" line="37"/>
+        <location filename="../src/core/DropText.cpp" line="48"/>
+        <source>Hier lassen sich nur Dateien und Ordner ablegen.</source>
+        <translation>Only files and folders can be dropped here.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="32"/>
+        <source>Zu viele Dateien auf einmal: %1, höchstens %2.</source>
+        <translation>Too many files at once: %1, at most %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="50"/>
+        <source>Der Name „%1“ enthält einen Zeilenumbruch oder ein Steuerzeichen und wird nicht eingefügt.</source>
+        <translation>The name “%1” contains a line break or a control character and is not inserted.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="53"/>
+        <source>Der Name „%1“ lässt sich in dieser Shell nicht sicher schreiben und wird nicht eingefügt.</source>
+        <translation>The name “%1” cannot be written safely in this shell and is not inserted.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="60"/>
+        <source>Mehrere Namen mit „%“ lassen sich in dieser Shell nicht zusammen einfügen.</source>
+        <translation>Several names with “%” cannot be inserted together in this shell.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="63"/>
+        <source>Die Pfade sind zusammen zu lang für eine Eingabezeile.</source>
+        <translation>Together the paths are too long for one input line.</translation>
+    </message>
+</context>
+<context>
     <name>qtmux::gitrepo</name>
     <message>
         <location filename="../src/core/GitWorktrees.cpp" line="50"/>
@@ -4295,64 +4340,64 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The structure would become too large (%1 bytes, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="690"/>
+        <location filename="../src/core/Hierarchy.cpp" line="699"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>There is no saved structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="696"/>
+        <location filename="../src/core/Hierarchy.cpp" line="705"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure is too large (%1 bytes, %2 allowed). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="704"/>
+        <location filename="../src/core/Hierarchy.cpp" line="713"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>The saved structure is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="709"/>
+        <location filename="../src/core/Hierarchy.cpp" line="718"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>The data is not a structure saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="714"/>
-        <location filename="../src/core/Hierarchy.cpp" line="720"/>
-        <location filename="../src/core/Hierarchy.cpp" line="734"/>
+        <location filename="../src/core/Hierarchy.cpp" line="723"/>
+        <location filename="../src/core/Hierarchy.cpp" line="729"/>
+        <location filename="../src/core/Hierarchy.cpp" line="743"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>The version of the saved structure is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="728"/>
+        <location filename="../src/core/Hierarchy.cpp" line="737"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure comes from a newer QTmux version (format %1, known is %2). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="753"/>
+        <location filename="../src/core/Hierarchy.cpp" line="762"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>The family “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="799"/>
+        <location filename="../src/core/Hierarchy.cpp" line="808"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>A review profile is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="808"/>
+        <location filename="../src/core/Hierarchy.cpp" line="817"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>The maximum number of sessions is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="819"/>
+        <location filename="../src/core/Hierarchy.cpp" line="828"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>The project “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="841"/>
+        <location filename="../src/core/Hierarchy.cpp" line="850"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>The role “%1” is unknown.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="848"/>
+        <location filename="../src/core/Hierarchy.cpp" line="857"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>

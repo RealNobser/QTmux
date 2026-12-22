@@ -428,6 +428,18 @@ Item {
                 }
             }
 
+            // Dateien von außen auf dieses Pane ziehen (QTMUX-171).
+            PaneDropArea {
+                anchors.fill: parent
+                z: 65
+                radius: pane.radius
+                term: paneTerm
+                onHandled: {
+                    win.setActivePaneById(pane.paneId, paneTerm)
+                    paneTerm.forceActiveFocus()
+                }
+            }
+
             // Hervorhebung, solange ein gezogenes Pane über diesem schwebt (Tausch-Ziel).
             Rectangle {
                 anchors.fill: parent

@@ -76,6 +76,10 @@ add_library(qtmux_core STATIC
     src/core/LinkDetector.cpp
     src/core/ScreenLinks.h
     src/core/ScreenLinks.cpp
+    src/core/ShellQuote.h
+    src/core/ShellQuote.cpp
+    src/core/DropText.h
+    src/core/DropText.cpp
     src/core/TerminalSelection.h
     src/core/TerminalSelection.cpp
     src/core/FileManagerReveal.h
@@ -370,6 +374,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/UpdateIcon.qml
         qml/Ui/UpdateHint.qml
         qml/Ui/RestoreNotice.qml
+        qml/Ui/PaneDropArea.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml

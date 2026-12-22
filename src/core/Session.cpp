@@ -7,6 +7,7 @@
 #include "AgentEventHub.h"
 #include "ColorScheme.h"
 
+#include <QProcess>
 #include <QUuid>
 #include <QCoreApplication>
 #include <QHash>
@@ -909,6 +910,21 @@ Foreground Session::foreground() const {
     // Kein Agent vermerkt: Eine verschachtelte Shell am Prompt erkennt man am Namen.
     // Jedes andere Programm kann selbst einen Prompt tragen — nicht messbar.
     return isShellProcessName(Pty::processName(fg)) ? Foreground::Shell : Foreground::Unknown;
+}
+
+shellquote::Style Session::pathStyle() const {
+    using shellquote::Style;
+    if (m_programIsAgent || (!m_agentId.isEmpty() && foreground() != Foreground::Shell)) return Style::Posix;
+    if (m_type != Type::Shell) return Style::Unknown;
+    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
+    if (!pty) return Style::Unknown;
+    // Hält eine andere Shell das Terminal (`bash` in zsh), gilt deren Regel.
+    const QString fg = Pty::processName(pty->foregroundProcessGroup());
+    if (isShellProcessName(fg)) return shellquote::styleForProgram(fg);
+    const QString own = Pty::processName(pty->processId());
+    if (isShellProcessName(own)) return shellquote::styleForProgram(own);
+    const QString program = pty->program().isEmpty() ? PtyBackend::defaultShell() : pty->program();
+    return shellquote::styleForProgram(QProcess::splitCommand(program).value(0, program));
 }
 
 InputGate Session::inputGate() const {

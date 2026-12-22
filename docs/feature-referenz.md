@@ -352,6 +352,25 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Gemessen an der Zweitinstanz: Spion per `QDesktopServices::setUrlHandler("https")` sah
   bei ⌘⌥ **keinen** Öffnen-Versuch, bei ⌘ allein genau einen.
 
+- **Dateien auf ein Pane ziehen (QTMUX-171):** `qml/Ui/PaneDropArea.qml` hebt das Ziel hervor und gibt
+  die Adressen an `TerminalItem::dropUrls`; `core/DropText` macht daraus Text, `core/ShellQuote`
+  maskiert je Shell. Eingefügt wird über `Session::pasteFromUser`, nie mit Enter, mit einem
+  Leerzeichen am Ende, und immer nur in dieses Pane, auch bei „Eingabe an alle Sessions“.
+  - Welche Schreibweise gilt, sagt `Session::pathStyle`: im laufenden Agenten POSIX (Annahme, an
+    keinem Agenten gemessen), sonst die Shell am Prompt, auch eine verschachtelte. SSH, seriell,
+    Plugins und fremde Shells (csh, nu, elvish, xonsh): nur, was in allen gleich ankommt, sonst
+    Ablehnung. ⚠️ Unter Windows zählt die Shell, mit der die Sitzung startete.
+  - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuerzeichen und Richtungsumkehr im Namen lehnen das
+    Ganze ab, die Pille nennt den Grund. In cmd sind zwei `%` in einer Zeile nicht zu maskieren
+    (`%name%` wird auch in Anführungszeichen ersetzt) und werden abgelehnt.
+  - Nur `file:`-Adressen. Netzpfade bleiben Text, QTmux sieht nicht nach, ob es sie gibt.
+    Webadressen lehnt es ab (ein Bild aus dem Browser sieht aus wie eine Datei). Höchstens 100
+    Dateien und 16 KiB, in cmd 7000 Zeichen.
+  - 🔑 Angenommen wird immer als „Kopieren“: Bei „Verschieben“ dürfte der Dateimanager die Quelle
+    danach löschen.
+  - Tests: `test_shellquote` (Tabelle und Rücklesen an echten Shells, auch getippt mit Verlauf wegen
+    `!`), `test_droptext`, `test_panedrop` (künstliches Ziehen auf ein Fenster, echte Shell im PTY).
+
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +
   `pendingPos` + Write-`QSocketNotifier`, nur aktiv solange etwas wartet) — der Kernel
