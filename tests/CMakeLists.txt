@@ -554,6 +554,13 @@ if(WIN32)
     set_target_properties(test_updatesettingspage PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-168, P0: keine zyklische Typabhängigkeit unter qml/ (Qt 6.10 lädt das Modul sonst nicht,
+# Qt 6.11 lässt es durch). Reiner Quelltext-Prüfer, ohne Gui.
+qt_add_executable(test_qmltypecycles tst_qmltypecycles.cpp)
+target_compile_definitions(test_qmltypecycles PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_qmltypecycles PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME test_qmltypecycles COMMAND test_qmltypecycles)
+
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
 qt_add_executable(test_updatequitreset tst_updatequitreset.cpp)
