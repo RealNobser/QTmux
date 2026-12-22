@@ -768,7 +768,10 @@ Startet man **in** einer QTmux-Shell einen Agenten, der sich per MCP verbindet, 
 Client-Prozess (über den TCP-Port → PID) und ordnet ihn anhand seiner **Prozess-Vorfahrenkette**
 genau der Session zu, in deren Shell er läuft (Client → … → Shell-PID). Es ist **kein** Setup
 im Agenten nötig — der Connector allein genügt. (macOS/Linux; das Lesen fremder Umgebungen ist
-auf aktuellem macOS gesperrt, daher die Zuordnung über die Prozesshierarchie.)
+auf aktuellem macOS gesperrt, daher die Zuordnung über die Prozesshierarchie.) Unter Windows zählt ein
+Elternprozess nur, wenn er nachweislich nicht nach seinem Kind gestartet ist: Windows vergibt
+Prozessnummern neu, und ein Kind nennt seine Eltern über deren Ende hinaus. Ist eine Startzeit nicht
+lesbar, oder wurde die Uhr des Rechners dazwischen zurückgestellt, gilt der Aufrufer als nicht erkannt.
 
 **Manuell (Fallback):** Jede Shell-Session erhält die Umgebungsvariable **`QTMUX_SESSION_ID`**
 (die Nummer gilt bis zum nächsten Neustart von QTmux; daneben steht seit QTMUX-166
