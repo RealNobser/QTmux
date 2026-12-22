@@ -11,6 +11,7 @@
 // Ob die Datei auch in QML_FILES steht, prüft er nicht (das Modul hier ist ein eigenes); das
 // tut test_updatequit, der die echte App mit dem echten Main.qml startet.
 #include <QDir>
+#include <functional>
 #include <QDirIterator>
 #include <QFile>
 #include <QGuiApplication>
@@ -528,6 +529,88 @@ private slots:
         // Die Prüfung erreicht die Stellen, um die es geht (sonst wäre sie blind).
         for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>"})
             QVERIFY2(seen.contains(QString::fromUtf8(want)), want);
+    }
+
+    // Zustände einer Kachel, die sich zur Laufzeit ändern (Durchsicht Tranche 4): `info` neu
+    // gesetzt → neuer Titel; Aufmerksamkeit OHNE reduceMotion → Puls läuft, endet wieder bei
+    // voller Deckkraft, ohne Konsolenmeldung (failOnWarning); Vorhersage ≠ 0 im Flyout;
+    // eingeklappte Gruppe → Kachel ohne Höhe und unsichtbar.
+    void tileRuntimeStates() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 600; height: 200; visible: true\n"
+            "  property string title: \"Erst\"\n  property bool attention: false\n"
+            "  property int prediction: 1\n  property bool motion: false\n"
+            "  onMotionChanged: App.reduceMotion = !motion\n"
+            "  Component.onDestruction: App.reduceMotion = true\n"
+            "  ListView { width: 240; height: 200; interactive: false\n"
+            "    model: ListModel { ListElement { windowId: 1; group: \"Alpha\" } }\n"
+            "    delegate: SidebarTile { id: t; windowObject: null; activeRow: 0; compact: false\n"
+            "      groupCollapsed: false\n"
+            "      info: ({ title: root.title, dir: \"/d\", prettyDir: \"~/d\", branch: \"\", detached: false,\n"
+            "               queuedN: 0, queueNote: \"\", queueSid: -1, paneN: 1, runState: 1,\n"
+            "               attention: root.attention, controller: false, activeSid: 1, typingSid: -1, icon: \"robot\" })\n"
+            "      restorePrediction: function(sid) { return root.prediction }\n"
+            "      restoreReason: function(p) { return p === 1 ? \"\" : \"Grund \" + p } } } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Erst")));
+        obj->setProperty("title", QStringLiteral("Zweit"));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Zweit")));
+        QVERIFY(!visibleText(win, QStringLiteral("Erst")));
+
+        // Puls: irgendein Teil der Kachel sinkt unter volle Deckkraft und kommt zurück.
+        obj->setProperty("motion", true);
+        obj->setProperty("attention", true);
+        QList<QQuickItem *> parts;
+        std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+            if (!it) return;
+            parts << it;
+            for (QQuickItem *c : it->childItems()) walk(c);
+        };
+        walk(win->contentItem());
+        auto dimmed = [&] {
+            for (QQuickItem *it : std::as_const(parts)) if (it->isVisible() && it->opacity() < 0.9) return true;
+            return false;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(dimmed(), 3000);
+        obj->setProperty("attention", false);
+        // alwaysRunToEnd: der begonnene Zyklus läuft fertig (höchstens 1,2 s), dann 1.0.
+        QTRY_VERIFY_WITH_TIMEOUT(!dimmed(), 3000);
+        // Auch die unsichtbar gewordenen Teile (Rahmen) laufen ihren Zyklus zu Ende.
+        auto allFull = [&] {
+            for (QQuickItem *it : std::as_const(parts)) if (it->opacity() < 0.999) return false;
+            return true;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(allFull(), 3000);
+
+        // Flyout: Vorhersage 1 → „Exakt wiederherstellbar“, 3 → „Nicht exakt …“ mit Grund.
+        QQuickItem *t = nullptr;
+        // Ein Delegat ist von außen nicht per Alias erreichbar: über den Titel suchen.
+        for (QQuickItem *p = visibleText(win, QStringLiteral("Zweit")); p; p = p->parentItem())
+            if (p->property("groupCollapsed").isValid()) { t = p; break; }
+        QVERIFY(t);
+        QObject *fly = nullptr;
+        for (QObject *o : t->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && !o->inherits("QQuickToolTip")) fly = o;
+        QVERIFY(fly);
+        QVERIFY(QMetaObject::invokeMethod(fly, "open"));
+        QTRY_VERIFY(fly->property("opened").toBool());
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Exakt wiederherstellbar")));
+        obj->setProperty("prediction", 3);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Nicht exakt wiederherstellbar")));
+        QTRY_VERIFY(visibleText(win, QStringLiteral("Grund 3")));
+        QVERIFY(QMetaObject::invokeMethod(fly, "close"));
+        QTRY_VERIFY(!fly->property("visible").toBool());
+
+        // Eingeklappte Gruppe: Kachel ohne Höhe, unsichtbar.
+        QCOMPARE(t->height(), 52.0);
+        t->setProperty("groupCollapsed", true);
+        QTRY_COMPARE(t->height(), 0.0);
+        QVERIFY(!t->isVisible());
+        QVERIFY(!visibleText(win, QStringLiteral("Zweit")));
     }
 
     void sidebarInWindow() {
