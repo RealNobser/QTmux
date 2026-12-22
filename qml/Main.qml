@@ -2767,8 +2767,8 @@ ApplicationWindow {
             StatusField {
                 clickable: false
                 visible: label.length > 0
-                label: (window.windowsRevision, window.sessionsRevision,
-                        window.windowGridText(windows.windowById(window.activeWindowId)))
+                label: window.windowsRevision >= 0 && window.sessionsRevision >= 0
+                       ? window.windowGridText(windows.windowById(window.activeWindowId)) : ""
                 tip: qsTr("Rastergröße des aktiven Panes: Spalten × Zeilen")
             }
 
@@ -3570,7 +3570,7 @@ ApplicationWindow {
                         label: modelData
                         icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         checkable: true
-                        checked: (window.groupsRevision, window.activeWindowGroup() === modelData)
+                        checked: window.groupsRevision >= 0 && window.activeWindowGroup() === modelData
                         onTriggered: windows.setWindowGroup(windows.activeRow,
                                          window.activeWindowGroup() === modelData ? "" : modelData)
                     }
@@ -3583,7 +3583,7 @@ ApplicationWindow {
                 ShortcutMenuItem {
                     text: qsTr("Aus Gruppe entfernen")
                     icon.source: window.icon("x"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                    enabled: (window.groupsRevision, window.activeWindowGroup().length > 0)
+                    enabled: window.groupsRevision >= 0 && window.activeWindowGroup().length > 0
                     onTriggered: windows.setWindowGroup(windows.activeRow, "")
                 }
             }

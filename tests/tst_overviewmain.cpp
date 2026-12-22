@@ -1898,6 +1898,50 @@ private slots:
     }
 
     // Menüleiste, Session ▸ Gruppe: Gruppen, die nach dem Start entstehen, stehen vor „Neue Gruppe …“.
+    // „Session ▸ Gruppe“: Das Häkchen folgt der Gruppe auch, nachdem es schon einmal angeklickt wurde, und
+    // „Aus Gruppe entfernen“ ist nur frei, wenn es etwas zu entfernen gibt.
+    void groupTickInTheMenuBarFollows()
+    {
+        auto *menu = m_win->findChild<QObject *>(QStringLiteral("barGroupMenu"));
+        QVERIFY(menu);
+        QVERIFY(m_windows->rowCount() >= 2);
+        const auto entry = [&](const QString &text) {
+            QQuickItem *found = nullptr;
+            for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->property("text").toString() == text) found = it;
+            }
+            return found;
+        };
+        const auto ticked = [&](const char *g) { QQuickItem *it = entry(QString::fromLatin1(g)); return it && it->property("checked").toBool(); };
+        const auto removable = [&] { QQuickItem *it = entry(QStringLiteral("Aus Gruppe entfernen")); return it && it->property("enabled").toBool(); };
+        const auto choose = [&](const char *g) { QQuickItem *it = entry(QString::fromLatin1(g)); return it && QMetaObject::invokeMethod(it, "click"); };
+        const int row = m_windows->property("activeRow").toInt(), other = row == 0 ? 1 : 0;
+        // Mehrfach: Beim Setzen ordnen sich die Zeilen um.
+        const auto tidy = qScopeGuard([&] {
+            for (int n = 0; n < m_windows->rowCount() && !m_windows->groups().isEmpty(); ++n)
+                for (int i = 0; i < m_windows->rowCount(); ++i) m_windows->setWindowGroup(i, {});
+        });
+        // Beide Gruppen bleiben bestehen, weil je ein weiteres Fenster darin sitzt oder sitzen bleibt.
+        m_windows->setWindowGroup(other, QStringLiteral("Eins"));
+        QTRY_VERIFY(entry(QStringLiteral("Eins")));
+        QVERIFY(!ticked("Eins") && !removable());
+        for (int round = 0; round < 3; ++round) {
+            QVERIFY(choose("Eins"));
+            QTRY_VERIFY(ticked("Eins"));
+            QVERIFY(removable());
+            QVERIFY(choose("Eins"));   // noch einmal: wieder heraus
+            QTRY_VERIFY(!ticked("Eins"));
+            QVERIFY(!removable());
+        }
+        // Von anderer Stelle geändert, nachdem der Eintrag schon angeklickt war.
+        const int now = m_windows->property("activeRow").toInt();
+        m_windows->setWindowGroup(now, QStringLiteral("Eins"));
+        QTRY_VERIFY(ticked("Eins") && removable());
+        m_windows->setWindowGroup(m_windows->property("activeRow").toInt(), QStringLiteral("Zwei"));
+        QTRY_VERIFY(ticked("Zwei") && !ticked("Eins"));
+    }
     void groupsComeFirstInTheMenuBar()
     {
         auto *menu = m_win->findChild<QObject *>(QStringLiteral("barGroupMenu"));

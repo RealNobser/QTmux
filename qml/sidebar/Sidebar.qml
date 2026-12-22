@@ -21,7 +21,7 @@ Rectangle {
     readonly property int orderRevision: orderModel ? orderModel.revision : 0
     readonly property bool structured: orderModel ? orderModel.hasStructure : false
     // Köpfe und Ziele gibt es auch, solange noch kein Fenster in einem Projekt steht.
-    readonly property bool hasNodes: orderModel ? (orderRevision, orderModel.hasNodes === true) : false
+    readonly property bool hasNodes: orderModel ? orderRevision >= 0 && orderModel.hasNodes === true : false
     function sourceRow(row) { return orderModel ? orderModel.sourceRow(row) : row }
 
     // Ziehen über Knotengrenzen (QTMUX-168): Ob ein Ziel erlaubt ist, sagt allein
@@ -223,7 +223,7 @@ Rectangle {
     // von icon und iconSrc; darum dieser Name und kein anderer.
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
 
-    readonly property var waitingOf: (sessionsRevision, orderRevision, function(kind, id) { return sidebar.orderModel.waiting(kind, id) })
+    readonly property var waitingOf: sessionsRevision >= 0 && orderRevision >= 0 ? function(kind, id) { return sidebar.orderModel.waiting(kind, id) } : null
 
     // Zeile, deren Kachel dem übergebenen y-Mittelpunkt am nächsten liegt
     // (`exclude` = die gerade gezogene). Ignoriert eingeklappte Kacheln (Höhe 0).
@@ -356,7 +356,7 @@ Rectangle {
             // Gruppen, Stufe 5) über ListView-Sections — das Model hält sie als
             // zusammenhängende Blöcke.
             model: sidebar.orderModel ? sidebar.orderModel : sidebar.windowModel
-            currentIndex: sidebar.orderModel ? (sidebar.orderRevision, sidebar.orderModel.rowForSource(sidebar.activeRow))
+            currentIndex: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.rowForSource(sidebar.activeRow)
                                              : sidebar.activeRow
 
             // Ohne Aufbau genau der Kopf von heute; mit Aufbau trägt ein Abschnitt entweder
@@ -370,7 +370,7 @@ Rectangle {
                 Item {
                     id: sec
                     required property string section
-                    readonly property var heads: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.heads(sec.section) : [])
+                    readonly property var heads: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.heads(sec.section) : []
                     readonly property bool node: heads.length > 0
                     readonly property bool isSectionHead: true
                     function keyAt(y) { return nodeHead.keyAt(y) }
@@ -399,7 +399,7 @@ Rectangle {
                         groupColor: sidebar.groupColor(plainHead.section)
                         navFocus: section.length > 0 && sidebar.navKey === "g:" + section
                         onDraggingChanged: sidebar.trackDragging(plainHead, dragging)
-                        groupCount: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.groupSize(plainHead.section) : 0)
+                        groupCount: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.groupSize(plainHead.section) : 0
                         onToggleRequested: sidebar.groupToggleRequested(plainHead.section)
                         onMenuRequested: sidebar.groupMenuRequested(plainHead.section)
                         onDropRequested: (centerY) => {
@@ -425,7 +425,7 @@ Rectangle {
                 readonly property bool node: false
                 function rowOf(key) { return key === "g:" + section ? groupHeader : null }
                 onDraggingChanged: sidebar.trackDragging(groupHeader, dragging)
-                groupCount: (sidebar.groupsRevision, sidebar.groupSize(groupHeader.section))
+                groupCount: sidebar.groupsRevision >= 0 ? sidebar.groupSize(groupHeader.section) : 0
                 onToggleRequested: sidebar.groupToggleRequested(groupHeader.section)
                 onMenuRequested: sidebar.groupMenuRequested(groupHeader.section)
                 onDropRequested: (centerY) => {
@@ -442,7 +442,7 @@ Rectangle {
                 readonly property bool node: true
                 width: sessionList.width
                 topPadding: heads.length > 0 ? sessionList.spacing : 0
-                heads: (sidebar.orderRevision, sidebar.hasNodes ? sidebar.orderModel.trailingHeads() : [])
+                heads: sidebar.hasNodes && sidebar.orderRevision >= 0 ? sidebar.orderModel.trailingHeads() : []
                 compact: sidebar.compact
                 dropKey: sidebar.dropKey
                 dropAllowed: sidebar.dropAllowed
@@ -455,10 +455,10 @@ Rectangle {
             delegate: SidebarTile {
                 id: tile
                 navFocus: sidebar.navKey === "w:" + tile.windowId
-                info: (sidebar.sessionsRevision, sidebar.windowsRevision, sidebar.structured ? sidebar.orderRevision : 0,
-                       sidebar.describeWindow(tile.windowObject))
+                info: sidebar.sessionsRevision >= 0 && sidebar.windowsRevision >= 0
+                      && (!sidebar.structured || sidebar.orderRevision >= 0) ? sidebar.describeWindow(tile.windowObject) : ({})
                 activeRow: sessionList.currentIndex
-                place: sidebar.orderModel ? (sidebar.orderRevision, sidebar.orderModel.place(tile.index)) : ({})
+                place: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.place(tile.index) : ({})
                 groupCollapsed: sidebar.isGroupCollapsed(tile.group)
                 compact: sidebar.compact
                 groupColor: sidebar.groupColor(tile.group)

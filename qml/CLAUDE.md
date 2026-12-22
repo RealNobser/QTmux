@@ -56,7 +56,7 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 
 🔑 `(window.xRevision, f())` hält eine Bindung nur wach, solange Qt sie nicht übersetzt. Kann der
 QML-Compiler den Ausdruck in C++ übersetzen (alle Typen bekannt, etwa `windows.groups()`), streicht er den
-ungenutzten linken Teil, und die Bindung rechnet nie neu; gemessen mit Qt 6.10.3 an „Session ▸ Gruppe“.
+ungenutzten linken Teil, und die Bindung rechnet nie neu; gemessen mit Qt 6.10.3 am Modell von „Session ▸ Gruppe“.
 Neue Bindungen darum so schreiben, dass der Zähler in den Wert eingeht:
 `window.xRevision >= 0 ? f() : []`. Ein Attrappen-Modul im Test lädt QML unübersetzt und sieht den
 Fehler nicht, `test_overviewmain` (echtes `Main.qml`) sieht ihn.
