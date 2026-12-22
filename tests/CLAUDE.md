@@ -27,8 +27,9 @@ Windows nach 39 s mit „Failed“ und ohne eine Zeile im Log, obwohl `WIN32_EXE
 war. stdout in eine Pipe ist voll gepuffert; ein Ende über `abort()`, `terminate` oder einen Absturz
 nimmt den Puffer mit. Und Qt schreibt Meldungen ohne Konsolenfenster an `OutputDebugString`. Jedes
 neue Testprogramm bindet darum [TestSpeaks.h](TestSpeaks.h) ein. Der Baustein schaltet die Ausgabe
-ungepuffert, setzt `QT_FORCE_STDERR_LOGGING` und unter Windows offscreen `QT_QPA_FONTDIR`, nennt
-bei Abbruch oder Absturz die Testfunktion und sagt im Kopf, was er nicht fängt. Wer unter Windows
+ungepuffert, setzt `QT_FORCE_STDERR_LOGGING` und `QTEST_FUNCTION_TIMEOUT=60000`, nennt bei Abbruch,
+Absturz oder Hänger die Testfunktion (roh geschrieben, ohne Dialog) und sagt im Kopf, was er nicht
+fängt. Er ändert nichts daran, was ein Test tut. Wer unter Windows
 ein Fenster braucht, baut zusätzlich als Konsolenprogramm (`WIN32_EXECUTABLE FALSE`). Wartet ein
 Test auf eine Vorbedingung (belichtet, Fokus, Dialog offen), scheitert er mit einem Satz zum Zustand,
 nicht mit einem stummen `false`.
