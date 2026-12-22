@@ -221,6 +221,9 @@ AppDialog {
                 }
             }
             ColumnLayout {
+                objectName: "shortColumn"
+                // Layouts füllen als Kind von selbst die Breite; das Kürzel bleibt 64 px (Entwurf).
+                Layout.fillWidth: false
                 Layout.preferredWidth: 64
                 spacing: 4
                 Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }

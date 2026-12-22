@@ -185,6 +185,9 @@ private slots:
         QObject *name = child(dlg, "nameField");
         QCOMPARE(name->property("text").toString(), QStringLiteral("QTmux"));
         QTRY_VERIFY(name->property("activeFocus").toBool());
+        // Kürzel 64 px wie im Entwurf, auch bei kurzem Namen (ein Layout füllt sonst von selbst).
+        QTRY_VERIFY(child(dlg, "nameField")->property("width").toReal() > 300.0);
+        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), 64.0);
         QVERIFY(!child(dlg, "pager")->property("visible").toBool());
         QVERIFY(!child(dlg, "otherDirButton")->property("visible").toBool());
         for (char c : {'N', 'e', 'u'}) QTest::keyClick(w, c);   // ganzer Name markiert → ersetzt
@@ -369,6 +372,8 @@ private slots:
         QTRY_VERIFY(dlg->property("opened").toBool());
         QCOMPARE(calls(mock), QStringList{QStringLiteral("plan /w/p")});
         QTRY_COMPARE(all(dlg, "slotNote").size(), 3);
+        QTRY_VERIFY(child(dlg, "nameField")->property("width").toReal() > 300.0);
+        QCOMPARE(child(dlg, "shortColumn")->property("width").toReal(), 64.0);
         bool skipShown = false;
         for (QObject *n : all(dlg, "slotNote"))
             skipShown |= n->property("text").toString() == QStringLiteral("Wird übersprungen: Grund.");
