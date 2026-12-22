@@ -235,6 +235,12 @@ inline constexpr int kMaxClosedText = 512;
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
 inline constexpr int kNodeShareDivisor = 4;
+/// H8: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der kleinsten Form einer Rücknahme
+/// (beanstanden, zurückgeben, Ausnahme ablehnen: nur der neue Zustand, rund 50 Bytes). Er reicht für
+/// alle `kMaxOpenTasks` offenen Aufträge, darum kann die Größe eine Rücknahme nie verhindern.
+inline constexpr int kRestrictFloorDivisor = 64;
+/// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten.
+inline constexpr int kKeptPerNode = 20;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
@@ -420,6 +426,8 @@ public:
     /// Bytes der Aufträge an einem Knoten (offene und abgeschlossene, ohne Trennzeichen).
     qint64 bytesAt(const hierarchy::NodeRef &node) const;
     qint64 maxBytes() const;
+    /// Harte Grenze ohne den Rest, der allein der kleinsten Form einer Rücknahme gehört.
+    qint64 trimmedMaxBytes() const;
     /// Grenze für das Wachsen der üblichen Handgriffe (harte Grenze ohne Reserve).
     qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
     /// Anteil eines Knotens.
@@ -431,7 +439,10 @@ public:
 private:
     Task *findMutable(const TaskRef &ref);
     void recompute(const Hierarchy &h, Task &t) const;
-    void pruneClosed();
+    void pruneClosed(const TaskRef &latest);
+    /// Abgeschlossene in der Reihenfolge, in der sie Platz machen: die eigenen des Knotens, dann
+    /// fremde, je die ältesten zuerst; die jüngsten `kKeptPerNode` jedes fremden nur mit `withProtected`.
+    QList<int> closedInOrder(const QString &node, const TaskRef &keep, bool withProtected) const;
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
     static qint64 taskBytes(const Task &t);
     static void trimOwn(Task &t, qint64 limitBytes);
@@ -439,7 +450,7 @@ private:
     /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
     /// nicht. Indizes absteigend.
     std::optional<QList<int>> planDrops(qint64 needTotal, qint64 needNode, const QString &node,
-                                        const TaskRef &keep) const;
+                                        const TaskRef &keep, bool withProtected = false) const;
     void dropAt(const QList<int> &indicesDescending);
     static qint64 frameBytes(const QMap<QString, int> &counters);
 

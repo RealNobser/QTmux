@@ -1594,8 +1594,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Zweite Nachbesserung** (E1 bis E10): `reevaluate` hält die Grenzen wie jeder Handgriff (jenseits
   der halben Reserve gibt der Auftrag eigene alte Urteile und Verlaufseinträge ab, zuletzt den neuen
   Eintrag; auf das Byte voll bleibt er stehen, `gates-open` schützt; dasselbe am Achtel über dem
-  Anteil des Knotens). Eine Sackgasse gibt es nicht (gemessen, G9): Beanstanden und zurückgeben
-  können an der harten Grenze mit `book-full` scheitern, zurückziehen und ausliefern nie. Beim Laden fällt
+  Anteil des Knotens). Eine Sackgasse gibt es nicht (gemessen, G9, H8):
+  Rücknahmen, zurückziehen und ausliefern gehen auch an der Grenze. Reihenfolge beim Platzschaffen:
+  `Book::closedInOrder`. Ein Eintrag `gates-changed` trägt in der Auskunft `by: "system"`. Beim Laden fällt
   `release-approved` ohne passende Freigabe auf `approved`. `commitReportedBefore` sagt, wann ein Urteil
   die Vorlage nennen muss. Eine Notiz, die nicht ankommt, zählt `McpServer::noteDroppedNotice` je
   Auftrag und Empfänger. Ereignisse geschlossener Quellen gelten je Ereignis nach seinem Platz.

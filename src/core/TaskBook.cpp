@@ -741,16 +741,33 @@ void Book::recompute(const Hierarchy &h, Task &t) const
     else if (allDone) t.state = State::Approved;
 }
 
-void Book::pruneClosed()
+QList<int> Book::closedInOrder(const QString &node, const TaskRef &keep, bool withProtected) const
 {
-    QList<int> closed;
-    for (int i = 0; i < m_tasks.size(); ++i)
-        if (isClosed(m_tasks.at(i).state)) closed << i;
-    if (closed.size() <= limits::kMaxClosedTasks) return;
-    std::sort(closed.begin(), closed.end(), [this](int a, int b) {
-        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
-    });
-    const int drop = int(closed.size()) - limits::kMaxClosedTasks;
+    QList<int> own, others;
+    for (int i = 0; i < m_tasks.size(); ++i) {
+        const Task &t = m_tasks.at(i);
+        if (!isClosed(t.state) || t.ref == keep) continue;
+        (nodeKey(t.ref.node) == node ? own : others) << i;
+    }
+    const auto older = [this](int a, int b) { return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs; };
+    std::stable_sort(own.begin(), own.end(), older);
+    std::stable_sort(others.begin(), others.end(), older);
+    // Von hinten zählen: die jüngsten `kKeptPerNode` jedes anderen Knotens bleiben ihm.
+    QHash<QString, int> seen;
+    QList<int> free, kept;
+    for (auto it = others.crbegin(); it != others.crend(); ++it) {
+        const bool isKept = seen[nodeKey(m_tasks.at(*it).ref.node)]++ < limits::kKeptPerNode;
+        (isKept ? kept : free).prepend(*it);
+    }
+    return own + free + (withProtected ? kept : QList<int>{});
+}
+
+void Book::pruneClosed(const TaskRef &latest)
+{
+    const auto closedCount = std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return isClosed(t.state); });
+    if (closedCount <= limits::kMaxClosedTasks) return;
+    const QList<int> closed = closedInOrder(nodeKey(latest.node), latest, true);
+    const int drop = int(closedCount) - limits::kMaxClosedTasks;
     QList<int> gone = closed.mid(0, drop);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
     dropAt(gone);
@@ -769,15 +786,10 @@ void Book::dropAt(const QList<int> &indicesDescending)
 }
 
 std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, const QString &node,
-                                          const TaskRef &keep) const
+                                          const TaskRef &keep, bool withProtected) const
 {
     if (needTotal <= 0 && needNode <= 0) return QList<int>{};
-    QList<int> closed;
-    for (int i = 0; i < m_tasks.size(); ++i)
-        if (isClosed(m_tasks.at(i).state) && !(m_tasks.at(i).ref == keep)) closed << i;
-    std::stable_sort(closed.begin(), closed.end(), [this](int a, int b) {
-        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
-    });
+    const QList<int> closed = closedInOrder(node, keep, withProtected);
     QList<int> pick;
     qint64 freedTotal = 0;
     qint64 freedNode = 0;
@@ -802,6 +814,8 @@ std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, con
     std::sort(pick.begin(), pick.end(), std::greater<int>());
     return pick;
 }
+
+qint64 Book::trimmedMaxBytes() const { return maxBytes() - maxBytes() / limits::kRestrictFloorDivisor; }
 
 qint64 Book::maxBytes() const
 {
@@ -1022,6 +1036,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
                 return j.commit != t.commit || j.submission != t.submission;
             });
+            // H8: Eine Beanstandung geht immer; sie nimmt den Platz eines „bestanden“ ein.
+            if (old == t.judgements.end() && args.verdict == Verdict::Flagged)
+                old = std::find_if(t.judgements.begin(), t.judgements.end(),
+                                   [](const Judgement &j) { return j.verdict == Verdict::Passed; });
             if (old == t.judgements.end()) { r.reason = Reason::BookFull; return r; }
             t.judgements.erase(old);
         }
@@ -1222,10 +1240,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             p.needTotal = bytes() + p.delta - totalLimit;
             p.needNode = nodeLimit > 0 ? bytesAt(ref.node) + p.delta - nodeLimit : 0;
         }
+        // Was leert, nimmt zuletzt auch die geschützten Abgeschlossenen anderer Knoten, bevor der
+        // eben abgeschlossene Auftrag selbst wegfällt.
         p.drops = planDrops(p.needTotal, p.needNode, key, ref);
+        if (!p.drops && clears) p.drops = planDrops(p.needTotal, p.needNode, key, ref, true);
         return p;
     };
-    Plan p = plan(t, clears ? maxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
+    Plan p = plan(t, clears ? trimmedMaxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
     if (!p.drops && restricts) {
         Task bare = t;
         if (op == Op::Verdict && !bare.judgements.isEmpty()) bare.judgements.last().finding.clear();
@@ -1246,7 +1267,27 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             // bleibt (ein Auftrag mit kurzem Verlauf), darf bis an die harte Grenze.
             Task trim = bare;
             trimOwn(trim, taskBytes(*found));
-            const Plan m = plan(trim, maxBytes(), 0);
+            Plan m = plan(trim, trimmedMaxBytes(), 0);
+            if (!m.drops) {
+                // H8: Sperren darf die Grenze eine Rücknahme nie. Kleinste Form: der Zustand allein,
+                // ohne Urteile und Verlauf; der Auftrag wartet dann wie nach einer Rückgabe auf eine
+                // neue Meldung. Der Rest `kRestrictFloor` ist nur hierfür da und reicht für jeden
+                // offenen Auftrag einmal.
+                trim = *found;
+                trim.judgements.clear();
+                trim.historyDropped += int(trim.history.size()) + 1;
+                trim.history.clear();
+                trim.updatedMs = nowMs;
+                if (op == Op::DeclineException) {
+                    trim.exceptions = bare.exceptions;
+                    trim.judgements = bare.judgements;
+                } else {
+                    trim.state = State::Rework;
+                    trim.awaitingSubmission = true;
+                    trim.release.reset();
+                }
+                m = plan(trim, maxBytes(), 0);
+            }
             if (m.drops) {
                 t = trim;
                 p = m;
@@ -1277,7 +1318,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     *findMutable(ref) = t;
     m_bytes += delta;
     m_nodeBytes[key] += delta;
-    pruneClosed();
+    pruneClosed(ref);
 
     r.ok = true;
     r.task = t;
@@ -1359,7 +1400,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                 next.history.clear();
                 ++next.historyDropped;
             }
-            if (taskBytes(next) > was && bytes() + taskBytes(next) - was > maxBytes()) continue;
+            if (taskBytes(next) > was && bytes() + taskBytes(next) - was > trimmedMaxBytes()) continue;
         }
         const qint64 delta = taskBytes(next) - was;
         bytes();   // die fortgeschriebene Summe steht jetzt sicher
@@ -1529,7 +1570,9 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray hist;
     for (const Event &e : t.history) {
         QJsonObject x{{"at", iso(e.atMs)}, {"op", e.op}, {"state", e.state}};
-        if (e.byUid.isEmpty()) x.insert("by", QStringLiteral("human"));
+        // H8: Die Neubeurteilung rechnet QTmux, sie ist keine Handlung des Menschen am Auftrag.
+        if (e.op == QLatin1String("gates-changed")) x.insert("by", QStringLiteral("system"));
+        else if (e.byUid.isEmpty()) x.insert("by", QStringLiteral("human"));
         else named(x, "by", "byRole", e.byUid);
         if (!e.detail.isEmpty()) x.insert("detail", e.detail);
         hist.append(x);

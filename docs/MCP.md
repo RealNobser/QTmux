@@ -1168,10 +1168,13 @@ Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 (`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Ein volles Projekt lässt den
 übrigen Platz, mehrere zusammen nicht: Fünf mit je 400 offenen Aufträgen oder vier mit je 2 MB
 sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
-fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
-an der Größengrenze; ist das Buch auf das Byte voll, fällt der eben abgeschlossene Auftrag dabei
-selbst weg, damit es immer einen Weg heraus gibt (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
-aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+fallen abgeschlossene Aufträge weg: zuerst die ältesten des eigenen Projekts, dann die ältesten der
+anderen, nie die 20 jüngsten eines anderen und nie ein offener. Zurückziehen und „ausgeliefert“ gehen auch
+an der Größengrenze; findet sich dafür gar kein Platz mehr, weichen auch
+diese 20, und zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Im äußersten Fall bleibt nur der
+neue Zustand, ohne Urteil und Verlauf, und der Auftrag wartet auf eine neue Meldung; dafür sind 128 KiB
+vor der harten Grenze reserviert, genug für alle 2000 offenen Aufträge (H8). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
