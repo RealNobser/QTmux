@@ -11,7 +11,7 @@ import QTmux
 // Lesen über `overview` (RoleOverview), Aufträge und „Wartet auf Sie“ über `board` (TaskBoard,
 // darf fehlen). Den Aufbau ändert sie nicht selbst: Jeder Handgriff daran endet im Dialog „Rolle
 // und Zugehörigkeit“ (`dialogRequested`). Freigaben und Ausnahmen entscheidet der Mensch dagegen
-// hier, im Seitenfeld (`WaitingPanel`, mit Rückfrage). Der Klick auf eine Karte öffnet das Terminal
+// aus dem Seitenfeld heraus im Dialog (`reviewRequested`). Der Klick auf eine Karte öffnet das Terminal
 // (`sessionOpenRequested`). Esc wirkt in Stufen: Ziehen, ausgeklapptes Seitenfeld, Filter, Schließen.
 FocusScope {
     id: ovRoot
@@ -24,6 +24,7 @@ FocusScope {
     signal sessionOpenRequested(int sessionId)
     signal dialogRequested(string uid, string nodeKind, string nodeId, string role)
     signal createProjectRequested()
+    signal reviewRequested(string key)   // Eintrag von „Wartet auf Sie“
     // Familien-Ebene (`FamilyDialog`): anlegen, umbenennen, Projekt zuordnen. Ohne die Freigabe
     // des Einbinders stehen die Handgriffe nicht da.
     property bool familyEnabled: false
@@ -744,6 +745,7 @@ FocusScope {
         pendingOthers: ovRoot.pendingOthers
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily
+        onReviewRequested: (key) => ovRoot.reviewRequested(key)
         // Der Handgriff zeigt etwas auf der Fläche; liegt das Feld darüber, macht es Platz.
         onAssignRequested: (e) => { ovRoot.panelOpen = false; ovRoot.setFilter(e.projectName || e.familyName || "") }
     }

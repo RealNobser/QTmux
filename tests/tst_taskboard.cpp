@@ -220,6 +220,99 @@ private slots:
         QCOMPARE(rig.board.grant("book"), broken.problem());
     }
 
+    /// Was die Dialoge zeigen: je Tor Stand, Prüfer und Befund, und nur, solange genau dieser Eintrag
+    /// wartet. Ein Urteil über eine frühere Vorlage zählt nicht mit.
+    void detailsForTheDialogs()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        a.text = QStringLiteral("kein Reviewer");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString ask = rig.only("exception").value("key").toString();
+        QVariantMap d = rig.board.details(ask);
+        QVERIFY(d.value("ok").toBool());
+        QCOMPARE(d.value("kind").toString(), QStringLiteral("exception"));
+        QCOMPARE(d.value("recipientId").toInt(), rig.ids.value(kW));
+        QCOMPARE(d.value("reason").toString(), QStringLiteral("kein Reviewer"));
+        QCOMPARE(qint64(d.value("requestedMs").toDouble()), rig.book.book().find(ref)->exceptions.first().requestedMs);
+        QCOMPARE(d.value("judgedMs").toDouble(), 0.0);
+        auto gate = [&d](int i) { return d.value("gates").toList().at(i).toMap(); };
+        QCOMPARE(d.value("gates").toList().size(), 2);
+        // Offen: wer urteilen darf. Für „review:a“ gibt es niemanden.
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
+        QCOMPARE(gate(0).value("by").toList().size(), 1);
+        QCOMPARE(gate(0).value("by").toList().first().toMap().value("id").toInt(), rig.ids.value(kT));
+        QVERIFY(gate(1).value("by").toList().isEmpty());
+        // Beanstandet, dann neuer Commit: Das Urteil gilt der alten Vorlage.
+        a = {};
+        a.gate = QStringLiteral("test");
+        a.commit = kA;
+        a.verdict = taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("rot");
+        rig.apply(kT, ref, Op::Verdict, a);
+        d = rig.board.details(ask);
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("flagged"));
+        QCOMPARE(gate(0).value("finding").toString(), QStringLiteral("rot"));
+        a = {};
+        a.commit = QStringLiteral("bbbbbbb2222");
+        a.branch = QStringLiteral("zweig");
+        rig.apply(kW, ref, Op::Submit, a);
+        d = rig.board.details(ask);
+        QCOMPARE(d.value("commit").toString(), QStringLiteral("bbbbbbb2222"));
+        QCOMPARE(d.value("branch").toString(), QStringLiteral("zweig"));
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
+        QVERIFY(gate(0).value("finding").toString().isEmpty());
+        a.gate = QStringLiteral("test");
+        a.verdict = taskbook::Verdict::Passed;
+        a.text = QStringLiteral("gut");
+        rig.apply(kT, ref, Op::Verdict, a);
+        d = rig.board.details(ask);
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("passed"));
+        QCOMPARE(gate(0).value("by").toList().first().toMap().value("id").toInt(), rig.ids.value(kT));
+        QCOMPARE(gate(0).value("finding").toString(), QStringLiteral("gut"));
+        QVERIFY(d.value("judgedMs").toDouble() > 0);
+        // „Später“ blendet nur aus; erteilt gibt es den Eintrag nicht mehr.
+        rig.board.later(ask);
+        QVERIFY(rig.board.details(ask).value("ok").toBool());
+        QCOMPARE(rig.board.grant(ask), QString());
+        QCOMPARE(rig.board.details(ask), (QVariantMap{{"ok", false}}));
+        const QString release = rig.only("release").value("key").toString();
+        d = rig.board.details(release);
+        QVERIFY(d.value("ok").toBool() && d.value("humanRule").toBool());
+        QCOMPARE(gate(1).value("state").toString(), QStringLiteral("waived"));
+        QVERIFY(gate(1).value("by").toList().isEmpty());
+        // Läuft der Empfänger nicht mehr, steht kein Titel da.
+        rig.sessions.closeSession(1);
+        QCOMPARE(rig.board.details(release).value("recipientId").toInt(), -1);
+        // Beanstandet, dann ausgenommen: Es zählt die Ausnahme, das Urteil steht nicht mehr da.
+        Rig waived({Gate{GateKind::Test, {}}}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef rw = waived.inReview();
+        a = {};
+        a.gate = QStringLiteral("test");
+        a.commit = kA;
+        a.verdict = taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("rot");
+        waived.apply(kT, rw, Op::Verdict, a);
+        waived.apply(kW, rw, Op::RequestException, a);
+        QCOMPARE(waived.board.grant(waived.only("exception").value("key").toString()), QString());
+        QCOMPARE(waived.book.book().find(rw)->state, taskbook::State::Approved);
+        d = waived.board.details(waived.only("release").value("key").toString());
+        QVERIFY(d.value("ok").toBool());
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("waived"));
+        QVERIFY(gate(0).value("by").toList().isEmpty() && gate(0).value("finding").toString().isEmpty());
+        // Andere Arten und Unsinn: nichts.
+        Rig empty({}, hierarchy::ReleaseRule::HumanOnly, false);
+        const QString vacancy = empty.only("vacancy").value("key").toString();
+        QVERIFY(!vacancy.isEmpty());
+        for (const QString &k : {vacancy, QString(), QStringLiteral("release|x"), QStringLiteral("exception|a|b|c|d")})
+            QVERIFY2(!empty.board.details(k).value("ok").toBool(), qPrintable(k));
+        Rig next({}, hierarchy::ReleaseRule::NextHigher);
+        next.inReview();
+        QVERIFY(!next.board.details(next.only("release").value("key").toString()).value("humanRule").toBool());
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {

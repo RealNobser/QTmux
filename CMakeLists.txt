@@ -441,6 +441,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/RoleGlyph.qml
         qml/dialogs/RoleMembershipDialog.qml
         qml/dialogs/FamilyDialog.qml
+        qml/dialogs/TaskDecisionDialog.qml
         qml/overview/OverviewView.qml
         qml/overview/OverviewFocusGuard.qml
         qml/overview/OverviewCard.qml

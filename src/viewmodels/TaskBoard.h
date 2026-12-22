@@ -14,6 +14,7 @@ namespace qtmux {
 
 class HierarchyStore;
 class TaskBookStore;
+namespace taskbook { struct Task; }
 
 /// „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 4), ohne
 /// Oberfläche. Der Mensch handelt hier als `roleaccess::Caller::human()`; die Regeln prüft das
@@ -67,6 +68,15 @@ public:
     Q_INVOKABLE QString decline(const QString &key, const QString &note = {});
     Q_INVOKABLE void later(const QString &key);
 
+    /// Was der Mensch vor einer Entscheidung sieht (Dialog „Ausnahme“ bzw. „Auslieferung“), nur für
+    /// `exception` und `release` und nur, solange genau dieser Eintrag wartet: der Eintrag aus
+    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `recipient` und `recipientId`
+    /// (Titel und Nummer, -1 = läuft nicht), `branch`, `requestedMs`, `submittedMs`, `judgedMs`
+    /// (jüngstes Urteil über diese Vorlage, 0 = keines), `humanRule` (das Projekt sagt „nur der
+    /// Mensch“) und `gates`: je Tor der Kette {gate, name, state, by: [{title, id}], finding}. `by`
+    /// ist, wer geurteilt hat, bei einem offenen Tor, wer urteilen darf. Sonst `{ok: false}`.
+    Q_INVOKABLE QVariantMap details(const QString &key) const;
+
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
     /// gateCount, passed, flagged, waived, open, showCount, more}. Nur Aufträge, die sie nach den
     /// Regeln des Kerns heute führt (`orphansOf`: Empfänger, Knoten und Projekt passen noch). `state` ist der Schlüssel
@@ -99,6 +109,8 @@ private:
     const Session *sessionOf(const QString &uid) const;
     /// `withLater`: auch die mit „Später“ ausgeblendeten.
     QVariantList waitingItems(bool withLater = false) const;
+    /// Der Auftrag hinter einem Schlüssel (`exception|…`, `release|…`), nullptr = keiner.
+    const taskbook::Task *taskOf(const QString &key) const;
     QString act(const QString &key, bool grant, const QString &note);
 
     QPointer<SessionModel> m_sessions;

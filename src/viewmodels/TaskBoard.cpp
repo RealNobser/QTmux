@@ -249,6 +249,71 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
 QVariantList TaskBoard::waiting() const { return waitingItems(); }
 QVariantList TaskBoard::waitingAll() const { return waitingItems(true); }
 
+const Task *TaskBoard::taskOf(const QString &key) const
+{
+    const QStringList parts = key.split(QLatin1Char('|'));
+    const TaskBookStore *ts = book();
+    if (!ts || parts.size() < 3) return nullptr;
+    const QString node = unpart(parts.at(1));
+    bool ok = false;
+    const int number = parts.at(2).toInt(&ok);
+    if (!ok) return nullptr;
+    for (const Task &t : ts->book().tasks())
+        if (t.ref.number == number && taskbook::nodeKey(t.ref.node) == node) return &t;
+    return nullptr;
+}
+
+QVariantMap TaskBoard::details(const QString &key) const
+{
+    QVariantMap out;
+    for (const QVariant &v : waitingItems(true))
+        if (const QVariantMap m = v.toMap(); m.value("key").toString() == key) out = m;
+    const QString kind = out.value("kind").toString();
+    const HierarchyStore *hs = hierarchy();
+    const Task *t = kind == QLatin1String("exception") || kind == QLatin1String("release") ? taskOf(key) : nullptr;
+    if (!t || !hs) return {{"ok", false}};
+    auto person = [this](const QString &uid) {
+        const Session *s = sessionOf(uid);
+        return QVariantMap{{"title", s ? s->title() : QString()}, {"id", s ? s->id() : -1}};
+    };
+    const QVariantMap recipient = person(t->recipientUid);
+    out.insert("ok", true);
+    out.insert("recipient", recipient.value("title"));
+    out.insert("recipientId", recipient.value("id"));
+    out.insert("branch", t->branch);
+    // Zeiten als double: `new Date()` in QML nimmt nur eine Zahl.
+    out.insert("submittedMs", double(t->submittedMs));
+    const QStringList parts = key.split(QLatin1Char('|'));
+    if (kind == QLatin1String("exception")) out.insert("requestedMs", parts.last().toDouble());
+    const hierarchy::Project *p = hs->hierarchy().project(t->projectId);
+    out.insert("humanRule", p && p->release == hierarchy::ReleaseRule::HumanOnly);
+    qint64 judged = 0;
+    QVariantList gates;
+    for (const hierarchy::Gate &g : taskbook::gatesOf(hs->hierarchy(), *t)) {
+        const QString gate = hierarchy::gateKey(g);
+        const taskbook::GateState st = taskbook::gateState(*t, gate);
+        QVariantList by;
+        QString finding;
+        if (st == taskbook::GateState::Open) {
+            for (const QString &u : taskbook::gateJudges(hs->hierarchy(), *t, gate)) by << person(u);
+        } else if (st != taskbook::GateState::Waived) {
+            // Dasselbe Urteil, aus dem `gateState` den Stand nimmt: das letzte über diese Vorlage.
+            for (auto j = t->judgements.crbegin(); j != t->judgements.crend(); ++j) {
+                if (j->gate != gate || j->submission != t->submission || j->commit != t->commit) continue;
+                by << person(j->byUid);
+                finding = j->finding;
+                judged = std::max(judged, j->atMs);
+                break;
+            }
+        }
+        gates << QVariantMap{{"gate", gate}, {"name", gateName(gate)}, {"state", taskbook::gateStateKey(st)},
+                             {"by", by}, {"finding", finding}};
+    }
+    out.insert("gates", gates);
+    out.insert("judgedMs", double(judged));
+    return out;
+}
+
 QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
 {
     const QStringList parts = key.split(QLatin1Char('|'));
@@ -271,14 +336,9 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     bool waitingNow = false;
     for (const QVariant &v : waitingItems(true)) waitingNow |= v.toMap().value("key").toString() == key;
     if (!waitingNow) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
-    const QString node = unpart(parts.at(1));
-    bool numberOk = false;
-    const int number = parts.at(2).toInt(&numberOk);
-    if (!numberOk) return taskbook::reasonText(taskbook::Reason::UnknownTask);
-    std::optional<taskbook::TaskRef> ref;
-    for (const Task &t : ts->book().tasks())
-        if (taskbook::nodeKey(t.ref.node) == node && t.ref.number == number) ref = t.ref;
-    if (!ref) return taskbook::reasonText(taskbook::Reason::UnknownTask);
+    const Task *task = taskOf(key);
+    if (!task) return taskbook::reasonText(taskbook::Reason::UnknownTask);
+    const taskbook::TaskRef ref = task->ref;   // Kopie: `apply` ändert die Liste
     taskbook::OpArgs a;
     a.text = note;
     taskbook::Op op;
@@ -291,7 +351,7 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);
     }
-    const taskbook::Result r = ts->apply(hs->hierarchy(), roleaccess::Caller::human(), *ref, op, a);
+    const taskbook::Result r = ts->apply(hs->hierarchy(), roleaccess::Caller::human(), ref, op, a);
     return r.ok ? QString() : taskbook::reasonText(r.reason);
 }
 

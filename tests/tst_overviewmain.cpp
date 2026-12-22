@@ -870,9 +870,9 @@ private slots:
         }
     }
 
-    // R10: Freigeben am echten Fenster, mit der Ablage der App und nur mit der Maus. Kommt
-    // zwischen Rückfrage und „Ja“ ein neuer Commit, gilt die Rückfrage nicht mehr; „Ablehnen“
-    // gibt den Auftrag zurück; eine erbetene Ausnahme wird gewährt.
+    // R10: Freigeben am echten Fenster, mit der Ablage der App und nur mit der Maus, über den Dialog.
+    // Kommt bei offenem Dialog ein neuer Commit, entscheidet der Klick nichts; „Zurückweisen“ gibt den
+    // Auftrag zurück; eine erbetene Ausnahme wird erteilt.
     void waitingPanelActsOnTheRealTaskBook()
     {
         using namespace qtmux::hierarchy;
@@ -896,7 +896,7 @@ private slots:
         auto statusOf = [&](const qtmux::taskbook::TaskRef &ref) { return m_tasks->book().find(ref)->state; };
         auto button = [&](const QString &prefix) -> QQuickItem * {
             QList<QQuickItem *> all;
-            allItems(overviewItem(), all);
+            allItems(m_win->contentItem(), all);   // samt Dialog
             for (QQuickItem *it : all)
                 if (it->objectName().startsWith(prefix) && it->isVisible()) return it;
             return nullptr;
@@ -906,7 +906,7 @@ private slots:
             QPoint last(-1, -1);
             QVERIFY2(QTest::qWaitFor([&] {
                 QQuickItem *b = button(prefix);
-                if (b && !b->isEnabled()) b = nullptr;   // „Ja“ ist nach dem ersten Klick kurz gesperrt
+                if (b && !b->isEnabled()) b = nullptr;   // der zweite Schritt ist kurz gesperrt
                 const QPoint now = b ? sceneCenter(b) : QPoint(-1, -1);
                 const bool still = b && now == last;
                 last = now;
@@ -926,32 +926,36 @@ private slots:
         });
         openOverview();
 
-        // Neuer Commit zwischen Rückfrage und „Ja“.
+        // Neuer Commit, während der Dialog offen ist.
         const auto t1 = order("Erster");
         QVERIFY(apply(worker, t1, Op::Start));
         QVERIFY(apply(worker, t1, Op::Submit, "abcdef0123456789"));
-        press(QStringLiteral("grant-release|"));
-        QTRY_VERIFY(button(QStringLiteral("confirm-release|")));
-        const QPoint yes = sceneCenter(button(QStringLiteral("confirm-release|")));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionAgree"));
+        QTRY_VERIFY(button(QStringLiteral("decisionGrant")) && button(QStringLiteral("decisionGrant"))->isEnabled());
+        const QPoint yes = sceneCenter(button(QStringLiteral("decisionGrant")));
         QVERIFY(apply(Caller::human(), t1, Op::SendBack));
         QVERIFY(apply(worker, t1, Op::Submit, "fedcba9876543210"));
         const auto waiting = statusOf(t1);
-        QTest::mouseClick(m_win, Qt::LeftButton, {}, yes);   // der Mensch klickt dorthin, wo „Ja“ stand
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, yes);   // der Mensch klickt dorthin, wo der Hauptknopf stand
         QCOMPARE(int(statusOf(t1)), int(waiting));
-        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
-        if (QQuickItem *n = button(QStringLiteral("cancelConfirm-release|"))) QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(n));
+        QTRY_VERIFY(button(QStringLiteral("decisionMessage")));
+        press(QStringLiteral("decisionLater"));
+        QTRY_VERIFY(!button(QStringLiteral("decisionLater")));
         // Ohne Zwischenfall wirkt derselbe Weg.
-        press(QStringLiteral("grant-release|"));
-        press(QStringLiteral("confirm-release|"));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionAgree"));
+        press(QStringLiteral("decisionGrant"));
         QTRY_VERIFY(int(statusOf(t1)) != int(waiting));
         QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
 
-        // Ablehnen gibt den Auftrag zurück.
+        // Zurückweisen gibt den Auftrag zurück.
         const auto t2 = order("Zweiter");
         QVERIFY(apply(worker, t2, Op::Start));
         QVERIFY(apply(worker, t2, Op::Submit, "abcdef0123456789"));
-        press(QStringLiteral("decline-release|"));
-        press(QStringLiteral("confirm-release|"));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionDecline"));
+        press(QStringLiteral("decisionSend"));
         QTRY_COMPARE(int(statusOf(t2)), int(qtmux::taskbook::State::Rework));
         QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
 
@@ -962,11 +966,12 @@ private slots:
         QVERIFY(apply(worker, t3, Op::Start));
         QVERIFY(apply(worker, t3, Op::Submit, "abcdef0123456789", "test"));
         QVERIFY(apply(worker, t3, Op::RequestException, "abcdef0123456789", "test"));
-        press(QStringLiteral("grant-exception|"));
-        press(QStringLiteral("confirm-exception|"));
+        press(QStringLiteral("review-exception|"));
+        press(QStringLiteral("decisionAgree"));
+        press(QStringLiteral("decisionGrant"));
         QTRY_VERIFY(!button(QStringLiteral("waiting-exception|")));
         // Das Tor ist erledigt, der Auftrag wartet jetzt auf die Auslieferung.
-        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
+        QTRY_VERIFY(button(QStringLiteral("review-release|")));
         closeOverview();
     }
 
@@ -1493,6 +1498,7 @@ private slots:
         QTest::newRow("rolle") << QStringLiteral("role");
         QTest::newRow("familie") << QStringLiteral("family");
         QTest::newRow("familie-wechseln") << QStringLiteral("move");
+        QTest::newRow("entscheidung") << QStringLiteral("decision");
     }
     void noKeyReachesTheTerminalBehindADialog()
     {
@@ -1504,17 +1510,39 @@ private slots:
         p.id = QStringLiteral("dicht");
         p.name = QStringLiteral("Dicht");
         QVERIFY(m_store->upsertProject(p));
-        const char *own = dialog == QLatin1String("role") ? "nodeKind" : "familyId";
+        const bool decision = dialog == QLatin1String("decision");
+        const char *own = dialog == QLatin1String("role") ? "nodeKind" : decision ? "lapsed" : "familyId";
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty("canApply") >= 0) dlg = o;
+            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(decision ? "declining" : "canApply") >= 0) dlg = o;
         QVERIFY(dlg);
         if (dialog == QLatin1String("role"))
             QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
                                               Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, p.id)));
         else if (dialog == QLatin1String("family"))
             QVERIFY(QMetaObject::invokeMethod(dlg, "openCreate"));
-        else
+        else if (decision) {
+            // Eine Auslieferung, die auf den Menschen wartet.
+            using namespace qtmux::hierarchy;
+            using qtmux::roleaccess::Caller;
+            using qtmux::taskbook::Op;
+            const QString c = sessionOfWindow(0)->uid(), w = sessionOfWindow(1)->uid();
+            QVERIFY(m_store->setMembership({c, {NodeKind::Project, p.id}, Role::Coordinator, {}}));
+            QVERIFY(m_store->setMembership({w, {NodeKind::Project, p.id}, Role::Worker, {}}));
+            const auto r = m_tasks->assign(m_store->hierarchy(), Caller::session(c), w, QStringLiteral("Dicht"), {});
+            QVERIFY(r.ok);
+            qtmux::taskbook::OpArgs a;
+            a.commit = QStringLiteral("abcdef0123456789");
+            QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(w), r.task.ref, Op::Start, {}).ok);
+            QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(w), r.task.ref, Op::Submit, a).ok);
+            auto *board = m_win->findChild<qtmux::TaskBoard *>();
+            QVERIFY(board);
+            QString key;
+            for (const QVariant &v : board->waiting())
+                if (v.toMap().value("title").toString() == QLatin1String("Dicht")) key = v.toMap().value("key").toString();
+            QVERIFY(!key.isEmpty());
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, key)));
+        } else
             QVERIFY(QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, p.id), Q_ARG(QVariant, QString()), Q_ARG(QVariant, p.name)));
         QTRY_VERIFY(dlg->property("opened").toBool());
         releaseDrafts();
@@ -1526,7 +1554,8 @@ private slots:
             QTest::keyClick(m_win, Qt::Key_X);
         }
         // Zurück geht der Fokus dorthin, wo er im Dialog lag, samt Fokusring.
-        const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton") : QStringLiteral("familyCancel");
+        const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton")
+                             : decision ? QStringLiteral("decisionLater") : QStringLiteral("familyCancel");
         QQuickItem *cancel = nullptr;
         QList<QQuickItem *> todo{dlg->property("contentItem").value<QQuickItem *>()};
         while (!todo.isEmpty() && !cancel) {
@@ -1561,6 +1590,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
         QTRY_VERIFY(!dlg->property("visible").toBool());
         QTRY_VERIFY(terminalHasFocus());
+        if (decision) for (int i : {0, 1}) m_store->clearMembership(sessionOfWindow(i)->uid());
         QVERIFY(m_store->removeProject(p.id));
     }
 

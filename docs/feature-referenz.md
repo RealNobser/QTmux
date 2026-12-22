@@ -1837,11 +1837,21 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Seitenfeld „Wartet auf Sie“** (`qml/overview/WaitingPanel.qml`): Datenquelle als Eigenschaft
   `source` (Schnittstelle von `TaskBoard`), eigener leerer Zustand. Schlüssel kommen nur aus
   `waiting()`; ein veralteter wird vom Buch abgelehnt, das Feld zeigt den Satz und liest neu.
-  Freigeben, Zurückgeben, Gewähren und Ablehnen gehen über eine Rückfrage, die zu genau einem
-  Eintrag gehört: Der Schlüssel trägt Commit und Nummer der Meldung, ein neuer Commit ist ein neuer
-  Eintrag ohne Rückfrage. „Prüfen …“ bleibt aus (`reviewEnabled`), bis die Prüfdialoge da sind;
+  Über Ausnahme und Auslieferung entscheidet der Mensch in einem Dialog, den „Prüfen …“ öffnet
+  (nächster Punkt); „Später“ im Feld räumt nur das Feld auf.
   „Rolle zuweisen …“ einer unbesetzten Stelle setzt nur den Filter auf Projekt oder Familie. Ließ
   sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“.
+- **Dialoge „Auslieferung freigeben“ und „Ausnahme von der Prüfkette“**
+  (`qml/dialogs/TaskDecisionDialog.qml`, Daten `TaskBoard::details(key)`): Sie nennen Auftrag, Commit,
+  Tore mit Stand, Prüfer und Befund bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
+  in den übrigen Rollen-Dialogen: Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus
+  aus, der Hauptknopf ist bis zum Häkchen gesperrt. „Zurückweisen …“ und „Ablehnen …“ führen zu einem
+  zweiten Schritt mit freiwilliger Begründung (kurz gesperrt, damit ein Doppelklick ihn nicht trifft).
+  🔑 Entschieden wird, was dasteht: Der Schlüssel trägt Commit und Nummer der Meldung. Wartet genau
+  dieser Eintrag nicht mehr, sagt der Dialog es, sperrt sich und behält den alten Stand im Bild. Ändert
+  sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
+  Eintrag bleibt im Feld. Der Entwurf nennt zusätzlich, was ausgeliefert wird; das kennt das
+  Auftragsbuch nicht, die Zeile fehlt darum.
 - **Fokus und Kürzel** (`qml/overview/OverviewFocusGuard.qml`): Solange die Übersicht offen ist,
   gehört die Tastatur ihr, einem Dialog, dem Befehlsfeld oder der Menüleiste; von überall sonst
   holt die Wache sie zurück, und `focusActivePane()` gibt an sie ab. Kürzel, Menüpunkte und Knöpfe,

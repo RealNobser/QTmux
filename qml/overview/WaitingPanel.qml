@@ -13,11 +13,10 @@ import QTmux
 // `waiting()`. Lehnt die Quelle ihn als veraltet ab („Dieser Eintrag wartet nicht mehr auf
 // Sie.“), zeigt das Feld den Satz und liest die Liste neu (`decide`).
 //
-// Nachbesserung P8: Das Feld ist bedienbar. Eine Ausnahme wird gewährt oder abgelehnt, eine
-// Auslieferung freigegeben oder abgelehnt (zur Nachbesserung zurück). Jede Entscheidung braucht
-// einen zweiten Klick im selben Eintrag; die Frage nennt bei der Freigabe den Commit, den das
-// Buch beim Freigeben noch einmal prüft. „Später“ blendet nur den Eintrag aus; die Auftragszeile
-// der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`, waitsForYou).
+// Über eine Ausnahme und eine Auslieferung entscheidet der Mensch im Dialog (`TaskDecisionDialog`),
+// den „Prüfen …“ öffnet (`reviewRequested`); hier steht nur, worum es geht. „Später“ blendet nur den
+// Eintrag aus; die Auftragszeile der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`,
+// waitsForYou).
 //
 // R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book), hat hier einen Titel,
 // einen vollständigen Satz und einen Handgriff, der wirkt.
@@ -32,26 +31,7 @@ Rectangle {
     property string message: ""
     property string monoFamily: "monospace"
     signal assignRequested(var entry)
-    /// Eintrag, dessen Entscheidung auf den zweiten Klick wartet ("" = keiner), und welche.
-    property string armedKey: ""
-    property bool armedGrant: false
-    // „Ja“ erscheint dort, wo der erste Knopf stand: Der zweite Klick eines Doppelklicks träfe es.
-    // Darum sind beide Antworten so lange gesperrt, wie das System einen Doppelklick zählt.
-    property bool armReady: false
-    Timer {
-        id: armLock
-        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
-        onTriggered: wp.armReady = true
-    }
-    function arm(key, grant) { armedKey = key; armedGrant = grant; message = ""; armReady = false; armLock.restart() }
-    function disarm() { armedKey = "" }
-    function confirmText(e) {
-        if (e.kind === "release")
-            return armedGrant ? qsTr("Auslieferung von Commit %1 freigeben?").arg(shortCommit(e.commit))
-                              : qsTr("Auftrag zur Nachbesserung zurückgeben?")
-        return armedGrant ? qsTr("Ausnahme von „%1“ gewähren?").arg(e.gateName)
-                          : qsTr("Ausnahme von „%1“ ablehnen?").arg(e.gateName)
-    }
+    signal reviewRequested(string key)
     function shortCommit(c) { return (c || "").length > 12 ? c.substring(0, 12) : (c || "") }
 
     // Die Liste wird nur ersetzt, wenn ihr Inhalt sich ändert: Ein neues Array baut alle Einträge
@@ -60,8 +40,6 @@ Rectangle {
     function refresh() {
         const w = source ? source.waiting() : []
         if (JSON.stringify(w) !== JSON.stringify(entries)) entries = w
-        // Die Rückfrage gehört zu genau einem Eintrag; ist er fort, ist sie es auch.
-        if (armedKey.length > 0 && !w.some(e => e.key === armedKey)) armedKey = ""
     }
     onSourceChanged: refresh()
     Component.onCompleted: refresh()
@@ -77,7 +55,6 @@ Rectangle {
         if (!source) return ""
         const why = grant ? source.grant(key, note || "") : source.decline(key, note || "")
         message = why
-        armedKey = ""
         if (why.length > 0) refresh()   // gelungen meldet die Quelle selbst
         return why
     }
@@ -266,70 +243,20 @@ Rectangle {
                             font.family: wp.monoFamily
                             font.pixelSize: 12
                         }
-                        // Zweiter Schritt: die Frage mit „Ja“ und „Abbrechen“.
-                        ColumnLayout {
-                            visible: wp.armedKey === modelData.key
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Text {
-                                objectName: "confirmText"
-                                Layout.fillWidth: true
-                                text: wp.armedKey === modelData.key ? wp.confirmText(modelData) : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: Theme.textBright
-                                font.pixelSize: 12
-                                font.bold: true
-                            }
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
-                                UpdateButton {
-                                    width: Math.min(Math.ceil(implicitWidth), parent.width)
-                                    textElide: Text.ElideRight
-                                    objectName: "confirm-" + modelData.key
-                                    enabled: wp.armReady
-                                    role: wp.armedGrant ? "Primary" : "Warning"
-                                    text: qsTr("Ja")
-                                    implicitHeight: 26
-                                    onClicked: wp.decide(modelData.key, wp.armedGrant, "")
-                                }
-                                UpdateButton {
-                                    width: Math.min(Math.ceil(implicitWidth), parent.width)
-                                    textElide: Text.ElideRight
-                                    objectName: "cancelConfirm-" + modelData.key
-                                    enabled: wp.armReady
-                                    role: "Quiet"
-                                    text: qsTr("Abbrechen")
-                                    implicitHeight: 26
-                                    onClicked: wp.disarm()
-                                }
-                            }
-                        }
                         // Bricht um: Das Feld ist fest 300 breit, mit breiter Schrift passen die
                         // Knöpfe nicht nebeneinander und lägen sonst außerhalb des Fensters.
                         Flow {
-                            visible: wp.armedKey !== modelData.key
                             Layout.fillWidth: true
                             spacing: 6
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)
                                 textElide: Text.ElideRight
-                                objectName: "grant-" + modelData.key
+                                objectName: "review-" + modelData.key
                                 visible: modelData.kind === "exception" || modelData.kind === "release"
                                 role: "Primary"
-                                text: modelData.kind === "release" ? qsTr("Freigeben") : qsTr("Gewähren")
+                                text: qsTr("Prüfen …")
                                 implicitHeight: 26
-                                onClicked: wp.arm(modelData.key, true)
-                            }
-                            UpdateButton {
-                                width: Math.min(Math.ceil(implicitWidth), parent.width)
-                                textElide: Text.ElideRight
-                                objectName: "decline-" + modelData.key
-                                visible: modelData.kind === "exception" || modelData.kind === "release"
-                                text: qsTr("Ablehnen")
-                                implicitHeight: 26
-                                onClicked: wp.arm(modelData.key, false)
+                                onClicked: wp.reviewRequested(modelData.key)
                             }
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)

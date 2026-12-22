@@ -4388,6 +4388,7 @@ ApplicationWindow {
     RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
     RoleMembershipDialog { id: roleDialog; overview: roleOverview }
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
+    TaskDecisionDialog { id: decisionDialog; board: taskBoard }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
         if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
@@ -4485,7 +4486,7 @@ ApplicationWindow {
         sourceComponent: OverviewView {
             overview: roleOverview
             board: taskBoard
-            dialogOpen: roleDialog.visible || familyDialog.visible
+            dialogOpen: roleDialog.visible || familyDialog.visible || decisionDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
@@ -4494,6 +4495,7 @@ ApplicationWindow {
             onProjectFamilyRequested: (id, familyId, name) => familyDialog.openMove(id, familyId, name)
             monoFamily: window.terminalFontFamily
             onCloseRequested: window.toggleOverview()
+            onReviewRequested: (key) => decisionDialog.openFor(key)
             onSessionOpenRequested: (sid) => {
                 window.overviewVisible = false
                 window.openSessionById(sid)
@@ -4509,6 +4511,11 @@ ApplicationWindow {
     }
     Connections {
         target: familyDialog
+        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+    }
+
+    Connections {
+        target: decisionDialog
         function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     }
 
