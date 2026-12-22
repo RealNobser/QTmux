@@ -2245,6 +2245,7 @@ private slots:
         } else if (handle == QLatin1String("end-")) {
             auto *closing = rig.root->property("closing").value<QObject *>();
             QVERIFY(!book.book().tasks().first().commit.isEmpty() && !rig.item("review-" + key)->isVisible());
+            shoot(rig.win, QStringLiteral("auftrag-ohne-projekt-") + (english ? "en" : "de"));
             rig.click(button);
             QTRY_VERIFY(closing->property("opened").toBool());
             QVERIFY(sceneStill(rig.win));
