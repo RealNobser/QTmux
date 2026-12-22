@@ -1489,7 +1489,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
 - **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
-  `ProjectProposal` als Liste; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
+  `ProjectProposal` als Liste; die Gruppe einer Sitzung ist die Gruppe ihres Fensters (Z5, eine
+  Quelle; `Session::group()` ist Bestand aus der Zeit vor dem Window-Modell), neu gezählt bei
+  jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
   Rolle zu, die Gruppen der Seitenleiste bleiben; „Später“ gilt bis zum Neustart, „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
