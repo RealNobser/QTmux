@@ -1144,8 +1144,9 @@ Empfänger das Projekt oder die Rolle, bleibt der Auftrag zurück (`orphans.reci
 ohne Familie. Hat der Auftraggeber gewechselt (`orphans.assigner`), führt weiter, wer seinen Platz
 heute hält (H4): Er bekommt die Meldungen, zieht zurück oder meldet „ausgeliefert“. Ist der Platz leer
 oder sitzt dort der Empfänger selbst, entscheidet der Mensch. **Niemand entscheidet über seinen eigenen
-Auftrag** (H2): Empfänger und Auftraggeber urteilen nicht und geben nicht frei, auch nicht nach einem
-Rollentausch.
+Auftrag** (H2, J1): Wer ihn je als Empfänger oder Auftraggeber geführt hat, auch nur als Nachfolger
+zwischendurch, urteilt nicht über ihn und gibt ihn nicht frei, gleich wo er heute sitzt
+(`formerParties`, mit derselben Kürzung wie jede Partei). Bleibt niemand, entscheidet der Mensch.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
@@ -1194,7 +1195,8 @@ Auftragsbuch also nur lesen.
 **Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
-jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
+jeder Meldung und jedem Urteil, an beide Seiten beim Ende (zurückgezogen, ausgeliefert; außer an den, der es auslöst),
+an die passenden Prüfer bei `in-review`, an die freigebende Stelle
 bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
 Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
 offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50

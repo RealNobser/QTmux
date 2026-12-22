@@ -836,6 +836,112 @@ private slots:
         QCOMPARE(closed, 2);
     }
 
+    /// J1: Wer einen Auftrag auch nur zwischendurch geführt hat, ist für ihn befangen, gleich wo er
+    /// später sitzt. (a) Der Nachfolger führt, wird Reviewer und urteilt nicht. (b) Der ursprüngliche
+    /// Auftraggeber kehrt zurück, der Nachfolger wird Meta-Coordinator und gibt nicht frei. Die
+    /// Befangenheit übersteht das Kürzen des Verlaufs und den Neustart. Ein Nachfolger, der nie
+    /// handelte, ist nicht befangen.
+    void whoeverLedTheTaskStaysPartial()
+    {
+        for (const bool acted : {true, false}) {
+            Rig rig;
+            const NodeRef P1{NodeKind::Project, "P1"};
+            const Hierarchy before = rig.store.hierarchy();
+            const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+            rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+            rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+            Hierarchy h = before;
+            h.clearMembership(kC);
+            h.setMembership(Membership{kU, P1, Role::Coordinator, {}});
+            rig.store.replace(h);
+            if (acted) rig.ok(kU, "task_request_exception", id(task, {{"gate", "review:intern"}, {"reason", "eilt"}}));
+            // Der Verlauf geht verloren (Größengrenze), das Buch wird neu geladen.
+            {
+                QJsonObject doc = QJsonDocument::fromJson(rig.book.book().toJson()).object();
+                QJsonArray ts = doc.value("tasks").toArray();
+                QJsonObject t = ts.first().toObject();
+                t.insert("history", QJsonArray{});
+                t.insert("exceptions", QJsonArray{});
+                ts.replace(0, t);
+                doc.insert("tasks", ts);
+                QFile f(rig.book.filePath());
+                QVERIFY(f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(doc).toJson()) > 0);
+                f.close();
+                rig.book.load();
+                QCOMPARE(rig.book.book().tasks().size(), 1);
+            }
+            // (a)
+            h = before;
+            h.setMembership(Membership{kU, P1, Role::Reviewer, QStringLiteral("intern")});
+            h.clearMembership(kR);
+            rig.store.replace(h);
+            const QJsonObject verdict = id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}});
+            if (acted) {
+                QCOMPARE(rig.denied(kU, "task_verdict", verdict), QStringLiteral("own-task"));
+                QCOMPARE(taskbook::gateJudges(h, rig.book.book().tasks().first(), "review:intern"), QStringList{});
+            } else {
+                rig.ok(kU, "task_verdict", verdict);
+                continue;
+            }
+            // (b)
+            rig.store.replace(before);
+            rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+            rig.ok(kR, "task_verdict", verdict);
+            h = before;
+            h.clearMembership(kM);
+            h.setMembership(Membership{kU, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+            rig.store.replace(h);
+            const QJsonObject approve = id(task, {{"action", "approve"}, {"commit", kA}});
+            QVERIFY(rig.denied(kU, "task_release", approve) != QLatin1String("<erlaubt>"));
+            const QJsonObject seen = rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+            QCOMPARE(seen.value("releaseBy").toObject().value("humanOnly").toBool(), true);
+            QCOMPARE(seen.value("formerParties").toArray().size(), 1);
+            rig.store.replace(before);
+            rig.ok(kM, "task_release", approve);   // ein Unbefangener darf
+        }
+    }
+
+    /// J1: Die Liste ist begrenzt. Ist sie voll, urteilt kein Agent mehr; es entscheidet der Mensch.
+    void tooManyPartiesLeaveItToTheHuman()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        taskbook::Task t = rig.book.book().tasks().first();
+        QVERIFY(!taskbook::isParty(t, kT));
+        for (int i = 0; i < taskbook::limits::kMaxParties; ++i) t.formerParties << QStringLiteral("p%1").arg(i);
+        QVERIFY(taskbook::isParty(t, kT));
+        QCOMPARE(taskbook::gateJudges(rig.store.hierarchy(), t, "test"), QStringList{});
+        QVERIFY(taskbook::releaseApprovers(rig.store.hierarchy(), t).sessions.isEmpty());
+    }
+
+    /// J5: Vom Ende eines Auftrags erfahren beide Seiten, außer dem, der es auslöst.
+    void bothSidesHearOfTheEnd()
+    {
+        Rig rig;
+        const auto assign = [&] { return rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString(); };
+        const auto count = [&](const QString &who) { return int(rig.noticesTo(who, "closed").size()); };
+        assign();
+        QVERIFY(rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(),
+                               taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 1}, taskbook::Op::Withdraw, {}).ok);
+        QCOMPARE(count(kW), 1);
+        QCOMPARE(count(kC), 1);
+        rig.ok(kC, "task_report", id(assign(), {{"state", "withdrawn"}}));
+        QCOMPARE(count(kW), 2);
+        QCOMPARE(count(kC), 1);   // er hat es selbst getan
+        // Ein Nachfolger statt des ursprünglichen.
+        assign();
+        Hierarchy h = rig.store.hierarchy();
+        h.clearMembership(kC);
+        h.setMembership(Membership{kU, NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        rig.store.replace(h);
+        QVERIFY(rig.book.apply(h, roleaccess::Caller::human(), taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 3},
+                               taskbook::Op::Withdraw, {}).ok);
+        QCOMPARE(count(kU), 1);
+        QCOMPARE(count(kC), 1);
+    }
+
     /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und
     /// ohne Familie im Bestand kommt kein neues Feld dazu.
     void unrelatedFamilyChangesNothing()

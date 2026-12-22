@@ -180,6 +180,10 @@ struct Task {
     QString recipientUid;
     /// H3: die Rolle, in der der Empfänger ihn bekam (`None` = Buch von vorher, unbekannt).
     hierarchy::Role recipientRole = hierarchy::Role::None;
+    /// J1: wer den Auftrag außer `assignerUid` und `recipientUid` je als Partei geführt hat (der
+    /// Nachfolger auf dem Platz des Auftraggebers, sobald er handelt). Hängt nicht am Verlauf, der
+    /// gekürzt wird. Voll (`kMaxParties`) gilt jede Sitzung als befangen, dann entscheidet der Mensch.
+    QStringList formerParties;
     QString title;
     QString pointer;         ///< optionaler Verweis (Pfad oder Text)
     State state = State::Assigned;
@@ -245,6 +249,7 @@ inline constexpr int kKeptPerNode = 20;
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
 inline constexpr int kMaxClosedTasks = 1000;
+inline constexpr int kMaxParties = 32;       ///< je Auftrag, neben Auftraggeber und Empfänger
 inline constexpr int kMaxHistory = 200;      ///< je Auftrag, älteste fallen weg (gezählt)
 inline constexpr int kMaxJudgements = 256;   ///< je Auftrag, zuerst die über alte Commits
 inline constexpr int kMaxExceptions = 64;    ///< je Auftrag
@@ -306,6 +311,9 @@ bool holdsRecipientSeat(const Hierarchy &h, const Task &t);
 /// Hält `uid` heute den Platz, von dem aus der Auftrag vergeben wurde (Coordinator des Projekts
 /// bzw. Meta-Coordinator der Familie)? Bei einem Auftrag des Menschen nie.
 bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
+/// J1: Hat `uid` diesen Auftrag je als Auftraggeber oder Empfänger geführt? Dann ist sie für ihn
+/// befangen, gleich in welcher Rolle sie heute sitzt: kein Urteil, keine Freigabe.
+bool isParty(const Task &t, const QString &uid);
 /// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
 /// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
 QStringList assignersToday(const Hierarchy &h, const Task &t);

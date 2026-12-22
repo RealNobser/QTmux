@@ -385,6 +385,12 @@ bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t)
     return m && m->node == t.ref.node && m->role == (isFamilyTask(t) ? Role::MetaCoordinator : Role::Coordinator);
 }
 
+bool isParty(const Task &t, const QString &uid)
+{
+    return uid == t.recipientUid || (!uid.isEmpty() && uid == t.assignerUid) || t.formerParties.contains(uid)
+           || t.formerParties.size() >= limits::kMaxParties;
+}
+
 QStringList assignersToday(const Hierarchy &h, const Task &t)
 {
     if (t.assignerUid.isEmpty()) return {};
@@ -409,8 +415,7 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
             if (!r.sessions.contains(up)) r.sessions << up;
     // H2: Niemand gibt frei, was er selbst bekommen oder vergeben hat, auch nicht nach einem
     // Rollentausch. Bleibt niemand, entscheidet der Mensch.
-    r.sessions.removeAll(t.recipientUid);
-    r.sessions.removeAll(t.assignerUid);
+    r.sessions.removeIf([&t](const QString &uid) { return isParty(t, uid); });   // J1: auch wer ihn zwischendurch führte
     r.sessions.sort();
     return r;
 }
@@ -462,7 +467,7 @@ QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
         if (hierarchy::gateKey(g) == key) gate = g;
     if (!gate) return out;
     for (const QString &uid : judgeCandidates(h, t)) {
-        if (uid == t.recipientUid || uid == t.assignerUid || out.contains(uid)) continue;
+        if (isParty(t, uid) || out.contains(uid)) continue;
         const std::optional<Membership> m = h.membershipOf(uid);
         if (!m || !isJudgeRole(m->role) || !judgeCovers(h, *m, t)) continue;
         if (hierarchy::gateAccepts(*gate, m->role, m->reviewProfile)) out << uid;
@@ -532,7 +537,7 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
     case Op::Verdict: {
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
         if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
-        if (uid == t.recipientUid || uid == t.assignerUid) return Reason::OwnTask;
+        if (isParty(t, uid)) return Reason::OwnTask;
         const std::optional<Gate> g = hierarchy::gateFromKey(gate);
         if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) return Reason::UnknownGate;
         if (!hierarchy::gateAccepts(*g, me->role, me->reviewProfile)) return Reason::NotAJudge;
@@ -1153,6 +1158,11 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         break;
     }
 
+    // J1: Wer als Partei handelt, ist für diesen Auftrag ab jetzt befangen.
+    const bool asParty = op == Op::Start || op == Op::Submit || op == Op::RequestException || op == Op::MarkReleased
+                         || op == Op::Withdraw;
+    if (asParty && !me.isEmpty() && !isParty(t, me)) t.formerParties << me;
+
     // Eine Rückgabe ist ein Entscheid über den Auftrag, nicht über die Tore: Sind alle Tore
     // erledigt, machte die Neuberechnung sonst sofort wieder „freigegeben“ daraus.
     if (op != Op::SendBack) recompute(h, t);
@@ -1188,10 +1198,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                tr("%1: Auslieferung freigegeben (Commit %2).").arg(head(t), commitShort));
         break;
     case Op::MarkReleased:
+        // J5: Vom Ende erfahren beide Seiten, außer dem, der es ausgelöst hat.
         notify(t.recipientUid, QStringLiteral("closed"), tr("%1: ausgeliefert.").arg(head(t)));
+        notifyAssigner(QStringLiteral("closed"), tr("%1: ausgeliefert.").arg(head(t)));
         break;
     case Op::Withdraw:
         notify(t.recipientUid, QStringLiteral("closed"), tr("%1: zurückgezogen.").arg(head(t)));
+        notifyAssigner(QStringLiteral("closed"), tr("%1: zurückgezogen.").arg(head(t)));
         break;
     default:
         break;
@@ -1500,6 +1513,11 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
                   {"recipient", knownParty(t.recipientUid)},
                   {"created", iso(t.createdMs)},
                   {"updated", iso(t.updatedMs)}};
+    if (!t.formerParties.isEmpty()) {
+        QJsonArray former;
+        for (const QString &uid : t.formerParties) former.append(knownParty(uid));
+        o.insert("formerParties", former);
+    }
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
     if (!t.commit.isEmpty()) o.insert("commit", t.commit);
     if (!t.branch.isEmpty()) o.insert("branch", t.branch);
@@ -1604,6 +1622,7 @@ QJsonObject taskObject(const Task &t)
                   {"historyDropped", t.historyDropped}};
     // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
     if (t.recipientRole != Role::None) o.insert("recipientRole", hierarchy::roleKey(t.recipientRole));
+    if (!t.formerParties.isEmpty()) o.insert("formerParties", QJsonArray::fromStringList(t.formerParties));
     if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
     // D6/D11 ebenso nur, wenn gesetzt.
     if (t.submission > 0) o.insert("submission", t.submission);
@@ -1862,6 +1881,13 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             const std::optional<Role> role = hierarchy::roleFromKey(rk);
             if (!role) return fail(LoadResult::Error::Invalid, QStringLiteral("recipientRole"));
             t.recipientRole = *role;
+        }
+        const QJsonArray former = o.value(QStringLiteral("formerParties")).toArray();
+        if (former.size() > limits::kMaxParties) return fail(LoadResult::Error::TooMany, QStringLiteral("formerParties"));
+        for (const QJsonValue &v : former) {
+            if (!v.isString() || v.toString().isEmpty() || v.toString().size() > 256)
+                return fail(LoadResult::Error::Invalid, QStringLiteral("formerParties"));
+            t.formerParties << v.toString();
         }
         // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
         // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.
