@@ -690,7 +690,7 @@ private slots:
     void familyEdits()
     {
         Rig rig;
-        QCOMPARE(rig.view.removeFamily("fam"), QString());
+        QVERIFY(rig.store.removeFamily("fam"));
         QVERIFY(!rig.store.hierarchy().family("fam"));
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(1)));
         QVERIFY(rig.store.hierarchy().project("alpha"));   // Projekte bleiben, ohne Familie

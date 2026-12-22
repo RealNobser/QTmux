@@ -1833,11 +1833,12 @@ private slots:
         QTRY_VERIFY(!dlg->property("visible").toBool());
     }
 
-    // In der Oberfläche löscht nur ProjectDeleteDialog ein Projekt; die Übersicht hat keinen eigenen Weg.
+    // In der Oberfläche löscht nur ProjectDeleteDialog ein Projekt; die Übersicht hat keinen eigenen Weg,
+    // auch nicht für Familien.
     void onlyTheDialogDeletesProjects()
     {
         const QMetaObject &mo = qtmux::RoleOverview::staticMetaObject;
-        for (int i = 0; i < mo.methodCount(); ++i) QVERIFY(mo.method(i).name() != "removeProject");
+        for (int i = 0; i < mo.methodCount(); ++i) QVERIFY(!mo.method(i).name().startsWith("remove"));
         QStringList callers;
         QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml"), {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {

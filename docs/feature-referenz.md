@@ -1770,7 +1770,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in der Übersicht: „Familie anlegen …“, „Umbenennen …“ am Kopf der Familie, „Familie …“ an der Karte
   des Projekts (`qml/dialogs/FamilyDialog.qml`). Der Dialog zeigt den Text von `planMove` und schickt
   dessen `confirm`; lehnt `moveProject` ab, bleibt er offen, mit Grund und neuen Folgen. Eine Familie
-  entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
+  entfernen kann die Oberfläche noch nicht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Was ausgeliefert wird** (R3-8, `taskbook::Shipment`, `Op::DescribeShipment`): Art aus fester Liste

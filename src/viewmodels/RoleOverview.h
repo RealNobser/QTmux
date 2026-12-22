@@ -115,8 +115,7 @@ public:
     Q_INVOKABLE QString setProjectShortName(const QString &projectId, const QString &shortName);
     // Projekt löschen: allein `ProjectSettingsSetup::planRemove`/`removeProject`, mit Rückfrage.
     // Umbenennen einer Familie: `FamilySetup::renameFamily`, mit deren Regeln und sofort gespeichert.
-    /// Löscht die Familie; ihre Sitzungen werden frei, ihre Projekte stehen danach ohne Familie.
-    Q_INVOKABLE QString removeFamily(const QString &familyId);
+    // Familie entfernen gibt es in der Oberfläche noch nicht; auch das braucht dann eine Rückfrage.
 
     /// Name einer Rolle in der Sprache der Oberfläche.
     Q_INVOKABLE QString roleName(const QString &role) const;
