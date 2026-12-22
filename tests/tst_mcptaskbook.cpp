@@ -448,8 +448,8 @@ private slots:
     }
 
     /// E4: Keine Auskunft nennt eine Sitzung mit Nummer, die der Fragende nicht sieht. Ein Prüfer am
-    /// Projekt sieht Familien-Aufträge nicht; der Coordinator behält einen, dessen Auftraggeber nach
-    /// einem Wechsel der Familie außerhalb seines Blicks steht, und liest dort nur die Rolle.
+    /// Projekt sieht Familien-Aufträge nicht; ein Auftraggeber, der das Projekt verlassen hat,
+    /// erscheint nur noch mit der Rolle.
     void taskNamesNobodyHidden()
     {
         Rig rig;
@@ -460,12 +460,16 @@ private slots:
             return rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject().value("assigner").toObject();
         };
         QCOMPARE(assigner().value("session").toInt(), rig.ids.value(kM));   // seine Stelle: bekannt
+        // Ein Auftraggeber, der inzwischen woanders sitzt, erscheint dem Worker nur mit der Rolle.
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Projekt"}});
         Hierarchy h = rig.store.hierarchy();
-        hierarchy::Project p = *h.project("P1");
-        p.familyId.clear();
-        h.upsertProject(p);
+        hierarchy::Project p2 = *h.project("P1");
+        p2.id = p2.name = p2.shortName = QStringLiteral("P2");
+        h.upsertProject(p2);
+        h.setMembership(Membership{kC, NodeRef{NodeKind::Project, "P2"}, Role::Coordinator, {}});
         rig.store.replace(h);
-        QCOMPARE(assigner(), (QJsonObject{{"role", "meta-coordinator"}}));
+        const QJsonObject mine = rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+        QCOMPARE(mine.value("assigner").toObject(), (QJsonObject{{"role", "coordinator"}}));
     }
 
     /// G1/G10: Keine Antwort nennt in irgendeinem Feld eine Sitzung, die der Fragende nicht sieht und
@@ -544,6 +548,94 @@ private slots:
             check({kW, kT, kR, kM});
             QVERIFY(hiddenPairs > before);
         }
+    }
+
+    /// G2/G10: Ein Projekt wechselt die Familie, über den Server. Danach verbindet kein Auftrag die
+    /// beiden: Der Empfänger liest, meldet und teilt den alten Familien-Auftrag nicht mehr auf, der alte
+    /// Meta-Coordinator sieht die Teile nicht mehr, sieht den Auftrag aber als verwaist und zieht ihn
+    /// zurück; der neue sieht nichts von der alten Familie.
+    void projectChangesFamilyOverTheServer()
+    {
+        Rig rig;
+        Hierarchy h = rig.store.hierarchy();
+        h.upsertFamily({QStringLiteral("F2"), QStringLiteral("Andere")});
+        h.setMembership(Membership{kU, NodeRef{NodeKind::Family, "F2"}, Role::MetaCoordinator, {}});
+        rig.store.replace(h);
+        const QString fam = rig.ok(kM, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Alt"}}).value("id").toString();
+        const QString famNode = QStringLiteral("family:F1");
+        rig.ok(kC, "task_report", id(fam, {{"node", famNode}, {"state", "in-progress"}}));
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Teil"}, {"partOf", fam}});
+        const auto tasks = [&](const QString &who) {
+            return rig.call(who, "list_tasks", {}).toObject().value("tasks").toArray();
+        };
+        const auto familyTask = [&](const QString &who) {
+            for (const QJsonValue &v : tasks(who))
+                if (v.toObject().value("node").toObject().value("kind").toString() == QLatin1String("family")) return v.toObject();
+            return QJsonObject{};
+        };
+        QCOMPARE(familyTask(kM).value("parts").toArray().size(), 1);
+        QVERIFY(!familyTask(kC).isEmpty());
+
+        hierarchy::Project p = *h.project("P1");
+        p.familyId = QStringLiteral("F2");
+        h.upsertProject(p);
+        rig.store.replace(h);
+
+        // Der Empfänger: nichts mehr zu sehen, die Kennung ist für ihn wie eine, die es nicht gibt.
+        QVERIFY(familyTask(kC).isEmpty());
+        QCOMPARE(rig.denied(kC, "task_report", id(fam, {{"node", famNode}, {"state", "in-review"}, {"commit", kA}})),
+                 QStringLiteral("unknown-task"));
+        QCOMPARE(rig.denied(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Neu"}, {"partOf", fam}}),
+                 QStringLiteral("part-of-not-allowed"));
+        QVERIFY(!rig.call(kC, "whoami", {}).toObject().contains("tasks"));
+        // Die alte Familie: verwaist, ohne die Teile, und zurückziehbar.
+        const QJsonObject old = familyTask(kM);
+        QVERIFY(!old.isEmpty());
+        QVERIFY(!old.contains("parts"));
+        QCOMPARE(old.value("orphans").toObject().value("family").toBool(), true);
+        QCOMPARE(old.value("orphans").toObject().value("recipient").toBool(), true);
+        QCOMPARE(tasks(kM).size(), 1);
+        // Die neue: den Projekt-Auftrag ja, aber weder den Familien-Auftrag noch den Bezug auf ihn.
+        const QJsonArray fresh = tasks(kU);
+        QCOMPARE(fresh.size(), 1);
+        QVERIFY(!fresh.first().toObject().contains("partOf"));
+        QVERIFY(!QString::fromUtf8(QJsonDocument(fresh).toJson()).contains(QLatin1String("F1")));
+        QCOMPARE(rig.ok(kM, "task_report", id(fam, {{"node", famNode}, {"state", "withdrawn"}})).value("state").toString(),
+                 QStringLiteral("withdrawn"));
+    }
+
+    /// G2, dieselbe Regel im Kleinen: Wechseln Worker oder Coordinator das Projekt, bleibt der Auftrag
+    /// zurück, als verwaist erkennbar; die Freigabe wandert nicht zur neuen Familie des Auftraggebers.
+    void movedPartiesLeaveTheTaskBehind()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+        rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
+        Hierarchy h = rig.store.hierarchy();
+        h.upsertFamily({QStringLiteral("F2"), QStringLiteral("Andere")});
+        hierarchy::Project p2 = *h.project("P1");
+        p2.id = p2.name = p2.shortName = QStringLiteral("P2");
+        p2.familyId = QStringLiteral("F2");
+        h.upsertProject(p2);
+        const NodeRef P2{NodeKind::Project, "P2"};
+        h.setMembership(Membership{kC, P2, Role::Coordinator, {}});
+        h.setMembership(Membership{kW, P2, Role::Worker, {}});
+        h.setMembership(Membership{kU, NodeRef{NodeKind::Family, "F2"}, Role::MetaCoordinator, {}});
+        rig.store.replace(h);
+        for (const QString &who : {kC, kW, kU})
+            QCOMPARE(rig.call(who, "list_tasks", {}).toObject().value("total").toInt(-1), 0);
+        const QJsonObject seen = rig.call(kT, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+        QCOMPARE(seen.value("orphans").toObject().value("recipient").toBool(), true);
+        QCOMPARE(seen.value("orphans").toObject().value("assigner").toBool(), true);
+        QCOMPARE(seen.value("releaseBy").toObject().value("humanOnly").toBool(), true);
+        QCOMPARE(rig.denied(kU, "task_release", id(task, {{"action", "approve"}, {"commit", kA}})), QStringLiteral("unknown-task"));
+        // Kommt der Worker zurück, ist der Auftrag wieder seiner.
+        h.setMembership(Membership{kW, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
+        rig.store.replace(h);
+        QCOMPARE(rig.call(kW, "list_tasks", {}).toObject().value("total").toInt(), 1);
     }
 
     /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und

@@ -326,7 +326,12 @@ private slots:
         h.upsertProject(moved);
         const Orphans o = orphansOf(h, *b.find(fam));
         QVERIFY(o.family);
-        QVERIFY(!o.project && !o.node && !o.assigner && !o.recipient);
+        QVERIFY(!o.project && !o.node && !o.assigner);
+        QVERIFY(o.recipient);   // G2: er sitzt jetzt in der anderen Familie
+        // Der Empfänger sieht und bedient ihn nicht mehr, und kein neuer Teil hängt sich an.
+        QVERIFY(!mayView(h, S("c1"), *b.find(fam)));
+        QCOMPARE(b.apply(h, S("c1"), fam, Op::Start, {}, kT0).reason, Reason::NotOnNode);
+        QCOMPARE(b.assign(h, S("c1"), "w1", "Teil", {}, kT0, {}, fam).reason, Reason::PartOfNotAllowed);
         QCOMPARE(b.taskJson(h, *b.find(fam)).value("orphans").toObject().value("family").toBool(), true);
         // Der alte Meta-Coordinator sieht und zieht zurück; der neue sieht ihn nicht.
         QVERIFY(mayView(h, S("m1"), *b.find(fam)));

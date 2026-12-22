@@ -489,8 +489,9 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **B6** (Annahme, umgesetzt) Wechselt ein Projekt die Familie, bleiben alle offenen Aufträge stehen.
   Für die Aufträge im Projekt prüfen und geben ab dann die Stellen der neuen Familie frei, erteilte
   Urteile bleiben gültig. Ein Familien-Auftrag bleibt an der alten Familie und ist als verwaist
-  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück. **Frage an den Owner:** So, oder soll der
-  Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück, auch der Empfänger nicht mehr (G2). Dasselbe
+  gilt im Kleinen, wenn eine Sitzung das Projekt wechselt. Geschlossen wird nichts still. **Frage an
+  den Owner:** So (Empfehlung), oder soll der Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
 - **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
   wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
   Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der

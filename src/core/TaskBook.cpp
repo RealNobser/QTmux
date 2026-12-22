@@ -351,6 +351,20 @@ GateState gateState(const Task &t, const QString &gateKey)
     return GateState::Open;
 }
 
+bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t)
+{
+    if (node == t.ref.node) return true;
+    if (isFamilyTask(t)) {
+        // Der Empfänger führt ein Projekt, das HEUTE zu dieser Familie gehört.
+        const hierarchy::Project *p = node.kind == NodeKind::Project ? h.project(node.id) : nullptr;
+        return p && p->familyId == t.ref.node.id;
+    }
+    const hierarchy::Project *p = h.project(t.projectId);
+    if (!p) return false;
+    if (node == NodeRef{NodeKind::Project, p->id}) return true;
+    return node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == node.id;
+}
+
 ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
 {
     ReleaseApprovers r;
@@ -358,7 +372,9 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
     // Ohne Projekt (gelöscht) oder bei „nur der Mensch“: nur er.
     if (!p || p->release == hierarchy::ReleaseRule::HumanOnly) return r;
     // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst.
-    if (!t.assignerUid.isEmpty()) r.sessions = roleaccess::reportTargets(h, t.assignerUid);
+    // Sitzt der Auftraggeber nicht mehr am Auftrag, zählt die Stelle über seinem NEUEN Platz nicht.
+    const std::optional<Membership> a = h.membershipOf(t.assignerUid);
+    if (a && inScope(h, a->node, t)) r.sessions = roleaccess::reportTargets(h, t.assignerUid);
     return r;
 }
 
@@ -418,7 +434,24 @@ QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
     return out;
 }
 
+namespace {
+Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate);
+}
+
 Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
+{
+    const Reason r = mayByRole(h, c, op, t, gate);
+    // G2: Handgriffe richten sich nach dem HEUTIGEN Platz. Wer vergeben oder empfangen hat und
+    // inzwischen woanders sitzt (oder dessen Projekt die Familie gewechselt hat), handelt nicht mehr.
+    if (r == Reason::None && op != Op::Assign && c.kind == Caller::Kind::Session) {
+        const std::optional<Membership> me = h.membershipOf(c.sessionUid);
+        if (!me || !inScope(h, me->node, t)) return Reason::NotOnNode;
+    }
+    return r;
+}
+
+namespace {
+Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, const QString &gate)
 {
     if (c.kind == Caller::Kind::Unrecognized) return Reason::NoIdentity;
     // Ein Urteil, eine Freigabe oder eine Meldung hängt nie an einer Selbstauskunft: Wer nur
@@ -489,6 +522,7 @@ Reason whoMay(const Hierarchy &h, const Caller &c, Op op, const Task &t, const Q
     }
     return Reason::NoIdentity;
 }
+}  // namespace
 
 bool stateAllows(Op op, State s)
 {
@@ -516,6 +550,9 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     const std::optional<Membership> me = roleOf(h, c);
     if (!me) return false;
     const QString &uid = c.sessionUid;
+    // G2: Sicht nach dem heutigen Platz, auch für Auftraggeber und Empfänger: Ein Familien-Auftrag
+    // verbindet nie zwei Familien, ein Projekt-Auftrag nie zwei Projekte.
+    if (!inScope(h, me->node, t)) return false;
     if (uid == t.recipientUid || uid == t.assignerUid) return true;
     if (releaseApprovers(h, t).sessions.contains(uid)) return true;
     switch (me->role) {
@@ -551,9 +588,10 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
 Orphans orphansOf(const Hierarchy &h, const Task &t)
 {
     Orphans o;
-    auto gone = [&h](const QString &uid) {
+    // Fort heißt: ohne Rolle, oder heute an einem Platz, von dem aus der Auftrag nicht zu bedienen ist.
+    auto gone = [&](const QString &uid) {
         const std::optional<Membership> m = h.membershipOf(uid);
-        return !m || m->role == Role::None;
+        return !m || m->role == Role::None || !inScope(h, m->node, t);
     };
     o.assigner = !t.assignerUid.isEmpty() && gone(t.assignerUid);
     o.recipient = gone(t.recipientUid);
@@ -796,7 +834,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
         // Coordinator teilt ihn in seinem Projekt auf). Der Mensch verweist nicht.
         const Task *parent = find(*partOf);
         if (c.kind != Caller::Kind::Session || !parent || !isFamilyTask(*parent) || isClosed(parent->state)
-            || parent->recipientUid != c.sessionUid) {
+            || parent->recipientUid != c.sessionUid || !mayView(h, c, *parent)) {
             r.reason = Reason::PartOfNotAllowed;
             return r;
         }
@@ -1358,14 +1396,24 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.submission > 0) o.insert("submission", t.submission);       // E9: für task_verdict
     if (t.awaitingSubmission) o.insert("awaitingSubmission", true);   // D11
     // „Gehört zu“ in beide Richtungen (Stufe 5); nur, wo es einen Bezug gibt.
-    if (t.partOf)
+    // G2: Der Bezug verrät keinen Knoten einer anderen Familie, die Teile nur sichtbare.
+    const auto sameFamily = [&] {
+        if (!limited) return true;
+        const std::optional<Membership> m = h.membershipOf(viewer->sessionUid);
+        const Task *parent = find(*t.partOf);
+        return m && parent && inScope(h, m->node, *parent);
+    };
+    if (t.partOf && sameFamily())
         o.insert("partOf", QJsonObject{{"id", QStringLiteral("A-%1").arg(t.partOf->number)},
                                        {"node", nodeJson(t.partOf->node)}});
     if (const QList<TaskRef> parts = partsOf(t.ref); !parts.isEmpty()) {
         QJsonArray pa;
-        for (const TaskRef &x : parts)
+        for (const TaskRef &x : parts) {
+            const Task *pt = find(x);
+            if (limited && (!pt || !mayView(h, *viewer, *pt))) continue;
             pa.append(QJsonObject{{"id", QStringLiteral("A-%1").arg(x.number)}, {"node", nodeJson(x.node)}});
-        o.insert("parts", pa);
+        }
+        if (!pa.isEmpty()) o.insert("parts", pa);
     }
     QJsonArray gates;
     for (const Gate &g : gatesOf(h, t)) {

@@ -285,6 +285,11 @@ struct Result {
     bool ok_() const { return ok; }
 };
 
+/// Gehört der Knoten HEUTE zum Auftrag (G2)? Der Knoten des Auftrags selbst; bei einem
+/// Familien-Auftrag jedes Projekt, das jetzt in der Familie steht; bei einem Projekt-Auftrag das
+/// Projekt und dessen jetzige Familie. Sicht und Handgriffe setzen das voraus.
+bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t);
+
 /// Wer gibt die Auslieferung dieses Auftrags frei? Leer + `human = true` = der Mensch.
 struct ReleaseApprovers {
     bool human = true;          ///< der Mensch darf immer (bei „nur der Mensch“ nur er)

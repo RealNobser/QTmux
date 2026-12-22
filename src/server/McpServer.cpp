@@ -2584,7 +2584,8 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             if (rc.kind == roleaccess::Caller::Kind::Session) {
                 if (const TaskBookStore *ts = taskStore()) {
                     QJsonArray mine;
-                    const QList<taskbook::Task> open = ts->book().openFor(rc.sessionUid);
+                    QList<taskbook::Task> open = ts->book().openFor(rc.sessionUid);
+                    open.removeIf([&](const taskbook::Task &t) { return !taskbook::mayView(h, rc, t); });   // G2
                     for (const taskbook::Task &t : open) {
                         if (mine.size() >= kListTasksDefault) break;   // D4: der Rest über list_tasks
                         mine.append(withUndelivered(

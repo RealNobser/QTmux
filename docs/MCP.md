@@ -1135,8 +1135,11 @@ nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er i
 diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
 Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
 an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
-Argument `node`. Verlässt ein Projekt die Familie, bleiben die Aufträge stehen; ein Familien-Auftrag
-trägt dann `orphans.family`.
+Argument `node`. **Sicht und Handgriffe richten sich nach dem heutigen Platz** (G2): Verlässt ein
+Projekt die Familie, bleiben die Aufträge stehen, aber der Empfänger sieht und bedient den
+Familien-Auftrag nicht mehr. Die alte Familie sieht ihn mit `orphans.family` und zieht ihn zurück; die
+Teile im Projekt sieht sie nicht mehr. Ebenso bleibt ein Projekt-Auftrag zurück, wenn Empfänger oder
+Auftraggeber das Projekt wechselt (`orphans.recipient`, `orphans.assigner`).
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
