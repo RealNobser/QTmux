@@ -363,6 +363,58 @@ private slots:
         QCOMPARE(later.delivery(), Delivery{});
     }
 
+    /// M4: Ein beschädigter oder übergroßer Teil der Zustellung kostet nicht das Buch. Der Mensch
+    /// erfährt es, und das Buch nimmt weiter Änderungen an.
+    void damagedDeliveryCostsOnlyItself_data()
+    {
+        QTest::addColumn<QByteArray>("part");
+        QTest::newRow("abgeschnitten") << QByteArray("{\"version\":1,\"pending\":[{\"to\":\"w");
+        QTest::newRow("kein JSON") << QByteArray("{\"version\":1,,}}");
+        QTest::newRow("kein Objekt") << QByteArray("7}");
+        QTest::newRow("andere Fassung") << QByteArray("{\"version\":99}}");
+        QTest::newRow("zu groß") << QByteArray("{\"version\":1,\"pending\":[\"") + QByteArray(Delivery::kMaxBytes * 2, 'x') + "\"]}}";
+    }
+    void damagedDeliveryCostsOnlyItself()
+    {
+        QFETCH(QByteArray, part);
+        QTemporaryDir d;
+        const QString path = d.filePath(TaskBookStore::fileName());
+        {
+            TaskBookStore st(path);
+            st.setSaveDelayMs(0);
+            st.load();
+            // Der Trenner im Titel eines Auftrags führt nicht in die Irre.
+            QVERIFY(st.assign(fixture(), Caller::session("c1"), "w1", QStringLiteral(",\"delivery\":{"), {}).ok);
+        }
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadWrite));
+        QByteArray data = f.readAll();
+        QVERIFY(data.endsWith('}') && !QJsonDocument::fromJson(data).object().contains("delivery"));
+        data.chop(1);
+        QVERIFY(f.resize(0) && f.seek(0) && f.write(data + ",\"delivery\":" + part) > 0);
+        f.close();
+        TaskBookStore st(path);
+        st.setSaveDelayMs(0);
+        st.load();
+        QCOMPARE(st.loadState(), TaskBookStore::LoadState::Loaded);
+        QCOMPARE(st.book().tasks().size(), 1);
+        QCOMPARE(st.book().tasks().first().title, QStringLiteral(",\"delivery\":{"));
+        QCOMPARE(st.delivery(), Delivery{});
+        QVERIFY(!st.deliveryProblem().isEmpty() && st.acceptsChanges());
+        st.dismissDeliveryProblem();   // abgehakt: kommt auch nach einem Neustart nicht wieder
+        QVERIFY(st.deliveryProblem().isEmpty());
+        {
+            TaskBookStore next(path);
+            next.load();
+            QVERIFY(next.deliveryProblem().isEmpty());
+        }
+        QVERIFY(st.assign(fixture(), Caller::session("c1"), "w1", "weiter", {}).ok);
+        TaskBookStore again(path);
+        again.load();
+        QVERIFY(again.deliveryProblem().isEmpty());
+        QCOMPARE(again.book().tasks().size(), 2);
+    }
+
     /// J2: Der Teil der Zustellung bleibt begrenzt; was weicht, wird gezählt.
     void deliveryStateIsBounded()
     {

@@ -634,16 +634,13 @@ bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook:
     QString text = n.text;
     bool named = true;
     if (n.final) {
-        // J2: Seit dem Ende kann der Empfänger seinen Platz verlassen haben. Ist der Auftrag schon aus
-        // dem Buch gefallen, entscheidet der Knoten.
+        // J2: Seit dem Ende kann der Empfänger seinen Platz verlassen haben.
         const TaskBookStore *ts = taskStore();
         const HierarchyStore *hs = hierarchyStore();
         const taskbook::Task *t = ts ? ts->book().find(n.ref) : nullptr;
-        if (hs) {
-            const auto m = hs->hierarchy().membershipOf(uid);
+        if (hs)
             named = t ? taskbook::mayView(hs->hierarchy(), roleaccess::Caller::session(uid), *t)
-                      : m && m->role != hierarchy::Role::None && m->node == n.ref.node;
-        }
+                      : taskbook::endNoticeMayName(hs->hierarchy(), n);   // M4
         if (!named) text = taskbook::neutralEndText();
     }
     if (const int lost = named ? delivery().lost.value(noticeTaskKey(n.ref)).value(uid) : 0; lost > 0)

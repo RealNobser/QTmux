@@ -4072,17 +4072,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="651"/>
+        <location filename="../src/server/McpServer.cpp" line="648"/>
         <source>Davor gingen Meldungen zu diesem Auftrag verloren (%1); den Stand nennt list_tasks.</source>
         <translation>Earlier messages about this task were lost (%1); list_tasks shows its state.</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1214"/>
+        <location filename="../src/server/McpServer.cpp" line="1211"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1219"/>
+        <location filename="../src/server/McpServer.cpp" line="1216"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
     </message>
@@ -4351,13 +4351,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="203"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="210"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>You fill a vacant position through the roles, not here.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="197"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="208"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="200"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="215"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>This item is no longer waiting for you.</translation>
     </message>
@@ -4385,42 +4385,47 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The backup “%1” could not be made; the tasks are not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="101"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="102"/>
         <source>„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. The task book accepts no changes and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="110"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="111"/>
         <source>Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks were not read: %1 The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="141"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="140"/>
+        <source>Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. Die Aufträge selbst sind vollständig.</source>
+        <translation>Notices about tasks that were still to be delivered cannot be read and are dropped. The tasks themselves are complete.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="163"/>
         <source>Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt keine Änderungen an, damit kein neues Buch das alte ersetzt.</source>
         <translation>The saved tasks cannot be read (%1). The task book accepts no changes, so that no new book replaces the old one.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="148"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="170"/>
         <source>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks are not used (%1). The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="184"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="206"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>The task book has not been read yet.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="188"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="210"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="386"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="418"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="404"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="436"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
@@ -5349,7 +5354,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>A task you were involved in has ended.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="862"/>
+        <location filename="../src/core/TaskBook.cpp" line="879"/>
         <source>Vorlage %1 (submission).</source>
         <translation>Submission %1 (submission).</translation>
     </message>
@@ -5357,109 +5362,109 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="960"/>
+        <location filename="../src/core/TaskBook.cpp" line="977"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: You have been assigned a task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="961"/>
+        <location filename="../src/core/TaskBook.cpp" line="978"/>
         <source>Verweis: %1</source>
         <translation>Pointer: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1110"/>
+        <location filename="../src/core/TaskBook.cpp" line="1127"/>
         <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
         <translation>%1: The exception for gate %2 is declined.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1127"/>
+        <location filename="../src/core/TaskBook.cpp" line="1144"/>
         <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
         <translation>%1: The human has waived gate %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1182"/>
+        <location filename="../src/core/TaskBook.cpp" line="1199"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in progress.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1185"/>
+        <location filename="../src/core/TaskBook.cpp" line="1202"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: in review, commit %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1189"/>
-        <location filename="../src/core/TaskBook.cpp" line="1466"/>
+        <location filename="../src/core/TaskBook.cpp" line="1206"/>
+        <location filename="../src/core/TaskBook.cpp" line="1484"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1194"/>
+        <location filename="../src/core/TaskBook.cpp" line="1211"/>
         <source>%1: Tor %2 %3 (Commit %4).</source>
         <translation>%1: gate %2 %3 (commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1199"/>
+        <location filename="../src/core/TaskBook.cpp" line="1216"/>
         <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
         <translation>%1: exception for gate %2 requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1203"/>
+        <location filename="../src/core/TaskBook.cpp" line="1220"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1205"/>
+        <location filename="../src/core/TaskBook.cpp" line="1222"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: release approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1209"/>
-        <location filename="../src/core/TaskBook.cpp" line="1210"/>
+        <location filename="../src/core/TaskBook.cpp" line="1226"/>
+        <location filename="../src/core/TaskBook.cpp" line="1227"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: released.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1213"/>
-        <location filename="../src/core/TaskBook.cpp" line="1214"/>
+        <location filename="../src/core/TaskBook.cpp" line="1230"/>
+        <location filename="../src/core/TaskBook.cpp" line="1231"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1221"/>
-        <location filename="../src/core/TaskBook.cpp" line="1224"/>
+        <location filename="../src/core/TaskBook.cpp" line="1238"/>
+        <location filename="../src/core/TaskBook.cpp" line="1241"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: sent back for rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1222"/>
+        <location filename="../src/core/TaskBook.cpp" line="1239"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: flagged, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1229"/>
-        <location filename="../src/core/TaskBook.cpp" line="1473"/>
+        <location filename="../src/core/TaskBook.cpp" line="1246"/>
+        <location filename="../src/core/TaskBook.cpp" line="1491"/>
         <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1232"/>
-        <location filename="../src/core/TaskBook.cpp" line="1475"/>
+        <location filename="../src/core/TaskBook.cpp" line="1249"/>
+        <location filename="../src/core/TaskBook.cpp" line="1493"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1458"/>
+        <location filename="../src/core/TaskBook.cpp" line="1476"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: The project’s gate chain was changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1461"/>
-        <location filename="../src/core/TaskBook.cpp" line="1463"/>
+        <location filename="../src/core/TaskBook.cpp" line="1479"/>
+        <location filename="../src/core/TaskBook.cpp" line="1481"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1470"/>
+        <location filename="../src/core/TaskBook.cpp" line="1488"/>
         <source>Damit sind alle Tore bestanden oder ausgenommen.</source>
         <translation>All gates are now passed or waived.</translation>
     </message>

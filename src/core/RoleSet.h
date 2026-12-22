@@ -135,7 +135,9 @@ struct Plan {
     QString dir;                        ///< normalisiert
     /// J8: Netzpfad (`//server/…` oder `\\server\…`): Der Plan fasst ihn nicht an, denn schon das
     /// Nachsehen kann lange warten und meldet den Benutzer am fremden Rechner an. Ob es ihn gibt, zeigt
-    /// sich erst beim ausdrücklichen Anlegen; Repository und Worktrees liest QTmux dort nie.
+    /// sich erst beim ausdrücklichen Anlegen. ⚠️ Erkannt wird die Schreibweise: Ein verbundenes
+    /// Laufwerk (`Z:`), eine eingehängte Freigabe (`/Volumes/…`) oder eine Verknüpfung dorthin sieht
+    /// aus wie ein lokaler Pfad und wird angesehen; Repository und Worktrees liest QTmux dort nie.
     bool dirUnchecked = false;
     bool projectExists = false;
     QString projectId;                  ///< bei `projectExists`

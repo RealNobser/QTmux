@@ -1490,8 +1490,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ein gelungener Versuch den heutigen Stand trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
   `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
   „Rollenbrief“.
-- **Rollensatz** (`core/RoleSet`; ein Netzpfad wird beim Planen nie angefasst, `dirUnchecked` und
-  `dirNote`, geprüft erst beim Anlegen, J8): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
+- **Rollensatz** (`core/RoleSet`; ein als solcher geschriebener Netzpfad wird beim Planen nicht angefasst, `dirUnchecked`
+  und `dirNote`, geprüft erst beim Anlegen, J8; verbundene Laufwerke, eingehängte Freigaben und Verknüpfungen
+  dorthin sind am Text nicht zu erkennen): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
   Zeilen; Rolle muss an ein Projekt gehören, Modell und Zusatzoptionen dürfen nur Zeichen
   enthalten, die gefahrlos in eine Startzeile gehen). Vorgabe Coordinator (Opus), Reviewer
   (Fable), Tester (Opus), alle Claude Code. Der Plan ist rein: Projekt neu (Vorschlag aus der

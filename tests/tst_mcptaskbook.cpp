@@ -502,6 +502,12 @@ private slots:
             const Table projectGone{{kM, {kC, kT}}, {kT, {kM, kC}}, {kC, {kM}},
                                     {kW, {}}, {kR, {kW}}, {kU, {kW, kR}}};
             const Table *mayRead = &atStart;
+            // M5: und wer welchen Auftrag sieht, ebenso von Hand (`F` = der an der Familie F1, `P` = der im
+            // Projekt P1).
+            const Table tasksAtStart{{kM, {"F", "P"}}, {kT, {"F", "P"}}, {kC, {"F", "P"}}, {kW, {"P"}}, {kR, {"P"}}, {kU, {}}};
+            const Table tasksCoordinatorGone{{kM, {"F", "P"}}, {kT, {"F", "P"}}, {kC, {}}, {kW, {"P"}}, {kR, {"P"}}, {kU, {}}};
+            const Table tasksProjectGone{{kM, {"F"}}, {kT, {"F"}}, {kC, {}}, {kW, {"P"}}, {kR, {"P"}}, {kU, {"P"}}};
+            const Table *seesTasks = &tasksAtStart;
             int hiddenPairs = 0, values = 0, undelivered = 0, refusals = 0;
             // `team`: `whoami` darf nach dem Owner-Entscheid vom 2026-12-20 die Sitzungen des eigenen
             // Knotens nennen, auch die nicht sichtbaren.
@@ -557,6 +563,11 @@ private slots:
                     const QJsonValue list = rig.call(who, "list_tasks", {{"all", true}});
                     for (const QJsonValue &v : list.toObject().value("tasks").toArray())
                         undelivered += v.toObject().value("undeliveredNotices").toObject().value("dropped").toInt() == 2;
+                    QStringList seen;
+                    for (const QJsonValue &v : list.toObject().value("tasks").toArray())
+                        seen << (v.toObject().value("node").toObject().value("kind").toString() == QLatin1String("family") ? "F" : "P");
+                    seen.sort();
+                    QCOMPARE(seen, seesTasks->value(who));
                     inspect(who, list, "list_tasks");
                     inspect(who, rig.call(who, "whoami", {}), "whoami", true);
                     // Und jede Ablehnung: jeder Handgriff an jedem Auftrag, der nicht geht.
@@ -626,6 +637,7 @@ private slots:
             later.setMembership(Membership{kC, NodeRef{NodeKind::Project, "P2"}, Role::Coordinator, {}});
             rig.store.replace(later);
             mayRead = &coordinatorGone;
+            seesTasks = &tasksCoordinatorGone;
             readAll(everyone);
             if (QTest::currentTestFailed()) return;
             const taskbook::TaskRef work{NodeRef{NodeKind::Project, "P1"}, 1}, family{NodeRef{NodeKind::Family, "F1"}, 1};
@@ -640,6 +652,7 @@ private slots:
             later.upsertProject(moved);
             rig.store.replace(later);
             mayRead = &projectGone;
+            seesTasks = &tasksProjectGone;
             readAll(everyone);
             if (QTest::currentTestFailed()) return;
             QVERIFY(byHuman(work, taskbook::Op::Withdraw) && byHuman(family, taskbook::Op::Withdraw));
@@ -980,6 +993,50 @@ private slots:
         QVERIFY(taskbook::isParty(t, kT));
         QCOMPARE(taskbook::gateJudges(rig.store.hierarchy(), t, "test"), QStringList{});
         QVERIFY(taskbook::releaseApprovers(rig.store.hierarchy(), t).sessions.isEmpty());
+    }
+
+    /// M5: Die Grenze auf dem echten Weg: So viele Coordinators nacheinander, bis die Liste voll ist.
+    /// Kein Agent urteilt mehr; der Mensch nimmt die Tore aus, ohne dass jemand bat, und gibt frei.
+    void fullPartyListLeavesTheWayOfTheHuman()
+    {
+        Rig rig;
+        const NodeRef P1{NodeKind::Project, "P1"};
+        const taskbook::TaskRef ref{P1, 1};
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        const auto human = [&](taskbook::Op op, const QString &gate, const QString &commit = {}) {
+            taskbook::OpArgs a;
+            a.gate = gate;
+            a.commit = commit;
+            return rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(), ref, op, a);
+        };
+        const QString test = QStringLiteral("test"), review = QStringLiteral("review:intern");
+        QString last = kC;
+        for (int i = 0; i < taskbook::limits::kMaxParties; ++i) {
+            Hierarchy h = rig.store.hierarchy();
+            h.clearMembership(last);
+            last = QStringLiteral("nachfolger-%1").arg(i);
+            h.setMembership(Membership{last, P1, Role::Coordinator, {}});
+            rig.store.replace(h);
+            rig.ok(kW, "task_request_exception", id(task, {{"gate", test}, {"reason", "eilt"}}));   // der Platz erfährt es
+            QCOMPARE(rig.book.book().find(ref)->formerParties.size(), i + 1);
+            QVERIFY(human(taskbook::Op::DeclineException, test).ok);
+        }
+        const QJsonObject verdict = id(task, {{"gate", test}, {"commit", kA}, {"verdict", "passed"}});
+        QCOMPARE(rig.denied(kT, "task_verdict", verdict), QStringLiteral("own-task"));
+        QCOMPARE(rig.book.book().find(ref)->formerParties.size(), taskbook::limits::kMaxParties);   // wächst nicht weiter
+        for (const QString &g : {test, review}) {
+            const auto r = human(taskbook::Op::GrantException, g);
+            QVERIFY2(r.ok, qPrintable(taskbook::reasonKey(r.reason)));
+        }
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY(rig.denied(kM, "task_release", id(task, {{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
+        const auto r = human(taskbook::Op::ApproveRelease, {}, kA);
+        QVERIFY2(r.ok, qPrintable(taskbook::reasonKey(r.reason)));
+        TaskBookStore again(rig.book.filePath());
+        again.load();
+        QCOMPARE(again.book().find(ref)->formerParties.size(), taskbook::limits::kMaxParties);
     }
 
     /// J5: Vom Ende eines Auftrags erfahren beide Seiten, außer dem, der es auslöst.

@@ -282,6 +282,9 @@ struct Notice {
     /// Auftrag beim Zustellen schon aus dem Buch gefallen ist oder der Empfänger seinen Platz verlassen
     /// hat; darf er den Auftrag dann nicht sehen, mit `neutralEndText`.
     bool final = false;
+    /// M4: der Platz (Knoten und Rolle), auf dem der Empfänger beim Ende saß und den Auftrag sah; leer =
+    /// er sah ihn nicht. Ist der Auftrag fort, nennt ihn die Notiz nur, wenn er dort noch sitzt.
+    QString seat;
     bool operator==(const Notice &) const = default;
 };
 
@@ -324,6 +327,10 @@ bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
 bool isParty(const Task &t, const QString &uid);
 /// J2: Das Ende eines Auftrags für jemanden, der ihn nicht (mehr) sehen darf: ohne Kennung und Titel.
 QString neutralEndText();
+/// Platz einer Sitzung als Text (`project:P1|worker`), leer ohne Rolle.
+QString seatOf(const Hierarchy &h, const QString &uid);
+/// M4: Darf die Notiz über das Ende eines Auftrags, der nicht mehr im Buch steht, ihn noch nennen?
+bool endNoticeMayName(const Hierarchy &h, const Notice &n);
 /// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
 /// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
 QStringList assignersToday(const Hierarchy &h, const Task &t);

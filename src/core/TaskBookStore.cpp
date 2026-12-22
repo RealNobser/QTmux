@@ -88,6 +88,7 @@ void TaskBookStore::load()
     m_held.clear();
     m_delivery = {};
     m_savedDelivery.clear();
+    m_deliveryProblem.clear();
     m_retryTimer->stop();
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -103,7 +104,7 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, taskbook::limits::kMaxJsonBytes + Delivery::kMaxBytes + 64);
+    const safefile::Result rd = safefile::read(m_path, 2 * taskbook::limits::kMaxJsonBytes);
     if (!rd.ok) {
         m_book = fresh;
         m_state = LoadState::Refused;
@@ -113,14 +114,32 @@ void TaskBookStore::load()
         return;
     }
     taskbook::Book b;
-    // Der Teil der Zustellung gehört nicht zum Buch und zählt nicht in dessen Grenze.
+    // Der Teil der Zustellung gehört nicht zum Buch und zählt nicht in dessen Grenze. M4: Ist er kaputt
+    // oder zu groß, fällt nur er weg. QTmux schreibt ihn ans Ende; ist die Datei als Ganzes nicht
+    // lesbar, wird dort abgetrennt (in einer Zeichenkette kann der Trenner nicht stehen, ihre
+    // Anführungszeichen wären maskiert).
     QByteArray bookData = rd.data;
+    static const QByteArray kMark = QByteArrayLiteral(",\"delivery\":");
+    bool delivered = true;
     if (rd.data.contains("\"delivery\"")) {
-        QJsonObject root = QJsonDocument::fromJson(rd.data).object();
-        if (root.contains(QStringLiteral("delivery"))) {
-            decodeDelivery(root.take(QStringLiteral("delivery")));
-            bookData = QJsonDocument(root).toJson(QJsonDocument::Compact);
+        const QJsonDocument whole = QJsonDocument::fromJson(rd.data);
+        if (whole.isObject()) {
+            QJsonObject root = whole.object();
+            if (root.contains(QStringLiteral("delivery"))) {
+                const QJsonObject part = root.take(QStringLiteral("delivery")).toObject();
+                delivered = QJsonDocument(part).toJson(QJsonDocument::Compact).size() <= Delivery::kMaxBytes && decodeDelivery(part);
+                bookData = QJsonDocument(root).toJson(QJsonDocument::Compact);
+            }
+        } else if (const qsizetype at = rd.data.indexOf(kMark); at >= 0) {
+            delivered = false;
+            bookData = rd.data.left(at) + '}';
         }
+    }
+    if (!delivered) {
+        m_delivery = {};
+        m_deliveryProblem = tr("Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. "
+                               "Die Aufträge selbst sind vollständig.");
+        qWarning("QTmux: %s", qPrintable(m_deliveryProblem));
     }
     taskbook::LoadResult lr;
     if (bookData.size() > taskbook::limits::kMaxJsonBytes) {
@@ -129,7 +148,10 @@ void TaskBookStore::load()
     } else {
         lr = taskbook::Book::fromJson(bookData, &b);
     }
-    if (!lr.ok()) m_delivery = {};
+    if (!lr.ok()) {
+        m_delivery = {};
+        m_deliveryProblem.clear();   // dann ist das Buch selbst das Problem
+    }
     switch (lr.overwrite()) {
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_book = b;
@@ -204,6 +226,7 @@ QJsonObject TaskBookStore::status() const
                        {"writable", writable()},
                        {"acceptsChanges", acceptsChanges()},
                        {"problem", problem()},
+                       {"deliveryProblem", m_deliveryProblem},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
                        {"open", m_book.openCount()},
@@ -265,6 +288,13 @@ void TaskBookStore::releaseHeld()
     deliveryChanged();
 }
 
+void TaskBookStore::dismissDeliveryProblem()
+{
+    if (m_deliveryProblem.isEmpty()) return;
+    m_deliveryProblem.clear();
+    touch();   // schreibt die Datei ohne den kaputten Teil; sonst käme der Satz beim nächsten Start wieder
+}
+
 void TaskBookStore::deliveryChanged()
 {
     scheduleSave();   // ob wirklich etwas anders ist, entscheidet `saveNow`
@@ -291,6 +321,7 @@ QByteArray TaskBookStore::encodeDelivery() const
                               {"node", QJsonObject{{"kind", n.ref.node.kind == hierarchy::NodeKind::Family ? "family" : "project"},
                                                    {"id", n.ref.node.id}}}};
                 if (n.final) o.insert("final", true);
+                if (!n.seat.isEmpty()) o.insert("seat", n.seat);
                 pending.append(o);
             }
         QStringList tasks = d.lost.keys();
@@ -329,13 +360,12 @@ QByteArray TaskBookStore::encodeDelivery() const
     return out;
 }
 
-void TaskBookStore::decodeDelivery(const QJsonValue &v)
+bool TaskBookStore::decodeDelivery(const QJsonValue &v)
 {
     m_delivery = {};
     const QJsonObject o = v.toObject();
     if (o.value(QStringLiteral("version")).toInt() != Delivery::kVersion) {
-        qWarning("QTmux: Vorgemerkte Meldungen des Auftragsbuchs haben eine unbekannte Fassung und entfallen.");
-        return;
+        return false;
     }
     const auto uidOk = [](const QString &u) { return !u.isEmpty() && u.size() <= 256; };
     for (const QJsonValue &x : o.value(QStringLiteral("pending")).toArray()) {
@@ -350,6 +380,7 @@ void TaskBookStore::decodeDelivery(const QJsonValue &v)
         n.ref.node = {kind == QLatin1String("family") ? hierarchy::NodeKind::Family : hierarchy::NodeKind::Project,
                       node.value(QStringLiteral("id")).toString()};
         n.final = e.value(QStringLiteral("final")).toBool();
+        n.seat = e.value(QStringLiteral("seat")).toString().left(512);
         // Eine Notiz ist EINE Zeile ohne Steuerzeichen; eine andere stammt nicht von QTmux.
         const bool clean = std::none_of(n.text.cbegin(), n.text.cend(), [](QChar c) { return c.category() == QChar::Other_Control || c == QChar(0x2028) || c == QChar(0x2029); });
         if (!uidOk(n.toUid) || n.text.isEmpty() || !clean || n.ref.number <= 0 || !uidOk(n.ref.node.id)
@@ -366,6 +397,7 @@ void TaskBookStore::decodeDelivery(const QJsonValue &v)
         if (!m_delivery.lost.contains(task) && m_delivery.lost.size() >= Delivery::kMaxTasks) continue;
         m_delivery.lost[task][uid] = count;
     }
+    return true;
 }
 
 bool TaskBookStore::saveNow()

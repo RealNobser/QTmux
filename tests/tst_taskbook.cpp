@@ -1299,6 +1299,57 @@ private slots:
         QVERIFY(!tight.find(at(0, 1)) && tight.find(at(0, 2)));
     }
 
+    /// M4: Ein Stand von vorher ohne `formerParties`: Wer laut Verlauf als Partei handelte, ist befangen.
+    void olderTaskLearnsItsPartiesFromTheHistory()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::InReview);
+        h.clearMembership("c1");
+        h.setMembership(Membership{"neu", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        QVERIFY(b.apply(h, Caller::session("neu"), ref, Op::RequestException, gate("test", "bitte"), kT0).ok);
+        QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        QJsonObject t = ts.first().toObject();
+        QVERIFY(t.contains("formerParties"));
+        t.remove("formerParties");
+        ts.replace(0, t);
+        doc.insert("tasks", ts);
+        Book old;
+        QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &old).ok());
+        QCOMPARE(old.find(ref)->formerParties, QStringList{"neu"});
+        QVERIFY(!isParty(*old.find(ref), "t1"));
+    }
+
+    /// M4: Ist der Auftrag fort, nennt ihn die Endnotiz nur dem, der noch auf seinem Platz sitzt.
+    void endNoticeNamesOnlyWhoStillSitsThere()
+    {
+        const Hierarchy h = fixture();
+        const NodeRef p1{NodeKind::Project, "P1"}, f1{NodeKind::Family, "F1"};
+        Notice n;
+        n.toUid = "c1";
+        n.ref = TaskRef{p1, 1};
+        n.final = true;
+        n.seat = seatOf(h, "c1");
+        QVERIFY(endNoticeMayName(h, n));
+        Hierarchy later = h;
+        later.setMembership(Membership{"c1", p1, Role::Worker, {}});   // selber Knoten, andere Rolle
+        QVERIFY(!endNoticeMayName(later, n));
+        later.clearMembership("c1");
+        QVERIFY(!endNoticeMayName(later, n));
+        n.seat.clear();   // sah ihn beim Ende nicht
+        QVERIFY(!endNoticeMayName(h, n));
+        // Ein Familien-Auftrag an den Coordinator: solange das Projekt in der Familie steht.
+        n.seat = seatOf(h, "c1");
+        n.ref = TaskRef{f1, 1};
+        QVERIFY(endNoticeMayName(h, n));
+        later = h;
+        hierarchy::Project p = *later.project("P1");
+        p.familyId.clear();
+        later.upsertProject(p);
+        QVERIFY(!endNoticeMayName(later, n));
+    }
+
     /// M1: Auch die Meldung „Prüfkette geändert“ macht den Nachfolger auf dem Platz befangen; die Größe
     /// des Buchs zählt das mit.
     void gatesChangedNoticeMakesThePartial()

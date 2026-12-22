@@ -393,6 +393,23 @@ bool isParty(const Task &t, const QString &uid)
 
 QString neutralEndText() { return tr("Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende."); }
 
+QString seatOf(const Hierarchy &h, const QString &uid)
+{
+    const std::optional<Membership> m = h.membershipOf(uid);
+    return m && m->role != Role::None ? nodeKey(m->node) + QLatin1Char('|') + hierarchy::roleKey(m->role) : QString();
+}
+
+bool endNoticeMayName(const Hierarchy &h, const Notice &n)
+{
+    const std::optional<Membership> m = h.membershipOf(n.toUid);
+    if (n.seat.isEmpty() || !m || seatOf(h, n.toUid) != n.seat) return false;
+    if (m->node == n.ref.node) return true;
+    // Der Auftrag stand am anderen Ende der Familie: nur, solange Projekt und Familie zusammengehören.
+    const bool upward = n.ref.node.kind == NodeKind::Family;
+    const hierarchy::Project *p = h.project(upward ? m->node.id : n.ref.node.id);
+    return p && !p->familyId.isEmpty() && p->familyId == (upward ? n.ref.node.id : m->node.id);
+}
+
 QStringList assignersToday(const Hierarchy &h, const Task &t)
 {
     if (t.assignerUid.isEmpty()) return {};
@@ -1235,7 +1252,8 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     if (isClosed(t.state))
         for (Notice &n : notices) {
             n.final = true;
-            if (!mayView(h, Caller::session(n.toUid), t)) n.text = neutralEndText();
+            if (mayView(h, Caller::session(n.toUid), t)) n.seat = seatOf(h, n.toUid);
+            else n.text = neutralEndText();
         }
 
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
@@ -1914,6 +1932,13 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             const std::optional<Role> role = hierarchy::roleFromKey(rk);
             if (!role) return fail(LoadResult::Error::Invalid, QStringLiteral("recipientRole"));
             t.recipientRole = *role;
+        }
+        if (!o.contains(QStringLiteral("formerParties")) && !isClosed(t.state)) {
+            // M4: Ein Stand von vorher nennt sie nicht; wer laut Verlauf als Partei handelte, zählt.
+            for (const Event &e : std::as_const(t.history))
+                if (!e.byUid.isEmpty() && !isParty(t, e.byUid)
+                    && (e.op == opKey(Op::Start) || e.op == opKey(Op::Submit) || e.op == opKey(Op::RequestException)))
+                    t.formerParties << e.byUid;
         }
         const QJsonArray former = o.value(QStringLiteral("formerParties")).toArray();
         if (former.size() > limits::kMaxParties) return fail(LoadResult::Error::TooMany, QStringLiteral("formerParties"));

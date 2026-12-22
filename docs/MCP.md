@@ -1213,7 +1213,8 @@ davor verloren gingen (H6). Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
 Vorgemerktes und die Zähler stehen in der Datei des Auftragsbuchs (`delivery`, höchstens 1 MB) und
 überstehen einen Neustart (J2); endet QTmux genau zwischen Schreiben und Zustellen, kommt eine Notiz
-danach ein zweites Mal, nie gar nicht. Gelesen heißt nur für eine **erkannte** Sitzung erledigt: Unter
+danach ein zweites Mal, nie gar nicht. Ist dieser Teil der Datei beschädigt, fällt nur er weg, und der
+Mensch sieht es in der Liste „Wartet auf Sie“ (M4). Gelesen heißt nur für eine **erkannte** Sitzung erledigt: Unter
 einem bloß genannten `sessionId` fällt kein Zähler, und ein Posteingang, dessen Prozess QTmux keiner
 Sitzung zuordnet, bekommt keine Meldung von QTmux selbst (J3). Verluste zu Aufträgen, die nicht mehr im
 Buch stehen, nennt `whoami` als Zahl `lostNotices`, ohne deren Kennung (J6). Vom Ende eines Auftrags

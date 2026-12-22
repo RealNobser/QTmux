@@ -158,6 +158,11 @@ private slots:
             QCOMPARE(p.dirs, (QList<ProjectDir>{{p.dir, DirKind::GitRoot}}));
             QVERIFY(p.executable());
         }
+        for (const char *other : {"\\\\?\\UNC\\server\\share\\x", "//?/UNC/server/share/x", "\\??\\UNC\\server\\share\\x", "/??/UNC/server/x",
+                                  "\\/server/share/x", "/\\server\\share\\x", "/.//server/share/x", "///server/share/x"}) {
+            const Plan p = plan(QString::fromLatin1(other), defaultTemplate(), Hierarchy{}, e);
+            QVERIFY2(p.dirUnchecked, other);
+        }
         // Ein Projekt mit einem Netzpfad: wiedererkannt am Text, auch beim Planen eines anderen.
         Hierarchy h;
         Project net;

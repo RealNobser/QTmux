@@ -72,6 +72,10 @@ public:
     /// Warum nicht (ein Satz in der Sprache der App), sonst leer.
     QString problem() const;
     QString filePath() const { return m_path; }
+    /// M4: War der Teil der Zustellung beim Laden nicht brauchbar, der Satz dazu (das Buch selbst ist
+    /// geladen), bis der Mensch ihn abhakt.
+    QString deliveryProblem() const { return m_deliveryProblem; }
+    void dismissDeliveryProblem();
     /// {state, message, path, writable, acceptsChanges, problem, lastWriteError, dirty, open, total}
     QJsonObject status() const;
 
@@ -126,13 +130,14 @@ private:
     void touch();
     void scheduleSave();
     QByteArray encodeDelivery() const;
-    void decodeDelivery(const QJsonValue &v);
+    bool decodeDelivery(const QJsonValue &v);
     void releaseHeld();
     taskbook::Result unavailable() const;
 
     QString m_path;
     taskbook::Book m_book;
     Delivery m_delivery;
+    QString m_deliveryProblem;
     QByteArray m_savedDelivery;   ///< wie zuletzt geschrieben
     LoadState m_state = LoadState::NotLoaded;
     QString m_message;
