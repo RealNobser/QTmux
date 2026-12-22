@@ -31,7 +31,7 @@ private:
     bool m_line = false;      ///< in dieser Zeile kam etwas, das eine Anführung öffnen könnte
     bool m_carry = false;     ///< in einer früheren seit dem letzten Prompt
     bool m_running = false;
-    bool m_ahead = false;     ///< während eines Kommandos wurde schon eine Zeile abgeschickt
+    int m_pending = 0;        ///< abgeschickte Zeilen, zu denen noch kein Prompt kam
     bool m_fresh = false;
     int m_length = 0;
 };

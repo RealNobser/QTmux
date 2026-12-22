@@ -113,9 +113,9 @@ private slots:
         LineTrack l;
         QVERIFY(l.clean() && !l.atPrompt());
         l.feed("ls -l ~/Bilder/Jörg *.png; cat ");
-        l.feed("\x7f\x7f\x15\x1b[D\x1b[C\x1b[200~plan.md\x1b[201~");
+        l.feed("\x7f\x7f\x15\x1b[D\x1b[H\x01\x1b[200~plan.md\x1b[201~");
         QVERIFY(l.clean());
-        for (const char *bad : {"'", "\"", "`", "\\", "$(", "<<E", "!!", "\t", "\x1b[A", "\x1b", "\x19", "\x12", "“", "‘", "^"}) {
+        for (const char *bad : {"'", "\"", "`", "\\", "$(", "<<E", "!!", "\t", "\x1b[C", "\x1bOC", "\x1b[F", "\x1bOF", "\x05", "\x06", "\x1b[A", "\x1b", "\x19", "\x12", "“", "‘", "^"}) {
             LineTrack t;
             t.feed("echo ");
             t.feed(bad);
@@ -151,6 +151,27 @@ private slots:
         l.feed("echo \"\r");
         l.promptShown();
         QVERIFY(!l.atPrompt() && !l.clean());
+        // Beide Zeilen in einem Schreibvorgang, bevor die Shell den Beginn meldet.
+        for (const QByteArray &lines : {QByteArray("true\recho \"\r"), QByteArray("sleep 1\rtrue\recho \"\r")}) {
+            LineTrack t;
+            t.promptShown();
+            t.feed(lines);
+            for (int done = 1; done < lines.count('\r'); ++done) {
+                t.commandStarted();
+                t.promptShown();
+                QVERIFY2(!t.atPrompt() && !t.clean(), lines.constData());
+            }
+            t.feed("\x03");   // erst damit ist es wieder klar
+            t.promptShown();
+            QVERIFY(t.atPrompt() && t.clean());
+        }
+        // Zwei harmlose Zeilen: Nach beiden Prompts ist es klar.
+        LineTrack two;
+        two.feed("true\rtrue\r");
+        two.promptShown();
+        QVERIFY(!two.atPrompt());
+        two.promptShown();
+        QVERIFY(two.atPrompt());
         // In einem eingebauten Befehl: kein Prompt.
         LineTrack r;
         r.promptShown();

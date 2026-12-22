@@ -370,12 +370,14 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     (Modus 2004) angefordert hat; `cat` oder `sleep` also nichts.
   - **Zustand der Zeile:** Die Maskierung setzt voraus, dass davor keine Anführung offen ist. `LineTrack`
     verfolgt alles, was in die Sitzung geschrieben wurde: Kam nichts, was eine öffnen oder eine Zeile von
-    anderswo holen kann (Anführungszeichen, `\`, `$`, Tab, Verlauf), ist sie sicher zu. Sonst geht nur ein Name,
+    anderswo holen kann (Anführungszeichen, `\`, `$`, Tab, Verlauf, auch Pfeil rechts und Ende, mit denen Shells einen Vorschlag übernehmen), ist sie sicher zu. Sonst geht nur ein Name,
     der ohne Anführungszeichen auskommt; die Pille bittet, die Zeile mit Strg+C zu leeren. Ein gemeldeter
-    Prompt räumt den Zweifel, außer während des Kommandos wurde vorausgetippt.
+    Prompt räumt den Zweifel, aber nur für EINE abgeschickte Zeile: QTmux zählt mit und hält die Shell erst für
+    am Prompt, wenn keine Zeile mehr aussteht.
   - ⚠️ **Nicht lösbar, nur so gut wie die Meldung:** Was ein Programm selbst in die Zeile schreibt (`print -z`), sieht
-    QTmux nicht. Tippt jemand die nächste Zeile in dem Augenblick, bevor die Shell den Beginn des Kommandos meldet
-    (133;C), hält QTmux sie für einen Teil des Kommandos. Ohne Shell-Integration bleibt der Zweifel nach jedem
+    QTmux nicht. Nach einem mehrzeiligen Kommando und nach
+    Eingaben an ein Programm (`vim`, ein Agent) stehen für QTmux Zeilen aus, zu denen kein Prompt kommt: Dann gilt bis
+    Strg+C die strenge Form. Ein Programm, das selbst Prompt-Marken ausgibt, kann die Zählung stören. Ohne Shell-Integration bleibt der Zweifel nach jedem
     getippten Anführungszeichen, auch nach einem in `vim`, bis Strg+C.
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer- und Richtungszeichen lehnen das Ganze ab, die Pille nennt
     den Grund. Ebenso U+FFFD: `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name

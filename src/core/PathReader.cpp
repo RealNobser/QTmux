@@ -20,12 +20,12 @@ bool opens(char16_t u)
     }
 }
 
-/// Länge einer Folge ab `i`, die die Zeile nicht verändert (Pfeil links/rechts, Pos1, Ende, Entfernen,
-/// die Einfügeklammer); 0 = eine andere.
+/// Länge einer Folge ab `i`, die nichts in die Zeile holt (Pfeil links, Pos1, Entfernen, die
+/// Einfügeklammer); 0 = eine andere. 🔑 Nicht dabei: Pfeil rechts und Ende, denn fish, zsh-autosuggestions
+/// und PSReadLine übernehmen damit einen Vorschlag aus dem Verlauf, samt Anführungszeichen.
 qsizetype harmlessSequence(const QString &s, qsizetype i)
 {
-    for (const char *seq : {"\x1b[C", "\x1b[D", "\x1b[H", "\x1b[F", "\x1bOC", "\x1bOD", "\x1bOH", "\x1bOF", "\x1b[3~",
-                            "\x1b[200~", "\x1b[201~"}) {
+    for (const char *seq : {"\x1b[D", "\x1b[H", "\x1bOD", "\x1bOH", "\x1b[3~", "\x1b[200~", "\x1b[201~"}) {
         const QLatin1String q(seq);
         if (QStringView(s).mid(i).startsWith(q)) return q.size();
     }
@@ -43,13 +43,14 @@ void LineTrack::feed(const QByteArray &data)
         if (u == '\r' || u == '\n') {
             m_carry = m_carry || m_line;
             m_line = false;
-            m_ahead = m_ahead || m_running;
+            ++m_pending;
             m_fresh = false;
             m_length = 0;
             continue;
         }
         if (u == 0x03) {   // Strg+C: Jede Shell verwirft damit die ganze Eingabe.
-            m_line = m_carry = m_ahead = false;
+            m_line = m_carry = false;
+            m_pending = 0;
             m_fresh = false;
             m_length = 0;
             continue;
@@ -60,8 +61,8 @@ void LineTrack::feed(const QByteArray &data)
             else m_line = true;   // Verlauf, vi-Modus, unbekannt
             continue;
         }
-        // Löschen, Anfang/Ende, neu zeichnen: Aus einer Zeile ohne Anführung wird keine mit.
-        if (u == 0x7f || u == 0x08 || u == 0x15 || u == 0x17 || u == 0x0b || u == 0x01 || u == 0x05 || u == 0x0c) continue;
+        // Löschen, Anfang, neu zeichnen: Aus einer Zeile ohne Anführung wird keine mit.
+        if (u == 0x7f || u == 0x08 || u == 0x15 || u == 0x17 || u == 0x0b || u == 0x01 || u == 0x0c) continue;
         if (u < 0x20 || opens(u)) m_line = true;   // auch Tab: Die Ergänzung kann Anführungszeichen setzen
     }
 }
@@ -71,11 +72,11 @@ void LineTrack::commandStarted() { m_running = true; }
 void LineTrack::promptShown()
 {
     m_running = false;
-    // Was während des Kommandos getippt wurde, steht schon in der neuen Zeile (oder hat sie schon
-    // abgeschickt): Dann sagt der Prompt nichts über sie.
-    const bool ahead = m_ahead;
-    m_ahead = false;
-    if (ahead) return;
+    // Ein Prompt gehört zu EINER abgeschickten Zeile. Stehen noch welche aus (vorausgetippt, oder ein
+    // mehrzeiliges Kommando, das lässt sich nicht unterscheiden), sagt er nichts über sie: Die Shell
+    // liest sie gleich, und eine davon kann eine Anführung öffnen. Klar ist es erst nach Strg+C.
+    if (m_pending > 0) --m_pending;
+    if (m_pending > 0) return;
     m_carry = false;
     m_fresh = true;
 }
