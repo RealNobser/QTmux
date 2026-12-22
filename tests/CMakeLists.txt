@@ -1019,6 +1019,7 @@ endif()
 qt_add_executable(test_roleui tst_roleui.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/FamilySetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp

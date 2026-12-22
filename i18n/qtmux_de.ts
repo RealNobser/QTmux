@@ -1233,6 +1233,66 @@ ame</translation>
     </message>
 </context>
 <context>
+    <name>FamilyDialog</name>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="32"/>
+        <source>Familie anlegen</source>
+        <translation>Familie anlegen</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="33"/>
+        <source>Familie umbenennen</source>
+        <translation>Familie umbenennen</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="34"/>
+        <source>Familie des Projekts</source>
+        <translation>Familie des Projekts</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="62"/>
+        <source>Ohne Familie</source>
+        <translation>Ohne Familie</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="108"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="114"/>
+        <source>Name der Familie</source>
+        <translation>Name der Familie</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="125"/>
+        <source>Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.</source>
+        <translation>Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="136"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="150"/>
+        <source>Projekt „%1“ gehört zu</source>
+        <translation>Projekt „%1“ gehört zu</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <source>Anlegen</source>
+        <translation>Anlegen</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <source>Umbenennen</source>
+        <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <source>Zuordnen</source>
+        <translation>Zuordnen</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="200"/>
+        <source>Abbrechen</source>
+        <translation>Abbrechen</translation>
+    </message>
+</context>
+<context>
     <name>FamilyFrame</name>
     <message>
         <location filename="../qml/overview/FamilyFrame.qml" line="63"/>
@@ -1249,13 +1309,13 @@ ame</translation>
         <translation type="vanished">Familie · %1 Sitzungen · %2 Projekte</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="183"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="196"/>
         <source>An der Familie, für alle Projekte</source>
         <translation>An der Familie, für alle Projekte</translation>
     </message>
     <message>
         <location filename="../qml/overview/FamilyFrame.qml" line="82"/>
-        <location filename="../qml/overview/FamilyFrame.qml" line="256"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="269"/>
         <source>1 Sitzung</source>
         <translation>1 Sitzung</translation>
     </message>
@@ -1266,7 +1326,7 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/overview/FamilyFrame.qml" line="82"/>
-        <location filename="../qml/overview/FamilyFrame.qml" line="256"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="269"/>
         <source>%1 Sitzungen</source>
         <translation>%1 Sitzungen</translation>
     </message>
@@ -1279,6 +1339,16 @@ ame</translation>
         <location filename="../qml/overview/FamilyFrame.qml" line="83"/>
         <source>%1 Projekte</source>
         <translation>%1 Projekte</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="93"/>
+        <source>Umbenennen …</source>
+        <translation>Umbenennen …</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="96"/>
+        <source>Familie „%1“ umbenennen</source>
+        <translation>Familie „%1“ umbenennen</translation>
     </message>
 </context>
 <context>
@@ -1731,8 +1801,8 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="801"/>
-        <location filename="../qml/Main.qml" line="4373"/>
-        <location filename="../qml/Main.qml" line="4433"/>
+        <location filename="../qml/Main.qml" line="4374"/>
+        <location filename="../qml/Main.qml" line="4434"/>
         <source>Übersicht</source>
         <translation>Übersicht</translation>
     </message>
@@ -1743,7 +1813,7 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="991"/>
-        <location filename="../qml/Main.qml" line="4364"/>
+        <location filename="../qml/Main.qml" line="4365"/>
         <source>Keine aktive Session.</source>
         <translation>Keine aktive Session.</translation>
     </message>
@@ -2135,7 +2205,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3091"/>
-        <location filename="../qml/Main.qml" line="4761"/>
+        <location filename="../qml/Main.qml" line="4772"/>
         <source>Pfad kopiert: %1</source>
         <translation>Pfad kopiert: %1</translation>
     </message>
@@ -2402,12 +2472,12 @@ Version %1</translation>
         <translation>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4481"/>
+        <location filename="../qml/Main.qml" line="4492"/>
         <source>Mehrzeilig einfügen?</source>
         <translation>Mehrzeilig einfügen?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4489"/>
+        <location filename="../qml/Main.qml" line="4500"/>
         <source>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</source>
         <translation>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</translation>
     </message>
@@ -2494,13 +2564,13 @@ Version %1</translation>
         <translation type="vanished">Nicht exakt wiederherstellbar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4370"/>
+        <location filename="../qml/Main.qml" line="4371"/>
         <source>Rolle und Zugehörigkeit …</source>
         <translation>Rolle und Zugehörigkeit …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2269"/>
-        <location filename="../qml/Main.qml" line="4373"/>
+        <location filename="../qml/Main.qml" line="4374"/>
         <source>Übersicht schließen</source>
         <translation>Übersicht schließen</translation>
     </message>
@@ -2525,72 +2595,72 @@ Version %1</translation>
         <translation type="vanished">Gruppe auflösen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4541"/>
+        <location filename="../qml/Main.qml" line="4552"/>
         <source>In die Warteschlange einreihen</source>
         <translation>In die Warteschlange einreihen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4560"/>
+        <location filename="../qml/Main.qml" line="4571"/>
         <source>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</source>
         <translation>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4565"/>
+        <location filename="../qml/Main.qml" line="4576"/>
         <source>z. B. Danach bitte die Tests laufen lassen</source>
         <translation>z. B. Danach bitte die Tests laufen lassen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4582"/>
+        <location filename="../qml/Main.qml" line="4593"/>
         <source>Wartende Nachrichten</source>
         <translation>Wartende Nachrichten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4611"/>
+        <location filename="../qml/Main.qml" line="4622"/>
         <source>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</source>
         <translation>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4612"/>
+        <location filename="../qml/Main.qml" line="4623"/>
         <source>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</source>
         <translation>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4617"/>
+        <location filename="../qml/Main.qml" line="4628"/>
         <source>Es wartet nichts mehr.</source>
         <translation>Es wartet nichts mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4645"/>
+        <location filename="../qml/Main.qml" line="4656"/>
         <source>Von %1</source>
         <translation>Von %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4645"/>
+        <location filename="../qml/Main.qml" line="4656"/>
         <source>Absender unbekannt</source>
         <translation>Absender unbekannt</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4651"/>
+        <location filename="../qml/Main.qml" line="4662"/>
         <source>Entfernen</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4680"/>
+        <location filename="../qml/Main.qml" line="4691"/>
         <source>Meine Eingabezeile ist leer — jetzt zustellen</source>
         <translation>Meine Eingabezeile ist leer — jetzt zustellen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4696"/>
+        <location filename="../qml/Main.qml" line="4707"/>
         <source>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</source>
         <translation>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4706"/>
+        <location filename="../qml/Main.qml" line="4717"/>
         <source>Gruppe umbenennen</source>
         <translation>Gruppe umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4706"/>
+        <location filename="../qml/Main.qml" line="4717"/>
         <source>Neue Gruppe</source>
         <translation>Neue Gruppe</translation>
     </message>
@@ -2599,12 +2669,12 @@ Version %1</translation>
         <translation type="vanished">Sitzungen einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4731"/>
+        <location filename="../qml/Main.qml" line="4742"/>
         <source>z. B. Release 1.5</source>
         <translation>z. B. Release 1.5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4816"/>
+        <location filename="../qml/Main.qml" line="4827"/>
         <source>QTmux beenden?</source>
         <translation>QTmux beenden?</translation>
     </message>
@@ -2629,7 +2699,7 @@ Version %1</translation>
         <translation type="vanished">%1 Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4856"/>
+        <location filename="../qml/Main.qml" line="4867"/>
         <source>… und %1 weitere</source>
         <translation>… und %1 weitere</translation>
     </message>
@@ -2749,7 +2819,7 @@ Version %1</translation>
         <translation type="vanished">Gruppe: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4726"/>
+        <location filename="../qml/Main.qml" line="4737"/>
         <source>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</source>
         <translation>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
@@ -2775,27 +2845,27 @@ Version %1</translation>
         <translation type="vanished">Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4783"/>
+        <location filename="../qml/Main.qml" line="4794"/>
         <source>Fenster umbenennen</source>
         <translation>Fenster umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4798"/>
+        <location filename="../qml/Main.qml" line="4809"/>
         <source>Leer lassen = automatischer Name (Titel des aktiven Panes).</source>
         <translation>Leer lassen = automatischer Name (Titel des aktiven Panes).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4803"/>
+        <location filename="../qml/Main.qml" line="4814"/>
         <source>z. B. Build, Server, Logs</source>
         <translation>z. B. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4828"/>
+        <location filename="../qml/Main.qml" line="4839"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4831"/>
+        <location filename="../qml/Main.qml" line="4842"/>
         <source>Offene Sitzungen:</source>
         <translation>Offene Sitzungen:</translation>
     </message>
@@ -3346,47 +3416,47 @@ Qt %1</translation>
 <context>
     <name>OverviewView</name>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="75"/>
+        <location filename="../qml/overview/OverviewView.qml" line="81"/>
         <source>beauftragt</source>
         <translation>beauftragt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="76"/>
+        <location filename="../qml/overview/OverviewView.qml" line="82"/>
         <source>in Arbeit</source>
         <translation>in Arbeit</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="77"/>
+        <location filename="../qml/overview/OverviewView.qml" line="83"/>
         <source>zur Prüfung</source>
         <translation>zur Prüfung</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="78"/>
+        <location filename="../qml/overview/OverviewView.qml" line="84"/>
         <source>Nachbesserung</source>
         <translation>Nachbesserung</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="79"/>
+        <location filename="../qml/overview/OverviewView.qml" line="85"/>
         <source>freigegeben</source>
         <translation>freigegeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="80"/>
+        <location filename="../qml/overview/OverviewView.qml" line="86"/>
         <source>darf ausliefern</source>
         <translation>darf ausliefern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="109"/>
+        <location filename="../qml/overview/OverviewView.qml" line="115"/>
         <source>freigegeben · wartet auf Sie</source>
         <translation>freigegeben · wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="110"/>
+        <location filename="../qml/overview/OverviewView.qml" line="116"/>
         <source>zur Prüfung · %1 von %2</source>
         <translation>zur Prüfung · %1 von %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="129"/>
+        <location filename="../qml/overview/OverviewView.qml" line="135"/>
         <source>%1 · %2 von %3 Toren bestanden</source>
         <translation>%1 · %2 von %3 Toren bestanden</translation>
     </message>
@@ -3395,7 +3465,7 @@ Qt %1</translation>
         <translation type="vanished">%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="144"/>
+        <location filename="../qml/overview/OverviewView.qml" line="150"/>
         <source>%1 · Freigabe durch %2</source>
         <translation>%1 · Freigabe durch %2</translation>
     </message>
@@ -3404,92 +3474,97 @@ Qt %1</translation>
         <translation type="vanished">%1 · Freigabe durch Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="385"/>
+        <location filename="../qml/overview/OverviewView.qml" line="391"/>
         <source>Terminals</source>
         <translation>Terminals</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="391"/>
+        <location filename="../qml/overview/OverviewView.qml" line="397"/>
         <source>Übersicht</source>
         <translation>Übersicht</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="405"/>
+        <location filename="../qml/overview/OverviewView.qml" line="411"/>
         <source>Wartet auf Sie (%1)</source>
         <translation>Wartet auf Sie (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="405"/>
+        <location filename="../qml/overview/OverviewView.qml" line="411"/>
         <source>Wartet auf Sie</source>
         <translation>Wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="426"/>
+        <location filename="../qml/overview/OverviewView.qml" line="432"/>
         <source>Filtern: Name, Rolle, Kennung …</source>
         <translation>Filtern: Name, Rolle, Kennung …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="449"/>
+        <location filename="../qml/overview/OverviewView.qml" line="455"/>
         <source>Verkleinern</source>
         <translation>Verkleinern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="457"/>
+        <location filename="../qml/overview/OverviewView.qml" line="463"/>
         <source>%1 %</source>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="466"/>
+        <location filename="../qml/overview/OverviewView.qml" line="472"/>
         <source>Vergrößern</source>
         <translation>Vergrößern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="472"/>
+        <location filename="../qml/overview/OverviewView.qml" line="478"/>
         <source>Alles ausklappen</source>
         <translation>Alles ausklappen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="472"/>
+        <location filename="../qml/overview/OverviewView.qml" line="478"/>
         <source>Alles einklappen</source>
         <translation>Alles einklappen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="535"/>
+        <location filename="../qml/overview/OverviewView.qml" line="541"/>
         <source>Ohne Projekt</source>
         <translation>Ohne Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="540"/>
+        <location filename="../qml/overview/OverviewView.qml" line="546"/>
         <source>zum Zuordnen in ein Projekt ziehen</source>
         <translation>zum Zuordnen in ein Projekt ziehen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="562"/>
+        <location filename="../qml/overview/OverviewView.qml" line="568"/>
         <source>steuert</source>
         <translation>steuert</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="592"/>
+        <location filename="../qml/overview/OverviewView.qml" line="598"/>
         <source>Rolle zuweisen</source>
         <translation>Rolle zuweisen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="595"/>
+        <location filename="../qml/overview/OverviewView.qml" line="601"/>
         <source>Zeichen auf eine Karte ziehen</source>
         <translation>Zeichen auf eine Karte ziehen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="656"/>
+        <location filename="../qml/overview/OverviewView.qml" line="646"/>
+        <source>Familie anlegen …</source>
+        <translation>Familie anlegen …</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/OverviewView.qml" line="670"/>
         <source>Noch keine Projekte</source>
         <translation>Noch keine Projekte</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="665"/>
+        <location filename="../qml/overview/OverviewView.qml" line="679"/>
         <source>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</source>
         <translation>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="672"/>
+        <location filename="../qml/overview/OverviewView.qml" line="686"/>
         <source>Projekt anlegen …</source>
         <translation>Projekt anlegen …</translation>
     </message>
@@ -3883,6 +3958,16 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>%1 Sitzungen</translation>
     </message>
     <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="205"/>
+        <source>Familie …</source>
+        <translation>Familie …</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="208"/>
+        <source>Familie des Projekts „%1“ wählen</source>
+        <translation>Familie des Projekts „%1“ wählen</translation>
+    </message>
+    <message>
         <location filename="../qml/overview/ProjectCard.qml" line="122"/>
         <source>%1 ohne Rolle</source>
         <translation>%1 ohne Rolle</translation>
@@ -3917,22 +4002,22 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>%1 · unbesetzt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="257"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="271"/>
         <source>Führt aus</source>
         <translation>Führt aus</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="274"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="288"/>
         <source>Prüft im Projekt</source>
         <translation>Prüft im Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="301"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="315"/>
         <source>Ohne Rolle</source>
         <translation>Ohne Rolle</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="347"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="361"/>
         <source>Offene Aufträge</source>
         <translation>Offene Aufträge</translation>
     </message>
@@ -4845,17 +4930,17 @@ ame</translation>
         <translation>Ausnahme von „%1“ ablehnen?</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="84"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="87"/>
         <source>Ausnahme von der Prüfkette</source>
         <translation>Ausnahme von der Prüfkette</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="85"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="88"/>
         <source>Auslieferung freigeben</source>
         <translation>Auslieferung freigeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="86"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="89"/>
         <source>Stelle unbesetzt</source>
         <translation>Stelle unbesetzt</translation>
     </message>
@@ -4880,107 +4965,112 @@ ame</translation>
         <translation type="vanished">Coordinator</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="87"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
         <source>Auftragsbuch gesperrt</source>
         <translation>Auftragsbuch gesperrt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
+        <source>Meldungen entfallen</source>
+        <translation>Meldungen entfallen</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
         <source>Projekt „%1“</source>
         <translation>Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
         <source>Familie „%1“</source>
         <translation>Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="100"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
         <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</source>
         <translation>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="102"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="106"/>
         <source>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
         <translation>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="108"/>
         <source>Begründung: %1</source>
         <translation>Begründung: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="106"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="110"/>
         <source>Die Prüfung in %1 ist abgeschlossen.</source>
         <translation>Die Prüfung in %1 ist abgeschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="107"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="111"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
         <translation>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="108"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="112"/>
         <source>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</source>
         <translation>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="109"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="113"/>
         <source>Die Auslieferung geben Sie frei.</source>
         <translation>Die Auslieferung geben Sie frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="111"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="115"/>
         <source>Die Familie „%1“ hat keinen Meta-Coordinator.</source>
         <translation>Die Familie „%1“ hat keinen Meta-Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="112"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="116"/>
         <source>Das Projekt „%1“ hat keinen Coordinator.</source>
         <translation>Das Projekt „%1“ hat keinen Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="141"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="145"/>
         <source>Wartet auf Sie</source>
         <translation>Wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="183"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="187"/>
         <source>Nichts wartet auf Sie.</source>
         <translation>Nichts wartet auf Sie.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="183"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="187"/>
         <source>Keine Aufträge geladen.</source>
         <translation>Keine Aufträge geladen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="236"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="240"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="266"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="270"/>
         <source>Ja</source>
         <translation>Ja</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="275"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="279"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="293"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="297"/>
         <source>Freigeben</source>
         <translation>Freigeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="293"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="297"/>
         <source>Gewähren</source>
         <translation>Gewähren</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="302"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="306"/>
         <source>Ablehnen</source>
         <translation>Ablehnen</translation>
     </message>
@@ -4989,38 +5079,43 @@ ame</translation>
         <translation type="vanished">Prüfen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="311"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="315"/>
         <source>Rolle zuweisen …</source>
         <translation>Rolle zuweisen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="322"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="326"/>
         <source>Erneut speichern</source>
         <translation>Erneut speichern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="331"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="335"/>
+        <source>Verstanden</source>
+        <translation>Verstanden</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/WaitingPanel.qml" line="345"/>
         <source>Später</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="341"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="355"/>
         <source>Wartende Prüfungen</source>
         <translation>Wartende Prüfungen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="346"/>
-        <location filename="../qml/overview/WaitingPanel.qml" line="368"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="360"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="382"/>
         <source>Keine.</source>
         <translation>Keine.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="364"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="378"/>
         <source>Wartende Freigaben anderer</source>
         <translation>Wartende Freigaben anderer</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="368"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="382"/>
         <source>Keine. %1 hat nichts offen.</source>
         <translation>Keine. %1 hat nichts offen.</translation>
     </message>

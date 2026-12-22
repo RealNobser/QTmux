@@ -872,6 +872,57 @@ private slots:
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
 
+    // Familien-Dialog am echten Hauptfenster: Die Übersicht öffnet ihn, die Ablage der App bekommt
+    // die Familie, und das Projekt kommt über seine Karte hinein.
+    void familyFromTheRealOverview()
+    {
+        m_win->resize(1200, 900);
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("probe");
+        p.name = QStringLiteral("Probe");
+        QVERIFY(m_store->upsertProject(p));
+        const int w0 = int(m_qmlWarnings.size());
+        openOverview();
+        const auto item = [&](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *it : std::as_const(all))
+                if (it->objectName() == name && it->isVisible()) return it;
+            return nullptr;
+        };
+        const auto press = [&](const QString &name) {
+            QPoint last(-1, -1);   // erst klicken, wenn der Knopf steht und bedienbar ist
+            QVERIFY2(QTest::qWaitFor([&] {
+                QQuickItem *b = item(name);
+                const QPoint now = b && b->isEnabled() ? sceneCenter(b) : QPoint(-1, -1);
+                const bool still = now.x() >= 0 && now == last;
+                last = now;
+                if (!still) QTest::qWait(30);
+                return still;
+            }, 5000), qPrintable(name));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, last);
+        };
+        press(QStringLiteral("createFamily"));
+        QTRY_VERIFY(item(QStringLiteral("familyName")));
+        item(QStringLiteral("familyName"))->setProperty("text", QStringLiteral("Sippe"));
+        press(QStringLiteral("familyApply"));
+        QTRY_COMPARE(m_store->hierarchy().families().size(), 1);
+        const QString id = m_store->hierarchy().families().first().id;
+        const auto tidy = qScopeGuard([&] { p.familyId.clear(); m_store->upsertProject(p); m_store->removeFamily(id); });
+        QTRY_VERIFY(!item(QStringLiteral("familyName")));
+        press(QStringLiteral("projectFamily-probe"));
+        QTRY_VERIFY(item(QStringLiteral("familyTarget")));
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("familyTarget")), "activated", Q_ARG(int, 1)));
+        QTRY_VERIFY(item(QStringLiteral("familyPlan")));
+        QVERIFY(m_store->hierarchy().project(p.id)->familyId.isEmpty());
+        press(QStringLiteral("familyApply"));
+        QTRY_COMPARE(m_store->hierarchy().project(p.id)->familyId, id);
+        QTRY_VERIFY(!item(QStringLiteral("familyTarget")));
+        closeOverview();
+        const QStringList ws = m_qmlWarnings.mid(w0);
+        QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+    }
+
     // Teil B: die Seitenleiste am echten Hauptfenster, mit echten Mausereignissen.
     void sidebarFollowsTheStructure()
     {

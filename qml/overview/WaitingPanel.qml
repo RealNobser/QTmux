@@ -79,12 +79,16 @@ Rectangle {
         message = ""
     }
 
+    // Zur Kenntnis: Es gibt nichts zu entscheiden, der Eintrag geht mit „Verstanden“ für immer
+    // („Später“ blendete ihn nur bis zum nächsten Start aus).
+    function isNotice(e) { return e.key === "delivery" }
     function kindTitle(e) {
         switch (e.kind) {
         case "exception": return qsTr("Ausnahme von der Prüfkette")
         case "release": return qsTr("Auslieferung freigeben")
         case "vacancy": return qsTr("Stelle unbesetzt")
-        case "book": return qsTr("Auftragsbuch gesperrt")
+        // Zwei Fälle des Auftragsbuchs: gesperrt, oder nur ein Verlust zur Kenntnis (`isNotice`).
+        case "book": return isNotice(e) ? qsTr("Meldungen entfallen") : qsTr("Auftragsbuch gesperrt")
         }
         return e.kind
     }
@@ -326,6 +330,16 @@ Rectangle {
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)
                                 textElide: Text.ElideRight
+                                objectName: "dismiss-" + modelData.key
+                                visible: wp.isNotice(modelData)
+                                text: qsTr("Verstanden")
+                                implicitHeight: 26
+                                onClicked: wp.decide(modelData.key, true, "")
+                            }
+                            UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
+                                visible: !wp.isNotice(modelData)
                                 objectName: "later"
                                 role: "Quiet"
                                 text: qsTr("Später")

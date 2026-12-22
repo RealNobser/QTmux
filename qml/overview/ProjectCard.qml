@@ -197,6 +197,20 @@ Rectangle {
                 verticalAlignment: Text.AlignVCenter
                 leftPadding: pc.project.gates.length > 0 ? 6 : 0
             }
+            // Nur wenn es eine Familie gibt: Sonst gäbe es nichts zu wählen.
+            UpdateButton {
+                objectName: "projectFamily-" + pc.project.id
+                visible: pc.view.familyEnabled && (pc.view.st.families || []).length > 0
+                role: "Quiet"
+                text: qsTr("Familie …")
+                textElide: Text.ElideRight
+                width: Math.min(Math.ceil(implicitWidth), chainFlow.width)
+                Accessible.name: qsTr("Familie des Projekts „%1“ wählen").arg(pc.project.name)
+                font.pixelSize: 11
+                topPadding: 0; bottomPadding: 0
+                implicitHeight: 18
+                onClicked: pc.view.projectFamilyRequested(pc.project.id, pc.project.familyId || "", pc.project.name)
+            }
         }
 
         // Befunde aus Hierarchy::check

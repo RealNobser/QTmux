@@ -86,6 +86,19 @@ Rectangle {
                     color: Theme.muted
                     font.pixelSize: 12
                 }
+                UpdateButton {
+                    objectName: "renameFamily-" + ff.family.id
+                    visible: ff.view.familyEnabled
+                    role: "Quiet"
+                    text: qsTr("Umbenennen …")
+                    textElide: Text.ElideRight
+                    Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
+                    Accessible.name: qsTr("Familie „%1“ umbenennen").arg(ff.family.name)
+                    font.pixelSize: 12
+                    topPadding: 0; bottomPadding: 0
+                    implicitHeight: 22
+                    onClicked: ff.view.familyRenameRequested(ff.family.id)
+                }
             }
             DropArea {
                 anchors.fill: parent

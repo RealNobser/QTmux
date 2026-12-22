@@ -1650,9 +1650,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
   lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
   (`HierarchyStore::revision`). „Gelungen“ melden `FamilySetup` und `RoleSetup` nur, wenn gespeichert
-  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). Anlegen,
-  Umbenennen und Umhängen einer Familie haben noch keine Bedienung; Familien anzeigen und Sitzungen
-  ihnen zuordnen können Übersicht und Seitenleiste. Tests:
+  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). Bedienung
+  in der Übersicht: „Familie anlegen …“, „Umbenennen …“ am Kopf der Familie, „Familie …“ an der Karte
+  des Projekts (`qml/dialogs/FamilyDialog.qml`). Der Dialog zeigt den Text von `planMove` und schickt
+  dessen `confirm`; lehnt `moveProject` ab, bleibt er offen, mit Grund und neuen Folgen. Eine Familie
+  entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096

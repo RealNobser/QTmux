@@ -24,6 +24,12 @@ FocusScope {
     signal sessionOpenRequested(int sessionId)
     signal dialogRequested(string uid, string nodeKind, string nodeId, string role)
     signal createProjectRequested()
+    // Familien-Ebene (`FamilyDialog`): anlegen, umbenennen, Projekt zuordnen. Ohne die Freigabe
+    // des Einbinders stehen die Handgriffe nicht da.
+    property bool familyEnabled: false
+    signal familyCreateRequested()
+    signal familyRenameRequested(string familyId)
+    signal projectFamilyRequested(string projectId, string familyId, string projectName)
 
     // --- Daten ------------------------------------------------------------------------
     // Nachbesserung P7: Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE
@@ -632,6 +638,14 @@ FocusScope {
                             }
                         }
                     }
+                }
+
+                ToolBtn {
+                    objectName: "createFamily"
+                    visible: ovRoot.familyEnabled && !ovRoot.empty
+                    text: qsTr("Familie anlegen …")
+                    maxWidth: canvas.width
+                    onClicked: ovRoot.familyCreateRequested()
                 }
 
                 // Leerer Zustand

@@ -29,6 +29,7 @@
 #include <QtTest>
 
 #include "ColorScheme.h"
+#include "FamilySetup.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "RoleOverview.h"
@@ -229,7 +230,8 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/UpdateButton.qml", "qml/dialogs/RoleMembershipDialog.qml",
+                              "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
+                              "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
@@ -248,6 +250,8 @@ private slots:
                           "UpdateButton 1.0 UpdateButton.qml\n"
                           "UpdateIcon 1.0 UpdateIcon.qml\n"
                           "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"
+                          "DialogField 1.0 DialogField.qml\n"
+                          "FamilyDialog 1.0 FamilyDialog.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"
                           "ProjectCard 1.0 ProjectCard.qml\n"
@@ -257,6 +261,7 @@ private slots:
                           "Caret 1.0 Caret.qml\n"));
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
         qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
+        qmlRegisterType<qtmux::FamilySetup>("QTmux", 1, 0, "FamilySetup");
     }
 
     // Jede Rolle hat ein Zeichen in ihrer Farbe; „none“ und Unbekanntes zeichnen nichts.
@@ -741,7 +746,13 @@ private:
             "    focus: true\n"
             "    onCloseRequested: closed = true\n"
             "    onSessionOpenRequested: (sid) => opened = sid\n"
-            "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r) }\n"
+            "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r)\n"
+            "    dialogOpen: d.visible || f.visible; familyEnabled: true\n"
+            "    onFamilyCreateRequested: f.openCreate()\n"
+            "    onFamilyRenameRequested: (id) => f.openRename(id)\n"
+            "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n"
+            "  property alias fam: f\n"
+            "  FamilyDialog { id: f; setup: FamilySetup {}\n    onClosed: o.forceActiveFocus() }\n"
             "  RoleMembershipDialog { id: d; overview: theOverview\n"
             "    onClosed: o.forceActiveFocus() }\n"
             "}\n", &err));
@@ -807,6 +818,90 @@ private:
     }
 
 private slots:
+    // Familien-Ebene bedienen: anlegen (Knopf, Name, Enter), umbenennen, Projekt zuordnen. Vor dem
+    // Zuordnen steht da, was es heißt, und bis zur Bestätigung ändert sich nichts.
+    void familyCreateRenameAndMove()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        const auto reset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("fam").value<QObject *>();
+        const auto opened = [&] { return rig.dlg->property("opened").toBool(); };
+        const auto shut = [&] { return !rig.dlg->property("visible").toBool(); };
+        const auto nameOf = [&](const QString &id) { return rig.store.hierarchy().family(id)->name; };
+
+        // Anlegen. Ein vergebener Name lässt den Dialog offen und nennt den Grund.
+        rig.click("createFamily");
+        QTRY_VERIFY(opened());
+        QVERIFY(!rig.item("familyApply")->isEnabled());
+        typeText(rig.win, "werkstatt");
+        QTRY_VERIFY(rig.item("familyApply")->isEnabled());
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(rig.item("familyError")->isVisible());
+        QVERIFY(opened());
+        QCOMPARE(rig.store.hierarchy().families().size(), 1);
+        typeText(rig.win, "2");
+        QTRY_VERIFY(!rig.item("familyError")->isVisible());
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(shut());
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+        const QString second = rig.store.hierarchy().families().last().id;
+        QCOMPARE(nameOf(second), QStringLiteral("werkstatt2"));
+        QTRY_VERIFY(rig.item("family-" + second));   // steht sofort in der Übersicht
+
+        // Umbenennen: Der alte Name ist markiert, Tippen ersetzt ihn; Esc verwirft.
+        rig.click("renameFamily-fam");
+        QTRY_VERIFY(opened());
+        QCOMPARE(rig.item("familyName")->property("text").toString(), QStringLiteral("Werkstatt"));
+        typeText(rig.win, "X");
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(shut());
+        QCOMPARE(nameOf("fam"), QStringLiteral("Werkstatt"));
+        rig.click("renameFamily-fam");
+        QTRY_VERIFY(opened());
+        typeText(rig.win, "<b>Halle</b>");
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(nameOf("fam"), QStringLiteral("<b>Halle</b>"));
+
+        // Zuordnen, mit den Pfeiltasten in der Liste.
+        rig.click("projectFamily-gamma");
+        QTRY_VERIFY(opened());
+        QVERIFY(!rig.item("familyApply")->isEnabled());   // am bisherigen Platz gibt es nichts zu tun
+        QVERIFY(!rig.item("familyPlan")->isVisible());
+        QTest::keyClick(rig.win, Qt::Key_Down);
+        QTRY_VERIFY(rig.item("familyPlan")->isVisible());
+        const QString text = rig.item("familyPlan")->property("text").toString();
+        QVERIFY2(text.contains(QStringLiteral("Gamma")) && text.contains(QStringLiteral("<b>Halle</b>")), qPrintable(text));
+        QCOMPARE(rig.item("familyPlan")->property("textFormat").toInt(), int(Qt::PlainText));
+        QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());   // noch nichts geschehen
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("familie-zuordnen"));
+
+        // Inzwischen ändert jemand den Aufbau: Die alte Bestätigung gilt nicht, der Dialog bleibt
+        // offen und sagt es; mit dem neuen Text geht es.
+        QVERIFY(rig.store.setMembership({uid(3), {qtmux::hierarchy::NodeKind::Project, "gamma"}, qtmux::hierarchy::Role::Worker, {}}));
+        rig.click("familyApply");
+        QTRY_VERIFY(rig.item("familyError")->isVisible());
+        QVERIFY(opened());
+        QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QStringLiteral("fam"));
+
+        // Und wieder heraus.
+        rig.click("projectFamily-gamma");
+        QTRY_VERIFY(opened());
+        QTest::keyClick(rig.win, Qt::Key_Up);
+        QTRY_VERIFY(rig.item("familyApply")->isEnabled());
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());
+    }
+
     // Einzahl im Familienkopf: eine Sitzung, ein Projekt (nicht „1 Sitzungen · 1 Projekte“).
     void overviewFamilyCountSingular()
     {
@@ -1396,6 +1491,8 @@ private slots:
             {"vacancy-family", "Stelle unbesetzt", "Die Familie „Werkstatt“ hat keinen Meta-Coordinator.", "assign-",
              "Position vacant", "The family “Werkstatt” has no meta-coordinator."},
             {"book", "Auftragsbuch gesperrt", "Platte voll", "retry-", "Task book locked", "Platte voll"},
+            {"book-notice", "Meldungen entfallen", "Die Aufträge selbst sind vollständig.", "dismiss-",
+             "Notifications lost", ""},
             {"book-broken", "Auftragsbuch gesperrt", "", "later", "Task book locked", ""},
         };
         for (const auto &r : rows) {
@@ -1426,17 +1523,23 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("{ kaputt");
         }
+        if (kind == QLatin1String("book-notice")) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("{\"delivery\":{\"version\":99},\"format\":\"qtmux-taskbook\",\"tasks\":[],\"version\":1}");
+        }
+        const bool fileCase = kind == QLatin1String("book-broken") || kind == QLatin1String("book-notice");
         qtmux::TaskBookStore book(path);
         const Project *p = nullptr;
         bool fail = false;
-        if (kind.startsWith(QLatin1String("vacancy")) || kind == QLatin1String("book-broken")) {
+        if (kind.startsWith(QLatin1String("vacancy")) || fileCase) {
             const bool fam = kind == QLatin1String("vacancy-family");
             QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
             Project e; e.id = "e1"; e.name = "Eins"; e.shortName = "E1";
             if (fam) e.familyId = "fam";
             QVERIFY(rig.store.upsertProject(e));
             if (fam) QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
-            if (kind != QLatin1String("book-broken"))
+            if (!fileCase)
                 QVERIFY(rig.store.setMembership({uid(1), {fam ? NodeKind::Family : NodeKind::Project, fam ? "fam" : "e1"}, Role::Tester, {}}));
             book.load();
             rig.board.setStoresForTest(&rig.store, &book);
@@ -1509,6 +1612,12 @@ private slots:
             rig.click(button);
             QTRY_VERIFY(entryOf().isEmpty());
             QVERIFY(book.problem().isEmpty());
+        } else if (handle == QLatin1String("dismiss-")) {
+            QVERIFY(!rig.item("retry-" + key)->isVisible());
+            QVERIFY(!findItem(rig.item("waiting-" + key), "later")->isVisible());
+            rig.click(button);
+            QTRY_VERIFY(!rig.item("waiting-" + key));
+            QVERIFY(book.deliveryProblem().isEmpty());   // endgültig, nicht nur ausgeblendet
         } else if (handle == QLatin1String("later")) {
             QVERIFY(!rig.item("retry-" + key)->isVisible());
             rig.click(button);

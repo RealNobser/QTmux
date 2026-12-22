@@ -1,0 +1,206 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Handgriffe an der Familien-Ebene (QTMUX-168; Regeln in QTMUX-170): Familie anlegen, umbenennen,
+// ein Projekt einer Familie zuordnen oder herausnehmen. Geöffnet aus der Übersicht:
+// `openCreate()`, `openRename(familyId)`, `openMove(projectId, familyId, projectName)`.
+//
+// 🔑 Was erlaubt ist und was der Wechsel für offene Aufträge heißt, sagt allein `FamilySetup`.
+// Beim Zuordnen steht dessen Text da, BEVOR der Mensch bestätigt, und sein Abdruck (`confirm`)
+// geht mit. Hat sich seither etwas geändert, lehnt `moveProject` ab; der Dialog zeigt dann den
+// Grund und die neuen Folgen und bleibt offen.
+AppDialog {
+    id: dlg
+    width: parent ? Math.min(440, parent.width - 16) : 440
+
+    required property FamilySetup setup
+    property string mode: "create"      // create | rename | move
+    property string familyId: ""        // rename: diese; move: die bisherige ("" = keine)
+    property string projectId: ""
+    property string projectName: ""
+    property string error: ""
+    // move: Ziele [{id, label}], gewähltes Ziel und was `planMove` dazu sagt.
+    property var targets: []
+    property string target: ""
+    property var plan: null
+    readonly property bool moving: mode === "move"
+    readonly property bool canApply: moving ? plan !== null && plan.ok === true
+                                            : nameField.text.trim().length > 0
+
+    title: mode === "create" ? qsTr("Familie anlegen")
+         : mode === "rename" ? qsTr("Familie umbenennen")
+         : qsTr("Familie des Projekts")
+
+    function start(m) {
+        mode = m
+        error = ""
+        plan = null
+        open()
+    }
+    function openCreate() {
+        familyId = ""
+        nameField.text = ""
+        start("create")
+        nameField.forceActiveFocus()
+    }
+    function openRename(id) {
+        const f = setup.families().find(x => x.id === id)
+        if (!f) return
+        familyId = id
+        nameField.text = f.name
+        start("rename")
+        nameField.forceActiveFocus()
+        nameField.selectAll()
+    }
+    function openMove(id, currentFamily, name) {
+        projectId = id
+        familyId = currentFamily
+        projectName = name
+        target = currentFamily
+        targets = [{ id: "", label: qsTr("Ohne Familie") }]
+            .concat(setup.families().map(f => ({ id: f.id, label: f.name })))
+        targetBox.currentIndex = Math.max(0, targets.findIndex(t => t.id === target))
+        start("move")
+        targetBox.forceActiveFocus()
+    }
+    function choose(id) {
+        target = id
+        error = ""
+        replan()
+    }
+    // Am bisherigen Platz gibt es nichts zu bestätigen.
+    function replan() {
+        if (target === familyId) { plan = null; return }
+        const p = setup.planMove(projectId, target)
+        plan = p
+        if (!p.ok) error = p.error
+    }
+    function apply() {
+        if (!canApply) return
+        const r = mode === "create" ? setup.createFamily(nameField.text)
+                : mode === "rename" ? setup.renameFamily(familyId, nameField.text)
+                : setup.moveProject(projectId, target, plan.confirm)
+        if (r.ok) { close(); return }
+        if (moving) replan()
+        error = r.error
+    }
+
+    // Eigene Knöpfe und dieselbe Enter-Regel wie im Dialog „Rolle und Zugehörigkeit“: Enter löst
+    // den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen Liste wählt es.
+    standardButtons: Dialog.NoButton
+    Shortcut {
+        objectName: "familyEnterApplies"
+        sequences: ["Return", "Enter"]
+        enabled: dlg.visible && !targetBox.popup.visible
+        onActivated: cancelButton.visualFocus ? dlg.close() : dlg.apply()
+    }
+
+    ColumnLayout {
+        width: dlg.availableWidth
+        spacing: 12
+
+        ColumnLayout {
+            visible: !dlg.moving
+            Layout.fillWidth: true
+            spacing: 4
+            Label { text: qsTr("Name der Familie"); color: Theme.muted; font.pixelSize: 12 }
+            DialogField {
+                id: nameField
+                objectName: "familyName"
+                Layout.fillWidth: true
+                maximumLength: 120
+                Accessible.name: qsTr("Name der Familie")
+                onTextChanged: dlg.error = ""
+                onAccepted: dlg.apply()
+            }
+            Label {
+                visible: dlg.mode === "create"
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                wrapMode: Text.WordWrap
+                color: Theme.muted
+                font.pixelSize: 12
+                text: qsTr("Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.")
+            }
+        }
+
+        ColumnLayout {
+            visible: dlg.moving
+            Layout.fillWidth: true
+            spacing: 4
+            // Namen kommen aus dem Aufbau, den auch andere schreiben: immer Klartext.
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
+                textFormat: Text.PlainText
+                elide: Label.ElideRight
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+            AppComboBox {
+                id: targetBox
+                objectName: "familyTarget"
+                Layout.fillWidth: true
+                implicitHeight: 28
+                textRole: "label"
+                model: dlg.targets
+                onActivated: (i) => dlg.choose(dlg.targets[i].id)
+                Accessible.name: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
+            }
+        }
+        Rectangle {
+            visible: dlg.moving && dlg.plan !== null && dlg.plan.ok === true
+            Layout.fillWidth: true
+            implicitHeight: planLabel.implicitHeight + 20
+            radius: 8
+            color: Theme.bgSidebar
+            border.color: Theme.border
+            Label {
+                id: planLabel
+                objectName: "familyPlan"
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 10
+                text: dlg.plan ? dlg.plan.text || "" : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+        }
+        Label {
+            objectName: "familyError"
+            Layout.fillWidth: true
+            visible: dlg.error.length > 0
+            text: dlg.error
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: Theme.danger
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            layoutDirection: Qt.RightToLeft
+            spacing: 8
+            UpdateButton {
+                objectName: "familyApply"
+                role: "Primary"
+                text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "rename" ? qsTr("Umbenennen") : qsTr("Zuordnen")
+                implicitHeight: 28
+                enabled: dlg.canApply
+                onClicked: dlg.apply()
+            }
+            UpdateButton {
+                id: cancelButton
+                objectName: "familyCancel"
+                text: qsTr("Abbrechen")
+                implicitHeight: 28
+                onClicked: dlg.close()
+            }
+        }
+    }
+}

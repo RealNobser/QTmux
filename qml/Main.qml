@@ -4359,6 +4359,7 @@ ApplicationWindow {
     // P6: Gerechnet wird nur, solange Übersicht oder Dialog offen sind.
     RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
     RoleMembershipDialog { id: roleDialog; overview: roleOverview }
+    FamilyDialog { id: familyDialog; setup: FamilySetup {} }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
         if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
@@ -4456,7 +4457,13 @@ ApplicationWindow {
         sourceComponent: OverviewView {
             overview: roleOverview
             board: taskBoard
-            dialogOpen: roleDialog.visible
+            dialogOpen: roleDialog.visible || familyDialog.visible
+            createProjectEnabled: true
+            onCreateProjectRequested: window.openProjectDialog(true)
+            familyEnabled: true
+            onFamilyCreateRequested: familyDialog.openCreate()
+            onFamilyRenameRequested: (id) => familyDialog.openRename(id)
+            onProjectFamilyRequested: (id, familyId, name) => familyDialog.openMove(id, familyId, name)
             monoFamily: window.terminalFontFamily
             onCloseRequested: window.toggleOverview()
             onSessionOpenRequested: (sid) => {
@@ -4470,6 +4477,10 @@ ApplicationWindow {
     }
     Connections {
         target: roleDialog
+        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+    }
+    Connections {
+        target: familyDialog
         function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     }
 
