@@ -367,6 +367,7 @@ Alles, was hier nicht steht, bleibt wie gebaut.
 | Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
 | „Rechte durchsetzen“ (P4) | Schalter in den Einstellungen, wirkt sofort; daneben, was in den letzten Tagen abgelehnt worden wäre. Unter Windows erst, wenn die Zuordnung der Aufrufer dort belegt ist. |
 | Rollensatz für die Familie (K5-8) | Meta-Coordinator mit einem Handgriff; Verzeichnis wählbar, Vorgabe das gemeinsame Elternverzeichnis der Projekte (nie Heimatverzeichnis oder Wurzel). |
+| Was ausgeliefert wird | Wer die Freigabe erbittet, nennt Art und Ziel am Auftrag; der Dialog zeigt sie, ohne Angabe „nicht angegeben“. Eine Änderung nach der Freigabe lässt sie verfallen. |
 | Projekt löschen (P5) | Rückfrage mit den offenen Aufträgen; mit dem Löschen werden sie zurückgezogen, auch Aufträge der Familie an den Coordinator dieses Projekts. |
 
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)

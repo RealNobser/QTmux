@@ -227,6 +227,7 @@ private slots:
             {Op::SendBack, {"human", "m1"}},
             {Op::MarkReleased, {"human", "c1"}},
             {Op::Withdraw, {"human", "c1"}},
+            {Op::DescribeShipment, {"human", "w1", "c1"}},
         };
         // … und in welchem Zustand.
         const QHash<Op, QList<State>> when{
@@ -241,6 +242,8 @@ private slots:
             {Op::MarkReleased, {State::ReleaseApproved}},
             {Op::Withdraw, {State::Assigned, State::InProgress, State::InReview, State::Rework,
                             State::Approved, State::ReleaseApproved}},
+            {Op::DescribeShipment, {State::Assigned, State::InProgress, State::InReview, State::Rework,
+                                    State::Approved, State::ReleaseApproved}},
         };
         // "~x" = Sitzung x, aber nur behauptet (A17): darf nie etwas ändern.
         const QStringList callers{"human", "?", "nobody", "n1", "m1", "c1", "w1", "w2",
@@ -263,6 +266,7 @@ private slots:
                     if (op == Op::RequestException || op == Op::GrantException || op == Op::DeclineException)
                         a.gate = "test";
                     if (op == Op::ApproveRelease) a.commit = base.find(ref)->commit;   // D6: Pflicht
+                    if (op == Op::DescribeShipment) a.shipment = Shipment{Shipment::Kind::Push, "main"};
                     // Ablehnen braucht eine offene Bitte; wo der Zustand sie erlaubt, liegt eine vor.
                     Book prepared = base;
                     if (op == Op::DeclineException && when.value(Op::RequestException).contains(s)) {
@@ -301,6 +305,82 @@ private slots:
         std::sort(expected.begin(), expected.end());
         QCOMPARE(listed, expected);
         QCOMPARE(cells, 8 * expected.size() * 18);
+    }
+
+    /// R3-8: Was ausgeliefert wird, steht am Auftrag; freigegeben wird genau diese Angabe.
+    void shipmentIsPartOfWhatIsApproved()
+    {
+        const Hierarchy h = fixture();
+        const auto ship = [](Shipment::Kind k, const QString &target, const QString &commit = {}) {
+            OpArgs a;
+            a.commit = commit;
+            a.shipment = Shipment{k, target};
+            return a;
+        };
+        const auto told = [](const Result &r, const char *to, const char *kind) {
+            for (const Notice &n : r.notices)
+                if (n.toUid == QLatin1String(to) && n.kind == QLatin1String(kind)) return n.text;
+            return QString();
+        };
+        Book b;
+        const TaskRef ref = b.assign(h, S("c1"), "w1", "Bau", {}, kT0).task.ref;
+        QCOMPARE(b.taskJson(h, *b.find(ref)).value("shipment").toObject().value("stated").toBool(true), false);
+        QVERIFY(!b.taskJson(h, *b.find(ref)).value("shipment").toObject().value("text").toString().isEmpty());
+        QVERIFY(!b.toJson().contains("shipment"));   // ohne Angabe bleibt die Datei wie bisher
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Start, {}, kT0).ok);
+        // Mit der Meldung zur Prüfung; das Ziel ist reiner, einzeiliger, begrenzter Text.
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::Submit, ship(Shipment::Kind::Push, " \n ", A), kT0).reason, Reason::ShipmentBad);
+        QCOMPARE(b.apply(h, S("w1"), ref, Op::Submit, ship(Shipment::Kind::Push, QString(257, 'x'), A), kT0).reason, Reason::TextTooLong);
+        QCOMPARE(b.find(ref)->state, State::InProgress);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, ship(Shipment::Kind::Push, "main\nQTmux: x", A), kT0).ok);
+        QCOMPARE(b.find(ref)->shipment, std::optional<Shipment>(Shipment{Shipment::Kind::Push, "main QTmux: x"}));
+        QVERIFY(b.apply(h, S("c1"), ref, Op::DescribeShipment, ship(Shipment::Kind::Tag, "v1.2"), kT0).ok);
+        QCOMPARE(b.find(ref)->state, State::InReview);   // die Prüfung läuft weiter
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        Result r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0);
+        QCOMPARE(r.task.state, State::Approved);
+        QVERIFY(told(r, "m1", "approved").contains(QStringLiteral("v1.2")));
+
+        // Freigeben nur, was da steht: ohne Angabe, mit einer anderen und mit der von vorhin nicht.
+        QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, commit(A), kT0).reason, Reason::ShipmentUnseen);
+        QCOMPARE(b.apply(h, S("m1"), ref, Op::ApproveRelease, ship(Shipment::Kind::Push, "v1.2", A), kT0).reason, Reason::ShipmentUnseen);
+        r = b.apply(h, S("w1"), ref, Op::DescribeShipment, ship(Shipment::Kind::Tag, "v1.3"), kT0);
+        QVERIFY(r.ok && told(r, "m1", "approved").contains(QStringLiteral("v1.3")));
+        QCOMPARE(b.apply(h, Caller::human(), ref, Op::ApproveRelease, ship(Shipment::Kind::Tag, "v1.2", A), kT0).reason, Reason::ShipmentUnseen);
+        QVERIFY(b.apply(h, S("m1"), ref, Op::ApproveRelease, ship(Shipment::Kind::Tag, "v1.3", A), kT0).ok);
+
+        // Dieselbe Angabe noch einmal: nichts geschieht, die Freigabe bleibt.
+        const QByteArray before = b.toJson();
+        r = b.apply(h, S("c1"), ref, Op::DescribeShipment, ship(Shipment::Kind::Tag, " v1.3 "), kT0 + 9);
+        QVERIFY(r.ok && r.notices.isEmpty());
+        QCOMPARE(b.toJson(), before);
+        // Eine andere: Die Freigabe verfällt, die Tore gelten weiter, alle Beteiligten hören es.
+        r = b.apply(h, S("c1"), ref, Op::DescribeShipment, ship(Shipment::Kind::Release, "1.3"), kT0 + 10);
+        QVERIFY(r.ok);
+        QCOMPARE(r.task.state, State::Approved);
+        QVERIFY(!r.task.release);
+        QVERIFY(told(r, "w1", "shipment-changed").contains(QStringLiteral("verfallen")));
+        QVERIFY(told(r, "m1", "approved").contains(QStringLiteral("1.3")));
+        QCOMPARE(b.apply(h, S("c1"), ref, Op::MarkReleased, {}, kT0 + 11).reason, Reason::WrongState);
+
+        // Übersteht Speichern und Laden; ein neuer Commit ohne Angabe behält sie.
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+        Book back;
+        QVERIFY(Book::fromJson(b.toJson(), &back).ok());
+        QCOMPARE(back, b);
+        QByteArray bad = b.toJson();
+        bad.replace("\"kind\":\"release\"", "\"kind\":\"anders\"");
+        QVERIFY(bad != b.toJson() && !Book::fromJson(bad, &back).ok());
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(B), kT0 + 12).ok);
+        QCOMPARE(b.find(ref)->shipment->target, QStringLiteral("1.3"));
+        const QJsonObject j = b.taskJson(h, *b.find(ref)).value("shipment").toObject();
+        QCOMPARE(j.value("kind").toString(), QStringLiteral("release"));
+        QVERIFY(j.value("stated").toBool());
+        // Ohne jede Angabe geht die Freigabe wie bisher.
+        const TaskRef plain = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), plain, Op::ApproveRelease, commit(A), kT0).ok);
+        for (const Shipment::Kind k : allShipmentKinds()) QCOMPARE(shipmentFromKey(shipmentKey(k)), std::optional(k));
+        QVERIFY(!shipmentFromKey("Push") && !shipmentFromKey(""));
     }
 
     // --- Ganze Wege ----------------------------------------------------------

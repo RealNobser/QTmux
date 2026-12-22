@@ -332,6 +332,9 @@ QString renderUncapped(const Facts &f)
     }
 
     // Wie.
+    if (f.role == Role::Worker || f.role == Role::Coordinator)
+        lines << tr("Melden Sie einen Auftrag mit task_report zur Prüfung, nennen Sie mit shipment auch, was ausgeliefert "
+                    "werden soll (Art und Ziel).");
     lines << tr("Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht "
                 "über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami "
                 "und list_team.");
