@@ -159,6 +159,28 @@ private slots:
         Evaluation thenEmpty = known;
         thenEmpty.denials << denial(Reason::EmptyTarget, "", 1);
         QCOMPARE(run(thenEmpty), QStringLiteral("not-visible"));
+        // Ein optional genanntes Ziel, das es nicht gibt, neben einer Ablehnung am bekannten:
+        // dieselbe Antwort wie für ein verborgenes (thenHidden).
+        Evaluation namedMissing = known;
+        namedMissing.namedButEmpty << 1;
+        QCOMPARE(run(namedMissing), QStringLiteral("not-visible"));
+        // Ohne Ablehnung lehnt das allein nicht ab (eine neue Gruppe anzulegen ist erlaubt).
+        Evaluation onlyNamed;
+        onlyNamed.namedButEmpty << 1;
+        QCOMPARE(run(onlyNamed), QString());
+        // Was von keinem Ziel abhängt, geht zuerst und gleich hinaus, wie es um das übrige steht.
+        Evaluation create;
+        create.denials << denial(Reason::CreateNotPermitted, "", 0);
+        Evaluation createHidden = create;
+        createHidden.denials << denial(Reason::NotVisible, "x", 1);
+        Evaluation createKnown = create;
+        createKnown.denials << denial(Reason::NotControllable, "c", 1);
+        QCOMPARE(run(create), QStringLiteral("create-not-permitted"));
+        QCOMPARE(run(createHidden), QStringLiteral("create-not-permitted"));
+        QCOMPARE(run(createKnown), QStringLiteral("create-not-permitted"));
+        Evaluation hiddenFirst;
+        hiddenFirst.denials << denial(Reason::NotVisible, "x", 0) << denial(Reason::CreateNotPermitted, "", 1);
+        QCOMPARE(run(hiddenFirst), QStringLiteral("create-not-permitted"));
     }
 
     void checkFailedRefuses()

@@ -86,6 +86,25 @@ bool treatAsUnknown(const Caller &c, UnknownCaller u)
     return c.kind == Caller::Kind::Session && c.source == Caller::Source::Claimed && u != UnknownCaller::Allow;
 }
 
+namespace {
+/// Ablehnungen, die von keinem Sitzungsziel abhängen.
+bool targetIndependent(Reason r)
+{
+    switch (r) {
+    case Reason::StructureHumanOnly:
+    case Reason::GlobalSettingHumanOnly:
+    case Reason::CreateNotPermitted:
+    case Reason::SessionLimitReached:
+    case Reason::UnboundedTarget:
+    case Reason::FocusHumanOnly:
+    case Reason::BadTarget:
+        return true;
+    default:
+        return false;
+    }
+}
+}  // namespace
+
 Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const Caller &c, const QString &tool,
               const roleaudit::Evaluation &ev)
 {
@@ -121,6 +140,15 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
         return d.targetKind != TargetKind::AllSessions && d.targetKind != TargetKind::Senders;
     };
     if (limited) {
+        // Zuerst, was von keinem Ziel abhängt (erschaffen, Fokus, Aufbau, Einstellungen): Diese
+        // Ablehnung ist dieselbe, gleich wie es um die übrigen Ziele steht.
+        for (const roleaudit::Denial &d : ev.denials) {
+            if (!relevant(d) || !targetIndependent(d.decision.reason)) continue;
+            v.refused = true;
+            v.reason = roleaccess::reasonKey(d.decision.reason);
+            v.message = reasonText(d.decision.reason);
+            return v;
+        }
         for (const roleaudit::EvalError &e : ev.errors)
             if (e.key == QLatin1String("target-unresolved")) return unseen();
         QStringList reports;
@@ -138,6 +166,10 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
                 && !roleaccess::decide(h, c, roleaccess::Action::View, roleaccess::Target::session(d.targetUid)).allowed)
                 return unseen();
         }
+        // Abgelehnt wegen eines bekannten Ziels, und ein optional genanntes Ziel gab es nicht:
+        // Gäbe es es (verborgen), lautete die Antwort `not-visible`; also auch hier.
+        if (!ev.namedButEmpty.isEmpty() && std::any_of(ev.denials.cbegin(), ev.denials.cend(), relevant))
+            return unseen();
     }
     for (const roleaudit::Denial &d : ev.denials) {
         if (!relevant(d)) continue;
