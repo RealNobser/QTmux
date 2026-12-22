@@ -192,6 +192,9 @@ noch einmal ein.
   *Erwartet:* Es öffnet sich **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“,
   einer mit dem Kürzel im Kästchen. Kurz darauf sagt der Hinweis „Passt zu Projekt: geraet“. „Ansehen …“ ›
   „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites Projekt gibt es nicht.
+- **N5, Mindestgröße:** Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 560 ist Schluss.
+  Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ und Datei › Neu › die SSH-Verbindung: Die Knöpfe sind jeweils
+  ganz zu sehen.
 
 **Aufbau (3 min)**
 
@@ -225,7 +228,7 @@ noch einmal ein.
 
 11. **Tasten:** Rechtsklick auf `#3` › „Rolle und Zugehörigkeit …“. Bei **offenem** Dialog in der
     Menüleiste Datei › Neue Session, dann `abc` tippen. Esc: In keinem Terminal steht `abc`.
-12. **P19, Rollenzeichen im niedrigen Fenster:** Das QTmux-Fenster so niedrig ziehen, wie es geht, dann
+12. **P19, Rollenzeichen im niedrigen Fenster:** Das QTmux-Fenster so niedrig ziehen, wie es geht (560 hoch), dann
     den Dialog für `#3` öffnen und seinen Inhalt mit dem Mausrad langsam ganz nach unten und nach oben
     rollen. „Abbrechen“ und „Übernehmen“ bleiben immer im Bild. **Darauf achten:** Erscheinen links neben
     diesen Knöpfen oder über dem Titel lose Rollenzeichen (Raute, Quadrat, Dreieck, Doppelwinkel)?

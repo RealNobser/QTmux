@@ -458,6 +458,8 @@ private slots:
         {
             QSettings s;
             s.setValue(QStringLiteral("window/confirmQuit"), false);
+            s.setValue(QStringLiteral("window/width"), 300);    // ein Stand ohne Mindestgröße
+            s.setValue(QStringLiteral("window/height"), 200);
             s.setValue(QStringLiteral("window/restoreSessionMode"), 0);
             s.setValue(QStringLiteral("window/defaultShellProgram"), m_shell);
         }
@@ -509,6 +511,8 @@ private slots:
         QVERIFY2(m_qmlWarnings.isEmpty(), qPrintable(m_qmlWarnings.join(QLatin1Char('\n'))));
         m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
         QVERIFY(m_win);
+        QCOMPARE(m_win->size(), m_win->minimumSize());   // die gespeicherte Größe ist angehoben
+        m_win->resize(1100, 720);
         m_sessions = m_win->findChild<qtmux::SessionModel *>();
         m_windows = m_win->findChild<qtmux::WindowModel *>();
         QVERIFY(m_sessions && m_windows);
@@ -1861,6 +1865,34 @@ private slots:
                 && qmlContext(o) == qmlContext(m_win))
                 missing << o->property("title").toString() + QLatin1Char('/') + QLatin1String(o->metaObject()->className());
         QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral(", "))));
+    }
+    // Im kleinsten Fenster liegt jeder Dialog ganz im Fenster, samt seinen Knöpfen. Eine kleinere
+    // gespeicherte Größe hebt schon der Start an (initTestCase legt eine ab).
+    void everyDialogFitsTheSmallestWindow()
+    {
+        const QSize was = m_win->size(), least = m_win->minimumSize();
+        QVERIFY2(least.width() > 0 && least.height() > 0, "Das Hauptfenster hat keine Mindestgröße");
+        const auto back = qScopeGuard([&] { m_win->resize(was); });
+        m_win->resize(least);
+        QTRY_COMPARE(m_win->contentItem()->size().toSize(), least);
+        QVERIFY(sceneStill(m_win));
+        if (const QString dir = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR"); !dir.isEmpty())
+            m_win->grabWindow().save(dir + QStringLiteral("/kleinstes-fenster.png"));
+        QStringList bad;
+        for (const QString &id : modalDialogs()) {
+            QObject *dlg = byId(id);
+            QVERIFY(dlg && QMetaObject::invokeMethod(dlg, "open"));
+            if (!QTest::qWaitFor([&] { return dlg->property("opened").toBool(); })) { bad << id + QStringLiteral(": öffnet nicht"); continue; }
+            auto *content = dlg->property("contentItem").value<QQuickItem *>();
+            QQuickItem *face = content->parentItem();
+            const QRectF at = face->mapRectToScene(QRectF(0, 0, face->width(), face->height()));
+            const QString size = QStringLiteral("%1: %2×%3 bei %4,%5").arg(id).arg(at.width()).arg(at.height()).arg(at.x()).arg(at.y());
+            if (qEnvironmentVariableIsSet("QTMUX_TEST_SIZES")) qInfo().noquote() << size;
+            if (!QRectF(QPointF(), QSizeF(least)).contains(at)) bad << size;
+            QMetaObject::invokeMethod(dlg, "close");
+            QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); });
+        }
+        QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QStringLiteral("; "))));
     }
     void olderDialogsKeepTheKeyboard_data()
     {
