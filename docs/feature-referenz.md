@@ -368,7 +368,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     dash, fish und PowerShell nichts ausgeführt wird, gleich was schon dasteht. Frühere Fassungen maskierten
     beliebige Namen und mussten dafür wissen, was in der Zeile steht; jede Prüfung fand eine neue Lücke.
     Nicht wieder einführen. Der Rest: Steht davor eine offene Anführung, zerfällt der Name in Wörter. Das
-    erste ist dann ein Stück des eigenen Pfads, den so niemand meinte; kein weiteres beginnt mit `/`, `.` oder
+    erste mit Inhalt (PowerShell 7 setzt ein leeres davor) ist dann ein Stück des eigenen Pfads, den so niemand meinte; kein weiteres beginnt mit `/`, `.` oder
     `-`. Nur ein einzelnes `-` („Foto - Kopie“) bleibt möglich, und manche Programme lesen es als
     Standardeingabe. Ein `rm` träfe also andere Dateien als gemeint.
   - ⚠️ **cmd unter Windows ist eine offene Grenze:** Der Pfad steht mit `/` da, und eingebaute cmd-Befehle lesen `/x`
