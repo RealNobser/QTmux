@@ -206,8 +206,8 @@ AppDialog {
 
     // Jede Beschriftung füllt die Breite und bricht um: Eine Zeile, die ihre Textbreite verlangt,
     // schiebt sonst die ganze Spalte aus einem schmalen Dialog.
-    // Ist der Dialog höher als das Fenster (niedriges Fenster, große Schrift), rollt der obere Teil;
-    // Meldungen und Knöpfe bleiben immer erreichbar.
+    // Ist der Dialog höher als das Fenster (niedriges Fenster, große Schrift), rollen Inhalt und
+    // Meldungen je für sich; die Knöpfe bleiben immer im Bild.
     ColumnLayout {
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
@@ -215,285 +215,261 @@ AppDialog {
 
         DialogFocusGuard { popup: dlg; target: nodeBox }   // keine Taste ins Terminal dahinter
 
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            implicitHeight: body.implicitHeight
-            Flickable {
-                id: scroll
-                objectName: "dialogScroll"
-                anchors.fill: parent
-                contentWidth: width
-                contentHeight: body.implicitHeight
-                interactive: contentHeight > height + 0.5
-                clip: interactive
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: scrollBar
-                // Wer mit Tab weitergeht, sieht, wo er ist.
-                readonly property Item focused: Window.activeFocusItem
-                onFocusedChanged: {
-                    let p = focused
-                    while (p && p !== body) p = p.parent
-                    if (!p) return
-                    const y = focused.mapToItem(body, 0, 0).y
-                    const below = y + focused.height - height
-                    contentY = Math.max(0, Math.min(contentHeight - height, Math.max(below, Math.min(contentY, y))))
+        // Inhalt rollt, die Knopfzeile darunter bleibt stehen.
+        DialogBody {
+            objectName: "body"
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 14
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Label { text: qsTr("Gehört zu"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
+                AppComboBox {
+                    id: nodeBox
+                    objectName: "nodeBox"
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    textRole: "label"
+                    model: dlg.nodeChoices
+                    function indexFor(kind, id) {
+                        // Aus der Liste des Dialogs, nicht aus `model`: Beim Aufbau meldet sich die
+                        // Liste, bevor die Auswahlbox ihr Modell hat.
+                        const m = dlg.nodeChoices
+                        for (let i = 0; i < m.length; ++i)
+                            if (m[i].kind === kind && (kind === "none" || m[i].id === id)) return i
+                        return 0
+                    }
+                    onActivated: (i) => {
+                        dlg.nodeKind = model[i].kind
+                        dlg.nodeId = model[i].id
+                        if (dlg.nodeKind === "none") dlg.role = "none"
+                        dlg.error = ""
+                    }
+                    Accessible.name: qsTr("Gehört zu")
                 }
-                ColumnLayout {
-                    id: body
-                    width: scroll.width
-                    spacing: 14
+                Label {
+                    objectName: "orphanNote"
+                    visible: dlg.orphaned
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                    color: Theme.warn
+                    font.pixelSize: 12
+                    text: dlg.nodeKind === "family"
+                          ? qsTr("Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
+                          : qsTr("Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
+                }
+            }
 
-                    ColumnLayout {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 5
+                Label { text: qsTr("Rolle"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
+                Repeater {
+                    id: roleRows
+                    model: dlg.options
+                    delegate: Item {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: dlg.role === modelData.role
+                        objectName: "role-" + modelData.role
                         Layout.fillWidth: true
-                        spacing: 4
-                        Label { text: qsTr("Gehört zu"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
-                        AppComboBox {
-                            id: nodeBox
-                            objectName: "nodeBox"
-                            Layout.fillWidth: true
-                            implicitHeight: 28
-                            textRole: "label"
-                            model: dlg.nodeChoices
-                            function indexFor(kind, id) {
-                                // Aus der Liste des Dialogs, nicht aus `model`: Beim Aufbau meldet sich die
-                                // Liste, bevor die Auswahlbox ihr Modell hat.
-                                const m = dlg.nodeChoices
-                                for (let i = 0; i < m.length; ++i)
-                                    if (m[i].kind === kind && (kind === "none" || m[i].id === id)) return i
-                                return 0
-                            }
-                            onActivated: (i) => {
-                                dlg.nodeKind = model[i].kind
-                                dlg.nodeId = model[i].id
-                                if (dlg.nodeKind === "none") dlg.role = "none"
-                                dlg.error = ""
-                            }
-                            Accessible.name: qsTr("Gehört zu")
+                        implicitHeight: 22
+                        opacity: modelData.allowed ? 1.0 : 0.55
+                        activeFocusOnTab: modelData.allowed
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.name
+                        Accessible.description: modelData.reason
+                        Accessible.checked: selected
+                        function choose() {
+                            if (!modelData.allowed) return
+                            dlg.role = modelData.role
+                            dlg.error = ""
                         }
-                        Label {
-                            objectName: "orphanNote"
-                            visible: dlg.orphaned
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            textFormat: Text.PlainText
-                            color: Theme.warn
-                            font.pixelSize: 12
-                            text: dlg.nodeKind === "family"
-                                  ? qsTr("Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
-                                  : qsTr("Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.")
+                        Keys.onSpacePressed: choose()
+                        Keys.onDownPressed: {
+                            for (let i = index + 1; i < roleRows.count; ++i)
+                                if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
                         }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Label { text: qsTr("Rolle"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
-                        Repeater {
-                            id: roleRows
-                            model: dlg.options
-                            delegate: Item {
-                                id: row
-                                required property var modelData
-                                required property int index
-                                readonly property bool selected: dlg.role === modelData.role
-                                objectName: "role-" + modelData.role
-                                Layout.fillWidth: true
-                                implicitHeight: 22
-                                opacity: modelData.allowed ? 1.0 : 0.55
-                                activeFocusOnTab: modelData.allowed
-                                Accessible.role: Accessible.RadioButton
-                                Accessible.name: modelData.name
-                                Accessible.description: modelData.reason
-                                Accessible.checked: selected
-                                function choose() {
-                                    if (!modelData.allowed) return
-                                    dlg.role = modelData.role
-                                    dlg.error = ""
-                                }
-                                Keys.onSpacePressed: choose()
-                                Keys.onDownPressed: {
-                                    for (let i = index + 1; i < roleRows.count; ++i)
-                                        if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
-                                }
-                                Keys.onUpPressed: {
-                                    for (let i = index - 1; i >= 0; --i)
-                                        if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    enabled: row.modelData.allowed
-                                    cursorShape: row.modelData.allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: { row.forceActiveFocus(); row.choose() }
-                                }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    spacing: 8
-                                    Rectangle {   // Optionsknopf
-                                        implicitWidth: 14; implicitHeight: 14; radius: 7
-                                        color: "transparent"
-                                        border.width: 1
-                                        border.color: row.selected ? Theme.accent : (row.activeFocus ? Theme.accent : Theme.border)
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: 8; height: 8; radius: 4
-                                            color: Theme.accent
-                                            visible: row.selected
-                                        }
-                                    }
-                                    Item {
-                                        implicitWidth: 10; implicitHeight: 10
-                                        RoleGlyph { role: row.modelData.role; size: 10 }
-                                    }
-                                    Label {
-                                        text: row.modelData.name
-                                        textFormat: Text.PlainText
-                                        // Der Name geht vor; gekürzt wird zuerst der Grund daneben.
-                                        Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), row.width - 48)
-                                        Layout.maximumWidth: Layout.minimumWidth
-                                        elide: Label.ElideRight
-                                        color: Theme.textBright
-                                        font.pixelSize: 13
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: row.modelData.reason
-                                        textFormat: Text.PlainText
-                                        color: Theme.muted
-                                        font.pixelSize: 12
-                                        elide: Label.ElideRight
-                                    }
-                                }
-                            }
+                        Keys.onUpPressed: {
+                            for (let i = index - 1; i >= 0; --i)
+                                if (roleRows.itemAt(i).modelData.allowed) { roleRows.itemAt(i).forceActiveFocus(); roleRows.itemAt(i).choose(); return }
                         }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        opacity: dlg.role === "reviewer" ? 1.0 : 0.5
-                        Label { text: qsTr("Prüfprofil (nur für Reviewer)"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
-                        AppComboBox {
-                            id: profileBox
-                            objectName: "profileBox"
-                            Layout.fillWidth: true
-                            implicitHeight: 28
-                            enabled: dlg.role === "reviewer" && dlg.profiles.length > 1
-                            model: dlg.profiles.map(p => p.length > 0 ? p : qsTr("ohne Prüfprofil"))
-                            currentIndex: Math.max(0, dlg.profiles.indexOf(dlg.reviewProfile))
-                            onActivated: (i) => { dlg.reviewProfile = dlg.profiles[i]; dlg.profileNote = "" }
-                            Accessible.name: qsTr("Prüfprofil (nur für Reviewer)")
-                        }
-                        Label {
-                            objectName: "profileNote"
-                            Layout.fillWidth: true
-                            visible: dlg.profileNote.length > 0 && dlg.role === "reviewer"
-                            text: dlg.profileNote
-                            textFormat: Text.PlainText
-                            color: Theme.warn
-                            font.pixelSize: 12
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: capCol.implicitHeight + 20
-                        radius: 8
-                        color: Theme.bgSidebar
-                        border.color: Theme.border
-                        border.width: 1
-                        ColumnLayout {
-                            id: capCol
-                            objectName: "capabilities"
+                        MouseArea {
                             anchors.fill: parent
-                            anchors.margins: 10
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 4
-                            Label {
-                                textFormat: Text.PlainText
-                                text: dlg.role === "none" ? qsTr("Was eine Sitzung ohne Rolle darf")
-                                                          : qsTr("Was ein %1 darf").arg(dlg.chosen ? dlg.chosen.name : "")
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: Theme.textBright
-                                font.pixelSize: 12
-                                font.bold: true
-                            }
-                            Repeater {
-                                model: dlg.capabilityLines
-                                delegate: Label {
-                                    required property string modelData
-                                    required property int index
-                                    objectName: "capLine"
-                                    textFormat: Text.PlainText
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    text: modelData
-                                    // Zuerst der Satz des Entwurfs, darunter die aus der Rechte-Regel
-                                    // abgeleiteten Zeilen, kleiner.
-                                    color: index === 0 ? Theme.textBright : Theme.muted
-                                    font.pixelSize: index === 0 ? 13 : 12
+                            enabled: row.modelData.allowed
+                            cursorShape: row.modelData.allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: { row.forceActiveFocus(); row.choose() }
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: 8
+                            Rectangle {   // Optionsknopf
+                                implicitWidth: 14; implicitHeight: 14; radius: 7
+                                color: "transparent"
+                                border.width: 1
+                                border.color: row.selected ? Theme.accent : (row.activeFocus ? Theme.accent : Theme.border)
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 8; height: 8; radius: 4
+                                    color: Theme.accent
+                                    visible: row.selected
                                 }
+                            }
+                            Item {
+                                implicitWidth: 10; implicitHeight: 10
+                                RoleGlyph { role: row.modelData.role; size: 10 }
+                            }
+                            Label {
+                                text: row.modelData.name
+                                textFormat: Text.PlainText
+                                // Der Name geht vor; gekürzt wird zuerst der Grund daneben.
+                                Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), row.width - 48)
+                                Layout.maximumWidth: Layout.minimumWidth
+                                elide: Label.ElideRight
+                                color: Theme.textBright
+                                font.pixelSize: 13
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: row.modelData.reason
+                                textFormat: Text.PlainText
+                                color: Theme.muted
+                                font.pixelSize: 12
+                                elide: Label.ElideRight
                             }
                         }
                     }
+                }
+            }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                opacity: dlg.role === "reviewer" ? 1.0 : 0.5
+                Label { text: qsTr("Prüfprofil (nur für Reviewer)"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
+                AppComboBox {
+                    id: profileBox
+                    objectName: "profileBox"
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    enabled: dlg.role === "reviewer" && dlg.profiles.length > 1
+                    model: dlg.profiles.map(p => p.length > 0 ? p : qsTr("ohne Prüfprofil"))
+                    currentIndex: Math.max(0, dlg.profiles.indexOf(dlg.reviewProfile))
+                    onActivated: (i) => { dlg.reviewProfile = dlg.profiles[i]; dlg.profileNote = "" }
+                    Accessible.name: qsTr("Prüfprofil (nur für Reviewer)")
+                }
+                Label {
+                    objectName: "profileNote"
+                    Layout.fillWidth: true
+                    visible: dlg.profileNote.length > 0 && dlg.role === "reviewer"
+                    text: dlg.profileNote
+                    textFormat: Text.PlainText
+                    color: Theme.warn
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: capCol.implicitHeight + 20
+                radius: 8
+                color: Theme.bgSidebar
+                border.color: Theme.border
+                border.width: 1
+                ColumnLayout {
+                    id: capCol
+                    objectName: "capabilities"
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 4
                     Label {
-                        objectName: "windowNoteLabel"
-                        Layout.fillWidth: true
-                        visible: dlg.windowNote.length > 0
-                        text: dlg.windowNote
                         textFormat: Text.PlainText
-                        color: Theme.textDim
+                        text: dlg.role === "none" ? qsTr("Was eine Sitzung ohne Rolle darf")
+                                                  : qsTr("Was ein %1 darf").arg(dlg.chosen ? dlg.chosen.name : "")
+                        Layout.fillWidth: true
                         wrapMode: Text.WordWrap
+                        color: Theme.textBright
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                    Repeater {
+                        model: dlg.capabilityLines
+                        delegate: Label {
+                            required property string modelData
+                            required property int index
+                            objectName: "capLine"
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: modelData
+                            // Zuerst der Satz des Entwurfs, darunter die aus der Rechte-Regel
+                            // abgeleiteten Zeilen, kleiner.
+                            color: index === 0 ? Theme.textBright : Theme.muted
+                            font.pixelSize: index === 0 ? 13 : 12
+                        }
                     }
                 }
             }
-            ScrollBar {
-                id: scrollBar
-                objectName: "dialogScrollBar"
-                anchors { left: scroll.right; leftMargin: 6; top: scroll.top; bottom: scroll.bottom }
-                policy: scroll.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+
+            Label {
+                objectName: "windowNoteLabel"
+                Layout.fillWidth: true
+                visible: dlg.windowNote.length > 0
+                text: dlg.windowNote
+                textFormat: Text.PlainText
+                color: Theme.textDim
+                wrapMode: Text.WordWrap
             }
         }
 
-        Label {
-            objectName: "consequencesLabel"
-            Layout.fillWidth: true
-            visible: dlg.consequences.length > 0 && dlg.canApply
-            text: dlg.consequences
-            textFormat: Text.PlainText
-            color: Theme.warn
-            wrapMode: Text.WordWrap
-        }
-        Label {
-            objectName: "endedLabel"
-            Layout.fillWidth: true
-            visible: dlg.sessionEnded
-            text: qsTr("Die Sitzung ist beendet. Hier wird nichts mehr geändert.")
-            textFormat: Text.PlainText
-            color: Theme.danger
-            wrapMode: Text.WordWrap
-        }
-        Label {
-            objectName: "outsideLabel"
-            Layout.fillWidth: true
-            visible: dlg.changedOutside
-            text: dlg.outsideText
-            textFormat: Text.PlainText
-            color: Theme.warn
-            wrapMode: Text.WordWrap
-        }
-        Label {
-            objectName: "errorLabel"
-            Layout.fillWidth: true
-            visible: dlg.error.length > 0
-            text: dlg.error
-            textFormat: Text.PlainText
-            color: Theme.danger
-            wrapMode: Text.WordWrap
+        // Eigene Fläche statt im rollenden Teil: Die Folgen sieht man, bevor man übernimmt.
+        DialogBody {
+            objectName: "messages"
+            visible: (dlg.consequences.length > 0 && dlg.canApply) || dlg.sessionEnded || dlg.changedOutside || dlg.error.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 14
+            Label {
+                objectName: "consequencesLabel"
+                Layout.fillWidth: true
+                visible: dlg.consequences.length > 0 && dlg.canApply
+                text: dlg.consequences
+                textFormat: Text.PlainText
+                color: Theme.warn
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                objectName: "endedLabel"
+                Layout.fillWidth: true
+                visible: dlg.sessionEnded
+                text: qsTr("Die Sitzung ist beendet. Hier wird nichts mehr geändert.")
+                textFormat: Text.PlainText
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                objectName: "outsideLabel"
+                Layout.fillWidth: true
+                visible: dlg.changedOutside
+                text: dlg.outsideText
+                textFormat: Text.PlainText
+                color: Theme.warn
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                objectName: "errorLabel"
+                Layout.fillWidth: true
+                visible: dlg.error.length > 0
+                text: dlg.error
+                textFormat: Text.PlainText
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+            }
         }
 
         // Rechts angeschlagen, Hauptknopf zuletzt; passt die Reihe nicht, bricht sie um.

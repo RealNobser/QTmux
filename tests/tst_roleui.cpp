@@ -232,7 +232,7 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
@@ -254,6 +254,7 @@ private slots:
                           "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"
                           "DialogField 1.0 DialogField.qml\n"
                           "DialogFocusGuard 1.0 DialogFocusGuard.qml\n"
+                          "DialogBody 1.0 DialogBody.qml\n"
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"
@@ -2040,16 +2041,17 @@ private slots:
         setDark(false);
         DialogRig rig;
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
-        QQuickItem *scroll = rig.item("dialogScroll");
+        QQuickItem *scroll = rig.item("body");
         QVERIFY(scroll);
         QVERIFY(sceneStill(rig.win));
         QVERIFY(!scroll->property("interactive").toBool());   // passt er, ist alles wie immer
-        QVERIFY(!rig.item("dialogScrollBar")->isVisible());
+        const auto bar = [&] { return scroll->findChild<QQuickItem *>(QStringLiteral("bodyScrollBar")); };
+        QVERIFY(bar() && !bar()->isVisible());
         rig.win->resize(560, 360);
         QTRY_COMPARE(rig.dlg->property("height").toReal(), 344.0);
         QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("dialog-niedrig"));
-        QVERIFY(scroll->property("interactive").toBool() && rig.item("dialogScrollBar")->isVisible());
+        QVERIFY(scroll->property("interactive").toBool() && bar()->isVisible());
         for (const char *n : {"applyButton", "cancelButton"}) {
             const QPointF end = rig.item(n)->mapToScene(QPointF(0, rig.item(n)->height()));
             QVERIFY2(end.y() <= 352, qPrintable(QStringLiteral("%1 endet bei %2").arg(QString::fromLatin1(n)).arg(end.y())));
@@ -2066,10 +2068,65 @@ private slots:
         last->forceActiveFocus(Qt::TabFocusReason);
         if (rig.win->isActive()) QTRY_VERIFY(seen());
         else qInfo("Das Fenster ist nicht aktiv; dass der Fokus hinrollt, ist hier nicht geprüft.");
-        scroll->setProperty("contentY", 0);
         rig.click("role-tester");
         rig.click("applyButton");
         QTRY_COMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Tester);
+    }
+
+    // Lange Meldungen im sehr niedrigen Fenster: Die Knöpfe bleiben im Bild, und von den Folgen sieht
+    // man immer etwas, bevor man übernimmt.
+    void buttonsStayWithLongMessages_data()
+    {
+        QTest::addColumn<QString>("dialog");
+        QTest::newRow("rolle") << QStringLiteral("role");
+        QTest::newRow("familie") << QStringLiteral("family");
+        QTest::newRow("familie-wechseln") << QStringLiteral("move");
+    }
+    void buttonsStayWithLongMessages()
+    {
+        QFETCH(QString, dialog);
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig, 560, 700), qPrintable(m_why));
+        const bool role = dialog == QLatin1String("role");
+        QObject *dlg = role ? rig.dlg : rig.root->property("fam").value<QObject *>();
+        if (role) QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, uid(2)), Q_ARG(QVariant, QString()),
+                                                    Q_ARG(QVariant, QString()), Q_ARG(QVariant, QString())));
+        else if (dialog == QLatin1String("family")) QVERIFY(QMetaObject::invokeMethod(dlg, "openCreate"));
+        else QVERIFY(QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, QStringLiteral("alpha")),
+                                               Q_ARG(QVariant, QStringLiteral("fam")), Q_ARG(QVariant, QStringLiteral("Alpha"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QStringList five;
+        for (int i = 1; i <= 5; ++i) five << QStringLiteral("Folge %1: Ein offener Auftrag verliert mit dieser Änderung seinen Prüfer und wartet.").arg(i);
+        const QString text = five.join(QLatin1Char('\n'));
+        dlg->setProperty("error", text);
+        if (role) dlg->setProperty("consequences", text);
+        else if (dialog == QLatin1String("move")) dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", text}});
+        rig.win->resize(560, 220);
+        QTRY_COMPARE(rig.win->height(), 220);
+        QVERIFY(sceneStill(rig.win));
+        shoot(rig.win, QStringLiteral("niedrig-meldungen-") + dialog);
+        const QStringList buttons = role ? QStringList{"applyButton", "cancelButton"} : QStringList{"familyApply", "familyCancel"};
+        for (const QString &n : buttons) {
+            QQuickItem *b = rig.item(n);
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            qInfo().noquote() << n << "von" << r.top() << "bis" << r.bottom();
+            QVERIFY2(r.top() >= 0 && r.bottom() <= 220 - 8, qPrintable(QStringLiteral("%1: %2 bis %3").arg(n).arg(r.top()).arg(r.bottom())));
+        }
+        // Von Eingabe und Meldung ist je ein Stück zu sehen, beide rollen.
+        auto *holder = dlg->property("contentItem").value<QQuickItem *>();
+        for (const char *n : {"body", "messages"}) {
+            auto *part = findItem(holder, QString::fromLatin1(n));
+            QVERIFY(part);
+            QVERIFY2(part->isVisible() && part->height() >= 16, qPrintable(QStringLiteral("%1: %2 px").arg(QString::fromLatin1(n)).arg(part->height())));
+        }
+        QVERIFY(findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());
+        // Bei genug Platz ist nichts gekürzt.
+        rig.win->resize(560, 2000);
+        QTRY_COMPARE(rig.win->height(), 2000);
+        QTRY_VERIFY(!findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());
+        QVERIFY(!findItem(holder, QStringLiteral("body"))->property("interactive").toBool());
     }
 
     // Filter nach Text und nach Rolle, „Alles einklappen“, Zoom 50–150 %.

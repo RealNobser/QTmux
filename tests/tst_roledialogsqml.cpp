@@ -669,6 +669,39 @@ private slots:
         }
     }
 
+    // Sehr niedriges Fenster und eine lange Meldung: Die Knöpfe bleiben trotzdem im Bild.
+    void buttonsStayWithLongMessages_data() {
+        QTest::addColumn<QByteArray>("dialog");
+        QTest::newRow("Projekt") << QByteArray("ProjectCreateDialog");
+        QTest::newRow("Rollensatz") << QByteArray("RoleSetDialog");
+    }
+    void buttonsStayWithLongMessages() {
+        QFETCH(QByteArray, dialog);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, dialog + " { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const bool project = dialog.startsWith("Project");
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 2, {})});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, project ? QVariant(true) : QVariant(QStringLiteral("/w/p")))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QStringList five;
+        for (int i = 1; i <= 5; ++i) five << QStringLiteral("Folge %1: Ein offener Auftrag verliert mit dieser Änderung seinen Prüfer und wartet.").arg(i);
+        dlg->setProperty("errorText", five.join(QLatin1Char('\n')));
+        w->resize(560, 220);
+        QTRY_COMPARE(w->height(), 220);
+        const QStringList buttons = project ? QStringList{"neverButton", "laterButton", "createButton"} : QStringList{"cancelButton", "runButton"};
+        for (const QString &n : buttons) {
+            auto *b = qobject_cast<QQuickItem *>(child(dlg, n.toLatin1().constData()));
+            const auto bottom = [&] { return b->mapToScene(QPointF(0, b->height())).y(); };
+            QTRY_VERIFY2(bottom() <= 220 - 8 && bottom() - b->height() >= 0, qPrintable(QStringLiteral("%1 endet bei %2").arg(n).arg(bottom())));
+        }
+    }
+
     // Lange Liste (S6): Tab erreicht jedes Häkchen, auch weit unterhalb des Sichtbaren, und die Liste
     // rollt mit, sodass die Zeile mit dem Fokusring zu sehen ist.
     void tabReachesEveryRow() {

@@ -14,6 +14,7 @@ import QTmux
 AppDialog {
     id: dlg
     width: parent ? Math.min(440, parent.width - 16) : 440
+    height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
 
     required property FamilySetup setup
     property string mode: "create"      // create | rename | move
@@ -99,88 +100,101 @@ AppDialog {
 
     ColumnLayout {
         width: dlg.availableWidth
+        height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
         spacing: 12
 
         DialogFocusGuard { popup: dlg; target: dlg.moving ? targetBox : nameField }   // keine Taste ins Terminal dahinter
 
-        ColumnLayout {
-            visible: !dlg.moving
-            Layout.fillWidth: true
-            spacing: 4
-            Label { text: qsTr("Name der Familie"); color: Theme.muted; font.pixelSize: 12 }
-            DialogField {
-                id: nameField
-                objectName: "familyName"
+        // Eingabe und Meldungen rollen je für sich, die Knopfzeile bleibt stehen.
+        DialogBody {
+            objectName: "body"
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 12
+            ColumnLayout {
+                visible: !dlg.moving
                 Layout.fillWidth: true
-                maximumLength: 120
-                Accessible.name: qsTr("Name der Familie")
-                onTextChanged: dlg.error = ""
-                onAccepted: dlg.apply()
+                spacing: 4
+                Label { text: qsTr("Name der Familie"); color: Theme.muted; font.pixelSize: 12 }
+                DialogField {
+                    id: nameField
+                    objectName: "familyName"
+                    Layout.fillWidth: true
+                    maximumLength: 120
+                    Accessible.name: qsTr("Name der Familie")
+                    onTextChanged: dlg.error = ""
+                    onAccepted: dlg.apply()
+                }
+                Label {
+                    visible: dlg.mode === "create"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    wrapMode: Text.WordWrap
+                    color: Theme.muted
+                    font.pixelSize: 12
+                    text: qsTr("Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.")
+                }
             }
-            Label {
-                visible: dlg.mode === "create"
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                wrapMode: Text.WordWrap
-                color: Theme.muted
-                font.pixelSize: 12
-                text: qsTr("Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.")
-            }
-        }
 
-        ColumnLayout {
-            visible: dlg.moving
-            Layout.fillWidth: true
-            spacing: 4
-            // Namen kommen aus dem Aufbau, den auch andere schreiben: immer Klartext.
-            Label {
+            ColumnLayout {
+                visible: dlg.moving
                 Layout.fillWidth: true
-                text: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
-                textFormat: Text.PlainText
-                elide: Label.ElideRight
-                color: Theme.muted
-                font.pixelSize: 12
-            }
-            AppComboBox {
-                id: targetBox
-                objectName: "familyTarget"
-                Layout.fillWidth: true
-                implicitHeight: 28
-                textRole: "label"
-                model: dlg.targets
-                onActivated: (i) => dlg.choose(dlg.targets[i].id)
-                Accessible.name: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
+                spacing: 4
+                // Namen kommen aus dem Aufbau, den auch andere schreiben: immer Klartext.
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
+                    textFormat: Text.PlainText
+                    elide: Label.ElideRight
+                    color: Theme.muted
+                    font.pixelSize: 12
+                }
+                AppComboBox {
+                    id: targetBox
+                    objectName: "familyTarget"
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    textRole: "label"
+                    model: dlg.targets
+                    onActivated: (i) => dlg.choose(dlg.targets[i].id)
+                    Accessible.name: qsTr("Projekt „%1“ gehört zu").arg(dlg.projectName)
+                }
             }
         }
-        Rectangle {
-            visible: dlg.moving && dlg.plan !== null && dlg.plan.ok === true
-            Layout.fillWidth: true
-            implicitHeight: planLabel.implicitHeight + 20
-            radius: 8
-            color: Theme.bgSidebar
-            border.color: Theme.border
+        DialogBody {
+            objectName: "messages"
+            visible: dlg.error.length > 0 || (dlg.moving && dlg.plan !== null && dlg.plan.ok === true)
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 12
+            Rectangle {
+                visible: dlg.moving && dlg.plan !== null && dlg.plan.ok === true
+                Layout.fillWidth: true
+                implicitHeight: planLabel.implicitHeight + 20
+                radius: 8
+                color: Theme.bgSidebar
+                border.color: Theme.border
+                Label {
+                    id: planLabel
+                    objectName: "familyPlan"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 10
+                    text: dlg.plan ? dlg.plan.text || "" : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
+            }
             Label {
-                id: planLabel
-                objectName: "familyPlan"
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 10
-                text: dlg.plan ? dlg.plan.text || "" : ""
+                objectName: "familyError"
+                Layout.fillWidth: true
+                visible: dlg.error.length > 0
+                text: dlg.error
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                color: Theme.textBright
-                font.pixelSize: 13
+                color: Theme.danger
             }
-        }
-        Label {
-            objectName: "familyError"
-            Layout.fillWidth: true
-            visible: dlg.error.length > 0
-            text: dlg.error
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: Theme.danger
         }
 
         Flow {

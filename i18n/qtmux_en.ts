@@ -1229,59 +1229,59 @@
 <context>
     <name>FamilyDialog</name>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="32"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="33"/>
         <source>Familie anlegen</source>
         <translation>Create family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="33"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="34"/>
         <source>Familie umbenennen</source>
         <translation>Rename family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="34"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="35"/>
         <source>Familie des Projekts</source>
         <translation>Family of the project</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="62"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="63"/>
         <source>Ohne Familie</source>
         <translation>No family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="108"/>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="114"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="117"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="123"/>
         <source>Name der Familie</source>
         <translation>Name of the family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="125"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="134"/>
         <source>Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.</source>
         <translation>A family groups projects. Then assign projects to it, on the project&apos;s card via “Family …”.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="136"/>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="150"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="145"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="159"/>
         <source>Projekt „%1“ gehört zu</source>
         <translation>Project “%1” belongs to</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="208"/>
         <source>Anlegen</source>
         <translation>Create</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="208"/>
         <source>Umbenennen</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="192"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="208"/>
         <source>Zuordnen</source>
         <translation>Assign</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/FamilyDialog.qml" line="200"/>
+        <location filename="../qml/dialogs/FamilyDialog.qml" line="216"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
@@ -3475,97 +3475,97 @@ Qt %1</translation>
         <translation type="vanished">%1 · approval by you</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="391"/>
+        <location filename="../qml/overview/OverviewView.qml" line="392"/>
         <source>Terminals</source>
         <translation>Terminals</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="397"/>
+        <location filename="../qml/overview/OverviewView.qml" line="398"/>
         <source>Übersicht</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="411"/>
+        <location filename="../qml/overview/OverviewView.qml" line="412"/>
         <source>Wartet auf Sie (%1)</source>
         <translation>Waiting for you (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="411"/>
+        <location filename="../qml/overview/OverviewView.qml" line="412"/>
         <source>Wartet auf Sie</source>
         <translation>Waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="432"/>
+        <location filename="../qml/overview/OverviewView.qml" line="433"/>
         <source>Filtern: Name, Rolle, Kennung …</source>
         <translation>Filter: name, role, ID …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="455"/>
+        <location filename="../qml/overview/OverviewView.qml" line="456"/>
         <source>Verkleinern</source>
         <translation>Zoom out</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="463"/>
+        <location filename="../qml/overview/OverviewView.qml" line="465"/>
         <source>%1 %</source>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="472"/>
+        <location filename="../qml/overview/OverviewView.qml" line="474"/>
         <source>Vergrößern</source>
         <translation>Zoom in</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="478"/>
+        <location filename="../qml/overview/OverviewView.qml" line="480"/>
         <source>Alles ausklappen</source>
         <translation>Expand all</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="478"/>
+        <location filename="../qml/overview/OverviewView.qml" line="480"/>
         <source>Alles einklappen</source>
         <translation>Collapse all</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="541"/>
+        <location filename="../qml/overview/OverviewView.qml" line="543"/>
         <source>Ohne Projekt</source>
         <translation>No project</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="546"/>
+        <location filename="../qml/overview/OverviewView.qml" line="548"/>
         <source>zum Zuordnen in ein Projekt ziehen</source>
         <translation>drag into a project to assign</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="569"/>
+        <location filename="../qml/overview/OverviewView.qml" line="571"/>
         <source>steuert</source>
         <translation>directs</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="599"/>
+        <location filename="../qml/overview/OverviewView.qml" line="601"/>
         <source>Rolle zuweisen</source>
         <translation>Assign role</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="602"/>
+        <location filename="../qml/overview/OverviewView.qml" line="604"/>
         <source>Zeichen auf eine Karte ziehen</source>
         <translation>drag a symbol onto a card</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="647"/>
+        <location filename="../qml/overview/OverviewView.qml" line="650"/>
         <source>Familie anlegen …</source>
         <translation>Create family …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="671"/>
+        <location filename="../qml/overview/OverviewView.qml" line="674"/>
         <source>Noch keine Projekte</source>
         <translation>No projects yet</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="680"/>
+        <location filename="../qml/overview/OverviewView.qml" line="683"/>
         <source>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</source>
         <translation>A project groups sessions that work in the same directories. Then you give them roles here.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="687"/>
+        <location filename="../qml/overview/OverviewView.qml" line="690"/>
         <source>Projekt anlegen …</source>
         <translation>Create project …</translation>
     </message>
@@ -4389,25 +4389,25 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Role and membership · %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="248"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="270"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="227"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="249"/>
         <source>Gehört zu</source>
         <translation>Belongs to</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="289"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="268"/>
         <source>Rolle</source>
         <translation>Role</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="373"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="383"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="352"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="362"/>
         <source>Prüfprofil (nur für Reviewer)</source>
         <translation>Review profile (reviewers only)</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="136"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="380"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="359"/>
         <source>ohne Prüfprofil</source>
         <translation>no review profile</translation>
     </message>
@@ -4432,42 +4432,42 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The review profile “%1” does not exist here. It has been reset to “%2”.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="281"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="260"/>
         <source>Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</source>
         <translation>This family no longer exists. Choose “No project” or another place.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="282"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="261"/>
         <source>Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</source>
         <translation>This project no longer exists. Choose “No project” or another place.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="414"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="393"/>
         <source>Was eine Sitzung ohne Rolle darf</source>
         <translation>What a session without a role can do</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="415"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="394"/>
         <source>Was ein %1 darf</source>
         <translation>What a %1 can do</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="473"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="450"/>
         <source>Die Sitzung ist beendet. Hier wird nichts mehr geändert.</source>
         <translation>The session has ended. Nothing is changed here any more.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="509"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="487"/>
         <source>Neu laden</source>
         <translation>Reload</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="518"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="496"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="528"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="506"/>
         <source>Übernehmen</source>
         <translation>Apply</translation>
     </message>
@@ -5182,47 +5182,47 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="195"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="196"/>
         <source>Nichts wartet auf Sie.</source>
         <translation>Nothing is waiting for you.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="195"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="196"/>
         <source>Keine Aufträge geladen.</source>
         <translation>No tasks loaded.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="207"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="208"/>
         <source>Auf später gelegt: %1. Kommt mit dem nächsten Start wieder.</source>
         <translation>Set aside for later: %1. Returns with the next start.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="261"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="262"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="292"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="293"/>
         <source>Ja</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="302"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="303"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="320"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="321"/>
         <source>Freigeben</source>
         <translation>Approve</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="320"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="321"/>
         <source>Gewähren</source>
         <translation>Grant</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="329"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="330"/>
         <source>Ablehnen</source>
         <translation>Decline</translation>
     </message>
@@ -5231,43 +5231,43 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Review …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="338"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="339"/>
         <source>Rolle zuweisen …</source>
         <translation>Assign role …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="349"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="350"/>
         <source>Erneut speichern</source>
         <translation>Save again</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="358"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="359"/>
         <source>Verstanden</source>
         <translation>Got it</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="368"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="369"/>
         <source>Später</source>
         <translation>Later</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="378"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="379"/>
         <source>Wartende Prüfungen</source>
         <translation>Pending reviews</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="383"/>
-        <location filename="../qml/overview/WaitingPanel.qml" line="405"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="384"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="406"/>
         <source>Keine.</source>
         <translation>None.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="401"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="402"/>
         <source>Wartende Freigaben anderer</source>
         <translation>Approvals pending with others</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="405"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="406"/>
         <source>Keine. %1 hat nichts offen.</source>
         <translation>None. %1 has nothing open.</translation>
     </message>
