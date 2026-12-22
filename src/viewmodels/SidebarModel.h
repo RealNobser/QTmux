@@ -52,10 +52,11 @@ class SidebarModel : public QAbstractListModel {
     Q_PROPERTY(qtmux::TaskBoard *board READ board WRITE setBoard NOTIFY boardChanged)
     /// Zählt jede Änderung an Reihenfolge, Abschnitten oder Einklappen; QML bindet daran neu.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
-    /// Steht mindestens ein Fenster in einer Familie oder einem Projekt?
     /// Steht mindestens ein Fenster im Aufbau? Der eine Schalter, an dem alles Zusätzliche der
     /// Leiste hängt; er meldet sich nur, wenn der Aufbau entsteht oder verschwindet.
     Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY structureChanged)
+    /// Gibt es Familien oder Projekte, auch ohne Fenster darin? Dann hat die Leiste Köpfe und Ziele.
+    Q_PROPERTY(bool hasNodes READ hasNodes NOTIFY changed)
 
 public:
     enum Roles {
@@ -84,6 +85,7 @@ public:
     void setBoard(TaskBoard *b);
     int revision() const { return m_revision; }
     bool hasStructure() const { return m_structured; }
+    bool hasNodes() const { return m_hasNodes; }
 
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -115,6 +117,17 @@ public:
     /// projectName, projectShort, projectCount, projectCollapsed}. `firstOfFamily`: dieser
     /// Abschnitt ist der erste sichtbare seiner Familie (dort steht der Familienkopf).
     Q_INVOKABLE QVariantMap header(const QString &section) const;
+    /// Köpfe über einem Abschnitt der Hierarchie, je Eintrag wie `header`: zuerst die Knoten OHNE
+    /// Fenster, die in der Ordnung davor stehen, zuletzt der eigene. Eine Familie, deren eigener
+    /// Abschnitt leer ist, bekommt ihre Zeile vor dem ersten ihrer Projekte. Leer bei Gruppen.
+    Q_INVOKABLE QVariantList heads(const QString &section) const;
+    /// Knoten ohne Fenster hinter dem letzten Abschnitt; ohne Fenster im Aufbau alle.
+    Q_INVOKABLE QVariantList trailingHeads() const { return m_trailingHeads; }
+    /// Haltepunkte für die Tastatur in sichtbarer Reihenfolge: {kind: group | family | project |
+    /// window, id (Name, Knoten, Fenster-Kennung), row (-1 = hinter der letzten Kachel), collapsed,
+    /// familyId, group}. Was ein eingeklappter Knoten verbirgt, fehlt; ob eine Gruppe eingeklappt
+    /// ist, weiß nur die Leiste.
+    Q_INVOKABLE QVariantList stops() const;
     /// Erstes Verzeichnis des Projekts (leer = keines), für „Rollensatz anlegen …“.
     Q_INVOKABLE QString projectDir(const QString &projectId) const;
     /// Fenster, die unter dieser Gruppe stehen (ohne die in einem Projekt).
@@ -199,6 +212,9 @@ private:
     /// dann die übrigen in der Reihenfolge von `WindowModel`.
     void orderSection(QList<Row> &rows, const QString &section) const;
     void bump();
+    /// Rechnet die Köpfe neu; wahr, wenn sich etwas änderte (auch nur ein Name).
+    bool refreshHeads();
+    QVariantMap nodeHead(const QString &familyId, const QString &projectId, bool first) const;
 
     QPointer<WindowModel> m_windows;
     QPointer<SessionModel> m_sessions;
@@ -212,6 +228,9 @@ private:
     QHash<QString, QList<int>> m_nodeOrder;   // Abschnitt → Fenster-Kennungen
     int m_revision = 0;
     bool m_structured = false;
+    bool m_hasNodes = false;
+    QHash<QString, QVariantList> m_heads;     // Abschnitt → Köpfe darüber
+    QVariantList m_trailingHeads;
     bool m_persist = true;
     bool m_syncing = false;
 };

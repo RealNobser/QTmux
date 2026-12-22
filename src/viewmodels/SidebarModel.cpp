@@ -170,6 +170,7 @@ void SidebarModel::rebuildAll()
     beginResetModel();
     m_rows = desired();
     endResetModel();
+    refreshHeads();
     bump();
 }
 
@@ -317,6 +318,7 @@ void SidebarModel::sync()
         }
     }
     m_syncing = false;
+    any |= refreshHeads();
     if (any) bump();
     if (revealActive) reveal(m_windows->activeRow());
 }
@@ -502,21 +504,91 @@ QVariantMap SidebarModel::header(const QString &section) const
     if (!section.startsWith(kSep)) return {{QStringLiteral("hierarchy"), false}};
     const QStringList parts = section.mid(1).split(kSep);
     const QString familyId = parts.value(0);
-    const QString projectId = parts.value(1);
+    // Erster Abschnitt der Familie?
+    bool first = false;
+    for (const Row &r : m_rows)
+        if (r.inHierarchy && !familyId.isEmpty() && r.familyId == familyId) { first = r.section == section; break; }
+    return nodeHead(familyId, parts.value(1), first);
+}
+
+QVariantList SidebarModel::heads(const QString &section) const { return m_heads.value(section); }
+
+bool SidebarModel::refreshHeads()
+{
+    QHash<QString, QVariantList> heads;
+    QVariantList pending;
+    const HierarchyStore *st = store();
+    const Hierarchy *h = st ? &st->hierarchy() : nullptr;
+    if (h) {
+        QSet<QString> filled;
+        for (const Row &r : std::as_const(m_rows))
+            if (r.inHierarchy) filled.insert(r.section);
+        auto place = [&](const QString &familyId, const QString &projectId, bool first) {
+            pending << nodeHead(familyId, projectId, first);
+            const QString section = hierSection(familyId, projectId);
+            if (filled.contains(section)) heads.insert(section, std::exchange(pending, {}));
+        };
+        QSet<QString> known;
+        for (const hierarchy::Family &f : h->families()) {
+            known.insert(f.id);
+            place(f.id, {}, true);
+            for (const hierarchy::Project &p : h->projects())
+                if (p.familyId == f.id) place(f.id, p.id, false);
+        }
+        for (const hierarchy::Project &p : h->projects())
+            if (p.familyId.isEmpty() || !known.contains(p.familyId)) place({}, p.id, false);
+    }
+    const bool nodes = h && (!h->families().isEmpty() || !h->projects().isEmpty());
+    if (heads == m_heads && pending == m_trailingHeads && nodes == m_hasNodes) return false;
+    m_heads = heads;
+    m_trailingHeads = pending;
+    m_hasNodes = nodes;
+    return true;
+}
+
+QVariantList SidebarModel::stops() const
+{
+    QVariantList out;
+    auto add = [&](const QVariantList &heads, int row) {
+        for (const QVariant &v : heads) {
+            const QVariantMap h = v.toMap();
+            const bool familyClosed = h.value(QStringLiteral("familyCollapsed")).toBool();
+            const QVariant family = h.value(QStringLiteral("familyId"));
+            if (h.value(QStringLiteral("firstOfFamily")).toBool())
+                out << QVariantMap{{"kind", "family"}, {"id", family}, {"row", row}, {"collapsed", familyClosed}, {"familyId", ""}};
+            if (!familyClosed && !h.value(QStringLiteral("projectId")).toString().isEmpty())
+                out << QVariantMap{{"kind", "project"}, {"id", h.value(QStringLiteral("projectId"))}, {"row", row},
+                                   {"collapsed", h.value(QStringLiteral("projectCollapsed"))}, {"familyId", family}};
+        }
+    };
+    QString last;
+    for (int i = 0; i < m_rows.size(); ++i) {
+        const Row &r = m_rows.at(i);
+        if (r.section != last || i == 0) {
+            if (r.inHierarchy) add(m_heads.value(r.section), i);
+            else if (!r.group.isEmpty())
+                out << QVariantMap{{"kind", "group"}, {"id", r.group}, {"row", i}, {"collapsed", false}, {"familyId", ""}};
+        }
+        last = r.section;
+        if (!r.collapsed && r.window)
+            out << QVariantMap{{"kind", "window"}, {"id", QString::number(r.window->id())}, {"row", i},
+                               {"collapsed", false}, {"familyId", r.familyId}, {"group", r.group}};
+    }
+    add(m_trailingHeads, -1);
+    return out;
+}
+
+QVariantMap SidebarModel::nodeHead(const QString &familyId, const QString &projectId, bool first) const
+{
     QVariantMap out{{QStringLiteral("hierarchy"), true},
                     {QStringLiteral("familyId"), familyId},
                     {QStringLiteral("projectId"), projectId}};
     const HierarchyStore *st = store();
     const Hierarchy *h = st ? &st->hierarchy() : nullptr;
-    int famCount = 0, projCount = 0, firstFamRow = -1, firstRow = -1;
-    for (int i = 0; i < m_rows.size(); ++i) {
-        const Row &r = m_rows.at(i);
+    int famCount = 0, projCount = 0;
+    for (const Row &r : m_rows) {
         if (!r.inHierarchy) continue;
-        if (!familyId.isEmpty() && r.familyId == familyId) {
-            ++famCount;
-            if (firstFamRow < 0) firstFamRow = i;
-        }
-        if (r.section == section && firstRow < 0) firstRow = i;
+        if (!familyId.isEmpty() && r.familyId == familyId) ++famCount;
         if (!projectId.isEmpty() && r.projectId == projectId && r.nodeKind == QLatin1String("project"))
             ++projCount;
     }
@@ -528,7 +600,7 @@ QVariantMap SidebarModel::header(const QString &section) const
         out.insert(QStringLiteral("familyCount"), famCount);
         out.insert(QStringLiteral("familyCollapsed"), isCollapsed(QStringLiteral("family"), familyId));
     }
-    out.insert(QStringLiteral("firstOfFamily"), !familyId.isEmpty() && firstRow >= 0 && firstRow == firstFamRow);
+    out.insert(QStringLiteral("firstOfFamily"), !familyId.isEmpty() && first);
     if (!projectId.isEmpty()) {
         const hierarchy::Project *p = h ? h->project(projectId) : nullptr;
         const QString name = p ? p->name : projectId;
@@ -603,7 +675,7 @@ QVariantMap SidebarModel::waiting(const QString &kind, const QString &id) const
     };
     int count = 0, loose = 0, attention = 0;
     QStringList lines;
-    if (m_structured && !id.isEmpty()) {
+    if (m_hasNodes && !id.isEmpty()) {
         const QString node = kind + QLatin1Char(':') + id;
         for (const Wait &w : waits()) {
             const int row = rowOfSession(w.sid);

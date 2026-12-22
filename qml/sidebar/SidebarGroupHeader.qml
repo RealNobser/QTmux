@@ -17,6 +17,8 @@ Item {
     property bool collapsed: false
     property color groupColor: Theme.textDim
     property int groupCount: 0
+    // Die Tastatur steht auf diesem Kopf.
+    property bool navFocus: false
 
     signal toggleRequested()
     signal menuRequested()
@@ -57,6 +59,8 @@ Item {
         radius: 6
         color: groupHeader.dragging ? Theme.sidebarSelected
              : hdrHover.hovered ? Theme.sidebarHover : "transparent"
+        border.width: groupHeader.navFocus ? 2 : 0
+        border.color: Theme.accent
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 6

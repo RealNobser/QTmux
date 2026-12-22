@@ -20,6 +20,8 @@ Rectangle {
     property var orderModel: null
     readonly property int orderRevision: orderModel ? orderModel.revision : 0
     readonly property bool structured: orderModel ? orderModel.hasStructure : false
+    // Köpfe und Ziele gibt es auch, solange noch kein Fenster in einem Projekt steht.
+    readonly property bool hasNodes: orderModel ? (orderRevision, orderModel.hasNodes === true) : false
     function sourceRow(row) { return orderModel ? orderModel.sourceRow(row) : row }
 
     // Ziehen über Knotengrenzen (QTMUX-168): Ob ein Ziel erlaubt ist, sagt allein
@@ -40,6 +42,109 @@ Rectangle {
         enabled: sidebar.dragItem !== null
         onActivated: sidebar.abortHeld(sidebar.dragItem)
     }
+
+    // --- Tastatur (Entwurf: Pfeile bewegen den Fokus, ←/→ klappt Köpfe, Enter öffnet, Menütaste) ---
+    // Wo sie steht: „w:<Fenster>“, „g:<Gruppe>“, „f:<Familie>“, „p:<Projekt>“; leer = nirgends.
+    property string navKey: ""
+    // Anker für das nächste Menü, wenn die Tastatur es öffnet; mit der Maus null.
+    property Item menuAnchor: null
+    signal navigationLeft()
+
+    function navKeyOf(s) { return (s.kind === "window" ? "w:" : s.kind === "group" ? "g:" : s.kind === "family" ? "f:" : "p:") + s.id }
+    // Haltepunkte in sichtbarer Reihenfolge. Gruppenköpfe gibt es in der schmalen Leiste nicht.
+    function navStops() {
+        const all = orderModel ? orderModel.stops() : []
+        return all.filter(s => s.kind === "group" ? !compact : !(s.kind === "window" && s.group && isGroupCollapsed(s.group)))
+    }
+    function enterNavigation() {
+        const stops = navStops()
+        const cur = stops.find(s => s.kind === "window" && s.row === sessionList.currentIndex) || stops[0]
+        if (!cur) return
+        navigator.forceActiveFocus()
+        navTo(cur)
+    }
+    function navTo(stop) {
+        navKey = navKeyOf(stop)
+        if (stop.row >= 0) sessionList.positionViewAtIndex(stop.row, ListView.Contain)
+        else sessionList.positionViewAtEnd()
+    }
+    function navToggle(s) {
+        if (s.kind === "group") groupToggleRequested(s.id)
+        else orderModel.toggleCollapsed(s.kind, s.id)
+    }
+    function navItem(s) {
+        if (s.kind === "window") return sessionList.itemAtIndex(s.row)
+        const kids = sessionList.contentItem.children
+        for (let i = 0; i < kids.length; ++i) {
+            const r = kids[i].isSectionHead === true ? kids[i].rowOf(navKeyOf(s)) : null
+            if (r) return r
+        }
+        return null
+    }
+    function navMenu(s) {
+        menuAnchor = navItem(s)
+        if (s.kind === "window") { if (menuAnchor) windowContextMenuRequested(menuAnchor) }
+        else if (s.kind === "group") groupMenuRequested(s.id)
+        else nodeMenuRequested(s.kind, s.id)
+        menuAnchor = null
+    }
+    // Wahr = verbraucht. Klappt der Knoten unter dem Fokus zu oder verschwindet, geht es am
+    // nächsten Haltepunkt weiter.
+    function navPress(key, modifiers) {
+        const stops = navStops()
+        if (stops.length === 0) return false
+        let i = stops.findIndex(s => navKeyOf(s) === navKey)
+        if (i < 0) i = 0
+        const s = stops[i]
+        const head = s.kind !== "window"
+        const closed = s.kind === "group" ? isGroupCollapsed(s.id) : s.collapsed
+        switch (key) {
+        case Qt.Key_Up: navTo(stops[Math.max(0, i - 1)]); return true
+        case Qt.Key_Down: navTo(stops[Math.min(stops.length - 1, i + 1)]); return true
+        case Qt.Key_Home: navTo(stops[0]); return true
+        case Qt.Key_End: navTo(stops[stops.length - 1]); return true
+        case Qt.Key_Left:
+            // Offener Kopf: zuklappen. Sonst zum Kopf darüber (Kachel → Projekt → Familie).
+            if (head && !closed) { navToggle(s); return true }
+            for (let k = i - 1; k >= 0; --k) {
+                const up = stops[k]
+                if (up.kind === "window") continue
+                if (s.kind === "window" ? (up.kind === "group" ? up.id === s.group : !s.group)
+                                        : up.kind === "family" && up.id === s.familyId) { navTo(up); break }
+            }
+            return true
+        case Qt.Key_Right:
+            if (head && closed) navToggle(s)
+            else if (head) navTo(stops[Math.min(stops.length - 1, i + 1)])
+            return true
+        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
+            if (head) navToggle(s)
+            else windowActivated(sourceRow(s.row))
+            return true
+        case Qt.Key_Menu: navMenu(s); return true
+        case Qt.Key_F10:
+            if (!(modifiers & Qt.ShiftModifier)) return false
+            navMenu(s)
+            return true
+        case Qt.Key_Escape: navigationLeft(); return true
+        }
+        return false
+    }
+    Item {
+        id: navigator
+        objectName: "sidebarNavigator"
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Seitenleiste")
+        Keys.onPressed: (e) => { e.accepted = sidebar.navPress(e.key, e.modifiers) }
+        // Ein Menü nimmt den Fokus und gibt ihn beim Schließen zurück: Dann geht es an derselben
+        // Zeile weiter. `focus`, nicht `activeFocus`, damit es auch im inaktiven Fenster stimmt.
+        property string lastKey: ""
+        onFocusChanged: {
+            if (!focus) lastKey = sidebar.navKey
+            sidebar.navKey = focus ? lastKey : ""
+        }
+    }
+
     function keyOfPlace(p) {
         if (!p || p.inHierarchy !== true) return ""
         return (p.nodeKind === "family" ? "f:" : "p:") + p.nodeId
@@ -63,7 +168,7 @@ Rectangle {
     }
     // Liegt die gezogene Kachel über einem ANDEREN Knoten, trägt das Ziel das Urteil.
     function trackDrop(row, cy) {
-        if (!structured) return
+        if (!hasNodes) return
         dropY = sidebar.mapFromItem(sessionList.contentItem, 0, cy).y
         const own = keyOfPlace(orderModel.place(row)) || "none"
         const key = nodeKeyAt(cy, row)
@@ -117,6 +222,8 @@ Rectangle {
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc; darum dieser Name und kein anderer.
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
+
+    readonly property var waitingOf: (sessionsRevision, orderRevision, function(kind, id) { return sidebar.orderModel.waiting(kind, id) })
 
     // Zeile, deren Kachel dem übergebenen y-Mittelpunkt am nächsten liegt
     // (`exclude` = die gerade gezogene). Ignoriert eingeklappte Kacheln (Höhe 0).
@@ -263,25 +370,23 @@ Rectangle {
                 Item {
                     id: sec
                     required property string section
-                    readonly property var head: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.header(sec.section) : ({}))
-                    readonly property bool node: head.hierarchy === true
+                    readonly property var heads: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.heads(sec.section) : [])
+                    readonly property bool node: heads.length > 0
                     readonly property bool isSectionHead: true
                     function keyAt(y) { return nodeHead.keyAt(y) }
+                    function rowOf(key) { return node ? nodeHead.rowOf(key) : key === "g:" + section ? plainHead : null }
                     width: sessionList.width
                     height: node ? nodeHead.height : plainHead.height
                     z: plainHead.z
-                    SidebarNodeHeader {
+                    SidebarNodeHeads {
                         id: nodeHead
                         width: parent.width
-                        visible: sec.node && height > 0
-                        head: sec.node ? sec.head : ({})
+                        heads: sec.heads
                         compact: sidebar.compact
                         dropKey: sidebar.dropKey
                         dropAllowed: sidebar.dropAllowed
-                        familyWait: sec.node && sec.head.firstOfFamily
-                            ? (sidebar.sessionsRevision, sidebar.orderModel.waiting("family", sec.head.familyId)) : ({})
-                        projectWait: sec.node && (sec.head.projectId || "").length > 0
-                            ? (sidebar.sessionsRevision, sidebar.orderModel.waiting("project", sec.head.projectId)) : ({})
+                        navKey: sidebar.navKey
+                        waitingOf: sidebar.waitingOf
                         onToggleRequested: (kind, id) => sidebar.orderModel.toggleCollapsed(kind, id)
                         onMenuRequested: (kind, id) => sidebar.nodeMenuRequested(kind, id)
                     }
@@ -292,6 +397,7 @@ Rectangle {
                         compact: sidebar.compact
                         collapsed: sidebar.isGroupCollapsed(plainHead.section)
                         groupColor: sidebar.groupColor(plainHead.section)
+                        navFocus: section.length > 0 && sidebar.navKey === "g:" + section
                         onDraggingChanged: sidebar.trackDragging(plainHead, dragging)
                         groupCount: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.groupSize(plainHead.section) : 0)
                         onToggleRequested: sidebar.groupToggleRequested(plainHead.section)
@@ -314,6 +420,10 @@ Rectangle {
                 compact: sidebar.compact
                 collapsed: sidebar.isGroupCollapsed(groupHeader.section)
                 groupColor: sidebar.groupColor(groupHeader.section)
+                navFocus: section.length > 0 && sidebar.navKey === "g:" + section
+                readonly property bool isSectionHead: true
+                readonly property bool node: false
+                function rowOf(key) { return key === "g:" + section ? groupHeader : null }
                 onDraggingChanged: sidebar.trackDragging(groupHeader, dragging)
                 groupCount: (sidebar.groupsRevision, sidebar.groupSize(groupHeader.section))
                 onToggleRequested: sidebar.groupToggleRequested(groupHeader.section)
@@ -326,8 +436,25 @@ Rectangle {
             }
             }
 
+            // Knoten ohne Fenster hinter der letzten Kachel. Ohne sie ist der Fuß 0 hoch.
+            footer: SidebarNodeHeads {
+                readonly property bool isSectionHead: true
+                readonly property bool node: true
+                width: sessionList.width
+                topPadding: heads.length > 0 ? sessionList.spacing : 0
+                heads: (sidebar.orderRevision, sidebar.hasNodes ? sidebar.orderModel.trailingHeads() : [])
+                compact: sidebar.compact
+                dropKey: sidebar.dropKey
+                dropAllowed: sidebar.dropAllowed
+                navKey: sidebar.navKey
+                waitingOf: sidebar.waitingOf
+                onToggleRequested: (kind, id) => sidebar.orderModel.toggleCollapsed(kind, id)
+                onMenuRequested: (kind, id) => sidebar.nodeMenuRequested(kind, id)
+            }
+
             delegate: SidebarTile {
                 id: tile
+                navFocus: sidebar.navKey === "w:" + tile.windowId
                 info: (sidebar.sessionsRevision, sidebar.windowsRevision, sidebar.structured ? sidebar.orderRevision : 0,
                        sidebar.describeWindow(tile.windowObject))
                 activeRow: sessionList.currentIndex

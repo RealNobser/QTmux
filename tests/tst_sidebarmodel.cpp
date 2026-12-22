@@ -498,6 +498,61 @@ private slots:
         QVERIFY(r.at(r.model.rowForSource(0), SidebarModel::NodeCollapsedRole).toBool());
     }
 
+    // V7: Auch ein Knoten ohne Fenster hat einen Kopf, an seinem Platz in der Ordnung; sonst wäre
+    // er kein Ziel. Je Knoten genau ein Kopf, und `stops()` nennt, was die Tastatur ansteuert.
+    void nodesWithoutWindowsHaveHeads()
+    {
+        Rig r;
+        auto shown = [&] {
+            QStringList out;
+            for (const QVariant &v : r.model.stops()) {
+                const QVariantMap m = v.toMap();
+                const QString kind = m.value("kind").toString();
+                out << kind.left(1) + QLatin1Char(':') + m.value("id").toString() + (m.value("collapsed").toBool() ? QStringLiteral("+") : QString());
+            }
+            return out.join(QLatin1Char(' '));
+        };
+        const int w1 = r.addWindow(1)->id();
+        QCOMPARE(shown(), QStringLiteral("w:%1").arg(w1));
+        QVERIFY(!r.model.hasNodes());
+        r.family("fam", "Mess");
+        r.project("a", "Leer A", "fam");
+        r.project("b", "Voll", "fam");
+        r.project("c", "Leer C", "fam");
+        r.project("d", "Leer D", "");
+        // Noch kein Fenster im Aufbau: alle Köpfe hinter der letzten Kachel.
+        QVERIFY(r.model.hasNodes() && !r.model.hasStructure());
+        QCOMPARE(shown(), QStringLiteral("w:%1 f:fam p:a p:b p:c p:d").arg(w1));
+        QCOMPARE(r.model.trailingHeads().size(), 5);
+        // Ein Fenster in b: davor Familie und a, dahinter c und d.
+        const int w2 = r.addWindow(2)->id();
+        r.set(2, NodeKind::Project, "b", Role::Worker);
+        QCOMPARE(shown(), QStringLiteral("w:%1 f:fam p:a p:b w:%2 p:c p:d").arg(w1).arg(w2));
+        const QVariantList over = r.model.heads(sec("fam", "b"));
+        QCOMPARE(over.size(), 3);
+        QCOMPARE(over.at(0).toMap().value("firstOfFamily").toBool(), true);
+        QCOMPARE(over.at(0).toMap().value("projectId").toString(), QString());
+        QCOMPARE(over.at(1).toMap().value("projectName").toString(), QStringLiteral("Leer A"));
+        QCOMPARE(over.at(1).toMap().value("projectCount").toInt(), 0);
+        QCOMPARE(over.at(2).toMap().value("projectCount").toInt(), 1);
+        // Einklappen meldet sich auch an einem leeren Knoten; eine geschlossene Familie verbirgt.
+        QSignalSpy changed(&r.model, &SidebarModel::changed);
+        r.model.setCollapsed(QStringLiteral("project"), QStringLiteral("a"), true);
+        QVERIFY(changed.size() >= 1);
+        QCOMPARE(shown(), QStringLiteral("w:%1 f:fam p:a+ p:b w:%2 p:c p:d").arg(w1).arg(w2));
+        r.model.setCollapsed(QStringLiteral("family"), QStringLiteral("fam"), true);
+        QCOMPARE(shown(), QStringLiteral("w:%1 f:fam+ p:d").arg(w1));
+        r.model.setCollapsed(QStringLiteral("family"), QStringLiteral("fam"), false);
+        // Umbenannt: Kein Platz ändert sich, der Kopf erfährt es trotzdem.
+        changed.clear();
+        r.project("c", "Neu", "fam");
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(r.model.trailingHeads().first().toMap().value("projectName").toString(), QStringLiteral("Neu"));
+        // Das Fenster geht: Der Knoten behält seinen Kopf.
+        r.windows.closeWindow(r.windows.rowForId(w2));
+        QCOMPARE(shown(), QStringLiteral("w:%1 f:fam p:a+ p:b p:c p:d").arg(w1));
+    }
+
     // Umsortieren im Knoten: Leiste ändert sich, WindowModel nicht; Coordinator bleibt oben;
     // über Abschnittsgrenzen geht es nicht.
     void moveInNodeKeepsWindowModel()
@@ -659,6 +714,19 @@ private slots:
                 if (section.startsWith(kSep)) QVERIFY2(!closedSections.contains(section), where);
                 last = section;
             }
+            // Je Familie und Projekt genau ein Kopf, auch ohne Fenster.
+            QStringList heads;
+            const auto gather = [&heads](const QVariantList &l) {
+                for (const QVariant &v : l) {
+                    const QVariantMap m = v.toMap();
+                    if (m.value(QStringLiteral("firstOfFamily")).toBool()) heads << QStringLiteral("f:") + m.value(QStringLiteral("familyId")).toString();
+                    if (const QString p = m.value(QStringLiteral("projectId")).toString(); !p.isEmpty()) heads << QStringLiteral("p:") + p;
+                }
+            };
+            for (const QString &section : std::as_const(headSections)) gather(r.model.heads(section));
+            gather(r.model.trailingHeads());
+            heads.sort();
+            QVERIFY2(heads == (QStringList{"f:f1", "f:f2", "p:p1", "p:p2", "p:p3", "p:p4"}), where + ": " + heads.join(QLatin1Char(' ')).toUtf8());
             // Die Köpfe zählen dieselben Fenster.
             int inNodes = 0;
             QSet<QString> familiesSeen;

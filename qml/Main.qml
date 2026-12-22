@@ -823,6 +823,29 @@ ApplicationWindow {
         window.loadWindowRow(sidebarModel.sourceRow(r))
     }
 
+    // Fenster an einen anderen Knoten, per Ziehen oder „Verschieben nach“: Der Dialog öffnet mit
+    // dem Ziel vorbelegt, geändert wird erst dort.
+    function moveWindowToNode(row, kind, id) {
+        const uid = roleOverview.uidForId(window.memberSidOf(row))
+        const r = roleOverview.dropCheck(uid, kind, id, "")
+        if (!r.allowed) { window.notifyToast(r.text); return }
+        roleDialog.openFor(uid, kind, id, r.chooseRole ? "none" : "")
+        roleDialog.windowNote = sidebarModel.moveNote(windows.windowAt(row), window.memberSidOf(row))
+    }
+    // Ziele für „Verschieben nach“: alle Knoten außer dem jetzigen; gesperrte sind ausgegraut.
+    function moveTargetsOf(sid) {
+        const uid = roleOverview.uidForId(sid)
+        const m = sessions.membershipFor(sid)
+        const own = (m.nodeKind || "none") + ":" + (m.nodeId || "")
+        return roleOverview.nodeChoices().filter(c => c.kind + ":" + c.id !== own)
+            .map(c => ({ kind: c.kind, id: c.id, label: c.label, allowed: roleOverview.dropCheck(uid, c.kind, c.id, "").allowed === true }))
+    }
+    // Menü der Seitenleiste: mit der Maus am Zeiger, mit der Tastatur an der Zeile.
+    function popupSidebarMenu(menu) {
+        if (sidebar.menuAnchor) menu.popup(sidebar.menuAnchor, 0, sidebar.menuAnchor.height)
+        else menu.popup()
+    }
+
     // Setzt die Breite eines Menüs explizit auf das Maximum der Item-implicitWidths.
     // Nötig, weil QQuickMenu (Qt 6.11) die contentWidth NICHT zuverlässig als Maximum
     // aller Einträge bestimmt → lange Texte/Kürzel wurden sonst abgeschnitten/überlappten.
@@ -3079,6 +3102,8 @@ ApplicationWindow {
                                   const d = window.currentWorkingDir()
                                   if (d.length === 0) { window.notifyToast(qsTr("Diese Session hat kein Arbeitsverzeichnis.")); return }
                                   App.copyToClipboard(d); window.notifyToast(qsTr("Pfad kopiert: %1").arg(d)) } },
+                            // QTMUX-168: Köpfe und Kacheln ohne Maus.
+                            { title: qsTr("Seitenleiste mit der Tastatur bedienen"), sub: "", icon: "terminal-window", run: function(){ sidebar.enterNavigation() } },
                             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
                             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
                             // QTMUX-167/172: dieselben Wege wie im Menü.
@@ -3609,7 +3634,8 @@ ApplicationWindow {
             onNewSessionRequested: window.openNewSession(window.newSessionType)
             onTypeMenuRequested: (anchor) => typeMenu.popup(anchor, 0, anchor.height)
             onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
-            onGroupMenuRequested: (name) => { groupMenu.groupName = name; groupMenu.popup() }
+            onGroupMenuRequested: (name) => { groupMenu.groupName = name; window.popupSidebarMenu(groupMenu) }
+            onNavigationLeft: window.focusActivePane()
             onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
             // P1: Ein Klick zeigt gezielt dieses Fenster; die Übersicht geht vorher zu.
             onWindowActivated: (row) => { window.leaveOverview(); window.loadWindowRow(row); window.focusActivePane() }
@@ -3629,7 +3655,8 @@ ApplicationWindow {
                 windowMenu.typingSid = now.typingSid
                 windowMenu.groupList = windows.groups()
                 windowMenu.roleSid = roleOverview.nodeChoices().length > 1 ? window.memberSidOf(windowMenu.row) : -1
-                windowMenu.popup()
+                windowMenu.moveTargets = windowMenu.roleSid >= 0 ? window.moveTargetsOf(windowMenu.roleSid) : []
+                window.popupSidebarMenu(windowMenu)
             }
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
             proposalName: window.firstProposalName
@@ -3640,16 +3667,10 @@ ApplicationWindow {
                 nodeMenu.nodeId = id
                 nodeMenu.collapsed = sidebarModel.isCollapsed(kind, id)
                 nodeMenu.dir = kind === "project" ? sidebarModel.projectDir(id) : ""
-                nodeMenu.popup()
+                window.popupSidebarMenu(nodeMenu)
             }
             // Ablegen ändert nichts selbst: Der Dialog öffnet mit dem Ziel vorbelegt.
-            onNodeDropRequested: (row, kind, id) => {
-                const uid = roleOverview.uidForId(window.memberSidOf(row))
-                const r = roleOverview.dropCheck(uid, kind, id, "")
-                if (!r.allowed) { window.notifyToast(r.text); return }
-                roleDialog.openFor(uid, kind, id, r.chooseRole ? "none" : "")
-                roleDialog.windowNote = sidebarModel.moveNote(windows.windowAt(row), window.memberSidOf(row))
-            }
+            onNodeDropRequested: (row, kind, id) => window.moveWindowToNode(row, kind, id)
             onNodeDropRefused: (reason) => window.notifyToast(reason)
         }
 
@@ -4432,7 +4453,7 @@ ApplicationWindow {
         id: taskBoard
         sessions: sessions
         // Kommt auch bei jeder Änderung an Kacheln. Ohne Aufbau zeigt die Leiste nichts davon.
-        onWaitingChanged: if (sidebarModel.hasStructure) window.sessionsRevision++
+        onWaitingChanged: if (sidebarModel.hasNodes) window.sessionsRevision++
     }
     Loader {
         id: overviewLoader
@@ -4764,6 +4785,7 @@ ApplicationWindow {
         onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
         onNewGroupRequested: (row) => groupNameDialog.start(row)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onMoveRequested: (row, kind, id) => window.moveWindowToNode(row, kind, id)
         onRoleRequested: (sid) => roleDialog.openFor(roleOverview.uidForId(sid))
         onCloseRequested: (row) => window.closeWindowRow(row)
         onClearControllerRequested: (windowId) => {

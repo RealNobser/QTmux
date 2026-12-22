@@ -362,6 +362,10 @@ class TestOverviewMain : public QObject {
         for (int i = 1; i <= 12; ++i) QTest::mouseMove(m_win, from + (to - from) * i / 12, 10);
         if (release) QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
     }
+    static void emitMove(QObject *menu, int row, const QString &kind, const QString &id)
+    {
+        QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, row), Q_ARG(QString, kind), Q_ARG(QString, id));
+    }
     // Ohne aktives Fenster gibt es darüber keine Aussage.
     bool terminalHasFocus() const { return !m_win->isActive() || isInside(m_win->activeFocusItem(), child("paneTreeLoader")); }
 
@@ -1227,12 +1231,72 @@ private slots:
         QTRY_VERIFY(!role->property("visible").toBool());
         QTRY_VERIFY(terminalHasFocus());
 
+        // „Verschieben nach“ im Kontextmenü führt an dieselbe Stelle: derselbe Dialog, dasselbe Ziel.
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t4));
+        QTRY_VERIFY(menu->property("visible").toBool());
+        const QVariantList targets = menu->property("moveTargets").toList();
+        QStringList names;
+        for (const QVariant &t : targets) names << t.toMap().value("label").toString();
+        names.removeAll(QStringLiteral("Probe"));   // aus einem früheren Fall
+        QCOMPARE(names, (QStringList{QStringLiteral("Alpha (Werkstatt)"), QStringLiteral("Beta"), QStringLiteral("Familie Werkstatt")}));
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        emitMove(menu, 3, QStringLiteral("project"), QStringLiteral("alpha"));
+        QTRY_VERIFY(role->property("opened").toBool());
+        QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
+        QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
+        QMetaObject::invokeMethod(role, "close");
+        QTRY_VERIFY(!role->property("visible").toBool());
+
+        // Tastatur (V7): Der Rahmen folgt den Pfeilen, Enter öffnet das Fenster, Esc gibt ab. Die
+        // Tasten gehen direkt an das Element, der Fall braucht kein aktives Fenster.
+        auto *nav = m_win->findChild<QQuickItem *>(QStringLiteral("sidebarNavigator"));
+        QVERIFY(nav);
+        QQuickItem *leiste = nav->parentItem();
+        auto key = [&](Qt::Key k) { QKeyEvent e(QEvent::KeyPress, k, Qt::NoModifier); QCoreApplication::sendEvent(nav, &e); };
+        QVERIFY(QMetaObject::invokeMethod(leiste, "enterNavigation"));
+        QVERIFY(nav->hasFocus());
+        QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[0]));
+        key(Qt::Key_Left);
+        QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("p:alpha"));
+        key(Qt::Key_Left);
+        QVERIFY(model->isCollapsed(QStringLiteral("project"), QStringLiteral("alpha")));
+        QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("p:alpha"));
+        key(Qt::Key_Right);
+        QVERIFY(!model->isCollapsed(QStringLiteral("project"), QStringLiteral("alpha")));
+        key(Qt::Key_Right);
+        QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[2]));
+        key(Qt::Key_Menu);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(menu->property("windowId").toInt(), order[2]);
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        // Nach dem Menü geht es an derselben Zeile weiter.
+        QVERIFY(nav->hasFocus());
+        QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[2]));
+        key(Qt::Key_Return);
+        QTRY_COMPARE(m_windows->activeRow(), 2);
+        QTRY_VERIFY(!nav->hasFocus() && leiste->property("navKey").toString().isEmpty());
+        // Erst wenn das Öffnen des Fensters seinen Fokus gesetzt hat, sagt der Verlust etwas über Esc.
+        auto stays = [&] {
+            QMetaObject::invokeMethod(leiste, "enterNavigation");
+            for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+            return nav->hasFocus();
+        };
+        QTRY_VERIFY(stays());
+        key(Qt::Key_Escape);
+        QTRY_VERIFY(!nav->hasFocus());
+
         // Bei allem blieb die Reihenfolge der Fenster selbst (MCP, Speichern) unberührt.
         QCOMPARE(windowIds(), order);
         const QStringList ws = m_qmlWarnings.mid(w0);
         for (auto *x : s) m_store->clearMembership(x->uid());
         QTRY_VERIFY(!model->hasStructure());
-        QTRY_VERIFY(!headOf(QStringLiteral("Alpha")));
+        // Projekte ohne Fenster behalten ihren Kopf (V7); fort sind sie erst ohne Projekt.
+        QTRY_VERIFY(headOf(QStringLiteral("Alpha")) && headOf(QStringLiteral("Werkstatt")));
+        for (const auto &p : m_store->hierarchy().projects()) m_store->removeProject(p.id);
+        for (const auto &f : m_store->hierarchy().families()) m_store->removeFamily(f.id);
+        QTRY_VERIFY(!model->hasNodes() && !headOf(QStringLiteral("Alpha")) && !headOf(QStringLiteral("Werkstatt")));
         QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(3)}), (QList<int>{0, 3}));
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
@@ -1477,7 +1541,8 @@ private slots:
         Project a; a.id = QStringLiteral("a"); a.name = QStringLiteral("Gerät"); a.shortName = QStringLiteral("GE"); a.familyId = QStringLiteral("fam");
         a.gates = {{GateKind::Test, {}}, {GateKind::Review, {}}};
         Project b; b.id = QStringLiteral("b"); b.name = QStringLiteral("Auswertung"); b.shortName = QStringLiteral("AW"); b.familyId = QStringLiteral("fam");
-        QVERIFY(m_store->upsertProject(a) && m_store->upsertProject(b));
+        Project c; c.id = QStringLiteral("c"); c.name = QStringLiteral("Handbuch"); c.shortName = QStringLiteral("HB"); c.familyId = QStringLiteral("fam");
+        QVERIFY(m_store->upsertProject(a) && m_store->upsertProject(b) && m_store->upsertProject(c));   // c bleibt leer
         auto put = [&](int i, NodeKind k, const char *id, Role r) { QVERIFY(m_store->setMembership({u.at(i), {k, QString::fromLatin1(id)}, r, {}})); };
         put(1, NodeKind::Family, "fam", Role::MetaCoordinator);
         put(2, NodeKind::Project, "a", Role::Coordinator);

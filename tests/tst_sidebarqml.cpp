@@ -99,6 +99,7 @@ private slots:
                                        QStringLiteral("Sidebar.qml"),
                                        QStringLiteral("ProjectHint.qml"),
                                        QStringLiteral("SidebarNodeHeader.qml"),
+                                       QStringLiteral("SidebarNodeHeads.qml"),
                                        QStringLiteral("NodeContextMenu.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
@@ -204,7 +205,7 @@ private slots:
                                   QStringLiteral("Umbenennen …"), QStringLiteral("Automatischer Name"),
                                   QStringLiteral("—"), QStringLiteral("Arbeitsverzeichnis öffnen"),
                                   QStringLiteral("Pfad kopieren"), QStringLiteral("Rollensatz anlegen …"),
-                                  QStringLiteral("Rolle und Zugehörigkeit …"),
+                                  QStringLiteral("Rolle und Zugehörigkeit …"), QStringLiteral("Verschieben nach"),
                                   QStringLiteral("—"), QString(),
                                   QStringLiteral("Alpha"), QStringLiteral("Beta"),
                                   QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen"),
@@ -212,7 +213,7 @@ private slots:
                                   QStringLiteral("—"), QStringLiteral("Controller-Markierung entfernen")};
         QTRY_COMPARE(menuTexts(menu), base);
         // Die Kopfzeile „Gruppe“ ist ein deaktivierter Eintrag mit eigenem Text-Inhalt.
-        QObject *hdr = menuItem(menu, 11);
+        QObject *hdr = menuItem(menu, 12);
         QVERIFY(hdr);
         QCOMPARE(hdr->property("enabled").toBool(), false);
         QObject *hdrText = hdr->property("contentItem").value<QObject *>();
@@ -225,21 +226,37 @@ private slots:
         QVERIFY(!enabledAt(1));   // typingSid -1
         QVERIFY(enabledAt(4));    // Name gesetzt
         QVERIFY(enabledAt(6) && enabledAt(7) && enabledAt(8));
-        QVERIFY(enabledAt(15));   // in einer Gruppe
-        QVERIFY(!visibleAt(18) && !visibleAt(19));
+        QVERIFY(enabledAt(16));   // in einer Gruppe
+        QVERIFY(!visibleAt(19) && !visibleAt(20));
         // „Rolle und Zugehörigkeit …“ steht nur da, wenn es Projekte oder Familien gibt; sonst
         // nimmt der Eintrag auch keinen Platz.
         QVERIFY(!visibleAt(9));
         QCOMPARE(menuItem(menu, 9)->property("height").toReal(), 0.0);
+        QVERIFY(!visibleAt(10));
+        QCOMPARE(menuItem(menu, 10)->property("height").toReal(), 0.0);
         menu->setProperty("roleSid", 12);
+        // „Verschieben nach“: der zweite Weg neben dem Ziehen. Gesperrte Ziele stehen grau da.
+        auto target = [](const char *kind, const char *id, const char *label, bool ok) {
+            return QVariantMap{{"kind", QString::fromLatin1(kind)}, {"id", QString::fromLatin1(id)}, {"label", QString::fromUtf8(label)}, {"allowed", ok}};
+        };
+        menu->setProperty("moveTargets", QVariantList{target("none", "", "Kein Projekt", true), target("project", "p", "<b>P</b>", false)});
+        QVERIFY(visibleAt(10));
+        QVERIFY(menuItem(menu, 10)->property("height").toReal() > 10);
+        {
+            auto *sub = menu->findChild<QObject *>(QStringLiteral("moveMenu"));
+            QVERIFY(sub);
+            QCOMPARE(sub->property("count").toInt(), 2);
+            QCOMPARE(menuItem(sub, 0)->property("text").toString(), QStringLiteral("Kein Projekt"));
+            QVERIFY(menuItem(sub, 0)->property("enabled").toBool() && !menuItem(sub, 1)->property("enabled").toBool());
+        }
         QVERIFY(visibleAt(9));
         QVERIFY(menuItem(menu, 9)->property("height").toReal() > 10);
         menu->setProperty("isController", true);
-        QVERIFY(visibleAt(18) && visibleAt(19));
+        QVERIFY(visibleAt(19) && visibleAt(20));
         menu->setProperty("currentName", QString());
         menu->setProperty("currentDir", QString());
         menu->setProperty("currentGroup", QString());
-        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(15));
+        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(16));
         menu->setProperty("currentName", QStringLiteral("Build"));
         menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
         menu->setProperty("currentGroup", QStringLiteral("Beta"));
@@ -260,7 +277,7 @@ private slots:
         for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
                               &newGroup, &close, &ctrl, &roleSet, &role})
             QVERIFY(s->isValid());
-        for (int i : {0, 1, 3, 4, 6, 7, 8, 9, 12, 13, 14, 15, 17, 19})
+        for (int i : {0, 1, 3, 4, 6, 7, 8, 9, 13, 14, 15, 16, 18, 20})
             QVERIFY2(QMetaObject::invokeMethod(menuItem(menu, i), "triggered"), qPrintable(QString::number(i)));
         QCOMPARE(queue.count(), 1);    QCOMPARE(queue.at(0).at(0).toInt(), 4);
         QCOMPARE(release.count(), 1);  QCOMPARE(release.at(0).at(0).toInt(), 5);
@@ -271,6 +288,10 @@ private slots:
         QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(role.count(), 1);     QCOMPARE(role.at(0).at(0).toInt(), 12);
+        QSignalSpy moved(menu, SIGNAL(moveRequested(int,QString,QString)));
+        QVERIFY(QMetaObject::invokeMethod(menuItem(menu->findChild<QObject *>(QStringLiteral("moveMenu")), 0), "triggered"));
+        QCOMPARE(moved.count(), 1);
+        QCOMPARE(moved.at(0), (QVariantList{3, QStringLiteral("none"), QString()}));
         // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
         // entfernen“ ebenso.
         QCOMPARE(group.count(), 3);
@@ -281,7 +302,7 @@ private slots:
         QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
         QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
 
-        QObject *x = menuItem(menu, 17);
+        QObject *x = menuItem(menu, 18);
         QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
@@ -655,7 +676,7 @@ private slots:
             "  function add(s) { log = log.concat([s]) }\n"
             "  ListModel { id: lm\n"
             "    property int revision: 0\n"
-            "    property bool hasStructure: false\n"
+            "    property bool hasStructure: false\n    property bool hasNodes: false\n    function stops() { return [] }\n"
             "    function sourceRow(r) { return r + 100 }\n"
             "    function rowForSource(r) { return r - 100 }\n"
             "    function place(r) { return { inHierarchy: false, nested: false, collapsed: false, role: \"\", nodeKind: \"\", nodeId: \"\", uid: \"\", sid: -1 } }\n"
@@ -772,7 +793,18 @@ private slots:
             "  function add(s) { log = log.concat([s]) }\n"
             "  Item { id: keys; focus: true; Keys.onPressed: (e) => root.add(\"key \" + e.key) }\n"
             "  ListModel { id: lm\n"
-            "    property int revision: 0\n    property bool hasStructure: true\n"
+            "    property int revision: 0\n    property bool hasStructure: true\n    property bool hasNodes: true\n"
+            "    function heads(s) { return s[0] === \"_\" ? [header(s)] : [] }\n"
+            // Hinter der letzten Kachel eine Familie mit einem Projekt, beide ohne Fenster.
+            "    function trailingHeads() { return [\n"
+            "      { hierarchy: true, familyId: \"fam\", familyName: \"Leerfam\", familyShort: \"LE\", familyCount: 0, firstOfFamily: true, projectId: \"\" },\n"
+            "      { hierarchy: true, familyId: \"fam\", firstOfFamily: false, projectId: \"leer\", projectName: \"Leer\", projectShort: \"LR\", projectCount: 0 } ] }\n"
+            "    function toggleCollapsed(k, i) { root.add(\"toggle \" + k + \" \" + i) }\n"
+            "    property bool betaClosed: false\n"
+            "    function stops() { const w = (r, g) => ({ kind: \"window\", id: String(11 + r), row: r, collapsed: false, group: g })\n"
+            "      const h = (k, i, r, c, f) => ({ kind: k, id: i, row: r, collapsed: c, familyId: f })\n"
+            "      return [w(0, \"\"), h(\"group\", \"Alpha\", 1, false, \"\"), w(1, \"Alpha\"), h(\"project\", \"beta\", 2, betaClosed, \"\"), w(2, \"\"),\n"
+            "              h(\"project\", \"gamma\", 3, false, \"\"), w(3, \"\"), h(\"family\", \"fam\", -1, false, \"\"), h(\"project\", \"leer\", -1, false, \"fam\")] }\n"
             "    function sourceRow(r) { return r }\n    function rowForSource(r) { return r }\n"
             "    function place(r) { const s = r >= 0 && r < count ? get(r).section : \"\"; const h = s[0] === \"_\"\n"
             "      return { inHierarchy: h, nested: h, collapsed: false, role: h ? \"worker\" : \"none\", nodeKind: h ? \"project\" : \"none\", nodeId: h ? s.substring(1) : \"\" } }\n"
@@ -793,6 +825,12 @@ private slots:
             "    onNodeDropRequested: (r, k, i) => root.add(\"drop \" + r + \" \" + i)\n"
             "    onNodeDropRefused: (t) => root.add(\"refused\")\n"
             "    onGroupMoveRequested: (n, r) => root.add(\"gmove\")\n"
+            "    onGroupToggleRequested: (n) => root.add(\"gtoggle \" + n)\n"
+            "    onGroupMenuRequested: (n) => root.add(\"gmenu \" + n + \" \" + (sb.menuAnchor !== null))\n"
+            "    onNodeMenuRequested: (k, i) => root.add(\"nmenu \" + k + \" \" + i + \" \" + (sb.menuAnchor !== null))\n"
+            "    onWindowContextMenuRequested: (t) => root.add(\"wmenu \" + t.windowId + \" \" + (sb.menuAnchor !== null))\n"
+            "    onWindowActivated: (r) => root.add(\"act \" + r)\n"
+            "    onNavigationLeft: { root.add(\"left\"); keys.forceActiveFocus() }\n"
             "    onWindowMoveRequested: (f, t) => root.add(\"move \" + f + \" \" + t) } }\n");
     }
     static QQuickItem *findByLabel(QQuickItem *root, const QString &name, const QString &label) {
@@ -881,6 +919,104 @@ private slots:
             QTRY_COMPARE(log().size(), 2);
             QCOMPARE(log().last(), QStringLiteral("key %1").arg(int(Qt::Key_Escape)));
         }
+    }
+
+    // V7: Ein Projekt ohne Fenster hat einen Kopf und ist ein Ziel.
+    void emptyProjectIsATarget() {
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, false));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        QQuickItem *leer = nullptr;
+        QTRY_VERIFY((leer = findByLabel(bar, QStringLiteral("projectHead"), QStringLiteral("Leer"))));
+        QQuickItem *fam = findByLabel(bar, QStringLiteral("familyHead"), QStringLiteral("Leerfam"));
+        QVERIFY(fam && centerOf(fam).y() < centerOf(leer).y());
+        QVERIFY(centerOf(visibleText(win, QStringLiteral("T14"))).y() < centerOf(fam).y());
+        const QPoint from = centerOf(visibleText(win, QStringLiteral("T11")));
+        const QPoint to(from.x(), centerOf(leer).y());
+        QTest::mousePress(win, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 15; ++i) QTest::mouseMove(win, from + (to - from) * i / 15, 5);
+        QTest::mouseRelease(win, Qt::LeftButton, {}, to);
+        QTRY_COMPARE(obj->property("log").toStringList(), QStringList{QStringLiteral("drop 0 leer")});
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(leer));
+        QTRY_COMPARE(obj->property("log").toStringList().last(), QStringLiteral("nmenu project leer false"));
+    }
+
+    // V7: Köpfe und Kacheln ohne Maus. Die Tasten gehen direkt an das Element, der Fall braucht
+    // also kein aktives Fenster; geprüft wird, was die Leiste meldet und wo der Rahmen steht.
+    void keyboardWalksTheSidebar() {
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, false));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        auto *nav = bar->findChild<QQuickItem *>(QStringLiteral("sidebarNavigator"));
+        QVERIFY(nav);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("T14")));
+        auto press = [&](Qt::Key k, Qt::KeyboardModifiers m = {}) {
+            QKeyEvent e(QEvent::KeyPress, k, m);
+            QCoreApplication::sendEvent(nav, &e);
+            return e.isAccepted();
+        };
+        auto at = [&] { return bar->property("navKey").toString(); };
+        auto last = [&] { return obj->property("log").toStringList().value(obj->property("log").toStringList().size() - 1); };
+        QCOMPARE(at(), QString());
+        QCOMPARE(countNamed(bar, "navFrame"), 0);
+        QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
+        QCOMPARE(at(), QStringLiteral("w:11"));           // die aktive Kachel
+        QCOMPARE(countNamed(bar, "navFrame"), 1);
+        QStringList way;
+        for (int i = 0; i < 9; ++i) { QVERIFY(press(Qt::Key_Down)); way << at(); }
+        QCOMPARE(way.join(QLatin1Char(' ')), QStringLiteral("g:Alpha w:12 p:beta w:13 p:gamma w:14 f:fam p:leer p:leer"));
+        QCOMPARE(countNamed(bar, "navFrame"), 0);         // auf einem Kopf: dessen eigener Rahmen
+        press(Qt::Key_Home);
+        QCOMPARE(at(), QStringLiteral("w:11"));
+        press(Qt::Key_End);
+        QCOMPARE(at(), QStringLiteral("p:leer"));
+        // ←: offener Kopf klappt zu; eine Kachel geht zu ihrem Kopf.
+        press(Qt::Key_Left);
+        QCOMPARE(last(), QStringLiteral("toggle project leer"));
+        for (int i = 0; i < 4; ++i) press(Qt::Key_Up);
+        QCOMPARE(at(), QStringLiteral("w:13"));
+        press(Qt::Key_Left);
+        QCOMPARE(at(), QStringLiteral("p:beta"));
+        // →: ein geschlossener Kopf klappt auf, ein offener führt hinein.
+        auto *lm = bar->property("orderModel").value<QObject *>();
+        lm->setProperty("betaClosed", true);
+        press(Qt::Key_Right);
+        QCOMPARE(last(), QStringLiteral("toggle project beta"));
+        QCOMPARE(at(), QStringLiteral("p:beta"));
+        lm->setProperty("betaClosed", false);
+        press(Qt::Key_Right);
+        QCOMPARE(at(), QStringLiteral("w:13"));
+        // Enter öffnet die Kachel; Menütaste und Umschalt+F10 öffnen das Menü an der Zeile.
+        press(Qt::Key_Return);
+        QCOMPARE(last(), QStringLiteral("act 2"));
+        press(Qt::Key_Menu);
+        QCOMPARE(last(), QStringLiteral("wmenu 13 true"));
+        press(Qt::Key_Up);
+        press(Qt::Key_F10, Qt::ShiftModifier);
+        QCOMPARE(last(), QStringLiteral("nmenu project beta true"));
+        QVERIFY(!press(Qt::Key_F10));                     // ohne Umschalt gehört F10 nicht der Leiste
+        press(Qt::Key_Home);
+        press(Qt::Key_Down);
+        press(Qt::Key_Menu);
+        QCOMPARE(last(), QStringLiteral("gmenu Alpha true"));
+        press(Qt::Key_Space);
+        QCOMPARE(last(), QStringLiteral("gtoggle Alpha"));
+        QVERIFY(!press(Qt::Key_A));
+        // Esc gibt den Fokus ab, der Rahmen geht.
+        press(Qt::Key_Escape);
+        QCOMPARE(last(), QStringLiteral("left"));
+        QTRY_COMPARE(at(), QString());
+        // Schmale Leiste: ohne Gruppenköpfe, die gibt es dort nicht.
+        bar->setProperty("compact", true);
+        QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
+        press(Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("w:12"));
     }
 
     // Dasselbe für den Kopf einer Gruppe.

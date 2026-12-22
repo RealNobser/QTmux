@@ -41,6 +41,8 @@ Rectangle {
     signal dragCanceled()
     property bool dropTarget: false
     property bool dropAllowed: false
+    // Die Tastatur steht auf dieser Kachel (Rahmen, unabhängig von der Auswahl).
+    property bool navFocus: false
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc; darum dieser Name und kein anderer.
@@ -626,6 +628,16 @@ Rectangle {
         color: "transparent"
         border.width: tile.compact ? 1.5 : 1
         border.color: tile.dropTarget ? (tile.dropAllowed ? Theme.accent : Theme.danger) : Theme.warn
+    }
+
+    Rectangle {
+        objectName: "navFrame"
+        visible: tile.navFocus
+        anchors.fill: card
+        radius: 8
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
     }
 
     // --- Eingeklappte Darstellung (52 px, Design 2a) --------------

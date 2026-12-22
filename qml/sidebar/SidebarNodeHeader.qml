@@ -18,6 +18,8 @@ Item {
     // Maus weg.
     property string dropKey: ""
     property bool dropAllowed: false
+    // Knoten, auf dem die Tastatur steht (gleiche Schreibweise wie `dropKey`).
+    property string navKey: ""
 
     signal toggleRequested(string kind, string nodeId)
     signal menuRequested(string kind, string nodeId)
@@ -30,6 +32,10 @@ Item {
         if (showFamily && y >= 0 && y < famRow.height) return "f:" + head.familyId
         if (showProject && y >= projRow.y && y < projRow.y + projRow.height) return "p:" + head.projectId
         return ""
+    }
+
+    function rowOf(key) {
+        return showFamily && key === famRow.key ? famRow : showProject && key === projRow.key ? projRow : null
     }
 
     implicitHeight: (showFamily ? famRow.height : 0) + (showProject ? projRow.height : 0)
@@ -73,7 +79,7 @@ Item {
             anchors.topMargin: hr.family ? 8 : 2
             radius: 6
             color: headHover.hovered ? Theme.sidebarHover : "transparent"
-            border.width: hr.target || hr.activeFocus ? 1 : 0
+            border.width: hr.target ? 1 : nh.navKey.length > 0 && nh.navKey === hr.key ? 2 : 0
             border.color: hr.target && !nh.dropAllowed ? Theme.danger : Theme.accent
         }
         RowLayout {

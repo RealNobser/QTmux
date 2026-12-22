@@ -42,6 +42,23 @@ ThemedMenu {
     // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = kein Aufbau, Eintrag fehlt).
     property int roleSid: -1
     signal roleRequested(int sessionId)
+    // Zweiter Weg neben dem Ziehen: Knoten, an die das Fenster kann, [{kind, id, label, allowed}].
+    // Leer = kein Aufbau, das Untermenü fehlt.
+    property var moveTargets: []
+    signal moveRequested(int row, string kind, string nodeId)
+    // Der Eintrag eines Untermenüs entsteht aus dieser Vorlage; Aussehen wie die übrigen.
+    delegate: AppMenuItem {}
+    // Der Eintrag des Untermenüs gehört dem Menü; ohne Ziele nimmt er keinen Platz.
+    Component.onCompleted: {
+        for (let i = 0; i < count; ++i) {
+            const it = itemAt(i)
+            if (!it || it.subMenu !== moveMenu) continue
+            it.objectName = "moveEntry"
+            it.visible = Qt.binding(() => root.moveTargets.length > 0)
+            it.height = Qt.binding(() => root.moveTargets.length > 0 ? it.implicitHeight : 0)
+            it.icon.source = root.iconSrc("bookmark")
+        }
+    }
     // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows.
     signal roleSetRequested(string dir)
 
@@ -105,6 +122,20 @@ ThemedMenu {
         height: visible ? implicitHeight : 0
         icon.source: root.iconSrc("robot")
         onTriggered: root.roleRequested(root.roleSid)
+    }
+    ThemedMenu {
+        id: moveMenu
+        objectName: "moveMenu"
+        title: qsTr("Verschieben nach")
+        Repeater {
+            model: root.moveTargets
+            delegate: AppMenuItem {
+                required property var modelData
+                text: modelData.label
+                enabled: modelData.allowed === true
+                onTriggered: root.moveRequested(root.row, modelData.kind, modelData.id)
+            }
+        }
     }
     MenuSeparator {}
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---

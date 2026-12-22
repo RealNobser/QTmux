@@ -1790,12 +1790,20 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nennt sie je Zeile. Aufmerksamkeit, Laufzustand und Warteschlange gelten weiter für alle Panes.
   Ohne Platz im Aufbau spricht wie immer das aktive Pane. Reihenfolge: ohne Projekt wie bisher mit Gruppen · je Familie ihre eigenen Sitzungen, dann
   ihre Projekte · Projekte ohne Familie. Im Projekt steht der Coordinator oben, die übrigen
-  eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Ein Projekt ohne Fenster
-  erscheint nicht; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
+  eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Familien und
+  Projekte ohne Fenster haben einen Kopf an ihrem Platz (`heads`, hinter der letzten Kachel
+  `trailingHeads`), sonst wären sie kein Ziel; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
 - **Köpfe** (`SidebarNodeHeader.qml`): Zähler, Einklappen (Einstellung `sidebar/collapsedNodes`),
   „wartet“ (nächster Punkt). Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
-  im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
-  Reihenfolge.
+  im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der Reihenfolge
+  der Leiste von oben nach unten. Fenster unter einem eingeklappten Kopf zählen mit (die Ziffer eines
+  Fensters ändert sich also nicht durchs Einklappen); wer eins ansteuert, klappt dessen Weg auf.
+- **Ohne Maus:** Befehlspalette ▸ „Seitenleiste mit der Tastatur bedienen“ (`enterNavigation`). ↑/↓,
+  Pos1/Ende gehen über Köpfe und Kacheln, ← klappt einen Kopf zu bzw. geht zum Kopf darüber, → klappt
+  auf bzw. geht hinein, Enter/Leertaste öffnet das Fenster, Menütaste/Umschalt+F10 das Kontextmenü an
+  der Zeile, Esc führt zurück ins Terminal. Ein Klick in die Leiste lässt die Tastatur im Terminal.
+- **„Verschieben nach“** im Kontextmenü der Kachel ist der zweite Weg neben dem Ziehen: dieselbe
+  Vorabprüfung (gesperrte Ziele stehen grau da) und derselbe Dialog, geändert wird erst dort.
 - **Band „Projekt erkannt“** (`ProjectHint.qml`): × blendet die genannten Vorschläge bis zum nächsten
   Start aus, im Dialog stehen sie weiter. Mit `suggestMode` „never“ kommt das Band auf keinem Weg,
   auch nicht, nachdem „Projekt anlegen …“ neu gezählt hat. „Nicht mehr vorschlagen“ merkt sich bei
