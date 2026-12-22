@@ -177,7 +177,6 @@ struct RefusalSummary {
     };
     QList<Row> rows;           ///< die häufigsten zuerst
     qint64 oldestMs = 0;       ///< ältester Eintrag im Protokoll überhaupt, 0 = es ist leer
-    bool rotated = false;      ///< Ältere Einträge können schon überschrieben sein
     QString error;             ///< eine Datei ließ sich nicht lesen; die Zahlen sind dann unvollständig
 };
 

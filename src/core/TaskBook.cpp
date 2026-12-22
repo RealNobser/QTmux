@@ -1075,7 +1075,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             QStringList names;
             for (const TaskRef &x : open)
                 if (const Task *part = find(x); part && names.size() < kNamed && mayView(h, c, *part))
-                    names << part->label() + QStringLiteral(" „") + part->title + QStringLiteral("“");
+                    names << part->label() + QStringLiteral(" „") + oneLine(part->title) + QStringLiteral("“");
             r.reason = Reason::PartsOpen;
             r.detail = names.isEmpty() ? tr("Offene Teile: %1.").arg(open.size())
                                        : tr("Offene Teile: %1 (%2).").arg(QString::number(open.size()),

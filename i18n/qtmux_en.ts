@@ -991,51 +991,56 @@
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="110"/>
+        <source>Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt worden wäre.</source>
+        <translation>The log is still empty. From now on it records what would have been refused.</translation>
+    </message>
+    <message>
+        <location filename="../qml/prefs/CatRechte.qml" line="112"/>
         <source>Seit %1.</source>
         <translation>Since %1.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="111"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="113"/>
         <source>Seit %1; weiter reicht das Protokoll nicht zurück.</source>
         <translation>Since %1; the log does not go back any further.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="112"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="114"/>
         <source>In dieser Zeit wäre nichts abgelehnt worden.</source>
         <translation>Nothing would have been refused in this time.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="113"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="115"/>
         <source>Nicht erkannte Programme stehen nicht in der Liste.</source>
         <translation>Unrecognized programs are not in the list.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="153"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="155"/>
         <source>ohne Rolle</source>
         <translation>no role</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="167"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="169"/>
         <source>wäre %1 abgelehnt worden</source>
         <translation>would have been refused %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="168"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="170"/>
         <source>%1 abgelehnt</source>
         <translation>refused %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="169"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="171"/>
         <source>zuletzt %1</source>
         <translation>last %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="182"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="184"/>
         <source>und 1 weitere Zeile</source>
         <translation>and 1 more row</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="182"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="184"/>
         <source>und %1 weitere Zeilen</source>
         <translation>and %1 more rows</translation>
     </message>
@@ -7015,27 +7020,27 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The saved tasks are not used (%1). The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="193"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="202"/>
         <source>Projekt gelöscht</source>
         <translation>Project deleted</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="224"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="265"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>The task book has not been read yet.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="228"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="269"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="436"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="477"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="454"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="495"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
@@ -7590,93 +7595,93 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::roleenforce</name>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
         <source>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</source>
         <translation>Only the human changes the structure of families, projects and roles.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="56"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="61"/>
         <source>Globale Einstellungen ändert nur der Mensch.</source>
         <translation>Only the human changes global settings.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
         <source>Diese Handlung passt nicht zu diesem Ziel.</source>
         <translation>This action does not fit this target.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
         <source>Das Ziel gehört zu keinem Projekt und keiner Familie.</source>
         <translation>The target belongs to no project and no family.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="59"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="64"/>
         <source>Diese Sitzung liegt außerhalb Ihres Blicks.</source>
         <translation>This session is outside your view.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
         <source>Diese Sitzung steuern Sie nicht.</source>
         <translation>You do not control this session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
         <source>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</source>
         <translation>Messages go upwards or to sessions you lead.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
         <source>Das gilt nur für die eigene Sitzung.</source>
         <translation>This applies only to your own session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="64"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="69"/>
         <source>Ihre Rolle legt hier keine Sitzungen an.</source>
         <translation>Your role does not create sessions here.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="70"/>
         <source>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</source>
         <translation>The project has reached its maximum number of sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="72"/>
         <source>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</source>
         <translation>“All, including future ones” is not possible for a role; name the sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="73"/>
         <source>Das Ziel enthält keine Sitzung.</source>
         <translation>The target contains no session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="69"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="74"/>
         <source>Coordinators desselben Projekts steuern einander nicht.</source>
         <translation>Coordinators of the same project do not control each other.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="70"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="75"/>
         <source>Den Fokus wechselt nur der Mensch.</source>
         <translation>Only the human changes the focus.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="125"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</source>
         <translation>QTmux does not recognise the caller; calls without a recognised session are switched off.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="124"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="129"/>
         <source>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</source>
         <translation>QTmux does not recognise the caller; without a recognised session only reading is allowed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="138"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="143"/>
         <source>Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.</source>
         <translation>This target does not exist, or it lies outside your view.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="189"/>
-        <location filename="../src/core/RoleEnforce.cpp" line="199"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="194"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="204"/>
         <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
         <translation>The details of this call could not be checked; under the role rule it is therefore refused.</translation>
     </message>
@@ -8202,10 +8207,6 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/core/TaskBook.cpp" line="1630"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>An earlier objection applies again, please rework.</translation>
-    </message>
-    <message>
-        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
-        <translation type="vanished">%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1375"/>

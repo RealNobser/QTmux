@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QDir>
 #include <QFile>
 #include <QSettings>
@@ -72,10 +73,11 @@ private slots:
         QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
         QVERIFY(!rig.rights.setUnknownCaller("alles").isEmpty());
         QCOMPARE(changed.count(), 1);
-#if defined(Q_OS_WIN)
-        QVERIFY(!rig.rights.setEnforcing(true).isEmpty());
-        QCOMPARE(rig.store.checkMode(), Mode::Log);
-#else
+        if (!rig.rights.switchable()) {   // Windows
+            QVERIFY(!rig.rights.setEnforcing(true).isEmpty());
+            QCOMPARE(rig.store.checkMode(), Mode::Log);
+            return;
+        }
         QCOMPARE(rig.rights.setEnforcing(true), QString());
         QCOMPARE(rig.store.checkMode(), Mode::Enforce);   // ohne Neustart
         QCOMPARE(changed.count(), 2);
@@ -84,7 +86,6 @@ private slots:
         QCOMPARE(again.rights.unknownCaller(), QStringLiteral("read"));
         QCOMPARE(rig.rights.setEnforcing(false), QString());
         QCOMPARE(rig.store.checkMode(), Mode::Log);       // aus heißt: weiter protokollieren
-#endif
     }
 
     /// Unter Windows bleibt „ein“ gesperrt, bis die Zuordnung belegt ist; „aus“ geht immer.
@@ -116,7 +117,8 @@ private slots:
     {
         Rig rig;
         QVariantMap r = rig.rights.refusals();
-        QVERIFY(r.value("rows").toList().isEmpty() && r.value("complete").toBool() && !r.value("hasSetup").toBool());
+        QVERIFY(r.value("rows").toList().isEmpty() && !r.value("complete").toBool() && !r.value("hasSetup").toBool());
+        QVERIFY(!r.value("since").toDateTime().isValid());   // leer: nichts ist belegt
         // Ein Aufruf mit zwei verbotenen Zielen zählt einmal, zwei Sitzungen derselben Rolle zusammen.
         const qint64 t = ago(2);
         rig.store.audit().record(Rig::entry("geheim-1", "worker", "send_text", 1), t);
@@ -140,6 +142,57 @@ private slots:
         QCOMPARE(rig.rights.refusals(30).value("rows").toList().size(), 3);
         QVERIFY(!QString::fromUtf8(QJsonDocument::fromVariant(r).toJson()).contains(QStringLiteral("geheim")));
         QVERIFY(!QString::fromUtf8(QJsonDocument::fromVariant(r).toJson()).contains(QStringLiteral("ziel-")));
+    }
+
+    /// Läuft das Protokoll erst seit gestern, behauptet die Auskunft keine sieben Tage.
+    void youngLogClaimsNoWeek()
+    {
+        Rig rig;
+        rig.logged("u", "worker", "send_text", ago(1));
+        QVariantMap r = rig.rights.refusals();
+        QVERIFY(!r.value("complete").toBool());
+        QVERIFY(std::abs(r.value("since").toDateTime().secsTo(QDateTime::currentDateTime()) - 86400) < 60);
+        QVERIFY(rig.rights.refusals(1).value("days").toInt() == 1);
+        Rig old;
+        old.logged("u", "worker", "send_text", ago(8));
+        old.logged("u", "worker", "send_text", ago(1));
+        r = old.rights.refusals();
+        QVERIFY(r.value("complete").toBool());
+        QVERIFY(std::abs(r.value("since").toDateTime().secsTo(QDateTime::currentDateTime()) - 7 * 86400) < 3700);   // Zeitumstellung
+    }
+
+    /// Ein gespeichertes „durchsetzen“ wirkt nicht, wo es sich nicht einschalten lässt.
+    void storedEnforceDoesNotActWhereItCannotBeSwitchedOn()
+    {
+        QCOMPARE(roleenforce::effectiveMode(Mode::Enforce, false), Mode::Log);
+        QCOMPARE(roleenforce::effectiveMode(Mode::Enforce, true), Mode::Enforce);
+        QCOMPARE(roleenforce::effectiveMode(Mode::Off, false), Mode::Off);
+        QSettings().setValue(QLatin1String(roleaudit::kSettingKey), "enforce");
+        const Rig rig;   // liest die Einstellung wie beim Start
+        QCOMPARE(rig.rights.enforcing(), rig.rights.switchable());
+        QCOMPARE(rig.rights.unavailableText().isEmpty(), rig.rights.switchable());
+    }
+
+    /// Dauer am vollen Protokoll (Messwert im Lauf; die Grenze ist nur ein Netz gegen Ausreißer).
+    void fullLogIsReadQuickly()
+    {
+        Rig rig;
+        const qint64 start = ago(6);
+        const QString path = rig.store.audit().filePath(), older = path + QStringLiteral(".1");
+        for (int i = 0; i < 40000; ++i) {
+            rig.store.audit().record(Rig::entry("sitzung-kennung-0123456789", "worker", "send_text", i), start + i);
+            if (i % 200) continue;
+            rig.store.audit().flush(start + i, true);
+            if (QFileInfo::exists(older) && QFileInfo(path).size() > 900000) break;
+        }
+        const qint64 size = QFileInfo(path).size() + QFileInfo(older).size();
+        QVERIFY(size > 1500000);
+        QElapsedTimer t;
+        t.start();
+        const QVariantMap r = rig.rights.refusals();
+        qInfo("refusals: %lld Bytes in %lld ms", size, t.elapsed());
+        QVERIFY(!r.value("rows").toList().isEmpty());
+        QVERIFY(t.elapsed() < 5000);
     }
 
     /// Ist das Protokoll voll und reicht nicht so weit zurück, sagt es die Auskunft.

@@ -40,6 +40,10 @@ bool switchable(bool windows =
 #endif
 );
 
+/// Der Modus, der wirklich gilt: Ein gespeichertes `enforce` wirkt nicht, wo es sich nicht einschalten
+/// lässt (etwa aus einer von Hand geänderten Einstellung); dann wird nur protokolliert.
+roleaudit::Mode effectiveMode(roleaudit::Mode stored, bool switchableHere = switchable());
+
 /// Ändert das Werkzeug nichts? Wahr, wenn jede Prüfung seiner Zeile Sehen oder Bildschirm-Lesen
 /// ist, dazu `whoami` und `message_status` (reine Auskunft über den Aufrufer). Grundlage der
 /// Stufe „nur lesen“ (A18). Unbekannte Werkzeuge: falsch.

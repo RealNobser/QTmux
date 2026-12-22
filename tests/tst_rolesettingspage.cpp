@@ -283,7 +283,7 @@ private slots:
         Page p;
         load(p, "CatRechte");
         if (QTest::currentTestFailed()) return;
-        QVERIFY(p.item("reportRange")->property("text").toString().contains(QStringLiteral("nichts abgelehnt worden")));
+        QVERIFY(p.item("reportRange")->property("text").toString().startsWith(QStringLiteral("Das Protokoll ist noch leer.")));
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         r.logged("close_session", now - 60000, 1);
         r.logged("close_session", now - 50000, 2);
@@ -293,8 +293,16 @@ private slots:
         QCOMPARE(p.item("refusalWhat")->property("text").toString(), QStringLiteral("Worker  ·  close_session"));
         QVERIFY(p.item("refusalCount")->property("text").toString().startsWith(QStringLiteral("wäre 2-mal abgelehnt worden, zuletzt ")));
         QVERIFY(p.item("refusalCount", 1)->property("text").toString().startsWith(QStringLiteral("wäre einmal abgelehnt worden")));
-        const QString range = p.item("reportRange")->property("text").toString();
-        QVERIFY2(!range.contains(QStringLiteral("nichts abgelehnt")) && !range.contains(QStringLiteral("nicht zurück")), qPrintable(range));
+        const auto range = [&] { return p.item("reportRange")->property("text").toString(); };
+        // Das Protokoll beginnt eben erst: Die Seite behauptet keine sieben Tage.
+        QVERIFY2(range().contains(QStringLiteral("nicht zurück")) && !range().contains(QStringLiteral("nichts abgelehnt")), qPrintable(range()));
+
+        // Reicht es weiter zurück als der Zeitraum, fehlt der Vorbehalt; der alte Eintrag zählt nicht mit.
+        Rights old(true);
+        old.logged("close_session", now - qint64(9) * 86400000);
+        QMetaObject::invokeMethod(p.item("reportRefresh"), "clicked");
+        QTRY_COMPARE(p.all("refusalRow").size(), 0);
+        QVERIFY2(!range().contains(QStringLiteral("nicht zurück")) && range().contains(QStringLiteral("nichts abgelehnt worden")), qPrintable(range()));
     }
 
     // In der schmalsten Seite des Einstellungsfensters (820 − 236 px) ragt nichts über den Rand, auch

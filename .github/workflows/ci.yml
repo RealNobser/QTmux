@@ -179,13 +179,15 @@ jobs:
       # Eigener Schritt VOR dem vollen Lauf: Hängt dort etwas, ist das Log dieses beendeten
       # Schritts schon gesichert. Ein Hänger im vollen Lauf hat einmal das ganze Job-Log
       # gekostet (QTMUX-168).
+      # test_procowner steht dabei, weil nur dieser Lauf zeigt, dass QTmux unter Windows die Startzeiten
+      # der Prozesse liest (realChildFindsItsParent); „Passed“ allein nennt die gelaufenen Fälle nicht.
       - name: Rollen-Tests laut (Windows)
         id: role_tests
         if: matrix.host == 'windows'
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui|overviewmain|overviewmain_inactive|terminalligatures)$'
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui|overviewmain|overviewmain_inactive|terminalligatures|procowner)$'
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum

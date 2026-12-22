@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 
 #include <QDir>
 #include <QFile>
@@ -302,6 +303,119 @@ private slots:
         QVERIFY(st.saveNow());
         QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
         QVERIFY(!st.dirty());
+    }
+
+    /// L1: Kein offener Auftrag lebt ohne Projekt weiter, gleich wann es verschwand. Nur ein Aufbau,
+    /// der sich nicht lesen ließ, zieht nichts zurück; dann nennt die Ablage die Aufträge.
+    void tasksWithoutTheirProject_data()
+    {
+        QTest::addColumn<QString>("hierarchyFile");   // was beim Start daliegt
+        QTest::addColumn<bool>("withdrawn");
+        QTest::newRow("gelesen, Projekt fehlt") << "ohne P1" << true;   // Ende zwischen den beiden Dateien
+        QTest::newRow("Datei fehlt") << "" << false;
+        QTest::newRow("Datei kaputt") << "{kaputt" << false;
+        QTest::newRow("Datei aus neuerer Fassung") << "neuer" << false;
+    }
+    void tasksWithoutTheirProject()
+    {
+        QFETCH(QString, hierarchyFile);
+        QFETCH(bool, withdrawn);
+        QTemporaryDir d;
+        const QString book = d.filePath(TaskBookStore::fileName()), hier = d.filePath(QStringLiteral("hierarchy.json"));
+        {
+            TaskBookStore st(book);
+            st.setSaveDelayMs(0);
+            st.load();
+            assignOne(st);
+        }
+        QByteArray data = hierarchyFile.toUtf8();
+        if (hierarchyFile == QLatin1String("ohne P1") || hierarchyFile == QLatin1String("neuer")) {
+            Hierarchy h = fixture();
+            h.removeProject("P1");
+            data = h.toJson();
+            if (hierarchyFile == QLatin1String("neuer")) data.replace("\"version\":1", "\"version\":99");
+        }
+        if (!data.isEmpty()) {
+            QFile f(hier);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        }
+        HierarchyStore hs(hier, {});
+        hs.setSaveDelayMs(0);
+        hs.load();
+        TaskBookStore st(book);
+        st.setSaveDelayMs(0);
+        st.load();
+        QList<taskbook::Notice> told;
+        connect(&st, &TaskBookStore::noticesRaised, this, [&told](const QList<taskbook::Notice> &n) { told += n; });
+        QCOMPARE(st.book().openCount(), 1);
+        st.followHierarchy(&hs);
+        QCOMPARE(st.book().openCount(), withdrawn ? 0 : 1);
+        QCOMPARE(st.tasksWithoutProject().size(), withdrawn ? 0 : 1);
+        if (withdrawn) {
+            QStringList who;
+            for (const taskbook::Notice &n : std::as_const(told)) {
+                who << n.toUid;
+                QVERIFY(n.final && !n.text.contains(QStringLiteral("A-1")));   // niemand sieht ihn mehr
+            }
+            who.sort();
+            QCOMPARE(who, (QStringList{"c1", "w1"}));   // Empfänger und Auftraggeber
+            TaskBookStore again(book);
+            again.load();
+            QCOMPARE(again.book().openCount(), 0);
+        } else {
+            // Der Mensch kann ihn zurückziehen.
+            QVERIFY(st.apply(hs.hierarchy(), Caller::human(), st.tasksWithoutProject().first(), taskbook::Op::Withdraw, {}).ok);
+            QVERIFY(st.tasksWithoutProject().isEmpty());
+        }
+    }
+
+    /// L1: Verschwindet das Projekt, während das Buch nichts annimmt, holt das nächste Speichern es
+    /// nach, auch wenn noch nie beurteilt wurde, und die Beteiligten erfahren, worum es ging.
+    void projectVanishesWhileTheBookIsBlocked_data()
+    {
+        QTest::addColumn<bool>("judgedBefore");
+        QTest::newRow("schon beurteilt") << true;
+        QTest::newRow("noch nie beurteilt") << false;
+    }
+    void projectVanishesWhileTheBookIsBlocked()
+    {
+        QFETCH(bool, judgedBefore);
+        QTemporaryDir d;
+        {
+            HierarchyStore first(d.filePath(QStringLiteral("hierarchy.json")), {});
+            first.setSaveDelayMs(0);
+            first.load();
+            first.replace(fixture());
+        }
+        HierarchyStore hs(d.filePath(QStringLiteral("hierarchy.json")), {});
+        hs.setSaveDelayMs(0);
+        hs.load();
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.setRetryDelayMs(0);
+        bool fail = false;
+        st.setWriterForTest([&](const QString &, const QByteArray &, QString *) { return !fail; });
+        st.load();
+        if (judgedBefore) st.followHierarchy(&hs);
+        fail = true;
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(!st.acceptsChanges());
+        if (!judgedBefore) st.followHierarchy(&hs);
+        QVERIFY(hs.removeProject("P1"));
+        QVERIFY(!taskbook::isClosed(st.book().find(ref)->state));
+        QCOMPARE(st.tasksWithoutProject(), QList<taskbook::TaskRef>{ref});   // sichtbar, bis es gelingt
+        QList<taskbook::Notice> told;
+        connect(&st, &TaskBookStore::noticesRaised, this, [&told](const QList<taskbook::Notice> &n) { told += n; });
+        fail = false;
+        QVERIFY(st.saveNow());
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Withdrawn);
+        QVERIFY(st.tasksWithoutProject().isEmpty());
+        QVERIFY(!st.dirty());
+        QStringList closed;
+        for (const taskbook::Notice &n : std::as_const(told))
+            if (n.kind == QLatin1String("closed")) closed << n.toUid;
+        closed.sort();
+        QCOMPARE(closed, (QStringList{"c1", "w1"}));
     }
 
     /// J2: Vorgemerkte Notizen und Verluste überstehen einen Neustart; ein Stand ohne sie bleibt

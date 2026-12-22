@@ -20,6 +20,11 @@ QString tr(const char *text) { return QCoreApplication::translate("qtmux::roleen
 
 bool switchable(bool windows) { return !windows; }
 
+roleaudit::Mode effectiveMode(roleaudit::Mode stored, bool switchableHere)
+{
+    return stored == roleaudit::Mode::Enforce && !switchableHere ? roleaudit::Mode::Log : stored;
+}
+
 QString unknownCallerKey(UnknownCaller u)
 {
     switch (u) {

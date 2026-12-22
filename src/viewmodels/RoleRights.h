@@ -43,8 +43,11 @@ public:
     /// Aus dem Protokoll der letzten `days` Tage (1 bis 90): {rows: [{role, roleName, tool, wouldRefuse,
     /// refused, last: Date}], more (Zahl der nicht genannten Zeilen), hasSetup, days, since: Date,
     /// complete, error}. `wouldRefuse`: Aufrufe, die durchgesetzt abgelehnt worden wären; `refused`:
-    /// wirklich abgelehnte. Höchstens 50 Zeilen, die häufigsten zuerst. `since` ist der ältere Rand:
-    /// `days` zurück, oder später, wenn das Protokoll erst dort beginnt; `complete` ist dann falsch.
+    /// wirklich abgelehnte. Höchstens 50 Zeilen, die häufigsten zuerst. `since` ist der ältere Rand
+    /// dessen, was das Protokoll belegt: `days` zurück, oder sein ältester Eintrag, wenn der jünger ist;
+    /// ungültig, solange es leer ist. `complete` nur, wenn es den ganzen Zeitraum abdeckt; die Oberfläche
+    /// nennt sonst `since` und nicht die Tage. Näherung: Gleiche Aufrufe binnen zehn Sekunden stehen als
+    /// ein Eintrag im Protokoll und zählen ganz, wenn der letzte davon im Zeitraum liegt.
     /// Nennt keine Sitzung. Nicht erkannte Aufrufer stehen nicht darin, sie werden nur gezählt.
     Q_INVOKABLE QVariantMap refusals(int days = 7) const;
 
