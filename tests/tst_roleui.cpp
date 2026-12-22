@@ -1615,6 +1615,96 @@ private slots:
         QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
     }
 
+    // Zweimal nacheinander entschieden: Der Fokus vom vorigen Mal kehrt nicht zurück, sobald ein Knopf
+    // wieder frei wird. Sonst entschiede das nächste Enter, obwohl der Fokus anderswo stand.
+    void focusOfTheLastDecisionDoesNotReturn_data()
+    {
+        QTest::addColumn<bool>("grant");
+        QTest::newRow("freigeben") << true;
+        QTest::newRow("zurueckweisen") << false;
+    }
+    void focusOfTheLastDecisionDoesNotReturn()
+    {
+        using qtmux::roleaccess::Caller;
+        using qtmux::taskbook::Op;
+        QFETCH(bool, grant);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto submit = [&](const qtmux::taskbook::TaskRef &ref, const char *commit) {
+            qtmux::taskbook::OpArgs a;
+            a.commit = QString::fromLatin1(commit);
+            (void)book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Start, {});
+            return book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Submit, a).ok;
+        };
+        const auto toButton = [&] {
+            QTRY_VERIFY(rig.item("review-" + releaseKey(rig)));
+            review(rig, releaseKey(rig));
+            QTRY_VERIFY(decision(rig)->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+            if (grant) {
+                rig.item("decisionAgree")->forceActiveFocus(Qt::TabFocusReason);
+                QTest::keyClick(rig.win, Qt::Key_Space);
+            } else rig.click("decisionDecline");
+        };
+        toButton();
+        rig.click(grant ? "decisionGrant" : "decisionSend");
+        QTRY_VERIFY(!decision(rig)->property("visible").toBool());
+
+        const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), QStringLiteral("Zweiter"), {});
+        QVERIFY(r.ok && submit(r.task.ref, "0123456789ab"));
+        QTRY_VERIFY(!releaseKey(rig).isEmpty());
+        const QString key = releaseKey(rig);
+        toButton();
+        const QString home = grant ? QStringLiteral("decisionAgree") : QStringLiteral("decisionNote");
+        QTest::qWait(700);   // länger als die Sperrzeit
+        QCOMPARE(rig.win->activeFocusItem(), rig.item(home));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTest::qWait(50);
+        QCOMPARE(releaseKey(rig), key);
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+    }
+
+    // Dasselbe nach Esc mit Fokus auf dem Hauptknopf: Beim nächsten Öffnen steht der Fokus auf „Abbrechen“
+    // und bleibt dort, auch wenn die Sperrzeit endet.
+    void focusOfAClosedDialogDoesNotReturn_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::addColumn<QString>("main");
+        QTest::addColumn<QString>("cancel");
+        QTest::newRow("beenden") << QStringLiteral("closing") << QStringLiteral("closeTaskWithdraw") << QStringLiteral("closeTaskCancel");
+        QTest::newRow("loeschen") << QStringLiteral("deleting") << QStringLiteral("projectDeleteConfirm") << QStringLiteral("projectDeleteCancel");
+    }
+    void focusOfAClosedDialogDoesNotReturn()
+    {
+        QFETCH(QString, which);
+        QFETCH(QString, main);
+        QFETCH(QString, cancel);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property(which.toLatin1()).value<QObject *>();
+        for (int round = 0; round < 2; ++round) {
+            if (which == QLatin1String("closing"))
+                QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+            else QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QTRY_VERIFY(rig.item(main)->isEnabled());
+            QCOMPARE(rig.win->activeFocusItem(), rig.item(cancel));
+            QVERIFY(!rig.item(main)->hasActiveFocus());
+            rig.item(main)->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(rig.win, Qt::Key_Escape);
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+    }
+
     // V7: Ein Doppelklick entscheidet nichts. Der zweite Klick auf „Prüfen …“ landet neben dem Dialog
     // und schließt ihn nicht; der zweite auf „Zurückweisen …“ träfe einen Knopf des zweiten Schritts.
     void doubleClickNeverAnswersTheQuestion()

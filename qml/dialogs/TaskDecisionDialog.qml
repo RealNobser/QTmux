@@ -23,6 +23,7 @@ AppDialog {
     height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
     closePolicy: Popup.CloseOnEscape   // ein Klick daneben (auch der zweite eines Doppelklicks) schließt nicht
 
+    forgetFocus: true
     required property var board        // TaskBoard: details, grant, decline, waitingChanged
     property string key: ""
     property var info: ({})
@@ -71,11 +72,13 @@ AppDialog {
     // Was eben noch frei war, ist jetzt gesperrt: Häkchen fort, Fokus zurück auf „Später“ bzw.
     // „Schließen“, sonst läge er auf einem gesperrten Knopf.
     function tell(why) {
+        if (!declining || lapsed) restFocus()   // vor dem Sperren
         agree.checked = false
         message = why
         if (!declining || lapsed) laterButton.forceActiveFocus(Qt.TabFocusReason)
     }
     function lapse(why) {
+        restFocus()
         lapsed = true
         tell(why)
     }
@@ -97,12 +100,14 @@ AppDialog {
         else lapse(why)
     }
     function startDecline() {
+        restFocus()
         declining = true
         message = ""
         settle()   // die Knöpfe des zweiten Schritts stehen dort, wo eben andere standen
         note.forceActiveFocus(Qt.TabFocusReason)
     }
     function endDecline() {
+        restFocus()
         declining = false
         message = ""
         laterButton.forceActiveFocus(Qt.TabFocusReason)

@@ -16,6 +16,7 @@ AppDialog {
     height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
     closePolicy: Popup.CloseOnEscape
 
+    forgetFocus: true
     required property var board        // TaskBoard: closeDetails, withdraw, reportReleased
     required property var stageText    // Zustand eines Auftrags in Worten (OverviewView)
     property string node: ""
@@ -43,6 +44,7 @@ AppDialog {
         if (!visible || acting || gone) return
         const d = board.closeDetails(node, number)
         if (d.ok && d.key === info.key) return
+        restFocus()
         if (d.ok) info = d
         else gone = true
         message = d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")

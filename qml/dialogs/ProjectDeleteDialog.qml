@@ -17,6 +17,7 @@ AppDialog {
     closePolicy: Popup.CloseOnEscape   // ein Klick daneben schließt nicht
 
     required property ProjectSettingsSetup setup
+    forgetFocus: true
     required property var board        // TaskBoard: meldet Änderungen an Aufbau und Aufträgen
     property string projectId: ""
     property var plan: ({ ok: false })
@@ -36,6 +37,7 @@ AppDialog {
     function reread(why) {
         const p = setup.planRemove(projectId)
         const same = p.ok && plan.ok && p.confirm === plan.confirm
+        if (!same || why) restFocus()
         plan = p
         if (!p.ok) message = p.error
         else if (why) message = why

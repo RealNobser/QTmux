@@ -33,12 +33,20 @@ Dialog {
     }
     function settle() { settleLock.restart() }
     onAboutToShow: settle()
+    // 🔑 Ein Knopf, der mit Fokus gesperrt oder unsichtbar wird, behält in Qt seine Eigenschaft `focus`
+    // und nimmt sich den Fokus, sobald er wieder frei ist: im nächsten Durchgang entschiede dann Enter
+    // mit dem Knopf vom vorigen. Wer Knöpfe sperrt oder austauscht, legt den Fokus vorher mit
+    // `restFocus()` ab; `forgetFocus` tut es bei jedem Schließen.
+    property bool forgetFocus: false
+    function restFocus() { focusRest.forceActiveFocus() }
+    onAboutToHide: if (forgetFocus) restFocus()
     // Solange der Dialog offen ist, landet keine Taste im Terminal dahinter (DialogFocusGuard.qml).
     // `focusTarget`: wohin der Fokus zurück soll, wenn er noch nirgends im Dialog lag; ohne Angabe an
     // den Dialog selbst. `focusWaits`: Der Dialog wartet und schluckt jede Taste.
     property Item focusTarget: null
     property bool focusWaits: false
     background: Rectangle {
+        Item { id: focusRest }
         // Hier statt im Inhalt: Den Inhalt ersetzt mancher Dialog, die Fläche keiner.
         DialogFocusGuard { popup: dlg; target: dlg.focusTarget; waiting: dlg.focusWaits }
         color: Theme.bgElevated
