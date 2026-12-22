@@ -24,6 +24,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QRegularExpression>
+#include <QTranslator>
 #include <QtTest>
 
 #include "ColorScheme.h"
@@ -1322,16 +1324,266 @@ private slots:
         QVERIFY(!key.isEmpty());
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         QTRY_VERIFY(rig.item("waiting-" + key));
-        const QString taskId = book.book().tasks().first().label();
         QVERIFY(ov(rig)->property("pendingOthers").toList().isEmpty());
         rig.click("later");
         QTRY_VERIFY(!rig.item("waiting-" + key));
-        QVariant wfy;
-        QVERIFY(QMetaObject::invokeMethod(ov(rig), "waitsForYou", Q_RETURN_ARG(QVariant, wfy), Q_ARG(QVariant, taskId)));
-        QVERIFY(wfy.toBool());
+        const QVariantList tasks = rig.item("project-e1")->property("tasks").toList();
+        QCOMPARE(tasks.size(), 1);
+        QVERIFY(tasks.first().toMap().value("waitsForYou").toBool());
+        QCOMPARE(tasks.first().toMap().value("stateText").toString(), QStringLiteral("freigegeben · wartet auf Sie"));
         QVERIFY2(ov(rig)->property("pendingOthers").toList().isEmpty(),
                  "„Später“ sortierte den Eintrag unter „Freigaben anderer“ ein");
     }
+
+    // Zweite Nachbesserung, R4: Jede Art, die der Kern liefert, hat Titel, vollständigen Satz und
+    // einen Handgriff, der wirkt, auf Deutsch und Englisch.
+    void everyWaitingKindSpeaksAndActs_data()
+    {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("title");
+        QTest::addColumn<QString>("detail");
+        QTest::addColumn<QString>("handle");   // Präfix des Knopfs
+        QTest::addColumn<bool>("english");
+        const struct { const char *kind, *title, *detail, *handle, *titleEn, *detailEn; } rows[] = {
+            {"exception", "Ausnahme von der Prüfkette",
+             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Tor „Review sicherheit“. Begründung: kein Prüfer da", "grant-",
+             "Exception to the review chain",
+             "“Lauf %4” (#%2) asks for an exception from the gate “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
+            {"exception-gone", "Ausnahme von der Prüfkette",
+             "In Projekt „Eins“ ist eine Ausnahme vom Tor „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "decline-",
+             "Exception to the review chain",
+             "An exception from the gate “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
+            {"release", "Auslieferung freigeben", "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Auslieferung geben Sie frei.", "grant-",
+             "Approve release", "The review in project “Eins” is complete. You approve the release."},
+            {"release-vacant", "Auslieferung freigeben",
+             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.", "decline-",
+             "Approve release", "The review in project “Eins” is complete. The family has no meta-coordinator, so you approve the release."},
+            {"release-gone", "Auslieferung freigeben",
+             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.", "grant-",
+             "Approve release", "The review in project “Eins” is complete. Whoever may approve the release isn't running, so it is up to you."},
+            {"vacancy", "Stelle unbesetzt", "Das Projekt „Eins“ hat keinen Coordinator.", "assign-",
+             "Position vacant", "The project “Eins” has no coordinator."},
+            {"vacancy-family", "Stelle unbesetzt", "Die Familie „Werkstatt“ hat keinen Meta-Coordinator.", "assign-",
+             "Position vacant", "The family “Werkstatt” has no meta-coordinator."},
+            {"book", "Auftragsbuch gesperrt", "Platte voll", "retry-", "Task book locked", "Platte voll"},
+            {"book-broken", "Auftragsbuch gesperrt", "", "later", "Task book locked", ""},
+        };
+        for (const auto &r : rows) {
+            QTest::addRow("%s-de", r.kind) << r.kind << QString::fromUtf8(r.title) << QString::fromUtf8(r.detail) << r.handle << false;
+            QTest::addRow("%s-en", r.kind) << r.kind << QString::fromUtf8(r.titleEn) << QString::fromUtf8(r.detailEn) << r.handle << true;
+        }
+    }
+    void everyWaitingKindSpeaksAndActs()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::taskbook::Op;
+        QFETCH(QString, kind);
+        QFETCH(QString, title);
+        QFETCH(QString, detail);
+        QFETCH(QString, handle);
+        QFETCH(bool, english);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(false);
+        DialogRig rig(3, false);
+        const QString path = rig.dir.filePath(qtmux::TaskBookStore::fileName());
+        if (kind == QLatin1String("book-broken")) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("{ kaputt");
+        }
+        qtmux::TaskBookStore book(path);
+        const Project *p = nullptr;
+        bool fail = false;
+        if (kind.startsWith(QLatin1String("vacancy")) || kind == QLatin1String("book-broken")) {
+            const bool fam = kind == QLatin1String("vacancy-family");
+            QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
+            Project e; e.id = "e1"; e.name = "Eins"; e.shortName = "E1";
+            if (fam) e.familyId = "fam";
+            QVERIFY(rig.store.upsertProject(e));
+            if (fam) QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
+            if (kind != QLatin1String("book-broken"))
+                QVERIFY(rig.store.setMembership({uid(1), {fam ? NodeKind::Family : NodeKind::Project, fam ? "fam" : "e1"}, Role::Tester, {}}));
+            book.load();
+            rig.board.setStoresForTest(&rig.store, &book);
+        } else {
+            const bool next = kind == QLatin1String("release-vacant") || kind == QLatin1String("release-gone");
+            QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
+            buildRelease(rig, book, next ? ReleaseRule::NextHigher : ReleaseRule::HumanOnly);
+            p = rig.store.hierarchy().project("e1");
+            QVERIFY(p);
+            Project e = *p;
+            if (next) e.familyId = "fam";
+            const bool ask = kind.startsWith(QLatin1String("exception"));
+            if (ask) { e.reviewProfiles = {"sicherheit"}; e.gates = {{GateKind::Review, "sicherheit"}}; }
+            QVERIFY(rig.store.upsertProject(e));
+            if (kind == QLatin1String("release-gone"))
+                QVERIFY(rig.store.setMembership({uid(8), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
+            if (ask) {
+                const auto w = qtmux::roleaccess::Caller::session(uid(2));
+                const auto r = book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), "Zweiter", {});
+                QVERIFY(r.ok);
+                QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, Op::Start, {}).ok);
+                qtmux::taskbook::OpArgs a;
+                a.commit = QString::fromLatin1(kCommit);
+                QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, Op::Submit, a).ok);
+                a.gate = "review:sicherheit";
+                a.text = QStringLiteral("kein Prüfer da");
+                QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, Op::RequestException, a).ok);
+            }
+            if (kind == QLatin1String("book")) {
+                fail = true;
+                book.setRetryDelayMs(0);
+                book.setWriterForTest([&fail](const QString &, const QByteArray &, QString *err) {
+                    if (fail) *err = QStringLiteral("Platte voll");
+                    return !fail;
+                });
+                QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), "Zweiter", {}).ok);
+            }
+        }
+        const int id2 = static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->id();
+        if (kind == QLatin1String("exception-gone")) rig.sessions.closeSession(1);
+        else static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Lauf %4"));   // Titel mit Platzhalter
+        auto entryOf = [&]() -> QVariantMap {
+            for (const QVariant &v : rig.board.waiting())
+                if (v.toMap().value("kind").toString() == kind.section('-', 0, 0)) return v.toMap();
+            return {};
+        };
+        const QString key = entryOf().value("key").toString();
+        QVERIFY2(!key.isEmpty(), "Positivkontrolle: der Kern liefert den Eintrag");
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("waiting-" + key));
+        QStringList texts;
+        const std::function<void(QQuickItem *)> collect = [&](QQuickItem *i) {
+            if (!i->isVisible()) return;
+            if (i->inherits("QQuickText") && !i->property("text").toString().isEmpty()) texts << i->property("text").toString();
+            for (QQuickItem *c : i->childItems()) collect(c);
+        };
+        collect(rig.item("waiting-" + key));
+        const QString all = texts.join(QLatin1Char('\n'));
+        QVERIFY2(texts.contains(title), qPrintable(all));
+        QVERIFY2(all.contains(detail.replace(QStringLiteral("%2"), QString::number(id2))), qPrintable(all));
+        if (kind == QLatin1String("book-broken")) QVERIFY2(all.contains(book.problem()), qPrintable(all));
+        static const QRegularExpression raw(QStringLiteral("undefined|null|NaN|%\\d|review:|human-only|not-running|\\bvacan(cy|t)-|\\bbook\\b.*\\|"));
+        QVERIFY2(!raw.match(QString(all).remove(QStringLiteral("Lauf %4"))).hasMatch(), qPrintable(all));
+
+        // Der Handgriff wirkt.
+        const QString button = handle == QLatin1String("later") ? handle : handle + key;
+        QVERIFY(rig.item(button) && rig.item(button)->isVisible());
+        if (handle == QLatin1String("retry-")) {
+            fail = false;
+            rig.click(button);
+            QTRY_VERIFY(entryOf().isEmpty());
+            QVERIFY(book.problem().isEmpty());
+        } else if (handle == QLatin1String("later")) {
+            QVERIFY(!rig.item("retry-" + key)->isVisible());
+            rig.click(button);
+            QTRY_VERIFY(!rig.item("waiting-" + key));
+        } else if (handle == QLatin1String("assign-")) {
+            // Der Filter zeigt den Knoten MIT seinen Sitzungen.
+            rig.click(button);
+            QTRY_COMPARE(ov(rig)->property("filterText").toString(),
+                         kind == QLatin1String("vacancy") ? QStringLiteral("Eins") : QStringLiteral("Werkstatt"));
+            QTRY_VERIFY2(rig.item("card-" + uid(1)) && rig.item("card-" + uid(1))->isVisible(), "die Sitzung am Knoten fehlt");
+            if (kind != QLatin1String("vacancy"))
+                QVERIFY2(rig.item("card-" + uid(2)), "die Familie steht ohne ihre Projekte da");
+            QVERIFY2(!rig.item("card-" + uid(3)), "Gegenprobe: der Filter wirkt");
+        } else {
+            const bool grant = handle == QLatin1String("grant-");
+            rig.click(button);
+            QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
+            const QString ask = findItem(rig.item("waiting-" + key), "confirmText")->property("text").toString();
+            QVERIFY2(!raw.match(ask).hasMatch() && !ask.isEmpty(), qPrintable(ask));
+            rig.click("confirm-" + key);
+            QTRY_VERIFY(entryOf().isEmpty());
+            const auto &t = book.book().tasks();
+            using S = qtmux::taskbook::State;
+            if (kind.startsWith(QLatin1String("release")))
+                QCOMPARE(t.first().state, grant ? S::ReleaseApproved : S::Rework);
+            else
+                QCOMPARE(t.last().exceptions.first().status, grant ? qtmux::taskbook::Exception::Status::Granted
+                                                                   : qtmux::taskbook::Exception::Status::Declined);
+        }
+    }
+
+    // R8: Zwischen Rückfrage und „Ja“ ändert sich die Sache. Weder eine neu gestellte Ausnahme am
+    // selben Tor noch ein neuer oder ein zurückgeholter Commit (A, dann B, dann wieder A) erbt die Rückfrage.
+    void anArmedQuestionIsNotInherited_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<bool>("grant");
+        for (const char *w : {"exception", "new-commit", "commit-back"}) {
+            QTest::addRow("%s-ja", w) << w << true;
+            QTest::addRow("%s-ablehnen", w) << w << false;
+        }
+    }
+    void anArmedQuestionIsNotInherited()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::taskbook::Op;
+        QFETCH(QString, what);
+        QFETCH(bool, grant);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        const auto w = qtmux::roleaccess::Caller::session(uid(2));
+        qtmux::taskbook::OpArgs a;
+        qtmux::taskbook::TaskRef ref = book.book().tasks().first().ref;
+        const bool exc = what == QLatin1String("exception");
+        if (exc) {
+            Project e = *rig.store.hierarchy().project("e1");
+            e.gates = {{GateKind::Test, {}}};
+            QVERIFY(rig.store.upsertProject(e));
+            const auto r = book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), "Zweiter", {});
+            QVERIFY(r.ok);
+            ref = r.task.ref;
+            a.gate = "test";
+            a.commit = QString::fromLatin1(kCommit);
+            QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::Start, {}).ok);
+            QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::Submit, a).ok);
+            QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::RequestException, a).ok);
+        }
+        auto keyOf = [&] {
+            for (const QVariant &v : rig.board.waiting())
+                if (v.toMap().value("kind").toString() == (exc ? QLatin1String("exception") : QLatin1String("release")))
+                    return v.toMap().value("key").toString();
+            return QString();
+        };
+        const QString key = keyOf();
+        QVERIFY(!key.isEmpty());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("waiting-" + key));
+        rig.click((grant ? "grant-" : "decline-") + key);
+        QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
+        const auto human = qtmux::roleaccess::Caller::human();
+        QTest::qSleep(3);   // die Bitte trägt ihren Zeitpunkt in Millisekunden
+        // Beides im selben Zug, ohne dass die Oberfläche dazwischen zeichnet.
+        if (exc) {
+            QVERIFY(book.apply(rig.store.hierarchy(), human, ref, Op::DeclineException, a).ok);
+            QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::RequestException, a).ok);
+        } else {
+            QVERIFY(book.apply(rig.store.hierarchy(), human, ref, Op::SendBack, {}).ok);
+            a.commit = QStringLiteral("fedcba9876543210");
+            QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::Submit, a).ok);
+            a.commit = QString::fromLatin1(kCommit);
+            if (what == QLatin1String("commit-back")) QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::Submit, a).ok);
+        }
+        const QString next = keyOf();
+        QVERIFY(!next.isEmpty());
+        QVERIFY2(next != key, "der neue Eintrag trägt den alten Schlüssel");
+        QTRY_VERIFY(rig.item("waiting-" + next));
+        QVERIFY(!rig.item("waiting-" + key));
+        QVERIFY2(!rig.item("confirm-" + next)->isVisible(), "die Rückfrage ging auf den neuen Eintrag über");
+        // Auch ein „Ja“ auf den alten Eintrag ändert nichts und sagt es.
+        QVERIFY(!(grant ? rig.board.grant(key) : rig.board.decline(key)).isEmpty());
+        QCOMPARE(keyOf(), next);
+    }
+
     // Freigabe durch eine andere Stelle: Der Text nennt, wen der Kern nennt (`releaseApprovers`).
     void pendingOthersNamesTheApproverFromTheCore()
     {

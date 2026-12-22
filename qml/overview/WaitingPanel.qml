@@ -7,7 +7,7 @@ import QTmux
 //
 // `source` ist die Datenquelle mit der Schnittstelle von `TaskBoard`: `waiting()`,
 // `waitingCount`, `grant(key, note)`, `decline(key, note)`, `later(key)` und die Signale
-// `waitingChanged`, `tilesChanged`. Ohne Quelle (null) zeigt das Feld den leeren Zustand.
+// `waitingChanged`. Ohne Quelle (null) zeigt das Feld den leeren Zustand.
 //
 // 🔑 Den Schlüssel eines Eintrags baut das Feld nie selbst; es nimmt ihn unverändert aus
 // `waiting()`. Lehnt die Quelle ihn als veraltet ab („Dieser Eintrag wartet nicht mehr auf
@@ -17,7 +17,10 @@ import QTmux
 // Auslieferung freigegeben oder abgelehnt (zur Nachbesserung zurück). Jede Entscheidung braucht
 // einen zweiten Klick im selben Eintrag; die Frage nennt bei der Freigabe den Commit, den das
 // Buch beim Freigeben noch einmal prüft. „Später“ blendet nur den Eintrag aus; die Auftragszeile
-// der Übersicht behält ihr Kennzeichen (TaskBoard::waitsForYou).
+// der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`, waitsForYou).
+//
+// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book), hat hier einen Titel,
+// einen vollständigen Satz und einen Handgriff, der wirkt.
 Rectangle {
     id: wp
     property var source: null
@@ -38,19 +41,27 @@ Rectangle {
         if (e.kind === "release")
             return armedGrant ? qsTr("Auslieferung von Commit %1 freigeben?").arg(shortCommit(e.commit))
                               : qsTr("Auftrag zur Nachbesserung zurückgeben?")
-        return armedGrant ? qsTr("Ausnahme von „%1“ gewähren?").arg(e.gate)
-                          : qsTr("Ausnahme von „%1“ ablehnen?").arg(e.gate)
+        return armedGrant ? qsTr("Ausnahme von „%1“ gewähren?").arg(e.gateName)
+                          : qsTr("Ausnahme von „%1“ ablehnen?").arg(e.gateName)
     }
     function shortCommit(c) { return (c || "").length > 12 ? c.substring(0, 12) : (c || "") }
 
-    property int rev: 0
-    readonly property var entries: { rev; return source ? source.waiting() : [] }
+    // Die Liste wird nur ersetzt, wenn ihr Inhalt sich ändert: Ein neues Array baut alle Einträge
+    // neu auf, und der Knopf unter der Maus oder mit dem Fokus wäre fort.
+    property var entries: []
+    function refresh() {
+        const w = source ? source.waiting() : []
+        if (JSON.stringify(w) !== JSON.stringify(entries)) entries = w
+        // Die Rückfrage gehört zu genau einem Eintrag; ist er fort, ist sie es auch.
+        if (armedKey.length > 0 && !w.some(e => e.key === armedKey)) armedKey = ""
+    }
+    onSourceChanged: refresh()
+    Component.onCompleted: refresh()
 
     Connections {
         target: wp.source
         ignoreUnknownSignals: true
-        function onWaitingChanged() { wp.rev++ }
-        function onTilesChanged() { wp.rev++ }
+        function onWaitingChanged() { wp.refresh() }
     }
 
     /// Erteilen (`grant = true`) oder ablehnen. Leer = gelungen, sonst der Satz der Quelle.
@@ -59,15 +70,13 @@ Rectangle {
         const why = grant ? source.grant(key, note || "") : source.decline(key, note || "")
         message = why
         armedKey = ""
-        rev++                       // Liste immer neu lesen, auch nach einem Fehler
+        if (why.length > 0) refresh()   // gelungen meldet die Quelle selbst
         return why
     }
     function later(key) {
         if (!source) return
         source.later(key)
         message = ""
-        if (armedKey === key) armedKey = ""
-        rev++
     }
 
     function kindTitle(e) {
@@ -75,16 +84,33 @@ Rectangle {
         case "exception": return qsTr("Ausnahme von der Prüfkette")
         case "release": return qsTr("Auslieferung freigeben")
         case "vacancy": return qsTr("Stelle unbesetzt")
+        case "book": return qsTr("Auftragsbuch gesperrt")
         }
         return e.kind
+    }
+    // In EINEM Durchgang einsetzen: Den Titel setzt das laufende Programm, und bei `.arg().arg()`
+    // ersetzte ein „%2“ darin den nächsten Platzhalter.
+    function fill(text, values) { return text.replace(/%([1-9])/g, (m, n) => String(values[n - 1])) }
+    function placeOf(e) {
+        return e.projectName ? qsTr("Projekt „%1“").arg(e.projectName) : qsTr("Familie „%1“").arg(e.familyName || "")
     }
     function kindDetail(e) {
         switch (e.kind) {
         case "exception":
-            return e.bySession >= 0 ? qsTr("%1 (#%2) · %3 · %4").arg(e.byTitle).arg(e.bySession).arg(e.projectName).arg(e.reason)
-                                    : qsTr("%1 · %2").arg(e.projectName).arg(e.reason)
-        case "release": return qsTr("%1 · alle Tore bestanden").arg(e.projectName)
-        case "vacancy": return qsTr("„%1“ hat keinen %2.").arg(e.projectName).arg(e.role === "coordinator" ? qsTr("Coordinator") : e.role)
+            return (e.bySession >= 0 ? fill(qsTr("„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“."),
+                                            [e.byTitle, e.bySession, placeOf(e), e.gateName])
+                                     : fill(qsTr("In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr."),
+                                            [placeOf(e), e.gateName]))
+                 + ((e.reason || "").length > 0 ? " " + qsTr("Begründung: %1").arg(e.reason) : "")
+        case "release":
+            return qsTr("Die Prüfung in %1 ist abgeschlossen.").arg(placeOf(e)) + " "
+                 + (e.why === "vacant" ? qsTr("Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.")
+                  : e.why === "not-running" ? qsTr("Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.")
+                  : qsTr("Die Auslieferung geben Sie frei."))
+        case "vacancy":
+            return e.role === "meta-coordinator" ? qsTr("Die Familie „%1“ hat keinen Meta-Coordinator.").arg(e.familyName)
+                                                 : qsTr("Das Projekt „%1“ hat keinen Coordinator.").arg(e.projectName)
+        case "book": return e.reason
         }
         return ""
     }
@@ -262,7 +288,7 @@ Rectangle {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)
                                 textElide: Text.ElideRight
                                 objectName: "grant-" + modelData.key
-                                visible: modelData.kind !== "vacancy"
+                                visible: modelData.kind === "exception" || modelData.kind === "release"
                                 role: "Primary"
                                 text: modelData.kind === "release" ? qsTr("Freigeben") : qsTr("Gewähren")
                                 implicitHeight: 26
@@ -272,7 +298,7 @@ Rectangle {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)
                                 textElide: Text.ElideRight
                                 objectName: "decline-" + modelData.key
-                                visible: modelData.kind !== "vacancy"
+                                visible: modelData.kind === "exception" || modelData.kind === "release"
                                 text: qsTr("Ablehnen")
                                 implicitHeight: 26
                                 onClicked: wp.arm(modelData.key, false)
@@ -285,6 +311,17 @@ Rectangle {
                                 text: qsTr("Rolle zuweisen …")
                                 implicitHeight: 26
                                 onClicked: wp.assignRequested(modelData)
+                            }
+                            // Nichts Endgültiges, darum ohne Rückfrage.
+                            UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
+                                objectName: "retry-" + modelData.key
+                                visible: modelData.kind === "book" && modelData.retry === true
+                                role: "Primary"
+                                text: qsTr("Erneut speichern")
+                                implicitHeight: 26
+                                onClicked: wp.decide(modelData.key, true, "")
                             }
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)

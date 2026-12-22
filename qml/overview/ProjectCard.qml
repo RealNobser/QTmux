@@ -17,10 +17,10 @@ Rectangle {
     // durch). Regel: Keine Datei unter qml/overview/ benennt den Typ einer Datei, die sie einbindet.
     required property var view
     readonly property bool collapsed: view.isCollapsed("project:" + project.id)
-    readonly property var visibleCoordinators: project.coordinators.filter(s => view.matches(s))
-    readonly property var visibleDoers: project.doers.filter(s => view.matches(s))
-    readonly property var visibleCheckers: project.checkers.filter(s => view.matches(s))
-    readonly property var visibleOthers: project.others.filter(s => view.matches(s))
+    readonly property var visibleCoordinators: project.coordinators.filter(s => view.matchesIn(s, project))
+    readonly property var visibleDoers: project.doers.filter(s => view.matchesIn(s, project))
+    readonly property var visibleCheckers: project.checkers.filter(s => view.matchesIn(s, project))
+    readonly property var visibleOthers: project.others.filter(s => view.matchesIn(s, project))
     readonly property var tasks: view.tasksOf(project)
     property string dropText: ""
     property bool dropAllowed: false

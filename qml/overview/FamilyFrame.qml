@@ -16,8 +16,8 @@ Rectangle {
     required property var view
     required property int columns
     readonly property bool collapsed: view.isCollapsed("family:" + family.id)
-    readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matches(s))
-    readonly property var atFamily: family.sessions.filter(s => s.role !== "meta-coordinator" && view.matches(s))
+    readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matchesInFamily(s, family))
+    readonly property var atFamily: family.sessions.filter(s => s.role !== "meta-coordinator" && view.matchesInFamily(s, family))
     readonly property var projects: family.projects.filter(p => view.projectVisible(p))
     property string dropText: ""
     property bool dropAllowed: false

@@ -1023,9 +1023,10 @@ qt_add_executable(test_roleui tst_roleui.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
 target_include_directories(test_roleui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins ${CMAKE_BINARY_DIR}/generated)
-add_dependencies(test_roleui qtmux_buildid)
+add_dependencies(test_roleui qtmux_buildid release_translations)
 target_compile_definitions(test_roleui PRIVATE
-    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
 target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg Qt6::Test)
 qt_add_resources(test_roleui "test_roleui_res"
     PREFIX "/icons"

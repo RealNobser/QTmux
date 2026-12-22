@@ -218,7 +218,7 @@ private slots:
         const QVariantMap item = rig.only("exception");
         QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a|b"));
         const QString key = item.value("key").toString();
-        QCOMPARE(key.count(QLatin1Char('|')), 3);   // genau vier Teile
+        QCOMPARE(key.count(QLatin1Char('|')), 4);   // genau fünf Teile
         QCOMPARE(rig.board.grant(key), QString());
         QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a|b")),
                  taskbook::GateState::Waived);
@@ -252,7 +252,7 @@ private slots:
         Rig race({}, hierarchy::ReleaseRule::HumanOnly);
         const taskbook::TaskRef rr = race.inReview();
         const QString seen = race.only("release").value("key").toString();
-        QVERIFY(seen.endsWith(kA));
+        QVERIFY(seen.contains(kA));
         OpArgs b;
         b.commit = QStringLiteral("bbbbbbb2222");
         race.apply(kW, rr, Op::Submit, b);   // ohne Tore sofort wieder „freigegeben“
@@ -261,7 +261,7 @@ private slots:
         QVERIFY(!race.board.decline(seen).isEmpty());
         QCOMPARE(race.book.book().find(rr)->state, taskbook::State::Approved);
         race.board.later(seen);
-        QVERIFY(race.only("release").value("key").toString().endsWith(QStringLiteral("bbbbbbb2222")));
+        QVERIFY(race.only("release").value("key").toString().contains(QStringLiteral("bbbbbbb2222")));
         // Zurückgeben.
         Rig back({}, hierarchy::ReleaseRule::HumanOnly);
         const taskbook::TaskRef r2 = back.inReview();
@@ -397,6 +397,25 @@ private slots:
         Rig four(QList<Gate>(five.begin(), five.begin() + 4), hierarchy::ReleaseRule::HumanOnly);
         four.inReview();
         QVERIFY(!four.board.tileFor(four.ids.value(kW)).value("showCount").toBool());
+    }
+
+    // R8: „A-1“ gibt es in jedem Projekt. Wartet die in P1 auf den Menschen, darf die in P2 das
+    // Kennzeichen nicht erben.
+    void sameNumberInTwoProjects()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        rig.inReview();
+        hierarchy::Project two;
+        two.id = QStringLiteral("P2");
+        two.name = QStringLiteral("Zwei");
+        QVERIFY(rig.store.upsertProject(two));
+        QVERIFY(rig.store.setMembership({kT, {NodeKind::Project, two.id}, Role::Worker, {}}));
+        const taskbook::Result r = rig.book.assign(rig.h(), Caller::human(), kT, QStringLiteral("Anderer"), {});
+        QVERIFY(r.ok);
+        const QVariantMap one = rig.board.tileFor(rig.ids.value(kW)), other = rig.board.tileFor(rig.ids.value(kT));
+        QCOMPARE(one.value("taskId").toString(), other.value("taskId").toString());
+        QVERIFY(one.value("waitsForYou").toBool() && !one.value("waitsForOthers").toBool());
+        QVERIFY(!other.value("waitsForYou").toBool() && !other.value("waitsForOthers").toBool());
     }
 
     void withoutStoresNothing()

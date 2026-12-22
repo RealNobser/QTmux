@@ -23,16 +23,39 @@ namespace {
 QString part(const QString &s) { return QString::fromLatin1(QUrl::toPercentEncoding(s, ":")); }
 QString unpart(const QString &s) { return QUrl::fromPercentEncoding(s.toLatin1()); }
 
-QString exceptionKey(const Task &t, const QString &gate)
+// Mit Zeitpunkt der Bitte (R8): Lehnt der Mensch ab und die Sitzung bittet am selben Tor noch
+// einmal, ist das ein neuer Eintrag. Eine offene Rückfrage oder ein „Später“ gilt nicht für ihn.
+QString exceptionKey(const Task &t, const Exception &e)
 {
-    return QStringLiteral("exception|%1|%2|%3").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number).arg(part(gate));
+    return QStringLiteral("exception|%1|%2|%3|%4").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(part(e.gate)).arg(e.requestedMs);
 }
 // 🔑 Mit Commit: Der Mensch gibt frei, was er gesehen hat. Reicht der Empfänger dazwischen einen
 // neuen Commit ein, ist der alte Schlüssel ungültig, und ein „Später“ für den alten Stand blendet
-// den neuen nicht aus.
+// den neuen nicht aus. Die Nummer der Meldung gehört dazu: Ein zurückgeholter Commit
+// (A, dann B, dann wieder A) ist eine neue Entscheidung.
 QString releaseKey(const Task &t)
 {
-    return QStringLiteral("release|%1|%2|%3").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number).arg(part(t.commit));
+    return QStringLiteral("release|%1|%2|%3|%4").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(part(t.commit)).arg(t.submission);
+}
+
+QString gateName(const QString &key)
+{
+    const std::optional<hierarchy::Gate> g = hierarchy::gateFromKey(key);
+    if (!g) return key;
+    const QString base = g->kind == hierarchy::GateKind::Test ? TaskBoard::tr("Test") : TaskBoard::tr("Review");
+    return g->profile.isEmpty() ? base : base + QLatin1Char(' ') + g->profile;
+}
+
+// Auf wen wartet die Auslieferung? EINE Regel für den Eintrag „Auslieferung freigeben“ und für
+// die Kachel. `approvers` = freigebende Stelle aus dem Kern (`taskbook::releaseApprovers`).
+enum class ReleaseWait { None, You, Others };
+template <typename Running>
+ReleaseWait releaseWait(const Task &t, const QStringList &approvers, Running running)
+{
+    if (t.state != State::Approved) return ReleaseWait::None;
+    return std::any_of(approvers.cbegin(), approvers.cend(), running) ? ReleaseWait::Others : ReleaseWait::You;
 }
 
 }  // namespace
@@ -82,6 +105,14 @@ void TaskBoard::watch()
     }
 }
 
+const Session *TaskBoard::sessionOf(const QString &uid) const
+{
+    if (!m_sessions || uid.isEmpty()) return nullptr;
+    for (Session *s : m_sessions->sessions())
+        if (s->uid() == uid) return s;
+    return nullptr;
+}
+
 QVariantList TaskBoard::waitingItems(bool withLater) const
 {
     auto hidden = [&](const QString &key) { return !withLater && m_later.contains(key); };
@@ -90,20 +121,22 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
     const TaskBookStore *ts = book();
     if (!hs) return out;
     const hierarchy::Hierarchy &h = hs->hierarchy();
-    auto sessionOf = [this](const QString &uid) -> const Session * {
-        if (!m_sessions || uid.isEmpty()) return nullptr;
-        for (Session *s : m_sessions->sessions())
-            if (s->uid() == uid) return s;
-        return nullptr;
-    };
+    auto running = [this](const QString &u) { return sessionOf(u) != nullptr; };
     auto projectName = [&h](const QString &id) {
         const hierarchy::Project *p = h.project(id);
         return p ? p->name : QString();
     };
+    // Der Auftrag eines Projekts nennt das Projekt und dessen Familie, der einer Familie nur sie.
+    auto familyName = [&h](const Task &t) {
+        const hierarchy::Project *p = h.project(t.projectId);
+        const hierarchy::Family *f = h.family(taskbook::isFamilyTask(t) ? t.ref.node.id : p ? p->familyId : QString());
+        return f ? f->name : QString();
+    };
     auto base = [&](const Task &t, const QString &kind, const QString &key) {
         QVariantMap m{{"key", key}, {"kind", kind}, {"taskId", t.label()},
                       {"node", taskbook::nodeKey(t.ref.node)}, {"projectId", t.projectId},
-                      {"projectName", projectName(t.projectId)}, {"title", t.title},
+                      {"projectName", projectName(t.projectId)}, {"familyName", familyName(t)},
+                      {"title", t.title},
                       {"commit", t.commit}};
         return m;
     };
@@ -118,10 +151,11 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
             if (taskbook::isClosed(t.state)) continue;
             for (const Exception &e : t.exceptions) {
                 if (e.status != Exception::Status::Pending) continue;
-                const QString key = exceptionKey(t, e.gate);
+                const QString key = exceptionKey(t, e);
                 if (hidden(key)) continue;
                 QVariantMap m = base(t, QStringLiteral("exception"), key);
                 m.insert("gate", e.gate);
+                m.insert("gateName", gateName(e.gate));
                 m.insert("reason", e.reason);
                 const Session *by = sessionOf(e.requestedBy);
                 m.insert("bySession", by ? by->id() : -1);
@@ -132,9 +166,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 // Auf den Menschen wartet die Freigabe, wenn nur er freigibt, die Stelle unbesetzt
                 // ist oder keine freigebende Sitzung läuft (Stufe 5: Meta-Coordinator läuft nicht).
                 const QStringList approvers = taskbook::releaseApprovers(h, t).sessions;
-                const bool anyRunning = std::any_of(approvers.cbegin(), approvers.cend(),
-                                                    [&](const QString &u) { return sessionOf(u) != nullptr; });
-                if (anyRunning) continue;
+                if (releaseWait(t, approvers, running) != ReleaseWait::You) continue;
                 const QString key = releaseKey(t);
                 if (hidden(key)) continue;
                 QVariantMap m = base(t, QStringLiteral("release"), key);
@@ -188,17 +220,6 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
 
 QVariantList TaskBoard::waiting() const { return waitingItems(); }
 
-bool TaskBoard::waitsForYou(const QString &taskId) const
-{
-    if (taskId.isEmpty()) return false;
-    for (const QVariant &v : waitingItems(true)) {
-        const QVariantMap m = v.toMap();
-        if (m.value("kind").toString() == QLatin1String("release") && m.value("taskId").toString() == taskId)
-            return true;
-    }
-    return false;
-}
-
 QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
 {
     const QStringList parts = key.split(QLatin1Char('|'));
@@ -228,10 +249,10 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     taskbook::OpArgs a;
     a.text = note;
     taskbook::Op op;
-    if (parts.first() == QLatin1String("exception") && parts.size() == 4) {
+    if (parts.first() == QLatin1String("exception") && parts.size() == 5) {
         a.gate = unpart(parts.at(3));
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
-    } else if (parts.first() == QLatin1String("release") && parts.size() == 4) {
+    } else if (parts.first() == QLatin1String("release") && parts.size() == 5) {
         a.commit = unpart(parts.at(3));   // das Buch prüft ihn noch einmal (CommitMismatch)
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
@@ -291,13 +312,15 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
     // eine zweite Regel in der Oberfläche. `releaseBy` = Nummern der Sitzungen („#3“, „läuft
     // nicht“); leer = nur der Mensch.
     QStringList by;
-    for (const QString &u : taskbook::releaseApprovers(hs->hierarchy(), t).sessions) {
-        const Session *a = nullptr;
-        for (Session *x : m_sessions->sessions())
-            if (x->uid() == u) { a = x; break; }
+    const QStringList approvers = taskbook::releaseApprovers(hs->hierarchy(), t).sessions;
+    for (const QString &u : approvers) {
+        const Session *a = sessionOf(u);
         by << (a ? QStringLiteral("#%1").arg(a->id()) : tr("läuft nicht"));
     }
     out.insert("releaseBy", by);
+    const ReleaseWait w = releaseWait(t, approvers, [this](const QString &u) { return sessionOf(u) != nullptr; });
+    out.insert("waitsForYou", w == ReleaseWait::You);
+    out.insert("waitsForOthers", w == ReleaseWait::Others);
     return out;
 }
 

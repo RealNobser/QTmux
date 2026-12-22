@@ -63,17 +63,9 @@ FocusScope {
     Connections {
         target: ovRoot.board
         ignoreUnknownSignals: true
-        function onTilesChanged() { ovRoot.boardTick() }
         function onWaitingChanged() { ovRoot.boardTick() }
     }
     Component.onCompleted: { refresh(); boardTick() }
-    property var waitingList: []
-    property string waitingJson: ""
-    onBoardRevChanged: {
-        const w = board ? board.waiting() : []
-        const j = JSON.stringify(w)
-        if (j !== waitingJson) { waitingJson = j; waitingList = w }
-    }
     onBoardChanged: boardTick()
     readonly property bool empty: (st.families || []).length === 0 && (st.projects || []).length === 0
 
@@ -98,12 +90,9 @@ FocusScope {
         const t = tileOf(entry)
         return t ? t.taskId + " · " + stageText(t) : ""
     }
-    // P8: Die freigebende Stelle kennt allein der Kern (TaskBoard über releaseApprovers); hier
-    // gibt es keine zweite Regel. Auch ein mit „Später“ ausgeblendeter Eintrag zählt.
-    function waitsForYou(taskId) {
-        boardRev
-        return board ? board.waitsForYou(taskId) : false
-    }
+    // P8, R8: Auf wen eine Auslieferung wartet, sagt allein der Kern (`tileFor`: waitsForYou,
+    // waitsForOthers, releaseBy); hier gibt es keine zweite Regel. Auch ein mit „Später“
+    // ausgeblendeter Eintrag zählt.
     function tasksOf(p) {
         const out = []
         const seen = {}
@@ -112,9 +101,9 @@ FocusScope {
             const t = tileOf(all[i])
             if (!t || seen[t.taskId]) continue
             seen[t.taskId] = true
-            const wfy = t.state === "approved" && waitsForYou(t.taskId)
+            const wfy = t.waitsForYou === true
             out.push({ taskId: t.taskId, title: t.title || "", who: "#" + all[i].id, state: t.state,
-                       waitsForYou: wfy, passed: t.passed, gateCount: t.gateCount,
+                       waitsForYou: wfy, waitsForOthers: t.waitsForOthers === true, passed: t.passed, gateCount: t.gateCount,
                        releaseBy: t.releaseBy || [],
                        stateText: wfy ? qsTr("freigegeben · wartet auf Sie")
                                 : t.state === "in-review" ? qsTr("zur Prüfung · %1 von %2").arg(t.passed).arg(t.gateCount)
@@ -149,11 +138,9 @@ FocusScope {
             for (let k = 0; k < ts.length; ++k)
                 // Nachbesserung P8: die freigebende Stelle aus dem Kern (Kachel `releaseBy`), nicht
                 // aus der Projektzeile, die eine eigene Regel hatte.
-                if (ts[k].state === "approved" && !ts[k].waitsForYou)
+                if (ts[k].waitsForOthers)
                     out.push({ taskId: ts[k].taskId,
-                               text: ts[k].releaseBy.length > 0
-                                     ? qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", "))
-                                     : qsTr("%1 · Freigabe durch Sie").arg(ts[k].title) })
+                               text: qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", ")) })
         }
         return out
     }
@@ -176,9 +163,13 @@ FocusScope {
     }
     function projectNameMatches(p) {
         const f = filterText.trim().toLowerCase()
-        return f.length === 0 || (p.name + " " + p.shortName).toLowerCase().indexOf(f) >= 0
+        // Der Name der Familie zählt mit: Wer nach ihr filtert, will alles in ihr sehen.
+        return f.length === 0 || (p.name + " " + p.shortName + " " + (p.familyName || "")).toLowerCase().indexOf(f) >= 0
     }
+    // Passt der Name des Projekts bzw. der Familie, stehen alle ihre Sitzungen da. Sonst zeigte
+    // „Rolle zuweisen …“ (filtert auf den Knoten) eine Karte ohne eine einzige Sitzung.
     function matchesIn(s, p) { return projectNameMatches(p) || matches(s) }
+    function matchesInFamily(s, f) { return f.name.toLowerCase().indexOf(filterText.trim().toLowerCase()) >= 0 || matches(s) }
     function projectVisible(p) {
         if (projectNameMatches(p)) return true
         const all = [].concat(p.coordinators, p.doers, p.checkers, p.others)
@@ -705,7 +696,7 @@ FocusScope {
         pendingOthers: ovRoot.pendingOthers
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily
-        onAssignRequested: (e) => ovRoot.setFilter(e.projectName)
+        onAssignRequested: (e) => ovRoot.setFilter(e.projectName || e.familyName || "")
     }
 
     // Was beim Loslassen passiert bzw. warum es nicht geht, direkt unter der Maus.

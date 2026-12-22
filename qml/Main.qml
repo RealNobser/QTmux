@@ -1178,7 +1178,6 @@ ApplicationWindow {
         if (sid < 0) return null
         const t = taskBoard.tileFor(sid)
         if (!t.hasTask) return null
-        t.waitsForYou = taskBoard.waitsForYou(t.taskId)
         return t
     }
     // Fortschritt (OSC 9;4): das aktive Pane zuerst, sonst das erste, das einen meldet.
@@ -4450,8 +4449,7 @@ ApplicationWindow {
     TaskBoard {
         id: taskBoard
         sessions: sessions
-        onTilesChanged: window.sessionsRevision++      // Auftrag an der Kachel
-        onWaitingChanged: window.sessionsRevision++
+        onWaitingChanged: window.sessionsRevision++    // kommt auch bei jeder Änderung an Kacheln
     }
     Loader {
         id: overviewLoader

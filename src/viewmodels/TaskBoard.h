@@ -20,7 +20,8 @@ class TaskBookStore;
 /// Buch, die Benachrichtigungen stellt der MCP-Server über das Signal der Ablage zu.
 ///
 /// Einträge von „Wartet auf Sie“ (`waiting()`), je {key, kind, taskId, node, projectId,
-/// projectName, title, gate, reason, bySession, byTitle, commit}:
+/// projectName, familyName, title, gate, gateName, reason, bySession, byTitle, commit}.
+/// `projectName` ist am Auftrag einer Familie leer, dann steht `familyName`:
 /// - `exception`: eine Sitzung bittet um eine Ausnahme von einem Tor → `grant` / `decline`.
 /// - `release`: ein freigegebener Auftrag, dessen Auslieferung jetzt nur der Mensch freigeben
 ///   kann → `grant` (freigeben) / `decline` (zur Nachbesserung zurück). `why`: `human-only`
@@ -56,16 +57,15 @@ public:
     /// Ablehnen bzw. zur Nachbesserung zurückgeben.
     Q_INVOKABLE QString decline(const QString &key, const QString &note = {});
     Q_INVOKABLE void later(const QString &key);
-    /// Wartet die Freigabe des Auftrags `taskId` (wie `waiting()[].taskId`, etwa „alpha-3“) auf
-    /// den Menschen? Dieselbe Regel wie der Eintrag „Auslieferung freigeben“ (freigebende Stelle
-    /// aus `taskbook::releaseApprovers`), aber auch, wenn „Später“ den Eintrag ausblendet: Die
-    /// Auftragszeile der Übersicht behält ihr Kennzeichen (QTMUX-168, Nachbesserung P8).
-    Q_INVOKABLE bool waitsForYou(const QString &taskId) const;
 
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
     /// gateCount, passed, flagged, waived, open, showCount, more}. `state` ist der Schlüssel
     /// (assigned … release-approved); `showCount` ist wahr ab fünf Toren (dann zeigt die
     /// Oberfläche „bestanden/gesamt“ statt einzelner Marken). `more` = weitere offene Aufträge.
+    /// `releaseBy` = wer die Auslieferung freigibt. `waitsForYou` / `waitsForOthers`: Die
+    /// Auslieferung wartet jetzt auf den Menschen bzw. auf eine laufende Sitzung; dieselbe Regel
+    /// wie der Eintrag „Auslieferung freigeben“, aber auch, wenn „Später“ ihn ausblendet. Steht
+    /// an der Kachel, weil „A-1“ allein nicht eindeutig ist (jedes Projekt zählt für sich).
     Q_INVOKABLE QVariantMap tileFor(int sessionId) const;
 
     /// Test-Nähte.
@@ -73,6 +73,8 @@ public:
 
 signals:
     void sessionsChanged();
+    /// Aufbau, Auftragsbuch, Sitzungen oder „Später“ haben sich geändert. Kommt immer, wenn
+    /// `tilesChanged` kommt; wer Liste UND Kacheln zeigt, hört nur auf dieses Signal.
     void waitingChanged();
     /// Ein Auftrag hat sich geändert; Kacheln neu lesen.
     void tilesChanged();
@@ -81,6 +83,7 @@ private:
     HierarchyStore *hierarchy() const;
     TaskBookStore *book() const;
     void watch();
+    const Session *sessionOf(const QString &uid) const;
     /// `withLater`: auch die mit „Später“ ausgeblendeten.
     QVariantList waitingItems(bool withLater = false) const;
     QString act(const QString &key, bool grant, const QString &note);
