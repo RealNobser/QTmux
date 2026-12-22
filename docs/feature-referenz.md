@@ -1540,6 +1540,53 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   der nicht mehr wartet, handelt nicht. „Später“ gilt bis zum nächsten Start. Kachel je Sitzung:
   der zuletzt geänderte offene Auftrag mit Zustand und Toren, ab fünf Toren die Zählform.
 
+### Übersicht, Dialog „Rolle und Zugehörigkeit“, Rollenfarben (QTMUX-168, Stufe 3, Teil A)
+
+- **Farbrollen** (`Theme.roleMeta/roleCoordinator/roleWorker/roleReviewer/roleTester`,
+  `Theme.roleColor(schlüssel)`): je ein fester Hell- und Dunkelwert aus dem Entwurf, nicht aus
+  dem Farbschema abgeleitet (wie die Statusrollen, QTMUX-142). Das Rollenzeichen
+  (`qml/Ui/RoleGlyph.qml`) ist EINE Komponente mit QtQuick.Shapes, Rolle immer Zeichen **und**
+  Farbe, nie Farbe allein. `test_themeroles` friert vorher alle bestehenden Theme-Werte ein
+  (`tests/data/theme-values.txt`) und misst den Kontrast der Rollenfarben gegen beide Designs.
+- **Viewmodel** (`viewmodels/RoleOverview`): liest den Aufbau (`structure()`: Familien mit
+  Projekten, lose Projekte, Sitzungen ohne Projekt, Verwaiste), prüft eine Änderung vorab
+  (`dropCheck` → `{allowed, text}` mit „Loslassen: …“ bzw. „Nicht möglich: …“) und schreibt sie
+  (`assign`, Umbenennen/Entfernen). Die Regeln kommen aus `core/RoleAccess` und `Hierarchy`;
+  das Viewmodel formuliert nur. Was eine Rolle darf (`capabilities`), steht im Dialog.
+- **Dialog** (`qml/dialogs/RoleMembershipDialog.qml`, `openFor(uid, art, knoten, rolle)`):
+  vorbelegt aus dem Ziehen oder leer (aktueller Knoten). Gesperrte Rollen bleiben sichtbar und
+  nennen den Grund. Fremder Text (Sitzungs- und Projektnamen) nur als `Text.PlainText`.
+- **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
+  über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
+  sind; nach dem Schließen bekommt das aktive Pane den Fokus zurück. Gemessen (E2E mit echten
+  Tasten- und Mausereignissen, eigene Testinstanz): Fokus vorher und nachher dasselbe
+  `TerminalItem`, Bildschirmtext gleich, Bild der Terminalfläche 0 Pixel Abweichung, auch nach
+  einer Rollenzuweisung per Ziehen und Dialog. Öffnen: Ansicht ▸ Übersicht, Befehlspalette,
+  ⌘⇧H / Strg+Umschalt+H (`actOverview` in `HotkeyRegistry`, Entscheid 11: nicht Strg+Umschalt+O,
+  das teilt). Esc bricht zuerst ein Ziehen ab, leert dann den Filter, schließt dann.
+- **Ziehen:** eine Sitzungskarte auf ein Projekt, eine Familie oder „Ohne Projekt“, oder ein
+  Rollenzeichen auf eine Karte. Während des Ziehens fragt jedes Ziel `dropCheck`; der Satz
+  steht am Ziel **und** unter dem Mauszeiger (verboten in `Theme.danger`). Loslassen auf ein
+  erlaubtes Ziel ändert nichts, sondern öffnet den Dialog vorbelegt — geschrieben wird erst
+  mit „Übernehmen“. Ohne Ziehen erreichbar: Rechtsklick, Menütaste oder Umschalt+F10 auf einer
+  Karte öffnen denselben Dialog; Enter oder Klick öffnet das Terminal der Sitzung (das Fenster
+  über `openSessionById`, nicht gezielt das Pane).
+- **Seitenfeld „Wartet auf Sie“** (`qml/overview/WaitingPanel.qml`): Datenquelle als Eigenschaft
+  `source` (Schnittstelle von `TaskBoard`), eigener leerer Zustand. Schlüssel kommen nur aus
+  `waiting()`; ein veralteter wird vom Buch abgelehnt, das Feld zeigt den Satz und liest neu.
+  „Prüfen …“ bleibt aus (`reviewEnabled`), bis die Prüfdialoge da sind; „Rolle zuweisen …“
+  einer unbesetzten Stelle setzt nur den Filter auf das Projekt.
+- **Layout:** Familienrahmen nur bei vorhandener Familie; Linien nur für „steuert“ (Meta-Coordinator
+  zu den Projektspalten, Coordinator zu sichtbaren Untergebenen). Zoom 50–150 % skaliert die
+  Leinwand, nicht das Seitenfeld. 🔑 **Eine `RowLayout` aus Wiederholungen hat als Mindestbreite
+  die Summe ihrer Kinder** und schiebt eine `ColumnLayout` fester Breite über ihren Rand
+  (gemessen: Rollenzeile 794 px Mindestbreite in einer 512 px breiten Spalte, die Karten liefen
+  unter das Seitenfeld). Umbrechende Zeilen sind darum `Flow`s; Test
+  `overviewNarrowStaysInside` misst die rechten Kanten bei 860 px Fensterbreite, auch bei 150 %.
+- **Nicht umgesetzt:** Tastenkürzel für den Zoom (Strg+Plus/Minus gehören dem Terminal),
+  der Filter „nur, was wartet“, Familienbefunde im Familienrahmen, „Projekt anlegen“ (bleibt
+  ausgegraut, `createProjectEnabled`).
+
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
 Seit 1.10.0 entscheidet QTmux im Update-Weg nichts mehr selbst. Der Ablauf

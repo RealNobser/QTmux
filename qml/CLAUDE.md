@@ -13,3 +13,21 @@ macOS-Menü-Rollen (QtQuick.Controls kennt sie nicht) · Umbenennen/Gruppe wirke
 **Window** (QTMUX-83) · Export ist eine **Allowlist**, nicht „alles außer dem Vault" ·
 listenartige Prefs-Seiten bleiben strukturell wie sie waren.
 
+## Dateikarte Rollen und Übersicht (QTMUX-168)
+
+| Datei | Rolle |
+|---|---|
+| `Ui/RoleGlyph.qml` | Rollenzeichen, eine Komponente für alle Stellen (QtQuick.Shapes, Farbe aus `Theme.roleColor`) |
+| `dialogs/RoleMembershipDialog.qml` | Dialog „Rolle und Zugehörigkeit“, `openFor(uid, art, knoten, rolle)`; fremder Text nur als PlainText |
+| `overview/OverviewView.qml` | Übersicht: Werkzeugleiste, Leinwand, Filter, Einklappen, Zoom, Ziehen (Zustand liegt hier, die Teile fragen über `view`) |
+| `overview/FamilyFrame.qml` | Familienrahmen mit Meta-Coordinator, „An der Familie“ und den Linien „steuert“ |
+| `overview/ProjectCard.qml` | Projektkarte: Prüfkette, Auslieferung, Befunde, Mitglieder, Aufträge; Ziel beim Ziehen |
+| `overview/OverviewCard.qml` | Sitzungskarte bzw. Chip; Ziehen, Rechtsklick/Menütaste → Dialog, Enter/Klick → Terminal |
+| `overview/WaitingPanel.qml` | Seitenfeld „Wartet auf Sie“, Datenquelle als Eigenschaft `source` (TaskBoard) |
+| `overview/DashedFrame.qml`, `overview/Caret.qml` | gestrichelter Rahmen, Auf-/Zuklapp-Pfeil (Shapes, keine Bilddatei) |
+
+Eingebunden in `Main.qml` an EINER Stelle (Block nach `roleDialog`): `actOverview`, `TaskBoard`,
+`overviewLoader` über der Terminalfläche. Tests: `tests/tst_roleui.cpp` lädt die echten Dateien
+in ein Attrappen-Modul. 🔑 In einem Delegate verdeckt `view: view` die id durch die eigene
+Eigenschaft (Bindungsschleife, `TypeError … of null`) — die Wurzel heißt darum `ovRoot`.
+`view` ist als `OverviewView` getypt, sonst meldet qmllint jedes Mitglied als unbekannt.
