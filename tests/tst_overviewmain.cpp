@@ -1684,8 +1684,14 @@ private slots:
                 QVERIFY(sceneStill(m_win));
                 QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(headOf(QStringLiteral("Loeschfamilie"))));
                 QTest::qWait(300);
+                QObject *menu = nullptr;   // nicht mit Esc schließen: im inaktiven Fenster kommt keine Taste an
+                for (QObject *o : m_win->findChildren<QObject *>())
+                    if (o->inherits("QQuickMenu") && o->property("nodeId").isValid() && o->property("kind").isValid()) menu = o;
+                QVERIFY(menu);
+                QVERIFY2(menu->property("opened").toBool(), "Positivkontrolle: das Menü der Familie ist offen");
                 QVERIFY2(!entry(name), "an der Familie steht „Projekt löschen …“");
-                QTest::keyClick(m_win, Qt::Key_Escape);
+                QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+                QTRY_VERIFY(!menu->property("visible").toBool());
                 QVERIFY(sceneStill(m_win));
                 at = sceneCenter(headOf(p.name));
             }
