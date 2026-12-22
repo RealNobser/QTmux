@@ -497,7 +497,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Sitzung). **Kein Produktweg ruft sie, QTmux zeigt noch keine solchen Bilder.**
   - 🔑 Nur direkte Daten. Datei, temporäre Datei und gemeinsamer Speicher sind abgelehnt, auch lokal: Sonst bestimmte das
     Programm, welche Datei QTmux liest.
-  - 🔑 Eigener Entpacker, weil `qUncompress` keine Obergrenze kennt; die genannte Länge ist dort nur ein Vorschlag.
+  - 🔑 Entpacker nach Mark Adlers `puff.c` (zlib-Lizenz, geänderte Fassung, Vermerk in der Datei und in `NOTICE`), weil `qUncompress` keine Obergrenze kennt; die genannte Länge ist dort nur ein Vorschlag.
   - Grenzen: 16 MiB je Übertragung, 1 KiB Kopf, 8192 je Seite, 32 Millionen Punkte, 64 MiB und 256 Bilder je Sitzung, 256 MiB in
     der App; dann geht das am längsten nicht gezeigte. Zehn Sekunden ohne nächstes Stück, und die Übertragung verfällt.
   - Eine Kennung gilt nur in ihrer Sitzung. Eine Antwort trägt nur Zahlen und feste Wörter.

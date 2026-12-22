@@ -22,6 +22,13 @@ libvterm — Copyright (c) 2008 Paul Evans <leonerd@leonerd.org.uk>
     additively (all changes are marked with a "QTMUX:" comment).
     License: MIT — see third_party/libvterm/LICENSE
 
+puff — Copyright (C) 2002-2013 Mark Adler, all rights reserved
+    src/core/Inflate.cpp is an ALTERED version of puff.c from the contrib
+    directory of zlib: rewritten in C++ with Qt types, with a hard limit on the
+    output and the zlib wrapper added. It is not the original software.
+    License: zlib — the full notice is at the top of src/core/Inflate.cpp
+    Source: https://github.com/madler/zlib/tree/master/contrib/puff
+
 OpenSSL 3 — Copyright The OpenSSL Project Authors
     The distributed packages (DMG / MSI / ZIP / AppImage) bundle the libssl and
     libcrypto libraries of OpenSSL 3, unmodified, so that Qt can speak TLS 1.3
