@@ -50,15 +50,24 @@ private slots:
         QCOMPARE(l.text(), QStringLiteral("claude"));
     }
 
-    /// Eine zu lange Zeile startet keinen vermerkten Agenten, eine lange noch erlaubte schon.
+    /// An der Sitzung: genau die Grenze ist noch ein Agentenstart, ein Zeichen mehr nicht, auch nicht,
+    /// wenn der Mensch danach zurücklöscht. Die nächste Zeile zählt wieder.
     void sessionNotesNoCutOffStart()
     {
-        Session s;
-        s.setPresenceProbeForTest(Foreground::Shell, false);
-        s.write("claude \"" + QByteArray(TypedLine::kMaxLength, 'x') + "\"\r");
-        QCOMPARE(s.agentId(), QString());
-        s.write("claude --model " + QByteArray(4000, 'x') + "\r");
-        QCOMPARE(s.agentId(), QStringLiteral("claude"));
+        const auto line = [](qsizetype n) { return "claude " + QByteArray(n - 7, 'x'); };
+        Session over;
+        over.setPresenceProbeForTest(Foreground::Shell, false);
+        over.write(line(TypedLine::kMaxLength + 1) + "\r");
+        QCOMPARE(over.agentId(), QString());
+        over.write(line(TypedLine::kMaxLength + 1) + QByteArray(8000, '\x7f') + "\r");
+        QCOMPARE(over.agentId(), QString());
+        over.write("claude\r");
+        QCOMPARE(over.agentId(), QStringLiteral("claude"));
+        Session exact;
+        exact.setPresenceProbeForTest(Foreground::Shell, false);
+        exact.write(line(TypedLine::kMaxLength) + "\r");
+        QCOMPARE(exact.agentId(), QStringLiteral("claude"));
+        QCOMPARE(exact.agentCommand().size(), TypedLine::kMaxLength);
     }
 
     void hiddenInputIsNeverKept_data()
@@ -95,13 +104,19 @@ private slots:
         // Zurück mit der Rücktaste, nicht mit Strg-C: Das verwirft auch, was die Shell noch nicht gelesen hat.
         s.writeFromUser(QByteArray(5, '\x7f'));
         QVERIFY(s.typedLineForTest().isEmpty());
-        s.writeFromUser(ask + "\r");
+        s.writeFromUser("sleep 1; " + ask + "\r");
+        // Vorausgetippt, solange noch alles sichtbar ist: Das wird mitgeführt.
+        s.writeFromUser("vorab");
+        QCOMPARE(s.typedLineForTest(), QStringLiteral("vorab"));
         // Zweimal: einmal steht es in der getippten Zeile, einmal in der Ausgabe.
         const auto dump = qScopeGuard([&s] {
             if (QTest::currentTestFailed()) qInfo("Schirm:\n%s", qPrintable(s.screen()->screenText()));
         });
         QTRY_VERIFY_WITH_TIMEOUT(s.screen()->screenText().count(QLatin1String("BEREIT")) >= 2, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(pty->hidesInput(), 5000);
+        // Auch, was vor dem Umschalten schon mitgeführt war, ist mit der ersten Taste fort.
+        s.writeFromUser("x");
+        QVERIFY(s.typedLineForTest().isEmpty());
         for (const char *part : {"geh", "eim", "claude"}) {
             s.writeFromUser(part);
             QVERIFY(s.typedLineForTest().isEmpty());

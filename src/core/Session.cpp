@@ -741,6 +741,7 @@ void Session::noteAgentStart(const AgentInfo &agent, const QString &line, bool k
     // Unterhaltung die Zeile auswählt. Das entscheidet beim Wiederherstellen der Modus
     // zusammen mit der Kennung (QTMUX-85/166).
     m_agentCommand = AgentRegistry::cleanStartLine(line.trimmed());
+    m_agentCommand.squeeze();   // teilte sonst den großen Puffer der mitgeführten Zeile
     // Trägt die Zeile die Kennung selbst (`--session-id`, `--resume <id>`), ist sie
     // damit bekannt. Sonst gilt bei einem neuen Start die alte nicht weiter: Es ist eine
     // andere Unterhaltung, bis der Agent seine meldet.

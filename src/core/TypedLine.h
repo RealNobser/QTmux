@@ -9,8 +9,9 @@ namespace qtmux {
 /// (`Session::observeInput`). Gui-frei und rein.
 ///
 /// 🔑 Hier geht alles hindurch, was der Mensch tippt. Darum hält sie so wenig wie möglich: eine
-/// feste Längengrenze, nichts, solange das Terminal Eingaben verbirgt (Passwortabfrage), und was
-/// wegfällt, wird überschrieben statt nur freigegeben.
+/// feste Längengrenze und nichts, solange das Terminal Eingaben verbirgt (Passwortabfrage). Fällt die
+/// Zeile weg, wird dieser Puffer überschrieben statt nur freigegeben. Das gilt nur für ihn: Kopien auf
+/// dem Weg ins Terminal (Schreibpuffer des PTY) und in der Erkennung überschreibt niemand.
 class TypedLine {
 public:
     /// Weit über jeder getippten Startzeile. Darüber gilt die Zeile nicht mehr als Agentenstart: Eine
