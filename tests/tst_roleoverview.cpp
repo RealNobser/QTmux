@@ -497,6 +497,19 @@ private slots:
         QTest::newRow("unbekanntes Prüfprofil") << 5 << "project" << "solo" << "reviewer" << "gibtsnicht";
         QTest::newRow("unbekannte Rolle") << 5 << "project" << "solo" << "chef" << "";
         QTest::newRow("Rolle ohne Knoten") << 3 << "none" << "" << "worker" << "";
+        // Nachbesserung P5: läuft nicht und ist dem Aufbau unbekannt (Dialog über das Ende hinaus offen).
+        QTest::newRow("läuft nicht, unbekannt") << 8 << "project" << "solo" << "worker" << "";
+    }
+
+    // F18: Eine Sitzung, die nicht läuft, aber dem Aufbau bekannt ist (wartet auf den Neustart),
+    // darf weiter umgehängt werden. Gegenprobe zur Zeile „läuft nicht, unbekannt“ oben.
+    void assignToStoppedSessionKnownToTheHierarchy()
+    {
+        Rig rig;
+        QCOMPARE(rig.view.assign(uid(7), "project", "solo", "worker"), QString());
+        const auto m = rig.store.hierarchy().membershipOf(uid(7));
+        QVERIFY(m);
+        QCOMPARE(m->node.id, QStringLiteral("solo"));
     }
     void refusedAssignChangesNothing()
     {

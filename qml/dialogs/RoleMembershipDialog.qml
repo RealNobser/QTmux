@@ -29,6 +29,10 @@ AppDialog {
     // Nachbesserung P4: Satz, wenn ein Prüfprofil am gewählten Knoten nicht gilt und darum
     // zurückgesetzt wurde. Was der Dialog zeigt, ist, was er schickt.
     property string profileNote: ""
+    // Nachbesserung P5: Lief die Sitzung beim Öffnen und endet sie, während der Dialog offen
+    // ist, sperrt er sich mit einem Satz (die Ablage hat die Zugehörigkeit dann schon entfernt).
+    property bool openedRunning: false
+    property bool sessionEnded: false
 
     // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
     // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
@@ -47,6 +51,12 @@ AppDialog {
         keep("options", has ? overview.roleOptions(sessionUid, nodeKind, nodeId) : [])
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
+        if (visible && openedRunning && has) {
+            const s = overview.session(sessionUid)
+            sessionEnded = !s || !s.uid || !s.running
+        } else {
+            sessionEnded = false
+        }
     }
     onSessionUidChanged: recompute()
     onNodeKindChanged: recompute()
@@ -63,7 +73,7 @@ AppDialog {
             if (options[i].role === role) return options[i]
         return null
     }
-    readonly property bool canApply: chosen !== null && chosen.allowed
+    readonly property bool canApply: chosen !== null && chosen.allowed && !sessionEnded
     // Gilt das gemerkte Prüfprofil am gewählten Knoten nicht (anderes Projekt, Vorbelegung aus
     // dem Ziehen), wird es auf das erste gültige gesetzt, und ein Satz sagt es. Ohne diesen
     // Schritt zeigte die Auswahlliste das erste Profil, geschickt wurde aber das alte.
@@ -84,6 +94,8 @@ AppDialog {
         if (!s || !s.uid) return
         sessionUid = uid
         sessionLabel = s.label
+        openedRunning = s.running === true
+        sessionEnded = false
         nodeKind = presetKind !== undefined && presetKind !== "" ? presetKind : s.nodeKind
         nodeId = presetKind !== undefined && presetKind !== "" ? (presetId || "") : s.nodeId
         role = presetRole !== undefined && presetRole !== "" ? presetRole : s.role
@@ -310,6 +322,15 @@ AppDialog {
             }
         }
 
+        Label {
+            objectName: "endedLabel"
+            Layout.fillWidth: true
+            visible: dlg.sessionEnded
+            text: qsTr("Die Sitzung ist beendet. Hier wird nichts mehr geändert.")
+            textFormat: Text.PlainText
+            color: Theme.danger
+            wrapMode: Text.WordWrap
+        }
         Label {
             objectName: "errorLabel"
             Layout.fillWidth: true

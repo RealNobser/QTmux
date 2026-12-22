@@ -524,6 +524,29 @@ private slots:
         QCOMPARE(mem->reviewProfile, QString());
     }
 
+    // Nachbesserung P5: Endet die Sitzung, während der Dialog offen ist, sperrt er sich mit
+    // einem Satz; Übernehmen und Enter ändern nichts.
+    void dialogLocksWhenTheSessionEnds()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|worker"), qPrintable(m_why));
+        QVERIFY(rig.dlg->property("canApply").toBool());
+        QVERIFY(!rig.item("endedLabel")->isVisible());
+        rig.sessions.closeSession(2);   // Sitzung 3
+        QTRY_VERIFY(rig.item("endedLabel")->isVisible());
+        QCOMPARE(rig.item("endedLabel")->property("textFormat").toInt(), 0);
+        QCOMPARE(rig.dlg->property("canApply").toBool(), false);
+        QCOMPARE(rig.item("applyButton")->isEnabled(), false);
+        const QByteArray before = rig.store.hierarchy().toJson();
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QVERIFY(rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.store.hierarchy().toJson(), before);
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+    }
+
     // Sitzungstitel kommen vom laufenden Programm (OSC): Markup darin bleibt Text.
     void dialogShowsForeignTitleAsText()
     {

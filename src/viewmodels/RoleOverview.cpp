@@ -724,6 +724,11 @@ QString RoleOverview::assign(const QString &uid, const QString &nodeKind, const 
     const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId);
     const HierarchyStore *st = store();
     if (!st) return tr("Der Aufbau ist nicht geladen.");
+    // Nachbesserung P5: Eine Sitzung, die nicht läuft, bekommt nur dann eine Zugehörigkeit,
+    // wenn der Aufbau sie schon kennt (F18: wartet auf den Neustart). Sonst legte ein Dialog,
+    // der über das Ende der Sitzung hinaus offen war, eine verwaiste Zugehörigkeit neu an.
+    if (!live(uid) && !st->hierarchy().membershipOf(uid))
+        return tr("Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.");
     const QString profile = *r == Role::Reviewer ? reviewProfile : QString();
     if (const QString why = probe(st->hierarchy(), uid, node, *r, profile, false); !why.isEmpty())
         return why;
