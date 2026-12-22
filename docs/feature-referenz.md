@@ -1614,7 +1614,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
   Oberfläche nicht änderbar. **Grenze:** Das Verzeichnisfeld plant 300 ms nach der letzten Taste
   auf dem GUI-Thread. An fünf Repos bis 2095 Dateien und 12 Worktrees dauerte das höchstens 1 ms
-  (2026-12-22, warmer Cache); ein hängendes Netzlaufwerk hielte die Oberfläche an.
+  (2026-12-22, warmer Cache). Einen Netzpfad (`\\server`, `//server`) fragt der Dialog nie ungefragt
+  ab, nur auf Enter, „Prüfen“ oder nach der Auswahl; ein eingehängtes, hängendes Laufwerk erkennt
+  er nicht und hielte die Oberfläche an.
 - **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in beiden Dialogen): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
   den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf

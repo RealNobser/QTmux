@@ -142,87 +142,87 @@
         <translation type="vanished">Temporarily disabled: resuming did not work reliably and is being reworked. Restored agents start with a fresh conversation — in the saved working directory.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="354"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="359"/>
         <source>MCP-Server aktiv</source>
         <translation>MCP server active</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="357"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="362"/>
         <source>Erreichbar unter %1:%2. Der Secrets-Vault ist über MCP bewusst NICHT erreichbar, und die Einstellungen dieser Gruppe lassen sich über MCP nicht ändern.</source>
         <translation>Reachable at %1:%2. The secrets vault is deliberately NOT exposed via MCP, and the settings in this group cannot be changed via MCP.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="394"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="399"/>
         <source>Im Netzwerk erreichbar</source>
         <translation>Reachable over the network</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="396"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="401"/>
         <source>Vorgegeben durch QTMUX_MCP_BIND — diese Einstellung wirkt gerade nicht.</source>
         <translation>Set by QTMUX_MCP_BIND — this setting has no effect right now.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="399"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="404"/>
         <source>Andere Rechner können QTmux fernsteuern. Über MCP lässt sich beliebiger Text in laufende Terminals schreiben, deshalb ist das Token Pflicht. Zusätzlich auf Netzebene einschränken (macOS: pf, s. tools/pf/).</source>
         <translation>Other machines can remote-control QTmux. MCP can type arbitrary text into running terminals, which is why the token is mandatory. Restrict it at the network level as well (macOS: pf, see tools/pf/).</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="403"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="408"/>
         <source>Aus: nur Programme auf diesem Rechner (127.0.0.1) — das ist die Vorgabe und braucht kein Token.</source>
         <translation>Off: only programs on this machine (127.0.0.1) — this is the default and needs no token.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="412"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="417"/>
         <source>Bind-Adresse</source>
         <translation>Bind address</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="415"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="420"/>
         <source>127.0.0.1 = nur dieser Rechner · 0.0.0.0 = alle Schnittstellen · oder eine bestimmte Adresse wie 192.168.0.10. QTMUX_MCP_BIND hat Vorrang.</source>
         <translation>127.0.0.1 = this machine only · 0.0.0.0 = all interfaces · or a specific address such as 192.168.0.10. QTMUX_MCP_BIND takes precedence.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="434"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="439"/>
         <source>Zugriffs-Token</source>
         <translation>Access token</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="436"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="441"/>
         <source>Kommt aus QTMUX_MCP_TOKEN — hier nicht änderbar.</source>
         <translation>Comes from QTMUX_MCP_TOKEN — cannot be changed here.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="438"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="443"/>
         <source>Clients schicken es als Kopfzeile „Authorization: Bearer &lt;token&gt;“; ohne gültiges Token antwortet der Server mit 401.</source>
         <translation>Clients send it as an “Authorization: Bearer &lt;token&gt;” header; without a valid token the server replies 401.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="441"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="446"/>
         <source>Wird erst geprüft, wenn der Server im Netzwerk erreichbar ist. Lokale Clients brauchen keins.</source>
         <translation>Only checked once the server is reachable over the network. Local clients need none.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="451"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="456"/>
         <source>kein Token</source>
         <translation>no token</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="455"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="460"/>
         <source>Verbergen</source>
         <translation>Hide</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="455"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="460"/>
         <source>Anzeigen</source>
         <translation>Show</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="461"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="466"/>
         <source>Kopieren</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="467"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="472"/>
         <source>Neu erzeugen</source>
         <translation>Generate new</translation>
     </message>
@@ -310,17 +310,17 @@
         <translation>Row = receiver, column = source. A check means the receiver is notified about the source&apos;s events. Agents usually subscribe themselves via MCP (subscribe_events).</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="233"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="238"/>
         <source>Arten</source>
         <translation>Types</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="342"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="347"/>
         <source>Keine Sessions geöffnet.</source>
         <translation>No sessions open.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="352"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="357"/>
         <source>Agenten-Steuerung (MCP)</source>
         <translation>Agent control (MCP)</translation>
     </message>
@@ -329,18 +329,18 @@
         <translation type="vanished">MCP server enabled (127.0.0.1 only)</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="367"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="372"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="372"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="377"/>
         <source>Wird gespeichert und beim nächsten Start verwendet; die Umgebungsvariable QTMUX_MCP_PORT hat Vorrang.</source>
         <translation>Stored and used on the next start; the QTMUX_MCP_PORT environment variable takes precedence.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="383"/>
-        <location filename="../qml/prefs/CatAgenten.qml" line="426"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="388"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="431"/>
         <source>Übernehmen</source>
         <translation>Apply</translation>
     </message>
@@ -349,12 +349,12 @@
         <translation type="vanished">127.0.0.1 only · Vault not reachable via MCP. Saved and used on next start; QTMUX_MCP_PORT takes precedence.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="483"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="488"/>
         <source>Bitte einen Port zwischen 1024 und 65535 angeben.</source>
         <translation>Please enter a port between 1024 and 65535.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatAgenten.qml" line="489"/>
+        <location filename="../qml/prefs/CatAgenten.qml" line="494"/>
         <source>Port %1 ließ sich nicht öffnen (belegt?). Server ist aus.</source>
         <translation>Port %1 could not be opened (already in use?). Server is off.</translation>
     </message>
@@ -3947,7 +3947,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>RoleSetDialog</name>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="133"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="145"/>
         <source>Der Rollensatz ließ sich nicht vollständig anlegen.</source>
         <translation>The role set couldn&apos;t be created completely.</translation>
     </message>
@@ -3956,89 +3956,99 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The project stays because other sessions have joined it in the meantime.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="166"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="415"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="178"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="435"/>
         <source>Rollensatz anlegen</source>
         <translation>Create role set</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="177"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="189"/>
         <source>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</source>
         <translation>Creates one session per role of the template for a directory, each with its agent and model. The coordinator creates workers afterwards.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="183"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="195"/>
         <source>Verzeichnis</source>
         <translation>Directory</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="203"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="215"/>
         <source>Auswählen …</source>
         <translation>Choose …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="218"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="230"/>
         <source>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</source>
         <translation>The directory belongs to the project “%1”. Only the roles it still lacks are created.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="228"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="240"/>
         <source>Neues Projekt</source>
         <translation>New project</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="245"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="257"/>
         <source>Kürzel</source>
         <translation>Short name</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="263"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="271"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="275"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="283"/>
         <source>Familie</source>
         <translation>Family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="272"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="284"/>
         <source>keine</source>
         <translation>none</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="284"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="296"/>
         <source>Familie: %1</source>
         <translation>Family: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="292"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="304"/>
         <source>Sitzungen</source>
         <translation>Sessions</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="330"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="342"/>
         <source>Modell des Agenten</source>
         <translation>Agent&apos;s own model</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="342"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="354"/>
         <source>Wird übersprungen: %1</source>
         <translation>Skipped: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="342"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="354"/>
         <source>ohne Angabe</source>
         <translation>no reason given</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="372"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="384"/>
+        <source>Das ist ein Netzpfad. QTmux fragt ihn erst ab, wenn Sie auf „Prüfen“ klicken.</source>
+        <translation>This is a network path. QTmux only accesses it when you click “Check”.</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="385"/>
         <source>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</source>
         <translation>Choose the directory the sessions should work in.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="382"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="391"/>
+        <source>Prüfen</source>
+        <translation>Check</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="402"/>
         <source>Die Sitzungen werden angelegt …</source>
         <translation>Creating the sessions …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="406"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="426"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>

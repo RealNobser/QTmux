@@ -582,6 +582,48 @@ private slots:
         QVERIFY(overField->hasActiveFocus());
     }
 
+    // Netzpfad (S3): weder beim Öffnen noch beim Tippen abfragen, nur auf Enter oder „Prüfen“. Die
+    // Erkennung ist reine Textprüfung, beide Schreibweisen gelten auf jeder Plattform.
+    void networkPathIsNotAskedUnasked() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("plan", QVariantMap{
+            {"dir", "x"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"}, {"sessions", QVariantList{}}, {"issues", QVariantList{}}});
+        const auto type = [&](const QString &path) {     // wie getippt: Text setzen und melden
+            child(dlg, "dirField")->setProperty("text", path);
+            return QMetaObject::invokeMethod(child(dlg, "dirField"), "textEdited");
+        };
+        const QStringList net{QStringLiteral("\\\\server\\share"), QStringLiteral("//server/share"),
+                              QStringLiteral("\\\\?\\UNC\\server\\share"), QStringLiteral("\\/server")};
+        for (const QString &p : net) {
+            mock->setProperty("calls", QStringList{});
+            QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, p)));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QVERIFY2(calls(mock).isEmpty(), qPrintable(p));
+            QVERIFY(child(dlg, "checkButton")->property("visible").toBool());
+            QVERIFY(!child(dlg, "runButton")->property("enabled").toBool());
+            // Ein gewöhnlicher Pfad plant beim Tippen, danach der Netzpfad wieder nicht. Der
+            // gewöhnliche belegt zugleich, dass der Weg über das Tippen lebt.
+            QVERIFY(type(QStringLiteral("/w/p")));
+            QTRY_COMPARE(calls(mock), QStringList{QStringLiteral("plan /w/p")});
+            QVERIFY(!child(dlg, "checkButton")->property("visible").toBool());
+            QVERIFY(type(p));
+            QTRY_VERIFY(child(dlg, "checkButton")->property("visible").toBool());   // die Tipp-Pause ist um
+            QCOMPARE(calls(mock).size(), 1);
+            QVERIFY(click(dlg, "checkButton"));
+            QCOMPARE(calls(mock).last(), QStringLiteral("plan ") + p);
+            QTRY_VERIFY(child(dlg, "runButton")->property("enabled").toBool());
+            QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+    }
+
     // Maße: Das Kürzel-Feld ragt auch englisch nicht über den Inhalt; in einem schmalen Fenster
     // wird der Dialog schmaler; viele Grenzfälle und abgelehnte Vorschläge scrollen, die Knöpfe
     // bleiben im Fenster; der Tastaturfokus ist an einem angehakten Kästchen zu sehen.

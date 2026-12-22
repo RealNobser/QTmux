@@ -52,7 +52,7 @@ AppDialog {
         dlg.family = ""
         dlg.dir = startDir || ""
         dirField.text = dlg.dir
-        dlg.replan()
+        dlg.planUnasked()
         dlg.open()
     }
     // Vom Ordnerdialog in Main.qml.
@@ -62,8 +62,20 @@ AppDialog {
         dlg.errorText = ""
         dlg.replan()
     }
+    // 🔑 Ein Netzpfad wird nie ungefragt abgefragt (S3): Ein Server, der nicht antwortet, hielte die
+    // Oberfläche an, und schon die Abfrage meldet unter Windows den Benutzer dort an. Reine
+    // Textprüfung, auf jeder Plattform gleich; eingehängte Laufwerke erkennt sie nicht.
+    property bool askFirst: false
+    function isNetworkPath(p) { return /^[\\/]{2}/.test(p) }
+    // Beim Öffnen und beim Tippen; auf ausdrücklichen Wunsch (Enter, „Prüfen“, Auswahl) replan().
+    function planUnasked() {
+        if (!dlg.isNetworkPath(dlg.dir)) { dlg.replan(); return }
+        dlg.plan = null
+        dlg.askFirst = true
+    }
     // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
     function replan(keepNames) {
+        dlg.askFirst = false
         dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
         dlg.families = dlg.setup ? dlg.setup.familyNames() : []
         if (dlg.families.indexOf(dlg.family) < 0) dlg.family = ""
@@ -139,7 +151,7 @@ AppDialog {
     Timer {
         id: replanTimer
         interval: 300
-        onTriggered: dlg.replan()
+        onTriggered: dlg.planUnasked()
     }
 
     Shortcut {
@@ -369,7 +381,15 @@ AppDialog {
             wrapMode: Text.WordWrap
             color: Theme.muted
             font.pixelSize: 12
-            text: qsTr("Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.")
+            text: dlg.askFirst ? qsTr("Das ist ein Netzpfad. QTmux fragt ihn erst ab, wenn Sie auf „Prüfen“ klicken.")
+                               : qsTr("Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.")
+        }
+        UpdateButton {
+            objectName: "checkButton"
+            visible: dlg.askFirst && !dlg.busy
+            implicitHeight: 28
+            text: qsTr("Prüfen")
+            onClicked: dlg.replan()
         }
 
         Text {
