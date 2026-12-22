@@ -274,6 +274,14 @@ private slots:
             QCOMPARE(sub->property("count").toInt(), 2);
             QCOMPARE(menuItem(sub, 0)->property("text").toString(), QStringLiteral("Kein Projekt"));
             QVERIFY(menuItem(sub, 0)->property("enabled").toBool() && !menuItem(sub, 1)->property("enabled").toBool());
+            // Ein Name mit spitzen Klammern steht wörtlich da: was gezeichnet wird, nicht nur `text`.
+            QObject *drawn = menuItem(sub, 1)->property("contentItem").value<QObject *>();
+            QVERIFY(drawn);
+            QCOMPARE(drawn->property("text").toString(), QStringLiteral("<b>P</b>"));
+            QCOMPARE(drawn->property("textFormat").toInt(), int(Qt::PlainText));
+            auto *drawnItem = qobject_cast<QQuickItem *>(drawn);
+            QFontMetricsF fm(drawn->property("font").value<QFont>());
+            QVERIFY2(drawnItem->implicitWidth() >= fm.horizontalAdvance(QStringLiteral("<b>P</b>")) - 2, "der Name ist gedeutet statt gezeichnet");
         }
         QVERIFY(visibleAt(9));
         QVERIFY(menuItem(menu, 9)->property("height").toReal() > 10);

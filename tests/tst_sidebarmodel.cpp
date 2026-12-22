@@ -422,6 +422,100 @@ private slots:
         QVERIFY(headsMatchTiles({w1, w3}));
     }
 
+    // Dasselbe mit zwei Familien, einem Fenster direkt an der Familie und losen Zeilen am Kopf der
+    // Familie: Jeder Eintrag zählt an genau einer Familie, und jeder Kopf nennt, was unter ihm steht.
+    void headsMatchTilesInTwoFamilies()
+    {
+        using taskbook::Op;
+        using roleaccess::Caller;
+        Rig r;
+        TaskBookStore book(r.dir.filePath(TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        TaskBoard board;
+        board.setStoresForTest(&r.store, &book);
+        board.setSessions(&r.sessions);
+        r.model.setBoard(&board);
+        r.family("fa", "Eins");
+        r.family("fb", "Zwei");
+        r.project("a", "Alpha", "fa");
+        r.project("b", "Beta", "fb");
+        for (const char *id : {"a", "b"}) {
+            Project p = *r.store.hierarchy().project(QString::fromLatin1(id));
+            p.gates = {hierarchy::Gate{hierarchy::GateKind::Test, {}}};
+            QVERIFY(r.store.upsertProject(p));
+        }
+        // 1 Meta an fa, 2 Coordinator a, 3 Worker a; 4 Meta an fb, 5 Coordinator b, 6 Worker b.
+        for (int n = 1; n <= 6; ++n) r.addWindow(n);
+        r.set(1, NodeKind::Family, "fa", Role::MetaCoordinator);
+        r.set(2, NodeKind::Project, "a", Role::Coordinator);
+        r.set(3, NodeKind::Project, "a", Role::Worker);
+        r.set(4, NodeKind::Family, "fb", Role::MetaCoordinator);
+        r.set(5, NodeKind::Project, "b", Role::Coordinator);
+        r.set(6, NodeKind::Project, "b", Role::Worker);
+        auto head = [&](const char *kind, const char *id, const char *what) {
+            return r.model.waiting(QString::fromLatin1(kind), QString::fromLatin1(id)).value(QString::fromLatin1(what)).toInt();
+        };
+        auto tilesAt = [&](const char *kind, const char *id) {
+            int n = 0;
+            for (Window *w : r.windows.windows()) {
+                const QVariantMap p = r.model.place(r.model.rowForSource(int(r.windows.windows().indexOf(w))));
+                if (p.value(QStringLiteral("nodeKind")).toString() == QLatin1String(kind) && p.value(QStringLiteral("nodeId")).toString() == QLatin1String(id))
+                    n += r.model.details(w).value(QStringLiteral("wait")).toMap().value(QStringLiteral("count")).toInt();
+            }
+            return n;
+        };
+        auto check = [&](const char *when) {
+            int all = 0;
+            for (const auto &[fam, proj] : {std::pair{"fa", "a"}, std::pair{"fb", "b"}}) {
+                const int project = tilesAt("project", proj) + head("project", proj, "loose");
+                QVERIFY2(head("project", proj, "count") == project, when);
+                QVERIFY2(head("family", fam, "count") == project + tilesAt("family", fam) + head("family", fam, "loose"), when);
+                all += head("family", fam, "count");
+            }
+            QVERIFY2(all == board.waitingAll().size(), when);
+        };
+        auto exceptionBy = [&](int from, int to) {
+            const taskbook::Result t = book.assign(r.store.hierarchy(), Caller::session(uid(from)), uid(to), QStringLiteral("Bauen"), {});
+            QVERIFY2(t.ok, qPrintable(taskbook::reasonText(t.reason)));
+            taskbook::OpArgs a;
+            QVERIFY(book.apply(r.store.hierarchy(), Caller::session(uid(to)), t.task.ref, Op::Start, a).ok);
+            a.commit = QStringLiteral("aaaaaaa1111");
+            QVERIFY(book.apply(r.store.hierarchy(), Caller::session(uid(to)), t.task.ref, Op::Submit, a).ok);
+            a.commit.clear();
+            a.gate = QStringLiteral("test");
+            a.text = QStringLiteral("kein Tester");
+            const taskbook::Result e = book.apply(r.store.hierarchy(), Caller::session(uid(to)), t.task.ref, Op::RequestException, a);
+            QVERIFY2(e.ok, qPrintable(taskbook::reasonText(e.reason)));
+        };
+        check("leer");
+        exceptionBy(2, 3);
+        exceptionBy(5, 6);
+        QCOMPARE(head("family", "fa", "count"), 1);
+        QCOMPARE(head("family", "fb", "count"), 1);
+        check("je Familie eine Bitte");
+
+        // Das Fenster an der Familie fa zeigt auch die Sitzung 6 aus fb: Der Eintrag wechselt den Kopf.
+        r.win.value(6)->setLayoutJson(onePane(90, r.sid.value(5)));
+        r.win.value(1)->setLayoutJson(twoPanes(91, r.sid.value(1), 92, r.sid.value(6)));
+        QCOMPARE(tilesAt("family", "fa"), 1);
+        QCOMPARE(head("family", "fa", "count"), 2);
+        QCOMPARE(head("family", "fb", "count"), 0);
+        check("Fenster direkt an der Familie");
+
+        // fb hat noch einen Reviewer, aber keinen Meta-Coordinator mehr: eine lose Zeile an der Familie.
+        r.set(4, NodeKind::Family, "fb", Role::Reviewer);
+        QVERIFY2(head("family", "fb", "loose") == 1, "Positivkontrolle: Die Familie braucht hier eine lose Zeile");
+        QCOMPARE(head("project", "b", "count"), 0);
+        check("lose Zeile an der Familie");
+
+        // Eine lose Zeile am Projekt nennt dessen Kopf, nicht noch einmal der der Familie.
+        r.set(2, NodeKind::Project, "a", Role::Reviewer);
+        QVERIFY2(head("project", "a", "loose") == 1, "Positivkontrolle: Das Projekt braucht hier eine lose Zeile");
+        QCOMPARE(head("family", "fa", "loose"), 0);
+        check("lose Zeile am Projekt");
+    }
+
     // Die Gruppe eines Fensters im Projekt wirkt nicht, bleibt aber am Fenster.
     void groupOfWindowInProject()
     {
