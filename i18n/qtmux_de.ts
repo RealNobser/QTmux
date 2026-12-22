@@ -3777,28 +3777,38 @@ ame</translation>
         <translation>0</translation>
     </message>
     <message>
+        <location filename="../qml/SplitNode.qml" line="385"/>
+        <source>⌘ halten zeigt eine Vorschau · </source>
+        <translation>⌘ halten zeigt eine Vorschau · </translation>
+    </message>
+    <message>
         <location filename="../qml/SplitNode.qml" line="386"/>
+        <source>Strg halten zeigt eine Vorschau · </source>
+        <translation>Strg halten zeigt eine Vorschau · </translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="389"/>
         <source>⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1</source>
         <translation>⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="387"/>
+        <location filename="../qml/SplitNode.qml" line="390"/>
         <source>⌘-Klick zum Öffnen: %1</source>
         <translation>⌘-Klick zum Öffnen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="389"/>
+        <location filename="../qml/SplitNode.qml" line="392"/>
         <source>Strg-Klick öffnen · Strg+Umschalt-Klick im Explorer anzeigen: %1</source>
         <translation>Strg-Klick öffnen · Strg+Umschalt-Klick im Explorer anzeigen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="390"/>
-        <location filename="../qml/SplitNode.qml" line="392"/>
+        <location filename="../qml/SplitNode.qml" line="393"/>
+        <location filename="../qml/SplitNode.qml" line="395"/>
         <source>Strg-Klick zum Öffnen: %1</source>
         <translation>Strg-Klick zum Öffnen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="391"/>
+        <location filename="../qml/SplitNode.qml" line="394"/>
         <source>Strg-Klick öffnen · Strg+Umschalt-Klick im Dateimanager anzeigen: %1</source>
         <translation>Strg-Klick öffnen · Strg+Umschalt-Klick im Dateimanager anzeigen: %1</translation>
     </message>
@@ -3807,7 +3817,7 @@ ame</translation>
         <translation type="vanished">-Klick zum Öffnen: </translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="426"/>
+        <location filename="../qml/SplitNode.qml" line="429"/>
         <source>Die Anwendung steuert die Maus · Shift halten zum Markieren</source>
         <translation>Die Anwendung steuert die Maus · Shift halten zum Markieren</translation>
     </message>
@@ -3815,88 +3825,88 @@ ame</translation>
 <context>
     <name>TerminalItem</name>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="984"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1040"/>
         <source>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</source>
         <translation>Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1002"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1058"/>
         <source>Anzeigen geht nur bei lokalen Dateien: %1</source>
         <translation>Anzeigen geht nur bei lokalen Dateien: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1006"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1062"/>
         <source>Wird im Dateimanager angezeigt: %1</source>
         <translation>Wird im Dateimanager angezeigt: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1010"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1066"/>
         <source>Dateimanager ließ sich nicht starten: %1</source>
         <translation>Dateimanager ließ sich nicht starten: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1026"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1348"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1082"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1404"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>Dieses Ziel wird nicht geöffnet: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1049"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1105"/>
         <source>Wird geöffnet: %1</source>
         <translation>Wird geöffnet: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1051"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1107"/>
         <source>Das System konnte das Ziel nicht öffnen: %1</source>
         <translation>Das System konnte das Ziel nicht öffnen: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1068"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1124"/>
         <source>Nicht geöffnet: %1</source>
         <translation>Nicht geöffnet: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1201"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1257"/>
         <source>Diese Sitzung ist beendet; es wurde nichts eingefügt.</source>
         <translation>Diese Sitzung ist beendet; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1220"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1276"/>
         <source>Nur in dieses Pane eingefügt, nicht in alle.</source>
         <translation>Nur in dieses Pane eingefügt, nicht in alle.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1223"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1279"/>
         <source>Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1225"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1281"/>
         <source>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</source>
         <translation>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1236"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1292"/>
         <source>Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung.</source>
         <translation>Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1246"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1302"/>
         <source>Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1</source>
         <translation>Der Ordner für eingefügte Bilder lässt sich nicht sicher in die Eingabezeile schreiben: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1253"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1309"/>
         <source>Das Bild aus der Zwischenablage ließ sich nicht lesen.</source>
         <translation>Das Bild aus der Zwischenablage ließ sich nicht lesen.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1254"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1310"/>
         <source>Das Bild ist zu groß (%1 × %2 Punkte).</source>
         <translation>Das Bild ist zu groß (%1 × %2 Punkte).</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1268"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1324"/>
         <source>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</source>
         <translation>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</translation>
     </message>
@@ -3905,12 +3915,12 @@ ame</translation>
         <translation type="vanished">Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1355"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1411"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1376"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1432"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>Kein Link an dieser Stelle</translation>
     </message>
@@ -4081,6 +4091,29 @@ ame</translation>
         <location filename="../src/core/HierarchyStore.cpp" line="252"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>Der Aufbau ließ sich nicht speichern: %1</translation>
+    </message>
+</context>
+<context>
+    <name>qtmux::ImagePreview</name>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="25"/>
+        <source>Keine Vorschau: Die Datei ist nicht lesbar oder zu groß.</source>
+        <translation>Keine Vorschau: Die Datei ist nicht lesbar oder zu groß.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="32"/>
+        <source>Keine Vorschau: Das ist kein PNG, JPEG, GIF oder BMP.</source>
+        <translation>Keine Vorschau: Das ist kein PNG, JPEG, GIF oder BMP.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="36"/>
+        <source>Keine Vorschau: Das Bild ist zu groß.</source>
+        <translation>Keine Vorschau: Das Bild ist zu groß.</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/ImagePreview.cpp" line="49"/>
+        <source>Keine Vorschau: Das Bild lässt sich nicht lesen.</source>
+        <translation>Keine Vorschau: Das Bild lässt sich nicht lesen.</translation>
     </message>
 </context>
 <context>

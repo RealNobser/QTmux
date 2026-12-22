@@ -8,6 +8,7 @@
 #include <QPointer>
 #include "DropText.h"
 #include "GlyphAtlas.h"
+#include "ImagePreview.h"
 #include "LinkDetector.h"
 #include "ScreenLinks.h"
 #include "TerminalSearch.h"
@@ -72,6 +73,13 @@ class TerminalItem : public QQuickItem {
     // Ohne das sehen drei Fälle gleich aus: kein Link an der Stelle, das System lehnt ab,
     // das Ziel kann die Geste nicht.
     Q_PROPERTY(QString linkNotice READ linkNotice NOTIFY linkNoticeChanged)
+    // Bildvorschau (QTMUX-171): solange die Link-Taste gehalten wird und die Maus auf einem lokalen Bild
+    // steht. `previewName` leer = keine; `previewImage` leer = es gibt nur `previewText` zu sagen.
+    Q_PROPERTY(bool hoverLinkPreviewable READ hoverLinkPreviewable NOTIFY hoverLinkChanged)
+    Q_PROPERTY(QString previewName READ previewName NOTIFY previewChanged)
+    Q_PROPERTY(QImage previewImage READ previewImage NOTIFY previewChanged)
+    Q_PROPERTY(QString previewText READ previewText NOTIFY previewChanged)
+    Q_PROPERTY(QPointF previewAnchor READ previewAnchor NOTIFY previewChanged)
     Q_PROPERTY(qreal cellWidth READ cellWidth NOTIFY fontChanged)
     Q_PROPERTY(qreal cellHeight READ cellHeight NOTIFY fontChanged)
     // Link unter dem letzten Rechtsklick (leer = keiner). Wird unmittelbar vor
@@ -205,6 +213,7 @@ signals:
     void linkNoticeChanged();
     /// Link unter der Maus hat gewechselt (Ziel geändert) — QML aktualisiert den Tooltip.
     void hoverLinkChanged();
+    void previewChanged();
     /// Link unter dem letzten Rechtsklick hat gewechselt (s. contextLinkTarget).
     void contextLinkChanged();
     /// Such-Zustand geändert (aktiv/Trefferzahl/aktueller Treffer) — QML-Find-Bar folgt.
@@ -331,6 +340,16 @@ private:
     bool m_appMouseHint = false;       // „Shift halten zum Markieren" gerade anzeigen?
     QTimer m_appMouseHintTimer;        // blendet den Hinweis wieder aus
     QPoint m_appMouseDragStart{-1, -1}; // Startzelle eines an die App gehenden Drags
+    void updatePreview();
+    void hidePreview();
+    ImagePreview m_preview;
+    QTimer m_previewTimer;              // fragt die Taste ab, solange ein Bild unter der Maus steht
+    std::function<bool()> m_previewKeyHeld;
+    QString m_previewPath;              // angefordert oder gezeigt
+    int m_previewHeldTicks = 0;
+    QString m_previewName, m_previewText;
+    QImage m_previewImage;
+    QPointF m_previewAnchor;
     QString m_pasteFolderForTest;
     QByteArray m_pendingPaste;         // zurückgehaltene Einfügung (Multiline-Warnung)
 
@@ -379,6 +398,15 @@ private:
 
 public:
     QString hoverLinkTarget() const { return m_hoverTarget; }
+    bool hoverLinkPreviewable() const { return !previewCandidate().isEmpty(); }
+    QString previewName() const { return m_previewName; }
+    QImage previewImage() const { return m_previewImage; }
+    QString previewText() const { return m_previewText; }
+    QPointF previewAnchor() const { return m_previewAnchor; }
+    /// Lokales Bild unter der Maus, für das es eine Vorschau geben darf; leer = keins. Webadressen,
+    /// Netzpfade und Sitzungen am anderen Ende nie: Dort meint der Pfad eine andere Datei.
+    QString previewCandidate() const;
+    void setPreviewKeyForTest(std::function<bool()> held) { m_previewKeyHeld = std::move(held); }
     QString linkNotice() const { return m_linkNotice; }
     qreal cellWidth() const { return m_cellW; }
     qreal cellHeight() const { return m_cellH; }

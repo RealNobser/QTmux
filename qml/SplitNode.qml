@@ -381,8 +381,11 @@ Item {
                     readonly property bool revealable: paneTerm.hoverLinkTarget !== ""
                         && App.canRevealInFileManager(paneTerm.hoverLinkTarget)
                     // Die Rückmeldung einer Geste hat Vorrang vor dem Hinweis auf die Geste.
+                    readonly property string previewHint: !paneTerm.hoverLinkPreviewable ? ""
+                        : Qt.platform.os === "osx" ? qsTr("⌘ halten zeigt eine Vorschau · ")
+                                                   : qsTr("Strg halten zeigt eine Vorschau · ")
                     text: paneTerm.linkNotice !== "" ? paneTerm.linkNotice
-                          : (Qt.platform.os === "osx"
+                          : previewHint + (Qt.platform.os === "osx"
                            ? (revealable ? qsTr("⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1")
                                          : qsTr("⌘-Klick zum Öffnen: %1"))
                            : Qt.platform.os === "windows"
@@ -427,6 +430,9 @@ Item {
                     color: Theme.textBright
                 }
             }
+
+            // Bildvorschau zu einem Pfad unter der Maus, solange die Link-Taste gehalten wird (QTMUX-171).
+            ImagePreviewCard { z: 72; term: paneTerm }
 
             // Dateien von außen auf dieses Pane ziehen (QTMUX-171).
             PaneDropArea {

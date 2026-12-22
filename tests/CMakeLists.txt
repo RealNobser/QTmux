@@ -23,7 +23,8 @@ add_test(NAME test_terminalselection COMMAND test_terminalselection)
 # Kein Prozessstart, also kein WIN32_EXECUTABLE noetig (s. e2e-fallen).
 qt_add_executable(test_terminalitem tst_terminalitem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
 target_include_directories(test_terminalitem PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
 target_link_libraries(test_terminalitem PRIVATE qtmux_core Qt6::Gui Qt6::Quick Qt6::Test)
 set_target_properties(test_terminalitem PROPERTIES WIN32_EXECUTABLE FALSE)
@@ -888,7 +889,8 @@ set_target_properties(test_droptext test_pathreader PROPERTIES WIN32_EXECUTABLE 
 add_test(NAME test_droptext COMMAND test_droptext)
 qt_add_executable(test_panedrop tst_panedrop.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
 target_include_directories(test_panedrop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
 target_compile_definitions(test_panedrop PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(test_panedrop PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
@@ -900,6 +902,18 @@ qt_add_executable(test_pastedimages tst_pastedimages.cpp)
 target_link_libraries(test_pastedimages PRIVATE qtmux_core Qt6::Test)
 set_target_properties(test_pastedimages PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_pastedimages COMMAND test_pastedimages)
+
+# QTMUX-171: Bildvorschau unter der Maus, von den ersten Bytes bis zur Karte.
+qt_add_executable(test_imagepreview tst_imagepreview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/PreviewPicture.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/ImagePreview.cpp)
+target_include_directories(test_imagepreview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal)
+target_compile_definitions(test_imagepreview PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_imagepreview PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+set_target_properties(test_imagepreview PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_imagepreview COMMAND test_imagepreview)
 
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.

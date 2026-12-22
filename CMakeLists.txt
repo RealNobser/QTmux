@@ -84,6 +84,8 @@ add_library(qtmux_core STATIC
     src/core/DropText.cpp
     src/core/PastedImages.h
     src/core/PastedImages.cpp
+    src/core/ImageProbe.h
+    src/core/ImageProbe.cpp
     src/core/TerminalSelection.h
     src/core/TerminalSelection.cpp
     src/core/FileManagerReveal.h
@@ -381,6 +383,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/UpdateHint.qml
         qml/Ui/RestoreNotice.qml
         qml/Ui/PaneDropArea.qml
+        qml/Ui/ImagePreviewCard.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml
@@ -414,6 +417,9 @@ qt_add_qml_module(qtmux_app
         src/terminal/TerminalItem.cpp
         src/terminal/GlyphAtlas.h
         src/terminal/GlyphAtlas.cpp
+        src/terminal/ImagePreview.h
+        src/terminal/ImagePreview.cpp
+        src/terminal/PreviewPicture.h
         src/viewmodels/SessionModel.h
         src/viewmodels/SessionModel.cpp
         src/viewmodels/Window.h

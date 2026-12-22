@@ -433,6 +433,23 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     ändert sich dort nichts. Unter Windows und Linux ist Strg+V das Einfügen von QTmux.
   - Tests: `test_pastedimages`, `test_panedrop` (`clipboardImageBecomesAPath`). Die echte Zwischenablage je
     Plattform ist nicht gemessen.
+- **Bildvorschau unter der Maus (QTMUX-171):** Steht die Maus auf dem Pfad eines Bildes und wird die Link-Taste (⌘ bzw.
+  Strg) rund 300 ms gehalten, erscheint eine Karte mit Bild, Name, Maßen und Größe; Loslassen, ein anderes
+  Ziel oder Verlassen nimmt sie weg. Die Erkennung ist die der Links (`TerminalItem::linkAt`), die Pille
+  nennt die Geste.
+  - **Nur mit Taste:** Sonst läse QTmux Dateien, sobald die Maus über fremde Ausgabe streift. Die Taste wird
+    beim System abgefragt, nur solange die Maus auf einem Bild steht und QTmux im Vordergrund ist.
+  - **Nur lokale Sitzungen und lokale Pfade:** nie Webadressen, nie Netzpfade, nie bei SSH, seriell oder Plugins
+    (dort meint der Pfad eine andere Datei). Grenze: Ein von Hand in der Shell gestartetes `ssh` erkennt
+    QTmux hier nicht; gibt es denselben Pfad auch lokal, zeigt die Vorschau die lokale Datei, wie der Klick.
+  - 🔑 **Der Inhalt ist fremd:** gelesen über `safefile::read` bis 32 MiB; `core/ImageProbe` liest Format und
+    Maße aus dem Kopf, bevor irgendetwas dekodiert wird (höchstens 16384 je Seite und 64 Millionen Punkte);
+    nur PNG, JPEG, GIF, BMP. Kein SVG, es kann auf andere Dateien verweisen; auch nicht unter dem Namen
+    `.png`. Das Format wird Qt fest vorgegeben, sonst probierte es weitere.
+  - Geladen wird neben dem Oberflächen-Thread, je Pane eines zur Zeit; dahinter wartet nur der letzte Wunsch
+    (`terminal/ImagePreview`). Animierte GIFs zeigen das erste Bild.
+  - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, gehaltene Taste, die echte Karte im Bild). Die
+    echte Taste je Plattform ist nicht gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

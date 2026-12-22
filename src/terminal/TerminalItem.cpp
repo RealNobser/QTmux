@@ -1,6 +1,7 @@
 #include "TerminalItem.h"
 #include "DropText.h"
 #include "PastedImages.h"
+#include "ImageProbe.h"
 #include "KeyEncoding.h"
 #include "AltScroll.h"
 #include "AgentRegistry.h"
@@ -15,6 +16,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QImageWriter>
+#include <QLocale>
 #include <QMimeData>
 #include <QHoverEvent>
 #include <QUrl>
@@ -219,6 +221,25 @@ TerminalItem::TerminalItem(QQuickItem *parent) : QQuickItem(parent) {
     });
     m_revealFn = [](const QString &target) { return FileManagerReveal::reveal(target); };
 
+    // Dieselbe Taste wie für den Link-Klick; Qt nennt ⌘ auf dem Mac ebenfalls „Control“. Das System
+    // gefragt, nicht das letzte Ereignis: Das kann von vor dem Fensterwechsel stammen.
+    // Nur im Vordergrund: Die Tasten eines anderen Programms gehen QTmux nichts an.
+    m_previewKeyHeld = [] {
+        return QGuiApplication::applicationState() == Qt::ApplicationActive
+            && QGuiApplication::queryKeyboardModifiers() == Qt::ControlModifier;
+    };
+    m_previewTimer.setInterval(100);
+    connect(&m_previewTimer, &QTimer::timeout, this, &TerminalItem::updatePreview);
+    connect(&m_preview, &ImagePreview::ready, this, [this](const QString &path, const ImagePreview::Result &r) {
+        if (path != m_previewPath) return;
+        m_previewName = QFileInfo(path).fileName();
+        m_previewImage = r.image;
+        m_previewText = !r.error.isEmpty() ? r.error
+            : QStringLiteral("%1 × %2 · %3").arg(r.fullSize.width()).arg(r.fullSize.height()).arg(QLocale().formattedDataSize(r.bytes));
+        m_previewAnchor = m_lastHoverPos;
+        emit previewChanged();
+    });
+
     setFlag(ItemHasContents, true);
     setAcceptedMouseButtons(Qt::AllButtons);
     setAcceptHoverEvents(true);   // für Link-Hervorhebung unter der Maus
@@ -254,6 +275,8 @@ void TerminalItem::setSession(QObject *session) {
         m_hoverTarget.clear();
         emit hoverLinkChanged();
     }
+    m_previewTimer.stop();
+    hidePreview();
 
     m_scrollOffset = 0;            // neue Session -> Live-Boden zeigen
     if (VtScreen *sc = screen()) {
@@ -974,7 +997,40 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
     m_hoverTarget = hit.target;
     setCursor(hit.valid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (targetChanged) emit hoverLinkChanged();
+    if (targetChanged) {
+        hidePreview();
+        if (previewCandidate().isEmpty()) m_previewTimer.stop();
+        else m_previewTimer.start();
+    }
     update();
+}
+
+QString TerminalItem::previewCandidate() const {
+    if (!m_session || m_session->type() != Session::Type::Shell || !imageprobe::looksLikeImage(m_hoverTarget)) return {};
+    // Prüft Netzpfade vor dem ersten Zugriff und sagt bei Webadressen nein. `file:` nennt nie ein Programm
+    // selbst (OSC 8), nur sichtbarer Text.
+    return FileManagerReveal::localPathFor(m_hoverTarget);
+}
+
+void TerminalItem::updatePreview() {
+    // Abfragen statt Tastenereignisse: Die Taste kann gedrückt sein, bevor das Pane den Fokus hat, und
+    // losgelassen werden, während ein anderes Fenster ihn hat.
+    constexpr int kTicks = 3;   // rund 300 ms gehalten: Ein Strg+C zeigt nichts
+    if (!m_previewKeyHeld()) { hidePreview(); return; }
+    if (++m_previewHeldTicks < kTicks || !m_previewPath.isEmpty()) return;
+    m_previewPath = previewCandidate();
+    if (!m_previewPath.isEmpty()) m_preview.request(m_previewPath);
+}
+
+void TerminalItem::hidePreview() {
+    m_previewHeldTicks = 0;
+    m_preview.cancel();
+    m_previewPath.clear();
+    if (m_previewName.isEmpty()) return;
+    m_previewName.clear();
+    m_previewText.clear();
+    m_previewImage = {};
+    emit previewChanged();
 }
 
 QString TerminalItem::cutLinkNotice() {
