@@ -11,11 +11,12 @@ ApplicationWindow {
     width: 1100
     height: 720
     // Kleiner geht es nicht: Darunter schnitte das Fenster Dialoge samt ihren Knöpfen ab. Die Breite kommt vom
-    // breitesten festen Dialog (SFTP, 660) plus Rand, die Höhe vom höchsten; Kopfleiste, eine Kachel und
+    // breitesten festen Dialog (SFTP, 660) plus Rand, die Höhe ebenso (555; er steht in der Mitte unter der
+    // Kopfleiste und braucht deshalb gut 610); Kopfleiste, eine Kachel und
     // ein Terminal haben darin reichlich Platz. Wer einen Dialog breiter macht, hebt das hier mit an
     // (Wächter: test_windowminimum).
     minimumWidth: 720
-    minimumHeight: 560
+    minimumHeight: 620
     visible: true
     // Fenstertitel trägt die BUILD-ID, nicht nur den Namen (Owner-Vorgabe
     // 2026-08-05): Man muss einer laufenden Anwendung ansehen können, ob sie der
