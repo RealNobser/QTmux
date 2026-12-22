@@ -474,6 +474,8 @@ Rectangle {
                 onDragMoved: (pointerY) => sidebar.trackDrop(tile.index, pointerY)
                 onDraggingChanged: sidebar.trackDragging(tile, dragging)
                 onDragCanceled: sidebar.clearDrop()
+                // Schließt das Fenster, während man seine Kachel zieht, kommt weder Loslassen noch Abbruch.
+                Component.onDestruction: if (sidebar.dragItem === tile) { sidebar.dragItem = null; sidebar.clearDrop() }
                 onDropRequested: (centerY) => {
                     const from = tile.index
                     if (sidebar.dropKey.length > 0) {

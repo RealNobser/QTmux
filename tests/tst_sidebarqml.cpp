@@ -866,6 +866,7 @@ private slots:
             "Window { id: root; width: 560; height: 520; visible: true\n"
             "  property alias bar: sb\n  property var log: []\n"
             "  function add(s) { log = log.concat([s]) }\n"
+            "  function dropRow(r) { lm.remove(r) }\n"
             "  Item { id: keys; focus: true; Keys.onPressed: (e) => root.add(\"key \" + e.key) }\n"
             "  ListModel { id: lm\n"
             "    property int revision: 0\n    property bool hasStructure: true\n    property bool hasNodes: true\n"
@@ -1133,6 +1134,31 @@ private slots:
             if (QQuickItem *t = named(bar, QStringLiteral("nodeDropText"))) QVERIFY2(!t->isVisible(), "das Urteil bleibt stehen");
             QCOMPARE(obj->property("log").toStringList(), cancel ? QStringList() : QStringList{dropped});
         }
+    }
+
+    // Verschwindet die Kachel, während man sie zieht (ihr Fenster schließt), geht das Urteil am Ziel mit.
+    void vanishedTileTakesTheHintAlong() {
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, false));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        QQuickItem *name = nullptr;
+        QTRY_VERIFY((name = visibleText(win, QStringLiteral("T11"))));
+        QVERIFY(sceneStill(win));
+        const QPoint from = centerOf(name);
+        const QPoint to(from.x(), centerOf(visibleText(win, QStringLiteral("Gamma"))).y());
+        QTest::mousePress(win, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 15; ++i) QTest::mouseMove(win, from + (to - from) * i / 15, 5);
+        QVERIFY2(!bar->property("dropKey").toString().isEmpty(), "Positivkontrolle: Ein Ziel muss markiert sein");
+        QPointer<QQuickItem> held = bar->property("dragItem").value<QQuickItem *>();
+        QVERIFY(held);
+        QVERIFY(QMetaObject::invokeMethod(obj.data(), "dropRow", Q_ARG(QVariant, held->property("index"))));
+        QTRY_VERIFY(!held);
+        QTRY_COMPARE(bar->property("dropKey").toString(), QString());
+        QTest::mouseRelease(win, Qt::LeftButton);
+        QCOMPARE(obj->property("log").toStringList(), QStringList());
     }
 
     // Dasselbe für den Kopf einer Gruppe.
