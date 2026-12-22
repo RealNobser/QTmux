@@ -10,6 +10,7 @@
 #include "HierarchyStore.h"
 #include "ProjectSettingsSetup.h"
 #include "TaskBookStore.h"
+#include "DialogSettled.h"
 #include "UiTestEnv.h"
 #include "UpdateBridge.h"
 
@@ -79,6 +80,7 @@ class TestProjectSettingsDialog : public QObject {
         void click(const char *name, int n = 0)
         {
             QQuickItem *b = item(name, n);
+            QVERIFY2(dialogsSettled(dlg), name);
             QVERIFY2(b && b->isEnabled() && b->isVisible(), name);
             QVERIFY(QMetaObject::invokeMethod(b, "clicked"));
         }
@@ -141,6 +143,7 @@ class TestProjectSettingsDialog : public QObject {
         QVERIFY(QMetaObject::invokeMethod(r.dlg, "openFor", Q_RETURN_ARG(QVariant, why), Q_ARG(QVariant, QStringLiteral("P1"))));
         QCOMPARE(why.toString(), QString());
         QTRY_VERIFY(r.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(r.dlg));
     }
 #define LOAD(r, gates) load(r, gates); if (QTest::currentTestFailed()) return
 
@@ -268,6 +271,10 @@ private slots:
         QVERIFY(r.store.upsertProject(other));
         r.click("settingsApply");
         QCOMPARE(r.p().maxSessions, 0);
+        // Der zweite Klick eines Doppelklicks: Knopf gesperrt, und der Weg dahinter tut nichts.
+        QVERIFY(!r.canApply());
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
+        QCOMPARE(r.p().maxSessions, 0);
         QVERIFY(r.dlg->property("visible").toBool() && r.item("settingsError")->isVisible());
         QVERIFY(r.text("planText").contains(QStringLiteral("Beta")));
         r.click("settingsApply");   // jetzt gesehen
@@ -372,6 +379,7 @@ private slots:
         QCOMPARE(r.p().maxSessions, moved ? 0 : 7);
         QCOMPARE(r.dlg->property("visible").toBool(), moved);
         if (!moved) return;
+        QVERIFY(dialogsSettled(r.dlg));
         QTest::keyClick(r.win, Qt::Key_Return);   // ein neuer Druck, jetzt mit den neuen Folgen vor Augen
         QTRY_COMPARE(r.p().maxSessions, 7);
         QCOMPARE(r.p().name, QStringLiteral("Beta"));

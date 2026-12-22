@@ -52,6 +52,17 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 `test_qmltypecycles` über alle Dateien unter `qml/`. Gegen Qt 6.10.3 bauen und testen (Ort in
 `CLAUDE.local.md` bzw. im Auftrag), nicht nur gegen Homebrew-Qt.
 
+## Dialoge mit einem Knopf, der sich nicht zurücknehmen lässt (QTMUX-168)
+
+🔑 `AppDialog` trägt Sperrzeit und Enter, kein Dialog baut sie selbst:
+- `shownState` an alles binden, was der Dialog zeigt und wovon seine Knöpfe abhängen; jede Änderung beginnt die
+  Sperrzeit neu. Nach einer Ablehnung, die beides gleich lässt, `settle()` rufen. Der Knopf bindet `enabled` an
+  `!settling`, und seine Funktion prüft `settling` ebenfalls (Enter kommt nicht über den Knopf).
+- Eigene Enter-Regel: `ownEnter`, `onEnterPressed`, `enterWaits`; kein eigenes `Shortcut`. Gehalten zählt Enter einmal.
+- Ein Knopf, der kommt und geht, steht dort, wo sonst keiner steht, oder bleibt gesperrt stehen.
+- Knopftexte brechen um (`wrapText`), statt gekürzt zu werden: „Zurück…“ stünde sonst neben „Zurück“.
+- Tests warten mit `dialogsSettled` (`tests/DialogSettled.h`), sonst klicken sie auf einen gesperrten Knopf.
+
 ## Zähler als Abhängigkeit (QTMUX-83)
 
 🔑 `(window.xRevision, f())` hält eine Bindung nur wach, solange Qt sie nicht übersetzt. Kann der

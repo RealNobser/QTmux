@@ -113,7 +113,7 @@ AppDialog {
         judgesRev++
     }
     function apply() {
-        if (!canApply) return
+        if (!canApply || settling) return
         const r = setup.applyChange(projectId, change, plan.confirm, severeCheck.checked)
         if (r.ok) { close(); return }
         rebase(r.error)
@@ -124,6 +124,7 @@ AppDialog {
     function rebase(why) {
         const mine = change, was = base
         const now = setup.settings(projectId)
+        settle()   // was jetzt dasteht, hat der Mensch noch nicht gesehen
         if (!now.ok) { plan = null; error = now.error; return }
         base = now
         const gates = b => JSON.stringify([b.gates.map(g => [g.kind, g.profile]), b.profiles.map(p => p.name)])
@@ -184,18 +185,14 @@ AppDialog {
         if (dlg.openedByEnter && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { dlg.openedByEnter = false; e.accepted = true }
     }
     readonly property bool listOpen: releaseBox.popup.visible || gateRows.openLists > 0
-    Shortcut {
-        objectName: "settingsEnterApplies"
-        sequences: ["Return", "Enter"]
-        autoRepeat: false
-        enabled: dlg.visible && !dlg.listOpen
-        onActivated: {
-            const f = body.Window.activeFocusItem
-            // Eine zugeklappte Auswahlliste öffnet sich; darin wählt Enter dann.
-            if (f && f.visualFocus === true && f.popup && typeof f.popup.open === "function") { dlg.openedByEnter = true; f.popup.open() }
-            else if (f && f.visualFocus === true && f.checkable === false && typeof f.clicked === "function") f.clicked()
-            else dlg.apply()
-        }
+    ownEnter: true
+    enterWaits: dlg.listOpen
+    onEnterPressed: {
+        const f = body.Window.activeFocusItem
+        // Eine zugeklappte Auswahlliste öffnet sich; darin wählt Enter dann.
+        if (f && f.visualFocus === true && f.popup && typeof f.popup.open === "function") { dlg.openedByEnter = true; f.popup.open() }
+        else if (f && f.visualFocus === true && f.checkable === false && typeof f.clicked === "function") f.clicked()
+        else dlg.apply()
     }
 
     ColumnLayout {
@@ -475,6 +472,7 @@ AppDialog {
         DialogCheck {
             id: severeCheck
             objectName: "severeCheck"
+            enabled: !dlg.settling
             visible: dlg.severe
             checked: false
             wrap: true
@@ -505,7 +503,7 @@ AppDialog {
                 implicitHeight: 28
                 width: Math.min(implicitWidth, dlg.availableWidth)
                 textElide: Text.ElideRight
-                enabled: dlg.canApply
+                enabled: dlg.canApply && !dlg.settling
                 onClicked: dlg.apply()
             }
         }

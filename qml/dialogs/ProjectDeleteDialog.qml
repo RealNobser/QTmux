@@ -39,13 +39,15 @@ AppDialog {
         const same = p.ok && plan.ok && p.confirm === plan.confirm
         if (!same || why) restFocus()
         plan = p
-        if (!p.ok) message = p.error
-        else if (why) message = why
-        else if (!same) message = qsTr("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal.")
-        if (!same || why) cancelButton.forceActiveFocus(Qt.TabFocusReason)
+        const change = !p.ok ? p.error : !same ? qsTr("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal.") : ""
+        if (same && !why) return
+        message = sentences([why, change])
+        settle()
+        cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
+    shownState: JSON.stringify([projectId, plan.ok === true, plan.confirm || "", plan.text || ""])
     function remove() {
-        if (!plan.ok || acting) return
+        if (!plan.ok || acting || settling) return
         acting = true
         const r = setup.removeProject(projectId, plan.confirm)
         acting = false
@@ -61,26 +63,24 @@ AppDialog {
 
     standardButtons: Dialog.NoButton
     focusTarget: cancelButton
-    Shortcut {
-        objectName: "projectDeleteEnter"
-        sequences: ["Return", "Enter"]
-        autoRepeat: false
-        enabled: dlg.visible
-        onActivated: {
-            for (const b of [cancelButton, removeButton])
-                if (b.activeFocus && b.enabled) { b.clicked(); return }
-        }
+    ownEnter: true
+    onEnterPressed: {
+        for (const b of [cancelButton, removeButton])
+            if (b.activeFocus && b.enabled) { b.clicked(); return }
     }
 
     ColumnLayout {
+        id: parts
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight
-        spacing: 14
+        // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
+        readonly property bool tight: buttonRow.height > 28
+        spacing: buttonRow.height > 100 ? 4 : tight ? 6 : 14
 
         DialogBody {
             objectName: "projectDeleteBody"
             visible: dlg.plan.ok === true
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             Text {
                 objectName: "projectDeleteText"
                 Layout.fillWidth: true
@@ -92,15 +92,21 @@ AppDialog {
                 font.pixelSize: 13
             }
         }
-        Text {
-            objectName: "projectDeleteMessage"
-            visible: text.length > 0
-            Layout.fillWidth: true
-            text: dlg.message
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: Theme.danger
-            font.pixelSize: 13
+        // Rollt für sich: Ein langer Grund schiebt die Knöpfe nicht aus dem Dialog.
+        DialogBody {
+            objectName: "projectDeleteMessages"
+            messageArea: true
+            visible: dlg.message.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
+            Text {
+                objectName: "projectDeleteMessage"
+                Layout.fillWidth: true
+                text: dlg.message
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.danger
+                font.pixelSize: 13
+            }
         }
         Flow {
             id: buttonRow
@@ -110,22 +116,22 @@ AppDialog {
             UpdateButton {
                 id: removeButton
                 objectName: "projectDeleteConfirm"
-                visible: dlg.plan.ok === true
+                // Ohne gültigen Plan gesperrt statt fort: Sonst stünde „Schließen“ an seiner Stelle.
                 role: "Warning"
                 text: qsTr("Projekt löschen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: !dlg.settling
+                enabled: dlg.plan.ok === true && !dlg.settling
                 onClicked: dlg.remove()
             }
             UpdateButton {
                 id: cancelButton
                 objectName: "projectDeleteCancel"
                 text: dlg.plan.ok === true ? qsTr("Abbrechen") : qsTr("Schließen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
         }

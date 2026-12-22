@@ -79,25 +79,24 @@ AppDialog {
         if (!p.ok) error = p.error
     }
     function apply() {
-        if (!canApply) return
+        if (!canApply || settling) return
         const r = mode === "create" ? setup.createFamily(nameField.text)
                 : mode === "rename" ? setup.renameFamily(familyId, nameField.text)
                 : setup.moveProject(projectId, target, plan.confirm)
         if (r.ok) { close(); return }
         if (moving) replan()
         error = r.error
+        settle()
     }
 
     // Eigene Knöpfe und dieselbe Enter-Regel wie im Dialog „Rolle und Zugehörigkeit“: Enter löst
     // den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen Liste wählt es.
     standardButtons: Dialog.NoButton
     focusTarget: dlg.moving ? targetBox : nameField
-    Shortcut {
-        objectName: "familyEnterApplies"
-        sequences: ["Return", "Enter"]
-        enabled: dlg.visible && !targetBox.popup.visible
-        onActivated: cancelButton.visualFocus ? dlg.close() : dlg.apply()
-    }
+    shownState: JSON.stringify([mode, familyId, projectId, plan])
+    ownEnter: true
+    enterWaits: targetBox.popup.visible
+    onEnterPressed: cancelButton.visualFocus ? dlg.close() : dlg.apply()
 
     ColumnLayout {
         width: dlg.availableWidth
@@ -121,7 +120,6 @@ AppDialog {
                     maximumLength: 120
                     Accessible.name: qsTr("Name der Familie")
                     onTextChanged: dlg.error = ""
-                    onAccepted: dlg.apply()
                 }
                 Label {
                     visible: dlg.mode === "create"
@@ -207,9 +205,9 @@ AppDialog {
                 id: cancelButton
                 objectName: "familyCancel"
                 text: qsTr("Abbrechen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
@@ -217,10 +215,10 @@ AppDialog {
                 objectName: "familyApply"
                 role: "Primary"
                 text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "rename" ? qsTr("Umbenennen") : qsTr("Zuordnen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: dlg.canApply
+                enabled: dlg.canApply && !dlg.settling
                 onClicked: dlg.apply()
             }
         }

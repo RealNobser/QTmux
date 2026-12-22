@@ -2,6 +2,7 @@
 // (QTMUX-167/172, Nachbesserung der Tranche 6). `test_roledialogsqml` prüft die Dialoge gegen eine
 // JS-Attrappe; ob eine QML-Liste im Kern als Liste ankommt und ob ein Ergebnis des Kerns im Dialog
 // steht, sieht nur dieser Test. Attrappe sind allein Git und das Anlegen der Sitzungen.
+#include "DialogSettled.h"
 #include "UiTestEnv.h"
 
 #include <QDir>
@@ -196,7 +197,7 @@ class TestRoleSetup : public QObject {
     /// träfe den obersten) und an der Stelle wirklich dieses Item liegt.
     static bool press(QQuickWindow *w, QQuickItem *it)
     {
-        if (!it || !it->isVisible() || !it->isEnabled()) return false;
+        if (!it || !dialogsSettled(w) || !it->isVisible() || !it->isEnabled()) return false;
         const auto at = [it] { return it->mapRectToScene(QRectF(0, 0, it->width(), it->height())); };
         QRectF last;
         int calm = 0;
@@ -275,7 +276,15 @@ private slots:
             QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
             const QString late = rig.add(2, QStringLiteral("/w/alpha"));
             static_cast<Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Spätere"));
-            QTest::keyClick(rig.win, Qt::Key_Return);
+            QVERIFY(dialogsSettled(rig.win));
+            // Gehalten: Die Wiederholungen legen das Projekt nicht mit dem neuen, ungelesenen Stand an, auch
+            // nicht nach der Sperrzeit.
+            const auto hold = [&](bool repeat) { qt_handleKeyEvent(rig.win, QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"), repeat); };
+            hold(false);
+            for (int i = 0; i < 5; ++i) hold(true);
+            QVERIFY(dialogsSettled(rig.win));
+            for (int i = 0; i < 5; ++i) hold(true);
+            QTest::keyRelease(rig.win, Qt::Key_Return);
             QTRY_VERIFY(!textOf(rig.dlg, "errorText").isEmpty());
             const QString said = textOf(rig.dlg, "errorText");
             QVERIFY2(said.contains(QStringLiteral("1 Sitzung")) && said.contains(QStringLiteral("Spätere")), qPrintable(said));

@@ -11,6 +11,7 @@
 //   5. ein Text seine englische Fassung verliert (Abfrage mit der GEBAUTEN qtmux_en.qm).
 // Ob die Dateien in QML_FILES stehen, prüft test_updatequit (echte App, echtes Main.qml).
 // Ohne Schrift-, Breiten- oder Zeilenende-Annahmen; läuft offscreen auf allen drei Systemen.
+#include "DialogSettled.h"
 #include "UiTestEnv.h"
 
 #include <QDir>
@@ -141,7 +142,7 @@ private:
     }
     static bool click(QObject *dlg, const char *name) {
         QObject *b = child(dlg, name);
-        return b && b->property("enabled").toBool() && b->property("visible").toBool()
+        return b && dialogsSettled(dlg) && b->property("enabled").toBool() && b->property("visible").toBool()
                && QMetaObject::invokeMethod(b, "clicked");
     }
     static bool isOpen(QObject *dlg) { return dlg->property("opened").toBool() || dlg->property("visible").toBool(); }
@@ -214,6 +215,7 @@ private slots:
         QVERIFY(!child(dlg, "pager")->property("visible").toBool());
         QVERIFY(!child(dlg, "otherDirButton")->property("visible").toBool());
         for (char c : {'N', 'e', 'u'}) QTest::keyClick(w, c);   // ganzer Name markiert → ersetzt
+        QVERIFY(dialogsSettled(dlg));
         QTest::keyClick(w, Qt::Key_Return);
         QTRY_COMPARE(created.count(), 1);
         QCOMPARE(created.at(0).at(0).toString(), QStringLiteral("Neu"));
@@ -423,6 +425,56 @@ private slots:
         QCOMPARE(created.count(), 1);
         QCOMPARE(created.at(0), (QVariantList{QStringLiteral("p"), 3}));
         QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // Gehaltenes Enter führt den Rollensatz höchstens einmal aus: Scheitert er und zeigt der Dialog einen neuen
+    // Plan, startet keine Wiederholung diesen, auch nicht nach der Sperrzeit. Ebenso der zweite Klick eines
+    // Doppelklicks.
+    void aNewPlanIsNotRunByHolding_data() {
+        QTest::addColumn<bool>("key");
+        QTest::newRow("enter-gehalten") << true;
+        QTest::newRow("doppelklick") << false;
+    }
+    void aNewPlanIsNotRunByHolding() {
+        QFETCH(bool, key);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        if (key) NEEDS_ACTIVE_WINDOW(w);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        QVariantMap plan{{"dir", "/w/p"}, {"projectExists", false}, {"name", "P"}, {"shortName", "PP"}, {"executable", true},
+                         {"fingerprint", "f1"}, {"sessions", QVariantList{}}, {"issues", QVariantList{}}};
+        mock->setProperty("plan", plan);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        qobject_cast<QQuickItem *>(child(dlg, "nameField"))->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(dialogsSettled(dlg));
+        plan.insert("fingerprint", "f2");   // inzwischen gilt ein anderer Plan
+        mock->setProperty("plan", plan);
+        mock->setProperty("execAnswer", QVariantMap{{"ok", false}, {"error", QStringLiteral("Der Plan hat sich geändert.")}});
+        const auto runs = [&] { return int(calls(mock).filter(QRegularExpression(QStringLiteral("^exec "))).size()); };
+        const auto press = [&](bool repeat) { qt_handleKeyEvent(w, QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"), repeat); };
+        if (key) press(false);
+        else QVERIFY(click(dlg, "runButton"));
+        QCOMPARE(runs(), 1);
+        if (key) {
+            for (int i = 0; i < 5; ++i) press(true);
+            QVERIFY(dialogsSettled(dlg));
+            for (int i = 0; i < 5; ++i) press(true);
+            QTest::keyRelease(w, Qt::Key_Return);
+        } else {
+            // Der Knopf ist gesperrt, und auch der Weg dahinter tut nichts.
+            QVERIFY(!child(dlg, "runButton")->property("enabled").toBool());
+            QVERIFY(QMetaObject::invokeMethod(dlg, "execute"));
+        }
+        QCOMPARE(runs(), 1);
+        QVERIFY(click(dlg, "runButton"));
+        QCOMPARE(runs(), 2);
+        QCOMPARE(calls(mock).filter(QRegularExpression(QStringLiteral("^exec "))).last(), QStringLiteral("exec /w/p f2 P PP"));
     }
 
     // Rollensatz: blockierender Befund sperrt; Ablehnung beim Ausführen und Rücknahme nach dem

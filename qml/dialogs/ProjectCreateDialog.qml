@@ -188,20 +188,21 @@ AppDialog {
                                       && shortField.text.trim().length > 0
 
     function createProject() {
-        if (!dlg.canCreate || !dlg.setup) return
+        if (!dlg.canCreate || !dlg.setup || dlg.settling) return
         const now = dlg.freshOf(dlg.current)
         if (!now) { dlg.showGone(); return }
         const changes = dlg.changesSince(dlg.current, now)
         if (changes.length > 0) {
             dlg.showFresh(now)
             dlg.errorText = changes
+            dlg.settle()
             return
         }
         const name = nameField.text.trim()
         const why = dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
                                              dlg.chosen(dlg.current.dirs, "path", dlg.dirOn),
                                              dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn))
-        if (why.length > 0) { dlg.errorText = why; return }
+        if (why.length > 0) { dlg.errorText = why; dlg.settle(); return }
         dlg.projectCreated(name)
         dlg.close()
     }
@@ -257,11 +258,10 @@ AppDialog {
         return ""
     }
 
-    Shortcut {
-        sequences: ["Return", "Enter"]
-        enabled: dlg.visible
-        onActivated: dlg.current ? dlg.createProject() : dlg.close()
-    }
+    // Der gezeigte Vorschlag; Name, Kürzel und Häkchen setzt der Mensch selbst.
+    shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
+    ownEnter: true
+    onEnterPressed: dlg.current ? dlg.createProject() : dlg.close()
 
     contentItem: ColumnLayout {
         id: body
@@ -357,7 +357,6 @@ AppDialog {
                         Layout.fillWidth: true
                         focus: true
                         KeyNavigation.tab: shortField
-                        onAccepted: dlg.createProject()
                     }
                 }
                 ColumnLayout {
@@ -374,7 +373,6 @@ AppDialog {
                         objectName: "shortField"
                         Layout.fillWidth: true
                         maximumLength: 4
-                        onAccepted: dlg.createProject()
                     }
                 }
             }
@@ -603,7 +601,7 @@ AppDialog {
                 role: "Primary"
                 implicitHeight: 28
                 text: dlg.current ? qsTr("Projekt anlegen") : qsTr("Schließen")
-                enabled: dlg.current ? dlg.canCreate : true
+                enabled: dlg.current ? dlg.canCreate && !dlg.settling : true
                 onClicked: dlg.current ? dlg.createProject() : dlg.close()
             }
         }

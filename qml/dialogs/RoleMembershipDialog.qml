@@ -162,12 +162,12 @@ AppDialog {
     }
 
     function apply() {
-        if (!canApply) return
+        if (!canApply || settling) return
         const now = currentConsequences()
         if (now !== consequences) { consequences = now; return }
         const why = overview.assign(sessionUid, nodeKind, nodeId, role,
                                     role === "reviewer" ? reviewProfile : "")
-        if (why.length > 0) { error = why; return }
+        if (why.length > 0) { error = why; settle(); return }
         loadedState = ""    // die eigene Änderung ist keine fremde
         close()
     }
@@ -176,19 +176,18 @@ AppDialog {
     // solange eine Auswahlliste offen ist (dort wählt Enter).
     standardButtons: Dialog.NoButton
     focusTarget: nodeBox
-    Shortcut {
-        objectName: "enterApplies"
-        sequences: ["Return", "Enter"]
-        enabled: dlg.visible && !nodeBox.popup.visible && !profileBox.popup.visible
-        // Nachbesserung P10, Regel der Familie: Enter löst nie etwas anderes aus als das sichtbar
-        // Hervorgehobene. Trägt ein Knopf den Fokusring, löst Enter DIESEN aus (auch
-        // „Abbrechen“); sonst den Hauptknopf. Abweichung vom Entwurf, der Enter immer an
-        // „Übernehmen“ gab.
-        onActivated: {
-            if (cancelButton.visualFocus) dlg.close()
-            else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
-            else dlg.apply()
-        }
+    // Folgen und Sperren zählen als Stand; die eigene Wahl steht im Dialog, wo man sie trifft.
+    shownState: JSON.stringify([sessionUid, loadedState, consequences, sessionEnded, changedOutside, outsideText])
+    ownEnter: true
+    enterWaits: nodeBox.popup.visible || profileBox.popup.visible
+    // Nachbesserung P10, Regel der Familie: Enter löst nie etwas anderes aus als das sichtbar
+    // Hervorgehobene. Trägt ein Knopf den Fokusring, löst Enter DIESEN aus (auch
+    // „Abbrechen“); sonst den Hauptknopf. Abweichung vom Entwurf, der Enter immer an
+    // „Übernehmen“ gab.
+    onEnterPressed: {
+        if (cancelButton.visualFocus) dlg.close()
+        else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
+        else dlg.apply()
     }
 
     // 🔑 Klartext überall, wo Fremdes steht: Sitzungstitel setzt das laufende Programm per OSC,
@@ -488,18 +487,18 @@ AppDialog {
                 objectName: "reloadButton"
                 visible: dlg.changedOutside
                 text: qsTr("Neu laden")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.openFor(dlg.sessionUid)
             }
             UpdateButton {
                 id: cancelButton
                 objectName: "cancelButton"
                 text: qsTr("Abbrechen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
@@ -507,10 +506,10 @@ AppDialog {
                 objectName: "applyButton"
                 role: "Primary"
                 text: qsTr("Übernehmen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: dlg.canApply
+                enabled: dlg.canApply && !dlg.settling
                 onClicked: dlg.apply()
             }
         }

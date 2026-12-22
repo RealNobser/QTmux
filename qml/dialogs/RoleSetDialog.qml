@@ -124,7 +124,7 @@ AppDialog {
 
     function execute() {
         if (replanTimer.running) { replanTimer.stop(); dlg.replan(); return }
-        if (!dlg.canRun) return
+        if (!dlg.canRun || dlg.settling) return
         const name = dlg.newProject ? nameField.text.trim() : dlg.forFamily ? dlg.plan.family : dlg.plan.name
         const r = dlg.forFamily ? dlg.setup.executeFamilySet(dlg.familyId, dlg.plan.dir, dlg.plan.fingerprint)
                                 : dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
@@ -147,6 +147,7 @@ AppDialog {
         dlg.errorText = result.error && result.error.length > 0
                 ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
         dlg.replan(true)
+        dlg.settle()
     }
 
     Connections {
@@ -173,15 +174,15 @@ AppDialog {
         onTriggered: dlg.replan()
     }
 
-    Shortcut {
-        sequences: ["Return", "Enter"]
-        enabled: dlg.visible && !dlg.busy
-        // Im Verzeichnisfeld zeigt Enter nur den Plan für das getippte Verzeichnis; ausgeführt
-        // wird erst danach (sonst liefe ein Plan, den der Mensch nicht gesehen hat).
-        onActivated: {
-            if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
-            else dlg.execute()
-        }
+    // Jeder neue Plan beginnt die Sperrzeit.
+    shownState: dlg.plan ? JSON.stringify([dlg.plan.fingerprint, dlg.plan.executable, dlg.plan.issues, dlg.plan.sessions]) : ""
+    // Im Verzeichnisfeld zeigt Enter nur den Plan für das getippte Verzeichnis; ausgeführt
+    // wird erst danach (sonst liefe ein Plan, den der Mensch nicht gesehen hat).
+    ownEnter: true
+    enterWaits: dlg.busy
+    onEnterPressed: {
+        if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
+        else dlg.execute()
     }
 
     contentItem: ColumnLayout {
@@ -239,7 +240,6 @@ AppDialog {
                         KeyNavigation.tab: chooseButton
                         onTextEdited: { dlg.dir = text.trim(); dlg.errorText = ""; replanTimer.restart() }
                         // Enter im Verzeichnisfeld zeigt nur den Plan; ausgeführt wird erst nach dem Ansehen.
-                        onAccepted: { replanTimer.stop(); dlg.replan() }
                     }
                     UpdateButton {
                         id: chooseButton
@@ -277,7 +277,6 @@ AppDialog {
                         objectName: "nameField"
                         Layout.fillWidth: true
                         enabled: !dlg.busy
-                        onAccepted: dlg.execute()
                     }
                 }
                 ColumnLayout {
@@ -295,7 +294,6 @@ AppDialog {
                         Layout.fillWidth: true
                         maximumLength: 4
                         enabled: !dlg.busy
-                        onAccepted: dlg.execute()
                     }
                 }
             }
@@ -515,7 +513,7 @@ AppDialog {
                 Layout.fillWidth: buttonRow.stacked
                 role: "Primary"
                 implicitHeight: 28
-                enabled: dlg.canRun
+                enabled: dlg.canRun && !dlg.settling
                 text: qsTr("Rollensatz anlegen")
                 onClicked: dlg.execute()
             }

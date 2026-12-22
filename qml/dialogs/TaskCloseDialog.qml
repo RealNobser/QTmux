@@ -43,27 +43,31 @@ AppDialog {
     }
     // Alles, was dasteht. Nur der Titel der Sitzung zählt nicht: Den ändert ihr Programm laufend.
     function stand(d) { return JSON.stringify([d.key, d.taskId, d.title, d.place, d.recipientId, stageText(d), d.canReport]) }
-    // true = Der Dialog zeigt den Stand, der gilt.
-    function check() {
+    shownState: info.ok ? JSON.stringify([stand(info), gone]) : ""
+    // true = Der Dialog zeigt den Stand, der gilt. `why`: Grund des Kerns, der eben abgelehnt hat; er
+    // steht vor dem Satz über den geänderten Stand.
+    function check(why) {
         if (!visible || acting || gone) return false
         const d = board.closeDetails(node, number)
-        if (d.ok && stand(d) === stand(info)) { info = d; return true }
+        const same = d.ok && stand(d) === stand(info)
+        if (same && !why) { info = d; return true }
         restFocus()
         if (d.ok) info = d
         else gone = true
-        message = d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
-                       : qsTr("Dieser Auftrag ist nicht mehr offen.")
+        const change = same ? "" : d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
+                                        : qsTr("Dieser Auftrag ist nicht mehr offen.")
+        message = sentences([why, change])
+        settle()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
         return false
     }
     function act(withdraw) {
-        if (!check()) return
+        if (settling || !check()) return
         acting = true
         const why = withdraw ? board.withdraw(info.key, note.text) : board.reportReleased(info.key)
         acting = false
         if (why.length === 0) { close(); return }
-        message = why
-        check()
+        check(why)
     }
 
     Connections {
@@ -74,25 +78,23 @@ AppDialog {
 
     standardButtons: Dialog.NoButton
     focusTarget: cancelButton
-    Shortcut {
-        objectName: "closeTaskEnter"
-        sequences: ["Return", "Enter"]
-        autoRepeat: false
-        enabled: dlg.visible
-        onActivated: {
-            for (const b of [cancelButton, withdrawButton, releasedButton])
-                if (b.activeFocus && b.enabled) { b.clicked(); return }
-        }
+    ownEnter: true
+    onEnterPressed: {
+        for (const b of [cancelButton, withdrawButton, releasedButton])
+            if (b.activeFocus && b.enabled) { b.clicked(); return }
     }
 
     ColumnLayout {
+        id: parts
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight
-        spacing: 14
+        // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
+        readonly property bool tight: buttonRow.height > 28
+        spacing: buttonRow.height > 100 ? 4 : tight ? 6 : 14
 
         DialogBody {
             objectName: "closeTaskBody"
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 10
             Text {
                 objectName: "closeTaskName"
@@ -155,42 +157,38 @@ AppDialog {
                 Accessible.name: qsTr("Begründung für das Zurückziehen (freiwillig)")
             }
         }
-        Text {
-            objectName: "closeTaskMessage"
-            visible: text.length > 0
-            Layout.fillWidth: true
-            text: dlg.message
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: Theme.danger
-            font.pixelSize: 13
+        // Rollt für sich: Ein langer Grund schiebt die Knöpfe nicht aus dem Dialog.
+        DialogBody {
+            objectName: "closeTaskMessages"
+            messageArea: true
+            visible: dlg.message.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
+            Text {
+                objectName: "closeTaskMessage"
+                Layout.fillWidth: true
+                text: dlg.message
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.danger
+                font.pixelSize: 13
+            }
         }
         Flow {
             id: buttonRow
             Layout.fillWidth: true
             layoutDirection: Qt.RightToLeft
             spacing: 8
-            UpdateButton {
-                id: releasedButton
-                objectName: "closeTaskReleased"
-                visible: !dlg.gone && dlg.info.canReport === true
-                role: "Primary"
-                text: qsTr("Ausgeliefert melden")
-                implicitHeight: 28
-                width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: !dlg.settling
-                onClicked: dlg.act(false)
-            }
+            // „Ausgeliefert melden“ kommt und geht. Es steht zuletzt, also links: So bleibt jeder andere Knopf an
+            // seinem Platz, und es erscheint, wo keiner stand.
             UpdateButton {
                 id: withdrawButton
                 objectName: "closeTaskWithdraw"
                 visible: !dlg.gone
                 role: "Warning"
                 text: qsTr("Zurückziehen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.act(true)
             }
@@ -198,10 +196,22 @@ AppDialog {
                 id: cancelButton
                 objectName: "closeTaskCancel"
                 text: dlg.gone ? qsTr("Schließen") : qsTr("Abbrechen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
+            }
+            UpdateButton {
+                id: releasedButton
+                objectName: "closeTaskReleased"
+                visible: !dlg.gone && dlg.info.canReport === true
+                role: "Primary"
+                text: qsTr("Ausgeliefert melden")
+                singleHeight: 28
+                wrapText: true
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                enabled: !dlg.settling
+                onClicked: dlg.act(false)
             }
         }
     }

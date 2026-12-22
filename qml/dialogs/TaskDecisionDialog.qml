@@ -56,6 +56,7 @@ AppDialog {
     // Woran der Mensch seine Entscheidung festmacht; ein neuer Titel einer Sitzung gehört nicht dazu.
     function stand(d) { return JSON.stringify([d.commit, d.gates.map(g => [g.gate, g.state])]) }
 
+    shownState: info.gates ? JSON.stringify([key, stand(info), declining, lapsed]) : ""
     function openFor(k) {
         const d = board ? board.details(k) : { ok: false }
         if (!d.ok) return
@@ -70,13 +71,20 @@ AppDialog {
         laterButton.forceActiveFocus(Qt.TabFocusReason)
     }
     // Was eben noch frei war, ist jetzt gesperrt: Häkchen fort, Fokus zurück auf „Später“ bzw.
-    // „Schließen“, sonst läge er auf einem gesperrten Knopf.
+    // „Schließen“, im zweiten Schritt auf „Zurück“: Dort stehen die Tore nicht, und wer sie prüfen will,
+    // geht zurück.
     function tell(why) {
-        if (!declining || lapsed) restFocus()   // vor dem Sperren
+        restFocus()   // vor dem Sperren
         agree.checked = false
         message = why
-        if (!declining || lapsed) laterButton.forceActiveFocus(Qt.TabFocusReason)
+        stepFresh = false
+        settle()
+        const to = declining && !lapsed ? backButton : laterButton
+        to.forceActiveFocus(Qt.TabFocusReason)
     }
+    // Der Schritt hat eben gewechselt: Dann wartet auch „Zurück“, sonst nähme es der zweite Klick eines
+    // Doppelklicks auf „Zurückweisen …“.
+    property bool stepFresh: false
     function lapse(why) {
         restFocus()
         lapsed = true
@@ -92,7 +100,7 @@ AppDialog {
     }
     readonly property string gatesChanged: qsTr("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
     function decide(grant) {
-        if (lapsed || (grant && !agree.checked)) return
+        if (lapsed || settling || (grant && !agree.checked)) return
         acting = true
         const why = grant ? board.grant(key, "") : board.decline(key, note.text)
         acting = false
@@ -103,14 +111,14 @@ AppDialog {
         if (d.ok) {
             const same = stand(d) === stand(info)
             info = d
-            tell(same ? why : why + " " + gatesChanged)
-        } else lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie."))
+            tell(sentences([why, same ? "" : gatesChanged]))
+        } else lapse(sentences([why, qsTr("Dieser Eintrag wartet nicht mehr auf Sie.")]))
     }
     function startDecline() {
         restFocus()
-        declining = true
+        stepFresh = true
+        declining = true   // sperrt über `shownState`: Die Knöpfe stehen dort, wo eben andere standen
         message = ""
-        settle()   // die Knöpfe des zweiten Schritts stehen dort, wo eben andere standen
         note.forceActiveFocus(Qt.TabFocusReason)
     }
     function endDecline() {
@@ -128,15 +136,10 @@ AppDialog {
 
     standardButtons: Dialog.NoButton
     focusTarget: laterButton.visible ? laterButton : backButton
-    Shortcut {
-        objectName: "decisionEnter"
-        sequences: ["Return", "Enter"]
-        autoRepeat: false
-        enabled: dlg.visible
-        onActivated: {
-            for (const b of [laterButton, declineButton, grantButton, backButton, sendButton])
-                if (b.activeFocus && b.enabled) { b.clicked(); return }
-        }
+    ownEnter: true
+    onEnterPressed: {
+        for (const b of [laterButton, declineButton, grantButton, backButton, sendButton])
+            if (b.activeFocus && b.enabled) { b.clicked(); return }
     }
 
     component Fact: RowLayout {
@@ -237,7 +240,7 @@ AppDialog {
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
         // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
         readonly property bool tight: buttonRow.height > 28
-        spacing: tight ? 6 : 14
+        spacing: buttonRow.height > 100 ? 4 : tight ? 6 : 14
 
         DialogBody {
             objectName: "decisionBody"
@@ -421,6 +424,7 @@ AppDialog {
                 Layout.fillWidth: true
                 wrap: true
                 checked: false
+                enabled: !dlg.settling
                 text: dlg.release ? dlg.fill(qsTr("Ich gebe genau diesen Stand frei (%1)."), [dlg.commit])
                                   : dlg.fill(qsTr("Ich habe die Begründung gelesen und erteile die Ausnahme nur für %1."), [dlg.info.taskId])
             }
@@ -437,10 +441,10 @@ AppDialog {
                 visible: !dlg.declining && !dlg.lapsed
                 role: dlg.release ? "Primary" : "Warning"
                 text: dlg.release ? qsTr("Auslieferung freigeben") : qsTr("Ausnahme erteilen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: agree.checked
+                enabled: agree.checked && !dlg.settling
                 onClicked: dlg.decide(true)
             }
             UpdateButton {
@@ -448,9 +452,9 @@ AppDialog {
                 objectName: "decisionDecline"
                 visible: !dlg.declining && !dlg.lapsed
                 text: dlg.release ? qsTr("Zurückweisen …") : qsTr("Ablehnen …")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.startDecline()
             }
             UpdateButton {
@@ -458,9 +462,9 @@ AppDialog {
                 objectName: "decisionLater"
                 visible: !dlg.declining || dlg.lapsed
                 text: dlg.lapsed ? qsTr("Schließen") : qsTr("Später")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
@@ -469,9 +473,9 @@ AppDialog {
                 visible: dlg.declining && !dlg.lapsed
                 role: "Warning"
                 text: dlg.release ? qsTr("Zurückweisen") : qsTr("Ablehnen")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
                 enabled: !dlg.settling
                 onClicked: dlg.decide(false)
             }
@@ -480,10 +484,10 @@ AppDialog {
                 objectName: "decisionBack"
                 visible: dlg.declining && !dlg.lapsed
                 text: qsTr("Zurück")
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                textElide: Text.ElideRight
-                enabled: !dlg.settling
+                enabled: !(dlg.settling && dlg.stepFresh)
                 onClicked: dlg.endDecline()
             }
         }
