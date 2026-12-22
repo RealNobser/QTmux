@@ -427,6 +427,16 @@ private slots:
                 const quint64 before = sh.session.inputSerial();
                 sh.item.paste();
                 if (sh.session.inputSerial() != before || !sh.item.linkNotice().contains("verdeckt")) return false;
+                // Ist der Text nur die Schreibweise des Verweises, ist er keiner.
+                const QUrl same = QUrl::fromLocalFile(sh.home.filePath("zahl"));
+                for (const QString &t : {same.toLocalFile(), same.toString(), same.fileName(), same.toString() + "\r\n"}) {
+                    m = new QMimeData;
+                    m->setUrls({same});
+                    m->setText(t);
+                    QGuiApplication::clipboard()->setMimeData(m);
+                    sh.item.paste();
+                }
+                if (sh.session.inputSerial() != before) return false;
                 m = new QMimeData;   // Verweis und Text zusammen: der Text
                 m->setUrls({QUrl::fromLocalFile(sh.home.filePath("zahl"))});
                 m->setText("pass");

@@ -1303,7 +1303,7 @@ void TerminalItem::paste() {
             const droptext::Result r = droptext::fromUrls(urls, target);
             // In eine verdeckte Abfrage kommt weiter bloßer Text (ein Passwort aus dem Passwortmanager), nie ein Verweis; ohne
             // eigenen Text wäre `t` nur dessen Adresse.
-            if (r.ok() || t.isEmpty() || (target.why == pathreader::Why::InputHidden && !clip->hasFormat(QStringLiteral("text/plain")))) {
+            if (r.ok() || t.isEmpty() || (target.why == pathreader::Why::InputHidden && (!clip->hasFormat(QStringLiteral("text/plain")) || droptext::onlyNames(t, urls)))) {
                 insertPath(r, target);
                 return;
             }
