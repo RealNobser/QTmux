@@ -755,6 +755,35 @@ private slots:
     // „Gehört zu“ endet mit „Projekt aus … anlegen …“, wenn das Verzeichnis der Sitzung ein Projekt
     // werden kann. Die Zeile ist keine Wahl: Aus der offenen Liste führt sie weiter, die Pfeiltaste am
     // geschlossenen Feld öffnet nichts, und das Feld zeigt danach wieder, was gilt.
+    // Verschwindet das letzte Projekt bei offenem Dialog, trägt „Neu laden“ den Fokusring: Enter lädt dann neu und
+    // legt kein Projekt an.
+    void enterReloadsWhenTheLastProjectIsGone()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "close"));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QQmlExpression give(rig.engine.contextForObject(rig.dlg), rig.dlg,
+                            QStringLiteral("projectOffer = function(u) { return {name: 'geraet', dir: '/w/geraet'} }"));
+        give.evaluate();
+        QVERIFY2(!give.hasError(), qPrintable(give.error().toString()));
+        QVERIFY2(openDialogAgain(rig, uid(2)), qPrintable(m_why));
+        QSignalSpy asked(rig.dlg, SIGNAL(projectRequested(QString,QString)));
+        // Erst „Kein Projekt“ gewählt: Sonst stünde das fehlende Projekt noch als Eintrag in der Liste.
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "placeAt", Q_ARG(QVariant, QStringLiteral("none")), Q_ARG(QVariant, QString())));
+        QVERIFY(rig.store.removeProject(QStringLiteral("alpha")));
+        QTRY_VERIFY(rig.dlg->property("bare").toBool() && rig.item("reloadButton")->isVisible());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.item("reloadButton")->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(rig.item("reloadButton")->property("visualFocus").toBool());
+        rig.press(Qt::Key_Return);
+        QCOMPARE(asked.count(), 0);
+        QTRY_VERIFY(!rig.item("reloadButton")->isVisible());
+        QVERIFY(rig.dlg->property("visible").toBool());
+        rig.press(Qt::Key_Return);   // Positivkontrolle: ohne ihn gilt der Hauptknopf
+        QCOMPARE(asked.count(), 1);
+    }
     void nodeBoxOffersAProjectFromTheDirectory()
     {
         setDark(false);

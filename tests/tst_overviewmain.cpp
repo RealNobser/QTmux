@@ -1834,12 +1834,12 @@ private slots:
         // N1
         QVERIFY(press(QStringLiteral("Ansehen …")) && open(project));
         QCOMPARE(shown(), QStringLiteral("geraet"));
-        QVERIFY(says(QStringLiteral("Vorschlag 1 von 2")));
+        QVERIFY(says(QStringLiteral("Vorschlag 1 von 2 · noch 2 offen")));
         shot("n1-erster");
         QVERIFY(press(QStringLiteral("Später")));
         QTRY_COMPARE(shown(), QStringLiteral("auswertung"));
         QVERIFY(says(QStringLiteral("„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.")));
-        QVERIFY(says(QStringLiteral("Vorschlag 2 von 2")));
+        QVERIFY(says(QStringLiteral("Vorschlag 2 von 2 · noch 1 offen")));
         shot("n1-zweiter");
         QVERIFY(press(QStringLiteral("Später")) && gone(project));
         QTRY_VERIFY(!hint());

@@ -244,9 +244,9 @@ AppDialog {
     // „Übernehmen“ gab.
     onEnterPressed: {
         if (cancelButton.visualFocus) dlg.close()
+        else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
         else if (dlg.bare && !bareCreate.visible) dlg.close()
         else if (dlg.bare) { if (bareCreate.enabled) bareCreate.clicked() }
-        else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
         else dlg.apply()
     }
 

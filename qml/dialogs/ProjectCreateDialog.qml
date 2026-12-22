@@ -67,6 +67,22 @@ AppDialog {
     // offene da, erst nach dem letzten schließt er. Blättern und Schließen entscheiden nichts.
     property var decided: ({})          // Schlüssel → schon entschieden
     property string noteText: ""        // was eben geschah, über dem nächsten Vorschlag
+    onErrorTextChanged: if (dlg.errorText.length > 0) dlg.noteText = ""
+
+    // Zähler: Jeder Vorschlag behält seine Nummer für den ganzen Durchgang, auch wenn andere angelegt oder
+    // abgelehnt sind; „noch k offen“ sagt, wann Schluss ist. Vor dem Öffnen Zurückgestelltes zählt nicht mit.
+    property var run: []                // Schlüssel in der Reihenfolge des Durchgangs
+    readonly property int openCount: dlg.items.filter(p => dlg.decided[p.key] !== true).length
+    readonly property string counterText: {
+        const n = dlg.current ? dlg.run.indexOf(dlg.current.key) : -1
+        return n < 0 ? qsTr("Schon zurückgestellt")
+                     : qsTr("Vorschlag %1 von %2").arg(n + 1).arg(dlg.run.length) + " · " + qsTr("noch %1 offen").arg(dlg.openCount)
+    }
+    function syncRun() {
+        const keys = dlg.items.map(p => p.key)
+        dlg.run = dlg.run.filter(k => dlg.decided[k] === true || keys.includes(k))
+                         .concat(keys.filter(k => !dlg.run.includes(k) && dlg.decided[k] !== true))
+    }
 
     signal projectCreated(string name)
     signal projectJoined(string name)
@@ -91,11 +107,13 @@ AppDialog {
         dlg.showRejected = withRejected === true
         dlg.noteText = ""
         dlg.decided = ({})
-        dlg.reload(0)
+        dlg.run = []
+        dlg.reload()
         const before = {}
         for (let i = 0; i < dlg.items.length; ++i) if (dlg.items[i].postponed === true) before[dlg.items[i].key] = true
         // Beginn beim ersten, der nicht zurückgestellt ist; sind es alle, ist jeder wieder offen.
         if (Object.keys(before).length < dlg.items.length) dlg.decided = before
+        dlg.run = dlg.run.filter(k => dlg.decided[k] !== true)
         dlg.show(Math.max(0, dlg.items.findIndex(p => dlg.decided[p.key] !== true)))
         dlg.open()
     }
@@ -113,7 +131,7 @@ AppDialog {
         if (dlg.onlyDir.length > 0) { dlg.close(); return }
         const order = dlg.items.slice(dlg.index + 1).map(p => p.key)
         dlg.decided = dlg.toggle(dlg.decided, dlg.current.key, true)
-        dlg.reload(0)
+        dlg.reload()
         const open = dlg.items.map(p => p.key).filter(k => dlg.decided[k] !== true)
         if (open.length === 0) { dlg.close(); return }
         const next = order.find(k => open.includes(k)) || open[0]
@@ -130,10 +148,14 @@ AppDialog {
         dlg.noteText = ""
         dlg.onlyDir = dir
         dlg.showRejected = false
-        dlg.reload(0)
+        dlg.run = []
+        dlg.reload()
         dlg.open()
     }
-    function reload(keepIndex) {
+    // Neu laden: Derselbe Vorschlag bleibt stehen, auch wenn davor einer dazukam; ist er fort, der an seiner Stelle.
+    function reload() {
+        const key = dlg.current ? dlg.current.key : ""
+        dlg.noteText = ""
         if (dlg.onlyDir.length > 0) {
             const p = dlg.setup ? dlg.setup.proposalForDirectory(dlg.onlyDir) : { error: "" }
             const ok = dlg.setup && !(p.error && p.error.length > 0)
@@ -147,7 +169,9 @@ AppDialog {
         }
         dlg.items = dlg.setup ? dlg.setup.proposals().filter(p => dlg.showRejected || p.postponed !== true || dlg.decided[p.key] === true) : []
         dlg.rejected = (dlg.showRejected && dlg.setup) ? dlg.setup.rejectedProposals() : []
-        dlg.index = Math.max(0, Math.min(keepIndex || 0, dlg.items.length - 1))
+        const same = dlg.items.findIndex(p => p.key === key)
+        dlg.index = same >= 0 ? same : Math.max(0, Math.min(dlg.index, dlg.items.length - 1))
+        dlg.syncRun()
         dlg.errorText = ""
         dlg.fillFields()
     }
@@ -259,7 +283,7 @@ AppDialog {
     }
     // Der Vorschlag ist fort (Gruppe umbenannt, Sitzungen beendet, inzwischen angelegt).
     function showGone() {
-        dlg.reload(dlg.index)
+        dlg.reload()
         if (dlg.onlyDir.length === 0 || dlg.current)
             dlg.errorText = qsTr("Diesen Vorschlag gibt es nicht mehr. Hier steht der neue Stand.")
     }
@@ -273,6 +297,8 @@ AppDialog {
         list.unshift(p)
         dlg.items = list
         dlg.index = 0
+        dlg.syncRun()
+        dlg.noteText = ""
         dlg.fillFields()
         dlg.errorText = ""
         if (dlg.focusTarget === joinCheck) { joinCheck.forceActiveFocus(); return }
@@ -305,6 +331,19 @@ AppDialog {
         else dlg.projectCreated(name)
         dlg.advance((join ? qsTr("Zum Projekt „%1“ hinzugefügt.") : qsTr("Projekt „%1“ angelegt.")).arg(name) + " " + qsTr("Hier steht der nächste Vorschlag."))
     }
+    // Vor „Später“ und „Nicht mehr vorschlagen“: Kam seit dem Zeigen etwas dazu, wäre es mit weg, ohne dass es
+    // jemand gesehen hat. Dann zeigt der Dialog es erst. true = es darf weitergehen.
+    function stillAsShown() {
+        const cur = dlg.current, now = dlg.freshOf(cur)
+        if (!now) { dlg.showGone(); return false }
+        dlg.rememberNames(now.sessions)
+        const added = dlg.described(dlg.missingIn(now.dirs, cur.dirs, "path"), dlg.missingIn(now.sessions, cur.sessions, "uid"))
+        if (added.length === 0) return true
+        dlg.showFresh(now)
+        dlg.errorText = qsTr("Neu und nicht angehakt: %1.").arg(added) + " " + qsTr("Bitte entscheiden Sie noch einmal.")
+        dlg.settle()
+        return false
+    }
     // Ein Vorschlag für ein Verzeichnis ohne Git-Projekt entsteht nur auf Anfrage; „Später“ und
     // „Nicht mehr vorschlagen“ bedeuten dort nichts (Q10).
     readonly property bool onRequestOnly: dlg.current !== null && dlg.current.key.startsWith("dir:")
@@ -312,7 +351,7 @@ AppDialog {
     function later() {
         if (!dlg.cancelOnly && dlg.settling) return
         if (dlg.current && dlg.setup && !dlg.cancelOnly) {
-            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            if (!dlg.stillAsShown()) return
             dlg.setup.postponeProposal(dlg.current.key)
             dlg.advance(qsTr("„%1“ ist zurückgestellt.").arg(dlg.current.name) + " " + qsTr("Hier steht der nächste Vorschlag."))
             return
@@ -322,7 +361,7 @@ AppDialog {
     function never() {
         if (dlg.settling) return
         if (dlg.current && dlg.setup) {
-            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            if (!dlg.stillAsShown()) return
             dlg.setup.rejectProposal(dlg.current.key)
             dlg.advance(qsTr("„%1“ wird nicht mehr vorgeschlagen.").arg(dlg.current.name) + " " + qsTr("Hier steht der nächste Vorschlag."))
             return
@@ -333,7 +372,8 @@ AppDialog {
         if (!dlg.setup) return
         dlg.setup.unrejectProposal(key)
         dlg.setup.refreshProposals()
-        dlg.reload(dlg.index)
+        dlg.decided = dlg.toggle(dlg.decided, key, false)   // zurückgeholt ist wieder offen
+        dlg.reload()
     }
 
     // Schlüssel eines abgelehnten Vorschlags („root:<Pfad>“, „dir:<Pfad>“, „group:<Name>“) als Text.
@@ -423,13 +463,13 @@ AppDialog {
             // Mehrere Vorschläge: blättern (der Hinweis nennt den ersten).
             RowLayout {
                 objectName: "pager"
-                visible: dlg.items.length > 1
+                visible: dlg.onlyDir.length === 0 && dlg.current !== null && (dlg.items.length > 1 || dlg.run.length > 1)
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: qsTr("Vorschlag %1 von %2").arg(dlg.index + 1).arg(dlg.items.length)
+                    text: dlg.counterText
                     color: Theme.muted
                     font.pixelSize: 12
                 }

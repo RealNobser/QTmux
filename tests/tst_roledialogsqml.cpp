@@ -358,13 +358,13 @@ private slots:
         // Blättern und Schließen entscheiden nichts.
         three();
         QVERIFY(open(false));
-        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3 · noch 3 offen"));
         QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
         QCOMPARE(name(), QStringLiteral("b"));
         QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
         QVERIFY(!child(dlg, "nextButton")->property("enabled").toBool());
         QVERIFY(QMetaObject::invokeMethod(child(dlg, "prevButton"), "clicked"));
-        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3 · noch 3 offen"));
         QVERIFY(click(dlg, "closeButton"));
         QVERIFY(closed());
         QCOMPARE(calls(mock), QStringList{});
@@ -374,7 +374,7 @@ private slots:
         QVERIFY(click(dlg, "laterButton"));
         QVERIFY(dlg->property("visible").toBool());
         QCOMPARE(name(), QStringLiteral("b"));
-        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3 · noch 2 offen"));
         QCOMPARE(note(), QStringLiteral("„a“ ist zurückgestellt. Hier steht der nächste Vorschlag."));
         // Ein Doppelklick oder ein zweites Enter trifft den neuen Vorschlag nicht.
         QVERIFY(dlg->property("settling").toBool());
@@ -385,7 +385,7 @@ private slots:
         QCOMPARE(name(), QStringLiteral("b"));
         QVERIFY(click(dlg, "createButton"));
         QCOMPARE(name(), QStringLiteral("c"));
-        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 2"));   // „a“ ist zurückgestellt, aber erreichbar
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 3 von 3 · noch 1 offen"));   // die Nummer bleibt, auch wenn „b“ fort ist
         QCOMPARE(note(), QStringLiteral("Projekt „b“ angelegt. Hier steht der nächste Vorschlag."));
         QVERIFY(click(dlg, "neverButton"));
         QVERIFY(closed());
@@ -416,13 +416,18 @@ private slots:
         QCOMPARE(name(), QStringLiteral("c"));
         QVERIFY(click(dlg, "laterButton"));
         QCOMPARE(name(), QStringLiteral("a"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3 · noch 1 offen"));
         QTest::keyClick(w, Qt::Key_Escape);
         QVERIFY(closed());
         QCOMPARE(calls(mock), (QStringList{QStringLiteral("postpone root:/w/b"), QStringLiteral("postpone root:/w/c")}));
         // Über das Menü: beim offenen beginnen, alle drei erreichbar.
         QVERIFY(open(true));
         QCOMPARE(name(), QStringLiteral("a"));
-        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 1 · noch 1 offen"));
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
+        QCOMPARE(name(), QStringLiteral("b"));
+        QCOMPARE(pager(), QStringLiteral("Schon zurückgestellt"));
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "prevButton"), "clicked"));
         QVERIFY(click(dlg, "laterButton"));
         QVERIFY(closed());
         // Alle zurückgestellt: Das Menü geht sie noch einmal durch.
@@ -432,6 +437,84 @@ private slots:
             QVERIFY(click(dlg, "laterButton"));
         }
         QVERIFY(closed());
+    }
+
+    // Kam seit dem Zeigen etwas dazu, stellt „Später“ nichts zurück und „Nicht mehr vorschlagen“ lehnt nichts ab,
+    // was niemand gesehen hat: Der Dialog zeigt es zuerst.
+    void laterAndNeverOnlyForWhatWasShown() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        for (const char *button : {"laterButton", "neverButton"}) {
+            mock->setProperty("calls", QStringList{});
+            QVariantMap p = proposal("root:/w/qt", "root", "QTmux", 1);
+            mock->setProperty("items", QVariantList{p});
+            QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QVariantList dirs = p["dirs"].toList();
+            dirs << QVariantMap{{"path", "/w/neu"}, {"worktree", true}};
+            p["dirs"] = dirs;
+            mock->setProperty("items", QVariantList{p});
+            QVERIFY(click(dlg, button));
+            QCOMPARE(calls(mock), QStringList{});
+            QVERIFY(dlg->property("visible").toBool());
+            const QString why = child(dlg, "errorText")->property("text").toString();
+            QVERIFY2(why.contains(QStringLiteral("/w/neu")) && why.endsWith(QStringLiteral("Bitte entscheiden Sie noch einmal.")), qPrintable(why));
+            QVERIFY(dlg->property("settling").toBool());
+            QVERIFY(click(dlg, button));
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+            QCOMPARE(calls(mock).size(), 1);
+        }
+    }
+
+    // Neu laden hält den Vorschlag, nicht seine Stelle, und der Satz vom letzten Schritt bleibt nicht stehen.
+    void reloadKeepsTheProposal() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const auto name = [&] { return child(dlg, "nameField")->property("text").toString(); };
+        const auto note = [&] { return dlg->property("noteText").toString(); };
+        const QVariantMap a = proposal("root:/w/a", "root", "a", 1), b = proposal("root:/w/b", "root", "b", 1),
+                          c = proposal("root:/w/c", "root", "c", 1), x = proposal("root:/w/x", "root", "x", 1);
+        mock->setProperty("live", true);
+        mock->setProperty("rejectedKeys", QStringList{QStringLiteral("root:/w/x")});
+        mock->setProperty("items", QVariantList{a, b, c});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(click(dlg, "createButton"));
+        QCOMPARE(name(), QStringLiteral("b"));
+        QVERIFY(!note().isEmpty());
+        // Der zurückgeholte steht vorn, und „b“ bleibt stehen.
+        mock->setProperty("items", QVariantList{x, b, c});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "unreject", Q_ARG(QVariant, QStringLiteral("root:/w/x"))));
+        QCOMPARE(name(), QStringLiteral("b"));
+        QCOMPARE(note(), QString());
+        QCOMPARE(dlg->property("counterText").toString(), QStringLiteral("Vorschlag 2 von 4 · noch 3 offen"));
+        // In diesem Durchgang abgelehnt und zurückgeholt: wieder offen.
+        QVERIFY(click(dlg, "neverButton"));
+        QCOMPARE(name(), QStringLiteral("c"));
+        mock->setProperty("items", QVariantList{x, b, c});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "unreject", Q_ARG(QVariant, QStringLiteral("root:/w/b"))));
+        QCOMPARE(name(), QStringLiteral("c"));
+        QCOMPARE(dlg->property("openCount").toInt(), 3);
+        // Der gezeigte ist fort: Meldung statt Satz.
+        QVERIFY(click(dlg, "laterButton"));
+        QVERIFY(!note().isEmpty());
+        const QString gone = name();
+        mock->setProperty("items", QVariantList{gone == QStringLiteral("x") ? b : x});
+        QVERIFY(click(dlg, "createButton"));
+        QCOMPARE(note(), QString());
+        QVERIFY(child(dlg, "errorText")->property("text").toString().startsWith(QStringLiteral("Diesen Vorschlag gibt es nicht mehr.")));
+        // Auch ein bloßer Fehler räumt den Satz weg.
+        dlg->setProperty("noteText", QStringLiteral("alt"));
+        dlg->setProperty("errorText", QStringLiteral("Fehler"));
+        QCOMPARE(note(), QString());
     }
 
     // Aus „Rolle und Zugehörigkeit“: genau dieses Verzeichnis, kein Blättern, kein „Später“ und kein „Nicht mehr
