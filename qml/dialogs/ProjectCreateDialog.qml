@@ -210,6 +210,7 @@ AppDialog {
     // „Nicht mehr vorschlagen“ bedeuten dort nichts (Q10).
     readonly property bool onRequestOnly: dlg.current !== null && dlg.current.key.startsWith("dir:")
     function later() {
+        if (!dlg.onRequestOnly && dlg.settling) return
         if (dlg.current && dlg.setup && !dlg.onRequestOnly) {
             if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
             dlg.setup.postponeProposal(dlg.current.key)
@@ -217,6 +218,7 @@ AppDialog {
         dlg.close()
     }
     function never() {
+        if (dlg.settling) return
         if (dlg.current && dlg.setup) {
             if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
             dlg.setup.rejectProposal(dlg.current.key)
@@ -261,6 +263,7 @@ AppDialog {
     // Der gezeigte Vorschlag; Name, Kürzel und Häkchen setzt der Mensch selbst.
     shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
     ownEnter: true
+    buttonArea: buttonRow
     onEnterPressed: dlg.current ? dlg.createProject() : dlg.close()
 
     contentItem: ColumnLayout {
@@ -581,7 +584,9 @@ AppDialog {
                 objectName: "neverButton"
                 Layout.fillWidth: buttonRow.stacked
                 visible: dlg.current !== null && !dlg.onRequestOnly
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
+                enabled: !dlg.settling
                 text: qsTr("Nicht mehr vorschlagen")
                 onClicked: dlg.never()
             }
@@ -590,7 +595,9 @@ AppDialog {
                 objectName: "laterButton"
                 Layout.fillWidth: buttonRow.stacked
                 visible: dlg.current !== null
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
+                enabled: dlg.onRequestOnly || !dlg.settling   // „Abbrechen“ bleibt frei
                 text: dlg.onRequestOnly ? qsTr("Abbrechen") : qsTr("Später")
                 onClicked: dlg.later()
             }
@@ -599,7 +606,8 @@ AppDialog {
                 objectName: "createButton"
                 Layout.fillWidth: buttonRow.stacked
                 role: "Primary"
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 text: dlg.current ? qsTr("Projekt anlegen") : qsTr("Schließen")
                 enabled: dlg.current ? dlg.canCreate && !dlg.settling : true
                 onClicked: dlg.current ? dlg.createProject() : dlg.close()

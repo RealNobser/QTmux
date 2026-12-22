@@ -12,6 +12,7 @@
 // Ob die Dateien in QML_FILES stehen, prüft test_updatequit (echte App, echtes Main.qml).
 // Ohne Schrift-, Breiten- oder Zeilenende-Annahmen; läuft offscreen auf allen drei Systemen.
 #include "DialogSettled.h"
+#include "SceneStill.h"
 #include "UiTestEnv.h"
 
 #include <QDir>
@@ -292,6 +293,92 @@ private slots:
         QTRY_VERIFY(!dlg->property("visible").toBool());
         QCOMPARE(calls(mock), (QStringList{QStringLiteral("postpone root:/w/qt"),
                                            QStringLiteral("reject root:/w/qt")}));
+    }
+
+    // Der zweite Klick eines Doppelklicks: Der erste wurde abgelehnt, oder der Vorschlag war fort und ein anderer
+    // steht da. Keiner der drei Knöpfe wirkt, auch die Funktion dahinter nicht; danach schon.
+    void theSecondClickDoesNothing_data() {
+        QTest::addColumn<QByteArray>("button");
+        QTest::addColumn<QByteArray>("call");
+        QTest::addColumn<QString>("done");
+        QTest::newRow("anlegen") << QByteArray("createButton") << QByteArray("createProject") << "accept";
+        QTest::newRow("spaeter") << QByteArray("laterButton") << QByteArray("later") << "postpone";
+        QTest::newRow("nie") << QByteArray("neverButton") << QByteArray("never") << "reject";
+    }
+    void theSecondClickDoesNothing() {
+        QFETCH(QByteArray, button);
+        QFETCH(QByteArray, call);
+        QFETCH(QString, done);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(win.data())));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("group:Alpha", "group", "Alpha", 1), proposal("group:Beta", "group", "Beta", 1)});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(dlg));
+        QObject *lock = dlg->property("settleLock").value<QObject *>();
+        lock->setProperty("interval", 60000);   // sonst entschiede ein langsamer Rechner
+        const auto count = [&] { return int(calls(mock).filter(done).size()); };
+        for (const bool gone : {true, false}) {
+            if (!gone && done != QLatin1String("accept")) break;   // nur das Anlegen lehnt der Kern ab
+            if (gone) mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 1)});
+            else { mock->setProperty("acceptAnswer", QStringLiteral("Das Kürzel ist vergeben.")); lock->setProperty("running", false); }
+            const int before = count() + (gone ? 0 : 1);
+            QVERIFY(QMetaObject::invokeMethod(child(dlg, button.constData()), "clicked"));
+            QCOMPARE(count(), before);
+            QVERIFY(!child(dlg, "errorText")->property("text").toString().isEmpty());
+            QVERIFY2(!child(dlg, button.constData())->property("enabled").toBool(), "der Knopf ist sofort wieder frei");
+            QVERIFY(QMetaObject::invokeMethod(dlg, call.constData()));
+            QCOMPARE(count(), before);
+            QVERIFY(dlg->property("visible").toBool());
+        }
+        mock->setProperty("acceptAnswer", QString());
+        lock->setProperty("running", false);
+        const int before = count();
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, button.constData()), "clicked"));
+        QCOMPARE(count(), before + 1);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // Schmales Fenster und sehr breite Zeichen: Die Knopftexte brechen um, statt über den Knopf zu laufen.
+    void buttonTextsAreWhole_data() { buttonsStayWithLongMessages_data(); }
+    void buttonTextsAreWhole() {
+        QFETCH(QByteArray, dialog);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::AbsoluteSpacing, 14);
+        QGuiApplication::setFont(wide);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, dialog + " { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const bool project = dialog.startsWith("Project");
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 2, {})});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, project ? QVariant(true) : QVariant(QStringLiteral("/w/p")))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        w->resize(300, 500);
+        QTRY_COMPARE(w->width(), 300);
+        QVERIFY(sceneStill(w));
+        for (const char *n : project ? QList<const char *>{"neverButton", "laterButton", "createButton"} : QList<const char *>{"cancelButton", "runButton"}) {
+            auto *b = qobject_cast<QQuickItem *>(child(dlg, n));
+            QQuickItem *text = nullptr;
+            for (QQuickItem *c : b->property("contentItem").value<QQuickItem *>()->childItems()) if (c->inherits("QQuickText")) text = c;
+            QVERIFY(text);
+            QVERIFY2(text->property("contentWidth").toReal() <= b->width() && text->property("contentHeight").toReal() <= b->height(),
+                     qPrintable(QStringLiteral("%1: Text %2 x %3, Knopf %4 x %5").arg(QLatin1String(n)).arg(text->property("contentWidth").toReal())
+                                    .arg(text->property("contentHeight").toReal()).arg(b->width()).arg(b->height())));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.left() >= 8 && r.right() <= 292 && r.top() >= 0 && r.bottom() <= 492, n);
+        }
     }
 
     // Mehrere Vorschläge blättern; Grenzfälle je ein Satz; viele Sitzungen scrollen, der

@@ -179,6 +179,7 @@ AppDialog {
     // Im Verzeichnisfeld zeigt Enter nur den Plan für das getippte Verzeichnis; ausgeführt
     // wird erst danach (sonst liefe ein Plan, den der Mensch nicht gesehen hat).
     ownEnter: true
+    buttonArea: buttonRow
     enterWaits: dlg.busy
     onEnterPressed: {
         if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
@@ -502,7 +503,8 @@ AppDialog {
                 id: cancelButton
                 objectName: "cancelButton"
                 Layout.fillWidth: buttonRow.stacked
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 enabled: !dlg.busy
                 text: qsTr("Abbrechen")
                 onClicked: dlg.close()
@@ -512,7 +514,8 @@ AppDialog {
                 objectName: "runButton"
                 Layout.fillWidth: buttonRow.stacked
                 role: "Primary"
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
                 enabled: dlg.canRun && !dlg.settling
                 text: qsTr("Rollensatz anlegen")
                 onClicked: dlg.execute()
