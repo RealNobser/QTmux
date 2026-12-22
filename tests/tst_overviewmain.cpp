@@ -83,7 +83,9 @@ int testShell()
         || !std::freopen("CONOUT$", "w", stdout)) return 3;
 #endif
     char line[4096];
-    for (;;) {
+    // Obergrenze statt Endlosschleife: Liefert eine Konsole ohne Ende leere Zeilen, hungerte die
+    // Schleife den Rechner aus (Lauf 50978396090 verlor den Windows-Runner; Ursache unbewiesen).
+    for (int reads = 0; reads < 2000; ++reads) {
         std::fputs("bereit> ", stdout);
         std::fflush(stdout);
         if (!std::fgets(line, sizeof line, stdin)) return 0;
@@ -91,6 +93,7 @@ int testShell()
         if (cmd == "exit") return 0;
         if (cmd.startsWith("cd ")) QDir::setCurrent(QString::fromLocal8Bit(cmd.mid(3)));
     }
+    return 4;
 }
 
 // QTest::keyClicks gibt es nur für Widgets.
