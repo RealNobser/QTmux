@@ -11,6 +11,16 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 
+#if defined(Q_OS_WIN)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>   // GetProcessTimes: Startzeit der Agenten-Attrappen (Umstiegs-Skript)
+#endif
+
 #include "AgentEventHub.h"
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
@@ -1251,11 +1261,14 @@ private slots:
     // Das Umstiegs-Skript gegen den echten Server: Agenten-Attrappen sind Prozesse mit der
     // Umgebung, die QTmux setzt, und einer Sitzungsdatei, wie Claude Code sie je Prozess
     // führt (belegt an 2.1.353). `--force`, weil dieser Server die Kennungen selbst erfährt.
+    // Unter Windows prüft derselbe Fall qtmux-migrate-sessions.ps1: gleiche Ausgabe, gleiche
+    // Exit-Codes; die Startzeit steht dort als FILETIME in der Datei.
     void migrateScriptReportsRunningAgents() {
 #if defined(Q_OS_WIN)
-        QSKIP("Das Umstiegs-Skript ist POSIX-sh");
+        const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-migrate-sessions.ps1"));
 #else
         const QString script = QFINDTESTDATA(QStringLiteral("../shell-integration/qtmux-migrate-sessions.sh"));
+#endif
         QVERIFY2(!script.isEmpty(), "Umstiegs-Skript nicht gefunden");
         const int a = addSession(), b = addSession(), c = addSession(), d = addSession();
         m_caller = -1;   // das Skript ist ein fremder Prozess: seine sessionId zählt
@@ -1279,6 +1292,17 @@ private slots:
             return p->processId();
         };
         auto startOf = [](qint64 pid) {
+#if defined(Q_OS_WIN)
+            // Wie Claude Code unter Windows: Erzeugungszeit des Prozesses als FILETIME (100 ns
+            // seit 1601, UTC), dezimal. Unabhängig vom Skript gemessen, nicht über PowerShell.
+            HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(pid));
+            if (!h) return QString();
+            FILETIME created{}, exited{}, kernel{}, user{};
+            const bool ok = GetProcessTimes(h, &created, &exited, &kernel, &user);
+            CloseHandle(h);
+            if (!ok) return QString();
+            return QString::number((quint64(created.dwHighDateTime) << 32) | created.dwLowDateTime);
+#else
             QProcess ps;
             QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
             env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
@@ -1288,22 +1312,29 @@ private slots:
                                             QStringLiteral("-p"), QString::number(pid)});
             ps.waitForFinished(5000);
             return QString::fromLocal8Bit(ps.readAllStandardOutput()).simplified();
+#endif
         };
-        auto note = [&](qint64 pid, const QString &ref, const QString &started) {
+        auto note = [&](qint64 pid, const QString &ref, const QString &started,
+                        const QString &kind = QStringLiteral("interactive")) {
             QFile f(cfg.filePath(QStringLiteral("sessions/%1.json").arg(pid)));
             if (!f.open(QIODevice::WriteOnly)) return false;
             f.write(QStringLiteral("{\"pid\":%1,\"sessionId\":\"%2\",\"cwd\":\"/x/p\",\"startedAt\":1,"
-                                   "\"procStart\":\"%3\",\"kind\":\"interactive\"}")
-                        .arg(pid).arg(ref, started).toUtf8());
+                                   "\"procStart\":\"%3\",\"kind\":\"%4\"}")
+                        .arg(pid).arg(ref, started, kind).toUtf8());
             return true;
         };
         const QString refA = QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555");
         const QString refB1 = QStringLiteral("bbbbbbb1-2222-4333-8444-555555555555");
         const QString refB2 = QStringLiteral("bbbbbbb2-2222-4333-8444-555555555555");
+        const QString refBg = QStringLiteral("abababab-2222-4333-8444-555555555555");
         const qint64 pa = spawn(a), pb1 = spawn(b), pb2 = spawn(b), pc = spawn(c), pd = spawn(d), po = spawn(0);
-        QVERIFY(pa > 0 && pb1 > 0 && pb2 > 0 && pc > 0 && pd > 0 && po > 0);
+        const qint64 pbg = spawn(a);
+        QVERIFY(pa > 0 && pb1 > 0 && pb2 > 0 && pc > 0 && pd > 0 && po > 0 && pbg > 0);
         QVERIFY(!startOf(pa).isEmpty());
         QVERIFY(note(pa, refA, startOf(pa)));
+        // Hintergrund-Agent in derselben Sitzung (Kindprozess, erbt die Umgebung): zählt nicht,
+        // sonst wäre a MEHRDEUTIG. Gemessen an Claude Code 2.1.353 ("kind":"bg").
+        QVERIFY(note(pbg, refBg, startOf(pbg), QStringLiteral("bg")));
         QVERIFY(note(pb1, refB1, startOf(pb1)));            // zwei Unterhaltungen in EINER Sitzung
         QVERIFY(note(pb2, refB2, startOf(pb2)));
         // Liegengebliebene Datei: Die Prozessnummer trägt inzwischen ein anderes Programm.
@@ -1321,7 +1352,14 @@ private slots:
             env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
             env.remove(QStringLiteral("QTMUX_SESSION_ID"));
             p.setProcessEnvironment(env);
+#if defined(Q_OS_WIN)
+            p.start(QStringLiteral("powershell.exe"),
+                    QStringList{QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                                QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                                QStringLiteral("-File"), QDir::toNativeSeparators(script)} + args);
+#else
             p.start(QStringLiteral("/bin/sh"), QStringList{script} + args);
+#endif
             if (!p.waitForStarted(5000)) return -99;
             p.closeWriteChannel();
             for (int i = 0; i < 300 && p.state() != QProcess::NotRunning; ++i) QTest::qWait(100);
@@ -1338,6 +1376,7 @@ private slots:
         QVERIFY2(out.contains("AMBIGUOUS"), out.constData());
         QVERIFY2(out.contains("NOT MATCHED"), out.constData());
         QVERIFY2(out.contains("1 of 3 agents matched, 2 open."), out.constData());
+        QVERIFY2(!out.contains(refBg.toUtf8()), out.constData());   // Hintergrund-Agent: weder gemeldet noch verwaist
         QCOMPARE(refOf(a), QString());
         QVERIFY(QDir(cfg.path()).entryList({QStringLiteral("qtmux-migration-*")}).isEmpty());
 
@@ -1357,6 +1396,7 @@ private slots:
         QVERIFY2(prot.contains("\tambiguous\t" + refB2.toUtf8()), prot.constData());
         QVERIFY2(prot.contains("\torphan\tdddddddd"), prot.constData());
         QVERIFY2(!prot.contains("eeeeeeee"), prot.constData());
+        QVERIFY2(!prot.contains(refBg.toUtf8()), prot.constData());
 
         // Endet der zweite Prozess, ist die Sitzung eindeutig — seine Datei liegt noch da.
         for (QProcess *p : procs) if (p->processId() == pb2) { p->kill(); p->waitForFinished(5000); }
@@ -1422,7 +1462,6 @@ private slots:
         QCOMPARE(refOf(a), refA);
 
         for (QProcess *p : procs) { p->kill(); p->waitForFinished(5000); }
-#endif
     }
 
     // Die Ablehnung im Skript SELBST, getrennt von der des Servers: ein Mitschnitt-Server
