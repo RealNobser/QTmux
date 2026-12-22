@@ -9,7 +9,11 @@ import QTmux
 Rectangle {
     id: ff
     required property var family
-    required property OverviewView view
+    // Die `OverviewView`, die diese Datei einbindet. Bewusst NICHT als `OverviewView` getypt:
+    // OverviewView benennt diesen Typ, und ein Rückbezug auf den Typ ergibt einen Zyklus, den
+    // Qt 6.10 ablehnt („Cyclic dependency detected“, die App startet nicht; Qt 6.11 lässt ihn
+    // durch). Regel: Keine Datei unter qml/overview/ benennt den Typ einer Datei, die sie einbindet.
+    required property var view
     required property int columns
     readonly property bool collapsed: view.isCollapsed("family:" + family.id)
     readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matches(s))
