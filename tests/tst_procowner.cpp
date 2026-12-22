@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QProcess>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -150,6 +151,49 @@ private slots:
               "%lld µs (Wurzel hält den Socket), %lld µs (Nachfahre hält ihn)",
               searchNs / 1000, fullSearchNs / 1000, checkNs / 1000, treeNs / 1000);
 
+    }
+
+    // Windows vergibt Prozessnummern neu, und ein Kind nennt seine Eltern über deren Ende hinaus.
+    // Ein Elternprozess zählt darum nur, wenn er nachweislich nicht nach dem Kind gestartet ist.
+    void parentMustNotBeYoungerThanItsChild() {
+        using qtmux::procinfo::detail::ProcessNode;
+        QHash<qint64, ProcessNode> all{{10, {1, 100}}, {20, {10, 200}}, {30, {20, 300}}, {40, {30, 300}}};
+        const auto chain = [&all](qint64 pid) {
+            return qtmux::procinfo::detail::ancestorsByStart(pid, [&all](qint64 p) -> std::optional<ProcessNode> {
+                if (!all.contains(p)) return std::nullopt;
+                return all.value(p);
+            });
+        };
+        QCOMPARE(chain(40), (QList<qint64>{40, 30, 20, 10}));   // auch bei gleicher Startzeit
+        // Nummer 20 ist neu vergeben: jünger als das Kind 30. Die Kette endet davor, die Shell 10
+        // (und jede Sitzung über dem neuen Prozess) gehört nicht dazu.
+        all[20] = {10, 301};
+        QCOMPARE(chain(40), (QList<qint64>{40, 30}));
+        QCOMPARE(chain(20), (QList<qint64>{20, 10}));
+        // Startzeit nicht lesbar, am Elternprozess oder am Kind: nicht zugeordnet.
+        all[20] = {10, 0};
+        QCOMPARE(chain(40), (QList<qint64>{40, 30}));
+        QCOMPARE(chain(20), QList<qint64>{20});
+        // Elternprozess beendet, Nummer frei.
+        all.remove(20);
+        QCOMPARE(chain(40), (QList<qint64>{40, 30}));
+        // Ein Kreis endet, ungültige Nummern ergeben nichts.
+        all = {{1, {2, 5}}, {2, {1, 5}}};
+        QCOMPARE(chain(1), (QList<qint64>{1, 2}));
+        QCOMPARE(chain(99), QList<qint64>{99});
+        QVERIFY(chain(0).isEmpty() && chain(-1).isEmpty());
+    }
+
+    // Am echten System: Der Test ist Vorfahr seines Kindes, das Kind nicht seiner. Unter Windows
+    // läuft das über die gelesenen Startzeiten; wären sie nicht lesbar, fehlte der Test in der Kette.
+    void realChildFindsItsParent() {
+        ChildProcess child(spawn("QTMUX_PROCOWNER_IDLE", "1"));
+        QVERIFY(child->waitForStarted(5000));
+        const qint64 me = QCoreApplication::applicationPid(), it = child->processId();
+        const QList<qint64> chain = qtmux::procinfo::ancestorPids(it);
+        QCOMPARE(chain.value(0), it);
+        QCOMPARE(chain.value(1), me);
+        QVERIFY(!qtmux::procinfo::ancestorPids(me).contains(it));
     }
 
     // Unter Linux sucht QTmux den Socket über die Einträge in /proc/<pid>/fd. Deren Ziel

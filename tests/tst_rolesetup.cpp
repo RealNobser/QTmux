@@ -263,6 +263,67 @@ private slots:
         Q_UNUSED(placedSpy);   // Platzierung: eigene Tests unten
     }
 
+    /// QTMUX-170: Der Meta-Coordinator einer Familie mit einem Handgriff; zurückgenommen wird wie
+    /// beim Projekt, die Familie bleibt.
+    void familySet()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        hierarchy::Hierarchy h;
+        h.upsertFamily({"F", "Werkzeuge"});
+        hierarchy::Project p;
+        p.id = p.name = QStringLiteral("A");
+        p.familyId = QStringLiteral("F");
+        p.dirs << hierarchy::ProjectDir{QStringLiteral("/w/x/a"), hierarchy::DirKind::GitRoot};
+        h.upsertProject(p);
+        rig.store.replace(h);
+        const hierarchy::Hierarchy before = rig.store.hierarchy();
+        const QVariantMap plan = rig.setup.planFamilySet("F");
+        QVERIFY(plan.value("executable").toBool());
+        QCOMPARE(plan.value("familyId").toString(), QStringLiteral("F"));
+        QCOMPARE(plan.value("suggestedDir").toString(), QStringLiteral("/w/x"));
+        QCOMPARE(plan.value("dir").toString(), QStringLiteral("/w/x"));
+        const QString print = plan.value("fingerprint").toString();
+        QVERIFY(!rig.setup.executeFamilySet("F", "/w/x", "abc").value("ok").toBool());
+        QVERIFY(!rig.setup.executeFamilySet("F", "/w/y", print).value("ok").toBool());
+        QCOMPARE(rig.sessions.count(), 0);
+
+        // Kein Fenster binnen der Frist: ganz zurück.
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVariantMap res = rig.setup.executeFamilySet("F", "/w/x", print);
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        QTRY_COMPARE(placed.count(), 1);
+        QVariantMap r = placed.takeFirst().first().toMap();
+        QVERIFY(!r.value("ok").toBool() && r.value("rolledBack").toBool());
+        QCOMPARE(r.value("familyId").toString(), QStringLiteral("F"));
+        QCOMPARE(rig.sessions.count(), 0);
+        QCOMPARE(rig.store.hierarchy(), before);
+
+        // Die Sitzung lässt sich nicht anlegen: nichts gespeichert.
+        rig.failCreateAt = rig.creates + 1;
+        QVERIFY(!rig.setup.executeFamilySet("F", "/w/x", print).value("ok").toBool());
+        QCOMPARE(rig.store.hierarchy(), before);
+        rig.failCreateAt = -1;
+
+        rig.setup.m_placementTimeoutMs = 10000;
+        res = rig.setup.executeFamilySet("F", "/w/x", print);
+        QVERIFY(res.value("ok").toBool());
+        Session *s = rig.sessions.sessionById(res.value("sessions").toList().first().toMap().value("id").toInt());
+        QVERIFY(s);
+        const auto m = rig.store.hierarchy().membershipOf(s->uid());
+        QVERIFY(m && m->role == Role::MetaCoordinator);
+        QCOMPARE(m->node, (hierarchy::NodeRef{NodeKind::Family, "F"}));
+        QVERIFY(rig.store.expectsStartBrief(s->uid()));
+        QCOMPARE(s->title(), QStringLiteral("Werkzeuge ") + rolebrief::roleName(Role::MetaCoordinator));
+        QVERIFY(s->group().isEmpty());
+        const int wrow = rig.windows.createWindow();
+        s->setWindowId(static_cast<Window *>(rig.windows.windowAt(wrow))->id());
+        QTRY_COMPARE(placed.count(), 1);
+        QVERIFY(placed.first().first().toMap().value("ok").toBool());
+        QVERIFY(!rig.setup.planFamilySet("F").value("executable").toBool());   // schon besetzt
+    }
+
     /// N1: Das Ergebnis hängt nicht an einem Window, das erst nach der Rückkehr entsteht. Ohne
     /// Ersatzstelle: Die Windows legt der Test NACH executeRoleSet an, wie die Oberfläche.
     void roleSetPlacementAfterReturn()

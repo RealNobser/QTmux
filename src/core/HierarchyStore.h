@@ -150,6 +150,9 @@ public:
     roleenforce::UnknownCaller unknownCaller() const { return m_unknownCaller; }
     /// Liest den Modus aus der Einstellung `roleaudit::kSettingKey` neu.
     void reloadSettings();
+    /// Handgriff des Menschen: gilt sofort und übersteht den Neustart. Bei `false` ist nichts
+    /// geändert, `why` sagt den Grund.
+    bool saveRights(roleaudit::Mode m, roleenforce::UnknownCaller u, QString *why = nullptr);
     /// Für Tests; persistiert nicht.
     void setCheckMode(roleaudit::Mode m) { m_mode = m; }
     void setUnknownCaller(roleenforce::UnknownCaller u) { m_unknownCaller = u; }
@@ -165,6 +168,8 @@ public:
 signals:
     void changed();
     void saveFailed(const QString &reason);
+    /// Modus oder Stufe für nicht erkannte Aufrufer haben sich geändert.
+    void rightsChanged();
     /// Der Zustellstand des Rollenbriefs einer Sitzung hat sich geändert.
     void briefStateChanged(const QString &sessionUid);
 

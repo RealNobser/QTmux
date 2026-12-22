@@ -1531,6 +1531,13 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   überschritten, nichts anzulegen. Nur die Zeile überspringend: Coordinator schon da, Agent
   unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
+- **Rollensatz für eine Familie** (`roleset::planFamily`, `RoleSetup::planFamilySet` und
+  `executeFamilySet`): eine Sitzung, der Meta-Coordinator, mit Agent und Modell aus der Zeile `family`
+  der Vorlage. Ohne genanntes Verzeichnis gilt der Vorschlag `suggestedDir`, das gemeinsame
+  Elternverzeichnis der Projekte (`familyDirectory`; Worktrees zählen nur, wenn ein Projekt sonst nichts
+  nennt). Heimatverzeichnis und Wurzel schlägt QTmux nie vor, wählen darf sie der Mensch. Ausführen und
+  Zurücknehmen laufen durch denselben Code wie beim Projekt (`runPlan`); Ergebnis und `roleSetPlaced`
+  tragen dann `familyId` statt `projectId`, eine Gruppe bekommt das Fenster nicht.
 - **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
   `ProjectProposal` als Liste; die Gruppe einer Sitzung ist die Gruppe ihres Fensters (Z5, eine
   Quelle; `Session::group()` ist Bestand aus der Zeit vor dem Window-Modell), neu gezählt bei
@@ -1677,6 +1684,15 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ab (`target-unresolved`, Ausnahme `role-check-failed`): lieber nein als ungeprüft, sonst würde
   etwa eine gestrichene ungültige Quelle aus einer Liste „alle“. Test `test_roleenforce` als
   Tabelle über Modus, Aufbau, Aufrufer und Ablehnungsart.
+- **Schalter für den Menschen** (`viewmodels/RoleRights`): `setEnforcing` und `setUnknownCaller`
+  schreiben die Einstellung und gelten sofort (`HierarchyStore::saveRights`; der Server fragt den Modus
+  bei jedem Aufruf). Aus heißt `log`, nicht `off`: Die Auskunft daneben braucht das Protokoll. `refusals`
+  zählt daraus je Rolle und Werkzeug, was abgelehnt worden wäre (`wouldRefuse`) und was abgelehnt wurde
+  (`refused`; Einträge unter `enforce` tragen `enforced`). Gezählt werden Aufrufe, nicht Prüfungen,
+  ohne gekürzte Auflistungen und ohne nicht erkannte Aufrufer; keine Sitzung wird genannt. Wie weit das
+  zurückreicht, begrenzt nur die Größe (zwei Dateien zu je 1 MB); `complete` und `since` sagen es.
+  Unter Windows lässt sich „durchsetzen“ noch nicht einschalten (`roleenforce::switchable`), bis die
+  Zuordnung der Aufrufer dort in der CI belegt ist; ausschalten geht immer. Test: `test_rolerights`.
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
@@ -1732,7 +1748,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   keine Tore; frei gibt ihn nur der Mensch (über dem Meta-Coordinator steht kein Agent). Prüfer an
   der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
   genügt; leer = Tor unbesetzt). `partOf` verbindet den Teil im Projekt mit dem Familien-Auftrag, ohne
-  dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
+  dass ein Recht daran hängt. **Fertig ist er erst, wenn jeder Teil ausgeliefert oder zurückgezogen
+  ist** (`Book::openPartsOf`): Bis dahin lehnen Fertigmeldung, Freigabe und „ausgeliefert“ mit
+  `parts-open` ab, auch für den Menschen; ohne Teile geht es sofort. Zurückziehen geht immer, die Teile
+  laufen dann in ihrem Projekt weiter. Eine Sackgasse gibt es nicht, auch nicht nach Familienwechsel,
+  neuem Coordinator oder gelöschtem Projekt (`partsLeaveNoDeadEnd`). `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
   Wem ein Auftrag heute gehört, sagen `holdsRecipientSeat` (Platz und Rolle beim Vergeben,
   `Task::recipientRole`) und `assignersToday` (der ursprüngliche Auftraggeber oder wer seinen Platz
   hält, nie der Empfänger); `releaseApprovers` nimmt beide immer aus.
@@ -1751,6 +1771,25 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
+- **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
+  und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
+  Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
+  offene Aufträge bedeuten; `applyChange` verlangt dessen `confirm`. 🔑 Die Vorschau rechnet mit
+  `Book::reevaluate` auf einer Kopie des Buchs, sagt also genau das voraus, was danach geschieht.
+  `needsConfirm`: vorher fragen. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
+  beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
+  Prüfprofil ist ein neues Tor, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
+  wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte
+  oder mit Steuerzeichen versehene Namen, unbekannte Felder; dazu Kette und Auslieferungsregel, solange
+  das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
+  der fertige Vorschlag „Test und Review“ samt der Auskunft, ob es Prüfer dafür gibt. Ändert sich nur
+  die Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben
+  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). **Projekt löschen** (`planRemove`,
+  `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
+  an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
+  Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate` und gilt darum auf jedem Weg, auf
+  dem ein Projekt verschwindet, aber nie für eines, das schon beim Laden fehlt. Test:
+  `test_projectsettingssetup`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit

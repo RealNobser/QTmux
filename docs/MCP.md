@@ -768,7 +768,10 @@ Startet man **in** einer QTmux-Shell einen Agenten, der sich per MCP verbindet, 
 Client-Prozess (über den TCP-Port → PID) und ordnet ihn anhand seiner **Prozess-Vorfahrenkette**
 genau der Session zu, in deren Shell er läuft (Client → … → Shell-PID). Es ist **kein** Setup
 im Agenten nötig — der Connector allein genügt. (macOS/Linux; das Lesen fremder Umgebungen ist
-auf aktuellem macOS gesperrt, daher die Zuordnung über die Prozesshierarchie.)
+auf aktuellem macOS gesperrt, daher die Zuordnung über die Prozesshierarchie.) Unter Windows zählt ein
+Elternprozess nur, wenn er nachweislich nicht nach seinem Kind gestartet ist: Windows vergibt
+Prozessnummern neu, und ein Kind nennt seine Eltern über deren Ende hinaus. Ist eine Startzeit nicht
+lesbar, oder wurde die Uhr des Rechners dazwischen zurückgestellt, gilt der Aufrufer als nicht erkannt.
 
 **Manuell (Fallback):** Jede Shell-Session erhält die Umgebungsvariable **`QTMUX_SESSION_ID`**
 (die Nummer gilt bis zum nächsten Neustart von QTmux; daneben steht seit QTMUX-166
@@ -1134,6 +1137,9 @@ judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
 (`node: family:<id>`) und hat keine Tore: `in-review` macht ihn gleich `approved`, die Auslieferung gibt
 nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er ihn mit `partOf`;
 diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
+Fertig melden lässt er sich erst, wenn jeder Teil `released` oder `withdrawn` ist (`parts-open`, `message`
+nennt die Zahl der offenen Teile und die Titel, die der Aufrufer sehen darf); dasselbe gilt für die
+Freigabe und `released`. Zurückziehen geht immer.
 Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
 an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
 Argument `node`. **Sicht und Handgriffe richten sich nach dem heutigen Platz** (G2): Verlässt ein
@@ -1158,7 +1164,10 @@ lässt; passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-misma
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
 Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
-(Verlaufseintrag `gates-changed`).
+(Verlaufseintrag `gates-changed`). Kehrt dabei ein Tor zurück, das diese Fassung schon beanstandet
+hat, steht der Auftrag wieder auf `rework`. Ändert er die Auslieferungsregel, bekommt die neu
+zuständige Stelle `approved` zu allem, was schon freigegeben ist. Löscht er das Projekt, werden dessen
+offene Aufträge zurückgezogen (`withdrawn`), auch Aufträge der Familie an seinen Coordinator.
 
 **Ein Buch, das sich nicht speichern lässt, nimmt nichts an:** Ist die Datei unlesbar, fremd,
 aus einer neueren Fassung oder zu groß, oder scheitert das Schreiben, lehnen die ändernden

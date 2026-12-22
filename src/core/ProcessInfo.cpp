@@ -76,6 +76,21 @@ bool dirHasLinkTo(const QByteArray &dir, const QByteArray &target) {
 #endif
 }
 
+QList<qint64> ancestorsByStart(qint64 pid, const std::function<std::optional<ProcessNode>(qint64)> &look) {
+    QList<qint64> chain;
+    if (pid <= 0) return chain;
+    chain.append(pid);
+    std::optional<ProcessNode> cur = look(pid);
+    while (cur && cur->parent > 0 && !chain.contains(cur->parent) && chain.size() < 64) {
+        const std::optional<ProcessNode> up = look(cur->parent);
+        // Ein Kind ohne lesbare Startzeit (0) fällt hier ebenfalls heraus: Jeder bekannte Wert ist größer.
+        if (!up || up->started == 0 || up->started > cur->started) break;
+        chain.append(cur->parent);
+        cur = up;
+    }
+    return chain;
+}
+
 } // namespace detail
 
 #if defined(Q_OS_MACOS)
@@ -312,18 +327,24 @@ qint64 pidOfTcpClient(quint16 clientPort, quint16 serverPort) {
     return -1;
 }
 
+// Startzeit in 100-ns-Schritten; 0 = Prozess fort oder nicht lesbar.
+static quint64 startOf(qint64 pid) {
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (!h) return 0;
+    FILETIME created {}, exited {}, kernel {}, user {};
+    const bool ok = GetProcessTimes(h, &created, &exited, &kernel, &user) != 0;
+    CloseHandle(h);
+    if (!ok) return 0;
+    return (static_cast<quint64>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+}
+
 QList<qint64> ancestorPids(qint64 pid) {
     const QHash<qint64, qint64> parentOf = parentMap();
-    QList<qint64> chain;
-    qint64 cur = pid;
-    for (int guard = 0; cur > 0 && guard < 64; ++guard) {
-        chain.append(cur);
-        if (!parentOf.contains(cur)) break;
-        const qint64 ppid = parentOf.value(cur);
-        if (ppid <= 0 || ppid == cur) break;
-        cur = ppid;
-    }
-    return chain;
+    return detail::ancestorsByStart(pid, [&parentOf](qint64 p) -> std::optional<detail::ProcessNode> {
+        const auto it = parentOf.constFind(p);
+        if (it == parentOf.constEnd()) return std::nullopt;
+        return detail::ProcessNode{it.value(), startOf(p)};
+    });
 }
 
 bool tcpClientBelongsTo(qint64 rootPid, quint16 clientPort, quint16 serverPort) {
