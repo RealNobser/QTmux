@@ -5074,56 +5074,61 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::FamilySetup</name>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="50"/>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="64"/>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="75"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="65"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="79"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="90"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>The structure is not available.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="81"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="96"/>
         <source>Das Projekt steht schon dort.</source>
         <translation>The project is already there.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="91"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="106"/>
         <source>Das Projekt „%1“ verlässt die Familie „%2“.</source>
         <translation>The project “%1” leaves the family “%2”.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="92"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="107"/>
         <source>Das Projekt „%1“ kommt in die Familie „%2“.</source>
         <translation>The project “%1” joins the family “%2”.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="93"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="108"/>
         <source>Das Projekt „%1“ wechselt von der Familie „%2“ in die Familie „%3“.</source>
         <translation>The project “%1” moves from the family “%2” to the family “%3”.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="96"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="111"/>
         <source>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</source>
         <translation>Open tasks that stay behind and count as orphaned: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="98"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="113"/>
         <source>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</source>
         <translation>Open tasks whose release someone else decides afterwards: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="100"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="115"/>
         <source>Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.</source>
         <translation>Open tasks with a gate that has no reviewer afterwards: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="101"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="116"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>No open tasks are affected.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="118"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="135"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
         <translation>Something has changed since this was shown. Please look at the consequences again.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="29"/>
+        <source>Die Änderung ließ sich nicht speichern und wurde zurückgenommen.</source>
+        <translation>The change could not be saved and was undone.</translation>
     </message>
 </context>
 <context>
@@ -5149,12 +5154,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The saved structure is not used (%1). QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="241"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="242"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>The backup “%1” could not be created; the structure is not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="280"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="281"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
@@ -5162,14 +5167,19 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1155"/>
+        <location filename="../src/server/McpServer.cpp" line="1163"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1160"/>
+        <location filename="../src/server/McpServer.cpp" line="1168"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
+    </message>
+    <message>
+        <location filename="../src/server/McpServer.cpp" line="633"/>
+        <source>Davor gingen Meldungen zu diesem Auftrag verloren (%1); den Stand nennt list_tasks.</source>
+        <translation>Earlier messages about this task were lost (%1); list_tasks shows its state.</translation>
     </message>
 </context>
 <context>
@@ -5594,7 +5604,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="216"/>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="276"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="463"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="464"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>The hierarchy is not available.</translation>
     </message>
@@ -5619,58 +5629,59 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The sessions of this proposal are no longer running.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="466"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="467"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
         <translation>Something has changed since it was shown. Please review the role set again.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="467"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="468"/>
         <source>Der Rollensatz lässt sich so nicht anlegen.</source>
         <translation>The role set cannot be created like this.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="471"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="472"/>
         <source>Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht.</source>
         <translation>The project already exists. The role set does not change its family.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="534"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="573"/>
         <source>Eine Sitzung ließ sich nicht anlegen.</source>
         <translation>A session could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="649"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="651"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="514"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="688"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="690"/>
         <source>Sitzung „%1“</source>
         <translation>Session “%1”</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="681"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="720"/>
         <source>Projekt „%1“</source>
         <translation>Project “%1”</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="688"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="727"/>
         <source>Familie „%1“</source>
         <translation>Family “%1”</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="693"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="615"/>
         <source>Eine Sitzung bekam kein Fenster.</source>
         <translation>A session got no window.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="695"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="734"/>
         <source>Der Rollensatz wurde zurückgenommen.</source>
         <translation>The role set was taken back.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="696"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="735"/>
         <source>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</source>
         <translation>The role set was only partly taken back. Still there: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="700"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="739"/>
         <source>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</source>
         <translation>Taking it back could not be saved; the old state may return after a restart.</translation>
     </message>
@@ -5706,13 +5717,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The selected session “%1” is no longer running.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="541"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="579"/>
         <source>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</source>
         <translation>Test aid: the role set fails on purpose at line %1.</translation>
     </message>
     <message>
         <source>Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen.</source>
         <translation type="vanished">A session did not get a window. The role set was taken back.</translation>
+    </message>
+    <message>
+        <source>Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz.</source>
+        <translation type="vanished">The project already exists. Change its family in the structure, not with the role set.</translation>
     </message>
 </context>
 <context>
@@ -6001,30 +6016,41 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::familyrules</name>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="31"/>
+        <location filename="../src/core/FamilyRules.cpp" line="51"/>
         <source>Der Name der Familie darf nicht leer sein.</source>
         <translation>The family name must not be empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="34"/>
+        <location filename="../src/core/FamilyRules.cpp" line="55"/>
         <source>Eine Familie „%1“ gibt es schon.</source>
         <translation>A family “%1” already exists.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="40"/>
+        <location filename="../src/core/FamilyRules.cpp" line="61"/>
         <source>Diese Familie gibt es schon.</source>
         <translation>This family already exists.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="47"/>
-        <location filename="../src/core/FamilyRules.cpp" line="56"/>
+        <location filename="../src/core/FamilyRules.cpp" line="68"/>
+        <location filename="../src/core/FamilyRules.cpp" line="77"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>This family does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="55"/>
+        <location filename="../src/core/FamilyRules.cpp" line="76"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project does not exist.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="43"/>
+        <source>Der Name des Projekts darf nicht leer sein.</source>
+        <translation>The project name must not be empty.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="45"/>
+        <location filename="../src/core/FamilyRules.cpp" line="52"/>
+        <source>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</source>
+        <translation>A name must not contain line breaks or control characters.</translation>
     </message>
 </context>
 <context>
@@ -6828,7 +6854,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>“Part of” names only an open family task that you received yourself.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="804"/>
+        <location filename="../src/core/TaskBook.cpp" line="855"/>
         <source>Vorlage %1 (submission).</source>
         <translation>Submission %1 (submission).</translation>
     </message>
@@ -6836,107 +6862,107 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="901"/>
+        <location filename="../src/core/TaskBook.cpp" line="953"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: You have been assigned a task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="902"/>
+        <location filename="../src/core/TaskBook.cpp" line="954"/>
         <source>Verweis: %1</source>
         <translation>Pointer: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1038"/>
+        <location filename="../src/core/TaskBook.cpp" line="1098"/>
         <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
         <translation>%1: The exception for gate %2 is declined.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1055"/>
+        <location filename="../src/core/TaskBook.cpp" line="1115"/>
         <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
         <translation>%1: The human has waived gate %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1105"/>
+        <location filename="../src/core/TaskBook.cpp" line="1165"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in progress.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1108"/>
+        <location filename="../src/core/TaskBook.cpp" line="1168"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: in review, commit %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1112"/>
-        <location filename="../src/core/TaskBook.cpp" line="1331"/>
+        <location filename="../src/core/TaskBook.cpp" line="1172"/>
+        <location filename="../src/core/TaskBook.cpp" line="1420"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1117"/>
+        <location filename="../src/core/TaskBook.cpp" line="1177"/>
         <source>%1: Tor %2 %3 (Commit %4).</source>
         <translation>%1: gate %2 %3 (commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1122"/>
+        <location filename="../src/core/TaskBook.cpp" line="1182"/>
         <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
         <translation>%1: exception for gate %2 requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1126"/>
+        <location filename="../src/core/TaskBook.cpp" line="1186"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1128"/>
+        <location filename="../src/core/TaskBook.cpp" line="1188"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: release approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1131"/>
+        <location filename="../src/core/TaskBook.cpp" line="1191"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: released.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1134"/>
+        <location filename="../src/core/TaskBook.cpp" line="1194"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1141"/>
-        <location filename="../src/core/TaskBook.cpp" line="1144"/>
+        <location filename="../src/core/TaskBook.cpp" line="1201"/>
+        <location filename="../src/core/TaskBook.cpp" line="1204"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: sent back for rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1142"/>
+        <location filename="../src/core/TaskBook.cpp" line="1202"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: flagged, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1149"/>
-        <location filename="../src/core/TaskBook.cpp" line="1338"/>
+        <location filename="../src/core/TaskBook.cpp" line="1209"/>
+        <location filename="../src/core/TaskBook.cpp" line="1427"/>
         <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1152"/>
-        <location filename="../src/core/TaskBook.cpp" line="1340"/>
+        <location filename="../src/core/TaskBook.cpp" line="1212"/>
+        <location filename="../src/core/TaskBook.cpp" line="1429"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1323"/>
+        <location filename="../src/core/TaskBook.cpp" line="1412"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: The project’s gate chain was changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1326"/>
-        <location filename="../src/core/TaskBook.cpp" line="1328"/>
+        <location filename="../src/core/TaskBook.cpp" line="1415"/>
+        <location filename="../src/core/TaskBook.cpp" line="1417"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1335"/>
+        <location filename="../src/core/TaskBook.cpp" line="1424"/>
         <source>Damit sind alle Tore bestanden oder ausgenommen.</source>
         <translation>All gates are now passed or waived.</translation>
     </message>

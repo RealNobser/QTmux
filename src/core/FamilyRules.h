@@ -20,6 +20,10 @@ QString familyByName(const Hierarchy &h, const QString &name);
 /// über ihren Namen wählen.
 QString nameProblem(const Hierarchy &h, const QString &name, const QString &exceptId = {});
 
+/// Dasselbe für Name und Kürzel eines Projekts (das Kürzel darf leer sein): Zeilenumbrüche,
+/// Steuerzeichen und Richtungszeichen lehnt es ab, sie gingen sonst in Rückfragen und Briefe.
+QString projectNameProblem(const QString &name, const QString &shortName);
+
 /// Legt eine Familie an bzw. benennt sie um. Bei `false` ist `*h` unverändert.
 bool create(Hierarchy *h, const QString &id, const QString &name, QString *why = nullptr);
 bool rename(Hierarchy *h, const QString &id, const QString &name, QString *why = nullptr);

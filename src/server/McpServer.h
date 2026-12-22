@@ -412,7 +412,7 @@ private:
     void evictGoneNoticeRecipients();
     void scheduleNoticeFlush(int sessionId);
     /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
-    QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const;
+    QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref);
     /// D4: `list_tasks` blättert. Vorgabe 25: Ein Auftrag mit Verlauf ist meist 1 bis 4 KB, eine
     /// Seite bleibt so unter etwa 100 KB im Kontext des Agenten; die neuesten kommen zuerst, die
     /// laufende Arbeit steht also auf der ersten Seite. Höchstens 100 je Aufruf. `whoami.tasks`

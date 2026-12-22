@@ -137,6 +137,7 @@ QJsonObject HierarchyStore::status() const
 void HierarchyStore::touch()
 {
     m_dirty = true;
+    ++m_revision;
     emit changed();
     if (!writable()) return;
     if (m_saveDelayMs <= 0) {

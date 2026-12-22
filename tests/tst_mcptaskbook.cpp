@@ -472,70 +472,102 @@ private slots:
         QCOMPARE(mine.value("assigner").toObject(), (QJsonObject{{"role", "coordinator"}}));
     }
 
-    /// G1/G10: Keine Antwort nennt in irgendeinem Feld eine Sitzung, die der Fragende nicht sieht und
-    /// der er nicht meldet, weder mit Kennung noch mit Nummer. Geprüft wird der ganze Text der Antwort,
-    /// also auch ein Feld, das es heute noch nicht gibt. Der Auftrag trägt alles, was er tragen kann:
-    /// Urteile, Beanstandung, Ausnahme, Freigabe, Verlauf.
+    /// G1/H9: Keine Antwort nennt irgendwo eine Sitzung, die der Fragende nicht sieht und der er nicht
+    /// meldet. Gehalten wird JEDE Zeichenkette und JEDE Zahl gegen die verborgenen Kennungen und
+    /// Nummern, gleich unter welchem Schlüssel, also auch in Feldern, die es heute noch nicht gibt: in
+    /// der Liste, in den Antworten der Handgriffe, in `whoami` und in den Texten der Notizen. Die
+    /// Aufträge tragen alles, was sie tragen können, samt `partOf` und `parts`.
     void noFieldNamesAHiddenSession()
     {
+        // Sitzungsnummern, die mit keiner Zählung in den Antworten zusammenfallen.
+        while (Session().id() < 7000) {}
         for (const roleaudit::Mode mode : {roleaudit::Mode::Log, roleaudit::Mode::Enforce}) {
             Rig rig;
+            const QStringList everyone{kC, kW, kT, kR, kM, kU};
             Hierarchy h = rig.store.hierarchy();
-            const NodeRef F{NodeKind::Family, "F1"};
-            h.setMembership(Membership{kT, F, Role::Tester, {}});   // für Sitzungen in P1 verborgen
+            h.setMembership(Membership{kT, NodeRef{NodeKind::Family, "F1"}, Role::Tester, {}});   // für P1 verborgen
+            h.upsertFamily({QStringLiteral("F2"), QStringLiteral("Andere")});
+            h.setMembership(Membership{kU, NodeRef{NodeKind::Family, "F2"}, Role::MetaCoordinator, {}});
             rig.store.replace(h);
-            const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+            rig.store.setCheckMode(mode);
+
+            int hiddenPairs = 0, values = 0;
+            // `team`: `whoami` darf nach dem Owner-Entscheid vom 2026-12-20 die Sitzungen des eigenen
+            // Knotens nennen, auch die nicht sichtbaren.
+            const auto inspect = [&](const QString &who, const QJsonValue &answer, const char *what, bool team = false) {
+                const Hierarchy now = rig.store.hierarchy();
+                const roleaccess::Caller c = roleaccess::Caller::session(who);
+                QStringList known = roleaccess::reportTargets(now, who);
+                if (team)
+                    for (const QJsonValue &v : roleaccess::teamOf(now, c)) known << v.toObject().value("uid").toString();
+                QHash<QString, int> hidden;
+                for (const QString &o : everyone)
+                    if (o != who && !known.contains(o)
+                        && !roleaccess::decide(now, c, roleaccess::Action::View, roleaccess::Target::session(o)).allowed)
+                        hidden.insert(o, rig.ids.value(o));
+                hiddenPairs += int(hidden.size());
+                const std::function<void(const QJsonValue &, const QString &)> walk = [&](const QJsonValue &v, const QString &path) {
+                    ++values;
+                    for (auto it = hidden.cbegin(); it != hidden.cend(); ++it) {
+                        const QString number = QString::number(it.value());
+                        const bool leak = (v.isString() && (v.toString().contains(it.key()) || v.toString().contains(number)))
+                                          || (v.isDouble() && v.toDouble() == double(it.value()));
+                        QVERIFY2(!leak, qPrintable(QStringLiteral("%1 liest %2 in %3%4").arg(who, it.key(), QLatin1String(what), path)));
+                    }
+                    if (v.isArray()) for (const QJsonValue &x : v.toArray()) walk(x, path + "[]");
+                    const QJsonObject o = v.toObject();
+                    for (auto it = o.begin(); it != o.end(); ++it) {
+                        for (const QString &uid : hidden.keys()) QVERIFY2(!it.key().contains(uid), qPrintable(path));
+                        walk(*it, path + "/" + it.key());
+                    }
+                };
+                walk(answer, {});
+            };
+            // Ein Handgriff: gelungen, und schon seine Antwort verrät nichts.
+            const auto act = [&](const QString &who, const char *tool, QJsonObject args) {
+                const QJsonObject o = rig.ok(who, QLatin1String(tool), args);
+                inspect(who, o, tool);
+                return o;
+            };
+            const auto readAll = [&](const QStringList &readers) {
+                for (const QString &who : readers) {
+                    inspect(who, rig.call(who, "list_tasks", {{"all", true}}), "list_tasks");
+                    inspect(who, rig.call(who, "whoami", {}), "whoami", true);
+                    if (QTest::currentTestFailed()) return;
+                }
+            };
+            const QString fam = act(kM, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Familie"}}).value("id").toString();
+            act(kC, "task_report", id(fam, {{"node", "family:F1"}, {"state", "in-progress"}}));
+            const QString task = act(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}, {"partOf", fam}}).value("id").toString();
             const auto at = [&](QJsonObject more) { more.insert("node", "project:P1"); return id(task, more); };
-            rig.ok(kW, "task_report", at({{"state", "in-progress"}}));
-            rig.ok(kW, "task_report", at({{"state", "in-review"}, {"commit", kA}}));
-            rig.ok(kC, "task_request_exception", at({{"gate", "review:intern"}, {"reason", "eilt"}}));
+            act(kW, "task_report", at({{"state", "in-progress"}}));
+            act(kW, "task_report", at({{"state", "in-review"}, {"commit", kA}}));
+            act(kC, "task_request_exception", at({{"gate", "review:intern"}, {"reason", "eilt"}}));
             taskbook::OpArgs grant;
             grant.gate = QStringLiteral("review:intern");
             QVERIFY(rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(),
                                    taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 1}, taskbook::Op::GrantException, grant).ok);
-            rig.ok(kT, "task_verdict", at({{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
-            rig.ok(kM, "task_release", at({{"action", "approve"}, {"commit", kA}}));
-            rig.store.setCheckMode(mode);
-
-            // Zahlen in Feldern, die eine Sitzung nennen, gleich wie tief.
-            std::function<void(const QJsonValue &, QList<int> &)> numbers = [&](const QJsonValue &v, QList<int> &out) {
-                if (v.isArray()) for (const QJsonValue &x : v.toArray()) numbers(x, out);
-                const QJsonObject o = v.toObject();
-                for (auto it = o.begin(); it != o.end(); ++it) {
-                    if (it.key().contains(QLatin1String("session"), Qt::CaseInsensitive) && it->isDouble()) out << it->toInt();
-                    numbers(*it, out);
-                }
-            };
-            int hiddenPairs = 0;
-            const auto check = [&](const QStringList &readers) {
-                const Hierarchy now = rig.store.hierarchy();
-                for (const QString &who : readers) {
-                    const roleaccess::Caller c = roleaccess::Caller::session(who);
-                    const QStringList reports = roleaccess::reportTargets(now, who);
-                    const QJsonValue tasks = rig.call(who, "list_tasks", {{"all", true}});
-                    QCOMPARE(tasks.toObject().value("total").toInt(), 1);
-                    const QString text = QString::fromUtf8(QJsonDocument(tasks.toObject()).toJson());
-                    QList<int> nums;
-                    numbers(tasks, nums);
-                    for (const QString &other : {kC, kW, kT, kR, kM}) {
-                        if (other == who || reports.contains(other)
-                            || roleaccess::decide(now, c, roleaccess::Action::View, roleaccess::Target::session(other)).allowed)
-                            continue;
-                        ++hiddenPairs;
-                        QVERIFY2(!text.contains(other), qPrintable(who + " liest " + other + ": " + text));
-                        QVERIFY2(!nums.contains(rig.ids.value(other)), qPrintable(who + " liest Nummer von " + other));
-                    }
-                }
-            };
-            check({kC, kW, kT, kR, kM});
-            QVERIFY(hiddenPairs >= 5);
+            act(kT, "task_verdict", at({{"gate", "test"}, {"commit", kA}, {"verdict", "flagged"}, {"finding", "nein"}}));
+            act(kW, "task_report", at({{"state", "in-review"}, {"commit", kB}}));
+            act(kT, "task_verdict", at({{"gate", "test"}, {"commit", kB}, {"verdict", "passed"}}));
+            act(kM, "task_release", at({{"action", "approve"}, {"commit", kB}}));
+            readAll(everyone);
+            if (QTest::currentTestFailed()) return;
+            QVERIFY(hiddenPairs >= 20 && values >= 1000);   // sonst prüfte der Test ins Leere
             // Positivkontrolle: Wer sie sieht, liest die Kennung; der Worker liest die Rolle.
             const auto judgement = [&](const QString &who) {
-                return rig.call(who, "list_tasks", {{"all", true}}).toObject().value("tasks").toArray().first().toObject()
-                    .value("judgements").toArray().first().toObject();
+                for (const QJsonValue &v : rig.call(who, "list_tasks", {{"all", true}}).toObject().value("tasks").toArray())
+                    if (const QJsonArray j = v.toObject().value("judgements").toArray(); !j.isEmpty()) return j.first().toObject();
+                return QJsonObject{};
             };
             QCOMPARE(judgement(kM).value("by").toString(), kT);
             QCOMPARE(judgement(kW).value("byRole").toString(), QStringLiteral("tester"));
+            // Die Notizen: Kein Text nennt überhaupt eine Kennung oder Nummer.
+            QVERIFY(rig.seen.size() >= 6);
+            for (const Seen &n : std::as_const(rig.seen))
+                for (const QString &o : everyone)
+                    QVERIFY2(!n.text.contains(o) && !n.text.contains(QString::number(rig.ids.value(o))), qPrintable(n.text));
+
             // Der Coordinator, der vergeben und um die Ausnahme gebeten hat, geht in ein anderes
             // Projekt: Für die übrigen in P1 ist er jetzt verborgen, auch in alten Einträgen.
             Hierarchy later = rig.store.hierarchy();
@@ -544,9 +576,15 @@ private slots:
             later.upsertProject(p2);
             later.setMembership(Membership{kC, NodeRef{NodeKind::Project, "P2"}, Role::Coordinator, {}});
             rig.store.replace(later);
-            const int before = hiddenPairs;
-            check({kW, kT, kR, kM});
-            QVERIFY(hiddenPairs > before);
+            readAll({kW, kT, kR, kM, kU});
+            if (QTest::currentTestFailed()) return;
+            // Und das Projekt wechselt die Familie.
+            hierarchy::Project moved = *later.project("P1");
+            moved.familyId = QStringLiteral("F2");
+            later.upsertProject(moved);
+            rig.store.replace(later);
+            readAll(everyone);
+            if (QTest::currentTestFailed()) return;
         }
     }
 
@@ -636,6 +674,166 @@ private slots:
         h.setMembership(Membership{kW, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
         rig.store.replace(h);
         QCOMPARE(rig.call(kW, "list_tasks", {}).toObject().value("total").toInt(), 1);
+    }
+
+    /// H2: Der Mensch tauscht die Rollen, der Empfänger wird Coordinator und damit die Stelle über dem
+    /// früheren Auftraggeber. Er gibt seinen eigenen Auftrag trotzdem nicht frei, zieht ihn nicht zurück
+    /// und urteilt nicht über ihn; es bleibt der Mensch.
+    void nobodyDecidesOverTheirOwnTask()
+    {
+        Rig rig;
+        const NodeRef P1{NodeKind::Project, "P1"};
+        const auto approved = [&](const QString &title) {
+            const QString t = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", title}}).value("id").toString();
+            rig.ok(kW, "task_report", id(t, {{"state", "in-progress"}}));
+            rig.ok(kW, "task_report", id(t, {{"state", "in-review"}, {"commit", kA}}));
+            return t;
+        };
+        const QString first = approved("eins"), second = approved("zwei");
+        rig.ok(kT, "task_verdict", id(first, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+        rig.ok(kR, "task_verdict", id(first, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
+        const Hierarchy before = rig.store.hierarchy();
+        const auto view = [&](const QString &who, const QString &task) {
+            for (const QJsonValue &v : rig.call(who, "list_tasks", {}).toObject().value("tasks").toArray())
+                if (v.toObject().value("id").toString() == task) return v.toObject();
+            return QJsonObject{};
+        };
+        {   // Tausch: Coordinator ↔ Worker.
+            Hierarchy h = before;
+            h.setMembership(Membership{kC, P1, Role::Worker, {}});
+            h.setMembership(Membership{kW, P1, Role::Coordinator, {}});
+            rig.store.replace(h);
+            QVERIFY(rig.denied(kW, "task_release", id(first, {{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
+            QVERIFY(rig.denied(kW, "task_report", id(first, {{"state", "withdrawn"}})) != QLatin1String("<erlaubt>"));
+            QVERIFY(rig.denied(kW, "task_report", id(first, {{"state", "in-review"}, {"commit", kB}})) != QLatin1String("<erlaubt>"));
+            QVERIFY(rig.denied(kC, "task_report", id(first, {{"state", "withdrawn"}})) != QLatin1String("<erlaubt>"));
+            QCOMPARE(view(kT, first).value("releaseBy").toObject().value("humanOnly").toBool(), true);
+        }
+        {   // Der Worker wird Tester im selben Projekt: kein Urteil über den eigenen Auftrag.
+            Hierarchy h = before;
+            h.setMembership(Membership{kW, P1, Role::Tester, {}});
+            rig.store.replace(h);
+            QCOMPARE(rig.denied(kW, "task_verdict", id(second, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}})),
+                     QStringLiteral("own-task"));
+            QCOMPARE(view(kT, second).value("orphans").toObject().value("recipient").toBool(), true);
+        }
+        {   // Der Auftraggeber steigt auf: Er gibt nicht frei, was er selbst vergeben hat.
+            Hierarchy h = before;
+            h.setMembership(Membership{kC, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+            h.clearMembership(kM);
+            h.setMembership(Membership{kU, P1, Role::Coordinator, {}});
+            rig.store.replace(h);
+            QVERIFY(rig.denied(kC, "task_release", id(first, {{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
+        }
+        {   // Der Empfänger steigt auf und stünde über dem Coordinator, der ihm vergeben hat.
+            Hierarchy h = before;
+            h.setMembership(Membership{kW, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+            h.clearMembership(kM);
+            rig.store.replace(h);
+            QVERIFY(rig.denied(kW, "task_release", id(first, {{"node", "project:P1"}, {"action", "approve"}, {"commit", kA}}))
+                    != QLatin1String("<erlaubt>"));
+            QCOMPARE(view(kC, first).value("releaseBy").toObject().value("humanOnly").toBool(), true);
+        }
+        // Zurück wie zuvor: Der Meta-Coordinator gibt frei.
+        rig.store.replace(before);
+        QCOMPARE(rig.ok(kM, "task_release", id(first, {{"action", "approve"}, {"commit", kA}})).value("state").toString(),
+                 QStringLiteral("release-approved"));
+    }
+
+    /// H3: Ein Auftrag bleibt nur an Platz UND Rolle. Wechsel innerhalb einer Familie und Rollenwechsel
+    /// zum Prüfer oder Meta-Coordinator lassen ihn zurück, als verwaist erkennbar.
+    void seatMeansNodeAndRole()
+    {
+        Rig rig;
+        const NodeRef P1{NodeKind::Project, "P1"}, P2{NodeKind::Project, "P2"}, F{NodeKind::Family, "F1"};
+        Hierarchy base = rig.store.hierarchy();
+        hierarchy::Project p2 = *base.project("P1");
+        p2.id = p2.name = p2.shortName = QStringLiteral("P2");   // dieselbe Familie
+        base.upsertProject(p2);
+        rig.store.replace(base);
+        const QString fam = rig.ok(kM, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Familie"}}).value("id").toString();
+        const QString famNode = QStringLiteral("family:F1");
+        const QString part = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Teil"}, {"partOf", fam}}).value("id").toString();
+        const auto find = [&](const QString &who, const QString &kind) {
+            for (const QJsonValue &v : rig.call(who, "list_tasks", {}).toObject().value("tasks").toArray())
+                if (v.toObject().value("node").toObject().value("kind").toString() == kind) return v.toObject();
+            return QJsonObject{};
+        };
+        // (a) Der Coordinator geht in ein anderes Projekt derselben Familie, als Coordinator oder Worker.
+        for (const Role r : {Role::Coordinator, Role::Worker}) {
+            Hierarchy h = base;
+            h.setMembership(Membership{kC, P2, r, {}});
+            rig.store.replace(h);
+            QVERIFY(find(kC, "family").isEmpty());
+            QCOMPARE(rig.denied(kC, "task_report", id(fam, {{"node", famNode}, {"state", "in-progress"}})), QStringLiteral("unknown-task"));
+            if (r == Role::Coordinator)
+                QCOMPARE(rig.denied(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}, {"partOf", fam}}),
+                         QStringLiteral("recipient-not-allowed"));
+            QCOMPARE(find(kM, "family").value("orphans").toObject().value("recipient").toBool(), true);
+        }
+        // (b) Der Worker wird Tester an der Familie: Er liest als Prüfer, meldet aber nicht mehr als
+        // Empfänger, und whoami nennt ihm den Auftrag nicht als eigenen.
+        {
+            Hierarchy h = base;
+            h.setMembership(Membership{kW, F, Role::Tester, {}});
+            rig.store.replace(h);
+            QCOMPARE(rig.denied(kW, "task_report", id(part, {{"node", "project:P1"}, {"state", "in-progress"}})), QStringLiteral("not-on-node"));
+            QVERIFY(!rig.call(kW, "whoami", {}).toObject().contains("tasks"));
+            QCOMPARE(find(kC, "project").value("orphans").toObject().value("recipient").toBool(), true);
+        }
+        // (c) Der Coordinator wird Meta-Coordinator: Den Auftrag des Projekts zieht er nicht mehr zurück.
+        {
+            Hierarchy h = base;
+            h.setMembership(Membership{kC, F, Role::MetaCoordinator, {}});
+            rig.store.replace(h);
+            QCOMPARE(rig.denied(kC, "task_report", id(part, {{"node", "project:P1"}, {"state", "withdrawn"}})), QStringLiteral("assigner-only"));
+        }
+        rig.store.replace(base);
+        QVERIFY(!find(kM, "family").contains("orphans"));
+        QCOMPARE(rig.ok(kW, "task_report", id(part, {{"state", "in-progress"}})).value("state").toString(), QStringLiteral("in-progress"));
+    }
+
+    /// H4: Wer den Platz des Auftraggebers übernimmt, führt dessen Aufträge weiter: Er bekommt die
+    /// Meldungen, zieht zurück und vergibt neu. Gelöschtes Projekt und gelöschte Familie: der Mensch.
+    void successorTakesOverTheTasks()
+    {
+        Rig rig;
+        const QString fam = rig.ok(kM, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Familie"}}).value("id").toString();
+        const QString famNode = QStringLiteral("family:F1");
+        const Hierarchy before = rig.store.hierarchy();
+        Hierarchy h = before;
+        h.clearMembership(kM);
+        h.setMembership(Membership{kU, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+        rig.store.replace(h);
+        rig.ok(kC, "task_report", id(fam, {{"node", famNode}, {"state", "in-progress"}}));
+        QCOMPARE(rig.noticesTo(kU, "reported").size(), 1);
+        QCOMPARE(rig.noticesTo(kM, "reported").size(), 0);
+        const QJsonObject seen = rig.call(kU, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+        QCOMPARE(seen.value("orphans").toObject().value("assigner").toBool(), true);
+        // Nicht jeder andere: der Empfänger selbst nicht.
+        QCOMPARE(rig.denied(kC, "task_report", id(fam, {{"node", famNode}, {"state", "withdrawn"}})), QStringLiteral("assigner-only"));
+        QCOMPARE(rig.ok(kU, "task_report", id(fam, {{"node", famNode}, {"state", "withdrawn"}})).value("state").toString(),
+                 QStringLiteral("withdrawn"));
+        QVERIFY(!rig.ok(kU, "task_assign", {{"to", rig.ids.value(kC)}, {"title", "Neu"}}).contains("FEHLER"));
+
+        // Projekt bzw. Familie gelöscht: Kein Agent sieht oder bedient den Auftrag, der Mensch schließt ihn.
+        const QString part = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Teil"}}).value("id").toString();
+        Hierarchy gone = rig.store.hierarchy();
+        gone.removeProject("P1");
+        gone.removeFamily("F1");
+        rig.store.replace(gone);
+        for (const QString &who : {kM, kU, kC, kW, kT, kR}) {
+            QCOMPARE(rig.call(who, "list_tasks", {{"all", true}}).toObject().value("total").toInt(-1), 0);
+            QVERIFY(rig.denied(who, "task_report", id(part, {{"state", "withdrawn"}})) != QLatin1String("<erlaubt>"));
+        }
+        int closed = 0;
+        for (const taskbook::Task &t : QList<taskbook::Task>(rig.book.book().tasks())) {
+            if (taskbook::isClosed(t.state)) continue;
+            QVERIFY(taskbook::orphansOf(gone, t).any());
+            QVERIFY(rig.book.apply(gone, roleaccess::Caller::human(), t.ref, taskbook::Op::Withdraw, {}).ok);
+            ++closed;
+        }
+        QCOMPARE(closed, 2);
     }
 
     /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und
@@ -863,6 +1061,98 @@ private slots:
         const QString all = QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
         QVERIFY2(all.contains(QStringLiteral("A-1")) && all.contains(QStringLiteral("Auftragsbuch")), qPrintable(all));
         for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
+    }
+
+    /// Posteingang der Sitzung `uid` stellen bzw. lesen, was darin ankam (leer = noch nichts).
+    static QString arm(Rig &rig, const QString &uid)
+    {
+        rig.caller = rig.ids.value(uid);
+        return json(postModern(rig.port(), QStringLiteral("tools/call"),
+                               QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                               QStringLiteral("await_message"))).value("result").toObject().value("taskId").toString();
+    }
+    static QString received(Rig &rig, const QString &uid, const QString &taskId)
+    {
+        rig.caller = rig.ids.value(uid);
+        const QJsonObject got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
+                                    .value("result").toObject();
+        return got.value("status").toString() == QLatin1String("working")
+                   ? QString() : QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
+    }
+
+    /// H1: Das Buch ist auf das Byte voll, der zurückgezogene Auftrag fällt dabei selbst weg (G9). Der
+    /// Empfänger erfährt es trotzdem, bis in den Posteingang; auch wenn die Notiz erst wartet und er
+    /// inzwischen das Projekt verlassen hat. Wer den Auftrag nie sah, erfährt nichts.
+    void endOfATaskArrivesEvenWhenItLeftTheBook()
+    {
+        for (const bool waits : {false, true}) {
+            Rig rig;
+            QVERIFY(rig.listen());
+            const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Ende"}}).value("id").toString();
+            rig.mcp.m_pendingNotices.clear();
+            rig.book.setMaxBytesForTest(rig.book.book().toJson().size());
+            QString inbox;
+            if (!waits) inbox = arm(rig, kW);
+            QCOMPARE(rig.ok(kC, "task_report", id(task, {{"state", "withdrawn"}})).value("state").toString(), QStringLiteral("withdrawn"));
+            QVERIFY(rig.book.book().tasks().isEmpty());   // die Vorbedingung: wirklich weggefallen
+            if (waits) {
+                QCOMPARE(rig.mcp.m_pendingNotices.value(kW).size(), 1);
+                Hierarchy h = rig.store.hierarchy();
+                h.clearMembership(kW);
+                rig.store.replace(h);
+                inbox = arm(rig, kW);
+            }
+            QString text;
+            QTRY_VERIFY(!(text = received(rig, kW, inbox)).isEmpty());
+            QVERIFY2(text.contains(task) && text.contains(QStringLiteral("zurückgezogen")), qPrintable(text));
+        }
+        // Der Empfänger war schon vorher fort: Er durfte den Auftrag beim Ende nicht mehr sehen.
+        Rig rig;
+        QVERIFY(rig.listen());
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Ende"}}).value("id").toString();
+        rig.mcp.m_pendingNotices.clear();
+        Hierarchy h = rig.store.hierarchy();
+        h.clearMembership(kW);
+        rig.store.replace(h);
+        const QString inbox = arm(rig, kW);
+        rig.ok(kC, "task_report", id(task, {{"state", "withdrawn"}}));
+        QTest::qWait(100);
+        QVERIFY(received(rig, kW, inbox).isEmpty());
+    }
+
+    /// H6: Eine angekommene Notiz nennt nur ihr Ereignis; was davor verloren ging, sagt sie dazu, und
+    /// erst dann fällt der Zähler. Ebenso nach einer eigenen Abfrage, und nur für den gelesenen Auftrag.
+    void lostNoticesAreNotForgotten()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Eins"}});
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Zwei"}});
+        rig.mcp.m_pendingNotices.clear();
+        const NodeRef P1{NodeKind::Project, "P1"};
+        const taskbook::TaskRef one{P1, 1}, two{P1, 2};
+        const QString big(agentinbox::kMaxTextBytes + 1, 'x');
+        rig.mcp.deliverTaskNotices({{kW, "x", big, one}, {kW, "x", big, one}, {kW, "x", big, two}});
+        const auto count = [&](int n) { return rig.mcp.m_noticesDropped.value(QStringLiteral("project:P1#%1").arg(n)).value(kW); };
+        QCOMPARE(count(1), 2);
+        // Nicht zugestellt (kein Posteingang): nichts vergessen.
+        rig.mcp.deliverTaskNotices({{kW, "x", "wartet", one}});
+        QCOMPARE(count(1), 2);
+        rig.mcp.m_pendingNotices.clear();
+        const QString inbox = arm(rig, kW);
+        rig.mcp.deliverTaskNotices({{kW, "x", "A-1: gemeldet", one}});
+        QString text;
+        QTRY_VERIFY(!(text = received(rig, kW, inbox)).isEmpty());
+        QVERIFY2(text.contains(QStringLiteral("gemeldet")) && text.contains(QStringLiteral("verloren (2)")) && text.contains("list_tasks"),
+                 qPrintable(text));
+        QCOMPARE(count(1), 0);
+        QCOMPARE(count(2), 1);   // der andere Auftrag bleibt offen
+        // Eine Abfrage eines anderen räumt ihn nicht, die eigene ja, und sie nennt ihn einmal.
+        rig.call(kC, "list_tasks", {});
+        QCOMPARE(count(2), 1);
+        const QByteArray mine = QJsonDocument(rig.call(kW, "list_tasks", {}).toObject()).toJson(QJsonDocument::Compact);
+        QVERIFY(mine.contains("\"dropped\":1"));
+        QCOMPARE(count(2), 0);
     }
 
     /// D3: Ohne Kanal bleibt die Notiz vorgemerkt, die Auskunft des Empfängers zeigt sie, und

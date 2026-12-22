@@ -488,6 +488,71 @@ private slots:
         QVERIFY(placed.last().first().toMap().value("rolledBack").toBool());
     }
 
+    /// H7: Scheitert der Lauf mitten im Anlegen und lässt sich dabei eine Sitzung nicht schließen, läuft
+    /// sie nicht ohne Rolle weiter, und das Ergebnis nennt sie mit denselben Feldern wie nach Z6.
+    void failureHalfwayReportsWhatRemained_data()
+    {
+        QTest::addColumn<bool>("wrongUid");
+        QTest::newRow("Anlegen scheitert") << false;
+        QTest::newRow("fremde Kennung") << true;
+    }
+    void failureHalfwayReportsWhatRemained()
+    {
+        QFETCH(bool, wrongUid);
+        Rig rig;
+        rig.setup.setSessions(&rig.sessions);
+        const auto run = [&] {
+            rig.creates = 0;
+            return rig.setup.executeRoleSet("/w/alpha", rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString(),
+                                            "Alpha", "AL", "Neu");
+        };
+        if (wrongUid) rig.wrongUidAt2 = true;
+        else rig.failCreateAt = 3;
+        // Alles schließbar: sauber zurück, mit Auskunft.
+        QVariantMap r = run();
+        QVERIFY(!r.value("ok").toBool() && r.value("rolledBack").toBool() && r.value("saved").toBool());
+        QCOMPARE(r.value("undone").toList().size(), 2);
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+
+        // Die zweite Sitzung (Reviewer) lässt sich nicht schließen.
+        int stubborn = -1;
+        rig.setup.m_closeForTest = [&](int row) {
+            const int id = static_cast<Session *>(rig.sessions.sessionAt(row))->id();
+            if (stubborn < 0 && rig.sessions.count() == 1) stubborn = id;
+            if (id != stubborn) rig.sessions.closeSession(row);
+        };
+        r = run();
+        QVERIFY(stubborn > 0);
+        QVERIFY(!r.value("ok").toBool() && !r.value("rolledBack").toBool());
+        QStringList undone, kinds;
+        for (const QVariant &v : r.value("undone").toList()) undone << v.toMap().value("name").toString();
+        for (const QVariant &v : r.value("remaining").toList()) kinds << v.toMap().value("kind").toString();
+        QCOMPARE(undone, (QStringList{QStringLiteral("Sitzung „AL Coordinator“")}));
+        QCOMPARE(kinds, (QStringList{"session", "project", "family"}));
+        QVERIFY2(r.value("error").toString().contains(QStringLiteral("AL Reviewer")), qPrintable(r.value("error").toString()));
+        QCOMPARE(rig.sessions.count(), 1);
+        const auto m = rig.store.hierarchy().membershipOf(rig.sessions.sessionById(stubborn)->uid());
+        QVERIFY(m);
+        QCOMPARE(m->role, Role::Reviewer);
+        QCOMPARE(rig.store.hierarchy().sessionsOf(m->node).size(), 1);
+    }
+
+    void projectNamesWithoutControlCharacters()
+    {
+        Rig rig;
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000061"), "/w/alpha", "Team");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QVERIFY(!rig.setup.acceptProposal("group:Team", "a\nb", {}).isEmpty());
+        QVERIFY(!rig.setup.acceptProposal("group:Team", "ab", "\u202e").isEmpty());
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        const QString print = rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString();
+        QVERIFY(!rig.setup.executeRoleSet("/w/alpha", print, "a\nb").value("ok").toBool());
+        QCOMPARE(rig.sessions.count(), 1);
+    }
+
     /// Keine Meldung nennt dem Menschen eine Kennung: Eine Sitzung, die zwischen Anzeige und
     /// Übernehmen geschlossen wurde, erscheint mit dem Titel, den sie im Vorschlag hatte.
     void messagesNameTitlesNotIds()

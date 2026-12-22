@@ -14,6 +14,19 @@ bool refuse(QString *why, const QString &text)
     return false;
 }
 
+/// Zeichen, die eine Zeile vortäuschen oder die Anzeige drehen (dieselben, die `cleanName` entfernt).
+bool hasControl(const QString &s)
+{
+    for (const QChar c : s) {
+        const char16_t u = c.unicode();
+        if (c.category() == QChar::Other_Control || c.category() == QChar::Separator_Line
+            || c.category() == QChar::Separator_Paragraph || (u >= 0x202A && u <= 0x202E) || (u >= 0x2066 && u <= 0x2069)
+            || u == 0x200E || u == 0x200F || u == 0x061C)
+            return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 QString familyByName(const Hierarchy &h, const QString &name)
@@ -25,10 +38,18 @@ QString familyByName(const Hierarchy &h, const QString &name)
     return {};
 }
 
+QString projectNameProblem(const QString &name, const QString &shortName)
+{
+    if (name.trimmed().isEmpty()) return tr("Der Name des Projekts darf nicht leer sein.");
+    return hasControl(name.trimmed()) || hasControl(shortName.trimmed())
+               ? tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.") : QString();
+}
+
 QString nameProblem(const Hierarchy &h, const QString &name, const QString &exceptId)
 {
     const QString n = name.trimmed();
     if (n.isEmpty()) return tr("Der Name der Familie darf nicht leer sein.");
+    if (hasControl(n)) return tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.");
     for (const hierarchy::Family &f : h.families())
         if (f.id != exceptId && f.name.trimmed().compare(n, Qt::CaseInsensitive) == 0)
             return tr("Eine Familie „%1“ gibt es schon.").arg(f.name);

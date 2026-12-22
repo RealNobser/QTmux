@@ -103,7 +103,9 @@ public:
     /// sie sich dort nur über den Aufbau.
     /// Führt den Plan aus, wenn er noch derselbe ist (`fingerprint` aus planRoleSet). Anlegen
     /// ist alles oder nichts: {ok, error, projectId, sessions: [{id, uid, title, role}],
-    /// placement: "pending"}. Bei einem Fehler bleibt weder ein Projekt noch eine Sitzung zurück.
+    /// placement: "pending"}. Bei einem Fehler mitten im Anlegen nimmt der Lauf sich zurück und nennt
+    /// das Ergebnis mit denselben Feldern wie `roleSetPlaced` (H7): rolledBack, undone, remaining,
+    /// saved. Lässt sich eine Sitzung nicht schließen, behält sie Rolle und Projekt.
     /// 🔑 Ein Window bekommt eine neue Sitzung erst NACH der Rückkehr (die Oberfläche legt es
     /// beim Einfügen der Zeile verzögert an). Darum hängt das Ergebnis nicht daran: Sobald jede
     /// angelegte Sitzung ein Window hat, setzt RoleSetup dessen Gruppe und meldet
@@ -152,7 +154,7 @@ private:
                         const QString &projectId, bool projectCreated, const QString &createdFamilyId,
                         const QVariantList &sessions);
     QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
-                                bool projectCreated, const QString &createdFamilyId);
+                                bool projectCreated, const QString &createdFamilyId, const QString &reason);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();

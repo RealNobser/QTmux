@@ -1550,7 +1550,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   angelegte, leere Familie. Das Signal nennt, was wirklich geschah (Z6): `rolledBack` nur, wenn
   nichts übrig und der Stand gespeichert ist, sonst `remaining` und `saved`; der Satz in `error`
   nennt das Übrige. Schließt der Mensch vorher eine der Sitzungen, steht sie unter `closed` und gilt
-  nicht als Zeitablauf, der Rest des Satzes bleibt. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  nicht als Zeitablauf, der Rest des Satzes bleibt. Scheitert der Lauf schon beim Anlegen, trägt das
+  Ergebnis von `executeRoleSet` dieselben Felder (H7); eine Sitzung, die sich nicht schließen lässt,
+  behält Rolle und Projekt. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
   laufenden Sitzungen ab. Auswahl beim Übernehmen (Z1): `acceptProposal` nimmt optional die
@@ -1623,8 +1625,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Zweite Nachbesserung** (E1 bis E10): `reevaluate` hält die Grenzen wie jeder Handgriff (jenseits
   der halben Reserve gibt der Auftrag eigene alte Urteile und Verlaufseinträge ab, zuletzt den neuen
   Eintrag; auf das Byte voll bleibt er stehen, `gates-open` schützt; dasselbe am Achtel über dem
-  Anteil des Knotens). Eine Sackgasse gibt es nicht (gemessen, G9): Beanstanden und zurückgeben
-  können an der harten Grenze mit `book-full` scheitern, zurückziehen und ausliefern nie. Beim Laden fällt
+  Anteil des Knotens). Eine Sackgasse gibt es nicht (gemessen, G9, H8):
+  Rücknahmen, zurückziehen und ausliefern gehen auch an der Grenze. Reihenfolge beim Platzschaffen:
+  `Book::closedInOrder`. Ein Eintrag `gates-changed` trägt in der Auskunft `by: "system"`. Beim Laden fällt
   `release-approved` ohne passende Freigabe auf `approved`. `commitReportedBefore` sagt, wann ein Urteil
   die Vorlage nennen muss. Eine Notiz, die nicht ankommt, zählt `McpServer::noteDroppedNotice` je
   Auftrag und Empfänger. Ereignisse geschlossener Quellen gelten je Ereignis nach seinem Platz.
@@ -1634,13 +1637,18 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
   genügt; leer = Tor unbesetzt). `partOf` verbindet den Teil im Projekt mit dem Familien-Auftrag, ohne
   dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
+  Wem ein Auftrag heute gehört, sagen `holdsRecipientSeat` (Platz und Rolle beim Vergeben,
+  `Task::recipientRole`) und `assignersToday` (der ursprüngliche Auftraggeber oder wer seinen Platz
+  hält, nie der Empfänger); `releaseApprovers` nimmt beide immer aus.
   `task_assign` prüft zuerst, ob der Aufrufer an den Empfänger vergeben darf, mit derselben Regel für
   eine Sitzung, die es nicht gibt (sonst verriete der Grund, ob eine verborgene existiert).
   Die Regeln für den Aufbau stehen in `core/FamilyRules` (Namen eindeutig, ohne Rücksicht auf Groß-
   und Kleinschreibung); die Anbindung ist `viewmodels/FamilySetup` (`createFamily`, `renameFamily`,
   `planMove`, `moveProject`). `planMove` sagt vor dem Wechsel, was er für offene Aufträge heißt
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
-  lehnt ab, wenn sich seither etwas geändert hat. ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
+  lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
+  (`HierarchyStore::revision`). „Gelungen“ meldet `FamilySetup` nur, wenn gespeichert ist, sonst steht
+  der alte Stand wieder da (H5). ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096

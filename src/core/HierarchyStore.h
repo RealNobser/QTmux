@@ -76,6 +76,9 @@ public:
     void load();
     LoadState loadState() const { return m_state; }
     /// Darf diese Datei in dieser Laufzeit geschrieben werden?
+    /// Zählt jede Änderung in diesem Lauf. Eine Bestätigung des Menschen hängt daran: Sie gilt nur
+    /// für den Stand, den er gesehen hat, auch wenn später derselbe Aufbau wiederkehrt.
+    quint64 revision() const { return m_revision; }
     bool writable() const { return m_state != LoadState::Refused; }
     QString filePath() const { return m_path; }
     /// Angelegte Sicherung (leer = keine).
@@ -179,6 +182,7 @@ private:
     std::unique_ptr<roleaudit::AuditLog> m_audit;
     roleaudit::Mode m_mode = roleaudit::Mode::Log;
     roleenforce::UnknownCaller m_unknownCaller = roleenforce::UnknownCaller::Allow;
+    quint64 m_revision = 0;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
     rolebrief::Ledger m_ledger;
     QSet<QString> m_expectStart;
