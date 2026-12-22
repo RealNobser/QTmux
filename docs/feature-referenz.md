@@ -1474,8 +1474,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   an die gemeldet wird. Gekennzeichnet, nicht gelöscht: `running` in `list_team` und `whoami`
   (dort auch je `superior.sessions`), `notRunning` bei der Ablehnung `session-limit-reached` und
   in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
-  `RunningCheck`, sonst -1). Ob QTmux beim Start abgleicht, entscheidet der Owner (Zielbild,
-  Abschnitt „Offen: F18“). Den Aufbau ändert kein MCP-Werkzeug.
+  `RunningCheck`, sonst -1). Beim Start gleicht QTmux nichts ab (Entscheid, Zielbild,
+  Abschnitt „F18“). Den Aufbau ändert kein MCP-Werkzeug.
 - **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` ist
   vorgesehen und wirkt wie `log`). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,

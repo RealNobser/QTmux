@@ -111,7 +111,7 @@ Fn)“. Offen ist nur F1.
 | F16 | Auflistungen | Ein Eintrag erscheint ganz, wenn alle genannten Sitzungen sichtbar sind, sonst gekürzt, ohne sichtbare gar nicht. |
 | F17 | Gruppe eines Windows ändern | Geprüft werden das Window und die Zielgruppe. |
 
-### Offen: F18, Zugehörigkeiten ohne laufende Sitzung
+### F18, Zugehörigkeiten ohne laufende Sitzung (entschieden 2026-12-21)
 
 Befund (Stufe 2, gelesen am Code, nicht geändert): Eine Zugehörigkeit fällt nur weg, wenn eine
 Sitzung endgültig geschlossen wird (`SessionModel::closeSession` ruft
@@ -133,10 +133,22 @@ nicht behoben: `list_team` und `whoami` nennen je Sitzung `running`, die Ablehnu
 beiden Befunden `notRunning`, wenn die Anbindung mitteilt, welche Sitzungen laufen. Gelöscht
 wird nichts von selbst.
 
-**Owner-Frage:** Soll QTmux beim Start abgleichen und Zugehörigkeiten von Sitzungen entfernen,
-die nicht zurückkamen? *Vorgabe: nein*, nur kennzeichnen. Ein Abgleich beim Start würde auch
-Sitzungen entfernen, die nur dieses eine Mal fehlen (Wiederherstellung kurz abgeschaltet,
-Verzeichnis vorübergehend nicht eingehängt).
+**Entscheid des Anwenders (2026-12-21):** Kein Abgleich beim Start. Eine Sitzung, die nicht
+zurückkommt, behält ihre Zugehörigkeit und wird nur als „läuft nicht“ gekennzeichnet. Ein
+Abgleich würde auch Sitzungen treffen, die nur dieses eine Mal fehlen (Wiederherstellung kurz
+abgeschaltet, Verzeichnis vorübergehend nicht eingehängt). Wegnehmen kann sie, wer die Sitzung
+schließt, und mit der Oberfläche der Mensch in der Übersicht.
+
+### Weitere Entscheide zur Stufe 2 (2026-12-21)
+
+| Nr. | Thema | Entscheid |
+|---|---|---|
+| F19 | Protokoll der Rechte-Regel über MCP lesen | Nein, nur als Datei. Ein Lesewerkzeug bräuchte selbst eine Regel, wer fremde Versuche sehen darf. |
+| F20 | Nicht erkannter Aufrufer gibt bei `whoami` und `list_team` eine Sitzung an | Bis zum Durchsetzen zulässig, in Antwort und Protokoll als behauptet gekennzeichnet. Wird mit F1 entschieden. |
+| F21 | Ereignisse (`await_events`, `wait_for_events`) | Bis zum Durchsetzen wird nur der Aufruf beurteilt, nicht jedes ausgelieferte Ereignis. |
+| F22 | Worker und sein Coordinator in `list_sessions` | Bleibt: Der Worker sieht ihn dort nicht und kennt ihn über `list_team`, das die Sitzungsnummer nennt. |
+| F23 | Meldung über einen unlesbaren Aufbau nach einem Sprachwechsel | Bleibt in der Sprache des Starts; der Zustand ist sprachfrei abfragbar. |
+| F24 | Befunde am Aufbau (mehrere Coordinators, Höchstzahl) über MCP | Erst mit der Oberfläche in Stufe 3. |
 
 ## Befund am heutigen Stand
 

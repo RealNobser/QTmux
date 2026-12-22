@@ -84,7 +84,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167): Familie/Projekt/Rolle, Projektvorschlag aus Git, Ablage je Profil, Rechte-Regel, Zuordnung Werkzeug → Prüfung, Beurteilung jedes MCP-Aufrufs im Protokollmodus (ändert keinen Aufruf) |
-| `tests/` | **93** ctest-Tests auf macOS (Stand QTMUX-171, 2026-12-22). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **94** ctest-Tests auf macOS (Stand QTMUX-171, 2026-12-22). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -410,7 +410,7 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (`main`, 2026-12-21):** **89** auf macOS, CI-Linux **83**, CI-Windows **84** (ohne
+**Teststände (`main`, 2026-12-22):** **90** auf macOS, CI-Linux **83**, CI-Windows **84** (ohne
 `test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
 lokal nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
@@ -511,7 +511,7 @@ Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausg
 liegen auf `main`, ohne Release und ohne Oberfläche: Datenmodell und Projektvorschlag aus Git ·
 Rechte-Regel und Zuordnung der MCP-Werkzeuge · Ablage je Profil, Zugehörigkeit je `Session::uid`,
 `whoami`, `list_team` und die Beurteilung im Protokollmodus (`roles/checkMode`; ohne Bestand
-kein Aufwand, kein Aufruf ändert sich). Entscheide und offene Fragen (F1, F18): Zielbild.
+kein Aufwand, kein Aufruf ändert sich). Entscheide (F1 bis F24, offen nur F1): Zielbild.
 Rest der Stufe: Umstieg der Gruppen an der Oberfläche, Rollenbrief, Rollensatz. Steckbrief
 (Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
 Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
