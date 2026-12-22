@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QFontDatabase>
+#include <QMetaMethod>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
@@ -3693,7 +3694,20 @@ int main(int argc, char **argv)
     QCoreApplication::setOrganizationName(QStringLiteral("QTmuxTest"));
     QCoreApplication::setApplicationName(QStringLiteral("tst_roleui"));
     tst_roleui t;
-    return QTest::qExec(&t, argc, argv);
+    // In ctest zwei Hälften, damit keine auf einem langsamen Rechner in den Zeitablauf läuft: abwechselnd jede
+    // zweite Testfunktion. Ein neuer Fall landet so immer in genau einer; ohne die Variable läuft alles.
+    const int half = qEnvironmentVariableIntValue("QTMUX_TEST_HALF");
+    QStringList args = app.arguments();
+    if (half == 1 || half == 2) {
+        const QByteArrayList frame{"initTestCase", "cleanupTestCase", "init", "cleanup"};
+        const QMetaObject *mo = t.metaObject();
+        for (int i = mo->methodOffset(), n = 0; i < mo->methodCount(); ++i) {
+            const QMetaMethod m = mo->method(i);
+            if (m.methodType() != QMetaMethod::Slot || m.parameterCount() > 0 || m.name().endsWith("_data") || frame.contains(m.name())) continue;
+            if (n++ % 2 == half - 1) args << QString::fromLatin1(m.name());
+        }
+    }
+    return QTest::qExec(&t, args);
 }
 
 #include "tst_roleui.moc"

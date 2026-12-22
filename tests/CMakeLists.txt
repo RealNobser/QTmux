@@ -1123,7 +1123,9 @@ qt_add_resources(test_roleui "test_roleui_res"
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/../resources/icons/caret-down.svg"
 )
 add_test(NAME test_roleui COMMAND test_roleui)
-set_tests_properties(test_roleui PROPERTIES TIMEOUT 120)
+add_test(NAME test_roleui_second COMMAND test_roleui)
+set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=1")
+set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=2")
 if(WIN32)
     set_target_properties(test_roleui PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
