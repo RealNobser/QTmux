@@ -1305,10 +1305,11 @@ private slots:
         for (const auto &[key, text] : stages) {
             task["state"] = key;
             obj->setProperty("task", task);
-            // Fertig: Haken und fett; „Nachbesserung“ fett, der Rest normal.
+            // Fertig: Haken; fett sind „darf ausliefern“ und „Nachbesserung“, der Rest normal.
             const bool done = key.endsWith(QLatin1String("approved"));
             QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), (done ? QStringLiteral("✓ ") : QStringLiteral("· ")) + text);
-            QCOMPARE(named(tile, "taskStage")->property("font").value<QFont>().bold(), done || key == QLatin1String("rework"));
+            QCOMPARE(named(tile, "taskStage")->property("font").value<QFont>().bold(),
+                     key == QLatin1String("release-approved") || key == QLatin1String("rework"));
             QVERIFY(!has("gateCount") && !has("gateMark") && !has("tileFrame"));
         }
         // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.

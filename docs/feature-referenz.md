@@ -1914,7 +1914,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nur im Seitenfeld. Getrennt davon: „● n“ am eingeklappten Kopf = Sitzungen, die sich melden.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
   (`TaskBoard::tileFor`, nur Aufträge, die die Sitzung heute führt; ein verwaister bleibt im Buch;
-  je Tor ein Zeichen, der Tooltip nennt jedes Tor mit Zustand; Fertiges trägt ✓ und ist fett),
+  je Tor ein Zeichen, der Tooltip nennt jedes Tor mit Zustand; Fertiges trägt ✓, fett ist davon nur „darf ausliefern“),
   Fortschritt aus OSC 9;4 (auch ohne Aufbau, für die Sitzung, für die die Kachel spricht). Unter 200 px
   entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne
   Angabe wird nichts gezeichnet.
