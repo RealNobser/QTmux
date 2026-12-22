@@ -186,6 +186,8 @@ QString reasonKey(Reason r)
     case Reason::BookUnavailable: return QStringLiteral("book-unavailable");
     case Reason::GateDone: return QStringLiteral("gate-done");
     case Reason::GatesOpen: return QStringLiteral("gates-open");
+    case Reason::SubmissionMissing: return QStringLiteral("submission-missing");
+    case Reason::SubmissionMismatch: return QStringLiteral("submission-mismatch");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
@@ -249,6 +251,10 @@ QString reasonText(Reason r)
         return tr("Dieses Tor ist für die gemeldete Fassung schon bestanden.");
     case Reason::GatesOpen:
         return tr("Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.");
+    case Reason::SubmissionMissing:
+        return tr("Dieser Commit stand schon einmal zur Prüfung. Bitte die Nummer der Vorlage nennen (submission).");
+    case Reason::SubmissionMismatch:
+        return tr("Das Urteil gilt einer anderen Vorlage als der, die jetzt zur Prüfung steht.");
     case Reason::TextTooLong:
         return tr("Der Text ist zu lang.");
     case Reason::TitleMissing:
@@ -523,13 +529,13 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
         // Auftraggeber steht außerhalb des Blicks.
         if (me->node == t.ref.node) return true;
         if (isFamilyTask(t)) return false;
+        if (me->node == NodeRef{NodeKind::Project, t.projectId}) return true;
         const hierarchy::Project *p = h.project(t.projectId);
         return p && me->node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == me->node.id;
     }
     case Role::MetaCoordinator: {
         if (me->node == t.ref.node) return true;
         // Ein Auftrag an einer Familie gehört dieser Familie, auch wenn sein Projekt inzwischen
-        if (me->node == NodeRef{NodeKind::Project, t.projectId}) return true;
         // in einer anderen steht (Stufe 5).
         if (isFamilyTask(t)) return false;
         const hierarchy::Project *p = h.project(t.projectId);
@@ -620,6 +626,18 @@ void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint
         ++t.historyDropped;
     }
     t.updatedMs = nowMs;
+}
+
+bool commitReportedBefore(const Task &t)
+{
+    if (t.submission <= 1) return false;
+    if (t.historyDropped > 0) return true;
+    int seen = 0;
+    for (const Event &e : t.history)
+        if (e.op == opKey(Op::Submit) && e.detail == t.commit) ++seen;
+    return seen > 1 || std::any_of(t.judgements.cbegin(), t.judgements.cend(), [&t](const Judgement &j) {
+               return j.commit == t.commit && j.submission != t.submission;
+           });
 }
 
 bool allGatesDone(const Hierarchy &h, const Task &t)
@@ -741,6 +759,12 @@ void shortenClosed(Task &t)
 }  // namespace
 
 namespace {
+
+/// „ Vorlage n“ für die Bitte um Prüfung, wenn der Commit allein nicht genügt (E9).
+QString submissionNote(const Task &t)
+{
+    return commitReportedBefore(t) ? QLatin1Char(' ') + tr("Vorlage %1 (submission).").arg(t.submission) : QString();
+}
 
 /// Wer über ein offenes Tor des Auftrags urteilen darf (für „zur Prüfung“).
 QStringList judgesFor(const Hierarchy &h, const Task &t)
@@ -899,6 +923,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         const QString gate = hierarchy::gateKey(*hierarchy::gateFromKey(args.gate));   // whoMay prüfte
         if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
         if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        // E9: Ein Urteil gilt der Vorlage, die der Prüfer gesehen hat. Kam derselbe Commit nach
+        // einem anderen noch einmal, unterscheidet sie nur ihre Nummer.
+        if (args.submission > 0 && args.submission != t.submission) { r.reason = Reason::SubmissionMismatch; return r; }
+        if (args.submission <= 0 && commitReportedBefore(t)) { r.reason = Reason::SubmissionMissing; return r; }
         const QString finding = multiLine(args.text);
         if (finding.size() > limits::kMaxFinding) { r.reason = Reason::TextTooLong; return r; }
         const Judgement fresh{gate, args.verdict, t.commit, me, finding, nowMs, t.submission};
@@ -1043,7 +1071,8 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (t.state == State::InReview)
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
-                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort));
+                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort)
+                           + submissionNote(t));
         break;
     case Op::Verdict:
         notify(t.assignerUid, QStringLiteral("judged"),
@@ -1159,6 +1188,25 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     return r;
 }
 
+/// Lässt einen Auftrag Eigenes abgeben, bis er höchstens `limitBytes` belegt: Urteile über
+/// frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt); der letzte bleibt.
+void Book::trimOwn(Task &t, qint64 limitBytes)
+{
+    while (taskBytes(t) > limitBytes) {
+        auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
+            return j.commit != t.commit || j.submission != t.submission;
+        });
+        if (old != t.judgements.end()) {
+            t.judgements.erase(old);
+        } else if (t.history.size() > 1) {
+            t.history.removeFirst();
+            ++t.historyDropped;
+        } else {
+            return;
+        }
+    }
+}
+
 QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed)
 {
     QList<Notice> notices;
@@ -1191,25 +1239,6 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             ++next.historyDropped;
         }
         next.updatedMs = nowMs;
-/// Lässt einen Auftrag Eigenes abgeben, bis er höchstens `limitBytes` belegt: Urteile über
-/// frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt); der letzte bleibt.
-void Book::trimOwn(Task &t, qint64 limitBytes)
-{
-    while (taskBytes(t) > limitBytes) {
-        auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
-            return j.commit != t.commit || j.submission != t.submission;
-        });
-        if (old != t.judgements.end()) {
-            t.judgements.erase(old);
-        } else if (t.history.size() > 1) {
-            t.history.removeFirst();
-            ++t.historyDropped;
-        } else {
-            return;
-        }
-    }
-}
-
         // E3: Auch diese Änderung hält die Grenzen des Buchs; ein unspeicherbares sperrte sich
         // selbst. Jenseits der halben Reserve gibt der Auftrag Eigenes ab, zuletzt den Eintrag
         // im Verlauf: Das Ergebnis zählt, nicht seine Spur. Geht nicht einmal das (das Buch ist
@@ -1225,6 +1254,10 @@ void Book::trimOwn(Task &t, qint64 limitBytes)
             }
             if (taskBytes(next) > was && bytes() + taskBytes(next) - was > maxBytes()) continue;
         }
+        const qint64 delta = taskBytes(next) - was;
+        bytes();   // die fortgeschriebene Summe steht jetzt sicher
+        m_bytes += delta;
+        m_nodeBytes[nodeKey(t.ref.node)] += delta;
         t = next;
         if (changed) *changed << t.ref;
         const QString commitShort = t.commit.left(12);
@@ -1236,7 +1269,8 @@ void Book::trimOwn(Task &t, qint64 limitBytes)
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
-                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort), t.ref);
+                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort)
+                           + submissionNote(t), t.ref);
         } else if (t.state == State::Approved) {
             notify(t.recipientUid, QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Damit sind alle Tore bestanden oder ausgenommen."), t.ref);
@@ -1257,10 +1291,6 @@ QList<Task> Book::visibleTo(const Hierarchy &h, const Caller &c, bool includeClo
         if ((includeClosed || !isClosed(t.state)) && mayView(h, c, t)) out << t;
     std::sort(out.begin(), out.end(), [](const Task &a, const Task &b) {
         if (a.createdMs != b.createdMs) return a.createdMs > b.createdMs;
-        const qint64 delta = taskBytes(next) - was;
-        bytes();   // die fortgeschriebene Summe steht jetzt sicher
-        m_bytes += delta;
-        m_nodeBytes[nodeKey(t.ref.node)] += delta;
         return nodeKey(a.ref.node) + QString::number(a.ref.number) > nodeKey(b.ref.node) + QString::number(b.ref.number);
     });
     return out;
@@ -1319,6 +1349,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
     if (!t.commit.isEmpty()) o.insert("commit", t.commit);
     if (!t.branch.isEmpty()) o.insert("branch", t.branch);
+    if (t.submission > 0) o.insert("submission", t.submission);       // E9: für task_verdict
     if (t.awaitingSubmission) o.insert("awaitingSubmission", true);   // D11
     // „Gehört zu“ in beide Richtungen (Stufe 5); nur, wo es einen Bezug gibt.
     if (t.partOf)

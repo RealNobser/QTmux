@@ -571,6 +571,14 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
         else if (v == QLatin1String("flagged")) a.verdict = Verdict::Flagged;
         else { badArg(QStringLiteral("verdict muss passed oder flagged sein.")); return; }
         a.text = args.value("finding").toString();
+        if (args.contains("submission")) {
+            const QJsonValue sv = args.value("submission");
+            if (!sv.isDouble() || sv.toDouble() != double(sv.toInt()) || sv.toInt() < 1) {
+                badArg(QStringLiteral("submission muss eine ganze Zahl ab 1 sein."));
+                return;
+            }
+            a.submission = sv.toInt();
+        }
     } else if (name == QLatin1String("task_request_exception")) {
         op = Op::RequestException;
         a.gate = args.value("gate").toString();
@@ -2082,6 +2090,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "passendem Prüfprofil, nie über den eigenen Auftrag.",
                       withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
                                {"commit", strProp("der Commit, der zur Prüfung steht")},
+                               {"submission", intProp("Nummer der Vorlage, die Sie geprüft haben (aus list_tasks bzw. der Nachricht); Pflicht, wenn derselbe Commit schon einmal zur Prüfung stand")},
                                {"verdict", strProp("passed oder flagged")},
                                {"finding", strProp("Befund (bei flagged erwartet)")}}),
                       QJsonArray{"task", "gate", "commit", "verdict"}));

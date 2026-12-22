@@ -958,7 +958,10 @@ private slots:
         QCOMPARE(gateState(r.task, "review:intern"), GateState::Open);
         QCOMPARE(r.task.submission, 3);
         // Ein neues Urteil gilt, die alten bleiben im Verlauf, aber nicht als gültig.
-        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 5).ok);
+        // Es nennt die Vorlage (E9): A stand schon einmal zur Prüfung.
+        OpArgs third = verdict("test", A, Verdict::Passed);
+        third.submission = 3;
+        QVERIFY(b.apply(h, S("t1"), ref, Op::Verdict, third, kT0 + 5).ok);
         QCOMPARE(gateState(*b.find(ref), "test"), GateState::Passed);
         QCOMPARE(gateState(*b.find(ref), "review:intern"), GateState::Open);
         // Übersteht die Ablage.
@@ -1015,9 +1018,6 @@ private slots:
         QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern"), kT0).ok);
     }
 
-    /// Sicherheitsprüfung zu D11: Ein Buch von vorher (ohne `awaitingSubmission`) bekommt den
-    /// Halt aus dem Verlauf; fehlt der Verlauf, gilt die vorsichtige Regel.
-    void legacyBookKnowsTheHold()
     /// E3: Der Mensch schaltet ein Tor hin und her, das Buch ist fast voll: Die Neubeurteilung
     /// bringt es nie über die Grenze, die Ergebnisse stimmen trotzdem, und einschränken geht weiter.
     void reevaluationKeepsTheLimit()
@@ -1162,6 +1162,9 @@ private slots:
         QVERIFY(b.bytes() <= b.maxBytes());
     }
 
+    /// Sicherheitsprüfung zu D11: Ein Buch von vorher (ohne `awaitingSubmission`) bekommt den
+    /// Halt aus dem Verlauf; fehlt der Verlauf, gilt die vorsichtige Regel.
+    void legacyBookKnowsTheHold()
     {
         const Hierarchy h = fixture();
         Book b;
