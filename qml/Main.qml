@@ -437,7 +437,7 @@ ApplicationWindow {
                 required property var modelData
                 text: qsTr("%1 (Plugin)").arg(modelData.name)
                 icon.source: window.icon("robot")
-                onTriggered: window.newPluginSession(modelData.pluginId, modelData.typeId)
+                onTriggered: { window.leaveOverview(); window.newPluginSession(modelData.pluginId, modelData.typeId) }
             }
         }
     }
@@ -707,6 +707,7 @@ ApplicationWindow {
         return t === 1 ? qsTr("SSH") : t === 2 ? qsTr("Seriell") : qsTr("Shell")
     }
     function openNewSession(t) {
+        window.leaveOverview()        // nur Knöpfe rufen das; die neue Sitzung soll man sehen
         if (t === 1) sshDialog.open()
         else if (t === 2) serialDialog.openDialog()
         else newSession()
@@ -2274,7 +2275,7 @@ ApplicationWindow {
     }
     Action {
         id: actCloseSession
-        text: qsTr("Session schließen")
+        text: window.overviewVisible ? qsTr("Übersicht schließen") : qsTr("Session schließen")
         shortcut: Hotkeys.bindings["actCloseSession"]
         // QTMUX-168, P1: Mit offener Übersicht schließt das Kürzel die Übersicht, nie ein
         // Terminal, das man nicht sieht (Annahme, Owner-Frage).
@@ -2791,7 +2792,10 @@ ApplicationWindow {
 
             // 7) Broadcast-Eingabe
             StatusField {
+                objectName: "sfBroadcast"
                 label: qsTr("Broadcast")
+                clickable: !window.overviewVisible
+                opacity: clickable ? 1.0 : 0.5
                 labelColor: window.broadcastInput ? Theme.accent : Theme.textDim
                 tip: qsTr("Klick: Eingabe an alle Sessions umschalten")
                 onClicked: window.broadcastInput = !window.broadcastInput
@@ -2854,12 +2858,12 @@ ApplicationWindow {
             IconToolButton {
                 icon.source: window.icon("plugs")
                 tip: qsTr("Neue SSH-Verbindung …")
-                onClicked: sshDialog.open()
+                onClicked: { window.leaveOverview(); sshDialog.open() }
             }
             IconToolButton {
                 icon.source: window.icon("usb")
                 tip: qsTr("Neue serielle Verbindung …")
-                onClicked: serialDialog.openDialog()
+                onClicked: { window.leaveOverview(); serialDialog.openDialog() }
             }
             IconToolButton {
                 icon.source: window.icon("bookmark")
@@ -2877,8 +2881,9 @@ ApplicationWindow {
 
             IconToolButton {
                 icon.source: window.icon("x")
+                objectName: "tbCloseSession"
                 tip: qsTr("Session schließen")
-                enabled: window.currentRow >= 0
+                enabled: window.currentRow >= 0 && !window.overviewVisible
                 onClicked: window.closeCurrent()
             }
 
@@ -2886,19 +2891,25 @@ ApplicationWindow {
 
             IconToolButton {
                 icon.source: window.icon("split-h")
+                objectName: "tbSplitH"
                 tip: qsTr("Nebeneinander teilen")
+                enabled: !window.overviewVisible
                 onClicked: window.splitPane(Qt.Horizontal)
             }
             IconToolButton {
                 icon.source: window.icon("split-v")
+                objectName: "tbSplitV"
                 tip: qsTr("Untereinander teilen")
+                enabled: !window.overviewVisible
                 onClicked: window.splitPane(Qt.Vertical)
             }
 
             ToolSeparator {}
 
             IconToolButton {
+                objectName: "tbBroadcast"
                 icon.source: window.icon("broadcast-input")
+                enabled: !window.overviewVisible
                 active: window.broadcastInput
                 tip: window.broadcastInput ? qsTr("Broadcast-Eingabe: an (an alle Sessions)")
                                            : qsTr("Eingabe an alle Sessions (Broadcast)")
@@ -3428,7 +3439,7 @@ ApplicationWindow {
                         text: qsTr("%1 (Plugin)").arg(modelData.name)
                         icon.source: window.icon("robot")
                         icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                        onTriggered: window.newPluginSession(modelData.pluginId, modelData.typeId)
+                        onTriggered: { window.leaveOverview(); window.newPluginSession(modelData.pluginId, modelData.typeId) }
                     }
                 }
             }
@@ -3473,8 +3484,8 @@ ApplicationWindow {
             }
             ShortcutMenuItem { action: actZoomPane; icon.source: window.icon("eye"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actClosePane; icon.source: window.icon("x"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
-            ShortcutMenuItem { action: actNextPane; enabled: window.paneCount > 1 }
-            ShortcutMenuItem { action: actPrevPane; enabled: window.paneCount > 1 }
+            ShortcutMenuItem { action: actNextPane; enabled: window.paneCount > 1 && !window.overviewVisible }
+            ShortcutMenuItem { action: actPrevPane; enabled: window.paneCount > 1 && !window.overviewVisible }
             MenuSeparator {}
             ThemedMenu {
                 title: qsTr("Zoom")
@@ -3511,7 +3522,7 @@ ApplicationWindow {
             ShortcutMenuItem { action: actRenameWindow; icon.source: window.icon("terminal-window"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ThemedMenu {
                 title: qsTr("Gruppe")
-                enabled: windows.count > 0
+                enabled: windows.count > 0 && !window.overviewVisible   // wirkt aufs aktive Fenster
                 // `windows.groups()` ist eine Funktion, keine Property → ohne den
                 // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
                 Repeater {
@@ -3551,7 +3562,7 @@ ApplicationWindow {
             ShortcutMenuItem {
                 text: qsTr("Neue Agent-Session …")
                 icon.source: window.icon("robot"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                onTriggered: window.newSession()
+                onTriggered: { window.leaveOverview(); window.newSession() }
             }
             ShortcutMenuItem { action: actAgentEvents; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             // QTMUX-172: je Rolle der Vorlage eine Sitzung für ein Verzeichnis.
@@ -3725,7 +3736,7 @@ ApplicationWindow {
                 monoFamily: window.terminalFontFamily
                 closeIcon: window.icon("x")
                 onDismissed: window.dismissRestoreNotice()
-                onSessionChosen: (sid) => window.openSessionById(sid)
+                onSessionChosen: (sid) => { window.leaveOverview(); window.openSessionById(sid) }
                 onListClosed: window.focusActivePane()
             }
 
@@ -4412,7 +4423,7 @@ ApplicationWindow {
     }
     // Nachbesserung P2: EIN Ort entscheidet, wohin die Tastatur gehört (qml/overview/
     // OverviewFocusGuard.qml). Solange die Übersicht offen ist, gehört sie ihr oder einem
-    // offenen Dialog; landet sie in einem Terminal, holt die Wache sie zurück.
+    // offenen Dialog, dem Befehlsfeld oder der Menüleiste; von überall sonst holt die Wache sie zurück.
     function focusOverview() {
         if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
     }
@@ -4420,7 +4431,9 @@ ApplicationWindow {
         id: overviewFocusGuard
         hostWindow: window
         active: window.overviewVisible
-        terminalArea: paneTreeLoader
+        stillOpen: function() { return window.overviewVisible }
+        overlay: window.Overlay.overlay
+        allowed: [cmdBar, appMenuBar]
         target: overviewLoader.item
     }
     Action {

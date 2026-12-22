@@ -674,6 +674,53 @@ private slots:
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
 
+    // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,
+    // und was dort auf ein Pane wirkt, ist gesperrt, gleich ob per Taste oder Maus.
+    void tabAndToolbarStayAwayFromTheHiddenPane()
+    {
+        // Ein besetztes Projekt, damit die Übersicht Karten und Knöpfe hat.
+        qtmux::Session *a = sessionOfWindow(0), *b = sessionOfWindow(1);
+        QVERIFY(a && b);
+        for (auto *x : {a, b})
+            QVERIFY(m_store->setMembership({x->uid(), {qtmux::hierarchy::NodeKind::Project, QStringLiteral("alpha")},
+                                            x == a ? qtmux::hierarchy::Role::Coordinator : qtmux::hierarchy::Role::Worker, {}}));
+        openOverview();
+        const QString before = snapshot();
+        for (Qt::Key k : {Qt::Key_Tab, Qt::Key_Backtab}) {
+            QSet<QQuickItem *> seen;
+            overviewItem()->forceActiveFocus();   // je Richtung ab der Wurzel
+            for (int i = 0; i < 60; ++i) {
+                QTest::keyClick(m_win, k, k == Qt::Key_Backtab ? Qt::ShiftModifier : Qt::NoModifier);
+                QQuickItem *f = m_win->activeFocusItem();
+                QVERIFY(f);
+                seen << f;
+                QVERIFY2(isInside(f, overviewItem()), qPrintable(QStringLiteral("%1 %2: Fokus in %3 %4")
+                    .arg(k == Qt::Key_Tab ? "Tab" : "Umschalt+Tab").arg(i).arg(QLatin1String(f->metaObject()->className()), f->objectName())));
+            }
+            QVERIFY2(seen.size() > 3, qPrintable(QStringLiteral("Der Fokus wandert nicht durch die Übersicht, nur %1 Halt").arg(seen.size())));
+        }
+        const char *names[] = {"tbCloseSession", "tbSplitH", "tbSplitV", "tbBroadcast", "sfBroadcast"};
+        for (const char *n : names) {
+            QQuickItem *btn = child(n);
+            QVERIFY2(btn, n);
+            if (qstrcmp(n, "sfBroadcast") == 0) QVERIFY(!btn->property("clickable").toBool());
+            else QVERIFY2(!btn->isEnabled(), n);
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(btn));
+        }
+        QTest::qWait(100);
+        QVERIFY(overviewOpen());
+        QCOMPARE(snapshot(), before);
+        closeOverview();
+        for (auto *x : {a, b}) m_store->clearMembership(x->uid());
+        for (int i = 0; i < 4; ++i) QVERIFY2(child(names[i])->isEnabled(), names[i]);
+        // Positivkontrolle: Ohne Übersicht wirkt derselbe Klick.
+        const int panes = prop("paneCount").toInt();
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(child("tbSplitH")));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
+        QTest::keySequence(m_win, binding(QStringLiteral("actClosePane")));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes);
+    }
+
     // Zweite Nachbesserung, R1: Bei offener Übersicht ist in der Palette nur, was ausdrücklich
     // gekennzeichnet ist. Jeder Eintrag, der da ist, wird ausgeführt; kein Terminal merkt etwas.
     void paletteTouchesNoHiddenTerminal()

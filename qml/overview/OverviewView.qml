@@ -301,6 +301,25 @@ FocusScope {
     // setzte „Rolle zuweisen …“ nur `filterText`, das Feld blieb leer und Esc schloss sofort).
     function setFilter(t) { filter.text = t }
 
+    // Tab beginnt an der Wurzel und geht durch Leiste, Karten und Seitenfeld. Ohne diese Zeile
+    // reicht Qt die Taste ans Fenster weiter, und der erste Halt wäre die Hauptleiste. Vom
+    // letzten Halt holt die Fokus-Wache zurück; Umschalt+Tab an der Wurzel springt ans Ende.
+    activeFocusOnTab: true
+    Keys.onBacktabPressed: (e) => {
+        if (!ovRoot.activeFocus || ovRoot.Window.activeFocusItem !== ovRoot) { e.accepted = false; return }
+        let last = null
+        let x = ovRoot.nextItemInFocusChain(true)
+        for (let n = 0; n < 2000 && x && x !== ovRoot && ovRoot.holds(x); ++n) {
+            last = x
+            x = x.nextItemInFocusChain(true)
+        }
+        if (last) last.forceActiveFocus(Qt.BacktabFocusReason)
+    }
+    function holds(item) {
+        for (let p = item; p; p = p.parent) if (p === ovRoot) return true
+        return false
+    }
+
     // Esc in Stufen: erst ein Ziehen abbrechen, dann einen Filter löschen, dann schließen.
     Keys.onEscapePressed: (e) => {
         if (ovRoot.dragging) ovRoot.cancelDrag()
