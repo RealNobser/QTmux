@@ -207,6 +207,41 @@ private slots:
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
 
+    // Main.qml setzt `groupList` vor jedem Öffnen, also lange nach dem Erzeugen des Menüs. Die Gruppen
+    // stehen trotzdem unter der Kopfzeile „Gruppe“, in ihrer Reihenfolge, und alte verschwinden.
+    void groupsStayUnderTheirHeading() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "Window { width: 500; height: 900; visible: true\n"
+            "  property alias menu: m\n"
+            "  WindowContextMenu { id: m; row: 3; currentGroup: \"B\" } }\n"));
+        QVERIFY(win);
+        auto *menu = win->property("menu").value<QObject *>();
+        QVERIFY(menu);
+        QSignalSpy group(menu, SIGNAL(groupRequested(int,QString)));
+        const QStringList plain = menuTexts(menu);
+        const int head = int(plain.indexOf(QString()));   // die Kopfzeile hat keinen `text`
+        QVERIFY(head > 0);
+        QCOMPARE(plain.at(head + 1), QStringLiteral("Neue Gruppe …"));
+        for (const QStringList &groups : {QStringList{"A", "B"}, QStringList{"C"}, QStringList{}, QStringList{"B", "D", "E"}}) {
+            menu->setProperty("groupList", groups);
+            QStringList want = plain;
+            for (int i = 0; i < groups.size(); ++i) want.insert(head + 1 + i, groups.at(i));
+            QTRY_COMPARE(menuTexts(menu), want);
+            QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QCOMPARE(menuTexts(menu), want);
+            for (int i = 0; i < groups.size(); ++i)
+                QCOMPARE(menuItem(menu, head + 1 + i)->property("checked").toBool(), groups.at(i) == QLatin1String("B"));
+            QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+        QVERIFY(QMetaObject::invokeMethod(menuItem(menu, head + 2), "triggered"));
+        QCOMPARE(group.count(), 1);
+        QCOMPARE(group.at(0), (QVariantList{3, QStringLiteral("D")}));
+    }
+
     // Window-Menü: Einträge in fester Reihenfolge, die Gruppen aus groupList als Haken-Einträge,
     // `enabled` aus den Eigenschaften, der Controller-Eintrag nur bei isController, und jeder
     // Eintrag meldet sein Signal mit den Werten, die beim Öffnen gesetzt waren.
@@ -286,6 +321,29 @@ private slots:
         }
         QVERIFY(visibleAt(9));
         QVERIFY(menuItem(menu, 9)->property("height").toReal() > 10);
+        // Der Eintrag des Untermenüs sieht aus wie der darüber: Zeichen und Text an derselben Stelle,
+        // der Pfeil rechts vom Text.
+        {
+            const auto part = [&](int i, const char *cls) -> QQuickItem * {
+                auto *label = menuItem(menu, i)->property("contentItem").value<QQuickItem *>();
+                if (label)
+                    for (QQuickItem *c : label->childItems())
+                        if (c->inherits(cls)) return c;
+                return nullptr;
+            };
+            const auto place = [&](QQuickItem *x, int i) { return x->mapRectToItem(qobject_cast<QQuickItem *>(menuItem(menu, i)), x->boundingRect()); };
+            for (const char *cls : {"QQuickIconImage", "QQuickMnemonicLabel"})
+                QTRY_VERIFY(part(9, cls) && part(10, cls));
+            QTRY_COMPARE(part(9, "QQuickIconImage")->size(), QSizeF(16, 16));
+            QCOMPARE(place(part(10, "QQuickIconImage"), 10), place(part(9, "QQuickIconImage"), 9));
+            QCOMPARE(part(10, "QQuickIconImage")->property("color"), part(9, "QQuickIconImage")->property("color"));
+            QCOMPARE(place(part(10, "QQuickMnemonicLabel"), 10).topLeft(), place(part(9, "QQuickMnemonicLabel"), 9).topLeft());
+            auto *arrow = menuItem(menu, 10)->property("arrow").value<QQuickItem *>();
+            QVERIFY(arrow && arrow->isVisible());
+            QVERIFY(place(arrow, 10).left() >= place(part(10, "QQuickMnemonicLabel"), 10).right());
+            const QString dir = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR");
+            if (!dir.isEmpty()) qobject_cast<QQuickWindow *>(win.data())->grabWindow().save(dir + QStringLiteral("/kachelmenue.png"));
+        }
         menu->setProperty("isController", true);
         QVERIFY(visibleAt(19) && visibleAt(20));
         menu->setProperty("currentName", QString());
@@ -1306,10 +1364,11 @@ private slots:
         for (const auto &[key, text] : stages) {
             task["state"] = key;
             obj->setProperty("task", task);
-            // Fertig: Haken und fett; „Nachbesserung“ fett, der Rest normal.
+            // Fertig: Haken; fett sind „darf ausliefern“ und „Nachbesserung“, der Rest normal.
             const bool done = key.endsWith(QLatin1String("approved"));
             QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), (done ? QStringLiteral("✓ ") : QStringLiteral("· ")) + text);
-            QCOMPARE(named(tile, "taskStage")->property("font").value<QFont>().bold(), done || key == QLatin1String("rework"));
+            QCOMPARE(named(tile, "taskStage")->property("font").value<QFont>().bold(),
+                     key == QLatin1String("release-approved") || key == QLatin1String("rework"));
             QVERIFY(!has("gateCount") && !has("gateMark") && !has("tileFrame"));
         }
         // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.
@@ -1668,6 +1727,7 @@ private slots:
         row("NodeContextMenu", "Übersicht öffnen", "Open overview");
         row("NodeContextMenu", "Rollensatz anlegen …", "Create role set …");
         row("NodeContextMenu", "Projekteinstellungen …", "Project settings …");
+        row("NodeContextMenu", "Projekt löschen …", "Delete project …");
         row("WindowContextMenu", "Rolle und Zugehörigkeit …", "Role and membership …");
         row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
         row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");

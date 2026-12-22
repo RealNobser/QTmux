@@ -1201,7 +1201,8 @@ ApplicationWindow {
             projectLine: window.projectLineOf(activeSid),
             task: extra.task || null,
             wait: extra.wait || null,
-            progress: extra.progress || null,
+            // OSC 9;4, für jedes Fenster: der Fortschritt der Sitzung, für die die Kachel spricht.
+            progress: s && s.progressActive ? { active: true, state: s.progressState, value: s.progressValue } : null,
             others: extra.others || []
         }
     }
@@ -3549,12 +3550,21 @@ ApplicationWindow {
             // Split-Layout. Die Arbeitsanweisung sprach noch vom Split-Modell.
             ShortcutMenuItem { action: actRenameWindow; icon.source: window.icon("terminal-window"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ThemedMenu {
+                id: barGroupMenu
+                objectName: "barGroupMenu"
                 title: qsTr("Gruppe")
                 enabled: windows.count > 0 && !window.overviewVisible   // wirkt aufs aktive Fenster
                 // `windows.groups()` ist eine Funktion, keine Property → ohne den
                 // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
-                Repeater {
-                    model: (window.groupsRevision, windows.groups())
+                // Kein Repeater: Der reiht Einträge, die nach dem Erzeugen des Menüs dazukommen, an
+                // falscher Stelle ein (wie in WindowContextMenu.qml).
+                Instantiator {
+                    // 🔑 Der Zähler muss in den WERT eingehen: Aus `(zähler, f())` streicht der QML-Compiler
+                    // den ungenutzten linken Teil, sobald er den Ausdruck übersetzen kann, und die Liste
+                    // blieb im gebauten Programm für immer leer.
+                    model: window.groupsRevision >= 0 ? windows.groups() : []
+                    onObjectAdded: (index, object) => barGroupMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => barGroupMenu.removeItem(object)
                     delegate: NameMenuItem {
                         required property string modelData
                         label: modelData
@@ -4411,6 +4421,24 @@ ApplicationWindow {
         const why = projectSettingsDialog.openFor(projectId)
         if (why.length > 0) window.notifyToast(why)
     }
+    TaskDecisionDialog { id: decisionDialog; board: taskBoard }
+    TaskCloseDialog {
+        id: taskCloseDialog
+        board: taskBoard
+        stageText: (t) => overviewLoader.item ? overviewLoader.item.stageText(t) : ""
+        onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+    }
+    ProjectDeleteDialog {
+        id: projectDeleteDialog
+        setup: ProjectSettingsSetup {}
+        board: taskBoard
+        onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+    }
+    ProjectContextMenu {
+        id: projectMenu
+        onSettingsRequested: (id) => window.openProjectSettings(id)
+        onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
+    }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
         if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
@@ -4516,6 +4544,7 @@ ApplicationWindow {
             overview: roleOverview
             board: taskBoard
             dialogOpen: roleDialog.visible || familyDialog.visible || projectSettingsDialog.visible || roleSetDialog.visible
+                        || decisionDialog.visible || taskCloseDialog.visible || projectDeleteDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
@@ -4527,6 +4556,9 @@ ApplicationWindow {
             onFamilySetRequested: (id) => window.openFamilySetDialog(id)
             monoFamily: window.terminalFontFamily
             onCloseRequested: window.toggleOverview()
+            onReviewRequested: (key) => decisionDialog.openFor(key)
+            onTaskCloseRequested: (node, number) => taskCloseDialog.openFor(node, number)
+            onProjectMenuRequested: (id) => { projectMenu.projectId = id; projectMenu.popup() }
             onSessionOpenRequested: (sid) => {
                 window.overviewVisible = false
                 window.openSessionById(sid)
@@ -4546,6 +4578,11 @@ ApplicationWindow {
     }
     Connections {
         target: familyDialog
+        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+    }
+
+    Connections {
+        target: decisionDialog
         function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     }
 
@@ -4823,6 +4860,7 @@ ApplicationWindow {
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
         onFamilySetRequested: (id) => window.openFamilySetDialog(id)
         onSettingsRequested: (id) => window.openProjectSettings(id)
+        onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
     }
 
     // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die

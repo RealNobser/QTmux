@@ -1799,14 +1799,15 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in der Übersicht: „Familie anlegen …“, „Umbenennen …“ am Kopf der Familie, „Familie …“ an der Karte
   des Projekts (`qml/dialogs/FamilyDialog.qml`). Der Dialog zeigt den Text von `planMove` und schickt
   dessen `confirm`; lehnt `moveProject` ab, bleibt er offen, mit Grund und neuen Folgen. Eine Familie
-  entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
+  entfernen kann die Oberfläche noch nicht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Was ausgeliefert wird** (R3-8, `taskbook::Shipment`, `Op::DescribeShipment`): Art aus fester Liste
   und kurzes Ziel, gesetzt mit der Meldung zur Prüfung oder allein. Freigegeben wird genau die Angabe am
   Auftrag (`OpArgs::shipment`, sonst `shipment-unseen`), eine Änderung danach lässt die Freigabe
   verfallen, die Tore gelten weiter. `shipmentText` sagt ohne Angabe „nicht angegeben“; so steht es in
-  jeder Auskunft und in der Bitte um Freigabe. Regeln und Felder: `docs/MCP.md`.
+  jeder Auskunft, in der Bitte um Freigabe und in den Dialogen „Auslieferung freigeben“ und „Auftrag
+  beenden“. Die Angabe steht in deren Schlüsseln: Ändert sie sich, gilt ein offener Dialog nicht mehr. Regeln und Felder: `docs/MCP.md`.
 - **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
   und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
   Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
@@ -1827,8 +1828,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate`: Es gilt auf jedem Weg, auf dem ein
   Projekt verschwindet, auch wenn es erst beim nächsten Start fehlt (QTmux endete zwischen den beiden
   Dateien) oder das Buch gerade nichts annahm. Nur wenn der Aufbau nicht gelesen werden konnte (fehlt,
-  kaputt, neuere Fassung), bleiben die Aufträge stehen, und `tasksWithoutProject` nennt sie. Tests:
-  `test_projectsettingssetup`, `test_taskbookstore`.
+  kaputt, neuere Fassung), bleiben die Aufträge stehen, und `tasksWithoutProject` nennt sie. In der
+  Oberfläche gibt es genau einen Weg: „Projekt löschen …“ (Rechtsklick auf den Projektkopf der
+  Seitenleiste oder die Karte der Übersicht) öffnet `qml/dialogs/ProjectDeleteDialog.qml` mit dem Text
+  aus `planRemove`. Tests: `test_projectsettingssetup`, `test_taskbookstore`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit
@@ -1922,11 +1925,28 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Seitenfeld „Wartet auf Sie“** (`qml/overview/WaitingPanel.qml`): Datenquelle als Eigenschaft
   `source` (Schnittstelle von `TaskBoard`), eigener leerer Zustand. Schlüssel kommen nur aus
   `waiting()`; ein veralteter wird vom Buch abgelehnt, das Feld zeigt den Satz und liest neu.
-  Freigeben, Zurückgeben, Gewähren und Ablehnen gehen über eine Rückfrage, die zu genau einem
-  Eintrag gehört: Der Schlüssel trägt Commit und Nummer der Meldung, ein neuer Commit ist ein neuer
-  Eintrag ohne Rückfrage. „Prüfen …“ bleibt aus (`reviewEnabled`), bis die Prüfdialoge da sind;
+  Über Ausnahme und Auslieferung entscheidet der Mensch in einem Dialog, den „Prüfen …“ öffnet
+  (nächster Punkt); „Später“ im Feld räumt nur das Feld auf.
   „Rolle zuweisen …“ einer unbesetzten Stelle setzt nur den Filter auf Projekt oder Familie. Ließ
-  sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“.
+  sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“. Einen Auftrag, dessen
+  Projekt fehlt und den QTmux nicht selbst zurückziehen konnte, beendet der Mensch hier („Beenden …“,
+  derselbe Dialog wie an der Auftragsliste).
+- **Dialoge „Auslieferung freigeben“ und „Ausnahme von der Prüfkette“**
+  (`qml/dialogs/TaskDecisionDialog.qml`, Daten `TaskBoard::details(key)`): Sie nennen Auftrag, Commit,
+  Tore mit Stand, Prüfer und Befund bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
+  in den übrigen Rollen-Dialogen: Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus
+  aus, der Hauptknopf ist bis zum Häkchen gesperrt. „Zurückweisen …“ und „Ablehnen …“ führen zu einem
+  zweiten Schritt mit freiwilliger Begründung (kurz gesperrt, damit ein Doppelklick ihn nicht trifft).
+  🔑 Entschieden wird, was dasteht: Der Schlüssel trägt Commit und Nummer der Meldung. Wartet genau
+  dieser Eintrag nicht mehr, sagt der Dialog es, sperrt sich und behält den alten Stand im Bild. Ändert
+  sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
+  Eintrag bleibt im Feld. „Was ausgeliefert wird“ gehört zum Schlüssel wie der Commit.
+- **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
+  Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
+  den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.
+  „Beenden …“ öffnet `qml/dialogs/TaskCloseDialog.qml`: Der Mensch zieht zurück oder meldet, nach
+  freigegebener Auslieferung, „ausgeliefert“. Der Schlüssel trägt Zustand, Commit und Vorlage; ein
+  anderer Stand wird abgelehnt.
 - **Fokus und Kürzel** (`qml/overview/OverviewFocusGuard.qml`): Solange die Übersicht offen ist,
   gehört die Tastatur ihr, einem Dialog, dem Befehlsfeld oder der Menüleiste; von überall sonst
   holt die Wache sie zurück, und `focusActivePane()` gibt an sie ab. Kürzel, Menüpunkte und Knöpfe,
@@ -1989,8 +2009,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nur im Seitenfeld. Getrennt davon: „● n“ am eingeklappten Kopf = Sitzungen, die sich melden.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
   (`TaskBoard::tileFor`, nur Aufträge, die die Sitzung heute führt; ein verwaister bleibt im Buch;
-  je Tor ein Zeichen, der Tooltip nennt jedes Tor mit Zustand; Fertiges trägt ✓ und ist fett),
-  Fortschritt aus OSC 9;4 (nur im Aufbau). Unter 200 px
+  je Tor ein Zeichen, der Tooltip nennt jedes Tor mit Zustand; Fertiges trägt ✓, fett ist davon nur „darf ausliefern“),
+  Fortschritt aus OSC 9;4 (auch ohne Aufbau, für die Sitzung, für die die Kachel spricht). Unter 200 px
   entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne
   Angabe wird nichts gezeichnet.
 - **Ziehen** auf einen anderen Kopf fragt dieselbe Probe wie die Übersicht (`dropCheck`); erlaubt

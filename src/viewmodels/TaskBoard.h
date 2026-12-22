@@ -14,6 +14,7 @@ namespace qtmux {
 
 class HierarchyStore;
 class TaskBookStore;
+namespace taskbook { struct Task; }
 
 /// „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 4), ohne
 /// Oberfläche. Der Mensch handelt hier als `roleaccess::Caller::human()`; die Regeln prüft das
@@ -36,6 +37,9 @@ class TaskBookStore;
 ///   `reason` ist der Grund in einem Satz, `retry` sagt, ob `grant` das Speichern erneut versucht
 ///   (nur nach einem gescheiterten Schreiben; ein unlesbares Buch löst nur der Mensch an der
 ///   Datei). `decline` gibt es nicht.
+/// - `orphan` (L1): ein offener Auftrag, dessen Projekt es im Aufbau nicht gibt und den QTmux nicht
+///   selbst zurückziehen konnte (`TaskBookStore::tasksWithoutProject`); `number` dazu. Weder erteilen
+///   noch ablehnen; beendet wird er über `closeDetails`/`withdraw`. Er steht an keinem Kopf.
 /// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
 /// `key` ist für die Oberfläche undurchsichtig: Seine Teile sind maskiert (D6), ein `|` in einer
 /// Kennung, einem Tor oder einem Profil zerlegt ihn nicht.
@@ -67,6 +71,16 @@ public:
     Q_INVOKABLE QString decline(const QString &key, const QString &note = {});
     Q_INVOKABLE void later(const QString &key);
 
+    /// Was der Mensch vor einer Entscheidung sieht (Dialog „Ausnahme“ bzw. „Auslieferung“), nur für
+    /// `exception` und `release` und nur, solange genau dieser Eintrag wartet: der Eintrag aus
+    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `recipient` und `recipientId`
+    /// (Titel und Nummer, -1 = läuft nicht), `branch`, `requestedMs`, `submittedMs`, `judgedMs`
+    /// (jüngstes Urteil über diese Vorlage, 0 = keines), `shipment` (was ausgeliefert wird, als Text;
+    /// ohne Angabe „nicht angegeben“), `humanRule` (das Projekt sagt „nur der
+    /// Mensch“) und `gates`: je Tor der Kette {gate, name, state, by: [{title, id}], finding}. `by`
+    /// ist, wer geurteilt hat, bei einem offenen Tor, wer urteilen darf. Sonst `{ok: false}`.
+    Q_INVOKABLE QVariantMap details(const QString &key) const;
+
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
     /// gateCount, passed, flagged, waived, open, showCount, more}. Nur Aufträge, die sie nach den
     /// Regeln des Kerns heute führt (`orphansOf`: Empfänger, Knoten und Projekt passen noch). `state` ist der Schlüssel
@@ -77,6 +91,23 @@ public:
     /// wie der Eintrag „Auslieferung freigeben“, aber auch, wenn „Später“ ihn ausblendet. Steht
     /// an der Kachel, weil „A-1“ allein nicht eindeutig ist (jedes Projekt zählt für sich).
     Q_INVOKABLE QVariantMap tileFor(int sessionId) const;
+
+    /// Offene Aufträge eines Knotens (`nodeKind` „project“ oder „family“), nach Nummer: je
+    /// Auftrag, was `tileFor` über ihn sagt, dazu `node`, `number` und `sid` (Sitzung, die ihn
+    /// heute führt; -1 = niemand: geschlossen, umgehängt, andere Rolle). Anders als die Kacheln
+    /// nennt die Liste jeden Auftrag, auch den zweiten einer Sitzung und den verwaisten.
+    Q_INVOKABLE QVariantList openTasks(const QString &nodeKind, const QString &nodeId) const;
+
+    /// Einen offenen Auftrag beenden (QTMUX-168): was der Mensch vorher sieht. {ok, key, taskId,
+    /// title, place, recipient, recipientId (-1 = niemand führt ihn), state, passed, gateCount,
+    /// commit, shipment, shipmentStated, canReport}. `key` steht für genau diesen Stand (Zustand,
+    /// Commit, Vorlage, was ausgeliefert wird);
+    /// `canReport`: Die Auslieferung ist freigegeben. Sonst `{ok: false}`.
+    Q_INVOKABLE QVariantMap closeDetails(const QString &node, int number) const;
+    /// Zurückziehen bzw. als ausgeliefert melden. Leer = gelungen, sonst der Grund; ein
+    /// veralteter Schlüssel ändert nichts.
+    Q_INVOKABLE QString withdraw(const QString &key, const QString &note = {});
+    Q_INVOKABLE QString reportReleased(const QString &key);
 
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
@@ -99,7 +130,12 @@ private:
     const Session *sessionOf(const QString &uid) const;
     /// `withLater`: auch die mit „Später“ ausgeblendeten.
     QVariantList waitingItems(bool withLater = false) const;
+    /// Der Auftrag hinter einem Schlüssel (`exception|…`, `release|…`), nullptr = keiner.
+    const taskbook::Task *taskOf(const QString &key) const;
     QString act(const QString &key, bool grant, const QString &note);
+    /// Kennung, Titel, Stand, Tore und auf wen die Auslieferung wartet; für Kachel und Liste.
+    QVariantMap taskInfo(const taskbook::Task &t) const;
+    QString finish(const QString &key, bool withdraw, const QString &note);
 
     QPointer<SessionModel> m_sessions;
     HierarchyStore *m_hForTest = nullptr;

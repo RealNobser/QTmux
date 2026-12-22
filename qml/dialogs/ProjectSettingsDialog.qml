@@ -186,6 +186,7 @@ AppDialog {
     Shortcut {
         objectName: "settingsEnterApplies"
         sequences: ["Return", "Enter"]
+        autoRepeat: false
         enabled: dlg.visible && !dlg.listOpen
         onActivated: {
             const f = body.Window.activeFocusItem
@@ -477,6 +478,7 @@ AppDialog {
             objectName: "severeCheck"
             visible: dlg.severe
             checked: false
+            wrap: true
             Layout.fillWidth: true
             text: qsTr("Ich habe die Folgen gelesen")
         }

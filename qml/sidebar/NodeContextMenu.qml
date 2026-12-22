@@ -19,6 +19,7 @@ ThemedMenu {
     signal roleSetRequested(string dir)
     signal familySetRequested(string familyId)
     signal settingsRequested(string projectId)
+    signal removeRequested(string projectId)   // nur bei Projekten; fragt vorher (ProjectDeleteDialog)
 
     // Gleiche Adresse wie window.icon in Main.qml (Wächter test_icons).
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
@@ -40,8 +41,18 @@ ThemedMenu {
     }
     AppMenuItem {
         text: qsTr("Projekteinstellungen …")
-        enabled: root.kind === "project"
+        visible: root.kind === "project"
+        height: visible ? implicitHeight : 0
         icon.source: root.iconSrc("gear")
         onTriggered: root.settingsRequested(root.nodeId)
+    }
+    MenuSeparator { visible: root.kind === "project"; height: visible ? implicitHeight : 0 }
+    AppMenuItem {
+        objectName: "nodeRemoveEntry"
+        text: qsTr("Projekt löschen …")
+        visible: root.kind === "project"
+        height: visible ? implicitHeight : 0
+        icon.source: root.iconSrc("trash")
+        onTriggered: root.removeRequested(root.nodeId)
     }
 }

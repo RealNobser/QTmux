@@ -102,7 +102,7 @@ public:
     /// -1 = Fenster ohne Platz im Aufbau, dann gilt wie bisher das aktive Pane.
     Q_INVOKABLE int speakerSid(QObject *window) const;
     /// Was die Kachel im Aufbau über ihre Sitzung und die übrigen Panes sagt: {sid, task (wie
-    /// `TaskBoard::tileFor`, fehlt ohne Auftrag), progress {active, state, value} (fehlt ohne),
+    /// `TaskBoard::tileFor`, fehlt ohne Auftrag),
     /// wait {count, sid, taskId, text} (was im ganzen Fenster auf den Menschen wartet; fehlt ohne),
     /// others: [{sid, title, role, roleName, place, task}]}. `others` sind die Panes mit anderer
     /// Zugehörigkeit (Knoten oder Rolle) oder eigenem Auftrag. Leer ohne Platz im Aufbau, und

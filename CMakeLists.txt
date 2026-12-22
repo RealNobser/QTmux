@@ -445,11 +445,16 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/RoleMembershipDialog.qml
         qml/dialogs/FamilyDialog.qml
         qml/dialogs/ProjectSettingsDialog.qml
+        qml/dialogs/TaskDecisionDialog.qml
+        qml/dialogs/TaskCloseDialog.qml
+        qml/dialogs/ProjectDeleteDialog.qml
         qml/overview/OverviewView.qml
         qml/overview/OverviewFocusGuard.qml
         qml/overview/OverviewCard.qml
         qml/overview/ProjectCard.qml
         qml/overview/FamilyFrame.qml
+        qml/overview/TaskList.qml
+        qml/overview/ProjectContextMenu.qml
         qml/overview/WaitingPanel.qml
         qml/overview/DashedFrame.qml
         qml/overview/Caret.qml

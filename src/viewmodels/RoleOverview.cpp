@@ -832,18 +832,4 @@ QString RoleOverview::setProjectShortName(const QString &projectId, const QStrin
     return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertProject(copy, why); });
 }
 
-QString RoleOverview::removeProject(const QString &projectId)
-{
-    const HierarchyStore *st = store();
-    if (!st || !st->hierarchy().project(projectId)) return tr("Dieses Projekt gibt es nicht.");
-    return applyChange([&](HierarchyStore *s, QString *) { return s->removeProject(projectId); });
-}
-
-QString RoleOverview::removeFamily(const QString &familyId)
-{
-    const HierarchyStore *st = store();
-    if (!st || !st->hierarchy().family(familyId)) return tr("Diese Familie gibt es nicht.");
-    return applyChange([&](HierarchyStore *s, QString *) { return s->removeFamily(familyId); });
-}
-
 }  // namespace qtmux

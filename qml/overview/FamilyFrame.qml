@@ -19,6 +19,7 @@ Rectangle {
     readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matchesInFamily(s, family))
     readonly property var atFamily: family.sessions.filter(s => s.role !== "meta-coordinator" && view.matchesInFamily(s, family))
     readonly property var projects: family.projects.filter(p => view.projectVisible(p))
+    readonly property var tasks: view.tasksOf("family", family.id)
     property string dropText: ""
     property bool dropAllowed: false
     // Nachbesserung P10: Ablegen öffnet den Dialog ohne Rolle (die bisherige geht hier nicht).
@@ -157,6 +158,13 @@ Rectangle {
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
+        }
+
+        TaskList {
+            visible: !ff.collapsed && ff.tasks.length > 0
+            Layout.fillWidth: true
+            tasks: ff.tasks
+            view: ff.view
         }
 
         // Meta-Coordinator in der Mitte, rechts die Sitzungen an der Familie.

@@ -26,6 +26,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QRegularExpression>
+#include <QDirIterator>
 #include <QTranslator>
 #include <QtTest>
 
@@ -37,6 +38,7 @@
 #include "Session.h"
 #include "SessionModel.h"
 #include "TaskBoard.h"
+#include "ProjectSettingsSetup.h"
 #include "TaskBookStore.h"
 #include "Theme.h"
 #include "SceneStill.h"
@@ -235,8 +237,9 @@ private slots:
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
+                              "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
-                              "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
+                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
                               "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
@@ -257,16 +260,22 @@ private slots:
                           "DialogFocusGuard 1.0 DialogFocusGuard.qml\n"
                           "DialogBody 1.0 DialogBody.qml\n"
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
+                          "TaskDecisionDialog 1.0 TaskDecisionDialog.qml\n"
+                          "TaskCloseDialog 1.0 TaskCloseDialog.qml\n"
+                          "ProjectDeleteDialog 1.0 ProjectDeleteDialog.qml\n"
+                          "DialogCheck 1.0 DialogCheck.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"
                           "ProjectCard 1.0 ProjectCard.qml\n"
                           "FamilyFrame 1.0 FamilyFrame.qml\n"
+                          "TaskList 1.0 TaskList.qml\n"
                           "WaitingPanel 1.0 WaitingPanel.qml\n"
                           "DashedFrame 1.0 DashedFrame.qml\n"
                           "Caret 1.0 Caret.qml\n"));
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
         qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
         qmlRegisterType<qtmux::FamilySetup>("QTmux", 1, 0, "FamilySetup");
+        qmlRegisterType<qtmux::ProjectSettingsSetup>("QTmux", 1, 0, "ProjectSettingsSetup");
     }
 
     // Jede Rolle hat ein Zeichen in ihrer Farbe; „none“ und Unbekanntes zeichnen nichts.
@@ -399,8 +408,8 @@ private:
             // Nach einer Änderung legt das Layout erst beim nächsten Bild neu aus (Polieren);
             // bis dahin hat eine neue Zeile die Breite 0, und der Klick ginge ins Leere.
             QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
-            // „Ja“ ist nach dem ersten Klick kurz gesperrt (V7); wer klickt, wartet das ab.
-            if (name.startsWith(QLatin1String("confirm-")) && it->isVisible()) QTRY_VERIFY2(it->isEnabled(), qPrintable(name + QStringLiteral(" bleibt gesperrt")));
+            // Die Knöpfe des zweiten Schritts sind kurz gesperrt (V7); wer klickt, wartet das ab.
+            if ((name == QLatin1String("decisionSend") || name == QLatin1String("decisionBack")) && it->isVisible()) QTRY_VERIFY2(it->isEnabled(), qPrintable(name + QStringLiteral(" bleibt gesperrt")));
             CLICK(win, it);
         }
         qtmux::hierarchy::Role roleOf(int n) const
@@ -754,11 +763,17 @@ private:
             "    onCloseRequested: closed = true\n"
             "    onSessionOpenRequested: (sid) => opened = sid\n"
             "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r)\n"
-            "    dialogOpen: d.visible || f.visible; familyEnabled: true\n"
+            "    dialogOpen: d.visible || f.visible || t.visible || tc.visible || pd.visible; familyEnabled: true\n"
+            "    onReviewRequested: (k) => t.openFor(k)\n    onTaskCloseRequested: (n, i) => tc.openFor(n, i)\n"
+            "    onProjectMenuRequested: (id) => projectMenus = projectMenus.concat([id])\n"
             "    onFamilyCreateRequested: f.openCreate()\n"
             "    onFamilyRenameRequested: (id) => f.openRename(id)\n"
             "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n"
-            "  property alias fam: f\n"
+            "  property var projectMenus: []\n  property alias deleting: pd\n"
+            "  ProjectDeleteDialog { id: pd; board: theBoard; setup: ProjectSettingsSetup {}\n    onClosed: o.forceActiveFocus() }\n"
+            "  property alias fam: f\n  property alias decision: t\n  property alias closing: tc\n"
+            "  TaskCloseDialog { id: tc; board: theBoard; stageText: (x) => o.stageText(x)\n    onClosed: o.forceActiveFocus() }\n"
+            "  TaskDecisionDialog { id: t; board: theBoard\n    onClosed: o.forceActiveFocus() }\n"
             "  FamilyDialog { id: f; setup: FamilySetup {}\n    onClosed: o.forceActiveFocus() }\n"
             "  RoleMembershipDialog { id: d; overview: theOverview\n"
             "    onClosed: o.forceActiveFocus() }\n"
@@ -1453,16 +1468,63 @@ private:
         a.commit = QString::fromLatin1(kCommit);
         QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, qtmux::taskbook::Op::Submit, a).ok);
     }
-    static QString releaseKey(DialogRig &rig)
+    static QString keyOf(DialogRig &rig, const QString &kind)
     {
         for (const QVariant &v : rig.board.waiting())
-            if (v.toMap().value("kind").toString() == QLatin1String("release")) return v.toMap().value("key").toString();
+            if (v.toMap().value("kind").toString() == kind) return v.toMap().value("key").toString();
         return {};
+    }
+    static QString releaseKey(DialogRig &rig) { return keyOf(rig, QStringLiteral("release")); }
+    /// Zu `buildRelease`: Prüfkette Test und Review, Test bestanden (Tester #3), um eine Ausnahme vom
+    /// Review ist gebeten.
+    static qtmux::taskbook::TaskRef buildException(DialogRig &rig, qtmux::TaskBookStore &book, const QString &reason)
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::taskbook::Op;
+        using qtmux::roleaccess::Caller;
+        Project e = *rig.store.hierarchy().project("e1");
+        e.reviewProfiles = {"sicherheit"};
+        e.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
+        rig.store.upsertProject(e);
+        rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Tester, {}});
+        const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Zweiter", {});
+        qtmux::taskbook::OpArgs a;
+        a.commit = QString::fromLatin1(kCommit);
+        a.branch = QStringLiteral("feature/zwei%2");
+        a.gate = QStringLiteral("review:sicherheit");
+        a.text = reason;
+        bool ok = r.ok && book.apply(rig.store.hierarchy(), Caller::session(uid(2)), r.task.ref, Op::Start, {}).ok
+                  && book.apply(rig.store.hierarchy(), Caller::session(uid(2)), r.task.ref, Op::Submit, a).ok
+                  && book.apply(rig.store.hierarchy(), Caller::session(uid(2)), r.task.ref, Op::RequestException, a).ok;
+        a.gate = QStringLiteral("test");
+        a.text = QStringLiteral("42 Fälle, keiner rot");
+        ok = ok && book.apply(rig.store.hierarchy(), Caller::session(uid(3)), r.task.ref, Op::Verdict, a).ok;
+        if (!ok) qFatal("buildException");
+        return r.task.ref;
+    }
+    static QObject *decision(DialogRig &rig) { return rig.root->property("decision").value<QObject *>(); }
+    static QString textOf(DialogRig &rig, const char *name)
+    {
+        QQuickItem *it = rig.item(QString::fromLatin1(name));
+        return it && it->isVisible() ? it->property("text").toString() : QString();
+    }
+    static bool shown(DialogRig &rig, const char *name)
+    {
+        QQuickItem *it = rig.item(QString::fromLatin1(name));
+        return it && it->isVisible();
+    }
+    /// „Prüfen …“ im Seitenfeld, dann steht der Dialog.
+    void review(DialogRig &rig, const QString &key)
+    {
+        QTRY_VERIFY(rig.item("review-" + key));
+        rig.click("review-" + key);
+        QTRY_VERIFY(decision(rig)->property("opened").toBool());
+        QVERIFY(sceneStill(rig.win));
     }
 
 private slots:
-    // Freigeben: erster Klick fragt nach (mit dem Commit, den der Mensch sieht), der zweite gibt
-    // frei; der Schlüssel kommt unverändert aus dem Modell. Vorher gab es nur „Später“.
+    // Freigeben: Der Dialog zeigt den Commit; ohne Häkchen ist der Hauptknopf gesperrt und ein Klick
+    // darauf wirkungslos, mit Häkchen gibt er genau diesen Commit frei.
     void waitingReleaseCanBeGranted()
     {
         setDark(false);
@@ -1472,53 +1534,534 @@ private slots:
         const QString key = releaseKey(rig);
         QVERIFY2(!key.isEmpty(), "Positivkontrolle: die Auslieferung wartet auf den Menschen");
         QVERIFY2(openOverview(rig), qPrintable(m_why));
-        QTRY_VERIFY(rig.item("grant-" + key));
+        QTRY_VERIFY(rig.item("commit-" + key));
         QVERIFY(rig.item("commit-" + key)->property("text").toString().contains(QStringLiteral("abcdef012345")));
-        rig.click("grant-" + key);
-        QTRY_VERIFY(rig.item("confirm-" + key) && rig.item("confirm-" + key)->isVisible());
-        QVERIFY2(rig.item("confirmText")->property("text").toString().contains(QStringLiteral("abcdef012345")),
-                 qPrintable(rig.item("confirmText")->property("text").toString()));
-        QVERIFY(releaseKey(rig) == key);   // erst der zweite Klick
-        rig.click("confirm-" + key);
+        review(rig, key);
+        QVERIFY2(textOf(rig, "factStateValue").contains(QStringLiteral("abcdef012345")), qPrintable(textOf(rig, "factStateValue")));
+        QVERIFY2(textOf(rig, "decisionAgree").contains(QStringLiteral("abcdef012345")), qPrintable(textOf(rig, "decisionAgree")));
+        QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("nicht angegeben"));
+        QVERIFY(!rig.item("decisionGrant")->isEnabled());
+        rig.click("decisionGrant");
+        QCOMPARE(releaseKey(rig), key);
+        QVERIFY(decision(rig)->property("opened").toBool());
+        rig.click("decisionAgree");
+        QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
+        QCOMPARE(releaseKey(rig), key);
+        rig.click("decisionGrant");
         QTRY_VERIFY(releaseKey(rig).isEmpty());
+        QTRY_VERIFY(!decision(rig)->property("visible").toBool());
         QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
+        QCOMPARE(book.book().tasks().first().release->commit, QString::fromLatin1(kCommit));
+        QTRY_VERIFY(ov(rig)->hasActiveFocus());
     }
-    // V7: Ein Doppelklick auf den ersten Knopf entscheidet nichts. „Ja“ steht genau dort, wo
-    // eben „Freigeben“ stand; der zweite Klick des Doppelklicks träfe es.
-    void doubleClickNeverAnswersTheQuestion_data()
+
+    // Abbrechen („Später“ und Esc) entscheidet nichts, der Eintrag bleibt stehen, und beim nächsten
+    // Öffnen ist das Häkchen wieder fort.
+    void decisionCancelLeavesTheEntry()
     {
-        QTest::addColumn<bool>("grant");
-        QTest::newRow("freigeben") << true;
-        QTest::newRow("ablehnen") << false;
-    }
-    void doubleClickNeverAnswersTheQuestion()
-    {
-        QFETCH(bool, grant);
         setDark(false);
         DialogRig rig(3, false);
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
         buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
         const QString key = releaseKey(rig);
         QVERIFY2(openOverview(rig), qPrintable(m_why));
-        const QString first = (grant ? "grant-" : "decline-") + key;
-        QTRY_VERIFY(rig.item(first));
-        QTRY_VERIFY(rig.item(first)->width() > 0);
-        rig.click(first);
-        QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
-        QTRY_VERIFY(rig.item("confirm-" + key)->width() > 0);
-        // Der zweite Klick, sobald die Frage steht, auf beide Knöpfe: nichts ist entschieden, und
-        // die Frage steht weiter.
-        for (const char *b : {"confirm-", "cancelConfirm-"}) {
-            QQuickItem *it = rig.item(QLatin1String(b) + key);
-            QVERIFY(it);
-            CLICK(rig.win, it);
+        for (const bool esc : {false, true}) {
+            review(rig, key);
+            QVERIFY(!rig.item("decisionAgree")->property("checked").toBool());
+            rig.click("decisionAgree");
+            QVERIFY(rig.item("decisionAgree")->property("checked").toBool());
+            if (esc) QTest::keyClick(rig.win, Qt::Key_Escape);
+            else rig.click("decisionLater");
+            QTRY_VERIFY(!decision(rig)->property("visible").toBool());
             QCOMPARE(releaseKey(rig), key);
-            QVERIFY2(rig.item("confirm-" + key)->isVisible(), b);
+            QCOMPARE(rig.board.laterCount(), 0);
+            QVERIFY(rig.item("waiting-" + key));
+            QVERIFY(!rig.root->property("closed").toBool());   // Esc traf nur den Dialog
         }
-        // Danach wirkt „Ja“.
-        rig.click("confirm-" + key);
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Approved);
+    }
+
+    // Kein Standardknopf: Der Fokus startet auf „Später“; Enter löst nur den Knopf mit Fokus aus. Mit
+    // Fokus auf dem angehakten Feld geschieht nichts.
+    void decisionEnterFollowsTheFocus()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        review(rig, key);
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!decision(rig)->property("visible").toBool());
+        QCOMPARE(releaseKey(rig), key);
+
+        review(rig, key);
+        rig.item("decisionAgree")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_Space);
+        QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Enter}) {
+            QTest::keyClick(rig.win, k);
+            QCoreApplication::processEvents();
+            QVERIFY2(decision(rig)->property("opened").toBool() && releaseKey(rig) == key, "Enter auf dem Feld hat entschieden");
+        }
+        rig.item("decisionGrant")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_Return);
         QTRY_VERIFY(releaseKey(rig).isEmpty());
-        QCOMPARE(book.book().tasks().first().state, grant ? qtmux::taskbook::State::ReleaseApproved : qtmux::taskbook::State::Rework);
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
+    }
+
+    // V7: Ein Doppelklick entscheidet nichts. Der zweite Klick auf „Prüfen …“ landet neben dem Dialog
+    // und schließt ihn nicht; der zweite auf „Zurückweisen …“ träfe einen Knopf des zweiten Schritts.
+    void doubleClickNeverAnswersTheQuestion()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("review-" + key) && rig.item("review-" + key)->width() > 0);
+        const QPoint at = centerOf(rig.item("review-" + key));
+        review(rig, key);
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, at);
+        QCoreApplication::processEvents();
+        QVERIFY(decision(rig)->property("opened").toBool());
+
+        rig.click("decisionDecline");
+        QTRY_VERIFY(shown(rig, "decisionSend") && rig.item("decisionSend")->width() > 0);
+        for (const char *b : {"decisionSend", "decisionBack"}) {
+            CLICK(rig.win, rig.item(b));
+            QCOMPARE(releaseKey(rig), key);
+            QVERIFY2(shown(rig, "decisionSend"), b);
+        }
+        // Danach wirkt „Zurück“, und beim zweiten Mal „Zurückweisen“ samt Begründung.
+        rig.click("decisionBack");
+        QTRY_VERIFY(shown(rig, "decisionGrant"));
+        QVERIFY(sceneStill(rig.win));   // die Knopfreihe ordnet sich neu
+        rig.click("decisionDecline");
+        QTRY_VERIFY(shown(rig, "decisionNote"));
+        QTRY_VERIFY(rig.item("decisionNote")->hasActiveFocus());
+        typeText(rig.win, "zu frueh");
+        QTest::keyClick(rig.win, Qt::Key_Return);   // auch hier kein Standardknopf
+        QCoreApplication::processEvents();
+        QCOMPARE(releaseKey(rig), key);
+        rig.click("decisionSend");
+        QTRY_VERIFY(releaseKey(rig).isEmpty());
+        const auto &t = book.book().tasks().first();
+        QCOMPARE(t.state, qtmux::taskbook::State::Rework);
+        QCOMPARE(t.history.last().detail, QStringLiteral("zu frueh"));
+    }
+
+    // Was der Dialog zeigt, in beiden Sprachen und Designs: Auftrag, Tore mit Stand und Prüfer,
+    // Bittsteller, Begründung. Texte von Programmen bleiben Text.
+    void decisionShowsWhatIsDecided_data()
+    {
+        QTest::addColumn<bool>("release");
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("dark");
+        for (const bool r : {false, true})
+            for (const bool e : {false, true})
+                for (const bool d : {false, true})
+                    QTest::addRow("%s-%s-%s", r ? "auslieferung" : "ausnahme", e ? "en" : "de", d ? "dunkel" : "hell") << r << e << d;
+    }
+    void decisionShowsWhatIsDecided()
+    {
+        QFETCH(bool, release);
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString reason = QStringLiteral("Nur <b>Testdaten</b> geändert.");
+        const auto ref = buildException(rig, book, reason);
+        static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Lauf %4"));
+        const auto idOf = [&](int row) { return static_cast<qtmux::Session *>(rig.sessions.sessionAt(row))->id(); };
+        const QString ask = keyOf(rig, "exception");
+        if (release) {
+            QVERIFY(rig.board.grant(ask).isEmpty());
+            qtmux::taskbook::OpArgs a;
+            a.shipment = qtmux::taskbook::Shipment{qtmux::taskbook::Shipment::Kind::Push, QStringLiteral("<b>main</b> %1")};
+            QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::human(), ref, qtmux::taskbook::Op::DescribeShipment, a).ok);
+        }
+        QString key = ask;
+        if (release) {
+            for (const QVariant &v : rig.board.waiting())
+                if (v.toMap().value("title").toString() == QLatin1String("Zweiter")) key = v.toMap().value("key").toString();
+            QVERIFY2(key != ask, "Positivkontrolle: Der Auftrag wartet jetzt auf die Auslieferung");
+        }
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        review(rig, key);
+        shoot(rig.win, QStringLiteral("entscheidung-") + QString::fromLatin1(QTest::currentDataTag()));
+        const QString label = book.book().find(ref)->label();
+        const auto has = [&](const char *name, const QString &want) {
+            QVERIFY2(textOf(rig, name).contains(want), qPrintable(QStringLiteral("%1: „%2“ ohne „%3“").arg(QString::fromLatin1(name), textOf(rig, name), want)));
+        };
+        has("factTaskValue", QStringLiteral("%1 Zweiter · Lauf %4 (#%2) · Eins").replace("%1", label).replace("%2", QString::number(idOf(1))));
+        const auto gate = [&](const char *name) {
+            QQuickItem *g = rig.item(QString::fromLatin1(name));
+            QQuickItem *t = g ? findItem(g, "gateText") : nullptr;
+            return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
+        };
+        QCOMPARE(gate("gate-test"), QStringLiteral("Test · Sitzung 3 (#%1) · %2").arg(idOf(2)).arg(english ? "passed" : "bestanden"));
+        QCOMPARE(findItem(rig.item("gate-test"), "gateFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
+        if (release) {
+            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
+            has("factStateValue", english ? "Branch feature/zwei%2 · commit abcdef012345, reviewed " : "Zweig feature/zwei%2 · Commit abcdef012345, geprüft ");
+            QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("Push: <b>main</b> %1"));
+            QCOMPARE(rig.item("factShipmentValue")->property("textFormat").toInt(), int(Qt::PlainText));
+            has("decisionHint", english ? "In “Eins”, only you approve releases. If the state changes" : "In „Eins“ geben nur Sie Auslieferungen frei. Ändert sich der Stand");
+            has("decisionAgree", english ? "I approve exactly this state (abcdef012345)." : "Ich gebe genau diesen Stand frei (abcdef012345).");
+            QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
+        } else {
+            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
+            has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The review chain of “Eins” stays unchanged.")
+                                            : QStringLiteral("Gilt nur für %1. Die Prüfkette von „Eins“ bleibt unverändert.")).arg(label));
+            has("factRequesterValue", QStringLiteral("Lauf %4 (#%2) · ").replace("%2", QString::number(idOf(1))));
+            QCOMPARE(textOf(rig, "decisionReason"), reason);
+            QCOMPARE(rig.item("decisionReason")->property("textFormat").toInt(), int(Qt::PlainText));
+            has("decisionAgree", english ? "grant the exception for " + label + " only." : "erteile die Ausnahme nur für " + label + ".");
+            QVERIFY(!shown(rig, "decisionHint") && !shown(rig, "factStateValue"));
+        }
+        rig.click("decisionDecline");
+        QTRY_VERIFY(shown(rig, "decisionNote"));
+        QTRY_VERIFY(rig.item("decisionSend")->isEnabled());
+        QVERIFY(sceneStill(rig.win));
+        has("declineEffect", release ? (english ? "goes back for rework" : "zur Nachbesserung zurück") : (english ? "stays in the review chain" : "bleibt in der Prüfkette"));
+        shoot(rig.win, QStringLiteral("entscheidung-") + QString::fromLatin1(QTest::currentDataTag()) + QStringLiteral("-ablehnen"));
+        const bool texts = !textOf(rig, "decisionSend").contains(QStringLiteral("undefined"));
+        QVERIFY(texts);
+    }
+
+    // Projekt löschen: Die Rückfrage nennt die Folgen, Abbrechen und Enter ändern nichts, geänderte Folgen
+    // werden neu gezeigt statt gelöscht, und erst dann verschwindet das Projekt samt seinen Aufträgen.
+    void projectIsDeletedOnlyAfterAsking_data()
+    {
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("de-hell") << false << false;
+        QTest::newRow("en-dunkel") << true << true;
+    }
+    void projectIsDeletedOnlyAfterAsking()
+    {
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        book.followHierarchy(&rig.store);
+        qtmux::hierarchy::Project p = *rig.store.hierarchy().project("e1");
+        p.name = QStringLiteral("<b>Eins</b> %1");
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(dlg);
+
+        // Rechtsklick auf die Karte meldet das Projekt; auf einer Sitzungskarte gehört er ihr.
+        QQuickItem *card = rig.item("project-e1");
+        QVERIFY(card && sceneStill(rig.win));
+        const auto menus = [&] { return rig.root->property("projectMenus").value<QVariantList>(); };
+        QTest::mouseClick(rig.win, Qt::RightButton, {}, card->mapToScene(QPointF(card->width() / 2, 6)).toPoint());
+        QTRY_COMPARE(menus(), QVariantList{QStringLiteral("e1")});
+        QVERIFY(!dlg->property("visible").toBool());
+
+        const auto openIt = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+        };
+        openIt();
+        const QString text = textOf(rig, "projectDeleteText");
+        QVERIFY2(text.contains(QStringLiteral("<b>Eins</b> %1")) && text.contains(QStringLiteral("A-1 „Bauen“")), qPrintable(text));
+        QCOMPARE(rig.item("projectDeleteText")->property("textFormat").toInt(), int(Qt::PlainText));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+        shoot(rig.win, QStringLiteral("projekt-loeschen-") + QString::fromLatin1(QTest::currentDataTag()));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+        openIt();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+
+        // Ein neuer Auftrag bei offenem Dialog: einmal mit Meldung, einmal ohne (Klick auf den alten Stand).
+        openIt();
+        const auto assign = [&](const QString &title) {
+            QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), title, {}).ok);
+        };
+        assign(QStringLiteral("Zweiter"));
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("Zweiter")));
+        QCOMPARE(textOf(rig, "projectDeleteMessage"), english ? QStringLiteral("The consequences have changed. Please review them again.")
+                                                             : QStringLiteral("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal."));
+        const bool was = rig.board.blockSignals(true);
+        assign(QStringLiteral("Dritter"));
+        QVERIFY(sceneStill(rig.win));
+        rig.click("projectDeleteConfirm");
+        rig.board.blockSignals(was);
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("Dritter")));
+        QVERIFY(!textOf(rig, "projectDeleteMessage").isEmpty());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+
+        rig.win->resize(560, 240);
+        QVERIFY(sceneStill(rig.win));
+        for (const char *n : {"projectDeleteCancel", "projectDeleteConfirm"}) {
+            QQuickItem *b = rig.item(QString::fromLatin1(n));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.top() >= 0 && r.bottom() <= 232 && r.left() >= 8 && r.right() <= 552, n);
+        }
+        shoot(rig.win, QStringLiteral("projekt-loeschen-niedrig-") + QString::fromLatin1(QTest::currentDataTag()));
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().project("e1"));
+        for (const auto &t : book.book().tasks()) QCOMPARE(t.state, qtmux::taskbook::State::Withdrawn);
+        QTRY_VERIFY(!rig.item("project-e1"));
+
+        // Gibt es das Projekt nicht mehr, sagt der Dialog das und bietet nichts an.
+        openIt();
+        QVERIFY(!shown(rig, "projectDeleteConfirm") && !shown(rig, "projectDeleteText"));
+        QVERIFY(!textOf(rig, "projectDeleteMessage").isEmpty());
+        rig.click("projectDeleteCancel");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // In der Oberfläche löscht nur ProjectDeleteDialog ein Projekt; die Übersicht hat keinen eigenen Weg,
+    // auch nicht für Familien.
+    void onlyTheDialogDeletesProjects()
+    {
+        const QMetaObject &mo = qtmux::RoleOverview::staticMetaObject;
+        for (int i = 0; i < mo.methodCount(); ++i) QVERIFY(!mo.method(i).name().startsWith("remove"));
+        QStringList callers;
+        QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml"), {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QFile f(it.next());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QByteArray all = f.readAll();
+            QVERIFY2(!all.contains("removeFamily("), qPrintable(f.fileName()));
+            if (all.contains("removeProject")) callers << it.fileName();
+        }
+        QCOMPARE(callers, QStringList{QStringLiteral("ProjectDeleteDialog.qml")});
+    }
+
+    // Ändert sich ein Tor, während der Dialog offen ist, zeigt er den neuen Stand, sagt es und
+    // verlangt das Häkchen neu. Ein neuer Titel einer Sitzung tut das nicht.
+    void decisionAsksAgainWhenAGateChanges()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const auto ref = buildException(rig, book, QStringLiteral("kein Prüfer da"));
+        const QString key = keyOf(rig, "exception");
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        review(rig, key);
+        rig.click("decisionAgree");
+        QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
+        static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("anders"));
+        emit rig.board.waitingChanged();
+        QCoreApplication::processEvents();
+        QVERIFY2(rig.item("decisionGrant")->isEnabled() && textOf(rig, "decisionMessage").isEmpty(), "ein Titel nahm das Häkchen zurück");
+
+        qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
+        e.gates.removeFirst();   // „Test“ fällt aus der Kette
+        QVERIFY(rig.store.upsertProject(e));
+        QTRY_VERIFY(!rig.item("decisionGrant")->isEnabled());
+        QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QTRY_VERIFY(!rig.item("gate-test"));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
+        rig.click("decisionAgree");
+        rig.click("decisionGrant");
+        QTRY_VERIFY(keyOf(rig, "exception").isEmpty());
+        QCOMPARE(book.book().find(ref)->exceptions.first().status, qtmux::taskbook::Exception::Status::Granted);
+    }
+
+    // Niedriges und schmales Fenster, auch mit breiter Schrift: Knöpfe und Bestätigung bleiben im
+    // Bild, der Rest rollt, und der Handgriff wirkt.
+    void decisionFitsALowWindow_data()
+    {
+        QTest::addColumn<bool>("release");
+        QTest::addColumn<int>("spacing");
+        QTest::newRow("ausnahme") << false << 100;
+        QTest::newRow("auslieferung") << true << 100;
+        QTest::newRow("ausnahme-breit") << false << 140;
+        QTest::newRow("auslieferung-breit") << true << 140;
+    }
+    void decisionFitsALowWindow()
+    {
+        QFETCH(bool, release);
+        QFETCH(int, spacing);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        if (!release) buildException(rig, book, QStringLiteral("Lange Begründung. ").repeated(60));
+        const QString kind = release ? QStringLiteral("release") : QStringLiteral("exception");
+        const QString key = keyOf(rig, kind);
+        QVERIFY2(openOverview(rig, 1280, 820), qPrintable(m_why));
+        review(rig, key);
+        for (const QSize size : {QSize(560, 240), QSize(320, 400)}) {
+            rig.win->resize(size);
+            QTRY_COMPARE(rig.win->size(), size);
+            QVERIFY(sceneStill(rig.win));
+            shoot(rig.win, QStringLiteral("entscheidung-%1-%2x%3").arg(QString::fromLatin1(QTest::currentDataTag())).arg(size.width()).arg(size.height()));
+            for (const char *n : {"decisionGrant", "decisionDecline", "decisionLater", "decisionMessages"}) {
+                QQuickItem *b = rig.item(QString::fromLatin1(n));
+                const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+                QVERIFY2(r.height() >= 19 && r.top() >= 0 && r.left() >= 8 && r.bottom() <= size.height() - 8 && r.right() <= size.width() - 8,
+                         qPrintable(QStringLiteral("%1 bei %2x%3: %4,%5 bis %6,%7").arg(QString::fromLatin1(n)).arg(size.width()).arg(size.height())
+                                        .arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom())));
+            }
+            QVERIFY(rig.item("decisionBody")->property("interactive").toBool());
+        }
+        rig.click("decisionAgree");
+        QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
+        rig.click("decisionGrant");
+        QTRY_VERIFY(keyOf(rig, kind).isEmpty());
+    }
+
+    // Die Karte zeigt jeden offenen Auftrag ihres Knotens: auch den zweiten derselben Sitzung (a), den
+    // einer geschlossenen Sitzung (b) und beide A-1, den der Familie und den des Projekts (c).
+    void overviewListsEveryOpenTask()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        setDark(false);
+        DialogRig rig(4, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);   // A-1 bei #2
+        Hierarchy h = rig.store.hierarchy();
+        h.upsertFamily({QStringLiteral("f1"), QStringLiteral("Familie")});
+        Project p = *h.project("e1");
+        p.familyId = QStringLiteral("f1");
+        h.upsertProject(p);
+        h.setMembership({uid(3), {NodeKind::Family, "f1"}, Role::MetaCoordinator, {}});
+        h.setMembership({uid(4), {NodeKind::Project, "e1"}, Role::Worker, {}});
+        rig.store.replace(h);
+        const auto give = [&](int by, int to, const QString &title) {
+            const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(by)), uid(to), title, {});
+            if (!r.ok) qWarning() << title << qtmux::taskbook::reasonText(r.reason);
+            return r.ok;
+        };
+        QVERIFY(give(1, 2, QStringLiteral("Zweiter derselben Sitzung")));
+        QVERIFY(give(1, 4, QStringLiteral("Verwaist")));
+        QVERIFY(give(3, 1, QStringLiteral("Für die Familie")));
+        rig.sessions.closeSession(3);
+        rig.store.clearMembership(uid(4));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto lines = [&](const QString &item) {
+            QStringList out;
+            QQuickItem *it = rig.item(item);
+            for (const QVariant &v : it ? it->property("tasks").toList() : QVariantList{}) {
+                const QVariantMap m = v.toMap();
+                out << m.value("taskId").toString() + ' ' + m.value("title").toString() + ' ' + m.value("who").toString();
+            }
+            return out;
+        };
+        const auto n = [&](int row) { return QString::number(static_cast<qtmux::Session *>(rig.sessions.sessionAt(row))->id()); };
+        const QString first = book.book().tasks().first().title;
+        const QStringList want{"A-1 " + first + " #" + n(1), "A-2 Zweiter derselben Sitzung #" + n(1), "A-3 Verwaist niemand"};
+        QTRY_COMPARE(lines("project-e1"), want);
+        QCOMPARE(lines("family-f1"), QStringList{"A-1 Für die Familie #" + n(0)});
+        shoot(rig.win, QStringLiteral("uebersicht-auftraege"));
+    }
+
+    // Auftrag beenden: Abbrechen und Enter ändern nichts, ein neuer Stand wird gezeigt statt
+    // entschieden, dann wirken „Ausgeliefert melden“ bzw. „Zurückziehen“. Auch im niedrigen Fenster.
+    void humanFinishesATask_data()
+    {
+        QTest::addColumn<bool>("withdraw");
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("zurueckziehen-de-hell") << true << false << false;
+        QTest::newRow("zurueckziehen-en-dunkel") << true << true << true;
+        QTest::newRow("ausgeliefert-de-dunkel") << false << false << true;
+        QTest::newRow("ausgeliefert-en-hell") << false << true << false;
+    }
+    void humanFinishesATask()
+    {
+        QFETCH(bool, withdraw);
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto state = [&] { return book.book().tasks().first().state; };
+        const auto closing = [&] { return rig.root->property("closing").value<QObject *>(); };
+        const auto open = [&] {
+            rig.click("closeTask-project:e1-1");
+            QTRY_VERIFY(closing()->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+        };
+        open();
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("closeTaskCancel"));
+        QVERIFY(!shown(rig, "closeTaskReleased"));   // noch nicht freigegeben
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QCOMPARE(state(), qtmux::taskbook::State::Approved);
+        open();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QCOMPARE(state(), qtmux::taskbook::State::Approved);
+
+        // Der Stand ändert sich bei offenem Dialog, ohne dass die Meldung ankommt.
+        open();
+        const QPoint at = centerOf(rig.item("closeTaskWithdraw"));
+        const bool was = rig.board.blockSignals(true);
+        QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
+        rig.board.blockSignals(was);
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(textOf(rig, "closeTaskMessage"),
+                     english ? QStringLiteral("The task has changed. Please review it again.")
+                             : QStringLiteral("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QCOMPARE(state(), qtmux::taskbook::State::ReleaseApproved);
+        QTRY_VERIFY(shown(rig, "closeTaskReleased"));
+        QCOMPARE(textOf(rig, "closeTaskShipment"), english ? QStringLiteral("What ships: not stated") : QStringLiteral("Was ausgeliefert wird: nicht angegeben"));
+        QVERIFY(textOf(rig, "closeTaskState").contains(english ? "cleared to ship" : "darf ausliefern"));
+        shoot(rig.win, QStringLiteral("beenden-") + QString::fromLatin1(QTest::currentDataTag()));
+
+        rig.win->resize(560, 240);
+        QVERIFY(sceneStill(rig.win));
+        for (const char *n : {"closeTaskCancel", "closeTaskWithdraw", "closeTaskReleased"}) {
+            QQuickItem *b = rig.item(QString::fromLatin1(n));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.top() >= 0 && r.bottom() <= 232 && r.left() >= 8 && r.right() <= 552, n);
+        }
+        shoot(rig.win, QStringLiteral("beenden-niedrig-") + QString::fromLatin1(QTest::currentDataTag()));
+        rig.click(withdraw ? "closeTaskWithdraw" : "closeTaskReleased");
+        QTRY_COMPARE(state(), withdraw ? qtmux::taskbook::State::Withdrawn : qtmux::taskbook::State::Released);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QTRY_VERIFY(rig.item("project-e1")->property("tasks").toList().isEmpty());
     }
 
     // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht
@@ -1555,25 +2098,28 @@ private slots:
         QTest::addColumn<bool>("english");
         const struct { const char *kind, *title, *detail, *handle, *titleEn, *detailEn; } rows[] = {
             {"exception", "Ausnahme von der Prüfkette",
-             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Tor „Review sicherheit“. Begründung: kein Prüfer da", "grant-",
+             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Tor „Review sicherheit“. Begründung: kein Prüfer da", "review-",
              "Exception to the review chain",
              "“Lauf %4” (#%2) asks for an exception from the gate “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
             {"exception-gone", "Ausnahme von der Prüfkette",
-             "In Projekt „Eins“ ist eine Ausnahme vom Tor „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "decline-",
+             "In Projekt „Eins“ ist eine Ausnahme vom Tor „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "review-decline",
              "Exception to the review chain",
              "An exception from the gate “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
-            {"release", "Auslieferung freigeben", "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Auslieferung geben Sie frei.", "grant-",
+            {"release", "Auslieferung freigeben", "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Auslieferung geben Sie frei.", "review-",
              "Approve release", "The review in project “Eins” is complete. You approve the release."},
             {"release-vacant", "Auslieferung freigeben",
-             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.", "decline-",
+             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.", "review-decline",
              "Approve release", "The review in project “Eins” is complete. The family has no meta-coordinator, so you approve the release."},
             {"release-gone", "Auslieferung freigeben",
-             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.", "grant-",
+             "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.", "review-",
              "Approve release", "The review in project “Eins” is complete. Whoever may approve the release isn't running, so it is up to you."},
             {"vacancy", "Stelle unbesetzt", "Das Projekt „Eins“ hat keinen Coordinator.", "assign-",
              "Position vacant", "The project “Eins” has no coordinator."},
             {"vacancy-family", "Stelle unbesetzt", "Die Familie „Werkstatt“ hat keinen Meta-Coordinator.", "assign-",
              "Position vacant", "The family “Werkstatt” has no meta-coordinator."},
+            {"orphan", "Auftrag ohne Projekt",
+             "Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.", "end-",
+             "Task without a project", "This task's project is missing, and QTmux could not withdraw the task on its own. You can."},
             {"book", "Auftragsbuch gesperrt", "Platte voll", "retry-", "Task book locked", "Platte voll"},
             {"book-notice", "Meldungen entfallen", "Die Aufträge selbst sind vollständig.", "dismiss-",
              "Notifications lost", ""},
@@ -1652,6 +2198,10 @@ private slots:
                 a.text = QStringLiteral("kein Prüfer da");
                 QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, Op::RequestException, a).ok);
             }
+            if (kind == QLatin1String("orphan")) {   // der Aufbau fehlte beim Laden: QTmux zieht nichts zurück
+                QVERIFY(rig.store.removeProject("e1"));
+                book.followHierarchy(&rig.store);
+            }
             if (kind == QLatin1String("book")) {
                 fail = true;
                 book.setRetryDelayMs(0);
@@ -1689,7 +2239,7 @@ private slots:
         QVERIFY2(!raw.match(QString(all).remove(QStringLiteral("Lauf %4"))).hasMatch(), qPrintable(all));
 
         // Der Handgriff wirkt.
-        const QString button = handle == QLatin1String("later") ? handle : handle + key;
+        const QString button = handle == QLatin1String("later") ? handle : handle.section('-', 0, 0) + QLatin1Char('-') + key;
         QVERIFY(rig.item(button) && rig.item(button)->isVisible());
         if (handle == QLatin1String("retry-")) {
             fail = false;
@@ -1702,6 +2252,19 @@ private slots:
             rig.click(button);
             QTRY_VERIFY(!rig.item("waiting-" + key));
             QVERIFY(book.deliveryProblem().isEmpty());   // endgültig, nicht nur ausgeblendet
+        } else if (handle == QLatin1String("end-")) {
+            auto *closing = rig.root->property("closing").value<QObject *>();
+            QVERIFY(!book.book().tasks().first().commit.isEmpty() && !rig.item("review-" + key)->isVisible());
+            shoot(rig.win, QStringLiteral("auftrag-ohne-projekt-") + (english ? "en" : "de"));
+            rig.click(button);
+            QTRY_VERIFY(closing->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(book.book().openCount(), 1);
+            const QString state = textOf(rig, "closeTaskState");
+            QVERIFY2(!state.contains(QStringLiteral("undefined")) && !state.startsWith(QStringLiteral(" ·")), qPrintable(state));
+            rig.click("closeTaskWithdraw");
+            QTRY_VERIFY(!rig.item("waiting-" + key));
+            QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Withdrawn);
         } else if (handle == QLatin1String("later")) {
             QVERIFY(!rig.item("retry-" + key)->isVisible());
             rig.click(button);
@@ -1716,12 +2279,16 @@ private slots:
                 QVERIFY2(rig.item("card-" + uid(2)), "die Familie steht ohne ihre Projekte da");
             QVERIFY2(!rig.item("card-" + uid(3)), "Gegenprobe: der Filter wirkt");
         } else {
-            const bool grant = handle == QLatin1String("grant-");
-            rig.click(button);
-            QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
-            const QString ask = findItem(rig.item("waiting-" + key), "confirmText")->property("text").toString();
-            QVERIFY2(!raw.match(ask).hasMatch() && !ask.isEmpty(), qPrintable(ask));
-            rig.click("confirm-" + key);
+            const bool grant = handle == QLatin1String("review-");
+            review(rig, key);
+            texts.clear();
+            collect(decision(rig)->property("contentItem").value<QQuickItem *>());
+            const QString shownText = texts.join(QLatin1Char('\n'));
+            QVERIFY2(texts.size() > 5 && !raw.match(QString(shownText).remove(QStringLiteral("Lauf %4"))).hasMatch(), qPrintable(shownText));
+            if (kind == QLatin1String("release-vacant"))
+                QVERIFY2(shownText.contains(english ? "no meta-coordinator" : "keinen Meta-Coordinator"), qPrintable(shownText));
+            rig.click(grant ? "decisionAgree" : "decisionDecline");
+            rig.click(grant ? "decisionGrant" : "decisionSend");
             QTRY_VERIFY(entryOf().isEmpty());
             const auto &t = book.book().tasks();
             using S = qtmux::taskbook::State;
@@ -1733,23 +2300,29 @@ private slots:
         }
     }
 
-    // R8: Zwischen Rückfrage und „Ja“ ändert sich die Sache. Weder eine neu gestellte Ausnahme am
-    // selben Tor noch ein neuer oder ein zurückgeholter Commit (A, dann B, dann wieder A) erbt die Rückfrage.
-    void anArmedQuestionIsNotInherited_data()
+    // R8, N2-5: Während der Dialog offen ist, ändert sich die Sache: eine neu gestellte Ausnahme am
+    // selben Tor, ein neuer oder ein zurückgeholter Commit (A, dann B, dann wieder A). Der Dialog sagt es,
+    // behält den alten Stand im Bild und entscheidet nichts. `stumm`: Die Meldung der Quelle bleibt aus,
+    // der Klick selbst wird abgelehnt.
+    void anOpenDecisionIsNotInherited_data()
     {
         QTest::addColumn<QString>("what");
         QTest::addColumn<bool>("grant");
+        QTest::addColumn<bool>("silent");
         for (const char *w : {"exception", "new-commit", "commit-back"}) {
-            QTest::addRow("%s-ja", w) << w << true;
-            QTest::addRow("%s-ablehnen", w) << w << false;
+            for (const bool silent : {false, true}) {
+                QTest::addRow("%s-ja%s", w, silent ? "-stumm" : "") << w << true << silent;
+                QTest::addRow("%s-ablehnen%s", w, silent ? "-stumm" : "") << w << false << silent;
+            }
         }
     }
-    void anArmedQuestionIsNotInherited()
+    void anOpenDecisionIsNotInherited()
     {
         using namespace qtmux::hierarchy;
         using qtmux::taskbook::Op;
         QFETCH(QString, what);
         QFETCH(bool, grant);
+        QFETCH(bool, silent);
         setDark(false);
         DialogRig rig(3, false);
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
@@ -1781,11 +2354,15 @@ private slots:
         QVERIFY(!key.isEmpty());
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         QTRY_VERIFY(rig.item("waiting-" + key));
-        rig.click((grant ? "grant-" : "decline-") + key);
-        QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
+        review(rig, key);
+        rig.click(grant ? "decisionAgree" : "decisionDecline");
+        const char *go = grant ? "decisionGrant" : "decisionSend";
+        QTRY_VERIFY(shown(rig, go) && rig.item(go)->isEnabled());
+        const QString seen = textOf(rig, "factStateValue");
         const auto human = qtmux::roleaccess::Caller::human();
         QTest::qSleep(3);   // die Bitte trägt ihren Zeitpunkt in Millisekunden
         // Beides im selben Zug, ohne dass die Oberfläche dazwischen zeichnet.
+        const bool was = rig.board.blockSignals(silent);
         if (exc) {
             QVERIFY(book.apply(rig.store.hierarchy(), human, ref, Op::DeclineException, a).ok);
             QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::RequestException, a).ok);
@@ -1796,12 +2373,25 @@ private slots:
             a.commit = QString::fromLatin1(kCommit);
             if (what == QLatin1String("commit-back")) QVERIFY(book.apply(rig.store.hierarchy(), w, ref, Op::Submit, a).ok);
         }
+        rig.board.blockSignals(was);
         const QString next = keyOf();
         QVERIFY(!next.isEmpty());
         QVERIFY2(next != key, "der neue Eintrag trägt den alten Schlüssel");
+        if (silent) {
+            QVERIFY(shown(rig, go) && rig.item(go)->isEnabled());
+            rig.click(go);
+        }
+        QTRY_COMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Dieser Eintrag wartet nicht mehr auf Sie."));
+        QCOMPARE(keyOf(), next);
+        QCOMPARE(textOf(rig, "factStateValue"), seen);   // nicht still der neue Stand
+        for (const char *n : {"decisionGrant", "decisionDecline", "decisionSend", "decisionAgree"}) QVERIFY2(!shown(rig, n), n);
+        QVERIFY(sceneStill(rig.win));
+        if (what == QLatin1String("new-commit") && grant) shoot(rig.win, QStringLiteral("entscheidung-ueberholt"));
+        rig.click("decisionLater");
+        QTRY_VERIFY(!decision(rig)->property("visible").toBool());
+        if (silent) emit rig.board.waitingChanged();
         QTRY_VERIFY(rig.item("waiting-" + next));
         QVERIFY(!rig.item("waiting-" + key));
-        QVERIFY2(!rig.item("confirm-" + next)->isVisible(), "die Rückfrage ging auf den neuen Eintrag über");
         // Auch ein „Ja“ auf den alten Eintrag ändert nichts und sagt es.
         QVERIFY(!(grant ? rig.board.grant(key) : rig.board.decline(key)).isEmpty());
         QCOMPARE(keyOf(), next);

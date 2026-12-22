@@ -220,6 +220,290 @@ private slots:
         QCOMPARE(rig.board.grant("book"), broken.problem());
     }
 
+    /// Eine Bitte, die der Mensch nicht beantworten kann, wartet nicht auf ihn: Das Tor ist aus der
+    /// Kette genommen, oder es ist inzwischen bestanden. Wird die Sache wieder offen, steht sie wieder da.
+    void unanswerableExceptionsAreHidden()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString key = rig.only("exception").value("key").toString();
+        QVERIFY(!key.isEmpty());
+        auto gates = [&rig](const QList<Gate> &g) {
+            hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
+            p.gates = g;
+            QVERIFY(rig.store.upsertProject(p));
+        };
+        auto refused = [&rig, &ref](const QString &gate) {
+            OpArgs x;
+            x.gate = gate;
+            return !rig.book.apply(rig.h(), Caller::human(), ref, Op::GrantException, x).ok
+                   && !rig.book.apply(rig.h(), Caller::human(), ref, Op::DeclineException, x).ok;
+        };
+        gates({Gate{GateKind::Test, {}}});
+        QVERIFY2(refused(a.gate), "Positivkontrolle: Das Buch lehnt beide Antworten ab");
+        QVERIFY2(rig.only("exception").isEmpty(), "Tor aus der Kette genommen, die Bitte wartet weiter");
+        QVERIFY(rig.board.waitingAll().isEmpty());   // zählt auch an Kachel und Kopf nicht
+        gates(twoGates());
+        QCOMPARE(rig.only("exception").value("key").toString(), key);
+
+        // Zweiter Fall: erbeten, dann doch bestanden; mit dem letzten Tor ist der Auftrag freigegeben.
+        gates({Gate{GateKind::Test, {}}});
+        a.gate = QStringLiteral("test");
+        rig.apply(kW, ref, Op::RequestException, a);
+        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        a.commit = kA;
+        rig.apply(kT, ref, Op::Verdict, a);
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY2(refused(a.gate), "Positivkontrolle: Das Buch lehnt beide Antworten ab");
+        QVERIFY2(rig.only("exception").isEmpty(), "Tor bestanden, die Bitte wartet weiter");
+        // Ein neuer Commit öffnet das Tor wieder, und mit ihm die Bitte.
+        a.commit = QStringLiteral("bbbbbbb2222");
+        rig.apply(kW, ref, Op::Submit, a);
+        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        QCOMPARE(rig.board.grant(rig.only("exception").value("key").toString()), QString());
+
+        // Bestanden, während ein anderes Tor noch offen ist; und eine Bitte, während der Auftrag nach
+        // einer Beanstandung wieder in Arbeit ist: Bis zur nächsten Meldung nimmt das Buch nichts an.
+        Rig two(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef r2 = two.inReview();
+        a.gate = QStringLiteral("test");
+        two.apply(kW, r2, Op::RequestException, a);
+        a.commit = kA;
+        two.apply(kT, r2, Op::Verdict, a);
+        QCOMPARE(two.book.book().find(r2)->state, taskbook::State::InReview);
+        QVERIFY(two.only("exception").isEmpty());
+        a.gate = QStringLiteral("review:a");
+        two.apply(kW, r2, Op::RequestException, a);
+        a.gate = QStringLiteral("test");
+        a.verdict = taskbook::Verdict::Flagged;
+        two.apply(kT, r2, Op::Verdict, a);
+        QVERIFY(two.board.waiting().size() == 2);   // Rework: beide Tore offen bzw. beanstandet
+        two.apply(kW, r2, Op::Start, {});
+        QCOMPARE(two.book.book().find(r2)->state, taskbook::State::InProgress);
+        QVERIFY(two.board.waiting().isEmpty());
+        a.commit = QStringLiteral("bbbbbbb2222");
+        two.apply(kW, r2, Op::Submit, a);
+        QCOMPARE(two.board.waiting().size(), 2);
+    }
+
+    /// Was die Dialoge zeigen: je Tor Stand, Prüfer und Befund, und nur, solange genau dieser Eintrag
+    /// wartet. Ein Urteil über eine frühere Vorlage zählt nicht mit.
+    void detailsForTheDialogs()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        a.text = QStringLiteral("kein Reviewer");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString ask = rig.only("exception").value("key").toString();
+        QVariantMap d = rig.board.details(ask);
+        QVERIFY(d.value("ok").toBool());
+        QCOMPARE(d.value("kind").toString(), QStringLiteral("exception"));
+        QCOMPARE(d.value("recipientId").toInt(), rig.ids.value(kW));
+        QCOMPARE(d.value("reason").toString(), QStringLiteral("kein Reviewer"));
+        QCOMPARE(qint64(d.value("requestedMs").toDouble()), rig.book.book().find(ref)->exceptions.first().requestedMs);
+        QCOMPARE(d.value("judgedMs").toDouble(), 0.0);
+        auto gate = [&d](int i) { return d.value("gates").toList().at(i).toMap(); };
+        QCOMPARE(d.value("gates").toList().size(), 2);
+        // Offen: wer urteilen darf. Für „review:a“ gibt es niemanden.
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
+        QCOMPARE(gate(0).value("by").toList().size(), 1);
+        QCOMPARE(gate(0).value("by").toList().first().toMap().value("id").toInt(), rig.ids.value(kT));
+        QVERIFY(gate(1).value("by").toList().isEmpty());
+        // Beanstandet, dann neuer Commit: Das Urteil gilt der alten Vorlage.
+        a = {};
+        a.gate = QStringLiteral("test");
+        a.commit = kA;
+        a.verdict = taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("rot");
+        rig.apply(kT, ref, Op::Verdict, a);
+        d = rig.board.details(ask);
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("flagged"));
+        QCOMPARE(gate(0).value("finding").toString(), QStringLiteral("rot"));
+        a = {};
+        a.commit = QStringLiteral("bbbbbbb2222");
+        a.branch = QStringLiteral("zweig");
+        rig.apply(kW, ref, Op::Submit, a);
+        d = rig.board.details(ask);
+        QCOMPARE(d.value("commit").toString(), QStringLiteral("bbbbbbb2222"));
+        QCOMPARE(d.value("branch").toString(), QStringLiteral("zweig"));
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
+        QVERIFY(gate(0).value("finding").toString().isEmpty());
+        a.gate = QStringLiteral("test");
+        a.verdict = taskbook::Verdict::Passed;
+        a.text = QStringLiteral("gut");
+        rig.apply(kT, ref, Op::Verdict, a);
+        d = rig.board.details(ask);
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("passed"));
+        QCOMPARE(gate(0).value("by").toList().first().toMap().value("id").toInt(), rig.ids.value(kT));
+        QCOMPARE(gate(0).value("finding").toString(), QStringLiteral("gut"));
+        QVERIFY(d.value("judgedMs").toDouble() > 0);
+        // „Später“ blendet nur aus; erteilt gibt es den Eintrag nicht mehr.
+        rig.board.later(ask);
+        QVERIFY(rig.board.details(ask).value("ok").toBool());
+        QCOMPARE(rig.board.grant(ask), QString());
+        QCOMPARE(rig.board.details(ask), (QVariantMap{{"ok", false}}));
+        const QString release = rig.only("release").value("key").toString();
+        d = rig.board.details(release);
+        QVERIFY(d.value("ok").toBool() && d.value("humanRule").toBool());
+        QCOMPARE(gate(1).value("state").toString(), QStringLiteral("waived"));
+        QVERIFY(gate(1).value("by").toList().isEmpty());
+        // Läuft der Empfänger nicht mehr, steht kein Titel da.
+        rig.sessions.closeSession(1);
+        QCOMPARE(rig.board.details(release).value("recipientId").toInt(), -1);
+        // Beanstandet, dann ausgenommen: Es zählt die Ausnahme, das Urteil steht nicht mehr da.
+        Rig waived({Gate{GateKind::Test, {}}}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef rw = waived.inReview();
+        a = {};
+        a.gate = QStringLiteral("test");
+        a.commit = kA;
+        a.verdict = taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("rot");
+        waived.apply(kT, rw, Op::Verdict, a);
+        waived.apply(kW, rw, Op::RequestException, a);
+        QCOMPARE(waived.board.grant(waived.only("exception").value("key").toString()), QString());
+        QCOMPARE(waived.book.book().find(rw)->state, taskbook::State::Approved);
+        d = waived.board.details(waived.only("release").value("key").toString());
+        QVERIFY(d.value("ok").toBool());
+        QCOMPARE(gate(0).value("state").toString(), QStringLiteral("waived"));
+        QVERIFY(gate(0).value("by").toList().isEmpty() && gate(0).value("finding").toString().isEmpty());
+        // Andere Arten und Unsinn: nichts.
+        Rig empty({}, hierarchy::ReleaseRule::HumanOnly, false);
+        const QString vacancy = empty.only("vacancy").value("key").toString();
+        QVERIFY(!vacancy.isEmpty());
+        for (const QString &k : {vacancy, QString(), QStringLiteral("release|x"), QStringLiteral("exception|a|b|c|d")})
+            QVERIFY2(!empty.board.details(k).value("ok").toBool(), qPrintable(k));
+        Rig next({}, hierarchy::ReleaseRule::NextHigher);
+        next.inReview();
+        QVERIFY(!next.board.details(next.only("release").value("key").toString()).value("humanRule").toBool());
+    }
+
+    /// Offene Aufträge eines Knotens; Stand und Zähler wie an der Kachel.
+    void openTasksOfANode()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        rig.inReview();
+        QVariantList l = rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1"));
+        QCOMPARE(l.size(), 1);
+        const QVariantMap t = l.first().toMap(), tile = rig.board.tileFor(rig.ids.value(kW));
+        for (const char *k : {"taskId", "title", "state", "gates", "gateCount", "passed", "waitsForYou", "waitsForOthers", "releaseBy"})
+            QCOMPARE(t.value(QLatin1String(k)), tile.value(QLatin1String(k)));
+        QCOMPARE(t.value("sid").toInt(), rig.ids.value(kW));
+        rig.store.clearMembership(kW);   // verwaist: an keiner Kachel, aber in der Liste
+        QVERIFY(!rig.board.tileFor(rig.ids.value(kW)).value("hasTask").toBool());
+        l = rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1"));
+        QCOMPARE(l.size(), 1);
+        QCOMPARE(l.first().toMap().value("sid").toInt(), -1);
+        QVERIFY(rig.board.openTasks(QStringLiteral("family"), QStringLiteral("P1")).isEmpty());
+        QVERIFY(rig.board.openTasks(QStringLiteral("project"), QStringLiteral("gibtsnicht")).isEmpty());
+        const auto r = rig.book.apply(rig.h(), Caller::human(), rig.book.book().tasks().first().ref, Op::Withdraw, {});
+        QVERIFY(r.ok);
+        QVERIFY(rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1")).isEmpty());
+    }
+
+    /// Der Mensch beendet einen Auftrag: nur am gesehenen Stand, „ausgeliefert“ erst nach Freigabe.
+    /// Hält ein offener Teil den Familien-Auftrag auf, nennt die Ablehnung ihn beim Namen.
+    void refusalNamesTheOpenParts()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("F"), QStringLiteral("Werk")}));
+        hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
+        p.familyId = QStringLiteral("F");
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.setMembership({kT, {NodeKind::Family, QStringLiteral("F")}, Role::MetaCoordinator, {}}));
+        const taskbook::Result fam = rig.book.assign(rig.h(), Caller::session(kT), kC, QStringLiteral("Ganzes"), {});
+        QVERIFY(fam.ok);
+        OpArgs a;
+        a.commit = kA;
+        rig.apply(kC, fam.task.ref, Op::Start);
+        rig.apply(kC, fam.task.ref, Op::Submit, a);
+        const QString key = rig.only("release").value("key").toString();
+        const taskbook::Result late = rig.book.assign(rig.h(), Caller::session(kC), kW, QStringLiteral("Nachzügler"), {}, {}, fam.task.ref);
+        QVERIFY(late.ok);
+        QVERIFY2(rig.board.grant(key).contains(QStringLiteral("Nachzügler")), qPrintable(rig.board.grant(key)));
+        rig.apply(kC, late.task.ref, Op::Withdraw);
+        QCOMPARE(rig.board.grant(key), QString());
+    }
+
+    /// R3-8: Freigegeben wird, was dastand. Eine andere Angabe ist ein neuer Eintrag, der alte Schlüssel
+    /// gibt nichts frei; auch „ausgeliefert“ gilt nur für den gezeigten Stand.
+    void humanApprovesTheShownShipment()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        const QString bare = rig.only("release").value("key").toString();
+        QCOMPARE(rig.board.details(bare).value("shipment").toString(), taskbook::shipmentText(std::nullopt));
+        OpArgs a;
+        const auto say = [&](taskbook::Shipment::Kind k, const QString &to) { a.shipment = taskbook::Shipment{k, to}; rig.apply(kW, ref, Op::DescribeShipment, a); };
+        QStringList keys{bare};
+        for (const QString &to : {QStringLiteral("main"), QStringLiteral("a|b %1"), QStringLiteral("a")}) {
+            say(taskbook::Shipment::Kind::Push, to);
+            const QString key = rig.only("release").value("key").toString();
+            QVERIFY(!key.isEmpty() && !keys.contains(key));
+            for (const QString &old : std::as_const(keys)) {
+                QVERIFY(!rig.board.details(old).value("ok").toBool());
+                QVERIFY(!rig.board.grant(old).isEmpty());
+            }
+            keys << key;
+            QCOMPARE(rig.board.details(key).value("shipment").toString(), taskbook::shipmentText(a.shipment));
+        }
+        say(taskbook::Shipment::Kind::Tag, QStringLiteral("a"));   // gleiches Ziel, andere Art
+        QVERIFY(!keys.contains(rig.only("release").value("key").toString()));
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        const QString node = taskbook::nodeKey(ref.node);
+        const QVariantMap d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("canReport").toBool() && d.value("shipmentStated").toBool());
+        QCOMPARE(d.value("shipment").toString(), taskbook::shipmentText(a.shipment));
+        // Eine Änderung danach lässt die Freigabe verfallen; mit neuer Freigabe gilt der alte Schlüssel nicht.
+        say(taskbook::Shipment::Kind::Tag, QStringLiteral("b"));
+        QVERIFY(!rig.board.closeDetails(node, ref.number).value("canReport").toBool());
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        QVERIFY(!rig.board.reportReleased(d.value("key").toString()).isEmpty());
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
+        QCOMPARE(rig.board.reportReleased(rig.board.closeDetails(node, ref.number).value("key").toString()), QString());
+    }
+
+    void humanFinishesATask()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();   // ohne Tore sofort „freigegeben“
+        const QString node = taskbook::nodeKey(ref.node);
+        auto state = [&] { return rig.book.book().find(ref)->state; };
+        QVariantMap d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("ok").toBool() && !d.value("canReport").toBool());
+        QCOMPARE(d.value("place").toString(), QStringLiteral("Eins"));
+        QCOMPARE(d.value("recipientId").toInt(), rig.ids.value(kW));
+        QVERIFY(!rig.board.reportReleased(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::Approved);
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        // Der Schlüssel von vorher gilt nicht mehr.
+        QVERIFY(!rig.board.withdraw(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::ReleaseApproved);
+        d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("canReport").toBool());
+        QCOMPARE(rig.board.reportReleased(d.value("key").toString()), QString());
+        QCOMPARE(state(), taskbook::State::Released);
+        QVERIFY(!rig.board.closeDetails(node, ref.number).value("ok").toBool());
+        QVERIFY(!rig.board.withdraw(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::Released);
+
+        // Zurückziehen, auch verwaist, mit Begründung im Verlauf.
+        Rig other(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef r2 = other.inReview();
+        other.store.clearMembership(kW);
+        d = other.board.closeDetails(taskbook::nodeKey(r2.node), r2.number);
+        QCOMPARE(d.value("recipientId").toInt(), -1);
+        QCOMPARE(other.board.withdraw(d.value("key").toString(), QStringLiteral("überholt")), QString());
+        QCOMPARE(other.book.book().find(r2)->state, taskbook::State::Withdrawn);
+        QCOMPARE(other.book.book().find(r2)->history.last().detail, QStringLiteral("überholt"));
+        for (const QString &k : {QString(), QStringLiteral("finish|x|1"), QStringLiteral("finish")})
+            QVERIFY2(!other.board.withdraw(k).isEmpty(), qPrintable(k));
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {
@@ -427,15 +711,18 @@ private slots:
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
         h.upsertProject(two);
-        if (what == QLatin1String("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
+        if (what == QStringLiteral("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
         else if (what == QLatin1String("andere Rolle")) h.setMembership(Membership{kW, {NodeKind::Project, "P1"}, Role::Reviewer, {QStringLiteral("a")}});
-        else if (what == QLatin1String("ohne Zugehörigkeit")) h.clearMembership(kW);
-        else h.removeProject(QStringLiteral("P1"));
+        else if (what == QStringLiteral("ohne Zugehörigkeit")) h.clearMembership(kW);
+        else if (what == QStringLiteral("Projekt gelöscht")) h.removeProject(QStringLiteral("P1"));
+        else QFAIL("unbekannter Fall");
         rig.store.replace(h);
         QVERIFY(rig.book.book().find(ref));
         QVERIFY(!rig.board.tileFor(w).value("hasTask").toBool());
-        // Die Bitte steht weiter im Seitenfeld, aber an keiner Kachel.
-        QCOMPARE(rig.only("exception").value("sid").toInt(), -1);
+        // Die Bitte steht weiter im Seitenfeld, aber an keiner Kachel. Ohne Projekt gibt es keine
+        // Prüfkette mehr, und das Buch nähme keine Antwort an.
+        if (what == QStringLiteral("Projekt gelöscht")) QVERIFY(rig.only("exception").isEmpty());
+        else QCOMPARE(rig.only("exception").value("sid").toInt(), -1);
         rig.store.replace(before);
         QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
         // Ein Auftrag, dessen AUFTRAGGEBER fort ist, bleibt beim Empfänger.
@@ -443,6 +730,34 @@ private slots:
         h.clearMembership(kC);
         rig.store.replace(h);
         QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
+    }
+
+    // L1: Ein Auftrag ohne Projekt, den die Ablage stehen lassen musste (der Aufbau fehlte beim Laden),
+    // steht genau einmal im Feld, auch wenn er auf eine Freigabe wartete, an keiner Kachel, und geht mit
+    // dem Zurückziehen. Ohne solche Aufträge gibt es die Art nicht.
+    void taskWithoutProjectWaitsForYou()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        QVERIFY(!rig.only("release").isEmpty() && rig.only("orphan").isEmpty());
+        QVERIFY(rig.store.removeProject("P1"));
+        rig.book.followHierarchy(&rig.store);
+        QCOMPARE(rig.board.waitingCount(), 1);
+        const QVariantMap m = rig.only("orphan");
+        QCOMPARE(m.value("node").toString(), taskbook::nodeKey(ref.node));
+        QCOMPARE(m.value("number").toInt(), ref.number);
+        QCOMPARE(m.value("title").toString(), QStringLiteral("Bauen"));
+        QCOMPARE(m.value("sid").toInt(), -1);
+        rig.board.later(m.value("key").toString());
+        QCOMPARE(rig.board.waitingCount(), 0);
+        QCOMPARE(rig.board.laterCount(), 1);
+        const QVariantMap d = rig.board.closeDetails(m.value("node").toString(), ref.number);
+        QVERIFY(d.value("ok").toBool() && !d.value("canReport").toBool());
+        QSignalSpy changed(&rig.board, &TaskBoard::waitingChanged);
+        QCOMPARE(rig.board.withdraw(d.value("key").toString(), {}), QString());
+        QTRY_VERIFY(changed.count() > 0);
+        QCOMPARE(rig.board.laterCount(), 0);
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Withdrawn);
     }
 
     void fiveGatesShowACount()

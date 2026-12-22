@@ -431,11 +431,6 @@ QVariantMap SidebarModel::details(QObject *window) const
     };
     QVariantMap out{{QStringLiteral("sid"), r.memberSid}};
     if (const QVariantMap t = taskOf(r.memberSid); !t.isEmpty()) out.insert(QStringLiteral("task"), t);
-    if (const Session *s = m_sessions->sessionById(r.memberSid); s && s->progressActive())
-        out.insert(QStringLiteral("progress"),
-                   QVariantMap{{QStringLiteral("active"), true},
-                               {QStringLiteral("state"), s->progressState()},
-                               {QStringLiteral("value"), s->progressValue()}});
     // Über ALLE Panes: Was eine zweite Sitzung im Fenster erbittet, stünde sonst nirgends.
     const QList<int> panes = r.window->sessionIds();
     QVariantMap wait;

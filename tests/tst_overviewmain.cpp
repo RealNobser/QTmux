@@ -386,6 +386,13 @@ class TestOverviewMain : public QObject {
     {
         QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, row), Q_ARG(QString, kind), Q_ARG(QString, id));
     }
+    // Das Kontextmenü der Fenster-Kacheln.
+    QObject *windowMenu() const
+    {
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) return o;
+        return nullptr;
+    }
     // Wohin die Tasten gehen (oder gingen, sobald das System das Fenster aktiv macht): die Kette der
     // Fokusbereiche. `activeFocusItem` ist ohne aktives Fenster leer; damit sagte jede Prüfung nichts.
     QQuickItem *focusTarget() const
@@ -873,9 +880,9 @@ private slots:
         }
     }
 
-    // R10: Freigeben am echten Fenster, mit der Ablage der App und nur mit der Maus. Kommt
-    // zwischen Rückfrage und „Ja“ ein neuer Commit, gilt die Rückfrage nicht mehr; „Ablehnen“
-    // gibt den Auftrag zurück; eine erbetene Ausnahme wird gewährt.
+    // R10: Freigeben am echten Fenster, mit der Ablage der App und nur mit der Maus, über den Dialog.
+    // Kommt bei offenem Dialog ein neuer Commit, entscheidet der Klick nichts; „Zurückweisen“ gibt den
+    // Auftrag zurück; eine erbetene Ausnahme wird erteilt.
     void waitingPanelActsOnTheRealTaskBook()
     {
         using namespace qtmux::hierarchy;
@@ -899,7 +906,7 @@ private slots:
         auto statusOf = [&](const qtmux::taskbook::TaskRef &ref) { return m_tasks->book().find(ref)->state; };
         auto button = [&](const QString &prefix) -> QQuickItem * {
             QList<QQuickItem *> all;
-            allItems(overviewItem(), all);
+            allItems(m_win->contentItem(), all);   // samt Dialog
             for (QQuickItem *it : all)
                 if (it->objectName().startsWith(prefix) && it->isVisible()) return it;
             return nullptr;
@@ -909,7 +916,7 @@ private slots:
             QPoint last(-1, -1);
             QVERIFY2(QTest::qWaitFor([&] {
                 QQuickItem *b = button(prefix);
-                if (b && !b->isEnabled()) b = nullptr;   // „Ja“ ist nach dem ersten Klick kurz gesperrt
+                if (b && !b->isEnabled()) b = nullptr;   // der zweite Schritt ist kurz gesperrt
                 const QPoint now = b ? sceneCenter(b) : QPoint(-1, -1);
                 const bool still = b && now == last;
                 last = now;
@@ -929,32 +936,36 @@ private slots:
         });
         openOverview();
 
-        // Neuer Commit zwischen Rückfrage und „Ja“.
+        // Neuer Commit, während der Dialog offen ist.
         const auto t1 = order("Erster");
         QVERIFY(apply(worker, t1, Op::Start));
         QVERIFY(apply(worker, t1, Op::Submit, "abcdef0123456789"));
-        press(QStringLiteral("grant-release|"));
-        QTRY_VERIFY(button(QStringLiteral("confirm-release|")));
-        const QPoint yes = sceneCenter(button(QStringLiteral("confirm-release|")));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionAgree"));
+        QTRY_VERIFY(button(QStringLiteral("decisionGrant")) && button(QStringLiteral("decisionGrant"))->isEnabled());
+        const QPoint yes = sceneCenter(button(QStringLiteral("decisionGrant")));
         QVERIFY(apply(Caller::human(), t1, Op::SendBack));
         QVERIFY(apply(worker, t1, Op::Submit, "fedcba9876543210"));
         const auto waiting = statusOf(t1);
-        QTest::mouseClick(m_win, Qt::LeftButton, {}, yes);   // der Mensch klickt dorthin, wo „Ja“ stand
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, yes);   // der Mensch klickt dorthin, wo der Hauptknopf stand
         QCOMPARE(int(statusOf(t1)), int(waiting));
-        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
-        if (QQuickItem *n = button(QStringLiteral("cancelConfirm-release|"))) QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(n));
+        QTRY_VERIFY(button(QStringLiteral("decisionMessage")));
+        press(QStringLiteral("decisionLater"));
+        QTRY_VERIFY(!button(QStringLiteral("decisionLater")));
         // Ohne Zwischenfall wirkt derselbe Weg.
-        press(QStringLiteral("grant-release|"));
-        press(QStringLiteral("confirm-release|"));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionAgree"));
+        press(QStringLiteral("decisionGrant"));
         QTRY_VERIFY(int(statusOf(t1)) != int(waiting));
         QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
 
-        // Ablehnen gibt den Auftrag zurück.
+        // Zurückweisen gibt den Auftrag zurück.
         const auto t2 = order("Zweiter");
         QVERIFY(apply(worker, t2, Op::Start));
         QVERIFY(apply(worker, t2, Op::Submit, "abcdef0123456789"));
-        press(QStringLiteral("decline-release|"));
-        press(QStringLiteral("confirm-release|"));
+        press(QStringLiteral("review-release|"));
+        press(QStringLiteral("decisionDecline"));
+        press(QStringLiteral("decisionSend"));
         QTRY_COMPARE(int(statusOf(t2)), int(qtmux::taskbook::State::Rework));
         QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
 
@@ -965,11 +976,12 @@ private slots:
         QVERIFY(apply(worker, t3, Op::Start));
         QVERIFY(apply(worker, t3, Op::Submit, "abcdef0123456789", "test"));
         QVERIFY(apply(worker, t3, Op::RequestException, "abcdef0123456789", "test"));
-        press(QStringLiteral("grant-exception|"));
-        press(QStringLiteral("confirm-exception|"));
+        press(QStringLiteral("review-exception|"));
+        press(QStringLiteral("decisionAgree"));
+        press(QStringLiteral("decisionGrant"));
         QTRY_VERIFY(!button(QStringLiteral("waiting-exception|")));
         // Das Tor ist erledigt, der Auftrag wartet jetzt auf die Auslieferung.
-        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
+        QTRY_VERIFY(button(QStringLiteral("review-release|")));
         closeOverview();
     }
 
@@ -1338,9 +1350,7 @@ private slots:
         QCOMPARE(windowIds(), order);
 
         // Rechtsklick und „×“ treffen das Fenster der Kachel, nicht die Zeile der Leiste.
-        QObject *menu = nullptr;
-        for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) menu = o;
+        QObject *menu = windowMenu();
         QVERIFY(menu);
         QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t1));
         QTRY_VERIFY(menu->property("visible").toBool());
@@ -1496,6 +1506,9 @@ private slots:
         QTest::newRow("rolle") << QStringLiteral("role");
         QTest::newRow("familie") << QStringLiteral("family");
         QTest::newRow("familie-wechseln") << QStringLiteral("move");
+        QTest::newRow("entscheidung") << QStringLiteral("decision");
+        QTest::newRow("auftrag-beenden") << QStringLiteral("close");
+        QTest::newRow("projekt-loeschen") << QStringLiteral("delete");
     }
     void noKeyReachesTheTerminalBehindADialog()
     {
@@ -1507,17 +1520,46 @@ private slots:
         p.id = QStringLiteral("dicht");
         p.name = QStringLiteral("Dicht");
         QVERIFY(m_store->upsertProject(p));
-        const char *own = dialog == QLatin1String("role") ? "nodeKind" : "familyId";
+        const bool closing = dialog == QLatin1String("close");
+        const bool decision = closing || dialog == QLatin1String("decision");
+        const bool deleting = dialog == QLatin1String("delete");
+        const char *own = deleting ? "projectId" : dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty("canApply") >= 0) dlg = o;
+            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(deleting ? "plan" : closing ? "number" : decision ? "declining" : "canApply") >= 0) dlg = o;
         QVERIFY(dlg);
-        if (dialog == QLatin1String("role"))
+        if (deleting) {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, p.id)));
+        } else if (dialog == QLatin1String("role"))
             QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
                                               Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, p.id)));
         else if (dialog == QLatin1String("family"))
             QVERIFY(QMetaObject::invokeMethod(dlg, "openCreate"));
-        else
+        else if (decision) {
+            // Eine Auslieferung, die auf den Menschen wartet.
+            using namespace qtmux::hierarchy;
+            using qtmux::roleaccess::Caller;
+            using qtmux::taskbook::Op;
+            const QString c = sessionOfWindow(0)->uid(), w = sessionOfWindow(1)->uid();
+            QVERIFY(m_store->setMembership({c, {NodeKind::Project, p.id}, Role::Coordinator, {}}));
+            QVERIFY(m_store->setMembership({w, {NodeKind::Project, p.id}, Role::Worker, {}}));
+            const auto r = m_tasks->assign(m_store->hierarchy(), Caller::session(c), w, QStringLiteral("Dicht"), {});
+            QVERIFY(r.ok);
+            qtmux::taskbook::OpArgs a;
+            a.commit = QStringLiteral("abcdef0123456789");
+            QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(w), r.task.ref, Op::Start, {}).ok);
+            QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(w), r.task.ref, Op::Submit, a).ok);
+            auto *board = m_win->findChild<qtmux::TaskBoard *>();
+            QVERIFY(board);
+            QString key;
+            for (const QVariant &v : board->waiting())
+                if (v.toMap().value("title").toString() == QLatin1String("Dicht")) key = v.toMap().value("key").toString();
+            QVERIFY(!key.isEmpty());
+            if (closing)
+                QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:") + p.id), Q_ARG(QVariant, r.task.ref.number)));
+            else
+                QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, key)));
+        } else
             QVERIFY(QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, p.id), Q_ARG(QVariant, QString()), Q_ARG(QVariant, p.name)));
         QTRY_VERIFY(dlg->property("opened").toBool());
         releaseDrafts();
@@ -1529,7 +1571,8 @@ private slots:
             QTest::keyClick(m_win, Qt::Key_X);
         }
         // Zurück geht der Fokus dorthin, wo er im Dialog lag, samt Fokusring.
-        const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton") : QStringLiteral("familyCancel");
+        const QString wanted = deleting ? QStringLiteral("projectDeleteCancel") : dialog == QLatin1String("role") ? QStringLiteral("cancelButton")
+                             : closing ? QStringLiteral("closeTaskCancel") : decision ? QStringLiteral("decisionLater") : QStringLiteral("familyCancel");
         QQuickItem *cancel = nullptr;
         QList<QQuickItem *> todo{dlg->property("contentItem").value<QQuickItem *>()};
         while (!todo.isEmpty() && !cancel) {
@@ -1566,6 +1609,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
         QTRY_VERIFY(!dlg->property("visible").toBool());
         QTRY_VERIFY(terminalHasFocus());
+        if (decision) for (int i : {0, 1}) m_store->clearMembership(sessionOfWindow(i)->uid());
         QVERIFY(m_store->removeProject(p.id));
     }
 
@@ -1580,7 +1624,8 @@ private slots:
                 QStringLiteral("windowRenameDialog"), QStringLiteral("quitConfirmDialog"), QStringLiteral("execOpenDialog"),
                 QStringLiteral("updateDialog"), QStringLiteral("proxyAuthDialog"), QStringLiteral("projectDialog"),
                 QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog"),
-                QStringLiteral("projectSettingsDialog")};
+                QStringLiteral("projectSettingsDialog"), QStringLiteral("decisionDialog"), QStringLiteral("taskCloseDialog"),
+                QStringLiteral("projectDeleteDialog")};
     }
     QObject *byId(const QString &id) const { return qmlContext(m_win)->objectForName(id); }
     void everyModalDialogIsInTheList()
@@ -1603,7 +1648,7 @@ private slots:
         QTest::addColumn<QString>("id");
         for (const QString &id : modalDialogs()) QTest::newRow(qPrintable(id)) << id;
         QTest::newRow("cmdPopup") << QStringLiteral("cmdPopup");
-        for (const char *m : {"typeMenu", "termContextMenu", "windowMenu", "groupMenu", "nodeMenu", "restoreNotice"})
+        for (const char *m : {"typeMenu", "termContextMenu", "windowMenu", "groupMenu", "nodeMenu", "projectMenu", "restoreNotice"})
             QTest::newRow(m) << QString::fromLatin1(m);
     }
     void olderDialogsKeepTheKeyboard()
@@ -1760,12 +1805,16 @@ private slots:
             menu->setProperty("kind", kind);
             menu->setProperty("nodeId", id);
             menu->setProperty("dir", QString());
+            // Offen, denn in einem geschlossenen Menü gilt jeder Eintrag als unsichtbar.
+            if (!QMetaObject::invokeMethod(menu, "open") || !QTest::qWaitFor([&] { return menu->property("opened").toBool(); })) return false;
+            QQuickItem *hit = nullptr;
             for (int i = 0; i < menu->property("count").toInt(); ++i) {
                 QQuickItem *it = nullptr;
                 QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
-                if (it && it->property("text").toString() == text) return it->isEnabled() && QMetaObject::invokeMethod(it, "triggered");
+                if (it && it->property("text").toString() == text && it->isEnabled() && it->isVisible()) hit = it;
             }
-            return false;
+            QMetaObject::invokeMethod(menu, "close");
+            return QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }) && hit && QMetaObject::invokeMethod(hit, "triggered");
         };
         QVERIFY(trigger(QStringLiteral("project"), p.id, QStringLiteral("Projekteinstellungen …")));
         QVERIFY(opened(settings, "projectId", p.id));
@@ -1834,6 +1883,110 @@ private slots:
         QTest::keyClick(m_win, Qt::Key_Escape);
         QTRY_VERIFY(!palette->property("visible").toBool());
         QTRY_VERIFY(terminalHasFocus());
+    }
+
+    // Menüleiste, Session ▸ Gruppe: Gruppen, die nach dem Start entstehen, stehen vor „Neue Gruppe …“.
+    void groupsComeFirstInTheMenuBar()
+    {
+        auto *menu = m_win->findChild<QObject *>(QStringLiteral("barGroupMenu"));
+        QVERIFY(menu);
+        const auto texts = [&] {
+            QStringList out;
+            for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                out << (it ? it->property("text").toString() : QStringLiteral("?"));
+            }
+            return out;
+        };
+        const QStringList plain{QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen")};
+        QVERIFY(m_windows->groups().isEmpty());
+        QCOMPARE(texts(), plain);
+        const auto tidy = qScopeGuard([&] { m_windows->setWindowGroup(0, {}); m_windows->setWindowGroup(1, {}); });
+        m_windows->setWindowGroup(0, QStringLiteral("Eins"));
+        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Eins")} + plain);
+        m_windows->setWindowGroup(1, QStringLiteral("Zwei"));
+        QTRY_COMPARE(texts(), m_windows->groups() + plain);
+        QCOMPARE(texts().size(), 4);
+        m_windows->setWindowGroup(0, {});
+        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Zwei")} + plain);
+    }
+
+    // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren
+    // Knopf löscht. An einer Familie fehlt der Eintrag.
+    void projectIsDeletedFromBothMenus()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QVERIFY(m_store->upsertFamily({QStringLiteral("lf"), QStringLiteral("Loeschfamilie")}));
+        const auto tidy = qScopeGuard([&] {
+            if (prop("overviewVisible").toBool()) QMetaObject::invokeMethod(m_win, "toggleOverview");
+            m_store->removeProject(QStringLiteral("l1"));
+            m_store->removeFamily(QStringLiteral("lf"));
+        });
+        QObject *dlg = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && o->property("projectId").isValid() && o->metaObject()->indexOfProperty("plan") >= 0
+                && o->metaObject()->indexOfProperty("acting") >= 0) dlg = o;
+        QVERIFY(dlg);
+        const auto inDialog = [&](const char *name) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(dlg->property("contentItem").value<QQuickItem *>(), all);
+            for (QQuickItem *it : all) if (it->objectName() == QLatin1String(name)) return it;
+            return nullptr;
+        };
+        const auto entry = [&](const char *name) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *it : all) if (it->objectName() == QLatin1String(name) && it->isVisible()) return it;
+            return nullptr;
+        };
+        const auto press = [&](QQuickItem *it) { QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(it)); };
+        for (const bool overview : {false, true}) {
+            Project p;
+            p.id = QStringLiteral("l1");
+            p.name = QStringLiteral("Loeschprobe");
+            p.familyId = QStringLiteral("lf");
+            QVERIFY(m_store->upsertProject(p));
+            const char *name = overview ? "projectRemoveEntry" : "nodeRemoveEntry";
+            QPoint at;
+            if (overview) {
+                QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
+                QTRY_VERIFY(entry("project-l1"));
+                QVERIFY(sceneStill(m_win));
+                QQuickItem *card = entry("project-l1");
+                at = card->mapToScene(QPointF(card->width() / 2, 6)).toPoint();
+            } else {
+                QTRY_VERIFY(headOf(p.name) && headOf(QStringLiteral("Loeschfamilie")));
+                QVERIFY(sceneStill(m_win));
+                QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(headOf(QStringLiteral("Loeschfamilie"))));
+                QTest::qWait(300);
+                QObject *menu = nullptr;   // nicht mit Esc schließen: im inaktiven Fenster kommt keine Taste an
+                for (QObject *o : m_win->findChildren<QObject *>())
+                    if (o->inherits("QQuickMenu") && o->property("nodeId").isValid() && o->property("kind").isValid()) menu = o;
+                QVERIFY(menu);
+                QVERIFY2(menu->property("opened").toBool(), "Positivkontrolle: das Menü der Familie ist offen");
+                QVERIFY2(!entry(name), "an der Familie steht „Projekt löschen …“");
+                QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+                QTRY_VERIFY(!menu->property("visible").toBool());
+                QVERIFY(sceneStill(m_win));
+                at = sceneCenter(headOf(p.name));
+            }
+            for (const bool yes : {false, true}) {
+                QTest::mouseClick(m_win, Qt::RightButton, {}, at);
+                QTRY_VERIFY(entry(name));
+                QVERIFY(sceneStill(m_win));
+                press(entry(name));
+                QTRY_VERIFY(dlg->property("opened").toBool());
+                QCOMPARE(dlg->property("projectId").toString(), p.id);
+                QVERIFY(sceneStill(m_win));
+                QVERIFY(m_store->hierarchy().project(p.id));
+                press(inDialog(yes ? "projectDeleteConfirm" : "projectDeleteCancel"));
+                QTRY_VERIFY(!dlg->property("visible").toBool());
+                QCOMPARE(m_store->hierarchy().project(p.id) == nullptr, yes);
+                QVERIFY(sceneStill(m_win));
+            }
+        }
     }
 
     // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,
@@ -1938,8 +2091,8 @@ private slots:
         auto restore = qScopeGuard([&] { theme->setMode(mode); });
 
         m_win->resize(1200, 900);
-        // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe mit
-        // Fortschritt (OSC 9;4), den die Leiste ohne Aufbau nicht zeigt.
+        // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe ohne.
+        // Fortschritt (OSC 9;4) zeigt die Leiste seit QTMUX-168 auch ohne Aufbau; er kommt unten dazu.
         const int start = m_windows->count(), active = m_windows->activeRow();
         for (int i = 0; i < 3; ++i) QVERIFY2(addWindow(), qPrintable(screens()));
         QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, start)));
@@ -1949,8 +2102,6 @@ private slots:
         m_windows->setWindowGroup(start + 1, QStringLiteral("Alpha"));
         m_windows->setWindowGroup(start + 2, QStringLiteral("Alpha"));
         sessionOfWindow(start + 1)->screen()->inputWrite(QByteArray("\x1b]9;Hinweis\x07"));
-        sessionOfWindow(start + 2)->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
-        QTRY_VERIFY(sessionOfWindow(start + 2)->progressActive());
         QVERIFY(!sidebarModel()->hasStructure());
 
         // Alte Dateien unter eigenem Namen, sonst gewönnen die gleichnamigen Typen des Moduls.
@@ -1992,7 +2143,7 @@ private slots:
             item->setZ(1000);
             item->setSize(QSizeF(compact ? 52 : 240, m_win->height()));
             if (!sceneStill(m_win)) { qWarning() << "Szene kommt nicht zur Ruhe"; return QImage(); }
-            int tiles = 0;       // jede Kachel steht im Bild, auch die mit Fortschritt
+            int tiles = 0;       // jede Kachel steht im Bild
             QList<QQuickItem *> all;
             allItems(item, all);
             for (QQuickItem *t : std::as_const(all))
@@ -2033,6 +2184,25 @@ private slots:
                 }
                 QVERIFY2(diff == 0, qPrintable(QStringLiteral("%1 Pixel anders in %2,%3 %4x%5 (dunkel %6, schmal %7)")
                     .arg(diff).arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height()).arg(dark).arg(compact)));
+
+                // Meldet ein Programm Fortschritt, kommt genau ein 2 px hoher Balken dazu; meldet es
+                // das Ende, ist das Bild wieder das alte.
+                qtmux::Session *busy = sessionOfWindow(start + 2);
+                busy->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
+                QTRY_VERIFY(busy->progressActive());
+                const QImage bar = draw(false, compact);
+                busy->screen()->inputWrite(QByteArray("\x1b]9;4;0;0\x07"));
+                QTRY_VERIFY(!busy->progressActive());
+                QCOMPARE(bar.size(), now.size());
+                QRect grown;
+                for (int y = 0; y < bar.height(); ++y)
+                    for (int x = 0; x < bar.width(); ++x)
+                        if (bar.pixel(x, y) != now.pixel(x, y)) grown |= QRect(x, y, 1, 1);
+                const int dpr = qRound(m_win->devicePixelRatio());
+                QVERIFY2(!grown.isEmpty() && grown.height() <= 2 * dpr && grown.width() > (compact ? 10 : 150) * dpr,
+                         qPrintable(QStringLiteral("Balken %1,%2 %3x%4 (schmal %5)").arg(grown.x()).arg(grown.y())
+                                        .arg(grown.width()).arg(grown.height()).arg(compact)));
+                QVERIFY2(draw(false, compact) == now, "nach dem Ende bleibt ein Rest");
             }
         while (m_windows->count() > start) {
             const int n = m_windows->count();
@@ -2123,6 +2293,20 @@ private slots:
                 theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
                 speak(lang);
                 m_win->setProperty("sidebarWidth", 280);
+                // Kontextmenü einer Kachel, einmal mit und einmal ohne Ziele für „Verschieben nach“.
+                {
+                    QObject *menu = windowMenu();
+                    QVERIFY(menu);
+                    const QString tail = QStringLiteral("-%1-%2").arg(QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(lang));
+                    QVERIFY(sceneStill(m_win));
+                    QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(windowIds().at(3))));
+                    QTRY_VERIFY(menu->property("opened").toBool());
+                    shoot(QStringLiteral("menue") + tail);
+                    menu->setProperty("moveTargets", QVariantList{});
+                    shoot(QStringLiteral("menue-ohne-ziele") + tail);
+                    QMetaObject::invokeMethod(menu, "close");
+                    QTRY_VERIFY(!menu->property("visible").toBool());
+                }
                 shoot(QStringLiteral("aufbau-%1-%2").arg(dark ? "dunkel" : "hell", QString::fromLatin1(lang)));
             }
         speak("de");

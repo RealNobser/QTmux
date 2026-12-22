@@ -7,7 +7,9 @@ import QTmux
 CheckBox {
     id: c
     property int elideMode: Text.ElideRight
-    implicitHeight: 19
+    /// Mehrzeilig (Bestätigungen): Der Satz steht ganz da und wird auch ohne Häkchen nicht blasser.
+    property bool wrap: false
+    implicitHeight: wrap ? Math.max(19, contentItem.implicitHeight) : 19
     padding: 0
     spacing: 6
     checked: true
@@ -16,7 +18,7 @@ CheckBox {
     property int row: -1
     indicator: Rectangle {
         x: c.leftPadding
-        y: (c.height - height) / 2
+        y: c.wrap ? 2 : (c.height - height) / 2
         width: 14; height: 14; radius: 3
         color: c.checked ? Theme.accent : "transparent"
         border.width: 1
@@ -47,9 +49,10 @@ CheckBox {
         leftPadding: c.indicator.width + c.spacing
         verticalAlignment: Text.AlignVCenter
         text: c.text
-        elide: c.elideMode
+        wrapMode: c.wrap ? Text.Wrap : Text.NoWrap
+        elide: c.wrap ? Text.ElideNone : c.elideMode
         color: Theme.textBright
         font.pixelSize: 13
-        opacity: c.checked ? 1.0 : 0.6
+        opacity: c.checked || c.wrap ? 1.0 : 0.6
     }
 }

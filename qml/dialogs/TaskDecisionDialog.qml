@@ -1,0 +1,471 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Zwei Entscheidungen mit Folgen (QTMUX-168/169, Entwurf Tafel 5): „Ausnahme von der Prüfkette“ und
+// „Auslieferung freigeben“. Geöffnet aus dem Seitenfeld „Wartet auf Sie“: `openFor(key)`.
+//
+// 🔑 Kein Standardknopf: Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus aus, und
+// der Hauptknopf ist gesperrt, bis das Bestätigungsfeld angehakt ist. Anders als in den Dialogen
+// „Rolle und Zugehörigkeit“ und „Familie“, wo Enter sonst den Hauptknopf nimmt.
+//
+// 🔑 Entschieden wird, was dasteht. Der Dialog hält den Stand vom Öffnen (`info`); der Schlüssel
+// nennt Commit, Nummer der Vorlage und was ausgeliefert wird. Wartet genau dieser Eintrag nicht mehr, sagt er das, sperrt
+// die Handgriffe und zeigt nie still den neuen Stand. Ändert sich nur der Stand der Tore, zeigt er
+// ihn an, nimmt das Häkchen zurück und sagt es.
+//
+// „Später“ schließt nur; der Eintrag bleibt im Seitenfeld (dort räumt „Später“ ihn bis zum nächsten
+// Start weg). „Ablehnen …“ und „Zurückweisen …“ führen zu einem zweiten Schritt mit Begründung.
+AppDialog {
+    id: dlg
+    width: parent ? Math.min(440, parent.width - 16) : 440
+    height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
+    closePolicy: Popup.CloseOnEscape   // ein Klick daneben (auch der zweite eines Doppelklicks) schließt nicht
+
+    required property var board        // TaskBoard: details, grant, decline, waitingChanged
+    property string key: ""
+    property var info: ({})
+    property bool declining: false     // zweiter Schritt
+    property bool lapsed: false        // der Eintrag wartet nicht mehr
+    property bool acting: false
+    property string message: ""
+    readonly property bool release: info.kind === "release"
+    readonly property var gates: info.gates || []
+    readonly property string commit: shortCommit(info.commit)
+
+    title: release ? qsTr("Auslieferung freigeben") : qsTr("Ausnahme von der Prüfkette")
+
+    function shortCommit(c) { return (c || "").substring(0, 12) }
+    // In EINEM Durchgang einsetzen: Titel setzt das laufende Programm, ein „%2“ darin wäre bei
+    // `.arg().arg()` der nächste Platzhalter.
+    function fill(text, values) { return text.replace(/%([1-9])/g, (m, n) => String(values[n - 1])) }
+    function person(title, id) { return id >= 0 ? title + " (#" + id + ")" : qsTr("Sitzung läuft nicht") }
+    function when(ms) { return new Date(ms).toLocaleString(Qt.locale(), Locale.ShortFormat) }
+    readonly property string place: info.projectName || info.familyName || ""
+    function stateWord(s) {
+        return s === "passed" ? qsTr("bestanden") : s === "flagged" ? qsTr("beanstandet")
+             : s === "waived" ? qsTr("ausgenommen") : qsTr("offen")
+    }
+    function stateMark(s) { return s === "passed" ? "✓" : s === "flagged" ? "!" : s === "waived" ? "–" : "○" }
+    function stateColor(s) { return s === "passed" ? Theme.ok : s === "flagged" ? Theme.danger : s === "waived" ? Theme.warn : Theme.muted }
+    function gateText(g) {
+        return [g.name].concat(g.by.map(p => person(p.title, p.id))).concat([stateWord(g.state)]).join(" · ")
+    }
+    // Woran der Mensch seine Entscheidung festmacht; ein neuer Titel einer Sitzung gehört nicht dazu.
+    function stand(d) { return JSON.stringify([d.commit, d.gates.map(g => [g.gate, g.state])]) }
+
+    function openFor(k) {
+        const d = board ? board.details(k) : { ok: false }
+        if (!d.ok) return
+        key = k
+        info = d
+        declining = false
+        lapsed = false
+        message = ""
+        agree.checked = false
+        note.text = ""
+        open()
+        laterButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+    // Was eben noch frei war, ist jetzt gesperrt: Häkchen fort, Fokus zurück auf „Später“ bzw.
+    // „Schließen“, sonst läge er auf einem gesperrten Knopf.
+    function tell(why) {
+        agree.checked = false
+        message = why
+        if (!declining || lapsed) laterButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function lapse(why) {
+        lapsed = true
+        tell(why)
+    }
+    function check() {
+        if (!visible || acting || lapsed) return
+        const d = board.details(key)
+        if (!d.ok) { lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie.")); return }
+        if (stand(d) === stand(info)) return
+        info = d
+        tell(qsTr("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."))
+    }
+    function decide(grant) {
+        if (lapsed || (grant && !agree.checked)) return
+        acting = true
+        const why = grant ? board.grant(key, "") : board.decline(key, note.text)
+        acting = false
+        if (why.length === 0) { close(); return }
+        if (board.details(key).ok) tell(why)
+        else lapse(why)
+    }
+    function startDecline() {
+        declining = true
+        message = ""
+        armLock.restart()
+        note.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function endDecline() {
+        declining = false
+        message = ""
+        laterButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    Connections {
+        target: dlg.board
+        ignoreUnknownSignals: true
+        function onWaitingChanged() { dlg.check() }
+    }
+    // Die Knöpfe des zweiten Schritts stehen dort, wo eben andere standen: Der zweite Klick eines
+    // Doppelklicks soll sie nicht treffen.
+    Timer {
+        id: armLock
+        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
+    }
+
+    standardButtons: Dialog.NoButton
+    focusTarget: laterButton.visible ? laterButton : backButton
+    Shortcut {
+        objectName: "decisionEnter"
+        sequences: ["Return", "Enter"]
+        autoRepeat: false
+        enabled: dlg.visible
+        onActivated: {
+            for (const b of [laterButton, declineButton, grantButton, backButton, sendButton])
+                if (b.activeFocus && b.enabled) { b.clicked(); return }
+        }
+    }
+
+    component Fact: RowLayout {
+        id: fact
+        property string label: ""
+        property string value: ""
+        visible: value.length > 0
+        Layout.fillWidth: true
+        spacing: 10
+        Text {
+            Layout.preferredWidth: 104
+            Layout.alignment: Qt.AlignTop
+            text: fact.label
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.muted
+            font.pixelSize: 12
+        }
+        Text {
+            objectName: fact.objectName + "Value"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            text: fact.value
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.textBright
+            font.pixelSize: 13
+        }
+    }
+    // Ein Tor mit seinem Stand. Zeichen als Text, nicht als Shape: rollt in jeder Zeichenart mit.
+    component GateLine: RowLayout {
+        id: line
+        required property var modelData
+        objectName: "gate-" + modelData.gate
+        Layout.fillWidth: true
+        spacing: 6
+        Text {
+            Layout.preferredWidth: 12
+            Layout.alignment: Qt.AlignTop
+            text: dlg.stateMark(line.modelData.state)
+            textFormat: Text.PlainText
+            color: dlg.stateColor(line.modelData.state)
+            font.pixelSize: 13
+            font.bold: true
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Text {
+                objectName: "gateText"
+                Layout.fillWidth: true
+                text: dlg.gateText(line.modelData)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+            Text {
+                objectName: "gateFinding"
+                visible: text.length > 0
+                Layout.fillWidth: true
+                text: line.modelData.finding
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+        }
+    }
+    component GateRows: RowLayout {
+        id: rows
+        property string label: ""
+        property var list: []
+        visible: list.length > 0
+        Layout.fillWidth: true
+        spacing: 10
+        Text {
+            Layout.preferredWidth: 104
+            Layout.alignment: Qt.AlignTop
+            text: rows.label
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.muted
+            font.pixelSize: 12
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater { model: rows.list; delegate: GateLine {} }
+        }
+    }
+
+    ColumnLayout {
+        width: dlg.availableWidth
+        height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
+        spacing: 14
+
+        DialogBody {
+            objectName: "decisionBody"
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 14
+
+            Rectangle {
+                visible: !dlg.release && !dlg.declining
+                Layout.fillWidth: true
+                implicitHeight: warnText.implicitHeight + 16
+                radius: 8
+                color: "transparent"
+                border.color: Theme.warn
+                Text {
+                    id: warnText
+                    objectName: "decisionWarning"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 8
+                    text: dlg.fill(qsTr("Gilt nur für %1. Die Prüfkette von „%2“ bleibt unverändert."), [dlg.info.taskId, dlg.place])
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.warn
+                    font.pixelSize: 13
+                    font.bold: true
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Fact {
+                    objectName: "factTask"
+                    label: qsTr("Auftrag")
+                    value: [(dlg.info.taskId || "") + " " + (dlg.info.title || ""),
+                            dlg.person(dlg.info.recipient, dlg.info.recipientId), dlg.place].join(" · ")
+                }
+                Fact {
+                    objectName: "factState"
+                    visible: dlg.release
+                    label: qsTr("Geprüfter Stand")
+                    value: {
+                        if (!dlg.release) return ""
+                        const i = dlg.info
+                        const at = dlg.when(i.judgedMs > 0 ? i.judgedMs : i.submittedMs)
+                        const what = i.branch ? dlg.fill(qsTr("Zweig %1 · Commit %2"), [i.branch, dlg.commit])
+                                              : qsTr("Commit %1").arg(dlg.commit)
+                        return what + ", " + (i.judgedMs > 0 ? qsTr("geprüft %1") : qsTr("gemeldet %1")).arg(at)
+                    }
+                }
+                // Angabe des Agenten, von QTmux nicht geprüft; fehlt sie, steht auch das da.
+                Fact {
+                    objectName: "factShipment"
+                    visible: dlg.release
+                    label: qsTr("Was ausgeliefert wird")
+                    value: dlg.release ? (dlg.info.shipment || "") : ""
+                }
+                GateRows {
+                    objectName: "factVerdicts"
+                    visible: dlg.release && !dlg.declining && list.length > 0
+                    label: qsTr("Urteile")
+                    list: dlg.release ? dlg.gates : []
+                }
+                Fact {
+                    objectName: "factNoGates"
+                    visible: dlg.release && !dlg.declining && dlg.gates.length === 0
+                    label: qsTr("Urteile")
+                    value: qsTr("Keine. Die Prüfkette hat keine Tore.")
+                }
+                GateRows {
+                    objectName: "factSkipped"
+                    label: qsTr("Entfällt")
+                    list: dlg.release ? [] : dlg.gates.filter(g => g.gate === dlg.info.gate)
+                }
+                GateRows {
+                    objectName: "factKept"
+                    visible: !dlg.declining && list.length > 0
+                    label: qsTr("Bleibt")
+                    list: dlg.release ? [] : dlg.gates.filter(g => g.gate !== dlg.info.gate)
+                }
+                Fact {
+                    objectName: "factRequester"
+                    visible: !dlg.release
+                    label: qsTr("Erbeten von")
+                    value: dlg.release ? "" : dlg.person(dlg.info.byTitle, dlg.info.bySession) + " · " + dlg.when(dlg.info.requestedMs || 0)
+                }
+            }
+
+            ColumnLayout {
+                visible: !dlg.release
+                Layout.fillWidth: true
+                spacing: 4
+                Text { text: qsTr("Begründung"); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Rectangle { Layout.fillHeight: true; implicitWidth: 2; color: Theme.border }
+                    Text {
+                        objectName: "decisionReason"
+                        Layout.fillWidth: true
+                        text: dlg.info.reason || qsTr("Keine angegeben.")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.textBright
+                        font.pixelSize: 13
+                    }
+                }
+            }
+
+            Text {
+                objectName: "decisionHint"
+                visible: dlg.release && !dlg.declining
+                Layout.fillWidth: true
+                text: (dlg.info.humanRule ? dlg.fill(qsTr("In „%1“ geben nur Sie Auslieferungen frei."), [dlg.place])
+                     : dlg.info.why === "vacant" ? qsTr("Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.")
+                     : dlg.info.why === "not-running" ? qsTr("Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.")
+                     : qsTr("Die Auslieferung geben Sie frei."))
+                    + " " + qsTr("Ändert sich der Stand nach der Freigabe, verfällt sie.")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+
+            // Zweiter Schritt: was geschieht, und die Begründung.
+            ColumnLayout {
+                visible: dlg.declining
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    objectName: "declineEffect"
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 6
+                    text: dlg.release ? qsTr("Der Auftrag geht zur Nachbesserung zurück. Die Prüfung beginnt danach neu.")
+                                      : qsTr("Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Ihre Begründung (freiwillig)")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.muted
+                    font.pixelSize: 12
+                }
+                DialogField {
+                    id: note
+                    objectName: "decisionNote"
+                    Layout.fillWidth: true
+                    enabled: !dlg.lapsed
+                    maximumLength: 1000
+                    Accessible.name: qsTr("Ihre Begründung (freiwillig)")
+                }
+            }
+        }
+
+        // Außerhalb des rollenden Teils: Was man bestätigt und warum etwas nicht geht, steht im Bild.
+        DialogBody {
+            objectName: "decisionMessages"
+            visible: !dlg.declining || dlg.message.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, 40)
+            spacing: 8
+            Text {
+                objectName: "decisionMessage"
+                visible: text.length > 0
+                Layout.fillWidth: true
+                text: dlg.message
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.danger
+                font.pixelSize: 13
+            }
+            DialogCheck {
+                id: agree
+                objectName: "decisionAgree"
+                visible: !dlg.declining && !dlg.lapsed
+                Layout.fillWidth: true
+                wrap: true
+                checked: false
+                text: dlg.release ? dlg.fill(qsTr("Ich gebe genau diesen Stand frei (%1)."), [dlg.commit])
+                                  : dlg.fill(qsTr("Ich habe die Begründung gelesen und erteile die Ausnahme nur für %1."), [dlg.info.taskId])
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            layoutDirection: Qt.RightToLeft
+            spacing: 8
+            UpdateButton {
+                id: grantButton
+                objectName: "decisionGrant"
+                visible: !dlg.declining && !dlg.lapsed
+                role: dlg.release ? "Primary" : "Warning"
+                text: dlg.release ? qsTr("Auslieferung freigeben") : qsTr("Ausnahme erteilen")
+                implicitHeight: 28
+                enabled: agree.checked
+                onClicked: dlg.decide(true)
+            }
+            UpdateButton {
+                id: declineButton
+                objectName: "decisionDecline"
+                visible: !dlg.declining && !dlg.lapsed
+                text: dlg.release ? qsTr("Zurückweisen …") : qsTr("Ablehnen …")
+                implicitHeight: 28
+                onClicked: dlg.startDecline()
+            }
+            UpdateButton {
+                id: laterButton
+                objectName: "decisionLater"
+                visible: !dlg.declining || dlg.lapsed
+                text: dlg.lapsed ? qsTr("Schließen") : qsTr("Später")
+                implicitHeight: 28
+                onClicked: dlg.close()
+            }
+            UpdateButton {
+                id: sendButton
+                objectName: "decisionSend"
+                visible: dlg.declining && !dlg.lapsed
+                role: "Warning"
+                text: dlg.release ? qsTr("Zurückweisen") : qsTr("Ablehnen")
+                implicitHeight: 28
+                enabled: !armLock.running
+                onClicked: dlg.decide(false)
+            }
+            UpdateButton {
+                id: backButton
+                objectName: "decisionBack"
+                visible: dlg.declining && !dlg.lapsed
+                text: qsTr("Zurück")
+                implicitHeight: 28
+                enabled: !armLock.running
+                onClicked: dlg.endDecline()
+            }
+        }
+    }
+}

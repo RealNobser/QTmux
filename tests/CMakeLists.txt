@@ -115,6 +115,10 @@ target_compile_definitions(test_sidebarqml PRIVATE
     QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
 add_dependencies(test_sidebarqml release_translations)
 target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+# Echte Symbole: Ohne sie misst kein Test, wie breit sie im Menü werden.
+qt_add_resources(test_sidebarqml "test_sidebarqml_icons"
+    PREFIX "/icons" BASE "${CMAKE_SOURCE_DIR}/resources/icons"
+    FILES "${CMAKE_SOURCE_DIR}/resources/icons/bookmark.svg" "${CMAKE_SOURCE_DIR}/resources/icons/robot.svg")
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
 set_tests_properties(test_sidebarqml PROPERTIES TIMEOUT 120)
 if(WIN32)
@@ -1098,6 +1102,7 @@ endif()
 # QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
 # Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
 qt_add_executable(test_roleui tst_roleui.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsSetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/FamilySetup.cpp

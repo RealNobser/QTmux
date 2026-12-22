@@ -144,7 +144,8 @@ Rectangle {
         if (gs.length > gateLines) lines.push(qsTr("… und %1 weitere Tore").arg(gs.length - gateLines))
         return lines.join("\n")
     }
-    // Fertig: Haken statt Punkt und fett. Wartet etwas auf den Menschen, geht das vor.
+    // Fertig: Haken statt Punkt, fett nur „darf ausliefern“ (Entwurf). Wartet etwas auf den
+    // Menschen, geht das vor.
     readonly property bool stageDone: !taskWaits && task !== null && task.waitsForYou !== true
                                       && (task.state === "approved" || task.state === "release-approved")
     readonly property bool stageUrgent: taskWaits || (task !== null && task.state === "rework")
@@ -519,7 +520,7 @@ Rectangle {
                     text: (tile.stageDone ? "✓ " : "· ") + tile.stageText
                     color: tile.stageUrgent ? Theme.warn : tile.stageDone ? Theme.ok : Theme.textDim
                     font.pixelSize: 10
-                    font.bold: tile.stageUrgent || tile.stageDone
+                    font.bold: tile.stageUrgent || (tile.stageDone && tile.task.state === "release-approved")
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }

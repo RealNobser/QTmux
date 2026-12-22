@@ -46,18 +46,14 @@ ThemedMenu {
     // Leer = kein Aufbau, das Untermenü fehlt.
     property var moveTargets: []
     signal moveRequested(int row, string kind, string nodeId)
-    // Der Eintrag eines Untermenüs entsteht aus dieser Vorlage; Aussehen wie die übrigen.
-    delegate: AppMenuItem {}
-    // Der Eintrag des Untermenüs gehört dem Menü; ohne Ziele nimmt er keinen Platz.
-    Component.onCompleted: {
-        for (let i = 0; i < count; ++i) {
-            const it = itemAt(i)
-            if (!it || it.subMenu !== moveMenu) continue
-            it.objectName = "moveEntry"
-            it.visible = Qt.binding(() => root.moveTargets.length > 0)
-            it.height = Qt.binding(() => root.moveTargets.length > 0 ? it.implicitHeight : 0)
-            it.icon.source = root.iconSrc("bookmark")
-        }
+    // Der Eintrag eines Untermenüs entsteht aus dieser Vorlage; Aussehen wie die übrigen, und ohne
+    // Ziele nimmt er keinen Platz. Sein Zeichen steht am Untermenü selbst (siehe dort).
+    delegate: AppMenuItem {
+        id: subEntry
+        readonly property bool moves: subEntry.subMenu === moveMenu
+        objectName: moves ? "moveEntry" : ""
+        visible: !moves || root.moveTargets.length > 0
+        height: !moves || root.moveTargets.length > 0 ? implicitHeight : 0
     }
     // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows.
     signal roleSetRequested(string dir)
@@ -127,6 +123,13 @@ ThemedMenu {
         id: moveMenu
         objectName: "moveMenu"
         title: qsTr("Verschieben nach")
+        // Qt gibt dem Eintrag Text und die ganze Gruppe `icon` seines Untermenüs; die Größe aus
+        // AppMenuItem gilt dann nicht mehr. Ohne Größe stünde das Zeichen mit der Rohbreite des
+        // SVG (256) in der Zeile und schöbe den Text an den Pfeil.
+        icon.source: root.iconSrc("bookmark")
+        icon.width: 16
+        icon.height: 16
+        icon.color: Theme.textBright
         Repeater {
             model: root.moveTargets
             delegate: NameMenuItem {
@@ -140,6 +143,7 @@ ThemedMenu {
     MenuSeparator {}
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
     MenuItem {
+        id: groupHeading
         enabled: false
         height: 26
         contentItem: Text {
@@ -149,8 +153,16 @@ ThemedMenu {
             verticalAlignment: Text.AlignVCenter; leftPadding: 8
         }
     }
-    Repeater {
+    // Kein Repeater: Ändert sich sein Modell nach dem Erzeugen des Menüs, reiht Qt die neuen Einträge
+    // an falscher Stelle ein (hinter dem zweiten Eintrag). Darum mit ausdrücklichem Platz.
+    Instantiator {
         model: root.groupList
+        onObjectAdded: (index, object) => {
+            let at = 0
+            while (at < root.count && root.itemAt(at) !== groupHeading) ++at
+            root.insertItem(at + 1 + index, object)
+        }
+        onObjectRemoved: (index, object) => root.removeItem(object)
         delegate: NameMenuItem {
             id: wGroupItem
             required property string modelData
