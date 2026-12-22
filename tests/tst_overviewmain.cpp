@@ -1525,6 +1525,36 @@ private slots:
             QVERIFY2(!terminalHasFocus(), "Das Terminal hinter dem Dialog hat die Tastatur");
             QTest::keyClick(m_win, Qt::Key_X);
         }
+        // Zurück geht der Fokus dorthin, wo er im Dialog lag, samt Fokusring.
+        const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton") : QStringLiteral("familyCancel");
+        QQuickItem *cancel = nullptr;
+        QList<QQuickItem *> todo{dlg->property("contentItem").value<QQuickItem *>()};
+        while (!todo.isEmpty() && !cancel) {
+            QQuickItem *it = todo.takeFirst();
+            if (it->objectName() == wanted) cancel = it;
+            todo << it->childItems();
+        }
+        QVERIFY(cancel);
+        cancel->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(cancel->property("visualFocus").toBool());
+        call("focusActivePane");
+        QCoreApplication::processEvents();
+        QCOMPARE(m_win->activeFocusItem(), cancel);
+        QVERIFY(cancel->property("visualFocus").toBool());
+        // Dasselbe, wenn das Pane den Fokus bekommt, während das Fenster nicht aktiv ist: Sobald es
+        // aktiv wird, hat ihn der Dialog.
+        QWindow other;
+        other.resize(50, 50);
+        other.show();
+        other.requestActivate();
+        QTRY_VERIFY(!m_win->isActive());
+        call("focusActivePane");
+        QCoreApplication::processEvents();
+        QVERIFY2(terminalHasFocus(), "Positivkontrolle: Im inaktiven Fenster liegt der Fokus jetzt am Terminal");
+        m_win->requestActivate();
+        QTRY_VERIFY(m_win->isActive());
+        QVERIFY(!terminalHasFocus());
+        QTest::keyClick(m_win, Qt::Key_X);
         afterEcho();
         QCOMPARE(snapshot(), before);
         QVERIFY(!anyOwnerTyping());

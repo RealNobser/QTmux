@@ -14,7 +14,9 @@ import QtQuick.Controls.Basic
 Item {
     id: guard
     property var popup: null      // der Dialog
-    property Item target: null    // wohin der Fokus zurück soll
+    property Item target: null    // wohin der Fokus zurück soll, wenn er noch nirgends im Dialog lag
+    property Item last: null      // wo er im Dialog zuletzt lag, und wie er dorthin kam (Fokusring)
+    property int lastReason: Qt.OtherFocusReason
     property bool waiting: false  // der Dialog wartet: Tasten schlucken
     visible: false                // nimmt im Layout des Dialogs keinen Platz (auch keinen Abstand)
 
@@ -30,15 +32,21 @@ Item {
 
     function regain() {
         if (!guard.popup || !guard.popup.visible) return
-        const to = guard.waiting ? sink : guard.target
-        if (!to) return
         const w = guard.Window.window
         const f = w ? w.activeFocusItem : null
         if (!f) return                       // Fenster nicht aktiv: nichts zu holen
         const overlay = guard.Overlay.overlay
-        for (let p = f; p; p = p.parent)
+        const own = guard.popup.contentItem ? guard.popup.contentItem.parent : null
+        for (let p = f; p; p = p.parent) {
+            if (p === own && f !== own && f !== sink) {
+                guard.last = f
+                guard.lastReason = f.focusReason !== undefined ? f.focusReason : Qt.OtherFocusReason
+            }
             if (p === overlay) return
-        to.forceActiveFocus()
+        }
+        if (guard.waiting) sink.forceActiveFocus()
+        else if (guard.last && guard.last.visible && guard.last.enabled) guard.last.forceActiveFocus(guard.lastReason)
+        else if (guard.target) guard.target.forceActiveFocus()
     }
     onWaitingChanged: {
         if (!guard.popup || !guard.popup.visible) return
@@ -46,6 +54,10 @@ Item {
         else if (guard.target) guard.target.forceActiveFocus()
     }
 
+    Connections {
+        target: guard.popup
+        function onVisibleChanged() { if (!guard.popup.visible) guard.last = null }
+    }
     Connections {
         target: guard.Window.window
         function onActiveFocusItemChanged() { guard.regain(); Qt.callLater(guard.regain) }

@@ -1622,17 +1622,18 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Kern beim Planen nicht an; der Dialog zeigt dessen Satz (`dirNote`), geprüft wird beim Anlegen, und
   ein Server, der nicht antwortet, hält die Oberfläche dann so lange an. Ein eingehängtes, hängendes
   Laufwerk erkennt auch der Kern nicht.
-- **Niedriges oder schmales Fenster:** Der Inhalt beider Dialoge rollt (`qml/Ui/DialogBody.qml`), die
-  Knopfzeile bleibt stehen; passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
+- **Niedriges oder schmales Fenster:** Der Inhalt aller vier Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
+  Knopfzeile bleibt stehen („Rolle und Zugehörigkeit“ und „Familie“ rollen Eingabe und Meldungen je
+  für sich, damit man die Folgen sieht, bevor man übernimmt); passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
-- **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in beiden Dialogen): Fenster, die entstehen oder
+- **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in allen vier Rollen-Dialogen): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
   den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf
   gemessen) und könnten die Rückfrage eines eben gestarteten Agenten beantworten. 🔑 Solange der
-  Dialog offen ist, landet kein Tastendruck dahinter: Der Wächter holt den Fokus sofort zurück,
+  Dialog offen ist, landet kein Tastendruck dahinter: Der Wächter holt den Fokus sofort dorthin zurück, wo er im Dialog lag,
   und während der Dialog wartet, schluckt eine Senke jede Taste. Zurückgeholt wird nur von Inhalt
-  außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Andere Dialoge der App haben
-  den Wächter nicht.
+  außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Die älteren Dialoge der App
+  haben den Wächter nicht; ob Tasten dort durchkommen, ist nicht gemessen.
 - 🔑 **Native Menüleiste (macOS):** Sie bleibt bei offenem modalem Dialog bedienbar. Darum startet
   ein offener Rollensatz-Dialog nicht neu, und sein Eintrag ist beim Warten ausgegraut; „Projekt
   anlegen …“ öffnet sich darüber, danach kehrt der Fokus zurück (alles gemessen). Messfalle: Qt
