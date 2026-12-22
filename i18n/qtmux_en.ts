@@ -3984,52 +3984,52 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/FamilySetup.cpp" line="64"/>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="75"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
-        <translation type="unfinished">The hierarchy is not available.</translation>
+        <translation>The structure is not available.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="81"/>
         <source>Das Projekt steht schon dort.</source>
-        <translation type="unfinished"></translation>
+        <translation>The project is already there.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="91"/>
         <source>Das Projekt „%1“ verlässt die Familie „%2“.</source>
-        <translation type="unfinished"></translation>
+        <translation>The project “%1” leaves the family “%2”.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="92"/>
         <source>Das Projekt „%1“ kommt in die Familie „%2“.</source>
-        <translation type="unfinished"></translation>
+        <translation>The project “%1” joins the family “%2”.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="93"/>
         <source>Das Projekt „%1“ wechselt von der Familie „%2“ in die Familie „%3“.</source>
-        <translation type="unfinished"></translation>
+        <translation>The project “%1” moves from the family “%2” to the family “%3”.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="96"/>
         <source>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Open tasks that stay behind and count as orphaned: %1.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="98"/>
         <source>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Open tasks whose release someone else decides afterwards: %1.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="100"/>
         <source>Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Open tasks with a gate that has no reviewer afterwards: %1.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="101"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
-        <translation type="unfinished"></translation>
+        <translation>No open tasks are affected.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="118"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
-        <translation type="unfinished"></translation>
+        <translation>Something has changed since this was shown. Please look at the consequences again.</translation>
     </message>
 </context>
 <context>
@@ -4151,7 +4151,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="471"/>
         <source>Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht.</source>
-        <translation type="unfinished"></translation>
+        <translation>The project already exists. The role set does not change its family.</translation>
     </message>
     <message>
         <source>Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz.</source>
