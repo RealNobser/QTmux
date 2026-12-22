@@ -9,6 +9,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include "AgentInbox.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
@@ -373,7 +374,6 @@ private slots:
                 != QLatin1String("<erlaubt>"));
     }
 
-    /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und
     /// E1: „gibt es nicht“ und „gibt es, siehst du nicht“ sind an keiner Antwort des Auftragsbuchs zu
     /// unterscheiden, Byte für Byte, je Werkzeug und Rolle, in beiden Modi.
     void hiddenLooksLikeMissing()
@@ -468,6 +468,7 @@ private slots:
         QCOMPARE(assigner(), (QJsonObject{{"role", "meta-coordinator"}}));
     }
 
+    /// Stufe 5, Punkt 7: Eine Familie, die einen nichts angeht, ändert an keiner Auskunft etwas, und
     /// ohne Familie im Bestand kommt kein neues Feld dazu.
     void unrelatedFamilyChangesNothing()
     {
@@ -855,6 +856,61 @@ private slots:
             QVERIFY(!rig.mcp.m_pendingNotices.contains(QStringLiteral("geist-0")));
             QVERIFY(rig.mcp.m_noticesDropped.isEmpty());
         }
+        {
+            // E6/E11: Beide Listen voll (die Vorgemerkten stehen im Aufbau, werden also nicht
+            // geräumt): Was herausfällt, steht trotzdem an seinem Auftrag und nur dort.
+            Rig rig;
+            Hierarchy h = rig.store.hierarchy();
+            for (const taskbook::Notice &g : std::as_const(ghosts))
+                QVERIFY(h.setMembership(Membership{g.toUid, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}}));
+            rig.store.replace(h);
+            rig.mcp.deliverTaskNotices(ghosts);
+            const QString one = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Eins"}}).value("id").toString();
+            const taskbook::TaskRef ref{NodeRef{NodeKind::Project, "P1"}, 1};
+            // Die Zählliste desselben Auftrags mit anderen Empfängern füllen.
+            QList<taskbook::Notice> strangers;
+            for (int i = 0; i < 2 * McpServer::kMaxPendingNoticeRecipients; ++i)
+                strangers << taskbook::Notice{QStringLiteral("andere-%1").arg(i), "x", "x", ref};
+            rig.mcp.deliverTaskNotices(strangers);
+            rig.ok(kC, "task_assign", {{"to", rig.ids.value(kT)}, {"title", "Zwei"}});
+            const auto dropped = [&](const QString &who, const QString &task) {
+                for (const QJsonValue &v : rig.call(who, "list_tasks", {}).toObject().value("tasks").toArray())
+                    if (v.toObject().value("id").toString() == task)
+                        return v.toObject().value("undeliveredNotices").toObject().value("dropped").toInt();
+                return -1;
+            };
+            QVERIFY(dropped(kW, one) >= 1);
+            QCOMPARE(dropped(kT, "A-2"), 1);
+            QCOMPARE(dropped(kC, "A-2"), 0);   // nicht an fremden Aufträgen
+            QVERIFY(rig.mcp.m_noticesDropped.value("project:P1#1").size() <= McpServer::kMaxPendingNoticeRecipients + 1);
+        }
+    }
+
+    /// E6: Eine zu lange Notiz gilt nicht als zugestellt, sondern wird an ihrem Auftrag gezählt; eine,
+    /// die danach ankommt, trägt den Stand und räumt die Zahl.
+    void tooLongNoticeIsCounted()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Eins"}});
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Zwei"}});
+        rig.mcp.m_pendingNotices.clear();
+        const taskbook::TaskRef ref{NodeRef{NodeKind::Project, "P1"}, 1};
+        const auto dropped = [&](int number) {
+            for (const QJsonValue &v : rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray())
+                if (v.toObject().value("id").toString() == QStringLiteral("A-%1").arg(number))
+                    return v.toObject().value("undeliveredNotices").toObject().value("dropped").toInt();
+            return -1;
+        };
+        rig.mcp.deliverTaskNotices({taskbook::Notice{kW, "x", QString(agentinbox::kMaxTextBytes + 1, 'x'), ref}});
+        QCOMPARE(dropped(1), 1);
+        QCOMPARE(dropped(2), 0);
+        QVERIFY(!rig.mcp.m_pendingNotices.contains(kW));
+        rig.caller = rig.ids.value(kW);
+        postModern(rig.port(), QStringLiteral("tools/call"),
+                   QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}}, QStringLiteral("await_message"));
+        rig.mcp.deliverTaskNotices({taskbook::Notice{kW, "x", "kurz", ref}});
+        QCOMPARE(dropped(1), 0);
     }
 
     /// D3: Vorgemerkt wird begrenzt; was herausfällt, wird gezählt.
