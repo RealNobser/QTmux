@@ -22,11 +22,9 @@
 // stderr: Fehlt auch sie, erreicht die Ausgabe ctest gar nicht; steht sie da und der Kopf von
 // QTest fehlt, endet der Prozess vor `QTest::qExec`.
 //
-// Zusätzlich unter Windows, offscreen: Ohne `QT_QPA_FONTDIR` findet das offscreen-Plugin keine
-// Schriften (Befund aus tst_updatepictures: „Ohne Schriften (Windows-Runner, offscreen)“); Text
-// hat dann keine Breite, und Klickziele und Wartebedingungen, die an Textmaßen hängen, verfehlen.
-// Gesetzt wird der Schriftordner des Systems, wenn nichts anderes verlangt ist. Ob das die
-// Schriften dort wirklich liefert, ist nicht am Runner gemessen; schaden kann es nicht.
+// Der Baustein ändert nur, was ein Test SAGT, nicht, was er tut: Den Schriftordner unter Windows
+// (`QT_QPA_FONTDIR`) setzte eine erste Fassung mit; er ist wieder heraus, weil er die geprüfte
+// Darstellung verändert hätte (im CI-Lauf danach hing der Testschritt, Ursache offen).
 //
 // 4. Unter Windows ein Absturz OHNE C++-Ausnahme (Zugriffsverletzung, Division durch null):
 //    eigener Filter für unbehandelte Ausnahmen des Systems mit Code und Testfunktion. QTest
@@ -34,12 +32,22 @@
 //    jetzt ungepufferte stderr schreibt; unserer greift davor und danach (ohne QTest-Handler,
 //    etwa mit `-nocrashhandler`). Dazu ein Handler für ungültige Parameter der C-Laufzeit, der
 //    sonst sofort und stumm beendet.
+// 5. Ein Hänger: `QTEST_FUNCTION_TIMEOUT=60000`, wenn nicht anders gesetzt. Der Wächter von
+//    QTest beendet eine Testfunktion nach 60 s mit ihrem Namen (`qFatal` → `abort()` → Satz),
+//    statt dass ctest den Prozess nach seiner Frist ohne Grund abbricht.
+//
+// Im Abbruch- und Absturzzustand schreiben die Handler roh (`WriteFile` bzw. `write`), ohne
+// printf, Qt oder Heap, und enden sofort (`TerminateProcess` bzw. `_Exit`), ohne statische
+// Zerstörer. Keine Dialoge: `_set_abort_behavior` ohne Meldung und Fehlerbericht,
+// `SetErrorMode` ohne Systemdialoge, in Debug-Bauten die Prüfungen der C-Laufzeit auf stderr.
+// Exit-Codes: 70 Abbruch, 71 Absturz.
 //
 // 🔴 NICHT gefangen (unter Windows ohne Fremdbibliothek nicht möglich): `__fastfail` (Prüfung
 // `/GS` bei überschriebenem Stapel, „stack buffer overrun“, 0xC0000409); ein Stapelüberlauf,
 // bei dem kein Platz für den Filter bleibt; `TerminateProcess` von außen, auch der Zeitablauf
-// von ctest; ein Hänger. In diesen Fällen bleibt aber alles stehen, was bis dahin geschrieben
-// wurde (Punkt 1): Die letzte Zeile nennt die zuletzt begonnene Testfunktion.
+// von ctest; ein Hänger, der die Ereignisschleife UND den Wächter-Thread blockiert. In diesen
+// Fällen bleibt aber alles stehen, was bis dahin geschrieben wurde (Punkt 1): Die letzte Zeile
+// nennt die zuletzt begonnene Testfunktion.
 //
 // Einbinden: `#include "TestSpeaks.h"` in die Testdatei, sonst nichts.
 
@@ -51,10 +59,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 
 #if defined(_MSC_VER)
+#include <crtdbg.h>
 #include <stdlib.h>
+#endif
+#if !defined(Q_OS_WIN)
+#include <unistd.h>
 #endif
 #if defined(Q_OS_WIN)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -68,13 +81,42 @@
 
 namespace qtmux_test {
 
-inline void sayAndQuit(const char *why)
+// Im Abbruch- oder Absturzzustand nichts, was sperren kann: kein printf (Sperre des Streams,
+// Heap), kein Qt, kein exit() (statische Zerstörer). Nur rohes Schreiben und sofortiges Ende.
+inline void rawWrite(const char *s)
 {
-    const char *fn = QTest::currentTestFunction();
-    std::fprintf(stderr, "\nTESTPROGRAMM BRICHT AB: %s (in der Testfunktion „%s“)\n", why,
-                 fn ? fn : "keine, vor oder nach den Tests");
-    std::fflush(stderr);
-    std::_Exit(70);
+    if (!s) return;
+    const size_t n = std::strlen(s);
+#if defined(Q_OS_WIN)
+    DWORD done = 0;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, static_cast<DWORD>(n), &done, nullptr);
+#else
+    (void)!::write(2, s, n);
+#endif
+}
+
+[[noreturn]] inline void quitNow(int code)
+{
+#if defined(Q_OS_WIN)
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));
+#endif
+    std::_Exit(code);
+}
+
+inline void sayFunction()
+{
+    const char *fn = QTest::currentTestFunction();   // liest nur einen Zeiger
+    rawWrite(" (in der Testfunktion „");
+    rawWrite(fn ? fn : "keine, vor oder nach den Tests");
+    rawWrite("“)\n");
+}
+
+[[noreturn]] inline void sayAndQuit(const char *why)
+{
+    rawWrite("\nTESTPROGRAMM BRICHT AB: ");
+    rawWrite(why);
+    sayFunction();
+    quitNow(70);
 }
 
 struct Speaks {
@@ -82,30 +124,36 @@ struct Speaks {
     {
         std::setvbuf(stdout, nullptr, _IONBF, 0);
         std::setvbuf(stderr, nullptr, _IONBF, 0);
-        std::fprintf(stderr, "TestSpeaks: Testprogramm gestartet (QT_QPA_PLATFORM=%s)\n",
-                     qEnvironmentVariableIsSet("QT_QPA_PLATFORM") ? qgetenv("QT_QPA_PLATFORM").constData() : "nicht gesetzt");
+        rawWrite("TestSpeaks: Testprogramm gestartet\n");
         if (!qEnvironmentVariableIsSet("QT_FORCE_STDERR_LOGGING"))
             qputenv("QT_FORCE_STDERR_LOGGING", "1");
-#if defined(Q_OS_WIN)
-        if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) {
-            const QByteArray win = qgetenv("WINDIR");
-            if (!win.isEmpty()) qputenv("QT_QPA_FONTDIR", win + "\\Fonts");
+        // Hängt eine Testfunktion, beendet der Wächter von QTest sie nach 60 s mit Namen
+        // („Test function timed out“, qFatal), lange bevor ctest den Prozess stumm abbricht.
+        if (!qEnvironmentVariableIsSet("QTEST_FUNCTION_TIMEOUT"))
+            qputenv("QTEST_FUNCTION_TIMEOUT", "60000");
+#if defined(_MSC_VER)
+        // Kein Dialog „abort() has been called“, keine Fehlerberichterstattung, die wartet.
+        _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#if defined(_DEBUG)
+        // Prüfungen der Debug-Laufzeit schreiben auf stderr statt ein Fenster zu öffnen.
+        for (int t : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
+            _CrtSetReportMode(t, _CRTDBG_MODE_FILE);
+            _CrtSetReportFile(t, _CRTDBG_FILE_STDERR);
         }
 #endif
-#if defined(_MSC_VER)
-        // Kein Dialog „abort() has been called“, kein __fastfail: abort() ruft den Handler unten.
-        _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
 #if defined(Q_OS_WIN)
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        // Keine Systemdialoge (Datenträger fehlt, Absturz), die auf einen Menschen warten.
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
         SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *e) -> LONG {
-            const char *fn = QTest::currentTestFunction();
-            std::fprintf(stderr, "\nTESTPROGRAMM STÜRZT AB: Ausnahme des Systems 0x%08lX an %p (in der Testfunktion „%s“)\n",
-                         e && e->ExceptionRecord ? static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode) : 0ul,
-                         e && e->ExceptionRecord ? e->ExceptionRecord->ExceptionAddress : nullptr,
-                         fn ? fn : "keine, vor oder nach den Tests");
-            std::fflush(stderr);
-            return EXCEPTION_EXECUTE_HANDLER;
+            char hex[11] = "0x00000000";
+            unsigned long code = e && e->ExceptionRecord
+                ? static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode) : 0ul;
+            for (int i = 9; i >= 2; --i, code >>= 4) hex[i] = "0123456789ABCDEF"[code & 0xF];
+            rawWrite("\nTESTPROGRAMM STÜRZT AB: Ausnahme des Systems ");
+            rawWrite(hex);
+            sayFunction();
+            quitNow(71);
         });
 #endif
 #if defined(_MSC_VER)
@@ -113,7 +161,7 @@ struct Speaks {
             sayAndQuit("ungültiger Parameter an die C-Laufzeit");
         });
 #endif
-        std::signal(SIGABRT, [](int) { sayAndQuit("abort() wurde gerufen (Q_ASSERT, qFatal oder Laufzeit)"); });
+        std::signal(SIGABRT, [](int) { sayAndQuit("abort() wurde gerufen (Q_ASSERT, qFatal, Zeitablauf von QTest oder Laufzeit)"); });
         std::set_terminate([] { sayAndQuit("unbehandelte Ausnahme (std::terminate)"); });
     }
 };

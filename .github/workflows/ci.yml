@@ -159,13 +159,26 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
 
+      # Eigener Schritt VOR dem vollen Lauf: Hängt dort etwas, ist das Log dieses beendeten
+      # Schritts schon gesichert. Ein Hänger im vollen Lauf hat einmal das ganze Job-Log
+      # gekostet (QTMUX-168).
+      - name: Rollen-Tests laut (Windows)
+        id: role_tests
+        if: matrix.host == 'windows'
+        timeout-minutes: 10
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui)$'
+
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum
       # ausgenommen. Vorher lief der GANZE Schritt mit continue-on-error und hat damit
       # auch die 18 übrigen Windows-Tests still durchgewinkt: ein echter Regressionsfund
       # dort wäre unsichtbar geblieben.
       - name: Tests (Windows, ohne test_pty)
-        if: matrix.host == 'windows'
+        # Läuft auch, wenn der laute Schritt davor rot war: sein Ergebnis soll den Rest nicht verdecken.
+        if: matrix.host == 'windows' && (success() || steps.role_tests.outcome == 'failure')
+        timeout-minutes: 15
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120 -E '^test_pty$'
