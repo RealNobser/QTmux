@@ -1696,8 +1696,8 @@ private slots:
         auto restore = qScopeGuard([&] { theme->setMode(mode); });
 
         m_win->resize(1200, 900);
-        // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe mit
-        // Fortschritt (OSC 9;4), den die Leiste ohne Aufbau nicht zeigt.
+        // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe ohne.
+        // Fortschritt (OSC 9;4) zeigt die Leiste seit QTMUX-168 auch ohne Aufbau; er kommt unten dazu.
         const int start = m_windows->count(), active = m_windows->activeRow();
         for (int i = 0; i < 3; ++i) QVERIFY2(addWindow(), qPrintable(screens()));
         QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, start)));
@@ -1707,8 +1707,6 @@ private slots:
         m_windows->setWindowGroup(start + 1, QStringLiteral("Alpha"));
         m_windows->setWindowGroup(start + 2, QStringLiteral("Alpha"));
         sessionOfWindow(start + 1)->screen()->inputWrite(QByteArray("\x1b]9;Hinweis\x07"));
-        sessionOfWindow(start + 2)->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
-        QTRY_VERIFY(sessionOfWindow(start + 2)->progressActive());
         QVERIFY(!sidebarModel()->hasStructure());
 
         // Alte Dateien unter eigenem Namen, sonst gewönnen die gleichnamigen Typen des Moduls.
@@ -1750,7 +1748,7 @@ private slots:
             item->setZ(1000);
             item->setSize(QSizeF(compact ? 52 : 240, m_win->height()));
             if (!sceneStill(m_win)) { qWarning() << "Szene kommt nicht zur Ruhe"; return QImage(); }
-            int tiles = 0;       // jede Kachel steht im Bild, auch die mit Fortschritt
+            int tiles = 0;       // jede Kachel steht im Bild
             QList<QQuickItem *> all;
             allItems(item, all);
             for (QQuickItem *t : std::as_const(all))
@@ -1791,6 +1789,25 @@ private slots:
                 }
                 QVERIFY2(diff == 0, qPrintable(QStringLiteral("%1 Pixel anders in %2,%3 %4x%5 (dunkel %6, schmal %7)")
                     .arg(diff).arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height()).arg(dark).arg(compact)));
+
+                // Meldet ein Programm Fortschritt, kommt genau ein 2 px hoher Balken dazu; meldet es
+                // das Ende, ist das Bild wieder das alte.
+                qtmux::Session *busy = sessionOfWindow(start + 2);
+                busy->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
+                QTRY_VERIFY(busy->progressActive());
+                const QImage bar = draw(false, compact);
+                busy->screen()->inputWrite(QByteArray("\x1b]9;4;0;0\x07"));
+                QTRY_VERIFY(!busy->progressActive());
+                QCOMPARE(bar.size(), now.size());
+                QRect grown;
+                for (int y = 0; y < bar.height(); ++y)
+                    for (int x = 0; x < bar.width(); ++x)
+                        if (bar.pixel(x, y) != now.pixel(x, y)) grown |= QRect(x, y, 1, 1);
+                const int dpr = qRound(m_win->devicePixelRatio());
+                QVERIFY2(!grown.isEmpty() && grown.height() <= 2 * dpr && grown.width() > (compact ? 10 : 150) * dpr,
+                         qPrintable(QStringLiteral("Balken %1,%2 %3x%4 (schmal %5)").arg(grown.x()).arg(grown.y())
+                                        .arg(grown.width()).arg(grown.height()).arg(compact)));
+                QVERIFY2(draw(false, compact) == now, "nach dem Ende bleibt ein Rest");
             }
         while (m_windows->count() > start) {
             const int n = m_windows->count();

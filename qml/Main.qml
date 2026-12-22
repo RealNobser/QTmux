@@ -1197,7 +1197,8 @@ ApplicationWindow {
             projectLine: window.projectLineOf(activeSid),
             task: extra.task || null,
             wait: extra.wait || null,
-            progress: extra.progress || null,
+            // OSC 9;4, für jedes Fenster: der Fortschritt der Sitzung, für die die Kachel spricht.
+            progress: s && s.progressActive ? { active: true, state: s.progressState, value: s.progressValue } : null,
             others: extra.others || []
         }
     }
