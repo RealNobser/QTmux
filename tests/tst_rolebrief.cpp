@@ -2,6 +2,7 @@
 #include <QJsonObject>
 
 #include "Hierarchy.h"
+#include "RoleAccess.h"
 #include "RoleBrief.h"
 
 using namespace qtmux::hierarchy;
@@ -258,14 +259,14 @@ private slots:
     void leadersReadOnlyWhomTheyMaySee() {
         const Hierarchy h = fixture();
         for (const QString uid : {"c1", "c3", "m1"}) {
-            const Caller c = Caller::session(uid);
-            const QStringList up = roleaccess::reportTargets(h, uid);
+            const qtmux::roleaccess::Caller c = qtmux::roleaccess::Caller::session(uid);
+            const QStringList up = qtmux::roleaccess::reportTargets(h, uid);
             const Facts f = factsFor(h, uid, numbers());
             int seen = 0;
             for (const Party &p : f.superiors + f.others) {
                 ++seen;
                 QVERIFY2(up.contains(p.uid)
-                             || roleaccess::decide(h, c, roleaccess::Action::View, roleaccess::Target::session(p.uid)).allowed,
+                             || qtmux::roleaccess::decide(h, c, qtmux::roleaccess::Action::View, qtmux::roleaccess::Target::session(p.uid)).allowed,
                          qPrintable(uid + " nennt " + p.uid));
             }
             if (uid != QLatin1String("c3")) QVERIFY(seen > 0);
