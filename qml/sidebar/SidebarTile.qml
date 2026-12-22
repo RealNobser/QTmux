@@ -180,8 +180,9 @@ Rectangle {
     readonly property bool dragging: dragH.active && dragH.dropped
     // Bricht das Ziehen ab: Die Kachel steht wieder an ihrem Platz, das Loslassen legt nichts ab.
     function abortDrag() {
-        if (!dragging) return
+        if (!dragging && !dragH.ending) return
         dragH.dropped = false
+        dragH.ending = false
         tile.dragDy = 0
         tile.dragCanceled()
     }
@@ -274,12 +275,20 @@ Rectangle {
             const area = tile.ListView.view.contentItem
             tile.dragMoved(area.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y).y)
         }
-        // Bricht das System das Ziehen ab (Fenster verliert die Maus), wird nichts abgelegt.
+        // Bricht das System das Ziehen ab, wird nichts abgelegt. Qt meldet dabei zuerst „nicht mehr
+        // aktiv“ und danach erst den Abbruch; das Ende von `active` allein sagt also nicht, dass
+        // jemand losgelassen hat. Abgelegt wird erst, wenn der Griff nach einem Loslassen endet.
         property bool dropped: true
+        property bool ending: false
         onCanceled: tile.abortDrag()
         onActiveChanged: {
-            if (active) { tile.dragDy = 0; dropped = true; return }
-            if (!dropped) return
+            if (active) { tile.dragDy = 0; dropped = true; ending = false }
+            else ending = dropped
+        }
+        onGrabChanged: (transition, point) => {
+            if (!ending || transition !== PointerDevice.UngrabExclusive) return
+            if (point.state !== EventPoint.Released) { tile.abortDrag(); return }
+            ending = false
             // Zielzeile aus der GEZOGENEN Lage (Layout-y + optischer Versatz); die Zeile
             // bestimmt und verschiebt Main.qml.
             const cy = tile.y + tile.dragDy + tile.height / 2

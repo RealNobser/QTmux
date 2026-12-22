@@ -42,8 +42,9 @@ Item {
     // Wie an der Kachel: Esc bricht das Ziehen ab, das Loslassen legt dann nichts ab.
     readonly property bool dragging: hdrDrag.active && !hdrDrag.aborted
     function abortDrag() {
-        if (!dragging) return
+        if (!dragging && !hdrDrag.ending) return
         hdrDrag.aborted = true
+        hdrDrag.ending = false
         groupHeader.dragDy = 0
     }
     z: dragging ? 3 : 0
@@ -102,11 +103,17 @@ Item {
             xAxis.enabled: false
             yAxis.enabled: true
             property bool aborted: false
+            property bool ending: false   // Ende und Ablegen: s. SidebarTile.qml
             onCanceled: groupHeader.abortDrag()
             onActiveTranslationChanged: if (active && !aborted) groupHeader.dragDy = activeTranslation.y
             onActiveChanged: {
-                if (active) { groupHeader.dragDy = 0; aborted = false; return }
-                if (aborted) return
+                if (active) { groupHeader.dragDy = 0; aborted = false; ending = false }
+                else ending = !aborted
+            }
+            onGrabChanged: (transition, point) => {
+                if (!ending || transition !== PointerDevice.UngrabExclusive) return
+                if (point.state !== EventPoint.Released) { groupHeader.abortDrag(); return }
+                ending = false
                 const cy = groupHeader.y + groupHeader.dragDy + groupHeader.height / 2
                 groupHeader.dragDy = 0
                 groupHeader.dropRequested(cy)

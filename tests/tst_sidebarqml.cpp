@@ -1034,6 +1034,47 @@ private slots:
         QCOMPARE(at(), QStringLiteral("w:12"));
     }
 
+    // Bricht das System das Ziehen ab (hier: Touch-Abbruch), wird nichts abgelegt, nichts umsortiert
+    // und kein Urteil bleibt stehen. Ein Loslassen danach legt wieder ab.
+    void systemCancelNeverDrops_data() {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<int>("dy");
+        QTest::addColumn<QString>("dropped");
+        QTest::newRow("kachel") << QStringLiteral("T11") << 110 << QStringLiteral("drop 0 gamma");
+        QTest::newRow("gruppe") << QStringLiteral("Alpha") << -60 << QStringLiteral("gmove");
+    }
+    void systemCancelNeverDrops() {
+        QFETCH(QString, what);
+        QFETCH(int, dy);
+        QFETCH(QString, dropped);
+        QQmlEngine engine;
+        QScopedPointer<QObject> obj(structuredBar(engine, false));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        QQuickItem *name = nullptr;
+        QTRY_VERIFY((name = visibleText(win, what)));
+        QVERIFY(sceneStill(win));
+        const QPoint from = centerOf(name);
+        QPoint to = from + QPoint(0, dy);
+        if (dy > 0) to = QPoint(from.x(), centerOf(visibleText(win, QStringLiteral("Gamma"))).y());
+        static QPointingDevice *touch = QTest::createTouchDevice();
+        for (const bool cancel : {true, false}) {
+            QTest::touchEvent(win, touch).press(0, from);
+            for (int i = 1; i <= 15; ++i) { QTest::touchEvent(win, touch).move(0, from + (to - from) * i / 15); QTest::qWait(5); }
+            auto *held = bar->property("dragItem").value<QQuickItem *>();
+            QVERIFY(held && qAbs(held->property("dragDy").toReal()) > 20);
+            if (cancel) { QTouchEvent lost(QEvent::TouchCancel, touch); QCoreApplication::sendEvent(win, &lost); }
+            else QTest::touchEvent(win, touch).release(0, to);
+            QTRY_VERIFY(!bar->property("dragItem").value<QQuickItem *>());
+            QVERIFY(sceneStill(win));
+            QCOMPARE(held->property("dragDy").toReal(), 0.0);
+            if (QQuickItem *t = named(bar, QStringLiteral("nodeDropText"))) QVERIFY2(!t->isVisible(), "das Urteil bleibt stehen");
+            QCOMPARE(obj->property("log").toStringList(), cancel ? QStringList() : QStringList{dropped});
+        }
+    }
+
     // Dasselbe für den Kopf einer Gruppe.
     void escapeStopsAGroupDrag() {
         QQmlEngine engine;
