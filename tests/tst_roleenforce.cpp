@@ -117,6 +117,50 @@ private slots:
         QVERIFY(!a.value("message").toString().contains(QStringLiteral("9999")));
     }
 
+    /// Befunde der Sicherheitsprüfung: Eine leere Gruppe sieht aus wie eine verborgene, und bei
+    /// mehreren Zielen entscheidet nicht die Reihenfolge, ob ein genauer Grund hinausgeht.
+    void unseenAcrossTheWholeCall()
+    {
+        hierarchy::Hierarchy h = bestand();
+        hierarchy::Project p2;
+        p2.id = QStringLiteral("P2");
+        p2.name = QStringLiteral("Zwei");
+        p2.shortName = QStringLiteral("Z2");
+        h.upsertProject(p2);
+        h.setMembership(Membership{QStringLiteral("c"), NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        h.setMembership(Membership{QStringLiteral("x"), NodeRef{NodeKind::Project, "P2"}, Role::Worker, {}});
+        const Caller w = Caller::session("w");
+        const auto run = [&](const Evaluation &ev) {
+            return roleenforce::judge(roleaudit::Mode::Enforce, roleenforce::UnknownCaller::Allow, h, w,
+                                      QStringLiteral("set_window_group"), ev).reason;
+        };
+        auto denial = [](Reason r, const char *uid, int check) {
+            Denial d;
+            d.check = check;
+            d.targetKind = mcptoolroles::TargetKind::Session;
+            d.targetUid = QString::fromLatin1(uid);
+            d.decision.reason = r;
+            return d;
+        };
+        Evaluation empty;
+        empty.denials << denial(Reason::EmptyTarget, "", 1);
+        QCOMPARE(run(empty), QStringLiteral("not-visible"));
+        // Bekanntes Ziel zuerst (der eigene Coordinator: melden ja, steuern nein), dann ein
+        // unbekanntes bzw. eines, das es nicht gibt: nie der genaue Grund des ersten.
+        Evaluation known;
+        known.denials << denial(Reason::NotControllable, "c", 0);
+        QCOMPARE(run(known), QStringLiteral("not-controllable"));
+        Evaluation thenHidden = known;
+        thenHidden.denials << denial(Reason::NotControllable, "x", 1);
+        QCOMPARE(run(thenHidden), QStringLiteral("not-visible"));
+        Evaluation thenMissing = known;
+        thenMissing.errors << roleaudit::EvalError{1, QStringLiteral("target-unresolved"), QStringLiteral("window 77")};
+        QCOMPARE(run(thenMissing), QStringLiteral("not-visible"));
+        Evaluation thenEmpty = known;
+        thenEmpty.denials << denial(Reason::EmptyTarget, "", 1);
+        QCOMPARE(run(thenEmpty), QStringLiteral("not-visible"));
+    }
+
     void checkFailedRefuses()
     {
         const auto v = roleenforce::checkFailed();

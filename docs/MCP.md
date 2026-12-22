@@ -1000,8 +1000,9 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
   scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
 - **Ein Grund für Unsichtbares:** Für eine Sitzung mit Rolle sehen „das Ziel gibt es nicht“
-  (`target-unresolved`), „gehört zu keinem Knoten“ (`target-outside-hierarchy`) und „liegt
-  außerhalb des Blicks“ gleich aus: `not-visible` mit einem Satz. Das gilt auch für eine
+  (`target-unresolved`), „gehört zu keinem Knoten“ (`target-outside-hierarchy`), „enthält keine
+  Sitzung“ (`empty-target`) und „liegt außerhalb des Blicks“ gleich aus, geurteilt über alle
+  Ziele des Aufrufs: `not-visible` mit einem Satz. Das gilt auch für eine
   andere Ablehnung (steuern, Nachricht) an eine Sitzung, die die Rolle nicht kennt (nicht
   sichtbar und nicht die Stelle, der sie meldet). Die Unterscheidung steht nur im Protokoll des
   Menschen. Ohne Rolle bleibt der genaue Grund.
