@@ -137,7 +137,7 @@ private slots:
     }
 
     /// Der schlimmste Fall am echten Ablauf: In der Zeile steht schon eine offene Anführung. Dann
-    /// zerfällt der Name in Wörter. Das erste ist ein Stück des eigenen Pfads; kein weiteres beginnt mit
+    /// zerfällt der Name in Wörter. Das erste nicht leere ist ein Stück des eigenen Pfads; kein weiteres beginnt mit
     /// `/`, `.` oder `-` (außer dem einzelnen Bindestrich), und nichts läuft.
     void brokenOpenQuoteStaysHarmless_data()
     {
@@ -172,6 +172,8 @@ private slots:
                 for (const QByteArray &l : p.readAllStandardOutput().split('\n'))
                     if (l.startsWith("ARG:")) got << QString::fromUtf8(QByteArray::fromHex(l.mid(4).trimmed()));
                 QVERIFY2(!got.isEmpty() && p.exitCode() == 0, qPrintable(name + p.readAllStandardError().left(200)));
+                // PowerShell 7 macht aus der sofort wieder geschlossenen Anführung ein leeres Wort vorweg.
+                while (got.size() > 1 && got.first().isEmpty()) got.removeFirst();
                 for (qsizetype i = 1; i < got.size(); ++i) {
                     const QString w = got.at(i).trimmed();
                     QVERIFY2(w == QLatin1String("-") || !(w.startsWith('-') || w.startsWith('/') || w.startsWith('.')), qPrintable(got.join('|')));

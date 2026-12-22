@@ -153,11 +153,12 @@ jobs:
           echo "BUILD-TMPDIR-NEW: $(comm -13 "$RUNNER_TEMP/tmpdir-empty-start.txt" "$RUNNER_TEMP/tmpdir-empty-end.txt" | xargs -n1 basename 2>/dev/null | head -20 | tr '\n' ' ')"
           echo "BUILD-ARCH: $(grep -o -- '-arch [a-z0-9_]*' build/build.ninja | sort | uniq -c | tr '\n' ' ')"
 
-      # fish für test_shellquote (QTMUX-171), aus der Distribution. Fehlt es, überspringt der Test es mit Namen.
-      - name: fish installieren (Linux)
+      # fish und zsh für test_shellquote und test_panedrop (QTMUX-171), aus der Distribution. Was fehlt, überspringt
+      # der Test mit Namen.
+      - name: fish und zsh installieren (Linux)
         if: matrix.host == 'linux'
         continue-on-error: true
-        run: sudo apt-get install -y --no-install-recommends fish
+        run: sudo apt-get install -y --no-install-recommends fish zsh
 
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)

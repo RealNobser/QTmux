@@ -124,6 +124,7 @@ class TestPaneDrop : public QObject {
         PtyBackend *pty = new PtyBackend;
         Session session;
         TerminalItem item;
+        int m_marks = 0;
         explicit Shell(const QString &program, bool marks = true)
         {
             const QString kind = program.section('/', -1);
@@ -155,11 +156,16 @@ class TestPaneDrop : public QObject {
         /// Am Prompt, gleich was in der Zeile steht: Die Shell hat das Terminal und hat ihn gemeldet.
         bool waitPrompt() { return QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId() && accepts(); }, 5000); }
         /// Strg+C, bis die Shell wieder an der Reihe ist. Ein Abbruch, bevor ein Programm läuft, geht verloren.
+        /// Danach ein Lebenszeichen: Was unmittelbar auf Strg+C folgt, kann mit verworfen werden (gesehen
+        /// unter Linux). Erst wenn sie einen Befehl ausgeführt hat, liest sie wieder zuverlässig.
         bool interrupt()
         {
             for (int k = 0; k < 10; ++k) {
                 session.writeFromUser("\x03");
-                if (QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId(); }, 1000)) return true;
+                if (!QTest::qWaitFor([this] { return pty->foregroundProcessGroup() == pty->processId(); }, 1000)) continue;
+                const QString mark = QStringLiteral("wach.%1").arg(++m_marks);
+                session.writeFromUser("touch " + mark.toUtf8() + "\r");
+                if (QTest::qWaitFor([&] { return has(mark); }, 1000)) return true;
             }
             return false;
         }

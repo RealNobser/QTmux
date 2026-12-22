@@ -12,8 +12,8 @@ namespace qtmux::shellquote {
 // Anführungszeichen; mit nur diesen Zeichen darin lesen diese Shells sie gleich (`tst_shellquote`).
 //
 // Steht davor schon eine offene Anführung, zerfällt der Name in Wörter. Ausgeführt wird daraus
-// nichts. Das erste Wort ist dann ein Stück des eigenen Pfads (der Teil bis zum ersten Leerzeichen),
-// also ein Pfad, den niemand meinte; kein WEITERES beginnt mit `/`, `.` oder `-`. Ausnahme ist ein
+// nichts. Das erste Wort mit Inhalt (PowerShell 7 setzt ein leeres davor) ist dann ein Stück des
+// eigenen Pfads (der Teil bis zum ersten Leerzeichen), also ein Pfad, den niemand meinte; kein WEITERES beginnt mit `/`, `.` oder `-`. Ausnahme ist ein
 // einzelnes `-` („Foto - Kopie“), das manche Programme als „Standardeingabe“ lesen.
 //
 // ⚠️ Offene Grenze: cmd unter Windows. Der Pfad steht mit `/` da, und eingebaute cmd-Befehle lesen
