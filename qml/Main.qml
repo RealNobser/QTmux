@@ -1644,6 +1644,8 @@ ApplicationWindow {
         if (!w) return
         if (s.windowId === window.activeWindowId) {
             const pid = window.paneIdOfSessionIn(window.layout, sid)
+            // Ein gezoomtes anderes Pane verdeckte das Ziel (R3).
+            if (pid >= 0 && window.zoomedPane >= 0 && window.zoomedPane !== pid) window.zoomedPane = -1
             if (pid >= 0) window.setActivePaneById(pid, window.paneItems[pid])
             window.focusActivePane()
             return

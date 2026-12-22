@@ -54,11 +54,31 @@
 #include <QTest>
 #include <QtQml/QQmlExtensionPlugin>
 
+#include <cstdio>
 #include <memory>
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
+// Kürzel wirken nur im aktiven Fenster. Macht das System es nicht aktiv (Windows-Runner, Lauf
+// 50962039113), wird der Fall mit diesem Satz übersprungen statt je 5 s zu warten.
+#define NEEDS_ACTIVE_WINDOW() \
+    do { if (!m_win->isActive()) QSKIP("Das Fenster ist hier nicht aktiv; Tastenkürzel wirken nur im aktiven Fenster."); } while (false)
+
 namespace {
+
+// Die „Shell“ der Sitzungen: dieses Programm selbst mit `--test-shell`. Sie schreibt sofort
+// eine feste Zeile, kennt nur `cd <Ordner>` und hängt damit an keiner Shell des Rechners.
+int testShell()
+{
+    char line[4096];
+    for (;;) {
+        std::fputs("bereit> ", stdout);
+        std::fflush(stdout);
+        if (!std::fgets(line, sizeof line, stdin)) return 0;
+        const QByteArray cmd = QByteArray(line).trimmed();
+        if (cmd.startsWith("cd ")) QDir::setCurrent(QString::fromLocal8Bit(cmd.mid(3)));
+    }
+}
 
 // QTest::keyClicks gibt es nur für Widgets.
 void typeText(QQuickWindow *win, const QString &text)
@@ -102,9 +122,12 @@ class TestOverviewMain : public QObject {
     std::unique_ptr<qtmux::SettingsIo> m_settingsIo;
     std::unique_ptr<qtmux::GlobalHotkey> m_quake;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
+    std::unique_ptr<QWindow> m_decoy;
     QQuickWindow *m_win = nullptr;
     qtmux::SessionModel *m_sessions = nullptr;
     qtmux::WindowModel *m_windows = nullptr;
+    QString m_shell;             // Programm der Sitzungen, s. testShell()
+    bool m_reportedInactive = false;
     QStringList m_qmlWarnings;   // alle Warnungen der Engine seit dem Laden (P9)
 
     QVariant prop(const char *name) const { return m_win->property(name); }
@@ -154,11 +177,45 @@ class TestOverviewMain : public QObject {
             .arg(anyOwnerTyping())
             .arg(screens());
     }
+    // Tastatur ins Hauptfenster. Ob das System es aktiv macht, ist keine Vorbedingung des ganzen
+    // Tests: Ohne aktives Fenster kennt Qt Quick kein Fokuselement, dann entfallen nur die
+    // Aussagen über Fokus und Tasten (NEEDS_ACTIVE_WINDOW). QTMUX_TEST_INACTIVE stellt den
+    // Rechner nach, auf dem ein Fenster nie aktiv wird.
+    void focusMainWindow()
+    {
+        const bool never = qEnvironmentVariableIsSet("QTMUX_TEST_INACTIVE");
+        if (never) {
+            if (!m_decoy) { m_decoy = std::make_unique<QWindow>(); m_decoy->resize(50, 50); m_decoy->show(); }
+            m_decoy->requestActivate();
+            QTest::qWaitFor([&] { return m_decoy->isActive(); }, 2000);
+        } else {
+            m_win->requestActivate();
+        }
+        if (QTest::qWaitFor([&] { return m_win->isActive(); }, m_reportedInactive || never ? 100 : 5000)) return;
+#ifndef Q_OS_WIN
+        // Nur unter Windows ist das beobachtet; anderswo darf nichts still entfallen.
+        QVERIFY2(never, "Das Hauptfenster wird nicht aktiv");
+#endif
+        if (!m_reportedInactive) {
+            m_reportedInactive = true;
+            const QWindow *f = QGuiApplication::focusWindow();
+            qInfo().noquote() << "Hauptfenster wird nicht aktiv. Plattform" << QGuiApplication::platformName()
+                              << "· sichtbar" << m_win->isVisible() << "· belichtet" << m_win->isExposed()
+                              << "· Zustand der App" << QGuiApplication::applicationState() << "· Fokusfenster"
+                              << (f ? QLatin1String(f->metaObject()->className()) + QLatin1Char(' ') + f->title() : QStringLiteral("keins"));
+        }
+    }
+    void showWindow(int row)
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, row)));
+        call("focusActivePane");
+    }
     void openOverview()
     {
         if (!overviewOpen()) call("toggleOverview");
         QTRY_VERIFY(overviewItem());
-        QTRY_VERIFY(overviewItem()->hasActiveFocus() || isInside(m_win->activeFocusItem(), overviewItem()));
+        if (m_win->isActive())
+            QTRY_VERIFY(overviewItem()->hasActiveFocus() || isInside(m_win->activeFocusItem(), overviewItem()));
     }
     void closeOverview()
     {
@@ -235,13 +292,15 @@ class TestOverviewMain : public QObject {
         for (int i = 1; i <= 12; ++i) QTest::mouseMove(m_win, from + (to - from) * i / 12, 10);
         if (release) QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
     }
-    bool terminalHasFocus() const { return isInside(m_win->activeFocusItem(), child("paneTreeLoader")); }
+    // Ohne aktives Fenster gibt es darüber keine Aussage.
+    bool terminalHasFocus() const { return !m_win->isActive() || isInside(m_win->activeFocusItem(), child("paneTreeLoader")); }
 
 private slots:
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());
         const QString d = m_dir.path();
+        m_shell = QLatin1Char('"') + QCoreApplication::applicationFilePath() + QStringLiteral("\" --test-shell");
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, d + QStringLiteral("/settings"));
         QGuiApplication::setOrganizationName(QStringLiteral("QTmux"));
@@ -251,10 +310,8 @@ private slots:
             QSettings s;
             s.setValue(QStringLiteral("window/confirmQuit"), false);
             s.setValue(QStringLiteral("window/restoreSessionMode"), 0);
+            s.setValue(QStringLiteral("window/defaultShellProgram"), m_shell);
         }
-        // Eine leere Shell-Konfiguration, damit keine Startdatei des Rechners mitläuft.
-        QDir().mkpath(d + QStringLiteral("/zdot"));
-        qputenv("ZDOTDIR", (d + QStringLiteral("/zdot")).toLocal8Bit());
         qputenv("QTMUX_NO_GPU", "1");
         // MCP nie auf dem Port der Instanz des Anwenders.
         QTcpServer probe;
@@ -306,8 +363,7 @@ private slots:
         m_windows = m_win->findChild<qtmux::WindowModel *>();
         QVERIFY(m_sessions && m_windows);
         m_win->show();
-        m_win->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(m_win));
+        QVERIFY(QTest::qWaitForWindowExposed(m_win));
         QTRY_VERIFY_WITH_TIMEOUT(m_sessions->count() >= 1 && m_windows->count() >= 1, 10000);
         QVERIFY(child("paneTreeLoader"));
         QVERIFY(child("overviewLoader"));
@@ -343,8 +399,7 @@ private slots:
     {
         closeOverview();
         releaseDrafts();
-        m_win->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(m_win));
+        focusMainWindow();
     }
 
     // P1: Jedes Kürzel, das auf ein verdecktes Terminal wirken würde, ändert nichts.
@@ -361,6 +416,7 @@ private slots:
         QFETCH(QString, action);
         const QKeySequence seq = binding(action);
         if (seq.isEmpty()) QSKIP("keine Belegung in dieser Plattform-Vorgabe");
+        NEEDS_ACTIVE_WINDOW();
         openOverview();
         const QString before = snapshot();
         QTest::keySequence(m_win, seq);
@@ -374,6 +430,7 @@ private slots:
     // oben nur, dass die Taste nicht ankommt).
     void withoutOverviewTheShortcutsAct()
     {
+        NEEDS_ACTIVE_WINDOW();
         const int panes = prop("paneCount").toInt();
         QTest::keySequence(m_win, binding(QStringLiteral("actSplitH")));
         QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
@@ -391,6 +448,7 @@ private slots:
     // P1: Kopieren, Einfügen, Alles auswählen und Tippen landen nicht im Terminal.
     void pasteAndTypingDoNotReachTheTerminal()
     {
+        NEEDS_ACTIVE_WINDOW();
         QGuiApplication::clipboard()->setText(QStringLiteral("echo nicht-im-terminal"));
         openOverview();
         const QString before = snapshot();
@@ -406,6 +464,7 @@ private slots:
     // P1 (Annahme, Owner-Frage): Strg/Cmd+W schließt die Übersicht, keine Sitzung.
     void closeShortcutClosesTheOverviewOnly()
     {
+        NEEDS_ACTIVE_WINDOW();
         openOverview();
         const int sessions = m_sessions->count();
         const int panes = prop("paneCount").toInt();
@@ -419,6 +478,7 @@ private slots:
     // P1: Was gezielt ein Fenster zeigt, schließt die Übersicht zuerst.
     void showingShortcutsLeaveTheOverviewFirst()
     {
+        NEEDS_ACTIVE_WINDOW();
         openOverview();
         const int other = m_windows->activeRow() == 0 ? 1 : 0;
         QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+%1").arg(other + 1)));
@@ -436,7 +496,7 @@ private slots:
     // Einmal im aktiven Fenster, einmal aus einem anderen Fenster heraus.
     void openingACardActivatesThatPane()
     {
-        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+1")));
+        showWindow(0);
         QTRY_COMPARE(m_windows->activeRow(), 0);
         QList<QPair<int, int>> ls = activeLeaves();
         QCOMPARE(ls.size(), 2);
@@ -451,20 +511,62 @@ private slots:
 
         // Aus Fenster 2 heraus: zuerst dorthin, dann die Karte der Sitzung im ersten Pane von
         // Fenster 1 (dessen gemerktes Pane ist jetzt das zweite).
-        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+2")));
+        showWindow(1);
         QTRY_COMPARE(m_windows->activeRow(), 1);
         openOverview();
         QVERIFY(QMetaObject::invokeMethod(overviewItem(), "sessionOpenRequested", Q_ARG(int, ls[0].second)));
         QTRY_VERIFY(!overviewOpen());
         QTRY_COMPARE(m_windows->activeRow(), 0);
         QTRY_COMPARE(prop("activePaneId").toInt(), ls[0].first);
-        QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
+    // R3: Ein echter Klick auf die Karte zeigt das Pane auch dann, wenn ein anderes gezoomt ist.
+    void clickingACardEndsTheZoomOfAnotherPane()
+    {
+        showWindow(0);
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        const QList<QPair<int, int>> ls = activeLeaves();
+        QCOMPARE(ls.size(), 2);
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("zoom");
+        p.name = QStringLiteral("Zoom");
+        QVERIFY(m_store->upsertProject(p));
+        qtmux::Session *s[2] = {m_sessions->sessionById(ls[0].second), m_sessions->sessionById(ls[1].second)};
+        for (auto *x : s)
+            QVERIFY(m_store->setMembership({x->uid(), {qtmux::hierarchy::NodeKind::Project, p.id},
+                                            qtmux::hierarchy::Role::Worker, {}}));
+        // `own`: Das gezoomte Pane ist selbst das Ziel, dann bleibt der Zoom.
+        for (const bool own : {false, true}) {
+            m_win->setProperty("zoomedPane", ls[0].first);
+            openOverview();
+            const QString name = QStringLiteral("card-") + s[own ? 0 : 1]->uid();
+            QTRY_VERIFY(itemNamed(overviewItem(), name));
+            // Erst klicken, wenn die Karte steht; beim Aufbau rückt sie noch.
+            QPoint at, last(-1, -1);
+            QVERIFY(QTest::qWaitFor([&] {
+                last = at;
+                QTest::qWait(30);
+                at = sceneCenter(itemNamed(overviewItem(), name));
+                return at == last;
+            }));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, at);
+            QTRY_VERIFY(!overviewOpen());
+            QTRY_COMPARE(prop("activePaneId").toInt(), ls[own ? 0 : 1].first);
+            QCOMPARE(prop("zoomedPane").toInt(), own ? ls[0].first : -1);
+            QTRY_VERIFY(terminalHasFocus());
+            if (m_win->isActive()) QVERIFY2(m_win->activeFocusItem()->isVisible(), "das Pane der Karte ist zu sehen");
+        }
+        m_win->setProperty("zoomedPane", -1);
+        for (auto *x : s) m_store->clearMembership(x->uid());
+        m_store->removeProject(p.id);
     }
 
     // P2: Aktivierung verlieren und zurückbekommen, MCP legt ein Fenster im Vordergrund an:
     // die Tastatur bleibt bei der Übersicht, Esc schließt sie, kein Zeichen im Terminal.
     void focusStaysWithTheOverview()
     {
+        NEEDS_ACTIVE_WINDOW();
         openOverview();
         QQuickWindow other;
         other.resize(120, 80);
@@ -604,10 +706,12 @@ private slots:
         QTRY_COMPARE(m_windows->activeRow(), 2);
         QVERIFY(t3->property("selected").toBool() && !t1->property("selected").toBool());
         QTRY_VERIFY(terminalHasFocus());
-        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+3")));
-        QTRY_COMPARE(m_windows->activeRow(), 0);
-        QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
-        QTRY_COMPARE(m_windows->activeRow(), 1);
+        if (m_win->isActive()) {
+            QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+3")));
+            QTRY_COMPARE(m_windows->activeRow(), 0);
+            QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
+            QTRY_COMPARE(m_windows->activeRow(), 1);
+        }
 
         // Fortschritt über die echte Sequenz am Bildschirm der Sitzung.
         s[0]->screen()->inputWrite(QByteArray("\x1b]9;4;1;40\x07"));
@@ -660,7 +764,8 @@ private slots:
         QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
         QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
         QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
-        QTest::keyClick(m_win, Qt::Key_Escape);
+        if (m_win->isActive()) QTest::keyClick(m_win, Qt::Key_Escape);
+        else QMetaObject::invokeMethod(role, "close");
         QTRY_VERIFY(!role->property("visible").toBool());
         QTRY_VERIFY(terminalHasFocus());
 
@@ -678,6 +783,7 @@ private slots:
     // und was dort auf ein Pane wirkt, ist gesperrt, gleich ob per Taste oder Maus.
     void tabAndToolbarStayAwayFromTheHiddenPane()
     {
+        NEEDS_ACTIVE_WINDOW();
         // Ein besetztes Projekt, damit die Übersicht Karten und Knöpfe hat.
         qtmux::Session *a = sessionOfWindow(0), *b = sessionOfWindow(1);
         QVERIFY(a && b);
@@ -688,15 +794,18 @@ private slots:
         const QString before = snapshot();
         for (Qt::Key k : {Qt::Key_Tab, Qt::Key_Backtab}) {
             QSet<QQuickItem *> seen;
+            QStringList path;
             overviewItem()->forceActiveFocus();   // je Richtung ab der Wurzel
             for (int i = 0; i < 60; ++i) {
                 QTest::keyClick(m_win, k, k == Qt::Key_Backtab ? Qt::ShiftModifier : Qt::NoModifier);
                 QQuickItem *f = m_win->activeFocusItem();
                 QVERIFY(f);
                 seen << f;
+                if (seen.size() <= 3) path << f->objectName() + QLatin1Char('/') + QLatin1String(f->metaObject()->className());
                 QVERIFY2(isInside(f, overviewItem()), qPrintable(QStringLiteral("%1 %2: Fokus in %3 %4")
                     .arg(k == Qt::Key_Tab ? "Tab" : "Umschalt+Tab").arg(i).arg(QLatin1String(f->metaObject()->className()), f->objectName())));
             }
+            qInfo() << (k == Qt::Key_Tab ? "Tab:" : "Umschalt+Tab:") << seen.size() << "Halte," << path.mid(0, 4);
             QVERIFY2(seen.size() > 3, qPrintable(QStringLiteral("Der Fokus wandert nicht durch die Übersicht, nur %1 Halt").arg(seen.size())));
         }
         const char *names[] = {"tbCloseSession", "tbSplitH", "tbSplitV", "tbBroadcast", "sfBroadcast"};
@@ -717,7 +826,7 @@ private slots:
         const int panes = prop("paneCount").toInt();
         QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(child("tbSplitH")));
         QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
-        QTest::keySequence(m_win, binding(QStringLiteral("actClosePane")));
+        call("closePane");
         QTRY_COMPARE(prop("paneCount").toInt(), panes);
     }
 
@@ -751,7 +860,8 @@ private slots:
         for (const auto &l : activeLeaves())
             if (l.first == prop("activePaneId").toInt()) cur = m_sessions->sessionById(l.second);
         QVERIFY(cur);
-        cur->write(QByteArray("\x15") + "cd '" + proj.toLocal8Bit() + "'\r");
+        cur->write("\r");     // schließt ab, was ein früherer Fall in der Zeile ließ
+        cur->write("cd " + proj.toLocal8Bit() + "\r");
         QTRY_VERIFY2_WITH_TIMEOUT(titles(build()).contains(QStringLiteral("/probe")), qPrintable(cur->workingDirectory() + screens()), 15000);
         const QStringList closed = titles(build());
         const QStringList hidden = {QStringLiteral("/probe"), QStringLiteral("Pane schließen"), QStringLiteral("Session schließen"),
@@ -834,7 +944,8 @@ private slots:
                 if (auto *w = qobject_cast<QQuickWindow *>(o); w && w->isVisible()) w->close();
             }
             m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App")->setProperty("language", QStringLiteral("de"));
-            m_win->requestActivate();
+            m_win->setProperty("defaultShellProgram", m_shell);
+            focusMainWindow();
         }
         // Nur der Eintrag „Übersicht schließen“ selbst schließt sie sonst noch.
         QCOMPARE(left, QStringList{QStringLiteral("Übersicht schließen")});
@@ -843,5 +954,12 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestOverviewMain)
+int main(int argc, char **argv)
+{
+    if (argc > 1 && qstrcmp(argv[1], "--test-shell") == 0) return testShell();
+    QTEST_SET_MAIN_SOURCE_PATH
+    QGuiApplication app(argc, argv);
+    TestOverviewMain t;
+    return QTest::qExec(&t, argc, argv);
+}
 #include "tst_overviewmain.moc"
