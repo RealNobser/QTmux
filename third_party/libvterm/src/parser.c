@@ -70,6 +70,10 @@ static void string_fragment(VTerm *vt, const char *str, size_t len, bool final)
     .final   = final,
   };
 
+  /* QTMUX: Im Kommandoteil ist noch kein Stueck Text entstanden; das erste kommt erst. */
+  if(vt->parser.state == OSC_COMMAND || vt->parser.state == DCS_COMMAND)
+    return;
+
   switch(vt->parser.state) {
     case OSC:
       if(vt->parser.callbacks && vt->parser.callbacks->osc)
@@ -394,7 +398,7 @@ string_state:
 
   if(string_start) {
     size_t string_len = bytes + pos - string_start;
-    if(vt->parser.in_esc)
+    if(vt->parser.in_esc && string_len)   /* QTMUX: das ESC kann im vorigen Stueck stehen */
       string_len -= 1;
     string_fragment(vt, string_start, string_len, false);
   }
