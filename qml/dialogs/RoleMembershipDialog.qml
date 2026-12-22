@@ -26,6 +26,9 @@ AppDialog {
     property string role: "none"
     property string reviewProfile: ""
     property string error: ""
+    // Nachbesserung P4: Satz, wenn ein Prüfprofil am gewählten Knoten nicht gilt und darum
+    // zurückgesetzt wurde. Was der Dialog zeigt, ist, was er schickt.
+    property string profileNote: ""
 
     // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
     // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
@@ -61,6 +64,20 @@ AppDialog {
         return null
     }
     readonly property bool canApply: chosen !== null && chosen.allowed
+    // Gilt das gemerkte Prüfprofil am gewählten Knoten nicht (anderes Projekt, Vorbelegung aus
+    // dem Ziehen), wird es auf das erste gültige gesetzt, und ein Satz sagt es. Ohne diesen
+    // Schritt zeigte die Auswahlliste das erste Profil, geschickt wurde aber das alte.
+    function fitProfile() {
+        const ps = profiles
+        if (ps.indexOf(reviewProfile) >= 0) return
+        const old = reviewProfile
+        reviewProfile = ps.length > 0 ? ps[0] : ""
+        if (old.length > 0)
+            profileNote = qsTr("Das Prüfprofil „%1“ gibt es hier nicht. Es ist auf „%2“ zurückgesetzt.")
+                              .arg(old).arg(reviewProfile.length > 0 ? reviewProfile : qsTr("ohne Prüfprofil"))
+    }
+    onProfilesChanged: fitProfile()
+
 
     function openFor(uid, presetKind, presetId, presetRole) {
         const s = overview.session(uid)
@@ -73,6 +90,8 @@ AppDialog {
         // Ohne Knoten bleibt nur „ohne Rolle“.
         if (nodeKind === "none") role = "none"
         reviewProfile = s.reviewProfile
+        profileNote = ""
+        fitProfile()
         error = ""
         nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
         open()
@@ -234,8 +253,18 @@ AppDialog {
                 enabled: dlg.role === "reviewer" && dlg.profiles.length > 1
                 model: dlg.profiles.map(p => p.length > 0 ? p : qsTr("ohne Prüfprofil"))
                 currentIndex: Math.max(0, dlg.profiles.indexOf(dlg.reviewProfile))
-                onActivated: (i) => { dlg.reviewProfile = dlg.profiles[i] }
+                onActivated: (i) => { dlg.reviewProfile = dlg.profiles[i]; dlg.profileNote = "" }
                 Accessible.name: qsTr("Prüfprofil (nur für Reviewer)")
+            }
+            Label {
+                objectName: "profileNote"
+                Layout.fillWidth: true
+                visible: dlg.profileNote.length > 0 && dlg.role === "reviewer"
+                text: dlg.profileNote
+                textFormat: Text.PlainText
+                color: Theme.warn
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
             }
         }
 

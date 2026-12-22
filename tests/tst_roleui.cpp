@@ -474,6 +474,56 @@ private slots:
         QCOMPARE(rig.store.hierarchy().toJson(), before);
     }
 
+    // Nachbesserung P4: Was der Dialog zeigt, ist, was er schickt. Ein Prüfprofil, das am neuen
+    // Knoten nicht gilt, wird sichtbar zurückgesetzt: bei der Vorbelegung aus dem Ziehen und
+    // beim Wechsel in „Gehört zu“.
+    void dialogResetsProfileThatDoesNotFitTheNode_data()
+    {
+        QTest::addColumn<bool>("viaBox");
+        QTest::newRow("vorbelegt (Ziehen)") << false;
+        QTest::newRow("Wechsel in Gehört zu") << true;
+    }
+    void dialogResetsProfileThatDoesNotFitTheNode()
+    {
+        QFETCH(bool, viaBox);
+        setDark(false);
+        DialogRig rig(4);
+        qtmux::hierarchy::Project b;
+        b.id = "beta";
+        b.name = "Beta";
+        b.reviewProfiles = {"leistung"};
+        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.setMembership({uid(4), {qtmux::hierarchy::NodeKind::Project, "alpha"},
+                                         qtmux::hierarchy::Role::Reviewer, "sicherheit"}));
+        if (viaBox) {
+            QVERIFY2(openDialog(rig, uid(4)), qPrintable(m_why));
+            QCOMPARE(rig.dlg->property("reviewProfile").toString(), QStringLiteral("sicherheit"));
+            QCOMPARE(rig.dlg->property("profileNote").toString(), QString());
+            QQuickItem *box = rig.item("nodeBox");
+            const QVariantList m = box->property("model").toList();
+            int beta = -1;
+            for (int i = 0; i < m.size(); ++i)
+                if (m.at(i).toMap().value("id").toString() == QLatin1String("beta")) beta = i;
+            QVERIFY(beta >= 0);
+            box->setProperty("currentIndex", beta);
+            QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, beta)));
+        } else {
+            QVERIFY2(openDialog(rig, uid(4) + "|project|beta|reviewer"), qPrintable(m_why));
+        }
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("beta"));
+        QCOMPARE(rig.dlg->property("reviewProfile").toString(), QString());   // „ohne Prüfprofil“
+        QCOMPARE(rig.item("profileBox")->property("currentIndex").toInt(), 0);
+        QTRY_VERIFY(rig.item("profileNote")->isVisible());
+        QVERIFY(rig.item("profileNote")->property("text").toString().contains("„sicherheit“"));
+        QCOMPARE(rig.item("profileNote")->property("textFormat").toInt(), 0);
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        const auto mem = rig.store.hierarchy().membershipOf(uid(4));
+        QVERIFY(mem);
+        QCOMPARE(mem->node.id, QStringLiteral("beta"));
+        QCOMPARE(mem->reviewProfile, QString());
+    }
+
     // Sitzungstitel kommen vom laufenden Programm (OSC): Markup darin bleibt Text.
     void dialogShowsForeignTitleAsText()
     {
