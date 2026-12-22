@@ -480,6 +480,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/MembershipInfo.h
     src/viewmodels/RoleOverview.h
     src/viewmodels/RoleOverview.cpp
+    src/viewmodels/SidebarModel.h
+    src/viewmodels/SidebarModel.cpp
 )
 # QTMUX-169, Stufe 4, Teil 4: „Wartet auf Sie“ und Kacheldaten des Auftragsbuchs.
 target_sources(qtmux_app PRIVATE

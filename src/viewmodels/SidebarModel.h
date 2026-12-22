@@ -1,0 +1,175 @@
+#pragma once
+
+#include <QAbstractListModel>
+#include <QList>
+#include <QPointer>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+#include <qqmlintegration.h>
+
+#include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+#include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
+
+namespace qtmux {
+
+class HierarchyStore;
+class Window;
+
+/// Reihenfolge und Abschnitte der Seitenleiste (QTMUX-168, Stufe 3, Teil B): ein Anzeige-Modell
+/// über `WindowModel`, das die Fenster nach Familie und Projekt ordnet.
+///
+/// 🔑 Es ändert an `WindowModel` nichts: weder die gespeicherte Reihenfolge noch `list_windows`.
+/// **Ohne Aufbau ist es die Identität** (gleiche Reihenfolge, Abschnitt = Gruppe), und die
+/// Seitenleiste bleibt pixelgleich.
+///
+/// Abbildung:
+/// - Ein Fenster steht bei dem Knoten der ERSTEN Sitzung (Reihenfolge der Panes), die eine
+///   Zugehörigkeit hat; die aktive Sitzung zählt nicht, sonst spränge die Kachel beim
+///   Pane-Wechsel. Gehören weitere Sitzungen zu anderen Knoten, nennt `otherNodes` sie.
+/// - Reihenfolge: Fenster ohne Projekt wie in `WindowModel` (mit Gruppen) · je Familie die
+///   Fenster an der Familie, dann ihre Projekte · Projekte ohne Familie. Im Projekt stehen die
+///   Coordinators oben (ohne Einzug), die übrigen eingerückt; sonst gilt die Reihenfolge von
+///   `WindowModel`.
+/// - Die Gruppe eines Fensters im Projekt bleibt gespeichert, wirkt aber nicht (`group` ist
+///   dann leer); fällt es aus dem Projekt, steht es wieder in seiner Gruppe.
+/// - Abschnitt (`section`): ohne Projekt der Gruppenname, sonst
+///   `\x1F<Familie>\x1F<Projekt>` (Projekt leer = Fenster an der Familie). Das Steuerzeichen
+///   kommt in keinem Gruppennamen vor.
+///
+/// Änderungen gehen als Einfüge-, Entfern- und Verschiebe-Signale hinaus (die kleinste Zahl
+/// Verschiebungen), nie als Zurücksetzen: Kacheln behalten Hover, Ziehen und Umbenennen.
+class SidebarModel : public QAbstractListModel {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(qtmux::WindowModel *windows READ windows WRITE setWindows NOTIFY windowsChanged)
+    Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    /// Zählt jede Änderung an Reihenfolge, Abschnitten oder Einklappen; QML bindet daran neu.
+    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    /// Steht mindestens ein Fenster in einer Familie oder einem Projekt?
+    Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY changed)
+
+public:
+    enum Roles {
+        SectionRole = Qt::UserRole + 100,
+        SourceRowRole,
+        InHierarchyRole,   ///< steht unter einer Familie oder einem Projekt
+        NestedRole,        ///< eingerückt an der Führungslinie (im Projekt, kein Coordinator)
+        MemberRoleRole,    ///< Rolle der Sitzung, die den Platz bestimmt („none“ = ohne)
+        NodeKindRole,      ///< none | family | project
+        NodeIdRole,
+        FamilyIdRole,
+        ProjectIdRole,
+        MemberUidRole,     ///< Kennung der Sitzung, die den Platz bestimmt
+        MemberSidRole,     ///< ihre Nummer (-1 = keine)
+        OtherNodesRole,    ///< Zahl weiterer Knoten im Fenster
+        OtherNodesTextRole,///< ihre Namen, durch „, “ getrennt
+        NodeCollapsedRole, ///< Familie oder Projekt eingeklappt: Kachel verborgen
+    };
+    Q_ENUM(Roles)
+
+    explicit SidebarModel(QObject *parent = nullptr);
+
+    WindowModel *windows() const { return m_windows; }
+    void setWindows(WindowModel *m);
+    SessionModel *sessions() const { return m_sessions; }
+    void setSessions(SessionModel *m);
+    int revision() const { return m_revision; }
+    bool hasStructure() const;
+
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    /// Zeile in `WindowModel` zur Zeile der Leiste und zurück (-1 = keine).
+    Q_INVOKABLE int sourceRow(int row) const;
+    Q_INVOKABLE int rowForSource(int sourceRow) const;
+
+    /// Kopf eines Abschnitts. Gruppe: {hierarchy: false}. Sonst {hierarchy: true, familyId,
+    /// familyName, familyShort, familyCount, familyCollapsed, firstOfFamily, projectId,
+    /// projectName, projectShort, projectCount, projectCollapsed}. `firstOfFamily`: dieser
+    /// Abschnitt ist der erste sichtbare seiner Familie (dort steht der Familienkopf).
+    Q_INVOKABLE QVariantMap header(const QString &section) const;
+    /// Fenster, die unter dieser Gruppe stehen (ohne die in einem Projekt).
+    Q_INVOKABLE int groupSize(const QString &name) const;
+    /// Nummern der Sitzungen, die unter dem Knoten stehen (die den Platz bestimmen; für
+    /// Zähler wie „wartet“). `kind` family zählt die Projekte der Familie mit.
+    Q_INVOKABLE QList<int> sessionIdsIn(const QString &kind, const QString &id) const;
+
+    /// Einklappen je Familie und Projekt; gemerkt in der Einstellung `sidebar/collapsedNodes`.
+    Q_INVOKABLE bool isCollapsed(const QString &kind, const QString &id) const;
+    Q_INVOKABLE void setCollapsed(const QString &kind, const QString &id, bool collapsed);
+    Q_INVOKABLE void toggleCollapsed(const QString &kind, const QString &id);
+    /// Liegt das Fenster in einem eingeklappten Projekt oder einer eingeklappten Familie,
+    /// klappt genau dessen Weg auf (Entwurf: „nur dieses Projekt klappt auf“). Wahr, wenn
+    /// sich etwas änderte.
+    Q_INVOKABLE bool reveal(int sourceRow);
+
+    /// Umsortieren innerhalb eines Abschnitts der Hierarchie (Familie bzw. Projekt): Kachel der
+    /// Zeile `from` an den Platz der Zeile `to`. Die Reihenfolge merkt sich die Leiste je Knoten
+    /// (Einstellung `sidebar/nodeOrder`, Fenster-Kennungen); `WindowModel` bleibt unberührt,
+    /// sonst übernähme das Fenster dort still die Gruppe seiner neuen Nachbarschaft. Coordinators
+    /// bleiben oben. Falsch, wenn die Zeilen nicht im selben Abschnitt der Hierarchie liegen.
+    Q_INVOKABLE bool moveInNode(int from, int to);
+
+    /// Test-Nähte: eigene Ablage statt der Prozess-Instanz; Einstellungen nicht anfassen.
+    void setStoreForTest(HierarchyStore *s);
+    void setPersistForTest(bool persist) { m_persist = persist; if (!persist) { m_collapsed.clear(); m_nodeOrder.clear(); } }
+
+signals:
+    void windowsChanged();
+    void sessionsChanged();
+    void changed();
+
+private:
+    struct Row {
+        Window *window = nullptr;
+        QString section;
+        QString group;          // wirksame Gruppe (leer im Projekt)
+        bool inHierarchy = false;
+        bool nested = false;
+        bool top = false;       // Coordinator oben im Projekt
+        QString role = QStringLiteral("none");
+        QString nodeKind = QStringLiteral("none");
+        QString nodeId;
+        QString familyId;
+        QString projectId;
+        QString memberUid;
+        int memberSid = -1;
+        int otherNodes = 0;
+        QString otherNodesText;
+        bool collapsed = false;
+        bool sameDisplay(const Row &o) const;
+    };
+
+    HierarchyStore *store() const;
+    void connectStore();
+    void connectSource();
+    void rebuildAll();                  // Zurücksetzen (nur bei Zurücksetzen der Quelle)
+    void sync();                        // Wunschstand herstellen, mit kleinsten Änderungen
+    QList<Row> desired() const;
+    Row describe(Window *w) const;
+    int indexOfWindow(const Window *w) const;
+    static QString nodeKey(const QString &kind, const QString &id);
+    void loadCollapsed();
+    void saveCollapsed() const;
+    void saveNodeOrder() const;
+    /// Ordnet die Zeilen eines Abschnitts: Coordinators oben, dann die gemerkte Reihenfolge,
+    /// dann die übrigen in der Reihenfolge von `WindowModel`.
+    void orderSection(QList<Row> &rows, const QString &section) const;
+    void bump();
+
+    QPointer<WindowModel> m_windows;
+    QPointer<SessionModel> m_sessions;
+    HierarchyStore *m_storeForTest = nullptr;
+    QPointer<HierarchyStore> m_connectedStore;
+    QList<Row> m_rows;
+    QSet<QString> m_collapsed;
+    QHash<QString, QList<int>> m_nodeOrder;   // Abschnitt → Fenster-Kennungen
+    int m_revision = 0;
+    bool m_persist = true;
+    bool m_syncing = false;
+};
+
+} // namespace qtmux

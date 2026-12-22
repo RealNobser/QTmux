@@ -1039,6 +1039,25 @@ if(WIN32)
     set_target_properties(test_roleui PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-168, Stufe 3, Teil B: Reihenfolge und Abschnitte der Seitenleiste (Anzeige-Modell über
+# WindowModel), echte Ablage im Temp-Ordner, ohne QML.
+qt_add_executable(test_sidebarmodel tst_sidebarmodel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SidebarModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_sidebarmodel PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_sidebarmodel qtmux_buildid)
+target_link_libraries(test_sidebarmodel PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_sidebarmodel COMMAND test_sidebarmodel)
+set_tests_properties(test_sidebarmodel PROPERTIES TIMEOUT 120)
+if(WIN32)
+    set_target_properties(test_sidebarmodel PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-168, Stufe 3, Teil 2: Viewmodel der Übersicht als Tabelle (lesen, Vorab-Auskunft,
 # Schutz gegen neue Befunde, Ändern), echte Ablage im Temp-Ordner, ohne QML.
 qt_add_executable(test_roleoverview tst_roleoverview.cpp

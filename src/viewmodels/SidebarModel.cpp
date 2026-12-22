@@ -1,0 +1,577 @@
+#include "SidebarModel.h"
+
+#include "HierarchyStore.h"
+#include "MembershipInfo.h"
+#include "Session.h"
+#include "Window.h"
+
+#include <QSettings>
+
+#include <algorithm>
+
+namespace qtmux {
+
+using hierarchy::Hierarchy;
+using hierarchy::NodeKind;
+
+namespace {
+
+const QChar kSep(0x1F);   // Trennzeichen im Abschnittsschlüssel; kommt in keinem Gruppennamen vor
+const char *kCollapsedKey = "sidebar/collapsedNodes";
+const char *kNodeOrderKey = "sidebar/nodeOrder";
+
+QString hierSection(const QString &familyId, const QString &projectId)
+{
+    return QString(kSep) + familyId + kSep + projectId;
+}
+
+// Kürzel wie im Entwurf: die ersten zwei Buchstaben.
+QString shortOf(const QString &name)
+{
+    QString out;
+    for (const QChar c : name) {
+        if (!c.isLetterOrNumber()) continue;
+        out += c;
+        if (out.size() == 2) break;
+    }
+    return out.toUpper();
+}
+
+// Längste aufsteigende Teilfolge (Indizes in `a`); n ist klein (Fenster), O(n²) genügt.
+QList<int> longestIncreasing(const QList<int> &a)
+{
+    const int n = int(a.size());
+    if (n == 0) return {};
+    QList<int> len(n, 1), prev(n, -1);
+    int best = 0;
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < i; ++j)
+            if (a[j] < a[i] && len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; }
+        if (len[i] > len[best]) best = i;
+    }
+    QList<int> out;
+    for (int i = best; i >= 0; i = prev[i]) out.prepend(i);
+    return out;
+}
+
+} // namespace
+
+bool SidebarModel::Row::sameDisplay(const Row &o) const
+{
+    return section == o.section && group == o.group && inHierarchy == o.inHierarchy
+           && nested == o.nested && top == o.top && role == o.role && nodeKind == o.nodeKind
+           && nodeId == o.nodeId && familyId == o.familyId && projectId == o.projectId
+           && memberUid == o.memberUid && memberSid == o.memberSid && otherNodes == o.otherNodes
+           && otherNodesText == o.otherNodesText && collapsed == o.collapsed;
+}
+
+SidebarModel::SidebarModel(QObject *parent) : QAbstractListModel(parent)
+{
+    loadCollapsed();
+    connectStore();
+}
+
+HierarchyStore *SidebarModel::store() const
+{
+    return m_storeForTest ? m_storeForTest : HierarchyStore::instance();
+}
+
+void SidebarModel::setStoreForTest(HierarchyStore *s)
+{
+    m_storeForTest = s;
+    connectStore();
+    sync();
+}
+
+void SidebarModel::connectStore()
+{
+    HierarchyStore *st = store();
+    if (st == m_connectedStore) return;
+    if (m_connectedStore) disconnect(m_connectedStore, nullptr, this, nullptr);
+    m_connectedStore = st;
+    if (st) connect(st, &HierarchyStore::changed, this, &SidebarModel::sync);
+}
+
+void SidebarModel::setWindows(WindowModel *m)
+{
+    if (m_windows == m) return;
+    if (m_windows) disconnect(m_windows, nullptr, this, nullptr);
+    m_windows = m;
+    connectSource();
+    rebuildAll();
+    emit windowsChanged();
+}
+
+void SidebarModel::setSessions(SessionModel *m)
+{
+    if (m_sessions == m) return;
+    if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
+    m_sessions = m;
+    if (m_sessions) {
+        // Eine neue oder geschlossene Sitzung ändert die Zugehörigkeit eines Fensters erst über
+        // dessen Baum (layoutChanged → dataChanged); die Signale hier fangen den Rest.
+        connect(m_sessions, &QAbstractItemModel::rowsInserted, this, &SidebarModel::sync);
+        connect(m_sessions, &QAbstractItemModel::rowsRemoved, this, &SidebarModel::sync);
+        connect(m_sessions, &QAbstractItemModel::modelReset, this, &SidebarModel::sync);
+    }
+    connectStore();
+    sync();
+    emit sessionsChanged();
+}
+
+void SidebarModel::connectSource()
+{
+    WindowModel *src = m_windows;
+    if (!src) return;
+    connect(src, &QAbstractItemModel::rowsAboutToBeRemoved, this,
+            [this](const QModelIndex &, int first, int last) {
+                // Vor dem Entfernen in der Quelle: Die Daten der übrigen Zeilen bleiben gültig.
+                QList<Window *> gone;
+                for (int i = first; i <= last; ++i) gone << m_windows->windows().at(i);
+                for (Window *w : std::as_const(gone)) {
+                    const int p = indexOfWindow(w);
+                    if (p < 0) continue;
+                    beginRemoveRows({}, p, p);
+                    m_rows.removeAt(p);
+                    endRemoveRows();
+                }
+            });
+    connect(src, &QAbstractItemModel::rowsRemoved, this, [this] { sync(); });
+    connect(src, &QAbstractItemModel::rowsInserted, this,
+            [this](const QModelIndex &, int first, int last) {
+                for (int i = first; i <= last; ++i) {
+                    Window *w = m_windows->windows().at(i);
+                    // Ohne Aufbau landet das neue Fenster so an derselben Stelle wie in der
+                    // Quelle; mit Aufbau rückt sync() es danach an seinen Platz.
+                    int pos = 0;
+                    if (i > 0) pos = indexOfWindow(m_windows->windows().at(i - 1)) + 1;
+                    pos = std::clamp(pos, 0, int(m_rows.size()));
+                    beginInsertRows({}, pos, pos);
+                    m_rows.insert(pos, describe(w));
+                    endInsertRows();
+                }
+                sync();
+            });
+    connect(src, &QAbstractItemModel::rowsMoved, this, [this] { sync(); });
+    connect(src, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex &tl, const QModelIndex &br, const QList<int> &roles) {
+                for (int i = tl.row(); i <= br.row(); ++i) {
+                    const int p = indexOfWindow(m_windows->windows().value(i));
+                    if (p >= 0) emit dataChanged(index(p), index(p), roles);
+                }
+                sync();
+            });
+    connect(src, &QAbstractItemModel::modelReset, this, [this] { rebuildAll(); });
+    connect(src, &QAbstractItemModel::layoutChanged, this, [this] { rebuildAll(); });
+}
+
+void SidebarModel::rebuildAll()
+{
+    beginResetModel();
+    m_rows = desired();
+    endResetModel();
+    bump();
+}
+
+int SidebarModel::indexOfWindow(const Window *w) const
+{
+    if (!w) return -1;
+    for (int i = 0; i < m_rows.size(); ++i)
+        if (m_rows.at(i).window == w) return i;
+    return -1;
+}
+
+SidebarModel::Row SidebarModel::describe(Window *w) const
+{
+    Row r;
+    r.window = w;
+    r.group = w ? w->group() : QString();
+    r.section = r.group;
+    const HierarchyStore *st = store();
+    if (!w || !st || !m_sessions) return r;
+    const Hierarchy &h = st->hierarchy();
+    QStringList others;
+    QString decidingKey;
+    for (const int sid : w->sessionIds()) {
+        const Session *s = m_sessions->sessionById(sid);
+        if (!s || s->uid().isEmpty()) continue;
+        const QVariantMap m = membershipinfo::entry(h, s->uid());
+        if (m.isEmpty()) continue;
+        const QString kind = m.value(QStringLiteral("nodeKind")).toString();
+        const QString id = m.value(QStringLiteral("nodeId")).toString();
+        // Ein Knoten, den es nicht gibt, ist für die Leiste kein Platz.
+        const bool exists = kind == QLatin1String("project") ? h.project(id) != nullptr
+                                                              : h.family(id) != nullptr;
+        if (!exists) continue;
+        const QString key = nodeKey(kind, id);
+        if (decidingKey.isEmpty()) {
+            decidingKey = key;
+            r.inHierarchy = true;
+            r.nodeKind = kind;
+            r.nodeId = id;
+            r.role = m.value(QStringLiteral("role")).toString();
+            r.memberUid = s->uid();
+            r.memberSid = sid;
+            r.familyId = m.value(QStringLiteral("familyId")).toString();
+            if (!r.familyId.isEmpty() && !h.family(r.familyId)) r.familyId.clear();   // Familie fehlt
+            r.projectId = m.value(QStringLiteral("projectId")).toString();
+        } else if (key != decidingKey) {
+            const QString name = kind == QLatin1String("project")
+                                     ? m.value(QStringLiteral("projectName")).toString()
+                                     : m.value(QStringLiteral("familyName")).toString();
+            if (!others.contains(name)) others << name;
+        }
+    }
+    if (!r.inHierarchy) return r;
+    r.group.clear();
+    r.section = hierSection(r.familyId, r.projectId);
+    const bool inProject = r.nodeKind == QLatin1String("project");
+    r.top = inProject && r.role == QLatin1String("coordinator");
+    r.nested = inProject && !r.top;
+    r.otherNodes = int(others.size());
+    r.otherNodesText = others.join(QStringLiteral(", "));
+    r.collapsed = (!r.familyId.isEmpty() && m_collapsed.contains(nodeKey(QStringLiteral("family"), r.familyId)))
+                  || (inProject && m_collapsed.contains(nodeKey(QStringLiteral("project"), r.projectId)));
+    return r;
+}
+
+QList<SidebarModel::Row> SidebarModel::desired() const
+{
+    QList<Row> all;
+    if (!m_windows) return all;
+    for (Window *w : m_windows->windows()) all << describe(w);
+
+    QList<Row> out;
+    for (const Row &r : std::as_const(all))
+        if (!r.inHierarchy) out << r;
+    const HierarchyStore *st = store();
+    if (!st) return out;
+    const Hierarchy &h = st->hierarchy();
+
+    auto appendNode = [&](const QString &kind, const QString &id) {
+        QList<Row> rows;
+        for (const Row &r : std::as_const(all))
+            if (r.nodeKind == kind && r.nodeId == id) rows << r;
+        if (rows.isEmpty()) return;
+        orderSection(rows, rows.first().section);
+        out << rows;
+    };
+    QSet<QString> knownFamilies;
+    for (const hierarchy::Family &f : h.families()) {
+        knownFamilies.insert(f.id);
+        appendNode(QStringLiteral("family"), f.id);
+        for (const hierarchy::Project &p : h.projects())
+            if (p.familyId == f.id) appendNode(QStringLiteral("project"), p.id);
+    }
+    // Projekte ohne Familie (Entscheid 12), auch die, deren Familie es nicht gibt.
+    for (const hierarchy::Project &p : h.projects())
+        if (p.familyId.isEmpty() || !knownFamilies.contains(p.familyId))
+            appendNode(QStringLiteral("project"), p.id);
+    return out;
+}
+
+void SidebarModel::sync()
+{
+    if (m_syncing || !m_windows) return;
+    m_syncing = true;
+    QList<Row> want = desired();
+    bool any = false;
+
+    // Gleiche Menge? Sonst (sollte nicht vorkommen) neu aufbauen statt falsch zu zeigen.
+    bool sameSet = want.size() == m_rows.size();
+    for (int i = 0; sameSet && i < want.size(); ++i) sameSet = indexOfWindow(want.at(i).window) >= 0;
+    if (!sameSet) {
+        m_syncing = false;
+        rebuildAll();
+        return;
+    }
+
+    // Kleinste Zahl Verschiebungen: Was in der längsten aufsteigenden Teilfolge der
+    // Wunschplätze liegt, bleibt; jedes andere Fenster rückt hinter seinen Vorgänger im Wunsch.
+    QList<int> target;
+    for (const Row &r : std::as_const(m_rows)) {
+        int t = -1;
+        for (int k = 0; k < want.size(); ++k)
+            if (want.at(k).window == r.window) { t = k; break; }
+        target << t;
+    }
+    QSet<Window *> placed;
+    for (const int i : longestIncreasing(target)) placed.insert(m_rows.at(i).window);
+    for (int t = 0; t < want.size(); ++t) {
+        Window *w = want.at(t).window;
+        if (placed.contains(w)) continue;
+        const int cur = indexOfWindow(w);
+        const int dest = t == 0 ? 0 : indexOfWindow(want.at(t - 1).window) + 1;
+        if (cur != dest && cur + 1 != dest) {
+            beginMoveRows({}, cur, cur, {}, dest);
+            m_rows.move(cur, cur < dest ? dest - 1 : dest);
+            endMoveRows();
+            any = true;
+        }
+        placed.insert(w);
+    }
+
+    // Anzeigewerte je Zeile nachführen.
+    for (int i = 0; i < m_rows.size(); ++i) {
+        const Row &w = want.at(i);
+        if (m_rows.at(i).window != w.window) continue;   // nicht erwartet; sameSet hat geprüft
+        if (!m_rows.at(i).sameDisplay(w)) {
+            m_rows[i] = w;
+            emit dataChanged(index(i), index(i));
+            any = true;
+        }
+    }
+    m_syncing = false;
+    if (any) bump();
+}
+
+void SidebarModel::bump()
+{
+    ++m_revision;
+    emit changed();
+}
+
+bool SidebarModel::hasStructure() const
+{
+    for (const Row &r : m_rows)
+        if (r.inHierarchy) return true;
+    return false;
+}
+
+int SidebarModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : int(m_rows.size());
+}
+
+QHash<int, QByteArray> SidebarModel::roleNames() const
+{
+    QHash<int, QByteArray> names = m_windows ? m_windows->roleNames() : QHash<int, QByteArray>{};
+    names.insert(SectionRole, "section");
+    names.insert(SourceRowRole, "sourceRow");
+    names.insert(InHierarchyRole, "inHierarchy");
+    names.insert(NestedRole, "nested");
+    names.insert(MemberRoleRole, "memberRole");
+    names.insert(NodeKindRole, "nodeKind");
+    names.insert(NodeIdRole, "nodeId");
+    names.insert(FamilyIdRole, "familyId");
+    names.insert(ProjectIdRole, "projectId");
+    names.insert(MemberUidRole, "memberUid");
+    names.insert(MemberSidRole, "memberSid");
+    names.insert(OtherNodesRole, "otherNodes");
+    names.insert(OtherNodesTextRole, "otherNodesText");
+    names.insert(NodeCollapsedRole, "nodeCollapsed");
+    return names;
+}
+
+QVariant SidebarModel::data(const QModelIndex &idx, int role) const
+{
+    if (!idx.isValid() || idx.row() < 0 || idx.row() >= m_rows.size() || !m_windows) return {};
+    const Row &r = m_rows.at(idx.row());
+    switch (role) {
+    case SectionRole: return r.section;
+    case SourceRowRole: return int(m_windows->windows().indexOf(r.window));
+    case InHierarchyRole: return r.inHierarchy;
+    case NestedRole: return r.nested;
+    case MemberRoleRole: return r.role;
+    case NodeKindRole: return r.nodeKind;
+    case NodeIdRole: return r.nodeId;
+    case FamilyIdRole: return r.familyId;
+    case ProjectIdRole: return r.projectId;
+    case MemberUidRole: return r.memberUid;
+    case MemberSidRole: return r.memberSid;
+    case OtherNodesRole: return r.otherNodes;
+    case OtherNodesTextRole: return r.otherNodesText;
+    case NodeCollapsedRole: return r.collapsed;
+    case WindowModel::GroupRole: return r.group;
+    default: break;
+    }
+    const int src = int(m_windows->windows().indexOf(r.window));
+    if (src < 0) return {};
+    return m_windows->data(m_windows->index(src), role);
+}
+
+int SidebarModel::sourceRow(int row) const
+{
+    if (!m_windows || row < 0 || row >= m_rows.size()) return -1;
+    return int(m_windows->windows().indexOf(m_rows.at(row).window));
+}
+
+int SidebarModel::rowForSource(int sourceRow) const
+{
+    if (!m_windows || sourceRow < 0 || sourceRow >= m_windows->windows().size()) return -1;
+    return indexOfWindow(m_windows->windows().at(sourceRow));
+}
+
+QVariantMap SidebarModel::header(const QString &section) const
+{
+    if (!section.startsWith(kSep)) return {{QStringLiteral("hierarchy"), false}};
+    const QStringList parts = section.mid(1).split(kSep);
+    const QString familyId = parts.value(0);
+    const QString projectId = parts.value(1);
+    QVariantMap out{{QStringLiteral("hierarchy"), true},
+                    {QStringLiteral("familyId"), familyId},
+                    {QStringLiteral("projectId"), projectId}};
+    const HierarchyStore *st = store();
+    const Hierarchy *h = st ? &st->hierarchy() : nullptr;
+    int famCount = 0, projCount = 0, firstFamRow = -1, firstRow = -1;
+    for (int i = 0; i < m_rows.size(); ++i) {
+        const Row &r = m_rows.at(i);
+        if (!r.inHierarchy) continue;
+        if (!familyId.isEmpty() && r.familyId == familyId) {
+            ++famCount;
+            if (firstFamRow < 0) firstFamRow = i;
+        }
+        if (r.section == section && firstRow < 0) firstRow = i;
+        if (!projectId.isEmpty() && r.projectId == projectId && r.nodeKind == QLatin1String("project"))
+            ++projCount;
+    }
+    if (!familyId.isEmpty()) {
+        const hierarchy::Family *f = h ? h->family(familyId) : nullptr;
+        const QString name = f ? f->name : familyId;
+        out.insert(QStringLiteral("familyName"), name);
+        out.insert(QStringLiteral("familyShort"), shortOf(name));
+        out.insert(QStringLiteral("familyCount"), famCount);
+        out.insert(QStringLiteral("familyCollapsed"), isCollapsed(QStringLiteral("family"), familyId));
+    }
+    out.insert(QStringLiteral("firstOfFamily"), !familyId.isEmpty() && firstRow >= 0 && firstRow == firstFamRow);
+    if (!projectId.isEmpty()) {
+        const hierarchy::Project *p = h ? h->project(projectId) : nullptr;
+        const QString name = p ? p->name : projectId;
+        out.insert(QStringLiteral("projectName"), name);
+        out.insert(QStringLiteral("projectShort"),
+                   p && !p->shortName.trimmed().isEmpty() ? p->shortName.trimmed() : shortOf(name));
+        out.insert(QStringLiteral("projectCount"), projCount);
+        out.insert(QStringLiteral("projectCollapsed"), isCollapsed(QStringLiteral("project"), projectId));
+    }
+    return out;
+}
+
+int SidebarModel::groupSize(const QString &name) const
+{
+    int n = 0;
+    for (const Row &r : m_rows)
+        if (!r.inHierarchy && r.group == name) ++n;
+    return n;
+}
+
+QList<int> SidebarModel::sessionIdsIn(const QString &kind, const QString &id) const
+{
+    QList<int> out;
+    for (const Row &r : m_rows) {
+        if (!r.inHierarchy || r.memberSid < 0) continue;
+        const bool hit = kind == QLatin1String("family") ? r.familyId == id
+                                                          : (r.nodeKind == kind && r.nodeId == id);
+        if (hit) out << r.memberSid;
+    }
+    return out;
+}
+
+QString SidebarModel::nodeKey(const QString &kind, const QString &id)
+{
+    return (kind == QLatin1String("family") ? QStringLiteral("f:") : QStringLiteral("p:")) + id;
+}
+
+bool SidebarModel::isCollapsed(const QString &kind, const QString &id) const
+{
+    return !id.isEmpty() && m_collapsed.contains(nodeKey(kind, id));
+}
+
+void SidebarModel::setCollapsed(const QString &kind, const QString &id, bool collapsed)
+{
+    if (id.isEmpty() || isCollapsed(kind, id) == collapsed) return;
+    if (collapsed) m_collapsed.insert(nodeKey(kind, id));
+    else m_collapsed.remove(nodeKey(kind, id));
+    saveCollapsed();
+    sync();
+    bump();   // Köpfe binden an `revision`, auch wenn keine Kachel betroffen ist
+}
+
+void SidebarModel::toggleCollapsed(const QString &kind, const QString &id)
+{
+    setCollapsed(kind, id, !isCollapsed(kind, id));
+}
+
+bool SidebarModel::reveal(int sourceRow)
+{
+    const int p = rowForSource(sourceRow);
+    if (p < 0) return false;
+    const Row r = m_rows.at(p);
+    if (!r.collapsed) return false;
+    if (r.nodeKind == QLatin1String("project")) setCollapsed(QStringLiteral("project"), r.projectId, false);
+    if (!r.familyId.isEmpty()) setCollapsed(QStringLiteral("family"), r.familyId, false);
+    return true;
+}
+
+void SidebarModel::loadCollapsed()
+{
+    if (!m_persist) return;
+    QSettings s;
+    const QStringList l = s.value(QLatin1String(kCollapsedKey)).toStringList();
+    m_collapsed = QSet<QString>(l.begin(), l.end());
+    const QVariantMap order = s.value(QLatin1String(kNodeOrderKey)).toMap();
+    for (auto it = order.cbegin(); it != order.cend(); ++it) {
+        QList<int> ids;
+        for (const QVariant &v : it.value().toList()) ids << v.toInt();
+        m_nodeOrder.insert(it.key(), ids);
+    }
+}
+
+void SidebarModel::saveNodeOrder() const
+{
+    if (!m_persist) return;
+    QVariantMap order;
+    for (auto it = m_nodeOrder.cbegin(); it != m_nodeOrder.cend(); ++it) {
+        QVariantList ids;
+        for (const int id : it.value()) ids << id;
+        order.insert(it.key(), ids);
+    }
+    QSettings s;
+    s.setValue(QLatin1String(kNodeOrderKey), order);
+}
+
+void SidebarModel::orderSection(QList<Row> &rows, const QString &section) const
+{
+    // Schlüssel der Ablage: ohne Steuerzeichen (die Einstellungsdatei soll lesbar bleiben).
+    const QList<int> remembered = m_nodeOrder.value(QString(section).replace(kSep, QLatin1Char('/')));
+    auto rank = [&](const Row &r) {
+        const int id = r.window ? r.window->id() : -1;
+        const int k = int(remembered.indexOf(id));
+        return k < 0 ? int(remembered.size()) : k;   // nicht gemerkt: dahinter, Quellreihenfolge
+    };
+    std::stable_sort(rows.begin(), rows.end(), [&](const Row &a, const Row &b) {
+        if (a.top != b.top) return a.top;
+        return rank(a) < rank(b);
+    });
+}
+
+bool SidebarModel::moveInNode(int from, int to)
+{
+    if (from < 0 || to < 0 || from >= m_rows.size() || to >= m_rows.size() || from == to) return false;
+    const Row &a = m_rows.at(from);
+    const Row &b = m_rows.at(to);
+    if (!a.inHierarchy || a.section != b.section) return false;
+    QList<int> ids;
+    int fi = -1, ti = -1;
+    for (int i = 0; i < m_rows.size(); ++i) {
+        if (m_rows.at(i).section != a.section) continue;
+        if (i == from) fi = int(ids.size());
+        if (i == to) ti = int(ids.size());
+        ids << (m_rows.at(i).window ? m_rows.at(i).window->id() : -1);
+    }
+    ids.move(fi, ti);
+    m_nodeOrder.insert(QString(a.section).replace(kSep, QLatin1Char('/')), ids);
+    saveNodeOrder();
+    sync();
+    return true;
+}
+
+void SidebarModel::saveCollapsed() const
+{
+    if (!m_persist) return;
+    QStringList l(m_collapsed.begin(), m_collapsed.end());
+    l.sort();
+    QSettings s;
+    s.setValue(QLatin1String(kCollapsedKey), l);
+}
+
+} // namespace qtmux
