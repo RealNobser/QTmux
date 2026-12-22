@@ -40,6 +40,7 @@
 #include "WindowModel.h"
 
 #include "SceneStill.h"
+#include "SecondClick.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJSValue>
@@ -1988,11 +1989,24 @@ private slots:
                 QTest::mouseClick(m_win, Qt::RightButton, {}, at);
                 QTRY_VERIFY(entry(name));
                 QVERIFY(sceneStill(m_win));
+                // Offscreen steht der Mauszeiger des Systems in der Ecke, das Menü also auch: in die Mitte.
+                if (overview)
+                    for (QObject *o : m_win->findChildren<QObject *>())
+                        if (o->inherits("QQuickMenu") && o->property("opened").toBool()) { o->setProperty("x", m_win->width() / 2); o->setProperty("y", m_win->height() / 2); }
+                QVERIFY(sceneStill(m_win));
+                const QPoint chosen = sceneCenter(entry(name));
                 press(entry(name));
+                if (overview && !yes) {   // der zweite Klick eines Doppelklicks; in der Leiste liegt der Eintrag links vom Dialog
+                    QTRY_VERIFY(dlg->property("visible").toBool());
+                    const QString why = secondClick(m_win, dlg, inDialog("projectDeleteConfirm"), chosen);
+                    QVERIFY2(why.isEmpty(), qPrintable(why));
+                    QVERIFY(m_store->hierarchy().project(p.id));
+                }
                 QTRY_VERIFY(dlg->property("opened").toBool());
                 QCOMPARE(dlg->property("projectId").toString(), p.id);
                 QVERIFY(sceneStill(m_win));
                 QVERIFY(m_store->hierarchy().project(p.id));
+                QTRY_VERIFY(inDialog("projectDeleteConfirm")->isEnabled());
                 press(inDialog(yes ? "projectDeleteConfirm" : "projectDeleteCancel"));
                 QTRY_VERIFY(!dlg->property("visible").toBool());
                 QCOMPARE(m_store->hierarchy().project(p.id) == nullptr, yes);

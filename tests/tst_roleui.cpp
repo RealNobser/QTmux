@@ -42,6 +42,7 @@
 #include "TaskBookStore.h"
 #include "Theme.h"
 #include "SceneStill.h"
+#include "SecondClick.h"
 #include "TestSpeaks.h"
 
 using qtmux::ColorSchemeRegistry;
@@ -408,8 +409,10 @@ private:
             // Nach einer Änderung legt das Layout erst beim nächsten Bild neu aus (Polieren);
             // bis dahin hat eine neue Zeile die Breite 0, und der Klick ginge ins Leere.
             QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
-            // Die Knöpfe des zweiten Schritts sind kurz gesperrt (V7); wer klickt, wartet das ab.
-            if ((name == QLatin1String("decisionSend") || name == QLatin1String("decisionBack")) && it->isVisible()) QTRY_VERIFY2(it->isEnabled(), qPrintable(name + QStringLiteral(" bleibt gesperrt")));
+            // Manche Knöpfe sind nach dem Öffnen kurz gesperrt (`AppDialog.settling`); wer klickt, wartet das ab.
+            static const QStringList locked{QStringLiteral("decisionSend"), QStringLiteral("decisionBack"), QStringLiteral("closeTaskWithdraw"),
+                                            QStringLiteral("closeTaskReleased"), QStringLiteral("projectDeleteConfirm")};
+            if (locked.contains(name) && it->isVisible()) QTRY_VERIFY2(it->isEnabled(), qPrintable(name + QStringLiteral(" bleibt gesperrt")));
             CLICK(win, it);
         }
         qtmux::hierarchy::Role roleOf(int n) const
@@ -2036,6 +2039,7 @@ private slots:
 
         // Der Stand ändert sich bei offenem Dialog, ohne dass die Meldung ankommt.
         open();
+        QTRY_VERIFY(rig.item("closeTaskWithdraw")->isEnabled());   // Sperrzeit nach dem Öffnen
         const QPoint at = centerOf(rig.item("closeTaskWithdraw"));
         const bool was = rig.board.blockSignals(true);
         QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
@@ -2062,6 +2066,38 @@ private slots:
         QTRY_COMPARE(state(), withdraw ? qtmux::taskbook::State::Withdrawn : qtmux::taskbook::State::Released);
         QTRY_VERIFY(!closing()->property("visible").toBool());
         QTRY_VERIFY(rig.item("project-e1")->property("tasks").toList().isEmpty());
+    }
+
+    // Doppelklick auf „Beenden …“: Liegt „Zurückziehen“ oder „Ausgeliefert melden“ dort, wo eben
+    // geklickt wurde, geschieht nichts. Danach wirkt der Knopf.
+    void doubleClickNeverEndsATask_data()
+    {
+        QTest::addColumn<QString>("button");
+        QTest::newRow("zurueckziehen") << QStringLiteral("closeTaskWithdraw");
+        QTest::newRow("ausgeliefert") << QStringLiteral("closeTaskReleased");
+    }
+    void doubleClickNeverEndsATask()
+    {
+        QFETCH(QString, button);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("closing").value<QObject *>();
+        QTRY_VERIFY(rig.item("closeTask-project:e1-1"));
+        QVERIFY(sceneStill(rig.win));
+        const QPoint at = centerOf(rig.item("closeTask-project:e1-1"));
+        rig.click("closeTask-project:e1-1");
+        QTRY_VERIFY(dlg->property("visible").toBool());
+        const QString why = secondClick(rig.win, dlg, rig.item(button), at);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        QVERIFY(dlg->property("visible").toBool());
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
+        rig.click(button);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(book.book().tasks().first().state != qtmux::taskbook::State::ReleaseApproved);
     }
 
     // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht

@@ -111,6 +111,7 @@ AppDialog {
                 role: "Warning"
                 text: qsTr("Projekt löschen")
                 implicitHeight: 28
+                enabled: !dlg.settling
                 onClicked: dlg.remove()
             }
             UpdateButton {

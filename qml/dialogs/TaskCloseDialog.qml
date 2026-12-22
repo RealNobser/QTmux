@@ -169,6 +169,7 @@ AppDialog {
                 role: "Primary"
                 text: qsTr("Ausgeliefert melden")
                 implicitHeight: 28
+                enabled: !dlg.settling
                 onClicked: dlg.act(false)
             }
             UpdateButton {
@@ -178,6 +179,7 @@ AppDialog {
                 role: "Warning"
                 text: qsTr("Zurückziehen")
                 implicitHeight: 28
+                enabled: !dlg.settling
                 onClicked: dlg.act(true)
             }
             UpdateButton {

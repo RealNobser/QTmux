@@ -24,6 +24,15 @@ Dialog {
         enabled: dlg.visible && dlg.hasAccept
         onActivated: dlg.accept()
     }
+    // Sperrzeit: Der zweite Klick eines Doppelklicks auf den Einstieg soll keinen Knopf treffen, der
+    // sich nicht zurücknehmen lässt. Beginnt mit jedem Öffnen; tauscht ein Dialog seine Knöpfe selbst
+    // aus, ruft er `settle()`. Solche Knöpfe binden `enabled` an `!settling`.
+    readonly property bool settling: settleLock.running
+    readonly property Timer settleLock: Timer {
+        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
+    }
+    function settle() { settleLock.restart() }
+    onAboutToShow: settle()
     // Solange der Dialog offen ist, landet keine Taste im Terminal dahinter (DialogFocusGuard.qml).
     // `focusTarget`: wohin der Fokus zurück soll, wenn er noch nirgends im Dialog lag; ohne Angabe an
     // den Dialog selbst. `focusWaits`: Der Dialog wartet und schluckt jede Taste.

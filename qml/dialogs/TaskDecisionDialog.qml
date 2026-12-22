@@ -99,7 +99,7 @@ AppDialog {
     function startDecline() {
         declining = true
         message = ""
-        armLock.restart()
+        settle()   // die Knöpfe des zweiten Schritts stehen dort, wo eben andere standen
         note.forceActiveFocus(Qt.TabFocusReason)
     }
     function endDecline() {
@@ -112,12 +112,6 @@ AppDialog {
         target: dlg.board
         ignoreUnknownSignals: true
         function onWaitingChanged() { dlg.check() }
-    }
-    // Die Knöpfe des zweiten Schritts stehen dort, wo eben andere standen: Der zweite Klick eines
-    // Doppelklicks soll sie nicht treffen.
-    Timer {
-        id: armLock
-        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
     }
 
     standardButtons: Dialog.NoButton
@@ -454,7 +448,7 @@ AppDialog {
                 role: "Warning"
                 text: dlg.release ? qsTr("Zurückweisen") : qsTr("Ablehnen")
                 implicitHeight: 28
-                enabled: !armLock.running
+                enabled: !dlg.settling
                 onClicked: dlg.decide(false)
             }
             UpdateButton {
@@ -463,7 +457,7 @@ AppDialog {
                 visible: dlg.declining && !dlg.lapsed
                 text: qsTr("Zurück")
                 implicitHeight: 28
-                enabled: !armLock.running
+                enabled: !dlg.settling
                 onClicked: dlg.endDecline()
             }
         }
