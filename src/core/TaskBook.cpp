@@ -92,7 +92,7 @@ Notice noticeFor(const Hierarchy &h, const QString &to, const QString &kind, con
 {
     const std::optional<Membership> m = h.membershipOf(to);
     const bool elsewhere = m && m->node != ref.node;
-    return Notice{to, kind, oneLine(elsewhere ? text + QStringLiteral(" [node=%1]").arg(nodeKey(ref.node)) : text), ref};
+    return Notice{to, kind, oneLine(elsewhere ? text + QStringLiteral(" [node=%1]").arg(nodeKey(ref.node)) : text), ref, false};
 }
 
 }  // namespace
@@ -1193,6 +1193,9 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         notifyAssigner(QStringLiteral("approved"),
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
+
+    if (isClosed(t.state))
+        for (Notice &n : notices) n.final = mayView(h, Caller::session(n.toUid), t);
 
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.

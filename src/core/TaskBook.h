@@ -262,6 +262,9 @@ struct Notice {
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
     TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
+    /// H1: Der Auftrag ist damit zu Ende, und der Empfänger durfte ihn dabei sehen. Eine solche Notiz
+    /// gilt auch, wenn der Auftrag beim Zustellen schon aus dem Buch gefallen ist.
+    bool final = false;
     bool operator==(const Notice &) const = default;
 };
 

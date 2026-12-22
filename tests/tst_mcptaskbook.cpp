@@ -1025,6 +1025,98 @@ private slots:
         for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
     }
 
+    /// Posteingang der Sitzung `uid` stellen bzw. lesen, was darin ankam (leer = noch nichts).
+    static QString arm(Rig &rig, const QString &uid)
+    {
+        rig.caller = rig.ids.value(uid);
+        return json(postModern(rig.port(), QStringLiteral("tools/call"),
+                               QJsonObject{{"name", "await_message"}, {"arguments", QJsonObject{}}},
+                               QStringLiteral("await_message"))).value("result").toObject().value("taskId").toString();
+    }
+    static QString received(Rig &rig, const QString &uid, const QString &taskId)
+    {
+        rig.caller = rig.ids.value(uid);
+        const QJsonObject got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
+                                    .value("result").toObject();
+        return got.value("status").toString() == QLatin1String("working")
+                   ? QString() : QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
+    }
+
+    /// H1: Das Buch ist auf das Byte voll, der zurückgezogene Auftrag fällt dabei selbst weg (G9). Der
+    /// Empfänger erfährt es trotzdem, bis in den Posteingang; auch wenn die Notiz erst wartet und er
+    /// inzwischen das Projekt verlassen hat. Wer den Auftrag nie sah, erfährt nichts.
+    void endOfATaskArrivesEvenWhenItLeftTheBook()
+    {
+        for (const bool waits : {false, true}) {
+            Rig rig;
+            QVERIFY(rig.listen());
+            const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Ende"}}).value("id").toString();
+            rig.mcp.m_pendingNotices.clear();
+            rig.book.setMaxBytesForTest(rig.book.book().toJson().size());
+            QString inbox;
+            if (!waits) inbox = arm(rig, kW);
+            QCOMPARE(rig.ok(kC, "task_report", id(task, {{"state", "withdrawn"}})).value("state").toString(), QStringLiteral("withdrawn"));
+            QVERIFY(rig.book.book().tasks().isEmpty());   // die Vorbedingung: wirklich weggefallen
+            if (waits) {
+                QCOMPARE(rig.mcp.m_pendingNotices.value(kW).size(), 1);
+                Hierarchy h = rig.store.hierarchy();
+                h.clearMembership(kW);
+                rig.store.replace(h);
+                inbox = arm(rig, kW);
+            }
+            QString text;
+            QTRY_VERIFY(!(text = received(rig, kW, inbox)).isEmpty());
+            QVERIFY2(text.contains(task) && text.contains(QStringLiteral("zurückgezogen")), qPrintable(text));
+        }
+        // Der Empfänger war schon vorher fort: Er durfte den Auftrag beim Ende nicht mehr sehen.
+        Rig rig;
+        QVERIFY(rig.listen());
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Ende"}}).value("id").toString();
+        rig.mcp.m_pendingNotices.clear();
+        Hierarchy h = rig.store.hierarchy();
+        h.clearMembership(kW);
+        rig.store.replace(h);
+        const QString inbox = arm(rig, kW);
+        rig.ok(kC, "task_report", id(task, {{"state", "withdrawn"}}));
+        QTest::qWait(100);
+        QVERIFY(received(rig, kW, inbox).isEmpty());
+    }
+
+    /// H6: Eine angekommene Notiz nennt nur ihr Ereignis; was davor verloren ging, sagt sie dazu, und
+    /// erst dann fällt der Zähler. Ebenso nach einer eigenen Abfrage, und nur für den gelesenen Auftrag.
+    void lostNoticesAreNotForgotten()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Eins"}});
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Zwei"}});
+        rig.mcp.m_pendingNotices.clear();
+        const NodeRef P1{NodeKind::Project, "P1"};
+        const taskbook::TaskRef one{P1, 1}, two{P1, 2};
+        const QString big(agentinbox::kMaxTextBytes + 1, 'x');
+        rig.mcp.deliverTaskNotices({{kW, "x", big, one}, {kW, "x", big, one}, {kW, "x", big, two}});
+        const auto count = [&](int n) { return rig.mcp.m_noticesDropped.value(QStringLiteral("project:P1#%1").arg(n)).value(kW); };
+        QCOMPARE(count(1), 2);
+        // Nicht zugestellt (kein Posteingang): nichts vergessen.
+        rig.mcp.deliverTaskNotices({{kW, "x", "wartet", one}});
+        QCOMPARE(count(1), 2);
+        rig.mcp.m_pendingNotices.clear();
+        const QString inbox = arm(rig, kW);
+        rig.mcp.deliverTaskNotices({{kW, "x", "A-1: gemeldet", one}});
+        QString text;
+        QTRY_VERIFY(!(text = received(rig, kW, inbox)).isEmpty());
+        QVERIFY2(text.contains(QStringLiteral("gemeldet")) && text.contains(QStringLiteral("verloren (2)")) && text.contains("list_tasks"),
+                 qPrintable(text));
+        QCOMPARE(count(1), 0);
+        QCOMPARE(count(2), 1);   // der andere Auftrag bleibt offen
+        // Eine Abfrage eines anderen räumt ihn nicht, die eigene ja, und sie nennt ihn einmal.
+        rig.call(kC, "list_tasks", {});
+        QCOMPARE(count(2), 1);
+        const QByteArray mine = QJsonDocument(rig.call(kW, "list_tasks", {}).toObject()).toJson(QJsonDocument::Compact);
+        QVERIFY(mine.contains("\"dropped\":1"));
+        QCOMPARE(count(2), 0);
+    }
+
     /// D3: Ohne Kanal bleibt die Notiz vorgemerkt, die Auskunft des Empfängers zeigt sie, und
     /// der nächste Posteingang bekommt sie; danach ist die Kennzeichnung fort.
     void noticeWaitsForTheNextOccasion()
