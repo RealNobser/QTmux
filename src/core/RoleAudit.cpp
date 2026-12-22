@@ -365,6 +365,12 @@ Evaluation evaluate(const Hierarchy &h, const Caller &caller, const QString &too
         const Resolved r = resolve(h, caller, tool, c, args, w);
         switch (r.kind) {
         case Resolved::Kind::Skip:
+            if (c.optional && c.param) {
+                const QJsonValue v = args.value(QLatin1String(c.param));
+                if ((v.isString() && !v.toString().trimmed().isEmpty()) || v.isDouble()
+                    || (v.isArray() && !v.toArray().isEmpty()))
+                    ev.namedButEmpty.append(i);
+            }
             break;
         case Resolved::Kind::Error:
             ev.errors.append({i, r.error, r.detail});

@@ -19,10 +19,22 @@ quint64 AgentEventHub::postEvent(int sourceSessionId, Kind kind, const QString &
     ev.text = text;
     ev.timestampMs = QDateTime::currentMSecsSinceEpoch();
     ev.seq = ++m_seq;
+    if (m_stamp) m_stamp(ev);
     m_events.append(ev);
     while (m_events.size() > kCap) m_events.removeFirst();
     emit eventPosted();
     return ev.seq;
+}
+
+void AgentEventHub::setStamp(const QObject *owner, std::function<void(Event &)> stamp) {
+    m_stampOwner = owner;
+    m_stamp = std::move(stamp);
+}
+
+void AgentEventHub::clearStamp(const QObject *owner) {
+    if (m_stampOwner != owner) return;
+    m_stampOwner = nullptr;
+    m_stamp = nullptr;
 }
 
 bool AgentEventHub::matches(const Subscription &sub, const Event &ev) const {

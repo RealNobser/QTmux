@@ -1518,7 +1518,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
 - **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
-  `ProjectProposal` als Liste; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
+  `ProjectProposal` als Liste; die Gruppe einer Sitzung ist die Gruppe ihres Fensters (Z5, eine
+  Quelle; `Session::group()` ist Bestand aus der Zeit vor dem Window-Modell), neu gezählt bei
+  jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
   Rolle zu, die Gruppen der Seitenleiste bleiben; „Später“ gilt bis zum Neustart, „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
@@ -1614,11 +1616,17 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit
-  (F20).
+  (F20). Unter `allow` ist `enforce` gegenüber einem nicht erkannten Aufrufer keine Grenze,
+  unter `read` liest er mehr als eine Rolle, eine harte Grenze gibt nur `deny`. QTmux setzt die
+  Rechte nur an seiner Schnittstelle durch und schützt die Dateien des Profils nicht vor
+  Prozessen desselben Benutzers (MCP.md, „Wie weit ‚durchsetzen‘ reicht“).
 - **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
   `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
   `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
-  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle.
+  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle. D7:
+  Jedes Ereignis trägt Kennung und Platz seiner Quelle beim Entstehen (`AgentEventHub::setStamp`,
+  gesetzt vom MCP-Server); ist die Quelle geschlossen und ihre Zugehörigkeit gelöscht, urteilt
+  das Ausliefern auf einer Kopie der Hierarchie mit diesem Platz (die echte bleibt unberührt).
   Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
   `callTool` und in den Funktionen selbst).
 - **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit
@@ -1630,21 +1638,63 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
   Knoten, nie wieder vergeben, überlebt den Neustart). Wer was darf, ist eine reine Regel
   (`whoMay`, je Ablehnung ein eigener Grund), in welchem Zustand, eine zweite (`stateAllows`).
-  Ein Urteil gilt nur für seinen Commit; eine Ausnahme des Menschen gilt über Commits hinweg (E14);
-  nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw. `approved` (nicht nach einer
-  Rückgabe). Benachrichtigungen entstehen im Kern, immer einzeilig.
+  Ein Urteil gilt nur für seine Meldung zur Prüfung (Commit und laufende Nummer `submission`, D6:
+  ein nach einer Rückgabe erneut gemeldeter alter Commit belebt keine alten Urteile); eine
+  Ausnahme des Menschen gilt über Commits hinweg (E14), für ein bestandenes Tor gibt es keine
+  (`gate-done`, D11). Nach jeder Änderung berechnet `recompute` aus den Toren `rework` bzw.
+  `approved`; nach einer Rückgabe wartet der Auftrag auf eine neue Meldung
+  (`awaitingSubmission`, D11), bis dahin führt kein Handgriff zurück zu „freigegeben“. Die
+  Freigabe der Auslieferung nennt den Commit, den sie freigibt (D6). Ändert der Mensch die
+  Prüfkette, beurteilt `Book::reevaluate` die offenen Aufträge neu (`TaskBookStore::followHierarchy`,
+  verdrahtet in `main.cpp`): ein neues offenes Tor holt einen freigegebenen Auftrag zurück zur
+  Prüfung (eine Freigabe der Auslieferung verfällt), ein weggefallenes macht einen geprüften frei;
+  Verlaufseintrag `gates-changed`, Benachrichtigung an Empfänger, Auftraggeber und Prüfer.
+  Nimmt das Buch gerade nichts an, wird die Neubeurteilung vorgemerkt und nach dem nächsten
+  gelungenen Speichern nachgeholt; Freigabe und „ausgeliefert“ prüfen die Tore zudem selbst
+  (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
+  Benachrichtigungen entstehen im Kern, immer einzeilig. Die Schlüssel unter „Wartet auf Sie“
+  sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
-  höchstens 2000 offene Aufträge, 1000 geschlossene (die ältesten fallen weg, offene nie); Datei
-  höchstens 8 MB. Begründung: Das Buch wird bei jeder Änderung ganz
-  geschrieben und bei jedem Start ganz gelesen. Ein Auftrag mit Verlauf braucht in der Regel 1
-  bis 4 KB, 1000 geschlossene bleiben damit unter 4 MB, der Hälfte der Grenze. Würde eine
-  Änderung das Buch über 8 MB bringen, lehnt das Buch sie ab (`book-full`), statt still zu
-  kürzen. Gemessen sind die Größen nicht, nur gerechnet. Verwaiste Verweise (Sitzung ohne
-  Zugehörigkeit, Projekt gelöscht) werden gekennzeichnet (`orphans`), nie gelöscht.
+  höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit
+  ein volles Projekt den übrigen Platz lässt), 1000 geschlossene (die ältesten fallen weg, offene
+  nie); Datei höchstens 8 MB. Was wächst, endet für die üblichen Handgriffe bei 7,5 MB
+  (`book-full`), und ein Projekt bzw. eine Familie belegt höchstens ein Viertel, 2 MB
+  (`node-full`). Das letzte Sechzehntel bleibt den Handgriffen, die das Buch leeren (zurückziehen,
+  als ausgeliefert melden; ohne Grenze des Knotens). Was einschränkt (zurückgeben, Ausnahme
+  ablehnen, beanstanden), sperrt ein volles Projekt nie, legt aber auch keinen Text grenzenlos
+  ab: Passt es nicht, geht es ohne den Text des Aufrufers (`textDropped`), innerhalb der halben
+  Reserve und eines Achtels über dem Anteil des Knotens. Ist auch das verbraucht (andere können
+  es aufbrauchen), gibt der Auftrag Eigenes ab, bis er nicht mehr wächst: Urteile über frühere
+  Meldungen, dann die ältesten Verlaufseinträge (gezählt in `historyDropped`); ein Rest bei kurzem
+  Verlauf darf bis an die harte Grenze. So gehen sie auch an der Grenze, ohne dass die Datei je
+  größer wird als das, was der nächste Start liest. Bevor das Buch ablehnt, fallen die am längsten
+  abgeschlossenen Aufträge weg (bei der Grenze eines Knotens zuerst dessen eigene); offene nie.
+  Was schrumpft, geht immer. `saveNow` schreibt zur Sicherheit nie mehr als die Lesegrenze (D4,
+  Sicherheitsprüfung).
+  Ein Auftrag wird beim Abschließen gekürzt: Er behält die letzten 20 Verlaufseinträge (der Rest
+  wird gezählt), nur die Urteile über seinen letzten Commit, und Befunde und Begründungen auf 512
+  Zeichen. Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit ersetzt das
+  vorige; an der Grenze von 256 Urteilen fällt nur eines über einen alten Commit weg, sonst wird
+  abgelehnt (es verdrängt nie das Urteil einer anderen Sitzung über den gemeldeten Commit).
+  Die Größe des Buchs wird je Änderung um den geänderten Auftrag fortgeschrieben (`Book::bytes`,
+  einmal beim Laden ganz gerechnet); eine Änderung kopiert und serialisiert das Buch also nicht.
+  Geschrieben wird es weiter ganz, gebündelt nach 2 s. Gemessen am vollen Buch (6,7 MB, 2000 offene
+  und 1000 abgeschlossene Aufträge, Test `fullBookChangeCost`, Release, macOS, 2026-12-22): eine
+  Änderung im Mittel 0,09 ms (höchstens 0,16 ms; vorher rund 110 ms, weil jede Änderung das ganze
+  Buch zur Größenprüfung serialisierte), Laden rund 190 ms, Speichern rund 150 ms. Verwaiste Verweise
+  (Sitzung ohne Zugehörigkeit, Projekt gelöscht) werden gekennzeichnet (`orphans`), nie gelöscht.
 - **Ablage** (`core/TaskBookStore`, `taskbook.json` je Profil): Muster `HierarchyStore`
-  (`safefile::read`, Sicherung vor dem ersten Schreiben über eine kaputte Datei, nie über eine
-  neuere Fassung, eine zu große oder keine reguläre Datei; atomar, verzögert, beim Beenden).
+  (`safefile::read`; atomar, verzögert, beim Beenden). D5: Ein Buch, das sich nicht speichern
+  lässt, nimmt keine Änderung an (`book-unavailable`, auch für den Menschen): kaputt, fremd, aus
+  einer neueren Fassung, zu groß oder keine reguläre Datei, dann wird die Datei auch nie
+  geschrieben. Die Zählung beginnt so nie neu, solange das alte Buch daliegt; abweichend vom
+  Bestand legt das Buch darum keine Sicherung an und arbeitet nicht leer weiter. Scheitert ein
+  Schreiben, gilt dasselbe, bis ein erneuter Versuch gelingt (alle 5 s oder über „Erteilen“ am
+  Eintrag `book` unter „Wartet auf Sie“, der den Grund nennt, `TaskBookStore::problem`).
+  Benachrichtigungen gehen erst nach gelungenem Schreiben hinaus. Die Änderung, bei der das
+  Schreiben scheitert, bleibt im Speicher angenommen: Das verzögerte Schreiben erfährt erst
+  danach davon.
 - **MCP:** sechs Werkzeuge, Fehlerform und Zustellung in MCP.md, „Auftragsbuch“.
   Zugestellt wird über das Signal `TaskBookStore::noticesRaised`, gleich ob ein Agent über MCP
   oder der Mensch an der Oberfläche gehandelt hat (`McpServer::watchTasks`).

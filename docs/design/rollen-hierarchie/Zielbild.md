@@ -414,6 +414,45 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   niemand (`own-task`).
   **Frage an den Owner:** Passt das so, auch dass Sitzungen ohne Rolle am Projekt steuerbar
   bleiben?
+- **D2** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Für eine Rolle sieht ein Ziel, das
+  es nicht gibt, das zu keinem Knoten gehört oder das sie nicht sehen darf, in der Ablehnung
+  gleich aus (`not-visible`, ein Satz); das Protokoll unterscheidet weiter. Die Auftragsauskunft
+  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle. Offen: Urteile,
+  Verlauf und Ausnahmen nennen die Kennung des Urhebers weiter jedem, der den Auftrag sieht
+  (ohne Nummer, also ohne Weg dorthin). **Frage an den Owner:** Auch dort kürzen?
+- **D3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Eine Benachrichtigung, die sich
+  nicht zustellen lässt, bleibt bis zum nächsten Anlass vorgemerkt (begrenzt; was herausfällt,
+  wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den
+  Auftrag dann noch sehen darf.
+- **D4** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Grenzen je Projekt: höchstens 400
+  offene Aufträge je Projekt bzw. Familie und höchstens ein Viertel der Größe des Buchs, 2000
+  insgesamt; bevor abgelehnt wird, fallen die am längsten abgeschlossenen Aufträge weg. Ein wiederholtes Urteil derselben
+  Sitzung über dasselbe Tor und denselben Commit ersetzt das vorige. Zurückziehen und
+  „ausgeliefert“ gehen auch an der Größengrenze. Abgeschlossene Aufträge werden gekürzt (20
+  Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert
+  (Vorgabe 25, höchstens 100), `whoami.tasks` nennt höchstens 25. **Frage an den Owner:** Passen die
+  Zahlen, und genügt ein Kürzen statt eines eigenen Archivs?
+- **D6** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Urteile gehören zur Meldung zur
+  Prüfung, nicht nur zum Commit: Wird nach einer Rückgabe ein früherer Commit noch einmal
+  gemeldet, beginnen die Urteile neu. Die Freigabe der Auslieferung nennt den Commit, den sie
+  freigibt (MCP: Pflicht; der Mensch gibt den frei, den „Wartet auf Sie“ zeigt). Ändert der
+  Mensch die Prüfkette, werden die offenen Aufträge des Projekts neu beurteilt: Ein neues
+  offenes Tor holt einen freigegebenen Auftrag zur Prüfung zurück, eine schon erteilte Freigabe
+  der Auslieferung verfällt; ein weggefallenes Tor kann einen Auftrag freigeben. **Frage an den
+  Owner:** Soll eine schon erteilte Freigabe der Auslieferung beim Hinzufügen eines Tors
+  verfallen (so umgesetzt) oder stehen bleiben?
+- **D11** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Nach einer Rückgabe wartet der
+  Auftrag auf eine neue Meldung; bis dahin führt kein Handgriff zurück zu „freigegeben“ (auch
+  keine Entscheidung über eine Ausnahme, keine Neubeurteilung). Für ein schon bestandenes Tor gibt
+  es keine Ausnahme. Eine erteilte Ausnahme bleibt über die Rückgabe hinweg erteilt (E14). **Frage
+  an den Owner:** Soll eine Rückgabe auch die erteilten Ausnahmen aufheben?
+- **D5** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Ein Auftragsbuch, das sich nicht
+  speichern lässt (unlesbar, fremd, neuere Fassung, zu groß, Schreiben gescheitert), nimmt keine
+  Änderung an, auch vom Menschen nicht; „Wartet auf Sie“ nennt den Grund, ein gescheitertes
+  Schreiben lässt sich dort erneut versuchen. Ein unlesbares Buch wird nicht mehr durch ein
+  leeres ersetzt (vorher: Sicherung, dann neu beginnen). Benachrichtigungen erst nach dem
+  Speichern. **Frage an den Owner:** Soll es einen Handgriff geben, ein unlesbares Buch
+  beiseitezulegen und neu zu beginnen? Die Nummern begännen dann wieder bei 1.
 - **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
   Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
   Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in

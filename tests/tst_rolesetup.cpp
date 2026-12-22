@@ -69,6 +69,7 @@ class TestRoleSetup : public QObject {
     struct Rig {
         QTemporaryDir dir;
         SessionModel sessions;
+        WindowModel windows;
         HierarchyStore store;
         RoleSetup setup;
         QStringList lines;                 // abgesetzte Startzeilen
@@ -81,6 +82,7 @@ class TestRoleSetup : public QObject {
             store.setSaveDelayMs(0);
             store.load();
             setup.m_storeForTest = &store;
+            setup.setWindows(&windows);
             setup.m_envForTest = fakeEnv;
             setup.m_infosForTest = [this] { return infos; };
             setup.m_createForTest = [this](const QString &, const QString &line) {
@@ -104,7 +106,10 @@ class TestRoleSetup : public QObject {
         {
             sessions.setNextSessionUid(uid);
             const int row = serial();
-            if (!group.isEmpty()) sessions.setSessionGroup(row, group);
+            // Z5: die Gruppe sitzt am Fenster, wie in der App.
+            const int wrow = windows.createWindow();
+            if (!group.isEmpty()) windows.setWindowGroup(wrow, group);
+            static_cast<Session *>(sessions.sessionAt(row))->setWindowId(static_cast<Window *>(windows.windowAt(wrow))->id());
             infos << proposal::SessionInfo{uid, dir, group};
             return uid;
         }
@@ -145,7 +150,8 @@ private slots:
             QCOMPARE(h.membershipOf(uid)->node.id, pr.id);
         }
         // Gruppen der Seitenleiste unverändert.
-        for (Session *s : rig.sessions.sessions()) QCOMPARE(s->group(), QStringLiteral("Team"));
+        for (int row = 0; row < rig.windows.count(); ++row)
+            QCOMPARE(static_cast<Window *>(rig.windows.windowAt(row))->group(), QStringLiteral("Team"));
         QVERIFY(!rig.setup.hasProposals());
         QVERIFY(!rig.setup.acceptProposal("group:Team", {}, {}).isEmpty());   // gibt es nicht mehr
     }
@@ -557,6 +563,40 @@ private slots:
         rig.infos.clear();
         QVERIFY(!rig.setup.acceptProposal("group:Team", {}, {}).isEmpty());
         QVERIFY(rig.store.hierarchy().projects().isEmpty());
+    }
+
+    /// Z5: Am echten Modell, ohne Attrappe: Die Gruppe kommt vom Fenster (wie Oberfläche und
+    /// `set_window_group` sie setzen); eine nur an der Sitzung gesetzte Gruppe ist keine Quelle.
+    void groupsComeFromTheWindow()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;   // der echte Weg
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000021"), {}, "Alpha");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000022"), {}, "Alpha");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000023"), {}, "Beta");
+        // Bestand von vorher: Gruppe nur an der Sitzung, ihr Fenster ohne Gruppe.
+        const QString old = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000024"), {}, {});
+        rig.sessions.setSessionGroup(rig.sessions.rowForId(rig.sessions.sessions().last()->id()), "Gamma");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QStringList keys;
+        for (const QVariant &v : rig.setup.proposals()) keys << v.toMap().value("key").toString();
+        keys.sort();
+        QCOMPARE(keys, (QStringList{"group:Alpha", "group:Beta"}));
+        for (const QVariant &v : rig.setup.proposals()) {
+            const QVariantMap p = v.toMap();
+            QCOMPARE(p.value("sessions").toList().size(), p.value("key") == QLatin1String("group:Alpha") ? 2 : 1);
+        }
+        // Eine Gruppe am Fenster umbenennen (wie die Oberfläche): der Vorschlag folgt.
+        rig.windows.renameGroup("Beta", "Delta");
+        auto keysNow = [&] {
+            QStringList k;
+            for (const QVariant &v : rig.setup.proposals()) k << v.toMap().value("key").toString();
+            k.sort();
+            return k;
+        };
+        QTRY_COMPARE(keysNow(), (QStringList{"group:Alpha", "group:Delta"}));   // ohne Anstoß von Hand
+        Q_UNUSED(old);
     }
 
     /// N10: Gebunden vor dem Wiederherstellen (Modell leer), danach eingefügte Sitzungen werden

@@ -104,6 +104,10 @@ enum class Reason {
     TextTooLong,
     TitleMissing,
     BookFull,              ///< eine Grenze des Buchs ist erreicht
+    NodeFull,              ///< D4: das Projekt (bzw. die Familie) hat die Höchstzahl offener Aufträge
+    BookUnavailable,       ///< D5: das Buch lässt sich nicht speichern und nimmt nichts an
+    GateDone,              ///< D11: das Tor ist für diese Meldung schon bestanden
+    GatesOpen,             ///< D6: nicht alle Tore sind bestanden oder ausgenommen
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
@@ -125,6 +129,9 @@ struct Judgement {
     QString byUid;
     QString finding;     ///< Befund als Text
     qint64 atMs = 0;
+    /// D6: zu welcher Meldung zur Prüfung das Urteil gehört (`Task::submission`). Ein Urteil
+    /// gilt nur für seine Meldung, auch wenn später derselbe Commit noch einmal gemeldet wird.
+    int submission = 0;
     bool operator==(const Judgement &) const = default;
 };
 
@@ -175,6 +182,11 @@ struct Task {
     QString commit;          ///< zur Prüfung gemeldeter Commit (leer = noch keiner)
     QString branch;          ///< optional mit gemeldet
     qint64 submittedMs = 0;
+    /// D6: laufende Nummer der Meldung zur Prüfung (jede Meldung zählt eins weiter).
+    int submission = 0;
+    /// D11: nach einer Rückgabe wartet der Auftrag auf eine neue Meldung; bis dahin führt kein
+    /// Handgriff zurück zu „freigegeben“.
+    bool awaitingSubmission = false;
     QList<Judgement> judgements;
     QList<Exception> exceptions;
     std::optional<ReleaseApproval> release;
@@ -201,6 +213,20 @@ namespace limits {
 inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
 /// Offene Aufträge: darüber lehnt das Buch eine Vergabe ab (`BookFull`).
 inline constexpr int kMaxOpenTasks = 2000;
+/// D4: Offene Aufträge je Knoten (Projekt bzw. Familie, an dem der Auftrag hängt); darüber
+/// `NodeFull`. Ein Fünftel der Gesamtzahl: Ein volles Projekt lässt den übrigen immer Platz.
+inline constexpr int kMaxOpenTasksPerNode = 400;
+/// D4: Ein abgeschlossener Auftrag behält so viele Verlaufseinträge (der Rest wird gezählt),
+/// nur die Urteile über seinen letzten Commit, und Befunde und Begründungen gekürzt.
+inline constexpr int kMaxClosedHistory = 20;
+inline constexpr int kMaxClosedText = 512;
+/// Sicherheitsprüfung zu D4: Ein Sechzehntel der Größengrenze bleibt den Handgriffen vorbehalten,
+/// die das Buch leeren (zurückziehen, als ausgeliefert melden); alles andere endet davor. Ein
+/// Knoten (Projekt bzw. Familie) belegt höchstens ein Viertel der Grenze. Bevor das Buch
+/// ablehnt, fallen die am längsten abgeschlossenen Aufträge weg (beim Knoten zuerst dessen
+/// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
+inline constexpr int kClearReserveDivisor = 16;
+inline constexpr int kNodeShareDivisor = 4;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
@@ -227,6 +253,7 @@ struct Notice {
     QString toUid;
     QString kind;     ///< assigned, rework, reported, judged, review-requested, approved, …
     QString text;     ///< in der Sprache der App
+    TaskRef ref;      ///< der Auftrag (für „noch nicht zugestellt“ in der Auskunft, D3)
     bool operator==(const Notice &) const = default;
 };
 
@@ -245,6 +272,9 @@ struct Result {
     Reason reason = Reason::None;
     Task task;                  ///< der Auftrag danach (bei Erfolg)
     QList<Notice> notices;
+    /// Sicherheitsprüfung zu D4: Ein einschränkender Handgriff ging an der Grenze nur ohne den
+    /// Text des Aufrufers (Befund, Begründung); der Zustand hat sich trotzdem geändert.
+    bool textDropped = false;
     bool ok_() const { return ok; }
 };
 
@@ -260,6 +290,8 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t);
 QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
 /// Stand je Tor für den gemeldeten Commit.
 GateState gateState(const Task &t, const QString &gateKey);
+/// Sind alle Tore der Kette für die gemeldete Fassung bestanden oder ausgenommen?
+bool allGatesDone(const Hierarchy &h, const Task &t);
 /// Wer über dieses Tor des Auftrags urteilen darf (Stufe 5): Reviewer bzw. Tester mit passendem
 /// Prüfprofil am Projekt des Auftrags ODER an dessen Familie, nie Empfänger oder Auftraggeber;
 /// sortiert. Leer = das Tor ist unbesetzt. Jeder genannte darf urteilen, ein Urteil genügt
@@ -326,18 +358,43 @@ public:
     Result apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
                  const OpArgs &args, qint64 nowMs, const NumberOf &number = {});
 
+    /// D6: Nach einer Änderung der Prüfkette (nur der Mensch ändert sie) die offenen Aufträge neu
+    /// beurteilen: Ein freigegebener Auftrag mit einem neuen, offenen Tor geht zurück zur Prüfung
+    /// (eine Freigabe der Auslieferung verfällt), einer zur Prüfung ohne offenes Tor mehr wird
+    /// freigegeben. Ein zurückgegebener Auftrag wartet weiter auf eine neue Meldung (D11).
+    /// Liefert die Benachrichtigungen an die Betroffenen; `changed` die geänderten Aufträge.
+    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr);
+
     /// Aufträge, die der Aufrufer sehen darf, neueste zuerst.
     QList<Task> visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed = true) const;
     /// Offene Aufträge, deren Empfänger die Sitzung ist.
     QList<Task> openFor(const QString &recipientUid) const;
 
     /// Auskunft über einen Auftrag (feste Schlüssel, für MCP und Oberfläche).
-    QJsonObject taskJson(const Hierarchy &h, const Task &t, const NumberOf &number = {}) const;
+    /// D2: Mit `viewer` (Rolle mit begrenztem Blick) nennt sie die freigebende Stelle
+    /// (`releaseBy`, `release.by`) nur, wenn der Fragende sie kennt: sich selbst, eine Sitzung,
+    /// die er sehen darf, oder die Stelle, der er meldet (`reportTargets`). Sonst steht dort nur
+    /// die Rolle (`{"role": …}`), ohne Kennung und Nummer. Ohne `viewer` (Mensch) alles.
+    QJsonObject taskJson(const Hierarchy &h, const Task &t, const NumberOf &number = {},
+                         const Caller *viewer = nullptr) const;
 
     QByteArray toJson() const;
     static LoadResult fromJson(const QByteArray &json, Book *out);
 
     bool operator==(const Book &o) const { return m_tasks == o.m_tasks && m_counters == o.m_counters; }
+
+    /// D4: Größe von `toJson()` in Bytes, ohne das Buch zu serialisieren (wird je Änderung um
+    /// den geänderten Auftrag fortgeschrieben; nur beim ersten Abruf einmal ganz gerechnet).
+    qint64 bytes() const;
+    /// Offene Aufträge an einem Knoten.
+    int openCountAt(const hierarchy::NodeRef &node) const;
+    /// Bytes der Aufträge an einem Knoten (offene und abgeschlossene, ohne Trennzeichen).
+    qint64 bytesAt(const hierarchy::NodeRef &node) const;
+    qint64 maxBytes() const;
+    /// Grenze für das Wachsen der üblichen Handgriffe (harte Grenze ohne Reserve).
+    qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
+    /// Anteil eines Knotens.
+    qint64 nodeMaxBytes() const { return maxBytes() / limits::kNodeShareDivisor; }
 
     /// Test-Naht: Größengrenze für Buchtests ohne 8 MB (0 = `limits::kMaxJsonBytes`).
     void setMaxBytesForTest(qint64 n) { m_maxBytesForTest = n; }
@@ -347,11 +404,20 @@ private:
     void recompute(const Hierarchy &h, Task &t) const;
     void pruneClosed();
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
-    bool fits(const Book &candidate) const;
+    static qint64 taskBytes(const Task &t);
+    /// Welche abgeschlossenen Aufträge (am längsten abgeschlossen zuerst) müssten wegfallen, damit
+    /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
+    /// nicht. Indizes absteigend.
+    std::optional<QList<int>> planDrops(qint64 needTotal, qint64 needNode, const QString &node,
+                                        const TaskRef &keep) const;
+    void dropAt(const QList<int> &indicesDescending);
+    static qint64 frameBytes(const QMap<QString, int> &counters);
 
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
     qint64 m_maxBytesForTest = 0;
+    mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet (dann auch m_nodeBytes nicht)
+    mutable QMap<QString, qint64> m_nodeBytes;
 };
 
 /// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.

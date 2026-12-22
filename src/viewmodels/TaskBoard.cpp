@@ -4,6 +4,8 @@
 #include "Session.h"
 #include "TaskBookStore.h"
 
+#include <QUrl>
+
 #include <algorithm>
 
 namespace qtmux {
@@ -16,16 +18,21 @@ using taskbook::Task;
 
 namespace {
 
+// D6: Teile eines Schlüssels werden maskiert, damit ein `|` in einer Kennung, einem Tor oder
+// einem Profil keinen Eintrag zerlegt (und `act` keinen fremden trifft).
+QString part(const QString &s) { return QString::fromLatin1(QUrl::toPercentEncoding(s, ":")); }
+QString unpart(const QString &s) { return QUrl::fromPercentEncoding(s.toLatin1()); }
+
 QString exceptionKey(const Task &t, const QString &gate)
 {
-    return QStringLiteral("exception|%1|%2|%3").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number).arg(gate);
+    return QStringLiteral("exception|%1|%2|%3").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number).arg(part(gate));
 }
 // 🔑 Mit Commit: Der Mensch gibt frei, was er gesehen hat. Reicht der Empfänger dazwischen einen
 // neuen Commit ein, ist der alte Schlüssel ungültig, und ein „Später“ für den alten Stand blendet
 // den neuen nicht aus.
 QString releaseKey(const Task &t)
 {
-    return QStringLiteral("release|%1|%2|%3").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number).arg(t.commit);
+    return QStringLiteral("release|%1|%2|%3").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number).arg(part(t.commit));
 }
 
 }  // namespace
@@ -100,6 +107,12 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                       {"commit", t.commit}};
         return m;
     };
+    if (ts && !ts->acceptsChanges() && !hidden(QStringLiteral("book"))) {
+        // D5: Der Mensch sieht, dass das Buch nichts annimmt, und warum.
+        out << QVariantMap{{"key", QStringLiteral("book")}, {"kind", QStringLiteral("book")},
+                           {"reason", ts->problem()},
+                           {"retry", ts->writable() && !ts->lastWriteError().isEmpty()}};
+    }
     if (ts) {
         for (const Task &t : ts->book().tasks()) {
             if (taskbook::isClosed(t.state)) continue;
@@ -149,7 +162,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
             meta |= m.role == Role::MetaCoordinator;
         }
         if (!members || meta) continue;
-        const QString key = QStringLiteral("vacancy|family:%1|meta-coordinator").arg(f.id);
+        const QString key = QStringLiteral("vacancy|%1|meta-coordinator").arg(part(QStringLiteral("family:") + f.id));
         if (hidden(key)) continue;
         out << QVariantMap{{"key", key}, {"kind", "vacancy"}, {"node", QStringLiteral("family:") + f.id},
                            {"familyId", f.id}, {"familyName", f.name},
@@ -164,7 +177,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
             coordinator |= m.role == Role::Coordinator;
         }
         if (!members || coordinator) continue;
-        const QString key = QStringLiteral("vacancy|project:%1|coordinator").arg(p.id);
+        const QString key = QStringLiteral("vacancy|%1|coordinator").arg(part(QStringLiteral("project:") + p.id));
         if (hidden(key)) continue;
         out << QVariantMap{{"key", key}, {"kind", "vacancy"}, {"node", QStringLiteral("project:") + p.id},
                            {"projectId", p.id}, {"projectName", p.name},
@@ -180,6 +193,11 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     const QStringList parts = key.split(QLatin1Char('|'));
     HierarchyStore *hs = hierarchy();
     TaskBookStore *ts = book();
+    if (key == QLatin1String("book") && ts) {
+        if (ts->acceptsChanges()) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
+        if (!grantIt || !ts->writable()) return ts->problem();
+        return ts->saveNow() ? QString() : ts->problem();   // erneut speichern
+    }
     if (parts.size() < 3 || !hs || !ts) return taskbook::reasonText(taskbook::Reason::UnknownTask);
     if (parts.first() == QLatin1String("vacancy"))
         return tr("Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.");
@@ -188,8 +206,10 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     bool waitingNow = false;
     for (const QVariant &v : waitingItems(true)) waitingNow |= v.toMap().value("key").toString() == key;
     if (!waitingNow) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
-    const QString node = parts.at(1);
-    const int number = parts.at(2).toInt();
+    const QString node = unpart(parts.at(1));
+    bool numberOk = false;
+    const int number = parts.at(2).toInt(&numberOk);
+    if (!numberOk) return taskbook::reasonText(taskbook::Reason::UnknownTask);
     std::optional<taskbook::TaskRef> ref;
     for (const Task &t : ts->book().tasks())
         if (taskbook::nodeKey(t.ref.node) == node && t.ref.number == number) ref = t.ref;
@@ -198,10 +218,10 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     a.text = note;
     taskbook::Op op;
     if (parts.first() == QLatin1String("exception") && parts.size() == 4) {
-        a.gate = parts.at(3);
+        a.gate = unpart(parts.at(3));
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
     } else if (parts.first() == QLatin1String("release") && parts.size() == 4) {
-        a.commit = parts.at(3);   // das Buch prüft ihn noch einmal (CommitMismatch)
+        a.commit = unpart(parts.at(3));   // das Buch prüft ihn noch einmal (CommitMismatch)
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);

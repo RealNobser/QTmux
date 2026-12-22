@@ -999,6 +999,16 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
   scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
+- **Ein Grund für Unsichtbares:** Für eine Sitzung mit Rolle sehen „das Ziel gibt es nicht“
+  (`target-unresolved`), „gehört zu keinem Knoten“ (`target-outside-hierarchy`), „enthält keine
+  Sitzung“ (`empty-target`) und „liegt außerhalb des Blicks“ gleich aus, geurteilt über alle
+  Ziele des Aufrufs: `not-visible` mit einem Satz. Das gilt auch für eine
+  andere Ablehnung (steuern, Nachricht) an eine Sitzung, die die Rolle nicht kennt (nicht
+  sichtbar und nicht die Stelle, der sie meldet). Die Unterscheidung steht nur im Protokoll des
+  Menschen. Ohne Rolle bleibt der genaue Grund.
+- **Auftragsauskunft:** `releaseBy.sessions[]` und `release.by` nennen die freigebende Stelle
+  einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der sie
+  meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
   `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
   `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
@@ -1007,7 +1017,9 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   nicht sehen darf (auch solche, deren Sitzung es nicht mehr gibt), erscheinen leer; die
   Notiz zu einer zugestellten Nachricht (`lastNotification`) nennt ihn dann nicht.
 - **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
-  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor.
+  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor. Ist
+  die Quelle inzwischen geschlossen, zählt ihr Platz beim Entstehen des Ereignisses (D7): Das
+  „fertig“ eines Workers, der sich danach schließt, kommt weiter an.
 - **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
   oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
   Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
@@ -1018,6 +1030,13 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   "claimed"`) als nicht erkannt; unter `allow` gelten für sie die Rechte der genannten Sitzung.
 - **Kein Werkzeug schaltet um:** Weder `roles/checkMode` noch `roles/unknownCaller` lässt sich
   über MCP setzen; beides steht nur in den Einstellungen des Menschen.
+
+**Wie weit „durchsetzen“ reicht.** Unter `roles/unknownCaller=allow` (Vorgabe) ist `enforce`
+gegenüber einem nicht erkannten Aufrufer keine Grenze: Er darf alles, was er vor der Rechte-Regel
+durfte. Unter `read` liest er mehr, als eine Rolle lesen darf, denn für ihn gilt keine
+Sichtgrenze einer Rolle. Eine harte Grenze gibt nur `deny`. QTmux setzt die Rechte allein an
+seiner Schnittstelle durch. Die Dateien des Profils (Aufbau, Auftragsbuch, Einstellungen)
+schützt es nicht vor Prozessen desselben Benutzers.
 
 **Was die Erkennung des Aufrufers leistet und wo sie endet.** QTmux ordnet eine Verbindung
 einer Sitzung zu, wenn der verbindende Prozess im Prozessbaum ihrer Shell liegt. Daraus folgt:
@@ -1085,15 +1104,36 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 | `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
 | `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
-| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved`, `send-back` → `rework` |
-| `list_tasks {all?}` | jeder | die sichtbaren Aufträge, abgeschlossene nur mit `all` |
+| `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
+| `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
 
 `task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
 (`project:<id>` bzw. `family:<id>`). Einen Auftrag, den der Aufrufer nicht sehen darf, gibt es für
 ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `rework`,
 `approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
-judgements, exceptions, release, history, orphans?}.
+judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
+
+**Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
+früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
+gemeldeten Fassung gehört. **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+`awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
+Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
+Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
+Ändert der Mensch die Prüfkette eines Projekts, werden dessen offene Aufträge neu beurteilt
+(Verlaufseintrag `gates-changed`).
+
+**Ein Buch, das sich nicht speichern lässt, nimmt nichts an:** Ist die Datei unlesbar, fremd,
+aus einer neueren Fassung oder zu groß, oder scheitert das Schreiben, lehnen die ändernden
+Werkzeuge mit `book-unavailable` ab, bis das behoben ist; lesen geht weiter.
+Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
+
+**Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
+(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
+fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
+an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
 `reason` ist sprachfrei (etwa `recipient-only`, `not-a-judge`, `own-task`,
@@ -1104,7 +1144,8 @@ Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`,
 **Nur erkannte Aufrufer ändern etwas.** Gehört die Verbindung zu keiner Sitzung und nennt nur das
 Argument `sessionId` eine (in `whoami` `callerSource: "claimed"`), lehnen die fünf ändernden
 Werkzeuge ab (`reason: "claimed-identity"`), in jedem Modus. `list_tasks` und `whoami.tasks`
-zeigen dann, was der genannten Sitzung zusteht; ohne `sessionId` sieht ein nicht erkannter
+zeigen dann, was der genannten Sitzung zusteht (`whoami.tasks` höchstens 25, der Rest steht als
+Zahl in `tasksMore`); ohne `sessionId` sieht ein nicht erkannter
 Aufrufer keinen Auftrag. Ein Agent, den QTmux nicht erkennt (etwa über das Netz), kann am
 Auftragsbuch also nur lesen.
 
@@ -1112,7 +1153,17 @@ Auftragsbuch also nur lesen.
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
 jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
-bei `approved`. Läuft der Empfänger gerade nicht, steht der Stand im Buch; nachgereicht wird nichts.
+bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
+Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
+offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
+neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht beim nächsten Anlass
+hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
+Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. Ein Lauf
+der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
+Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
+Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
+darf; sonst wird sie verworfen. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.
 

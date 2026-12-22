@@ -8,6 +8,7 @@
 #include <QTimeZone>
 
 #include <algorithm>
+#include <limits>
 
 // Übersetzung: Jeder Text nennt seinen Kontext ausdrücklich („qtmux::taskbook“), damit der
 // Aufruf zur Laufzeit denselben Kontext fragt, unter dem lupdate den Text ablegt (Wächter
@@ -171,6 +172,10 @@ QString reasonKey(Reason r)
     case Reason::TextTooLong: return QStringLiteral("text-too-long");
     case Reason::TitleMissing: return QStringLiteral("title-missing");
     case Reason::BookFull: return QStringLiteral("book-full");
+    case Reason::NodeFull: return QStringLiteral("node-full");
+    case Reason::BookUnavailable: return QStringLiteral("book-unavailable");
+    case Reason::GateDone: return QStringLiteral("gate-done");
+    case Reason::GatesOpen: return QStringLiteral("gates-open");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
@@ -230,12 +235,22 @@ QString reasonText(Reason r)
         return tr("Für dieses Tor ist keine Ausnahme erbeten.");
     case Reason::ExceptionPending:
         return tr("Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.");
+    case Reason::GateDone:
+        return tr("Dieses Tor ist für die gemeldete Fassung schon bestanden.");
+    case Reason::GatesOpen:
+        return tr("Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.");
     case Reason::TextTooLong:
         return tr("Der Text ist zu lang.");
     case Reason::TitleMissing:
         return tr("Bitte einen Titel angeben.");
     case Reason::BookFull:
         return tr("Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.");
+    case Reason::BookUnavailable:
+        return tr("Das Auftragsbuch lässt sich nicht speichern und nimmt darum keine Änderungen an. "
+                  "Den Grund nennt QTmux unter „Wartet auf Sie“.");
+    case Reason::NodeFull:
+        return tr("Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte "
+                  "abgeschlossene abwarten oder welche zurückziehen.");
     case Reason::Ambiguous:
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
     case Reason::PartOfNotAllowed:
@@ -311,9 +326,11 @@ GateState gateState(const Task &t, const QString &gateKey)
     for (const Exception &e : t.exceptions)
         if (e.gate == gateKey && e.status == Exception::Status::Granted) return GateState::Waived;
     if (t.commit.isEmpty()) return GateState::Open;
-    // Das jüngste Urteil über GENAU den gemeldeten Commit zählt.
+    // Das jüngste Urteil über GENAU die gemeldete Fassung zählt: derselbe Commit und dieselbe
+    // Meldung (D6; ein nach einer Rückgabe erneut gemeldeter alter Commit belebt keine alten
+    // Urteile).
     for (auto it = t.judgements.crbegin(); it != t.judgements.crend(); ++it)
-        if (it->gate == gateKey && it->commit == t.commit)
+        if (it->gate == gateKey && it->commit == t.commit && it->submission == t.submission)
             return it->verdict == Verdict::Passed ? GateState::Passed : GateState::Flagged;
     return GateState::Open;
 }
@@ -570,6 +587,12 @@ int Book::openCount() const
     return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return !isClosed(t.state); }));
 }
 
+int Book::openCountAt(const NodeRef &node) const
+{
+    return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(),
+                             [&node](const Task &t) { return !isClosed(t.state) && t.ref.node == node; }));
+}
+
 void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const
 {
     Event e;
@@ -586,10 +609,21 @@ void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint
     t.updatedMs = nowMs;
 }
 
+bool allGatesDone(const Hierarchy &h, const Task &t)
+{
+    for (const Gate &g : gatesOf(h, t)) {
+        const GateState s = gateState(t, hierarchy::gateKey(g));
+        if (s != GateState::Passed && s != GateState::Waived) return false;
+    }
+    return true;
+}
+
 void Book::recompute(const Hierarchy &h, Task &t) const
 {
-    // Nur aus „zur Prüfung“ und „Nachbesserung“ kann eine Prüfkette „freigegeben“ ergeben.
+    // Nur aus „zur Prüfung“ und „Nachbesserung“ kann eine Prüfkette „freigegeben“ ergeben, und
+    // nach einer Rückgabe erst wieder nach einer neuen Meldung (D11).
     if (t.state != State::InReview && t.state != State::Rework) return;
+    if (t.awaitingSubmission) return;
     if (t.commit.isEmpty()) return;
     bool allDone = true, anyFlag = false;
     for (const Gate &g : gatesOf(h, t)) {
@@ -613,14 +647,85 @@ void Book::pruneClosed()
     const int drop = int(closed.size()) - limits::kMaxClosedTasks;
     QList<int> gone = closed.mid(0, drop);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
-    for (int i : gone) m_tasks.removeAt(i);
+    dropAt(gone);
 }
 
-bool Book::fits(const Book &candidate) const
+void Book::dropAt(const QList<int> &indicesDescending)
 {
-    const qint64 limit = m_maxBytesForTest > 0 ? m_maxBytesForTest : limits::kMaxJsonBytes;
-    return candidate.toJson().size() <= limit;
+    for (int i : indicesDescending) {
+        if (m_bytes >= 0) {
+            const qint64 b = taskBytes(m_tasks.at(i));
+            m_bytes -= b + (m_tasks.size() > 1 ? 1 : 0);   // samt Komma
+            m_nodeBytes[nodeKey(m_tasks.at(i).ref.node)] -= b;
+        }
+        m_tasks.removeAt(i);
+    }
 }
+
+std::optional<QList<int>> Book::planDrops(qint64 needTotal, qint64 needNode, const QString &node,
+                                          const TaskRef &keep) const
+{
+    if (needTotal <= 0 && needNode <= 0) return QList<int>{};
+    QList<int> closed;
+    for (int i = 0; i < m_tasks.size(); ++i)
+        if (isClosed(m_tasks.at(i).state) && !(m_tasks.at(i).ref == keep)) closed << i;
+    std::stable_sort(closed.begin(), closed.end(), [this](int a, int b) {
+        return m_tasks.at(a).updatedMs < m_tasks.at(b).updatedMs;
+    });
+    QList<int> pick;
+    qint64 freedTotal = 0;
+    qint64 freedNode = 0;
+    if (needNode > 0) {
+        for (int i : std::as_const(closed)) {
+            if (freedNode >= needNode) break;
+            if (nodeKey(m_tasks.at(i).ref.node) != node) continue;
+            const qint64 b = taskBytes(m_tasks.at(i));
+            pick << i;
+            freedNode += b;
+            freedTotal += b + 1;
+        }
+        if (freedNode < needNode) return std::nullopt;
+    }
+    for (int i : std::as_const(closed)) {
+        if (freedTotal >= needTotal) break;
+        if (pick.contains(i)) continue;
+        pick << i;
+        freedTotal += taskBytes(m_tasks.at(i)) + 1;
+    }
+    if (freedTotal < needTotal) return std::nullopt;
+    std::sort(pick.begin(), pick.end(), std::greater<int>());
+    return pick;
+}
+
+qint64 Book::maxBytes() const
+{
+    return m_maxBytesForTest > 0 ? m_maxBytesForTest : limits::kMaxJsonBytes;
+}
+
+namespace {
+
+/// D4: Ein abgeschlossener Auftrag wird gekürzt (Grenzen in `limits`).
+void shortenClosed(Task &t)
+{
+    QList<Judgement> keep;
+    for (Judgement j : std::as_const(t.judgements)) {
+        if (j.commit != t.commit || j.submission != t.submission) continue;
+        j.finding = j.finding.left(limits::kMaxClosedText);
+        keep << j;
+    }
+    t.judgements = keep;
+    t.pointer = t.pointer.left(limits::kMaxClosedText);
+    for (Exception &e : t.exceptions) {
+        e.reason = e.reason.left(limits::kMaxClosedText);
+        e.note = e.note.left(limits::kMaxClosedText);
+    }
+    while (t.history.size() > limits::kMaxClosedHistory) {
+        t.history.removeFirst();
+        ++t.historyDropped;
+    }
+}
+
+}  // namespace
 
 namespace {
 
@@ -681,30 +786,46 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
     }
     t.projectId = to.node.kind == NodeKind::Project ? to.node.id : QString();
 
+    if (openCountAt(t.ref.node) >= limits::kMaxOpenTasksPerNode) { r.reason = Reason::NodeFull; return r; }
+
     const QString key = nodeKey(t.ref.node);
     if (!m_counters.contains(key) && m_counters.size() >= limits::kMaxCounters) {
         r.reason = Reason::BookFull;
         return r;
     }
-    Book next = *this;
-    const int number = next.m_counters.value(key, 0) + 1;
-    next.m_counters.insert(key, number);
+    QMap<QString, int> counters = m_counters;
+    const int number = counters.value(key, 0) + 1;
+    counters.insert(key, number);
     t.ref.number = number;
     t.title = title;
     t.pointer = pointer;
     t.state = State::Assigned;
     t.createdMs = nowMs;
     addEvent(t, Op::Assign, c, QString(), nowMs);
-    next.m_tasks.append(t);
-    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
-    m_tasks = std::move(next.m_tasks);
-    m_counters = std::move(next.m_counters);
+    // D4: Die Größe wird fortgeschrieben, nicht das ganze Buch serialisiert. Vor einer
+    // Ablehnung fallen die am längsten abgeschlossenen Aufträge weg (Grenzen in `limits`).
+    const qint64 tb = taskBytes(t);
+    const qint64 frame = frameBytes(counters) - frameBytes(m_counters);
+    const qint64 needNode = bytesAt(t.ref.node) + tb - nodeMaxBytes();
+    const qint64 needTotal = bytes() + frame + tb + 1 - softMaxBytes();
+    const std::optional<QList<int>> drops = planDrops(needTotal, needNode, key, {});
+    if (!drops) {
+        r.reason = needNode > 0 && !planDrops(0, needNode, key, {}) ? Reason::NodeFull : Reason::BookFull;
+        return r;
+    }
+    dropAt(*drops);
+    const qint64 after = bytes() + frame + tb + (m_tasks.isEmpty() ? 0 : 1);
+    m_tasks.append(t);
+    m_counters = std::move(counters);
+    m_bytes = after;
+    m_nodeBytes[key] += tb;
 
     r.ok = true;
     r.task = t;
     r.notices << Notice{t.recipientUid, QStringLiteral("assigned"),
                         oneLine(tr("%1: Sie haben einen Auftrag bekommen.").arg(head(t))
-                                + suffix(t.pointer.isEmpty() ? QString() : tr("Verweis: %1").arg(t.pointer)))};
+                                + suffix(t.pointer.isEmpty() ? QString() : tr("Verweis: %1").arg(t.pointer))),
+                        t.ref};
     return r;
 }
 
@@ -732,7 +853,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // Eine Benachrichtigung geht als EINE Zeile in den Posteingang eines Agenten: Begründung
         // und Befund dürfen mehrzeilig gespeichert sein, aber keine eigene Zeile vortäuschen
         // (etwa „QTmux: …“).
-        notices << Notice{to, kind, oneLine(text)};
+        notices << Notice{to, kind, oneLine(text), ref};
     };
     const State before = t.state;
 
@@ -753,6 +874,9 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         t.commit = commitIn;
         t.branch = branch;
         t.submittedMs = nowMs;
+        if (t.submission == std::numeric_limits<int>::max()) { r.reason = Reason::BookFull; return r; }
+        ++t.submission;   // D6: Urteile gehören zur Meldung
+        t.awaitingSubmission = false;
         t.release.reset();
         t.state = State::InReview;
         detail = commitIn;
@@ -764,13 +888,23 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
         const QString finding = multiLine(args.text);
         if (finding.size() > limits::kMaxFinding) { r.reason = Reason::TextTooLong; return r; }
-        t.judgements << Judgement{gate, args.verdict, t.commit, me, finding, nowMs};
-        // Grenze: zuerst Urteile über alte Commits, dann die ältesten.
-        while (t.judgements.size() > limits::kMaxJudgements) {
-            auto old = std::find_if(t.judgements.begin(), t.judgements.end(),
-                                    [&t](const Judgement &j) { return j.commit != t.commit; });
-            t.judgements.erase(old != t.judgements.end() ? old : t.judgements.begin());
+        const Judgement fresh{gate, args.verdict, t.commit, me, finding, nowMs, t.submission};
+        // D4: Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+        // ersetzt das vorige. An der Grenze fällt nur ein Urteil über einen alten Commit weg,
+        // nie eines über den gemeldeten (sonst verdrängte es das Bestanden einer anderen Sitzung).
+        auto same = std::find_if(t.judgements.begin(), t.judgements.end(), [&](const Judgement &j) {
+            return j.byUid == me && j.gate == gate && j.commit == t.commit && j.submission == t.submission;
+        });
+        if (same != t.judgements.end()) {
+            t.judgements.erase(same);
+        } else if (t.judgements.size() >= limits::kMaxJudgements) {
+            auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
+                return j.commit != t.commit || j.submission != t.submission;
+            });
+            if (old == t.judgements.end()) { r.reason = Reason::BookFull; return r; }
+            t.judgements.erase(old);
         }
+        t.judgements << fresh;
         if (args.verdict == Verdict::Flagged) t.state = State::Rework;
         detail = gate + QLatin1Char(' ') + verdictKey(args.verdict);
         break;
@@ -784,6 +918,8 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                 r.reason = Reason::ExceptionPending;
                 return r;
             }
+        // D11: Ein für die gemeldete Fassung bestandenes Tor braucht keine Ausnahme.
+        if (gateState(t, gate) == GateState::Passed) { r.reason = Reason::GateDone; return r; }
         const QString reason = multiLine(args.text);
         if (reason.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
         if (t.exceptions.size() >= limits::kMaxExceptions) {
@@ -823,6 +959,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                    tr("%1: Die Ausnahme für das Tor %2 ist abgelehnt.").arg(head(t), gate)
                        + suffix(oneLine(note)));
         } else {
+            if (gateState(t, gate) == GateState::Passed) { r.reason = Reason::GateDone; return r; }   // D11
             // Der Mensch darf auch ohne Bitte ausnehmen.
             if (!pending) {
                 if (t.exceptions.size() >= limits::kMaxExceptions) { r.reason = Reason::BookFull; return r; }
@@ -842,7 +979,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         break;
     }
     case Op::ApproveRelease:
-        if (!commitIn.isEmpty() && commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        // D6: Freigegeben wird, was gesehen wurde: Der Commit muss genannt sein und der
+        // gemeldete sein.
+        if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
+        if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        // Sicherheitsprüfung zu D6: Der Zustand allein genügt nicht (etwa wenn eine Neubeurteilung
+        // nach geänderter Kette noch aussteht); die Tore entscheiden.
+        if (!allGatesDone(h, t)) { r.reason = Reason::GatesOpen; return r; }
         t.release = ReleaseApproval{t.commit, me, nowMs};
         t.state = State::ReleaseApproved;
         detail = t.commit;
@@ -852,6 +995,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (note.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
         t.release.reset();
         t.state = State::Rework;
+        t.awaitingSubmission = true;   // D11
         detail = note;
         break;
     }
@@ -860,6 +1004,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             r.reason = Reason::CommitMismatch;
             return r;
         }
+        if (!allGatesDone(h, t)) { r.reason = Reason::GatesOpen; return r; }   // wie bei der Freigabe
         t.state = State::Released;
         detail = t.release ? t.release->commit : QString();
         break;
@@ -927,16 +1072,154 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
 
-    Book next = *this;
-    *next.findMutable(ref) = t;
-    next.pruneClosed();
-    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
-    m_tasks = std::move(next.m_tasks);
+    // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
+    // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
+    if (isClosed(t.state) && !isClosed(before)) shortenClosed(t);
+    // Sicherheitsprüfung zu D4: Was wächst, endet an der weichen Grenze und an der Grenze des
+    // Knotens. Vorher fallen die am längsten abgeschlossenen Aufträge weg (beim Knoten zuerst
+    // dessen eigene). Was schrumpft, geht immer.
+    // - Was leert (zurückziehen, ausgeliefert), hat die Reserve bis zur harten Grenze und keine
+    //   Grenze des Knotens: Es bringt keinen Text des Aufrufers mit, der nennenswert wüchse.
+    // - Was einschränkt (zurückgeben, Ausnahme ablehnen, beanstanden), darf ein volles Projekt
+    //   nie sperren, aber auch keinen Text grenzenlos ablegen: Passt es nicht, wird der Text des
+    //   Aufrufers weggelassen, und der Zustand ändert sich innerhalb eines begrenzten Zuschlags
+    //   (die halbe Reserve, ein Achtel des Anteils am Knoten). Jeder solche Handgriff setzt einen
+    //   üblichen voraus (Meldung zur Prüfung, Bitte um Ausnahme), der an den Grenzen endet.
+    const bool clears = op == Op::Withdraw || op == Op::MarkReleased;
+    const bool restricts = op == Op::SendBack || op == Op::DeclineException
+                           || (op == Op::Verdict && args.verdict == Verdict::Flagged);
+    const QString key = nodeKey(ref.node);
+    struct Plan { qint64 delta = 0, needTotal = 0, needNode = 0; std::optional<QList<int>> drops; };
+    auto plan = [&](const Task &cand, qint64 totalLimit, qint64 nodeLimit) {
+        Plan p;
+        p.delta = taskBytes(cand) - taskBytes(*found);
+        if (p.delta > 0) {
+            p.needTotal = bytes() + p.delta - totalLimit;
+            p.needNode = nodeLimit > 0 ? bytesAt(ref.node) + p.delta - nodeLimit : 0;
+        }
+        p.drops = planDrops(p.needTotal, p.needNode, key, ref);
+        return p;
+    };
+    Plan p = plan(t, clears ? maxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
+    if (!p.drops && restricts) {
+        Task bare = t;
+        if (op == Op::Verdict && !bare.judgements.isEmpty()) bare.judgements.last().finding.clear();
+        if (op == Op::DeclineException)
+            for (Exception &e : bare.exceptions)
+                if (e.status == Exception::Status::Declined && e.decidedMs == nowMs) e.note.clear();
+        if (op == Op::SendBack && !bare.history.isEmpty()) bare.history.last().detail.clear();
+        const Plan q = plan(bare, softMaxBytes() + (maxBytes() - softMaxBytes()) / 2,
+                            nodeMaxBytes() + nodeMaxBytes() / 8);
+        if (q.drops) {
+            t = bare;
+            p = q;
+            r.textDropped = true;
+        } else {
+            // Letzte Stufe: Andere können den Zuschlag aufbrauchen, darum hängt die Rücknahme
+            // nicht an ihm. Der Auftrag gibt Eigenes ab, bis er nicht mehr wächst: Urteile über
+            // frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt). Was dann noch
+            // bleibt (ein Auftrag mit kurzem Verlauf), darf bis an die harte Grenze.
+            Task trim = bare;
+            auto grows = [&] { return taskBytes(trim) - taskBytes(*found); };
+            while (grows() > 0) {
+                auto old = std::find_if(trim.judgements.begin(), trim.judgements.end(), [&](const Judgement &j) {
+                    return j.commit != trim.commit || j.submission != trim.submission;
+                });
+                if (old != trim.judgements.end()) {
+                    trim.judgements.erase(old);
+                } else if (trim.history.size() > 1) {
+                    trim.history.removeFirst();
+                    ++trim.historyDropped;
+                } else {
+                    break;
+                }
+            }
+            const Plan m = plan(trim, maxBytes(), 0);
+            if (m.drops) {
+                t = trim;
+                p = m;
+                r.textDropped = true;
+            }
+        }
+    }
+    if (!p.drops) {
+        r.reason = p.needNode > 0 && !planDrops(0, p.needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
+        return r;
+    }
+    const qint64 delta = p.delta;
+    dropAt(*p.drops);   // `found` gilt danach nicht mehr
+    *findMutable(ref) = t;
+    m_bytes += delta;
+    m_nodeBytes[key] += delta;
+    pruneClosed();
 
     r.ok = true;
     r.task = t;
     r.notices = notices;
     return r;
+}
+
+QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed)
+{
+    QList<Notice> notices;
+    auto notify = [&](const QString &to, const QString &kind, const QString &text, const TaskRef &ref) {
+        if (to.isEmpty()) return;   // der Mensch sieht es in der Übersicht
+        for (const Notice &n : std::as_const(notices))
+            if (n.toUid == to && n.kind == kind && n.ref == ref) return;
+        notices << Notice{to, kind, oneLine(text), ref};
+    };
+    for (Task &t : m_tasks) {
+        if (isClosed(t.state) || isFamilyTask(t) || t.awaitingSubmission || t.commit.isEmpty()) continue;
+        if (!h.project(t.projectId)) continue;   // ohne Projekt keine Kette, nichts zu urteilen
+        const State before = t.state;
+        Task next = t;
+        if (before == State::Approved || before == State::ReleaseApproved) {
+            if (!allGatesDone(h, next)) {
+                next.state = State::InReview;
+                next.release.reset();
+            }
+        }
+        recompute(h, next);
+        if (next.state == before) continue;
+        Event e;
+        e.atMs = nowMs;
+        e.op = QStringLiteral("gates-changed");
+        e.state = stateKey(next.state);
+        next.history << e;
+        while (next.history.size() > limits::kMaxHistory) {
+            next.history.removeFirst();
+            ++next.historyDropped;
+        }
+        next.updatedMs = nowMs;
+        // Eine Handlung des Menschen an der Kette: ohne Grenze, die Änderung ist klein.
+        const qint64 delta = taskBytes(next) - taskBytes(t);
+        if (m_bytes >= 0) {
+            m_bytes += delta;
+            m_nodeBytes[nodeKey(t.ref.node)] += delta;
+        }
+        t = next;
+        if (changed) *changed << t.ref;
+        const QString commitShort = t.commit.left(12);
+        const QString text = tr("%1: Die Prüfkette des Projekts wurde geändert.").arg(head(t));
+        if (t.state == State::InReview) {
+            notify(t.recipientUid, QStringLiteral("gates-changed"),
+                   text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
+            notify(t.assignerUid, QStringLiteral("gates-changed"),
+                   text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
+            for (const QString &j : judgesFor(h, t))
+                notify(j, QStringLiteral("review-requested"),
+                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort), t.ref);
+        } else if (t.state == State::Approved) {
+            notify(t.recipientUid, QStringLiteral("gates-changed"),
+                   text + QLatin1Char(' ') + tr("Damit sind alle Tore bestanden oder ausgenommen."), t.ref);
+            for (const QString &a : releaseApprovers(h, t).sessions)
+                notify(a, QStringLiteral("approved"),
+                       tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
+                           .arg(head(t), commitShort), t.ref);
+            notify(t.assignerUid, QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
+        }
+    }
+    return notices;
 }
 
 QList<Task> Book::visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed) const
@@ -979,8 +1262,19 @@ QJsonObject partyJson(const QString &uid, const NumberOf &number)
 
 }  // namespace
 
-QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number) const
+QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number, const Caller *viewer) const
 {
+    // D2: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle.
+    const bool limited = viewer && roleaccess::restricted(h, *viewer);
+    const QStringList reports = limited ? roleaccess::reportTargets(h, viewer->sessionUid) : QStringList{};
+    auto knownParty = [&](const QString &uid) {
+        if (!limited || uid.isEmpty() || uid == viewer->sessionUid || reports.contains(uid))
+            return partyJson(uid, number);
+        if (roleaccess::decide(h, *viewer, roleaccess::Action::View, roleaccess::Target::session(uid)).allowed)
+            return partyJson(uid, number);
+        const auto m = h.membershipOf(uid);
+        return QJsonObject{{"role", m ? hierarchy::roleKey(m->role) : QStringLiteral("unknown")}};
+    };
     QJsonObject o{{"id", t.label()},
                   {"node", nodeJson(t.ref.node)},
                   {"project", t.projectId},
@@ -993,6 +1287,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
     if (!t.commit.isEmpty()) o.insert("commit", t.commit);
     if (!t.branch.isEmpty()) o.insert("branch", t.branch);
+    if (t.awaitingSubmission) o.insert("awaitingSubmission", true);   // D11
     // „Gehört zu“ in beide Richtungen (Stufe 5); nur, wo es einen Bezug gibt.
     if (t.partOf)
         o.insert("partOf", QJsonObject{{"id", QStringLiteral("A-%1").arg(t.partOf->number)},
@@ -1012,7 +1307,8 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray judgements;
     for (const Judgement &j : t.judgements) {
         QJsonObject e{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
-                      {"by", j.byUid}, {"at", iso(j.atMs)}, {"current", j.commit == t.commit}};
+                      {"by", j.byUid}, {"at", iso(j.atMs)},
+                      {"current", j.commit == t.commit && j.submission == t.submission}};
         if (!j.finding.isEmpty()) e.insert("finding", j.finding);
         judgements.append(e);
     }
@@ -1031,12 +1327,13 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.release) {
         QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
         if (t.release->byUid.isEmpty()) rel.insert("human", true);
-        else rel.insert("by", t.release->byUid);
+        else if (const QJsonObject p = knownParty(t.release->byUid); p.contains("uid")) rel.insert("by", t.release->byUid);
+        else rel.insert("byRole", p.value("role"));
         o.insert("release", rel);
     }
     const ReleaseApprovers a = releaseApprovers(h, t);
     QJsonArray approvers;
-    for (const QString &s : a.sessions) approvers.append(partyJson(s, number));
+    for (const QString &s : a.sessions) approvers.append(knownParty(s));
     o.insert("releaseBy", QJsonObject{{"humanOnly", a.sessions.isEmpty()}, {"sessions", approvers}});
     const Orphans orph = orphansOf(h, t);
     if (orph.any())
@@ -1057,55 +1354,110 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
 
 // --- Ablage ----------------------------------------------------------------------
 
-QByteArray Book::toJson() const
+namespace {
+
+QJsonObject taskObject(const Task &t)
+{
+    QJsonObject o{{"node", nodeJson(t.ref.node)},
+                  {"number", t.ref.number},
+                  {"project", t.projectId},
+                  {"assigner", t.assignerUid},
+                  {"recipient", t.recipientUid},
+                  {"title", t.title},
+                  {"pointer", t.pointer},
+                  {"state", stateKey(t.state)},
+                  {"commit", t.commit},
+                  {"branch", t.branch},
+                  {"submitted", double(t.submittedMs)},
+                  {"created", double(t.createdMs)},
+                  {"updated", double(t.updatedMs)},
+                  {"historyDropped", t.historyDropped}};
+    // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
+    if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
+    // D6/D11 ebenso nur, wenn gesetzt.
+    if (t.submission > 0) o.insert("submission", t.submission);
+    if (t.awaitingSubmission) o.insert("awaitingSubmission", true);
+    QJsonArray js;
+    for (const Judgement &j : t.judgements) {
+        QJsonObject jo{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+                       {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}};
+        if (j.submission > 0) jo.insert("submission", j.submission);
+        js.append(jo);
+    }
+    o.insert("judgements", js);
+    QJsonArray xs;
+    for (const Exception &e : t.exceptions) {
+        const char *st = e.status == Exception::Status::Pending ? "pending"
+                         : e.status == Exception::Status::Granted ? "granted" : "declined";
+        xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
+                              {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
+                              {"decided", double(e.decidedMs)}});
+    }
+    o.insert("exceptions", xs);
+    if (t.release)
+        o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
+                                        {"at", double(t.release->atMs)}});
+    QJsonArray hs;
+    for (const Event &e : t.history)
+        hs.append(QJsonObject{{"at", double(e.atMs)}, {"op", e.op}, {"by", e.byUid},
+                              {"state", e.state}, {"detail", e.detail}});
+    o.insert("history", hs);
+    return o;
+}
+
+QJsonObject counterObject(const QMap<QString, int> &m)
 {
     QJsonObject counters;
-    for (auto it = m_counters.cbegin(); it != m_counters.cend(); ++it) counters.insert(it.key(), it.value());
-    QJsonArray tasks;
-    for (const Task &t : m_tasks) {
-        QJsonObject o{{"node", nodeJson(t.ref.node)},
-                      {"number", t.ref.number},
-                      {"project", t.projectId},
-                      {"assigner", t.assignerUid},
-                      {"recipient", t.recipientUid},
-                      {"title", t.title},
-                      {"pointer", t.pointer},
-                      {"state", stateKey(t.state)},
-                      {"commit", t.commit},
-                      {"branch", t.branch},
-                      {"submitted", double(t.submittedMs)},
-                      {"created", double(t.createdMs)},
-                      {"updated", double(t.updatedMs)},
-                      {"historyDropped", t.historyDropped}};
-        // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
-        if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
-        QJsonArray js;
-        for (const Judgement &j : t.judgements)
-            js.append(QJsonObject{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
-                                  {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}});
-        o.insert("judgements", js);
-        QJsonArray xs;
-        for (const Exception &e : t.exceptions) {
-            const char *st = e.status == Exception::Status::Pending ? "pending"
-                             : e.status == Exception::Status::Granted ? "granted" : "declined";
-            xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
-                                  {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
-                                  {"decided", double(e.decidedMs)}});
-        }
-        o.insert("exceptions", xs);
-        if (t.release)
-            o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
-                                            {"at", double(t.release->atMs)}});
-        QJsonArray hs;
-        for (const Event &e : t.history)
-            hs.append(QJsonObject{{"at", double(e.atMs)}, {"op", e.op}, {"by", e.byUid},
-                                  {"state", e.state}, {"detail", e.detail}});
-        o.insert("history", hs);
-        tasks.append(o);
-    }
+    for (auto it = m.cbegin(); it != m.cend(); ++it) counters.insert(it.key(), it.value());
+    return counters;
+}
+
+QByteArray document(const QJsonObject &counters, const QJsonArray &tasks)
+{
     return QJsonDocument(QJsonObject{{"format", kFormat}, {"version", kFormatVersion},
                                      {"counters", counters}, {"tasks", tasks}})
         .toJson(QJsonDocument::Compact);
+}
+
+}  // namespace
+
+QByteArray Book::toJson() const
+{
+    QJsonArray tasks;
+    for (const Task &t : m_tasks) tasks.append(taskObject(t));
+    return document(counterObject(m_counters), tasks);
+}
+
+qint64 Book::taskBytes(const Task &t)
+{
+    return QJsonDocument(taskObject(t)).toJson(QJsonDocument::Compact).size();
+}
+
+qint64 Book::frameBytes(const QMap<QString, int> &counters)
+{
+    return document(counterObject(counters), {}).size();
+}
+
+qint64 Book::bytesAt(const NodeRef &node) const
+{
+    bytes();
+    return m_nodeBytes.value(nodeKey(node), 0);
+}
+
+qint64 Book::bytes() const
+{
+    if (m_bytes < 0) {
+        qint64 n = frameBytes(m_counters);
+        m_nodeBytes.clear();
+        for (const Task &t : m_tasks) {
+            const qint64 b = taskBytes(t);
+            n += b;
+            m_nodeBytes[nodeKey(t.ref.node)] += b;
+        }
+        if (!m_tasks.isEmpty()) n += m_tasks.size() - 1;   // Kommas zwischen den Aufträgen
+        m_bytes = n;
+    }
+    return m_bytes;
 }
 
 namespace {
@@ -1186,6 +1538,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         if (!tv.isObject()) return fail(LoadResult::Error::Invalid, QStringLiteral("task"));
         const QJsonObject o = tv.toObject();
         Task t;
+        bool legacyHold = false;
         if (!rd.node(o.value(QStringLiteral("node")), &t.ref.node)) return fail(LoadResult::Error::Invalid, rd.why);
         t.ref.number = o.value(QStringLiteral("number")).toInt(0);
         if (t.ref.number <= 0) return fail(LoadResult::Error::Invalid, QStringLiteral("number"));
@@ -1205,6 +1558,12 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             return fail(LoadResult::Error::Invalid, QStringLiteral("state"));
         t.state = *s;
         t.historyDropped = std::max(0, o.value(QStringLiteral("historyDropped")).toInt(0));
+        // D6/D11: fehlt in Büchern von vorher (dann 0 bzw. nein).
+        t.submission = o.value(QStringLiteral("submission")).toInt(0);
+        if (t.submission < 0) return fail(LoadResult::Error::Invalid, QStringLiteral("submission"));
+        t.awaitingSubmission = o.value(QStringLiteral("awaitingSubmission")).toBool(false);
+        if (!o.contains(QStringLiteral("awaitingSubmission")))
+            legacyHold = true;   // nach dem Verlauf entscheiden, wenn er gelesen ist
         if (const QJsonValue pv = o.value(QStringLiteral("partOf")); !pv.isUndefined()) {
             TaskRef pr;
             if (!rd.node(pv.toObject().value(QStringLiteral("node")), &pr.node))
@@ -1227,6 +1586,8 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             if (verdict != QLatin1String("passed") && verdict != QLatin1String("flagged"))
                 return fail(LoadResult::Error::Invalid, QStringLiteral("verdict"));
             j.verdict = verdict == QLatin1String("passed") ? Verdict::Passed : Verdict::Flagged;
+            j.submission = jo.value(QStringLiteral("submission")).toInt(0);
+            if (j.submission < 0) return fail(LoadResult::Error::Invalid, QStringLiteral("submission"));
             t.judgements << j;
         }
         const QJsonArray xs = o.value(QStringLiteral("exceptions")).toArray();
@@ -1266,6 +1627,24 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 return fail(LoadResult::Error::Invalid, rd.why);
             t.history << e;
         }
+        // Sicherheitsprüfung zu D11: Ein Buch von vorher kennt den Halt nach einer Rückgabe nicht.
+        // Er folgt aus dem Verlauf (was war zuletzt: Rückgabe oder Meldung?); fehlt beides, gilt
+        // ein Auftrag in Nachbesserung ohne aktuelle Beanstandung als zurückgegeben, einer in
+        // Arbeit mit Commit ebenso (vorsichtig: dann braucht es nur eine neue Meldung).
+        if (legacyHold && !t.commit.isEmpty() && (t.state == State::Rework || t.state == State::InProgress)) {
+            std::optional<bool> held;
+            for (auto it = t.history.crbegin(); it != t.history.crend() && !held; ++it) {
+                if (it->op == opKey(Op::SendBack)) held = true;
+                else if (it->op == opKey(Op::Submit)) held = false;
+            }
+            if (!held) {
+                bool flagged = false;
+                for (const Judgement &j : std::as_const(t.judgements))
+                    flagged |= j.commit == t.commit && j.submission == t.submission && j.verdict == Verdict::Flagged;
+                held = t.state == State::InProgress || !flagged;
+            }
+            t.awaitingSubmission = *held;
+        }
         // Der Zähler eines Knotens liegt nie unter seiner höchsten Nummer: eine Kennung wird
         // nie zweimal vergeben, auch nach einer Hand-Bearbeitung der Datei nicht.
         const QString key = nodeKey(t.ref.node);
@@ -1276,6 +1655,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
     if (b.openCount() > limits::kMaxOpenTasks) return fail(LoadResult::Error::TooMany, QStringLiteral("open"));
     if (out) {
         b.m_maxBytesForTest = out->m_maxBytesForTest;
+        b.bytes();   // D4: einmal beim Laden, damit die erste Änderung es nicht muss
         *out = std::move(b);
     }
     return r;

@@ -240,6 +240,18 @@ private slots:
         QCOMPARE(reasonOf(ev.denials.last()), QStringLiteral("empty-target"));
     }
 
+    /// Ein optional genanntes Ziel, das sich zu nichts auflöst, wird vermerkt (für
+    /// `roleenforce::judge`); ein leeres oder fehlendes Argument nicht.
+    void namedOptionalTargetThatResolvesToNothing()
+    {
+        FakeWorld w;
+        QCOMPARE(judge("set_window_group", {{"windowId", 10}, {"group", "gibt-es-nicht"}}, w).namedButEmpty,
+                 QList<int>{1});
+        QVERIFY(judge("set_window_group", {{"windowId", 10}, {"group", ""}}, w).namedButEmpty.isEmpty());
+        QVERIFY(judge("set_window_group", {{"windowId", 10}}, w).namedButEmpty.isEmpty());
+        QVERIFY(judge("set_window_group", {{"windowId", 10}, {"group", "A"}}, w).namedButEmpty.isEmpty());
+    }
+
     void groupsAndNeighbourSection()
     {
         FakeWorld w;

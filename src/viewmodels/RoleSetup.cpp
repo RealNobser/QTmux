@@ -71,7 +71,11 @@ void RoleSetup::scheduleRefresh()
 void RoleSetup::setWindows(WindowModel *w)
 {
     if (w == m_windows) return;
+    if (m_windows) disconnect(m_windows, nullptr, this, nullptr);
     m_windows = w;
+    // Z5: Die Gruppen sitzen an den Fenstern; ändern sie sich (auch beim Wiederherstellen der
+    // Fenster nach den Sitzungen), wird neu gezählt.
+    if (m_windows) connect(m_windows, &WindowModel::groupsChanged, this, [this] { scheduleRefresh(); });
     emit windowsChanged();
 }
 
@@ -118,8 +122,13 @@ QList<proposal::SessionInfo> RoleSetup::sessionInfos() const
     if (m_infosForTest) return m_infosForTest();
     QList<proposal::SessionInfo> out;
     if (!m_sessions) return out;
-    for (Session *s : m_sessions->sessions())
-        out << proposal::SessionInfo{s->uid(), s->workingDirectory(), s->group()};
+    // Z5: Die Gruppe einer Sitzung ist die Gruppe ihres Fensters (seit dem Window-Modell setzen
+    // Oberfläche und `set_window_group` nur sie); `Session::group()` ist Bestand von vorher und
+    // keine zweite Quelle.
+    for (Session *s : m_sessions->sessions()) {
+        const Window *w = m_windows ? m_windows->windowById(s->windowId()) : nullptr;
+        out << proposal::SessionInfo{s->uid(), s->workingDirectory(), w ? w->group() : QString()};
+    }
     return out;
 }
 

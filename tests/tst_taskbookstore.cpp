@@ -6,15 +6,16 @@
 #include <QTemporaryDir>
 
 #include "Hierarchy.h"
+#include "HierarchyStore.h"
 #include "TaskBookStore.h"
 
 using namespace qtmux;
 using namespace qtmux::hierarchy;
 using qtmux::roleaccess::Caller;
 
-/// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2): fehlend, beschädigt (Sicherung vor
-/// dem ersten Schreiben, nur einmal), neuer und zu groß (nie schreiben), keine reguläre Datei,
-/// gescheitertes Schreiben, verzögertes Schreiben, Rundreise.
+/// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2): fehlend, beschädigt, neuer und zu groß
+/// (nie schreiben, nichts annehmen, D5), keine reguläre Datei, gescheitertes Schreiben,
+/// verzögertes Schreiben, Rundreise, Neubeurteilung bei geänderter Prüfkette (D6).
 class TestTaskBookStore : public QObject {
     Q_OBJECT
 
@@ -82,7 +83,9 @@ private slots:
         QVERIFY(backups(d.path()).isEmpty());
     }
 
-    void damagedFileGetsOneBackupBeforeWriting()
+    /// D5: Ein unlesbares Buch nimmt keine Änderung an und wird nie geschrieben; die Zählung
+    /// beginnt nicht neu, solange das alte daliegt.
+    void damagedFileAcceptsNoChange()
     {
         QTemporaryDir d;
         const QString path = d.filePath(TaskBookStore::fileName());
@@ -92,20 +95,21 @@ private slots:
         st.setSaveDelayMs(0);
         st.load();
         QCOMPARE(st.loadState(), TaskBookStore::LoadState::Unreadable);
-        QVERIFY(st.writable());
-        QCOMPARE(readAll(path), junk);   // Laden schreibt nichts
+        QVERIFY(!st.writable());
+        QVERIFY(!st.acceptsChanges());
+        QVERIFY(!st.problem().isEmpty());
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        const taskbook::Result r = st.assign(fixture(), Caller::session("c1"), "w1", "Aufgabe", {});
+        QVERIFY(!r.ok);
+        QCOMPARE(r.reason, taskbook::Reason::BookUnavailable);
+        QVERIFY(st.book().tasks().isEmpty());
+        QVERIFY(!st.dirty());
+        QVERIFY(st.saveNow());   // nichts zu tun
+        QCOMPARE(readAll(path), junk);
         QVERIFY(backups(d.path()).isEmpty());
-        const taskbook::TaskRef ref = assignOne(st);
-        QCOMPARE(backups(d.path()).size(), 1);
-        QCOMPARE(readAll(d.filePath(backups(d.path()).first())), junk);
-        QCOMPARE(st.backupPath(), d.filePath(backups(d.path()).first()));
-        // Eine zweite Änderung legt keine zweite Sicherung an.
-        QVERIFY(st.apply(fixture(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
-        QCOMPARE(backups(d.path()).size(), 1);
-        TaskBookStore again(path);
-        again.load();
-        QCOMPARE(again.loadState(), TaskBookStore::LoadState::Loaded);
-        QCOMPARE(again.book().tasks().size(), 1);
+        QCOMPARE(notices.size(), 0);
+        QCOMPARE(st.status().value("acceptsChanges").toBool(), false);
+        QCOMPARE(st.status().value("problem").toString(), st.problem());
     }
 
     void refusedFilesAreNeverWritten_data()
@@ -130,40 +134,173 @@ private slots:
         QCOMPARE(st.loadState(), TaskBookStore::LoadState::Refused);
         QVERIFY(!st.writable());
         QVERIFY(!st.status().value("message").toString().isEmpty());
-        // Arbeiten geht weiter, nur im Speicher.
-        assignOne(st);
-        QVERIFY(st.dirty());
-        QVERIFY(!st.saveNow());
+        // D5: keine Änderung, auch nicht im Speicher.
+        QCOMPARE(st.assign(fixture(), Caller::session("c1"), "w1", "Aufgabe", {}).reason,
+                 taskbook::Reason::BookUnavailable);
+        QVERIFY(!st.dirty());
+        QVERIFY(st.saveNow());   // nichts zu tun
         QVERIFY(backups(d.path()).isEmpty());
         if (directory) QVERIFY(QFileInfo(path).isDir());
         else QCOMPARE(readAll(path), content);
     }
 
-    void failedWriteIsReportedAndKeepsDirty()
+    /// D5: Scheitert das Schreiben, nimmt das Buch ab dann nichts an, bis ein erneuter Versuch
+    /// gelingt; Benachrichtigungen gehen erst nach gelungenem Schreiben hinaus.
+    void failedWriteBlocksChangesAndHoldsNotices()
     {
         QTemporaryDir d;
         const QString path = d.filePath(TaskBookStore::fileName());
         TaskBookStore st(path);
         st.setSaveDelayMs(0);
+        st.setRetryDelayMs(0);   // in diesem Test nur von Hand erneut
+        bool fail = true;
         int calls = 0;
         st.setWriterForTest([&](const QString &, const QByteArray &, QString *err) {
             ++calls;
-            *err = QStringLiteral("Platte voll");
-            return false;
+            if (fail) *err = QStringLiteral("Platte voll");
+            return !fail;
         });
         st.load();
         QSignalSpy failed(&st, &TaskBookStore::saveFailed);
-        assignOne(st);
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        const taskbook::TaskRef ref = assignOne(st);   // angenommen; das Schreiben scheitert danach
         QCOMPARE(calls, 1);
         QCOMPARE(failed.size(), 1);
         QVERIFY(failed.first().first().toString().contains(QStringLiteral("Platte voll")));
+        QCOMPARE(notices.size(), 0);   // erst speichern, dann benachrichtigen
         QVERIFY(st.dirty());
-        QVERIFY(st.lastWriteError().contains(QStringLiteral("Platte voll")));
-        st.setWriterForTest({});
+        QVERIFY(!st.acceptsChanges());
+        QVERIFY(st.problem().contains(QStringLiteral("Platte voll")));
+        const taskbook::Result r = st.apply(fixture(), Caller::session("w1"), ref, taskbook::Op::Start, {});
+        QCOMPARE(r.reason, taskbook::Reason::BookUnavailable);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Assigned);
+        fail = false;
         QVERIFY(st.saveNow());
         QVERIFY(!st.dirty());
+        QVERIFY(st.acceptsChanges());
         QVERIFY(st.lastWriteError().isEmpty());
-        QVERIFY(QFile::exists(path));
+        QCOMPARE(notices.size(), 1);
+        QVERIFY(st.apply(fixture(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
+    }
+
+    /// D5: Der erneute Versuch läuft von selbst.
+    void retryRunsByItself()
+    {
+        QTemporaryDir d;
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.setRetryDelayMs(30);
+        int calls = 0;
+        st.setWriterForTest([&](const QString &, const QByteArray &, QString *err) {
+            ++calls;
+            if (calls < 3) *err = QStringLiteral("noch nicht");
+            return calls >= 3;
+        });
+        st.load();
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        assignOne(st);
+        QVERIFY(!st.acceptsChanges());
+        QTRY_VERIFY(st.acceptsChanges());
+        QCOMPARE(calls, 3);
+        QCOMPARE(notices.size(), 1);
+    }
+
+    /// D5: Auch mit verzögertem Schreiben kommen die Benachrichtigungen erst danach.
+    void noticesFollowTheDelayedSave()
+    {
+        QTemporaryDir d;
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(60);
+        st.load();
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        assignOne(st);
+        QCOMPARE(notices.size(), 0);
+        QTRY_COMPARE(notices.size(), 1);
+        QVERIFY(!st.dirty());
+    }
+
+    /// D6: Ändert der Mensch die Prüfkette in der Ablage der Hierarchie, beurteilt das Buch die
+    /// offenen Aufträge neu und benachrichtigt nach dem Speichern.
+    void followsTheGateChain()
+    {
+        QTemporaryDir d;
+        HierarchyStore hs(d.filePath(QStringLiteral("hierarchy.json")), d.filePath(QStringLiteral("role-audit.jsonl")));
+        hs.setSaveDelayMs(0);
+        hs.load();
+        Hierarchy h = fixture();
+        Project p = *h.project("P1");
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        hs.replace(h);
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.load();
+        st.followHierarchy(&hs);
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
+        taskbook::OpArgs a;
+        a.commit = QStringLiteral("aaaaaaa1111");
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Submit, a).ok);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);
+        QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
+        // Das einzige Tor fällt weg: frei.
+        p.gates.clear();
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY(!st.dirty());
+        QCOMPARE(notices.size(), 1);
+        // Und zurück: wieder zur Prüfung.
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);
+        // Die Datei trägt den neuen Stand.
+        TaskBookStore again(d.filePath(TaskBookStore::fileName()));
+        again.load();
+        QCOMPARE(again.book().find(ref)->state, taskbook::State::InReview);
+    }
+
+    /// Sicherheitsprüfung zu D6: Ändert sich die Kette, während das Buch nichts annimmt, läuft
+    /// die Neubeurteilung nach, sobald das Speichern wieder gelingt.
+    void reevaluationWaitsForTheBook()
+    {
+        QTemporaryDir d;
+        HierarchyStore hs(d.filePath(QStringLiteral("hierarchy.json")), d.filePath(QStringLiteral("role-audit.jsonl")));
+        hs.setSaveDelayMs(0);
+        hs.load();
+        Hierarchy h = fixture();
+        Project p = *h.project("P1");
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        hs.replace(h);
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.setRetryDelayMs(0);
+        bool fail = false;
+        st.setWriterForTest([&](const QString &, const QByteArray &, QString *err) {
+            if (fail) *err = QStringLiteral("Platte voll");
+            return !fail;
+        });
+        st.load();
+        st.followHierarchy(&hs);
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
+        taskbook::OpArgs a;
+        a.commit = QStringLiteral("aaaaaaa1111");
+        fail = true;
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Submit, a).ok);
+        QVERIFY(!st.acceptsChanges());
+        p.gates.clear();
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);   // noch nicht
+        fail = false;
+        QVERIFY(st.saveNow());
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY(!st.dirty());
     }
 
     void saveIsDelayedAndBundled()
@@ -194,8 +331,8 @@ private slots:
         st.load();
         assignOne(st);
         const QJsonObject s = st.status();
-        for (const char *k : {"state", "message", "path", "writable", "backup", "lastWriteError", "dirty",
-                              "open", "total"})
+        for (const char *k : {"state", "message", "path", "writable", "acceptsChanges", "problem",
+                              "lastWriteError", "dirty", "open", "total"})
             QVERIFY2(s.contains(QLatin1String(k)), k);
         QCOMPARE(s.value("state").toString(), QStringLiteral("missing"));
         QCOMPARE(s.value("open").toInt(), 1);
