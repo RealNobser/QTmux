@@ -274,8 +274,8 @@ public:
     /// Agenten, der nachweislich im Vordergrund läuft, die POSIX-Form (Annahme, an keinem Agenten
     /// gemessen); sonst die der Shell am Prompt, auch einer verschachtelten. Hält ein anderes
     /// Programm das Terminal, unter SSH, seriell, bei Plugins und unbekannten Shells `Unknown`:
-    /// dann nur, was überall gleich ankommt. ⚠️ Unter Windows zählt die Shell, mit
-    /// der die Sitzung startete; eine darin gestartete andere erkennt QTmux nicht.
+    /// dann nur, was überall gleich ankommt. ⚠️ Unter Windows ist nicht messbar, wer liest: Dort
+    /// gilt, was PowerShell und cmd gleich lesen.
     shellquote::Style pathStyle() const;
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
     /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.

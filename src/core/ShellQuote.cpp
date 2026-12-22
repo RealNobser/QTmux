@@ -100,6 +100,14 @@ Result quote(const QString &path, Style style)
         body += QString(tail, QLatin1Char('\\'));
         return {Refusal::None, QLatin1Char('"') + body + QLatin1Char('"')};
     }
+    case Style::WindowsShell: {
+        // Doppelte Anführungszeichen, ohne das, was eine der beiden darin deutet.
+        for (const QChar c : path) {
+            const char16_t u = c.unicode();
+            if (u == '$' || u == '`' || (u >= 0x201C && u <= 0x201E)) return {Refusal::NotInThisShell, {}};
+        }
+        return quote(path, Style::Cmd);
+    }
     case Style::Unknown: {
         if (isPlain(path, false)) return {Refusal::None, path};
         // Doppelte Anführungszeichen kennen alle vier. Darin bleibt nur stehen, was keine von ihnen

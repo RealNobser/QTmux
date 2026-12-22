@@ -360,7 +360,9 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Agenten gemessen), aber nur, wenn er nachweislich im Vordergrund läuft; sonst die Shell am
     Prompt, auch eine verschachtelte. Hält ein anderes Programm das Terminal (`ssh`, `tmux`, `vim`),
     unter SSH, seriell, bei Plugins und fremden Shells (csh, nu, elvish, xonsh): nur, was in allen
-    gleich ankommt, sonst Ablehnung. ⚠️ Unter Windows zählt die Shell, mit der die Sitzung startete.
+    gleich ankommt, sonst Ablehnung. Eine Shell, die ein Skript ausführt, zählt nicht als Shell am
+    Prompt. ⚠️ Unter Windows ist nicht messbar, wer liest; dort gilt, was PowerShell und cmd gleich
+    lesen (doppelte Anführungszeichen), Namen mit `$` oder Gravis werden abgelehnt.
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuerzeichen und Richtungsumkehr im Namen lehnen das
     Ganze ab, die Pille nennt den Grund. In cmd sind zwei `%` in einer Zeile nicht zu maskieren
     (`%name%` wird auch in Anführungszeichen ersetzt) und werden abgelehnt.

@@ -56,10 +56,11 @@ Result fromUrls(const QList<QUrl> &urls, shellquote::Style style)
         words << q.text;
     }
     // Ein `%` je Name ist harmlos, zwei in EINER Zeile kann cmd zu einem Variablennamen verbinden.
-    if (style == shellquote::Style::Cmd && percent > 1)
+    const bool cmd = style == shellquote::Style::Cmd || style == shellquote::Style::WindowsShell;
+    if (cmd && percent > 1)
         return refuse(tr("Mehrere Namen mit „%“ lassen sich in dieser Shell nicht zusammen einfügen."));
     const QString text = words.join(QLatin1Char(' ')) + QLatin1Char(' ');
-    if (text.toUtf8().size() > kMaxTextBytes || (style == shellquote::Style::Cmd && text.size() > kMaxTextCmd))
+    if (text.toUtf8().size() > kMaxTextBytes || (cmd && text.size() > kMaxTextCmd))
         return refuse(tr("Die Pfade sind zusammen zu lang für eine Eingabezeile."));
     return {text, {}};
 }

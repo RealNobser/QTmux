@@ -81,6 +81,15 @@ private slots:
         }
     }
 
+    void windowsShellIsSafeInBoth()
+    {
+        const auto q = [](const char *n) { return shellquote::quote(QString::fromUtf8(n), Style::WindowsShell); };
+        QCOMPARE(q("C:\\a b\\c&d.txt").text, QStringLiteral("\"C:\\a b\\c&d.txt\""));
+        QCOMPARE(q("C:\\a.txt").text, QStringLiteral("C:\\a.txt"));
+        for (const char *bad : {"C:\\$x", "C:\\`x", "C:\\“x”", "C:\\%PATH%"}) QCOMPARE(q(bad).refusal, Refusal::NotInThisShell);
+        QVERIFY(q("C:\\it's 100%!").ok());
+    }
+
     /// Zeilenumbruch und Steuerzeichen: abgelehnt, in jeder Shell, nie bereinigt.
     void controlCharactersAreRefused()
     {
@@ -136,6 +145,8 @@ private slots:
 #else
         row("powershell", "powershell", {"-NoProfile", "-Command"}, Style::PowerShell);
         row("cmd", "cmd", {}, Style::Cmd);
+        row("powershell, eine von beiden", "powershell", {"-NoProfile", "-Command"}, Style::WindowsShell);
+        row("cmd, eine von beiden", "cmd", {}, Style::WindowsShell);
         row("powershell, Shell unbekannt", "powershell", {"-NoProfile", "-Command"}, Style::Unknown);
         row("cmd, Shell unbekannt", "cmd", {}, Style::Unknown);
 #endif
@@ -159,7 +170,7 @@ private slots:
             if (ps && name.endsWith(QLatin1Char('\\')) && name.contains(QLatin1Char(' '))) continue;
             const shellquote::Result q = shellquote::quote(name, style);
             if (!q.ok()) {
-                QVERIFY(style == Style::Unknown || style == Style::Cmd);
+                QVERIFY(style == Style::Unknown || style == Style::Cmd || style == Style::WindowsShell);
                 continue;
             }
             ++sent;

@@ -914,23 +914,33 @@ Foreground Session::foreground() const {
 
 shellquote::Style Session::pathStyle() const {
     using shellquote::Style;
-    // 🔑 Die freiere Schreibweise nur, wenn feststeht, wer liest. Ein vermerkter Agent kann längst
-    // beendet sein (unter Windows nicht zu sehen): Dann läse eine Shell die POSIX-Form.
-    if (m_programIsAgent || (!m_agentId.isEmpty() && foreground() == Foreground::Other)) return Style::Posix;
+    // 🔑 Die freiere Schreibweise nur, wenn feststeht, wer liest; jeder Zweifel endet bei `Unknown`,
+    // also bei dem, was überall gleich ankommt, oder einer Ablehnung.
+    if (m_programIsAgent) return Style::Posix;
     if (m_type != Type::Shell) return Style::Unknown;
     const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
     if (!pty) return Style::Unknown;
     const qint64 own = pty->processId();
     const qint64 fg = pty->foregroundProcessGroup();
-    if (fg > 0 && fg != own) {
-        // Ein anderes Programm hält das Terminal: eine Shell mit ihrer eigenen Regel (`bash` in
-        // zsh), sonst etwas, hinter dem jede Shell stehen kann (`ssh`, `tmux`) oder keine.
+    if (fg > 0) {
+        // Der vermerkte Agent, und zwar er selbst: seine Gruppe, wie sie nach dem Start gesehen
+        // wurde. „Irgendetwas anderes als die Shell“ genügt nicht, er kann längst beendet sein.
+        if (!m_agentId.isEmpty() && m_agentSeenRunning && fg == m_agentGroup) return Style::Posix;
+        // Eine Shell am Prompt, die der Sitzung oder eine darin gestartete. Führt sie ein Skript
+        // aus, liest womöglich etwas anderes (`ssh` in einem Skript), und ein anderes Programm
+        // sagt gar nichts (`tmux`, `vim`).
         const QString name = Pty::processName(fg);
-        return isShellProcessName(name) ? shellquote::styleForProgram(name) : Style::Unknown;
+        if (!isShellProcessName(name) || Pty::processGroupHasOthers(fg)) return Style::Unknown;
+        return shellquote::styleForProgram(name);
     }
-    if (const QString name = Pty::processName(own); isShellProcessName(name)) return shellquote::styleForProgram(name);
-    const QString program = pty->program().isEmpty() ? PtyBackend::defaultShell() : pty->program();
-    return shellquote::styleForProgram(QProcess::splitCommand(program).value(0, program));
+    // Nicht messbar (Windows): die Shell, mit der die Sitzung startete, wenn sie ohne eigene
+    // Argumente läuft. Ob darin inzwischen etwas anderes liest, ist dort nicht festzustellen.
+    if (!Pty::processName(own).isEmpty()) return Style::Unknown;
+    const QStringList words = QProcess::splitCommand(pty->program().isEmpty() ? PtyBackend::defaultShell() : pty->program());
+    if (words.size() != 1) return Style::Unknown;
+    const Style s = shellquote::styleForProgram(words.first());
+    // In PowerShell kann längst `cmd` laufen oder umgekehrt: nur, was in beiden gleich ist.
+    return s == Style::PowerShell || s == Style::Cmd ? Style::WindowsShell : s;
 }
 
 InputGate Session::inputGate() const {

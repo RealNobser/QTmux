@@ -16,6 +16,7 @@ enum class Style {
     Fish,
     PowerShell,
     Cmd,
+    WindowsShell,   ///< PowerShell oder cmd: gleich in beiden (welche gerade liest, ist nicht messbar)
     Unknown      ///< nur, was in allen vier als ein Wort und unverändert ankommt
 };
 

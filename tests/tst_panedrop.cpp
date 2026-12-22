@@ -239,6 +239,36 @@ private slots:
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
         s.writeFromUser("\x03");
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        // Ein Skript heißt wie eine Shell, aber es liest ein Programm darin.
+        {
+            QFile f(home.filePath("huelle"));
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\ncat >/dev/null\necho ende\n") > 0);
+            f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        }
+        s.writeFromUser("./huelle\r");
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
+        QTest::qWait(300);
+        QCOMPARE(s.pathStyle(), shellquote::Style::Unknown);
+        s.writeFromUser("\x03");
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        // Eine darin gestartete Shell am Prompt.
+        s.writeFromUser("/bin/bash --norc\r");
+        QTest::qWait(500);
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        s.writeFromUser("exit\r");
+        QTest::qWait(300);
+        // Ein Agent: erst, wenn er selbst gesehen wurde, und danach nicht mehr.
+        QVERIFY(QFile::link("/bin/sleep", home.filePath("claude")));
+        s.writeFromUser("PATH=$PWD:$PATH\r");
+        s.writeFromUser("claude 30\r");
+        QTRY_COMPARE(s.agentId(), QStringLiteral("claude"));
+        QTRY_VERIFY((s.refreshAgentPresence(), s.pathStyle() == shellquote::Style::Posix));
+        s.writeFromUser("\x03");
+        QTest::qWait(300);
+        s.writeFromUser("sleep 30\r");           // der Vermerk steht noch, der Agent ist fort
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
+        s.writeFromUser("\x03");
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
         s.writeFromUser("cat ");
         QVERIFY(item.dropUrls({QUrl::fromLocalFile(home.filePath(name))}));
         QTRY_VERIFY(s.screen()->screenText().contains("!x.txt"));
@@ -262,10 +292,6 @@ private slots:
         Pane b;
         b.session.writeFromUser("claude\r");
         QVERIFY(!b.session.agentId().isEmpty());
-        QCOMPARE(b.session.pathStyle(), shellquote::Style::Unknown);
-        b.session.setPresenceProbeForTest(Foreground::Other, true);
-        QCOMPARE(b.session.pathStyle(), shellquote::Style::Posix);
-        b.session.setPresenceProbeForTest(Foreground::Shell, false);
         QCOMPARE(b.session.pathStyle(), shellquote::Style::Unknown);
         Pane ssh(Session::Type::Ssh);
         QCOMPARE(ssh.session.pathStyle(), shellquote::Style::Unknown);
