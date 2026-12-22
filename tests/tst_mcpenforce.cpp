@@ -237,6 +237,22 @@ private slots:
             QVERIFY(outside.first && hidden.first && missing.first);
             QCOMPARE(outside.second, hidden.second);
             QCOMPARE(missing.second, hidden.second);
+            // Auch Steuern und Nachricht verraten kein unsichtbares Ziel (Befund der
+            // Sicherheitsprüfung zu D2): gleiche Antwort wie für eine Kennung, die es nicht gibt.
+            const auto keys = [&](int target) {
+                return rig.as(kW2, "send_keys", {{"id", target}, {"keys", QJsonArray{"enter"}}});
+            };
+            const auto msg = [&](int target) {
+                return rig.as(kW2, "send_message", {{"id", target}, {"text", "Hallo"}});
+            };
+            QCOMPARE(keys(w).second, keys(9999).second);
+            QCOMPARE(keys(u).second, keys(9999).second);
+            QCOMPARE(msg(w).second, msg(9999).second);
+            QCOMPARE(refusal(msg(w)), QStringLiteral("not-visible"));
+            // Wen sie kennt, dem gegenüber bleibt der genaue Grund (eigener Coordinator: melden
+            // darf sie, steuern nicht).
+            QCOMPARE(refusal(rig.as(kW, "send_keys", {{"id", rig.ids.value(kC)}, {"keys", QJsonArray{"enter"}}})),
+                     QStringLiteral("not-controllable"));
         }
         // Ohne Zugehörigkeit: frei wie heute.
         QCOMPARE(refusal(rig.as(kU, "read_screen", {{"id", w2}})), QStringLiteral("<erlaubt>"));

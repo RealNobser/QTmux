@@ -118,6 +118,13 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
         if (d.targetKind == TargetKind::AllSessions || d.targetKind == TargetKind::Senders) continue;
         if (limited && (d.decision.reason == Reason::NotVisible || d.decision.reason == Reason::TargetOutsideHierarchy))
             return unseen();
+        // Auch der Grund einer anderen Ablehnung (steuern, Nachricht) verriete ein Ziel, das die
+        // Rolle nicht kennt: Kennt sie es nicht (nicht sichtbar, nicht die Stelle, der sie meldet),
+        // sieht die Ablehnung aus wie bei einem Ziel, das es nicht gibt.
+        if (limited && !d.targetUid.isEmpty() && d.targetUid != c.sessionUid
+            && !roleaccess::reportTargets(h, c.sessionUid).contains(d.targetUid)
+            && !roleaccess::decide(h, c, roleaccess::Action::View, roleaccess::Target::session(d.targetUid)).allowed)
+            return unseen();
         v.refused = true;
         v.reason = roleaccess::reasonKey(d.decision.reason);
         v.message = reasonText(d.decision.reason);
