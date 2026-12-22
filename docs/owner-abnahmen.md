@@ -32,7 +32,8 @@ betroffene Sessions neu starten.
 | Ticket | Was | Abnahme |
 |---|---|---|
 | **167** | Seitenleiste in eigenen Dateien (Stufe 2, Tranche 4; noch nicht ausgeliefert) — **für den Anwender soll sich nichts ändern** | Frisch gebaute Testinstanz (`QTMUX_PROFILE=<name> QTMUX_MCP_PORT=<frei>`), drei bis fünf Fenster, zwei davon in einer Gruppe, eines mit Split. Je in Hell und Dunkel, einmal auf Englisch: **(1)** Klick auf eine Kachel wechselt das Fenster; Hover zeigt den ToolTip mit Titel, `#Nummer`, Pfad, Branch; × schließt (mit der gewohnten Rückfrage beim letzten Fenster). **(2)** Rechtsklick auf eine Kachel: alle Einträge wie bisher; „Gruppe → Alpha/Beta“, „Aus Gruppe entfernen“, „Neue Gruppe …“, „Umbenennen …“, „Automatischer Name“, „Pfad kopieren“ (Toast „Pfad kopiert: …“), „Arbeitsverzeichnis öffnen“. **(3)** Kachel ziehen, auch die letzte ganz nach oben und die erste ganz nach unten: sie bleibt im Bild (Klemme) und landet an der Stelle des Loslassens. **(4)** Gruppenkopf: Klick klappt ein und aus, Rechtsklick zeigt „nach oben/unten, umbenennen, auflösen“, Ziehen verschiebt die ganze Gruppe. **(5)** Chevron oben rechts klappt die Leiste ein und aus (ToolTip mit Kürzel), ebenso Kürzel, Menü „Ansicht“ und Splitter; während in den Einstellungen ein Kürzel aufgenommen wird, reagiert der Chevron nicht. **(6)** Eingeklappt: Icon, Nummer, Statuspunkt; Hover zeigt nach etwa ⅓ s das Flyout rechts neben der Kachel mit Zustand „seit N s“ (zählt weiter), Gruppe und Wiederherstellungs-Zeile; Aufmerksamkeit pulsiert (Rahmen und Punkt). **(7)** „+ Typ“ öffnet eine neue Session, der Pfeil daneben die Typauswahl. **(8)** Ein Fenster mit wartender Nachricht: ⏱-Abzeichen, Klick zeigt die Warteschlange. Maßstab ist jeweils das Verhalten der installierten App (1.12.0). Selbst verifiziert: Bildvergleich 0 Pixel in 8 Zuständen, 16 Gesten und 10 Menüeinträge per Sonde gleich zur Referenz, `test_sidebarqml`. |
-| **167/172** | Projekt anlegen und Rollensatz (Stufe 2, Tranche 6; noch nicht ausgeliefert) | Frisch gebaute Testinstanz mit eigenem Profil und Port; zwei Sitzungen in einem Git-Projekt, dann eine neue Sitzung öffnen (gezählt wird beim Start, nach neuen Sitzungen und nach einer Änderung der Gruppen, nicht nach `cd`). **(1) Hinweis:** über der Liste „Projekt erkannt: {Name}“ mit gestricheltem Rand; eingeklappt kein Hinweis; ohne Vorschlag sieht die Leiste aus wie vorher. **(2) Dialog:** „Ansehen …“ öffnet ihn; Name und Kürzel ändern, ein Häkchen bei einer Sitzung entfernen, Enter → Toast „Projekt „…“ angelegt.“, Fokus wieder im Terminal; Flyout (eingeklappte Leiste) bzw. Tooltip zeigt „Projekt: {Name}“ nur bei den übernommenen Sitzungen. **(3) Später:** Hinweis weg, nach Neustart wieder da. **(4) Nicht mehr vorschlagen:** nach Neustart weg; Menü Ansicht › „Projekt anlegen …“ zeigt ihn unter „Nicht mehr vorgeschlagen“, „Wieder vorschlagen“ holt den Hinweis zurück; „Anderes Verzeichnis …“ mit einem Ordner ohne Sitzung und mit einem, der schon zu einem Projekt gehört (Satz im Dialog). **(5) Rollensatz:** Menü Agent › „Rollensatz anlegen …“ (auch Befehlspalette, Kontextmenü einer Kachel) in einem Wegwerf-Verzeichnis: Plan mit drei Zeilen; Enter im Verzeichnisfeld plant nur neu; „Rollensatz anlegen“ → drei Fenster in einer Gruppe, Toast. Mit echtem `claude` sind das echte Agenten auf Kosten des Kontos. **(6) Tasten:** Esc schließt beide Dialoge ohne Änderung, Tab wandert durch Felder und Knöpfe. **(7) Hell/Dunkel, Deutsch/Englisch.** **Offen:** Windows und Linux am echten Fenster; der Rollensatz-Fehlschlag ist nur mit der Testhilfe `QTMUX_ROLESET_FAIL_AT` belegt. |
+| **167** | „Projekt anlegen“ (Stufe 2, Tranche 6; noch nicht ausgeliefert) | Abschnitt „Rollen-Dialoge“ unten, Teil A (etwa 5 min) |
+| **172** | „Rollensatz anlegen“ (wie oben) | derselbe Abschnitt, Teil B (etwa 5 min) |
 | **157** | Vorrang der Eingabe des Menschen · Nachrichten ohne Eingabezeile (ab 1.9.14) | **(a) Vorrang:** In einer Agenten-Session einen halben Satz tippen, NICHT abschicken. Ein Worker schickt dieser Session `queue_text` (oder `send_message`, solange kein Eingang gemeldet ist). Erwartet: Ihr Entwurf bleibt unverändert, an der Kachel steht „✉ Von #… — Nachricht wartet“, Klick auf ⏱ zeigt den Text. Enter drücken → Ihr Satz geht allein hinaus, die Nachricht folgt danach. Gegenprobe: derselbe Worker mit `send_text` bekommt eine Ablehnung. **(b) Ohne Eingabezeile:** In `~/.claude/settings.json` den SessionStart-Hook `qtmux-inbox.sh` eintragen (docs/MCP.md), eine Claude-Sitzung neu starten; `list_sessions` zeigt bei ihr `agentInbox: claude-code`. Wieder einen halben Satz tippen, ein Worker schickt `send_message`. Erwartet: Im Verlauf erscheint „› Message from @QTmux-…“, der Entwurf steht, die Antwort des Worker-Aufrufs nennt `via: inbox`. **(c) Probe nach jedem Claude-Code-Update:** Schritt (b) wiederholen — kommt die Zeile nicht mehr, hat sich das Format des Sockets geändert (Antwort trägt dann meist ein `note` zur Fassung). **(d) Dauer-Merker:** In einem Auswahldialog eine Ziffer drücken; steht danach an der Kachel eine wartende Nachricht, Rechtsklick → „Eingabe freigeben (Zeile ist leer)“. Version: Fenstertitel bzw. `get_server_info`, Build-ID siehe Bericht |
 | **166** | Wiederherstellungsbericht nach dem Start (noch nicht ausgeliefert) | **Am echten Fenster abgenommen (macOS, 2026-12-20, Bau `1.11.1+ee2d6ab` des Arbeitszweigs, Messprofil mit Agenten-Attrappen):** Liste hinter „Welche?“ und Klick auf einen Eintrag · × schließt, der Zähler „n nicht exakt“ bleibt und holt die Zeile zurück · die Zeile verschwindet 15 s nach der nächsten Eingabe, auch die zurückgeholte · Tastaturweg über die Befehlspalette („Wiederherstellungsbericht zeigen“, dann Pfeiltasten, Enter, Esc) · Zeile im Flyout · Meldung nach hartem Ende · Aktivitätszeichen vor dem eigenen Namen (QTMUX-116). Zwei Befunde der Abnahme sind behoben: Tab erreichte die Zeile nie (das Terminal braucht es selbst), und die zurückgeholte Zeile blieb stehen. Die Texte sind am 2026-12-20 als Liste abgenommen (eine Angleichung: „Der Agent meldet seine Kennung nicht …“ mit Artikel, wie im Flyout). **Offen:** dasselbe mit echtem Claude Code statt Attrappen · Windows und Linux am echten Fenster. |
 | **86** | leeres Pane beim Window-Wechsel | mehrfach zwischen Splitscreen und Einzel-Window wechseln, Prompt bleibt stehen |
@@ -66,6 +67,81 @@ betroffene Sessions neu starten.
 | **153** | **Doppelter Inhalt nach Größenänderung** (Ticket offen) | Neue Session, `claude --version` notieren, Claude Code starten, `/tui fullscreen` (kennt die Version das nicht: beenden, `set CLAUDE_CODE_NO_FLICKER=1`, neu starten). Längere Antwort erzeugen, Breite stark ändern, in beide Richtungen: Das Gespräch steht einmal da, in der aktuellen Breite. Der alte Verlauf trägt die Dopplung als Inhalt, deshalb nur in einer NEU angelegten Session prüfen. Gegenprobe Shell: 200 Zeilen ausgeben, Größe mehrfach ändern, Zeile 1 bis 200 je einmal |
 | **155** | **Kopieren aus Claude Code unter Windows** (ab 1.9.12) | **Claude Code, klassische Darstellung:** eine Eingabe tippen, die über zwei oder mehr Zeilen geht, absenden. Die Eingabe (mit grauem Hintergrund) samt der Zeile darunter mit der Maus markieren, kopieren, in einen Editor einfügen. **Erfolg:** je Bildschirmzeile eine Zeile, keine Leerzeichen-Läufe mittendrin. Vorher stand alles in einer Zeile. **Gegenprobe Shell:** in cmd `echo` gefolgt von einer Zeichenkette, die länger ist als das Fenster; Befehlszeile und Ausgabe markieren und einfügen: je EINE Zeile, wie bisher. **Erwartete Grenze:** Die Trennlinie über der Eingabe und das `❯` darunter kleben beim Kopieren weiter aneinander, ebenso in PowerShell `Write-Host ('-' * $Host.UI.RawUI.WindowSize.Width)` und der Prompt danach. Das ist am Bildschirm nicht von einer überlangen Zeile zu unterscheiden |
 | **128** | **Mausrad in Agenten-Oberflächen** | Der eigentliche Anwenderfall: einen **erkannten** Agenten (`codex` als **erster** Befehl der Zeile — `cd x; codex` wird nicht erkannt, dann bleibt das Rad zu Recht tot) arbeiten lassen, bis der Bildschirm voll ist, und **auf ruhigem Bild** eine Rastung vor und wieder zurück drehen: es muss scrollen und **exakt** zum Ausgangsbild zurückkehren. Dann Einstellungen → Eingabe & Zwischenablage → Maus auf **„Immer"** und in `less`/`man` gegenprüfen (in `vim` bewegt es dort den Cursor — bekannt und so dokumentiert). ✅ Die **Optik** der Prefs-Zeile ist in beiden Designs bereits bildlich abgenommen (2026-08-05); offen ist allein das Verhalten am lebenden Agenten |
+
+## Rollen-Dialoge (QTMUX-167, QTMUX-172): Durchklick unter macOS
+
+**Vorbereitung.** In einem Terminal einfügen, `APP` auf den Bau setzen. Alles spielt in einem
+Wegwerf-Ordner und in einem eigenen Profil. ⚠️ `claude` ist darin eine **Attrappe**: Ohne sie
+startete Teil B echte Agenten auf dem eigenen Konto.
+
+```bash
+APP=<Pfad zum Bau>/qtmux.app
+T=$(mktemp -d "$HOME/qtmux-abnahme.XXXX"); mkdir -p "$T/bin" "$T/zdot" "$T/leer" "$T/notizen"
+printf '#!/bin/sh\necho "Attrappe, kein echter Agent"\nexec sleep 3600\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
+printf 'export PATH="%s/bin:$PATH"\n' "$T" > "$T/zdot/.zshrc"
+git init -q -b main "$T/muster"
+git -C "$T/muster" -c user.name=Test -c user.email=test@example.org commit -q --allow-empty -m start
+git -C "$T/muster" worktree add -q "$T/muster-zweig" -b zweig
+echo "Testordner: $T"
+starten() { PATH="$T/bin:$PATH" ZDOTDIR="$T/zdot" QTMUX_PROFILE=abnahme QTMUX_MCP_PORT=7399 "$APP/Contents/MacOS/qtmux"; }
+starten
+```
+
+Im QTmux-Fenster zuerst `cd <Testordner>/muster` und dann `command -v claude`: Es muss der Pfad im
+Testordner erscheinen. Tut es das nicht, Teil B **nicht** ausführen.
+
+**Teil A: Projekt anlegen**
+
+1. Datei › Neue Session. Nach etwa zwei Sekunden steht über der Liste „Projekt erkannt: muster“, und
+   es öffnet sich **kein** Dialog. Seitenleiste ein- und ausklappen: eingeklappt fehlt der Hinweis.
+2. „Ansehen …“: Name „muster“, ein Kürzel, zwei Verzeichnisse (Git-Wurzel, Worktree), zwei Sitzungen
+   mit denselben Namen wie in der Leiste. Tab wandert durch die Felder, Esc schließt ohne Änderung.
+3. „Ansehen …“ › „Später“: Hinweis weg. QTmux beenden, `starten`: Er ist wieder da.
+4. „Ansehen …“ › „Nicht mehr vorschlagen“: weg. Ansicht › „Projekt anlegen …“ zeigt den Vorschlag
+   unter „Nicht mehr vorgeschlagen“; „Wieder vorschlagen“ holt ihn zurück. Dialog schließen.
+5. „Ansehen …“ und bei **offenem** Dialog in der Menüleiste Datei › Neue Session. Dann „Projekt
+   anlegen“: Der Dialog hält an, nennt die neue Sitzung und zeigt sie ohne Häkchen.
+6. Noch einmal „Projekt anlegen“: Meldung „Projekt „muster“ angelegt.“, der Hinweis ist weg, und was
+   man jetzt tippt, steht im Terminal.
+7. Maus auf die Kacheln: „Projekt: muster“ steht im Tooltip der übernommenen Sitzungen, bei der
+   zuletzt geöffneten nicht.
+8. Ansicht › „Projekt anlegen …“ › „Anderes Verzeichnis …“: `notizen` wählen, der Dialog sagt, dass es
+   zu keinem Git-Projekt gehört. Danach `muster` wählen: „… gehört schon zum Projekt „muster“.“
+
+**Teil B: Rollensatz anlegen**
+
+1. Agent › „Rollensatz anlegen …“ › „Auswählen …“: `leer` wählen. Der Plan zeigt Coordinator, Reviewer
+   und Tester mit Agent und Modell; angelegt ist noch nichts.
+2. In das Verzeichnisfeld klicken, Enter: Der Plan wird nur neu gezeigt.
+3. In das Feld `//server/freigabe` tippen: Es erscheint ein Satz zum Netzpfad, nichts hängt. „Prüfen“
+   **nicht** drücken. Esc schließt.
+4. Rechtsklick auf eine Kachel und die Befehlspalette (⌘K) führen zum selben Dialog.
+5. Wieder `leer` wählen, „Rollensatz anlegen“: drei neue Fenster in einer Gruppe, Meldung „Rollensatz
+   angelegt: 3 Sitzungen im Projekt „leer“.“, in jedem Fenster die Zeile „Attrappe, kein echter Agent“.
+6. Denselben Dialog noch einmal für `leer`: Er nennt das vorhandene Projekt, die Zeile Coordinator ist
+   blass und mit Grund übersprungen. Abbrechen.
+7. QTmux-Fenster sehr niedrig und schmal ziehen, Dialog öffnen: Der Inhalt rollt, die Knöpfe bleiben
+   sichtbar.
+
+Zum Schluss einmal das dunkle Design und Englisch einstellen und beide Dialoge ansehen.
+
+**Aufräumen** (QTmux vorher beenden):
+
+```bash
+defaults delete com.qtmux.QTmux-abnahme
+rm -rf "$HOME/Library/Application Support/QTmux/QTmux-abnahme" "$T"
+```
+
+**Nicht automatisch geprüft, hier zählt der Blick des Menschen:**
+
+- der **echte Ordnerdialog** (A8, B1): In den Tests kommt der Pfad direkt an;
+- die **Menüleiste mit der Maus** (A5, B1): gemessen ist sie nur durch Auslösen des Eintrags;
+- **Tastatur und Maus am echten Fenster**: Die Tests schicken künstliche Ereignisse, das Verhalten bei
+  einem schnellen Doppelklick oder einer anderen Tastatureinstellung sehen sie nicht;
+- **Windows und Linux** am echten Fenster: Dort liefen nur die Tests ohne Bildschirm;
+- der Rollensatz mit **echtem Claude Code** (Rollenbrief, Kosten) und das **ausgelieferte Paket**;
+- ein **scheiternder Rollensatz**: nur mit der Testhilfe belegt. Wer ihn sehen will, startet mit
+  `QTMUX_ROLESET_FAIL_AT=2 starten` und legt einen Satz für `notizen` an.
 
 ## Design 1a/2a — was der Durchklick zusätzlich abdecken muss
 
