@@ -11,6 +11,9 @@ CheckBox {
     padding: 0
     spacing: 6
     checked: true
+    // Tab bis zu einer Zeile unterhalb des Sichtbaren: Die Liste rollt mit.
+    onActiveFocusChanged: if (c.activeFocus && c.ListView.view) c.ListView.view.positionViewAtIndex(c.row, ListView.Contain)
+    property int row: -1
     indicator: Rectangle {
         x: c.leftPadding
         y: (c.height - height) / 2

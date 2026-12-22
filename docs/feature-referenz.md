@@ -1619,6 +1619,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (2026-12-22, warmer Cache). Einen Netzpfad (`\\server`, `//server`) fragt der Dialog nie ungefragt
   ab, nur auf Enter, „Prüfen“ oder nach der Auswahl; ein eingehängtes, hängendes Laufwerk erkennt
   er nicht und hielte die Oberfläche an.
+- **Niedriges oder schmales Fenster:** Der Inhalt beider Dialoge rollt (`qml/Ui/DialogBody.qml`), die
+  Knopfzeile bleibt stehen; passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
+  Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
 - **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in beiden Dialogen): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
   den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf

@@ -18,6 +18,9 @@ Adresse). Regel: Jedes `Text`/`Label`, dessen Text nicht nur aus `qsTr`-Literale
 `textFormat: Text.PlainText`; ein Name in einem Menü steht in `NameMenuItem` (`label:`), weil das
 Standard-Label das nicht kann und „&“ verschluckt. `test_plaintext` liest alle QML-Dateien und wird
 bei jeder neuen Stelle rot; Ausnahmen nur dort, mit Grund.
+**Einzahl und Mehrzahl:** zwei ganze Sätze (`n === 1 ? qsTr("1 Sitzung …") : qsTr("%1 Sitzungen …").arg(n)`),
+kein `qsTr(…, n)` mit `%n`: Deutsch ist die Quellsprache, und beim Finalisieren ihrer `.ts` bleiben die
+Pluralformen leer.
 **Bewusste Abweichungen von der Anweisung** (Begründungen in der Feature-Referenz): keine
 macOS-Menü-Rollen (QtQuick.Controls kennt sie nicht) · Umbenennen/Gruppe wirken aufs
 **Window** (QTMUX-83) · Export ist eine **Allowlist**, nicht „alles außer dem Vault" ·

@@ -233,7 +233,7 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nUpdateIcon 1.0 UpdateIcon.qml\n";
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
-                              "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"}) {
             const QFileInfo fi(QStringLiteral(QTMUX_SOURCE_DIR "/") + QLatin1String(f));

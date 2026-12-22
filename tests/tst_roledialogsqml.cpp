@@ -24,6 +24,7 @@
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTranslator>
 #include <QtTest>
@@ -147,7 +148,7 @@ private slots:
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
-                              "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
@@ -593,6 +594,113 @@ private slots:
         overField->forceActiveFocus();
         QTest::qWait(50);
         QVERIFY(overField->hasActiveFocus());
+    }
+
+    // Niedriges Fenster (S5): Die Knopfzeile bleibt ganz im Fenster, der Inhalt darüber rollt, und
+    // was den Fokus bekommt, rollt in Sicht. Auch mit breiteren Zeichen (+50 %, statt einer großen
+    // Schrift: die Dialoge setzen ihre Größe fest).
+    void buttonsStayVisibleInALowWindow_data() {
+        QTest::addColumn<QByteArray>("dialog");
+        QTest::addColumn<bool>("wide");
+        for (const bool wide : {false, true}) {
+            QTest::newRow(wide ? "Projekt, breite Zeichen" : "Projekt") << QByteArray("ProjectCreateDialog") << wide;
+            QTest::newRow(wide ? "Rollensatz, breite Zeichen" : "Rollensatz") << QByteArray("RoleSetDialog") << wide;
+        }
+    }
+    void buttonsStayVisibleInALowWindow() {
+        QFETCH(QByteArray, dialog);
+        QFETCH(bool, wide);
+        NEEDS_REAL_FONTS();
+        const QFont before = QGuiApplication::font();
+        if (wide) {
+            QFont f = before;
+            f.setLetterSpacing(QFont::PercentageSpacing, 150);
+            QGuiApplication::setFont(f);
+        }
+        const auto done = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, dialog + " { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        NEEDS_ACTIVE_WINDOW(w);
+        w->resize(360, 420);
+        QTRY_COMPARE(w->height(), 420);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const bool project = dialog.startsWith("Project");
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 12,
+                                                         {"root-shared-by-groups", "group-spans-repos", "group-without-repo"})});
+        mock->setProperty("rejectedKeys", QStringList{"group:A", "group:B", "group:C"});
+        QVariantList slots_;
+        for (int i = 0; i < 8; ++i)
+            slots_ << QVariantMap{{"slot", i}, {"role", "worker"}, {"roleName", "Worker"}, {"agent", "claude"}, {"model", "opus"},
+                                  {"title", "W"}, {"line", "claude"}, {"skipped", false}};
+        mock->setProperty("plan", QVariantMap{{"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"}, {"sessions", slots_}, {"issues", QVariantList{}}});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, project ? QVariant(true) : QVariant(QStringLiteral("/w/p")))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        auto *body = qobject_cast<QQuickItem *>(child(dlg, "body"));
+        QTRY_VERIFY(body && body->property("interactive").toBool());          // es ist wirklich zu niedrig
+        const QRectF window(0, 0, w->width(), w->height());
+        const auto sceneOf = [](QObject *o) { auto *i = qobject_cast<QQuickItem *>(o); return i->mapRectToScene(QRectF(0, 0, i->width(), i->height())); };
+        const QStringList buttons = project ? QStringList{"neverButton", "laterButton", "createButton"} : QStringList{"cancelButton", "runButton"};
+        for (const QString &b : buttons) {
+            QTRY_VERIFY2(window.contains(sceneOf(child(dlg, b.toLatin1().constData()))), qPrintable(b));
+            QVERIFY2(sceneOf(child(dlg, b.toLatin1().constData())).top() >= sceneOf(body).bottom(), qPrintable(b));
+        }
+        // Die Bildlaufleiste steht rechts neben dem Inhalt, im Rand des Dialogs und so hoch wie er.
+        const QRectF bar = sceneOf(child(dlg, "bodyScrollBar")), area = sceneOf(body);
+        QVERIFY(qobject_cast<QQuickItem *>(child(dlg, "bodyScrollBar"))->isVisible());
+        QVERIFY(bar.left() >= area.right() && bar.right() <= area.right() + 20);
+        QVERIFY(qAbs(bar.top() - area.top()) < 1.0 && qAbs(bar.height() - area.height()) < 1.0);
+        QVERIFY(body->height() >= 40);                                        // und vom Inhalt sieht man etwas
+        // Fokus auf ein Feld unterhalb des Sichtbaren und zurück nach oben.
+        auto *low = qobject_cast<QQuickItem *>(child(dlg, project ? "otherDirButton" : "shortField"));
+        auto *high = qobject_cast<QQuickItem *>(child(dlg, project ? "nameField" : "dirField"));
+        for (QQuickItem *it : {low, high, low}) {
+            it->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY2(sceneOf(body).adjusted(-3, -1, 3, 1).contains(sceneOf(it)), qPrintable(it->objectName()));
+        }
+    }
+
+    // Lange Liste (S6): Tab erreicht jedes Häkchen, auch weit unterhalb des Sichtbaren, und die Liste
+    // rollt mit, sodass die Zeile mit dem Fokusring zu sehen ist.
+    void tabReachesEveryRow() {
+        // macOS springt nach der Vorgabe des Systems nur zwischen Textfeldern; hier zu allem.
+        const Qt::TabFocusBehavior was = QGuiApplication::styleHints()->tabFocusBehavior();
+        QGuiApplication::styleHints()->setTabFocusBehavior(Qt::TabFocusAllControls);
+        const auto done = qScopeGuard([&] { QGuiApplication::styleHints()->setTabFocusBehavior(was); });
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        NEEDS_ACTIVE_WINDOW(w);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const int n = 60;
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", n)});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(child(dlg, "nameField")->property("activeFocus").toBool());
+        QTRY_COMPARE(all(dlg, "sessionCheck").size(), n);
+        auto *list = qobject_cast<QQuickItem *>(child(dlg, "sessionList"));
+        QSet<int> reached;
+        for (int i = 0; i < n + 20 && reached.size() < n; ++i) {
+            QTest::keyClick(w, Qt::Key_Tab);
+            QQuickItem *f = w->activeFocusItem();
+            QVERIFY(f);
+            if (f->objectName() != QLatin1String("sessionCheck")) continue;
+            const int row = f->property("row").toInt();
+            reached << row;
+            const QRectF r = f->mapRectToItem(list, QRectF(0, 0, f->width(), f->height()));
+            QVERIFY2(r.top() >= -0.5 && r.bottom() <= list->height() + 0.5, qPrintable(QStringLiteral("Zeile %1").arg(row)));
+        }
+        QCOMPARE(int(reached.size()), n);
+        // Die Bildlaufleiste liegt neben den Zeilen, nicht darüber.
+        QVERIFY(all(dlg, "sessionCheck").first()->property("width").toReal() <= list->width() - 10);
     }
 
     // Netzpfad (S3): weder beim Öffnen noch beim Tippen abfragen, nur auf Enter oder „Prüfen“. Die
