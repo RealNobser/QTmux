@@ -220,6 +220,75 @@ private slots:
         QCOMPARE(rig.board.grant("book"), broken.problem());
     }
 
+    /// Eine Bitte, die der Mensch nicht beantworten kann, wartet nicht auf ihn: Das Tor ist aus der
+    /// Kette genommen, oder es ist inzwischen bestanden. Wird die Sache wieder offen, steht sie wieder da.
+    void unanswerableExceptionsAreHidden()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString key = rig.only("exception").value("key").toString();
+        QVERIFY(!key.isEmpty());
+        auto gates = [&rig](const QList<Gate> &g) {
+            hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
+            p.gates = g;
+            QVERIFY(rig.store.upsertProject(p));
+        };
+        auto refused = [&rig, &ref](const QString &gate) {
+            OpArgs x;
+            x.gate = gate;
+            return !rig.book.apply(rig.h(), Caller::human(), ref, Op::GrantException, x).ok
+                   && !rig.book.apply(rig.h(), Caller::human(), ref, Op::DeclineException, x).ok;
+        };
+        gates({Gate{GateKind::Test, {}}});
+        QVERIFY2(refused(a.gate), "Positivkontrolle: Das Buch lehnt beide Antworten ab");
+        QVERIFY2(rig.only("exception").isEmpty(), "Tor aus der Kette genommen, die Bitte wartet weiter");
+        QVERIFY(rig.board.waitingAll().isEmpty());   // zählt auch an Kachel und Kopf nicht
+        gates(twoGates());
+        QCOMPARE(rig.only("exception").value("key").toString(), key);
+
+        // Zweiter Fall: erbeten, dann doch bestanden; mit dem letzten Tor ist der Auftrag freigegeben.
+        gates({Gate{GateKind::Test, {}}});
+        a.gate = QStringLiteral("test");
+        rig.apply(kW, ref, Op::RequestException, a);
+        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        a.commit = kA;
+        rig.apply(kT, ref, Op::Verdict, a);
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY2(refused(a.gate), "Positivkontrolle: Das Buch lehnt beide Antworten ab");
+        QVERIFY2(rig.only("exception").isEmpty(), "Tor bestanden, die Bitte wartet weiter");
+        // Ein neuer Commit öffnet das Tor wieder, und mit ihm die Bitte.
+        a.commit = QStringLiteral("bbbbbbb2222");
+        rig.apply(kW, ref, Op::Submit, a);
+        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        QCOMPARE(rig.board.grant(rig.only("exception").value("key").toString()), QString());
+
+        // Bestanden, während ein anderes Tor noch offen ist; und eine Bitte, während der Auftrag nach
+        // einer Beanstandung wieder in Arbeit ist: Bis zur nächsten Meldung nimmt das Buch nichts an.
+        Rig two(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef r2 = two.inReview();
+        a.gate = QStringLiteral("test");
+        two.apply(kW, r2, Op::RequestException, a);
+        a.commit = kA;
+        two.apply(kT, r2, Op::Verdict, a);
+        QCOMPARE(two.book.book().find(r2)->state, taskbook::State::InReview);
+        QVERIFY(two.only("exception").isEmpty());
+        a.gate = QStringLiteral("review:a");
+        two.apply(kW, r2, Op::RequestException, a);
+        a.gate = QStringLiteral("test");
+        a.verdict = taskbook::Verdict::Flagged;
+        two.apply(kT, r2, Op::Verdict, a);
+        QVERIFY(two.board.waiting().size() == 2);   // Rework: beide Tore offen bzw. beanstandet
+        two.apply(kW, r2, Op::Start, {});
+        QCOMPARE(two.book.book().find(r2)->state, taskbook::State::InProgress);
+        QVERIFY(two.board.waiting().isEmpty());
+        a.commit = QStringLiteral("bbbbbbb2222");
+        two.apply(kW, r2, Op::Submit, a);
+        QCOMPARE(two.board.waiting().size(), 2);
+    }
+
     /// Was die Dialoge zeigen: je Tor Stand, Prüfer und Befund, und nur, solange genau dieser Eintrag
     /// wartet. Ein Urteil über eine frühere Vorlage zählt nicht mit.
     void detailsForTheDialogs()
@@ -520,15 +589,18 @@ private slots:
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
         h.upsertProject(two);
-        if (what == QLatin1String("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
+        if (what == QStringLiteral("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
         else if (what == QLatin1String("andere Rolle")) h.setMembership(Membership{kW, {NodeKind::Project, "P1"}, Role::Reviewer, {QStringLiteral("a")}});
-        else if (what == QLatin1String("ohne Zugehörigkeit")) h.clearMembership(kW);
-        else h.removeProject(QStringLiteral("P1"));
+        else if (what == QStringLiteral("ohne Zugehörigkeit")) h.clearMembership(kW);
+        else if (what == QStringLiteral("Projekt gelöscht")) h.removeProject(QStringLiteral("P1"));
+        else QFAIL("unbekannter Fall");
         rig.store.replace(h);
         QVERIFY(rig.book.book().find(ref));
         QVERIFY(!rig.board.tileFor(w).value("hasTask").toBool());
-        // Die Bitte steht weiter im Seitenfeld, aber an keiner Kachel.
-        QCOMPARE(rig.only("exception").value("sid").toInt(), -1);
+        // Die Bitte steht weiter im Seitenfeld, aber an keiner Kachel. Ohne Projekt gibt es keine
+        // Prüfkette mehr, und das Buch nähme keine Antwort an.
+        if (what == QStringLiteral("Projekt gelöscht")) QVERIFY(rig.only("exception").isEmpty());
+        else QCOMPARE(rig.only("exception").value("sid").toInt(), -1);
         rig.store.replace(before);
         QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
         // Ein Auftrag, dessen AUFTRAGGEBER fort ist, bleibt beim Empfänger.

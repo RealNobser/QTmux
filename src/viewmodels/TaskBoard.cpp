@@ -57,6 +57,18 @@ bool ledByRecipient(const hierarchy::Hierarchy &h, const Task &t)
     return !o.recipient && !o.node && !o.project && !o.family;
 }
 
+// Kann der Mensch diese Bitte jetzt erteilen? Nicht, wenn ihr Tor nicht (mehr) in der Prüfkette steht,
+// schon bestanden ist oder der Auftrag gerade keine Ausnahme zulässt: Das Buch lehnte es ab, und der
+// Eintrag stünde da, ohne dass etwas zu entscheiden wäre. Die Bitte bleibt im Buch.
+bool answerable(const hierarchy::Hierarchy &h, const Task &t, const QString &gate)
+{
+    if (!taskbook::stateAllows(taskbook::Op::GrantException, t.state)) return false;
+    if (taskbook::gateState(t, gate) == taskbook::GateState::Passed) return false;
+    const QList<hierarchy::Gate> chain = taskbook::gatesOf(h, t);
+    return std::any_of(chain.cbegin(), chain.cend(),
+                       [&](const hierarchy::Gate &g) { return hierarchy::gateKey(g) == gate; });
+}
+
 // Auf wen wartet die Auslieferung? EINE Regel für den Eintrag „Auslieferung freigeben“ und für
 // die Kachel. `approvers` = freigebende Stelle aus dem Kern (`taskbook::releaseApprovers`).
 enum class ReleaseWait { None, You, Others };
@@ -176,7 +188,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
         for (const Task &t : ts->book().tasks()) {
             if (taskbook::isClosed(t.state)) continue;
             for (const Exception &e : t.exceptions) {
-                if (e.status != Exception::Status::Pending) continue;
+                if (e.status != Exception::Status::Pending || !answerable(h, t, e.gate)) continue;
                 const QString key = exceptionKey(t, e);
                 if (hidden(key)) continue;
                 QVariantMap m = base(t, QStringLiteral("exception"), key);
