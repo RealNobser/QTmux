@@ -184,8 +184,9 @@ noch einmal ein.
   darunter „auswertung“, „Vorschlag 2 von 2 · noch 1 offen“. Noch einmal „Später“ (die Knöpfe sind nach jedem Wechsel eine halbe
   Sekunde gesperrt). *Erwartet:* Der Dialog schließt, der Hinweis ist fort. Dann Ansicht › „Projekt anlegen …“:
   wieder „Vorschlag 1 von 2 · noch 2 offen“, mit „‹“ und „›“ erreichen Sie beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
-  *So wird gezählt:* Jeder Vorschlag behält seine Nummer, bis der Dialog schließt; „noch k offen“ sagt, wie viele noch
-  auf Sie warten. Was schon vor dem Öffnen zurückgestellt war, zählt nicht mit und heißt beim Blättern „Schon
+  *So wird gezählt:* Ein Vorschlag behält seine Nummer, solange es ihn gibt. Verschwindet ein noch offener (seine
+  Sitzungen sind beendet, die Gruppe heißt anders), rücken die übrigen auf. „noch k offen“ sagt, wie viele noch auf
+  Sie warten. Was schon vor dem Öffnen zurückgestellt war, zählt nicht mit und heißt beim Blättern „Schon
   zurückgestellt“ (sind es alle, zählen sie wieder).
 - **N2, erstes Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“. *Erwartet:* Den
   Eintrag gibt es, obwohl noch kein Projekt da ist; der Dialog sagt „Noch gibt es kein Projekt. …“. Darunter „Projekt
