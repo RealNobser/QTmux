@@ -360,6 +360,20 @@ private slots:
         QVERIFY(rig.denied(kU, "task_release", at({{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
         t = rig.ok(kM, "task_release", at({{"action", "approve"}, {"commit", kA}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("release-approved"));
+        // R3-8: Was ausgeliefert wird, über die Werkzeuge; nach der Freigabe geändert verfällt sie.
+        QCOMPARE(t.value("shipment").toObject().value("stated").toBool(true), false);
+        const QJsonObject tag{{"kind", "tag"}, {"target", "v1"}};
+        QCOMPARE(rig.denied(kC, "task_report", at({{"shipment", QJsonObject{{"kind", "rakete"}, {"target", "v1"}}}})), QStringLiteral("shipment-bad"));
+        QCOMPARE(rig.denied(kC, "task_report", at({{"shipment", "tag"}})), QStringLiteral("shipment-bad"));
+        QCOMPARE(rig.denied(kC, "task_report", at({{"state", "released"}, {"shipment", tag}})), QStringLiteral("<andere Form>"));
+        QCOMPARE(rig.denied(kC, "task_report", at({})), QStringLiteral("<andere Form>"));
+        QVERIFY(rig.denied(kT, "task_report", at({{"shipment", tag}})) != QLatin1String("<erlaubt>"));
+        t = rig.ok(kC, "task_report", at({{"shipment", tag}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
+        QCOMPARE(rig.denied(kM, "task_release", at({{"action", "approve"}, {"commit", kA}})), QStringLiteral("shipment-unseen"));
+        t = rig.ok(kM, "task_release", at({{"action", "approve"}, {"commit", kA}, {"shipment", tag}}));
+        QCOMPARE(t.value("state").toString(), QStringLiteral("release-approved"));
+        QCOMPARE(t.value("shipment").toObject().value("target").toString(), QStringLiteral("v1"));
         // K5-4: Der Teil ist noch nicht ausgeliefert, also ist der Familien-Auftrag nicht fertig.
         const QJsonObject early = rig.call(kC, "task_report", id(famId, {{"node", "family:F1"}, {"state", "in-review"}, {"commit", kA}})).toObject();
         QCOMPARE(early.value("reason").toString(), QStringLiteral("parts-open"));

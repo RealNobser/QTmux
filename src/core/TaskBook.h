@@ -69,7 +69,8 @@ enum class Op {
     ApproveRelease,    ///< Auslieferung freigeben
     SendBack,          ///< Auslieferung zurückweisen (→ Nachbesserung)
     MarkReleased,      ///< „ausgeliefert“ melden
-    Withdraw           ///< zurückziehen
+    Withdraw,          ///< zurückziehen
+    DescribeShipment   ///< angeben oder ändern, was ausgeliefert wird
 };
 QString opKey(Op o);
 QList<Op> allOps();
@@ -112,7 +113,9 @@ enum class Reason {
     SubmissionMismatch,    ///< E9: das Urteil gilt einer anderen Vorlage als der heutigen
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed,      ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
-    PartsOpen              ///< Familien-Auftrag mit Teilen, die weder ausgeliefert noch zurückgezogen sind
+    PartsOpen,             ///< Familien-Auftrag mit Teilen, die weder ausgeliefert noch zurückgezogen sind
+    ShipmentBad,           ///< was ausgeliefert wird: Art unbekannt oder Ziel fehlt
+    ShipmentUnseen         ///< Freigabe ohne oder mit einer anderen Angabe, als am Auftrag steht
 };
 QString reasonKey(Reason r);
 /// Grund in der Sprache der App (`QCoreApplication::translate("qtmux::taskbook", …)`).
@@ -149,6 +152,22 @@ struct Exception {
     qint64 decidedMs = 0;
     bool operator==(const Exception &) const = default;
 };
+
+/// Was ausgeliefert wird (R3-8): Art aus fester Liste und ein kurzes Ziel als Text (Zweig, Version).
+/// Die Angabe des Agenten, von QTmux nicht geprüft.
+struct Shipment {
+    enum class Kind { Merge, Push, Tag, Release, Publish };
+    Kind kind = Kind::Push;
+    QString target;
+    bool operator==(const Shipment &) const = default;
+};
+QString shipmentKey(Shipment::Kind k);
+std::optional<Shipment::Kind> shipmentFromKey(const QString &key);
+QList<Shipment::Kind> allShipmentKinds();
+/// Art in der Sprache der App.
+QString shipmentLabel(Shipment::Kind k);
+/// „Push: main“, ohne Angabe ausdrücklich „nicht angegeben“.
+QString shipmentText(const std::optional<Shipment> &s);
 
 struct ReleaseApproval {
     QString commit;
@@ -199,6 +218,8 @@ struct Task {
     QList<Judgement> judgements;
     QList<Exception> exceptions;
     std::optional<ReleaseApproval> release;
+    /// Was ausgeliefert wird; leer = nicht angegeben. Ändert es sich nach der Freigabe, verfällt sie.
+    std::optional<Shipment> shipment;
     QList<Event> history;
     /// „Gehört zu“ (QTMUX-170, Stufe 5): der Familien-Auftrag, aus dem ein Coordinator diesen
     /// Auftrag in seinem Projekt vergeben hat. Kein Recht hängt daran, aber der Familien-Auftrag ist
@@ -266,6 +287,7 @@ inline constexpr int kMaxFinding = 8192;
 inline constexpr int kMaxReason = 4096;
 inline constexpr int kMaxDetail = 512;
 inline constexpr int kMaxBranch = 256;
+inline constexpr int kMaxShipmentTarget = 256;
 inline constexpr int kMaxCounters = 4096;
 }  // namespace limits
 
@@ -298,6 +320,9 @@ struct OpArgs {
     Verdict verdict = Verdict::Passed;
     QString text;     ///< Befund, Begründung oder Notiz
     int submission = 0;   ///< nur Urteil: Nummer der geprüften Vorlage (E9), 0 = nicht genannt
+    /// Bei `Submit` (freiwillig) und `DescribeShipment`: die neue Angabe. Bei `ApproveRelease`: die, die
+    /// der Freigebende gesehen hat; sie muss die am Auftrag sein, sonst `ShipmentUnseen`.
+    std::optional<Shipment> shipment;
 };
 
 /// Was ein Aufruf bewirkt hat.

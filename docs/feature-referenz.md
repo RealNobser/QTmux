@@ -1779,6 +1779,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   entfernen kann `RoleOverview::removeFamily`, dafür gibt es noch keinen Knopf. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
+- **Was ausgeliefert wird** (R3-8, `taskbook::Shipment`, `Op::DescribeShipment`): Art aus fester Liste
+  und kurzes Ziel, gesetzt mit der Meldung zur Prüfung oder allein. Freigegeben wird genau die Angabe am
+  Auftrag (`OpArgs::shipment`, sonst `shipment-unseen`), eine Änderung danach lässt die Freigabe
+  verfallen, die Tore gelten weiter. `shipmentText` sagt ohne Angabe „nicht angegeben“; so steht es in
+  jeder Auskunft und in der Bitte um Freigabe. Regeln und Felder: `docs/MCP.md`.
 - **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
   und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
   Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
