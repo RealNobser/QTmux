@@ -159,6 +159,8 @@ INTERNAL void vterm_push_output_vsprintf(VTerm *vt, const char *format, va_list 
 {
   size_t len = vsnprintf(vt->tmpbuffer, vt->tmpbuffer_len,
       format, args);
+  if(len >= vt->tmpbuffer_len)   /* QTMUX: abgeschnitten */
+    return;
 
   vterm_push_output_bytes(vt, vt->tmpbuffer, len);
 }

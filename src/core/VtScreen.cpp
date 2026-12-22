@@ -4,7 +4,9 @@
 
 #include <vterm.h>
 #include <QChar>
+#include <algorithm>
 #include <limits>
+#include <utility>
 #include <QSysInfo>
 #include <QUrl>
 
@@ -33,8 +35,10 @@ void applyColor(VTermScreen *screen, const VTermColor &in, quint32 &out, bool &i
 Cell toCell(VTermScreen *screen, const VTermScreenCell &vc) {
     Cell cell;
     if (vc.chars[0] != 0 && vc.chars[0] != 0xffffffff) {
-        cell.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(vc.chars));
-        // fromUcs4 erwartet null-terminiert; chars[] ist es (VTERM_MAX_CHARS_PER_CELL).
+        // Mit Länge: Ist die Zelle voll belegt, folgt keine Null.
+        qsizetype n = 0;
+        while (n < VTERM_MAX_CHARS_PER_CELL && vc.chars[n] != 0) ++n;
+        cell.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(vc.chars), n);
     }
     cell.width = static_cast<quint8>(vc.width > 0 ? vc.width : 1);
     cell.bold = vc.attrs.bold;
@@ -211,8 +215,8 @@ const VTermScreenCallbacks kScreenCallbacks = {
 } // namespace
 
 VtScreen::VtScreen(int rows, int cols, QObject *parent)
-    : QObject(parent), m_rows(rows), m_cols(cols) {
-    m_vt = vterm_new(rows, cols);
+    : QObject(parent), m_rows(std::max(rows, 1)), m_cols(std::max(cols, 1)) {
+    m_vt = vterm_new(m_rows, m_cols);
     vterm_set_utf8(m_vt, 1);
     vterm_output_set_callback(m_vt, &qtmux::cbOutput, this);
 
@@ -263,6 +267,9 @@ void VtScreen::setReflow(bool on) {
 }
 
 void VtScreen::setSize(int rows, int cols) {
+    // libvterm lehnt weniger als eine Zeile oder Spalte still ab; die gemerkte Größe liefe ihr dann davon.
+    rows = std::max(rows, 1);
+    cols = std::max(cols, 1);
     if (rows == m_rows && cols == m_cols) return;
     m_rows = rows;
     m_cols = cols;
