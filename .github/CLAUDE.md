@@ -162,8 +162,12 @@ Tags/Branches sind verschiebbar; das Anhebe-Rezept steht als Kommentar in der `c
 
 ⚠️ **Windows-Testschritt hing einmal ohne Log** (Lauf `43725522659`, 1. Versuch: 25 min im Schritt „Tests“
 statt ~30 s, nach Abbruch kein Log abrufbar, HTTP 404). Die Wiederholung und alle späteren Läufe waren
-grün. Ursache ungemessen. Die Jobs haben keine `timeout-minutes`, ein solcher Hänger
-liefe bis zur GitHub-Grenze von 6 h (Kandidat, nicht beauftragt).
+grün. Ursache ungemessen. Seit QTMUX-168 haben die Jobs `timeout-minutes: 30`.
+
+⚠️ **Eine Zeitgrenze am Schritt allein genügt nicht** (Lauf `50978396090`: 15 min erlaubt, nach über
+36 min noch offen). Vermutete Ursache, nicht gemessen: Ein Kindprozess eines Tests überlebt und hält
+die Ausgabe des Schritts offen. Darum enden die Shells von `test_overviewmain` unter Windows mit ihm
+(Job-Objekt) und halten auch `stderr` nicht fest.
 
 ## Workflow-Eintrag `Trigger-Test`
 

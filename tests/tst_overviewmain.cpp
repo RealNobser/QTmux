@@ -77,8 +77,10 @@ int testShell()
     // Sind Ein- und Ausgabe des Elternprozesses umgeleitet (ctest liest eine Pipe), bekommt das
     // Kind unter Windows deren Handles statt der Pseudo-Konsole, an der es hängt: Es schrieb in
     // das Log des Tests und las sofort Dateiende (Lauf 50968264612). CONIN$ und CONOUT$ meinen
-    // immer die eigene Konsole.
-    if (!std::freopen("CONIN$", "r", stdin) || !std::freopen("CONOUT$", "w", stdout)) return 3;
+    // immer die eigene Konsole. Auch stderr: Bliebe es die Pipe von ctest, hielte eine übrig
+    // gebliebene Shell den ganzen CI-Schritt offen, über dessen Zeitgrenze hinaus (Lauf 50978396090).
+    if (!std::freopen("CONOUT$", "w", stderr) || !std::freopen("CONIN$", "r", stdin)
+        || !std::freopen("CONOUT$", "w", stdout)) return 3;
 #endif
     char line[4096];
     for (;;) {
@@ -1555,9 +1557,27 @@ private slots:
     }
 };
 
+#ifdef Q_OS_WIN
+// Alles, was dieser Test startet (Shells und ihre Pseudo-Konsolen), endet mit ihm, auch wenn er
+// abstürzt oder ctest ihn nach Ablauf der Frist beendet: Das Job-Objekt schließt mit dem Prozess.
+static void endChildrenWithThisProcess()
+{
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION info {};
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof info)
+        || !AssignProcessToJobObject(job, GetCurrentProcess()))
+        std::fprintf(stderr, "Kein Job-Objekt (Fehler %lu): Shells des Tests könnten ihn überleben.\n", GetLastError());
+    // `job` bleibt absichtlich offen; das Prozessende schließt es.
+}
+#endif
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && qstrcmp(argv[1], "--test-shell") == 0) return testShell();
+#ifdef Q_OS_WIN
+    endChildrenWithThisProcess();
+#endif
     QTEST_SET_MAIN_SOURCE_PATH
     QGuiApplication app(argc, argv);
     TestOverviewMain t;

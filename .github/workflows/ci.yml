@@ -36,6 +36,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30   # ein Hänger endet mit einem Log statt nach 6 Stunden (QTMUX-168)
     strategy:
       fail-fast: false
       matrix:
@@ -223,6 +224,7 @@ jobs:
     name: Linux-AppImage → Release-Asset
     needs: build
     runs-on: ubuntu-24.04   # fest wie der Linux-Matrix-Job: bestimmt die glibc-Anforderung des AppImage
+    timeout-minutes: 30
     # Nur Tag-Pushes; ein pull_request erreicht diesen Job nie. Der Fork-Riegel
     # steht trotzdem (Familienregel; das Repo ist öffentlich).
     # Einmal geprobt mit dem Wegwerf-Tag appimage-probe-1 (Lauf 36484293842,
