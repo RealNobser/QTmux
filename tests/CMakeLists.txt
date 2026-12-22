@@ -58,6 +58,12 @@ qt_add_executable(test_executabletarget tst_executabletarget.cpp)
 target_link_libraries(test_executabletarget PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_executabletarget COMMAND test_executabletarget)
 
+# Mindestgröße des Hauptfensters gegen die festen Dialogbreiten, aus dem Quelltext gelesen.
+qt_add_executable(test_windowminimum tst_windowminimum.cpp)
+target_link_libraries(test_windowminimum PRIVATE Qt6::Core Qt6::Test)
+target_compile_definitions(test_windowminimum PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(NAME test_windowminimum COMMAND test_windowminimum)
+
 # QTMUX-141: Jeder Icon-Verweis im QML/C++ (auch zusammengesetzte über icon(name))
 # muss als Ressource existieren. Bettet dieselbe Liste ein wie die App
 # (QTMUX_ICON_FILES im Haupt-CMakeLists) — eine eigene Liste hier verdeckte die Drift.

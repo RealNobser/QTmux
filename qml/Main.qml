@@ -10,6 +10,12 @@ ApplicationWindow {
     id: window
     width: 1100
     height: 720
+    // Kleiner geht es nicht: Darunter schnitte das Fenster Dialoge samt ihren Knöpfen ab. Die Breite kommt vom
+    // breitesten festen Dialog (SFTP, 660) plus Rand, die Höhe vom höchsten; Kopfleiste, eine Kachel und
+    // ein Terminal haben darin reichlich Platz. Wer einen Dialog breiter macht, hebt das hier mit an
+    // (Wächter: test_windowminimum).
+    minimumWidth: 720
+    minimumHeight: 560
     visible: true
     // Fenstertitel trägt die BUILD-ID, nicht nur den Namen (Owner-Vorgabe
     // 2026-08-05): Man muss einer laufenden Anwendung ansehen können, ob sie der
@@ -2102,6 +2108,10 @@ ApplicationWindow {
 
     // Beim Start die persistierten Sessions wiederherstellen; sonst eine neue öffnen.
     Component.onCompleted: {
+        // Gespeichert sein kann eine kleinere Größe (Stände ohne Mindestgröße); die Einstellungen setzen sie
+        // am Fenstersystem vorbei, das nur das Ziehen begrenzt.
+        window.width = Math.max(window.width, window.minimumWidth)
+        window.height = Math.max(window.height, window.minimumHeight)
         // ZUERST: sonst restauriert der Rest in ein unsichtbares Fenster hinein.
         if (window.ensureWindowOnScreen(window))
             console.log("QTmux: Fensterposition lag außerhalb aller Bildschirme — zurückgeholt.")
