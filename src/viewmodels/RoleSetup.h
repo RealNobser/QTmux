@@ -92,10 +92,15 @@ public:
     /// Setzt die Vorlage. Leerer Rückgabewert = gespeichert, sonst der Grund.
     Q_INVOKABLE QString setRoleSetTemplate(const QString &json);
     Q_INVOKABLE void resetRoleSetTemplate();
-    /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName,
+    /// Namen der vorhandenen Familien (Auswahl im Dialog; die Familie ist freiwillig).
+    Q_INVOKABLE QStringList familyNames() const;
+    /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName, family,
     /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
     /// skipped}], issues: [{kind, slot, text, blocking}]}.
     Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
+    /// `family` (Stufe 5) nur für ein neues Projekt: leer = ohne Familie, ein unbekannter Name legt
+    /// sie an. Für ein vorhandenes Projekt lehnt eine andere Familie den Lauf ab; wechseln lässt
+    /// sie sich dort nur über den Aufbau.
     /// Führt den Plan aus, wenn er noch derselbe ist (`fingerprint` aus planRoleSet). Anlegen
     /// ist alles oder nichts: {ok, error, projectId, sessions: [{id, uid, title, role}],
     /// placement: "pending"}. Bei einem Fehler bleibt weder ein Projekt noch eine Sitzung zurück.
@@ -111,7 +116,8 @@ public:
     /// nach dem Anlegen der Sitzung in Zeile n (ab 1, wie `slot`+1) scheitern; im
     /// Standardprofil wirkt die Variable nie.
     Q_INVOKABLE QVariantMap executeRoleSet(const QString &dir, const QString &fingerprint,
-                                           const QString &name = {}, const QString &shortName = {});
+                                           const QString &name = {}, const QString &shortName = {},
+                                           const QString &family = {});
 
     /// Zustellstand des Rollenbriefs der Sitzung in `row`: none | pending | reached | stale |
     /// unreached (Kern `rolebrief::State`).
@@ -137,7 +143,8 @@ private:
     static QString keyOf(const proposal::Proposal &p);
     void scheduleRefresh();
     void watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
-                        const QString &projectId, bool projectCreated, const QVariantList &sessions);
+                        const QString &projectId, bool projectCreated, const QString &createdFamilyId,
+                        const QVariantList &sessions);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();

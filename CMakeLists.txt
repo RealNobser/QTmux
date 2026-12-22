@@ -168,6 +168,8 @@ target_sources(qtmux_core PRIVATE
     src/core/TaskBook.cpp
     src/core/TaskBookStore.h
     src/core/TaskBookStore.cpp
+    src/core/FamilyRules.h
+    src/core/FamilyRules.cpp
 )
 # QTMUX-169, Stufe 4, Teil 5: Rechte-Regel durchsetzen. Eigener Block wie oben.
 target_sources(qtmux_core PRIVATE

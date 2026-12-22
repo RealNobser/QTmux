@@ -359,6 +359,51 @@ private slots:
         }
     }
 
+    /// Stufe 5: Rollensatz mit Familie. Freiwillig; ein bekannter Name nimmt die vorhandene, ein
+    /// neuer legt sie an, und eine Rücknahme entfernt auch die neu angelegte.
+    void roleSetWithFamily()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        QVERIFY(rig.store.upsertFamily({"F1", "Werkzeuge"}));
+        QVERIFY(rig.store.upsertFamily({"F2", "andere"}));
+        QCOMPARE(rig.setup.familyNames(), (QStringList{"andere", "Werkzeuge"}));
+        QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QCOMPARE(plan.value("family").toString(), QString());
+        const QString print = plan.value("fingerprint").toString();
+
+        // Neue Familie, dann Zeitablauf: beides wieder fort.
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVariantMap res = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", " Neu ");
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        const QString neu = rig.store.hierarchy().project(res.value("projectId").toString())->familyId;
+        QCOMPARE(rig.store.hierarchy().family(neu)->name, QStringLiteral("Neu"));
+        QTRY_COMPARE(placed.count(), 1);
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+
+        // Vorhandene Familie: keine zweite, und sie überlebt die Rücknahme.
+        res = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", "werkzeuge");
+        QVERIFY(res.value("ok").toBool());
+        const QString pid = res.value("projectId").toString();
+        QCOMPARE(rig.store.hierarchy().project(pid)->familyId, QStringLiteral("F1"));
+        QTRY_COMPARE(placed.count(), 2);
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+
+        // Vorhandenes Projekt: Der Plan nennt seine Familie, eine andere lehnt ab.
+        QCOMPARE(rig.setup.proposalForDirectory("/w/alpha").value("error").toString(), QString());
+        QCOMPARE(rig.setup.acceptProposal("root:/w/alpha", "Alpha", "AL", "WERKZEUGE"), QString());
+        QCOMPARE(rig.store.hierarchy().families().size(), 2);
+        plan = rig.setup.planRoleSet("/w/alpha");
+        QCOMPARE(plan.value("family").toString(), QStringLiteral("Werkzeuge"));
+        const QString print2 = plan.value("fingerprint").toString();
+        const int before = rig.sessions.count();
+        QVERIFY(!rig.setup.executeRoleSet("/w/alpha", print2, {}, {}, "andere").value("ok").toBool());
+        QCOMPARE(rig.sessions.count(), before);
+        QVERIFY(rig.setup.executeRoleSet("/w/alpha", print2, {}, {}, "werkzeuge").value("ok").toBool());
+    }
+
     /// Z4: Die Test-Naht wirkt nur mit gesetztem Profil.
     void failAtSeamOnlyWithProfile()
     {

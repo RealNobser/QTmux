@@ -990,3 +990,8 @@ endif()
 qt_add_executable(test_taskbookfamily tst_taskbookfamily.cpp)
 target_link_libraries(test_taskbookfamily PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_taskbookfamily COMMAND test_taskbookfamily)
+
+# QTMUX-170: Familien anlegen, umbenennen, Projekte zuordnen; Folgen für offene Aufträge.
+qt_add_executable(test_familyrules tst_familyrules.cpp)
+target_link_libraries(test_familyrules PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_familyrules COMMAND test_familyrules)
