@@ -11,7 +11,7 @@ import QTmux
 // „Rolle und Zugehörigkeit“ und „Familie“, wo Enter sonst den Hauptknopf nimmt.
 //
 // 🔑 Entschieden wird, was dasteht. Der Dialog hält den Stand vom Öffnen (`info`); der Schlüssel
-// nennt Commit und Nummer der Vorlage. Wartet genau dieser Eintrag nicht mehr, sagt er das, sperrt
+// nennt Commit, Nummer der Vorlage und was ausgeliefert wird. Wartet genau dieser Eintrag nicht mehr, sagt er das, sperrt
 // die Handgriffe und zeigt nie still den neuen Stand. Ändert sich nur der Stand der Tore, zeigt er
 // ihn an, nimmt das Häkchen zurück und sagt es.
 //
@@ -280,6 +280,13 @@ AppDialog {
                                               : qsTr("Commit %1").arg(dlg.commit)
                         return what + ", " + (i.judgedMs > 0 ? qsTr("geprüft %1") : qsTr("gemeldet %1")).arg(at)
                     }
+                }
+                // Angabe des Agenten, von QTmux nicht geprüft; fehlt sie, steht auch das da.
+                Fact {
+                    objectName: "factShipment"
+                    visible: dlg.release
+                    label: qsTr("Was ausgeliefert wird")
+                    value: dlg.release ? (dlg.info.shipment || "") : ""
                 }
                 GateRows {
                     objectName: "factVerdicts"

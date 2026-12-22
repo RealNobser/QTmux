@@ -1522,6 +1522,7 @@ private slots:
         review(rig, key);
         QVERIFY2(textOf(rig, "factStateValue").contains(QStringLiteral("abcdef012345")), qPrintable(textOf(rig, "factStateValue")));
         QVERIFY2(textOf(rig, "decisionAgree").contains(QStringLiteral("abcdef012345")), qPrintable(textOf(rig, "decisionAgree")));
+        QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("nicht angegeben"));
         QVERIFY(!rig.item("decisionGrant")->isEnabled());
         rig.click("decisionGrant");
         QCOMPARE(releaseKey(rig), key);
@@ -1668,7 +1669,12 @@ private slots:
         static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Lauf %4"));
         const auto idOf = [&](int row) { return static_cast<qtmux::Session *>(rig.sessions.sessionAt(row))->id(); };
         const QString ask = keyOf(rig, "exception");
-        if (release) QVERIFY(rig.board.grant(ask).isEmpty());
+        if (release) {
+            QVERIFY(rig.board.grant(ask).isEmpty());
+            qtmux::taskbook::OpArgs a;
+            a.shipment = qtmux::taskbook::Shipment{qtmux::taskbook::Shipment::Kind::Push, QStringLiteral("<b>main</b> %1")};
+            QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::human(), ref, qtmux::taskbook::Op::DescribeShipment, a).ok);
+        }
         QString key = ask;
         if (release) {
             for (const QVariant &v : rig.board.waiting())
@@ -1693,6 +1699,8 @@ private slots:
         if (release) {
             QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
             has("factStateValue", english ? "Branch feature/zwei%2 · commit abcdef012345, reviewed " : "Zweig feature/zwei%2 · Commit abcdef012345, geprüft ");
+            QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("Push: <b>main</b> %1"));
+            QCOMPARE(rig.item("factShipmentValue")->property("textFormat").toInt(), int(Qt::PlainText));
             has("decisionHint", english ? "In “Eins”, only you approve releases. If the state changes" : "In „Eins“ geben nur Sie Auslieferungen frei. Ändert sich der Stand");
             has("decisionAgree", english ? "I approve exactly this state (abcdef012345)." : "Ich gebe genau diesen Stand frei (abcdef012345).");
             QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
@@ -1901,6 +1909,7 @@ private slots:
                              : QStringLiteral("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QCOMPARE(state(), qtmux::taskbook::State::ReleaseApproved);
         QTRY_VERIFY(shown(rig, "closeTaskReleased"));
+        QCOMPARE(textOf(rig, "closeTaskShipment"), english ? QStringLiteral("What ships: not stated") : QStringLiteral("Was ausgeliefert wird: nicht angegeben"));
         QVERIFY(textOf(rig, "closeTaskState").contains(english ? "cleared to ship" : "darf ausliefern"));
         shoot(rig.win, QStringLiteral("beenden-") + QString::fromLatin1(QTest::currentDataTag()));
 

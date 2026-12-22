@@ -8,7 +8,7 @@ import QTmux
 //
 // Der Dialog IST die Rückfrage: Er nennt Auftrag und Stand, der Fokus startet auf „Abbrechen“, und
 // Enter löst nur den Knopf mit Fokus aus, weil es zwei gegensätzliche Handgriffe gibt. Entschieden
-// wird, was dasteht: Der Schlüssel nennt Zustand, Commit und Vorlage; hat sich davon etwas geändert,
+// wird, was dasteht: Der Schlüssel nennt Zustand, Commit, Vorlage und was ausgeliefert wird; hat sich davon etwas geändert,
 // lehnt `TaskBoard` ab, und der Dialog zeigt den neuen Stand mit einem Satz dazu.
 AppDialog {
     id: dlg
@@ -110,6 +110,16 @@ AppDialog {
                 wrapMode: Text.Wrap
                 color: Theme.muted
                 font.pixelSize: 12
+            }
+            Text {
+                objectName: "closeTaskShipment"
+                visible: dlg.info.canReport === true || dlg.info.shipmentStated === true
+                Layout.fillWidth: true
+                text: qsTr("Was ausgeliefert wird") + ": " + (dlg.info.shipment || "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.textBright
+                font.pixelSize: 13
             }
             Text {
                 objectName: "closeTaskEffect"

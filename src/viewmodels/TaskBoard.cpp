@@ -33,23 +33,28 @@ QString exceptionKey(const Task &t, const Exception &e)
 // 🔑 Mit Commit: Der Mensch gibt frei, was er gesehen hat. Reicht der Empfänger dazwischen einen
 // neuen Commit ein, ist der alte Schlüssel ungültig, und ein „Später“ für den alten Stand blendet
 // den neuen nicht aus. Die Nummer der Meldung gehört dazu: Ein zurückgeholter Commit
-// (A, dann B, dann wieder A) ist eine neue Entscheidung.
+// (A, dann B, dann wieder A) ist eine neue Entscheidung. Ebenso, was ausgeliefert wird (R3-8).
+// Verkettet statt `.arg()`: Das Ziel ist Text eines Agenten.
+QString shipmentPart(const Task &t)
+{
+    return t.shipment ? part(taskbook::shipmentKey(t.shipment->kind) + QLatin1Char(':') + t.shipment->target) : QString();
+}
 QString releaseKey(const Task &t)
 {
-    return QStringLiteral("release|%1|%2|%3|%4").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
-        .arg(part(t.commit)).arg(t.submission);
+    return QStringLiteral("release|%1|%2|%3|%4|").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(part(t.commit)).arg(t.submission) + shipmentPart(t);
 }
 
 // Der Stand, an dem der Mensch einen Auftrag beendet. Knoten und Nummer an derselben Stelle wie bei
 // den anderen Schlüsseln (`taskOf`).
 QString finishKey(const Task &t)
 {
-    return QStringLiteral("finish|%1|%2|%3|%4|%5").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
-        .arg(taskbook::stateKey(t.state)).arg(part(t.commit)).arg(t.submission);
+    return QStringLiteral("finish|%1|%2|%3|%4|%5|").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(taskbook::stateKey(t.state)).arg(part(t.commit)).arg(t.submission) + shipmentPart(t);
 }
 
 // Ablehnung des Buchs in Worten; leer = gelungen. EINE Stelle für alle Handgriffe.
-QString said(const taskbook::Result &r) { return r.ok ? QString() : taskbook::reasonText(r.reason); }
+QString said(const taskbook::Result &r) { return r.ok ? QString() : r.message(); }
 
 QString gateName(const QString &key)
 {
@@ -304,6 +309,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     out.insert("recipient", recipient.value("title"));
     out.insert("recipientId", recipient.value("id"));
     out.insert("branch", t->branch);
+    out.insert("shipment", taskbook::shipmentText(t->shipment));
     // Zeiten als double: `new Date()` in QML nimmt nur eine Zahl.
     out.insert("submittedMs", double(t->submittedMs));
     const QStringList parts = key.split(QLatin1Char('|'));
@@ -368,8 +374,9 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     if (parts.first() == QLatin1String("exception") && parts.size() == 5) {
         a.gate = unpart(parts.at(3));
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
-    } else if (parts.first() == QLatin1String("release") && parts.size() == 5) {
+    } else if (parts.first() == QLatin1String("release") && parts.size() == 6) {
         a.commit = unpart(parts.at(3));   // das Buch prüft ihn noch einmal (CommitMismatch)
+        a.shipment = task->shipment;      // die gezeigte: Sie steht im Schlüssel, und der wartet noch
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);
@@ -446,6 +453,8 @@ QVariantMap TaskBoard::closeDetails(const QString &node, int number) const
     out.insert("recipient", s ? s->title() : QString());
     out.insert("recipientId", s ? s->id() : -1);
     out.insert("commit", t->commit);
+    out.insert("shipment", taskbook::shipmentText(t->shipment));
+    out.insert("shipmentStated", t->shipment.has_value());
     out.insert("canReport", t->state == State::ReleaseApproved);
     return out;
 }

@@ -1768,7 +1768,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   und kurzes Ziel, gesetzt mit der Meldung zur Prüfung oder allein. Freigegeben wird genau die Angabe am
   Auftrag (`OpArgs::shipment`, sonst `shipment-unseen`), eine Änderung danach lässt die Freigabe
   verfallen, die Tore gelten weiter. `shipmentText` sagt ohne Angabe „nicht angegeben“; so steht es in
-  jeder Auskunft und in der Bitte um Freigabe. Regeln und Felder: `docs/MCP.md`.
+  jeder Auskunft, in der Bitte um Freigabe und in den Dialogen „Auslieferung freigeben“ und „Auftrag
+  beenden“. Die Angabe steht in deren Schlüsseln: Ändert sie sich, gilt ein offener Dialog nicht mehr. Regeln und Felder: `docs/MCP.md`.
 - **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
   und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
   Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für

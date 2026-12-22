@@ -4925,43 +4925,48 @@ ame</translation>
         <translation>Commit %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="117"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="118"/>
+        <source>Was ausgeliefert wird</source>
+        <translation>Was ausgeliefert wird</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="127"/>
         <source>„Ausgeliefert melden“ schließt den Auftrag als erledigt ab.</source>
         <translation>„Ausgeliefert melden“ schließt den Auftrag als erledigt ab.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="118"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="128"/>
         <source>„Zurückziehen“ beendet ihn ohne Ergebnis.</source>
         <translation>„Zurückziehen“ beendet ihn ohne Ergebnis.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="119"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="129"/>
         <source>Das lässt sich nicht rückgängig machen; die Beteiligten erfahren es.</source>
         <translation>Das lässt sich nicht rückgängig machen; die Beteiligten erfahren es.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="127"/>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="139"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="137"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="149"/>
         <source>Begründung für das Zurückziehen (freiwillig)</source>
         <translation>Begründung für das Zurückziehen (freiwillig)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="161"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="171"/>
         <source>Ausgeliefert melden</source>
         <translation>Ausgeliefert melden</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="170"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="180"/>
         <source>Zurückziehen</source>
         <translation>Zurückziehen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="177"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="187"/>
         <source>Schließen</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="177"/>
+        <location filename="../qml/dialogs/TaskCloseDialog.qml" line="187"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
@@ -4970,7 +4975,7 @@ ame</translation>
     <name>TaskDecisionDialog</name>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="37"/>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="423"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="430"/>
         <source>Auslieferung freigeben</source>
         <translation>Auslieferung freigeben</translation>
     </message>
@@ -5050,129 +5055,134 @@ ame</translation>
         <translation>gemeldet %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="287"/>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="293"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="288"/>
+        <source>Was ausgeliefert wird</source>
+        <translation>Was ausgeliefert wird</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="294"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="300"/>
         <source>Urteile</source>
         <translation>Urteile</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="294"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="301"/>
         <source>Keine. Die Prüfkette hat keine Tore.</source>
         <translation>Keine. Die Prüfkette hat keine Tore.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="298"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="305"/>
         <source>Entfällt</source>
         <translation>Entfällt</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="304"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="311"/>
         <source>Bleibt</source>
         <translation>Bleibt</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="310"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="317"/>
         <source>Erbeten von</source>
         <translation>Erbeten von</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="319"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="326"/>
         <source>Begründung</source>
         <translation>Begründung</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="327"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="334"/>
         <source>Keine angegeben.</source>
         <translation>Keine angegeben.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="340"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="347"/>
         <source>In „%1“ geben nur Sie Auslieferungen frei.</source>
         <translation>In „%1“ geben nur Sie Auslieferungen frei.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="341"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="348"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
         <translation>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="342"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="349"/>
         <source>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</source>
         <translation>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="343"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="350"/>
         <source>Die Auslieferung geben Sie frei.</source>
         <translation>Die Auslieferung geben Sie frei.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="344"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="351"/>
         <source>Ändert sich der Stand nach der Freigabe, verfällt sie.</source>
         <translation>Ändert sich der Stand nach der Freigabe, verfällt sie.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="360"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="367"/>
         <source>Der Auftrag geht zur Nachbesserung zurück. Die Prüfung beginnt danach neu.</source>
         <translation>Der Auftrag geht zur Nachbesserung zurück. Die Prüfung beginnt danach neu.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="361"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="368"/>
         <source>Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</source>
         <translation>Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="369"/>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="381"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="376"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="388"/>
         <source>Ihre Begründung (freiwillig)</source>
         <translation>Ihre Begründung (freiwillig)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="409"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="416"/>
         <source>Ich gebe genau diesen Stand frei (%1).</source>
         <translation>Ich gebe genau diesen Stand frei (%1).</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="410"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="417"/>
         <source>Ich habe die Begründung gelesen und erteile die Ausnahme nur für %1.</source>
         <translation>Ich habe die Begründung gelesen und erteile die Ausnahme nur für %1.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="423"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="430"/>
         <source>Ausnahme erteilen</source>
         <translation>Ausnahme erteilen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="432"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="439"/>
         <source>Zurückweisen …</source>
         <translation>Zurückweisen …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="432"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="439"/>
         <source>Ablehnen …</source>
         <translation>Ablehnen …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="440"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="447"/>
         <source>Schließen</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="440"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="447"/>
         <source>Später</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="449"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="456"/>
         <source>Zurückweisen</source>
         <translation>Zurückweisen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="449"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="456"/>
         <source>Ablehnen</source>
         <translation>Ablehnen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="458"/>
+        <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="465"/>
         <source>Zurück</source>
         <translation>Zurück</translation>
     </message>
@@ -5594,72 +5604,72 @@ ame</translation>
 <context>
     <name>WindowContextMenu</name>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="71"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="67"/>
         <source>Wartende Nachrichten …</source>
         <translation>Wartende Nachrichten …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="79"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="75"/>
         <source>Eingabe freigeben (Zeile ist leer)</source>
         <translation>Eingabe freigeben (Zeile ist leer)</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="86"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="82"/>
         <source>Umbenennen …</source>
         <translation>Umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="91"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="87"/>
         <source>Automatischer Name</source>
         <translation>Automatischer Name</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="102"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="98"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Arbeitsverzeichnis öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="108"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="104"/>
         <source>Pfad kopieren</source>
         <translation>Pfad kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="114"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="110"/>
         <source>Rollensatz anlegen …</source>
         <translation>Rollensatz anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="120"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="116"/>
         <source>Rolle und Zugehörigkeit …</source>
         <translation>Rolle und Zugehörigkeit …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="129"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="125"/>
         <source>Verschieben nach</source>
         <translation>Verschieben nach</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="147"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="151"/>
         <source>Gruppe</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="169"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="181"/>
         <source>Neue Gruppe …</source>
         <translation>Neue Gruppe …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="174"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="186"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Aus Gruppe entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="181"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="193"/>
         <source>Fenster schließen</source>
         <translation>Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="189"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="201"/>
         <source>Controller-Markierung entfernen</source>
         <translation>Controller-Markierung entfernen</translation>
     </message>
@@ -6756,33 +6766,33 @@ ame</translation>
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="356"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="362"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="346"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="361"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="352"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="367"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>Dieser Eintrag wartet nicht mehr auf Sie.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="58"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="63"/>
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="58"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="63"/>
         <source>Review</source>
         <translation>Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="459"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="468"/>
         <source>Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
         <translation>Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="506"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="515"/>
         <source>läuft nicht</source>
         <translation>läuft nicht</translation>
     </message>

@@ -406,6 +406,67 @@ private slots:
     }
 
     /// Der Mensch beendet einen Auftrag: nur am gesehenen Stand, „ausgeliefert“ erst nach Freigabe.
+    /// Hält ein offener Teil den Familien-Auftrag auf, nennt die Ablehnung ihn beim Namen.
+    void refusalNamesTheOpenParts()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("F"), QStringLiteral("Werk")}));
+        hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
+        p.familyId = QStringLiteral("F");
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.setMembership({kT, {NodeKind::Family, QStringLiteral("F")}, Role::MetaCoordinator, {}}));
+        const taskbook::Result fam = rig.book.assign(rig.h(), Caller::session(kT), kC, QStringLiteral("Ganzes"), {});
+        QVERIFY(fam.ok);
+        OpArgs a;
+        a.commit = kA;
+        rig.apply(kC, fam.task.ref, Op::Start);
+        rig.apply(kC, fam.task.ref, Op::Submit, a);
+        const QString key = rig.only("release").value("key").toString();
+        const taskbook::Result late = rig.book.assign(rig.h(), Caller::session(kC), kW, QStringLiteral("Nachzügler"), {}, {}, fam.task.ref);
+        QVERIFY(late.ok);
+        QVERIFY2(rig.board.grant(key).contains(QStringLiteral("Nachzügler")), qPrintable(rig.board.grant(key)));
+        rig.apply(kC, late.task.ref, Op::Withdraw);
+        QCOMPARE(rig.board.grant(key), QString());
+    }
+
+    /// R3-8: Freigegeben wird, was dastand. Eine andere Angabe ist ein neuer Eintrag, der alte Schlüssel
+    /// gibt nichts frei; auch „ausgeliefert“ gilt nur für den gezeigten Stand.
+    void humanApprovesTheShownShipment()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        const QString bare = rig.only("release").value("key").toString();
+        QCOMPARE(rig.board.details(bare).value("shipment").toString(), taskbook::shipmentText(std::nullopt));
+        OpArgs a;
+        const auto say = [&](taskbook::Shipment::Kind k, const QString &to) { a.shipment = taskbook::Shipment{k, to}; rig.apply(kW, ref, Op::DescribeShipment, a); };
+        QStringList keys{bare};
+        for (const QString &to : {QStringLiteral("main"), QStringLiteral("a|b %1"), QStringLiteral("a")}) {
+            say(taskbook::Shipment::Kind::Push, to);
+            const QString key = rig.only("release").value("key").toString();
+            QVERIFY(!key.isEmpty() && !keys.contains(key));
+            for (const QString &old : std::as_const(keys)) {
+                QVERIFY(!rig.board.details(old).value("ok").toBool());
+                QVERIFY(!rig.board.grant(old).isEmpty());
+            }
+            keys << key;
+            QCOMPARE(rig.board.details(key).value("shipment").toString(), taskbook::shipmentText(a.shipment));
+        }
+        say(taskbook::Shipment::Kind::Tag, QStringLiteral("a"));   // gleiches Ziel, andere Art
+        QVERIFY(!keys.contains(rig.only("release").value("key").toString()));
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        const QString node = taskbook::nodeKey(ref.node);
+        const QVariantMap d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("canReport").toBool() && d.value("shipmentStated").toBool());
+        QCOMPARE(d.value("shipment").toString(), taskbook::shipmentText(a.shipment));
+        // Eine Änderung danach lässt die Freigabe verfallen; mit neuer Freigabe gilt der alte Schlüssel nicht.
+        say(taskbook::Shipment::Kind::Tag, QStringLiteral("b"));
+        QVERIFY(!rig.board.closeDetails(node, ref.number).value("canReport").toBool());
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        QVERIFY(!rig.board.reportReleased(d.value("key").toString()).isEmpty());
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
+        QCOMPARE(rig.board.reportReleased(rig.board.closeDetails(node, ref.number).value("key").toString()), QString());
+    }
+
     void humanFinishesATask()
     {
         Rig rig({}, hierarchy::ReleaseRule::HumanOnly);

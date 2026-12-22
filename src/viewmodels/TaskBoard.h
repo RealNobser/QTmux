@@ -72,7 +72,8 @@ public:
     /// `exception` und `release` und nur, solange genau dieser Eintrag wartet: der Eintrag aus
     /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `recipient` und `recipientId`
     /// (Titel und Nummer, -1 = läuft nicht), `branch`, `requestedMs`, `submittedMs`, `judgedMs`
-    /// (jüngstes Urteil über diese Vorlage, 0 = keines), `humanRule` (das Projekt sagt „nur der
+    /// (jüngstes Urteil über diese Vorlage, 0 = keines), `shipment` (was ausgeliefert wird, als Text;
+    /// ohne Angabe „nicht angegeben“), `humanRule` (das Projekt sagt „nur der
     /// Mensch“) und `gates`: je Tor der Kette {gate, name, state, by: [{title, id}], finding}. `by`
     /// ist, wer geurteilt hat, bei einem offenen Tor, wer urteilen darf. Sonst `{ok: false}`.
     Q_INVOKABLE QVariantMap details(const QString &key) const;
@@ -96,7 +97,8 @@ public:
 
     /// Einen offenen Auftrag beenden (QTMUX-168): was der Mensch vorher sieht. {ok, key, taskId,
     /// title, place, recipient, recipientId (-1 = niemand führt ihn), state, passed, gateCount,
-    /// commit, canReport}. `key` steht für genau diesen Stand (Zustand, Commit, Vorlage);
+    /// commit, shipment, shipmentStated, canReport}. `key` steht für genau diesen Stand (Zustand,
+    /// Commit, Vorlage, was ausgeliefert wird);
     /// `canReport`: Die Auslieferung ist freigegeben. Sonst `{ok: false}`.
     Q_INVOKABLE QVariantMap closeDetails(const QString &node, int number) const;
     /// Zurückziehen bzw. als ausgeliefert melden. Leer = gelungen, sonst der Grund; ein
