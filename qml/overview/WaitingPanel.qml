@@ -35,7 +35,15 @@ Rectangle {
     /// Eintrag, dessen Entscheidung auf den zweiten Klick wartet ("" = keiner), und welche.
     property string armedKey: ""
     property bool armedGrant: false
-    function arm(key, grant) { armedKey = key; armedGrant = grant; message = "" }
+    // „Ja“ erscheint dort, wo der erste Knopf stand: Der zweite Klick eines Doppelklicks träfe es.
+    // Darum sind beide Antworten so lange gesperrt, wie das System einen Doppelklick zählt.
+    property bool armReady: false
+    Timer {
+        id: armLock
+        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
+        onTriggered: wp.armReady = true
+    }
+    function arm(key, grant) { armedKey = key; armedGrant = grant; message = ""; armReady = false; armLock.restart() }
     function disarm() { armedKey = "" }
     function confirmText(e) {
         if (e.kind === "release")
@@ -279,6 +287,7 @@ Rectangle {
                                     width: Math.min(Math.ceil(implicitWidth), parent.width)
                                     textElide: Text.ElideRight
                                     objectName: "confirm-" + modelData.key
+                                    enabled: wp.armReady
                                     role: wp.armedGrant ? "Primary" : "Warning"
                                     text: qsTr("Ja")
                                     implicitHeight: 26
@@ -288,6 +297,7 @@ Rectangle {
                                     width: Math.min(Math.ceil(implicitWidth), parent.width)
                                     textElide: Text.ElideRight
                                     objectName: "cancelConfirm-" + modelData.key
+                                    enabled: wp.armReady
                                     role: "Quiet"
                                     text: qsTr("Abbrechen")
                                     implicitHeight: 26

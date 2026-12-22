@@ -91,6 +91,7 @@ Item {
                 Layout.preferredWidth: 10
             }
             Text {
+                id: nodeName
                 objectName: "nodeName"
                 Layout.fillWidth: true
                 text: hr.label
@@ -143,7 +144,7 @@ Item {
             id: kz
             visible: nh.compact
             anchors.centerIn: parent
-            text: hr.shortLabel
+            text: (hr.collapsed ? "▸" : "") + hr.shortLabel   // eingeklappt ist auch hier zu sehen
             textFormat: Text.PlainText
             color: hr.family ? Theme.textBright : Theme.muted
             font.pixelSize: 10
@@ -178,8 +179,10 @@ Item {
             onTapped: nh.menuRequested(hr.kind, hr.nodeId)
         }
         AppToolTip {
+            objectName: "nodeTip"
             textFormat: Text.PlainText
-            visible: headHover.hovered && (nh.compact || hr.waitText.length > 0)
+            maxLines: 40
+            visible: headHover.hovered && (nh.compact || nodeName.truncated || hr.waitText.length > 0)
             text: hr.label + "  (" + hr.count + ")" + hr.waitText
         }
         Accessible.role: Accessible.Button

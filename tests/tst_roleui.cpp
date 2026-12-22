@@ -394,6 +394,8 @@ private:
             // Nach einer Änderung legt das Layout erst beim nächsten Bild neu aus (Polieren);
             // bis dahin hat eine neue Zeile die Breite 0, und der Klick ginge ins Leere.
             QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
+            // „Ja“ ist nach dem ersten Klick kurz gesperrt (V7); wer klickt, wartet das ab.
+            if (name.startsWith(QLatin1String("confirm-")) && it->isVisible()) QTRY_VERIFY2(it->isEnabled(), qPrintable(name + QStringLiteral(" bleibt gesperrt")));
             CLICK(win, it);
         }
         qtmux::hierarchy::Role roleOf(int n) const
@@ -1437,6 +1439,44 @@ private slots:
         QTRY_VERIFY(releaseKey(rig).isEmpty());
         QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
     }
+    // V7: Ein Doppelklick auf den ersten Knopf entscheidet nichts. „Ja“ steht genau dort, wo
+    // eben „Freigeben“ stand; der zweite Klick des Doppelklicks träfe es.
+    void doubleClickNeverAnswersTheQuestion_data()
+    {
+        QTest::addColumn<bool>("grant");
+        QTest::newRow("freigeben") << true;
+        QTest::newRow("ablehnen") << false;
+    }
+    void doubleClickNeverAnswersTheQuestion()
+    {
+        QFETCH(bool, grant);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const QString first = (grant ? "grant-" : "decline-") + key;
+        QTRY_VERIFY(rig.item(first));
+        QTRY_VERIFY(rig.item(first)->width() > 0);
+        rig.click(first);
+        QTRY_VERIFY(rig.item("confirm-" + key)->isVisible());
+        QTRY_VERIFY(rig.item("confirm-" + key)->width() > 0);
+        // Der zweite Klick, sobald die Frage steht, auf beide Knöpfe: nichts ist entschieden, und
+        // die Frage steht weiter.
+        for (const char *b : {"confirm-", "cancelConfirm-"}) {
+            QQuickItem *it = rig.item(QLatin1String(b) + key);
+            QVERIFY(it);
+            CLICK(rig.win, it);
+            QCOMPARE(releaseKey(rig), key);
+            QVERIFY2(rig.item("confirm-" + key)->isVisible(), b);
+        }
+        // Danach wirkt „Ja“.
+        rig.click("confirm-" + key);
+        QTRY_VERIFY(releaseKey(rig).isEmpty());
+        QCOMPARE(book.book().tasks().first().state, grant ? qtmux::taskbook::State::ReleaseApproved : qtmux::taskbook::State::Rework);
+    }
+
     // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht
     // nicht unter „Wartende Freigaben anderer“.
     void waitingLaterKeepsTheMark()

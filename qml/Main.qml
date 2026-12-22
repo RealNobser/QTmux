@@ -135,11 +135,17 @@ ApplicationWindow {
         onProposalsChanged: window.proposalsRevision++
     }
     property int proposalsRevision: 0
-    // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis.
+    // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis. Mit
+    // „nie“ gibt es ihn auf keinem Weg, auch wenn der Dialog Vorschläge gezählt hat.
     readonly property string firstProposalName: {
-        if ((window.proposalsRevision, !roleSetup.hasProposals)) return ""
-        const ps = roleSetup.proposals()
-        return ps.length > 0 ? ps[0].name : ""
+        if ((window.proposalsRevision, !roleSetup.hasProposals) || roleSetup.suggestMode === "never") return ""
+        const p = roleSetup.proposals().find(x => !window.dismissedProposals.includes(x.key))
+        return p ? p.name : ""
+    }
+    // Mit × am Hinweis ausgeblendet, bis zum nächsten Start.
+    property var dismissedProposals: []
+    function dismissProposalHint() {
+        dismissedProposals = dismissedProposals.concat(roleSetup.proposals().map(p => p.key))
     }
     function openProjectDialog(withRejected) {
         if (withRejected) roleSetup.refreshProposals()
@@ -3628,6 +3634,7 @@ ApplicationWindow {
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
             proposalName: window.firstProposalName
             onProposalViewRequested: window.openProjectDialog(false)
+            onProposalDismissRequested: window.dismissProposalHint()
             onNodeMenuRequested: (kind, id) => {
                 nodeMenu.kind = kind
                 nodeMenu.nodeId = id

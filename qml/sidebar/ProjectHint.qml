@@ -14,6 +14,9 @@ Item {
 
     property string name: ""
     signal viewRequested()
+    // × am Band: Diese Vorschläge meldet es bis zum nächsten Start nicht mehr. Im Dialog stehen
+    // sie weiter.
+    signal dismissRequested()
 
     implicitHeight: 24
     Layout.fillWidth: true
@@ -43,6 +46,7 @@ Item {
         anchors.rightMargin: 8
         spacing: 6
         Text {
+            id: hintName
             textFormat: Text.PlainText
             objectName: "hintName"
             Layout.fillWidth: true
@@ -61,8 +65,39 @@ Item {
             font.weight: Font.DemiBold
             font.underline: true
         }
+        Item {
+            objectName: "hintClose"
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Hinweis ausblenden")
+            Accessible.onPressAction: hint.dismissRequested()
+            Text {
+                anchors.centerIn: parent
+                text: "×"
+                textFormat: Text.PlainText
+                color: closeHover.hovered ? Theme.textBright : Theme.textDim
+                font.pixelSize: 13
+            }
+            HoverHandler { id: closeHover }
+            // Nimmt den Klick, sonst öffnete er zugleich den Dialog.
+            TapHandler {
+                gesturePolicy: TapHandler.WithinBounds
+                onTapped: hint.dismissRequested()
+            }
+            AppToolTip {
+                visible: closeHover.hovered
+                text: qsTr("Bis zum nächsten Start ausblenden")
+            }
+        }
     }
 
+    AppToolTip {
+        objectName: "hintTip"
+        textFormat: Text.PlainText
+        visible: hintHover.hovered && !closeHover.hovered && hintName.truncated
+        text: hintName.text
+    }
     HoverHandler { id: hintHover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: hint.viewRequested() }
 }

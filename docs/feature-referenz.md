@@ -1796,6 +1796,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   „wartet“ (nächster Punkt). Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
   Reihenfolge.
+- **Band „Projekt erkannt“** (`ProjectHint.qml`): × blendet die genannten Vorschläge bis zum nächsten
+  Start aus, im Dialog stehen sie weiter. Mit `suggestMode` „never“ kommt das Band auf keinem Weg,
+  auch nicht, nachdem „Projekt anlegen …“ neu gezählt hat. „Nicht mehr vorschlagen“ merkt sich bei
+  einer Gruppe deren **Namen**: Umbenannt gilt sie als neue Gruppe und wird wieder vorgeschlagen.
 - **„Wartet auf Sie“ ist überall dieselbe Liste** (`TaskBoard::waitingAll`): Ausnahme, Auslieferung,
   unbesetzte Stelle. Die Kachel nennt, was an einer Sitzung ihres Fensters hängt, über alle Panes
   (`details().wait`, fremdes Pane als „#7 A-2“); der Kopf zählt jeden Eintrag seines Knotens und

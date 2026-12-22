@@ -107,6 +107,7 @@ Rectangle {
     signal windowContextMenuRequested(var tile)
     signal queueViewRequested(int sessionId)
     signal proposalViewRequested()
+    signal proposalDismissRequested()
     signal nodeMenuRequested(string kind, string nodeId)
     // Über einem anderen Knoten losgelassen (`kind` project | family | none). Nur gemeldet, wenn
     // das Ziel erlaubt ist; sonst `nodeDropRefused` mit dem Grund, und nichts ändert sich.
@@ -234,6 +235,7 @@ Rectangle {
             Layout.bottomMargin: -2     // 6 px bis zur Liste wie im Entwurf (Abstand der Spalte 8)
             name: sidebar.proposalName
             onViewRequested: sidebar.proposalViewRequested()
+            onDismissRequested: sidebar.proposalDismissRequested()
         }
 
         ListView {

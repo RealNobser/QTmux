@@ -23,6 +23,7 @@
 #include "HierarchyStore.h"
 #include "HotkeyRegistry.h"
 #include "PluginHost.h"
+#include "RoleSetup.h"
 #include "SecretsVault.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -756,6 +757,7 @@ private slots:
             QPoint last(-1, -1);
             QVERIFY2(QTest::qWaitFor([&] {
                 QQuickItem *b = button(prefix);
+                if (b && !b->isEnabled()) b = nullptr;   // „Ja“ ist nach dem ersten Klick kurz gesperrt
                 const QPoint now = b ? sceneCenter(b) : QPoint(-1, -1);
                 const bool still = b && now == last;
                 last = now;
@@ -817,6 +819,46 @@ private slots:
         // Das Tor ist erledigt, der Auftrag wartet jetzt auf die Auslieferung.
         QTRY_VERIFY(button(QStringLiteral("grant-release|")));
         closeOverview();
+    }
+
+    // V7: Das Band „Projekt erkannt“ geht mit × bis zum nächsten Start fort (der Dialog kennt den
+    // Vorschlag weiter), und mit der Einstellung „nie“ kommt es auf keinem Weg, auch nicht, wenn
+    // „Projekt anlegen …“ die Vorschläge neu gezählt hat.
+    void projectHintObeysCloseAndNever()
+    {
+        auto *setup = m_win->findChild<qtmux::RoleSetup *>();
+        QVERIFY(setup);
+        const QString group = QStringLiteral("Bandprobe");
+        const QStringList dismissed = prop("dismissedProposals").toStringList();
+        const auto tidy = qScopeGuard([&] {
+            setup->setSuggestMode(QStringLiteral("start"));
+            m_win->setProperty("dismissedProposals", dismissed);
+            m_windows->setWindowGroup(0, QString());
+            setup->refreshProposals();
+        });
+        m_windows->setWindowGroup(0, group);
+        auto hint = [&] { QQuickItem *h = child("projectHint"); return h && h->isVisible(); };
+        auto offered = [&] {
+            for (const QVariant &p : setup->proposals())
+                if (p.toMap().value("key").toString() == QStringLiteral("group:") + group) return true;
+            return false;
+        };
+        setup->setSuggestMode(QStringLiteral("never"));
+        setup->refreshProposals();                 // der Weg von „Projekt anlegen …“
+        QVERIFY(offered());
+        QCoreApplication::processEvents();
+        QVERIFY(!hint());
+        setup->setSuggestMode(QStringLiteral("start"));
+        QTRY_VERIFY(hint());
+        m_win->grabWindow();                       // das Band hat jetzt seine Lage
+        QQuickItem *close = child("hintClose");
+        QVERIFY(close);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(close));
+        QTRY_VERIFY(!hint());
+        QVERIFY(offered());
+        setup->refreshProposals();
+        QCoreApplication::processEvents();
+        QVERIFY(!hint());
     }
 
     // P9: Die Rollen-Dateien aus dem ECHTEN Modul (Unterordner qml/Ui, qml/overview), nicht flach
