@@ -52,6 +52,7 @@
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTranslator>
 #include <QtQml/QQmlExtensionPlugin>
 
 #include <cstdio>
@@ -1021,6 +1022,121 @@ private slots:
         QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
         call("closePane");
         QTRY_COMPARE(prop("paneCount").toInt(), panes);
+    }
+
+    // Bilder der Seitenleiste mit Aufbau für die Abnahme, nur mit QTMUX_SIDEBAR_SHOT_DIR. Kein
+    // Urteil, darum ohne Zusicherung über das Aussehen.
+    void sidebarPictures()
+    {
+        const QString dir = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("nur mit QTMUX_SIDEBAR_SHOT_DIR");
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        using qtmux::taskbook::Op;
+        QDir().mkpath(dir);
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        auto *model = sidebarModel();
+        m_win->resize(900, 900);
+        auto windowsTo = [&](int want) {
+            while (m_windows->count() < want) {
+                const int n = m_windows->count();
+                QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, false)));
+                QTRY_COMPARE(m_windows->count(), n + 1);
+            }
+        };
+        windowsTo(9);
+        const char *names[] = {"notizen", "leitung", "geraet", "treiber", "pruefung", "abnahme", "auswertung", "berichte", "server"};
+        QStringList u;
+        for (int i = 0; i < 9; ++i) {
+            m_windows->windows().at(i)->setName(QString::fromLatin1(names[i]));
+            u << sessionOfWindow(i)->uid();
+        }
+        m_windows->setWindowGroup(8, QStringLiteral("Infra"));
+        QVERIFY(m_store->upsertFamily({QStringLiteral("fam"), QStringLiteral("Messwerk")}));
+        Project a; a.id = QStringLiteral("a"); a.name = QStringLiteral("Gerät"); a.shortName = QStringLiteral("GE"); a.familyId = QStringLiteral("fam");
+        a.gates = {{GateKind::Test, {}}, {GateKind::Review, {}}};
+        Project b; b.id = QStringLiteral("b"); b.name = QStringLiteral("Auswertung"); b.shortName = QStringLiteral("AW"); b.familyId = QStringLiteral("fam");
+        QVERIFY(m_store->upsertProject(a) && m_store->upsertProject(b));
+        auto put = [&](int i, NodeKind k, const char *id, Role r) { QVERIFY(m_store->setMembership({u.at(i), {k, QString::fromLatin1(id)}, r, {}})); };
+        put(1, NodeKind::Family, "fam", Role::MetaCoordinator);
+        put(2, NodeKind::Project, "a", Role::Coordinator);
+        put(3, NodeKind::Project, "a", Role::Worker);
+        put(4, NodeKind::Project, "a", Role::Reviewer);
+        put(5, NodeKind::Project, "a", Role::Tester);
+        put(6, NodeKind::Project, "b", Role::Coordinator);
+        put(7, NodeKind::Project, "b", Role::Worker);
+        const auto t = m_tasks->assign(m_store->hierarchy(), Caller::session(u.at(2)), u.at(3), QStringLiteral("Treiber umbauen"), {});
+        QVERIFY(t.ok);
+        qtmux::taskbook::OpArgs args;
+        args.commit = QStringLiteral("abcdef0123456789");
+        QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(u.at(3)), t.task.ref, Op::Start, {}).ok);
+        QVERIFY(m_tasks->apply(m_store->hierarchy(), Caller::session(u.at(3)), t.task.ref, Op::Submit, args).ok);
+        sessionOfWindow(7)->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
+        // Zweiter Knoten im Fenster der Auswertung.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 7)));
+        const int panes = prop("paneCount").toInt();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
+        QTRY_COMPARE(m_windows->windows().at(7)->sessionIds().size(), 2);
+        const QString second = m_sessions->sessionById(m_windows->windows().at(7)->sessionIds().last())->uid();
+        QVERIFY(m_store->setMembership({second, {NodeKind::Project, a.id}, Role::Worker, {}}));
+        const QVariant width = prop("sidebarWidth"), collapsed = prop("sidebarCollapsed");
+        // main.cpp tauscht den Übersetzer beim Wechsel der Sprache; hier geschieht es von Hand.
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        auto speak = [&](const char *lang) {
+            app->setProperty("language", QString::fromLatin1(lang));
+            QCoreApplication::removeTranslator(&en);
+            if (qstrcmp(lang, "en") == 0) QCoreApplication::installTranslator(&en);
+            m_engine->retranslate();
+        };
+        auto shoot = [&](const QString &name) {
+            QTest::qWait(500);   // Einklappen und Verschieben sind animiert
+            const QImage img = m_win->grabWindow();
+            const qreal d = img.devicePixelRatio();
+            QVERIFY(img.copy(0, 0, int(520 * d), img.height()).save(dir + QLatin1Char('/') + name + QStringLiteral(".png")));
+        };
+        const auto mode = theme->mode();
+        for (const bool dark : {false, true})
+            for (const char *lang : {"de", "en"}) {
+                theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+                speak(lang);
+                m_win->setProperty("sidebarWidth", 280);
+                shoot(QStringLiteral("aufbau-%1-%2").arg(dark ? "dunkel" : "hell", QString::fromLatin1(lang)));
+            }
+        speak("de");
+        for (const bool dark : {false, true}) {
+            const QString suffix = dark ? QStringLiteral("-dunkel") : QStringLiteral("-hell");
+            theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+            for (int w : {180, 420}) {
+                m_win->setProperty("sidebarWidth", w);
+                shoot(QStringLiteral("breite-%1").arg(w) + suffix);
+            }
+            m_win->setProperty("sidebarWidth", 280);
+            model->setCollapsed(QStringLiteral("project"), a.id, true);
+            shoot(QStringLiteral("projekt-eingeklappt") + suffix);
+            model->setCollapsed(QStringLiteral("project"), a.id, false);
+            m_win->setProperty("sidebarCollapsed", true);
+            shoot(QStringLiteral("leiste-eingeklappt") + suffix);
+            m_win->setProperty("sidebarCollapsed", false);
+        }
+        windowsTo(26);
+        for (int i = 9; i < 26; ++i) {
+            m_windows->windows().at(i)->setName(QStringLiteral("messung-%1").arg(i - 8));
+            QVERIFY(m_store->setMembership({sessionOfWindow(i)->uid(), {NodeKind::Project, i % 2 ? a.id : b.id}, Role::Worker, {}}));
+        }
+        shoot(QStringLiteral("viele-dunkel"));
+        theme->setMode(mode);
+        m_win->setProperty("sidebarWidth", width);
+        m_win->setProperty("sidebarCollapsed", collapsed);
+        while (m_windows->count() > 2) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+        for (const QString &x : u + QStringList{second}) m_store->clearMembership(x);
+        m_store->removeProject(a.id); m_store->removeProject(b.id); m_store->removeFamily(QStringLiteral("fam"));
     }
 
     // Zweite Nachbesserung, R1: Bei offener Übersicht ist in der Palette nur, was ausdrücklich

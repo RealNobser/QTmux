@@ -108,6 +108,10 @@ Rectangle {
     // Im Projekt trägt dieselbe Spalte den Rollenstreifen; wer unter dem Coordinator steht,
     // rückt an der Führungslinie weiter ein.
     readonly property real treeIndent: place.nested === true && !compact ? 12 : 0
+    // Im Aufbau kosten Einzug, Rollenstreifen und Kennzeichen Platz: In der schmalsten Leiste
+    // (180 px) bliebe vom Namen nichts. Dann entfallen die Pane-Zahl und das „×“ ohne Zeiger
+    // darauf; ohne Aufbau ist alles wie immer.
+    readonly property bool tight: place.inHierarchy === true && !compact && width < 200
     readonly property real groupIndent: group.length > 0 ? 12 : inHierarchy ? (compact ? 6 : 10) + treeIndent : 0
 
     width: ListView.view.width
@@ -307,6 +311,7 @@ Rectangle {
                 spacing: 6
                 Text {
                     textFormat: Text.PlainText
+                    objectName: "tileTitle"
                     text: tile.dispTitle
                     color: Theme.textBright
                     font.pixelSize: 13
@@ -316,7 +321,7 @@ Rectangle {
                 // Pane-Zahl (nur bei Splits) als kleines Badge.
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.paneN > 1
+                    visible: tile.paneN > 1 && !tile.tight
                     text: "▦ " + tile.paneN
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -473,7 +478,7 @@ Rectangle {
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
             radius: 4
-            visible: hover.hovered || tile.selected
+            visible: hover.hovered || (tile.selected && !tile.tight)
             color: closeHover.hovered ? Theme.border : "transparent"
             Image {
                 anchors.centerIn: parent

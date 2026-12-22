@@ -750,11 +750,11 @@ private slots:
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
             "Window { id: root; width: 300; height: 100; visible: true\n"
-            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n"
+            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n"
             "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
             "    place: root.place\n"
             "    info: ({ title: \"T\", dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
-            "             queueNote: \"\", queueSid: -1, paneN: 1, runState: 1, attention: false, controller: false,\n"
+            "             queueNote: \"\", queueSid: -1, paneN: root.panes, runState: 1, attention: false, controller: false,\n"
             "             activeSid: 1, typingSid: -1, icon: \"robot\", task: root.task, progress: root.progress }) } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
@@ -828,6 +828,18 @@ private slots:
         QCOMPARE(bar()->x(), 0.0);
         obj->setProperty("progress", QVariant());
         QTRY_VERIFY(!has("progressTrack"));
+
+        // Schmalste Leiste: Mit Einzug, zwei Panes, zweitem Knoten und Auswahl bleibt Platz für
+        // den Namen.
+        tile->setWidth(156);
+        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
+                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}, {"otherNodes", 1}});
+        obj->setProperty("panes", 2);
+        QTRY_VERIFY(has("otherNodes"));
+        QTRY_VERIFY2(named(tile, "tileTitle")->width() >= 45, qPrintable(QString::number(named(tile, "tileTitle")->width())));
+        QVERIFY(!visibleText(win, QStringLiteral("▦ 2")));
+        tile->setWidth(240);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("▦ 2")));
 
         // Eingeklappter Knoten: Kachel ohne Höhe.
         obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"role", "worker"}, {"collapsed", true}});
