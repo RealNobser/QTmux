@@ -229,6 +229,7 @@ private slots:
         QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nUpdateIcon 1.0 UpdateIcon.qml\n";
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
                               "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"}) {
             const QFileInfo fi(QStringLiteral(QTMUX_SOURCE_DIR "/") + QLatin1String(f));
             QVERIFY2(QFile::copy(fi.filePath(), m_dir.filePath(QStringLiteral("QTmux/") + fi.fileName())), f);
@@ -241,6 +242,7 @@ private slots:
         QVERIFY(write("qmldir", qmldir));
         QVERIFY(write("UpdateIcon.qml", "import QtQuick\nItem { property string name; property color color; property int size: 20 }\n"));
         QByteArray theme = "pragma Singleton\nimport QtQuick\nQtObject {\n";
+        theme += "  property bool dark: false\n";
         for (const char *c : {"accent", "accentText", "bgElevated", "bgMain", "border", "danger", "muted",
                               "sidebarHover", "sidebarSelected", "textBright", "textDim", "warn"})
             theme += QByteArray("  property color ") + c + ": \"#336699\"\n";
@@ -456,8 +458,6 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
     }
 
-    /// Q13: URL eines Ordnerdialogs ↔ lokaler Pfad.
-    void localPaths_data()
     /// Familie im Rollensatz: Ohne Familien kein Feld. Mit welchen: Vorgabe „keine“, gewählt mit der
     /// Tastatur; Enter in der offenen Liste wählt nur und führt nicht aus. Namen wörtlich.
     void familyOfANewProject()
@@ -555,6 +555,8 @@ private slots:
         QTRY_VERIFY(textOf(rig.dlg, "errorText").contains(QStringLiteral("Build")));
     }
 
+    /// Q13: URL eines Ordnerdialogs ↔ lokaler Pfad.
+    void localPaths_data()
     {
         QTest::addColumn<QString>("path");
         QTest::newRow("schlicht") << QStringLiteral("/w/alpha");
@@ -595,11 +597,11 @@ private slots:
                  "onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)",
                  "onProposalViewRequested: window.openProjectDialog(false)",
                  "proposalName: window.firstProposalName",
-                 "onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))",
-                 "onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))",
                  // Ein Name, eine Quelle: Kachel und Dialog rechnen beide mit windowTitle.
                  "nameOf: function(id, title) { return window.sessionNameOf(id, title) }",
                  "const name = window.windowTitle(w)", "title: window.windowTitle(w),",
+                 "onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))",
+                 "onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))",
                  "roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)"})
             QVERIFY2(s.contains(QLatin1String(must)), must);
         QCOMPARE(s.count(QStringLiteral("onChooseFolderRequested:")), 2);

@@ -24,6 +24,10 @@ AppDialog {
     property var plan: null
     property bool busy: false
     property string errorText: ""
+    // Familie eines neuen Projekts (Stufe 5, freiwillig). Leer = keine; gewählt wird nur unter den
+    // vorhandenen. Ein vorhandenes Projekt behält seine; wechseln geht nicht über den Rollensatz.
+    property var families: []
+    property string family: ""
     property string pendingProjectId: ""
     property string pendingName: ""
     property int pendingCount: 0
@@ -45,6 +49,7 @@ AppDialog {
     function start(startDir) {
         if (dlg.busy || dlg.visible) return
         dlg.errorText = ""
+        dlg.family = ""
         dlg.dir = startDir || ""
         dirField.text = dlg.dir
         dlg.replan()
@@ -60,6 +65,9 @@ AppDialog {
     // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
     function replan(keepNames) {
         dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
+        dlg.families = dlg.setup ? dlg.setup.familyNames() : []
+        if (dlg.families.indexOf(dlg.family) < 0) dlg.family = ""
+        familyBox.currentIndex = dlg.families.indexOf(dlg.family) + 1
         if (keepNames === true && dlg.newProject) return
         nameField.text = dlg.plan ? dlg.plan.name : ""
         shortField.text = dlg.plan ? dlg.plan.shortName : ""
@@ -95,7 +103,8 @@ AppDialog {
         const name = dlg.newProject ? nameField.text.trim() : dlg.plan.name
         const r = dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
                                            dlg.newProject ? name : "",
-                                           dlg.newProject ? shortField.text.trim() : "")
+                                           dlg.newProject ? shortField.text.trim() : "",
+                                           dlg.newProject ? dlg.family : "")
         if (!r.ok) {
             dlg.errorText = r.error
             dlg.replan(true)
@@ -243,6 +252,36 @@ AppDialog {
                     onAccepted: dlg.execute()
                 }
             }
+        }
+
+        // Familie: nur, wenn es welche gibt. Neues Projekt: Wahl, Vorgabe „keine“. Vorhandenes: nennen.
+        ColumnLayout {
+            objectName: "familyRow"
+            visible: dlg.newProject && dlg.families.length > 0
+            Layout.fillWidth: true
+            spacing: 4
+            Text { textFormat: Text.PlainText; text: qsTr("Familie"); color: Theme.muted; font.pixelSize: 12 }
+            AppComboBox {
+                id: familyBox
+                objectName: "familyBox"
+                Layout.fillWidth: true
+                implicitHeight: 28
+                enabled: !dlg.busy
+                textFormat: Text.PlainText
+                Accessible.name: qsTr("Familie")
+                model: [qsTr("keine")].concat(dlg.families)
+                onActivated: (i) => dlg.family = i > 0 ? dlg.families[i - 1] : ""
+            }
+        }
+        Text {
+            textFormat: Text.PlainText
+            objectName: "existingFamily"
+            visible: dlg.plan !== null && dlg.plan.projectExists && (dlg.plan.family || "").length > 0
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            color: Theme.muted
+            font.pixelSize: 12
+            text: dlg.plan && dlg.plan.family ? qsTr("Familie: %1").arg(dlg.plan.family) : ""
         }
 
         // Der Plan: je Zeile Rolle, Agent, Modell; übersprungene Zeilen blass mit Grund.

@@ -19,6 +19,8 @@ ComboBox {
     // Rechts Platz für den Caret samt seinem Rand (indicator.x unten: 10 px), damit
     // der längste Eintrag nicht unter dem Caret verschwindet.
     rightPadding: indicator.width + 16
+    // Wer Namen aus fremder Hand zeigt (Familien), setzt Text.PlainText; Vorgabe unverändert.
+    property int textFormat: Text.AutoText
     background: Rectangle {
         radius: 6
         color: Theme.bgElevated
@@ -50,6 +52,7 @@ ComboBox {
                     && modelData[cb.textRole] !== undefined) return modelData[cb.textRole]
                 return (typeof model !== "undefined" && model) ? (model[cb.textRole] || "") : ""
             }
+            textFormat: cb.textFormat
             color: Theme.textBright
             font.pixelSize: 13
             verticalAlignment: Text.AlignVCenter

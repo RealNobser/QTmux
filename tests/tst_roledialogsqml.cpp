@@ -72,8 +72,10 @@ private:
             "    function unrejectProposal(key) { log(\"unreject \" + key)\n"
             "      rejectedKeys = rejectedKeys.filter(function(k) { return k !== key }) }\n"
             "    function proposalForDirectory(dir) { log(\"dir \" + dir); return dirAnswer }\n"
+            "    property var families: []\n"
+            "    function familyNames() { return families }\n"
             "    function planRoleSet(dir) { log(\"plan \" + dir); return plan }\n"
-            "    function executeRoleSet(dir, fp, name, shortName) {\n"
+            "    function executeRoleSet(dir, fp, name, shortName, family) {\n"
             "      log(\"exec \" + dir + \" \" + fp + \" \" + name + \" \" + shortName); return execAnswer }\n"
             "  }\n";
     }
@@ -135,6 +137,7 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
                               "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // UpdateIcon liest den Kontext „Updates“ der App; die Dialoge zeigen keine Zeichen,
