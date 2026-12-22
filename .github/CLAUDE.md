@@ -162,12 +162,18 @@ Tags/Branches sind verschiebbar; das Anhebe-Rezept steht als Kommentar in der `c
 
 ⚠️ **Windows-Testschritt hing einmal ohne Log** (Lauf `43725522659`, 1. Versuch: 25 min im Schritt „Tests“
 statt ~30 s, nach Abbruch kein Log abrufbar, HTTP 404). Die Wiederholung und alle späteren Läufe waren
-grün. Ursache ungemessen. Seit QTMUX-168 haben die Jobs `timeout-minutes: 30`.
+grün. Ursache ungemessen. Seit QTMUX-168 hat der Matrix-Job `timeout-minutes: 60` und jeder lange Schritt eine kleinere Grenze.
 
 ⚠️ **Eine Zeitgrenze am Schritt allein genügt nicht** (Lauf `50978396090`: 15 min erlaubt, nach über
 36 min noch offen). Vermutete Ursache, nicht gemessen: Ein Kindprozess eines Tests überlebt und hält
 die Ausgabe des Schritts offen. Darum enden die Shells von `test_overviewmain` unter Windows mit ihm
 (Job-Objekt) und halten auch `stderr` nicht fest.
+
+⚠️ **Derselbe Hänger mit QTMUX-171** (Lauf `50990818150`, über 42 min, kein Log): Der laute Schritt mit
+`test_panedrop` und `test_shellquote` war davor nach 7 s sauber zu Ende, der volle Schritt nicht. Vermutet,
+nicht gemessen: ein überlebender Kindprozess irgendeines Tests. Seither endet unter Windows jeder
+Kindprozess mit seinem Testprogramm und erbt dessen Ausgabe nicht (`tests/WinTestChildren.cpp`, in alle
+Testprogramme gebunden), jede Testfunktion hat 90 s, `run_detached.ps1` 110 s.
 
 ## Workflow-Eintrag `Trigger-Test`
 

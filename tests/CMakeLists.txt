@@ -1258,3 +1258,16 @@ endif()
 qt_add_executable(test_typedline tst_typedline.cpp)
 target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_typedline COMMAND test_typedline)
+
+# --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
+# Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
+if(WIN32)
+    get_property(_qtmux_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(t IN LISTS _qtmux_targets)
+        get_target_property(_qtmux_type ${t} TYPE)
+        get_target_property(_qtmux_libs ${t} LINK_LIBRARIES)
+        if(_qtmux_type STREQUAL "EXECUTABLE" AND "Qt6::Test" IN_LIST _qtmux_libs)
+            target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
+        endif()
+    endforeach()
+endif()

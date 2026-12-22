@@ -9,5 +9,13 @@
 param(
     [Parameter(Mandatory = $true)][string]$Exe
 )
-$p = Start-Process -FilePath $Exe -PassThru -Wait -WindowStyle Hidden
+# Eigene Frist unter der von ctest (120 s), und gewartet wird nur auf das Testprogramm:
+# "-Wait" wartet auch auf alle seine Nachfahren, eine uebrig gebliebene Shell hielte es auf.
+$p = Start-Process -FilePath $Exe -PassThru -WindowStyle Hidden
+$null = $p.Handle   # ohne den Griff bleibt ExitCode leer
+if (-not $p.WaitForExit(110000)) {
+    Write-Output "Frist von 110 s abgelaufen, beende $Exe"
+    $p.Kill()
+    exit 124
+}
 exit $p.ExitCode
