@@ -122,6 +122,16 @@ Rectangle {
         }
         return qsTr("Stand unbekannt")
     }
+    // Was die Kurzform „3 von 5“ sonst verschwiege: beanstandet und Ausnahme, mit demselben Zeichen
+    // wie am einzelnen Tor.
+    readonly property bool anyFlagged: hasGate("flagged")
+    readonly property string gateRemarks: (anyFlagged ? " " + gateSign("flagged") : "")
+                                          + (hasGate("waived") ? " " + gateSign("waived") : "")
+    function hasGate(state) {
+        const gs = task && task.gates ? task.gates : []
+        for (let i = 0; i < gs.length; ++i) if (gs[i].state === state) return true
+        return false
+    }
     // Je Tor eine Zeile. Die Prüfkette ist nicht begrenzt, der Tooltip schon.
     readonly property int gateLines: 12
     readonly property string gatesText: {
@@ -507,8 +517,8 @@ Rectangle {
                     objectName: "gateCount"
                     textFormat: Text.PlainText
                     visible: tile.showGates && tile.task.showCount === true
-                    text: tile.task ? qsTr("%1 von %2").arg(tile.task.passed).arg(tile.task.gateCount) : ""
-                    color: Theme.textDim
+                    text: tile.task ? qsTr("%1 von %2").arg(tile.task.passed).arg(tile.task.gateCount) + tile.gateRemarks : ""
+                    color: tile.anyFlagged ? Theme.danger : Theme.textDim
                     font.pixelSize: 10
                 }
                 Repeater {
@@ -745,7 +755,9 @@ Rectangle {
         stateText: function(sid) { return tile.stateText(sid) }
         restorePrediction: function(sid) { return tile.restorePrediction(sid) }
         restoreReason: function(p) { return tile.restoreReason(p) }
-        projectLine: tile.projectLine + (tile.others.length > 0
+        projectLine: [tile.projectLine, tile.task ? tile.task.taskId + " · " + tile.stageOf(tile.task) : ""]
+                         .filter(s => s.length > 0).join("\n")
+                     + (tile.others.length > 0
                          ? "\n" + qsTr("Weitere Sitzungen hier:") + "\n" + tile.othersText : "")
                      + (tile.wait ? "\n" + qsTr("Wartet auf Sie:") + "\n" + tile.wait.text : "")
     }

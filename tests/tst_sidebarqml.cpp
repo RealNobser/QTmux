@@ -587,7 +587,11 @@ private slots:
         // Die Prüfung erreicht die Stellen, um die es geht (sonst wäre sie blind).
         for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>",
                                  "<b>A-1</b>", "<b>Fam</b>", "<b>Proj</b>"})
-            QVERIFY2(seen.contains(QString::fromUtf8(want)), want);
+            QVERIFY2(!seen.filter(QString::fromUtf8(want)).isEmpty(), want);
+        // Das Flyout der schmalen Leiste nennt auch die Stufe des Auftrags.
+        auto *line = tile->findChild<QObject *>(QStringLiteral("projectLine"));
+        QVERIFY(line);
+        QCOMPARE(line->property("text").toString(), QStringLiteral("<b>Projekt</b>\n<b>A-1</b> · Stand unbekannt"));
     }
 
     // Zustände einer Kachel, die sich zur Laufzeit ändern (Durchsicht Tranche 4): `info` neu
@@ -1196,7 +1200,15 @@ private slots:
         task["showCount"] = true; task["gateCount"] = 6; task["passed"] = 2;
         obj->setProperty("task", task);
         QTRY_VERIFY(has("gateCount"));
-        QCOMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2 von 6"));
+        // Die Kurzform verschweigt weder „beanstandet“ noch eine Ausnahme.
+        QCOMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2 von 6 ✕"));
+        QCOMPARE(named(tile, "gateCount")->property("color").value<QColor>(), QColor("#cc2222"));
+        task["gates"] = QVariantList{gate("passed"), gate("flagged"), gate("waived")};
+        obj->setProperty("task", task);
+        QTRY_COMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2 von 6 ✕ –"));
+        task["gates"] = QVariantList{gate("passed"), gate("open")};
+        obj->setProperty("task", task);
+        QTRY_COMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2 von 6"));
         QCOMPARE(countNamed(tile, "gateMark"), 0);
         const QList<QPair<QString, QString>> stages{{"assigned", "beauftragt"}, {"in-progress", "in Arbeit"},
             {"rework", "Nachbesserung"}, {"approved", "freigegeben"}, {"release-approved", "darf ausliefern"}};
@@ -1212,6 +1224,7 @@ private slots:
         // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.
         // Ausnahme am eigenen Auftrag in der Prüfung: Die Tore bleiben stehen.
         task["state"] = "in-review"; task["showCount"] = false;
+        task["gates"] = QVariantList{gate("passed"), gate("flagged"), gate("open")};
         obj->setProperty("task", task);
         obj->setProperty("wait", QVariantMap{{"count", 1}, {"sid", 1}, {"taskId", "alpha-3"}, {"text", "#1 alpha-3: Ausnahme"}});
         QTRY_VERIFY(has("tileFrame"));
