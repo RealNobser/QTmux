@@ -339,6 +339,21 @@ AppDialog {
                                                                          : qsTr("Modell des Agenten"))
                             }
                         }
+                        // 🔑 Startet die Zeile mehr als Agent und Modell, steht die ganze Startzeile da, ungekürzt:
+                        // Zusatzoptionen können aus einer importierten Einstellungsdatei stammen und dem
+                        // Agenten Rückfragen abnehmen. Der Mensch soll sie sehen, bevor etwas startet.
+                        Text {
+                            textFormat: Text.PlainText
+                            objectName: "slotLine"
+                            readonly property string line: row.modelData.line || ""
+                            visible: row.modelData.model.length > 0 ? !line.endsWith(" " + row.modelData.model) && line.length > 0
+                                                                    : line.indexOf(" ") >= 0
+                            Layout.fillWidth: true
+                            wrapMode: Text.WrapAnywhere
+                            color: Theme.warn
+                            font.pixelSize: 12
+                            text: qsTr("Startet mit: %1").arg(line)
+                        }
                         Text {
                             textFormat: Text.PlainText
                             objectName: "slotNote"

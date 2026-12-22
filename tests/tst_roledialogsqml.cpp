@@ -470,6 +470,32 @@ private slots:
     // Tab und Backtab wandern durch die Felder beider Dialoge (unter macOS springt Tab nach der
     // Vorgabe des Systems nur zwischen Textfeldern; Knöpfe erreicht man dort mit Tab nur bei
     // eingeschalteter Tastatursteuerung). Der Fokus bleibt im Dialog.
+    // Zusatzoptionen stehen im Plan, ungekürzt; ohne sie bleibt die Zeile weg.
+    void extraOptionsAreShownBeforeTheStart() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const QString extra = QStringLiteral("claude --model opus --option-") + QString(80, QLatin1Char('x'));
+        const auto slot = [](int n, const QString &model, const QString &line) {
+            return QVariantMap{{"slot", n}, {"role", "tester"}, {"roleName", "Tester"}, {"agent", "claude"}, {"model", model},
+                               {"title", "T"}, {"line", line}, {"skipped", false}};
+        };
+        mock->setProperty("plan", QVariantMap{{"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"}, {"issues", QVariantList{}},
+            {"sessions", QVariantList{slot(0, "opus", "claude --model opus"), slot(1, "opus", extra),
+                                      slot(2, "", "claude"), slot(3, "", "claude --y")}}});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_COMPARE(all(dlg, "slotLine").size(), 4);
+        const QList<QObject *> lines = all(dlg, "slotLine");
+        QTRY_VERIFY(!lines[0]->property("visible").toBool() && lines[1]->property("visible").toBool());
+        QVERIFY(!lines[2]->property("visible").toBool() && lines[3]->property("visible").toBool());
+        QVERIFY(lines[1]->property("text").toString().endsWith(extra));
+        QVERIFY(!lines[1]->property("truncated").toBool());
+    }
+
     void tabMovesThroughFields() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
