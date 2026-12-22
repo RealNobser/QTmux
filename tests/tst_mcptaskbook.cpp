@@ -491,16 +491,37 @@ private slots:
             rig.store.replace(h);
             rig.store.setCheckMode(mode);
 
-            int hiddenPairs = 0, values = 0;
+            // J7: Wer wen in einer Auskunft über Aufträge lesen darf, von Hand aus der Tabelle „Rechte
+            // je Rolle“ des Zielbilds (sieht, dazu wem er meldet), nicht aus der Regel im Code. Der
+            // Tester sitzt an der Familie F1, `kU` führt die andere Familie F2.
+            using Table = QHash<QString, QStringList>;
+            const Table atStart{{kM, {kC, kW, kT, kR}}, {kT, {kM, kC, kW, kR}}, {kC, {kW, kR, kM}},
+                                {kW, {kC}}, {kR, {kC, kW}}, {kU, {}}};
+            const Table coordinatorGone{{kM, {kC, kW, kT, kR}}, {kT, {kM, kC, kW, kR}}, {kC, {kM}},
+                                        {kW, {}}, {kR, {kW}}, {kU, {}}};
+            const Table projectGone{{kM, {kC, kT}}, {kT, {kM, kC}}, {kC, {kM}},
+                                    {kW, {}}, {kR, {kW}}, {kU, {kW, kR}}};
+            const Table *mayRead = &atStart;
+            int hiddenPairs = 0, values = 0, undelivered = 0, refusals = 0;
             // `team`: `whoami` darf nach dem Owner-Entscheid vom 2026-12-20 die Sitzungen des eigenen
             // Knotens nennen, auch die nicht sichtbaren.
             const auto inspect = [&](const QString &who, const QJsonValue &answer, const char *what, bool team = false) {
                 const Hierarchy now = rig.store.hierarchy();
                 const roleaccess::Caller c = roleaccess::Caller::session(who);
                 QStringList known = roleaccess::reportTargets(now, who);
-                if (team)
+                QStringList byHand = mayRead->value(who);
+                for (const QString &o : everyone)   // die Regel im Code und die Tabelle sagen dasselbe
+                    QVERIFY2(o == who || byHand.contains(o) == (known.contains(o)
+                                 || roleaccess::decide(now, c, roleaccess::Action::View, roleaccess::Target::session(o)).allowed),
+                             qPrintable(QStringLiteral("%1 und %2").arg(who, o)));
+                if (team) {
                     for (const QJsonValue &v : roleaccess::teamOf(now, c)) known << v.toObject().value("uid").toString();
+                    for (const QString &o : everyone)
+                        if (now.membershipOf(o)->node == now.membershipOf(who)->node) byHand << o;
+                }
                 QHash<QString, int> hidden;
+                for (const QString &o : everyone)
+                    if (o != who && !byHand.contains(o)) hidden.insert(o, rig.ids.value(o));
                 for (const QString &o : everyone)
                     if (o != who && !known.contains(o)
                         && !roleaccess::decide(now, c, roleaccess::Action::View, roleaccess::Target::session(o)).allowed)
@@ -531,8 +552,31 @@ private slots:
             };
             const auto readAll = [&](const QStringList &readers) {
                 for (const QString &who : readers) {
-                    inspect(who, rig.call(who, "list_tasks", {{"all", true}}), "list_tasks");
+                    // Es fehlt ihm etwas zu jedem Auftrag: Auch `undeliveredNotices` wird gelesen.
+                    for (const taskbook::Task &t : rig.book.book().tasks()) rig.book.delivery().lost[Delivery::taskKey(t.ref)][who] = 2;
+                    const QJsonValue list = rig.call(who, "list_tasks", {{"all", true}});
+                    for (const QJsonValue &v : list.toObject().value("tasks").toArray())
+                        undelivered += v.toObject().value("undeliveredNotices").toObject().value("dropped").toInt() == 2;
+                    inspect(who, list, "list_tasks");
                     inspect(who, rig.call(who, "whoami", {}), "whoami", true);
+                    // Und jede Ablehnung: jeder Handgriff an jedem Auftrag, der nicht geht.
+                    const QByteArray before = rig.book.book().toJson();
+                    for (const char *node : {"project:P1", "family:F1"})
+                        for (const auto &[tool, args] : std::initializer_list<std::pair<const char *, QJsonObject>>{
+                                 {"task_verdict", {{"gate", "test"}, {"commit", "ffffff0"}, {"verdict", "flagged"}}},
+                                 {"task_request_exception", {{"gate", "gibt es nicht"}, {"reason", "x"}}},
+                                 {"task_release", {{"action", "approve"}, {"commit", "ffffff0"}}},
+                                 {"task_report", {{"state", "in-review"}, {"commit", "?"}}}}) {
+                            QJsonObject a = args;
+                            a.insert("task", "A-1");
+                            a.insert("node", QLatin1String(node));
+                            bool err = false;
+                            const QJsonValue answer = rig.call(who, QLatin1String(tool), a, &err);
+                            QVERIFY2(err && !answer.toObject().isEmpty(), tool);
+                            ++refusals;
+                            inspect(who, answer, tool);
+                        }
+                    QCOMPARE(rig.book.book().toJson(), before);
                     if (QTest::currentTestFailed()) return;
                 }
             };
@@ -562,11 +606,16 @@ private slots:
             };
             QCOMPARE(judgement(kM).value("by").toString(), kT);
             QCOMPARE(judgement(kW).value("byRole").toString(), QStringLiteral("tester"));
+            QVERIFY(undelivered >= 8 && refusals >= 40);
             // Die Notizen: Kein Text nennt überhaupt eine Kennung oder Nummer.
-            QVERIFY(rig.seen.size() >= 6);
-            for (const Seen &n : std::as_const(rig.seen))
-                for (const QString &o : everyone)
-                    QVERIFY2(!n.text.contains(o) && !n.text.contains(QString::number(rig.ids.value(o))), qPrintable(n.text));
+            const auto noticesAreClean = [&](int atLeast) {
+                QVERIFY2(rig.seen.size() >= atLeast, qPrintable(QString::number(rig.seen.size())));
+                for (const Seen &n : std::as_const(rig.seen))
+                    for (const QString &o : everyone)
+                        QVERIFY2(!n.text.contains(o) && !n.text.contains(QString::number(rig.ids.value(o))), qPrintable(n.text));
+                rig.seen.clear();
+            };
+            noticesAreClean(6);
 
             // Der Coordinator, der vergeben und um die Ausnahme gebeten hat, geht in ein anderes
             // Projekt: Für die übrigen in P1 ist er jetzt verborgen, auch in alten Einträgen.
@@ -576,13 +625,25 @@ private slots:
             later.upsertProject(p2);
             later.setMembership(Membership{kC, NodeRef{NodeKind::Project, "P2"}, Role::Coordinator, {}});
             rig.store.replace(later);
-            readAll({kW, kT, kR, kM, kU});
+            mayRead = &coordinatorGone;
+            readAll(everyone);
             if (QTest::currentTestFailed()) return;
+            const taskbook::TaskRef work{NodeRef{NodeKind::Project, "P1"}, 1}, family{NodeRef{NodeKind::Family, "F1"}, 1};
+            const auto byHuman = [&](const taskbook::TaskRef &ref, taskbook::Op op) {
+                return rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(), ref, op, {}).ok;
+            };
+            QVERIFY(byHuman(work, taskbook::Op::SendBack));
+            noticesAreClean(1);
             // Und das Projekt wechselt die Familie.
             hierarchy::Project moved = *later.project("P1");
             moved.familyId = QStringLiteral("F2");
             later.upsertProject(moved);
             rig.store.replace(later);
+            mayRead = &projectGone;
+            readAll(everyone);
+            if (QTest::currentTestFailed()) return;
+            QVERIFY(byHuman(work, taskbook::Op::Withdraw) && byHuman(family, taskbook::Op::Withdraw));
+            noticesAreClean(2);
             readAll(everyone);
             if (QTest::currentTestFailed()) return;
         }
@@ -1167,6 +1228,70 @@ private slots:
         const QString all = QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
         QVERIFY2(all.contains(QStringLiteral("A-1")) && all.contains(QStringLiteral("Auftragsbuch")), qPrintable(all));
         for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
+    }
+
+    /// J7: Zurückgeben und eine Ausnahme ablehnen gehen auch an der echten Größengrenze, über den Server
+    /// (Ablehnen kann nur der Mensch in der App; die Antwort liest der Coordinator). Die Antwort sagt,
+    /// dass der Text fehlt und dass Verlauf wich; der Handgriff selbst bleibt stehen.
+    void restrictionsWorkAtTheRealSizeLimit()
+    {
+        Rig rig;
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "frei"}});
+        rig.ok(kW, "task_report", id("A-1", {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id("A-1", {{"state", "in-review"}, {"commit", kA}}));
+        rig.ok(kT, "task_verdict", id("A-1", {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+        rig.ok(kR, "task_verdict", id("A-1", {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "gebeten"}});
+        rig.ok(kW, "task_report", id("A-2", {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id("A-2", {{"state", "in-review"}, {"commit", kA}}));
+        rig.ok(kC, "task_request_exception", id("A-2", {{"gate", "test"}, {"reason", "eilt"}}));
+        // Auffüllen mit offenen Aufträgen, bis nichts Übliches mehr passt.
+        QJsonObject doc = QJsonDocument::fromJson(rig.book.book().toJson()).object();
+        QJsonArray ts = doc.value("tasks").toArray();
+        const QJsonObject tmpl = ts.at(1).toObject();
+        const int filler = 1990;
+        const qint64 room = taskbook::limits::kMaxJsonBytes - taskbook::limits::kMaxJsonBytes / taskbook::limits::kRestrictFloorDivisor
+                            - rig.book.book().toJson().size();
+        for (int i = 0; i < filler; ++i) {
+            QJsonObject t = tmpl;
+            t.insert("number", i + 3);
+            t.insert("exceptions", QJsonArray{});
+            t.insert("history", QJsonArray{});
+            const qint64 size = QJsonDocument(t).toJson(QJsonDocument::Compact).size() + 1;
+            t.insert("pointer", QString(int(room / filler - size - 14), QLatin1Char('p')));
+            ts.append(t);
+        }
+        doc.insert("tasks", ts);
+        doc.insert("counters", QJsonObject{{"project:P1", filler + 2}});
+        QFile f(rig.book.filePath());
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(doc).toJson(QJsonDocument::Compact)) > 0);
+        f.close();
+        rig.book.load();
+        QCOMPARE(rig.book.loadState(), TaskBookStore::LoadState::Loaded);
+        QVERIFY2(rig.book.book().bytes() > rig.book.book().softMaxBytes(), qPrintable(QString::number(rig.book.book().bytes())));
+        QCOMPARE(rig.denied(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "zu viel"}}), QStringLiteral("node-full"));
+        const QJsonObject back = rig.ok(kM, "task_release", id("A-1", {{"action", "send-back"}, {"reason", QString(3000, 'x')}}));
+        QCOMPARE(back.value("state").toString(), QStringLiteral("rework"));
+        QCOMPARE(back.value("textDropped").toBool(), true);
+        QCOMPARE(back.value("traceDropped").toBool(), true);
+        QVERIFY(back.value("historyDropped").toInt() > 0);
+        QCOMPARE(back.value("history").toArray().last().toObject().value("op").toString(), QStringLiteral("send-back"));
+        taskbook::OpArgs no;
+        no.gate = QStringLiteral("test");
+        no.text = QString(3000, 'x');
+        const auto declined = rig.book.apply(rig.store.hierarchy(), roleaccess::Caller::human(),
+                                             taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 2}, taskbook::Op::DeclineException, no);
+        QVERIFY2(declined.ok, qPrintable(taskbook::reasonKey(declined.reason)));
+        QVERIFY(declined.textDropped);
+        QJsonObject seen;
+        for (int offset = 0; seen.isEmpty() && offset < filler + 100; offset += 100)
+            for (const QJsonValue &v : rig.call(kC, "list_tasks", {{"limit", 100}, {"offset", offset}}).toObject().value("tasks").toArray())
+                if (v.toObject().value("id").toString() == QLatin1String("A-2")) seen = v.toObject();
+        QCOMPARE(seen.value("exceptions").toArray().first().toObject().value("status").toString(), QStringLiteral("declined"));
+        TaskBookStore again(rig.book.filePath());
+        again.load();
+        QCOMPARE(again.loadState(), TaskBookStore::LoadState::Loaded);   // was geschrieben wurde, liest der nächste Start
+        QCOMPARE(again.book().toJson(), rig.book.book().toJson());
     }
 
     /// Posteingang der Sitzung `uid` stellen bzw. lesen, was darin ankam (leer = noch nichts).
