@@ -166,6 +166,7 @@ const Exception kExceptions[] = {
     {"qml/dialogs/ProxyAuthDialog.qml", "dlg.a.rememberLabel", "fester Text aus dem Katalog des Updaters"},
     {"qml/sidebar/Sidebar.qml", "sidebar.compact ? \"\" : sidebar.newTypeLabel", "Art der neuen Sitzung: feste Texte (Main.typeLabel)"},
     {"qml/Ui/IconToolButton.qml", "tip", "Beschriftung der Werkzeugleiste; jede Aufrufstelle (`tip:`) prüft dieser Wächter selbst"},
+    {"qml/Main.qml", "qsTr(\"Neue Session: %1\").arg(window.typeLabel(", "Art der neuen Sitzung: feste Texte (Main.typeLabel)"},
     {"qml/Ui/UpdateHint.qml", "root.h.", "feste Texte aus dem Katalog des Updaters (n.dismiss, n.tip.avail)"},
     {"qml/dialogs/UpdateNotes.qml", "root.styled(", "Teilset aus <b>, <a>, <code>; der Hub maskiert alles Übrige (ReleaseNotes.cpp)"},
     {"qml/dialogs/UpdateNotes.qml", "blk.modelData.title", "wie oben: vom Hub maskiert"},
