@@ -586,6 +586,17 @@ if(WIN32)
     set_target_properties(test_qmltypecycles PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-168, Nachbesserung Teil A (P1, P2): die Übersicht am ECHTEN Main.qml im eigenen Prozess,
+# Einstellungen und Daten im Temp-Ordner, MCP auf einem freien Port, ohne Update-Prüfung.
+qt_add_executable(test_overviewmain tst_overviewmain.cpp)
+target_link_libraries(test_overviewmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_overviewmain COMMAND test_overviewmain)
+set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
 qt_add_executable(test_updatequitreset tst_updatequitreset.cpp)

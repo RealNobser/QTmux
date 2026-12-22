@@ -1,0 +1,375 @@
+// Übersicht am ECHTEN Main.qml (QTMUX-168, Nachbesserung Teil A, P1, P2, P11).
+//
+// tst_roleui lädt die Dateien der Übersicht in ein Attrappen-Modul und kann darum nicht zeigen,
+// was die Kürzel und Menüpunkte des Hauptfensters tun, während die Übersicht offen ist. Dieser
+// Test lädt das echte Main.qml aus dem echten Modul im eigenen Prozess (wie main.cpp, aber mit
+// Einstellungen und Daten im Temp-Ordner, MCP auf einem freien Port, ohne Update-Prüfung) und
+// schickt echte Tastenereignisse an das Fenster.
+//
+//   P1: Jedes Kürzel, das auf ein Terminal wirken würde, ändert bei offener Übersicht nichts;
+//       Strg/Cmd+W schließt die Übersicht und keine Sitzung; was gezielt ein Fenster zeigt,
+//       schließt die Übersicht zuerst.
+//   P2: Die Tastatur gehört der offenen Übersicht, auch nachdem das Fenster die Aktivierung
+//       verloren und zurückbekommen hat und nachdem ein MCP-Aufruf ein Fenster im Vordergrund
+//       angelegt hat. Danach schließt Esc die Übersicht, und kein Zeichen kam im Terminal an.
+//
+// Messpunkt „kam im Terminal an“: Session::ownerTyping. Jedes getippte oder eingefügte Zeichen
+// geht über writeFromUser bzw. pasteFromUser und setzt den Merker (OwnerDraft.h).
+
+#include "AgentEventHub.h"
+#include "ColorScheme.h"
+#include "ConnectionProfile.h"
+#include "GlobalHotkey.h"
+#include "HierarchyStore.h"
+#include "HotkeyRegistry.h"
+#include "PluginHost.h"
+#include "SecretsVault.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "SettingsIo.h"
+#include "TaskBookStore.h"
+#include "TestSpeaks.h"
+#include "UpdateBridge.h"
+#include "VtScreen.h"
+#include "WindowModel.h"
+
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QJSValue>
+#include <QKeySequence>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QTcpServer>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QtQml/QQmlExtensionPlugin>
+
+#include <memory>
+
+Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
+
+namespace {
+
+// QTest::keyClicks gibt es nur für Widgets.
+void typeText(QQuickWindow *win, const QString &text)
+{
+    for (const QChar c : text) QTest::keyClick(win, c.toLatin1());
+}
+
+bool isInside(QQuickItem *item, QQuickItem *area)
+{
+    for (QQuickItem *p = item; p; p = p->parentItem())
+        if (p == area) return true;
+    return false;
+}
+} // namespace
+
+class TestOverviewMain : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+    std::unique_ptr<qtmux::HierarchyStore> m_store;
+    std::unique_ptr<qtmux::TaskBookStore> m_tasks;
+    std::unique_ptr<qtmux::UpdateBridge> m_updates;
+    std::unique_ptr<qtmux::SettingsIo> m_settingsIo;
+    std::unique_ptr<qtmux::GlobalHotkey> m_quake;
+    std::unique_ptr<QQmlApplicationEngine> m_engine;
+    QQuickWindow *m_win = nullptr;
+    qtmux::SessionModel *m_sessions = nullptr;
+    qtmux::WindowModel *m_windows = nullptr;
+
+    QVariant prop(const char *name) const { return m_win->property(name); }
+    bool overviewOpen() const { return prop("overviewVisible").toBool(); }
+    void call(const char *fn)
+    {
+        QVERIFY2(QMetaObject::invokeMethod(m_win, fn), fn);
+    }
+    QQuickItem *child(const char *objectName) const
+    {
+        return m_win->findChild<QQuickItem *>(QString::fromLatin1(objectName));
+    }
+    QQuickItem *overviewItem() const
+    {
+        QQuickItem *loader = child("overviewLoader");
+        return loader ? loader->property("item").value<QQuickItem *>() : nullptr;
+    }
+    bool anyOwnerTyping() const
+    {
+        for (int r = 0; r < m_sessions->count(); ++r) {
+            auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
+            if (s && s->ownerTyping()) return true;
+        }
+        return false;
+    }
+    QString screens() const
+    {
+        QString all;
+        for (int r = 0; r < m_sessions->count(); ++r) {
+            auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
+            if (s && s->screen()) all += s->screen()->screenText() + QLatin1Char('\x1e');
+        }
+        return all;
+    }
+    // Alles, was ein Kürzel am Terminal ändern könnte.
+    QString snapshot() const
+    {
+        return QStringLiteral("windows=%1 sessions=%2 panes=%3 activePane=%4 activeRow=%5 "
+                              "zoomed=%6 broadcast=%7 typing=%8 screens=%9")
+            .arg(m_windows->count())
+            .arg(m_sessions->count())
+            .arg(prop("paneCount").toInt())
+            .arg(prop("activePaneId").toInt())
+            .arg(m_windows->activeRow())
+            .arg(prop("zoomedPane").toInt())
+            .arg(prop("broadcastInput").toBool())
+            .arg(anyOwnerTyping())
+            .arg(screens());
+    }
+    void openOverview()
+    {
+        if (!overviewOpen()) call("toggleOverview");
+        QTRY_VERIFY(overviewItem());
+        QTRY_VERIFY(overviewItem()->hasActiveFocus() || isInside(m_win->activeFocusItem(), overviewItem()));
+    }
+    void closeOverview()
+    {
+        if (overviewOpen()) call("toggleOverview");
+        QTRY_VERIFY(!overviewItem());
+    }
+    void releaseDrafts()
+    {
+        for (int r = 0; r < m_sessions->count(); ++r) m_sessions->releaseOwnerDraft(r);
+        QTRY_VERIFY(!anyOwnerTyping());
+    }
+    QKeySequence binding(const QString &id) const
+    {
+        return QKeySequence(qtmux::HotkeyRegistry::instance()->sequence(id));
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_dir.isValid());
+        const QString d = m_dir.path();
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, d + QStringLiteral("/settings"));
+        QGuiApplication::setOrganizationName(QStringLiteral("QTmux"));
+        QGuiApplication::setApplicationName(QStringLiteral("QTmux-overviewmain"));
+        qtmux::SessionModel::setDataDirOverride(d + QStringLiteral("/data"));
+        {
+            QSettings s;
+            s.setValue(QStringLiteral("window/confirmQuit"), false);
+            s.setValue(QStringLiteral("window/restoreSessionMode"), 0);
+        }
+        // Eine leere Shell-Konfiguration, damit keine Startdatei des Rechners mitläuft.
+        QDir().mkpath(d + QStringLiteral("/zdot"));
+        qputenv("ZDOTDIR", (d + QStringLiteral("/zdot")).toLocal8Bit());
+        qputenv("QTMUX_NO_GPU", "1");
+        // MCP nie auf dem Port der Instanz des Anwenders.
+        QTcpServer probe;
+        QVERIFY(probe.listen(QHostAddress::LocalHost, 0));
+        qputenv("QTMUX_MCP_PORT", QByteArray::number(probe.serverPort()));
+        probe.close();
+
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        m_store = std::make_unique<qtmux::HierarchyStore>(d + QStringLiteral("/h.json"),
+                                                          d + QStringLiteral("/a.jsonl"));
+        qtmux::HierarchyStore::setInstance(m_store.get());
+        m_tasks = std::make_unique<qtmux::TaskBookStore>(d + QStringLiteral("/t.json"));
+        qtmux::TaskBookStore::setInstance(m_tasks.get());
+        m_store->load();
+        m_tasks->load();
+
+        m_engine = std::make_unique<QQmlApplicationEngine>();
+        QQmlContext *ctx = m_engine->rootContext();
+        ctx->setContextProperty(QStringLiteral("ColorSchemes"), qtmux::ColorSchemeRegistry::instance());
+        ctx->setContextProperty(QStringLiteral("Profiles"), qtmux::ConnectionProfileRegistry::instance());
+        ctx->setContextProperty(QStringLiteral("Hotkeys"), qtmux::HotkeyRegistry::instance());
+        ctx->setContextProperty(QStringLiteral("Vault"), qtmux::SecretsVault::instance());
+        ctx->setContextProperty(QStringLiteral("AgentEvents"), qtmux::AgentEventHub::instance());
+        m_settingsIo = std::make_unique<qtmux::SettingsIo>();
+        ctx->setContextProperty(QStringLiteral("SettingsIo"), m_settingsIo.get());
+        m_quake = std::make_unique<qtmux::GlobalHotkey>();
+        ctx->setContextProperty(QStringLiteral("QuakeHotkey"), m_quake.get());
+        ctx->setContextProperty(QStringLiteral("Plugins"), &qtmux::PluginHost::instance());
+        qtmux::UpdateBridge::Wiring w;
+        w.language = QStringLiteral("de");
+        w.requestQuit = [] { return false; };
+        // Ohne start(): kein Netz, keine Prüfung beim Start.
+        m_updates = std::make_unique<qtmux::UpdateBridge>(std::move(w));
+        ctx->setContextProperty(QStringLiteral("Updates"), m_updates.get());
+        // Wie der stille Screenshot: beim Beenden nichts ins Profil schreiben.
+        ctx->setContextProperty(QStringLiteral("qtmuxScreenshotMode"), true);
+
+        m_engine->loadFromModule("QTmux", "Main");
+        QCOMPARE(m_engine->rootObjects().size(), 1);
+        m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+        QVERIFY(m_win);
+        m_sessions = m_win->findChild<qtmux::SessionModel *>();
+        m_windows = m_win->findChild<qtmux::WindowModel *>();
+        QVERIFY(m_sessions && m_windows);
+        m_win->show();
+        m_win->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(m_win));
+        QTRY_VERIFY_WITH_TIMEOUT(m_sessions->count() >= 1 && m_windows->count() >= 1, 10000);
+        QVERIFY(child("paneTreeLoader"));
+        QVERIFY(child("overviewLoader"));
+        // Zwei Panes, damit Pane-Kürzel ohne die Sperre wirklich etwas täten.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)),
+                                          Q_ARG(QVariant, true)));
+        QTRY_COMPARE(prop("paneCount").toInt(), 2);
+        // Ein zweites Fenster im Hintergrund, damit Fensterwechsel etwas zeigen.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(m_windows->count(), 2);
+        // Alle Prompts stehen und bleiben stehen; ein später Prompt sähe sonst wie die Wirkung
+        // eines Kürzels aus.
+        QString last;
+        QVERIFY2(QTest::qWaitFor([&] {
+            const QString now = screens();
+            const bool all = now.count(QLatin1Char('\x1e')) == m_sessions->count()
+                && !now.startsWith(QLatin1Char('\x1e')) && !now.contains(QStringLiteral("\x1e\x1e"));
+            const bool still = all && now == last;
+            last = now;
+            if (!still) QTest::qWait(300);
+            return still;
+        }, 20000), qPrintable(QStringLiteral("Prompts: ") + last));
+    }
+
+    void cleanupTestCase()
+    {
+        m_engine.reset();
+        qtmux::TaskBookStore::setInstance(nullptr);
+        qtmux::HierarchyStore::setInstance(nullptr);
+    }
+
+    void init()
+    {
+        closeOverview();
+        releaseDrafts();
+        m_win->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(m_win));
+    }
+
+    // P1: Jedes Kürzel, das auf ein verdecktes Terminal wirken würde, ändert nichts.
+    void lockedShortcutsChangeNothing_data()
+    {
+        QTest::addColumn<QString>("action");
+        for (const char *a : {"actClearScreen", "actResetInput", "actBroadcast", "actFind",
+                              "actSplitH", "actSplitV", "actClosePane", "actNextPane",
+                              "actPrevPane", "actZoomPane", "actRenameWindow"})
+            QTest::newRow(a) << QString::fromLatin1(a);
+    }
+    void lockedShortcutsChangeNothing()
+    {
+        QFETCH(QString, action);
+        const QKeySequence seq = binding(action);
+        if (seq.isEmpty()) QSKIP("keine Belegung in dieser Plattform-Vorgabe");
+        openOverview();
+        const QString before = snapshot();
+        QTest::keySequence(m_win, seq);
+        QTest::qWait(150);
+        QVERIFY2(overviewOpen(), qPrintable(action));
+        QCOMPARE(snapshot(), before);
+        QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
+    }
+
+    // Gegenprobe zu den Sperren: Ohne Übersicht wirkt dasselbe Kürzel (sonst prüfte der Fall
+    // oben nur, dass die Taste nicht ankommt).
+    void withoutOverviewTheShortcutsAct()
+    {
+        const int panes = prop("paneCount").toInt();
+        QTest::keySequence(m_win, binding(QStringLiteral("actSplitH")));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
+        QTest::keySequence(m_win, binding(QStringLiteral("actClosePane")));
+        QTRY_COMPARE(prop("paneCount").toInt(), panes);
+        // Auch das Echo der Shell abwarten: Es kommt später als der Merker und sähe im nächsten
+        // Testfall wie eine Eingabe trotz Übersicht aus.
+        const auto xs = screens().count(QLatin1Char('x'));
+        typeText(m_win, QStringLiteral("x"));
+        QTRY_VERIFY(anyOwnerTyping());
+        QTRY_VERIFY(screens().count(QLatin1Char('x')) > xs);
+        releaseDrafts();
+    }
+
+    // P1: Kopieren, Einfügen, Alles auswählen und Tippen landen nicht im Terminal.
+    void pasteAndTypingDoNotReachTheTerminal()
+    {
+        QGuiApplication::clipboard()->setText(QStringLiteral("echo nicht-im-terminal"));
+        openOverview();
+        const QString before = snapshot();
+        QTest::keySequence(m_win, QKeySequence(QKeySequence::Paste));
+        QTest::keySequence(m_win, QKeySequence(QKeySequence::SelectAll));
+        QTest::keySequence(m_win, QKeySequence(QKeySequence::Copy));
+        typeText(m_win, QStringLiteral("xyz"));
+        QTest::qWait(150);
+        QVERIFY(overviewOpen());
+        QCOMPARE(snapshot(), before);
+    }
+
+    // P1 (Annahme, Owner-Frage): Strg/Cmd+W schließt die Übersicht, keine Sitzung.
+    void closeShortcutClosesTheOverviewOnly()
+    {
+        openOverview();
+        const int sessions = m_sessions->count();
+        const int panes = prop("paneCount").toInt();
+        QTest::keySequence(m_win, binding(QStringLiteral("actCloseSession")));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(m_sessions->count(), sessions);
+        QCOMPARE(prop("paneCount").toInt(), panes);
+        QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
+    }
+
+    // P1: Was gezielt ein Fenster zeigt, schließt die Übersicht zuerst.
+    void showingShortcutsLeaveTheOverviewFirst()
+    {
+        openOverview();
+        const int other = m_windows->activeRow() == 0 ? 1 : 0;
+        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+%1").arg(other + 1)));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(m_windows->activeRow(), other);
+        QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
+
+        openOverview();
+        QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
+        QTRY_VERIFY(!overviewOpen());
+        QCOMPARE(m_windows->activeRow(), other == 0 ? 1 : 0);
+    }
+
+    // P2: Aktivierung verlieren und zurückbekommen, MCP legt ein Fenster im Vordergrund an:
+    // die Tastatur bleibt bei der Übersicht, Esc schließt sie, kein Zeichen im Terminal.
+    void focusStaysWithTheOverview()
+    {
+        openOverview();
+        QQuickWindow other;
+        other.resize(120, 80);
+        other.show();
+        other.requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(&other));
+        m_win->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(m_win));
+        QTest::qWait(50);   // Qt.callLater von focusActivePane läuft
+        QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
+
+        // Derselbe Weg wie MCP new_window mit focus=true (Main.qml, onNewWindowRequested).
+        const int windowsBefore = m_windows->count();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->count(), windowsBefore + 1);
+        QTest::qWait(150);  // neuer Pane-Baum, SplitNode.onCompleted, callLater
+        QVERIFY(overviewOpen());
+        QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
+
+        typeText(m_win, QStringLiteral("q"));
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!overviewOpen());
+        QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
+        QTest::qWait(150);
+        QVERIFY2(!anyOwnerTyping(), "ein Zeichen kam im Terminal an");
+    }
+};
+
+QTEST_MAIN(TestOverviewMain)
+#include "tst_overviewmain.moc"

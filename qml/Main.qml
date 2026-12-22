@@ -1861,6 +1861,8 @@ ApplicationWindow {
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
     function focusActivePane() {
         Qt.callLater(function() {
+            // P2: Mit offener Übersicht gehört die Tastatur ihr, nicht dem verdeckten Terminal.
+            if (window.overviewVisible) { window.focusOverview(); return }
             const t = window.paneItems[window.activePaneId]
             if (t) { window.activeTerminal = t; t.forceActiveFocus() }
         })
@@ -2191,7 +2193,7 @@ ApplicationWindow {
         text: qsTr("Neue Session")
         shortcut: Hotkeys.bindings["actNewSession"]
         enabled: !prefs.capturing
-        onTriggered: window.newSession()
+        onTriggered: { window.leaveOverview(); window.newSession() }
     }
     // Neue, unabhängige QTmux-Instanz (eigener Prozess, eigenes Profil, freier MCP-Port).
     Action {
@@ -2209,8 +2211,10 @@ ApplicationWindow {
         id: actCloseSession
         text: qsTr("Session schließen")
         shortcut: Hotkeys.bindings["actCloseSession"]
-        enabled: window.currentRow >= 0 && !prefs.capturing
-        onTriggered: window.closeCurrent()
+        // QTMUX-168, P1: Mit offener Übersicht schließt das Kürzel die Übersicht, nie ein
+        // Terminal, das man nicht sieht (Annahme, Owner-Frage).
+        enabled: (window.currentRow >= 0 || window.overviewVisible) && !prefs.capturing
+        onTriggered: window.overviewVisible ? window.toggleOverview() : window.closeCurrent()
     }
     Action {
         id: actToggleTheme
@@ -2243,21 +2247,21 @@ ApplicationWindow {
         text: qsTr("Schrift vergrößern")
         shortcut: StandardKey.ZoomIn        // Cmd++/Strg++ (inkl. „=" ohne Shift)
         enabled: !prefs.capturing
-        onTriggered: window.zoomTerminal(1)
+        onTriggered: (window.overviewVisible ? window.zoomOverview(1) : window.zoomTerminal(1))
     }
     Action {
         id: actZoomOut
         text: qsTr("Schrift verkleinern")
         shortcut: StandardKey.ZoomOut        // Cmd+-/Strg+-
         enabled: !prefs.capturing
-        onTriggered: window.zoomTerminal(-1)
+        onTriggered: (window.overviewVisible ? window.zoomOverview(-1) : window.zoomTerminal(-1))
     }
     Action {
         id: actZoomReset
         text: qsTr("Schriftgröße zurücksetzen")
         shortcut: Hotkeys.bindings["actZoomReset"]
         enabled: !prefs.capturing
-        onTriggered: window.resetTerminalZoom()
+        onTriggered: (window.overviewVisible ? window.zoomOverview(0) : window.resetTerminalZoom())
     }
     // Seitenleiste ein-/ausklappen (Design 2a). Reine Ansichtseigenschaft des Fensters —
     // deshalb darf sie als checkbarer Menüeintrag bleiben (Regel: Menüs enthalten
@@ -2289,7 +2293,7 @@ ApplicationWindow {
         id: actClearScreen
         text: qsTr("Bildschirm leeren")
         shortcut: Hotkeys.bindings["actClearScreen"]
-        enabled: window.currentRow >= 0 && !prefs.capturing
+        enabled: window.currentRow >= 0 && !prefs.capturing && !window.overviewVisible
         onTriggered: window.clearActiveScreen()
     }
     // Terminal-Eingabe zurücksetzen: hängende Maus-/Paste-Modi lösen (QTMUX-104).
@@ -2297,7 +2301,7 @@ ApplicationWindow {
         id: actResetInput
         text: qsTr("Terminal-Eingabe zurücksetzen")
         shortcut: Hotkeys.bindings["actResetInput"]
-        enabled: window.currentRow >= 0 && !prefs.capturing
+        enabled: window.currentRow >= 0 && !prefs.capturing && !window.overviewVisible
         onTriggered: window.resetActiveInput()
     }
     // Broadcast-Input umschalten: Eingabe an alle Sessions.
@@ -2305,7 +2309,7 @@ ApplicationWindow {
         id: actBroadcast
         text: qsTr("Eingabe an alle Sessions")
         shortcut: Hotkeys.bindings["actBroadcast"]
-        enabled: !prefs.capturing
+        enabled: !prefs.capturing && !window.overviewVisible
         checkable: true
         checked: window.broadcastInput
         onTriggered: window.broadcastInput = !window.broadcastInput
@@ -2316,7 +2320,7 @@ ApplicationWindow {
     Action {
         id: actCopy
         text: qsTr("Kopieren")
-        enabled: window.activeHasSelection && !prefs.capturing
+        enabled: window.activeHasSelection && !prefs.capturing && !window.overviewVisible
         shortcut: Qt.platform.os === "osx" ? StandardKey.Copy : ""
         // Aus dem Pane mit Auswahl kopieren, nicht nur dem fokussierten (Copy-Bug):
         onTriggered: window.copyActiveSelection()
@@ -2324,7 +2328,7 @@ ApplicationWindow {
     Action {
         id: actPaste
         text: qsTr("Einfügen")
-        enabled: !prefs.capturing
+        enabled: !prefs.capturing && !window.overviewVisible
         shortcut: Qt.platform.os === "osx" ? StandardKey.Paste : ""
         onTriggered: if (window.activeTerminal) window.activeTerminal.paste()
     }
@@ -2334,7 +2338,7 @@ ApplicationWindow {
         id: actFind
         text: qsTr("Im Terminal suchen …")
         shortcut: Hotkeys.bindings["actFind"]
-        enabled: window.activeTerminal && !prefs.capturing
+        enabled: window.activeTerminal && !prefs.capturing && !window.overviewVisible
         onTriggered: if (window.activeTerminal) window.activeTerminal.beginSearch()
     }
     // Split-Panes: nebeneinander / untereinander teilen, aktives Pane schließen.
@@ -2342,42 +2346,42 @@ ApplicationWindow {
         id: actSplitH
         text: qsTr("Nebeneinander teilen")
         shortcut: Hotkeys.bindings["actSplitH"]
-        enabled: !prefs.capturing
+        enabled: !prefs.capturing && !window.overviewVisible
         onTriggered: window.splitPane(Qt.Horizontal)
     }
     Action {
         id: actSplitV
         text: qsTr("Untereinander teilen")
         shortcut: Hotkeys.bindings["actSplitV"]
-        enabled: !prefs.capturing
+        enabled: !prefs.capturing && !window.overviewVisible
         onTriggered: window.splitPane(Qt.Vertical)
     }
     Action {
         id: actClosePane
         text: qsTr("Pane schließen")
         shortcut: Hotkeys.bindings["actClosePane"]
-        enabled: window.paneCount > 1 && !prefs.capturing
+        enabled: window.paneCount > 1 && !prefs.capturing && !window.overviewVisible
         onTriggered: window.closePane()
     }
     Action {
         id: actNextPane
         text: qsTr("Nächstes Pane")
         shortcut: Hotkeys.bindings["actNextPane"]
-        enabled: window.paneCount > 1 && !prefs.capturing
+        enabled: window.paneCount > 1 && !prefs.capturing && !window.overviewVisible
         onTriggered: window.cyclePane(1)
     }
     Action {
         id: actPrevPane
         text: qsTr("Vorheriges Pane")
         shortcut: Hotkeys.bindings["actPrevPane"]
-        enabled: window.paneCount > 1 && !prefs.capturing
+        enabled: window.paneCount > 1 && !prefs.capturing && !window.overviewVisible
         onTriggered: window.cyclePane(-1)
     }
     Action {
         id: actZoomPane
         text: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen")
         shortcut: Hotkeys.bindings["actZoomPane"]
-        enabled: (window.paneCount > 1 || window.zoomedPane >= 0) && !prefs.capturing
+        enabled: (window.paneCount > 1 || window.zoomedPane >= 0) && !prefs.capturing && !window.overviewVisible
         onTriggered: window.toggleZoom()
     }
     // Befehlspalette: fokussiert das dauerhafte Such-/Befehlsfeld in der Toolbar
@@ -2397,14 +2401,14 @@ ApplicationWindow {
         text: qsTr("Nächste Session")
         shortcut: Hotkeys.bindings["actNextSession"]
         enabled: sessions.count > 1 && !prefs.capturing
-        onTriggered: window.cycleSession(1)
+        onTriggered: { window.leaveOverview(); window.cycleSession(1) }
     }
     Action {
         id: actPrevSession
         text: qsTr("Vorige Session")
         shortcut: Hotkeys.bindings["actPrevSession"]
         enabled: sessions.count > 1 && !prefs.capturing
-        onTriggered: window.cycleSession(-1)
+        onTriggered: { window.leaveOverview(); window.cycleSession(-1) }
     }
     // Verbindungs-/Dialog-Aktionen (vorher nur Toolbar/Menü ohne Kürzel).
     Action {
@@ -2412,14 +2416,14 @@ ApplicationWindow {
         text: qsTr("Neue SSH-Verbindung …")
         shortcut: Hotkeys.bindings["actNewSsh"]
         enabled: !prefs.capturing
-        onTriggered: sshDialog.open()
+        onTriggered: { window.leaveOverview(); sshDialog.open() }
     }
     Action {
         id: actNewSerial
         text: qsTr("Neue serielle Verbindung …")
         shortcut: Hotkeys.bindings["actNewSerial"]
         enabled: !prefs.capturing
-        onTriggered: serialDialog.openDialog()
+        onTriggered: { window.leaveOverview(); serialDialog.openDialog() }
     }
     Action {
         id: actConnections
@@ -2468,14 +2472,14 @@ ApplicationWindow {
         id: actSelectAll
         text: qsTr("Alles auswählen")
         shortcut: Qt.platform.os === "osx" ? StandardKey.SelectAll : ""
-        enabled: window.activeTerminal && !prefs.capturing
+        enabled: window.activeTerminal && !prefs.capturing && !window.overviewVisible
         onTriggered: if (window.activeTerminal) window.activeTerminal.selectAll()
     }
     // Aktives Fenster (Sidebar-Kachel) umbenennen — bisher nur im Rechtsklick-Menü.
     Action {
         id: actRenameWindow
         text: qsTr("Umbenennen …")
-        enabled: windows.count > 0 && !prefs.capturing
+        enabled: windows.count > 0 && !prefs.capturing && !window.overviewVisible
         onTriggered: {
             const w = window.activeWindowObj()
             if (w) windowRenameDialog.start(w.windowId, w.name)
@@ -2526,15 +2530,15 @@ ApplicationWindow {
     }
     // Direktsprung zu Session 1..9 (feste, nicht konfigurierbare Kürzel — sonst
     // würden 9 Einträge die Kürzel-Liste überladen). Ctrl+<N> lädt Session N.
-    Shortcut { sequence: "Ctrl+1"; enabled: !prefs.capturing; onActivated: if (windows.count > 0) window.loadWindowRow(0) }
-    Shortcut { sequence: "Ctrl+2"; enabled: !prefs.capturing; onActivated: if (windows.count > 1) window.loadWindowRow(1) }
-    Shortcut { sequence: "Ctrl+3"; enabled: !prefs.capturing; onActivated: if (windows.count > 2) window.loadWindowRow(2) }
-    Shortcut { sequence: "Ctrl+4"; enabled: !prefs.capturing; onActivated: if (windows.count > 3) window.loadWindowRow(3) }
-    Shortcut { sequence: "Ctrl+5"; enabled: !prefs.capturing; onActivated: if (windows.count > 4) window.loadWindowRow(4) }
-    Shortcut { sequence: "Ctrl+6"; enabled: !prefs.capturing; onActivated: if (windows.count > 5) window.loadWindowRow(5) }
-    Shortcut { sequence: "Ctrl+7"; enabled: !prefs.capturing; onActivated: if (windows.count > 6) window.loadWindowRow(6) }
-    Shortcut { sequence: "Ctrl+8"; enabled: !prefs.capturing; onActivated: if (windows.count > 7) window.loadWindowRow(7) }
-    Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) window.loadWindowRow(8) }
+    Shortcut { sequence: "Ctrl+1"; enabled: !prefs.capturing; onActivated: if (windows.count > 0) { window.leaveOverview(); window.loadWindowRow(0) } }
+    Shortcut { sequence: "Ctrl+2"; enabled: !prefs.capturing; onActivated: if (windows.count > 1) { window.leaveOverview(); window.loadWindowRow(1) } }
+    Shortcut { sequence: "Ctrl+3"; enabled: !prefs.capturing; onActivated: if (windows.count > 2) { window.leaveOverview(); window.loadWindowRow(2) } }
+    Shortcut { sequence: "Ctrl+4"; enabled: !prefs.capturing; onActivated: if (windows.count > 3) { window.leaveOverview(); window.loadWindowRow(3) } }
+    Shortcut { sequence: "Ctrl+5"; enabled: !prefs.capturing; onActivated: if (windows.count > 4) { window.leaveOverview(); window.loadWindowRow(4) } }
+    Shortcut { sequence: "Ctrl+6"; enabled: !prefs.capturing; onActivated: if (windows.count > 5) { window.leaveOverview(); window.loadWindowRow(5) } }
+    Shortcut { sequence: "Ctrl+7"; enabled: !prefs.capturing; onActivated: if (windows.count > 6) { window.leaveOverview(); window.loadWindowRow(6) } }
+    Shortcut { sequence: "Ctrl+8"; enabled: !prefs.capturing; onActivated: if (windows.count > 7) { window.leaveOverview(); window.loadWindowRow(7) } }
+    Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) { window.leaveOverview(); window.loadWindowRow(8) } }
 
     // Ein Feld der Statusleiste (Design 1a, Teil B): klickbar, mit Hover-Fläche und
     // ToolTip, der die Aktion benennt. Als Inline-Komponente, damit die sieben Felder
@@ -2939,23 +2943,23 @@ ApplicationWindow {
                     function buildCommands() {
                         var c = [
                             { title: qsTr("Neues Fenster"),              sub: hk("actNewInstance"), icon: "terminal-window", run: function(){ actNewInstance.trigger() } },
-                            { title: qsTr("Neue Session"),               sub: hk("actNewSession"), icon: "plus",            run: function(){ window.newSession() } },
-                            { title: qsTr("In die Warteschlange einreihen …"), sub: "", icon: "plus", keywords: "queue prompt warteschlange einreihen",
+                            { shows: true, title: qsTr("Neue Session"),               sub: hk("actNewSession"), icon: "plus",            run: function(){ window.newSession() } },
+                            { term: true, title: qsTr("In die Warteschlange einreihen …"), sub: "", icon: "plus", keywords: "queue prompt warteschlange einreihen",
                               run: function(){ queueTextDialog.start() } },
-                            { title: qsTr("Neue SSH-Verbindung …"),      sub: hk("actNewSsh"), icon: "plugs",           run: function(){ sshDialog.open() } },
-                            { title: qsTr("Neue serielle Verbindung …"), sub: hk("actNewSerial"), icon: "usb",             run: function(){ serialDialog.openDialog() } },
+                            { shows: true, title: qsTr("Neue SSH-Verbindung …"),      sub: hk("actNewSsh"), icon: "plugs",           run: function(){ sshDialog.open() } },
+                            { shows: true, title: qsTr("Neue serielle Verbindung …"), sub: hk("actNewSerial"), icon: "usb",             run: function(){ serialDialog.openDialog() } },
                             { title: qsTr("Verbindungen verwalten …"),   sub: hk("actConnections"), icon: "bookmark",        run: function(){ prefs.open("verbindungen") } },
                             { title: qsTr("Secrets-Vault …"),            sub: hk("actVault"), icon: "key",             run: function(){ prefs.open("vault") } },
-                            { title: qsTr("Session schließen"),          sub: hk("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
-                            { title: qsTr("Nebeneinander teilen"),       sub: hk("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
-                            { title: qsTr("Untereinander teilen"),       sub: hk("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
+                            { term: true, title: qsTr("Session schließen"),          sub: hk("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
+                            { term: true, title: qsTr("Nebeneinander teilen"),       sub: hk("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
+                            { term: true, title: qsTr("Untereinander teilen"),       sub: hk("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
                             { title: qsTr("Pane schließen"),             sub: hk("actClosePane"), icon: "x",               run: function(){ window.closePane() } },
-                            { title: qsTr("Schrift vergrößern"),         sub: "",             icon: "plus",            run: function(){ window.zoomTerminal(1) } },
-                            { title: qsTr("Schrift verkleinern"),        sub: "",             icon: "x",               run: function(){ window.zoomTerminal(-1) } },
-                            { title: qsTr("Schriftgröße zurücksetzen"),  sub: hk("actZoomReset"), icon: "gear",            run: function(){ window.resetTerminalZoom() } },
-                            { title: qsTr("Bildschirm leeren"),          sub: hk("actClearScreen"), icon: "x",             run: function(){ window.clearActiveScreen() } },
-                            { title: qsTr("Terminal-Eingabe zurücksetzen"), sub: hk("actResetInput"), icon: "terminal-window", run: function(){ window.resetActiveInput() } },
-                            { title: qsTr("Eingabe an alle Sessions"),   sub: hk("actBroadcast"), icon: "broadcast-input", run: function(){ window.broadcastInput = !window.broadcastInput } },
+                            { term: true, title: qsTr("Schrift vergrößern"),         sub: "",             icon: "plus",            run: function(){ window.zoomTerminal(1) } },
+                            { term: true, title: qsTr("Schrift verkleinern"),        sub: "",             icon: "x",               run: function(){ window.zoomTerminal(-1) } },
+                            { term: true, title: qsTr("Schriftgröße zurücksetzen"),  sub: hk("actZoomReset"), icon: "gear",            run: function(){ window.resetTerminalZoom() } },
+                            { term: true, title: qsTr("Bildschirm leeren"),          sub: hk("actClearScreen"), icon: "x",             run: function(){ window.clearActiveScreen() } },
+                            { term: true, title: qsTr("Terminal-Eingabe zurücksetzen"), sub: hk("actResetInput"), icon: "terminal-window", run: function(){ window.resetActiveInput() } },
+                            { term: true, title: qsTr("Eingabe an alle Sessions"),   sub: hk("actBroadcast"), icon: "broadcast-input", run: function(){ window.broadcastInput = !window.broadcastInput } },
                             { title: qsTr("Design umschalten"),          sub: hk("actToggleTheme"), icon: "moon",            run: function(){ Theme.toggle() } },
                             // Ansichtsumschalter auch hier, sonst wäre er nur im Menü und
                             // am Splitter erreichbar (Regel aus QTMUX-46).
@@ -2977,14 +2981,14 @@ ApplicationWindow {
                                                        : qsTr("MCP im Netzwerk erreichbar machen …"),
                               sub: "", icon: "broadcast",
                               run: function(){ prefs.open("agenten", "agenten.mcp") } },
-                            { title: qsTr("Kopieren"),                   sub: App.shortcutText("Ctrl+C"), icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.copy() } },
-                            { title: qsTr("Einfügen"),                   sub: App.shortcutText("Ctrl+V"), icon: "clipboard",       run: function(){ if (window.activeTerminal) window.activeTerminal.paste() } },
-                            { title: qsTr("Suchen (Scrollback)"),        sub: hk("actFind"), icon: "eye",             run: function(){ if (window.activeTerminal) window.activeTerminal.beginSearch() } },
-                            { title: qsTr("Nächste Session"),            sub: hk("actNextSession"), icon: "terminal-window", run: function(){ window.cycleSession(1) } },
-                            { title: qsTr("Vorige Session"),             sub: hk("actPrevSession"), icon: "terminal-window", run: function(){ window.cycleSession(-1) } },
-                            { title: qsTr("Nächstes Pane"),              sub: hk("actNextPane"), icon: "split-h",         run: function(){ window.cyclePane(1) } },
-                            { title: qsTr("Vorheriges Pane"),            sub: hk("actPrevPane"), icon: "split-h",         run: function(){ window.cyclePane(-1) } },
-                            { title: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen"), sub: hk("actZoomPane"), icon: "eye", run: function(){ window.toggleZoom() } },
+                            { term: true, title: qsTr("Kopieren"),                   sub: App.shortcutText("Ctrl+C"), icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.copy() } },
+                            { term: true, title: qsTr("Einfügen"),                   sub: App.shortcutText("Ctrl+V"), icon: "clipboard",       run: function(){ if (window.activeTerminal) window.activeTerminal.paste() } },
+                            { term: true, title: qsTr("Suchen (Scrollback)"),        sub: hk("actFind"), icon: "eye",             run: function(){ if (window.activeTerminal) window.activeTerminal.beginSearch() } },
+                            { shows: true, title: qsTr("Nächste Session"),            sub: hk("actNextSession"), icon: "terminal-window", run: function(){ window.cycleSession(1) } },
+                            { shows: true, title: qsTr("Vorige Session"),             sub: hk("actPrevSession"), icon: "terminal-window", run: function(){ window.cycleSession(-1) } },
+                            { term: true, title: qsTr("Nächstes Pane"),              sub: hk("actNextPane"), icon: "split-h",         run: function(){ window.cyclePane(1) } },
+                            { term: true, title: qsTr("Vorheriges Pane"),            sub: hk("actPrevPane"), icon: "split-h",         run: function(){ window.cyclePane(-1) } },
+                            { term: true, title: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen"), sub: hk("actZoomPane"), icon: "eye", run: function(){ window.toggleZoom() } },
                             { title: qsTr("Ligaturen umschalten"),       sub: "",             icon: "terminal-window", run: function(){ window.terminalLigatures = !window.terminalLigatures } },
                             { title: qsTr("GPU-Rendering umschalten"),   sub: "",             icon: "terminal-window", run: function(){ window.terminalGpuRendering = !window.terminalGpuRendering } },
                             { title: window.announceHyperlinks ? qsTr("Hyperlinks der Programme nicht mehr ankündigen") : qsTr("Programmen melden, dass QTmux Hyperlinks versteht"),
@@ -3027,9 +3031,9 @@ ApplicationWindow {
                             // Neu bzw. verschoben mit der Menü-Neuordnung (Design 1a, Teil A4):
                             // was ein Menü zeigt, muss die Palette finden — und was die Menüs
                             // verlassen hat, erst recht (Regel aus QTMUX-46).
-                            { title: qsTr("Alles auswählen"),            sub: Qt.platform.os === "osx" ? App.shortcutText("Ctrl+A") : "",
+                            { term: true, title: qsTr("Alles auswählen"),            sub: Qt.platform.os === "osx" ? App.shortcutText("Ctrl+A") : "",
                               icon: "copy",            run: function(){ if (window.activeTerminal) window.activeTerminal.selectAll() } },
-                            { title: qsTr("Fenster umbenennen …"),       sub: "",             icon: "terminal-window", run: function(){ actRenameWindow.trigger() } },
+                            { term: true, title: qsTr("Fenster umbenennen …"),       sub: "",             icon: "terminal-window", run: function(){ actRenameWindow.trigger() } },
                             { title: qsTr("Agent-Ereignisse …"),         sub: "",             icon: "broadcast",       run: function(){ prefs.open("agenten", "agenten.notifications") } },
                             { title: qsTr("Dokumentation"),              sub: "",             icon: "info",            run: function(){ actDocs.trigger() } },
                             { title: qsTr("Tastenkürzel-Übersicht"),     sub: "",             icon: "command",         run: function(){ prefs.open("hotkeys") } },
@@ -3046,7 +3050,7 @@ ApplicationWindow {
                         // Je geladenem Plugin-Backend ein Eintrag (wie im „+"-Menü).
                         var pts = Plugins.backendTypes
                         for (let k = 0; k < pts.length; ++k) {
-                            c.push({ title: qsTr("%1 (Plugin)").arg(pts[k].name), sub: qsTr("Neue Plugin-Session"),
+                            c.push({ shows: true, title: qsTr("%1 (Plugin)").arg(pts[k].name), sub: qsTr("Neue Plugin-Session"),
                                      icon: "robot",
                                      run: (function(pt){ return function(){ window.newPluginSession(pt.pluginId, pt.typeId) } })(pts[k]) })
                         }
@@ -3072,7 +3076,7 @@ ApplicationWindow {
                         // Je gespeichertem Profil ein Schnellverbinden.
                         var profs = Profiles.profiles
                         for (let j = 0; j < profs.length; ++j) {
-                            c.push({ title: qsTr("Verbinden: %1").arg(profs[j].name),
+                            c.push({ shows: true, title: qsTr("Verbinden: %1").arg(profs[j].name),
                                      sub: window.profileSummary(profs[j]),
                                      icon: window.profileIcon(profs[j].type),
                                      run: (function(p){ return function(){ window.connectProfile(p) } })(profs[j]) })
@@ -3090,15 +3094,15 @@ ApplicationWindow {
                         if (windows.count > 0) {
                             let cw = window.activeWindowObj()
                             let cwTitle = cw ? window.windowTitle(cw) : qsTr("Aktives Fenster")
-                            c.push({ title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
+                            c.push({ term: true, title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
                                      run: function(){ groupNameDialog.start(windows.activeRow) } })
                             let gs = windows.groups()
                             for (let gi = 0; gi < gs.length; ++gi) {
-                                c.push({ title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
+                                c.push({ term: true, title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
                                          icon: "bookmark",
                                          run: (function(n){ return function(){ windows.setWindowGroup(windows.activeRow, n) } })(gs[gi]) })
                             }
-                            c.push({ title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
+                            c.push({ term: true, title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
                                      run: function(){ windows.setWindowGroup(windows.activeRow, "") } })
                             for (let gj = 0; gj < gs.length; ++gj) {
                                 c.push({ title: qsTr("Gruppe umbenennen: %1 …").arg(gs[gj]), sub: qsTr("Gruppe"),
@@ -3146,7 +3150,9 @@ ApplicationWindow {
                                          run: (function(n){ return function(){ window.runProjectCommand(n) } })(pcs[pi].name) })
                             }
                         }
-                        return c
+                        // QTMUX-168, P1: Mit offener Übersicht fehlt, was auf ein verdecktes Terminal wirkt;
+                        // was gezielt eine Sitzung zeigt, schließt die Übersicht vorher.
+                        return window.overviewVisible ? window.commandsForOverview(c) : c
                     }
 
                     // Gesucht wird im Titel und — falls der Eintrag eines mitbringt — in
@@ -3529,7 +3535,8 @@ ApplicationWindow {
             onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
             onGroupMenuRequested: (name) => { groupMenu.groupName = name; groupMenu.popup() }
             onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
-            onWindowActivated: (row) => window.loadWindowRow(row)
+            // P1: Ein Klick zeigt gezielt dieses Fenster; die Übersicht geht vorher zu.
+            onWindowActivated: (row) => { window.leaveOverview(); window.loadWindowRow(row); window.focusActivePane() }
             onWindowCloseRequested: (row) => window.closeWindowRow(row)
             onWindowMoveRequested: (from, to) => window.moveWindowRow(from, to)
             // Rechtsklick: Window-Kontextmenü. Was die Kachel bisher im Moment des
@@ -3625,6 +3632,7 @@ ApplicationWindow {
         // window.rebuildLayout() neu auf (sourceComponent kurz null setzen).
         Loader {
             id: paneTreeLoader
+            objectName: "paneTreeLoader"
             Layout.fillWidth: true
             Layout.fillHeight: true
             sourceComponent: paneTreeComp
@@ -4271,6 +4279,45 @@ ApplicationWindow {
     function toggleOverview() {
         window.overviewVisible = !window.overviewVisible
         if (!window.overviewVisible) window.focusActivePane()
+    }
+    // Nachbesserung P1: Solange die Übersicht offen ist, wirkt kein Kürzel und kein Menüpunkt
+    // auf ein Terminal, das man nicht sieht. Was schließt, leert, teilt oder sendet, ist an der
+    // Aktion gesperrt (`enabled: … && !window.overviewVisible`) und fehlt in der Palette (`term`);
+    // was gezielt eine Sitzung zeigt (Fensterwechsel, neue Sitzung, Klick in der Seitenleiste),
+    // schließt die Übersicht vorher (`leaveOverview`, Palette: `shows`). MCP-Wege bleiben, wie
+    // sie sind: Ein Agent, der ein Fenster wechselt, nimmt dem Menschen die Übersicht nicht.
+    function leaveOverview() { window.overviewVisible = false }
+    // Schriftgröße-Kürzel wirken bei offener Übersicht auf deren Zoom (dir 0 = zurücksetzen).
+    function zoomOverview(dir) {
+        const o = overviewLoader.item
+        if (!o) return
+        o.setZoom(dir === 0 ? 1.0 : o.zoom + dir * 0.1)
+    }
+    function commandsForOverview(list) {
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const e = list[i]
+            if (e.term) continue
+            if (e.shows) {
+                const run = e.run
+                e.run = function() { window.leaveOverview(); run() }
+            }
+            out.push(e)
+        }
+        return out
+    }
+    // Nachbesserung P2: EIN Ort entscheidet, wohin die Tastatur gehört (qml/overview/
+    // OverviewFocusGuard.qml). Solange die Übersicht offen ist, gehört sie ihr oder einem
+    // offenen Dialog; landet sie in einem Terminal, holt die Wache sie zurück.
+    function focusOverview() {
+        if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+    }
+    OverviewFocusGuard {
+        id: overviewFocusGuard
+        hostWindow: window
+        active: window.overviewVisible
+        terminalArea: paneTreeLoader
+        target: overviewLoader.item
     }
     Action {
         id: actOverview
