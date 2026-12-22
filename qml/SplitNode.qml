@@ -188,6 +188,7 @@ Item {
                         width: parent.width - 64
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideMiddle
+                        textFormat: Text.PlainText   // der Titel kommt vom Programm
                         text: paneTerm.session ? paneTerm.session.title : ""
                         color: paneId === win.activePaneId ? Theme.textBright : Theme.textDim
                         font.pixelSize: 11

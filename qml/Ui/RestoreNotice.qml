@@ -171,6 +171,7 @@ Rectangle {
                         RowLayout {
                             spacing: 6
                             Text {
+                                textFormat: Text.PlainText   // Titel kommen von Programmen
                                 text: entry.modelData.title
                                 color: Theme.textBright
                                 font.pixelSize: 12
@@ -179,6 +180,7 @@ Rectangle {
                             }
                             Text {
                                 visible: entry.group.length > 0
+                                textFormat: Text.PlainText
                                 text: entry.group
                                 color: Theme.textDim
                                 font.pixelSize: 11

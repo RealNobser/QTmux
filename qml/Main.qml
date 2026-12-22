@@ -2570,6 +2570,7 @@ ApplicationWindow {
             spacing: 5
             Rectangle {
                 id: sfDot
+                textFormat: Text.PlainText   // Titel und Verzeichnis kommen von Programmen
                 visible: sf.dotColor !== "transparent"
                 width: 7; height: 7; radius: 3.5
                 color: sf.dotColor
@@ -2594,7 +2595,7 @@ ApplicationWindow {
         HoverHandler { id: sfHover; cursorShape: sf.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { onTapped: if (sf.clickable) sf.clicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: sf.rightClicked() }
-        AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip }
+        AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip; textFormat: Text.PlainText }
     }
 
     // --- Statusleiste unten (Design 1a, Teil B) -----------------------------
@@ -3226,6 +3227,7 @@ ApplicationWindow {
                                         // Schwarzes SVG erst auf Weiß heben (brightness),
                                         // dann colorize → volle Zielhelligkeit (sonst
                                         // gewichtet colorize mit der Quell-Luminanz ~0).
+                                    textFormat: Text.PlainText   // auch Sitzungstitel
                                         brightness: 1.0
                                         colorization: 1.0
                                         colorizationColor: cmdRow.index === cmdList.currentIndex
@@ -3233,6 +3235,7 @@ ApplicationWindow {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: cmdRow.modelData.title
                                     color: Theme.textBright
                                     font.pixelSize: 13
@@ -4599,6 +4602,7 @@ ApplicationWindow {
                     delegate: Label {
                         required property int index
                         required property string title
+                        textFormat: Text.PlainText   // Titel kommen von Programmen
                         visible: index < 8
                         Layout.preferredWidth: 376
                         elide: Label.ElideRight
