@@ -110,6 +110,7 @@ void tst_settingsio::allowlistCoversSettingsAndExcludesState() {
         QStringLiteral("window/pasteWarnMultiline"),
         QStringLiteral("window/restoreAgents"), QStringLiteral("window/resumeAgentMode"),
         QStringLiteral("mcp/port"),
+        QStringLiteral("roles/roleSetTemplate"), QStringLiteral("roles/suggestMode"),
         // Online-Update, Vertrag V2 §5: die Familien-Schlüssel (Seite „Updates“).
         QStringLiteral("update/auto_check"), QStringLiteral("update/skipped_version"),
         QStringLiteral("update/proxy_mode"), QStringLiteral("update/proxy_type"),

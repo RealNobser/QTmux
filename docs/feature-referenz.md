@@ -1629,6 +1629,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Kern beim Planen nicht an; der Dialog zeigt dessen Satz (`dirNote`), geprüft wird beim Anlegen, und
   ein Server, der nicht antwortet, hält die Oberfläche dann so lange an. Ein eingehängtes, hängendes
   Laufwerk erkennt auch der Kern nicht.
+- **Einstellungsseite „Rollensatz“** (`qml/prefs/CatRollensatz.qml`, Zeile in `RoleSlotRow.qml`): die Vorlage als Liste
+  (Rolle, Agent, Modell, Optionen), dazu die feste Zeile der Familie und der Schalter für den Hinweis „Projekt
+  erkannt“ (`roles/suggestMode`). Jede Änderung geht sofort als ganze Vorlage an `setRoleSetTemplate`; lehnt der Kern
+  ab, steht sein Satz da, das Getippte bleibt, und der letzte gültige Stand gilt. Die Liste der Agenten kommt aus
+  `App.agentChoices()`. Zurücksetzen und Import schreiben an `RoleSetup` vorbei (`SettingsIo`), darum liest die
+  Seite dort mit. 🔑 Die Vorlage liegt als `QByteArray`; Qt schriebe das in JSON als Base64, `exportJson` macht
+  Text daraus. 🔑 Wechselt man die Einstellungsseite, übernimmt `selectCategory` vorher das Feld mit Fokus;
+  bis dahin ging auf jeder Seite verloren, was man gerade tippte.
 - **Niedriges oder schmales Fenster:** Der Inhalt aller vier Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
   Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
   nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den

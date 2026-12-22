@@ -1702,6 +1702,34 @@ private slots:
         QVERIFY(!anyOwnerTyping());
     }
 
+    // Einstellungen: Wer die Seite wechselt, während er tippt, verliert nichts, gleich auf welchem
+    // Weg. Und die Seite „Rollensatz“ hängt am RoleSetup des Hauptfensters.
+    void leavingASettingsPageKeepsTheTypedText()
+    {
+        QObject *prefs = byId(QStringLiteral("prefs"));
+        auto *setup = qobject_cast<qtmux::RoleSetup *>(byId(QStringLiteral("roleSetup")));
+        auto *pw = qobject_cast<QQuickWindow *>(prefs);
+        QVERIFY(pw && setup);
+        const auto shut = qScopeGuard([&] { setup->resetRoleSetTemplate(); QMetaObject::invokeMethod(prefs, "close"); });
+        for (int way = 0; way < 3; ++way) {
+            QVERIFY(QMetaObject::invokeMethod(prefs, "open", Q_ARG(QVariant, QStringLiteral("rollensatz")), Q_ARG(QVariant, QString())));
+            QTRY_VERIFY(pw->isVisible());
+            pw->requestActivate();
+            if (!QTest::qWaitFor([&] { return pw->isActive(); }, 3000)) QSKIP("Das Einstellungsfenster wird hier nicht aktiv; ohne Fokus gibt es nichts zu übernehmen.");
+            QQuickItem *field = nullptr;
+            QTRY_VERIFY((field = itemNamed(pw->contentItem(), QStringLiteral("slotModel"))));
+            const QString text = QStringLiteral("modell-weg-%1").arg(way);
+            field->forceActiveFocus();
+            QTRY_VERIFY(field->hasActiveFocus());
+            field->setProperty("text", text);
+            if (way == 0) QMetaObject::invokeMethod(prefs, "selectCategory", Q_ARG(QVariant, QStringLiteral("agenten")));
+            else if (way == 1) QMetaObject::invokeMethod(prefs, "selectDelta", Q_ARG(QVariant, 1));
+            else QMetaObject::invokeMethod(prefs, "open", Q_ARG(QVariant, QStringLiteral("vault")), Q_ARG(QVariant, QString()));
+            QTRY_VERIFY(!itemNamed(pw->contentItem(), QStringLiteral("slotModel")));
+            QVERIFY2(setup->roleSetTemplate().contains(text), qPrintable(QStringLiteral("Weg %1: %2").arg(way).arg(setup->roleSetTemplate())));
+        }
+    }
+
     // Ein neues Fenster (Agent per MCP) baut die Panes neu und fokussiert sie auf eigenem Weg.
     void paletteKeepsTheKeyboardWhenAWindowAppears()
     {

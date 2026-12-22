@@ -23,7 +23,7 @@ Window {
     color: Theme.bgMain
 
     // Schließen und Beenden übernehmen das Feld mit Fokus (nichts geht still verloren).
-    CommitOnClose { window: root }
+    CommitOnClose { id: commitOnClose; window: root }
 
     // Ein separates Window erbt die überschriebene palette des ApplicationWindow NICHT
     // (sonst wären Basic-Controls im Hell-Modus falsch gefärbt) — deshalb hier derselbe
@@ -68,6 +68,7 @@ Window {
     property var secretEditDialog    // Secret anlegen/bearbeiten (bleibt modal)
     property var masterPwDialog      // Master-Passwort ändern (bleibt modal)
     property var schemeFileDialog    // Farbschema-Import-Dateidialog
+    property var roleSetup           // RoleSetup (Vorlage des Rollensatzes, Hinweis „Projekt erkannt“)
 
     // Icon-Pfad-Helfer (window.icon ist hier nicht erreichbar — eigenes Fenster).
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
@@ -75,7 +76,7 @@ Window {
     // Öffnet das Fenster, optional auf eine Kategorie + Einstellung. Ein zweiter Aufruf
     // öffnet KEIN zweites Fenster, sondern hebt das bestehende nach vorn.
     function open(categoryId, settingKey) {
-        if (categoryId && categoryId.length > 0) category = categoryId
+        if (categoryId && categoryId.length > 0) selectCategory(categoryId)
         if (settingKey && settingKey.length > 0) pendingSetting = settingKey
         if (!visible) {
             // Beim ersten Öffnen versetzt zum Hauptfenster platzieren, damit die Sidebar
@@ -115,6 +116,7 @@ Window {
         { id: "terminal",        icon: "terminal-window", label: qsTr("Darstellung & Shell") },
         { id: "eingabe",         icon: "clipboard",       label: qsTr("Eingabe & Zwischenablage") },
         { id: "agenten",         icon: "robot",           label: qsTr("Agenten & MCP") },
+        { id: "rollensatz",      icon: "shield-check",    label: qsTr("Rollensatz") },
         { id: "hotkeys",         icon: "command",         label: qsTr("Tastenkürzel") },
         { id: "verbindungen",    icon: "bookmark",        label: qsTr("Verbindungen") },
         { id: "vault",           icon: "key",             label: qsTr("Secrets-Vault") },
@@ -129,7 +131,7 @@ Window {
     readonly property var railGroups: [
         { heading: qsTr("Arbeitsplatz"), ids: ["allgemein", "updates", "erscheinungsbild"] },
         { heading: qsTr("Terminal"),     ids: ["terminal", "eingabe", "hotkeys"] },
-        { heading: qsTr("Agenten & Geräte"), ids: ["agenten", "verbindungen", "vault", "erweiterungen"] }
+        { heading: qsTr("Agenten & Geräte"), ids: ["agenten", "rollensatz", "verbindungen", "vault", "erweiterungen"] }
     ]
     // Flache Zeichenliste für den Repeater: {heading} oder {cat}.
     readonly property var railItems: {
@@ -187,12 +189,13 @@ Window {
     }
 
     // Kategorie wechseln (Rail-Klick / Tastatur).
-    function selectCategory(id) { category = id }
+    // Vorher das Feld mit Fokus übernehmen: Der Wechsel baut die Seite ab, und das Getippte wäre fort.
+    function selectCategory(id) { commitOnClose.commit(); category = id }
     function selectDelta(delta) {
         let i = 0
         for (let k = 0; k < categories.length; ++k) if (categories[k].id === category) i = k
         i = Math.max(0, Math.min(categories.length - 1, i + delta))
-        category = categories[i].id
+        selectCategory(categories[i].id)
     }
 
     // --- Suche (Schritt 7) --------------------------------------------------
@@ -232,6 +235,8 @@ Window {
             { cat: "agenten",          key: "agenten.stall",         label: qsTr("Stillstand melden"),                 keywords: "stillstand haengt haengen eingefroren freeze stall agent dialog systemdialog tcc aufmerksamkeit minuten ueberwachung" },
             { cat: "agenten",          key: "agenten.notifications", label: qsTr("Benachrichtigungen"),                keywords: "agent benachrichtigung abo matrix ereignis subscribe" },
             { cat: "agenten",          key: "agenten.mcp",           label: qsTr("MCP-Server"),                        keywords: "mcp server port agenten steuerung 127.0.0.1 netzwerk lan bind adresse token bearer fernsteuerung 0.0.0.0" },
+            { cat: "rollensatz",       key: "rollensatz.template",   label: qsTr("Vorlage des Rollensatzes"),          keywords: "rollensatz rollen vorlage coordinator reviewer tester worker agent modell optionen" },
+            { cat: "rollensatz",       key: "rollensatz.hint",       label: qsTr("Hinweis „Projekt erkannt“ zeigen"),  keywords: "projekt erkannt hinweis vorschlag seitenleiste band nie rollen" },
             { cat: "verbindungen",     key: "verbindungen.list",     label: qsTr("Verbindungsprofile"),                keywords: "verbindung profil ssh seriell sftp profile" },
             { cat: "vault",            key: "vault.section",         label: qsTr("Secrets-Vault"),                     keywords: "vault secret passwort geheimnis master token" },
             { cat: "erweiterungen",    key: "erweiterungen.list",    label: qsTr("Erweiterungen"),                     keywords: "plugin erweiterung backend echo macpcan can" }
@@ -263,7 +268,7 @@ Window {
     // Springt zu einem Treffer: Kategorie wechseln, Sektion markieren (pendingSetting →
     // PrefAnchor blendet auf + scrollt), Suche schließen.
     function jumpTo(entry) {
-        category = entry.cat
+        selectCategory(entry.cat)
         pendingSetting = entry.key
         searchQuery = ""
         searchField.text = ""
@@ -625,6 +630,7 @@ Window {
         case "terminal":         return cTerminal
         case "eingabe":          return cEingabe
         case "agenten":          return cAgenten
+        case "rollensatz":       return cRollensatz
         case "hotkeys":          return cHotkeys
         case "verbindungen":     return cVerbindungen
         case "vault":            return cVault
@@ -639,6 +645,7 @@ Window {
     Component { id: cTerminal;         CatTerminal         { host: root } }
     Component { id: cEingabe;          CatEingabe          { host: root } }
     Component { id: cAgenten;          CatAgenten          { host: root } }
+    Component { id: cRollensatz;       CatRollensatz       { host: root } }
     Component { id: cHotkeys;          CatHotkeys          { host: root } }
     Component { id: cVerbindungen;     CatVerbindungen     { host: root } }
     Component { id: cVault;            CatVault            { host: root } }

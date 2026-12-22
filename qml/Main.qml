@@ -133,6 +133,8 @@ ApplicationWindow {
         sessions: sessions
         windows: windows
         onProposalsChanged: window.proposalsRevision++
+        // Wieder eingeschaltet: sofort suchen, nicht erst beim nächsten Start.
+        onSuggestModeChanged: if (suggestMode !== "never") refreshProposals()
     }
     property int proposalsRevision: 0
     // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis. Mit
@@ -176,6 +178,7 @@ ApplicationWindow {
         secretEditDialog: secretEditDialog
         masterPwDialog: vaultChangePwDialog
         schemeFileDialog: schemeFileDialog
+        roleSetup: roleSetup
     }
 
     // MCP-Server: externe Agenten-Steuerung über 127.0.0.1 (nur lokal).
@@ -2261,6 +2264,11 @@ ApplicationWindow {
         target: SettingsIo
         function onChanged(keys) {
             for (let i = 0; i < keys.length; ++i) window.applySettingValue(keys[i])
+            // Import und „Zurücksetzen“ schreiben an RoleSetup vorbei; der Hinweis liest neu.
+            if (keys.indexOf("roles/suggestMode") >= 0) {
+                window.proposalsRevision++
+                if (roleSetup.suggestMode !== "never") roleSetup.refreshProposals()
+            }
         }
     }
 

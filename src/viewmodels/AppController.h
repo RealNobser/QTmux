@@ -107,6 +107,10 @@ public:
     Q_INVOKABLE QVariantList projectCommands(const QString &workingDir,
                                              const QString &agentId = QString()) const;
 
+    /// Bekannte Agenten für die Auswahl in der Vorlage des Rollensatzes: {id, name, command, installed (das
+    /// Kommando steht im Suchpfad), takesModel (QTmux kann ihm ein Modell vorgeben)}.
+    Q_INVOKABLE QVariantList agentChoices() const;
+
     /// Installierte Monospace-Schriftfamilien (für die Terminal-Schriftwahl).
     Q_INVOKABLE QStringList monospaceFonts() const;
     /// Plattformübliche Standard-Monospace-Familie (Default der Terminal-Schrift).

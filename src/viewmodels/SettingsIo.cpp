@@ -91,7 +91,8 @@ QStringList SettingsIo::categories() {
     return { QStringLiteral("allgemein"),   QStringLiteral("updates"),
              QStringLiteral("erscheinungsbild"),
              QStringLiteral("terminal"),    QStringLiteral("eingabe"),
-             QStringLiteral("agenten"),     QStringLiteral("hotkeys"),
+             QStringLiteral("agenten"),     QStringLiteral("rollensatz"),
+             QStringLiteral("hotkeys"),
              QStringLiteral("verbindungen"),QStringLiteral("vault"),
              QStringLiteral("erweiterungen") };
 }
@@ -146,6 +147,9 @@ QStringList SettingsIo::patternsFor(const QString &category) {
                  // ein Reset dieser Seite darf ein Geheimnis nicht stillschweigend
                  // entfernen (der Server bliebe sonst beim nächsten Start aus).
                  QStringLiteral("mcp/bindAddress") };
+    if (category == QLatin1String("rollensatz"))
+        return { QStringLiteral("roles/roleSetTemplate"),
+                 QStringLiteral("roles/suggestMode") };
     if (category == QLatin1String("hotkeys"))
         return { QStringLiteral("hotkeys/") };
     if (category == QLatin1String("verbindungen"))
@@ -207,8 +211,12 @@ QByteArray SettingsIo::exportJson() const {
     QSettings s;
     QJsonObject keys;
     const QStringList ks = exportableKeys();
-    for (const QString &k : ks)
-        keys.insert(k, QJsonValue::fromVariant(s.value(k)));
+    for (const QString &k : ks) {
+        QVariant v = s.value(k);
+        // Qt schriebe ein QByteArray (Vorlage des Rollensatzes) als Base64; gemeint ist sein Text.
+        if (v.typeId() == QMetaType::QByteArray) v = QString::fromUtf8(v.toByteArray());
+        keys.insert(k, QJsonValue::fromVariant(v));
+    }
 
     QJsonObject root;
     root.insert(QStringLiteral("format"), QString::fromLatin1(kMarker));

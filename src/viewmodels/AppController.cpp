@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "AgentRegistry.h"
 #include "ProjectCommands.h"
 #include "FileManagerReveal.h"
 #include "LocalPaths.h"
@@ -15,6 +16,7 @@
 #include <QDir>
 #include <QUrl>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QHostAddress>
 #include <QtGlobal>
@@ -166,6 +168,17 @@ QVariantList AppController::projectCommands(const QString &workingDir,
             {QStringLiteral("filePath"), c.filePath},
         });
     }
+    return out;
+}
+
+QVariantList AppController::agentChoices() const {
+    QVariantList out;
+    for (const AgentInfo &a : AgentRegistry::all())
+        out << QVariantMap{{QStringLiteral("id"), a.id},
+                           {QStringLiteral("name"), a.displayName},
+                           {QStringLiteral("command"), a.command},
+                           {QStringLiteral("installed"), !QStandardPaths::findExecutable(a.command).isEmpty()},
+                           {QStringLiteral("takesModel"), !a.modelArgs.isEmpty()}};
     return out;
 }
 
