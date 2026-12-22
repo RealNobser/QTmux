@@ -492,6 +492,14 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   gekennzeichnet; nur sie sieht ihn und zieht ihn zurück, auch der Empfänger nicht mehr (G2). Dasselbe
   gilt im Kleinen, wenn eine Sitzung das Projekt wechselt. Geschlossen wird nichts still. **Frage an
   den Owner:** So (Empfehlung), oder soll der Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+- **H3** (Annahme vom 2026-12-22, umgesetzt) Ein Auftrag gehört seinem Empfänger, solange er an dem
+  Platz und in der Rolle sitzt, in der er ihn bekam. Änderung gegenüber vorher, auch ohne Familie: Wer
+  das Projekt oder die Rolle wechselt, verliert seine Aufträge; sie gelten als verwaist und leben
+  wieder auf, wenn er zurückkehrt. **Frage an den Owner:** Passt das, oder soll ein Auftrag bei einem
+  Rollenwechsel im selben Projekt mitgehen?
+- **H4** (Annahme vom 2026-12-22, umgesetzt) Wer den Platz des Auftraggebers übernimmt, führt dessen
+  Aufträge weiter (zurückziehen, „ausgeliefert“, Meldungen empfangen). **Frage an den Owner:** So, oder
+  soll nach einem Wechsel jeder Auftrag erst durch den Menschen gehen?
 - **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
   wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
   Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der

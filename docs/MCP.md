@@ -1139,8 +1139,13 @@ an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]
 Argument `node`. **Sicht und Handgriffe richten sich nach dem heutigen Platz** (G2): Verlässt ein
 Projekt die Familie, bleiben die Aufträge stehen, aber der Empfänger sieht und bedient den
 Familien-Auftrag nicht mehr. Die alte Familie sieht ihn mit `orphans.family` und zieht ihn zurück; die
-Teile im Projekt sieht sie nicht mehr. Ebenso bleibt ein Projekt-Auftrag zurück, wenn Empfänger oder
-Auftraggeber das Projekt wechselt (`orphans.recipient`, `orphans.assigner`).
+Teile im Projekt sieht sie nicht mehr. „Platz“ heißt **Knoten und Rolle** (H3): Wechselt der
+Empfänger das Projekt oder die Rolle, bleibt der Auftrag zurück (`orphans.recipient`), auch in Aufbauten
+ohne Familie. Hat der Auftraggeber gewechselt (`orphans.assigner`), führt weiter, wer seinen Platz
+heute hält (H4): Er bekommt die Meldungen, zieht zurück oder meldet „ausgeliefert“. Ist der Platz leer
+oder sitzt dort der Empfänger selbst, entscheidet der Mensch. **Niemand entscheidet über seinen eigenen
+Auftrag** (H2): Empfänger und Auftraggeber urteilen nicht und geben nicht frei, auch nicht nach einem
+Rollentausch.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur

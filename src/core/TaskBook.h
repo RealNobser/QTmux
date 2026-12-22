@@ -178,6 +178,8 @@ struct Task {
     QString projectId;       ///< Projekt, dessen Prüfkette und Auslieferungsregel gelten
     QString assignerUid;     ///< leer = der Mensch
     QString recipientUid;
+    /// H3: die Rolle, in der der Empfänger ihn bekam (`None` = Buch von vorher, unbekannt).
+    hierarchy::Role recipientRole = hierarchy::Role::None;
     QString title;
     QString pointer;         ///< optionaler Verweis (Pfad oder Text)
     State state = State::Assigned;
@@ -289,6 +291,15 @@ struct Result {
 /// Familien-Auftrag jedes Projekt, das jetzt in der Familie steht; bei einem Projekt-Auftrag das
 /// Projekt und dessen jetzige Familie. Sicht und Handgriffe setzen das voraus.
 bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t);
+
+/// H3: Sitzt der Empfänger noch an dem Platz und in der Rolle, in der er den Auftrag bekam?
+bool holdsRecipientSeat(const Hierarchy &h, const Task &t);
+/// Hält `uid` heute den Platz, von dem aus der Auftrag vergeben wurde (Coordinator des Projekts
+/// bzw. Meta-Coordinator der Familie)? Bei einem Auftrag des Menschen nie.
+bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t);
+/// H4: Wer heute als Auftraggeber handelt: der ursprüngliche, solange er dort sitzt, sonst wer den
+/// Platz übernommen hat, nie der Empfänger. Leer = nur der Mensch.
+QStringList assignersToday(const Hierarchy &h, const Task &t);
 
 /// Wer gibt die Auslieferung dieses Auftrags frei? Leer + `human = true` = der Mensch.
 struct ReleaseApprovers {

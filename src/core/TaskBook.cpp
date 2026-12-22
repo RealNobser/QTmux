@@ -365,16 +365,53 @@ bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t)
     return node.kind == NodeKind::Family && !p->familyId.isEmpty() && p->familyId == node.id;
 }
 
+bool holdsRecipientSeat(const Hierarchy &h, const Task &t)
+{
+    const std::optional<Membership> m = h.membershipOf(t.recipientUid);
+    if (!m || m->role == Role::None) return false;
+    // Ein Buch von vorher kennt die Rolle nicht; dann zählt nur der Knoten.
+    if (t.recipientRole != Role::None && m->role != t.recipientRole) return false;
+    if (isFamilyTask(t) && !t.projectId.isEmpty()) {
+        const hierarchy::Project *p = h.project(t.projectId);
+        return p && p->familyId == t.ref.node.id && m->node == NodeRef{NodeKind::Project, p->id};
+    }
+    return m->node == t.ref.node;
+}
+
+bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t)
+{
+    if (t.assignerUid.isEmpty()) return false;   // der Mensch
+    const std::optional<Membership> m = h.membershipOf(uid);
+    return m && m->node == t.ref.node && m->role == (isFamilyTask(t) ? Role::MetaCoordinator : Role::Coordinator);
+}
+
+QStringList assignersToday(const Hierarchy &h, const Task &t)
+{
+    if (t.assignerUid.isEmpty()) return {};
+    if (inAssignerSeat(h, t.assignerUid, t)) return {t.assignerUid};
+    QStringList out;
+    for (const QString &uid : h.sessionsOf(t.ref.node))
+        if (uid != t.recipientUid && inAssignerSeat(h, uid, t)) out << uid;
+    out.sort();
+    return out;
+}
+
 ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
 {
     ReleaseApprovers r;
     const hierarchy::Project *p = h.project(t.projectId);
     // Ohne Projekt (gelöscht) oder bei „nur der Mensch“: nur er.
     if (!p || p->release == hierarchy::ReleaseRule::HumanOnly) return r;
-    // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst.
-    // Sitzt der Auftraggeber nicht mehr am Auftrag, zählt die Stelle über seinem NEUEN Platz nicht.
-    const std::optional<Membership> a = h.membershipOf(t.assignerUid);
-    if (a && inScope(h, a->node, t)) r.sessions = roleaccess::reportTargets(h, t.assignerUid);
+    // Nächsthöhere Stelle: über dem Auftraggeber. Hat der Mensch vergeben, ist das er selbst. Es
+    // zählt der PLATZ des Auftraggebers, nicht wohin er persönlich gewechselt ist.
+    for (const QString &a : assignersToday(h, t))
+        for (const QString &up : roleaccess::reportTargets(h, a))
+            if (!r.sessions.contains(up)) r.sessions << up;
+    // H2: Niemand gibt frei, was er selbst bekommen oder vergeben hat, auch nicht nach einem
+    // Rollentausch. Bleibt niemand, entscheidet der Mensch.
+    r.sessions.removeAll(t.recipientUid);
+    r.sessions.removeAll(t.assignerUid);
+    r.sessions.sort();
     return r;
 }
 
@@ -490,7 +527,8 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
     }
     case Op::Start:
     case Op::Submit:
-        return !human && uid == t.recipientUid ? Reason::None : Reason::RecipientOnly;
+        if (human || uid != t.recipientUid) return Reason::RecipientOnly;
+        return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;   // H3
     case Op::Verdict: {
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
         if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
@@ -501,9 +539,9 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
         return Reason::None;
     }
     case Op::RequestException:
-        return !human && (uid == t.recipientUid || (!t.assignerUid.isEmpty() && uid == t.assignerUid))
-                   ? Reason::None
-                   : Reason::PartyOnly;
+        if (human) return Reason::PartyOnly;
+        if (uid == t.recipientUid) return holdsRecipientSeat(h, t) ? Reason::None : Reason::NotOnNode;
+        return assignersToday(h, t).contains(uid) ? Reason::None : Reason::PartyOnly;
     case Op::GrantException:
     case Op::DeclineException:
         return human ? Reason::None : Reason::HumanOnly;
@@ -518,7 +556,9 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
     case Op::MarkReleased:
     case Op::Withdraw:
         if (human) return Reason::None;
-        return !t.assignerUid.isEmpty() && uid == t.assignerUid ? Reason::None : Reason::AssignerOnly;
+        // H4: Wer heute den Platz des Auftraggebers hält, führt dessen Aufträge weiter. Ist das der
+        // Empfänger selbst (Rollentausch) oder niemand, bleibt der Mensch.
+        return assignersToday(h, t).contains(uid) ? Reason::None : Reason::AssignerOnly;
     }
     return Reason::NoIdentity;
 }
@@ -553,7 +593,8 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
     // G2: Sicht nach dem heutigen Platz, auch für Auftraggeber und Empfänger: Ein Familien-Auftrag
     // verbindet nie zwei Familien, ein Projekt-Auftrag nie zwei Projekte.
     if (!inScope(h, me->node, t)) return false;
-    if (uid == t.recipientUid || uid == t.assignerUid) return true;
+    if (uid == t.recipientUid && holdsRecipientSeat(h, t)) return true;
+    if (assignersToday(h, t).contains(uid)) return true;
     if (releaseApprovers(h, t).sessions.contains(uid)) return true;
     switch (me->role) {
     case Role::Coordinator:
@@ -588,13 +629,9 @@ bool mayView(const Hierarchy &h, const Caller &c, const Task &t)
 Orphans orphansOf(const Hierarchy &h, const Task &t)
 {
     Orphans o;
-    // Fort heißt: ohne Rolle, oder heute an einem Platz, von dem aus der Auftrag nicht zu bedienen ist.
-    auto gone = [&](const QString &uid) {
-        const std::optional<Membership> m = h.membershipOf(uid);
-        return !m || m->role == Role::None || !inScope(h, m->node, t);
-    };
-    o.assigner = !t.assignerUid.isEmpty() && gone(t.assignerUid);
-    o.recipient = gone(t.recipientUid);
+    // Fort heißt: nicht mehr an dem Platz UND in der Rolle, in der er den Auftrag bekam bzw. vergab.
+    o.assigner = !t.assignerUid.isEmpty() && !inAssignerSeat(h, t.assignerUid, t);
+    o.recipient = !holdsRecipientSeat(h, t);
     o.node = !h.hasNode(t.ref.node);
     o.project = !t.projectId.isEmpty() && !h.project(t.projectId);
     if (isFamilyTask(t) && !t.projectId.isEmpty())
@@ -834,7 +871,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
         // Coordinator teilt ihn in seinem Projekt auf). Der Mensch verweist nicht.
         const Task *parent = find(*partOf);
         if (c.kind != Caller::Kind::Session || !parent || !isFamilyTask(*parent) || isClosed(parent->state)
-            || parent->recipientUid != c.sessionUid || !mayView(h, c, *parent)) {
+            || parent->recipientUid != c.sessionUid || !holdsRecipientSeat(h, *parent)) {
             r.reason = Reason::PartOfNotAllowed;
             return r;
         }
@@ -860,6 +897,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
         t.assignerUid = c.sessionUid;
     }
     t.projectId = to.node.kind == NodeKind::Project ? to.node.id : QString();
+    t.recipientRole = to.role;   // H3: Er gehört ihm, solange er an diesem Platz in dieser Rolle sitzt
 
     if (openCountAt(t.ref.node) >= limits::kMaxOpenTasksPerNode) { r.reason = Reason::NodeFull; return r; }
 
@@ -929,6 +967,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // und Befund dürfen mehrzeilig gespeichert sein, aber keine eigene Zeile vortäuschen
         // (etwa „QTmux: …“).
         notices << noticeFor(h, to, kind, text, ref);
+    };
+    // An den Platz des Auftraggebers: ihn selbst, sonst wer ihn heute hält (H4).
+    auto notifyAssigner = [&](const QString &kind, const QString &text) {
+        for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text);
     };
     const State before = t.state;
 
@@ -1102,10 +1144,10 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     const QString commitShort = t.commit.left(12);
     switch (op) {
     case Op::Start:
-        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
+        notifyAssigner(QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
         break;
     case Op::Submit:
-        notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
+        notifyAssigner(QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
         if (t.state == State::InReview)
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
@@ -1113,16 +1155,16 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                            + submissionNote(t));
         break;
     case Op::Verdict:
-        notify(t.assignerUid, QStringLiteral("judged"),
+        notifyAssigner(QStringLiteral("judged"),
                tr("%1: Tor %2 %3 (Commit %4).")
                    .arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate)), verdictText(args.verdict), commitShort));
         break;
     case Op::RequestException:
-        notify(t.assignerUid, QStringLiteral("reported"),
+        notifyAssigner(QStringLiteral("reported"),
                tr("%1: Ausnahme für das Tor %2 beim Menschen erbeten.").arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate))));
         break;
     case Op::ApproveRelease:
-        notify(t.assignerUid, QStringLiteral("release-approved"),
+        notifyAssigner(QStringLiteral("release-approved"),
                tr("%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.").arg(head(t), commitShort));
         notify(t.recipientUid, QStringLiteral("release-approved"),
                tr("%1: Auslieferung freigegeben (Commit %2).").arg(head(t), commitShort));
@@ -1141,14 +1183,14 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                op == Op::SendBack ? tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)) + suffix(detail)
                                   : tr("%1: beanstandet, bitte nachbessern.").arg(head(t)));
         if (op == Op::SendBack)
-            notify(t.assignerUid, QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
+            notifyAssigner(QStringLiteral("reported"), tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)));
     }
     if (t.state == State::Approved && before != State::Approved) {
         for (const QString &a : releaseApprovers(h, t).sessions)
             notify(a, QStringLiteral("approved"),
                    tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
                        .arg(head(t), commitShort));
-        notify(t.assignerUid, QStringLiteral("approved"),
+        notifyAssigner(QStringLiteral("approved"),
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
 
@@ -1269,6 +1311,9 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         notices << noticeFor(h, to, kind, text, ref);
     };
     for (Task &t : m_tasks) {
+        auto notifyAssigner = [&](const QString &kind, const QString &text, const TaskRef &ref) {
+            for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text, ref);
+        };
         if (isClosed(t.state) || isFamilyTask(t) || t.awaitingSubmission || t.commit.isEmpty()) continue;
         if (!h.project(t.projectId)) continue;   // ohne Projekt keine Kette, nichts zu urteilen
         const State before = t.state;
@@ -1324,7 +1369,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         if (t.state == State::InReview) {
             notify(t.recipientUid, QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
-            notify(t.assignerUid, QStringLiteral("gates-changed"),
+            notifyAssigner(QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
             for (const QString &j : judgesFor(h, t))
                 notify(j, QStringLiteral("review-requested"),
@@ -1337,7 +1382,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                 notify(a, QStringLiteral("approved"),
                        tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
                            .arg(head(t), commitShort), t.ref);
-            notify(t.assignerUid, QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
+            notifyAssigner(QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
         }
     }
     return notices;
@@ -1512,6 +1557,7 @@ QJsonObject taskObject(const Task &t)
                   {"updated", double(t.updatedMs)},
                   {"historyDropped", t.historyDropped}};
     // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
+    if (t.recipientRole != Role::None) o.insert("recipientRole", hierarchy::roleKey(t.recipientRole));
     if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
     // D6/D11 ebenso nur, wenn gesetzt.
     if (t.submission > 0) o.insert("submission", t.submission);
@@ -1765,6 +1811,11 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
                 return fail(LoadResult::Error::Invalid, rd.why);
             t.history << e;
+        }
+        if (const QString rk = o.value(QStringLiteral("recipientRole")).toString(); !rk.isEmpty()) {
+            const std::optional<Role> role = hierarchy::roleFromKey(rk);
+            if (!role) return fail(LoadResult::Error::Invalid, QStringLiteral("recipientRole"));
+            t.recipientRole = *role;
         }
         // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
         // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.

@@ -2597,7 +2597,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
                 if (const TaskBookStore *ts = taskStore()) {
                     QJsonArray mine;
                     QList<taskbook::Task> open = ts->book().openFor(rc.sessionUid);
-                    open.removeIf([&](const taskbook::Task &t) { return !taskbook::mayView(h, rc, t); });   // G2
+                    open.removeIf([&](const taskbook::Task &t) { return !taskbook::holdsRecipientSeat(h, t); });   // G2, H3
                     for (const taskbook::Task &t : open) {
                         if (mine.size() >= kListTasksDefault) break;   // D4: der Rest über list_tasks
                         mine.append(withUndelivered(

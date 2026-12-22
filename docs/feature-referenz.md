@@ -1605,6 +1605,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
   genügt; leer = Tor unbesetzt). `partOf` verbindet den Teil im Projekt mit dem Familien-Auftrag, ohne
   dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
+  Wem ein Auftrag heute gehört, sagen `holdsRecipientSeat` (Platz und Rolle beim Vergeben,
+  `Task::recipientRole`) und `assignersToday` (der ursprüngliche Auftraggeber oder wer seinen Platz
+  hält, nie der Empfänger); `releaseApprovers` nimmt beide immer aus.
   `task_assign` prüft zuerst, ob der Aufrufer an den Empfänger vergeben darf, mit derselben Regel für
   eine Sitzung, die es nicht gibt (sonst verriete der Grund, ob eine verborgene existiert).
   Die Regeln für den Aufbau stehen in `core/FamilyRules` (Namen eindeutig, ohne Rücksicht auf Groß-
