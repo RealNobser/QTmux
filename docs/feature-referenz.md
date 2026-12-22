@@ -1618,9 +1618,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
   Oberfläche nicht änderbar. **Grenze:** Das Verzeichnisfeld plant 300 ms nach der letzten Taste
   auf dem GUI-Thread. An fünf Repos bis 2095 Dateien und 12 Worktrees dauerte das höchstens 1 ms
-  (2026-12-22, warmer Cache). Einen Netzpfad (`\\server`, `//server`) fragt der Dialog nie ungefragt
-  ab, nur auf Enter, „Prüfen“ oder nach der Auswahl; ein eingehängtes, hängendes Laufwerk erkennt
-  er nicht und hielte die Oberfläche an.
+  (2026-12-22, warmer Cache). Einen Netzpfad (`\\server`, `//server`) fasst der
+  Kern beim Planen nicht an; der Dialog zeigt dessen Satz (`dirNote`), geprüft wird beim Anlegen, und
+  ein Server, der nicht antwortet, hält die Oberfläche dann so lange an. Ein eingehängtes, hängendes
+  Laufwerk erkennt auch der Kern nicht.
 - **Niedriges oder schmales Fenster:** Der Inhalt beider Dialoge rollt (`qml/Ui/DialogBody.qml`), die
   Knopfzeile bleibt stehen; passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.

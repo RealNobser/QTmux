@@ -544,6 +544,52 @@ private slots:
         QCOMPARE(rig.sessions.count(), stuck ? 1 : 0);
     }
 
+    /// Netzpfad: Beim Öffnen und beim Tippen fragt ihn niemand ab, der Dialog zeigt den Satz des
+    /// Kerns; geprüft wird er erst beim Anlegen, und fehlt er, entsteht nichts. Beide
+    /// Schreibweisen, auf jeder Plattform.
+    void networkPathIsOnlyTouchedWhenCreating()
+    {
+        Rig rig(m_dir.path());
+        auto asked = std::make_shared<QStringList>();     // jeder Zugriff, den der Kern verlangt
+        rig.setup.m_envForTest = [asked] {
+            roleset::Environment e = fakeEnv();
+            e.isDirectory = [asked, f = e.isDirectory](const QString &d) { *asked << d; return f(d); };
+            e.git.locate = [asked, f = e.git.locate](const QString &d) { *asked << d; return f(d); };
+            e.git.normalize = [asked, f = e.git.normalize](const QString &d) { *asked << d; return f(d); };
+            return e;
+        };
+        const auto touchedServer = [asked] { return std::any_of(asked->cbegin(), asked->cend(), [](const QString &d) { return d.contains(QStringLiteral("server")); }); };
+        QVERIFY(rig.open("RoleSetDialog"));
+        for (const QString &net : {QStringLiteral("//server/share/projekt"), QStringLiteral("\\\\server\\share\\projekt")}) {
+            asked->clear();
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, net)));
+            QTRY_VERIFY(rig.dlg->property("opened").toBool());
+            const QVariantMap plan = rig.dlg->property("plan").toMap();
+            QVERIFY(plan.value("dirUnchecked").toBool());
+            QCOMPARE(textOf(rig.dlg, "dirNote"), plan.value("dirNote").toString());
+            QCOMPARE(textOf(rig.dlg, "dirNote"), QStringLiteral("Netzpfad, wird erst beim Anlegen geprüft."));
+            QVERIFY(all(rig.dlg, "dirNote").value(0)->isVisible());
+            QVERIFY2(!touchedServer(), qPrintable(asked->join(' ')));
+            // Ein gewöhnlicher Pfad wird beim Tippen geprüft (Positivkontrolle) und trägt keinen Vorbehalt.
+            QQuickItem *field = all(rig.dlg, "dirField").value(0);
+            const auto type = [field](const QString &t) { field->setProperty("text", t); return QMetaObject::invokeMethod(field, "textEdited"); };
+            QVERIFY(type(QStringLiteral("/w/alpha")));
+            QTRY_VERIFY(asked->contains(QStringLiteral("/w/alpha")));
+            QTRY_VERIFY(!all(rig.dlg, "dirNote").value(0)->isVisible());
+            QVERIFY(type(net));
+            QTRY_VERIFY(all(rig.dlg, "dirNote").value(0)->isVisible());
+            QVERIFY2(!touchedServer(), qPrintable(asked->join(' ')));
+            // Anlegen: jetzt wird geprüft; den Server gibt es nicht.
+            QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+            QTRY_COMPARE(textOf(rig.dlg, "errorText"), QStringLiteral("Dieses Verzeichnis gibt es nicht."));
+            QVERIFY(touchedServer());
+            QCOMPARE(rig.sessions.count(), 0);
+            QVERIFY(rig.store.hierarchy().projects().isEmpty());
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "close"));
+            QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        }
+    }
+
     /// `onDisk`: Was auf der Platte gilt, wenn das Speichern scheitert, steht im Dialog, einmal und
     /// wörtlich der Satz des Kerns. "role-set": der ganze Satz liegt noch dort (Rücknahme nach dem
     /// Warten); "before": der Stand von vorher (gescheitert mitten im Anlegen, eine Sitzung bleibt).

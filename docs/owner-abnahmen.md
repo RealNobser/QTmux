@@ -113,8 +113,8 @@ Testordner erscheinen. Tut es das nicht, Teil B **nicht** ausführen.
 1. Agent › „Rollensatz anlegen …“ › „Auswählen …“: `leer` wählen. Der Plan zeigt Coordinator, Reviewer
    und Tester mit Agent und Modell; angelegt ist noch nichts.
 2. In das Verzeichnisfeld klicken, Enter: Der Plan wird nur neu gezeigt.
-3. In das Feld `//server/freigabe` tippen: Es erscheint ein Satz zum Netzpfad, nichts hängt. „Prüfen“
-   **nicht** drücken. Esc schließt.
+3. In das Feld `//server/freigabe` tippen: Darunter steht „Netzpfad, wird erst beim Anlegen
+   geprüft.“, nichts hängt. **Nicht** anlegen; Esc schließt.
 4. Rechtsklick auf eine Kachel und die Befehlspalette (⌘K) führen zum selben Dialog.
 5. Wieder `leer` wählen, „Rollensatz anlegen“: drei neue Fenster in einer Gruppe, Meldung „Rollensatz
    angelegt: 3 Sitzungen im Projekt „leer“.“, in jedem Fenster die Zeile „Attrappe, kein echter Agent“.
