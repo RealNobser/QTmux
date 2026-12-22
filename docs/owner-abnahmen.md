@@ -32,8 +32,8 @@ betroffene Sessions neu starten.
 | Ticket | Was | Abnahme |
 |---|---|---|
 | **167** | Seitenleiste in eigenen Dateien (Stufe 2, Tranche 4; noch nicht ausgeliefert) — **für den Anwender soll sich nichts ändern** | Frisch gebaute Testinstanz (`QTMUX_PROFILE=<name> QTMUX_MCP_PORT=<frei>`), drei bis fünf Fenster, zwei davon in einer Gruppe, eines mit Split. Je in Hell und Dunkel, einmal auf Englisch: **(1)** Klick auf eine Kachel wechselt das Fenster; Hover zeigt den ToolTip mit Titel, `#Nummer`, Pfad, Branch; × schließt (mit der gewohnten Rückfrage beim letzten Fenster). **(2)** Rechtsklick auf eine Kachel: alle Einträge wie bisher; „Gruppe → Alpha/Beta“, „Aus Gruppe entfernen“, „Neue Gruppe …“, „Umbenennen …“, „Automatischer Name“, „Pfad kopieren“ (Toast „Pfad kopiert: …“), „Arbeitsverzeichnis öffnen“. **(3)** Kachel ziehen, auch die letzte ganz nach oben und die erste ganz nach unten: sie bleibt im Bild (Klemme) und landet an der Stelle des Loslassens. **(4)** Gruppenkopf: Klick klappt ein und aus, Rechtsklick zeigt „nach oben/unten, umbenennen, auflösen“, Ziehen verschiebt die ganze Gruppe. **(5)** Chevron oben rechts klappt die Leiste ein und aus (ToolTip mit Kürzel), ebenso Kürzel, Menü „Ansicht“ und Splitter; während in den Einstellungen ein Kürzel aufgenommen wird, reagiert der Chevron nicht. **(6)** Eingeklappt: Icon, Nummer, Statuspunkt; Hover zeigt nach etwa ⅓ s das Flyout rechts neben der Kachel mit Zustand „seit N s“ (zählt weiter), Gruppe und Wiederherstellungs-Zeile; Aufmerksamkeit pulsiert (Rahmen und Punkt). **(7)** „+ Typ“ öffnet eine neue Session, der Pfeil daneben die Typauswahl. **(8)** Ein Fenster mit wartender Nachricht: ⏱-Abzeichen, Klick zeigt die Warteschlange. Maßstab ist jeweils das Verhalten der installierten App (1.12.0). Selbst verifiziert: Bildvergleich 0 Pixel in 8 Zuständen, 16 Gesten und 10 Menüeinträge per Sonde gleich zur Referenz, `test_sidebarqml`. |
-| **168** | Übersicht und Dialog „Rolle und Zugehörigkeit“ (Stufe 3, Teil A; noch nicht ausgeliefert) | Eigene Testinstanz (`QTMUX_PROFILE=<name>`) mit zwei, drei Shell-Sitzungen und einem Aufbau mit Familie und zwei Projekten. **(a) Öffnen und zurück:** In einem Terminal etwas ausgeben und zurückscrollen, dann ⌘⇧H (Windows/Linux Strg+Umschalt+H), Ansicht ▸ Übersicht oder Befehlspalette „Übersicht“. Esc bzw. „Terminals“: Das Terminal steht wie vorher (Scrollposition, Fokus, Cursor), Tippen geht sofort hinein. **(b) Ziehen:** eine Karte aus „Ohne Projekt“ auf ein Projekt; unter dem Mauszeiger steht „Loslassen: in „…“ aufnehmen, Rolle wählen …“, Loslassen öffnet den Dialog vorbelegt, erst „Übernehmen“ schreibt. Ein Rollenzeichen auf eine Karte ohne Projekt: roter Satz „Nicht möglich: …“, Loslassen ändert nichts. Esc während des Ziehens bricht ab. **(c) Ohne Maus:** Tab auf eine Karte, Menütaste oder Umschalt+F10 öffnet den Dialog, Enter öffnet das Terminal. **(d) Ansehen:** Filter (Name, Rolle, #Nummer), „Alles einklappen“, Zoom 50 % und 150 %, beide Designs, Deutsch und Englisch, ein schmales Fenster (unter 720 px Fläche wird das Seitenfeld zum Knopf „Wartet auf Sie“; nichts darf abgeschnitten sein). **Selbst belegt:** E2E mit echten Ereignissen in einer Testinstanz (hell/dunkel × DE/EN; Fokus, Bildschirmtext und Terminalbild vor und nach gleich; `whoami` zeigt die Rolle), ohne geöffnete Übersicht pixelgleich zum Stand davor. **Nicht belegt:** Windows und Linux am echten Fenster, echte Agenten statt Shells, Trackpad-Gesten beim Ziehen. |
-| **168** | Seitenleiste mit Aufbau (Stufe 3, Teil B; noch nicht ausgeliefert) | Dieselbe Testinstanz mit einer Familie, zwei Projekten und einem Fenster ohne Projekt. **(a) Ordnung:** ohne Projekt oben, darunter Familie und Projekte mit Zähler; der Coordinator steht oben, die übrigen eingerückt, jede Kachel mit Zeichen und Farbe der Rolle. **(b) Einklappen:** Klick auf einen Kopf; ein Fenster darin über Strg+Ziffer oder die Übersicht öffnen: Nur dieses Projekt klappt auf. Nach einem Neustart ist der Zustand noch da. **(c) Ziehen:** eine Kachel auf ein anderes Projekt: Der Satz steht fest am unteren Rand, Loslassen öffnet den Dialog vorbelegt; auf ein volles Projekt: roter Satz, nichts ändert sich. Innerhalb eines Projekts umsortieren wie gewohnt. **(d) Danach tippen:** Nach jedem Handgriff geht die Tastatur sofort wieder ins Terminal. **(e) Ohne Maus:** Befehlspalette „Seitenleiste mit der Tastatur bedienen“, Pfeile, ←/→ an einem Kopf, Menütaste, Esc zurück ins Terminal; Kontextmenü ▸ „Verschieben nach“ öffnet denselben Dialog wie das Ziehen; ein Projekt ohne Fenster hat einen Kopf und nimmt eine Kachel an. **(f) Ohne Aufbau** (frisches Profil) sieht die Leiste aus wie immer. **Selbst belegt:** ohne Aufbau 0 abweichende Pixel in acht Zuständen, Handgriffe mit Mausereignissen am echten Hauptfenster (`test_overviewmain`). **Nicht belegt:** Windows und Linux am echten Fenster, Trackpad. |
+| **168** | Übersicht und Dialog „Rolle und Zugehörigkeit“ (Stufe 3, Teil A; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen, Übersicht, Seitenleiste“ unten (10 min).** Einzelheiten: Eigene Testinstanz (`QTMUX_PROFILE=<name>`) mit zwei, drei Shell-Sitzungen und einem Aufbau mit Familie und zwei Projekten. **(a) Öffnen und zurück:** In einem Terminal etwas ausgeben und zurückscrollen, dann ⌘⇧H (Windows/Linux Strg+Umschalt+H), Ansicht ▸ Übersicht oder Befehlspalette „Übersicht“. Esc bzw. „Terminals“: Das Terminal steht wie vorher (Scrollposition, Fokus, Cursor), Tippen geht sofort hinein. **(b) Ziehen:** eine Karte aus „Ohne Projekt“ auf ein Projekt; unter dem Mauszeiger steht „Loslassen: in „…“ aufnehmen, Rolle wählen …“, Loslassen öffnet den Dialog vorbelegt, erst „Übernehmen“ schreibt. Ein Rollenzeichen auf eine Karte ohne Projekt: roter Satz „Nicht möglich: …“, Loslassen ändert nichts. Esc während des Ziehens bricht ab. **(c) Ohne Maus:** Tab auf eine Karte, Menütaste oder Umschalt+F10 öffnet den Dialog, Enter öffnet das Terminal. **(d) Ansehen:** Filter (Name, Rolle, #Nummer), „Alles einklappen“, Zoom 50 % und 150 %, beide Designs, Deutsch und Englisch, ein schmales Fenster (unter 720 px Fläche wird das Seitenfeld zum Knopf „Wartet auf Sie“; nichts darf abgeschnitten sein). **Selbst belegt:** E2E mit echten Ereignissen in einer Testinstanz (hell/dunkel × DE/EN; Fokus, Bildschirmtext und Terminalbild vor und nach gleich; `whoami` zeigt die Rolle), ohne geöffnete Übersicht pixelgleich zum Stand davor. **Nicht belegt:** Windows und Linux am echten Fenster, echte Agenten statt Shells, Trackpad-Gesten beim Ziehen. |
+| **168** | Seitenleiste mit Aufbau (Stufe 3, Teil B; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen, Übersicht, Seitenleiste“ unten (10 min).** Einzelheiten: Dieselbe Testinstanz mit einer Familie, zwei Projekten und einem Fenster ohne Projekt. **(a) Ordnung:** ohne Projekt oben, darunter Familie und Projekte mit Zähler; der Coordinator steht oben, die übrigen eingerückt, jede Kachel mit Zeichen und Farbe der Rolle. **(b) Einklappen:** Klick auf einen Kopf; ein Fenster darin über Strg+Ziffer oder die Übersicht öffnen: Nur dieses Projekt klappt auf. Nach einem Neustart ist der Zustand noch da. **(c) Ziehen:** eine Kachel auf ein anderes Projekt: Der Satz steht fest am unteren Rand, Loslassen öffnet den Dialog vorbelegt; auf ein volles Projekt: roter Satz, nichts ändert sich. Innerhalb eines Projekts umsortieren wie gewohnt. **(d) Danach tippen:** Nach jedem Handgriff geht die Tastatur sofort wieder ins Terminal. **(e) Ohne Maus:** Befehlspalette „Seitenleiste mit der Tastatur bedienen“, Pfeile, ←/→ an einem Kopf, Menütaste, Esc zurück ins Terminal; Kontextmenü ▸ „Verschieben nach“ öffnet denselben Dialog wie das Ziehen; ein Projekt ohne Fenster hat einen Kopf und nimmt eine Kachel an. **(f) Ohne Aufbau** (frisches Profil) sieht die Leiste aus wie immer. **Selbst belegt:** ohne Aufbau 0 abweichende Pixel in acht Zuständen, Handgriffe mit Mausereignissen am echten Hauptfenster (`test_overviewmain`). **Nicht belegt:** Windows und Linux am echten Fenster, Trackpad. |
 | **167** | „Projekt anlegen“ (Stufe 2, Tranche 6; noch nicht ausgeliefert) | Abschnitt „Rollen-Dialoge“ unten, Teil A (etwa 5 min) |
 | **172** | „Rollensatz anlegen“ (wie oben) | derselbe Abschnitt, Teil B (etwa 5 min) |
 | **157** | Vorrang der Eingabe des Menschen · Nachrichten ohne Eingabezeile (ab 1.9.14) | **(a) Vorrang:** In einer Agenten-Session einen halben Satz tippen, NICHT abschicken. Ein Worker schickt dieser Session `queue_text` (oder `send_message`, solange kein Eingang gemeldet ist). Erwartet: Ihr Entwurf bleibt unverändert, an der Kachel steht „✉ Von #… — Nachricht wartet“, Klick auf ⏱ zeigt den Text. Enter drücken → Ihr Satz geht allein hinaus, die Nachricht folgt danach. Gegenprobe: derselbe Worker mit `send_text` bekommt eine Ablehnung. **(b) Ohne Eingabezeile:** In `~/.claude/settings.json` den SessionStart-Hook `qtmux-inbox.sh` eintragen (docs/MCP.md), eine Claude-Sitzung neu starten; `list_sessions` zeigt bei ihr `agentInbox: claude-code`. Wieder einen halben Satz tippen, ein Worker schickt `send_message`. Erwartet: Im Verlauf erscheint „› Message from @QTmux-…“, der Entwurf steht, die Antwort des Worker-Aufrufs nennt `via: inbox`. **(c) Probe nach jedem Claude-Code-Update:** Schritt (b) wiederholen — kommt die Zeile nicht mehr, hat sich das Format des Sockets geändert (Antwort trägt dann meist ein `note` zur Fassung). **(d) Dauer-Merker:** In einem Auswahldialog eine Ziffer drücken; steht danach an der Kachel eine wartende Nachricht, Rechtsklick → „Eingabe freigeben (Zeile ist leer)“. Version: Fenstertitel bzw. `get_server_info`, Build-ID siehe Bericht |
@@ -144,6 +144,86 @@ rm -rf "$HOME/Library/Application Support/QTmux/QTmux-abnahme" "$T"
 - der Rollensatz mit **echtem Claude Code** (Rollenbrief, Kosten) und das **ausgelieferte Paket**;
 - ein **scheiternder Rollensatz**: nur mit der Testhilfe belegt. Wer ihn sehen will, startet mit
   `QTMUX_ROLESET_FAIL_AT=2 starten` und legt einen Satz für `notizen` an.
+
+## Rollen, Übersicht, Seitenleiste (QTMUX-168): Durchklick in zehn Minuten unter macOS
+
+Ein kleines Beispiel: eine Familie „Messplatz“ mit zwei Projekten „geraet“ und „auswertung“, sechs
+Fenster, vier Rollen. Vorwissen ist nicht nötig. Rolle heißt: Was darf und soll eine Sitzung im
+Projekt? Die Einzelheiten zu jedem Punkt stehen in den beiden Zeilen **168** der Tabelle oben.
+
+**Vorbereitung (1 min).** In einem Terminal einfügen, `APP` auf den Bau setzen. Alles spielt in einem
+Wegwerf-Ordner und einem eigenen Profil; die installierte App bleibt unberührt. `claude` ist darin eine
+**Attrappe**, damit kein echter Agent startet. Der Block öffnet QTmux und legt fünf Fenster dazu an.
+
+```bash
+APP=<Pfad zum Bau>/qtmux.app
+T=$(mktemp -d "$HOME/qtmux-rollen.XXXX"); mkdir -p "$T/bin" "$T/zdot"
+printf '#!/bin/sh\necho "Attrappe, kein echter Agent"\nexec sleep 3600\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
+printf 'export PATH="%s/bin:$PATH"\n' "$T" > "$T/zdot/.zshrc"
+for P in geraet auswertung; do
+  git init -q -b main "$T/$P"
+  git -C "$T/$P" -c user.name=Test -c user.email=test@example.org commit -q --allow-empty -m start
+done
+starten() { PATH="$T/bin:$PATH" ZDOTDIR="$T/zdot" QTMUX_PROFILE=owner-int QTMUX_MCP_PORT=7352 "$APP/Contents/MacOS/qtmux" & }
+fenster() { curl -s -m 10 -o /dev/null -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"create_session\",\"arguments\":{\"cwd\":\"$T/$1\"}}}" \
+  http://127.0.0.1:7352/mcp || echo "Fenster fehlt: $1"; }
+starten; sleep 6; for P in geraet geraet geraet auswertung auswertung; do fenster $P; done
+```
+
+Links stehen jetzt sechs Fenster: `#1` ohne Projekt, `#2` bis `#4` in „geraet“, `#5` und `#6` in
+„auswertung“. Wer später nur noch `starten` eingibt, bekommt denselben Stand wieder.
+
+**Aufbau (3 min)**
+
+1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Danach dasselbe
+   für „auswertung“. Links entstehen zwei Köpfe, darunter die Fenster; `#1` bleibt oben ohne Projekt.
+2. **Übersicht** öffnen: ⌘⇧H (oder Ansicht › Übersicht). „Familie anlegen …“, Name „Messplatz“, Enter.
+3. An der Karte „geraet“ auf „Familie …“, „Messplatz“ wählen, „Zuordnen“. Ebenso „auswertung“. Beide
+   Karten stehen jetzt im Rahmen der Familie.
+4. Esc. Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › „Coordinator“ › „Übernehmen“. Ebenso `#3`
+   als „Worker“, `#4` als „Tester“, `#5` als „Worker“.
+
+**Seitenleiste (2 min)**
+
+5. Der Coordinator steht in „geraet“ oben, Worker und Tester darunter, jeder mit eigenem Zeichen und
+   eigener Farbe. Klick auf einen Kopf klappt ihn ein und wieder aus.
+6. `#1` auf „geraet“ ziehen, **noch nicht loslassen**: Unten in der Leiste steht, was geschieht. Esc
+   bricht ab, nichts hat sich geändert. Noch einmal ziehen und loslassen: Der Dialog geht mit „geraet“
+   vorbelegt auf. „Abbrechen“: `#1` ist weiter ohne Projekt.
+
+**Übersicht (2 min)**
+
+7. ⌘⇧H. Rechts unter „Wartet auf Sie“ steht: Das Projekt „auswertung“ hat keinen Coordinator. (In einem
+   schmalen Fenster steht dort stattdessen ein Knopf „Wartet auf Sie (1)“.)
+8. Aus „Rolle zuweisen“ das Zeichen „Coordinator“ auf die Karte von `#3` ziehen: roter Satz „Nicht
+   möglich: „geraet“ hat schon einen Coordinator (#2).“ Loslassen ändert nichts.
+9. Dasselbe Zeichen auf die Karte von `#6` ziehen, loslassen, „Übernehmen“: Der Hinweis rechts ist weg.
+10. Im Filter „Tester“ tippen, wieder leeren; „Alles einklappen“; Zoom kleiner und größer. Esc: Das
+    Terminal steht wie vorher, und was man tippt, steht sofort darin.
+
+**Dialoge im Grenzfall (2 min)**
+
+11. **Tasten:** Rechtsklick auf `#3` › „Rolle und Zugehörigkeit …“. Bei **offenem** Dialog in der
+    Menüleiste Datei › Neue Session, dann `abc` tippen. Esc: In keinem Terminal steht `abc`.
+12. **P19, Rollenzeichen im niedrigen Fenster:** Das QTmux-Fenster so niedrig ziehen, wie es geht, dann
+    den Dialog für `#3` öffnen und seinen Inhalt mit dem Mausrad langsam ganz nach unten und nach oben
+    rollen. „Abbrechen“ und „Übernehmen“ bleiben immer im Bild. **Darauf achten:** Erscheinen links neben
+    diesen Knöpfen oder über dem Titel lose Rollenzeichen (Raute, Quadrat, Dreieck, Doppelwinkel)?
+    Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf (gemessen, rein optisch); mit
+    Beschleunigung, also hier, ist es **ungemessen**. Bitte das Ergebnis notieren, so oder so.
+13. **Familie, niedrig:** Im selben niedrigen Fenster in der Übersicht „Umbenennen …“ an der Familie und
+    „Familie …“ an einem Projekt öffnen: Auch dort bleiben die Knöpfe im Bild. Beide mit Esc schließen.
+
+Wer noch Zeit hat: dunkles Design und Englisch einstellen und Übersicht samt Dialog noch einmal ansehen;
+QTmux beenden, `starten`: Projekte, Rollen und eingeklappte Köpfe sind wieder da.
+
+**Aufräumen** (QTmux vorher beenden):
+
+```bash
+defaults delete com.qtmux.QTmux-owner-int
+rm -rf "$HOME/Library/Application Support/QTmux/QTmux-owner-int" "$T"
+```
 
 ## Design 1a/2a — was der Durchklick zusätzlich abdecken muss
 
