@@ -10,6 +10,7 @@
 //   5. der Schalter den Hinweis „Projekt erkannt“ nicht abstellt;
 //   6. „Rechte durchsetzen“ nicht sofort gilt, oder die Liste mehr behauptet als das Protokoll hergibt.
 #include "HierarchyStore.h"
+#include "RoleRights.h"
 #include "RoleSetup.h"
 #include "SettingsIo.h"
 #include "UiTestEnv.h"
@@ -33,6 +34,13 @@
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
+namespace qtmux {
+class TestRoleRights {   // befreundet mit RoleRights: „hier nicht einschaltbar“ auf jedem System nachstellen
+public:
+    static void makeUnavailable(RoleRights &r) { r.m_windowsForTest = true; }
+};
+}
+
 class TestRoleSettingsPage : public QObject {
     Q_OBJECT
     QTemporaryDir m_dir;
@@ -40,6 +48,7 @@ class TestRoleSettingsPage : public QObject {
     struct Page {
         qtmux::SettingsIo io;
         qtmux::RoleSetup setup;
+        std::unique_ptr<qtmux::RoleRights> rights;   // gesetzt: statt des eigenen der Seite
         qtmux::UpdateBridge updates{[] {   // UpdateButton fragt den Kontext „Updates“ der App
             qtmux::UpdateBridge::Wiring w;
             w.language = QStringLiteral("de");
@@ -78,6 +87,7 @@ class TestRoleSettingsPage : public QObject {
         QQmlContext *c = p.engine->rootContext();
         c->setContextProperty(QStringLiteral("SettingsIo"), &p.io);
         c->setContextProperty(QStringLiteral("Updates"), &p.updates);
+        c->setContextProperty(QStringLiteral("testRights"), p.rights.get());
         c->setContextProperty(QStringLiteral("testSetup"), &p.setup);
         p.engine->loadData(QByteArray(R"qml(
             import QtQuick
@@ -91,7 +101,7 @@ class TestRoleSettingsPage : public QObject {
                 palette.buttonText: Theme.textBright
                 QtObject { id: bridge; property var roleSetup: testSetup; property string pendingSetting: "" }
                 CatRollensatz { anchors.fill: parent; host: bridge }
-            })qml").replace("CatRollensatz", type));
+            })qml").replace("CatRollensatz", type).replace("host: bridge }", p.rights ? "host: bridge; rights: testRights }" : "host: bridge }"));
         QVERIFY(!p.engine->rootObjects().isEmpty());
         p.win = qobject_cast<QQuickWindow *>(p.engine->rootObjects().first());
         QVERIFY(p.win && QTest::qWaitForWindowExposed(p.win));
@@ -188,6 +198,11 @@ private slots:
         QCOMPARE(family()["model"].toString(), QStringLiteral("modell-familie"));
         QCOMPARE(family()["role"].toString(), QStringLiteral("meta-coordinator"));
         QVERIFY(!p.item("slotRemove", n)->isEnabled());
+        p.type(p.item("slotArgs", n), QStringLiteral("--familie"));
+        QMetaObject::invokeMethod(p.item("slotAgent", n), "activated", Q_ARG(int, 1));
+        QCOMPARE(family()["extraArgs"].toString(), QStringLiteral("--familie"));
+        QCOMPARE(family()["agent"].toString(), QStringLiteral("codex"));
+        QCOMPARE(family()["model"].toString(), QStringLiteral("modell-familie"));
         p.type(p.item("slotModel", 0), QStringLiteral("modell-x"));
         QCOMPARE(family()["model"].toString(), QStringLiteral("modell-familie"));
     }
@@ -230,6 +245,21 @@ private slots:
         QVERIFY(!p.item("hintSwitch")->property("checked").toBool());
     }
 
+    // Eine ungültige importierte Vorlage fällt nicht still auf die Vorgabe zurück.
+    void anInvalidImportIsNamed()
+    {
+        QSettings().setValue(QStringLiteral("roles/roleSetTemplate"),
+                             QStringLiteral("{\"format\":\"qtmux-roleset\",\"version\":1,\"slots\":[{\"role\":\"tester\",\"agent\":\"claude\",\"extraArgs\":\"; x\"}]}"));
+        Page p;
+        load(p);
+        if (QTest::currentTestFailed()) return;
+        QCOMPARE(p.stored().size(), 3);   // die Vorgabe
+        QTRY_VERIFY(p.item("templateInvalid")->isVisible());
+        QVERIFY(p.item("templateInvalid")->property("text").toString().contains(QStringLiteral("Zusatzoptionen")));
+        p.type(p.item("slotModel", 0), QStringLiteral("modell-x"));
+        QVERIFY(!p.item("templateInvalid")->isVisible());
+    }
+
     void theSwitchTurnsTheHintOff()
     {
         Page p;
@@ -268,6 +298,38 @@ private slots:
         QCOMPARE(r.store->unknownCaller(), qtmux::roleenforce::UnknownCaller::Deny);
         QCOMPARE(p.item("unknownBox")->property("currentIndex").toInt(), 2);
         QVERIFY(!p.item("rightsError")->isVisible());
+    }
+
+    // Wo es sich nicht einschalten lässt, ist der Schalter gesperrt und der Grund steht da.
+    void unavailableMeansLocked()
+    {
+        Rights r(true);
+        Page p;
+        p.rights = std::make_unique<qtmux::RoleRights>();
+        qtmux::TestRoleRights::makeUnavailable(*p.rights);
+        QVERIFY(!p.rights->switchable());
+        load(p, "CatRechte");
+        if (QTest::currentTestFailed()) return;
+        QQuickItem *sw = p.item("enforceSwitch");
+        QVERIFY(!sw->isEnabled());
+        QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint());
+        QVERIFY(!sw->property("checked").toBool() && r.store->checkMode() != qtmux::roleaudit::Mode::Enforce);
+    }
+
+    // Lehnt der Kern ab, steht der Grund da, und der Schalter zeigt den wahren Stand.
+    void aRefusedSwitchGoesBack()
+    {
+        auto r = std::make_unique<Rights>(true);
+        Page p;
+        load(p, "CatRechte");
+        if (QTest::currentTestFailed()) return;
+        r.reset();   // kein Aufbau mehr
+        QQuickItem *sw = p.item("enforceSwitch");
+        if (!sw->isEnabled()) QSKIP("Hier lässt es sich nicht einschalten.");
+        QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint());
+        QTRY_VERIFY(p.item("rightsError")->isVisible());
+        QVERIFY(p.item("rightsError")->property("text").toString().contains(QStringLiteral("nicht verfügbar")));
+        QVERIFY(!sw->property("checked").toBool());
     }
 
     void theReportSaysHowFarItReaches()

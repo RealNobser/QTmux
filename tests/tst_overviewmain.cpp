@@ -1755,10 +1755,23 @@ private slots:
             QMetaObject::invokeMethod(d, "close");
             return QTest::qWaitFor([&] { return !d->property("visible").toBool(); }) && ok;
         };
-        QVERIFY(QMetaObject::invokeMethod(menu, "settingsRequested", Q_ARG(QString, p.id)));
+        // Über die Einträge des echten Menüs, nicht über seine Signale.
+        const auto trigger = [&](const QString &kind, const QString &id, const QString &text) {
+            menu->setProperty("kind", kind);
+            menu->setProperty("nodeId", id);
+            menu->setProperty("dir", QString());
+            for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->property("text").toString() == text) return it->isEnabled() && QMetaObject::invokeMethod(it, "triggered");
+            }
+            return false;
+        };
+        QVERIFY(trigger(QStringLiteral("project"), p.id, QStringLiteral("Projekteinstellungen …")));
         QVERIFY(opened(settings, "projectId", p.id));
-        QVERIFY(QMetaObject::invokeMethod(menu, "familySetRequested", Q_ARG(QString, f.id)));
+        QVERIFY(trigger(QStringLiteral("family"), f.id, QStringLiteral("Rollensatz anlegen …")));
         QVERIFY(opened(set, "familyId", f.id));
+        QVERIFY2(!trigger(QStringLiteral("family"), f.id, QStringLiteral("Projekteinstellungen …")), "Eine Familie hat keine Projekteinstellungen");
 
         openOverview();
         QQuickItem *button = nullptr;

@@ -37,7 +37,7 @@ AppDialog {
 
     readonly property var releases: [
         { id: "next-higher", label: qsTr("die nächsthöhere Stelle") },
-        { id: "human-only",  label: qsTr("nur ich") }
+        { id: "human-only",  label: qsTr("nur Sie") }
     ]
 
     title: qsTr("Projekteinstellungen: %1").arg(base.project)
@@ -105,8 +105,8 @@ AppDialog {
         change = c
         error = ""
         const p = Object.keys(c).length > 0 ? setup.planChange(projectId, c) : null
-        // Andere Folgen: Die Bestätigung von eben gilt ihnen nicht.
-        if (!p || !plan || p.text !== plan.text) severeCheck.checked = false
+        // Ein anderer Entwurf: Die Bestätigung von eben gilt ihm nicht, auch bei gleichem Text.
+        severeCheck.checked = false
         plan = p
         if (p && !p.ok) error = p.error
         profileChoices = choices()
@@ -116,8 +116,38 @@ AppDialog {
         if (!canApply) return
         const r = setup.applyChange(projectId, change, plan.confirm)
         if (r.ok) { close(); return }
+        rebase(r.error)
+    }
+    // Abgelehnt, meist weil sich der Aufbau geändert hat: neu laden und den Entwurf daraufsetzen. Was
+    // von außen geändert wurde, gilt; der Entwurf gibt es auf und sagt das. Sonst überschriebe der
+    // nächste Klick eine Änderung, die der Mensch nie gesehen hat.
+    function rebase(why) {
+        const mine = change, was = base
+        const now = setup.settings(projectId)
+        if (!now.ok) { plan = null; error = now.error; return }
+        base = now
+        const gates = b => JSON.stringify([b.gates.map(g => [g.kind, g.profile]), b.profiles.map(p => p.name)])
+        const lost = []
+        // Prüfkette und Prüfprofile hängen zusammen und gelten nur gemeinsam.
+        const chainMoved = gates(was) !== gates(now)
+        if (chainMoved && (mine.gates || mine.profiles)) lost.push(qsTr("Prüfkette und Prüfprofile"))
+        if (was.maxSessions !== now.maxSessions && mine.maxSessions !== undefined) lost.push(qsTr("Höchstzahl"))
+        if (was.release !== now.release && mine.release !== undefined) lost.push(qsTr("Auslieferung"))
+        load()
+        if (!chainMoved && (mine.gates || mine.profiles)) {
+            if (mine.profiles) {
+                profileModel.clear()
+                for (const n of mine.profiles) profileModel.append({ pid: nextPid++, name: n })
+            }
+            setGates(mine.gates || now.gates)
+        }
+        if (was.maxSessions === now.maxSessions && mine.maxSessions !== undefined) maxField.text = maxText = mine.maxSessions > 0 ? String(mine.maxSessions) : ""
+        if (was.release === now.release && mine.release !== undefined) {
+            release = mine.release
+            releaseBox.currentIndex = releases.findIndex(r => r.id === release)
+        }
         replan()
-        error = r.error
+        error = why + (lost.length > 0 ? " " + qsTr("Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1.").arg(lost.join(", ")) : "")
     }
 
     // Auswahl am Tor „Review“: ohne Profil, dann die Profile des Entwurfs.
@@ -146,6 +176,12 @@ AppDialog {
 
     // Regel der Familie: Enter löst den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen
     // Liste wählt es.
+    // Die Auswahlliste schließt sich beim LOSLASSEN von Enter. Das Loslassen des Tastendrucks, der sie
+    // geöffnet hat, zählt darum nicht.
+    property bool openedByEnter: false
+    function swallowRelease(e) {
+        if (dlg.openedByEnter && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { dlg.openedByEnter = false; e.accepted = true }
+    }
     readonly property bool listOpen: releaseBox.popup.visible || gateRows.openLists > 0
     Shortcut {
         objectName: "settingsEnterApplies"
@@ -153,7 +189,9 @@ AppDialog {
         enabled: dlg.visible && !dlg.listOpen
         onActivated: {
             const f = body.Window.activeFocusItem
-            if (f && f.visualFocus === true && f.checkable === false && typeof f.clicked === "function") f.clicked()
+            // Eine zugeklappte Auswahlliste öffnet sich; darin wählt Enter dann.
+            if (f && f.visualFocus === true && f.popup && typeof f.popup.open === "function") { dlg.openedByEnter = true; f.popup.open() }
+            else if (f && f.visualFocus === true && f.checkable === false && typeof f.clicked === "function") f.clicked()
             else dlg.apply()
         }
     }
@@ -238,6 +276,7 @@ AppDialog {
                             // Ein neues Modell setzt die Wahl zurück und löst die Bindung.
                             onModelChanged: currentIndex = Qt.binding(() => gate.optionIndex)
                             Accessible.name: qsTr("Prüfprofil an Tor %1").arg(gate.index + 1)
+                            Keys.onReleased: (e) => dlg.swallowRelease(e)
                             onActivated: (i) => { gateModel.setProperty(gate.index, "pid", gate.options[i].pid); dlg.replan() }
                             popup.onVisibleChanged: gateRows.openLists += popup.visible ? 1 : -1
                         }
@@ -363,7 +402,7 @@ AppDialog {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    text: qsTr("Höchstzahl der Sitzungen (leer: keine Grenze)")
+                    text: qsTr("Höchstzahl der Sitzungen (leer oder 0: keine Grenze)")
                     color: Theme.muted
                     font.pixelSize: 12
                 }
@@ -373,7 +412,7 @@ AppDialog {
                     Layout.fillWidth: true
                     validator: RegularExpressionValidator { regularExpression: /\d{0,6}/ }
                     inputMethodHints: Qt.ImhDigitsOnly
-                    Accessible.name: qsTr("Höchstzahl der Sitzungen (leer: keine Grenze)")
+                    Accessible.name: qsTr("Höchstzahl der Sitzungen (leer oder 0: keine Grenze)")
                     onTextEdited: { dlg.maxText = text; dlg.replan() }
                     onAccepted: dlg.apply()
                 }
@@ -389,7 +428,7 @@ AppDialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Eine Auslieferung gibt frei"); color: Theme.muted; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; text: qsTr("Wer eine Auslieferung freigibt"); color: Theme.muted; font.pixelSize: 12 }
                 AppComboBox {
                     id: releaseBox
                     objectName: "release"
@@ -397,7 +436,8 @@ AppDialog {
                     implicitHeight: 28
                     textRole: "label"
                     model: dlg.releases
-                    Accessible.name: qsTr("Eine Auslieferung gibt frei")
+                    Keys.onReleased: (e) => dlg.swallowRelease(e)
+                    Accessible.name: qsTr("Wer eine Auslieferung freigibt")
                     onActivated: (i) => { dlg.release = dlg.releases[i].id; dlg.replan() }
                 }
             }

@@ -230,8 +230,28 @@ private slots:
         QCOMPARE(r.item("severeCheck")->isVisible(), severe);
         QVERIFY2(severe, "Positivkontrolle: Diese Änderung sollte schwer sein");
         QVERIFY(!r.canApply());
+        // Ohne Häkchen speichert auch Enter nicht, weder aus einem Feld noch über das Kürzel.
+        const auto unsaved = [&] { return r.p().release == ReleaseRule::HumanOnly && r.dlg->property("visible").toBool(); };
+        QVERIFY(QMetaObject::invokeMethod(r.item("maxSessions"), "accepted"));
+        QVERIFY(QMetaObject::invokeMethod(r.item("profileName"), "accepted"));
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
+        QVERIFY(unsaved());
+        if (r.win->isActive()) {
+            r.item("maxSessions")->forceActiveFocus();
+            QTest::keyClick(r.win, Qt::Key_Return);
+            r.item("severeCheck")->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(r.win, Qt::Key_Return);
+            QVERIFY(unsaved());
+        }
         r.item("severeCheck")->setProperty("checked", true);
         QVERIFY(r.canApply());
+        // Eine Änderung ohne eigene Zeile im Text erbt das Häkchen nicht.
+        const QString before = r.text("planText");
+        r.click("addProfile");
+        r.type("profileName", QStringLiteral("neu"), 2);
+        QCOMPARE(r.text("planText"), before);
+        QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.canApply());
+        r.item("severeCheck")->setProperty("checked", true);
         r.type("maxSessions", QStringLiteral("1"));   // andere Folgen
         QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.canApply());
         r.item("severeCheck")->setProperty("checked", true);
@@ -257,6 +277,32 @@ private slots:
         QCOMPARE(r.p().name, QStringLiteral("Beta"));
     }
 
+    // Ein von außen geändertes Tor überschreibt auch der zweite Klick nicht: Der Dialog lädt neu, gibt die
+    // eigene Prüfkette auf und sagt es; was nicht kollidiert, bleibt im Entwurf.
+    void aGateChangedOutsideWins()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.click("gateRemove", 0);                          // mein Entwurf: ohne Test
+        r.type("maxSessions", QStringLiteral("6"));
+        if (r.item("severeCheck")->isVisible()) r.item("severeCheck")->setProperty("checked", true);
+        Project other = r.p();
+        other.gates = {Gate{GateKind::Test, {}}, Gate{GateKind::Review, QStringLiteral("extern")}};
+        QVERIFY(r.store.upsertProject(other));
+        r.store.setMembership({QStringLiteral("t2"), {NodeKind::Project, QStringLiteral("P1")}, Role::Tester, {}});
+        r.click("settingsApply");
+        QCOMPARE(r.p().gates, other.gates);
+        QCOMPARE(r.p().maxSessions, 0);
+        QVERIFY2(r.text("settingsError").contains(QStringLiteral("aus Ihrem Entwurf genommen: Prüfkette und Prüfprofile.")), qPrintable(r.text("settingsError")));
+        QTRY_COMPARE(r.count("gateRow"), 2);
+        QCOMPARE(r.text("gateJudges"), QStringLiteral("2 Prüfer"));
+        QCOMPARE(r.text("sessionsNow"), QStringLiteral("Heute: 3 Sitzungen"));
+        QCOMPARE(r.text("maxSessions"), QStringLiteral("6"));
+        r.click("settingsApply");
+        QCOMPARE(r.p().gates, other.gates);
+        QCOMPARE(r.p().maxSessions, 6);
+    }
+
     // Enter: der Knopf mit Fokusring, sonst der Hauptknopf. Esc ändert nichts.
     void enterAndEscape()
     {
@@ -274,6 +320,15 @@ private slots:
         QCOMPARE(r.count("gateRow"), 2);   // der verworfene Entwurf ist fort
         r.item("maxSessions")->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(r.win, Qt::Key_9);
+        // Eine zugeklappte Liste öffnet sich, statt zu speichern; darin wählt Enter.
+        r.item("release")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QObject *list = r.item("release")->property("popup").value<QObject *>();
+        QTRY_VERIFY(list->property("opened").toBool());
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QTRY_VERIFY(!list->property("visible").toBool());
+        QCOMPARE(r.p().maxSessions, 0);
+        r.item("maxSessions")->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(r.win, Qt::Key_Return);
         QTRY_COMPARE(r.p().maxSessions, 9);
     }

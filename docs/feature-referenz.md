@@ -1640,12 +1640,13 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Projekteinstellungen** (`qml/dialogs/ProjectSettingsDialog.qml` auf `ProjectSettingsSetup`; Übersicht, Kopf-Menü der
   Seitenleiste, Palette): Prüfkette, Prüfprofile, Höchstzahl, wer eine Auslieferung freigibt. Der Dialog hält nur
   den Entwurf und fragt bei jeder Eingabe `planChange`; dessen Text steht über den Knöpfen, bevor gespeichert wird, und
-  eine schwere Folge verlangt ein Häkchen, das bei anderen Folgen wieder fällt. 🔑 Ein Tor merkt sich sein
+  eine schwere Folge verlangt ein Häkchen, das bei jeder Änderung des Entwurfs wieder fällt. Lehnt der Kern ab,
+  weil sich der Aufbau geändert hat, lädt der Dialog neu: Was von außen kam, gilt, und er nennt, was er aus dem Entwurf nahm. 🔑 Ein Tor merkt sich sein
   Prüfprofil über eine Nummer, nicht über den Namen: So geht beim Umbenennen beides in einer Änderung mit, auch
   wenn zwei Namen beim Tippen kurz gleich lauten.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame
-  Elternverzeichnis der Projekte. 🔑 Startet eine Zeile mehr als Agent und Modell, zeigt der Plan die ganze
-  Startzeile: Zusatzoptionen können aus einer importierten Einstellungsdatei stammen und dem Agenten Rückfragen abnehmen.
+  Elternverzeichnis der Projekte. 🔑 Der Plan zeigt je Zeile die ganze
+  Startzeile und rät nicht, ob etwas Besonderes dabei ist: Zusatzoptionen können aus einer importierten Einstellungsdatei stammen und dem Agenten Rückfragen abnehmen.
 - **Einstellungsseite „Rechte der Rollen“** (`qml/prefs/CatRechte.qml` auf `RoleRights`): Schalter „Rechte durchsetzen“, Stufe für
   nicht erkannte Programme, darunter die Zahlen aus dem Protokoll. Die Seite sagt, ab wann sie gelten, und nennt es, wenn das
   Protokoll nicht so weit zurückreicht. 🔑 Beide Einstellungen stehen nicht in `SettingsIo`: Weder Import noch

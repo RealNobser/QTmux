@@ -14,13 +14,13 @@ CatPage {
     heading: qsTr("Rechte der Rollen")
     subtitle: qsTr("Was Agenten über MCP dürfen, hängt an ihrer Rolle.")
 
-    RoleRights { id: rights }
+    property RoleRights rights: RoleRights {}
 
-    readonly property var levels: rights.unknownCallerLevels()
-    readonly property var level: levels.find(l => l.key === rights.unknownCaller) || levels[0]
+    readonly property var levels: page.rights.unknownCallerLevels()
+    readonly property var level: levels.find(l => l.key === page.rights.unknownCaller) || levels[0]
     property string errorText: ""
     property var report: ({ rows: [], more: 0, hasSetup: false, complete: true, error: "" })
-    function refresh() { page.report = rights.refusals(7) }
+    function refresh() { page.report = page.rights.refusals(7) }
     Component.onCompleted: page.refresh()
 
     function dateText(d) { return Qt.formatDateTime(d, Qt.locale(App.language).dateTimeFormat(Locale.ShortFormat)) }
@@ -32,17 +32,17 @@ CatPage {
         PrefGroup {
             PrefRow {
                 title: qsTr("Rechte durchsetzen")
-                description: !rights.switchable ? rights.unavailableText
-                           : rights.enforcing ? qsTr("Ein: QTmux lehnt ab, was die Rolle einer Sitzung nicht erlaubt.")
+                description: !page.rights.switchable ? page.rights.unavailableText
+                           : page.rights.enforcing ? qsTr("Ein: QTmux lehnt ab, was die Rolle einer Sitzung nicht erlaubt.")
                                               : qsTr("Aus: Jeder Aufruf geht durch. QTmux schreibt nur mit, was abgelehnt worden wäre.")
-                rowEnabled: rights.switchable || rights.enforcing   // ausschalten geht immer
+                rowEnabled: page.rights.switchable || page.rights.enforcing   // ausschalten geht immer
                 AppSwitch {
                     objectName: "enforceSwitch"
-                    checked: rights.enforcing
+                    checked: page.rights.enforcing
                     Accessible.name: qsTr("Rechte durchsetzen")
                     onToggled: {
-                        page.errorText = rights.setEnforcing(checked)
-                        checked = Qt.binding(() => rights.enforcing)   // abgelehnt: zurück auf den wahren Stand
+                        page.errorText = page.rights.setEnforcing(checked)
+                        checked = Qt.binding(() => page.rights.enforcing)   // abgelehnt: zurück auf den wahren Stand
                     }
                 }
             }
@@ -55,11 +55,11 @@ CatPage {
                     Layout.fillWidth: true
                     textRole: "label"
                     model: page.levels
-                    currentIndex: page.levels.findIndex(l => l.key === rights.unknownCaller)
+                    currentIndex: page.levels.findIndex(l => l.key === page.rights.unknownCaller)
                     Accessible.name: qsTr("Nicht erkannte Programme")
                     onActivated: (i) => {
-                        page.errorText = rights.setUnknownCaller(page.levels[i].key)
-                        currentIndex = Qt.binding(() => page.levels.findIndex(l => l.key === rights.unknownCaller))
+                        page.errorText = page.rights.setUnknownCaller(page.levels[i].key)
+                        currentIndex = Qt.binding(() => page.levels.findIndex(l => l.key === page.rights.unknownCaller))
                     }
                 }
             }

@@ -62,6 +62,7 @@ CatPage {
         for (let i = 0; i < t.slots.length; ++i)
             rowsModel.append({ slotRole: t.slots[i].role, slotAgent: t.slots[i].agent,
                                slotModel: t.slots[i].model || "", slotArgs: t.slots[i].extraArgs || "" })
+        page.invalidText = page.storedProblem()
         page.family = t.family
         page.firstCoordinator = page.findCoordinator()
         page.rev++
@@ -76,6 +77,18 @@ CatPage {
         page.family = f
         page.save()
     }
+    // Eine importierte Vorlage kann ungültig sein; dann gilt die Auslieferungsvorgabe. Den Grund kennt nur
+    // `setRoleSetTemplate`, das bei einer ungültigen nichts ändert. Eigene Vorlagen liegen als Bytes ab,
+    // importierte als Text; nur um die geht es.
+    property string invalidText: ""
+    function storedProblem() {
+        const raw = SettingsIo.valueFor("roles/roleSetTemplate")
+        if (typeof raw !== "string" || raw.length === 0) return ""
+        page.saving = true
+        const why = page.setup.setRoleSetTemplate(raw)
+        page.saving = false
+        return why
+    }
     // Schreibt die ganze Liste. true = gespeichert.
     function save() {
         page.firstCoordinator = page.findCoordinator()
@@ -88,6 +101,7 @@ CatPage {
         t.family = page.family
         page.saving = true
         page.errorText = page.setup.setRoleSetTemplate(JSON.stringify(t))
+        if (page.errorText.length === 0) page.invalidText = ""
         page.saving = false
         page.rev++
         return page.errorText.length === 0
@@ -130,6 +144,16 @@ CatPage {
             Layout.fillWidth: true
             spacing: 8
 
+            Text {
+                objectName: "templateInvalid"
+                textFormat: Text.PlainText
+                visible: page.invalidText.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Die gespeicherte Vorlage ist ungültig: %1 Es gilt die Auslieferungsvorgabe.").arg(page.invalidText)
+                color: Theme.danger
+                font.pixelSize: 12
+            }
             SectionLabel { text: qsTr("Für ein Projekt") }
 
             Repeater {
