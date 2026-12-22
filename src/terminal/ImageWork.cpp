@@ -65,7 +65,8 @@ Pool &pool(ImageWork::Lane lane)
 struct ImageWork::Ticket {
     QMutex mutex;
     ImageWork *owner = nullptr;
-    bool began = false, ended = false, dropped = false;
+    bool began = false, dropped = false;
+    Job job;   // bis er beginnt; entfällt er vorher, gehen auch die Daten, die er hielt
 };
 
 ImageWork::ImageWork(Lane lane, QObject *parent) : QObject(parent), m_lane(lane)
@@ -78,6 +79,7 @@ ImageWork::ImageWork(Lane lane, QObject *parent) : QObject(parent), m_lane(lane)
             const QMutexLocker lock(&t->mutex);
             t->owner = nullptr;
             t->dropped = !t->began;
+            if (t->dropped) t->job = nullptr;
         }
         emit timedOut();
     });
@@ -88,6 +90,7 @@ ImageWork::~ImageWork()
     if (!m_current) return;
     const QMutexLocker lock(&m_current->mutex);
     m_current->owner = nullptr;
+    if (!m_current->began && m_lane != Lane::Store) m_current->job = nullptr;
 }
 
 bool ImageWork::allStuck(Lane lane) { return pool(lane).overdue() >= threads(lane); }
@@ -106,9 +109,11 @@ bool ImageWork::start(Job job, int limitMs, bool keep)
     if (isBusy() || allStuck(m_lane)) return false;
     auto t = m_current = std::make_shared<Ticket>();
     t->owner = this;
+    t->job = std::move(job);
     m_timer.start(limitMs);
     if (keep) ++pool(m_lane).kept;
-    pool(m_lane).threads.start([t, lane = m_lane, limitMs, keep, job = std::move(job)]() mutable {
+    pool(m_lane).threads.start([t, lane = m_lane, limitMs, keep] {
+        Job job;
         const auto over = qScopeGuard([lane, keep] { if (keep) --pool(lane).kept; });
         {
             const QMutexLocker lock(&t->mutex);
@@ -116,6 +121,7 @@ bool ImageWork::start(Job job, int limitMs, bool keep)
             // nur das Pane, entfällt eine Vorschau; ein eingefügtes Bild wird trotzdem abgelegt.
             if (t->dropped || (!t->owner && lane != Lane::Store)) return;
             t->began = true;
+            job = std::exchange(t->job, nullptr);
             if (t->owner)
                 QMetaObject::invokeMethod(t->owner, [self = t->owner, t, limitMs] { if (self->m_current == t) self->m_timer.start(limitMs); }, Qt::QueuedConnection);
         }
@@ -133,7 +139,6 @@ bool ImageWork::start(Job job, int limitMs, bool keep)
         }
         job = nullptr;   // gibt frei, was der Auftrag hielt, bevor der Bericht wartet
         const QMutexLocker lock(&t->mutex);
-        t->ended = true;
         if (t->owner) QMetaObject::invokeMethod(t->owner, [self = t->owner, t, report] { self->finish(t, report); }, Qt::QueuedConnection);
     });
     return true;

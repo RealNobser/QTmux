@@ -455,6 +455,26 @@ private slots:
         QVERIFY(!late);
     }
 
+    /// Schließt ein Pane, während sein Auftrag noch wartet, gehen dessen Daten sofort, nicht erst mit dem Faden.
+    void waitingWorkLetsGoOfItsData()
+    {
+        std::atomic_bool release = false;
+        ImageWork busy(ImageWork::Lane::Output);
+        QVERIFY(busy.start([&]() -> ImageWork::Report { while (!release) QThread::msleep(5); return {}; }, 10000));
+        auto waiting = std::make_unique<ImageWork>(ImageWork::Lane::Output);
+        auto data = std::make_shared<int>(1);
+        const std::weak_ptr<int> held = data;
+        bool ran = false;
+        QVERIFY(waiting->start([data = std::move(data), &ran]() -> ImageWork::Report { ran = true; return {}; }, 10000));
+        QVERIFY(!held.expired());
+        waiting.reset();
+        QVERIFY(held.expired());
+        release = true;
+        QTRY_VERIFY(!busy.isBusy());
+        QTest::qWait(50);
+        QVERIFY(!ran);
+    }
+
     /// Lief die Frist ab, bevor er an der Reihe war, beginnt der Auftrag nicht mehr: Dem Menschen ist schon gesagt, dass
     /// nichts daraus wurde. Und ein hängender zählt auch dann, wenn sein Pane verschwunden ist.
     void expiredWorkNeverStarts()
