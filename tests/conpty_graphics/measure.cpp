@@ -82,7 +82,7 @@ DWORD WINAPI readAll(void *arg)
 }
 
 /// Was die Pseudo-Konsole aus `sent` macht; `input` bekommt, was beim Programm ankam. Leer mit Grund in `error`.
-std::string pass(const std::wstring &emitter, const std::string &sent, const std::string &reply, DWORD flags, std::string *input, std::string *error)
+std::string pass(const std::wstring &emitter, const std::string &sent, const std::string &reply, DWORD flags, std::string *input, std::string *error, bool resize = false)
 {
     const std::wstring src = tempFile(L"aus.bin"), back = tempFile(L"ein.bin");
     spit(src, sent);
@@ -124,7 +124,12 @@ std::string pass(const std::wstring &emitter, const std::string &sent, const std
             DWORD n = 0;
             WriteFile(inWrite, reply.data(), DWORD(reply.size()), &n, nullptr);
         }
-        if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_TIMEOUT) {
+        // Eine Größenänderung lässt die Konsole neu malen: Was bleibt von einem Bild?
+        if (resize) {
+            reader.got += "[[GROESSE]]";   // nur eine Marke; der Lesefaden schreibt hier gerade nicht
+            ResizePseudoConsole(pc, COORD{90, 25});
+        }
+        if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_TIMEOUT) {
             *error = "Programm endete nicht";
             TerminateProcess(pi.hProcess, 99);
         }
@@ -199,7 +204,7 @@ static int run(int argc, wchar_t **argv)
 
     say("Windows " + registry(L"DisplayVersion") + ", Build " + registry(L"CurrentBuildNumber") + "." + registry(L"UBR") + ", " + registry(L"ProductName"));
     bool blind = false;
-    for (const DWORD flags : {DWORD(0), DWORD(8)}) {
+    for (const DWORD flags : {DWORD(0)}) {   // 8 (Durchreichen) brachte im ersten Lauf Zeile für Zeile dasselbe
         say("");
         say("== flags " + std::to_string(flags) + (flags ? " (Durchreichen)" : " (wie QTmux heute)"));
         for (const Case &c : cases) {
@@ -228,6 +233,66 @@ static int run(int argc, wchar_t **argv)
             if (flags && got.empty() && !error.empty()) break;   // abgelehnt: für alle Folgen gleich
         }
     }
+    // Zweite Reihe: OSC 1337 ist der einzige Weg, der durchkommt. Wie groß darf es sein, und was geschieht darum herum?
+    say("");
+    say("== OSC 1337 und Verwandte, flags 0");
+    const auto exact = [&](const std::string &name, const std::string &osc) {
+        std::string input, error;
+        const DWORD start = GetTickCount();
+        const std::string got = pass(argv[1], "vor" + osc + "nach", "", 0, &input, &error);
+        const DWORD took = GetTickCount() - start;
+        // Am Ende steht BEL oder ST; ConPTY darf das eine durch das andere ersetzen.
+        const std::string body = osc.substr(0, osc.find_last_not_of("\x07\x1b\\") + 1);
+        const size_t at = got.find(body.substr(0, 12)), whole = got.find(body), after = got.find("nach");
+        size_t same = 0;
+        if (at != std::string::npos) while (same < body.size() && at + same < got.size() && got[at + same] == body[same]) ++same;
+        say(std::string(whole != std::string::npos ? "GANZ      " : at != std::string::npos ? "GEKUERZT  " : "FEHLT     ") + name + " | gesendet " + std::to_string(osc.size()) + " B, gleich bis " + std::to_string(same)
+            + " B, im Strom " + std::to_string(got.size()) + " B, " + std::to_string(took) + " ms" + (after == std::string::npos ? " | \"nach\" FEHLT" : after > at ? "" : " | Reihenfolge FALSCH") + (error.empty() ? "" : " | FEHLER: " + error));
+        if (at != std::string::npos) say("    dahinter: " + shown(got.substr(at + same), 120));
+    };
+    for (const size_t kb : {4, 64, 200, 1024, 4096, 16384})
+        exact("OSC 1337 in einem Stueck, " + std::to_string(kb) + " KB", E + "]1337;File=inline=1;size=" + std::to_string(kb * 768) + ":" + repeat("ABCD", kb * 256) + "\x07");
+    exact("OSC 1337 mit ST statt BEL, 200 KB", E + "]1337;File=inline=1;size=3:" + repeat("ABCD", 51200) + ST);
+    exact("unbekannte Nummer 7777, 200 KB", E + "]7777;" + repeat("ABCD", 51200) + "\x07");
+    exact("OSC 9;4 (Fortschritt, bekannt)", E + "]9;4;1;50\x07");
+    {   // mehrteilig, wie iTerm2 es für große Bilder vorsieht
+        std::string all = E + "]1337;MultipartFile=inline=1;size=153600\x07";
+        constexpr int kParts = 200;
+        for (int i = 0; i < kParts; ++i) {
+            char mark[16];
+            snprintf(mark, sizeof mark, "TEIL%04d", i);
+            all += E + "]1337;FilePart=" + mark + repeat("ABCD", 254) + "\x07";
+        }
+        all += E + "]1337;FileEnd\x07";
+        std::string input, error;
+        const std::string got = pass(argv[1], "vor" + all + "nach", "", 0, &input, &error);
+        int have = 0, ordered = 0;
+        size_t last = 0;
+        for (int i = 0; i < kParts; ++i) {
+            char mark[16];
+            snprintf(mark, sizeof mark, "TEIL%04d", i);
+            const size_t at = got.find(mark);
+            if (at == std::string::npos) continue;
+            ++have;
+            if (at >= last) ++ordered;
+            last = at;
+        }
+        say("mehrteilig, 200 Teile zu 1 KB | angekommen " + std::to_string(have) + ", in Reihenfolge " + std::to_string(ordered) + (got.find(all) != std::string::npos ? ", byte-genau am Stueck" : ", etwas dazwischen")
+            + (got.find("FileEnd") != std::string::npos ? "" : " | FileEnd FEHLT") + (error.empty() ? "" : " | FEHLER: " + error));
+    }
+    // Der Platz: ConPTY weiß nichts vom Bild. Wo steht der Text danach, und übermalt es die Fläche?
+    const std::string image = E + "]1337;File=inline=1;height=4;size=3:BILD\x07";
+    const auto place = [&](const char *name, const std::string &sent, bool resize) {
+        std::string input, error;
+        say(std::string("PLATZ     ") + name);
+        say("    Strom:   " + shown(pass(argv[1], sent, "", 0, &input, &error, resize), 1600) + (error.empty() ? "" : " | FEHLER: " + error));
+    };
+    place("Bild, dann vier Zeilen Platz vom Programm, dann Text", "oben\r\n" + image + "\r\n\r\n\r\n\r\nunten", false);
+    place("erst Platz schaffen, vier hoch, Bild, wieder hinunter", "oben\r\n\n\n\n\n" + E + "[4A" + image + E + "[4Bunten", false);
+    place("Bild, dann 40 Zeilen (rollt)", "oben\r\n" + image + "\r\n\r\n\r\n\r\n" + repeat("zeile\r\n", 40), false);
+    place("Bild am unteren Rand", repeat("zeile\r\n", 29) + image + "\r\n\r\n\r\n\r\nunten", false);
+    place("Bild, dann neue Fenstergroesse", "oben\r\n" + image + "\r\n\r\n\r\n\r\nunten", true);
+    place("Bild im Alternativpuffer, dann zurueck", E + "[?1049h" + E + "[H" + image + "\r\n\r\nunten" + E + "[?1049l", false);
     say(blind ? "KONTROLLE FEHLT: Die Messung ist blind, ihre Ergebnisse zaehlen nicht." : "Kontrolle kam an.");
     say("ENDE DER MESSUNG");
     spit(argv[2], g_report);
