@@ -70,6 +70,13 @@ namespace {
 // eine feste Zeile, kennt nur `cd <Ordner>` und `exit` und hängt damit an keiner Shell des Rechners.
 int testShell()
 {
+#ifdef Q_OS_WIN
+    // Sind Ein- und Ausgabe des Elternprozesses umgeleitet (ctest liest eine Pipe), bekommt das
+    // Kind unter Windows deren Handles statt der Pseudo-Konsole, an der es hängt: Es schrieb in
+    // das Log des Tests und las sofort Dateiende (Lauf 50968264612). CONIN$ und CONOUT$ meinen
+    // immer die eigene Konsole.
+    if (!std::freopen("CONIN$", "r", stdin) || !std::freopen("CONOUT$", "w", stdout)) return 3;
+#endif
     char line[4096];
     for (;;) {
         std::fputs("bereit> ", stdout);
@@ -162,6 +169,18 @@ class TestOverviewMain : public QObject {
             if (s && s->screen()) all += s->screen()->screenText() + QLatin1Char('\x1e');
         }
         return all;
+    }
+    // Stand der Sitzungen für eine Fehlermeldung: Programm, Ordner, Zustand, Bildschirm.
+    QString sessionReport() const
+    {
+        QString out = QStringLiteral("Programm %1 · Datei da %2 · Ordner %3 · Hauptfenster sichtbar %4 · Fenster %5 · Sitzungen %6")
+                          .arg(m_shell).arg(QFileInfo::exists(QCoreApplication::applicationFilePath()))
+                          .arg(QDir::currentPath()).arg(m_win && m_win->isVisible()).arg(m_windows->count()).arg(m_sessions->count());
+        for (int r = 0; r < m_sessions->count(); ++r)
+            if (auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r)))
+                out += QStringLiteral(" · #%1 Zustand %2 Ordner %3 Text „%4“").arg(s->id()).arg(s->stateInt())
+                           .arg(s->workingDirectory(), s->screen() ? s->screen()->screenText().simplified().left(200) : QString());
+        return out;
     }
     // Alles, was ein Kürzel am Terminal ändern könnte. Ohne Leerraum und ohne die Marken von
     // `afterEcho`: Übrig bleibt, was jemand geschrieben oder gelöscht hat.
@@ -395,16 +414,17 @@ private slots:
         QTRY_COMPARE(m_windows->count(), 2);
         // Alle Prompts stehen und bleiben stehen; ein später Prompt sähe sonst wie die Wirkung
         // eines Kürzels aus.
+        // Starten die Sitzungen nicht, ist jede Aussage danach wertlos, und das Hauptfenster
+        // schließt sich mit der letzten: Dann endet der Test hier, mit dem Stand als Satz.
         QString last;
         QVERIFY2(QTest::qWaitFor([&] {
             const QString now = screens();
-            const bool all = now.count(QLatin1Char('\x1e')) == m_sessions->count()
-                && !now.startsWith(QLatin1Char('\x1e')) && !now.contains(QStringLiteral("\x1e\x1e"));
+            const bool all = m_sessions->count() == 3 && now.count(QStringLiteral("bereit>")) == 3;
             const bool still = all && now == last;
             last = now;
             if (!still) QTest::qWait(300);
             return still;
-        }, 20000), qPrintable(QStringLiteral("Prompts: ") + last));
+        }, 20000), qPrintable(QStringLiteral("Die Test-Shell läuft nicht in drei Sitzungen. ") + sessionReport()));
     }
 
     void cleanupTestCase()
@@ -416,6 +436,8 @@ private slots:
 
     void init()
     {
+        QVERIFY2(m_win->isVisible() && m_windows->count() >= 1 && m_sessions->count() >= 1,
+                 qPrintable(QStringLiteral("Ohne Fenster oder Sitzung sagt der Fall nichts. ") + sessionReport()));
         closeOverview();
         releaseDrafts();
         focusMainWindow();

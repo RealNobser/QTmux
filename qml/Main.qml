@@ -844,6 +844,7 @@ ApplicationWindow {
         // Liefert { leaf, parent, idx } für paneId oder null.
         let res = null
         const walk = function(n, parent, idx) {
+            if (!n) return   // ohne Fenster gibt es kein Layout (wie in forEachLeaf)
             if (isLeaf(n)) { if (n.paneId === id) res = { leaf: n, parent: parent, idx: idx }; return }
             for (let i = 0; i < n.children.length; ++i) walk(n.children[i], n, i)
         }
