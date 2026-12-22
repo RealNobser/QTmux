@@ -18,6 +18,7 @@
 #include <QSet>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "TestSpeaks.h"
 
 #include <functional>
 

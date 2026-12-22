@@ -19,3 +19,16 @@ QTMUX-124): Die CI baut **Release**, ebenso Homebrew-Qt und der Linux-Container 
 **Debug-only-Asserts in Qts vorgebauter Bibliothek sieht sie prinzipiell nicht**; der
 Windows-**Debug**-Build ist dafür das einzige taugliche Messmittel (`-DQT_FORCE_ASSERTS`
 trägt nicht, es wirkt nur in den *Headern*).
+
+## Windows: stumme Fehlschläge (QTMUX-168)
+
+🔑 **„Konsolenprogramm“ allein reicht nicht.** Im CI-Lauf zu QTMUX-168 endete `test_roleui` unter
+Windows nach 39 s mit „Failed“ und ohne eine Zeile im Log, obwohl `WIN32_EXECUTABLE FALSE` gesetzt
+war. stdout in eine Pipe ist voll gepuffert; ein Ende über `abort()`, `terminate` oder einen Absturz
+nimmt den Puffer mit. Und Qt schreibt Meldungen ohne Konsolenfenster an `OutputDebugString`. Jedes
+neue Testprogramm bindet darum [TestSpeaks.h](TestSpeaks.h) ein. Der Baustein schaltet die Ausgabe
+ungepuffert, setzt `QT_FORCE_STDERR_LOGGING` und unter Windows offscreen `QT_QPA_FONTDIR`, nennt
+bei Abbruch oder Absturz die Testfunktion und sagt im Kopf, was er nicht fängt. Wer unter Windows
+ein Fenster braucht, baut zusätzlich als Konsolenprogramm (`WIN32_EXECUTABLE FALSE`). Wartet ein
+Test auf eine Vorbedingung (belichtet, Fokus, Dialog offen), scheitert er mit einem Satz zum Zustand,
+nicht mit einem stummen `false`.

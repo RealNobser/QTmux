@@ -31,6 +31,7 @@
 #include "SessionModel.h"
 #include "TaskBoard.h"
 #include "Theme.h"
+#include "TestSpeaks.h"
 
 using qtmux::ColorSchemeRegistry;
 using qtmux::Theme;
@@ -100,6 +101,17 @@ private:
     QTemporaryDir m_dir;
     QTemporaryDir m_settings;
     Theme *m_theme = nullptr;
+    /// Warum `openDialog`/`openOverview` scheiterte: ein Satz statt eines stummen „false“ nach
+    /// Zeitablauf (die Vorbedingung Fenster, Aktivierung, Fokus, Dialog wird einzeln genannt).
+    QString m_why;
+    static QString windowState(QQuickWindow *w)
+    {
+        return QStringLiteral("Plattform %1, Fenster %2 × %3, belichtet %4, aktiv %5, Fokus bei „%6“")
+            .arg(QGuiApplication::platformName())
+            .arg(w ? w->width() : -1).arg(w ? w->height() : -1)
+            .arg(int(w && w->isExposed())).arg(int(w && w->isActive()))
+            .arg(w && w->activeFocusItem() ? w->activeFocusItem()->objectName() : QStringLiteral("niemand"));
+    }
 
     bool writeFile(const QString &rel, const QByteArray &content)
     {
@@ -335,15 +347,26 @@ private:
             "  property alias dlg: d\n"
             "  RoleMembershipDialog { id: d; overview: theOverview }\n"
             "}\n", &err));
-        if (!rig.root) { qWarning() << err; return false; }
+        m_why.clear();
+        if (!rig.root) { m_why = QStringLiteral("QML lädt nicht: ") + err; return false; }
         rig.win = qobject_cast<QQuickWindow *>(rig.root.data());
         rig.dlg = rig.root->property("dlg").value<QObject *>();
-        if (!rig.win || !rig.dlg || !QTest::qWaitForWindowExposed(rig.win)) return false;
+        if (!rig.win || !rig.dlg) { m_why = QStringLiteral("kein Fenster oder kein Dialog im Aufbau"); return false; }
+        if (!QTest::qWaitForWindowExposed(rig.win)) {
+            m_why = QStringLiteral("Fenster wurde nicht belichtet: ") + windowState(rig.win);
+            return false;
+        }
+        // Aktivierung ist keine Vorbedingung: Tasten gehen an das Fokuselement des Fensters,
+        // auch wenn das System das Fenster nicht aktiv macht.
         rig.win->requestActivate();
         QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, args.section('|', 0, 0)),
                                   Q_ARG(QVariant, args.section('|', 1, 1)), Q_ARG(QVariant, args.section('|', 2, 2)),
                                   Q_ARG(QVariant, args.section('|', 3, 3)));
-        return QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); }, 3000);
+        if (!QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); }, 3000)) {
+            m_why = QStringLiteral("Dialog ging nicht auf (openFor mit „%1“): ").arg(args) + windowState(rig.win);
+            return false;
+        }
+        return true;
     }
 
 private slots:
@@ -358,7 +381,7 @@ private slots:
         QFETCH(bool, dark);
         setDark(dark);
         DialogRig rig;
-        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|worker"));
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|worker"), qPrintable(m_why));
         QCOMPARE(rig.dlg->property("width").toReal(), 440.0);
         QVERIFY(rig.dlg->property("title").toString().startsWith("Rolle und Zugehörigkeit · Sitzung 3 (#"));
         // Sechs Rollen in der Reihenfolge des Entwurfs; gesperrte bleiben sichtbar mit Grund.
@@ -385,7 +408,7 @@ private slots:
     {
         setDark(false);
         DialogRig rig;
-        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|"));
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|"), qPrintable(m_why));
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
         rig.click("role-reviewer");
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));
@@ -403,7 +426,7 @@ private slots:
     {
         setDark(false);
         DialogRig rig;
-        QVERIFY(openDialog(rig, uid(2)));
+        QVERIFY2(openDialog(rig, uid(2)), qPrintable(m_why));
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("worker"));   // Bestand vorbelegt
         rig.click("role-reviewer");
         rig.click("applyButton");
@@ -417,7 +440,7 @@ private slots:
         DialogRig rig;
         const QByteArray before = rig.store.hierarchy().toJson();
         // Vorbelegung aus einem verbotenen Ziehen: zweiter Coordinator.
-        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|coordinator"));
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|coordinator"), qPrintable(m_why));
         QCOMPARE(rig.dlg->property("canApply").toBool(), false);
         QCOMPARE(rig.item("applyButton")->isEnabled(), false);
         QTest::keyClick(rig.win, Qt::Key_Return);   // Enter löst nichts aus
@@ -433,7 +456,7 @@ private slots:
         setDark(false);
         DialogRig rig;
         static_cast<qtmux::Session *>(rig.sessions.sessionAt(0))->setTitle("<b>fett</b><img src=\"file:///nicht-da.png\">");
-        QVERIFY(openDialog(rig, uid(3) + "|project|alpha|worker"));
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|worker"), qPrintable(m_why));
         QQuickItem *title = rig.item("titleLabel");
         QVERIFY(title);
         QCOMPARE(title->property("textFormat").toInt(), 0);   // Text.PlainText
@@ -457,7 +480,7 @@ private slots:
     {
         setDark(false);
         DialogRig rig;
-        QVERIFY(openDialog(rig, uid(2) + "|none||"));
+        QVERIFY2(openDialog(rig, uid(2) + "|none||"), qPrintable(m_why));
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
         QTest::keyClick(rig.win, Qt::Key_Return);
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
@@ -495,14 +518,23 @@ private:
             "  RoleMembershipDialog { id: d; overview: theOverview\n"
             "    onClosed: o.forceActiveFocus() }\n"
             "}\n", &err));
-        if (!rig.root) { qWarning() << err; return false; }
+        m_why.clear();
+        if (!rig.root) { m_why = QStringLiteral("QML lädt nicht: ") + err; return false; }
         rig.win = qobject_cast<QQuickWindow *>(rig.root.data());
         rig.dlg = rig.root->property("dlg").value<QObject *>();
-        if (!rig.win || !rig.dlg || !QTest::qWaitForWindowExposed(rig.win)) return false;
+        if (!rig.win || !rig.dlg) { m_why = QStringLiteral("kein Fenster oder kein Dialog im Aufbau"); return false; }
+        if (!QTest::qWaitForWindowExposed(rig.win)) {
+            m_why = QStringLiteral("Fenster wurde nicht belichtet: ") + windowState(rig.win);
+            return false;
+        }
         rig.win->requestActivate();
         auto *ov = rig.root->property("ov").value<QQuickItem *>();
         ov->forceActiveFocus();
-        return QTest::qWaitFor([&] { return ov->hasActiveFocus(); }, 3000);
+        if (!QTest::qWaitFor([&] { return ov->hasActiveFocus(); }, 3000)) {
+            m_why = QStringLiteral("Übersicht bekam den Fokus nicht: ") + windowState(rig.win);
+            return false;
+        }
+        return true;
     }
     QQuickItem *ov(DialogRig &rig) { return rig.root->property("ov").value<QQuickItem *>(); }
     static void typeText(QQuickWindow *win, const char *text)
@@ -569,7 +601,7 @@ private slots:
         a.id = "alpha"; a.name = "Alpha"; a.shortName = "AL"; a.familyId = "fam";
         QVERIFY(rig.store.upsertProject(a));
         QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "alpha"}, Role::Worker, {}}));
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
                  QStringLiteral("Familie · 1 Sitzung · 1 Projekt"));
     }
@@ -587,7 +619,7 @@ private slots:
         QFETCH(bool, dark);
         setDark(dark);
         DialogRig rig(2, false);
-        QVERIFY(openOverview(rig, 1100, 640));
+        QVERIFY2(openOverview(rig, 1100, 640), qPrintable(m_why));
         QQuickItem *empty = rig.item("emptyState");
         QVERIFY(empty);
         QTRY_VERIFY(empty->isVisible());
@@ -617,7 +649,7 @@ private slots:
         setDark(dark);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         for (const char *n : {"family-fam", "project-alpha", "project-beta", "project-gamma"})
             QVERIFY2(rig.item(QString::fromLatin1(n)), n);
         for (int n = 1; n <= 9; ++n)
@@ -651,7 +683,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(2));
         QVERIFY(card);
         QTRY_VERIFY(card->width() > 0);
@@ -670,7 +702,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(3));
         QVERIFY(card);
         QTRY_VERIFY(card->width() > 0);
@@ -695,7 +727,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QVERIFY(card && gamma);
@@ -729,7 +761,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QQuickItem *chip = rig.item("roleChip-coordinator");
         QQuickItem *card = rig.item("card-" + uid(2));
         QVERIFY(chip && card);
@@ -764,7 +796,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
@@ -785,7 +817,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig, 860, 700));
+        QVERIFY2(openOverview(rig, 860, 700), qPrintable(m_why));
         QQuickItem *canvas = rig.item("canvas");
         QQuickItem *panel = rig.item("waitingPanel");
         QVERIFY(canvas && panel);
@@ -822,7 +854,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY(openOverview(rig));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
         auto visibleCard = [&](int n) { QQuickItem *c = rig.item("card-" + uid(n)); return c && c->isVisible(); };
         QTRY_VERIFY(visibleCard(2) && visibleCard(7));
         QQuickItem *filter = rig.item("filterField");
