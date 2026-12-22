@@ -83,7 +83,19 @@ AppDialog {
         shownChoice = { uid: sessionUid, kind: nodeKind, id: nodeId, role: role }
         shownOffer = offerOf(shownChoice)
     }
+    // Platz wählen: Art und Knoten zusammen. Einzeln gesetzt gälte dazwischen „Projekt ohne Kennung“, und
+    // der Dialog rechnete seine Listen für einen Platz, den es nicht gibt.
+    property bool placing: false
+    function placeAt(kind, id) {
+        placing = true
+        nodeKind = kind
+        nodeId = id
+        if (kind === "none") role = "none"
+        placing = false
+        recompute()
+    }
     function recompute() {
+        if (placing) return
         const has = sessionUid.length > 0
         watchOffer()
         // Nachbesserung P10: Eine verwaiste Zugehörigkeit (der Knoten ist aus dem Aufbau
@@ -269,9 +281,8 @@ AppDialog {
                         return 0
                     }
                     onActivated: (i) => {
-                        dlg.nodeKind = model[i].kind
-                        dlg.nodeId = model[i].id
-                        if (dlg.nodeKind === "none") dlg.role = "none"
+                        const c = dlg.nodeChoices[i]
+                        dlg.placeAt(c.kind, c.id)
                         dlg.error = ""
                     }
                     Accessible.name: qsTr("Gehört zu")

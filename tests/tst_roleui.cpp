@@ -742,6 +742,27 @@ private slots:
         popup->setProperty("visible", false);
     }
 
+    // Wer in „Gehört zu“ von „Kein Projekt“ auf ein Projekt wechselt, bekommt genau dieses. Art und Kennung
+    // wurden einzeln gesetzt; dazwischen baute der Dialog seine Liste für ein Projekt ohne Kennung um, las
+    // die Kennung aus der neuen Liste und stand auf „Projekt „“ (gibt es nicht mehr)“.
+    void choosingAProjectFromNoneKeepsIt()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
+        QQuickItem *box = rig.item("nodeBox");
+        QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 1)));
+        QCOMPARE(rig.dlg->property("nodeKind").toString(), QStringLiteral("project"));
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
+        QVERIFY(!rig.dlg->property("orphaned").toBool());
+        QCOMPARE(box->property("currentText").toString(), QStringLiteral("Alpha"));
+        QTRY_VERIFY(rig.item("applyButton")->isEnabled());
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().membershipOf(uid(3)));
+        QCOMPARE(rig.store.hierarchy().membershipOf(uid(3))->node.id, QStringLiteral("alpha"));
+    }
+
     // --- Übersicht ------------------------------------------------------------------------
 
 private:
