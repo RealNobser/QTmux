@@ -29,6 +29,7 @@ namespace {
 
 class NullBackend final : public ITerminalBackend {
 public:
+    using ITerminalBackend::setState;   // Zustand von außen setzen
     bool start(int, int) override { setState(BackendState::Running); return true; }
     void write(const QByteArray &) override {}
     void resize(int, int) override {}
@@ -54,6 +55,7 @@ class TestRoleOverview : public QObject {
         HierarchyStore store;
         RoleOverview view;
         QHash<QString, int> ids;   // Kennung → laufende Nummer
+        QHash<QString, NullBackend *> backends;   // Kennung → Backend (Zustand von außen setzen)
 
         Rig() : store(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")))
         {
@@ -91,9 +93,11 @@ class TestRoleOverview : public QObject {
             sessions.setNextSessionUid(u);
             const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
             auto *s = static_cast<Session *>(sessions.sessionAt(row));
-            s->attachBackend(new NullBackend, Session::Type::Shell, 80, 24);
+            auto *b = new NullBackend;
+            s->attachBackend(b, Session::Type::Shell, 80, 24);
             s->start(80, 24);
             ids.insert(u, s->id());
+            backends.insert(u, b);
         }
         void set(int n, NodeKind k, const char *id, Role r, const QString &profile = {})
         {
@@ -214,16 +218,85 @@ private slots:
         QVERIFY(f.first().toMap().value("text").toString().contains(rig.nr(5)));
     }
 
+
+    // Nachbesserung P6: Eine Neuberechnung wegen Titel oder Lauf-Zustand greift nicht auf die
+    // Platte zu; erst eine Änderung am Aufbau löst die Verzeichnisse neu auf.
+    void structureDoesNotTouchTheDiskAgain()
+    {
+        Rig rig;
+        Project d;
+        d.id = QStringLiteral("dirs");
+        d.name = QStringLiteral("Dirs");
+        d.dirs = {{rig.dir.path(), hierarchy::DirKind::GitRoot}};
+        QVERIFY(rig.store.upsertProject(d));
+        rig.view.structure();
+        const int first = rig.view.diskLookups();
+        QVERIFY2(first >= 1, "Positivkontrolle: das Verzeichnis wurde einmal aufgelöst");
+        for (int i = 0; i < 5; ++i) {
+            qobject_cast<Session *>(rig.sessions.sessionAt(0))->setTitle(QStringLiteral("T%1").arg(i));
+            rig.view.structure();
+        }
+        QCOMPARE(rig.view.diskLookups(), first);
+        QVERIFY(rig.view.assign(uid(5), "project", "solo", "worker").isEmpty());
+        rig.view.structure();
+        QVERIFY(rig.view.diskLookups() > first);
+    }
+
+    // Nachbesserung P6, P11: Gezählt wird, was die Übersicht zeigt, gebündelt; Fremdes zählt
+    // nicht, und bei `active == false` zählt nichts.
     void revisionFollowsChanges()
     {
         Rig rig;
+        QTest::qWait(1);   // Bündel aus dem Aufbau abwarten
         QSignalSpy spy(&rig.view, &RoleOverview::changed);
         const int before = rig.view.revision();
         QVERIFY(rig.view.assign(uid(5), "project", "solo", "worker").isEmpty());
-        QVERIFY(spy.count() >= 1);
-        QVERIFY(rig.view.revision() > before);
+        QTRY_COMPARE(rig.view.revision(), before + 1);
         rig.addRunning(uid(8));
-        QVERIFY(rig.view.revision() > before + 1);
+        QTRY_COMPARE(rig.view.revision(), before + 2);
+        auto *s3 = qobject_cast<Session *>(rig.sessions.sessionAt(2));
+        QVERIFY(s3);
+        s3->setTitle(QStringLiteral("neuer Titel"));
+        QTRY_COMPARE(rig.view.revision(), before + 3);
+        QCOMPARE(spy.count(), 3);
+    }
+    void revisionIgnoresWhatTheOverviewDoesNotShow()
+    {
+        Rig rig;
+        QTest::qWait(1);
+        const int before = rig.view.revision();
+        auto *s3 = qobject_cast<Session *>(rig.sessions.sessionAt(2));
+        QVERIFY(s3);
+        // Zustand und gleicher Titel: SessionModel meldet dataChanged samt TitleRole.
+        QSignalSpy data(&rig.sessions, &QAbstractItemModel::dataChanged);
+        for (int i = 0; i < 20; ++i)
+            rig.backends.value(uid(3))->setState(i % 2 ? BackendState::Running : BackendState::WaitingInput);
+        s3->setTitle(s3->title());
+        QVERIFY(data.count() >= 20);   // die Ursache war da …
+        QTest::qWait(20);
+        QCOMPARE(rig.view.revision(), before);   // … gezählt wurde nichts
+    }
+    void revisionBundlesAndPausesWhileInactive()
+    {
+        Rig rig;
+        QTest::qWait(1);
+        const int before = rig.view.revision();
+        // Zehn Änderungen in einem Lauf: ein Schritt.
+        for (int i = 0; i < 10; ++i)
+            qobject_cast<Session *>(rig.sessions.sessionAt(i % 6))->setTitle(QStringLiteral("T%1").arg(i));
+        QTest::qWait(20);
+        QCOMPARE(rig.view.revision(), before + 1);
+        // Geschlossen: nichts, auch nicht bei echten Änderungen; beim Einschalten ein Schritt.
+        rig.view.setActive(false);
+        QVERIFY(rig.view.assign(uid(5), "project", "solo", "worker").isEmpty());
+        rig.addRunning(uid(9));
+        qobject_cast<Session *>(rig.sessions.sessionAt(0))->setTitle(QStringLiteral("anders"));
+        QTest::qWait(20);
+        QCOMPARE(rig.view.revision(), before + 1);
+        rig.view.setActive(true);
+        QCOMPARE(rig.view.revision(), before + 2);   // sofort, nicht erst im nächsten Lauf
+        QTest::qWait(20);
+        QCOMPARE(rig.view.revision(), before + 2);
     }
 
     // --- Vorab-Auskunft ---------------------------------------------------------------

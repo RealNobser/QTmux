@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -37,8 +38,15 @@ class RoleOverview : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
-    /// Zählt jede Änderung an Aufbau, Sitzungen oder Zustellstand; QML bindet daran neu.
+    /// Zählt Änderungen an Aufbau, Sitzungen (Menge, Titel) oder Zustellstand; QML bindet daran
+    /// neu. Nachbesserung P6: Mehrere Änderungen in einem Lauf der Ereignisschleife ergeben
+    /// EINEN Schritt (gebündelt über einen 0-ms-Timer), und nur, was die Übersicht zeigt, zählt:
+    /// Zustand, Fortschritt, Tippen usw. einer Sitzung zählen nicht, ihr Titel nur, wenn er sich
+    /// wirklich ändert.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
+    /// Solange `active` falsch ist (Übersicht und Dialog geschlossen), zählt `revision` nicht;
+    /// eine aufgelaufene Änderung kommt beim Einschalten als ein Schritt. Vorgabe: wahr.
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
     /// Gibt es mindestens ein Projekt oder eine Familie?
     Q_PROPERTY(bool hasStructure READ hasStructure NOTIFY changed)
 
@@ -48,6 +56,10 @@ public:
     SessionModel *sessions() const { return m_sessions; }
     void setSessions(SessionModel *m);
     int revision() const { return m_revision; }
+    /// Für Tests: wie oft ein Verzeichnis auf der Platte aufgelöst wurde (P6).
+    int diskLookups() const { return m_diskLookups; }
+    bool active() const { return m_active; }
+    void setActive(bool on);
     bool hasStructure() const;
 
     // --- Lesen ------------------------------------------------------------------------
@@ -109,11 +121,15 @@ public:
 signals:
     void sessionsChanged();
     void changed();
+    void activeChanged();
 
 private:
     HierarchyStore *store() const;
     void bump();
+    void flush();
     void connectStore();
+    /// Hat sich in den Zeilen [first, last] ein angezeigter Titel geändert? Merkt sich den neuen.
+    bool titlesChanged(int first, int last);
     QList<Session *> liveSessions() const;
     Session *live(const QString &uid) const;
     QVariantMap sessionEntry(const QString &uid, const hierarchy::Membership *m) const;
@@ -132,6 +148,15 @@ private:
     HierarchyStore *m_storeForTest = nullptr;
     QPointer<HierarchyStore> m_connected;
     int m_revision = 0;
+    bool m_active = true;
+    bool m_dirty = false;     // Änderung aufgelaufen, noch nicht gezählt
+    bool m_pending = false;   // 0-ms-Timer gestellt
+    QHash<QString, QString> m_titles;   // uid → zuletzt gezeigter Titel
+    // Nachbesserung P6: aufgelöste Verzeichnisse (Symlinks) für die Befunde des Aufbaus. Gefüllt
+    // beim ersten Bedarf, geleert, wenn sich der Aufbau ändert: Eine Neuberechnung wegen eines
+    // Titels oder Lauf-Zustands greift so nicht auf die Platte zu.
+    mutable QHash<QString, QString> m_canonical;
+    mutable int m_diskLookups = 0;
 };
 
 }  // namespace qtmux

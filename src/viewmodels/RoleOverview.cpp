@@ -6,6 +6,7 @@
 #include "Session.h"
 
 #include <QJsonObject>
+#include <QTimer>
 #include <QSet>
 
 #include <algorithm>
@@ -82,15 +83,52 @@ void RoleOverview::connectStore()
     if (st == m_connected) return;
     if (m_connected) disconnect(m_connected, nullptr, this, nullptr);
     m_connected = st;
+    m_canonical.clear();
     if (!st) return;
+    connect(st, &HierarchyStore::changed, this, [this] { m_canonical.clear(); });
     connect(st, &HierarchyStore::changed, this, &RoleOverview::bump);
     connect(st, &HierarchyStore::briefStateChanged, this, &RoleOverview::bump);
 }
 
 void RoleOverview::bump()
 {
+    m_dirty = true;
+    if (!m_active || m_pending) return;
+    m_pending = true;
+    QTimer::singleShot(0, this, [this] { flush(); });
+}
+
+void RoleOverview::flush()
+{
+    m_pending = false;
+    if (!m_dirty || !m_active) return;
+    m_dirty = false;
     ++m_revision;
     emit changed();
+}
+
+void RoleOverview::setActive(bool on)
+{
+    if (m_active == on) return;
+    m_active = on;
+    emit activeChanged();
+    // Beim Einschalten sofort, damit Übersicht bzw. Dialog den Stand des Augenblicks zeigen.
+    if (on && m_dirty) flush();
+}
+
+bool RoleOverview::titlesChanged(int first, int last)
+{
+    if (!m_sessions) return false;
+    bool any = false;
+    for (int r = first; r <= last; ++r) {
+        auto *s = qobject_cast<Session *>(m_sessions->sessionAt(r));
+        if (!s) continue;
+        const QString t = s->title();
+        auto it = m_titles.find(s->uid());
+        if (it == m_titles.end()) { m_titles.insert(s->uid(), t); any = true; continue; }
+        if (*it != t) { *it = t; any = true; }
+    }
+    return any;
 }
 
 void RoleOverview::setSessions(SessionModel *m)
@@ -99,15 +137,28 @@ void RoleOverview::setSessions(SessionModel *m)
     if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
     m_sessions = m;
     if (m) {
-        connect(m, &QAbstractItemModel::rowsInserted, this, &RoleOverview::bump);
+        connect(m, &QAbstractItemModel::rowsInserted, this,
+                [this](const QModelIndex &, int first, int last) {
+                    titlesChanged(first, last);   // Titel der neuen Zeilen merken
+                    bump();
+                });
         connect(m, &QAbstractItemModel::rowsRemoved, this, &RoleOverview::bump);
-        connect(m, &QAbstractItemModel::modelReset, this, &RoleOverview::bump);
+        connect(m, &QAbstractItemModel::modelReset, this, [this] {
+            m_titles.clear();
+            if (m_sessions) titlesChanged(0, m_sessions->rowCount() - 1);
+            bump();
+        });
         connect(m, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
-                    // Nur Titel und Nummer gehen in die Übersicht ein.
-                    if (roles.isEmpty() || roles.contains(SessionModel::TitleRole)) bump();
+                [this](const QModelIndex &tl, const QModelIndex &br, const QList<int> &roles) {
+                    // Nur der Titel geht in die Übersicht ein (die Nummer ändert sich nie).
+                    // SessionModel meldet TitleRole bei JEDEM Zustandswechsel mit; gezählt wird
+                    // darum nur ein wirklich anderer Titel.
+                    if (!roles.isEmpty() && !roles.contains(SessionModel::TitleRole)) return;
+                    if (titlesChanged(tl.row(), br.row())) bump();
                 });
     }
+    m_titles.clear();
+    if (m) titlesChanged(0, m->rowCount() - 1);
     connectStore();
     emit sessionsChanged();
     bump();
@@ -458,7 +509,15 @@ QVariantMap RoleOverview::structure() const
         return out;
     }
     const Hierarchy &h = st->hierarchy();
-    const QList<Finding> findings = h.check(hierarchy::diskNormalizer,
+    const auto cachedDisk = [this](const QString &path) {
+        const auto it = m_canonical.constFind(path);
+        if (it != m_canonical.constEnd()) return *it;
+        ++m_diskLookups;
+        const QString c = hierarchy::diskNormalizer(path);
+        m_canonical.insert(path, c);
+        return c;
+    };
+    const QList<Finding> findings = h.check(cachedDisk,
                                             [&running](const QString &u) { return running.contains(u); });
 
     // Reihenfolge innerhalb einer Gruppe: laufende nach Nummer, dann nicht laufende nach Kennung.

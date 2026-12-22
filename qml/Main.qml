@@ -4272,7 +4272,8 @@ ApplicationWindow {
 
     // --- Rollen und Übersicht (QTMUX-168, Stufe 3) -------------------------------------
     // Gebündelt an EINER Stelle. Der Aufbau ändert sich nur hierüber und nie über MCP (F10).
-    RoleOverview { id: roleOverview; sessions: sessions }
+    // P6: Gerechnet wird nur, solange Übersicht oder Dialog offen sind.
+    RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
     RoleMembershipDialog { id: roleDialog; overview: roleOverview }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
