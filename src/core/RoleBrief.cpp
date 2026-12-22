@@ -371,6 +371,7 @@ QString basisFor(const Hierarchy &h, const QString &sessionUid)
     if (!f.present) return {};
     f.others.clear();
     f.othersOmitted = 0;
+    f.familyName.clear();   // nur bei einem Projekt gesetzt; an der Familie ist sie `nodeName`
     return render(f);
 }
 
@@ -378,7 +379,7 @@ QString basisFor(const Hierarchy &h, const QString &sessionUid)
 
 bool needsFullBrief(ChangeKinds kinds)
 {
-    return bool(kinds & ~ChangeKinds(ChangeKind::PeersChanged));
+    return bool(kinds & ~(ChangeKinds(ChangeKind::PeersChanged) | ChangeKind::FamilyChanged));
 }
 
 QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QString &sessionUid,
@@ -400,7 +401,12 @@ QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QStrin
     }
     for (const Party &p : a.others)
         if (!find(b.others, p.uid)) gone << p;
-    if (added.isEmpty() && gone.isEmpty() && changed.isEmpty()) return {};
+    QString family;
+    if (a.present && a.familyName != b.familyName)
+        family = b.familyName.isEmpty()
+                     ? tr("QTmux: Ihr Projekt gehört zu keiner Familie mehr.")
+                     : tr("QTmux: Die Familie Ihres Projekts ist jetzt „%1“.").arg(b.familyName);
+    if (added.isEmpty() && gone.isEmpty() && changed.isEmpty()) return family;
 
     int named = 0, omitted = 0;
     auto list = [&](const QList<Party> &ps) {
@@ -418,8 +424,9 @@ QString teamNotice(const Hierarchy &before, const Hierarchy &after, const QStrin
     if (!ng.isEmpty()) parts << tr("nicht mehr dabei: %1").arg(ng);
     if (!nc.isEmpty()) parts << tr("andere Rolle: %1").arg(nc);
     if (omitted > 0) parts << tr("und %1 weitere").arg(omitted);
-    return tr("QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.")
-        .arg(parts.join(QStringLiteral("; ")));
+    const QString team = tr("QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.")
+                             .arg(parts.join(QStringLiteral("; ")));
+    return family.isEmpty() ? team : family + QLatin1Char(' ') + team;
 }
 
 QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after)
@@ -442,9 +449,9 @@ QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after)
             k |= ChangeKind::Removed;
         } else {
             if (a.role != b.role || a.reviewProfile != b.reviewProfile) k |= ChangeKind::RoleChanged;
-            if (a.node != b.node || a.nodeName != b.nodeName || a.shortName != b.shortName
-                || a.familyName != b.familyName)
+            if (a.node != b.node || a.nodeName != b.nodeName || a.shortName != b.shortName)
                 k |= ChangeKind::PlaceChanged;
+            if (a.familyName != b.familyName) k |= ChangeKind::FamilyChanged;
             if (a.superiors != b.superiors || a.up != b.up) k |= ChangeKind::SuperiorChanged;
             if (a.others != b.others) k |= ChangeKind::PeersChanged;
         }
