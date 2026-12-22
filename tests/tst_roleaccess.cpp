@@ -183,12 +183,42 @@ class TestRoleAccess : public QObject {
             {"ft",      "close-session","..j............"},
             {"ft",      "arrange",      "..j............"},
             {"ft",      "report-self",  "..j............"},
+            // Stufe 5 (QTMUX-170): die zweite Familie und ein zweites Projekt der ersten als
+            // Aufrufer; nichts sickert von einer Familie in die andere.
+            {"m2",      "view",         "...........jjj."},
+            {"m2",      "read-screen",  "...........jjj."},
+            {"m2",      "send-input",   "...........jj.."},
+            {"m2",      "send-message", "...........jj.."},
+            {"m2",      "close-session","...........jj.."},
+            {"m2",      "arrange",      "...........jj.."},
+            {"m2",      "report-self",  "...........j..."},
+            {"c3",      "view",         "............jj."},
+            {"c3",      "read-screen",  "............jj."},
+            {"c3",      "send-input",   "............jj."},
+            {"c3",      "send-message", "...........jjj."},
+            {"c3",      "close-session","............jj."},
+            {"c3",      "arrange",      "............jj."},
+            {"c3",      "report-self",  "............j.."},
+            {"w3",      "view",         ".............j."},
+            {"w3",      "read-screen",  ".............j."},
+            {"w3",      "send-input",   ".............j."},
+            {"w3",      "send-message", "............jj."},
+            {"w3",      "close-session",".............j."},
+            {"w3",      "arrange",      ".............j."},
+            {"w3",      "report-self",  ".............j."},
+            {"c2",      "view",         ".........jj...."},
+            {"c2",      "read-screen",  ".........jj...."},
+            {"c2",      "send-input",   ".........jj...."},
+            {"c2",      "send-message", "j........jj...."},
+            {"c2",      "close-session",".........jj...."},
+            {"c2",      "arrange",      ".........jj...."},
+            {"c2",      "report-self",  ".........j....."},
         };
         return rows;
     }
 
     static QStringList tableCallers() {
-        return {"human", "unknown", "u", "n1", "w1", "r1", "t1", "c1", "m1", "fr", "ft"};
+        return {"human", "unknown", "u", "n1", "w1", "r1", "t1", "c1", "m1", "fr", "ft", "m2", "c3", "w3", "c2"};
     }
 
     static QStringList uids(const QJsonArray &a) {
@@ -266,6 +296,10 @@ private slots:
             {"m1",      "....jj.."},
             {"fr",      "....jj.."},
             {"ft",      "....jj.."},
+            {"m2",      "....jj.."},
+            {"c3",      "....jj.."},   // erschafft nur an P3 (nicht in den Spalten)
+            {"w3",      "....jj.."},
+            {"c2",      ".j..jj.."},
         };
         for (const auto &r : rows)
             QTest::addRow("%s", r[0]) << QString::fromLatin1(r[0]) << QString::fromLatin1(r[1]);
