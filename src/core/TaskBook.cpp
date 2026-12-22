@@ -175,6 +175,7 @@ QString reasonKey(Reason r)
     case Reason::NodeFull: return QStringLiteral("node-full");
     case Reason::BookUnavailable: return QStringLiteral("book-unavailable");
     case Reason::GateDone: return QStringLiteral("gate-done");
+    case Reason::GatesOpen: return QStringLiteral("gates-open");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
@@ -236,6 +237,8 @@ QString reasonText(Reason r)
         return tr("Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.");
     case Reason::GateDone:
         return tr("Dieses Tor ist für die gemeldete Fassung schon bestanden.");
+    case Reason::GatesOpen:
+        return tr("Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.");
     case Reason::TextTooLong:
         return tr("Der Text ist zu lang.");
     case Reason::TitleMissing:
@@ -606,6 +609,15 @@ void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint
     t.updatedMs = nowMs;
 }
 
+bool allGatesDone(const Hierarchy &h, const Task &t)
+{
+    for (const Gate &g : gatesOf(h, t)) {
+        const GateState s = gateState(t, hierarchy::gateKey(g));
+        if (s != GateState::Passed && s != GateState::Waived) return false;
+    }
+    return true;
+}
+
 void Book::recompute(const Hierarchy &h, Task &t) const
 {
     // Nur aus „zur Prüfung“ und „Nachbesserung“ kann eine Prüfkette „freigegeben“ ergeben, und
@@ -971,6 +983,9 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         // gemeldete sein.
         if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
         if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
+        // Sicherheitsprüfung zu D6: Der Zustand allein genügt nicht (etwa wenn eine Neubeurteilung
+        // nach geänderter Kette noch aussteht); die Tore entscheiden.
+        if (!allGatesDone(h, t)) { r.reason = Reason::GatesOpen; return r; }
         t.release = ReleaseApproval{t.commit, me, nowMs};
         t.state = State::ReleaseApproved;
         detail = t.commit;
@@ -989,6 +1004,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             r.reason = Reason::CommitMismatch;
             return r;
         }
+        if (!allGatesDone(h, t)) { r.reason = Reason::GatesOpen; return r; }   // wie bei der Freigabe
         t.state = State::Released;
         detail = t.release ? t.release->commit : QString();
         break;
@@ -1158,12 +1174,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         const State before = t.state;
         Task next = t;
         if (before == State::Approved || before == State::ReleaseApproved) {
-            bool allDone = true;
-            for (const Gate &g : gatesOf(h, next)) {
-                const GateState s = gateState(next, hierarchy::gateKey(g));
-                if (s != GateState::Passed && s != GateState::Waived) allDone = false;
-            }
-            if (!allDone) {
+            if (!allGatesDone(h, next)) {
                 next.state = State::InReview;
                 next.release.reset();
             }
@@ -1527,6 +1538,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         if (!tv.isObject()) return fail(LoadResult::Error::Invalid, QStringLiteral("task"));
         const QJsonObject o = tv.toObject();
         Task t;
+        bool legacyHold = false;
         if (!rd.node(o.value(QStringLiteral("node")), &t.ref.node)) return fail(LoadResult::Error::Invalid, rd.why);
         t.ref.number = o.value(QStringLiteral("number")).toInt(0);
         if (t.ref.number <= 0) return fail(LoadResult::Error::Invalid, QStringLiteral("number"));
@@ -1550,6 +1562,8 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         t.submission = o.value(QStringLiteral("submission")).toInt(0);
         if (t.submission < 0) return fail(LoadResult::Error::Invalid, QStringLiteral("submission"));
         t.awaitingSubmission = o.value(QStringLiteral("awaitingSubmission")).toBool(false);
+        if (!o.contains(QStringLiteral("awaitingSubmission")))
+            legacyHold = true;   // nach dem Verlauf entscheiden, wenn er gelesen ist
         if (const QJsonValue pv = o.value(QStringLiteral("partOf")); !pv.isUndefined()) {
             TaskRef pr;
             if (!rd.node(pv.toObject().value(QStringLiteral("node")), &pr.node))
@@ -1612,6 +1626,24 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
                 return fail(LoadResult::Error::Invalid, rd.why);
             t.history << e;
+        }
+        // Sicherheitsprüfung zu D11: Ein Buch von vorher kennt den Halt nach einer Rückgabe nicht.
+        // Er folgt aus dem Verlauf (was war zuletzt: Rückgabe oder Meldung?); fehlt beides, gilt
+        // ein Auftrag in Nachbesserung ohne aktuelle Beanstandung als zurückgegeben, einer in
+        // Arbeit mit Commit ebenso (vorsichtig: dann braucht es nur eine neue Meldung).
+        if (legacyHold && !t.commit.isEmpty() && (t.state == State::Rework || t.state == State::InProgress)) {
+            std::optional<bool> held;
+            for (auto it = t.history.crbegin(); it != t.history.crend() && !held; ++it) {
+                if (it->op == opKey(Op::SendBack)) held = true;
+                else if (it->op == opKey(Op::Submit)) held = false;
+            }
+            if (!held) {
+                bool flagged = false;
+                for (const Judgement &j : std::as_const(t.judgements))
+                    flagged |= j.commit == t.commit && j.submission == t.submission && j.verdict == Verdict::Flagged;
+                held = t.state == State::InProgress || !flagged;
+            }
+            t.awaitingSubmission = *held;
         }
         // Der Zähler eines Knotens liegt nie unter seiner höchsten Nummer: eine Kennung wird
         // nie zweimal vergeben, auch nach einer Hand-Bearbeitung der Datei nicht.

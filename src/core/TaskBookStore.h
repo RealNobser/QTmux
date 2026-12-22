@@ -4,6 +4,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 #include <functional>
@@ -113,6 +114,8 @@ private:
     QTimer *m_saveTimer = nullptr;
     QTimer *m_retryTimer = nullptr;
     QList<taskbook::Notice> m_held;   // D5: bis zum gelungenen Schreiben
+    QPointer<HierarchyStore> m_follow;   // D6
+    bool m_reevaluatePending = false;    // eine Neubeurteilung wartet, bis das Buch wieder annimmt
     std::function<qint64()> m_clockForTest;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
 };

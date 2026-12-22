@@ -262,6 +262,47 @@ private slots:
         QCOMPARE(again.book().find(ref)->state, taskbook::State::InReview);
     }
 
+    /// Sicherheitsprüfung zu D6: Ändert sich die Kette, während das Buch nichts annimmt, läuft
+    /// die Neubeurteilung nach, sobald das Speichern wieder gelingt.
+    void reevaluationWaitsForTheBook()
+    {
+        QTemporaryDir d;
+        HierarchyStore hs(d.filePath(QStringLiteral("hierarchy.json")), d.filePath(QStringLiteral("role-audit.jsonl")));
+        hs.setSaveDelayMs(0);
+        hs.load();
+        Hierarchy h = fixture();
+        Project p = *h.project("P1");
+        p.gates = {Gate{GateKind::Test, {}}};
+        h.upsertProject(p);
+        h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
+        hs.replace(h);
+        TaskBookStore st(d.filePath(TaskBookStore::fileName()));
+        st.setSaveDelayMs(0);
+        st.setRetryDelayMs(0);
+        bool fail = false;
+        st.setWriterForTest([&](const QString &, const QByteArray &, QString *err) {
+            if (fail) *err = QStringLiteral("Platte voll");
+            return !fail;
+        });
+        st.load();
+        st.followHierarchy(&hs);
+        const taskbook::TaskRef ref = assignOne(st);
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Start, {}).ok);
+        taskbook::OpArgs a;
+        a.commit = QStringLiteral("aaaaaaa1111");
+        fail = true;
+        QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Submit, a).ok);
+        QVERIFY(!st.acceptsChanges());
+        p.gates.clear();
+        h.upsertProject(p);
+        hs.replace(h);
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);   // noch nicht
+        fail = false;
+        QVERIFY(st.saveNow());
+        QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
+        QVERIFY(!st.dirty());
+    }
+
     void saveIsDelayedAndBundled()
     {
         QTemporaryDir d;

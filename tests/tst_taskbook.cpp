@@ -1015,6 +1015,56 @@ private slots:
         hierarchy::Project p = *h.project("P1");
         p.gates << Gate{GateKind::Review, "extern"};
         h.upsertProject(p);
+    /// Sicherheitsprüfung zu D11: Ein Buch von vorher (ohne `awaitingSubmission`) bekommt den
+    /// Halt aus dem Verlauf; fehlt der Verlauf, gilt die vorsichtige Regel.
+    void legacyBookKnowsTheHold()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef sentBack = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0 + 2).ok);
+        const TaskRef started = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), started, Op::SendBack, {}, kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("w1"), started, Op::Start, {}, kT0 + 3).ok);
+        const TaskRef flagged = toState(b, h, State::Rework);
+        auto strip = [&](bool history) {
+            QJsonObject doc = QJsonDocument::fromJson(b.toJson()).object();
+            QJsonArray tasks = doc.value("tasks").toArray();
+            for (int i = 0; i < tasks.size(); ++i) {
+                QJsonObject t = tasks.at(i).toObject();
+                t.remove("awaitingSubmission");
+                if (history) t.insert("history", QJsonArray{});
+                tasks.replace(i, t);
+            }
+            doc.insert("tasks", tasks);
+            Book out;
+            if (!Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &out).ok()) qFatal("load");
+            return out;
+        };
+        for (bool history : {false, true}) {
+            const Book old = strip(history);
+            QVERIFY2(old.find(sentBack)->awaitingSubmission, history ? "ohne Verlauf" : "mit Verlauf");
+            QVERIFY(old.find(started)->awaitingSubmission);
+            QVERIFY(!old.find(flagged)->awaitingSubmission);
+        }
+    }
+
+    /// Sicherheitsprüfung zu D6: Freigabe und „ausgeliefert“ verlangen erledigte Tore, nicht nur
+    /// den Zustand (etwa wenn die Neubeurteilung nach geänderter Kette noch aussteht).
+    void releaseNeedsAllGatesDone()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef approved = toState(b, h, State::Approved);
+        const TaskRef released = toState(b, h, State::ReleaseApproved);
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        h.upsertProject(p);   // ohne Neubeurteilung
+        QCOMPARE(b.apply(h, S("m1"), approved, Op::ApproveRelease, commit(A), kT0).reason, Reason::GatesOpen);
+        QCOMPARE(b.apply(h, S("c1"), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
+        QCOMPARE(b.apply(h, human(), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
+    }
+
         QList<TaskRef> changed;
         QList<Notice> ns = b.reevaluate(h, kT0 + 10, &changed);
         QCOMPARE(changed.size(), 2);

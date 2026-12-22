@@ -121,7 +121,13 @@ void TaskBookStore::load()
 
 int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
 {
-    if (!acceptsChanges()) return 0;
+    // Sicherheitsprüfung zu D6: Nimmt das Buch gerade nichts an, geht die Neubeurteilung nicht
+    // verloren, sondern läuft, sobald das Speichern wieder gelingt (`saveNow`).
+    if (!acceptsChanges()) {
+        m_reevaluatePending = true;
+        return 0;
+    }
+    m_reevaluatePending = false;
     QList<taskbook::TaskRef> changedRefs;
     const QList<taskbook::Notice> notices = m_book.reevaluate(h, now(), &changedRefs);
     if (changedRefs.isEmpty()) return 0;
@@ -135,6 +141,7 @@ int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
 void TaskBookStore::followHierarchy(HierarchyStore *hs)
 {
     if (!hs) return;
+    m_follow = hs;
     connect(hs, &HierarchyStore::changed, this, [this, hs] { reevaluate(hs->hierarchy()); });
     reevaluate(hs->hierarchy());
 }
@@ -263,6 +270,7 @@ bool TaskBookStore::saveNow()
     m_dirty = false;
     if (recovered) emit changed();
     releaseHeld();
+    if (m_reevaluatePending && m_follow) reevaluate(m_follow->hierarchy());
     return true;
 }
 

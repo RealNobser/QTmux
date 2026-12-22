@@ -107,6 +107,7 @@ enum class Reason {
     NodeFull,              ///< D4: das Projekt (bzw. die Familie) hat die Höchstzahl offener Aufträge
     BookUnavailable,       ///< D5: das Buch lässt sich nicht speichern und nimmt nichts an
     GateDone,              ///< D11: das Tor ist für diese Meldung schon bestanden
+    GatesOpen,             ///< D6: nicht alle Tore sind bestanden oder ausgenommen
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
@@ -289,6 +290,8 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t);
 QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
 /// Stand je Tor für den gemeldeten Commit.
 GateState gateState(const Task &t, const QString &gateKey);
+/// Sind alle Tore der Kette für die gemeldete Fassung bestanden oder ausgenommen?
+bool allGatesDone(const Hierarchy &h, const Task &t);
 /// Wer über dieses Tor des Auftrags urteilen darf (Stufe 5): Reviewer bzw. Tester mit passendem
 /// Prüfprofil am Projekt des Auftrags ODER an dessen Familie, nie Empfänger oder Auftraggeber;
 /// sortiert. Leer = das Tor ist unbesetzt. Jeder genannte darf urteilen, ein Urteil genügt

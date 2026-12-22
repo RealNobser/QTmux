@@ -1119,6 +1119,7 @@ Werkzeuge mit `book-unavailable` ab, bis das behoben ist; lesen geht weiter.
 Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 
 **Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
+Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
 (`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
 fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
 an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,

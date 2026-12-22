@@ -1569,6 +1569,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ein volles Projekt den übrigen Platz lässt), 1000 geschlossene (die ältesten fallen weg, offene
   nie); Datei höchstens 8 MB. Was wächst, endet für die üblichen Handgriffe bei 7,5 MB
   (`book-full`), und ein Projekt bzw. eine Familie belegt höchstens ein Viertel, 2 MB
+  Nimmt das Buch gerade nichts an, wird die Neubeurteilung vorgemerkt und nach dem nächsten
+  gelungenen Speichern nachgeholt; Freigabe und „ausgeliefert“ prüfen die Tore zudem selbst
+  (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
   (`node-full`). Das letzte Sechzehntel bleibt den Handgriffen, die das Buch leeren (zurückziehen,
   als ausgeliefert melden; ohne Grenze des Knotens). Was einschränkt (zurückgeben, Ausnahme
   ablehnen, beanstanden), sperrt ein volles Projekt nie, legt aber auch keinen Text grenzenlos
