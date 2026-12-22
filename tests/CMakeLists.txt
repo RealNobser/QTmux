@@ -30,7 +30,8 @@ set_target_properties(test_terminalitem PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_terminalitem COMMAND test_terminalitem)
 # Zeichnen mit Ligaturen im Fenster (Software-Grafik), eigenes Programm, damit test_terminalitem ohne
 # diese Vorgabe laeuft. Dasselbe Zeichnen dann ohne eine einzige Schrift. Nur unter macOS laesst sich das je Prozess einstellen
-# (Plugin "minimal" mit FreeType und leerem Schriftordner); auf dem CI-Windows ist es ohnehin so.
+# (Plugin "minimal" mit FreeType und leerem Schriftordner). Das CI-Windows hat von sich aus keine; der gewoehnliche
+# Lauf dort nennt die Zahl der Schriftfamilien im Log.
 qt_add_executable(test_terminalligatures tst_terminalligatures.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/TerminalItem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/terminal/GlyphAtlas.cpp)
@@ -612,13 +613,13 @@ set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)
     set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
-else()
-    # Die Regeln zu Fokus und Tasten auch ohne aktives Fenster, wie es der Windows-Runner immer hat.
-    add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain
-        overviewRulesHoldWithoutAnActiveWindow sidebarFollowsTheStructure)
-    set_tests_properties(test_overviewmain_inactive PROPERTIES TIMEOUT 120
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_INACTIVE=1")
 endif()
+# Die Regeln zu Fokus und Tasten auch ohne aktives Fenster, auf jeder Plattform. Der Windows-Runner hat
+# das Fenster mal aktiv, mal nicht (Laeufe 50962039113 und 51003198542): Darauf ist kein Verlass.
+add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain
+    overviewRulesHoldWithoutAnActiveWindow sidebarFollowsTheStructure)
+set_tests_properties(test_overviewmain_inactive PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_INACTIVE=1")
 
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).

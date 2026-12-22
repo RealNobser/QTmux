@@ -49,6 +49,7 @@ private slots:
     void everyFontHasItsOwnKey()
     {
         const bool noFonts = QFontDatabase::families().isEmpty();
+        qInfo() << "Schriftfamilien im System:" << QFontDatabase::families().size();
         if (qEnvironmentVariableIsSet("QTMUX_TEST_NO_FONTS")) QVERIFY2(noFonts, "Der Lauf ohne Schriften hat welche gefunden");
         const QRawFont small = rawFont(12), large = rawFont(24);
         QVERIFY(small.isValid() && large.isValid() && small != large);
