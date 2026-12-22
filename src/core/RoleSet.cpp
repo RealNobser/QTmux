@@ -51,11 +51,14 @@ Template defaultTemplate()
     // ENTSCHIEDEN (Owner 2026-12-21, Auftrag Tranche 5): Coordinator Opus, Reviewer Fable,
     // Tester Opus, alle Claude Code. Die Namen sind die Modellkennungen, mit denen die Familie
     // ihre Worker startet; die einzige Stelle im Code mit Modellnamen.
-    return Template{QList<Slot>{
+    Template t;
+    t.entries = QList<Slot>{
         Slot{Role::Coordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}},
         Slot{Role::Reviewer, QStringLiteral("claude"), QStringLiteral("claude-fable-5-2"), {}},
         Slot{Role::Tester, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}},
-    }};
+    };
+    t.family = Slot{Role::MetaCoordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}};
+    return t;
 }
 
 bool isSafeExtraArgs(const QString &args)
@@ -65,18 +68,48 @@ bool isSafeExtraArgs(const QString &args)
 
 QByteArray toJson(const Template &t)
 {
-    QJsonArray rows;
-    for (const Slot &s : t.entries) {
+    const auto row = [](const Slot &s) {
         QJsonObject o{{"role", hierarchy::roleKey(s.role)}, {"agent", s.agentId}};
         if (!s.model.isEmpty()) o.insert("model", s.model);
         if (!s.extraArgs.isEmpty()) o.insert("extraArgs", s.extraArgs);
-        rows.append(o);
-    }
+        return o;
+    };
+    QJsonArray rows;
+    for (const Slot &s : t.entries) rows.append(row(s));
     return QJsonDocument(QJsonObject{{"format", "qtmux-roleset"},
                                      {"version", kTemplateFormatVersion},
-                                     {"slots", rows}})
+                                     {"slots", rows},
+                                     {"family", row(t.family)}})
         .toJson(QJsonDocument::Compact);
 }
+
+namespace {
+/// Agent, Modell und Zusatzoptionen einer Zeile; geprüft, bevor sie je in eine Startzeile kommen.
+bool readSlot(const QJsonObject &o, Role role, Slot *out, QString *why)
+{
+    Slot s;
+    s.role = role;
+    s.agentId = o.value("agent").toString();
+    s.model = o.value("model").toString();
+    s.extraArgs = o.value("extraArgs").toString();
+    if (s.agentId.isEmpty() || s.agentId.size() > limits::kMaxTextLength
+        || !onlyAllowed(s.agentId, QStringLiteral("-_."))) {
+        setWhy(why, tr("Eine Zeile der Vorlage nennt keinen gültigen Agenten."));
+        return false;
+    }
+    if (!s.model.isEmpty() && !AgentRegistry::isSafeModelName(s.model)) {
+        setWhy(why, tr("Das Modell „%1“ darf nicht in eine Startzeile.").arg(s.model.left(64)));
+        return false;
+    }
+    if (!isSafeExtraArgs(s.extraArgs)) {
+        setWhy(why, tr("Die Zusatzoptionen einer Zeile enthalten Zeichen, die QTmux nicht in "
+                       "eine Startzeile schreibt."));
+        return false;
+    }
+    *out = s;
+    return true;
+}
+}  // namespace
 
 bool fromJson(const QByteArray &json, Template *out, QString *why)
 {
@@ -123,25 +156,17 @@ bool fromJson(const QByteArray &json, Template *out, QString *why)
             return false;
         }
         Slot s;
-        s.role = *role;
-        s.agentId = o.value("agent").toString();
-        s.model = o.value("model").toString();
-        s.extraArgs = o.value("extraArgs").toString();
-        if (s.agentId.isEmpty() || s.agentId.size() > limits::kMaxTextLength
-            || !onlyAllowed(s.agentId, QStringLiteral("-_."))) {
-            setWhy(why, tr("Eine Zeile der Vorlage nennt keinen gültigen Agenten."));
-            return false;
-        }
-        if (!s.model.isEmpty() && !AgentRegistry::isSafeModelName(s.model)) {
-            setWhy(why, tr("Das Modell „%1“ darf nicht in eine Startzeile.").arg(s.model.left(64)));
-            return false;
-        }
-        if (!isSafeExtraArgs(s.extraArgs)) {
-            setWhy(why, tr("Die Zusatzoptionen einer Zeile enthalten Zeichen, die QTmux nicht in "
-                           "eine Startzeile schreibt."));
-            return false;
-        }
+        if (!readSlot(o, *role, &s, why)) return false;
         t.entries << s;
+    }
+    t.family = defaultTemplate().family;
+    if (const QJsonValue fv = root.value("family"); !fv.isUndefined()) {
+        const QJsonObject o = fv.toObject();
+        if (o.value("role").toString() != hierarchy::roleKey(Role::MetaCoordinator)) {
+            setWhy(why, tr("Die Zeile für die Familie ist immer der Meta-Coordinator."));
+            return false;
+        }
+        if (!readSlot(o, Role::MetaCoordinator, &t.family, why)) return false;
     }
     *out = t;
     return true;
@@ -174,6 +199,9 @@ QString problemKey(Problem p)
     case Problem::BadExtraArgs: return QStringLiteral("bad-extra-args");
     case Problem::ModelNotSettable: return QStringLiteral("model-not-settable");
     case Problem::NoStartId: return QStringLiteral("no-start-id");
+    case Problem::MetaCoordinatorExists: return QStringLiteral("meta-coordinator-exists");
+    case Problem::NoFamily: return QStringLiteral("no-family");
+    case Problem::ChooseDirectory: return QStringLiteral("choose-directory");
     }
     return {};
 }
@@ -182,7 +210,15 @@ QString issueText(const Issue &i)
 {
     switch (i.kind) {
     case Problem::NoDirectory: return tr("Das Verzeichnis gibt es nicht.");
-    case Problem::HomeOrRoot: return tr("Das Heimatverzeichnis und die Wurzel sind kein Projektverzeichnis.");
+    case Problem::MetaCoordinatorExists:
+        return i.detail.isEmpty() ? tr("Die Familie hat schon einen Meta-Coordinator.")
+                                  : tr("Die Familie hat schon einen (#%1)").arg(i.detail);
+    case Problem::NoFamily: return tr("Diese Familie gibt es nicht.");
+    case Problem::ChooseDirectory: return tr("Bitte ein Verzeichnis wählen.");
+    case Problem::HomeOrRoot:
+        if (!i.blocking)
+            return tr("Sie haben das Heimatverzeichnis oder die Wurzel gewählt; der Meta-Coordinator arbeitet dann dort.");
+        return tr("Das Heimatverzeichnis und die Wurzel sind kein Projektverzeichnis.");
     case Problem::EmptyTemplate: return tr("Die Vorlage des Rollensatzes ist leer.");
     case Problem::LimitReached: return tr("Das Projekt erlaubt höchstens %1 Sitzungen.").arg(i.detail);
     case Problem::NothingToCreate: return tr("Es bleibt keine Sitzung zum Anlegen.");
@@ -231,9 +267,10 @@ QByteArray Plan::fingerprint() const
     QJsonArray ds;
     for (const auto &d : dirs)
         ds.append(QJsonObject{{"path", d.path}, {"worktree", d.kind == hierarchy::DirKind::Worktree}});
-    const QJsonObject o{{"dir", dir}, {"unchecked", dirUnchecked}, {"exists", projectExists}, {"id", projectId}, {"name", name},
+    QJsonObject o{{"dir", dir}, {"unchecked", dirUnchecked}, {"exists", projectExists}, {"id", projectId}, {"name", name},
                         {"short", shortName}, {"family", familyName}, {"dirs", ds}, {"sessions", ss},
                         {"issues", is}};
+    if (!familyId.isEmpty()) o.insert("familyId", familyId);
     return QCryptographicHash::hash(QJsonDocument(o).toJson(QJsonDocument::Compact),
                                     QCryptographicHash::Sha256)
         .toHex()
@@ -254,16 +291,70 @@ QString networkPathText(const QString &path)
 }
 }  // namespace
 
+namespace {
+/// Startzeile und Kennung einer Zeile, oder der Grund, warum sie nicht angelegt wird. Eine schon
+/// übersprungene bleibt es.
+void fillStart(Plan &p, const Slot &slot, const Environment &env, PlannedSession *s)
+{
+    const auto skip = [&](Problem kind, const QString &detail = {}) {
+        s->skipped = true;
+        p.issues << Issue{kind, s->slot, detail, false};
+    };
+    const AgentInfo *agent = AgentRegistry::byId(slot.agentId);
+    if (!s->skipped && !agent) skip(Problem::AgentUnknown, slot.agentId);
+    if (!s->skipped && agent && env.isInstalled && !env.isInstalled(agent->command))
+        skip(Problem::AgentNotInstalled, agent->command);
+    if (!s->skipped && !slot.model.isEmpty() && !AgentRegistry::isSafeModelName(slot.model))
+        skip(Problem::BadModel);
+    if (!s->skipped && !isSafeExtraArgs(slot.extraArgs)) skip(Problem::BadExtraArgs);
+
+    if (agent) {
+        QString line = agent->command;
+        const QString modelArgs = AgentRegistry::modelArgsFor(agent->id, slot.model);
+        if (!slot.model.isEmpty() && modelArgs.isEmpty() && !s->skipped)
+            p.issues << Issue{Problem::ModelNotSettable, s->slot, agent->displayName, false};
+        if (!modelArgs.isEmpty()) line += QLatin1Char(' ') + modelArgs;
+        const QString extra = slot.extraArgs.simplified();
+        if (!extra.isEmpty() && isSafeExtraArgs(extra)) {
+            // N2: Jedes Wort einzeln so, dass die Shell es nie deutet (`=x` in zsh, `@x`
+            // in PowerShell).
+            for (const QString &w : extra.split(QLatin1Char(' '), Qt::SkipEmptyParts))
+                line += QLatin1Char(' ') + AgentRegistry::shellWord(w);
+        }
+        s->baseLine = line;
+        if (!s->skipped) {
+            if (AgentRegistry::supportsStartId(line) && env.newRef) {
+                s->ref = env.newRef();
+                if (!AgentRegistry::isSafeSessionRef(s->ref)) s->ref.clear();
+            }
+            if (s->ref.isEmpty())
+                p.issues << Issue{Problem::NoStartId, s->slot, agent->displayName, false};
+            s->startLine = s->ref.isEmpty() ? line : AgentRegistry::startCommandWithId(line, s->ref);
+        }
+    }
+}
+
+/// Netzpfade werden nur als Text vereinheitlicht (J8), alles andere wie in der Umgebung.
+hierarchy::PathNormalizer planNormalizer(const Environment &env)
+{
+    const hierarchy::PathNormalizer disk = env.git.normalize ? env.git.normalize : hierarchy::lexicalNormalizer;
+    return [disk](const QString &path) { return LinkDetector::isNetworkPath(path) ? networkPathText(path) : disk(path); };
+}
+
+bool homeOrRoot(const QString &dir, const Environment &env, const hierarchy::PathNormalizer &norm)
+{
+    const QString home = env.git.homeDir.isEmpty() ? QString() : norm(env.git.homeDir);
+    return (!home.isEmpty() && dir == home) || QDir(dir).isRoot();
+}
+}  // namespace
+
 Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const Environment &envIn)
 {
     Plan p;
     // J8: Kein Schritt des Plans fasst einen Netzpfad an, auch keinen, der als Verzeichnis eines
     // vorhandenen Projekts gespeichert ist.
     Environment env = envIn;
-    const hierarchy::PathNormalizer disk = env.git.normalize ? env.git.normalize : hierarchy::lexicalNormalizer;
-    const hierarchy::PathNormalizer norm = [disk](const QString &path) {
-        return LinkDetector::isNetworkPath(path) ? networkPathText(path) : disk(path);
-    };
+    const hierarchy::PathNormalizer norm = planNormalizer(envIn);
     env.git.normalize = norm;
     p.dirUnchecked = LinkDetector::isNetworkPath(dirIn.trimmed());
     p.dir = p.dirUnchecked ? norm(dirIn.trimmed()) : dirIn.isEmpty() ? QString() : norm(dirIn);
@@ -274,8 +365,7 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
     if (!isDir) {
         p.issues << Issue{Problem::NoDirectory, -1, {}, true};
     } else {
-        const QString home = env.git.homeDir.isEmpty() ? QString() : norm(env.git.homeDir);
-        if ((!home.isEmpty() && p.dir == home) || QDir(p.dir).isRoot())
+        if (homeOrRoot(p.dir, env, norm))
             p.issues << Issue{Problem::HomeOrRoot, -1, {}, true};
     }
     if (tpl.entries.isEmpty()) p.issues << Issue{Problem::EmptyTemplate, -1, {}, true};
@@ -344,38 +434,7 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
                 skip(Problem::CoordinatorExists);
             }
         }
-        const AgentInfo *agent = AgentRegistry::byId(slot.agentId);
-        if (!s.skipped && !agent) skip(Problem::AgentUnknown, slot.agentId);
-        if (!s.skipped && agent && env.isInstalled && !env.isInstalled(agent->command))
-            skip(Problem::AgentNotInstalled, agent->command);
-        if (!s.skipped && !slot.model.isEmpty() && !AgentRegistry::isSafeModelName(slot.model))
-            skip(Problem::BadModel);
-        if (!s.skipped && !isSafeExtraArgs(slot.extraArgs)) skip(Problem::BadExtraArgs);
-
-        if (agent) {
-            QString line = agent->command;
-            const QString modelArgs = AgentRegistry::modelArgsFor(agent->id, slot.model);
-            if (!slot.model.isEmpty() && modelArgs.isEmpty() && !s.skipped)
-                p.issues << Issue{Problem::ModelNotSettable, i, agent->displayName, false};
-            if (!modelArgs.isEmpty()) line += QLatin1Char(' ') + modelArgs;
-            const QString extra = slot.extraArgs.simplified();
-            if (!extra.isEmpty() && isSafeExtraArgs(extra)) {
-                // N2: Jedes Wort einzeln so, dass die Shell es nie deutet (`=x` in zsh, `@x`
-                // in PowerShell).
-                for (const QString &w : extra.split(QLatin1Char(' '), Qt::SkipEmptyParts))
-                    line += QLatin1Char(' ') + AgentRegistry::shellWord(w);
-            }
-            s.baseLine = line;
-            if (!s.skipped) {
-                if (AgentRegistry::supportsStartId(line) && env.newRef) {
-                    s.ref = env.newRef();
-                    if (!AgentRegistry::isSafeSessionRef(s.ref)) s.ref.clear();
-                }
-                if (s.ref.isEmpty())
-                    p.issues << Issue{Problem::NoStartId, i, agent->displayName, false};
-                s.startLine = s.ref.isEmpty() ? line : AgentRegistry::startCommandWithId(line, s.ref);
-            }
-        }
+        fillStart(p, slot, env, &s);
         if (slot.role == Role::Coordinator && !s.skipped) coordinatorPlanned = true;
 
         const int nth = ++perRole[int(slot.role)];
@@ -391,6 +450,83 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
         p.issues << Issue{Problem::LimitReached, -1, QString::number(maxSessions), true};
     if (!tpl.entries.isEmpty() && p.createCount() == 0)
         p.issues << Issue{Problem::NothingToCreate, -1, {}, true};
+    return p;
+}
+
+QString familyDirectory(const Hierarchy &h, const QString &familyId, const Environment &env)
+{
+#if defined(Q_OS_WIN)
+    constexpr Qt::CaseSensitivity kPathCase = Qt::CaseInsensitive;   // wie `hierarchy::pathIsInside`
+#else
+    constexpr Qt::CaseSensitivity kPathCase = Qt::CaseSensitive;
+#endif
+    const hierarchy::PathNormalizer norm = planNormalizer(env);
+    QStringList common;
+    bool first = true, network = false;
+    for (const hierarchy::Project &p : h.projects()) {
+        if (p.familyId != familyId || familyId.isEmpty()) continue;
+        QStringList dirs, trees;
+        for (const hierarchy::ProjectDir &d : p.dirs)
+            (d.kind == hierarchy::DirKind::Worktree ? trees : dirs) << norm(d.path);
+        for (const QString &d : std::as_const(dirs.isEmpty() ? trees : dirs)) {
+            QStringList parts = d.split(QLatin1Char('/'));
+            parts.removeLast();   // das Elternverzeichnis, auch bei nur einem Projekt
+            network |= LinkDetector::isNetworkPath(d);
+            if (first) {
+                common = parts;
+                first = false;
+                continue;
+            }
+            qsizetype n = 0;
+            while (n < common.size() && n < parts.size()
+                   && common.at(n).compare(parts.at(n), kPathCase) == 0)
+                ++n;
+            common = common.first(n);
+        }
+    }
+    if (first) return {};
+    // „C:“ allein ist unter Windows die Wurzel des Laufwerks; ein Netzpfad braucht Rechner und Freigabe.
+    QString dir = common.join(QLatin1Char('/'));
+    if (dir.isEmpty() || (dir.size() == 2 && dir.at(1) == QLatin1Char(':')) || (network && common.size() < 4)) return {};
+    return homeOrRoot(dir, env, norm) ? QString() : dir;
+}
+
+Plan planFamily(const QString &familyId, const QString &dirIn, const Template &tpl, const Hierarchy &h,
+                const Environment &envIn)
+{
+    Plan p;
+    p.familyId = familyId;
+    Environment env = envIn;
+    const hierarchy::PathNormalizer norm = planNormalizer(envIn);
+    env.git.normalize = norm;
+    const hierarchy::Family *f = h.family(familyId);
+    if (!f) {
+        p.issues << Issue{Problem::NoFamily, -1, {}, true};
+        return p;
+    }
+    p.name = p.familyName = f->name;
+    const QString typed = dirIn.trimmed();
+    p.dir = typed.isEmpty() ? familyDirectory(h, familyId, env) : norm(typed);
+    p.dirUnchecked = LinkDetector::isNetworkPath(p.dir);
+    if (p.dir.isEmpty()) p.issues << Issue{Problem::ChooseDirectory, -1, {}, true};
+    else if (!p.dirUnchecked && !(env.isDirectory && env.isDirectory(p.dir))) p.issues << Issue{Problem::NoDirectory, -1, {}, true};
+    else if (homeOrRoot(p.dir, env, norm)) p.issues << Issue{Problem::HomeOrRoot, -1, {}, false};
+
+    PlannedSession s;
+    s.slot = 0;
+    s.role = Role::MetaCoordinator;
+    s.agentId = tpl.family.agentId;
+    s.model = tpl.family.model;
+    s.title = rolebrief::cleanName(f->name) + QLatin1Char(' ') + rolebrief::roleName(s.role);
+    for (const QString &uid : h.sessionsOf(NodeRef{NodeKind::Family, familyId})) {
+        if (const auto m = h.membershipOf(uid); s.skipped || !m || m->role != Role::MetaCoordinator) continue;
+        const int n = env.sessionNumber ? env.sessionNumber(uid) : -1;
+        s.skipped = true;
+        p.issues << Issue{Problem::MetaCoordinatorExists, 0, n > 0 ? QString::number(n) : QString(), false};
+    }
+    fillStart(p, tpl.family, env, &s);
+    p.sessions << s;
+    if (s.skipped) p.issues << Issue{Problem::NothingToCreate, -1, {}, true};
     return p;
 }
 

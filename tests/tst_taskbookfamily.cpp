@@ -258,6 +258,121 @@ private slots:
         QCOMPARE(gatesOf(h, *b.find(part.task.ref)).size(), 2);
     }
 
+    /// K5-4: Ein Familien-Auftrag ist erst fertig, wenn jeder Teil ausgeliefert oder zurückgezogen
+    /// ist; geprüft bei jeder Meldung auf dem Weg dorthin. Ohne Teile geht es sofort.
+    void familyTaskWaitsForItsParts()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef lone = b.assign(h, S("m1"), "c2", "Ohne Teile", {}, kT0).task.ref;
+        QVERIFY(b.apply(h, S("c2"), lone, Op::Start, {}, kT0).ok);
+        QCOMPARE(b.apply(h, S("c2"), lone, Op::Submit, commit(A), kT0).task.state, State::Approved);
+
+        const TaskRef fam = b.assign(h, S("m1"), "c1", "Familie", {}, kT0).task.ref;
+        QVERIFY(b.apply(h, S("c1"), fam, Op::Start, {}, kT0).ok);
+        const TaskRef p1 = b.assign(h, S("c1"), "w1", "Erster", {}, kT0, {}, fam).task.ref;
+        const TaskRef p2 = b.assign(h, S("c1"), "w1", "Zweiter", {}, kT0, {}, fam).task.ref;
+        QVERIFY(b.assign(h, S("c1"), "w1", "Ohne Bezug", {}, kT0).ok);
+        const QByteArray before = b.toJson();
+        Result r = b.apply(h, S("c1"), fam, Op::Submit, commit(A), kT0);
+        QCOMPARE(reasonKey(r.reason), QStringLiteral("parts-open"));
+        QVERIFY2(r.message().endsWith(QStringLiteral("Offene Teile: 2 (A-1 „Erster“, A-2 „Zweiter“).")), qPrintable(r.message()));
+        for (const char *uid : {"w1", "c1", "m1"}) QVERIFY(!r.message().contains(QLatin1String(uid)));
+        QCOMPARE(b.toJson(), before);
+        // Wer nicht melden darf, erfährt auch die Zahl nicht.
+        QCOMPARE(b.apply(h, S("c2"), fam, Op::Submit, commit(A), kT0).detail, QString());
+
+        // Zur Prüfung gemeldet genügt nicht, ausgeliefert ja.
+        QVERIFY(b.apply(h, S("w1"), p1, Op::Start, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("w1"), p1, Op::Submit, commit(A), kT0).ok);
+        QVERIFY(b.apply(h, S("tf"), p1, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        QVERIFY(b.apply(h, S("r1"), p1, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0).ok);
+        QVERIFY(b.apply(h, S("m1"), p1, Op::ApproveRelease, commit(A), kT0).ok);
+        QCOMPARE(b.openPartsOf(fam), (QList<TaskRef>{p1, p2}));
+        QVERIFY(b.apply(h, S("c1"), p1, Op::MarkReleased, {}, kT0).ok);
+        QCOMPARE(b.openPartsOf(fam), QList<TaskRef>{p2});
+        QCOMPARE(b.apply(h, S("c1"), fam, Op::Submit, commit(A), kT0).reason, Reason::PartsOpen);
+        QVERIFY(b.apply(h, S("c1"), p2, Op::Withdraw, {}, kT0).ok);
+        QCOMPARE(b.apply(h, S("c1"), fam, Op::Submit, commit(A), kT0).task.state, State::Approved);
+
+        // Ein Teil, der nach der Meldung dazukommt, hält Freigabe und „ausgeliefert“ auf.
+        const TaskRef late = b.assign(h, S("c1"), "w1", "Nachzügler", {}, kT0, {}, fam).task.ref;
+        QCOMPARE(b.apply(h, Caller::human(), fam, Op::ApproveRelease, commit(A), kT0).reason, Reason::PartsOpen);
+        QVERIFY(b.apply(h, S("c1"), late, Op::Withdraw, {}, kT0).ok);
+        QVERIFY(b.apply(h, Caller::human(), fam, Op::ApproveRelease, commit(A), kT0).ok);
+        const TaskRef last = b.assign(h, S("c1"), "w1", "Noch einer", {}, kT0, {}, fam).task.ref;
+        r = b.apply(h, S("m1"), fam, Op::MarkReleased, {}, kT0);
+        QCOMPARE(r.reason, Reason::PartsOpen);
+        QVERIFY(r.message().contains(QStringLiteral("„Noch einer“")));   // m1 sieht das Projekt
+        QVERIFY(b.apply(h, S("c1"), last, Op::Withdraw, {}, kT0).ok);
+        QCOMPARE(b.apply(h, S("m1"), fam, Op::MarkReleased, {}, kT0).task.state, State::Released);
+    }
+
+    /// Verwaiste Bezüge: Aus keinem Zustand führt nur Handarbeit. Einen Familien-Auftrag zieht
+    /// sein Meta-Coordinator immer zurück, einen Teil der Coordinator des Projekts.
+    void partsLeaveNoDeadEnd_data()
+    {
+        QTest::addColumn<QString>("stage");   // Zustand des Familien-Auftrags
+        QTest::addColumn<QString>("change");  // was mit dem Aufbau geschieht
+        for (const char *stage : {"in-progress", "approved", "release-approved"})
+            for (const char *change : {"andere Familie", "keine Familie", "neuer Coordinator", "Projekt gelöscht"})
+                QTest::addRow("%s, %s", stage, change) << stage << QString::fromUtf8(change);
+    }
+    void partsLeaveNoDeadEnd()
+    {
+        QFETCH(QString, stage);
+        QFETCH(QString, change);
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef fam = b.assign(h, S("m1"), "c1", "Familie", {}, kT0).task.ref;
+        QVERIFY(b.apply(h, S("c1"), fam, Op::Start, {}, kT0).ok);
+        if (stage != QLatin1String("in-progress"))
+            QVERIFY(b.apply(h, S("c1"), fam, Op::Submit, commit(A), kT0).ok);
+        if (stage == QLatin1String("release-approved"))
+            QVERIFY(b.apply(h, Caller::human(), fam, Op::ApproveRelease, commit(A), kT0).ok);
+        const TaskRef part = b.assign(h, S("c1"), "w1", "Geheim", {}, kT0, {}, fam).task.ref;
+        QCOMPARE(stateKey(b.find(fam)->state), stage);
+
+        const Hierarchy original = h;
+        QString lead = QStringLiteral("c1");
+        if (change == QLatin1String("neuer Coordinator")) {
+            h.clearMembership("c1");
+            h.setMembership(at("cn", NodeKind::Project, "P1", Role::Coordinator));
+            lead = QStringLiteral("cn");
+        } else if (change == QString::fromUtf8("Projekt gelöscht")) {
+            h.removeProject("P1");
+            lead.clear();
+        } else {
+            Project p = *h.project("P1");
+            p.familyId = change == QLatin1String("andere Familie") ? QStringLiteral("F2") : QString();
+            h.upsertProject(p);
+        }
+        b.reevaluate(h, kT0 + 1);
+        QVERIFY(orphansOf(h, *b.find(fam)).any());
+        // Der offene Teil hält ihn auf; ist das Projekt fort, nennt die Ablehnung nur die Zahl.
+        if (stage == QLatin1String("release-approved")) {
+            const Result r = b.apply(h, S("m1"), fam, Op::MarkReleased, {}, kT0 + 2);
+            QCOMPARE(r.reason, Reason::PartsOpen);
+            QVERIFY(r.message().contains(QStringLiteral("Offene Teile: 1")));
+            QCOMPARE(r.message().contains(QStringLiteral("Geheim")), change == QLatin1String("neuer Coordinator"));
+        }
+        // Weg 1: Der Teil geht zu Ende, ohne den Menschen (nur im gelöschten Projekt sitzt niemand
+        // mehr, der ihn beenden könnte), danach ist der Familien-Auftrag wieder frei.
+        Book one = b;
+        QVERIFY(one.apply(h, lead.isEmpty() ? Caller::human() : Caller::session(lead), part, Op::Withdraw, {}, kT0 + 3).ok);
+        QVERIFY(one.openPartsOf(fam).isEmpty());
+        if (stage == QLatin1String("release-approved"))
+            QVERIFY(one.apply(h, S("m1"), fam, Op::MarkReleased, {}, kT0 + 4).ok);
+        // Weg 2: Der Meta-Coordinator zieht zurück, ohne auf den Teil zu warten. Der bleibt, wie er
+        // ist, und läuft in seinem Projekt weiter.
+        QVERIFY(b.apply(h, S("m1"), fam, Op::Withdraw, {}, kT0 + 5).ok);
+        QCOMPARE(b.find(part)->state, State::Assigned);
+        QCOMPARE(b.find(part)->partOf, std::optional<TaskRef>(fam));
+        if (!lead.isEmpty()) QVERIFY(b.apply(h, S("w1"), part, Op::Start, {}, kT0 + 6).ok);
+        // Weg 3: Kehrt der alte Aufbau zurück, geht es mit beiden normal weiter.
+        QVERIFY(b.apply(original, S("c1"), part, Op::Withdraw, {}, kT0 + 7).ok);
+    }
+
     /// Auslieferung (Punkt 4): Projekt in einer Familie → deren Meta-Coordinator; ohne Familie
     /// oder Familie ohne Meta-Coordinator → der Mensch; „nur der Mensch“ bleibt einstellbar.
     void releaseRules()

@@ -111,7 +111,8 @@ enum class Reason {
     SubmissionMissing,     ///< E9: der Commit stand schon einmal zur Prüfung, die Nummer der Vorlage fehlt
     SubmissionMismatch,    ///< E9: das Urteil gilt einer anderen Vorlage als der heutigen
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
-    PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
+    PartOfNotAllowed,      ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
+    PartsOpen              ///< Familien-Auftrag mit Teilen, die weder ausgeliefert noch zurückgezogen sind
 };
 QString reasonKey(Reason r);
 /// Grund in der Sprache der App (`QCoreApplication::translate("qtmux::taskbook", …)`).
@@ -200,7 +201,8 @@ struct Task {
     std::optional<ReleaseApproval> release;
     QList<Event> history;
     /// „Gehört zu“ (QTMUX-170, Stufe 5): der Familien-Auftrag, aus dem ein Coordinator diesen
-    /// Auftrag in seinem Projekt vergeben hat. Nur ein Verweis, keine Regel hängt daran.
+    /// Auftrag in seinem Projekt vergeben hat. Kein Recht hängt daran, aber der Familien-Auftrag ist
+    /// erst fertig, wenn seine Teile es sind (`Book::openPartsOf`).
     std::optional<TaskRef> partOf;
     int historyDropped = 0;  ///< wie viele älteste Verlaufseinträge der Grenze wegen fehlen
     qint64 createdMs = 0;
@@ -309,6 +311,10 @@ struct Result {
     bool textDropped = false;
     /// J6: Dabei gab der Auftrag außerdem Verlauf oder Urteile ab (`historyDropped`).
     bool traceDropped = false;
+    /// Zusatz zum Grund, soweit der Aufrufer ihn wissen darf (bei `PartsOpen`: Zahl und Titel).
+    QString detail;
+    /// Ablehnung als Satz, mit Zusatz.
+    QString message() const { return detail.isEmpty() ? reasonText(reason) : reasonText(reason) + QLatin1Char(' ') + detail; }
     bool ok_() const { return ok; }
 };
 
@@ -414,6 +420,10 @@ public:
                   const NumberOf &number = {}, const std::optional<TaskRef> &partOf = std::nullopt);
     /// Die Aufträge, die zu `ref` gehören (`partOf`), in Reihenfolge des Buchs.
     QList<TaskRef> partsOf(const TaskRef &ref) const;
+    /// Die Teile davon, die weder ausgeliefert noch zurückgezogen sind. Solange es welche gibt, ist
+    /// der Familien-Auftrag nicht fertig: `Submit`, `ApproveRelease` und `MarkReleased` lehnen mit
+    /// `PartsOpen` ab. Zurückziehen geht immer, damit kein Auftrag an fremden Teilen hängen bleibt.
+    QList<TaskRef> openPartsOf(const TaskRef &ref) const;
     /// Jeder andere Handgriff.
     Result apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
                  const OpArgs &args, qint64 nowMs, const NumberOf &number = {});
@@ -423,7 +433,11 @@ public:
     /// (eine Freigabe der Auslieferung verfällt), einer zur Prüfung ohne offenes Tor mehr wird
     /// freigegeben. Ein zurückgegebener Auftrag wartet weiter auf eine neue Meldung (D11).
     /// Liefert die Benachrichtigungen an die Betroffenen; `changed` die geänderten Aufträge.
-    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr);
+    /// `previous` ist der Aufbau der letzten Beurteilung: Hat das Projekt seither eine andere
+    /// Auslieferungsregel, bekommt eine neu zuständige Stelle Bescheid über das, was schon
+    /// freigegeben auf sie wartet. Am Auftrag selbst ändert sich dabei nichts.
+    QList<Notice> reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed = nullptr,
+                             const Hierarchy *previous = nullptr);
 
     /// Aufträge, die der Aufrufer sehen darf, neueste zuerst.
     QList<Task> visibleTo(const Hierarchy &h, const Caller &c, bool includeClosed = true) const;

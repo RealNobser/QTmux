@@ -190,6 +190,7 @@ QString reasonKey(Reason r)
     case Reason::SubmissionMismatch: return QStringLiteral("submission-mismatch");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
+    case Reason::PartsOpen: return QStringLiteral("parts-open");
     }
     return {};
 }
@@ -271,6 +272,8 @@ QString reasonText(Reason r)
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
     case Reason::PartOfNotAllowed:
         return tr("„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.");
+    case Reason::PartsOpen:
+        return tr("Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.");
     }
     return {};
 }
@@ -700,6 +703,14 @@ QList<TaskRef> Book::partsOf(const TaskRef &ref) const
     return out;
 }
 
+QList<TaskRef> Book::openPartsOf(const TaskRef &ref) const
+{
+    QList<TaskRef> out;
+    for (const Task &t : m_tasks)
+        if (t.partOf && *t.partOf == ref && !isClosed(t.state)) out << t.ref;
+    return out;
+}
+
 int Book::openCount() const
 {
     return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return !isClosed(t.state); }));
@@ -879,6 +890,13 @@ QString submissionNote(const Task &t)
     return commitReportedBefore(t) ? QLatin1Char(' ') + tr("Vorlage %1 (submission).").arg(t.submission) : QString();
 }
 
+/// Bitte an die freigebende Stelle.
+QString releaseRequest(const Task &t)
+{
+    return tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
+        .arg(head(t), t.commit.left(12));
+}
+
 /// Wer über ein offenes Tor des Auftrags urteilen darf (für „zur Prüfung“).
 QStringList judgesFor(const Hierarchy &h, const Task &t)
 {
@@ -992,6 +1010,22 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     r.reason = whoMay(h, c, op, t, args.gate);
     if (r.reason != Reason::None) return r;
     if (!stateAllows(op, t.state)) { r.reason = Reason::WrongState; return r; }
+    if (isFamilyTask(t) && (op == Op::Submit || op == Op::ApproveRelease || op == Op::MarkReleased)) {
+        if (const QList<TaskRef> open = openPartsOf(ref); !open.isEmpty()) {
+            // Die Zahl darf jeder wissen, der hier handeln darf; Titel nur, wer den Teil sieht
+            // (nicht mehr, wenn dessen Projekt die Familie verlassen hat).
+            constexpr qsizetype kNamed = 8;
+            QStringList names;
+            for (const TaskRef &x : open)
+                if (const Task *part = find(x); part && names.size() < kNamed && mayView(h, c, *part))
+                    names << part->label() + QStringLiteral(" „") + part->title + QStringLiteral("“");
+            r.reason = Reason::PartsOpen;
+            r.detail = names.isEmpty() ? tr("Offene Teile: %1.").arg(open.size())
+                                       : tr("Offene Teile: %1 (%2).").arg(QString::number(open.size()),
+                                             names.join(QStringLiteral(", ")) + (names.size() < open.size() ? QStringLiteral(", …") : QString()));
+            return r;
+        }
+    }
 
     const QString me = c.kind == Caller::Kind::Session ? c.sessionUid : QString();
     const QString commitIn = args.commit.trimmed().toLower();
@@ -1243,8 +1277,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     if (t.state == State::Approved && before != State::Approved) {
         for (const QString &a : releaseApprovers(h, t).sessions)
             notify(a, QStringLiteral("approved"),
-                   tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
-                       .arg(head(t), commitShort));
+                   releaseRequest(t));
         notifyAssigner(QStringLiteral("approved"),
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
@@ -1399,7 +1432,7 @@ void Book::trimOwn(Task &t, qint64 limitBytes)
     }
 }
 
-QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed)
+QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> *changed, const Hierarchy *previous)
 {
     QList<Notice> notices;
     auto notify = [&](const QString &to, const QString &kind, const QString &text, const TaskRef &ref) {
@@ -1431,7 +1464,16 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             }
         }
         recompute(h, next);
-        if (next.state == before) continue;
+        if (next.state == before) {
+            const hierarchy::Project *was = previous ? previous->project(t.projectId) : nullptr;
+            if (before == State::Approved && was && was->release != h.project(t.projectId)->release) {
+                const QStringList known = releaseApprovers(*previous, t).sessions;
+                for (const QString &a : releaseApprovers(h, t).sessions)
+                    if (!known.contains(a))
+                        notify(a, QStringLiteral("approved"), releaseRequest(t), t.ref);
+            }
+            continue;
+        }
         Event e;
         e.atMs = nowMs;
         e.op = QStringLiteral("gates-changed");
@@ -1488,9 +1530,13 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                    text + QLatin1Char(' ') + tr("Damit sind alle Tore bestanden oder ausgenommen."), t.ref);
             for (const QString &a : releaseApprovers(h, t).sessions)
                 notify(a, QStringLiteral("approved"),
-                       tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
-                           .arg(head(t), commitShort), t.ref);
+                       releaseRequest(t), t.ref);
             notifyAssigner(QStringLiteral("approved"), tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort), t.ref);
+        } else if (t.state == State::Rework) {
+            // Ein Tor kehrt in die Kette zurück, das diese Fassung schon beanstandet hat.
+            const QString again = text + QLatin1Char(' ') + tr("Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.");
+            notify(t.recipientUid, QStringLiteral("rework"), again, t.ref);
+            notifyAssigner(QStringLiteral("gates-changed"), again, t.ref);
         }
     }
     return notices;

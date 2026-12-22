@@ -1,5 +1,7 @@
 #include "RoleAudit.h"
 
+#include "SafeFileRead.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -442,7 +444,7 @@ QString Entry::identity() const
     return QStringList{kind == Kind::Denied ? QStringLiteral("d") : QStringLiteral("e"), tool,
                        QString::number(check), action, targetKind, callerUid, callerRole,
                        callerClaimed ? QStringLiteral("c") : QStringLiteral("r"), targetUid, QString::number(withheld),
-                       QString::number(notRunning), error, detail,
+                       QString::number(notRunning), error, detail, enforced ? QStringLiteral("x") : QString(),
                        QString::fromUtf8(QJsonDocument(decision).toJson(QJsonDocument::Compact))}
         .join(QChar(0x1f));
 }
@@ -473,6 +475,7 @@ QJsonObject Entry::toJson() const
     if (!targetUid.isEmpty()) o.insert("targetUid", targetUid);
     if (withheld > 0) o.insert("withheld", withheld);
     if (notRunning >= 0) o.insert("notRunning", notRunning);
+    if (enforced) o.insert("enforced", true);
     if (kind == Kind::Denied) {
         o.insert("decision", decision);
     } else {
@@ -618,6 +621,72 @@ void AuditLog::flush(qint64 nowMs, bool all)
         m_open.remove(e.identity());
         write(e);
     }
+}
+
+RefusalSummary AuditLog::refusals(qint64 sinceMs) const
+{
+    RefusalSummary out;
+    // Einträge desselben Aufrufs tragen dieselbe erste Zeit; für den Aufrufer, das Werkzeug und
+    // diese Zeit zählt der größte. Die Kennung des Aufrufers verlässt diese Funktion nicht.
+    struct Call { qint64 count = 0, lastMs = 0; bool enforced = false; QString role, tool; };
+    QHash<QString, Call> calls;
+    const auto take = [&](const QJsonObject &o) {
+        const auto ms = [&o](const char *key) {
+            return QDateTime::fromString(o.value(QLatin1String(key)).toString(), Qt::ISODateWithMs).toMSecsSinceEpoch();
+        };
+        const qint64 first = ms("first"), last = ms("last");
+        const QString tool = o.value(QLatin1String("tool")).toString();
+        if (first <= 0 || last < first || tool.isEmpty()) return;
+        if (out.oldestMs == 0 || first < out.oldestMs) out.oldestMs = first;
+        const QString target = o.value(QLatin1String("targetKind")).toString();
+        if (last < sinceMs || target == mcptoolroles::targetKindKey(mcptoolroles::TargetKind::AllSessions)
+            || target == mcptoolroles::targetKindKey(mcptoolroles::TargetKind::Senders))
+            return;
+        const QJsonObject caller = o.value(QLatin1String("caller")).toObject();
+        const bool enforced = o.value(QLatin1String("enforced")).toBool();
+        Call &c = calls[QStringList{caller.value(QLatin1String("uid")).toString(), tool, QString::number(first),
+                                    enforced ? QStringLiteral("x") : QString()}.join(QChar(0x1f))];
+        c.count = std::max<qint64>(c.count, std::max(1, o.value(QLatin1String("count")).toInt()));
+        c.lastMs = std::max(c.lastMs, last);
+        c.enforced = enforced;
+        c.role = caller.value(QLatin1String("role")).toString();
+        c.tool = toolKey(tool);   // die Datei kann von Hand geändert sein: nie ein fremder Name
+    };
+    if (!m_path.isEmpty())
+        for (const QString &path : {m_path + QStringLiteral(".1"), m_path}) {
+            if (!QFileInfo::exists(path)) continue;
+            out.rotated |= path != m_path;
+            const safefile::Result r = safefile::read(path, m_limits.maxFileBytes);
+            if (!r.ok) {
+                out.error = r.error;
+                continue;
+            }
+            for (const QByteArray &line : r.data.split('\n'))
+                if (!line.isEmpty()) take(QJsonDocument::fromJson(line).object());
+        }
+    // Ohne Datei steht alles im Ring, sonst nur, was noch offen ist.
+    if (m_path.isEmpty())
+        for (const Entry &e : m_ring) take(e.toJson());
+    else
+        for (const int i : m_open) take(m_ring.at(i).toJson());
+
+    QHash<QString, qsizetype> index;
+    for (const Call &c : std::as_const(calls)) {
+        const QString key = c.role + QChar(0x1f) + c.tool;
+        if (!index.contains(key)) {
+            index.insert(key, out.rows.size());
+            out.rows << RefusalSummary::Row{c.role, c.tool, 0, 0, 0};
+        }
+        RefusalSummary::Row &row = out.rows[index.value(key)];
+        (c.enforced ? row.refused : row.wouldRefuse) += c.count;
+        row.lastMs = std::max(row.lastMs, c.lastMs);
+    }
+    std::sort(out.rows.begin(), out.rows.end(), [](const RefusalSummary::Row &a, const RefusalSummary::Row &b) {
+        const qint64 x = a.wouldRefuse + a.refused, y = b.wouldRefuse + b.refused;
+        if (x != y) return x > y;
+        return a.role != b.role ? a.role < b.role : a.tool < b.tool;
+    });
+    return out;
 }
 
 void AuditLog::write(const Entry &e)

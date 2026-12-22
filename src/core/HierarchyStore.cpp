@@ -319,10 +319,38 @@ void HierarchyStore::reloadSettings()
         roleenforce::unknownCallerFromKey(s.value(QLatin1String(roleenforce::kUnknownCallerKey)).toString());
 }
 
+bool HierarchyStore::saveRights(roleaudit::Mode m, roleenforce::UnknownCaller u, QString *why)
+{
+    QSettings s;
+    const QVariant oldMode = s.value(QLatin1String(roleaudit::kSettingKey));
+    const QVariant oldUnknown = s.value(QLatin1String(roleenforce::kUnknownCallerKey));
+    s.setValue(QLatin1String(roleaudit::kSettingKey), roleaudit::modeKey(m));
+    s.setValue(QLatin1String(roleenforce::kUnknownCallerKey), roleenforce::unknownCallerKey(u));
+    s.sync();
+    if (s.status() != QSettings::NoError) {
+        const auto back = [&s](const char *key, const QVariant &v) {
+            if (v.isValid()) s.setValue(QLatin1String(key), v);
+            else s.remove(QLatin1String(key));
+        };
+        back(roleaudit::kSettingKey, oldMode);
+        back(roleenforce::kUnknownCallerKey, oldUnknown);
+        if (why) *why = tr("Die Einstellung ließ sich nicht speichern.");
+        return false;
+    }
+    if (m == m_mode && u == m_unknownCaller) return true;
+    m_mode = m;
+    m_unknownCaller = u;
+    emit rightsChanged();
+    return true;
+}
+
 void HierarchyStore::recordAudit(const QList<roleaudit::Entry> &entries)
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    for (const roleaudit::Entry &e : entries) m_audit->record(e, now);
+    for (roleaudit::Entry e : entries) {
+        e.enforced = m_mode == roleaudit::Mode::Enforce;
+        m_audit->record(e, now);
+    }
     scheduleAuditFlush();
 }
 

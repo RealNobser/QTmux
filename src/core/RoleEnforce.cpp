@@ -18,6 +18,8 @@ QString tr(const char *text) { return QCoreApplication::translate("qtmux::roleen
 
 }  // namespace
 
+bool switchable(bool windows) { return !windows; }
+
 QString unknownCallerKey(UnknownCaller u)
 {
     switch (u) {

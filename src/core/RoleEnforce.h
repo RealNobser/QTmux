@@ -30,6 +30,16 @@ QString unknownCallerKey(UnknownCaller u);
 /// Unbekannt oder leer → `Allow` (Vorgabe „wie heute“).
 UnknownCaller unknownCallerFromKey(const QString &key);
 
+/// Lässt sich „durchsetzen“ auf dieser Plattform einschalten? Unter Windows noch nicht (R2-7): erst,
+/// wenn die Zuordnung Verbindung zu Sitzung dort in der CI belegt ist. `windows` nur für Tests.
+bool switchable(bool windows =
+#if defined(Q_OS_WIN)
+                    true
+#else
+                    false
+#endif
+);
+
 /// Ändert das Werkzeug nichts? Wahr, wenn jede Prüfung seiner Zeile Sehen oder Bildschirm-Lesen
 /// ist, dazu `whoami` und `message_status` (reine Auskunft über den Aufrufer). Grundlage der
 /// Stufe „nur lesen“ (A18). Unbekannte Werkzeuge: falsch.

@@ -1,6 +1,7 @@
 #include "FamilyRules.h"
 
 #include <QCoreApplication>
+#include <QSet>
 
 namespace qtmux::familyrules {
 
@@ -25,6 +26,35 @@ bool hasControl(const QString &s)
             return true;
     }
     return false;
+}
+
+/// Offene Tore des Auftrags, für die es keinen Prüfer gibt.
+QSet<QString> unstaffedGates(const Hierarchy &h, const taskbook::Task &t)
+{
+    QSet<QString> out;
+    for (const hierarchy::Gate &g : taskbook::gatesOf(h, t)) {
+        const QString key = hierarchy::gateKey(g);
+        const taskbook::GateState s = taskbook::gateState(t, key);
+        if (s != taskbook::GateState::Passed && s != taskbook::GateState::Waived
+            && taskbook::gateJudges(h, t, key).isEmpty())
+            out << key;
+    }
+    return out;
+}
+
+/// Leer, doppelt oder mit Steuerzeichen? Prüfprofile unterscheiden Groß und Klein (`gateAccepts`),
+/// zwei nur darin verschiedene verwechselt aber der Mensch.
+QString profilesProblem(const QStringList &profiles)
+{
+    QSet<QString> seen;
+    for (const QString &p : profiles) {
+        if (p.trimmed().isEmpty()) return tr("Ein Prüfprofil braucht einen Namen.");
+        if (hasControl(p)) return tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.");
+        const QString k = p.trimmed().toCaseFolded();
+        if (seen.contains(k)) return tr("Das Prüfprofil „%1“ steht zweimal in der Liste.").arg(p.trimmed());
+        seen << k;
+    }
+    return {};
 }
 
 }  // namespace
@@ -83,21 +113,11 @@ bool moveProject(Hierarchy *h, const QString &projectId, const QString &familyId
 Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const taskbook::Book &book)
 {
     Impact out;
-    const auto unstaffed = [](const Hierarchy &h, const taskbook::Task &t) {
-        for (const hierarchy::Gate &g : taskbook::gatesOf(h, t)) {
-            const QString key = hierarchy::gateKey(g);
-            const taskbook::GateState s = taskbook::gateState(t, key);
-            if (s != taskbook::GateState::Passed && s != taskbook::GateState::Waived
-                && taskbook::gateJudges(h, t, key).isEmpty())
-                return true;
-        }
-        return false;
-    };
     for (const taskbook::Task &t : book.tasks()) {
         if (taskbook::isClosed(t.state)) continue;
         const bool detached = !taskbook::orphansOf(before, t).any() && taskbook::orphansOf(after, t).any();
         const bool release = taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions;
-        const bool gate = !unstaffed(before, t) && unstaffed(after, t);
+        const bool gate = unstaffedGates(before, t).isEmpty() && !unstaffedGates(after, t).isEmpty();
         out.detached += detached;
         out.releaseChanged += release;
         out.gatesUnstaffed += gate;
@@ -106,6 +126,110 @@ Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const task
     }
     out.affected.sort();
     return out;
+}
+
+bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why)
+{
+    const hierarchy::Project *now = h->project(projectId);
+    if (!now) return refuse(why, tr("Dieses Projekt gibt es nicht."));
+    hierarchy::Project p = *now;
+    if (change.profiles) {
+        if (const QString bad = profilesProblem(*change.profiles); !bad.isEmpty()) return refuse(why, bad);
+        p.reviewProfiles.clear();
+        for (const QString &name : *change.profiles) p.reviewProfiles << name.trimmed();
+    }
+    if (change.gates) {
+        p.gates = *change.gates;
+        for (hierarchy::Gate &g : p.gates) {
+            if (hasControl(g.profile))
+                return refuse(why, tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten."));
+            g.profile = g.profile.trimmed();
+        }
+    }
+    if (change.gates || change.profiles) {
+        QSet<QString> seen;
+        for (const hierarchy::Gate &g : std::as_const(p.gates)) {
+            const QString key = hierarchy::gateKey(g);
+            if (seen.contains(key)) return refuse(why, tr("Dasselbe Tor steht zweimal in der Prüfkette."));
+            seen << key;
+            if (g.kind == hierarchy::GateKind::Review && !g.profile.isEmpty() && !p.reviewProfiles.contains(g.profile))
+                return refuse(why, tr("Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(g.profile));
+        }
+    }
+    if (change.maxSessions) {
+        if (*change.maxSessions < 0 || *change.maxSessions > hierarchy::limits::kMaxMembers)
+            return refuse(why, tr("Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.").arg(hierarchy::limits::kMaxMembers));
+        p.maxSessions = *change.maxSessions;
+    }
+    if (change.release) p.release = *change.release;
+    return h->upsertProject(p, why);
+}
+
+SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, const QString &projectId,
+                              const taskbook::Book &book, qint64 nowMs)
+{
+    using taskbook::GateState;
+    using taskbook::State;
+    SettingsImpact out;
+    const hierarchy::Project *was = before.project(projectId), *will = after.project(projectId);
+    if (!was || !will) return out;
+    out.chainEmptied = !was->gates.isEmpty() && will->gates.isEmpty();
+    out.agentsRelease = was->release != will->release && will->release == hierarchy::ReleaseRule::NextHigher;
+    taskbook::Book then = book;
+    then.reevaluate(after, nowMs);
+    for (const taskbook::Task &t : book.tasks()) {
+        if (taskbook::isClosed(t.state) || taskbook::isFamilyTask(t) || t.projectId != projectId) continue;
+        const taskbook::Task *next = then.find(t.ref);
+        if (!next) continue;
+        const QString name = t.label() + QStringLiteral(" „") + t.title + QStringLiteral("“");
+        bool hit = false;
+        const auto note = [&](QStringList &list) { list << name; hit = true; };
+        if (next->state != t.state) {
+            if (next->state == State::InReview) note(out.backToReview);
+            else if (next->state == State::Rework) note(out.backToRework);
+            else if (next->state == State::Approved) note(out.approvedNow);
+        }
+        QSet<QString> kept;
+        for (const hierarchy::Gate &g : taskbook::gatesOf(after, t)) kept << hierarchy::gateKey(g);
+        bool flagged = false, done = false, asked = false;
+        for (const hierarchy::Gate &g : taskbook::gatesOf(before, t)) {
+            const QString key = hierarchy::gateKey(g);
+            if (kept.contains(key)) continue;
+            const GateState s = taskbook::gateState(t, key);
+            flagged |= s == GateState::Flagged;
+            done |= s == GateState::Passed || s == GateState::Waived;
+            for (const taskbook::Exception &e : t.exceptions)
+                asked |= e.gate == key && e.status == taskbook::Exception::Status::Pending;
+        }
+        if (flagged) note(out.flagsDropped);
+        if (done) note(out.verdictsUnused);
+        if (asked) note(out.requestsDropped);
+        if (!(unstaffedGates(after, t) - unstaffedGates(before, t)).isEmpty()) note(out.gatesUnstaffed);
+        // Eine schon erteilte Freigabe bleibt gültig; dann entscheidet niemand mehr.
+        if (next->state != State::ReleaseApproved
+            && taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions)
+            note(out.releaseChanged);
+        if (hit)
+            out.affected << QStringLiteral("%1#%2/%3/%4>%5").arg(taskbook::nodeKey(t.ref.node)).arg(t.ref.number)
+                                .arg(t.submission).arg(taskbook::stateKey(t.state), taskbook::stateKey(next->state));
+    }
+    out.affected.sort();
+    return out;
+}
+
+QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierarchy::Gate &gate)
+{
+    const hierarchy::Project *p = h.project(projectId);
+    if (!p) return {};
+    // Dieselbe Regel wie für einen Auftrag, an dem noch niemand Partei ist.
+    Hierarchy with = h;
+    hierarchy::Project trial = *p;
+    trial.gates = {gate};
+    if (!with.upsertProject(trial)) return {};
+    taskbook::Task t;
+    t.ref.node = {hierarchy::NodeKind::Project, projectId};
+    t.projectId = projectId;
+    return taskbook::gateJudges(with, t, hierarchy::gateKey(gate));
 }
 
 }  // namespace qtmux::familyrules

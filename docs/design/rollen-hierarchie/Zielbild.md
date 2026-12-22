@@ -353,6 +353,22 @@ Umsetzen.“). Damit sind die Annahmen A1 bis A16 unten entschieden.
 | E17 | Pushen verhindern | Nicht Sache von QTmux; das Auftragsbuch hält fest, wer freigegeben und gemeldet hat. |
 | E18 | Nicht erkannter Aufrufer beim Durchsetzen (bisher offene Frage F1) | Einstellung mit drei Stufen (wie heute, nur lesen, ablehnen), Vorgabe „wie heute“. |
 
+## Entscheide vom 2026-12-22
+
+Der Anwender ist den Empfehlungen zweimal gefolgt („Ich folge deinen Empfehlungen … Umsetzen.“).
+Alles, was hier nicht steht, bleibt wie gebaut.
+
+| Thema | Entscheid |
+|---|---|
+| Projekteinstellungen (P1) | An der Oberfläche änderbar, mit Rückfrage zu den Folgen für offene Aufträge. |
+| Neues Projekt (P2) | Beginnt ohne Prüfkette; der Dialog bietet „Test und Review“ mit einem Klick an. |
+| Ein Tor fällt weg, das beanstandet hat | Der Auftrag wird frei, nur nach ausdrücklicher Bestätigung, die ihn nennt. |
+| Familien-Auftrag (K5-4) | Erst fertig, wenn alle Teile ausgeliefert oder zurückgezogen sind; ganz ohne Teile sofort. |
+| Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
+| „Rechte durchsetzen“ (P4) | Schalter in den Einstellungen, wirkt sofort; daneben, was in den letzten Tagen abgelehnt worden wäre. Unter Windows erst, wenn die Zuordnung der Aufrufer dort belegt ist. |
+| Rollensatz für die Familie (K5-8) | Meta-Coordinator mit einem Handgriff; Verzeichnis wählbar, Vorgabe das gemeinsame Elternverzeichnis der Projekte (nie Heimatverzeichnis oder Wurzel). |
+| Projekt löschen (P5) | Rückfrage mit den offenen Aufträgen; mit dem Löschen werden sie zurückgezogen, auch Aufträge der Familie an den Coordinator dieses Projekts. |
+
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
 
 Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entscheiden vom
@@ -478,8 +494,8 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   im Projekt der an der Familie zurücktreten?
 - **B3** (Annahme, umgesetzt) Ein Auftrag des Meta-Coordinators an einen Coordinator hängt an der
   Familie und hat keine Tore. Die Aufträge, die der Coordinator daraus vergibt, laufen durch die Kette
-  seines Projekts und nennen ihn unter „gehört zu“. **Frage an den Owner:** Reicht das, oder soll ein
-  Familien-Auftrag erst fertig sein können, wenn alle Teile ausgeliefert sind?
+  seines Projekts und nennen ihn unter „gehört zu“. ENTSCHIEDEN am 2026-12-22: Er ist erst fertig,
+  wenn alle Teile ausgeliefert oder zurückgezogen sind.
 - **B4** (Annahme, umgesetzt) Die Auslieferung eines Familien-Auftrags gibt nur der Mensch frei; über
   dem Meta-Coordinator steht kein Agent. **Frage an den Owner:** Braucht ein Familien-Auftrag die
   Freigabe überhaupt, oder genügt die Meldung des Coordinators?
@@ -515,9 +531,8 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **B8** (Annahme, umgesetzt) Familiennamen sind eindeutig (ohne Groß- und Kleinschreibung), weil die
   Dialoge eine Familie über ihren Namen wählen. Ein Projektvorschlag schlägt keine Familie vor; das
   Feld bleibt leer. Der Rollensatz ändert die Familie eines vorhandenen Projekts nicht.
-- **B9** (offen, nicht umgesetzt) Ein Rollensatz für die Familie (Meta-Coordinator mit einem Handgriff)
-  braucht einen Umbau: Vorlage und Plan hängen am Projektverzeichnis, und eine Familie hat keines.
-  **Frage an den Owner:** Gewünscht? Und in welchem Verzeichnis startet der Meta-Coordinator?
+- **B9** (ENTSCHIEDEN am 2026-12-22, umgesetzt) Rollensatz für die Familie: Tabelle „Entscheide vom
+  2026-12-22“.
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),

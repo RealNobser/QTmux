@@ -48,6 +48,9 @@ QStringList occasionKeys(proposal::Occasions o)
     return out;
 }
 
+/// Unter welchem Namen ein Ergebnis den Knoten nennt.
+QString nodeField(const NodeRef &n) { return n.kind == NodeKind::Family ? QStringLiteral("familyId") : QStringLiteral("projectId"); }
+
 QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 
 }  // namespace
@@ -464,7 +467,24 @@ QVariantMap RoleSetup::planRoleSet(const QString &dir) const
 {
     static const hierarchy::Hierarchy kEmpty;
     const HierarchyStore *st = store();
-    const roleset::Plan p = roleset::plan(dir, currentTemplate(), st ? st->hierarchy() : kEmpty, environment());
+    return planMap(roleset::plan(dir, currentTemplate(), st ? st->hierarchy() : kEmpty, environment()));
+}
+
+QVariantMap RoleSetup::planFamilySet(const QString &familyId, const QString &dir) const
+{
+    static const hierarchy::Hierarchy kEmpty;
+    const HierarchyStore *st = store();
+    const hierarchy::Hierarchy &h = st ? st->hierarchy() : kEmpty;
+    const roleset::Environment env = environment();
+    QVariantMap m = planMap(roleset::planFamily(familyId, dir, currentTemplate(), h, env));
+    m.insert("familyId", familyId);
+    m.insert("suggestedDir", roleset::familyDirectory(h, familyId, env));
+    return m;
+}
+
+QVariantMap RoleSetup::planMap(const roleset::Plan &p) const
+{
+    const HierarchyStore *st = store();
     QVariantList sessions;
     for (const roleset::PlannedSession &s : p.sessions)
         sessions << QVariantMap{{"slot", s.slot}, {"role", hierarchy::roleKey(s.role)},
@@ -501,8 +521,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         && familyIn.trimmed().compare(p.familyName.trimmed(), Qt::CaseInsensitive) != 0)
         return fail(tr("Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht."));
 
-    const hierarchy::Hierarchy snapshot = st->hierarchy();
-    hierarchy::Hierarchy h = snapshot;
+    hierarchy::Hierarchy h = st->hierarchy();
     QString projectId = p.projectId;
     QString createdFamilyId;
     QString why;
@@ -525,6 +544,31 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     }
     const hierarchy::Project *proj = h.project(projectId);
     const QString group = proj && !proj->shortName.isEmpty() ? proj->shortName : (proj ? proj->name : QString());
+    return runPlan(p, h, NodeRef{NodeKind::Project, projectId}, !p.projectExists, createdFamilyId, group);
+}
+
+QVariantMap RoleSetup::executeFamilySet(const QString &familyId, const QString &dir, const QString &fingerprint)
+{
+    auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
+    HierarchyStore *st = store();
+    if (!st || !m_sessions) return fail(tr("Der Aufbau ist nicht verfügbar."));
+    const roleset::Environment env = environment();
+    const roleset::Plan p = roleset::planFamily(familyId, dir, currentTemplate(), st->hierarchy(), env);
+    if (QString::fromLatin1(p.fingerprint()) != fingerprint)
+        return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
+    if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
+    if (p.dirUnchecked && (!env.isDirectory || !env.isDirectory(p.dir))) return fail(tr("Dieses Verzeichnis gibt es nicht."));
+    // Keine Gruppe: Eine Familie hat kein Kürzel, und der Platz in der Seitenleiste folgt der Zugehörigkeit.
+    return runPlan(p, st->hierarchy(), NodeRef{NodeKind::Family, familyId}, false, {}, {});
+}
+
+QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, const NodeRef &node, bool projectCreated,
+                               const QString &createdFamilyId, const QString &group)
+{
+    auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
+    HierarchyStore *st = store();
+    const hierarchy::Hierarchy snapshot = st->hierarchy();
+    QString why;
 
     QList<int> created;
     QVariantList createdMaps;          // {id, title, role} jeder angelegten, auch der gescheiterten
@@ -553,7 +597,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
                 if (!uids.contains(uid)) uids << uid;
                 if (!h.membershipOf(uid)) {
                     const auto role = hierarchy::roleFromKey(v.toMap().value("role").toString());
-                    h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, role.value_or(Role::Worker), {}});
+                    h.setMembership(Membership{uid, node, role.value_or(Role::Worker), {}});
                 }
             }
             // M2: Im Aufbau steht ab jetzt nur, was bleibt, nie der ganze Satz.
@@ -564,7 +608,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
                 if (!stays) h.clearMembership(uid);
             }
             st->replace(h);
-            QVariantMap r = rollBackRoleSet(stubborn, uids, projectId, !p.projectExists, createdFamilyId, reason,
+            QVariantMap r = rollBackRoleSet(stubborn, uids, node, projectCreated, createdFamilyId, reason,
                                             /*wasSaved=*/false);
             r.insert("undone", undone + r.value("undone").toList());
             r.insert("ok", false);
@@ -594,7 +638,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         const QString uid = newId();
         // Zugehörigkeit VOR dem Start: Der Agent verbindet sich gleich und bekommt den Brief
         // beim Verbinden (Weg 1) und beim Gesprächsbeginn (Weg 2), keine Nachricht (Weg 3).
-        if (!h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, ps.role, {}}, &why))
+        if (!h.setMembership(Membership{uid, node, ps.role, {}}, &why))
             return rollback(why);
         plannedUids << uid;
         st->expectStartBrief(uid);
@@ -622,13 +666,13 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     if (!st->commit(h, &why)) return rollback(why);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
-    watchPlacement(created, plannedUids, group, projectId, !p.projectExists, createdFamilyId, out);
-    return QVariantMap{{"ok", true}, {"error", QString()}, {"projectId", projectId}, {"sessions", out},
+    watchPlacement(created, plannedUids, group, node, projectCreated, createdFamilyId, out);
+    return QVariantMap{{"ok", true}, {"error", QString()}, {nodeField(node), node.id}, {"sessions", out},
                        {"placement", QStringLiteral("pending")}};
 }
 
 void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
-                               const QString &projectId, bool projectCreated, const QString &createdFamilyId,
+                               const NodeRef &node, bool projectCreated, const QString &createdFamilyId,
                                const QVariantList &sessions)
 {
     struct Watch {
@@ -639,7 +683,7 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
     };
     auto w = std::make_shared<Watch>();
     for (int id : ids) w->waiting.insert(id);
-    auto finish = [this, w, ids, uids, projectId, projectCreated, createdFamilyId, sessions](bool ok) {
+    auto finish = [this, w, ids, uids, node, projectCreated, createdFamilyId, sessions](bool ok) {
         if (w->done) return;
         w->done = true;
         for (const auto &c : std::as_const(w->conns)) disconnect(c);
@@ -649,10 +693,10 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
         // Z6: was der Mensch inzwischen geschlossen hat, vor jeder Rücknahme festgehalten.
         for (int id : ids)
             if (!m_sessions || m_sessions->rowForId(id) < 0) closed << id;
-        QVariantMap r{{"ok", ok}, {"projectId", projectId}, {"sessions", sessions}, {"unplaced", unplaced},
+        QVariantMap r{{"ok", ok}, {nodeField(node), node.id}, {"sessions", sessions}, {"unplaced", unplaced},
                       {"closed", closed}, {"rolledBack", false}, {"error", QString()}};
         if (!ok) {
-            const QVariantMap back = rollBackRoleSet(sessions, uids, projectId, projectCreated, createdFamilyId,
+            const QVariantMap back = rollBackRoleSet(sessions, uids, node, projectCreated, createdFamilyId,
                                                      tr("Eine Sitzung bekam kein Fenster."));
             for (auto it = back.cbegin(); it != back.cend(); ++it) r.insert(it.key(), it.value());
             refreshProposals();
@@ -698,7 +742,7 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
     });
 }
 
-QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
+QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const NodeRef &node,
                                       bool projectCreated, const QString &createdFamilyId, const QString &reason,
                                       bool wasSaved)
 {
@@ -735,7 +779,7 @@ QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStri
     }
     bool kept = false, saved = true;
     if (HierarchyStore *st = store()) {
-        const NodeRef node{NodeKind::Project, projectId};
+        const QString projectId = projectCreated ? node.id : QString();
         hierarchy::Hierarchy h = st->hierarchy();
         const hierarchy::Hierarchy before = h;
         for (const QString &uid : uids) {
