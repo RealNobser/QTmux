@@ -251,6 +251,8 @@ private slots:
                          });
         m_engine->loadFromModule("QTmux", "Main");
         QCOMPARE(m_engine->rootObjects().size(), 1);
+        // Schon das Laden darf nichts melden: Jede QML-Meldung hier steht auch in der App.
+        QVERIFY2(m_qmlWarnings.isEmpty(), qPrintable(m_qmlWarnings.join(QLatin1Char('\n'))));
         m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
         QVERIFY(m_win);
         m_sessions = m_win->findChild<qtmux::SessionModel *>();

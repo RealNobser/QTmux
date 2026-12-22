@@ -181,7 +181,9 @@ AppDialog {
                 textRole: "label"
                 model: dlg.nodeChoices
                 function indexFor(kind, id) {
-                    const m = model
+                    // Aus der Liste des Dialogs, nicht aus `model`: Beim Aufbau meldet sich die
+                    // Liste, bevor die Auswahlbox ihr Modell hat.
+                    const m = dlg.nodeChoices
                     for (let i = 0; i < m.length; ++i)
                         if (m[i].kind === kind && (kind === "none" || m[i].id === id)) return i
                     return 0
