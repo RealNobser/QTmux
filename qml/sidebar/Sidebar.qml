@@ -30,6 +30,9 @@ Rectangle {
     property var stateText: function(sid) { return "" }
     property var restorePrediction: function(sid) { return 0 }
     property var restoreReason: function(prediction) { return "" }
+    // Hinweis „Projekt erkannt“ (QTMUX-167, Tranche 6): Name des ersten Vorschlags, leer = kein
+    // Hinweis. Ohne Vorschlag nimmt er keinen Platz ein (die Leiste bleibt pixelgleich).
+    property string proposalName: ""
 
     // --- Handlungen (Main.qml entscheidet) -------------------------------------------------
     signal toggleRequested()
@@ -43,6 +46,7 @@ Rectangle {
     signal windowMoveRequested(int from, int to)
     signal windowContextMenuRequested(var tile)
     signal queueViewRequested(int sessionId)
+    signal proposalViewRequested()
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc; darum dieser Name und kein anderer.
@@ -155,6 +159,15 @@ Rectangle {
                           .arg(sidebar.toggleShortcutText)
                 }
             }
+        }
+
+        // Eingeklappt (52 px) ist kein Platz für den Satz; der Weg bleibt über Menü und Palette.
+        ProjectHint {
+            objectName: "projectHint"
+            visible: !sidebar.compact && sidebar.proposalName.length > 0
+            Layout.bottomMargin: -2     // 6 px bis zur Liste wie im Entwurf (Abstand der Spalte 8)
+            name: sidebar.proposalName
+            onViewRequested: sidebar.proposalViewRequested()
         }
 
         ListView {

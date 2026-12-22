@@ -39,6 +39,8 @@ ThemedMenu {
     signal closeRequested(int row)
     // Für alle Panes des Windows.
     signal clearControllerRequested(int windowId)
+    // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows.
+    signal roleSetRequested(string dir)
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc mit festem Namen; darum dieser Name und kein anderer. Nicht
@@ -87,6 +89,12 @@ ThemedMenu {
         enabled: root.currentDir.length > 0
         icon.source: root.iconSrc("copy")
         onTriggered: root.copyPathRequested(root.currentDir)
+    }
+    AppMenuItem {
+        text: qsTr("Rollensatz anlegen …")
+        enabled: root.currentDir.length > 0
+        icon.source: root.iconSrc("robot")
+        onTriggered: root.roleSetRequested(root.currentDir)
     }
     MenuSeparator {}
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---

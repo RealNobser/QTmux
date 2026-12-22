@@ -69,6 +69,7 @@ Rectangle {
     readonly property bool attention: info.attention
     readonly property bool controller: info.controller
     readonly property int activeSid: info.activeSid
+    readonly property string projectLine: info.projectLine || ""
     readonly property bool selected: tile.index === tile.activeRow
     // Eingeklappte Gruppen: Kachel verschwindet (Window läuft weiter).
     readonly property bool hidden: group.length > 0 && tile.groupCollapsed
@@ -117,6 +118,8 @@ Rectangle {
                           .arg(tile.dispBranch)
             if (tile.queueNote.length > 0)
                 t += "\n" + tile.queueNote + " — " + qsTr("Klick auf ⏱ zeigt den Text")
+            // QTMUX-167: Projekt und Rolle, sobald die Sitzung zu einem Projekt gehört.
+            if (tile.projectLine.length > 0) t += "\n" + tile.projectLine
             return t
         }
     }
@@ -445,6 +448,7 @@ Rectangle {
         stateText: function(sid) { return tile.stateText(sid) }
         restorePrediction: function(sid) { return tile.restorePrediction(sid) }
         restoreReason: function(p) { return tile.restoreReason(p) }
+        projectLine: tile.projectLine
     }
 
     // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.

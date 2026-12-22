@@ -20,6 +20,8 @@ Popup {
     property string group: ""
     property color groupColor: Theme.textDim
     property string monoFamily: ""
+    // QTMUX-167: „Projekt: {Name}“, mit Rolle „Projekt: {Name} · {Rolle}“; leer = keine Zeile.
+    property string projectLine: ""
     // Zeitabhängige Auskünfte; je Takt neu gefragt (Funktionen aus Main.qml über die Kachel).
     property var stateText: function(sid) { return "" }
     property var restorePrediction: function(sid) { return 0 }
@@ -93,6 +95,15 @@ Popup {
             text: qsTr("%1 Panes").arg(flyout.paneN)
             color: Theme.textDim
             font.pixelSize: 11
+        }
+        Text {
+            objectName: "projectLine"
+            visible: text.length > 0
+            text: flyout.projectLine
+            color: Theme.textDim
+            font.pixelSize: 11
+            elide: Text.ElideRight
+            Layout.fillWidth: true
         }
         Text {
             visible: flyout.group.length > 0

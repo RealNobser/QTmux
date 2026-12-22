@@ -108,11 +108,53 @@ ApplicationWindow {
     property int dragOverPaneId: -1
     property var dragScenePt: null
 
-    SessionModel { id: sessions }
+    SessionModel {
+        id: sessions
+        // QTMUX-167, Tranche 6: Zugehörigkeit im Flyout (describeWindow) neu lesen.
+        onMembershipsChanged: window.sessionsRevision++
+    }
     // Per-Window-Layouts (QTMUX-83, Stufe 2): die künftige Sidebar-Quelle. Vorerst
     // instanziiert, aber noch NICHT verdrahtet — der Flip (Sidebar/Layout auf Windows)
     // folgt zusammenhängend. So bleibt die App auf dem alten Modell lauffähig.
     WindowModel { id: windows }
+
+    // Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6). Zählt nur Vorschläge;
+    // ob ein Dialog kommt, entscheidet allein der Mensch (Hinweis, Menü, Palette).
+    RoleSetup {
+        id: roleSetup
+        sessions: sessions
+        windows: windows
+        onProposalsChanged: window.proposalsRevision++
+    }
+    property int proposalsRevision: 0
+    // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis.
+    readonly property string firstProposalName: {
+        if ((window.proposalsRevision, !roleSetup.hasProposals)) return ""
+        const ps = roleSetup.proposals()
+        return ps.length > 0 ? ps[0].name : ""
+    }
+    function openProjectDialog(withRejected) {
+        if (withRejected) roleSetup.refreshProposals()
+        projectDialog.start(withRejected)
+    }
+    function openRoleSetDialog(dir) {
+        roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
+    }
+    // Ergebnis eines Ordnerdialogs (URL) als lokaler Pfad.
+    function localPathOf(u) {
+        let p = decodeURIComponent(u.toString())
+        if (p.startsWith("file://")) p = p.substring(7)
+        if (/^\/[A-Za-z]:/.test(p)) p = p.substring(1)   // Windows: /C:/… → C:/…
+        return p
+    }
+    // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
+    function projectLineOf(sid) {
+        if (sid < 0) return ""
+        const m = sessions.membershipFor(sid)
+        if (!m.projectName) return ""
+        return m.roleName ? qsTr("Projekt: %1 · %2").arg(m.projectName).arg(m.roleName)
+                          : qsTr("Projekt: %1").arg(m.projectName)
+    }
 
     // Nicht-modales Einstellungsfenster (QTMUX-47). Öffnen über actSettings/Toolbar/
     // Palette per prefs.open(kategorie) — ersetzt die früheren settingsDialog/
@@ -1114,7 +1156,8 @@ ApplicationWindow {
             controller: window.windowController(w),
             activeSid: activeSid,
             typingSid: window.windowOwnerTypingSid(w),
-            icon: window.sidebarIconFor(activeSid)
+            icon: window.sidebarIconFor(activeSid),
+            projectLine: window.projectLineOf(activeSid)
         }
     }
 
@@ -2965,6 +3008,9 @@ ApplicationWindow {
                                   App.copyToClipboard(d); window.notifyToast(qsTr("Pfad kopiert: %1").arg(d)) } },
                             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
                             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
+                            // QTMUX-167/172: dieselben Wege wie im Menü.
+                            { title: qsTr("Projekt anlegen …"),          sub: "",             icon: "bookmark",        run: function(){ window.openProjectDialog(true) } },
+                            { title: qsTr("Rollensatz anlegen …"),       sub: "",             icon: "robot",           run: function(){ window.openRoleSetDialog() } },
                             { title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
                             // Seit 2026-08-13 wieder da (Stufe 2b, QTMUX-132): Das Fortsetzen
                             // wirkt wieder, also darf die Palette es wieder anbieten.
@@ -3357,6 +3403,13 @@ ApplicationWindow {
             // Eigenschaften DIESES Fensters umschalten und keine Einstellungen.
             ShortcutMenuItem { action: actToggleSidebar }
             ShortcutMenuItem { action: actToggleStatusBar }
+            MenuSeparator {}
+            // QTMUX-167: Projekt aus einem Vorschlag anlegen; abgelehnte zurückholen.
+            ShortcutMenuItem {
+                text: qsTr("Projekt anlegen …")
+                icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                onTriggered: window.openProjectDialog(true)
+            }
         }
         ThemedMenu {
             title: qsTr("&Session")
@@ -3412,6 +3465,12 @@ ApplicationWindow {
                 onTriggered: window.newSession()
             }
             ShortcutMenuItem { action: actAgentEvents; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
+            // QTMUX-172: je Rolle der Vorlage eine Sitzung für ein Verzeichnis.
+            ShortcutMenuItem {
+                text: qsTr("Rollensatz anlegen …")
+                icon.source: window.icon("robot"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                onTriggered: window.openRoleSetDialog()
+            }
             MenuSeparator {}
             // Befehl, kein Zustand: der Text benennt, was der Klick TUT.
             ShortcutMenuItem { action: actMcpToggle; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
@@ -3486,6 +3545,8 @@ ApplicationWindow {
                 windowMenu.popup()
             }
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
+            proposalName: window.firstProposalName
+            onProposalViewRequested: window.openProjectDialog(false)
         }
 
         // --- Splitter: Breite ziehen, unter 140 px einrasten ------------------
@@ -4139,6 +4200,33 @@ ApplicationWindow {
     }
 
     // --- Rückfrage vor dem Öffnen einer ausführbaren Datei (QTMUX-151) -----
+    // --- Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6) -------------------
+    ProjectCreateDialog {
+        id: projectDialog
+        setup: roleSetup
+        prettyPath: function(p) { return window.prettyDir(p) }
+        onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
+        onClosed: window.focusActivePane()
+    }
+    RoleSetDialog {
+        id: roleSetDialog
+        setup: roleSetup
+        prettyPath: function(p) { return window.prettyDir(p) }
+        onChooseFolderRequested: {
+            if (roleSetDialog.dir.length > 0)
+                roleSetFolderDialog.currentFolder = "file://" + (roleSetDialog.dir.startsWith("/") ? "" : "/") + roleSetDialog.dir
+            roleSetFolderDialog.open()
+        }
+        onRoleSetCreated: (name, n) => window.notifyToast(
+            qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
+        onClosed: window.focusActivePane()
+    }
+    FolderDialog {
+        id: roleSetFolderDialog
+        title: qsTr("Verzeichnis für den Rollensatz")
+        onAccepted: roleSetDialog.setDirectory(window.localPathOf(selectedFolder))
+    }
+
     ExecOpenDialog {
         id: execOpenDialog
         onAccepted: if (window.pendingExecTerm) window.pendingExecTerm.confirmOpenExecutable()
@@ -4424,6 +4512,7 @@ ApplicationWindow {
         }
         onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
         onNewGroupRequested: (row) => groupNameDialog.start(row)
+        onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
         onCloseRequested: (row) => window.closeWindowRow(row)
         onClearControllerRequested: (windowId) => {
             const w = windows.windowById(windowId)

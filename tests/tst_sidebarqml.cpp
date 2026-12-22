@@ -94,7 +94,8 @@ private slots:
                                        QStringLiteral("SidebarGroupHeader.qml"),
                                        QStringLiteral("SidebarTile.qml"),
                                        QStringLiteral("SidebarFlyout.qml"),
-                                       QStringLiteral("Sidebar.qml")};
+                                       QStringLiteral("Sidebar.qml"),
+                                       QStringLiteral("ProjectHint.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -196,14 +197,15 @@ private slots:
                                   QStringLiteral("Eingabe freigeben (Zeile ist leer)"), QStringLiteral("—"),
                                   QStringLiteral("Umbenennen …"), QStringLiteral("Automatischer Name"),
                                   QStringLiteral("—"), QStringLiteral("Arbeitsverzeichnis öffnen"),
-                                  QStringLiteral("Pfad kopieren"), QStringLiteral("—"), QString(),
+                                  QStringLiteral("Pfad kopieren"), QStringLiteral("Rollensatz anlegen …"),
+                                  QStringLiteral("—"), QString(),
                                   QStringLiteral("Alpha"), QStringLiteral("Beta"),
                                   QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen"),
                                   QStringLiteral("—"), QStringLiteral("Fenster schließen"),
                                   QStringLiteral("—"), QStringLiteral("Controller-Markierung entfernen")};
         QTRY_COMPARE(menuTexts(menu), base);
         // Die Kopfzeile „Gruppe“ ist ein deaktivierter Eintrag mit eigenem Text-Inhalt.
-        QObject *hdr = menuItem(menu, 9);
+        QObject *hdr = menuItem(menu, 10);
         QVERIFY(hdr);
         QCOMPARE(hdr->property("enabled").toBool(), false);
         QObject *hdrText = hdr->property("contentItem").value<QObject *>();
@@ -215,15 +217,15 @@ private slots:
         QVERIFY(enabledAt(0));    // queueSid 4
         QVERIFY(!enabledAt(1));   // typingSid -1
         QVERIFY(enabledAt(4));    // Name gesetzt
-        QVERIFY(enabledAt(6) && enabledAt(7));
-        QVERIFY(enabledAt(13));   // in einer Gruppe
-        QVERIFY(!visibleAt(16) && !visibleAt(17));
+        QVERIFY(enabledAt(6) && enabledAt(7) && enabledAt(8));
+        QVERIFY(enabledAt(14));   // in einer Gruppe
+        QVERIFY(!visibleAt(17) && !visibleAt(18));
         menu->setProperty("isController", true);
-        QVERIFY(visibleAt(16) && visibleAt(17));
+        QVERIFY(visibleAt(17) && visibleAt(18));
         menu->setProperty("currentName", QString());
         menu->setProperty("currentDir", QString());
         menu->setProperty("currentGroup", QString());
-        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(13));
+        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(14));
         menu->setProperty("currentName", QStringLiteral("Build"));
         menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
         menu->setProperty("currentGroup", QStringLiteral("Beta"));
@@ -239,10 +241,11 @@ private slots:
         QSignalSpy newGroup(menu, SIGNAL(newGroupRequested(int)));
         QSignalSpy close(menu, SIGNAL(closeRequested(int)));
         QSignalSpy ctrl(menu, SIGNAL(clearControllerRequested(int)));
+        QSignalSpy roleSet(menu, SIGNAL(roleSetRequested(QString)));
         for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
-                              &newGroup, &close, &ctrl})
+                              &newGroup, &close, &ctrl, &roleSet})
             QVERIFY(s->isValid());
-        for (int i : {0, 1, 3, 4, 6, 7, 10, 11, 12, 13, 15, 17})
+        for (int i : {0, 1, 3, 4, 6, 7, 8, 11, 12, 13, 14, 16, 18})
             QVERIFY2(QMetaObject::invokeMethod(menuItem(menu, i), "triggered"), qPrintable(QString::number(i)));
         QCOMPARE(queue.count(), 1);    QCOMPARE(queue.at(0).at(0).toInt(), 4);
         QCOMPARE(release.count(), 1);  QCOMPARE(release.at(0).at(0).toInt(), 5);
@@ -251,6 +254,7 @@ private slots:
         QCOMPARE(autoName.count(), 1); QCOMPARE(autoName.at(0).at(0).toInt(), 7);
         QCOMPARE(openDir.count(), 1);  QCOMPARE(openDir.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
         // entfernen“ ebenso.
         QCOMPARE(group.count(), 3);
@@ -261,7 +265,7 @@ private slots:
         QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
         QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
 
-        QObject *x = menuItem(menu, 15);
+        QObject *x = menuItem(menu, 16);
         QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }

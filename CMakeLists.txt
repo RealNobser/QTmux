@@ -386,6 +386,8 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/ProxyAuthDialog.qml
         qml/dialogs/ExecOpenDialog.qml
         qml/dialogs/UpdateNotes.qml
+        qml/dialogs/ProjectCreateDialog.qml
+        qml/dialogs/RoleSetDialog.qml
         qml/Ui/UpdateIcon.qml
         qml/Ui/UpdateHint.qml
         qml/Ui/RestoreNotice.qml
@@ -395,7 +397,9 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/SidebarTile.qml
         qml/sidebar/SidebarFlyout.qml
         qml/sidebar/Sidebar.qml
+        qml/sidebar/ProjectHint.qml
         qml/Ui/UpdateButton.qml
+        qml/Ui/DialogField.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml
         qml/Ui/ShortcutMenuItem.qml
