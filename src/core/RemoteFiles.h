@@ -53,8 +53,9 @@ public:
     /// Fehlversuchszähler das Konto. Gemerkt wird davon nur eine Prüfsumme.
     using PasswordSource = std::function<QString(const QString &host, int port, const QString &user)>;
     static void setPasswordSource(PasswordSource source);
-    /// Der Mensch hat im Vault etwas gespeichert: Alles darf wieder versucht werden, auch dasselbe.
-    static void forgetRefusals();
+    /// Der Mensch hat den Eintrag dieses Ziels neu gespeichert: Es darf wieder versucht werden, auch mit demselben Passwort.
+    static void forgetRefusal(const QString &host, int port, const QString &user);
+    static void forgetRefusalsForTest();
 
     QString host() const { return m_options.host; }
     bool isBusy() const { return m_job != Job::None; }
@@ -78,6 +79,7 @@ public:
     bool hasLocalFolder() const { return m_local.has_value(); }
 
 signals:
+    void busyChanged();
     void progress(int percent);
     void pasted(const QString &remotePath);
     void fetched(const QString &path, const QByteArray &data);

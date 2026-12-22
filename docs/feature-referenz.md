@@ -443,7 +443,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Lehnt es ab (Shell ohne Integration, Programm ohne Klammer, verbotenes Zeichen, `#…` oder `?…`, über 100
     Dateien) oder ist eine Webadresse dabei, kommt wie früher der Text dazu, auf dem früheren Weg samt
     Mehrzeilen-Rückfrage; meist ist das der Dateiname. Ebenso bei „Eingabe an alle“, dann an alle. Nur ohne
-    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt nur ihr Text, nie der Verweis, auch nicht als Text, der bloß dessen Pfad, Adresse oder Name ist; sonst nichts. Nie wird das
+    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt nur ihr Text, nie der Verweis, auch nicht als Text, der bloß dessen Pfad, Adresse oder Name ist (auch in Anführungszeichen, mit `~/`, mit
+    `localhost`; nicht als relativer Pfad); sonst nichts. Nie wird das
     Bild ihres Symbols abgelegt. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht
     gemessen.
   - Über SSH siehe unten. Seriell, bei Plugins und unter Windows über SSH noch nicht: Die Datei läge auf dem
@@ -519,20 +520,29 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     kein unbekannter Rechnerschlüssel (auch nicht über DNS oder die Ausnahme für `localhost`), keine Aufnahme in den Agenten,
     kein Schlüssel auf einem Sicherheitsstick oder einer Karte, **kein Zwischenrechner** (`ProxyJump`, `ProxyCommand`): Für den
     gälten die strengen Optionen nicht, ssh nähme dessen neuen Schlüssel still an, wenn die Konfiguration es erlaubt (gemessen).
-    Ob einer eingestellt ist, sagt vorher `ssh -G`; dann kommt ein eigener Satz ohne Versuch. Fehlertexte des anderen Rechners
+    Ob einer eingestellt ist, sagt vorher `ssh -G`; dann kommt ein eigener Satz ohne Versuch. Scheitert die Abfrage oder
+    dauert sie über 5 s, geht es weiter wie ohne. Fehlertexte des anderen Rechners
     zeigt QTmux nie; Pfade von dort (geprüft, als reiner Text) schon.
-    Grenzen: Es liest die Konfiguration des Benutzers, `Match exec` und `KnownHostsCommand` laufen also mit. Fragt ein Agent selbst
-    nach, ist das von hier nicht zu sehen. Unter OpenSSH 8.5 gibt es keine Verbindung (`PubkeyAcceptedAlgorithms` fehlt dort).
+    Grenzen: Es liest die Konfiguration des Benutzers, `Match exec` und `KnownHostsCommand` laufen also mit,
+    `Match exec` sogar je Verbindung zweimal, auch wenn nur eine Vorschau sie auslöst. Fragt ein Agent selbst
+    nach, ist das von hier nicht zu sehen. OpenSSH auf diesem Rechner muss 8.5 oder neuer sein (`PubkeyAcceptedAlgorithms`); mit einem
+    älteren (Ubuntu 20.04 hat 8.2) gibt es keine Verbindung, nur den allgemeinen Satz.
   - 🔑 **Passwort aus dem entsperrten Vault nur beim Einfügen**, nie durch Zeigen auf einen Pfad. Geantwortet wird genau einmal und nur,
-    wenn die Frage als letzte Zeile dasteht, das Terminal die Eingabe verbirgt und unter `sftp` nur ssh läuft; ein
+    wenn die Frage als letzte Zeile dasteht, das Terminal die Eingabe verbirgt und unter `sftp` genau ein Prozess läuft, ssh; ein
     Hilfsprogramm, das am selben Terminal fragt, bekommt es nicht (Lücke: eines, das sich von ssh gelöst hat). Hat der Rechner es
-    abgelehnt, und nur dann, geht es nicht noch einmal hinaus, bis im Vault etwas gespeichert wird (über alle Sitzungen zum
-    selben Ziel): Sonst sperrte ein Server mit Fehlversuchszähler das Konto. Fragt er danach noch etwas, bricht die Leitung ab
+    abgelehnt, und nur dann, geht es nicht noch einmal hinaus, bis im Vault der Eintrag dieses Ziels neu gespeichert wird (über alle Sitzungen zum
+    selben Ziel; Verdrahtung `core/RemotePasswords`): Sonst sperrte ein Server mit Fehlversuchszähler das Konto. Fragt er danach noch etwas, bricht die Leitung ab
     oder fehlt `sftp`, sagt es ein eigener Satz, ohne Sperre. Nach einer gescheiterten Anmeldung versucht es die
     Vorschau zu diesem Ziel zehn Minuten nicht wieder, in keiner Sitzung; das Einfügen versucht es jedes Mal.
+    Grenze: Erkannt wird die Frage am Text. Fragt der Server etwas anderes, das auf „password:“ endet, bekommt er das Passwort dafür
+    (es bleibt auf demselben Rechner), und sein Nein sperrt es, obwohl es nie geprüft wurde. Eine Frage in anderer Sprache bleibt
+    unbeantwortet, bis die 25 s um sind.
   - **Fristen:** 25 s für die Anmeldung, 60 s ohne Fortschritt (gemessen an den übertragenen Bytes; `sftp` schreibt seine
     Zeile auch im Stillstand weiter), 10 min je Auftrag, 60 s fürs Aufräumen danach. Geschlossen
-    wird nur im Leerlauf. Beenden während einer Übertragung fragt immer nach und sagt, dass sie abbricht.
+    wird nur im Leerlauf. Beenden während einer Übertragung, vom Packen an, fragt nach, auch wenn die Einstellung das
+    sonst abschaltet, ebenso „Beenden und aktualisieren“. Beginnt sie erst nach diesem Klick, beendet QTmux nicht. Nur beim Signal
+    zum Beenden (`SIGTERM`, `SIGINT`) fragt niemand; sie bricht dann ab, und der Rest drüben verfällt nach einem Tag. Ob die Rückfrage
+    unter macOS eine Abmeldung aufhält, ist nicht gemessen; anzunehmen ist es, wie bei der gewöhnlichen Rückfrage auch.
   - **Einfügen:** Das Bild (höchstens 10 MiB als PNG) kommt nach `~/.cache/qtmux/paste/`, erst unter vorläufigem
     Namen. Danach steht der absolute Pfad von drüben in der Eingabezeile, nie abgeschickt. Hat sich
     inzwischen etwas geändert oder jemand getippt, nennt die Karte den Pfad, mit „Pfad kopieren“. Abbrechen

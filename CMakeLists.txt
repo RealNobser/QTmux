@@ -95,6 +95,8 @@ add_library(qtmux_core STATIC
     src/core/SftpRunner.cpp
     src/core/RemoteFiles.h
     src/core/RemoteFiles.cpp
+    src/core/RemotePasswords.h
+    src/core/RemotePasswords.cpp
     src/core/LocalVolume.h
     src/core/LocalVolume.cpp
     src/core/ImageProbe.cpp

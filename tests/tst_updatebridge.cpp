@@ -240,6 +240,58 @@ private slots:
         QCOMPARE(texts.count(), 1);
     }
 
+    /// Läuft eine Übertragung, fragt „Beenden und aktualisieren“ erst nach; begann sie nach dem Klick, endet nichts.
+    void aRunningTransferIsAskedAbout_data()
+    {
+        QTest::addColumn<bool>("before");
+        QTest::newRow("vor dem Klick") << true;
+        QTest::newRow("nach dem Klick") << false;
+    }
+    void aRunningTransferIsAskedAbout()
+    {
+        QFETCH(bool, before);
+        QTemporaryDir work;
+        QVERIFY(work.isValid());
+        int quitCalls = 0;
+        qtmux::UpdateBridge::Wiring w = wiring();
+        w.selfTest = true;
+        w.selfTestDir = work.path();
+        w.requestQuit = [&quitCalls] { ++quitCalls; return true; };
+        qtmux::UpdateBridge bridge(std::move(w));
+        auto backend = std::make_unique<HeldBackend>();
+        HeldBackend *held = backend.get();
+        bridge.flow().setInstallBackend(std::move(backend));
+        const QString fixture = QUrl::fromLocalFile(QStringLiteral(QTMUX_UPDATE_FIXTURE_DIR "/good")).toString();
+        bridge.start({QStringLiteral("qtmux"), QStringLiteral("--no-update-check"), QStringLiteral("--update-base-url"), fixture});
+        QVERIFY(bridge.openByHand());
+        QTRY_COMPARE_WITH_TIMEOUT(bridge.flow().state(), Flow::State::Available, 20000);
+        QVERIFY(bridge.perform(static_cast<int>(Flow::Action::Download)));
+        QTRY_COMPARE_WITH_TIMEOUT(bridge.flow().state(), Flow::State::Ready, 20000);
+
+        QSignalSpy asked(&bridge, &qtmux::UpdateBridge::transferNeedsConfirmation);
+        const int quit = static_cast<int>(Flow::Action::QuitAndInstall);
+        bridge.setTransferring(before);
+        QCOMPARE(bridge.perform(quit), !before);
+        if (before) {
+            QCOMPARE(asked.count(), 1);
+            QCOMPARE(asked.first().first().toInt(), quit);
+            QCOMPARE(bridge.flow().state(), Flow::State::Ready);
+            QVERIFY(bridge.performDespiteTransfer(quit));
+        } else {
+            bridge.setTransferring(true);
+        }
+        held->finishPrepare();
+        QCOMPARE(quitCalls, before ? 1 : 0);
+        // Die Zustimmung gilt nur dieser Übertragung.
+        bridge.setTransferring(false);
+        bridge.setTransferring(true);
+        if (!before) {
+            QCOMPARE(bridge.flow().state(), Flow::State::Ready);
+            QVERIFY(!bridge.perform(quit));
+            QCOMPARE(asked.count(), 1);
+        }
+    }
+
     void aSessionAddedAfterConsentStopsTheQuit_data()
     {
         QTest::addColumn<int>("sessionsAfterClick");

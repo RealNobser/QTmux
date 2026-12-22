@@ -583,7 +583,7 @@ ApplicationWindow {
     // Rückfrage für den bestätigten Durchlauf ab (sonst fragte onClosing erneut).
     property bool quitConfirmed: false
     function requestQuit() {
-        if ((confirmQuit || sessions.transferring()) && !quitConfirmed && sessions.count > 0) {
+        if (!quitConfirmed && sessions.asksBeforeQuit(confirmQuit)) {
             quitConfirmDialog.open()
             return
         }
@@ -2006,7 +2006,7 @@ ApplicationWindow {
     // Beenden-Aktion abzufangen; umgekehrt greift die Rückfrage hier auch für das
     // Fenster-Schließkreuz und Alt+F4.
     onClosing: (close) => {
-        if ((window.confirmQuit || sessions.transferring()) && !window.quitConfirmed && sessions.count > 0) {
+        if (!window.quitConfirmed && sessions.asksBeforeQuit(window.confirmQuit)) {
             close.accepted = false
             quitConfirmDialog.open()
             return
@@ -4827,11 +4827,27 @@ ApplicationWindow {
     // Prüfung öffnet KEIN Fenster, nur den Hinweis in der Kopfleiste (Regel: ein Fund
     // beim Start unterbricht die Arbeit nicht); einmalig von selbst geht der
     // Dialog nur nach einer gescheiterten Installation auf (Entwurf, Zustand 13).
-    UpdateDialog { id: updateDialog }
+    UpdateDialog { id: updateDialog; paused: transferQuitDialog.opened }
     ProxyAuthDialog { id: proxyAuthDialog }
     // „Was endet“ im Zustand „Bereit“: die Zahl der Sitzungen (Daten; den Satz
     // liefert der Hub-Katalog).
     Binding { target: Updates; property: "runningSessions"; value: sessions.count }
+    Binding { target: Updates; property: "transferring"; value: sessions.transferring }
+    AppDialog {
+        id: transferQuitDialog
+        objectName: "transferQuitDialog"
+        width: 420
+        property int action: 0
+        title: qsTr("QTmux beenden?")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: Updates.performDespiteTransfer(action)
+        Label {
+            width: 380
+            wrapMode: Text.WordWrap
+            color: Theme.textBright
+            text: qsTr("Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.")
+        }
+    }
     Connections {
         target: Updates.flow
         // Zustand 10, „Proxy-Einstellungen“: Einstellungen › Updates.
@@ -4841,6 +4857,7 @@ ApplicationWindow {
         target: Updates
         // Das Bildziel öffnet so die Seite „Updates“ (src/app/UpdatePicture.h).
         function onSettingsPageRequested() { prefs.open("updates") }
+        function onTransferNeedsConfirmation(action) { transferQuitDialog.action = action; transferQuitDialog.open() }
     }
     // Einstiegspunkt für das Einstellungsfenster (eigenes Window, sieht die IDs aus
     // Main.qml nicht — es kommt über `host.app` hierher, s. PrefsWindow-Brücke).
@@ -5398,12 +5415,10 @@ ApplicationWindow {
         standardButtons: Dialog.Ok | Dialog.Cancel
         // `quitConfirmed` verhindert, dass der onClosing-Wächter gleich noch einmal fragt.
         onAccepted: { window.quitConfirmed = true; window.close() }
-        property bool transferring: false
-        onAboutToShow: transferring = sessions.transferring()
         ColumnLayout {
             spacing: 8
             Label {
-                visible: quitConfirmDialog.transferring
+                visible: sessions.transferring   // verschwindet, wenn sie inzwischen fertig ist
                 Layout.preferredWidth: 380
                 wrapMode: Text.WordWrap
                 color: Theme.warn

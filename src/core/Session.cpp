@@ -1020,7 +1020,11 @@ bool Session::reportsAnotherHost() const {
     return !sameHost(m_firstHost, m_reportedHost);
 }
 
-bool Session::pastesRemotely() const { return m_remoteFiles && m_remoteFiles->isPasting(); }
+bool Session::pastesRemotely() const { return m_packingForRemote || (m_remoteFiles && m_remoteFiles->isPasting()); }
+
+void Session::setPackingForRemote(bool on) {
+    if (std::exchange(m_packingForRemote, on) != on) emit remotePasteChanged();
+}
 
 RemoteFiles *Session::remoteFiles() {
     if (m_remoteFiles || !RemoteFiles::supported()) return m_remoteFiles;
@@ -1032,12 +1036,15 @@ RemoteFiles *Session::remoteFiles() {
     o.port = ssh->port();
     o.user = ssh->user();
     o.identity = ssh->identityFile();
-    return m_remoteFiles = new RemoteFiles(o, this);
+    m_remoteFiles = new RemoteFiles(o, this);
+    connect(m_remoteFiles, &RemoteFiles::busyChanged, this, &Session::remotePasteChanged);
+    return m_remoteFiles;
 }
 
 void Session::setRemoteFilesForTest(const SftpRunner::Options &options) {
     delete m_remoteFiles;
     m_remoteFiles = new RemoteFiles(options, this);
+    connect(m_remoteFiles, &RemoteFiles::busyChanged, this, &Session::remotePasteChanged);
 }
 
 void Session::setSshPassword(const QString &pw) {

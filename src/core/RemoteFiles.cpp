@@ -72,7 +72,17 @@ bool RemoteFiles::supported()
 
 void RemoteFiles::setPasswordSource(PasswordSource source) { passwordSource() = std::move(source); }
 
-void RemoteFiles::forgetRefusals()
+void RemoteFiles::forgetRefusal(const QString &host, int port, const QString &user)
+{
+    SftpRunner::Options o;
+    o.host = host;
+    o.port = port;
+    o.user = user;
+    rejected().remove(targetKey(o));
+    refusals().remove(targetKey(o));
+}
+
+void RemoteFiles::forgetRefusalsForTest()
 {
     rejected().clear();
     refusals().clear();
@@ -159,8 +169,10 @@ void RemoteFiles::dropOldImages()
 void RemoteFiles::begin(Job job)
 {
     cancel();
+    ++m_serial;   // auch das Aufräumen nach dem vorigen hört damit auf; den laufenden Befehl wartet der neue Auftrag ab
     m_job = job;
     m_close.stop();
+    emit busyChanged();
     // Die Obergrenze des Auftrags beginnt mit seiner eigenen Arbeit (`connectThen`). Läuft noch das Aufräumen, gilt bis dahin dessen.
 }
 
@@ -386,6 +398,7 @@ void RemoteFiles::connectThen(std::function<void()> next)
             fail(tr("Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.").arg(host()));
         else if (r.passwordSent && r.why == Why::Rejected) fail(refused);
         else if (r.passwordSent && r.why == Why::NeedsMore) fail(tr("%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.").arg(host()));
+        else if (r.why == Why::NoSftp) fail(tr("%1 bietet kein SFTP an; das Bild lässt sich so nicht übertragen.").arg(host()));
         else if (r.passwordSent) fail(tr("Die Anmeldung an %1 brach ab.").arg(host()));
         else fail(tr("Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.").arg(host()));
     });
@@ -424,9 +437,11 @@ void RemoteFiles::done()
     m_waiting = nullptr;
     m_local.reset();
     // Was der Auftrag hinterlässt, eine abgebrochene Übertragung, hat noch so lange Zeit wie das Aufräumen.
-    if (m_runner.isBusy()) m_hard.start(m_limits.tidyMs);
-    else m_hard.stop();
+    // Läuft die Uhr dafür schon, beginnt sie nicht neu, wie oft auch bestellt und abbestellt wird.
+    if (!m_runner.isBusy()) m_hard.stop();
+    else if (!m_hard.isActive() || m_hard.remainingTime() > m_limits.tidyMs) m_hard.start(m_limits.tidyMs);
     m_close.start(m_limits.closeMs);
+    emit busyChanged();
 }
 
 void RemoteFiles::fail(const QString &error)

@@ -37,7 +37,7 @@ public:
     /// am Ergebnis (nachsehen statt Fehlertexte deuten). Bei einem Fehlschlag bleibt `text` leer: Was vor der
     /// Anmeldung auf dem Terminal stand, ist fremd und gehört in keine Meldung.
     /// Warum es nicht ging, soweit es feststeht. `Rejected` nur, wenn ssh es sagt oder dieselbe Frage noch einmal kommt.
-    enum class Why { None, Rejected, NeedsMore, OtherHost, Broken };
+    enum class Why { None, Rejected, NeedsMore, OtherHost, NoSftp, Broken };
     struct Reply { bool ok = false; QString text; bool passwordSent = false; Why why = Why::None; };
     using Callback = std::function<void(const Reply &)>;
 
@@ -82,7 +82,7 @@ private:
     bool m_open = false;
     bool m_passwordSent = false;
     QByteArray m_question;  // die beantwortete Frage
-    bool m_denied = false;
+    bool m_denied = false, m_noSftp = false;
     bool m_interrupted = false;
     int m_helperSeen = 0;
     qsizetype m_after = 0;  // ab hier steht im Puffer, was nach der Antwort kam

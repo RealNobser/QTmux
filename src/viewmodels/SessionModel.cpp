@@ -152,6 +152,8 @@ void SessionModel::wireSession(Session *s, int row) {
                  OwnerTypingRole, QueueNoteRole});
         }
     };
+    connect(s, &Session::remotePasteChanged, this, &SessionModel::transferringChanged);
+    connect(s, &QObject::destroyed, this, &SessionModel::transferringChanged);
     connect(s, &Session::titleChanged, this, refresh);
     connect(s, &Session::stateChanged, this, refresh);
     connect(s, &Session::agentChanged, this, refresh);

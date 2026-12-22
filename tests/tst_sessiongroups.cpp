@@ -14,6 +14,7 @@ using namespace qtmux;
 class TestSessionGroups : public QObject {
     Q_OBJECT
 private slots:
+    void quitAsksWhileAnImageIsOnItsWay();
     void closedSessionNeverTakesTheNextOneAlong();
     void initTestCase();
     void init();
@@ -465,6 +466,21 @@ void TestSessionGroups::restoreReportCountsAgentsAndFollowsTheSessions() {
     QCOMPARE(r.value("surprises").toInt(), 0);
     QVERIFY(!r.value("showsNotice").toBool());
     QCOMPARE(r.value("exact").toInt(), 2);
+}
+
+// Die Rückfrage beim Beenden hängt an der Einstellung, eine laufende Übertragung fragt immer (QTMUX-171).
+void TestSessionGroups::quitAsksWhileAnImageIsOnItsWay() {
+    SessionModel m;
+    QVERIFY(!m.asksBeforeQuit(true));   // nichts offen
+    for (int i = 0; i < 2; ++i) QVERIFY(m.createShellSession() >= 0);
+    QVERIFY(m.asksBeforeQuit(true) && !m.asksBeforeQuit(false) && !m.transferring());
+    QSignalSpy changed(&m, &SessionModel::transferringChanged);
+    m.sessions().at(1)->setPackingForRemote(true);
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(m.transferring() && m.asksBeforeQuit(false));
+    m.closeSession(1);
+    QTRY_VERIFY(!m.transferring());
+    QVERIFY(!m.asksBeforeQuit(false));
 }
 
 // Eine geschlossene Sitzung meldet noch aus ihrem Destruktor „Closed“. Der verzögerte Aufruf

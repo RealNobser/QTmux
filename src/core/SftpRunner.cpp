@@ -100,7 +100,7 @@ void SftpRunner::open(const Options &o, Callback done)
     m_password = o.password;
     m_passwordSent = false;
     m_question.clear();
-    m_denied = false;
+    m_denied = m_noSftp = false;
     m_helperSeen = 0;
     m_done = std::move(done);
     if (o.ssh.isEmpty()) { launch(o); return; }
@@ -175,7 +175,7 @@ void SftpRunner::interrupt()
 {
     // Nur eine Übertragung lohnt den Abbruch. Trifft Strg+C auf das Ende eines kurzen Befehls, schreibt `sftp` einen
     // zweiten Prompt; siehe `onData`.
-    if (!m_open || !isBusy() || (m_verb != "get " && m_verb != "put ")) return;
+    if (!m_open || !isBusy() || m_interrupted || (m_verb != "get " && m_verb != "put ")) return;
     m_pty.write(QByteArray(1, '\x03'));
     m_interrupted = true;   // ab jetzt verlängert Fortschritt nichts mehr
     m_idle.start(5000);
@@ -203,12 +203,13 @@ void SftpRunner::giveUp(Why why)
 }
 
 /// 🔑 Das Passwort bekommt nur ssh. Woran man es erkennt: Die Frage steht als letzte Zeile da, das Terminal verbirgt die
-/// Eingabe, und unter `sftp` läuft höchstens ein Prozess, eben ssh. Ein Hilfsprogramm aus der Konfiguration, das am selben
-/// Terminal fragt, wäre ein weiterer. Eine Lücke bleibt: eines, das sich von ssh gelöst hat.
+/// Eingabe, und unter `sftp` läuft genau ein Prozess, eben ssh. Ein Hilfsprogramm aus der Konfiguration, das am selben
+/// Terminal fragt, wäre ein weiterer; ist die Liste leer, weiß QTmux es nicht und antwortet nicht. Eine Lücke bleibt:
+/// eines, das sich von ssh gelöst hat. Die Vordergrundgruppe hülfe nicht weiter: Alle drei liegen in derselben.
 void SftpRunner::answer()
 {
     if (m_open || !isBusy() || m_passwordSent || !lastLine().endsWith("password:") || !m_pty.hidesInput()) return;
-    if (procinfo::descendantPids(m_pty.pid()).size() > 1) {
+    if (procinfo::descendantPids(m_pty.pid()).size() != 1) {
         if (++m_helperSeen > 20) giveUp(Why::NeedsMore);
         else m_answer.start(100);   // vielleicht endet es gleich
         return;
@@ -244,9 +245,10 @@ void SftpRunner::onData(const QByteArray &data)
                 giveUp(tail == m_question || (!tail.startsWith('(') && tail.endsWith("'s password:")) ? Why::Rejected : Why::NeedsMore);
                 return;
             }
-            static const QRegularExpression denied(QStringLiteral("^[^\\n]*(?:: Permission denied \\(|Permission denied, please try again)"), QRegularExpression::MultilineOption);
+            static const QRegularExpression denied(QStringLiteral("^[^\\n]*: Permission denied \\("), QRegularExpression::MultilineOption);
             m_denied = m_denied || denied.match(QString::fromUtf8(m_buffer.mid(m_after))).hasMatch();
         }
+        m_noSftp = m_noSftp || m_buffer.contains("subsystem request failed on channel");
         // Jede andere Frage bliebe unbeantwortet stehen.
         if (tail.startsWith("enter passphrase") || tail.endsWith("(yes/no/[fingerprint])?")) { giveUp(Why::NeedsMore); return; }
     } else {
@@ -278,7 +280,7 @@ void SftpRunner::finish(const Reply &r)
     m_buffer.clear();
     Reply reply = r;
     reply.passwordSent = m_passwordSent;
-    if (!r.ok) reply.why = m_denied ? Why::Rejected : Why::Broken;
+    if (!r.ok) reply.why = m_denied ? Why::Rejected : m_noSftp ? Why::NoSftp : Why::Broken;
     if (const Callback done = std::exchange(m_done, nullptr)) done(reply);
 }
 

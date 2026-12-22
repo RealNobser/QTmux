@@ -66,6 +66,10 @@ class UpdateBridge : public QObject {
     Q_PROPERTY(int runningSessions READ runningSessions WRITE setRunningSessions NOTIFY
                    runningSessionsChanged)
 
+    /// Ein eingefügtes Bild ist auf dem Weg zu einem anderen Rechner (Main.qml bindet es an das SessionModel). „Beenden und
+    /// aktualisieren“ fragt dann erst nach.
+    Q_PROPERTY(bool transferring READ transferring WRITE setTransferring NOTIFY transferringChanged)
+
     /// „Das Wichtigste“ der Änderungshinweise (erster Absatz, HTML-Teilset des Hubs);
     /// `flow.notes` trägt nur die Gruppen und Punkte.
     Q_PROPERTY(QString notesHighlight READ notesHighlight NOTIFY notesChanged)
@@ -129,6 +133,8 @@ public:
 
     [[nodiscard]] int runningSessions() const { return m_runningSessions; }
     void setRunningSessions(int n);
+    [[nodiscard]] bool transferring() const { return m_transferring; }
+    void setTransferring(bool on);
     [[nodiscard]] QString notesHighlight() const;
     [[nodiscard]] int textRevision() const { return m_textRevision; }
     [[nodiscard]] QString tlsLine() const;
@@ -144,6 +150,8 @@ public:
     /// Knopf der Oberfläche: `action` ist `appupdate::UpdateFlow::Action` als Zahl,
     /// so wie sie in `flow.view.buttons[i].action` steht.
     Q_INVOKABLE bool perform(int action);
+    /// Dasselbe, nachdem der Mensch dem Abbruch der Übertragung zugestimmt hat (`transferNeedsConfirmation`).
+    Q_INVOKABLE bool performDespiteTransfer(int action);
     /// Menü „Nach Updates suchen …“ (Ablauf entscheidet: zeigen oder prüfen).
     Q_INVOKABLE bool openByHand();
     Q_INVOKABLE bool openFromHint();
@@ -174,6 +182,8 @@ signals:
     /// getippt wird (bewusste Handlung). Bei jeder anderen Änderung bleibt es stehen.
     void settingsReplaced();
     void runningSessionsChanged();
+    void transferringChanged();
+    void transferNeedsConfirmation(int action);
     void sessionPasswordChanged();
     /// Main.qml öffnet Einstellungen › Updates (das Bildziel nutzt es für die
     /// Szenen der Seite).
@@ -191,6 +201,8 @@ private:
     std::unique_ptr<appupdate::UpdateFlow> m_ownFlow;  // leer, wenn externalFlow gilt
     appupdate::UpdateFlow *m_flow = nullptr;            // der gezeigte Ablauf
     int m_runningSessions = 0;
+    bool m_transferring = false;
+    bool m_transferAccepted = false;
     int m_sessionsAtConsent = -1;   // Zahl beim Klick auf „Beenden und aktualisieren“
     int m_textRevision = 0;
     bool m_selfTest = false;
