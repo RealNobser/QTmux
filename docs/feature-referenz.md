@@ -1591,8 +1591,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Ein Verzeichnis ohne Git-Projekt (`dir:`) heißt auch so und bietet kein „Nicht mehr
   vorschlagen“. 🔑 **Angenommen wird, was der Mensch gesehen hat:** Der Dialog schickt immer die
   Listen des Angehakten (leer = nichts), nie „alles“; vor jeder Handlung vergleicht er mit dem
-  heutigen Vorschlag (`freshOf`). Dazugekommenes bleibt außen vor; ist Angehaktes fort, nennt er es
-  mit Titel, zeigt den neuen Stand und legt nichts an. Gibt es den Vorschlag nicht mehr (Gruppe
+  heutigen Vorschlag (`freshOf`). Kam etwas dazu oder ist Angehaktes fort, nennt er Zahl, Art
+  und Namen, zeigt den neuen Stand (Neues ohne Häkchen) und legt erst beim nächsten Mal an. Gibt es den Vorschlag nicht mehr (Gruppe
   umbenannt), lädt er neu und merkt sich keinen toten Schlüssel. Sitzungen heißen wie in der
   Seitenleiste (`Main.sessionNameOf` über `windowTitle`, eine Quelle); hat ihr Fenster mehrere,
   folgt der eigene Titel. Der Name wird beim Zeigen gemerkt, damit eine Meldung ihn auch nach dem

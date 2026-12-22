@@ -255,26 +255,69 @@ private slots:
                                                                "is not defined|Cannot read property")));
     }
 
-    /// Q2: Eine Sitzung, die nach dem Öffnen dazukommt, wird nicht zugeordnet; angenommen wird,
-    /// was der Mensch gesehen hat, auch wenn alles angehakt ist.
-    void acceptsOnlyWhatWasShown()
+    /// Q2/S2: Eine Sitzung, die nach dem Öffnen dazukommt, übernimmt der Dialog nicht ungefragt.
+    /// Das erste Enter hält an, nennt sie und zeigt sie ohne Häkchen; das zweite legt an, ohne sie.
+    void whatWasAddedIsNamedAndNotTaken()
+    {
+        for (const bool tick : {false, true}) {
+            Rig rig(m_dir.path());
+            const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+            QVERIFY(rig.open("ProjectCreateDialog"));
+            rig.setup.refreshProposals();
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+            QTRY_VERIFY(rig.dlg->property("opened").toBool());
+            QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
+            const QString late = rig.add(2, QStringLiteral("/w/alpha"));
+            static_cast<Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Spätere"));
+            QTest::keyClick(rig.win, Qt::Key_Return);
+            QTRY_VERIFY(!textOf(rig.dlg, "errorText").isEmpty());
+            const QString said = textOf(rig.dlg, "errorText");
+            QVERIFY2(said.contains(QStringLiteral("1 Sitzung")) && said.contains(QStringLiteral("Spätere")), qPrintable(said));
+            QVERIFY2(!said.contains(QStringLiteral("Nicht mehr dabei")) && !said.contains(late), qPrintable(said));
+            QVERIFY(rig.store.hierarchy().projects().isEmpty());
+            QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 2);
+            QQuickItem *row = check(rig.dlg, "sessionCheck", QStringLiteral("Spätere"));
+            QVERIFY(row && !row->property("checked").toBool());
+            if (tick) QVERIFY(press(rig.win, row));        // jetzt gesehen und bewusst dazugenommen
+            QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+            QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+            const auto &h = rig.store.hierarchy();
+            QCOMPARE(h.projects().size(), 1);
+            QCOMPARE(h.projects().first().dirs.size(), 2);
+            QVERIFY(h.membershipOf(a));
+            QCOMPARE(h.membershipOf(late).has_value(), tick);
+        }
+    }
+
+    /// S2: Dasselbe für ein Verzeichnis (ein neuer Worktree).
+    void anAddedDirectoryIsNamedAndNotTaken()
     {
         Rig rig(m_dir.path());
-        const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+        bool more = false;
+        rig.setup.m_envForTest = [&more] {
+            roleset::Environment e = fakeEnv();
+            const auto base = e.git.workTrees;
+            e.git.workTrees = [base, &more](const gitrepo::Location &l) {
+                auto out = base(l);
+                if (more) out.trees.append({QStringLiteral("/w/alpha-neu"), gitrepo::TreeKind::Linked, true});
+                return out;
+            };
+            return e;
+        };
+        rig.add(1, QStringLiteral("/w/alpha"));
         QVERIFY(rig.open("ProjectCreateDialog"));
         rig.setup.refreshProposals();
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
-        QTRY_VERIFY(rig.dlg->property("opened").toBool());
-        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
-        const QString late = rig.add(2, QStringLiteral("/w/alpha"));
-        QTRY_COMPARE(rig.setup.proposals().first().toMap().value("sessions").toList().size(), 2);
+        QTRY_COMPARE(all(rig.dlg, "dirCheck").size(), 2);
+        more = true;
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(textOf(rig.dlg, "errorText").contains(QStringLiteral("1 Verzeichnis (/w/alpha-neu)")));
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        QTRY_COMPARE(all(rig.dlg, "dirCheck").size(), 3);
+        QVERIFY(!check(rig.dlg, "dirCheck", QStringLiteral("alpha-neu"))->property("checked").toBool());
         QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
-        const auto &h = rig.store.hierarchy();
-        QCOMPARE(h.projects().size(), 1);
-        QCOMPARE(h.projects().first().dirs.size(), 2);
-        QVERIFY(h.membershipOf(a));
-        QVERIFY(!h.membershipOf(late));
+        QCOMPARE(rig.store.hierarchy().projects().first().dirs.size(), 2);
     }
 
     /// Eine leere Liste heißt „nichts“, nie „alles“.

@@ -14,8 +14,8 @@ import QTmux
 // postponeProposal(), rejectProposal(), rejectedProposals(), unrejectProposal().
 // 🔑 Angenommen wird, was der Mensch gesehen hat (Q2): Der Dialog schickt immer die Listen der
 // angehakten Verzeichnisse und Sitzungen, nie „alles“. Vor jeder Handlung vergleicht er mit dem
-// heutigen Vorschlag (`freshOf`): Was nach dem Öffnen dazukam, bleibt außen vor; ist etwas
-// Angehaktes fort, zeigt er den neuen Stand mit einem Satz und übernimmt nichts.
+// heutigen Vorschlag (`freshOf`): Kam etwas dazu oder ist Angehaktes fort, zeigt er den neuen
+// Stand mit einem Satz und übernimmt nichts; Neues steht dort ohne Häkchen (S2).
 // Über Menü und Befehlspalette (`showRejected`) zusätzlich „Anderes Verzeichnis …“ (Z2,
 // proposalForDirectory) und die abgelehnten Vorschläge zum Zurückholen.
 AppDialog {
@@ -115,28 +115,48 @@ AppDialog {
         const n = dlg.shownNames[s.uid]
         return (s.id >= 0 ? "#" + s.id + " " : "") + (n !== undefined ? n : s.title)
     }
-    // Angehaktes, das der heutige Vorschlag nicht mehr enthält, mit Titel bzw. Pfad.
-    function goneFrom(cur, now) {
-        const has = function(rows, field, v) {
-            for (let i = 0; i < rows.length; ++i) if (rows[i][field] === v) return true
-            return false
+    // Zeilen aus `a`, die `b` nicht hat (`field` ist der Schlüssel).
+    function missingIn(a, b, field) {
+        return a.filter(function(x) { return !b.some(function(y) { return y[field] === x[field] }) })
+    }
+    // Zahl, Art und Namen: „2 Sitzungen (#3 Zsh, #4 Build), 1 Verzeichnis (~/x)“; leer = nichts.
+    function described(dirs, sessions) {
+        const names = function(rows, f) {
+            const n = rows.slice(0, 3).map(f)
+            return rows.length > 3 ? n.concat(["…"]).join(", ") : n.join(", ")
         }
         const out = []
-        for (let i = 0; i < cur.dirs.length; ++i)
-            if (dlg.dirOn[cur.dirs[i].path] === true && !has(now.dirs, "path", cur.dirs[i].path))
-                out.push(dlg.prettyPath(cur.dirs[i].path))
-        for (let j = 0; j < cur.sessions.length; ++j)
-            if (dlg.sessionOn[cur.sessions[j].uid] === true && !has(now.sessions, "uid", cur.sessions[j].uid))
-                out.push(dlg.sessionLabel(cur.sessions[j]))
-        return out
+        const sn = names(sessions, function(x) { return dlg.sessionLabel(x) })
+        const dn = names(dirs, function(x) { return dlg.prettyPath(x.path) })
+        if (sessions.length === 1) out.push(qsTr("1 Sitzung (%1)").arg(sn))
+        else if (sessions.length > 1) out.push(qsTr("%1 Sitzungen (%2)").arg(sessions.length).arg(sn))
+        if (dirs.length === 1) out.push(qsTr("1 Verzeichnis (%1)").arg(dn))
+        else if (dirs.length > 1) out.push(qsTr("%1 Verzeichnisse (%2)").arg(dirs.length).arg(dn))
+        return out.join(", ")
     }
-    // Zeigt den heutigen Stand des Vorschlags; Name, Kürzel und abgewählte Häkchen bleiben.
+    // Was sich seit dem Zeigen geändert hat, als Satz; leer = nichts, was den Menschen angeht.
+    // Fort zählt nur Angehaktes, dazugekommen zählt alles.
+    function changesSince(cur, now) {
+        dlg.rememberNames(now.sessions)
+        const gone = dlg.described(
+            dlg.missingIn(cur.dirs, now.dirs, "path").filter(function(x) { return dlg.dirOn[x.path] === true }),
+            dlg.missingIn(cur.sessions, now.sessions, "uid").filter(function(x) { return dlg.sessionOn[x.uid] === true }))
+        const added = dlg.described(dlg.missingIn(now.dirs, cur.dirs, "path"),
+                                    dlg.missingIn(now.sessions, cur.sessions, "uid"))
+        const out = []
+        if (gone.length > 0) out.push(qsTr("Nicht mehr dabei: %1.").arg(gone))
+        if (added.length > 0) out.push(qsTr("Neu und nicht angehakt: %1.").arg(added))
+        if (out.length > 0) out.push(qsTr("Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an."))
+        return out.join(" ")
+    }
+    // Zeigt den heutigen Stand des Vorschlags; Name, Kürzel und Häkchen bleiben. Neues erscheint
+    // ohne Häkchen: Der Mensch hat es noch nicht gesehen (S2).
     function showFresh(now) {
         const list = dlg.items.slice()
         list[dlg.index] = now
         const d = {}, se = {}
-        for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] !== false
-        for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] !== false
+        for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] === true
+        for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] === true
         dlg.rememberNames(now.sessions)
         dlg.items = list
         dlg.dirOn = d
@@ -169,11 +189,10 @@ AppDialog {
         if (!dlg.canCreate || !dlg.setup) return
         const now = dlg.freshOf(dlg.current)
         if (!now) { dlg.showGone(); return }
-        const gone = dlg.goneFrom(dlg.current, now)
-        if (gone.length > 0) {
+        const changes = dlg.changesSince(dlg.current, now)
+        if (changes.length > 0) {
             dlg.showFresh(now)
-            dlg.errorText = qsTr("Nicht mehr dabei: %1. Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an.")
-                                .arg(gone.join(", "))
+            dlg.errorText = changes
             return
         }
         const name = nameField.text.trim()
