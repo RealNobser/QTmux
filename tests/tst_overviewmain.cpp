@@ -1067,10 +1067,15 @@ private slots:
             const QString note = model->moveNote(m_windows->windows().at(0), s[0]->id());
             QVERIFY2(note.contains(QStringLiteral("#%1").arg(second->id())), qPrintable(note));
 
-            // Gleiche Rolle am selben Projekt: Der eigene Auftrag allein hält das „+1“.
+            // Gleiche Rolle am selben Projekt: Den Auftrag des Reviewers führt sie nicht mehr (V4),
+            // damit entfällt das „+1“; ein neuer Auftrag allein bringt es wieder.
             QVERIFY(m_store->setMembership({secondUid, {NodeKind::Project, a.id}, Role::Worker, {}}));
-            QTRY_VERIFY(!t1->property("othersText").toString().contains(QStringLiteral("Reviewer")));
-            QCOMPARE(info("others").property(QStringLiteral("length")).toInt(), 1);
+            QTRY_COMPARE(info("others").property(QStringLiteral("length")).toInt(), 0);
+            QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
+            QVERIFY(m_tasks->assign(m_store->hierarchy(), qtmux::roleaccess::Caller::session(s[2]->uid()),
+                                    secondUid, QStringLiteral("Mitbauen"), {}).ok);
+            QTRY_COMPARE(info("others").property(QStringLiteral("length")).toInt(), 1);
+            QVERIFY(t1->property("othersText").toString().contains(QStringLiteral("A-3")));
 
             QVERIFY(QMetaObject::invokeMethod(m_win, "openSessionById", Q_ARG(QVariant, second->id())));
             QTRY_COMPARE(activePaneSid(), second->id());

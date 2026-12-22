@@ -1804,7 +1804,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Zahl der zurückgestellten nennt. Ein gesperrtes Auftragsbuch gehört zu keinem Knoten und steht
   nur im Seitenfeld. Getrennt davon: „● n“ am eingeklappten Kopf = Sitzungen, die sich melden.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
-  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4 (nur im Aufbau). Unter 200 px
+  (`TaskBoard::tileFor`, nur Aufträge, die die Sitzung heute führt; ein verwaister bleibt im Buch),
+  Fortschritt aus OSC 9;4 (nur im Aufbau). Unter 200 px
   entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne
   Angabe wird nichts gezeichnet.
 - **Ziehen** auf einen anderen Kopf fragt dieselbe Probe wie die Übersicht (`dropCheck`); erlaubt

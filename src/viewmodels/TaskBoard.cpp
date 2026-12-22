@@ -48,6 +48,15 @@ QString gateName(const QString &key)
     return g->profile.isEmpty() ? base : base + QLatin1Char(' ') + g->profile;
 }
 
+// Führt der Empfänger den Auftrag heute noch? Nach Umhängen, Rollenwechsel oder Löschen des
+// Projekts bleibt der Auftrag im Buch (gekennzeichnet, nie gelöscht), gehört aber nicht mehr zu ihm.
+// Ob der Auftraggeber noch da ist, spielt dafür keine Rolle.
+bool ledByRecipient(const hierarchy::Hierarchy &h, const Task &t)
+{
+    const taskbook::Orphans o = taskbook::orphansOf(h, t);
+    return !o.recipient && !o.node && !o.project && !o.family;
+}
+
 // Auf wen wartet die Auslieferung? EINE Regel für den Eintrag „Auslieferung freigeben“ und für
 // die Kachel. `approvers` = freigebende Stelle aus dem Kern (`taskbook::releaseApprovers`).
 enum class ReleaseWait { None, You, Others };
@@ -148,8 +157,9 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
         return m;
     };
     // An wessen Kachel der Eintrag steht: bei der Sitzung, die bittet, sonst beim Empfänger; -1,
-    // wenn keine davon läuft (dann steht er am Kopf des Knotens).
-    auto ownerSid = [this](const Task &t, const Session *by) {
+    // wenn keine davon läuft oder der Auftrag verwaist ist (dann steht er am Kopf des Knotens).
+    auto ownerSid = [this, &h](const Task &t, const Session *by) {
+        if (!ledByRecipient(h, t)) return -1;
         const Session *s = by ? by : sessionOf(t.recipientUid);
         return s ? s->id() : -1;
     };
@@ -304,6 +314,7 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
     const Session *s = m_sessions ? m_sessions->sessionById(sessionId) : nullptr;
     if (!ts || !hs || !s || s->uid().isEmpty()) return out;
     QList<Task> open = ts->book().openFor(s->uid());
+    open.removeIf([hs](const Task &t) { return !ledByRecipient(hs->hierarchy(), t); });
     if (open.isEmpty()) return out;
     std::sort(open.begin(), open.end(), [](const Task &a, const Task &b) { return a.updatedMs > b.updatedMs; });
     const Task &t = open.first();

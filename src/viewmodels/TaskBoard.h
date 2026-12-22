@@ -68,7 +68,8 @@ public:
     Q_INVOKABLE void later(const QString &key);
 
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
-    /// gateCount, passed, flagged, waived, open, showCount, more}. `state` ist der Schlüssel
+    /// gateCount, passed, flagged, waived, open, showCount, more}. Nur Aufträge, die sie nach den
+    /// Regeln des Kerns heute führt (`orphansOf`: Empfänger, Knoten und Projekt passen noch). `state` ist der Schlüssel
     /// (assigned … release-approved); `showCount` ist wahr ab fünf Toren (dann zeigt die
     /// Oberfläche „bestanden/gesamt“ statt einzelner Marken). `more` = weitere offene Aufträge.
     /// `releaseBy` = wer die Auslieferung freigibt. `waitsForYou` / `waitsForOthers`: Die

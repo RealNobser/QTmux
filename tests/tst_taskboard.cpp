@@ -400,6 +400,49 @@ private slots:
         QVERIFY(!rig.board.tileFor(9999).value("hasTask").toBool());
     }
 
+    /// V4: Die Kachel zeigt nur, was die Sitzung heute führt. Jeder Weg, der den Bezug löst, nimmt
+    /// den Auftrag von der Kachel; im Buch bleibt er, und kehrt der Bezug zurück, ist er wieder da.
+    void orphanedTaskLeavesTheTile_data()
+    {
+        QTest::addColumn<QString>("what");
+        for (const char *w : {"umgehängt", "andere Rolle", "ohne Zugehörigkeit", "Projekt gelöscht"}) QTest::newRow(w) << QString::fromUtf8(w);
+    }
+    void orphanedTaskLeavesTheTile()
+    {
+        QFETCH(QString, what);
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("test");
+        a.text = QStringLiteral("kein Tester");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const int w = rig.ids.value(kW);
+        QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
+        QCOMPARE(rig.only("exception").value("sid").toInt(), w);
+        const hierarchy::Hierarchy before = rig.h();
+        hierarchy::Hierarchy h = before;
+        hierarchy::Project two;
+        two.id = QStringLiteral("P2");
+        two.name = QStringLiteral("Zwei");
+        h.upsertProject(two);
+        if (what == QLatin1String("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
+        else if (what == QLatin1String("andere Rolle")) h.setMembership(Membership{kW, {NodeKind::Project, "P1"}, Role::Reviewer, {QStringLiteral("a")}});
+        else if (what == QLatin1String("ohne Zugehörigkeit")) h.clearMembership(kW);
+        else h.removeProject(QStringLiteral("P1"));
+        rig.store.replace(h);
+        QVERIFY(rig.book.book().find(ref));
+        QVERIFY(!rig.board.tileFor(w).value("hasTask").toBool());
+        // Die Bitte steht weiter im Seitenfeld, aber an keiner Kachel.
+        QCOMPARE(rig.only("exception").value("sid").toInt(), -1);
+        rig.store.replace(before);
+        QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
+        // Ein Auftrag, dessen AUFTRAGGEBER fort ist, bleibt beim Empfänger.
+        h = before;
+        h.clearMembership(kC);
+        rig.store.replace(h);
+        QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
+    }
+
     void fiveGatesShowACount()
     {
         QList<Gate> five{Gate{GateKind::Test, {}}};
