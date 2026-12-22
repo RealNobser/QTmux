@@ -12,6 +12,9 @@
 tests/fixtures/update/** -text
 # Referenz-Antworten des MCP-Servers (QTMUX-162): der Test vergleicht Byte für Byte.
 tests/data/mcp/** -text
+# Referenzwerte der Theme-Farben (QTMUX-168): Zeile für Zeile verglichen; CRLF ließ unter Windows
+# jede Zeile verschieden erscheinen.
+tests/data/theme-values.txt -text
 
 # Signaturen und Binärartefakte ohnehin nie anfassen.
 *.sig binary
