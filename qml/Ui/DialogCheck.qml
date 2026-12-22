@@ -1,0 +1,41 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QTmux
+
+// Häkchen-Zeile der Rollen-Dialoge (Entwurf Rollen-Hierarchie, Tafel 5): Kästchen 14 px,
+// Radius 3, angehakt in `accent`; Text 13 px, eine Zeile, Mitte gekürzt (Pfade).
+CheckBox {
+    id: c
+    property int elideMode: Text.ElideRight
+    implicitHeight: 19
+    padding: 0
+    spacing: 6
+    checked: true
+    indicator: Rectangle {
+        x: c.leftPadding
+        y: (c.height - height) / 2
+        width: 14; height: 14; radius: 3
+        color: c.checked ? Theme.accent : "transparent"
+        border.width: 1
+        border.color: c.checked ? Theme.accent : (c.visualFocus ? Theme.accent : Theme.border)
+        Text {
+            textFormat: Text.PlainText
+            anchors.centerIn: parent
+            visible: c.checked
+            text: "✓"
+            color: Theme.accentText
+            font.pixelSize: 11
+            font.bold: true
+        }
+    }
+    contentItem: Text {
+        textFormat: Text.PlainText
+        leftPadding: c.indicator.width + c.spacing
+        verticalAlignment: Text.AlignVCenter
+        text: c.text
+        elide: c.elideMode
+        color: Theme.textBright
+        font.pixelSize: 13
+        opacity: c.checked ? 1.0 : 0.6
+    }
+}

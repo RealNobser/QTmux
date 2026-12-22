@@ -100,6 +100,16 @@ add_dependencies(test_sidebarqml release_translations)
 target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
 
+# QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
+# Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
+qt_add_executable(test_roledialogsqml tst_roledialogsqml.cpp)
+target_compile_definitions(test_roledialogsqml PRIVATE
+    QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_roledialogsqml release_translations)
+target_link_libraries(test_roledialogsqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_roledialogsqml COMMAND test_roledialogsqml)
+
 # QTMUX-139: Stillstand-Erkennung fuer Agent-Sessions — Zeit injiziert, keine echten Minuten.
 qt_add_executable(test_stalldetector tst_stalldetector.cpp)
 target_link_libraries(test_stalldetector PRIVATE qtmux_core Qt6::Test)

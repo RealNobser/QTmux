@@ -98,6 +98,7 @@ Popup {
         }
         Text {
             objectName: "projectLine"
+            textFormat: Text.PlainText
             visible: text.length > 0
             text: flyout.projectLine
             color: Theme.textDim

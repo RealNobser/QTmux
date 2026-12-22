@@ -4206,7 +4206,13 @@ ApplicationWindow {
         setup: roleSetup
         prettyPath: function(p) { return window.prettyDir(p) }
         onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
+        onChooseFolderRequested: projectFolderDialog.open()
         onClosed: window.focusActivePane()
+    }
+    FolderDialog {
+        id: projectFolderDialog
+        title: qsTr("Verzeichnis für das Projekt")
+        onAccepted: projectDialog.useDirectory(window.localPathOf(selectedFolder))
     }
     RoleSetDialog {
         id: roleSetDialog
@@ -4271,6 +4277,8 @@ ApplicationWindow {
         Text {
             id: toastText
             anchors.centerIn: parent
+            // Toasts nennen Namen von Projekten, Gruppen und Pfaden: nie als Rich Text lesen.
+            textFormat: Text.PlainText
             text: toast.text
             color: Theme.textBright
             font.pixelSize: 12

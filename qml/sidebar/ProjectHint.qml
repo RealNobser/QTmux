@@ -43,6 +43,7 @@ Item {
         anchors.rightMargin: 8
         spacing: 6
         Text {
+            textFormat: Text.PlainText
             objectName: "hintName"
             Layout.fillWidth: true
             text: qsTr("Projekt erkannt: %1").arg(hint.name)
@@ -52,6 +53,7 @@ Item {
             maximumLineCount: 1
         }
         Text {
+            textFormat: Text.PlainText
             objectName: "hintView"
             text: qsTr("Ansehen …")
             color: Theme.textBright

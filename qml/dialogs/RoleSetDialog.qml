@@ -11,8 +11,9 @@ import QTmux
 // Ablauf: Verzeichnis (Vorgabe das der aktiven Sitzung, änderbar) → Plan (`planRoleSet`) zeigen
 // → erst der Hauptknopf führt aus (`executeRoleSet`). Die Fenster der Sitzungen entstehen erst
 // nach der Rückkehr; der Dialog wartet auf `roleSetPlaced` und schließt erst danach.
-// Ein Fehler steht im Klartext im Dialog; der Dialog selbst schließt keine Sitzung (die
-// Rücknahme gehört dem Kern, WARTET AUF KERN Z3 für den Zeitablauf der Platzierung).
+// Ein Fehler steht im Klartext im Dialog; der Dialog selbst schließt keine Sitzung: Scheitert
+// der Lauf in der Mitte oder bekommt eine Sitzung kein Fenster (Z3), nimmt der Kern zurück und
+// liefert den Satz; bleibt das Projekt stehen (`projectKept`), sagt der Dialog es dazu.
 AppDialog {
     id: dlg
 
@@ -84,6 +85,7 @@ AppDialog {
     }
 
     function execute() {
+        if (replanTimer.running) { replanTimer.stop(); dlg.replan(); return }
         if (!dlg.canRun) return
         const name = dlg.newProject ? nameField.text.trim() : dlg.plan.name
         const r = dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
@@ -111,8 +113,11 @@ AppDialog {
                 dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount)
                 dlg.close()
             } else {
-                dlg.errorText = result.error && result.error.length > 0
+                let t = result.error && result.error.length > 0
                         ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
+                if (result.projectKept === true)
+                    t += " " + qsTr("Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.")
+                dlg.errorText = t
                 dlg.replan()
             }
         }
@@ -127,13 +132,19 @@ AppDialog {
     Shortcut {
         sequences: ["Return", "Enter"]
         enabled: dlg.visible && !dlg.busy
-        onActivated: dlg.execute()
+        // Im Verzeichnisfeld zeigt Enter nur den Plan für das getippte Verzeichnis; ausgeführt
+        // wird erst danach (sonst liefe ein Plan, den der Mensch nicht gesehen hat).
+        onActivated: {
+            if (dirField.activeFocus || replanTimer.running) { replanTimer.stop(); dlg.replan() }
+            else dlg.execute()
+        }
     }
 
     contentItem: ColumnLayout {
         spacing: 14
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: qsTr("Rollensatz anlegen")
             color: Theme.textBright
@@ -141,6 +152,7 @@ AppDialog {
             font.bold: true
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: Theme.textBright
@@ -151,7 +163,7 @@ AppDialog {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 4
-            Text { text: qsTr("Verzeichnis"); color: Theme.muted; font.pixelSize: 12 }
+            Text { textFormat: Text.PlainText; text: qsTr("Verzeichnis"); color: Theme.muted; font.pixelSize: 12 }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -179,6 +191,7 @@ AppDialog {
 
         // Projekt: vorhanden (nur nennen) oder neu (Name und Kürzel änderbar).
         Text {
+            textFormat: Text.PlainText
             objectName: "existingText"
             visible: dlg.plan !== null && dlg.plan.projectExists
             Layout.fillWidth: true
@@ -195,7 +208,7 @@ AppDialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Text { text: qsTr("Neues Projekt"); color: Theme.muted; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; text: qsTr("Neues Projekt"); color: Theme.muted; font.pixelSize: 12 }
                 DialogField {
                     id: nameField
                     objectName: "nameField"
@@ -207,7 +220,7 @@ AppDialog {
             ColumnLayout {
                 Layout.preferredWidth: 64
                 spacing: 4
-                Text { text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
                 DialogField {
                     id: shortField
                     objectName: "shortField"
@@ -224,7 +237,7 @@ AppDialog {
             visible: dlg.plan !== null && dlg.plan.sessions.length > 0
             Layout.fillWidth: true
             spacing: 4
-            Text { text: qsTr("Sitzungen"); color: Theme.muted; font.pixelSize: 12 }
+            Text { textFormat: Text.PlainText; text: qsTr("Sitzungen"); color: Theme.muted; font.pixelSize: 12 }
             ListView {
                 id: planList
                 objectName: "planList"
@@ -247,6 +260,7 @@ AppDialog {
                         Layout.fillWidth: true
                         spacing: 6
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.roleName
                             color: Theme.textBright
                             font.pixelSize: 13
@@ -254,6 +268,7 @@ AppDialog {
                             font.strikeout: row.modelData.skipped
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             color: Theme.muted
@@ -264,6 +279,7 @@ AppDialog {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         objectName: "slotNote"
                         visible: text.length > 0
                         Layout.fillWidth: true
@@ -282,6 +298,7 @@ AppDialog {
         Repeater {
             model: dlg.blocking
             delegate: Text {
+                textFormat: Text.PlainText
                 required property string modelData
                 objectName: "blockingText"
                 Layout.fillWidth: true
@@ -293,6 +310,7 @@ AppDialog {
         }
 
         Text {
+            textFormat: Text.PlainText
             objectName: "emptyDirText"
             visible: dlg.plan === null && !dlg.busy
             Layout.fillWidth: true
@@ -303,6 +321,7 @@ AppDialog {
         }
 
         Text {
+            textFormat: Text.PlainText
             objectName: "busyText"
             visible: dlg.busy
             Layout.fillWidth: true
@@ -312,6 +331,7 @@ AppDialog {
         }
 
         Text {
+            textFormat: Text.PlainText
             objectName: "errorText"
             visible: dlg.errorText.length > 0
             Layout.fillWidth: true
