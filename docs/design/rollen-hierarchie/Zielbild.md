@@ -432,6 +432,13 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert
   (Vorgabe 25, höchstens 100), `whoami.tasks` nennt höchstens 25. **Frage an den Owner:** Passen die
   Zahlen, und genügt ein Kürzen statt eines eigenen Archivs?
+- **D5** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Ein Auftragsbuch, das sich nicht
+  speichern lässt (unlesbar, fremd, neuere Fassung, zu groß, Schreiben gescheitert), nimmt keine
+  Änderung an, auch vom Menschen nicht; „Wartet auf Sie“ nennt den Grund, ein gescheitertes
+  Schreiben lässt sich dort erneut versuchen. Ein unlesbares Buch wird nicht mehr durch ein
+  leeres ersetzt (vorher: Sicherung, dann neu beginnen). Benachrichtigungen erst nach dem
+  Speichern. **Frage an den Owner:** Soll es einen Handgriff geben, ein unlesbares Buch
+  beiseitezulegen und neu zu beginnen? Die Nummern begännen dann wieder bei 1.
 - **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
   Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
   Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in

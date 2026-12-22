@@ -15,11 +15,14 @@ namespace qtmux {
 /// Ablage des Auftragsbuchs (QTMUX-169, Stufe 4, Teil 2) in einer eigenen Datei des Profils
 /// (`taskbook.json`), nach dem Muster von `HierarchyStore`:
 /// - Lesen über `safefile::read` mit der Grenze des Buchs (`taskbook::limits::kMaxJsonBytes`).
-/// - Kaputt oder fremd: mit leerem Buch weiter, vor dem ersten Schreiben eine Sicherung
-///   `<datei>.bak-<zeitmarke>`, die nie überschrieben wird; scheitert sie, wird nicht
-///   geschrieben.
-/// - Neuere Fassung, zu groß, keine reguläre Datei: leeres Buch, in dieser Laufzeit NIE
-///   schreiben (sonst gingen Aufträge einer neueren Fassung verloren).
+/// - D5: Ein Buch, das sich nicht speichern lässt, nimmt keine Änderung an. Kaputt, fremd, aus
+///   einer neueren Fassung, zu groß oder keine reguläre Datei: leeres Buch, jede Änderung wird
+///   abgelehnt (`book-unavailable`), die Datei nie geschrieben. So beginnt die Zählung nie neu,
+///   während das alte Buch daliegt. Scheitert ein Schreiben, wird ab dann abgelehnt, bis ein
+///   erneuter Versuch gelingt (alle `retryDelayMs`). `problem()` sagt den Grund in einem Satz.
+/// - D5: erst speichern, dann benachrichtigen. `noticesRaised` kommt erst nach gelungenem
+///   Schreiben, auch für die Änderung, bei der es scheiterte (die bleibt im Speicher angenommen,
+///   weil das verzögerte Schreiben erst danach davon weiß).
 /// - Schreiben atomar (`QSaveFile`), verzögert, und beim Beenden (`saveNow`).
 ///
 /// Geändert wird das Buch nur über `assign`/`apply`; beide prüfen die Regeln des Buchs
@@ -39,10 +42,15 @@ public:
 
     void load();
     LoadState loadState() const { return m_state; }
-    bool writable() const { return m_state != LoadState::Refused; }
+    /// Darf die Datei geschrieben werden (gelesen oder nicht vorhanden)?
+    bool writable() const { return m_state == LoadState::Loaded || m_state == LoadState::Missing; }
+    /// D5: Nimmt das Buch Änderungen an? Nur, wenn es geschrieben werden darf und das letzte
+    /// Schreiben nicht gescheitert ist.
+    bool acceptsChanges() const { return writable() && m_lastWriteError.isEmpty(); }
+    /// Warum nicht (ein Satz in der Sprache der App), sonst leer.
+    QString problem() const;
     QString filePath() const { return m_path; }
-    QString backupPath() const { return m_backupPath; }
-    /// {state, message, path, writable, backup, lastWriteError, dirty, open, total}
+    /// {state, message, path, writable, acceptsChanges, problem, lastWriteError, dirty, open, total}
     QJsonObject status() const;
 
     const taskbook::Book &book() const { return m_book; }
@@ -56,6 +64,7 @@ public:
                            const taskbook::OpArgs &args, const taskbook::NumberOf &number = {});
 
     void setSaveDelayMs(int ms) { m_saveDelayMs = ms; }
+    void setRetryDelayMs(int ms) { m_retryDelayMs = ms; }
     bool dirty() const { return m_dirty; }
     bool saveNow();
     QString lastWriteError() const { return m_lastWriteError; }
@@ -73,24 +82,28 @@ signals:
     void taskChanged(const QString &nodeKey, int number);
     void changed();
     void saveFailed(const QString &reason);
-    /// Benachrichtigungen eines gelungenen Handgriffs, gleich wer ihn tat (MCP oder der Mensch
-    /// an der Oberfläche). Zugestellt werden sie vom MCP-Server (`McpServer::watchTasks`).
+    /// Benachrichtigungen gelungener Handgriffe, gleich wer sie tat (MCP oder der Mensch an der
+    /// Oberfläche), erst nachdem sie gespeichert sind (D5). Zugestellt werden sie vom MCP-Server
+    /// (`McpServer::watchTasks`).
     void noticesRaised(const QList<taskbook::Notice> &notices);
 
 private:
     qint64 now() const;
     void touch();
-    bool makeBackup();
+    void releaseHeld();
+    taskbook::Result unavailable() const;
 
     QString m_path;
     taskbook::Book m_book;
     LoadState m_state = LoadState::NotLoaded;
     QString m_message;
-    QString m_backupPath;
     QString m_lastWriteError;
     bool m_dirty = false;
     int m_saveDelayMs = 2000;
+    int m_retryDelayMs = 5000;
     QTimer *m_saveTimer = nullptr;
+    QTimer *m_retryTimer = nullptr;
+    QList<taskbook::Notice> m_held;   // D5: bis zum gelungenen Schreiben
     std::function<qint64()> m_clockForTest;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
 };

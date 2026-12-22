@@ -461,6 +461,28 @@ private slots:
         QCOMPARE(delivered.size(), 1);   // nicht doppelt
     }
 
+    /// D5: Nimmt das Buch nichts an, lehnen die ändernden Werkzeuge mit eigenem Grund ab; lesen geht.
+    void unavailableBookRefusesChanges()
+    {
+        Rig rig;
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "vorher"}});
+        rig.book.setRetryDelayMs(0);
+        rig.book.setWriterForTest([](const QString &, const QByteArray &, QString *err) {
+            *err = QStringLiteral("Platte voll");
+            return false;
+        });
+        rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "scheitert beim Schreiben"}});
+        bool err = false;
+        const QJsonObject r = rig.call(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "danach"}}, &err).toObject();
+        QVERIFY(err);
+        QCOMPARE(r.value("reason").toString(), QStringLiteral("book-unavailable"));
+        QVERIFY(!r.value("message").toString().isEmpty());
+        err = false;
+        rig.call(kW, "task_report", {{"task", "A-1"}, {"state", "in-progress"}}, &err);
+        QVERIFY(err);
+        QCOMPARE(rig.call(kC, "list_tasks", {}).toObject().value("total").toInt(), 2);
+    }
+
     /// D4: `list_tasks` begrenzt und blättert; `whoami.tasks` nennt höchstens eine Seite.
     void listTasksPages()
     {

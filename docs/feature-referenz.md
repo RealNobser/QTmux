@@ -1578,8 +1578,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Buch zur Größenprüfung serialisierte), Laden rund 190 ms, Speichern rund 150 ms. Verwaiste Verweise
   (Sitzung ohne Zugehörigkeit, Projekt gelöscht) werden gekennzeichnet (`orphans`), nie gelöscht.
 - **Ablage** (`core/TaskBookStore`, `taskbook.json` je Profil): Muster `HierarchyStore`
-  (`safefile::read`, Sicherung vor dem ersten Schreiben über eine kaputte Datei, nie über eine
-  neuere Fassung, eine zu große oder keine reguläre Datei; atomar, verzögert, beim Beenden).
+  (`safefile::read`; atomar, verzögert, beim Beenden). D5: Ein Buch, das sich nicht speichern
+  lässt, nimmt keine Änderung an (`book-unavailable`, auch für den Menschen): kaputt, fremd, aus
+  einer neueren Fassung, zu groß oder keine reguläre Datei, dann wird die Datei auch nie
+  geschrieben. Die Zählung beginnt so nie neu, solange das alte Buch daliegt; abweichend vom
+  Bestand legt das Buch darum keine Sicherung an und arbeitet nicht leer weiter. Scheitert ein
+  Schreiben, gilt dasselbe, bis ein erneuter Versuch gelingt (alle 5 s oder über „Erteilen“ am
+  Eintrag `book` unter „Wartet auf Sie“, der den Grund nennt, `TaskBookStore::problem`).
+  Benachrichtigungen gehen erst nach gelungenem Schreiben hinaus. Die Änderung, bei der das
+  Schreiben scheitert, bleibt im Speicher angenommen: Das verzögerte Schreiben erfährt erst
+  danach davon.
 - **MCP:** sechs Werkzeuge, Fehlerform und Zustellung in MCP.md, „Auftragsbuch“.
   Zugestellt wird über das Signal `TaskBookStore::noticesRaised`, gleich ob ein Agent über MCP
   oder der Mensch an der Oberfläche gehandelt hat (`McpServer::watchTasks`).

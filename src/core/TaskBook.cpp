@@ -172,6 +172,7 @@ QString reasonKey(Reason r)
     case Reason::TitleMissing: return QStringLiteral("title-missing");
     case Reason::BookFull: return QStringLiteral("book-full");
     case Reason::NodeFull: return QStringLiteral("node-full");
+    case Reason::BookUnavailable: return QStringLiteral("book-unavailable");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
@@ -237,6 +238,9 @@ QString reasonText(Reason r)
         return tr("Bitte einen Titel angeben.");
     case Reason::BookFull:
         return tr("Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.");
+    case Reason::BookUnavailable:
+        return tr("Das Auftragsbuch lässt sich nicht speichern und nimmt darum keine Änderungen an. "
+                  "Den Grund nennt QTmux unter „Wartet auf Sie“.");
     case Reason::NodeFull:
         return tr("Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte "
                   "abgeschlossene abwarten oder welche zurückziehen.");

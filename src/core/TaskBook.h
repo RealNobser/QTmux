@@ -105,6 +105,7 @@ enum class Reason {
     TitleMissing,
     BookFull,              ///< eine Grenze des Buchs ist erreicht
     NodeFull,              ///< D4: das Projekt (bzw. die Familie) hat die Höchstzahl offener Aufträge
+    BookUnavailable,       ///< D5: das Buch lässt sich nicht speichern und nimmt nichts an
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };

@@ -145,6 +145,61 @@ private slots:
         QVERIFY(!rig.board.grant(key).isEmpty());   // nichts mehr zu erteilen
     }
 
+    /// D5: Nimmt das Buch nichts an, steht das zuerst unter „Wartet auf Sie“, mit dem Grund; die
+    /// Handgriffe des Menschen lehnen mit dem eigenen Grund ab; „Erteilen“ versucht das Speichern
+    /// erneut.
+    void bookThatCannotBeSavedShowsAndRefuses()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        rig.apply(kW, ref, Op::RequestException, a);
+        const QString exceptionKey = rig.only("exception").value("key").toString();
+        QVERIFY(rig.only("book").isEmpty());
+        bool fail = true;
+        rig.book.setRetryDelayMs(0);
+        rig.book.setWriterForTest([&](const QString &, const QByteArray &, QString *err) {
+            if (fail) *err = QStringLiteral("Platte voll");
+            return !fail;
+        });
+        a.gate = QStringLiteral("test");
+        rig.apply(kW, ref, Op::RequestException, a);   // angenommen, das Schreiben scheitert
+        const QVariantMap item = rig.only("book");
+        QVERIFY(!item.isEmpty());
+        QCOMPARE(rig.board.waiting().first().toMap().value("kind").toString(), QStringLiteral("book"));
+        QVERIFY(item.value("reason").toString().contains(QStringLiteral("Platte voll")));
+        QVERIFY(item.value("retry").toBool());
+        QCOMPARE(rig.board.grant(exceptionKey), taskbook::reasonText(taskbook::Reason::BookUnavailable));
+        QCOMPARE(rig.board.decline("book"), rig.book.problem());
+        QVERIFY(!rig.board.grant("book").isEmpty());   // scheitert noch
+        fail = false;
+        QCOMPARE(rig.board.grant("book"), QString());
+        QVERIFY(rig.only("book").isEmpty());
+        QCOMPARE(rig.board.grant(exceptionKey), QString());
+    }
+
+    /// D5: Ein unlesbares Buch: kein erneuter Versuch, nur der Grund.
+    void unreadableBookShows()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath(TaskBookStore::fileName());
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("{ kaputt");
+        }
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        TaskBookStore broken(path);
+        broken.load();
+        rig.board.setStoresForTest(&rig.store, &broken);
+        const QVariantMap item = rig.only("book");
+        QVERIFY(!item.isEmpty());
+        QVERIFY(!item.value("retry").toBool());
+        QCOMPARE(item.value("reason").toString(), broken.problem());
+        QCOMPARE(rig.board.grant("book"), broken.problem());
+    }
+
     void releaseOnlyWhereTheHumanDecides()
     {
         // Ohne Tore ist der Auftrag nach der Meldung freigegeben (E16); nur der Mensch gibt frei.

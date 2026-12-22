@@ -100,6 +100,12 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                       {"commit", t.commit}};
         return m;
     };
+    if (ts && !ts->acceptsChanges() && !hidden(QStringLiteral("book"))) {
+        // D5: Der Mensch sieht, dass das Buch nichts annimmt, und warum.
+        out << QVariantMap{{"key", QStringLiteral("book")}, {"kind", QStringLiteral("book")},
+                           {"reason", ts->problem()},
+                           {"retry", ts->writable() && !ts->lastWriteError().isEmpty()}};
+    }
     if (ts) {
         for (const Task &t : ts->book().tasks()) {
             if (taskbook::isClosed(t.state)) continue;
@@ -180,6 +186,11 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     const QStringList parts = key.split(QLatin1Char('|'));
     HierarchyStore *hs = hierarchy();
     TaskBookStore *ts = book();
+    if (key == QLatin1String("book") && ts) {
+        if (ts->acceptsChanges()) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
+        if (!grantIt || !ts->writable()) return ts->problem();
+        return ts->saveNow() ? QString() : ts->problem();   // erneut speichern
+    }
     if (parts.size() < 3 || !hs || !ts) return taskbook::reasonText(taskbook::Reason::UnknownTask);
     if (parts.first() == QLatin1String("vacancy"))
         return tr("Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.");

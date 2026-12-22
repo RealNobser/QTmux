@@ -10,6 +10,8 @@
 #include <QTimer>
 #include <QtDebug>
 
+#include <utility>
+
 namespace qtmux {
 
 // Übersetzung: `TaskBookStore::tr` (Q_OBJECT), Kontext `qtmux::TaskBookStore`.
@@ -42,6 +44,9 @@ TaskBookStore::TaskBookStore(const QString &filePath, QObject *parent)
     m_saveTimer = new QTimer(this);
     m_saveTimer->setSingleShot(true);
     connect(m_saveTimer, &QTimer::timeout, this, [this] { saveNow(); });
+    m_retryTimer = new QTimer(this);
+    m_retryTimer->setSingleShot(true);
+    connect(m_retryTimer, &QTimer::timeout, this, [this] { saveNow(); });
 }
 
 TaskBookStore::~TaskBookStore()
@@ -62,6 +67,9 @@ void TaskBookStore::load()
     taskbook::Book fresh;
     m_dirty = false;
     m_message.clear();
+    m_lastWriteError.clear();
+    m_held.clear();
+    m_retryTimer->stop();
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
         m_book = fresh;
@@ -71,7 +79,7 @@ void TaskBookStore::load()
     if (!fi.isFile()) {
         m_book = fresh;
         m_state = LoadState::Refused;
-        m_message = tr("„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherte Aufträge "
+        m_message = tr("„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an "
                        "und schreibt diese Datei nicht.").arg(m_path);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
@@ -80,8 +88,8 @@ void TaskBookStore::load()
     if (!rd.ok) {
         m_book = fresh;
         m_state = LoadState::Refused;
-        m_message = tr("Die gespeicherten Aufträge wurden nicht gelesen: %1 QTmux schreibt die "
-                       "Datei in dieser Laufzeit nicht.").arg(rd.error);
+        m_message = tr("Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt "
+                       "keine Änderungen an und schreibt die Datei nicht.").arg(rd.error);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
@@ -95,18 +103,35 @@ void TaskBookStore::load()
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_book = fresh;
         m_state = LoadState::Unreadable;
-        m_message = tr("Die gespeicherten Aufträge sind nicht lesbar (%1). QTmux arbeitet ohne "
-                       "sie und legt vor dem ersten Schreiben eine Sicherung an.").arg(lr.message);
+        m_message = tr("Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt "
+                       "keine Änderungen an, damit kein neues Buch das alte ersetzt.").arg(lr.message);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     case hierarchy::LoadResult::Overwrite::Never:
         m_book = fresh;
         m_state = LoadState::Refused;
-        m_message = tr("Die gespeicherten Aufträge werden nicht verwendet (%1). QTmux schreibt "
-                       "die Datei in dieser Laufzeit nicht.").arg(lr.message);
+        m_message = tr("Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch "
+                       "nimmt keine Änderungen an und schreibt die Datei nicht.").arg(lr.message);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
+}
+
+QString TaskBookStore::problem() const
+{
+    if (m_state == LoadState::NotLoaded) return tr("Das Auftragsbuch ist noch nicht gelesen.");
+    if (!writable()) return m_message;
+    if (!m_lastWriteError.isEmpty())
+        return m_lastWriteError + QLatin1Char(' ')
+               + tr("Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.");
+    return {};
+}
+
+taskbook::Result TaskBookStore::unavailable() const
+{
+    taskbook::Result r;
+    r.reason = taskbook::Reason::BookUnavailable;
+    return r;
 }
 
 QJsonObject TaskBookStore::status() const
@@ -115,7 +140,8 @@ QJsonObject TaskBookStore::status() const
                        {"message", m_message},
                        {"path", m_path},
                        {"writable", writable()},
-                       {"backup", m_backupPath},
+                       {"acceptsChanges", acceptsChanges()},
+                       {"problem", problem()},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
                        {"open", m_book.openCount()},
@@ -127,11 +153,12 @@ taskbook::Result TaskBookStore::assign(const hierarchy::Hierarchy &h, const role
                                        const QString &pointer, const taskbook::NumberOf &number,
                                        const std::optional<taskbook::TaskRef> &partOf)
 {
+    if (!acceptsChanges()) return unavailable();
     taskbook::Result r = m_book.assign(h, c, recipientUid, title, pointer, now(), number, partOf);
     if (r.ok) {
-        touch();
+        m_held += r.notices;
         emit taskChanged(taskbook::nodeKey(r.task.ref.node), r.task.ref.number);
-        if (!r.notices.isEmpty()) emit noticesRaised(r.notices);
+        touch();
     }
     return r;
 }
@@ -140,11 +167,12 @@ taskbook::Result TaskBookStore::apply(const hierarchy::Hierarchy &h, const rolea
                                       const taskbook::TaskRef &ref, taskbook::Op op,
                                       const taskbook::OpArgs &args, const taskbook::NumberOf &number)
 {
+    if (!acceptsChanges()) return unavailable();
     taskbook::Result r = m_book.apply(h, c, ref, op, args, now(), number);
     if (r.ok) {
-        touch();
+        m_held += r.notices;
         emit taskChanged(taskbook::nodeKey(ref.node), ref.number);
-        if (!r.notices.isEmpty()) emit noticesRaised(r.notices);
+        touch();
     }
     return r;
 }
@@ -161,34 +189,21 @@ void TaskBookStore::touch()
     m_saveTimer->start(m_saveDelayMs);
 }
 
-bool TaskBookStore::makeBackup()
+void TaskBookStore::releaseHeld()
 {
-    if (!m_backupPath.isEmpty()) return true;
-    if (!QFileInfo::exists(m_path)) return true;
-    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-    QString target = m_path + QStringLiteral(".bak-") + stamp;
-    for (int n = 2; QFileInfo::exists(target) && n < 1000; ++n)
-        target = m_path + QStringLiteral(".bak-") + stamp + QStringLiteral("-%1").arg(n);
-    if (QFileInfo::exists(target) || !QFile::copy(m_path, target)) {
-        m_lastWriteError = tr("Die Sicherung „%1“ ließ sich nicht anlegen; die Aufträge werden "
-                              "nicht gespeichert.").arg(target);
-        return false;
-    }
-    m_backupPath = target;
-    qWarning("QTmux: Sicherung des unlesbaren Auftragsbuchs angelegt: %s", qPrintable(target));
-    return true;
+    if (m_held.isEmpty()) return;
+    const QList<taskbook::Notice> out = std::exchange(m_held, {});
+    emit noticesRaised(out);
 }
 
 bool TaskBookStore::saveNow()
 {
     m_saveTimer->stop();
-    if (!m_dirty) return true;
-    if (!writable()) return false;
-    if (m_state == LoadState::Unreadable && !makeBackup()) {
-        qWarning("QTmux: %s", qPrintable(m_lastWriteError));
-        emit saveFailed(m_lastWriteError);
-        return false;
+    if (!m_dirty) {
+        releaseHeld();
+        return true;
     }
+    if (!writable()) return false;
     const QByteArray data = m_book.toJson();
     QString err;
     bool ok = false;
@@ -216,10 +231,16 @@ bool TaskBookStore::saveNow()
         m_lastWriteError = tr("Die Aufträge ließen sich nicht speichern: %1").arg(err);
         qWarning("QTmux: %s", qPrintable(m_lastWriteError));
         emit saveFailed(m_lastWriteError);
+        emit changed();
+        if (m_retryDelayMs > 0) m_retryTimer->start(m_retryDelayMs);
         return false;
     }
+    const bool recovered = !m_lastWriteError.isEmpty();
     m_lastWriteError.clear();
+    m_retryTimer->stop();
     m_dirty = false;
+    if (recovered) emit changed();
+    releaseHeld();
     return true;
 }
 
