@@ -1822,6 +1822,18 @@ private slots:
         QVERIFY(opened(set, "familyId", f.id));
         QVERIFY2(!trigger(QStringLiteral("family"), f.id, QStringLiteral("Projekteinstellungen …")), "Eine Familie hat keine Projekteinstellungen");
 
+        // Rechtsklick auf die Karte der Übersicht: eigenes Menü, derselbe Dialog.
+        QObject *cardMenu = byId(QStringLiteral("projectMenu"));
+        QVERIFY(cardMenu);
+        cardMenu->setProperty("projectId", p.id);
+        QQuickItem *entry = nullptr;
+        for (int i = 0; i < cardMenu->property("count").toInt() && !entry; ++i) {
+            QMetaObject::invokeMethod(cardMenu, "itemAt", Q_RETURN_ARG(QQuickItem *, entry), Q_ARG(int, i));
+            if (entry && entry->objectName() != QLatin1String("projectSettingsEntry")) entry = nullptr;
+        }
+        QVERIFY(entry && QMetaObject::invokeMethod(entry, "triggered"));
+        QVERIFY(opened(settings, "projectId", p.id));
+
         openOverview();
         QQuickItem *button = nullptr;
         QTRY_VERIFY((button = itemNamed(overviewItem(), QStringLiteral("projectSettings-wege-p"))) && button->isVisible());
