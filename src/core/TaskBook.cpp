@@ -1040,24 +1040,53 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
     if (isClosed(t.state) && !isClosed(before)) shortenClosed(t);
-    // Sicherheitsprüfung zu D4: Was wächst, endet für die übrigen Handgriffe an der weichen
-    // Grenze und an der Grenze des Knotens. Die Reserve bis zur harten Grenze haben die
-    // Handgriffe, die leeren (zurückziehen, ausgeliefert), und die, die einschränken
-    // (zurückgeben, Ausnahme ablehnen, beanstanden): Ein volles Projekt darf eine Rücknahme nie
-    // sperren. Vorher fallen die am längsten abgeschlossenen Aufträge weg. Was schrumpft, geht
-    // immer.
-    const bool clears = op == Op::Withdraw || op == Op::MarkReleased || op == Op::SendBack
-                        || op == Op::DeclineException || (op == Op::Verdict && args.verdict == Verdict::Flagged);
+    // Sicherheitsprüfung zu D4: Was wächst, endet an der weichen Grenze und an der Grenze des
+    // Knotens. Vorher fallen die am längsten abgeschlossenen Aufträge weg (beim Knoten zuerst
+    // dessen eigene). Was schrumpft, geht immer.
+    // - Was leert (zurückziehen, ausgeliefert), hat die Reserve bis zur harten Grenze und keine
+    //   Grenze des Knotens: Es bringt keinen Text des Aufrufers mit, der nennenswert wüchse.
+    // - Was einschränkt (zurückgeben, Ausnahme ablehnen, beanstanden), darf ein volles Projekt
+    //   nie sperren, aber auch keinen Text grenzenlos ablegen: Passt es nicht, wird der Text des
+    //   Aufrufers weggelassen, und der Zustand ändert sich innerhalb eines begrenzten Zuschlags
+    //   (die halbe Reserve, ein Achtel des Anteils am Knoten). Jeder solche Handgriff setzt einen
+    //   üblichen voraus (Meldung zur Prüfung, Bitte um Ausnahme), der an den Grenzen endet.
+    const bool clears = op == Op::Withdraw || op == Op::MarkReleased;
+    const bool restricts = op == Op::SendBack || op == Op::DeclineException
+                           || (op == Op::Verdict && args.verdict == Verdict::Flagged);
     const QString key = nodeKey(ref.node);
-    const qint64 delta = taskBytes(t) - taskBytes(*found);
-    const qint64 needTotal = delta > 0 ? bytes() + delta - (clears ? maxBytes() : softMaxBytes()) : 0;
-    const qint64 needNode = delta > 0 && !clears ? bytesAt(ref.node) + delta - nodeMaxBytes() : 0;
-    const std::optional<QList<int>> drops = planDrops(needTotal, needNode, key, ref);
-    if (!drops) {
-        r.reason = needNode > 0 && !planDrops(0, needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
+    struct Plan { qint64 delta = 0, needTotal = 0, needNode = 0; std::optional<QList<int>> drops; };
+    auto plan = [&](const Task &cand, qint64 totalLimit, qint64 nodeLimit) {
+        Plan p;
+        p.delta = taskBytes(cand) - taskBytes(*found);
+        if (p.delta > 0) {
+            p.needTotal = bytes() + p.delta - totalLimit;
+            p.needNode = nodeLimit > 0 ? bytesAt(ref.node) + p.delta - nodeLimit : 0;
+        }
+        p.drops = planDrops(p.needTotal, p.needNode, key, ref);
+        return p;
+    };
+    Plan p = plan(t, clears ? maxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
+    if (!p.drops && restricts) {
+        Task bare = t;
+        if (op == Op::Verdict && !bare.judgements.isEmpty()) bare.judgements.last().finding.clear();
+        if (op == Op::DeclineException)
+            for (Exception &e : bare.exceptions)
+                if (e.status == Exception::Status::Declined && e.decidedMs == nowMs) e.note.clear();
+        if (op == Op::SendBack && !bare.history.isEmpty()) bare.history.last().detail.clear();
+        const Plan q = plan(bare, softMaxBytes() + (maxBytes() - softMaxBytes()) / 2,
+                            nodeMaxBytes() + nodeMaxBytes() / 8);
+        if (q.drops) {
+            t = bare;
+            p = q;
+            r.textDropped = true;
+        }
+    }
+    if (!p.drops) {
+        r.reason = p.needNode > 0 && !planDrops(0, p.needNode, key, ref) ? Reason::NodeFull : Reason::BookFull;
         return r;
     }
-    dropAt(*drops);   // `found` gilt danach nicht mehr
+    const qint64 delta = p.delta;
+    dropAt(*p.drops);   // `found` gilt danach nicht mehr
     *findMutable(ref) = t;
     m_bytes += delta;
     m_nodeBytes[key] += delta;

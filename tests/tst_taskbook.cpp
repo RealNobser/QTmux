@@ -921,7 +921,8 @@ private slots:
     }
 
     /// Sicherheitsprüfung zu D4: Ein volles Projekt sperrt keine Rücknahme (zurückgeben,
-    /// Ausnahme ablehnen, beanstanden); ein Bestanden dagegen endet an der Grenze.
+    /// Ausnahme ablehnen, beanstanden); an der Grenze geht sie ohne den Text des Aufrufers. Ein
+    /// Bestanden dagegen endet an der Grenze.
     void fullNodeNeverBlocksARestriction()
     {
         const Hierarchy h = fixture();
@@ -936,11 +937,90 @@ private slots:
         QCOMPARE(r.reason, Reason::NodeFull);
         QCOMPARE(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed, QString(300, 'p')), kT0).reason,
                  Reason::NodeFull);
-        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(300, 'f')), kT0).ok);
-        QVERIFY(b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0).ok);
-        QVERIFY(b.apply(h, S("m1"), release, Op::SendBack, gate({}, QString(300, 's')), kT0).ok);
+        r = b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(300, 'f')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
+        QVERIFY(b.find(review)->judgements.last().finding.isEmpty());
+        QCOMPARE(b.find(review)->state, State::Rework);
+        r = b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
+        r = b.apply(h, S("m1"), release, Op::SendBack, gate({}, QString(300, 's')), kT0);
+        QVERIFY(r.ok);
+        QVERIFY(r.textDropped);
         QCOMPARE(b.find(release)->state, State::Rework);
-        QVERIFY(b.bytes() <= b.maxBytes());
+        QVERIFY(b.bytesAt(release.node) <= b.nodeMaxBytes() + b.nodeMaxBytes() / 8);
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
+    /// Sicherheitsprüfung zu D4: Einschränkende Handgriffe legen keinen Text grenzenlos ab. Viele
+    /// Aufträge stehen zugleich zur Prüfung, dann beanstandet ein Prüfer alle mit langem Befund:
+    /// Sie enden am Zuschlag des Knotens bzw. an der halben Reserve; die geschlossenen Aufträge
+    /// eines anderen Projekts überleben, und dessen Rückgabe und Zurückziehen gehen.
+    void restrictionsStayWithinTheirShare_data()
+    {
+        QTest::addColumn<bool>("fillOthers");
+        QTest::newRow("Grenze des Knotens") << false;
+        QTest::newRow("Grenze des Buchs") << true;
+    }
+    void restrictionsStayWithinTheirShare()
+    {
+        QFETCH(bool, fillOthers);
+        const Hierarchy h = fixture();   // P3 hat keine Tore: zur Prüfung gemeldet = freigegeben
+        Book b;
+        b.setMaxBytesForTest(64000);   // Knoten 16000 (Zuschlag 2000), übliche Grenze 60000, halbe Reserve 2000
+        auto p3task = [&](const char *title) {
+            const Result a = b.assign(h, S("c3"), "w4", title, {}, kT0);
+            if (!a.ok) qFatal("assign P3");
+            return a.task.ref;
+        };
+        const TaskRef closed3 = p3task("weg");
+        QVERIFY(b.apply(h, S("c3"), closed3, Op::Withdraw, {}, kT0).ok);
+        const TaskRef open3 = p3task("offen");
+        const TaskRef approved3 = p3task("frei");
+        QVERIFY(b.apply(h, S("w4"), approved3, Op::Start, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("w4"), approved3, Op::Submit, commit(A), kT0).ok);
+        QCOMPARE(b.find(approved3)->state, State::Approved);
+        // P1: Aufträge zur Prüfung, bis der Knoten voll ist.
+        QList<TaskRef> inReview;
+        // Beim zweiten Fall bleibt der Knoten unter seinem Anteil, damit die Grenze des Buchs
+        // zuerst greift.
+        const qint64 p1Stop = fillOthers ? b.nodeMaxBytes() * 3 / 4 : b.maxBytes();
+        while (b.bytesAt(NodeRef{NodeKind::Project, "P1"}) < p1Stop) {
+            const Result a = b.assign(h, S("c1"), "w1", QStringLiteral("x"), {}, kT0);
+            if (!a.ok) break;
+            if (!b.apply(h, S("w1"), a.task.ref, Op::Start, {}, kT0).ok) break;
+            if (!b.apply(h, S("w1"), a.task.ref, Op::Submit, commit(A), kT0).ok) break;
+            inReview << a.task.ref;
+        }
+        QVERIFY2(inReview.size() > 15, qPrintable(QString::number(inReview.size())));
+        if (fillOthers) {
+            // Die übrigen Knoten füllen, bis das Buch an der üblichen Grenze steht.
+            for (const char *c : {"c2", "m1"}) {
+                const QString to = QString::fromLatin1(c) == QLatin1String("m1") ? QStringLiteral("c1")
+                                                                                 : QStringLiteral("w3");
+                while (b.assign(h, S(c), to, QString(100, 'y'), {}, kT0).ok) {}
+            }
+            while (b.assign(h, S("c3"), "w4", QString(100, 'z'), {}, kT0).ok) {}
+            QVERIFY2(b.bytes() > b.softMaxBytes() - 800, qPrintable(QString::number(b.bytes())));
+        }
+        int flagged = 0, dropped = 0;
+        for (const TaskRef &ref : std::as_const(inReview)) {
+            const Result v = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Flagged, QString(1500, 'f')), kT0);
+            flagged += v.ok;
+            dropped += v.ok && v.textDropped;
+        }
+        QVERIFY(dropped > 0);
+        QVERIFY2(flagged < inReview.size(), "der Zuschlag muss enden");
+        QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) <= b.nodeMaxBytes() + b.nodeMaxBytes() / 8);
+        QVERIFY2(b.bytes() <= b.softMaxBytes() + (b.maxBytes() - b.softMaxBytes()) / 2,
+                 qPrintable(QString::number(b.bytes())));
+        if (fillOthers)   // die Grenze des Buchs griff, nicht die des Knotens
+            QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) < b.nodeMaxBytes());
+        else
+            QVERIFY(b.find(closed3) != nullptr);
+        QVERIFY(b.apply(h, human(), approved3, Op::SendBack, {}, kT0).ok);
+        QVERIFY(b.apply(h, S("c3"), open3, Op::Withdraw, {}, kT0).ok);
         QCOMPARE(b.bytes(), qint64(b.toJson().size()));
     }
 

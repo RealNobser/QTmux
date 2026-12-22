@@ -465,8 +465,11 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     auto reply = [&](const Result &r) {
         if (!r.ok) { deny(r.reason); return; }
         const Task *t = ts->book().find(r.task.ref);
-        text = compact(withUndelivered(ts->book().taskJson(h, t ? *t : r.task, num, &c),
-                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), r.task.ref));
+        QJsonObject o = withUndelivered(ts->book().taskJson(h, t ? *t : r.task, num, &c),
+                                        c.kind == Caller::Kind::Session ? c.sessionUid : QString(), r.task.ref);
+        // Sicherheitsprüfung zu D4: an der Grenze ohne Befund bzw. Begründung angenommen.
+        if (r.textDropped) o.insert("textDropped", true);
+        text = compact(o);
     };
 
     if (name == QLatin1String("list_tasks")) {

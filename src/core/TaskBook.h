@@ -262,6 +262,9 @@ struct Result {
     Reason reason = Reason::None;
     Task task;                  ///< der Auftrag danach (bei Erfolg)
     QList<Notice> notices;
+    /// Sicherheitsprüfung zu D4: Ein einschränkender Handgriff ging an der Grenze nur ohne den
+    /// Text des Aufrufers (Befund, Begründung); der Zustand hat sich trotzdem geändert.
+    bool textDropped = false;
     bool ok_() const { return ok; }
 };
 
@@ -369,6 +372,10 @@ public:
     /// Bytes der Aufträge an einem Knoten (offene und abgeschlossene, ohne Trennzeichen).
     qint64 bytesAt(const hierarchy::NodeRef &node) const;
     qint64 maxBytes() const;
+    /// Grenze für das Wachsen der üblichen Handgriffe (harte Grenze ohne Reserve).
+    qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
+    /// Anteil eines Knotens.
+    qint64 nodeMaxBytes() const { return maxBytes() / limits::kNodeShareDivisor; }
 
     /// Test-Naht: Größengrenze für Buchtests ohne 8 MB (0 = `limits::kMaxJsonBytes`).
     void setMaxBytesForTest(qint64 n) { m_maxBytesForTest = n; }
@@ -379,8 +386,6 @@ private:
     void pruneClosed();
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
     static qint64 taskBytes(const Task &t);
-    qint64 softMaxBytes() const { return maxBytes() - maxBytes() / limits::kClearReserveDivisor; }
-    qint64 nodeMaxBytes() const { return maxBytes() / limits::kNodeShareDivisor; }
     /// Welche abgeschlossenen Aufträge (am längsten abgeschlossen zuerst) müssten wegfallen, damit
     /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
     /// nicht. Indizes absteigend.

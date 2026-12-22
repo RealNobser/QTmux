@@ -1560,9 +1560,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nie); Datei höchstens 8 MB. Was wächst, endet für die üblichen Handgriffe bei 7,5 MB
   (`book-full`), und ein Projekt bzw. eine Familie belegt höchstens ein Viertel, 2 MB
   (`node-full`). Das letzte Sechzehntel bleibt den Handgriffen, die das Buch leeren (zurückziehen,
-  als ausgeliefert melden) oder einschränken (zurückgeben, Ausnahme ablehnen, beanstanden; für
-  sie gilt auch die Grenze des Knotens nicht, ein volles Projekt sperrt keine Rücknahme),
-  sodass sie auch an der Grenze gehen, ohne dass die Datei je größer wird
+  als ausgeliefert melden; ohne Grenze des Knotens). Was einschränkt (zurückgeben, Ausnahme
+  ablehnen, beanstanden), sperrt ein volles Projekt nie, legt aber auch keinen Text grenzenlos
+  ab: Passt es nicht, geht es ohne den Text des Aufrufers (`textDropped`), innerhalb der halben
+  Reserve und eines Achtels über dem Anteil des Knotens. Jeder solche Handgriff setzt einen
+  üblichen voraus, der an den Grenzen endet. So gehen sie auch an der Grenze, ohne dass die Datei je größer wird
   als das, was der nächste Start liest. Bevor das Buch ablehnt, fallen die am längsten
   abgeschlossenen Aufträge weg (bei der Grenze eines Knotens zuerst dessen eigene); offene nie.
   Was schrumpft, geht immer. `saveNow` schreibt zur Sicherheit nie mehr als die Lesegrenze (D4,
