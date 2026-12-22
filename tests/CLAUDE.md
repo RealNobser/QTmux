@@ -21,6 +21,10 @@ eine Schrift von 3 px. Ein
 neues Testprogramm mit QML braucht unter Windows `WIN32_EXECUTABLE FALSE`, sonst scheitert es stumm;
 der Schritt „Dialog-Tests laut (Windows)“ zeigt die Ausgabe auch bei Erfolg, samt Übersprungenem.
 
+Alle Windows-Testschritte laufen über [tools/ci-windows-tests.ps1](../tools/ci-windows-tests.ps1): je Test ein eigener
+Prozess mit Frist, die Ausgaben im Artefakt `windows-testberichte`. Ein Test, der ein Programm aus dem Bauordner
+zurücklässt, ist rot („Left behind“, Exit 4).
+
 ## Grenzen der CI als Beleg
 
 Aus den Teststand-Regeln der Wurzel-`CLAUDE.md`:

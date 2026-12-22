@@ -37,7 +37,7 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Darum liegt die
-    # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 12 = 52, dazu Einrichten.
+    # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 12 + 3 = 55, dazu Einrichten.
     # Gemessen am 2026-12-22: Bauen dort 14 bis 18, die Testschritte 0,5, 1,3 und 4 Minuten.
     timeout-minutes: 60
     strategy:
@@ -181,7 +181,7 @@ jobs:
 
       # Die Windows-Tests laufen über tools/ci-windows-tests.ps1, je Test ein eigener Prozess mit eigener Frist:
       # Ein übrig gebliebener Prozess hielt sonst die Ausgabe des Schritts offen, über timeout-minutes hinaus
-      # und ohne Log (Läufe 50978396090, 51180060879).
+      # und ohne Log (Läufe 50978396090, 51180060879). Lässt ein Test einen Prozess zurück, ist er rot.
       # Eigener Schritt VOR dem vollen Lauf: Hängt dort etwas, ist das Log dieses beendeten
       # Schritts schon gesichert. Ein Hänger im vollen Lauf hat einmal das ganze Job-Log
       # gekostet (QTMUX-168).

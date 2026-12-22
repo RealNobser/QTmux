@@ -6,7 +6,16 @@
 # the pipe of the step; the output goes to a file, line by line, and the step prints that file.
 #
 # ASCII only: Windows PowerShell 5.1 reads a script without BOM in the ANSI code page.
-# Exit codes: 0 all passed, 1 a test failed, 2 nothing to run or the list failed, 3 a deadline was hit.
+# Exit codes: 0 all passed, 1 a test failed, 2 nothing to run or the list failed, 3 a deadline was hit or time ran
+# out, 4 a test left a process behind, 5 it is unknown whether one did. The first that applies: 3, 1, 4, 5. The
+# summary lists every kind.
+#
+# A test that leaves a process behind does not pass: such a process can hold a step open. Neither does a test after
+# which the process list could not be read twice: a check that could not look must not say "passed".
+#
+# Known limit: only programs from the build folder are found. A program from elsewhere (say, a shell a test started
+# in a pseudo console) is ended with the tree when a deadline is hit, as long as its chain of parents is intact;
+# otherwise it survives and is not reported. Nothing is ever ended by its name.
 param(
     [Parameter(Mandatory = $true)][string]$BuildDir,
     [Parameter(Mandatory = $true)][string]$LogDir,
@@ -29,10 +38,12 @@ function Say([string]$text) {
     Write-Output $line
     [IO.File]::AppendAllText($summary, "$line`r`n")
 }
+# With a separator at the end, so that a folder beside it ("build2") does not count.
+$inside = $build.TrimEnd('\', '/') + '\'
 # Programs from the build folder that are still there. Their names say which test left them behind.
 function Leftovers {
     @(Get-CimInstance Win32_Process -OperationTimeoutSec 20 |
-        Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($build, [StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
 }
 
 $list = & ctest --test-dir $build -N
@@ -50,7 +61,8 @@ foreach ($t in ($json | ConvertFrom-Json).tests) {
 Say "$($names.Count) tests"
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$failed = @(); $late = @(); $notRun = @()
+$passed = 0
+$failed = @(); $late = @(); $notRun = @(); $leaving = @(); $unknown = @()
 foreach ($name in $names) {
     $left = $TotalSeconds - $clock.Elapsed.TotalSeconds
     if ($left -lt 5) { $notRun += $name; continue }
@@ -72,23 +84,40 @@ foreach ($name in $names) {
         & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $p.Id | ForEach-Object { Say "  $_" }
         $null = $p.WaitForExit(5000)
     }
-    try {
-        foreach ($rest in Leftovers) {
-            Say "LEFT BEHIND by ${name}: $($rest.Name) $($rest.ProcessId) parent $($rest.ParentProcessId) $($rest.CommandLine)"
-            Stop-Process -Id $rest.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-    } catch { Say "Leftovers of $name unknown: $_" }
-    $ok = $code -eq 0
-    if (-not $ok -and $late -notcontains $name) { $failed += $name }
+    # Two looks: what is only just ending is gone at the second one, and a query that failed once gets another try.
+    $rests = @(); $looked = $false
+    foreach ($look in 1, 2) {
+        try { $rests = @(Leftovers); $looked = $true }
+        catch { $looked = $false; Say "Process list after $name not readable (try $look): $_" }
+        if ($looked -and $rests.Count -eq 0) { break }
+        if ($look -eq 1) { Start-Sleep -Seconds 2 }
+    }
+    if (-not $looked) { $unknown += $name }
+    elseif ($rests.Count -gt 0) { $leaving += $name }
+    foreach ($rest in $rests) {
+        Say "LEFT BEHIND by ${name}: $($rest.Name) $($rest.ProcessId) parent $($rest.ParentProcessId) $($rest.CommandLine)"
+        Stop-Process -Id $rest.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    if ($code -ne 0 -and $late -notcontains $name) { $failed += $name }
+    $why = @()
+    if ($late -contains $name) { $why += 'deadline' } elseif ($code -ne 0) { $why += "exit code $code" }
+    if ($leaving -contains $name) { $why += 'left a process behind' }
+    if ($unknown -contains $name) { $why += 'leftovers unknown' }
+    $ok = $why.Count -eq 0
+    if ($ok) { $passed++ }
     if (-not $ok -or -not $OutputOnFailure) {
         if (Test-Path $log) { Get-Content -Encoding UTF8 $log } else { Say "NO OUTPUT FILE for $name" }
     }
-    Say "$(if ($ok) { 'PASSED' } else { "FAILED ($code)" }) $name $([Math]::Round($one.Elapsed.TotalSeconds, 1)) s"
+    Say "$(if ($ok) { 'PASSED' } else { "FAILED ($($why -join ', '))" }) $name $([Math]::Round($one.Elapsed.TotalSeconds, 1)) s"
 }
-Say "Passed $($names.Count - $failed.Count - $late.Count - $notRun.Count) of $($names.Count) in $([int]$clock.Elapsed.TotalSeconds) s"
+Say "Passed $passed of $($names.Count) in $([int]$clock.Elapsed.TotalSeconds) s"
 if ($failed) { Say "Failed: $($failed -join ', ')" }
 if ($late) { Say "Deadline: $($late -join ', ')" }
+if ($leaving) { Say "Left behind: $($leaving -join ', ')" }
+if ($unknown) { Say "Leftovers unknown: $($unknown -join ', ')" }
 if ($notRun) { Say "NOT RUN, no time left: $($notRun -join ', ')" }
 if ($late -or $notRun) { exit 3 }
 if ($failed) { exit 1 }
+if ($leaving) { exit 4 }
+if ($unknown) { exit 5 }
 exit 0
