@@ -767,6 +767,7 @@ ApplicationWindow {
         case "actClearScreen":    return qsTr("Bildschirm leeren")
         case "actResetInput":     return qsTr("Terminal-Eingabe zurücksetzen")
         case "actToggleTheme":    return qsTr("Design umschalten")
+        case "actOverview":       return qsTr("Übersicht")
         case "actSettings":       return qsTr("Einstellungen")
         case "actAbout":          return qsTr("Über QTmux")
         case "actQuit":           return qsTr("Beenden")
@@ -3352,6 +3353,7 @@ ApplicationWindow {
             // Eigenschaften DIESES Fensters umschalten und keine Einstellungen.
             ShortcutMenuItem { action: actToggleSidebar }
             ShortcutMenuItem { action: actToggleStatusBar }
+            ShortcutMenuItem { action: actOverview }   // QTMUX-168
         }
         ThemedMenu {
             title: qsTr("&Session")
@@ -4893,7 +4895,58 @@ ApplicationWindow {
             { title: qsTr("Rolle und Zugehörigkeit …"), sub: "", icon: "robot",
               keywords: "rolle projekt familie coordinator worker reviewer tester role",
               run: function(){ window.openRoleDialogForCurrent() } },
+            { title: window.overviewVisible ? qsTr("Übersicht schließen") : qsTr("Übersicht"),
+              sub: App.shortcutText(Hotkeys.bindings["actOverview"]), icon: "eye",
+              keywords: "übersicht projekte rollen familie overview",
+              run: function(){ window.toggleOverview() } },
         ]
+    }
+
+    // Übersicht (Entwurf Tafel 4): liegt über der Terminalfläche, die darunter unverändert
+    // weiterläuft (kein Umbau des Pane-Baums, Fokus und Scrollposition bleiben). Geschlossen
+    // ist sie ganz abgebaut, das Fenster damit pixelgleich zum Stand ohne Übersicht.
+    property bool overviewVisible: false
+    function toggleOverview() {
+        window.overviewVisible = !window.overviewVisible
+        if (!window.overviewVisible) window.focusActivePane()
+    }
+    Action {
+        id: actOverview
+        text: qsTr("Übersicht")
+        shortcut: Hotkeys.bindings["actOverview"]
+        checkable: true
+        checked: window.overviewVisible
+        enabled: !prefs.capturing
+        onTriggered: { window.overviewVisible = checked; if (!checked) window.focusActivePane() }
+    }
+    TaskBoard { id: taskBoard; sessions: sessions }
+    Loader {
+        id: overviewLoader
+        objectName: "overviewLoader"
+        active: window.overviewVisible
+        // Geometrie der Terminalfläche, ohne Teil des Layouts zu werden.
+        x: paneTreeLoader.parent.x + paneTreeLoader.x
+        y: paneTreeLoader.parent.y + paneTreeLoader.y
+        width: paneTreeLoader.width
+        height: paneTreeLoader.height
+        z: 5
+        sourceComponent: OverviewView {
+            overview: roleOverview
+            board: taskBoard
+            monoFamily: window.terminalFontFamily
+            onCloseRequested: window.toggleOverview()
+            onSessionOpenRequested: (sid) => {
+                window.overviewVisible = false
+                window.openSessionById(sid)
+                window.focusActivePane()
+            }
+            onDialogRequested: (uid, kind, nodeId, role) => roleDialog.openFor(uid, kind, nodeId, role)
+        }
+        onLoaded: item.forceActiveFocus()
+    }
+    Connections {
+        target: roleDialog
+        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     }
 
     // --- Mehrzeilige-Einfügung-Warnung -------------------------------------

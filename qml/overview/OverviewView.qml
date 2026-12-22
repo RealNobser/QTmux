@@ -1,0 +1,656 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QtQuick.Shapes
+import QTmux
+
+// Die Übersicht (QTMUX-168, Stufe 3, Entwurf Tafel 4): eigene Ansicht anstelle der
+// Terminalfläche. Die Terminals laufen darunter unverändert weiter; die Übersicht liegt nur
+// darüber und wird beim Schließen ganz abgebaut (Loader in Main.qml).
+//
+// Lesen über `overview` (RoleOverview), Aufträge und „Wartet auf Sie“ über `board` (TaskBoard,
+// darf fehlen). Die Übersicht ändert selbst nichts: Jeder Handgriff endet im Dialog „Rolle und
+// Zugehörigkeit“ (`dialogRequested`), der Klick auf eine Karte öffnet das Terminal
+// (`sessionOpenRequested`). Esc bricht ein Ziehen ab, sonst schließt es die Übersicht.
+FocusScope {
+    id: ovRoot
+    required property RoleOverview overview
+    property var board: null
+    property string monoFamily: "monospace"
+    property bool createProjectEnabled: false
+
+    signal closeRequested()
+    signal sessionOpenRequested(int sessionId)
+    signal dialogRequested(string uid, string nodeKind, string nodeId, string role)
+    signal createProjectRequested()
+
+    // --- Daten ------------------------------------------------------------------------
+    property int boardRev: 0
+    Connections {
+        target: ovRoot.board
+        ignoreUnknownSignals: true
+        function onTilesChanged() { ovRoot.boardRev++ }
+        function onWaitingChanged() { ovRoot.boardRev++ }
+    }
+    readonly property var st: { overview.revision; return overview.structure() }
+    readonly property var waitingList: { boardRev; return board ? board.waiting() : [] }
+    readonly property bool empty: (st.families || []).length === 0 && (st.projects || []).length === 0
+
+    function stageText(t) {
+        switch (t.state) {
+        case "assigned": return qsTr("beauftragt")
+        case "in-progress": return qsTr("in Arbeit")
+        case "in-review": return qsTr("zur Prüfung")
+        case "rework": return qsTr("Nachbesserung")
+        case "approved": return qsTr("freigegeben")
+        case "release-approved": return qsTr("darf ausliefern")
+        }
+        return t.state
+    }
+    function tileOf(entry) {
+        boardRev
+        if (!board || entry.id < 0) return null
+        const t = board.tileFor(entry.id)
+        return t && t.hasTask ? t : null
+    }
+    function taskLine(entry) {
+        const t = tileOf(entry)
+        return t ? t.taskId + " · " + stageText(t) : ""
+    }
+    function waitsForYou(taskId) {
+        for (let i = 0; i < waitingList.length; ++i)
+            if (waitingList[i].kind === "release" && waitingList[i].taskId === taskId) return true
+        return false
+    }
+    function tasksOf(p) {
+        const out = []
+        const seen = {}
+        const all = [].concat(p.coordinators, p.doers, p.checkers, p.others)
+        for (let i = 0; i < all.length; ++i) {
+            const t = tileOf(all[i])
+            if (!t || seen[t.taskId]) continue
+            seen[t.taskId] = true
+            const wfy = t.state === "approved" && waitsForYou(t.taskId)
+            out.push({ taskId: t.taskId, title: t.title || "", who: "#" + all[i].id, state: t.state,
+                       waitsForYou: wfy, passed: t.passed, gateCount: t.gateCount,
+                       stateText: wfy ? qsTr("freigegeben · wartet auf Sie")
+                                : t.state === "in-review" ? qsTr("zur Prüfung · %1 von %2").arg(t.passed).arg(t.gateCount)
+                                : stageText(t) })
+        }
+        return out
+    }
+    function allProjects() {
+        let ps = (st.projects || []).slice()
+        const fs = st.families || []
+        for (let i = 0; i < fs.length; ++i) ps = ps.concat(fs[i].projects)
+        return ps
+    }
+    readonly property var pendingReviews: {
+        boardRev; st
+        const out = []
+        const ps = allProjects()
+        for (let i = 0; i < ps.length; ++i) {
+            const ts = tasksOf(ps[i])
+            for (let k = 0; k < ts.length; ++k)
+                if (ts[k].state === "in-review")
+                    out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2 von %3 Toren bestanden").arg(ts[k].title).arg(ts[k].passed).arg(ts[k].gateCount) })
+        }
+        return out
+    }
+    readonly property var pendingOthers: {
+        boardRev; st
+        const out = []
+        const ps = allProjects()
+        for (let i = 0; i < ps.length; ++i) {
+            const ts = tasksOf(ps[i])
+            for (let k = 0; k < ts.length; ++k)
+                if (ts[k].state === "approved" && !ts[k].waitsForYou)
+                    out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2").arg(ts[k].title).arg(ps[i].release) })
+        }
+        return out
+    }
+    readonly property string topLabel: {
+        const fs = st.families || []
+        for (let i = 0; i < fs.length; ++i)
+            for (let k = 0; k < fs[i].sessions.length; ++k)
+                if (fs[i].sessions[k].role === "meta-coordinator") return fs[i].sessions[k].label
+        return ""
+    }
+
+    // --- Filter -----------------------------------------------------------------------
+    property string filterText: ""
+    function hay(s) {
+        return (s.title + " " + s.roleName + " " + s.role + " " + s.uid + " #" + s.id).toLowerCase()
+    }
+    function matches(s) {
+        const f = filterText.trim().toLowerCase()
+        return f.length === 0 || hay(s).indexOf(f) >= 0
+    }
+    function projectNameMatches(p) {
+        const f = filterText.trim().toLowerCase()
+        return f.length === 0 || (p.name + " " + p.shortName).toLowerCase().indexOf(f) >= 0
+    }
+    function matchesIn(s, p) { return projectNameMatches(p) || matches(s) }
+    function projectVisible(p) {
+        if (projectNameMatches(p)) return true
+        const all = [].concat(p.coordinators, p.doers, p.checkers, p.others)
+        for (let i = 0; i < all.length; ++i) if (matches(all[i])) return true
+        return false
+    }
+    function familyVisible(f) {
+        const q = filterText.trim().toLowerCase()
+        if (q.length === 0 || f.name.toLowerCase().indexOf(q) >= 0) return true
+        for (let i = 0; i < f.sessions.length; ++i) if (matches(f.sessions[i])) return true
+        for (let k = 0; k < f.projects.length; ++k) if (projectVisible(f.projects[k])) return true
+        return false
+    }
+
+    // --- Einklappen --------------------------------------------------------------------
+    property var collapsedKeys: ({})
+    property int collapsedRev: 0
+    function isCollapsed(key) { collapsedRev; return collapsedKeys[key] === true }
+    function toggleCollapsed(key) {
+        collapsedKeys[key] = !collapsedKeys[key]
+        collapsedRev++
+    }
+    function allKeys() {
+        const keys = []
+        const fs = st.families || []
+        for (let i = 0; i < fs.length; ++i) keys.push("family:" + fs[i].id)
+        const ps = allProjects()
+        for (let k = 0; k < ps.length; ++k) keys.push("project:" + ps[k].id)
+        return keys
+    }
+    readonly property bool allCollapsed: {
+        collapsedRev
+        const keys = allKeys()
+        if (keys.length === 0) return false
+        for (let i = 0; i < keys.length; ++i) if (collapsedKeys[keys[i]] !== true) return false
+        return true
+    }
+    function setAllCollapsed(on) {
+        const keys = allKeys()
+        const c = {}
+        for (let i = 0; i < keys.length; ++i) c[keys[i]] = on
+        collapsedKeys = c
+        collapsedRev++
+    }
+
+    // --- Zoom (50–150 %) ---------------------------------------------------------------
+    property real zoom: 1.0
+    function setZoom(z) { zoom = Math.max(0.5, Math.min(1.5, Math.round(z * 10) / 10)) }
+
+    // --- Ziehen -------------------------------------------------------------------------
+    property bool dragging: false
+    property bool dragCancelled: false
+    property string dragKind: ""        // "session" | "role"
+    property string dragUid: ""
+    property string dragRole: ""
+    property string dragLabel: ""
+    property bool dragForbidden: false
+    property Item hoverTarget: null
+    property string hoverText: ""
+    function beginDrag(kind, uid, role, label, p) {
+        dragKind = kind
+        dragUid = uid
+        dragRole = role
+        dragLabel = label
+        dragCancelled = false
+        dragForbidden = false
+        ghost.x = p.x - ghost.width / 2
+        ghost.y = p.y - ghost.height / 2
+        dragging = true
+        ovRoot.forceActiveFocus()         // Esc soll das Ziehen erreichen
+    }
+    function moveDrag(p) {
+        if (!dragging) return
+        ghost.x = p.x - ghost.width / 2
+        ghost.y = p.y - ghost.height / 2
+    }
+    function endDrag() {
+        if (dragging && !dragCancelled) ghost.Drag.drop()
+        dragging = false
+        dragCancelled = false
+        hover(null, false, "")
+    }
+    function cancelDrag() {
+        dragCancelled = true
+        dragging = false
+        hover(null, false, "")
+    }
+    function hover(target, allowed, text) {
+        hoverTarget = target
+        hoverText = target !== null ? text : ""
+        dragForbidden = target !== null && !allowed
+    }
+
+    // --- Handgriffe ----------------------------------------------------------------------
+    function openSession(entry) {
+        if (entry.id >= 0) ovRoot.sessionOpenRequested(entry.id)
+    }
+    function requestDialog(uid, kind, nodeId, role) {
+        ovRoot.dialogRequested(uid, kind, nodeId, role)
+    }
+
+    Keys.onEscapePressed: (e) => {
+        if (ovRoot.dragging) ovRoot.cancelDrag()
+        else ovRoot.closeRequested()
+        e.accepted = true
+    }
+
+    Rectangle { anchors.fill: parent; color: Theme.bgMain }
+    // Klicks und Mausrad nie an die Terminals darunter durchreichen.
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }
+
+    component ToolBtn: Rectangle {
+        id: tb
+        property string text: ""
+        property bool chevron: false
+        signal clicked()
+        implicitHeight: 28
+        implicitWidth: row.implicitWidth + 20
+        radius: 6
+        color: !enabled ? Theme.bgMain : ma.pressed ? Theme.sidebarSelected : ma.containsMouse ? Theme.sidebarHover : Theme.bgMain
+        border.color: activeFocus ? Theme.accent : Theme.border
+        opacity: enabled ? 1.0 : 0.45
+        activeFocusOnTab: enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Keys.onSpacePressed: tb.clicked()
+        Keys.onReturnPressed: tb.clicked()
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
+            Shape {
+                visible: tb.chevron
+                width: 10; height: 10
+                anchors.verticalCenter: parent.verticalCenter
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: Theme.textBright
+                    strokeWidth: 1.6
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    PathSvg { path: "M6.5 2 L3.5 5 L6.5 8" }
+                }
+            }
+            Text { text: tb.text; color: Theme.textBright; font.pixelSize: 12 }
+        }
+        MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: tb.enabled; onClicked: tb.clicked() }
+    }
+
+    // --- Werkzeugleiste ------------------------------------------------------------------
+    Rectangle {
+        id: toolbar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 48
+        color: Theme.bgSidebar
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            spacing: 10
+            ToolBtn {
+                objectName: "backButton"
+                text: qsTr("Terminals")
+                chevron: true
+                onClicked: ovRoot.closeRequested()
+            }
+            Text {
+                text: qsTr("Übersicht")
+                color: Theme.textBright
+                font.pixelSize: 14
+                font.bold: true
+                Layout.rightMargin: 8
+            }
+            Item { Layout.fillWidth: true }
+            TextField {
+                id: filter
+                objectName: "filterField"
+                Layout.preferredWidth: 260
+                implicitHeight: 28
+                placeholderText: qsTr("Filtern: Name, Rolle, Kennung …")
+                placeholderTextColor: Theme.muted
+                color: Theme.textBright
+                font.pixelSize: 12
+                leftPadding: 8
+                background: Rectangle {
+                    radius: 6
+                    color: Theme.bgMain
+                    border.color: filter.activeFocus ? Theme.accent : Theme.border
+                }
+                onTextChanged: ovRoot.filterText = text
+                Keys.onEscapePressed: (e) => {
+                    if (text.length > 0) { text = ""; e.accepted = true }
+                    else e.accepted = false
+                }
+            }
+            RowLayout {
+                spacing: 4
+                ToolBtn {
+                    objectName: "zoomOut"
+                    text: "−"
+                    enabled: ovRoot.zoom > 0.5
+                    Accessible.name: qsTr("Verkleinern")
+                    onClicked: ovRoot.setZoom(ovRoot.zoom - 0.1)
+                }
+                Text {
+                    objectName: "zoomLabel"
+                    Layout.preferredWidth: 40
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("%1 %").arg(Math.round(ovRoot.zoom * 100))
+                    color: Theme.textBright
+                    font.pixelSize: 12
+                }
+                ToolBtn {
+                    objectName: "zoomIn"
+                    text: "+"
+                    enabled: ovRoot.zoom < 1.5
+                    Accessible.name: qsTr("Vergrößern")
+                    onClicked: ovRoot.setZoom(ovRoot.zoom + 0.1)
+                }
+            }
+            ToolBtn {
+                objectName: "collapseAll"
+                text: ovRoot.allCollapsed ? qsTr("Alles ausklappen") : qsTr("Alles einklappen")
+                enabled: !ovRoot.empty
+                onClicked: ovRoot.setAllCollapsed(!ovRoot.allCollapsed)
+            }
+        }
+    }
+
+    // --- Fläche ---------------------------------------------------------------------------
+    Flickable {
+        id: flick
+        objectName: "canvas"
+        anchors.top: toolbar.bottom
+        anchors.left: parent.left
+        anchors.right: panel.left
+        anchors.bottom: parent.bottom
+        clip: true
+        contentWidth: width
+        contentHeight: canvas.implicitHeight * ovRoot.zoom + 40
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: !ovRoot.dragging
+        ScrollBar.vertical: ScrollBar {}
+
+        Item {
+            id: canvas
+            objectName: "canvasContent"
+            width: (flick.width - 48) / ovRoot.zoom
+            x: 24
+            y: 20
+            implicitHeight: canvasCol.implicitHeight
+            scale: ovRoot.zoom
+            transformOrigin: Item.TopLeft
+            readonly property int columns: width > 820 ? 2 : 1
+
+            ColumnLayout {
+                id: canvasCol
+                width: parent.width
+                spacing: 16
+
+                // „Ohne Projekt“ (Ziel beim Ziehen: aus dem Projekt nehmen) und Legende.
+                Item {
+                    id: tray
+                    objectName: "trayUnassigned"
+                    Layout.fillWidth: true
+                    implicitHeight: trayRow.implicitHeight + 8
+                    implicitWidth: 0
+                    property string dropText: ""
+                    property bool dropAllowed: false
+                    DashedFrame {
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        visible: tray.dropText.length > 0
+                        radius: 6
+                        color: tray.dropAllowed ? Theme.accent : Theme.danger
+                    }
+                    // Umbrechend (Flow), damit eine schmale Fläche nichts unter das Seitenfeld schiebt.
+                    Flow {
+                        id: trayRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                        Text { text: qsTr("Ohne Projekt"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
+                               height: 26; verticalAlignment: Text.AlignVCenter }
+                        Text {
+                            text: tray.dropText.length > 0 ? tray.dropText : qsTr("zum Zuordnen in ein Projekt ziehen")
+                            textFormat: Text.PlainText
+                            color: tray.dropText.length > 0 && !tray.dropAllowed ? Theme.danger : Theme.muted
+                            font.pixelSize: 12
+                            height: 26; verticalAlignment: Text.AlignVCenter
+                        }
+                            Repeater {
+                                model: (ovRoot.st.unassigned || []).concat(ovRoot.st.orphans || []).filter(s => ovRoot.matches(s))
+                                delegate: OverviewCard {
+                                    required property var modelData
+                                    entry: modelData
+                                    view: ovRoot
+                                    chip: true
+                                }
+                            }
+                        Row {
+                            visible: !ovRoot.empty
+                            height: 26
+                            spacing: 6
+                            leftPadding: 10
+                            Rectangle { width: 22; height: 1; color: Theme.textBright; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: qsTr("steuert"); color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                    }
+                    DropArea {
+                        anchors.fill: parent
+                        keys: ["qtmux-session"]
+                        onEntered: {
+                            const r = ovRoot.overview.dropCheck(ovRoot.dragUid, "none", "", "")
+                            tray.dropAllowed = r.allowed
+                            tray.dropText = r.text
+                            ovRoot.hover(tray, r.allowed, r.text)
+                        }
+                        onExited: { tray.dropText = ""; ovRoot.hover(null, false, "") }
+                        onDropped: {
+                            const ok = tray.dropAllowed
+                            tray.dropText = ""
+                            ovRoot.hover(null, false, "")
+                            if (ok) ovRoot.requestDialog(ovRoot.dragUid, "none", "", "")
+                        }
+                    }
+                }
+
+                // „Rolle zuweisen“: Zeichen zum Ziehen auf eine Karte.
+                Flow {
+                    visible: !ovRoot.empty
+                    Layout.fillWidth: true
+                    Layout.topMargin: -6
+                    spacing: 8
+                    Text { text: qsTr("Rolle zuweisen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
+                           height: 26; verticalAlignment: Text.AlignVCenter }
+                    Text { text: qsTr("Zeichen auf eine Karte ziehen"); color: Theme.muted; font.pixelSize: 12
+                           height: 26; verticalAlignment: Text.AlignVCenter }
+                    Repeater {
+                        model: ["meta-coordinator", "coordinator", "worker", "reviewer", "tester"]
+                        delegate: Rectangle {
+                            id: roleChip
+                            required property string modelData
+                            objectName: "roleChip-" + modelData
+                            height: 26
+                            width: rcRow.implicitWidth + 18
+                            radius: 13
+                            color: Theme.bgMain
+                            border.color: Theme.border
+                            Row {
+                                id: rcRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Item { width: 10; height: 10; anchors.verticalCenter: parent.verticalCenter
+                                       RoleGlyph { role: roleChip.modelData; size: 10 } }
+                                Text { text: ovRoot.overview.roleName(roleChip.modelData); color: Theme.textBright; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: ovRoot.dragging ? (ovRoot.dragForbidden ? Qt.ForbiddenCursor : Qt.ClosedHandCursor) : Qt.OpenHandCursor
+                                property point pressAt
+                                onPressed: (m) => pressAt = Qt.point(m.x, m.y)
+                                onPositionChanged: (m) => {
+                                    const p = mapToItem(ovRoot, m.x, m.y)
+                                    if (!ovRoot.dragging && !ovRoot.dragCancelled
+                                        && Math.abs(m.x - pressAt.x) + Math.abs(m.y - pressAt.y) > 6)
+                                        ovRoot.beginDrag("role", "", roleChip.modelData, ovRoot.overview.roleName(roleChip.modelData), p)
+                                    else if (ovRoot.dragging)
+                                        ovRoot.moveDrag(p)
+                                }
+                                onReleased: ovRoot.endDrag()
+                            }
+                        }
+                    }
+                }
+
+                // Leerer Zustand
+                Rectangle {
+                    objectName: "emptyState"
+                    visible: ovRoot.empty
+                    Layout.fillWidth: true
+                    Layout.topMargin: 40
+                    implicitHeight: emptyCol.implicitHeight + 48
+                    radius: 12
+                    color: "transparent"
+                    DashedFrame { anchors.fill: parent; radius: 12; lineWidth: 1; color: Theme.border }
+                    ColumnLayout {
+                        id: emptyCol
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 48, 420)
+                        spacing: 10
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("Noch keine Projekte")
+                            color: Theme.textBright
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.")
+                            color: Theme.muted
+                            font.pixelSize: 12
+                        }
+                        ToolBtn {
+                            objectName: "createProject"
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("Projekt anlegen …")
+                            enabled: ovRoot.createProjectEnabled
+                            onClicked: ovRoot.createProjectRequested()
+                        }
+                    }
+                }
+
+                // Familien
+                Repeater {
+                    model: (ovRoot.st.families || []).filter(f => ovRoot.familyVisible(f))
+                    delegate: FamilyFrame {
+                        required property var modelData
+                        family: modelData
+                        view: ovRoot
+                        columns: canvas.columns
+                        Layout.fillWidth: true
+                    }
+                }
+
+                // Projekte ohne Familie (Entscheid 12)
+                GridLayout {
+                    visible: (ovRoot.st.projects || []).length > 0
+                    Layout.fillWidth: true
+                    columns: canvas.columns
+                    columnSpacing: 24
+                    rowSpacing: 24
+                    Repeater {
+                        model: (ovRoot.st.projects || []).filter(p => ovRoot.projectVisible(p))
+                        delegate: ProjectCard {
+                            required property var modelData
+                            project: modelData
+                            view: ovRoot
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 10
+                            Layout.alignment: Qt.AlignTop
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Seitenfeld ---------------------------------------------------------------------
+    WaitingPanel {
+        id: panel
+        objectName: "waitingPanel"
+        anchors.top: toolbar.bottom
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 300
+        source: ovRoot.board
+        pendingReviews: ovRoot.pendingReviews
+        pendingOthers: ovRoot.pendingOthers
+        topLabel: ovRoot.topLabel
+        monoFamily: ovRoot.monoFamily
+        onAssignRequested: (e) => ovRoot.filterText = e.projectName
+    }
+
+    // Was beim Loslassen passiert bzw. warum es nicht geht, direkt unter der Maus.
+    Rectangle {
+        objectName: "dropHint"
+        visible: ovRoot.dragging && ovRoot.hoverText.length > 0
+        z: 1000
+        x: Math.max(4, Math.min(ghost.x, ovRoot.width - width - 4))
+        y: ghost.y + ghost.height + 6
+        width: Math.min(hintText.implicitWidth + 20, 380)
+        height: hintText.implicitHeight + 12
+        radius: 6
+        color: Theme.bgElevated
+        border.color: ovRoot.dragForbidden ? Theme.danger : Theme.accent
+        Text {
+            id: hintText
+            anchors.fill: parent
+            anchors.margins: 6
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            text: ovRoot.hoverText
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: ovRoot.dragForbidden ? Theme.danger : Theme.textBright
+            font.pixelSize: 12
+            font.weight: ovRoot.dragForbidden ? Font.DemiBold : Font.Normal
+        }
+    }
+
+    // Was beim Ziehen an der Maus hängt.
+    Rectangle {
+        id: ghost
+        objectName: "dragGhost"
+        visible: ovRoot.dragging
+        z: 1000
+        width: ghostText.implicitWidth + 22
+        height: 26
+        radius: 13
+        color: Theme.bgMain
+        border.width: 1.5
+        border.color: ovRoot.dragForbidden ? Theme.danger : Theme.accent
+        Drag.active: ovRoot.dragging
+        Drag.keys: [ovRoot.dragKind === "role" ? "qtmux-role" : "qtmux-session"]
+        Drag.hotSpot.x: width / 2
+        Drag.hotSpot.y: height / 2
+        Text {
+            id: ghostText
+            anchors.centerIn: parent
+            text: ovRoot.dragLabel
+            textFormat: Text.PlainText
+            color: Theme.textBright
+            font.pixelSize: 12
+        }
+    }
+}

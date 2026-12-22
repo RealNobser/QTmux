@@ -15,6 +15,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
@@ -28,6 +29,7 @@
 #include "RoleOverview.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "TaskBoard.h"
 #include "Theme.h"
 
 using qtmux::ColorSchemeRegistry;
@@ -146,7 +148,11 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/UpdateButton.qml", "qml/dialogs/RoleMembershipDialog.qml"})
+                              "qml/Ui/UpdateButton.qml", "qml/dialogs/RoleMembershipDialog.qml",
+                              "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
+                              "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
+                              "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
+                              "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
                              QStringLiteral("QTmux/") + QFileInfo(QString::fromLatin1(f)).fileName()));
         QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"), kUpdateIconShim));
@@ -160,8 +166,16 @@ private slots:
                           "AppPopupBg 1.0 AppPopupBg.qml\n"
                           "UpdateButton 1.0 UpdateButton.qml\n"
                           "UpdateIcon 1.0 UpdateIcon.qml\n"
-                          "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"));
+                          "RoleMembershipDialog 1.0 RoleMembershipDialog.qml\n"
+                          "OverviewView 1.0 OverviewView.qml\n"
+                          "OverviewCard 1.0 OverviewCard.qml\n"
+                          "ProjectCard 1.0 ProjectCard.qml\n"
+                          "FamilyFrame 1.0 FamilyFrame.qml\n"
+                          "WaitingPanel 1.0 WaitingPanel.qml\n"
+                          "DashedFrame 1.0 DashedFrame.qml\n"
+                          "Caret 1.0 Caret.qml\n"));
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
+        qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
     }
 
     // Jede Rolle hat ein Zeichen in ihrer Farbe; „none“ und Unbekanntes zeichnen nichts.
@@ -247,17 +261,19 @@ private:
         qtmux::SessionModel sessions;
         qtmux::HierarchyStore store;
         qtmux::RoleOverview view;
+        qtmux::TaskBoard board;
         QQmlEngine engine;
         QScopedPointer<QObject> root;
         QQuickWindow *win = nullptr;
         QObject *dlg = nullptr;
 
-        DialogRig() : store(dir.filePath("h.json"), dir.filePath("a.jsonl"))
+        explicit DialogRig(int count = 3, bool withAlpha = true)
+            : store(dir.filePath("h.json"), dir.filePath("a.jsonl"))
         {
             store.setSaveDelayMs(0);
             store.load();
             view.setStoreForTest(&store);
-            for (int n = 1; n <= 3; ++n) {
+            for (int n = 1; n <= count; ++n) {
                 sessions.setNextSessionUid(uid(n));
                 const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
                 auto *s = static_cast<qtmux::Session *>(sessions.sessionAt(row));
@@ -266,6 +282,9 @@ private:
                 s->setTitle(QStringLiteral("Sitzung %1").arg(n));
             }
             view.setSessions(&sessions);
+            board.setStoresForTest(&store, nullptr);
+            board.setSessions(&sessions);
+            if (!withAlpha) return;
             qtmux::hierarchy::Project a;
             a.id = "alpha";
             a.name = "Alpha";
@@ -443,6 +462,386 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Return);
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
+    }
+
+    // --- Übersicht ------------------------------------------------------------------------
+
+private:
+    /// Übersicht und Dialog im selben Fenster, verdrahtet wie in qml/Main.qml.
+    bool openOverview(DialogRig &rig, int w = 1280, int h = 820)
+    {
+        QString err;
+        rig.engine.rootContext()->setContextProperty("theOverview", &rig.view);
+        rig.engine.rootContext()->setContextProperty("theBoard", &rig.board);
+        rig.root.reset(create(rig.engine,
+            "import QtQuick\nimport QTmux\n"
+            "Window { width: " + QByteArray::number(w) + "; height: " + QByteArray::number(h)
+            + "; visible: true; color: Theme.bgMain\n"
+            "  palette.window: Theme.bgMain; palette.windowText: Theme.textBright\n"
+            "  palette.base: Theme.bgElevated; palette.alternateBase: Theme.bgSidebar\n"
+            "  palette.text: Theme.textBright; palette.button: Theme.bgElevated\n"
+            "  palette.buttonText: Theme.textBright; palette.highlight: Theme.accent\n"
+            "  palette.highlightedText: Theme.accentText; palette.mid: Theme.border\n"
+            "  palette.dark: Theme.border; palette.placeholderText: Theme.textDim\n"
+            "  property alias dlg: d\n"
+            "  property alias ov: o\n"
+            "  property int opened: -1\n"
+            "  property bool closed: false\n"
+            "  OverviewView { id: o; anchors.fill: parent; overview: theOverview; board: theBoard\n"
+            "    focus: true\n"
+            "    onCloseRequested: closed = true\n"
+            "    onSessionOpenRequested: (sid) => opened = sid\n"
+            "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r) }\n"
+            "  RoleMembershipDialog { id: d; overview: theOverview\n"
+            "    onClosed: o.forceActiveFocus() }\n"
+            "}\n", &err));
+        if (!rig.root) { qWarning() << err; return false; }
+        rig.win = qobject_cast<QQuickWindow *>(rig.root.data());
+        rig.dlg = rig.root->property("dlg").value<QObject *>();
+        if (!rig.win || !rig.dlg || !QTest::qWaitForWindowExposed(rig.win)) return false;
+        rig.win->requestActivate();
+        auto *ov = rig.root->property("ov").value<QQuickItem *>();
+        ov->forceActiveFocus();
+        return QTest::qWaitFor([&] { return ov->hasActiveFocus(); }, 3000);
+    }
+    QQuickItem *ov(DialogRig &rig) { return rig.root->property("ov").value<QQuickItem *>(); }
+    static void typeText(QQuickWindow *win, const char *text)
+    {
+        for (const char *c = text; *c; ++c) QTest::keyClick(win, *c);
+    }
+    static QPoint centerOf(QQuickItem *it)
+    {
+        return it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint();
+    }
+    /// Ziehen mit echten Mausereignissen; `release` = loslassen, sonst bleibt die Maus gedrückt.
+    static void dragTo(QQuickWindow *win, QQuickItem *from, QQuickItem *to, bool release = true)
+    {
+        const QPoint a = centerOf(from), b = centerOf(to);
+        QTest::mousePress(win, Qt::LeftButton, {}, a);
+        for (int i = 1; i <= 10; ++i) {
+            QTest::mouseMove(win, a + (b - a) * i / 10);
+            QTest::qWait(10);
+        }
+        if (release) QTest::mouseRelease(win, Qt::LeftButton, {}, b);
+    }
+    /// Der volle Aufbau für Bilder und Ziehen: Familie mit Meta-Coordinator und einem Tester an
+    /// der Familie, zwei Projekte darin, ein Projekt ohne Familie ohne Coordinator (wartet),
+    /// Sitzung 3 ohne Zugehörigkeit.
+    static void buildFull(DialogRig &rig)
+    {
+        using namespace qtmux::hierarchy;
+        auto &st = rig.store;
+        st.upsertFamily({"fam", "Werkstatt"});
+        Project a;
+        a.id = "alpha"; a.name = "Alpha"; a.shortName = "AL"; a.familyId = "fam";
+        a.reviewProfiles = {"sicherheit"};
+        a.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
+        a.release = ReleaseRule::NextHigher;
+        QVERIFY(st.upsertProject(a));
+        Project b;
+        b.id = "beta"; b.name = "Beta"; b.shortName = "BE"; b.familyId = "fam";
+        b.gates = {{GateKind::Test, {}}};
+        QVERIFY(st.upsertProject(b));
+        Project g;
+        g.id = "gamma"; g.name = "Gamma"; g.maxSessions = 3;
+        QVERIFY(st.upsertProject(g));
+        auto set = [&](int n, NodeKind k, const QString &id, Role r, const QString &prof = {}) {
+            QVERIFY(st.setMembership({uid(n), {k, id}, r, prof}));
+        };
+        set(1, NodeKind::Project, "alpha", Role::Coordinator);
+        set(2, NodeKind::Project, "alpha", Role::Worker);
+        set(4, NodeKind::Family, "fam", Role::MetaCoordinator);
+        set(5, NodeKind::Project, "alpha", Role::Reviewer, "sicherheit");
+        set(6, NodeKind::Project, "alpha", Role::Worker);
+        set(7, NodeKind::Project, "beta", Role::Coordinator);
+        set(8, NodeKind::Family, "fam", Role::Tester);
+        set(9, NodeKind::Project, "gamma", Role::Worker);
+    }
+
+private slots:
+    // Ohne Aufbau: leerer Zustand, „Projekt anlegen“ ausgegraut, Seitenfeld leer.
+    void overviewEmpty_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::addColumn<QString>("lang");
+        QTest::newRow("hell") << false << QString();
+        QTest::newRow("dunkel") << true << QString();
+    }
+    void overviewEmpty()
+    {
+        QFETCH(bool, dark);
+        setDark(dark);
+        DialogRig rig(2, false);
+        QVERIFY(openOverview(rig, 1100, 640));
+        QQuickItem *empty = rig.item("emptyState");
+        QVERIFY(empty);
+        QTRY_VERIFY(empty->isVisible());
+        QQuickItem *create = rig.item("createProject");
+        QVERIFY(create);
+        QVERIFY(!create->isEnabled());
+        QQuickItem *we = rig.item("waitingEmpty");
+        QVERIFY(we && we->isVisible());
+        QVERIFY(!rig.item("collapseAll")->isEnabled());
+        // Die beiden Sitzungen stehen als Chips unter „Ohne Projekt“.
+        QVERIFY(rig.item("card-" + uid(1)) && rig.item("card-" + uid(2)));
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("uebersicht-leer-%1").arg(dark ? "dunkel" : "hell"));
+    }
+
+    // Voller Aufbau: alle Rollen, Familie, Linien, Prüfkette, Befund-freier Stand, eine
+    // unbesetzte Stelle im Seitenfeld; „Später“ blendet sie aus.
+    void overviewFull_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("hell") << false;
+        QTest::newRow("dunkel") << true;
+    }
+    void overviewFull()
+    {
+        QFETCH(bool, dark);
+        setDark(dark);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        for (const char *n : {"family-fam", "project-alpha", "project-beta", "project-gamma"})
+            QVERIFY2(rig.item(QString::fromLatin1(n)), n);
+        for (int n = 1; n <= 9; ++n)
+            QVERIFY2(rig.item("card-" + uid(n)), qPrintable(uid(n)));
+        QVERIFY(!rig.item("emptyState")->isVisible());
+        // Gamma hat Beteiligte, aber keinen Coordinator: wartet auf Sie.
+        const QString vacancy = QStringLiteral("waiting-vacancy|project:gamma|coordinator");
+        QTRY_VERIFY(rig.item(vacancy));
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("uebersicht-voll-%1").arg(dark ? "dunkel" : "hell"));
+        QQuickItem *later = nullptr;
+        std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
+            if (i->objectName() == "later" && !later) later = i;
+            for (QQuickItem *c : i->childItems()) walk(c);
+        };
+        walk(rig.item(vacancy));
+        QVERIFY(later);
+        QTRY_VERIFY(later->width() > 0);
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(later));
+        QTRY_VERIFY(!rig.item(vacancy));
+        QTRY_VERIFY(rig.item("waitingEmpty")->isVisible());
+    }
+
+    // Klick (echte Maus) auf eine Karte öffnet das Terminal dieser Sitzung; Esc schließt.
+    void overviewClickOpensTerminal()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        QQuickItem *card = rig.item("card-" + uid(2));
+        QVERIFY(card);
+        QTRY_VERIFY(card->width() > 0);
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(card));
+        // Nummern zählen prozessweit weiter: mit der Nummer der Sitzung vergleichen.
+        QTRY_COMPARE(rig.root->property("opened").toInt(),
+                     static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->id());
+        QVERIFY(!rig.dlg->property("visible").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(rig.root->property("closed").toBool());
+    }
+
+    // Ohne Ziehen: Rechtsklick und Menütaste öffnen den Dialog für die Sitzung.
+    void overviewDialogWithoutDragging()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        QQuickItem *card = rig.item("card-" + uid(3));
+        QVERIFY(card);
+        QTRY_VERIFY(card->width() > 0);
+        QTest::mouseClick(rig.win, Qt::RightButton, {}, centerOf(card));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QCOMPARE(rig.dlg->property("sessionUid").toString(), uid(3));
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(!rig.root->property("closed").toBool());   // Esc schloss nur den Dialog
+        // Tastatur: Karte fokussieren, Menütaste.
+        card->forceActiveFocus();
+        QTRY_VERIFY(card->hasActiveFocus());
+        QTest::keyClick(rig.win, Qt::Key_Menu);
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QCOMPARE(rig.dlg->property("sessionUid").toString(), uid(3));
+    }
+
+    // Ziehen erlaubt: Sitzung 3 auf Projekt Gamma, der Satz sagt, was passiert; Loslassen öffnet
+    // den Dialog vorbelegt, Enter übernimmt, die Ablage trägt die Zugehörigkeit.
+    void overviewDragAllowedOpensPresetDialog()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        QQuickItem *card = rig.item("card-" + uid(3));
+        QQuickItem *gamma = rig.item("project-gamma");
+        QVERIFY(card && gamma);
+        QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
+        dragTo(rig.win, card, gamma, false);
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QTRY_COMPARE(gamma->property("dropAllowed").toBool(), true);
+        QVERIFY(gamma->property("dropText").toString().startsWith(QStringLiteral("Loslassen:")));
+        shoot(rig.win, QStringLiteral("uebersicht-ziehen-erlaubt"));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QCOMPARE(rig.dlg->property("sessionUid").toString(), uid(3));
+        QCOMPARE(rig.dlg->property("nodeKind").toString(), QStringLiteral("project"));
+        QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("gamma"));
+        QVERIFY(rig.store.hierarchy().membershipOf(uid(3)) == std::nullopt);   // erst der Dialog ändert
+        // Rolle wählen (Worker) und mit Enter übernehmen.
+        rig.click("role-worker");
+        QTRY_COMPARE(rig.dlg->property("role").toString(), QStringLiteral("worker"));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        const auto m = rig.store.hierarchy().membershipOf(uid(3));
+        QVERIFY(m);
+        QCOMPARE(m->node.id, QStringLiteral("gamma"));
+        QCOMPARE(m->role, qtmux::hierarchy::Role::Worker);
+    }
+
+    // Ziehen verboten: Rolle „Coordinator“ auf den Worker in Alpha (Alpha hat schon einen).
+    // Der Grund steht da, Loslassen öffnet nichts, die Ablage bleibt.
+    void overviewDragForbiddenShowsReason()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        QQuickItem *chip = rig.item("roleChip-coordinator");
+        QQuickItem *card = rig.item("card-" + uid(2));
+        QVERIFY(chip && card);
+        QTRY_VERIFY(chip->width() > 0 && card->width() > 0);
+        const QByteArray before = QFile(rig.dir.filePath("h.json")).exists()
+            ? [&] { QFile f(rig.dir.filePath("h.json")); f.open(QIODevice::ReadOnly); return f.readAll(); }() : QByteArray();
+        dragTo(rig.win, chip, card, false);
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QTRY_VERIFY(card->property("dropText").toString().length() > 0);
+        QCOMPARE(card->property("dropAllowed").toBool(), false);
+        QVERIFY2(card->property("dropText").toString().startsWith(QStringLiteral("Nicht möglich:")),
+                 qPrintable(card->property("dropText").toString()));
+        QVERIFY(ov(rig)->property("dragForbidden").toBool());
+        // Der Grund steht sichtbar unter der Maus, nicht nur am Rahmen.
+        QQuickItem *hint = rig.item("dropHint");
+        QVERIFY(hint);
+        QTRY_VERIFY(hint->isVisible());
+        QCOMPARE(ov(rig)->property("hoverText").toString(), card->property("dropText").toString());
+        shoot(rig.win, QStringLiteral("uebersicht-ziehen-verboten"));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(card));
+        QTest::qWait(200);
+        QVERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Worker);
+        QFile f(rig.dir.filePath("h.json"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), before);
+    }
+
+    // Esc bricht ein Ziehen ab: kein Dialog beim Loslassen, und die Übersicht bleibt offen.
+    void overviewEscCancelsDrag()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        QQuickItem *card = rig.item("card-" + uid(3));
+        QQuickItem *gamma = rig.item("project-gamma");
+        QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
+        dragTo(rig.win, card, gamma, false);
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QTest::qWait(200);
+        QVERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(!rig.root->property("closed").toBool());
+        QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+    }
+
+    // Schmale Fläche (Terminalbereich neben der Seitenleiste): nichts läuft unter das Seitenfeld.
+    void overviewNarrowStaysInside()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig, 860, 700));
+        QQuickItem *canvas = rig.item("canvas");
+        QQuickItem *panel = rig.item("waitingPanel");
+        QVERIFY(canvas && panel);
+        QTRY_VERIFY(rig.item("family-fam") && rig.item("family-fam")->width() > 0);
+        const qreal limit = panel->mapToScene(QPointF(0, 0)).x();
+        for (const QString &n : {QStringLiteral("family-fam"), QStringLiteral("project-alpha"),
+                                 QStringLiteral("project-gamma"), QStringLiteral("roleChip-tester"),
+                                 QStringLiteral("trayUnassigned")}) {
+            QQuickItem *it = rig.item(n);
+            QVERIFY2(it, qPrintable(n));
+            const qreal right = it->mapToScene(QPointF(it->width(), 0)).x();
+            QVERIFY2(right <= limit, qPrintable(QStringLiteral("%1 endet bei %2, Seitenfeld beginnt bei %3")
+                                                    .arg(n).arg(right).arg(limit)));
+        }
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("uebersicht-schmal"));
+        // Zoom 150 %: die Fläche ist dann noch schmaler gerechnet.
+        for (int i = 0; i < 5; ++i) rig.click("zoomIn");
+        QTRY_COMPARE(rig.item("zoomLabel")->property("text").toString(), QStringLiteral("150 %"));
+        QTest::qWait(50);
+        for (const QString &n : {QStringLiteral("family-fam"), QStringLiteral("project-alpha"),
+                                 QStringLiteral("roleChip-tester"), QStringLiteral("trayUnassigned")}) {
+            QQuickItem *it = rig.item(n);
+            const qreal right = it->mapToScene(QPointF(it->width(), 0)).x();
+            QVERIFY2(right <= limit + 0.5, qPrintable(QStringLiteral("150 %: %1 endet bei %2, Seitenfeld beginnt bei %3")
+                                                          .arg(n).arg(right).arg(limit)));
+        }
+        shoot(rig.win, QStringLiteral("uebersicht-schmal-150"));
+    }
+
+    // Filter nach Text und nach Rolle, „Alles einklappen“, Zoom 50–150 %.
+    void overviewFilterCollapseZoom()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(openOverview(rig));
+        auto visibleCard = [&](int n) { QQuickItem *c = rig.item("card-" + uid(n)); return c && c->isVisible(); };
+        QTRY_VERIFY(visibleCard(2) && visibleCard(7));
+        QQuickItem *filter = rig.item("filterField");
+        QVERIFY(filter);
+        filter->forceActiveFocus();
+        typeText(rig.win, "Tester");   // Rolle
+        QTRY_VERIFY(!visibleCard(2));
+        QVERIFY(visibleCard(8));
+        QVERIFY(!rig.item("project-gamma"));                     // kein Treffer, Karte weg
+        shoot(rig.win, QStringLiteral("uebersicht-gefiltert"));
+        QTest::keyClick(rig.win, Qt::Key_Escape);               // leert erst das Feld
+        QTRY_VERIFY(visibleCard(2));
+        QVERIFY(!rig.root->property("closed").toBool());
+        typeText(rig.win, "Sitzung 7");  // Text
+        QTRY_VERIFY(!visibleCard(2));
+        QVERIFY(visibleCard(7));
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(visibleCard(2));
+
+        rig.click("collapseAll");
+        QTRY_VERIFY(ov(rig)->property("allCollapsed").toBool());
+        QTRY_VERIFY(!visibleCard(2));
+        shoot(rig.win, QStringLiteral("uebersicht-eingeklappt"));
+        rig.click("collapseAll");
+        QTRY_VERIFY(!ov(rig)->property("allCollapsed").toBool());
+        QTRY_VERIFY(visibleCard(2));
+
+        QQuickItem *label = rig.item("zoomLabel");
+        for (int i = 0; i < 8; ++i) rig.click("zoomIn");
+        QTRY_COMPARE(label->property("text").toString(), QStringLiteral("150 %"));
+        QVERIFY(!rig.item("zoomIn")->isEnabled());
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("uebersicht-zoom-150"));
+        for (int i = 0; i < 12; ++i) rig.click("zoomOut");
+        QTRY_COMPARE(label->property("text").toString(), QStringLiteral("50 %"));
+        QVERIFY(!rig.item("zoomOut")->isEnabled());
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("uebersicht-zoom-50"));
     }
 };
 

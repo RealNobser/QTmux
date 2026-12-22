@@ -1,0 +1,231 @@
+import QtQuick
+import QtQuick.Layouts
+import QTmux
+
+// Eine Familie in der Übersicht (QTMUX-168, Entwurf Tafel 4): Rahmen mit Kopf, in der Mitte der
+// Meta-Coordinator, rechts „An der Familie, für alle Projekte“, darunter die Linien „steuert“
+// zu den Projekten und die Projektkarten. Gibt es keine Familie, gibt es diesen Rahmen nicht.
+// Eine Sitzung darf auf den Kopf gezogen werden (Zugehörigkeit zur Familie).
+Rectangle {
+    id: ff
+    required property var family
+    required property OverviewView view
+    required property int columns
+    readonly property bool collapsed: view.isCollapsed("family:" + family.id)
+    readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matches(s))
+    readonly property var atFamily: family.sessions.filter(s => s.role !== "meta-coordinator" && view.matches(s))
+    readonly property var projects: family.projects.filter(p => view.projectVisible(p))
+    property string dropText: ""
+    property bool dropAllowed: false
+
+    objectName: "family-" + family.id
+    implicitHeight: col.implicitHeight + 32
+    radius: 12
+    color: "transparent"
+    border.color: Theme.border
+    border.width: 1
+
+    ColumnLayout {
+        id: col
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.leftMargin: 18
+        anchors.rightMargin: 18
+        anchors.topMargin: 14
+        spacing: 10
+
+        // Kopf (Ziel beim Ziehen)
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: head.implicitHeight + 8
+            DashedFrame {
+                anchors.fill: parent
+                anchors.margins: -4
+                visible: ff.dropText.length > 0
+                radius: 6
+                color: ff.dropAllowed ? Theme.accent : Theme.danger
+            }
+            RowLayout {
+                id: head
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+                Caret {
+                    open: !ff.collapsed
+                    Accessible.name: ff.collapsed ? qsTr("„%1“ ausklappen").arg(ff.family.name)
+                                                  : qsTr("„%1“ einklappen").arg(ff.family.name)
+                    onToggled: ff.view.toggleCollapsed("family:" + ff.family.id)
+                }
+                Text {
+                    text: ff.family.name.toUpperCase()
+                    textFormat: Text.PlainText
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                    font.bold: true
+                    font.letterSpacing: 0.8
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Familie · %1 Sitzungen · %2 Projekte").arg(ff.family.sessionCount).arg(ff.family.projectCount)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.muted
+                    font.pixelSize: 12
+                }
+            }
+            DropArea {
+                anchors.fill: parent
+                keys: ["qtmux-session"]
+                onEntered: {
+                    const r = ff.view.overview.dropCheck(ff.view.dragUid, "family", ff.family.id, "")
+                    ff.dropAllowed = r.allowed
+                    ff.dropText = r.text
+                    ff.view.hover(ff, r.allowed, r.text)
+                }
+                onExited: { ff.dropText = ""; ff.view.hover(null, false, "") }
+                onDropped: {
+                    const ok = ff.dropAllowed
+                    ff.dropText = ""
+                    ff.view.hover(null, false, "")
+                    if (ok) ff.view.requestDialog(ff.view.dragUid, "family", ff.family.id, "")
+                }
+            }
+        }
+        Text {
+            visible: ff.dropText.length > 0
+            Layout.fillWidth: true
+            text: ff.dropText
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: ff.dropAllowed ? Theme.textBright : Theme.danger
+            font.pixelSize: 12
+        }
+
+        // Meta-Coordinator in der Mitte, rechts die Sitzungen an der Familie.
+        // Schmal: der Kasten „An der Familie“ steht unter dem Meta-Coordinator statt daneben.
+        Item {
+            id: metaRow
+            visible: !ff.collapsed && (ff.metas.length + ff.atFamily.length > 0)
+            Layout.fillWidth: true
+            readonly property bool stacked: width < 248 + 2 * 200
+            implicitHeight: stacked
+                ? metaCol.implicitHeight + (famBox.visible ? famBox.height + (ff.metas.length > 0 ? 10 : 0) : 0)
+                : Math.max(metaCol.implicitHeight, famCol.implicitHeight + 14)
+            ColumnLayout {
+                id: metaCol
+                width: Math.min(248, parent.width)
+                x: metaRow.stacked ? (parent.width - width) / 2 : (parent.width - width) / 2
+                y: metaRow.stacked ? 0 : parent.height - implicitHeight
+                spacing: 6
+                Repeater {
+                    model: ff.metas
+                    delegate: OverviewCard {
+                        required property var modelData
+                        entry: modelData
+                        view: ff.view
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+            Rectangle {
+                id: famBox
+                visible: ff.atFamily.length > 0
+                width: metaRow.stacked ? parent.width : Math.min(260, (parent.width - metaCol.width) / 2 - 12)
+                height: famCol.implicitHeight + 14
+                x: parent.width - width
+                y: parent.height - height
+                radius: 8
+                color: "transparent"
+                DashedFrame { anchors.fill: parent; radius: 8; lineWidth: 1; color: Theme.border }
+                ColumnLayout {
+                    id: famCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 7
+                    spacing: 6
+                    Text {
+                        text: qsTr("An der Familie, für alle Projekte")
+                        color: Theme.muted
+                        font.pixelSize: 11
+                    }
+                    Repeater {
+                        model: ff.atFamily
+                        delegate: OverviewCard {
+                            required property var modelData
+                            entry: modelData
+                            view: ff.view
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+            }
+        }
+
+        // Linien „steuert“ vom Meta-Coordinator zu den Projekten (eine je Spalte).
+        Item {
+            id: lines
+            visible: !ff.collapsed && ff.metas.length > 0 && ff.projects.length > 0
+            Layout.fillWidth: true
+            implicitHeight: 28
+            readonly property int cols: Math.min(ff.columns, ff.projects.length)
+            readonly property real colW: (width - (cols - 1) * 24) / Math.max(1, cols)
+            Rectangle { x: lines.width / 2; y: 0; width: 1; height: 14; color: Theme.textBright }
+            Rectangle {
+                visible: lines.cols > 1
+                x: lines.colW / 2
+                y: 14
+                width: Math.max(0, lines.width - lines.colW)
+                height: 1
+                color: Theme.textBright
+            }
+            Repeater {
+                model: lines.cols
+                delegate: Rectangle {
+                    required property int index
+                    x: lines.cols > 1 ? index * (lines.colW + 24) + lines.colW / 2 : lines.width / 2
+                    y: 14
+                    width: 1
+                    height: 14
+                    color: Theme.textBright
+                }
+            }
+        }
+
+        GridLayout {
+            visible: !ff.collapsed
+            Layout.fillWidth: true
+            columns: ff.columns
+            columnSpacing: 24
+            rowSpacing: 24
+            Repeater {
+                model: ff.projects
+                delegate: ProjectCard {
+                    required property var modelData
+                    project: modelData
+                    view: ff.view
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 10   // gleich breite Spalten
+                    Layout.alignment: Qt.AlignTop
+                }
+            }
+        }
+
+        // Eingeklappt: die Projekte als Kopfzeilen.
+        Repeater {
+            model: ff.collapsed ? ff.projects : []
+            delegate: Text {
+                required property var modelData
+                Layout.fillWidth: true
+                text: modelData.name + (modelData.shortName.length > 0 ? " (" + modelData.shortName + ")" : "")
+                      + " · " + (modelData.sessionCount === 1 ? qsTr("1 Sitzung") : qsTr("%1 Sitzungen").arg(modelData.sessionCount))
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.textBright
+                font.pixelSize: 12
+            }
+        }
+    }
+}
