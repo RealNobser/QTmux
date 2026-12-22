@@ -107,11 +107,17 @@ public:
     /// 🔑 Ein Window bekommt eine neue Sitzung erst NACH der Rückkehr (die Oberfläche legt es
     /// beim Einfügen der Zeile verzögert an). Darum hängt das Ergebnis nicht daran: Sobald jede
     /// angelegte Sitzung ein Window hat, setzt RoleSetup dessen Gruppe und meldet
-    /// `roleSetPlaced` ({ok, projectId, sessions, unplaced: [id], rolledBack}); kommt ein Window
+    /// `roleSetPlaced` ({ok, projectId, sessions, unplaced: [id], closed: [id], rolledBack, error});
+    /// `closed` sind Sitzungen des Satzes, die der Mensch inzwischen geschlossen hat: Das ist kein
+    /// Fehlschlag, der Rest des Satzes bleibt stehen (Z6). Kommt ein Window
     /// nicht binnen `placementTimeoutMs`, meldet es ok=false mit den Sitzungen ohne Window und
     /// nimmt den Lauf zurück wie bei einem Fehlschlag in der Mitte (Z3, Annahme): Es schließt die
     /// Sitzungen DIESES Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn der Lauf es
-    /// angelegt hat und niemand sonst darin steht (sonst `projectKept`).
+    /// angelegt hat und niemand sonst darin steht (sonst `projectKept`). Dann nennt das Signal, was
+    /// WIRKLICH geschah (Z6): `rolledBack` nur, wenn nichts übrig und der Stand gespeichert ist;
+    /// `undone` und `remaining` je [{kind: "session"|"project"|"family", id, name}], `name` fertig zum
+    /// Anzeigen („Sitzung „AL Tester““, bei Sitzungen der Titel); `saved`; `error` ist der fertige Satz
+    /// dazu und nennt das Übrige schon.
     /// Z4 (Testhilfe): Mit gesetztem `QTMUX_PROFILE` lässt `QTMUX_ROLESET_FAIL_AT=<n>` den Lauf
     /// nach dem Anlegen der Sitzung in Zeile n (ab 1, wie `slot`+1) scheitern; im
     /// Standardprofil wirkt die Variable nie.
@@ -145,6 +151,8 @@ private:
     void watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
                         const QString &projectId, bool projectCreated, const QString &createdFamilyId,
                         const QVariantList &sessions);
+    QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
+                                bool projectCreated, const QString &createdFamilyId);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();
@@ -159,12 +167,19 @@ private:
     QList<proposal::Proposal> m_proposals;
     QList<proposal::Proposal> m_dirProposals;   ///< aus `proposalForDirectory`, je Schlüssel einer
     QSet<QString> m_postponed;
+    /// Titel der Sitzungen aus den Vorschlägen: Ist eine inzwischen geschlossen, nennt die Meldung
+    /// trotzdem ihren Titel und nicht ihre Kennung.
+    QHash<QString, QString> m_knownTitles;
+    QString titleOf(const QString &uid) const;
+    void rememberTitles(const proposal::Proposal &p);
     // Test-Nähte.
     HierarchyStore *m_storeForTest = nullptr;
     std::function<roleset::Environment()> m_envForTest;
     std::function<QList<proposal::SessionInfo>()> m_infosForTest;
     /// Legt die Sitzung an (Vorgabe: `createShellSession(dir, {}, line)`); Zeile oder -1.
     std::function<int(const QString &dir, const QString &line)> m_createForTest;
+    /// Schließt beim Zurücknehmen die Sitzung in dieser Zeile (Vorgabe: `closeSession`).
+    std::function<void(int row)> m_closeForTest;
 };
 
 }  // namespace qtmux

@@ -353,12 +353,163 @@ private slots:
             rig.store.replace(h);
             QTRY_COMPARE(placed.count(), 1);
             const QVariantMap r = placed.first().first().toMap();
-            QVERIFY(r.value("rolledBack").toBool());
+            // Z6: Das Projekt blieb, also ist nicht alles zurückgenommen, und der Satz nennt es.
+            QVERIFY(!r.value("rolledBack").toBool());
+            QCOMPARE(r.value("remaining").toList().size(), 1);
+            QCOMPARE(r.value("remaining").toList().first().toMap().value("kind").toString(), QStringLiteral("project"));
+            QVERIFY(r.value("error").toString().contains(QStringLiteral("nur zum Teil")));
             QVERIFY(r.value("projectKept").toBool());
             QVERIFY(rig.store.hierarchy().project(pid));
             QCOMPARE(rig.store.hierarchy().sessionsOf({NodeKind::Project, pid}), QStringList{mine});
             QCOMPARE(rig.sessions.count(), 1);   // nur die des Menschen
         }
+    }
+
+    /// Z6 (a): Schließt der Mensch eine Sitzung des Satzes, bevor sie ein Fenster hat, ist das kein
+    /// Zeitablauf: Der Rest bleibt, samt Projekt, und das Ergebnis nennt sie.
+    void closedByTheHumanIsNoTimeout_data()
+    {
+        QTest::addColumn<int>("closeCount");
+        QTest::newRow("eine") << 1;
+        QTest::newRow("alle") << 3;
+    }
+    void closedByTheHumanIsNoTimeout()
+    {
+        QFETCH(int, closeCount);
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 150;
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+        QVERIFY(res.value("ok").toBool());
+        QList<int> ids;
+        for (const QVariant &v : res.value("sessions").toList()) ids << v.toMap().value("id").toInt();
+        QTest::qWait(10);   // der erste Blick nach der Rückkehr ist vorbei
+        // Der Mensch schließt; die übrigen bekommen ihr Fenster wie in der App.
+        for (int i = 0; i < closeCount; ++i) rig.sessions.closeSession(rig.sessions.rowForId(ids.at(i)));
+        for (int i = closeCount; i < ids.size(); ++i) {
+            const int wrow = rig.windows.createWindow();
+            rig.sessions.sessionById(ids.at(i))->setWindowId(static_cast<Window *>(rig.windows.windowAt(wrow))->id());
+        }
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(r.value("ok").toBool());
+        QCOMPARE(r.value("closed").toList().size(), closeCount);
+        QCOMPARE(r.value("closed").toList().first().toInt(), ids.first());
+        QVERIFY(r.value("unplaced").toList().isEmpty());
+        QTest::qWait(200);   // über die Frist hinaus: nichts wird nachträglich zurückgenommen
+        QCOMPARE(placed.count(), 1);
+        QCOMPARE(rig.sessions.count(), 3 - closeCount);
+        QVERIFY(rig.store.hierarchy().project(res.value("projectId").toString()));
+    }
+
+    /// Z6 (a): Eine geschlossen, eine ohne Fenster: Der Zeitablauf gilt der zweiten, und das Ergebnis
+    /// hält beides auseinander.
+    void closedAndUnplacedAreToldApart()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 60;
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString());
+        const int first = res.value("sessions").toList().first().toMap().value("id").toInt();
+        rig.sessions.closeSession(rig.sessions.rowForId(first));
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(!r.value("ok").toBool());
+        QCOMPARE(r.value("closed").toList(), QVariantList{first});
+        QCOMPARE(r.value("unplaced").toList().size(), 2);
+        QVERIFY(r.value("rolledBack").toBool());
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QCOMPARE(rig.sessions.count(), 0);
+    }
+
+    /// Z6 (b): Gemeldet wird, was wirklich geschah. Eine Sitzung, die sich nicht schließen lässt,
+    /// behält ihren Platz und wird samt Projekt genannt; ein gescheitertes Schreiben auch. Danach
+    /// geht ein neuer Lauf.
+    void rollbackReportsWhatRemained()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const auto run = [&] {
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            return rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL", "Neu");
+        };
+        QVariantMap res = run();
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        const int stubborn = res.value("sessions").toList().first().toMap().value("id").toInt();
+        const QString uid = rig.sessions.sessionById(stubborn)->uid();
+        rig.setup.m_closeForTest = [&](int row) {
+            if (row != rig.sessions.rowForId(stubborn)) rig.sessions.closeSession(row);
+        };
+        QTRY_COMPARE(placed.count(), 1);
+        QVariantMap r = placed.last().first().toMap();
+        QVERIFY(!r.value("rolledBack").toBool());
+        QVERIFY(r.value("saved").toBool());
+        QStringList kinds;
+        for (const QVariant &v : r.value("remaining").toList()) kinds << v.toMap().value("kind").toString();
+        QCOMPARE(kinds, (QStringList{"session", "project", "family"}));
+        const QString text = r.value("error").toString();
+        QStringList undone;
+        for (const QVariant &v : r.value("undone").toList()) undone << v.toMap().value("name").toString();
+        QCOMPARE(undone, (QStringList{QStringLiteral("Sitzung „AL Reviewer“"), QStringLiteral("Sitzung „AL Tester“")}));
+        QVERIFY2(text.contains(QStringLiteral("Sitzung „AL Coordinator“")) && !text.contains(uid) && text.contains(QStringLiteral("„Alpha“"))
+                     && text.contains(QStringLiteral("„Neu“")), qPrintable(text));
+        QVERIFY(!text.contains(QStringLiteral("wurde zurückgenommen")));
+        QCOMPARE(rig.sessions.count(), 1);
+        QVERIFY(rig.store.hierarchy().membershipOf(uid));   // nicht ohne Rolle weiterlaufen
+
+        // Aufräumen, dann ein Lauf, dessen Rücknahme sich nicht speichern lässt.
+        rig.setup.m_closeForTest = nullptr;
+        rig.sessions.closeSession(rig.sessions.rowForId(stubborn));
+        rig.store.replace({});
+        res = run();
+        QVERIFY(res.value("ok").toBool());
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QTRY_COMPARE(placed.count(), 2);
+        r = placed.last().first().toMap();
+        QVERIFY(!r.value("saved").toBool());
+        QVERIFY(!r.value("rolledBack").toBool());
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QVERIFY(r.value("error").toString().contains(QStringLiteral("nicht speichern")));
+        QCOMPARE(rig.sessions.count(), 0);
+
+        // Danach ist alles bedienbar.
+        rig.store.setWriterForTest(nullptr);
+        QVERIFY(run().value("ok").toBool());
+        QTRY_COMPARE(placed.count(), 3);
+        QVERIFY(placed.last().first().toMap().value("rolledBack").toBool());
+    }
+
+    /// Keine Meldung nennt dem Menschen eine Kennung: Eine Sitzung, die zwischen Anzeige und
+    /// Übernehmen geschlossen wurde, erscheint mit dem Titel, den sie im Vorschlag hatte.
+    void messagesNameTitlesNotIds()
+    {
+        Rig rig;
+        rig.setup.m_infosForTest = nullptr;
+        const QString a = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000051"), {}, "Team");
+        rig.sessions.sessions().last()->setTitle(QStringLiteral("Werkbank"));
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000052"), {}, "Team");
+        const QString other = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000053"), {}, {});
+        rig.sessions.sessions().last()->setTitle(QStringLiteral("Fremde"));
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        const auto accept = [&](const QString &uid) {
+            return rig.setup.acceptProposal("group:Team", {}, {}, {}, {}, QStringList{uid});
+        };
+        QString why = accept(other);
+        QVERIFY2(why.contains(QStringLiteral("„Fremde“")) && !why.contains(other), qPrintable(why));
+        rig.sessions.closeSession(0);
+        why = accept(a);
+        QVERIFY2(why.contains(QStringLiteral("„Werkbank“")) && why.contains(QStringLiteral("läuft nicht mehr"))
+                     && !why.contains(a), qPrintable(why));
     }
 
     /// Stufe 5: Rollensatz mit Familie. Freiwillig; ein bekannter Name nimmt die vorhandene, ein
@@ -465,7 +616,7 @@ private slots:
             QVERIFY(rig.store.hierarchy().projects().isEmpty());
         };
         refuse(QStringList{"/w/fremd"}, {}, "„/w/fremd“ gehört nicht zu diesem Vorschlag");
-        refuse({}, QStringList{QStringLiteral("x-nicht-dabei")}, "„x-nicht-dabei“ gehört nicht zu diesem Vorschlag");
+        refuse({}, QStringList{QStringLiteral("x-nicht-dabei")}, "Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag");
         // Eine ausgewählte, die inzwischen nicht mehr läuft.
         rig.infos.removeLast();
         refuse({}, QStringList{b}, "läuft nicht mehr");

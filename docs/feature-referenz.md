@@ -1518,8 +1518,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   hat. Dann nimmt der Kern den Lauf zurück (Z3, Annahme, Owner-Frage im Zielbild): Er
   schließt die Sitzungen dieses Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn
   der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`), ebenso eine von ihm
-  angelegte, leere Familie; das Signal
-  trägt `rolledBack` und den Satz. Scheitert das Anlegen, werden alle angelegten Sitzungen
+  angelegte, leere Familie. Das Signal nennt, was wirklich geschah (Z6): `rolledBack` nur, wenn
+  nichts übrig und der Stand gespeichert ist, sonst `remaining` und `saved`; der Satz in `error`
+  nennt das Übrige. Schließt der Mensch vorher eine der Sitzungen, steht sie unter `closed` und gilt
+  nicht als Zeitablauf, der Rest des Satzes bleibt. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
   laufenden Sitzungen ab. Auswahl beim Übernehmen (Z1): `acceptProposal` nimmt optional die

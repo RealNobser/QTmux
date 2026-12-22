@@ -4051,86 +4051,127 @@ ame</translation>
 <context>
     <name>qtmux::RoleSetup</name>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="196"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="255"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="436"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="216"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="276"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="463"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="199"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="205"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="219"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="225"/>
         <source>Dieses Verzeichnis gibt es nicht.</source>
         <translation>Dieses Verzeichnis gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="207"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="227"/>
         <source>Das Heimatverzeichnis und die Wurzel des Dateisystems werden kein Projekt.</source>
         <translation>Das Heimatverzeichnis und die Wurzel des Dateisystems werden kein Projekt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="211"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="231"/>
         <source>Dieses Verzeichnis gehört schon zum Projekt „%1“.</source>
         <translation>Dieses Verzeichnis gehört schon zum Projekt „%1“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="257"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="278"/>
         <source>Diesen Vorschlag gibt es nicht mehr.</source>
         <translation>Diesen Vorschlag gibt es nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="269"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="290"/>
         <source>Das Verzeichnis „%1“ gehört nicht zu diesem Vorschlag.</source>
         <translation>Das Verzeichnis „%1“ gehört nicht zu diesem Vorschlag.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="283"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="307"/>
+        <source>Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag.</source>
+        <translation>Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="308"/>
         <source>Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.</source>
         <translation>Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="284"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="310"/>
+        <source>Eine ausgewählte Sitzung läuft nicht mehr.</source>
+        <translation>Eine ausgewählte Sitzung läuft nicht mehr.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="311"/>
         <source>Die ausgewählte Sitzung „%1“ läuft nicht mehr.</source>
         <translation>Die ausgewählte Sitzung „%1“ läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="294"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="321"/>
         <source>Die Sitzungen dieses Vorschlags laufen nicht mehr.</source>
         <translation>Die Sitzungen dieses Vorschlags laufen nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="439"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="466"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="440"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="467"/>
         <source>Der Rollensatz lässt sich so nicht anlegen.</source>
         <translation>Der Rollensatz lässt sich so nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="444"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="471"/>
         <source>Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz.</source>
         <translation>Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="507"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="534"/>
         <source>Eine Sitzung ließ sich nicht anlegen.</source>
         <translation>Eine Sitzung ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="514"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="541"/>
         <source>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</source>
         <translation>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="573"/>
-        <source>Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen.</source>
-        <translation>Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen.</translation>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="649"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="651"/>
+        <source>Sitzung „%1“</source>
+        <translation>Sitzung „%1“</translation>
     </message>
     <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="681"/>
+        <source>Projekt „%1“</source>
+        <translation>Projekt „%1“</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="688"/>
+        <source>Familie „%1“</source>
+        <translation>Familie „%1“</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="695"/>
+        <source>Der Rollensatz wurde zurückgenommen.</source>
+        <translation>Der Rollensatz wurde zurückgenommen.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="696"/>
+        <source>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</source>
+        <translation>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="700"/>
+        <source>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</source>
+        <translation>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</translation>
+    </message>
+    <message>
+        <source>Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen.</source>
+        <translation type="vanished">Eine Sitzung bekam kein Fenster. Der Rollensatz wurde zurückgenommen.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="693"/>
         <source>Eine Sitzung bekam kein Fenster.</source>
-        <translation type="vanished">Eine Sitzung bekam kein Fenster.</translation>
+        <translation>Eine Sitzung bekam kein Fenster.</translation>
     </message>
 </context>
 <context>
