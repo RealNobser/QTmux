@@ -377,8 +377,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     keine Klammer anfordert (bash 3.2 von macOS, dash); `sleep`, `cat` und andere Programme ohne Klammer.
   - Windows-Pfade stehen in der strengen Form mit `/` (`C:/a/b`): `\` deuten viele Shells, Programme lesen beides als dieselbe
     Datei. Shells, deren Schreibweise QTmux nicht kennt (nu, xonsh, elvish, csh), bekommen auch auf leerer Zeile die strenge.
-  - ⚠️ **Rest:** Schreibt ein Befehl in der Shell selbst eine Marke und liest dann (`printf …133;A…; read x`), landet der
-    maskierte Name in dieser Abfrage.
+  - ⚠️ **Rest: Marken lassen sich nachahmen.** Jede Ausgabe kann eine enthalten, auch eine angezeigte Datei, und QTmux
+    erkennt ihre Herkunft nicht. Zwei Folgen: Liest die Shell selbst weiter (`printf …133;A…; read x`), landet der maskierte Name
+    in dieser Abfrage. Und zeigt ein Befehl eine fremde Marke, während der Mensch schon eine Zeile mit offener Anführung
+    vorausschickt, gilt danach die echte Marke dieses Befehls als Beleg für jene Zeile; ein Drop ohne jeden Tastendruck dazwischen
+    stünde dann in der Anführung. Schließen ließe sich das nur mit einem Geheimwert je Sitzung in der Marke der Shell-Integration.
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer-, Richtungs- und unsichtbare Zeichen lehnen das Ganze ab. Ebenso U+FFFD:
     `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name zeigte auf eine andere Datei.
   - Nur `file:`-Adressen, die einen absoluten Pfad dieses Rechners ergeben, ohne `#…` und `?…`; ein relativer
