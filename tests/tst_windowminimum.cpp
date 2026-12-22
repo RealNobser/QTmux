@@ -9,10 +9,11 @@
 class TestWindowMinimum : public QObject
 {
     Q_OBJECT
+    // Als Text: Unter Windows checkt Git mit CRLF aus, und „$“ passte dann auf keine Zeile.
     static QString read(const QString &rel)
     {
         QFile f(QStringLiteral(QTMUX_SOURCE_DIR "/") + rel);
-        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        return f.open(QIODevice::ReadOnly | QIODevice::Text) ? QString::fromUtf8(f.readAll()) : QString();
     }
     static int number(const QString &text, const QString &pattern)
     {

@@ -192,6 +192,9 @@ class TestOverviewMain : public QObject {
         return all;
     }
     // Stand der Sitzungen für eine Fehlermeldung: Programm, Ordner, Zustand, Bildschirm.
+    // Mit „/“ auf jeder Plattform: Unter Windows meldet die Sitzung `C:\\…\\geraet`. Ein Vergleich mit „/geraet“
+    // wartete dort je Fall 50 s umsonst und trieb das Programm über seine Frist (Läufe 51168187472, 51180060879).
+    static QString folderOf(const qtmux::Session *s) { return QDir::fromNativeSeparators(s->workingDirectory()); }
     QString sessionReport() const
     {
         QString out = QStringLiteral("Programm %1 · Datei da %2 · Ordner %3 · Hauptfenster sichtbar %4 · Fenster %5 · Sitzungen %6")
@@ -1588,7 +1591,7 @@ private slots:
         });
         s->write("\r");   // was frühere Fälle ohne Enter tippten, steht sonst vor dem Befehl
         s->write("cd " + dir.toLocal8Bit() + "\r");
-        QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QStringLiteral("/geraet")), qPrintable(sessionReport()), 15000);
+        QTRY_VERIFY2_WITH_TIMEOUT(folderOf(s).endsWith(QStringLiteral("/geraet")), qPrintable(sessionReport()), 15000);
 
         m_windows->setWindowGroup(0, QStringLiteral("Spaeterprobe"));
         setup->refreshProposals();
@@ -1682,7 +1685,7 @@ private slots:
         });
         s->write("\r");
         s->write("cd " + dir.toLocal8Bit() + "\r");
-        QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QStringLiteral("/erstes")), qPrintable(sessionReport()), 15000);
+        QTRY_VERIFY2_WITH_TIMEOUT(folderOf(s).endsWith(QStringLiteral("/erstes")), qPrintable(sessionReport()), 15000);
         QTRY_VERIFY(tileOf(m_windows->windowAt(0) ? qobject_cast<qtmux::Window *>(m_windows->windowAt(0))->id() : -1));
         QVERIFY(sceneStill(m_win));
         QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(qobject_cast<qtmux::Window *>(m_windows->windowAt(0))->id())));
@@ -1825,7 +1828,7 @@ private slots:
             const QString name = row < 4 ? QStringLiteral("geraet") : QStringLiteral("auswertung");
             qtmux::Session *s = sessionOfWindow(row);
             s->write("cd " + place.filePath(name).toLocal8Bit() + "\r");
-            QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QLatin1Char('/') + name), qPrintable(sessionReport()), 15000);
+            QTRY_VERIFY2_WITH_TIMEOUT(folderOf(s).endsWith(QLatin1Char('/') + name), qPrintable(sessionReport()), 15000);
         }
         m_win->resize(1100, 760);
         setup->refreshProposals();
@@ -1870,7 +1873,7 @@ private slots:
         QTRY_VERIFY(headOf(QStringLiteral("geraet")));
         for (int i = 0; i < m_windows->count(); ++i) {
             const auto m = m_store->hierarchy().membershipOf(sessionOfWindow(i)->uid());
-            QCOMPARE(m.has_value(), sessionOfWindow(i)->workingDirectory().endsWith(QStringLiteral("/geraet")));
+            QCOMPARE(m.has_value(), folderOf(sessionOfWindow(i)).endsWith(QStringLiteral("/geraet")));
         }
 
         // N3
