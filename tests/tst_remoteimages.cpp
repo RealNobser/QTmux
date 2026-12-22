@@ -275,16 +275,19 @@ private slots:
         const auto click = [&](const char *name) {
             QTest::mouseClick(win, Qt::LeftButton, Qt::NoModifier, item(name)->mapToScene({4, 4}).toPoint());
         };
+        // Klicken kann man erst, was gezeichnet ist: Vor dem ersten Bild der Karte liegen ihre Knöpfe noch nicht, wo sie dann
+        // stehen, und ein Klick geht daneben. Darum auf ein Bild warten, nicht auf eine Zeit.
+        const auto drawn = [win] { QSignalSpy frame(win, &QQuickWindow::frameSwapped); win->update(); return frame.wait(20000); };
         p.item.paste();
         QVERIFY(item("card")->isVisible() && item("transferCancel")->isVisible() && !item("transferCopy")->isVisible());
-        QTest::qWait(50);
+        QVERIFY(drawn());
         click("transferCancel");
         QVERIFY(!item("card")->isVisible());
         p.item.paste();
         p.session.writeFromUser("x");
         QTRY_VERIFY_WITH_TIMEOUT(item("transferCopy")->isVisible(), 20000);
         QVERIFY(!item("transferCancel")->isVisible());
-        QTest::qWait(50);
+        QVERIFY(drawn());
         click("transferCopy");
         QTRY_VERIFY(!item("card")->isVisible());
         QVERIFY(QGuiApplication::clipboard()->text().contains("/.cache/qtmux/paste/"));
