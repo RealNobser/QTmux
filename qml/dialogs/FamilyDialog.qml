@@ -99,14 +99,17 @@ AppDialog {
     onEnterPressed: cancelButton.visualFocus ? dlg.close() : dlg.apply()
 
     ColumnLayout {
+        id: parts
         width: dlg.availableWidth
         height: parent ? parent.height : implicitHeight   // availableHeight zählt den Titel mit
-        spacing: 12
+        // Bricht die Knopfreihe um (große Schrift, lange Übersetzung), geben die Teile darüber Platz her.
+        readonly property bool tight: buttonRow.height > 28
+        spacing: tight ? 6 : 12
 
         // Eingabe und Meldungen rollen je für sich, die Knopfzeile bleibt stehen.
         DialogBody {
             objectName: "body"
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 12
             ColumnLayout {
                 visible: !dlg.moving
@@ -161,7 +164,7 @@ AppDialog {
             objectName: "messages"
             messageArea: true
             visible: dlg.error.length > 0 || (dlg.moving && dlg.plan !== null && dlg.plan.ok === true)
-            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 12
             Rectangle {
                 visible: dlg.moving && dlg.plan !== null && dlg.plan.ok === true
@@ -197,6 +200,7 @@ AppDialog {
 
         // Rechts angeschlagen, Hauptknopf zuletzt, auch für Tab; passt die Reihe nicht, bricht sie um.
         Flow {
+            id: buttonRow
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
             Layout.preferredWidth: Math.min(dlg.availableWidth, cancelButton.width + applyButton.width + spacing)

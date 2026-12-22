@@ -2384,6 +2384,73 @@ private slots:
         QVERIFY(decide->property("lapsed").toBool());
     }
 
+    // Schmales Fenster und sehr breite Zeichen: Kein Knopftext ist gekürzt, zwei Knöpfe einer Zeile sind also
+    // nie gleich zu lesen („Zurück…“ neben „Zurück“). Ein langer Grund bei wenig Höhe schiebt keinen Knopf
+    // aus dem Dialog.
+    void buttonTextsAreWhole_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::addColumn<QStringList>("names");
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<int>("spacing");
+        const QStringList close{"closeTaskReleased", "closeTaskWithdraw", "closeTaskCancel"}, del{"projectDeleteConfirm", "projectDeleteCancel"},
+            second{"decisionSend", "decisionBack"}, first{"decisionGrant", "decisionDecline", "decisionLater"};
+        QTest::newRow("beenden-schmal") << "closing" << close << QSize(320, 560) << 14;
+        QTest::newRow("loeschen-schmal") << "deleting" << del << QSize(320, 560) << 14;
+        QTest::newRow("zurueckweisen-schmal") << "decision" << second << QSize(260, 560) << 20;
+        QTest::newRow("entscheiden-schmal") << "decision" << first << QSize(320, 560) << 14;
+        QTest::newRow("beenden-niedrig") << "closing" << close << QSize(560, 240) << 0;
+        QTest::newRow("loeschen-niedrig") << "deleting" << del << QSize(560, 240) << 0;
+        QTest::newRow("beenden-niedrig-breit") << "closing" << close << QSize(560, 260) << 6;
+        QTest::newRow("loeschen-niedrig-breit") << "deleting" << del << QSize(320, 240) << 6;
+    }
+    void buttonTextsAreWhole()
+    {
+        QFETCH(QString, which);
+        QFETCH(QStringList, names);
+        QFETCH(QSize, size);
+        QFETCH(int, spacing);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::AbsoluteSpacing, spacing);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        const QString key = releaseKey(rig);
+        if (which == QLatin1String("closing")) QCOMPARE(rig.board.grant(key), QString());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property(which.toLatin1()).value<QObject *>();
+        if (which == QLatin1String("closing")) QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+        else QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, which == QLatin1String("deleting") ? QStringLiteral("e1") : key)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        if (names.contains(QStringLiteral("decisionSend"))) QVERIFY(QMetaObject::invokeMethod(dlg, "startDecline"));
+        dlg->setProperty("message", QStringLiteral("Ein langer Grund des Kerns, der über viele Zeilen geht. ").repeated(12));
+        rig.win->resize(size);
+        QTRY_COMPARE(rig.win->size(), size);
+        QVERIFY(sceneStill(rig.win));
+        shoot(rig.win, QStringLiteral("knopftexte-") + QString::fromLatin1(QTest::currentDataTag()));
+        for (const QString &n : names) {
+            QQuickItem *b = rig.item(n);
+            QVERIFY2(b && b->isVisible(), qPrintable(n));
+            QQuickItem *text = nullptr;
+            for (QQuickItem *c : b->property("contentItem").value<QQuickItem *>()->childItems()) if (c->inherits("QQuickText")) text = c;
+            QVERIFY(text);
+            const qreal top = text->mapToItem(b, QPointF(0, (text->height() - text->property("contentHeight").toReal()) / 2)).y();
+            QVERIFY2(!text->property("truncated").toBool() && text->property("contentWidth").toReal() <= b->width()
+                         && top >= 0 && top + text->property("contentHeight").toReal() <= b->height(),
+                     qPrintable(n + QStringLiteral(" ist gekürzt oder läuft über")));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.left() >= 8 && r.right() <= size.width() - 8 && r.top() >= 0 && r.bottom() <= size.height() - 8,
+                     qPrintable(QStringLiteral("%1: %2,%3 bis %4,%5").arg(n).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom())));
+        }
+    }
+
     // Auch „Auftrag beenden“ und „Projekt löschen“ halten ihre Knöpfe im schmalen Fenster, wenn der Text
     // breiter ist als der Dialog: Dann kürzt der Knopf seinen Text.
     void longButtonsStayInTheDialog_data()
@@ -3262,6 +3329,9 @@ private slots:
             QTest::addRow("%s-umbruch", d) << QString::fromLatin1(d) << QSize(240, 260) << 0;
             QTest::addRow("%s-560x220-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -11;   // Pixel je Zeichen dazu
             QTest::addRow("%s-560x220-schrift-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -111;   // beides
+            // So breit wie auf einem Rechner ohne Schriften (12 px je Zeichen plus 11): Die Knöpfe stehen untereinander.
+            QTest::addRow("%s-560x220-leere-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -18;
+            QTest::addRow("%s-560x220-schrift-leere-kaesten", d) << QString::fromLatin1(d) << QSize(560, 220) << -118;
         }
     }
     void buttonsStayWithLongMessages()
@@ -3321,7 +3391,11 @@ private slots:
             QVERIFY2(part->isVisible() && part->height() >= 16, qPrintable(QStringLiteral("%1: %2 px").arg(QString::fromLatin1(n)).arg(part->height())));
         }
         QVERIFY(findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());
-        // Bei genug Platz ist nichts gekürzt.
+        // Bei genug Platz ist nichts gekürzt. Eine Folge genügt: Fünf sind mit sehr breiten Zeichen höher als
+        // jedes Fenster, das ein Bildschirm zulässt.
+        dlg->setProperty("error", five.first());
+        if (role) dlg->setProperty("consequences", five.first());
+        else if (dialog == QLatin1String("move")) dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", five.first()}});
         rig.win->resize(560, 2000);
         QTRY_COMPARE(rig.win->height(), 2000);
         QTRY_VERIFY(!findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());
