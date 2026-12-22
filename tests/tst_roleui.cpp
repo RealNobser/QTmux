@@ -2053,13 +2053,18 @@ private slots:
             const QPointF end = rig.item(n)->mapToScene(QPointF(0, rig.item(n)->height()));
             QVERIFY2(end.y() <= 352, qPrintable(QStringLiteral("%1 endet bei %2").arg(QString::fromLatin1(n)).arg(end.y())));
         }
-        QQuickItem *last = rig.item("role-reviewer");
-        last->forceActiveFocus(Qt::TabFocusReason);
+        QQuickItem *last = rig.item("role-tester");
+        rig.win->resize(560, 280);
+        QTRY_COMPARE(rig.dlg->property("height").toReal(), 264.0);
+        QVERIFY(sceneStill(rig.win));
         const auto seen = [&] {
             const qreal y = last->mapToItem(scroll, QPointF(0, 0)).y();
             return y >= -0.5 && y + last->height() <= scroll->height() + 0.5;
         };
-        QTRY_VERIFY(seen());
+        QVERIFY2(!seen(), "Positivkontrolle: Die Zeile muss erst außer Sicht sein");
+        last->forceActiveFocus(Qt::TabFocusReason);
+        if (rig.win->isActive()) QTRY_VERIFY(seen());
+        else qInfo("Das Fenster ist nicht aktiv; dass der Fokus hinrollt, ist hier nicht geprüft.");
         scroll->setProperty("contentY", 0);
         rig.click("role-tester");
         rig.click("applyButton");
