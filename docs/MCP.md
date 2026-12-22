@@ -1017,7 +1017,9 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   nicht sehen darf (auch solche, deren Sitzung es nicht mehr gibt), erscheinen leer; die
   Notiz zu einer zugestellten Nachricht (`lastNotification`) nennt ihn dann nicht.
 - **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
-  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor.
+  Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor. Ist
+  die Quelle inzwischen geschlossen, zählt ihr Platz beim Entstehen des Ereignisses (D7): Das
+  „fertig“ eines Workers, der sich danach schließt, kommt weiter an.
 - **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
   oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
   Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.

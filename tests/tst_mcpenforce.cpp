@@ -392,6 +392,33 @@ private slots:
         QVERIFY(s);
         const auto m = rig.store.hierarchy().membershipOf(s->uid());
         QVERIFY(m);
+    /// D7: Ein Ereignis einer inzwischen geschlossenen Quelle (Zugehörigkeit gelöscht) wird nach
+    /// dem Platz der Quelle beim Entstehen ausgeliefert: das sichtbare weiter, das fremde nicht.
+    void eventsOfAClosedSource()
+    {
+        Rig rig;
+        const int c = rig.ids.value(kC), t = rig.ids.value(kT), w2 = rig.ids.value(kW2);
+        AgentEventHub::instance()->subscribe(c, {}, {});
+        const quint64 first = AgentEventHub::instance()->postEvent(t, AgentEventHub::Kind::Done, QStringLiteral("fertig"));
+        AgentEventHub::instance()->postEvent(w2, AgentEventHub::Kind::Info, QStringLiteral("geheim"));
+        for (const QString &uid : {kT, kW2}) {
+            const int row = rig.sessions.rowForId(rig.ids.value(uid));
+            QVERIFY(row >= 0);
+            rig.sessions.closeSession(row);
+            rig.store.sessionClosed(uid);   // in der App über HierarchyStore::instance()
+            QVERIFY(!rig.store.hierarchy().membershipOf(uid));
+        }
+        QVERIFY(!rig.sessions.sessionById(t));
+        const QJsonObject res = rig.mcp.pollResult(c, first - 1);
+        const QJsonArray evs = res.value("events").toArray();
+        QCOMPARE(evs.size(), 1);
+        QCOMPARE(evs.first().toObject().value("sourceSessionId").toInt(), t);
+        QVERIFY(!QJsonDocument(res).toJson().contains("geheim"));
+        // Die Zugehörigkeit bleibt gelöscht: Das Ausliefern ändert die Hierarchie nicht.
+        QVERIFY(!rig.store.hierarchy().membershipOf(kT));
+        AgentEventHub::instance()->unsubscribe(c);
+    }
+
         QCOMPARE(m->role, Role::Worker);
         QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
         // 4 + 1 = 5 = Höchstzahl: die nächste wird abgelehnt.

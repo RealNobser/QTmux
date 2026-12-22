@@ -1538,7 +1538,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
   `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
   `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
-  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle.
+  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle. D7:
+  Jedes Ereignis trägt Kennung und Platz seiner Quelle beim Entstehen (`AgentEventHub::setStamp`,
+  gesetzt vom MCP-Server); ist die Quelle geschlossen und ihre Zugehörigkeit gelöscht, urteilt
+  das Ausliefern auf einer Kopie der Hierarchie mit diesem Platz (die echte bleibt unberührt).
   Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
   `callTool` und in den Funktionen selbst).
 - **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit

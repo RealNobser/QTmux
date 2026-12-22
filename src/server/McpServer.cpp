@@ -410,12 +410,22 @@ QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId,
     if (!sub || sub->uid().isEmpty()) return evs;
     const roleaccess::Caller c = roleaccess::Caller::session(sub->uid());
     if (!enforcingFor(c)) return evs;
-    // Je Ereignis beim Ausliefern: Ein Abo sieht nur die Sitzungen von heute.
+    // Je Ereignis beim Ausliefern: Ein Abo sieht, was seine Rolle heute sieht.
+    // D7: Ist die Quelle inzwischen geschlossen (und ihre Zugehörigkeit damit gelöscht), zählt
+    // ihr Platz beim Entstehen; vorher fiel ein solches Ereignis weg.
     const hierarchy::Hierarchy &h = hierarchyStore()->hierarchy();
+    std::optional<hierarchy::Hierarchy> withGone;   // nur bei Bedarf, einmal je Aufruf
     evs.erase(std::remove_if(evs.begin(), evs.end(), [&](const AgentEventHub::Event &e) {
                   const Session *src = m_sessions->sessionById(e.sourceSessionId);
-                  return !src || !roleaccess::decide(h, c, roleaccess::Action::View,
-                                                     roleaccess::Target::session(src->uid())).allowed;
+                  const QString uid = !e.sourceUid.isEmpty() ? e.sourceUid : src ? src->uid() : QString();
+                  if (uid.isEmpty()) return true;
+                  if (h.membershipOf(uid) || src || !e.sourcePlace)
+                      return !roleaccess::decide(h, c, roleaccess::Action::View,
+                                                 roleaccess::Target::session(uid)).allowed;
+                  if (!withGone) withGone = h;
+                  if (!withGone->membershipOf(uid) && !withGone->setMembership(*e.sourcePlace)) return true;
+                  return !roleaccess::decide(*withGone, c, roleaccess::Action::View,
+                                             roleaccess::Target::session(uid)).allowed;
               }),
               evs.end());
     return evs;
@@ -920,8 +930,18 @@ McpServer::McpServer(QObject *parent)
     // Auf neue Agenten-Ereignisse horchen → wartende Long-Polls wecken.
     connect(AgentEventHub::instance(), &AgentEventHub::eventPosted,
             this, &McpServer::onHubEvent);
+    // D7: Kennung und Platz der Quelle beim Entstehen festhalten.
+    AgentEventHub::instance()->setStamp(this, [this](AgentEventHub::Event &e) {
+        const Session *src = m_sessions ? m_sessions->sessionById(e.sourceSessionId) : nullptr;
+        if (!src || src->uid().isEmpty()) return;
+        e.sourceUid = src->uid();
+        if (const HierarchyStore *st = hierarchyStore()) e.sourcePlace = st->hierarchy().membershipOf(e.sourceUid);
+    });
 }
-McpServer::~McpServer() { stop(); }
+McpServer::~McpServer() {
+    AgentEventHub::instance()->clearStamp(this);
+    stop();
+}
 
 // QML-Handler eines *Requested-Signals meldet hierüber synchron sein Ergebnis
 // (Layout-JSON, Session-ID oder Fehlermeldung) an den laufenden Tool-Aufruf zurück.

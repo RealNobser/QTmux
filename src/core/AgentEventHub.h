@@ -6,6 +6,11 @@
 #include <QList>
 #include <QVariantList>
 
+#include <functional>
+#include <optional>
+
+#include "Hierarchy.h"
+
 namespace qtmux {
 
 /// Zentraler Ereignis-Bus für Inter-Agenten-Benachrichtigung. Gui-frei (nur Qt Core):
@@ -28,6 +33,10 @@ public:
     /// Ein Ereignis (transient). `seq` ist hub-global monoton → Long-Poll-Cursor.
     struct Event {
         int     sourceSessionId = 0;
+        /// D7: Kennung und Platz der Quelle beim Entstehen (über `setStamp`). Wird die Quelle
+        /// danach geschlossen, entscheidet das Ausliefern nach diesem Platz.
+        QString sourceUid;
+        std::optional<hierarchy::Membership> sourcePlace;
         Kind    kind = Kind::Info;
         QString text;
         qint64  timestampMs = 0;
@@ -47,6 +56,11 @@ public:
     // --- Producer (C++; Session/McpServer) ---------------------------------
     /// Hängt ein Ereignis an, vergibt `seq`, meldet `eventPosted`. Gibt `seq` zurück.
     quint64 postEvent(int sourceSessionId, Kind kind, const QString &text);
+
+    /// D7: Wer Kennung und Platz der Quelle kennt (der MCP-Server), trägt sie hier beim
+    /// Entstehen jedes Ereignisses ein. `owner` räumt mit `clearStamp` wieder ab.
+    void setStamp(const QObject *owner, std::function<void(Event &)> stamp);
+    void clearStamp(const QObject *owner);
 
     // --- Abos (QML-Dialog + McpServer) -------------------------------------
     /// Legt/aktualisiert das Abo der Subscriber-Session (Upsert über die ID).
@@ -89,6 +103,8 @@ private:
 
     QList<Event>        m_events;   // Ringpuffer (Cap kCap)
     QList<Subscription> m_subs;     // ein Eintrag je Subscriber-Session
+    const QObject      *m_stampOwner = nullptr;
+    std::function<void(Event &)> m_stamp;
     quint64             m_seq = 0;  // monoton, Long-Poll-Cursor
     static constexpr int kCap = 256;
 };
