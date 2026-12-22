@@ -89,8 +89,11 @@ private:
                                                  QVariantMap{{"path", "/w/qt-b"}, {"worktree", true}}}},
                            {"sessions", ss}, {"occasions", QVariant(occasions)}};
     }
+    // Ohne „refresh“: Vor jeder Handlung vergleicht der Projektdialog mit dem heutigen Stand.
     static QStringList calls(QObject *mock) {
-        return mock->property("calls").toStringList();
+        QStringList out = mock->property("calls").toStringList();
+        out.removeAll(QStringLiteral("refresh"));
+        return out;
     }
     QObject *create(QQmlEngine &engine, const QByteArray &dialog) {
         QQmlComponent comp(&engine);
@@ -195,7 +198,7 @@ private slots:
         QTest::keyClick(w, Qt::Key_Return);
         QTRY_COMPARE(created.count(), 1);
         QCOMPARE(created.at(0).at(0).toString(), QStringLiteral("Neu"));
-        QCOMPARE(calls(mock), QStringList{QStringLiteral("accept root:/w/qt Neu QT n=4 dirs=* sessions=*")});
+        QCOMPARE(calls(mock), QStringList{QStringLiteral("accept root:/w/qt Neu QT n=6 dirs=[\"/w/qt\",\"/w/qt-b\"] sessions=[\"u1\",\"u2\",\"u3\"]")});
         QTRY_VERIFY(!dlg->property("visible").toBool());
     }
 
@@ -230,7 +233,7 @@ private slots:
 
         QVERIFY(click(dlg, "createButton"));
         QCOMPARE(calls(mock),
-                 QStringList{QStringLiteral("accept group:Alpha Alpha QT n=6 dirs=* sessions=[\"u1\",\"u3\"]")});
+                 QStringList{QStringLiteral("accept group:Alpha Alpha QT n=6 dirs=[\"/w/qt\",\"/w/qt-b\"] sessions=[\"u1\",\"u3\"]")});
         QObject *err = child(dlg, "errorText");
         QCOMPARE(err->property("text").toString(), QStringLiteral("Das Kürzel QT ist vergeben."));
         QVERIFY(err->property("visible").toBool());
@@ -340,9 +343,10 @@ private slots:
         QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("neu"));
         QVERIFY(!child(dlg, "errorText")->property("visible").toBool());
         QVERIFY(click(dlg, "createButton"));
-        QCOMPARE(calls(mock), (QStringList{QStringLiteral("unreject group:Alt"), QStringLiteral("refresh"),
+        QCOMPARE(calls(mock), (QStringList{QStringLiteral("unreject group:Alt"),
                                            QStringLiteral("dir /w/x"), QStringLiteral("dir /w/neu"),
-                                           QStringLiteral("accept dir:/w/neu neu QT n=4 dirs=* sessions=*")}));
+                                           QStringLiteral("dir /w/neu"),   // heutiger Stand vor dem Anlegen
+                                           QStringLiteral("accept dir:/w/neu neu QT n=6 dirs=[\"/w/qt\",\"/w/qt-b\"] sessions=[]")}));
     }
 
     // Rollensatz: Plan beim Öffnen, Ausführen erst auf den Hauptknopf, dann warten (Esc schließt
@@ -529,6 +533,8 @@ private slots:
         // Tastendruck kommt dort an. Enter und Esc lösen im Dialog nichts aus.
         QVERIFY(click(dlg, "runButton"));
         QVERIFY(dlg->property("busy").toBool());
+        const int before = int(calls(mock).size());
+        outside->setProperty("text", QString());
         outside->forceActiveFocus();
         QTest::keyClick(w, 'y');
         QTest::keyClick(w, Qt::Key_Return);
@@ -544,6 +550,11 @@ private slots:
         QTRY_VERIFY(dirField->property("activeFocus").toBool());
         QTest::keyClick(w, Qt::Key_Escape);
         QTRY_VERIFY(!dlg->property("visible").toBool());
+        outside->forceActiveFocus();
+        QTest::keyClick(w, 'y');
+        QCOMPARE(outside->property("text").toString(), QStringLiteral("y"));
+        QVERIFY(win->property("outsideKeys").toInt() > 0);
+        outside->setProperty("text", QString());
 
         // Projektdialog: Fokus zurück ins Namensfeld; ein Popup darüber behält seinen Fokus.
         QObject *pd = win->property("projectDlg").value<QObject *>();
@@ -551,13 +562,10 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(pd, "start", Q_ARG(QVariant, false)));
         QTRY_VERIFY(pd->property("opened").toBool());
         QObject *nameField = child(pd, "nameField");
-        outside->forceActiveFocus();
-        QTest::keyClick(w, 'y');
-        QCOMPARE(outside->property("text").toString(), QStringLiteral("y"));
-        QVERIFY(win->property("outsideKeys").toInt() > 0);
-        outside->setProperty("text", QString());
         QTRY_VERIFY(nameField->property("activeFocus").toBool());
         outside->forceActiveFocus();
+        QTest::keyClick(w, 'z');
+        QCOMPARE(outside->property("text").toString(), QString());
         QTRY_VERIFY(nameField->property("activeFocus").toBool());
         QObject *over = win->property("over").value<QObject *>();
         QVERIFY(QMetaObject::invokeMethod(over, "open"));
@@ -565,20 +573,12 @@ private slots:
         QQuickItem *overField = nullptr;
         for (QObject *o : all(over, "overField")) overField = qobject_cast<QQuickItem *>(o);
         if (!overField) overField = over->findChild<QQuickItem *>(QStringLiteral("overField"));
-        QTest::keyClick(w, 'z');
-        QCOMPARE(outside->property("text").toString(), QString());
         QVERIFY(overField);
         overField->forceActiveFocus();
         QTest::qWait(50);
         QVERIFY(overField->hasActiveFocus());
     }
 
-    // Englische Texte aus der gebauten qtmux_en.qm (Kontext = Dateiname), Entwurfstexte wörtlich.
-    void englishTexts() {
-        QTranslator en;
-        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
-        auto t = [&](const char *ctx, const char *src) { return en.translate(ctx, src); };
-        QCOMPARE(t("ProjectCreateDialog", "Projekt anlegen"), QStringLiteral("Create project"));
     // Maße: Das Kürzel-Feld ragt auch englisch nicht über den Inhalt; in einem schmalen Fenster
     // wird der Dialog schmaler; viele Grenzfälle und abgelehnte Vorschläge scrollen, die Knöpfe
     // bleiben im Fenster; der Tastaturfokus ist an einem angehakten Kästchen zu sehen.
@@ -628,6 +628,12 @@ private slots:
         QTRY_VERIFY(dlg->property("width").toReal() <= 360 - 32);
     }
 
+    // Englische Texte aus der gebauten qtmux_en.qm (Kontext = Dateiname), Entwurfstexte wörtlich.
+    void englishTexts() {
+        QTranslator en;
+        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
+        auto t = [&](const char *ctx, const char *src) { return en.translate(ctx, src); };
+        QCOMPARE(t("ProjectCreateDialog", "Projekt anlegen"), QStringLiteral("Create project"));
         QCOMPARE(t("ProjectCreateDialog", "QTmux hat in %1 ein Git-Projekt erkannt."), QStringLiteral("QTmux found a Git project in %1."));
         QCOMPARE(t("ProjectCreateDialog", "Kürzel"), QStringLiteral("Short name"));
         QCOMPARE(t("ProjectCreateDialog", "Verzeichnisse"), QStringLiteral("Directories"));

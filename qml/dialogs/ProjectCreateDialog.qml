@@ -12,8 +12,10 @@ import QTmux
 //
 // Die Daten kommen aus `setup` (in der App der QML-Typ RoleSetup): proposals(), acceptProposal(),
 // postponeProposal(), rejectProposal(), rejectedProposals(), unrejectProposal().
-// Häkchen je Verzeichnis und Sitzung (Z1): Ist alles angehakt, geht die Auswahl nicht mit
-// (undefined = alles; so lehnt der Kern nicht ab, wenn inzwischen eine Sitzung endete).
+// 🔑 Angenommen wird, was der Mensch gesehen hat (Q2): Der Dialog schickt immer die Listen der
+// angehakten Verzeichnisse und Sitzungen, nie „alles“. Vor jeder Handlung vergleicht er mit dem
+// heutigen Vorschlag (`freshOf`): Was nach dem Öffnen dazukam, bleibt außen vor; ist etwas
+// Angehaktes fort, zeigt er den neuen Stand mit einem Satz und übernimmt nichts.
 // Über Menü und Befehlspalette (`showRejected`) zusätzlich „Anderes Verzeichnis …“ (Z2,
 // proposalForDirectory) und die abgelehnten Vorschläge zum Zurückholen.
 AppDialog {
@@ -75,18 +77,65 @@ AppDialog {
         m[key] = on
         return m
     }
-    // Angehakte Einträge; null = alle (dann geht keine Auswahl an den Kern).
-    function chosen(map) {
+    // Angehakte Einträge in der gezeigten Reihenfolge, immer als Liste.
+    function chosen(rows, field, map) {
         const out = []
-        let all = true
-        for (const k in map) { if (map[k]) out.push(k); else all = false }
-        return all ? null : out
+        for (let i = 0; i < rows.length; ++i) if (map[rows[i][field]] === true) out.push(rows[i][field])
+        return out
+    }
+    // Der gezeigte Vorschlag, wie er heute lautet; null = gibt es nicht mehr (Q9). Vorschläge aus
+    // „Anderes Verzeichnis …“ (`askedDir`) fragt der Kern für ihr Verzeichnis neu.
+    function freshOf(cur) {
+        if (!cur || !dlg.setup) return null
+        if (cur.askedDir) {
+            const p = dlg.setup.proposalForDirectory(cur.askedDir)
+            if (p.error && p.error.length > 0) return null
+            p.askedDir = cur.askedDir
+            return p.key === cur.key ? p : null
+        }
+        dlg.setup.refreshProposals()
+        const ps = dlg.setup.proposals()
+        for (let i = 0; i < ps.length; ++i) if (ps[i].key === cur.key) return ps[i]
+        return null
+    }
+    function sessionLabel(s) { return (s.id >= 0 ? "#" + s.id + " " : "") + s.title }
+    // Angehaktes, das der heutige Vorschlag nicht mehr enthält, mit Titel bzw. Pfad.
+    function goneFrom(cur, now) {
+        const has = function(rows, field, v) {
+            for (let i = 0; i < rows.length; ++i) if (rows[i][field] === v) return true
+            return false
+        }
+        const out = []
+        for (let i = 0; i < cur.dirs.length; ++i)
+            if (dlg.dirOn[cur.dirs[i].path] === true && !has(now.dirs, "path", cur.dirs[i].path))
+                out.push(dlg.prettyPath(cur.dirs[i].path))
+        for (let j = 0; j < cur.sessions.length; ++j)
+            if (dlg.sessionOn[cur.sessions[j].uid] === true && !has(now.sessions, "uid", cur.sessions[j].uid))
+                out.push(dlg.sessionLabel(cur.sessions[j]))
+        return out
+    }
+    // Zeigt den heutigen Stand des Vorschlags; Name, Kürzel und abgewählte Häkchen bleiben.
+    function showFresh(now) {
+        const list = dlg.items.slice()
+        list[dlg.index] = now
+        const d = {}, se = {}
+        for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] !== false
+        for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] !== false
+        dlg.items = list
+        dlg.dirOn = d
+        dlg.sessionOn = se
+    }
+    // Der Vorschlag ist fort (Gruppe umbenannt, Sitzungen beendet, inzwischen angelegt).
+    function showGone() {
+        dlg.reload(dlg.index)
+        dlg.errorText = qsTr("Diesen Vorschlag gibt es nicht mehr. Hier steht der neue Stand.")
     }
     // Vom Ordnerdialog in Main.qml: Vorschlag für ein beliebiges Verzeichnis (Z2).
     function useDirectory(path) {
         if (!dlg.setup) return
         const p = dlg.setup.proposalForDirectory(path)
         if (p.error && p.error.length > 0) { dlg.errorText = p.error; return }
+        p.askedDir = path
         const list = dlg.items.filter(function(x) { return x.key !== p.key })
         list.unshift(p)
         dlg.items = list
@@ -101,22 +150,38 @@ AppDialog {
 
     function createProject() {
         if (!dlg.canCreate || !dlg.setup) return
+        const now = dlg.freshOf(dlg.current)
+        if (!now) { dlg.showGone(); return }
+        const gone = dlg.goneFrom(dlg.current, now)
+        if (gone.length > 0) {
+            dlg.showFresh(now)
+            dlg.errorText = qsTr("Nicht mehr dabei: %1. Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an.")
+                                .arg(gone.join(", "))
+            return
+        }
         const name = nameField.text.trim()
-        const ds = dlg.chosen(dlg.dirOn), ss = dlg.chosen(dlg.sessionOn)
-        const why = (ds === null && ss === null)
-                ? dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "")
-                : dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
-                                           ds === null ? undefined : ds, ss === null ? undefined : ss)
+        const why = dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
+                                             dlg.chosen(dlg.current.dirs, "path", dlg.dirOn),
+                                             dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn))
         if (why.length > 0) { dlg.errorText = why; return }
         dlg.projectCreated(name)
         dlg.close()
     }
+    // Ein Vorschlag für ein Verzeichnis ohne Git-Projekt entsteht nur auf Anfrage; „Später“ und
+    // „Nicht mehr vorschlagen“ bedeuten dort nichts (Q10).
+    readonly property bool onRequestOnly: dlg.current !== null && dlg.current.key.startsWith("dir:")
     function later() {
-        if (dlg.current && dlg.setup) dlg.setup.postponeProposal(dlg.current.key)
+        if (dlg.current && dlg.setup && !dlg.onRequestOnly) {
+            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            dlg.setup.postponeProposal(dlg.current.key)
+        }
         dlg.close()
     }
     function never() {
-        if (dlg.current && dlg.setup) dlg.setup.rejectProposal(dlg.current.key)
+        if (dlg.current && dlg.setup) {
+            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            dlg.setup.rejectProposal(dlg.current.key)
+        }
         dlg.close()
     }
     function unreject(key) {
@@ -126,10 +191,11 @@ AppDialog {
         dlg.reload(dlg.index)
     }
 
-    // Schlüssel eines abgelehnten Vorschlags („root:<Pfad>“, „group:<Name>“) als Text.
+    // Schlüssel eines abgelehnten Vorschlags („root:<Pfad>“, „dir:<Pfad>“, „group:<Name>“) als Text.
     function rejectedText(key) {
         if (key.startsWith("group:")) return qsTr("Gruppe „%1“").arg(key.substring(6))
         if (key.startsWith("root:")) return dlg.prettyPath(key.substring(5))
+        if (key.startsWith("dir:")) return dlg.prettyPath(key.substring(4))
         return key
     }
     // Ein Satz je Grenzfall eines Vorschlags (`occasions`).
@@ -230,6 +296,9 @@ AppDialog {
             text: !dlg.current ? ""
                   : dlg.current.source === "group"
                     ? qsTr("Die Gruppe „%1“ kann ein Projekt werden.").arg(dlg.current.groupName)
+                    : dlg.onRequestOnly
+                    ? qsTr("Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.")
+                          .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
                     : qsTr("QTmux hat in %1 ein Git-Projekt erkannt.")
                           .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
         }
@@ -302,7 +371,8 @@ AppDialog {
                     checked: dlg.dirOn[modelData.path] === true
                     onToggled: dlg.dirOn = dlg.toggle(dlg.dirOn, modelData.path, checked)
                     text: dlg.prettyPath(modelData.path) + "  ·  "
-                          + (modelData.worktree ? qsTr("Worktree") : qsTr("Git-Wurzel"))
+                          + (dlg.onRequestOnly ? qsTr("Verzeichnis")
+                             : modelData.worktree ? qsTr("Worktree") : qsTr("Git-Wurzel"))
                 }
             }
         }
@@ -337,7 +407,7 @@ AppDialog {
                     width: ListView.view.width - (sessionList.interactive ? 10 : 0)
                     checked: dlg.sessionOn[modelData.uid] === true
                     onToggled: dlg.sessionOn = dlg.toggle(dlg.sessionOn, modelData.uid, checked)
-                    text: (modelData.id >= 0 ? "#" + modelData.id + " " : "") + modelData.title
+                    text: dlg.sessionLabel(modelData)
                 }
             }
         }
@@ -449,7 +519,7 @@ AppDialog {
             UpdateButton {
                 id: neverButton
                 objectName: "neverButton"
-                visible: dlg.current !== null
+                visible: dlg.current !== null && !dlg.onRequestOnly
                 implicitHeight: 28
                 text: qsTr("Nicht mehr vorschlagen")
                 onClicked: dlg.never()
@@ -459,7 +529,7 @@ AppDialog {
                 objectName: "laterButton"
                 visible: dlg.current !== null
                 implicitHeight: 28
-                text: qsTr("Später")
+                text: dlg.onRequestOnly ? qsTr("Abbrechen") : qsTr("Später")
                 onClicked: dlg.later()
             }
             UpdateButton {

@@ -2563,7 +2563,6 @@ ApplicationWindow {
             spacing: 5
             Rectangle {
                 id: sfDot
-                textFormat: Text.PlainText   // Titel und Verzeichnis kommen von Programmen
                 visible: sf.dotColor !== "transparent"
                 width: 7; height: 7; radius: 3.5
                 color: sf.dotColor
@@ -2571,6 +2570,7 @@ ApplicationWindow {
             }
             Text {
                 id: sfLabel
+                textFormat: Text.PlainText   // Titel und Verzeichnis kommen von Programmen
                 text: sf.label
                 color: sf.labelColor
                 font.pixelSize: 11
@@ -3220,7 +3220,6 @@ ApplicationWindow {
                                         // Schwarzes SVG erst auf Weiß heben (brightness),
                                         // dann colorize → volle Zielhelligkeit (sonst
                                         // gewichtet colorize mit der Quell-Luminanz ~0).
-                                    textFormat: Text.PlainText   // auch Sitzungstitel
                                         brightness: 1.0
                                         colorization: 1.0
                                         colorizationColor: cmdRow.index === cmdList.currentIndex
@@ -3228,7 +3227,7 @@ ApplicationWindow {
                                     }
                                 }
                                 Text {
-                                    textFormat: Text.PlainText
+                                    textFormat: Text.PlainText   // auch Sitzungstitel
                                     text: cmdRow.modelData.title
                                     color: Theme.textBright
                                     font.pixelSize: 13
@@ -3236,6 +3235,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: cmdRow.modelData.sub
                                     visible: cmdRow.modelData.sub.length > 0
                                     color: Theme.textDim
@@ -3461,11 +3461,11 @@ ApplicationWindow {
                 onTriggered: window.newSession()
             }
             ShortcutMenuItem { action: actAgentEvents; icon.source: window.icon("broadcast"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
-                enabled: !roleSetDialog.busy
             // QTMUX-172: je Rolle der Vorlage eine Sitzung für ein Verzeichnis.
             ShortcutMenuItem {
                 text: qsTr("Rollensatz anlegen …")
                 icon.source: window.icon("robot"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                enabled: !roleSetDialog.busy
                 onTriggered: window.openRoleSetDialog()
             }
             MenuSeparator {}
@@ -4220,8 +4220,10 @@ ApplicationWindow {
                 roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)
             roleSetFolderDialog.open()
         }
+        // Kein qsTr-Plural: Die Formen der Quellsprache bleiben beim Finalisieren leer.
         onRoleSetCreated: (name, n) => window.notifyToast(
-            qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
+            n === 1 ? qsTr("Rollensatz angelegt: 1 Sitzung im Projekt „%1“.").arg(name)
+                    : qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
         onClosed: window.focusActivePane()
     }
     FolderDialog {
@@ -4595,12 +4597,12 @@ ApplicationWindow {
                     delegate: Label {
                         required property int index
                         required property string title
-                        textFormat: Text.PlainText   // Titel kommen von Programmen
                         visible: index < 8
                         Layout.preferredWidth: 376
                         elide: Label.ElideRight
                         color: Theme.textDim
                         font.pixelSize: 12
+                        textFormat: Text.PlainText   // Titel kommen von Programmen
                         text: "• " + title
                     }
                 }

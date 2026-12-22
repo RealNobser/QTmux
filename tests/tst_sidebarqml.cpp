@@ -80,7 +80,6 @@ private:
         return out;
     }
 
-private slots:
     // Alle ToolTips an den Items eines Baums (sie hängen als QObject an ihrem Item).
     static QList<QObject *> tooltipsOf(QQuickItem *it) {
         QList<QObject *> out;
@@ -90,6 +89,7 @@ private slots:
         return out;
     }
 
+private slots:
     void initTestCase() {
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
@@ -802,72 +802,6 @@ private slots:
 
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
     // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
-    void englishTexts_data() {
-        QTest::addColumn<QString>("context");
-        QTest::addColumn<QString>("source");
-        QTest::addColumn<QString>("english");
-        auto row = [](const char *ctx, const char *src, const char *en) {
-            QTest::newRow((QByteArray(ctx) + ": " + src).constData())
-                << QString::fromUtf8(ctx) << QString::fromUtf8(src) << QString::fromUtf8(en);
-        };
-        row("GroupContextMenu", "Gruppe nach oben", "Move Group Up");
-        row("GroupContextMenu", "Gruppe nach unten", "Move Group Down");
-        row("GroupContextMenu", "Gruppe umbenennen …", "Rename group …");
-        row("GroupContextMenu", "Gruppe auflösen", "Dissolve group");
-        row("WindowContextMenu", "Wartende Nachrichten …", "Waiting messages …");
-        row("WindowContextMenu", "Eingabe freigeben (Zeile ist leer)", "Release input (line is empty)");
-        row("WindowContextMenu", "Umbenennen …", "Rename …");
-        row("WindowContextMenu", "Automatischer Name", "Automatic Name");
-        row("WindowContextMenu", "Arbeitsverzeichnis öffnen", "Open working directory");
-        row("WindowContextMenu", "Pfad kopieren", "Copy path");
-        row("WindowContextMenu", "Gruppe", "Group");
-        row("WindowContextMenu", "Neue Gruppe …", "New group …");
-        row("WindowContextMenu", "Aus Gruppe entfernen", "Remove from group");
-        row("WindowContextMenu", "Fenster schließen", "Close Window");
-        row("WindowContextMenu", "Controller-Markierung entfernen", "Remove Controller Marker");
-        row("SidebarTile", "%1 Panes", "%1 panes");
-        row("SidebarTile", "Commit: %1", "Commit: %1");
-        row("SidebarTile", "Branch: %1", "Branch: %1");
-        row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
-        row("SidebarFlyout", "%1 Panes", "%1 panes");
-        row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
-        row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");
-        row("SidebarFlyout", "Gruppe: %1", "Group: %1");
-        row("SidebarFlyout", "Exakt wiederherstellbar", "Can be restored exactly");
-        row("SidebarFlyout", "Nicht exakt wiederherstellbar", "Can't be restored exactly");
-    }
-    void englishTexts() {
-        QFETCH(QString, context);
-        QFETCH(QString, source);
-        QFETCH(QString, english);
-        QTranslator en;
-        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
-        QCOMPARE(en.translate(context.toUtf8().constData(), source.toUtf8().constData()), english);
-    }
-
-    // Und im geladenen Objekt: Mit dem Übersetzer installiert zeigt das Menü Englisch.
-    void englishAtRuntime() {
-        QTranslator en;
-        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
-        QVERIFY(QCoreApplication::installTranslator(&en));
-        QQmlEngine engine;
-        engine.addImportPath(m_dir.path());
-        QScopedPointer<QObject> menu(create(engine, "GroupContextMenu {}\n"));
-        QCoreApplication::removeTranslator(&en);
-        QVERIFY(menu);
-        QCOMPARE(menuTexts(menu.data()).first(), QStringLiteral("Move Group Up"));
-    }
-};
-
-int main(int argc, char **argv) {
-    // Ohne Display lauffähig (CI, SSH): offscreen, sofern nichts anderes verlangt ist.
-    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
-        qputenv("QT_QPA_PLATFORM", "offscreen");
-    QGuiApplication app(argc, argv);
-    tst_sidebarqml t;
-    return QTest::qExec(&t, argc, argv);
-}
-#include "tst_sidebarqml.moc"
     // Der ruhende Zeiger und der Hinweis (Befund der Tranche 6): Ohne Hinweis liegt die erste
     // Kachel unter dem Zeiger und zeigt ihren ToolTip oberhalb. Kommt der Hinweis zurück, rückt
     // die Kachel weg, der ToolTip muss zugehen, und der erste Klick trifft den Hinweis.
@@ -958,3 +892,69 @@ int main(int argc, char **argv) {
         QCOMPARE(obj->property("clicks").toInt(), 1);
     }
 
+    void englishTexts_data() {
+        QTest::addColumn<QString>("context");
+        QTest::addColumn<QString>("source");
+        QTest::addColumn<QString>("english");
+        auto row = [](const char *ctx, const char *src, const char *en) {
+            QTest::newRow((QByteArray(ctx) + ": " + src).constData())
+                << QString::fromUtf8(ctx) << QString::fromUtf8(src) << QString::fromUtf8(en);
+        };
+        row("GroupContextMenu", "Gruppe nach oben", "Move Group Up");
+        row("GroupContextMenu", "Gruppe nach unten", "Move Group Down");
+        row("GroupContextMenu", "Gruppe umbenennen …", "Rename group …");
+        row("GroupContextMenu", "Gruppe auflösen", "Dissolve group");
+        row("WindowContextMenu", "Wartende Nachrichten …", "Waiting messages …");
+        row("WindowContextMenu", "Eingabe freigeben (Zeile ist leer)", "Release input (line is empty)");
+        row("WindowContextMenu", "Umbenennen …", "Rename …");
+        row("WindowContextMenu", "Automatischer Name", "Automatic Name");
+        row("WindowContextMenu", "Arbeitsverzeichnis öffnen", "Open working directory");
+        row("WindowContextMenu", "Pfad kopieren", "Copy path");
+        row("WindowContextMenu", "Gruppe", "Group");
+        row("WindowContextMenu", "Neue Gruppe …", "New group …");
+        row("WindowContextMenu", "Aus Gruppe entfernen", "Remove from group");
+        row("WindowContextMenu", "Fenster schließen", "Close Window");
+        row("WindowContextMenu", "Controller-Markierung entfernen", "Remove Controller Marker");
+        row("SidebarTile", "%1 Panes", "%1 panes");
+        row("SidebarTile", "Commit: %1", "Commit: %1");
+        row("SidebarTile", "Branch: %1", "Branch: %1");
+        row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
+        row("SidebarFlyout", "%1 Panes", "%1 panes");
+        row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
+        row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");
+        row("SidebarFlyout", "Gruppe: %1", "Group: %1");
+        row("SidebarFlyout", "Exakt wiederherstellbar", "Can be restored exactly");
+        row("SidebarFlyout", "Nicht exakt wiederherstellbar", "Can't be restored exactly");
+    }
+    void englishTexts() {
+        QFETCH(QString, context);
+        QFETCH(QString, source);
+        QFETCH(QString, english);
+        QTranslator en;
+        QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
+        QCOMPARE(en.translate(context.toUtf8().constData(), source.toUtf8().constData()), english);
+    }
+
+    // Und im geladenen Objekt: Mit dem Übersetzer installiert zeigt das Menü Englisch.
+    void englishAtRuntime() {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QVERIFY(QCoreApplication::installTranslator(&en));
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> menu(create(engine, "GroupContextMenu {}\n"));
+        QCoreApplication::removeTranslator(&en);
+        QVERIFY(menu);
+        QCOMPARE(menuTexts(menu.data()).first(), QStringLiteral("Move Group Up"));
+    }
+};
+
+int main(int argc, char **argv) {
+    // Ohne Display lauffähig (CI, SSH): offscreen, sofern nichts anderes verlangt ist.
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    QGuiApplication app(argc, argv);
+    tst_sidebarqml t;
+    return QTest::qExec(&t, argc, argv);
+}
+#include "tst_sidebarqml.moc"

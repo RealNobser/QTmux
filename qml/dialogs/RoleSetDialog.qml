@@ -40,9 +40,9 @@ AppDialog {
     closePolicy: dlg.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
 
-    function start(startDir) {
     // 🔑 Ein offener Dialog startet nicht neu (Menü, Palette, Kontextmenü): Beim Warten ginge sonst
     // das Ergebnis des laufenden Rollensatzes verloren, samt Fehlschlag und Rücknahme (Q4).
+    function start(startDir) {
         if (dlg.busy || dlg.visible) return
         dlg.errorText = ""
         dlg.dir = startDir || ""
@@ -60,8 +60,8 @@ AppDialog {
     // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
     function replan(keepNames) {
         dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
-        nameField.text = dlg.plan ? dlg.plan.name : ""
         if (keepNames === true && dlg.newProject) return
+        nameField.text = dlg.plan ? dlg.plan.name : ""
         shortField.text = dlg.plan ? dlg.plan.shortName : ""
     }
     readonly property bool newProject: dlg.plan !== null && !dlg.plan.projectExists

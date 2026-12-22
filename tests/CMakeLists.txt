@@ -929,6 +929,25 @@ if(WIN32)
     set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-167/172, Tranche 6 (Nachbesserung): die Dialoge am echten RoleSetup, über QML verbunden.
+qt_add_executable(test_rolesetupqml tst_rolesetupqml.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleSetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolesetupqml PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+target_compile_definitions(test_rolesetupqml PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_dependencies(test_rolesetupqml qtmux_buildid)
+target_link_libraries(test_rolesetupqml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick
+    Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_rolesetupqml COMMAND test_rolesetupqml)
+if(WIN32)
+    set_target_properties(test_rolesetupqml PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-167, Tranche 6: SessionModel::membershipFor (nur lesen, für Flyout und Toast).
 qt_add_executable(test_sessionmembership tst_sessionmembership.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp)

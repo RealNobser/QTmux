@@ -1,0 +1,448 @@
+// Die Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ am ECHTEN RoleSetup, über QML verbunden
+// (QTMUX-167/172, Nachbesserung der Tranche 6). `test_roledialogsqml` prüft die Dialoge gegen eine
+// JS-Attrappe; ob eine QML-Liste im Kern als Liste ankommt und ob ein Ergebnis des Kerns im Dialog
+// steht, sieht nur dieser Test. Attrappe sind allein Git und das Anlegen der Sitzungen.
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <memory>
+
+#include "GitWorktrees.h"
+#include "HierarchyStore.h"
+#include "ITerminalBackend.h"
+#include "LocalPaths.h"
+#include "RoleSetup.h"
+#include "Session.h"
+#include "SessionModel.h"
+#include "Window.h"
+#include "WindowModel.h"
+
+namespace qtmux {
+
+namespace {
+
+class CaptureBackend final : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &) override {}
+    void resize(int, int) override {}
+    void terminate() override { setState(BackendState::Closed); }
+    qint64 processId() const override { return -1; }
+};
+
+roleset::Environment fakeEnv()
+{
+    roleset::Environment e;
+    e.isDirectory = [](const QString &d) { return d.startsWith(QLatin1String("/w/")); };
+    e.isInstalled = [](const QString &) { return true; };
+    auto n = std::make_shared<int>(0);
+    e.newRef = [n] { return QStringLiteral("bbbbbbbb-0000-4000-8000-%1").arg(++*n, 12, 10, QLatin1Char('0')); };
+    e.git.normalize = hierarchy::lexicalNormalizer;
+    e.git.homeDir = QStringLiteral("/home/u");
+    e.git.locate = [](const QString &dir) {
+        gitrepo::Location l;
+        if (!hierarchy::pathIsInside(hierarchy::lexicalNormalizer(dir), QStringLiteral("/w/alpha"))) return l;
+        l.valid = true;
+        l.workTreeRoot = l.mainRoot = QStringLiteral("/w/alpha");
+        l.commonDir = l.gitDir = QStringLiteral("/w/alpha/.git");
+        return l;
+    };
+    e.git.workTrees = [](const gitrepo::Location &) {
+        gitrepo::WorkTreeList out;
+        out.trees.append({QStringLiteral("/w/alpha"), gitrepo::TreeKind::Main, true});
+        out.trees.append({QStringLiteral("/w/alpha-b"), gitrepo::TreeKind::Linked, true});
+        return out;
+    };
+    return e;
+}
+
+QString uidOf(int n) { return QStringLiteral("a0000000-0000-4000-8000-%1").arg(n, 12, 10, QLatin1Char('0')); }
+
+}  // namespace
+
+// Name wie in tst_rolesetup.cpp: RoleSetup nennt diese Klasse als Freund (Test-Nähte).
+class TestRoleSetup : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+
+    struct Rig {
+        QTemporaryDir dir;
+        SessionModel sessions;
+        WindowModel windows;
+        HierarchyStore store;
+        RoleSetup setup;
+        QQmlEngine engine;
+        std::unique_ptr<QObject> obj;
+        QQuickWindow *win = nullptr;
+        QObject *dlg = nullptr;
+
+        explicit Rig(const QString &importPath)
+            : store(dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl")))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            setup.m_storeForTest = &store;
+            setup.setWindows(&windows);
+            setup.m_envForTest = fakeEnv;
+            setup.m_createForTest = [this](const QString &, const QString &) { return serial(); };
+            setup.m_refreshDelayMs = 0;
+            setup.m_infosForTest = [this] {
+                QList<proposal::SessionInfo> out;
+                for (Session *s : sessions.sessions()) {
+                    const Window *w = windows.windowById(s->windowId());
+                    out << proposal::SessionInfo{s->uid(), dirs.value(s->uid()), w ? w->group() : QString()};
+                }
+                return out;
+            };
+            setup.setSessions(&sessions);
+            engine.addImportPath(importPath);
+            engine.rootContext()->setContextProperty(QStringLiteral("realSetup"), &setup);
+        }
+        QHash<QString, QString> dirs;
+        int serial()
+        {
+            const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            auto *s = static_cast<Session *>(sessions.sessionAt(row));
+            s->attachBackend(new CaptureBackend, Session::Type::Shell, 80, 24);
+            s->start(80, 24);
+            return row;
+        }
+        void addWindowFor(Session *s, const QString &group = {})
+        {
+            const int wrow = windows.createWindow();
+            if (!group.isEmpty()) windows.setWindowGroup(wrow, group);
+            s->setWindowId(static_cast<Window *>(windows.windowAt(wrow))->id());
+        }
+        QString add(int n, const QString &dir, const QString &group = {})
+        {
+            sessions.setNextSessionUid(uidOf(n));
+            auto *s = static_cast<Session *>(sessions.sessionAt(serial()));
+            dirs.insert(uidOf(n), dir);
+            addWindowFor(s, group);
+            return uidOf(n);
+        }
+        void close(const QString &uid)
+        {
+            for (int r = 0; r < sessions.count(); ++r)
+                if (static_cast<Session *>(sessions.sessionAt(r))->uid() == uid) { sessions.closeSession(r); return; }
+        }
+        bool open(const QByteArray &type)
+        {
+            QQmlComponent comp(&engine);
+            comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n"
+                         "Window { width: 800; height: 700; visible: true\n  property alias dlg: d\n  "
+                         + type + " { id: d; setup: realSetup }\n}\n",
+                         QUrl::fromLocalFile(QDir(engine.importPathList().first()).filePath(QStringLiteral("probe.qml"))));
+            obj.reset(comp.create());
+            if (!obj) { qWarning().noquote() << comp.errorString(); return false; }
+            win = qobject_cast<QQuickWindow *>(obj.get());
+            dlg = obj->property("dlg").value<QObject *>();
+            return QTest::qWaitForWindowExposed(win);
+        }
+    };
+
+    static void collect(QQuickItem *it, const QString &name, QList<QQuickItem *> &out)
+    {
+        if (!it) return;
+        if (it->objectName() == name) out << it;
+        for (QQuickItem *c : it->childItems()) collect(c, name, out);
+    }
+    static QList<QQuickItem *> all(QObject *dlg, const char *name)
+    {
+        QList<QQuickItem *> out;
+        collect(dlg->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(name), out);
+        return out;
+    }
+    static QString textOf(QObject *dlg, const char *name)
+    {
+        const auto l = all(dlg, name);
+        return l.isEmpty() ? QString() : l.first()->property("text").toString();
+    }
+    /// Klick mit Treffertest: Die Maus drückt an der Stelle des Items, nicht das Signal. Erst wenn
+    /// die Lage ruht (vor dem ersten Layout-Lauf liegen alle Knöpfe übereinander, und der Klick
+    /// träfe den obersten) und an der Stelle wirklich dieses Item liegt.
+    static bool press(QQuickWindow *w, QQuickItem *it)
+    {
+        if (!it || !it->isVisible() || !it->isEnabled()) return false;
+        const auto at = [it] { return it->mapRectToScene(QRectF(0, 0, it->width(), it->height())); };
+        QRectF last;
+        int calm = 0;
+        for (int i = 0; i < 100 && calm < 3; ++i) {
+            const QRectF now = at();
+            calm = now == last && !now.isEmpty() ? calm + 1 : 0;
+            last = now;
+            QTest::qWait(20);
+        }
+        if (calm < 3) return false;
+        const QPointF p = last.center();
+        for (QQuickItem *s : it->parentItem()->childItems())
+            if (s != it && s->inherits("QQuickAbstractButton") && s->isVisible() && s->contains(s->mapFromScene(p))) return false;
+        QTest::mouseClick(w, Qt::LeftButton, {}, p.toPoint());
+        return true;
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
+        QCoreApplication::setOrganizationName(QStringLiteral("qtmux-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("rolesetupqml"));
+        QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
+        QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nUpdateIcon 1.0 UpdateIcon.qml\n";
+        for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
+                              "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml",
+                              "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"}) {
+            const QFileInfo fi(QStringLiteral(QTMUX_SOURCE_DIR "/") + QLatin1String(f));
+            QVERIFY2(QFile::copy(fi.filePath(), m_dir.filePath(QStringLiteral("QTmux/") + fi.fileName())), f);
+            qmldir += fi.completeBaseName().toUtf8() + " 1.0 " + fi.fileName().toUtf8() + "\n";
+        }
+        const auto write = [this](const char *name, const QByteArray &b) {
+            QFile f(m_dir.filePath(QStringLiteral("QTmux/") + QLatin1String(name)));
+            return f.open(QIODevice::WriteOnly) && f.write(b) == b.size();
+        };
+        QVERIFY(write("qmldir", qmldir));
+        QVERIFY(write("UpdateIcon.qml", "import QtQuick\nItem { property string name; property color color; property int size: 20 }\n"));
+        QByteArray theme = "pragma Singleton\nimport QtQuick\nQtObject {\n";
+        for (const char *c : {"accent", "accentText", "bgElevated", "bgMain", "border", "danger", "muted",
+                              "sidebarHover", "sidebarSelected", "textBright", "textDim", "warn"})
+            theme += QByteArray("  property color ") + c + ": \"#336699\"\n";
+        QVERIFY(write("Theme.qml", theme + "}\n"));
+    }
+    void init()
+    {
+        QSettings().clear();
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|"
+                                                               "is not defined|Cannot read property")));
+    }
+
+    /// Q2: Eine Sitzung, die nach dem Öffnen dazukommt, wird nicht zugeordnet; angenommen wird,
+    /// was der Mensch gesehen hat, auch wenn alles angehakt ist.
+    void acceptsOnlyWhatWasShown()
+    {
+        Rig rig(m_dir.path());
+        const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        rig.setup.refreshProposals();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
+        const QString late = rig.add(2, QStringLiteral("/w/alpha"));
+        QTRY_COMPARE(rig.setup.proposals().first().toMap().value("sessions").toList().size(), 2);
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        const auto &h = rig.store.hierarchy();
+        QCOMPARE(h.projects().size(), 1);
+        QCOMPARE(h.projects().first().dirs.size(), 2);
+        QVERIFY(h.membershipOf(a));
+        QVERIFY(!h.membershipOf(late));
+    }
+
+    /// Eine leere Liste heißt „nichts“, nie „alles“.
+    void emptyListMeansNothing()
+    {
+        Rig rig(m_dir.path());
+        const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        rig.setup.refreshProposals();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QTRY_COMPARE(all(rig.dlg, "dirCheck").size(), 2);
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
+        for (QQuickItem *c : all(rig.dlg, "dirCheck")) QVERIFY(press(rig.win, c));
+        QVERIFY(press(rig.win, all(rig.dlg, "sessionCheck").value(0)));
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+        QVERIFY(rig.store.hierarchy().projects().first().dirs.isEmpty());
+        QVERIFY(!rig.store.hierarchy().membershipOf(a));
+    }
+
+    /// Q2/Q9: Eine angehakte Sitzung endete inzwischen. Nichts wird angelegt; der Dialog nennt sie
+    /// mit Titel, nie mit ihrer Kennung, und zeigt den neuen Stand. Danach geht es.
+    void goneSessionIsNamedAndNothingIsCreated()
+    {
+        Rig rig(m_dir.path());
+        const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+        const QString b = rig.add(2, QStringLiteral("/w/alpha"));
+        static_cast<Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("Zweite"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        rig.setup.refreshProposals();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 2);
+        rig.close(b);
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(!textOf(rig.dlg, "errorText").isEmpty());
+        QVERIFY2(textOf(rig.dlg, "errorText").contains(QStringLiteral("Zweite")), qPrintable(textOf(rig.dlg, "errorText")));
+        QVERIFY(!textOf(rig.dlg, "errorText").contains(b));
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 1);
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().membershipOf(a));
+    }
+
+    /// Q9: Die Gruppe heißt inzwischen anders. „Nicht mehr vorschlagen“ und „Später“ merken sich
+    /// keinen toten Schlüssel; der Dialog lädt neu und sagt es.
+    void renamedGroupLeavesNoDeadKey()
+    {
+        Rig rig(m_dir.path());
+        rig.add(1, QStringLiteral("/w/alpha"), QStringLiteral("Alt"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        for (const char *button : {"neverButton", "laterButton", "createButton"}) {
+            rig.windows.renameGroup(rig.windows.groups().first(), QStringLiteral("Alt"));
+            rig.setup.refreshProposals();
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+            QTRY_VERIFY(rig.dlg->property("opened").toBool());
+            QVERIFY(textOf(rig.dlg, "sourceText").contains(QStringLiteral("Alt")));
+            rig.windows.renameGroup(QStringLiteral("Alt"), QStringLiteral("Neu"));
+            QVERIFY2(press(rig.win, all(rig.dlg, button).value(0)), button);
+            QTRY_VERIFY2(textOf(rig.dlg, "sourceText").contains(QStringLiteral("Neu")), button);
+            QVERIFY(!textOf(rig.dlg, "errorText").isEmpty());
+            QVERIFY(rig.dlg->property("visible").toBool());
+            QVERIFY(rig.setup.rejectedProposals().isEmpty());
+            QVERIFY(rig.store.hierarchy().projects().isEmpty());
+            QTest::keyClick(rig.win, Qt::Key_Escape);
+            QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        }
+        // „Später“ hat nichts Totes gemerkt: Der umbenannte Vorschlag ist noch da.
+        rig.setup.refreshProposals();
+        QVERIFY(rig.setup.hasProposals());
+    }
+
+    /// Q10: Ein Verzeichnis ohne Git-Projekt, auf Anfrage: lesbar, ohne „Nicht mehr vorschlagen“.
+    void directoryWithoutGit()
+    {
+        Rig rig(m_dir.path());
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "useDirectory", Q_ARG(QVariant, QStringLiteral("/w/notizen"))));
+        QTRY_VERIFY(textOf(rig.dlg, "sourceText").contains(QStringLiteral("/w/notizen")));
+        QVERIFY(!textOf(rig.dlg, "sourceText").contains(QStringLiteral("erkannt")));
+        QVERIFY(!all(rig.dlg, "neverButton").value(0)->isVisible());
+        QCOMPARE(textOf(rig.dlg, "laterButton"), QStringLiteral("Abbrechen"));
+        QTRY_VERIFY(textOf(rig.dlg, "dirCheck").endsWith(QStringLiteral("Verzeichnis")));
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.store.hierarchy().projects().first().name, QStringLiteral("notizen"));
+    }
+
+    /// Rollensatz bis zum Ergebnis des Kerns: Fenster entstehen nach der Rückkehr, der Dialog
+    /// schließt erst danach. Ein zweiter Start beim Warten ändert nichts (Q4).
+    void roleSetWaitsForTheRealResult()
+    {
+        Rig rig(m_dir.path());
+        QVERIFY(rig.open("RoleSetDialog"));
+        QSignalSpy created(rig.dlg, SIGNAL(roleSetCreated(QString,int)));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_VERIFY(rig.dlg->property("busy").toBool());
+        QCOMPARE(rig.sessions.count(), 3);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/anders"))));
+        QVERIFY(rig.dlg->property("busy").toBool());
+        QCOMPARE(rig.dlg->property("dir").toString(), QStringLiteral("/w/alpha"));
+        for (Session *s : rig.sessions.sessions()) rig.addWindowFor(s);
+        QTRY_COMPARE(created.count(), 1);
+        QCOMPARE(created.first(), (QVariantList{QStringLiteral("alpha"), 3}));
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+    }
+
+    /// Q3/Q8: Kein Fenster kommt, der Kern nimmt zurück. Der Dialog zeigt den Satz des Kerns, bleibt
+    /// offen, und getippter Name und Kürzel stehen noch da.
+    void roleSetRollbackIsShown()
+    {
+        Rig rig(m_dir.path());
+        rig.setup.m_placementTimeoutMs = 50;
+        QVERIFY(rig.open("RoleSetDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        all(rig.dlg, "nameField").value(0)->setProperty("text", QStringLiteral("Mein Name"));
+        all(rig.dlg, "shortField").value(0)->setProperty("text", QStringLiteral("MN"));
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(!r.value("ok").toBool());
+        QTRY_VERIFY(!rig.dlg->property("busy").toBool());
+        QVERIFY(rig.dlg->property("visible").toBool());
+        QVERIFY(!r.value("error").toString().isEmpty());
+        QVERIFY(textOf(rig.dlg, "errorText").startsWith(r.value("error").toString()));
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        QCOMPARE(textOf(rig.dlg, "nameField"), QStringLiteral("Mein Name"));
+        QCOMPARE(textOf(rig.dlg, "shortField"), QStringLiteral("MN"));
+    }
+
+    /// Q13: URL eines Ordnerdialogs ↔ lokaler Pfad.
+    void localPaths_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::newRow("schlicht") << QStringLiteral("/w/alpha");
+        QTest::newRow("Leerzeichen") << QStringLiteral("/w/mein projekt");
+        QTest::newRow("Raute") << QStringLiteral("/w/c#-code");
+        QTest::newRow("Prozent") << QStringLiteral("/w/100%25 fertig%");
+        QTest::newRow("Umlaut") << QStringLiteral("/w/Prüfung/ß");
+        QTest::newRow("Fragezeichen") << QStringLiteral("/w/was?");
+        QTest::newRow("UNC") << QStringLiteral("//server/freigabe/projekt #1");
+#ifdef Q_OS_WIN
+        QTest::newRow("Laufwerk") << QStringLiteral("C:/w/c# 100%");
+#endif
+    }
+    void localPaths()
+    {
+        QFETCH(QString, path);
+        const QUrl url = localpaths::toUrl(path);
+        QVERIFY(url.isValid() && url.isLocalFile());
+        QCOMPARE(localpaths::fromUrl(url), path);
+        // Auch über die kodierte Fassung, wie sie ein Dialog liefert.
+        QCOMPARE(localpaths::fromUrl(QUrl(QString::fromLatin1(url.toEncoded()))), path);
+        QCOMPARE(localpaths::fromUrl(QUrl(QStringLiteral("https://example.org/x"))), QString());
+        QVERIFY(localpaths::toUrl(QString()).isEmpty());
+    }
+
+    /// Verdrahtung in Main.qml (Text, weil Main.qml nur im ganzen Programm lädt; bedient wird sie
+    /// in der E2E): Wege zum Dialog, Ordnerdialog → Verzeichnis, Schließen → Fokus, Hinweis.
+    void wiringInMain()
+    {
+        QFile f(QStringLiteral(QTMUX_SOURCE_DIR "/qml/Main.qml"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QString s = QString::fromUtf8(f.readAll()).simplified();
+        for (const char *must : {
+                 "onTriggered: window.openProjectDialog(true)",
+                 "enabled: !roleSetDialog.busy onTriggered: window.openRoleSetDialog()",
+                 "run: function(){ window.openProjectDialog(true) }",
+                 "run: function(){ window.openRoleSetDialog() }",
+                 "onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)",
+                 "onProposalViewRequested: window.openProjectDialog(false)",
+                 "proposalName: window.firstProposalName",
+                 "onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))",
+                 "onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))",
+                 "roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)"})
+            QVERIFY2(s.contains(QLatin1String(must)), must);
+        QCOMPARE(s.count(QStringLiteral("onChooseFolderRequested:")), 2);
+        for (const char *id : {"id: projectDialog", "id: roleSetDialog"}) {
+            const qsizetype at = s.indexOf(QLatin1String(id));
+            QVERIFY(at > 0);
+            QVERIFY2(s.mid(at, 1200).contains(QStringLiteral("onClosed: window.focusActivePane()")), id);
+        }
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_MAIN(qtmux::TestRoleSetup)
+#include "tst_rolesetupqml.moc"
