@@ -53,6 +53,7 @@ private slots:
     void historyArrivesEvenWithoutResize();
     void safetyNetUsesLastKnownWidth();
     void measuredWidthBeatsTheOneInTheFile();
+    void headerMeasurementAndLimitsTogether();
     void pendingHistoryIsReportedUntilFlushed();
     void headerRoundTrip();
     void headerlessDumpStaysValid();
@@ -209,6 +210,27 @@ void TestRestoreHistory::measuredWidthBeatsTheOneInTheFile() {
         QCOMPARE(fake->resizeCols, 140);
         QCOMPARE(sess.screen()->cols(), 140);
         QCOMPARE(rowText(*sess.screen(), 0), line);
+    }
+}
+
+// Vom Dateikopf bis zum Bildschirm: Der Kopf gilt nur, wenn seine Breite eine ist und das Fenster nie gemessen wurde.
+void TestRestoreHistory::headerMeasurementAndLimitsTogether() {
+    const QString line(100, QLatin1Char('X'));
+    struct Case { int inFile; int measured; int expected; };
+    for (const Case c : {Case{kMaxCols + 1, 0, 80}, Case{kMaxCols + 1, 140, 140}, Case{120, 0, 120}, Case{120, 140, 140}, Case{120, kMaxCols + 1, kMaxCols}}) {
+        QByteArray file = QByteArray(historydump::kHeaderPrefix) + QByteArray::number(c.inFile) + '\n' + dumpWithLongLine(line);
+        const int fromHeader = historydump::takeHeader(file);
+        QCOMPARE(fromHeader, c.inFile > kMaxCols ? 0 : c.inFile);
+        Session sess;
+        auto *fake = new FakeBackend;
+        sess.attachBackend(fake, Session::Type::Shell, 80, 24);
+        sess.setPendingHistory(file, fromHeader);
+        if (c.measured) sess.resize(c.measured, 24);
+        QTRY_VERIFY_WITH_TIMEOUT(!sess.hasPendingHistory(), 5000);
+        QCOMPARE(sess.cols(), c.expected);
+        QCOMPARE(sess.screen()->cols(), c.expected);
+        if (c.expected != 80) QCOMPARE(fake->resizeCols, c.expected);
+        QCOMPARE(rowText(*sess.screen(), 0), line.left(c.expected));
     }
 }
 
