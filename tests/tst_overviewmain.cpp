@@ -1135,6 +1135,55 @@ private slots:
     }
 
     // Teil B: die Seitenleiste am echten Hauptfenster, mit echten Mausereignissen.
+    // Steht eine Gruppe in der Leiste und kommt die erste Sitzung in ein Projekt, wechselt die Leiste vom
+    // Zustand ohne Aufbau in den mit. Früher tauschte sie dabei den Bauplan ihrer Köpfe, und Qt stürzte ab.
+    void firstProjectBesideAGroup()
+    {
+        using namespace qtmux::hierarchy;
+        QVERIFY(!sidebarModel()->hasStructure());
+        // Ein einziges Fenster, dann drei: Der Absturz hing daran, dass die Kachel beim Zuordnen stehen bleibt
+        // und nur ihr Kopf wechselt.
+        while (m_windows->count() > 1) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+            dropClosedTiles();
+        }
+        Project p; p.id = QStringLiteral("erstes"); p.name = QStringLiteral("Erstes"); p.shortName = QStringLiteral("ER");
+        for (const int rows : {1, 3}) {
+            while (m_windows->count() < rows) QVERIFY(addWindow());
+            m_windows->setWindowGroup(rows - 1, QStringLiteral("Eins"));
+            QVERIFY(sceneStill(m_win));
+            for (int round = 0; round < 2; ++round) {
+                QVERIFY(m_store->upsertProject(p));
+                QTRY_VERIFY(headOf(p.name));
+                QVERIFY(sceneStill(m_win));
+                for (int i = rows - 1; i >= 0; i -= 2) {
+                    QVERIFY(m_store->setMembership({sessionOfWindow(i)->uid(), {NodeKind::Project, p.id}, Role::None, {}}));
+                    QVERIFY(sidebarModel()->hasStructure());
+                    QVERIFY(sceneStill(m_win));
+                }
+                QTRY_VERIFY(headOf(p.name));
+                // Ein leerer Knoten davor macht den stehenden Kopf höher; die Kacheln rücken nach.
+                QVERIFY(m_store->upsertFamily({QStringLiteral("leer"), QStringLiteral("Leer")}));
+                QTRY_VERIFY(headOf(QStringLiteral("Leer")));
+                QVERIFY(sceneStill(m_win));
+                const QRectF head = headOf(p.name)->mapRectToScene(headOf(p.name)->boundingRect());
+                for (int i = 0; i < rows; ++i) {
+                    QQuickItem *t = tileOf(m_windows->windows().at(i)->id());
+                    QVERIFY(t && t->height() > 0);
+                    QVERIFY2(!head.intersects(t->mapRectToScene(t->boundingRect())), "Der Kopf liegt über einer Kachel");
+                }
+                for (int i = rows - 1; i >= 0; i -= 2) m_store->clearMembership(sessionOfWindow(i)->uid());
+                QVERIFY(m_store->removeFamily(QStringLiteral("leer")));
+                QVERIFY(m_store->removeProject(p.id));
+                QVERIFY(!sidebarModel()->hasStructure());
+                QVERIFY(sceneStill(m_win));
+            }
+            m_windows->setWindowGroup(rows - 1, QString());
+        }
+    }
+
     void sidebarFollowsTheStructure()
     {
         using namespace qtmux::hierarchy;
@@ -1181,6 +1230,12 @@ private slots:
                     && sceneCenter(t3).y() < sceneCenter(t1).y()
                     && sceneCenter(t1).y() < sceneCenter(headOf(QStringLiteral("Beta"))).y()
                     && sceneCenter(headOf(QStringLiteral("Beta"))).y() < sceneCenter(t2).y());
+        // Kein Kopf liegt über einer Kachel; die Liste ordnet erst beim nächsten Bildaufbau.
+        auto edge = [](QQuickItem *i, bool bottom) { return i->mapToScene(QPointF(0, bottom ? i->height() : 0)).y(); };
+        QTRY_VERIFY2(edge(headOf(QStringLiteral("Werkstatt")), false) >= edge(t4, true)
+                     && edge(headOf(QStringLiteral("Alpha")), true) <= edge(t3, false)
+                     && edge(headOf(QStringLiteral("Beta")), false) >= edge(t1, true)
+                     && edge(headOf(QStringLiteral("Beta")), true) <= edge(t2, false), "Ein Kopf liegt über einer Kachel");
         QCOMPARE(t3->property("role").toString(), QStringLiteral("coordinator"));
         QCOMPARE(t1->property("treeIndent").toReal(), 12.0);
         QCOMPARE(t3->property("treeIndent").toReal(), 0.0);

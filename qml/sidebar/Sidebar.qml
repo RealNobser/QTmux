@@ -359,18 +359,21 @@ Rectangle {
             currentIndex: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.rowForSource(sidebar.activeRow)
                                              : sidebar.activeRow
 
-            // Ohne Aufbau genau der Kopf von heute; mit Aufbau trägt ein Abschnitt entweder
-            // eine Gruppe oder einen Platz in der Hierarchie.
+            // Ein Abschnitt trägt entweder eine Gruppe oder einen Platz in der Hierarchie; ohne Aufbau
+            // immer die Gruppe, genau der Kopf von heute.
+            // 🔴 Den Bauplan nie im Betrieb wechseln (etwa an `structured` binden): Stehen schon Köpfe da,
+            // stürzt Qt dabei ab (Qt 6.10.3), hier also, sobald neben einer Gruppe die erste
+            // Sitzung in ein Projekt kam.
             section.property: sidebar.orderModel ? "section" : "group"
             section.criteria: ViewSection.FullString
-            section.delegate: sidebar.structured ? structuredSection : groupSection
+            section.delegate: sidebar.orderModel ? structuredSection : groupSection
 
             Component {
                 id: structuredSection
                 Item {
                     id: sec
                     required property string section
-                    readonly property var heads: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.heads(sec.section) : []
+                    readonly property var heads: sidebar.structured && sidebar.orderRevision >= 0 ? sidebar.orderModel.heads(sec.section) : []
                     readonly property bool node: heads.length > 0
                     readonly property bool isSectionHead: true
                     function keyAt(y) { return nodeHead.keyAt(y) }
@@ -399,7 +402,8 @@ Rectangle {
                         groupColor: sidebar.groupColor(plainHead.section)
                         navFocus: section.length > 0 && sidebar.navKey === "g:" + section
                         onDraggingChanged: sidebar.trackDragging(plainHead, dragging)
-                        groupCount: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.groupSize(plainHead.section) : 0
+                        groupCount: sidebar.structured ? (sidebar.orderRevision >= 0 ? sidebar.orderModel.groupSize(plainHead.section) : 0)
+                                                       : sidebar.groupsRevision >= 0 ? sidebar.groupSize(plainHead.section) : 0
                         onToggleRequested: sidebar.groupToggleRequested(plainHead.section)
                         onMenuRequested: sidebar.groupMenuRequested(plainHead.section)
                         onDropRequested: (centerY) => {
