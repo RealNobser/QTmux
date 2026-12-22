@@ -1098,58 +1098,63 @@
         <translation>A project has only one coordinator. The row is skipped.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="133"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="153"/>
+        <source>Die gespeicherte Vorlage ist ungültig: %1 Es gilt die Auslieferungsvorgabe.</source>
+        <translation>The stored template is invalid: %1 The factory template applies.</translation>
+    </message>
+    <message>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="157"/>
         <source>Für ein Projekt</source>
         <translation>For a project</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="159"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="183"/>
         <source>Die Vorlage ist leer. „Rollensatz anlegen“ startet dann nichts.</source>
         <translation>The template is empty. “Create role set” then starts nothing.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="166"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="190"/>
         <source>Zeile hinzufügen</source>
         <translation>Add row</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="170"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="194"/>
         <source>Für eine Familie</source>
         <translation>For a family</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="173"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="197"/>
         <source>Meta-Coordinator</source>
         <translation>Meta coordinator</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="188"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="212"/>
         <source>Nicht gespeichert: %1 Es gilt weiter die letzte gültige Vorlage.</source>
         <translation>Not saved: %1 The last valid template still applies.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="198"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="222"/>
         <source>Auf Auslieferung zurücksetzen</source>
         <translation>Reset to factory template</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="207"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="231"/>
         <source>Änderungen gelten für den nächsten Rollensatz; laufende Sitzungen bleiben, wie sie sind. Worker legt üblicherweise der Coordinator an.</source>
         <translation>Changes apply to the next role set; running sessions stay as they are. Workers are usually created by the coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="218"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="242"/>
         <source>Projekte erkennen</source>
         <translation>Detecting projects</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="220"/>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="225"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="244"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="249"/>
         <source>Hinweis „Projekt erkannt“ zeigen</source>
         <translation>Show the “Project detected” hint</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRollensatz.qml" line="221"/>
+        <location filename="../qml/prefs/CatRollensatz.qml" line="245"/>
         <source>Erscheint oben in der Seitenleiste, wenn Sitzungen zusammen ein Projekt ergeben. Ohne ihn legen Sie Projekte weiter über das Menü an.</source>
         <translation>Appears at the top of the sidebar when sessions together make up a project. Without it you still create projects from the menu.</translation>
     </message>
@@ -4577,9 +4582,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>the next level up</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="40"/>
         <source>nur ich</source>
-        <translation>only me</translation>
+        <translation type="vanished">only me</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="40"/>
+        <source>nur Sie</source>
+        <translation>only you</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="43"/>
@@ -4587,144 +4596,172 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Project settings: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="126"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="133"/>
+        <source>Prüfkette und Prüfprofile</source>
+        <translation>review chain and review profiles</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="134"/>
+        <source>Höchstzahl</source>
+        <translation>session limit</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="135"/>
+        <source>Auslieferung</source>
+        <translation>delivery</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="150"/>
+        <source>Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1.</source>
+        <translation>Changed elsewhere and therefore dropped from your draft: %1.</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="156"/>
         <source>ohne Prüfprofil</source>
         <translation>no review profile</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="137"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="167"/>
         <source>noch kein Prüfer</source>
         <translation>no checker yet</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="137"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="167"/>
         <source>1 Prüfer</source>
         <translation>1 checker</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="137"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="167"/>
         <source>%1 Prüfer</source>
         <translation>%1 checkers</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="193"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="231"/>
         <source>Prüfkette</source>
         <translation>Review chain</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="200"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="238"/>
         <source>Keine Prüfung: Ein Auftrag ist mit der Fertigmeldung freigegeben.</source>
         <translation>No review: a task is approved as soon as it is reported done.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="223"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="261"/>
         <source>Review</source>
         <translation>Review</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="223"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="261"/>
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="240"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="278"/>
         <source>Prüfprofil an Tor %1</source>
         <translation>Review profile at gate %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="257"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="296"/>
         <source>Tor %1 nach vorn</source>
         <translation>Move gate %1 up</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="264"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="303"/>
         <source>Tor %1 nach hinten</source>
         <translation>Move gate %1 down</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="270"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="309"/>
         <source>Tor %1 entfernen</source>
         <translation>Remove gate %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="289"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="328"/>
         <source>Test hinzufügen</source>
         <translation>Add test</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="295"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="334"/>
         <source>Review hinzufügen</source>
         <translation>Add review</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="315"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="354"/>
         <source>Prüfprofile</source>
         <translation>Review profiles</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="320"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="359"/>
         <source>Ein Review mit Prüfprofil beurteilt nur ein Reviewer, der dieses Profil trägt.</source>
         <translation>A review with a profile can only be judged by a reviewer who has that profile.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="337"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="376"/>
         <source>Name des Prüfprofils</source>
         <translation>Name of the review profile</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="338"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="377"/>
         <source>Prüfprofil %1</source>
         <translation>Review profile %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="345"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="384"/>
         <source>Prüfprofil %1 entfernen</source>
         <translation>Remove review profile %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="353"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="392"/>
         <source>Prüfprofil hinzufügen</source>
         <translation>Add review profile</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="366"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="376"/>
-        <source>Höchstzahl der Sitzungen (leer: keine Grenze)</source>
-        <translation>Maximum number of sessions (empty: no limit)</translation>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="405"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="415"/>
+        <source>Höchstzahl der Sitzungen (leer oder 0: keine Grenze)</source>
+        <translation>Maximum number of sessions (empty or 0: no limit)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="384"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="431"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="440"/>
+        <source>Wer eine Auslieferung freigibt</source>
+        <translation>Who approves a delivery</translation>
+    </message>
+    <message>
+        <source>Höchstzahl der Sitzungen (leer: keine Grenze)</source>
+        <translation type="vanished">Maximum number of sessions (empty: no limit)</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="423"/>
         <source>Heute: 1 Sitzung</source>
         <translation>Now: 1 session</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="384"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="423"/>
         <source>Heute: %1 Sitzungen</source>
         <translation>Now: %1 sessions</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="392"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="400"/>
         <source>Eine Auslieferung gibt frei</source>
-        <translation>A delivery is approved by</translation>
+        <translation type="vanished">A delivery is approved by</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="441"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="481"/>
         <source>Ich habe die Folgen gelesen</source>
         <translation>I have read the consequences</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="453"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="493"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="463"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="503"/>
         <source>Trotzdem speichern</source>
         <translation>Save anyway</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="463"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="503"/>
         <source>Speichern</source>
         <translation>Save</translation>
     </message>
@@ -4954,7 +4991,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/RoleSetDialog.qml" line="198"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="506"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="505"/>
         <source>Rollensatz anlegen</source>
         <translation>Create role set</translation>
     </message>
@@ -5004,32 +5041,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Agent&apos;s own model</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="380"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="379"/>
         <source>Startet mit: %1</source>
         <translation>Starts with: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="391"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="390"/>
         <source>Wird übersprungen: %1</source>
         <translation>Skipped: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="391"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="390"/>
         <source>ohne Angabe</source>
         <translation>no reason given</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="436"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="435"/>
         <source>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</source>
         <translation>Choose the directory the sessions should work in.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="457"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="456"/>
         <source>Die Sitzungen werden angelegt …</source>
         <translation>Creating the sessions …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="496"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="495"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>

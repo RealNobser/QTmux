@@ -484,7 +484,7 @@ private slots:
         QObject *mock = win->property("mock").value<QObject *>();
         QObject *dlg = win->property("dlg").value<QObject *>();
         mock->setProperty("familyPlan", QVariantMap{
-            {"dir", "/w"}, {"suggestedDir", "/w"}, {"familyId", "f1"}, {"projectExists", false}, {"name", "Werk"}, {"shortName", ""},
+            {"dir", "/w"}, {"suggestedDir", "/w"}, {"familyId", "f1"}, {"projectExists", false}, {"name", "Planname"}, {"shortName", ""},
             {"family", "Werk"}, {"executable", true}, {"fingerprint", "ff"},
             {"sessions", QVariantList{QVariantMap{{"slot", 0}, {"role", "meta-coordinator"}, {"roleName", "Meta-Coordinator"}, {"agent", "claude"},
                                                   {"model", "opus"}, {"title", "M"}, {"line", "claude --model opus"}, {"skipped", false}}}},
@@ -510,7 +510,7 @@ private slots:
         QVERIFY(calls(mock).last() == QStringLiteral("plan /w/p"));
     }
 
-    // Zusatzoptionen stehen im Plan, ungekürzt; ohne sie bleibt die Zeile weg.
+    // Die Startzeile steht im Plan, ungekürzt, auch wenn die Zusatzoptionen mit dem Modellwort enden.
     void extraOptionsAreShownBeforeTheStart() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
@@ -526,12 +526,12 @@ private slots:
         mock->setProperty("plan", QVariantMap{{"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
             {"executable", true}, {"fingerprint", "f1"}, {"issues", QVariantList{}},
             {"sessions", QVariantList{slot(0, "opus", "claude --model opus"), slot(1, "opus", extra),
-                                      slot(2, "", "claude"), slot(3, "", "claude --y")}}});
+                                      slot(2, "opus", "claude --model opus --z opus"), slot(3, "", "claude --y")}}});
         QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
         QTRY_COMPARE(all(dlg, "slotLine").size(), 4);
         const QList<QObject *> lines = all(dlg, "slotLine");
-        QTRY_VERIFY(!lines[0]->property("visible").toBool() && lines[1]->property("visible").toBool());
-        QVERIFY(!lines[2]->property("visible").toBool() && lines[3]->property("visible").toBool());
+        for (QObject *l : lines) QTRY_VERIFY(l->property("visible").toBool());
+        QVERIFY(lines[2]->property("text").toString().endsWith(QStringLiteral("claude --model opus --z opus")));
         QVERIFY(lines[1]->property("text").toString().endsWith(extra));
         QVERIFY(!lines[1]->property("truncated").toBool());
     }
