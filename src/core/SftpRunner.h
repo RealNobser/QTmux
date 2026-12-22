@@ -14,7 +14,8 @@ namespace qtmux {
 ///
 /// 🔑 **Sie fragt nie nach.** Angemeldet wird mit Schlüssel, Agent oder dem mitgegebenen Passwort, und das
 /// genau einmal. Alles andere (unbekannter Rechnerschlüssel, Passphrase, Einmalkennwort) ist ein
-/// Fehlschlag: Hier sitzt niemand, der die Frage sähe.
+/// Fehlschlag: Hier sitzt niemand, der die Frage sähe. Sie nimmt auch sonst nichts aus der Konfiguration des
+/// Benutzers mit, was fragt, etwas hinterlässt oder ändert (`arguments`).
 ///
 /// Das SFTP-Fenster (`SftpClient`) bleibt eigenständig: Dort sitzt jemand, und es nimmt einen neuen
 /// Rechnerschlüssel beim ersten Mal an.
@@ -27,25 +28,28 @@ public:
         QString user;
         QString identity;
         QString password;
-        QString localDir;                        ///< hier liegen die lokalen Dateien; Befehle nennen nur Namen darin
         QString program = QStringLiteral("sftp");
         QStringList testServer;                  ///< nur für Tests: ersetzt das Ziel (`-D`, lokaler `sftp-server`)
     };
     /// `ok` heißt nur: Der Befehl lief zu Ende. Ob er gelang, sagt `sftp` nicht verlässlich; das prüft der Aufrufer
-    /// am Ergebnis (nachsehen statt Fehlertexte deuten).
-    struct Reply { bool ok = false; QString text; };
+    /// am Ergebnis (nachsehen statt Fehlertexte deuten). Bei einem Fehlschlag bleibt `text` leer: Was vor der
+    /// Anmeldung auf dem Terminal stand, ist fremd und gehört in keine Meldung.
+    struct Reply { bool ok = false; QString text; bool passwordSent = false; };
     using Callback = std::function<void(const Reply &)>;
 
     explicit SftpRunner(QObject *parent = nullptr);
     ~SftpRunner() override;
 
     static QStringList arguments(const Options &o);
+    /// Lassen sich Rechner und Benutzer übergeben, ohne dass `sftp` sie anders zerlegt?
+    static bool isPlainTarget(const Options &o);
 
-    /// Verbinden; `done` kommt genau einmal, auch wenn es nicht geht. `text` nennt dann den Grund, wie ssh ihn schreibt.
+    /// Verbinden; `done` kommt genau einmal, auch wenn es nicht geht.
     void open(const Options &o, Callback done);
     bool isOpen() const { return m_open; }
     bool isBusy() const { return static_cast<bool>(m_done); }
-    /// `line` ohne Zeilenende. `idleMs`: so lange darf nichts kommen, dann gilt die Verbindung als tot.
+    /// `line` ohne Zeilenende. `idleMs`: so lange darf nichts vorangehen, dann gilt die Verbindung als tot. Bei
+    /// einer Übertragung zählt nur der Fortschritt selbst: `sftp` schreibt seine Zeile auch im Stillstand jede Sekunde neu.
     void run(const QString &line, Callback done, int idleMs = 20000);
     /// Bricht eine laufende Übertragung ab (Strg+C); die Verbindung bleibt.
     void interrupt();
@@ -66,6 +70,8 @@ private:
     QString m_password;
     Callback m_done;
     bool m_open = false;
+    bool m_passwordSent = false;
+    QString m_seen;        // zuletzt gemeldeter Stand der Übertragung
 };
 
 }  // namespace qtmux

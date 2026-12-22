@@ -93,18 +93,18 @@ Result store(const QString &dir, const QByteArray &png, const QDateTime &now)
     return {path, {}};
 }
 
-QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep)
+QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep, int partSeconds)
 {
     struct Own { Entry file; QDateTime when; };
     QList<Own> own;
     qint64 bytes = 0;
     for (const Entry &e : files) {
         QString name = e.name;
-        // Der Rest eines abgebrochenen Ablegens; nach einem Tag gehört er zu keinem laufenden mehr.
+        // Der Rest eines abgebrochenen Ablegens; nach dieser Zeit gehört er zu keinem laufenden mehr.
         const bool part = name.endsWith(kPart);
         if (part) name.chop(kPart.size());
         QDateTime when = timeOf(name);
-        if (!when.isValid() || (part && qAbs(when.secsTo(now)) <= 86400)) continue;
+        if (!when.isValid() || (part && qAbs(when.secsTo(now)) <= partSeconds)) continue;
         // Weit in der Zukunft (die Uhr ging falsch, als es entstand): Wie alt es ist, weiß niemand, auch die Änderungszeit
         // stammt von derselben Uhr. Es zählt als überaltert, sonst bliebe es für immer.
         if (part || when > now.addDays(1)) when = QDateTime::fromSecsSinceEpoch(0);

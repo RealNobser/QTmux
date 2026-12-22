@@ -6,8 +6,11 @@
 #include "ShellQuote.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 
@@ -15,10 +18,11 @@ namespace qtmux {
 
 namespace {
 
-constexpr int kCloseMs = 5 * 60 * 1000;
-constexpr int kTransferIdleMs = 60000;
 constexpr qint64 kRetryMs = 10 * 60 * 1000;
 constexpr int kKeptImages = 8;
+/// `ls -l` nennt die Zeit nur auf die Minute: Eine gleich große, eben ersetzte Datei sähe unverändert aus. So lange darf das
+/// alte Bild höchstens stehen; für das Hin und Her zwischen zwei Pfaden reicht es.
+constexpr qint64 kKeptMs = 30 * 1000;
 const QString kPart = QStringLiteral(".part");
 
 QString tr(const char *text) { return QCoreApplication::translate("qtmux::RemoteFiles", text); }
@@ -28,6 +32,19 @@ RemoteFiles::PasswordSource &passwordSource()
     static RemoteFiles::PasswordSource source;
     return source;
 }
+
+/// Prüfsummen abgelehnter Passwörter, je Ziel. Der Zusatz gilt nur für diesen Lauf von QTmux.
+QByteArray fingerprint(const SftpRunner::Options &o)
+{
+    static const QByteArray salt = [] { QByteArray b(32, 0); QRandomGenerator::system()->generate(b.begin(), b.end()); return b; }();
+    return QCryptographicHash::hash(salt + o.password.toUtf8(), QCryptographicHash::Sha256);
+}
+QHash<QString, QByteArray> &rejected()
+{
+    static QHash<QString, QByteArray> h;
+    return h;
+}
+QString targetKey(const SftpRunner::Options &o) { return QStringLiteral("%1\n%2\n%3").arg(o.user, o.host).arg(o.port); }
 
 /// Nur erlaubte Zeichen, dann genügen Anführungszeichen: Darin deutet `sftp` nichts davon.
 bool speakable(const QString &path) { return shellquote::quote(path).ok(); }
@@ -79,7 +96,8 @@ QStringList RemoteFiles::expired(const QList<Row> &rows, const QDateTime &now, c
     QList<pastedimages::Entry> files;
     for (const Row &r : rows)
         if (r.mode.startsWith(QLatin1Char('-'))) files << pastedimages::Entry{r.name.section(QLatin1Char('/'), -1), r.size};
-    return pastedimages::expired(files, now, keep);
+    // Ein Rest ist einer, sobald der Auftrag dazu längst beendet sein muss.
+    return pastedimages::expired(files, now, keep, 2 * Limits().jobMs / 1000);
 }
 
 QString RemoteFiles::imageAt(const QString &line, qsizetype index, const QString &dir)
@@ -105,8 +123,9 @@ QString RemoteFiles::imageAt(const QString &line, qsizetype index, const QString
 RemoteFiles::RemoteFiles(const SftpRunner::Options &options, QObject *parent) : QObject(parent), m_options(options)
 {
     m_close.setSingleShot(true);
-    m_close.setInterval(kCloseMs);
     connect(&m_close, &QTimer::timeout, &m_runner, &SftpRunner::kill);
+    m_hard.setSingleShot(true);
+    connect(&m_hard, &QTimer::timeout, &m_runner, &SftpRunner::kill);
     connect(&m_runner, &SftpRunner::progress, this, [this](int percent) { if (isBusy()) emit progress(percent); });
     // Dritter Riegel: Der Server kann über die Größe lügen, an der eigenen Datei kommt er nicht vorbei.
     m_watch.setInterval(50);
@@ -119,10 +138,27 @@ RemoteFiles::RemoteFiles(const SftpRunner::Options &options, QObject *parent) : 
 
 RemoteFiles::~RemoteFiles() { ++m_serial; }
 
-void RemoteFiles::paste(const QByteArray &png, const QDateTime &now)
+void RemoteFiles::begin(Job job)
 {
     cancel();
-    m_job = Job::Paste;
+    m_job = job;
+    m_close.stop();
+    m_hard.start(m_limits.jobMs);
+}
+
+bool RemoteFiles::prepareLocalFolder()
+{
+    // Je Übertragung ein frischer: Ein Ordner, der lange im gemeinsamen Temp liegt, kann aufgeräumt und ersetzt worden sein.
+    m_local.emplace();
+    // Als ganzer Pfad im Befehl, damit nie das Arbeitsverzeichnis entscheidet, wohin geschrieben wird.
+    if (m_local->isValid() && speakable(QDir(m_local->path()).absolutePath())) return true;
+    m_local.reset();
+    return false;
+}
+
+void RemoteFiles::paste(const QByteArray &png, const QDateTime &now)
+{
+    begin(Job::Paste);
     if (png.isEmpty() || png.size() > kMaxBytes) {
         fail(tr("Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).").arg(png.size() / 1048576.0, 0, 'f', 1).arg(kMaxBytes / 1048576));
         return;
@@ -170,6 +206,8 @@ void RemoteFiles::enterFolder(const QStringList &parts, const QString &at, std::
 
 void RemoteFiles::upload(const QString &folder)
 {
+    const QString noFolder = tr("Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen.");
+    if (!prepareLocalFolder()) { fail(noFolder); return; }
     m_name = pastedimages::fileName(m_now, QRandomGenerator::system()->generate());
     const QString target = folder + QLatin1Char('/') + m_name, part = target + kPart;
     QFile f(localFile(m_name));
@@ -183,7 +221,7 @@ void RemoteFiles::upload(const QString &folder)
         const QList<Row> rows = parseRows(listing);
         return rows.size() == 1 && rows.first().mode == QLatin1String("-rw-------") && rows.first().size == size;
     };
-    step(QStringLiteral("put %1 %2").arg(m_name, quoted(part)), [this, folder, target, part, arrived](const QString &) {
+    step(QStringLiteral("put %1 %2").arg(quoted(localFile(m_name)), quoted(part)), [this, folder, target, part, arrived](const QString &) {
         QFile::remove(localFile(m_name));
         step(QStringLiteral("chmod 0600 ") + quoted(part), [this, folder, target, part, arrived](const QString &) {
             step(QStringLiteral("rename %1 %2").arg(quoted(part), quoted(target)), [this, folder, target, arrived](const QString &) {
@@ -196,7 +234,7 @@ void RemoteFiles::upload(const QString &folder)
                 });
             });
         });
-    }, kTransferIdleMs);
+    }, m_limits.stallMs);
 }
 
 /// Aufräumen nach dem Einfügen, ohne dass jemand darauf wartet. Kommt ein neuer Auftrag, bleibt der Rest liegen.
@@ -221,8 +259,7 @@ void RemoteFiles::tidy(const QString &folder, const QString &keep)
 bool RemoteFiles::fetch(const QString &path)
 {
     if (isPasting()) return false;
-    cancel();
-    m_job = Job::Fetch;
+    begin(Job::Fetch);
     const bool home = path.startsWith(QLatin1String("~/"));
     if (!speakable(home ? path.mid(1) : path) || !(home || path.startsWith(QLatin1Char('/')))) {
         fail(tr("Dieser Pfad lässt sich nicht sicher übertragen."));
@@ -246,20 +283,26 @@ bool RemoteFiles::fetch(const QString &path)
             }
             const QString row = rows.first().raw;
             for (const Kept &k : std::as_const(m_kept))
-                if (k.path == full && k.row == row) {
+                if (k.path == full && k.row == row && k.age.elapsed() < kKeptMs) {
                     const QByteArray data = k.data;
                     done();
                     emit fetched(path, data);
                     return;
                 }
+            if (!prepareLocalFolder()) {
+                fail(tr("Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen."));
+                return;
+            }
             m_name = QStringLiteral("holen-%1").arg(m_serial);
             m_watch.start();
-            step(QStringLiteral("get %1 %2").arg(quoted(full), m_name), [this, path, full, row](const QString &) {
+            step(QStringLiteral("get %1 %2").arg(quoted(full), quoted(localFile(m_name))), [this, path, full, row](const QString &) {
                 m_watch.stop();
                 const safefile::Result file = safefile::read(localFile(m_name), kMaxBytes);
                 QFile::remove(localFile(m_name));
                 if (!file.ok) { fail(tr("Auf %1 gibt es dort keine lesbare Datei.").arg(host())); return; }
-                m_kept.prepend({full, row, file.data});
+                m_kept.removeIf([&full](const Kept &k) { return k.path == full; });
+                m_kept.prepend({full, row, file.data, {}});
+                m_kept.first().age.start();
                 qint64 bytes = 0;
                 for (qsizetype i = 0; i < m_kept.size(); ++i) {
                     bytes += m_kept.at(i).data.size();
@@ -267,7 +310,7 @@ bool RemoteFiles::fetch(const QString &path)
                 }
                 done();
                 emit fetched(path, file.data);
-            }, kTransferIdleMs);
+            }, m_limits.stallMs);
         });
     });
     return true;
@@ -297,19 +340,20 @@ void RemoteFiles::connectThen(std::function<void()> next)
         return;
     }
     m_home.clear();
-    if (!m_local.isValid()) { fail(tr("Das Bild ließ sich nicht zwischenspeichern: %1").arg(m_local.errorString())); return; }
     SftpRunner::Options o = m_options;
-    o.localDir = m_local.path();
-    if (passwordSource()) o.password = passwordSource()(o.host, o.port, o.user);
-    m_runner.open(o, [this, next = std::move(next), serial = m_serial](const SftpRunner::Reply &r) {
+    if (isPasting() && passwordSource()) o.password = passwordSource()(o.host, o.port, o.user);
+    const QString no = tr("Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.").arg(host());
+    const QString refused = tr("%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.").arg(host());
+    const QByteArray print = o.password.isEmpty() ? QByteArray() : fingerprint(o);
+    if (!print.isEmpty() && rejected().value(targetKey(o)) == print) { fail(refused); return; }
+    m_runner.open(o, [this, next = std::move(next), serial = m_serial, print, no, refused, key = targetKey(o)](const SftpRunner::Reply &r) {
+        const bool wrong = !r.ok && r.passwordSent;
+        if (wrong) rejected().insert(key, print);
+        else if (r.ok) rejected().remove(key);
         if (!r.ok) m_refused.start();
         else m_refused.invalidate();
         if (serial != m_serial) return;
-        if (!r.ok) {
-            fail(tr("Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.").arg(host())
-                 + (r.text.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(r.text.left(200))));
-            return;
-        }
+        if (!r.ok) { fail(wrong ? refused : no); return; }
         homeThen(next);
     });
 }
@@ -345,7 +389,9 @@ void RemoteFiles::done()
     m_watch.stop();
     m_png.clear();
     m_waiting = nullptr;
-    m_close.start();
+    m_local.reset();
+    m_hard.stop();
+    m_close.start(m_limits.closeMs);
 }
 
 void RemoteFiles::fail(const QString &error)

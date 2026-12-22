@@ -423,12 +423,16 @@ private slots:
                 if (!sh.has("geheim3.laeuft") || sh.session.pathTarget().why != pathreader::Why::InputHidden) return false;
                 auto *m = new QMimeData;
                 m->setUrls({QUrl::fromLocalFile(sh.home.filePath("zahl"))});
-                m->setText("zahl");
                 QGuiApplication::clipboard()->setMimeData(m);
                 const quint64 before = sh.session.inputSerial();
                 sh.item.paste();
                 if (sh.session.inputSerial() != before || !sh.item.linkNotice().contains("verdeckt")) return false;
-                QGuiApplication::clipboard()->setText("passwort");
+                m = new QMimeData;   // Verweis und Text zusammen: der Text
+                m->setUrls({QUrl::fromLocalFile(sh.home.filePath("zahl"))});
+                m->setText("pass");
+                QGuiApplication::clipboard()->setMimeData(m);
+                sh.item.paste();
+                QGuiApplication::clipboard()->setText("wort");
                 sh.item.paste();
                 sh.session.writeFromUser("\r");
                 return QTest::qWaitFor([&] {

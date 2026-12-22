@@ -1061,7 +1061,7 @@ RemoteFiles *TerminalItem::previewSource() {
 
 QString TerminalItem::remoteImageAt(const QPointF &pos) const {
     VtScreen *sc = screen();
-    if (!sc || !m_session || m_session->type() != Session::Type::Ssh || !m_session->remoteFiles()) return {};
+    if (!sc || !m_session || m_session->type() != Session::Type::Ssh || m_session->reportsAnotherHost() || !m_session->remoteFiles()) return {};
     const QPoint cell = absCellAt(pos);
     const ScreenLinks::Line line = ScreenLinks::logicalLine(*sc, cell.y());
     for (size_t i = 0; i < line.map.size(); ++i)
@@ -1301,7 +1301,9 @@ void TerminalItem::paste() {
             if (!sessionTakesInput()) return;
             const pathreader::Target target = m_session->pathTarget();
             const droptext::Result r = droptext::fromUrls(urls, target);
-            if (r.ok() || t.isEmpty() || target.why == pathreader::Why::InputHidden) {
+            // In eine verdeckte Abfrage kommt weiter bloßer Text (ein Passwort aus dem Passwortmanager), nie ein Verweis; ohne
+            // eigenen Text wäre `t` nur dessen Adresse.
+            if (r.ok() || t.isEmpty() || (target.why == pathreader::Why::InputHidden && !clip->hasFormat(QStringLiteral("text/plain")))) {
                 insertPath(r, target);
                 return;
             }
@@ -1356,6 +1358,11 @@ bool TerminalItem::pasteImage() {
     if (!sessionTakesInput()) return false;
     const pathreader::Target target = m_session->pathTarget();
     const bool remotely = target.elsewhere && m_session->remoteFiles();
+    if (remotely && m_session->reportsAnotherHost()) {
+        showLinkNotice(QCoreApplication::translate("TerminalItem", "Die Shell meldet inzwischen einen anderen Rechner als %1; das Bild käme dort nicht an.")
+                           .arg(m_session->remoteFiles()->host()));
+        return false;
+    }
     if (target.elsewhere && !remotely) {
         showLinkNotice(QCoreApplication::translate(
             "TerminalItem", "Ein Bild lässt sich hier noch nicht einfügen: Die Datei läge auf diesem Rechner, nicht am anderen Ende der Verbindung."));
@@ -1474,17 +1481,20 @@ void TerminalItem::imageStored(const pastedimages::Result &stored) {
     }
     // Noch einmal prüfen: Seit dem Einfügen ist Zeit vergangen. Was der Mensch dazwischen tippte, gehörte sonst mit
     // in dieselbe Zeile, und womöglich liest inzwischen etwas anderes.
+    const QString path = QDir::toNativeSeparators(stored.path);
+    bool hidden = false;
     if (session && session == m_session && session->inputSerial() == serial && sessionTakesInput()) {
         const pathreader::Target target = m_session->pathTarget();
-        const droptext::Result text = droptext::fromPaths({QDir::toNativeSeparators(stored.path)}, target, droptext::hostOs());
+        const droptext::Result text = droptext::fromPaths({path}, target, droptext::hostOs());
         if (text.ok()) {
             insertPath(text, target, QCoreApplication::translate("TerminalItem", "Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.")
                                          .arg(size.width()).arg(size.height()).arg(pastedimages::kKeepDays));
             return;
         }
+        hidden = target.why == pathreader::Why::InputHidden;
     }
-    showLinkNotice(QCoreApplication::translate("TerminalItem", "Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1")
-                       .arg(QDir::toNativeSeparators(stored.path)));
+    showLinkNotice((hidden ? QCoreApplication::translate("TerminalItem", "Nicht eingefügt, hier wird gerade verdeckt etwas abgefragt. Das Bild liegt unter %1")
+                           : QCoreApplication::translate("TerminalItem", "Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1")).arg(path));
 }
 
 void TerminalItem::confirmPaste() {

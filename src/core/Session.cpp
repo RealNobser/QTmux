@@ -308,6 +308,7 @@ void Session::onWorkingDirectoryReported(const QString &path, const QString &hos
     m_reportedLocal = local;
     m_reportedDir = path;
     m_reportedHost = host;
+    if (m_type == Type::Ssh && m_firstHost.isEmpty()) m_firstHost = host;
     if (path == m_workingDir) return;
     m_workingDir = path;
     emit workingDirectoryChanged();
@@ -1000,6 +1001,14 @@ void Session::setRestoredAgent(const QString &agentId, const QString &commandLin
 void Session::setLoginScript(const QString &s) {
     m_loginScript = s;
     m_loginScriptPending = !s.trimmed().isEmpty();
+}
+
+bool Session::reportsAnotherHost() const {
+    if (m_firstHost.isEmpty() || m_reportedHost.isEmpty()) return false;
+    // „web1“ und „web1.example.com“ sind derselbe.
+    const QStringList a = m_firstHost.toLower().split(QLatin1Char('.')), b = m_reportedHost.toLower().split(QLatin1Char('.'));
+    const qsizetype n = qMin(a.size(), b.size());
+    return a.first(n) != b.first(n);
 }
 
 RemoteFiles *Session::remoteFiles() {

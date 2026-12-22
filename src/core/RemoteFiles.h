@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace qtmux {
 
@@ -46,7 +47,10 @@ public:
     explicit RemoteFiles(const SftpRunner::Options &options, QObject *parent = nullptr);
     ~RemoteFiles() override;
 
-    /// Wer beim Verbinden ein Passwort kennt (entsperrter Vault). Gefragt wird je Verbindung neu, gemerkt nichts.
+    /// Wer beim Verbinden ein Passwort kennt (entsperrter Vault). Gefragt wird je Verbindung neu und nur beim Einfügen: Auf
+    /// einen Pfad zu zeigen, soll niemanden anmelden, außer es geht ohne jede Rückfrage (Schlüssel, Agent). Ein
+    /// abgelehntes Passwort schickt QTmux nicht noch einmal, bis im Vault ein anderes steht: Sonst sperrte ein Server mit
+    /// Fehlversuchszähler das Konto. Gemerkt wird davon nur eine Prüfsumme, bis zum Ende von QTmux.
     using PasswordSource = std::function<QString(const QString &host, int port, const QString &user)>;
     static void setPasswordSource(PasswordSource source);
 
@@ -64,6 +68,10 @@ public:
     void cancel();
 
     SftpRunner *runnerForTest() { return &m_runner; }
+    /// Ruhe bis zum Schließen, Stillstand einer Übertragung, Obergrenze eines Auftrags.
+    struct Limits { int closeMs = 5 * 60 * 1000, stallMs = 60 * 1000, jobMs = 10 * 60 * 1000; };
+    void setLimitsForTest(const Limits &l) { m_limits = l; }
+    bool hasLocalFolder() const { return m_local.has_value(); }
 
 signals:
     void progress(int percent);
@@ -75,6 +83,8 @@ signals:
 private:
     enum class Job { None, Paste, Fetch };
     using Next = std::function<void(const QString &text)>;
+    void begin(Job job);
+    bool prepareLocalFolder();
     void connectThen(std::function<void()> next);
     void homeThen(std::function<void()> next);
     void step(const QString &command, Next next, int idleMs = 20000);
@@ -83,12 +93,14 @@ private:
     void tidy(const QString &folder, const QString &keep);
     void done();
     void fail(const QString &error);
-    QString localFile(const QString &name) const { return m_local.filePath(name); }
+    QString localFile(const QString &name) const { return m_local ? m_local->filePath(name) : QString(); }
 
     SftpRunner::Options m_options;
     SftpRunner m_runner;
-    QTemporaryDir m_local;        // nur für den Benutzer lesbar
-    QTimer m_close, m_watch;
+    std::optional<QTemporaryDir> m_local;   // nur für den Benutzer lesbar; lebt so lange wie eine Übertragung
+    Limits m_limits;
+    QTimer m_close;               // läuft nur, solange kein Auftrag läuft
+    QTimer m_watch, m_hard;
     QElapsedTimer m_refused;      // läuft ab der letzten gescheiterten Anmeldung
     Job m_job = Job::None;
     quint64 m_serial = 0;         // ein abgebrochener Auftrag erkennt daran, dass er es ist
@@ -96,7 +108,7 @@ private:
     QByteArray m_png;
     QDateTime m_now;
     std::function<void()> m_waiting;   // wartet, bis eine abgebrochene Übertragung zurück ist
-    struct Kept { QString path, row; QByteArray data; };
+    struct Kept { QString path, row; QByteArray data; QElapsedTimer age; };
     QList<Kept> m_kept;
 };
 

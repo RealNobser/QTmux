@@ -33,7 +33,7 @@ struct Entry {
     qint64 size = 0;
 };
 /// Welche davon weg müssen: eigene Namen (auch mit `.part`, dem Rest eines Abbruchs), zu alt oder überzählig, die ältesten zuerst. `keep` nie.
-QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep);
+QStringList expired(const QList<Entry> &files, const QDateTime &now, const QString &keep, int partSeconds = 86400);
 
 struct Result {
     QString path;

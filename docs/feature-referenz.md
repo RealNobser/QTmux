@@ -443,7 +443,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Lehnt es ab (Shell ohne Integration, Programm ohne Klammer, verbotenes Zeichen, `#…` oder `?…`, über 100
     Dateien) oder ist eine Webadresse dabei, kommt wie früher der Text dazu, auf dem früheren Weg samt
     Mehrzeilen-Rückfrage; meist ist das der Dateiname. Ebenso bei „Eingabe an alle“, dann an alle. Nur ohne
-    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt für kopierte Dateien nichts. Nie wird das
+    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt nur ihr Text, nie der Verweis; ohne Text nichts. Nie wird das
     Bild ihres Symbols abgelegt. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht
     gemessen.
   - Über SSH siehe unten. Seriell, bei Plugins und unter Windows über SSH noch nicht: Die Datei läge auf dem
@@ -484,8 +484,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Wunsch (`terminal/ImagePreview`, `terminal/ImageWork`). Zehn Sekunden nach Beginn heißt es „keine Vorschau“,
     und das Pane nimmt den nächsten Auftrag an. Der Faden bleibt belegt, bis der Auftrag zurückkommt; hängen
     beide, lehnt QTmux weitere Vorschauen sofort ab. Animierte GIFs zeigen das erste Bild.
-  - 🔑 **Beenden** wartet höchstens 0,3 s auf eine Vorschau und 3 s auf ein Ablegen, auch wenn ein Faden im System festhängt
-    (gemessen; auf den gemeinsamen Vorrat von Qt wartete es bis zum Schluss). Arbeitet danach noch einer, endet
+  - 🔑 **Beenden** wartet höchstens 0,3 s auf eine Vorschau, auch wenn ein Faden im System festhängt (gemessen; auf den
+    gemeinsamen Vorrat von Qt wartete es bis zum Schluss). Auf ein laufendes Ablegen wartet es bis zu dessen Frist von 20 s,
+    gewöhnlich eine viertel Sekunde: Der Mensch hat es eben ausgelöst, und danach könnte ihm niemand mehr sagen, dass
+    nichts daraus wurde. Arbeitet danach noch einer, endet
     `main` ohne den Abbau der statischen Objekte (`ImageWork::leaveIfRunning`): Sonst stürzte es in 7 von 200
     Fällen ab, danach in keinem von 500.
   - Tests: `test_imagepreview` (Köpfe, Grenzen, FIFO, Abbruch, Frist, Beenden, gehaltene Taste, die echte Karte
@@ -494,11 +496,19 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   hat; nur dort kennt es Rechner, Port, Benutzer und Schlüssel. Je Sitzung eine eigene `sftp`-Verbindung
   (`core/SftpRunner`, `core/RemoteFiles`), beim ersten Gebrauch geöffnet, nach fünf Minuten Ruhe geschlossen.
   Unter Windows aus, der Ablauf ist dort nicht belegt.
-  - 🔑 **Sie fragt nie nach:** Schlüssel, Agent oder das Passwort aus dem entsperrten Vault, das genau einmal. Unbekannter
-    Rechnerschlüssel, Passphrase, Einmalkennwort: Fehlschlag mit Satz und dem Verweis auf das SFTP-Fenster.
-    Mit Passwort nur geradewegs zum Ziel, ohne Zwischenrechner aus der SSH-Konfiguration: Der fragte
-    womöglich zuerst und bekäme das falsche Passwort. Mit Schlüssel gehen Zwischenrechner. Nach einem Fehlschlag
-    versucht es die Vorschau zehn Minuten lang nicht wieder, das Einfügen schon.
+  - 🔑 **Sie fragt nie nach und nimmt aus der SSH-Konfiguration nichts mit, was fragt, etwas ändert oder zurücklässt**
+    (`SftpRunner::arguments`, Liste im Test Wort für Wort): keine gemeinsamen Verbindungen, kein Eintrag in `known_hosts`,
+    kein unbekannter Rechnerschlüssel, keine Aufnahme in den Agenten, kein Schlüssel auf einem Sicherheitsstick,
+    **kein Zwischenrechner** (`ProxyJump`, `ProxyCommand`): Für den gälten die strengen Optionen nicht, ssh nähme dessen
+    neuen Schlüssel still an, wenn die Konfiguration es erlaubt (gemessen). Was nicht geht, endet mit einem festen Satz
+    und dem Verweis auf das SFTP-Fenster; Text des anderen Rechners steht nie darin. Fragt ein Agent selbst nach,
+    ist das von hier nicht zu sehen.
+  - 🔑 **Passwort aus dem entsperrten Vault nur beim Einfügen**, nie durch Zeigen auf einen Pfad. Geantwortet wird genau einmal und nur,
+    wenn das Terminal die Eingabe gerade verbirgt. Ein abgelehntes geht nicht noch einmal hinaus, bis im Vault ein anderes
+    steht (über alle Sitzungen zum selben Ziel): Sonst sperrte ein Server mit Fehlversuchszähler das Konto. Nach einer
+    gescheiterten Anmeldung versucht es die Vorschau zehn Minuten nicht wieder; das Einfügen versucht es jedes Mal.
+  - **Fristen:** 25 s für die Anmeldung, 60 s ohne Fortschritt (gemessen an den übertragenen Bytes; `sftp` schreibt seine
+    Zeile auch im Stillstand weiter), 10 min je Auftrag. Geschlossen wird nur im Leerlauf.
   - **Einfügen:** Das Bild (höchstens 10 MiB als PNG) kommt nach `~/.cache/qtmux/paste/`, erst unter vorläufigem
     Namen. Danach steht der absolute Pfad von drüben in der Eingabezeile, nie abgeschickt. Hat sich
     inzwischen etwas geändert oder jemand getippt, nennt die Karte den Pfad, mit „Pfad kopieren“. Abbrechen
@@ -506,19 +516,22 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - 🔑 **Der Ordner drüben** wird vor jedem Gebrauch geprüft: `sftp` nennt nach `cd` den aufgelösten Pfad, ein Link
     fiele auf; danach muss die Liste genau eine Zeile für ihn selbst zeigen, mit `drwx------`. `~/.cache` selbst
     darf ein Link sein. Aufgeräumt wird nach dem Einfügen, dieselbe Regel wie lokal, nur gewöhnliche Dateien
-    mit genau dem eigenen Namensmuster. Ohne neues Einfügen bleibt also liegen, was dort liegt.
+    mit genau dem eigenen Namensmuster. Ohne neues Einfügen bleibt also liegen, was dort liegt. Reste
+    abgebrochener Übertragungen gehen dabei nach 20 min. Erweiterte Rechte (ACL) sieht `ls` nicht.
   - 🔑 **Ob ein Befehl gelang, sagt das Ergebnis**, nicht der Fehlertext: nachsehen statt deuten. Pfade in Befehlen bestehen
     nur aus Zeichen, die `core/ShellQuote` erlaubt; `sftp` deutet `*`, `?`, `[` und Rückstrich selbst.
   - **Vorschau:** wie lokal mit gehaltener Taste, für absolute Pfade, `~/…` und, wenn die Shell drüben ihr
     Verzeichnis meldet (OSC 7), auch bloße Namen. Kein Link: Klicken tut nichts. Drei Riegel: nur eine
     gewöhnliche Datei laut `ls -l`, höchstens 10 MiB laut `ls -l`, und beim Holen misst QTmux die eigene Kopie
-    und beendet `sftp` darüber. Danach dieselbe Prüfung wie lokal. ⚠️ Links drüben löst `sftp` auf; gezeigt
-    wird dann ihr Ziel. Die letzten acht Bilder bleiben im Speicher.
-  - Springt der Mensch in der Sitzung auf einen dritten Rechner weiter, merkt QTmux das nicht. Karte und Pille nennen
-    darum immer den Rechner. Während eingefügt wird, holt die Vorschau nichts.
-  - Tests: `test_remotefiles`, `test_remoteimages`, gegen das echte `sftp` und den `sftp-server` des Systems, ohne Netz
-    und ohne Anmeldung. Eine echte SSH-Verbindung, eine echte Passwortabfrage und eine langsame Leitung sind
-    nicht gemessen.
+    und beendet `sftp` darüber. Danach dieselbe Prüfung wie lokal. ⚠️ Links drüben löst `ls -l` in `sftp`
+    auf (gemessen); alles gilt dann für ihr Ziel. Bis zu acht Bilder bleiben 30 s im Speicher: `ls -l` nennt die Zeit nur auf
+    die Minute, eine gleich große, eben ersetzte Datei zeigt so lange das alte Bild.
+  - Springt der Mensch in der Sitzung auf einen dritten Rechner weiter, merkt QTmux das nur, wenn die Shell einen anderen
+    Rechnernamen meldet als bei ihrer ersten Meldung (OSC 7); dann gibt es weder Vorschau noch Einfügen. Verglichen wird nicht
+    mit dem Ziel, das ist oft ein Kurzname. Karte und Pille nennen darum immer den Rechner. Während eingefügt wird, holt die Vorschau nichts.
+  - Tests: `test_remotefiles`, `test_remoteimages`, gegen das echte `sftp` und den `sftp-server` des Systems, und einmal über
+    eine echte SSH-Verbindung mit Schlüssel zu einem eigenen `sshd` auf 127.0.0.1. Eine echte Passwortabfrage und eine
+    langsame Leitung sind nicht gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

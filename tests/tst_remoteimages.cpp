@@ -10,6 +10,7 @@
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include "TestSpeaks.h"
 
 #include "ITerminalBackend.h"
 #include "RemoteFiles.h"
@@ -184,6 +185,28 @@ private slots:
         QVERIFY(seen.first().image.isNull() && !seen.first().error.isEmpty());
         p.hover(3, 24);
         QVERIFY(p.item.remoteImage().isEmpty());
+    }
+
+    /// Von dort weiter auf einen anderen Rechner: Die Shell meldet einen anderen Namen als zuerst. Dann keine Vorschau und kein
+    /// Einfügen, mit Satz. Kurzname und voller Name sind derselbe Rechner.
+    void anotherHostMeansNoTransfer()
+    {
+        NEEDS_SERVER();
+        QVERIFY(picture({30, 20}).save(m_home + "/a.png"));
+        Pane p(sftpInto(m_home));
+        QTRY_VERIFY(p.ready());
+        const auto report = [&](const char *host) { p.session.screen()->inputWrite("\x1b]7;file://" + QByteArray(host) + "/home/ich\x07\x1b[1;1H~/a.png"); p.hover(5, 0); p.hover(0, 3); };
+        report("srv-0815");      // so nennt sich „build01“ selbst; das ist kein Widerspruch
+        QCOMPARE(p.item.remoteImage(), QString("~/a.png"));
+        report("SRV-0815.example.com");
+        QCOMPARE(p.item.remoteImage(), QString("~/a.png"));
+        report("container7");
+        QVERIFY(p.item.remoteImage().isEmpty());
+        p.item.paste();
+        QVERIFY(!p.item.transferRunning() && p.item.linkNotice().contains("anderen Rechner als build01"));
+        report("srv-0815");      // zurück
+        QCOMPARE(p.item.remoteImage(), QString("~/a.png"));
+        QVERIFY(arrived().isEmpty());
     }
 
     /// Die Vorschau bricht kein laufendes Einfügen ab, auch nicht beim Loslassen.
