@@ -33,6 +33,7 @@ listenartige Prefs-Seiten bleiben strukturell wie sie waren.
 | `Ui/RoleGlyph.qml` | Rollenzeichen, eine Komponente für alle Stellen (QtQuick.Shapes, Farbe aus `Theme.roleColor`) |
 | `dialogs/RoleMembershipDialog.qml` | Dialog „Rolle und Zugehörigkeit“, `openFor(uid, art, knoten, rolle)`; fremder Text nur als PlainText |
 | `overview/OverviewView.qml` | Übersicht: Werkzeugleiste, Leinwand, Filter, Einklappen, Zoom, Ziehen (Zustand liegt hier, die Teile fragen über `view`) |
+| `overview/TaskList.qml` | „Offene Aufträge“ eines Knotens (Projektkarte und Familienrahmen), aus `TaskBoard::openTasks` |
 | `overview/FamilyFrame.qml` | Familienrahmen mit Meta-Coordinator, „An der Familie“ und den Linien „steuert“ |
 | `overview/ProjectCard.qml` | Projektkarte: Prüfkette, Auslieferung, Befunde, Mitglieder, Aufträge; Ziel beim Ziehen |
 | `overview/OverviewCard.qml` | Sitzungskarte bzw. Chip; Ziehen, Rechtsklick/Menütaste → Dialog, Enter/Klick → Terminal |

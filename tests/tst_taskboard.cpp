@@ -382,6 +382,29 @@ private slots:
         QVERIFY(!next.board.details(next.only("release").value("key").toString()).value("humanRule").toBool());
     }
 
+    /// Offene Aufträge eines Knotens; Stand und Zähler wie an der Kachel.
+    void openTasksOfANode()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        rig.inReview();
+        QVariantList l = rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1"));
+        QCOMPARE(l.size(), 1);
+        const QVariantMap t = l.first().toMap(), tile = rig.board.tileFor(rig.ids.value(kW));
+        for (const char *k : {"taskId", "title", "state", "gates", "gateCount", "passed", "waitsForYou", "waitsForOthers", "releaseBy"})
+            QCOMPARE(t.value(QLatin1String(k)), tile.value(QLatin1String(k)));
+        QCOMPARE(t.value("sid").toInt(), rig.ids.value(kW));
+        rig.store.clearMembership(kW);   // verwaist: an keiner Kachel, aber in der Liste
+        QVERIFY(!rig.board.tileFor(rig.ids.value(kW)).value("hasTask").toBool());
+        l = rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1"));
+        QCOMPARE(l.size(), 1);
+        QCOMPARE(l.first().toMap().value("sid").toInt(), -1);
+        QVERIFY(rig.board.openTasks(QStringLiteral("family"), QStringLiteral("P1")).isEmpty());
+        QVERIFY(rig.board.openTasks(QStringLiteral("project"), QStringLiteral("gibtsnicht")).isEmpty());
+        const auto r = rig.book.apply(rig.h(), Caller::human(), rig.book.book().tasks().first().ref, Op::Withdraw, {});
+        QVERIFY(r.ok);
+        QVERIFY(rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1")).isEmpty());
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {

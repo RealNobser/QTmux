@@ -88,6 +88,12 @@ public:
     /// an der Kachel, weil „A-1“ allein nicht eindeutig ist (jedes Projekt zählt für sich).
     Q_INVOKABLE QVariantMap tileFor(int sessionId) const;
 
+    /// Offene Aufträge eines Knotens (`nodeKind` „project“ oder „family“), nach Nummer: je
+    /// Auftrag, was `tileFor` über ihn sagt, dazu `node`, `number` und `sid` (Sitzung, die ihn
+    /// heute führt; -1 = niemand: geschlossen, umgehängt, andere Rolle). Anders als die Kacheln
+    /// nennt die Liste jeden Auftrag, auch den zweiten einer Sitzung und den verwaisten.
+    Q_INVOKABLE QVariantList openTasks(const QString &nodeKind, const QString &nodeId) const;
+
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
     /// Fragen an das Auftragsbuch seit dem Start (`waiting`, `tileFor`).
@@ -112,6 +118,8 @@ private:
     /// Der Auftrag hinter einem Schlüssel (`exception|…`, `release|…`), nullptr = keiner.
     const taskbook::Task *taskOf(const QString &key) const;
     QString act(const QString &key, bool grant, const QString &note);
+    /// Kennung, Titel, Stand, Tore und auf wen die Auslieferung wartet; für Kachel und Liste.
+    QVariantMap taskInfo(const taskbook::Task &t) const;
 
     QPointer<SessionModel> m_sessions;
     HierarchyStore *m_hForTest = nullptr;

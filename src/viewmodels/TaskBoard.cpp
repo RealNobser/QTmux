@@ -390,6 +390,40 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
     if (open.isEmpty()) return out;
     std::sort(open.begin(), open.end(), [](const Task &a, const Task &b) { return a.updatedMs > b.updatedMs; });
     const Task &t = open.first();
+    out = taskInfo(t);
+    out.insert("hasTask", true);
+    out.insert("more", int(open.size()) - 1);
+    return out;
+}
+
+QVariantList TaskBoard::openTasks(const QString &nodeKind, const QString &nodeId) const
+{
+    ++m_queries;
+    QVariantList out;
+    const TaskBookStore *ts = book();
+    const HierarchyStore *hs = hierarchy();
+    if (!ts || !hs) return out;
+    const hierarchy::NodeRef node{nodeKind == QLatin1String("family") ? NodeKind::Family : NodeKind::Project, nodeId};
+    QList<const Task *> found;
+    for (const Task &t : ts->book().tasks())
+        if (t.ref.node == node && !taskbook::isClosed(t.state)) found << &t;
+    std::sort(found.begin(), found.end(), [](const Task *a, const Task *b) { return a->ref.number < b->ref.number; });
+    for (const Task *t : std::as_const(found)) {
+        QVariantMap m = taskInfo(*t);
+        const Session *s = ledByRecipient(hs->hierarchy(), *t) ? sessionOf(t->recipientUid) : nullptr;
+        m.insert("node", taskbook::nodeKey(t->ref.node));
+        m.insert("number", t->ref.number);
+        m.insert("sid", s ? s->id() : -1);
+        out << m;
+    }
+    return out;
+}
+
+QVariantMap TaskBoard::taskInfo(const Task &t) const
+{
+    QVariantMap out;
+    const HierarchyStore *hs = hierarchy();
+    if (!hs) return out;
     QVariantList gates;
     int passed = 0, flagged = 0, waived = 0, openGates = 0;
     for (const hierarchy::Gate &g : taskbook::gatesOf(hs->hierarchy(), t)) {
@@ -403,7 +437,6 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
         }
         gates << QVariantMap{{"gate", key}, {"name", gateName(key)}, {"state", taskbook::gateStateKey(st)}};
     }
-    out.insert("hasTask", true);
     out.insert("taskId", t.label());
     out.insert("title", t.title);
     out.insert("state", taskbook::stateKey(t.state));
@@ -414,7 +447,6 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
     out.insert("waived", waived);
     out.insert("open", openGates);
     out.insert("showCount", gates.size() >= 5);
-    out.insert("more", int(open.size()) - 1);
     // Nachbesserung P8: Wer die Auslieferung freigibt, sagt der Kern (`releaseApprovers`), nie
     // eine zweite Regel in der Oberfläche. `releaseBy` = Nummern der Sitzungen („#3“, „läuft
     // nicht“); leer = nur der Mensch.

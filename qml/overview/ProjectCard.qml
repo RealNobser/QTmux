@@ -21,7 +21,7 @@ Rectangle {
     readonly property var visibleDoers: project.doers.filter(s => view.matchesIn(s, project))
     readonly property var visibleCheckers: project.checkers.filter(s => view.matchesIn(s, project))
     readonly property var visibleOthers: project.others.filter(s => view.matchesIn(s, project))
-    readonly property var tasks: view.tasksOf(project)
+    readonly property var tasks: view.tasksOf("project", project.id)
     property string dropText: ""
     property bool dropAllowed: false
     // Nachbesserung P10: Ablegen öffnet den Dialog ohne Rolle (die bisherige geht hier nicht).
@@ -352,55 +352,11 @@ Rectangle {
             }
         }
 
-        // Offene Aufträge
-        ColumnLayout {
+        TaskList {
             visible: !pc.collapsed && pc.tasks.length > 0
             Layout.fillWidth: true
-            spacing: 5
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Offene Aufträge"); color: Theme.muted; font.pixelSize: 11; font.bold: true }
-            Repeater {
-                model: pc.tasks
-                delegate: RowLayout {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        Layout.preferredWidth: 44
-                        elide: Text.ElideRight
-                        text: modelData.taskId
-                        textFormat: Text.PlainText
-                        font.family: pc.view.monoFamily
-                        font.pixelSize: 12
-                        color: Theme.textBright
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: modelData.title
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.pixelSize: 12
-                        color: Theme.textBright
-                    }
-                    Text {
-                        text: modelData.who
-                        elide: Text.ElideRight
-                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), 60)
-                        textFormat: Text.PlainText
-                        font.pixelSize: 12
-                        color: Theme.muted
-                    }
-                    Text {
-                        Layout.preferredWidth: 176
-                        text: modelData.stateText
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.pixelSize: 12
-                        color: modelData.waitsForYou ? Theme.warn : modelData.state === "rework" ? Theme.warn : Theme.muted
-                        font.weight: modelData.waitsForYou ? Font.DemiBold : Font.Normal
-                    }
-                }
-            }
+            tasks: pc.tasks
+            view: pc.view
         }
     }
 

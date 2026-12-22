@@ -236,7 +236,7 @@ private slots:
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/dialogs/TaskDecisionDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
-                              "qml/overview/ProjectCard.qml", "qml/overview/FamilyFrame.qml",
+                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
                               "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
@@ -263,6 +263,7 @@ private slots:
                           "OverviewCard 1.0 OverviewCard.qml\n"
                           "ProjectCard 1.0 ProjectCard.qml\n"
                           "FamilyFrame 1.0 FamilyFrame.qml\n"
+                          "TaskList 1.0 TaskList.qml\n"
                           "WaitingPanel 1.0 WaitingPanel.qml\n"
                           "DashedFrame 1.0 DashedFrame.qml\n"
                           "Caret 1.0 Caret.qml\n"));
@@ -1792,6 +1793,52 @@ private slots:
         QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
         rig.click("decisionGrant");
         QTRY_VERIFY(keyOf(rig, kind).isEmpty());
+    }
+
+    // Die Karte zeigt jeden offenen Auftrag ihres Knotens: auch den zweiten derselben Sitzung (a), den
+    // einer geschlossenen Sitzung (b) und beide A-1, den der Familie und den des Projekts (c).
+    void overviewListsEveryOpenTask()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        setDark(false);
+        DialogRig rig(4, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);   // A-1 bei #2
+        Hierarchy h = rig.store.hierarchy();
+        h.upsertFamily({QStringLiteral("f1"), QStringLiteral("Familie")});
+        Project p = *h.project("e1");
+        p.familyId = QStringLiteral("f1");
+        h.upsertProject(p);
+        h.setMembership({uid(3), {NodeKind::Family, "f1"}, Role::MetaCoordinator, {}});
+        h.setMembership({uid(4), {NodeKind::Project, "e1"}, Role::Worker, {}});
+        rig.store.replace(h);
+        const auto give = [&](int by, int to, const QString &title) {
+            const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(by)), uid(to), title, {});
+            if (!r.ok) qWarning() << title << qtmux::taskbook::reasonText(r.reason);
+            return r.ok;
+        };
+        QVERIFY(give(1, 2, QStringLiteral("Zweiter derselben Sitzung")));
+        QVERIFY(give(1, 4, QStringLiteral("Verwaist")));
+        QVERIFY(give(3, 1, QStringLiteral("Für die Familie")));
+        rig.sessions.closeSession(3);
+        rig.store.clearMembership(uid(4));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto lines = [&](const QString &item) {
+            QStringList out;
+            QQuickItem *it = rig.item(item);
+            for (const QVariant &v : it ? it->property("tasks").toList() : QVariantList{}) {
+                const QVariantMap m = v.toMap();
+                out << m.value("taskId").toString() + ' ' + m.value("title").toString() + ' ' + m.value("who").toString();
+            }
+            return out;
+        };
+        const auto n = [&](int row) { return QString::number(static_cast<qtmux::Session *>(rig.sessions.sessionAt(row))->id()); };
+        const QString first = book.book().tasks().first().title;
+        const QStringList want{"A-1 " + first + " #" + n(1), "A-2 Zweiter derselben Sitzung #" + n(1), "A-3 Verwaist niemand"};
+        QTRY_COMPARE(lines("project-e1"), want);
+        QCOMPARE(lines("family-f1"), QStringList{"A-1 Für die Familie #" + n(0)});
+        shoot(rig.win, QStringLiteral("uebersicht-auftraege"));
     }
 
     // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht

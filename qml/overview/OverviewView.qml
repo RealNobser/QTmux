@@ -101,23 +101,26 @@ FocusScope {
     // P8, R8: Auf wen eine Auslieferung wartet, sagt allein der Kern (`tileFor`: waitsForYou,
     // waitsForOthers, releaseBy); hier gibt es keine zweite Regel. Auch ein mit „Später“
     // ausgeblendeter Eintrag zählt.
-    function tasksOf(p) {
-        const out = []
-        const seen = {}
-        const all = [].concat(p.coordinators, p.doers, p.checkers, p.others)
-        for (let i = 0; i < all.length; ++i) {
-            const t = tileOf(all[i])
-            if (!t || seen[t.taskId]) continue
-            seen[t.taskId] = true
-            const wfy = t.waitsForYou === true
-            out.push({ taskId: t.taskId, title: t.title || "", who: "#" + all[i].id, state: t.state,
-                       waitsForYou: wfy, waitsForOthers: t.waitsForOthers === true, passed: t.passed, gateCount: t.gateCount,
-                       releaseBy: t.releaseBy || [],
-                       stateText: wfy ? qsTr("freigegeben · wartet auf Sie")
-                                : t.state === "in-review" ? qsTr("zur Prüfung · %1 von %2").arg(t.passed).arg(t.gateCount)
-                                : stageText(t) })
-        }
-        return out
+    // Aus dem Auftragsbuch, nicht aus den Kacheln: Die zeigen je Sitzung nur einen Auftrag und
+    // keinen, den niemand mehr führt.
+    function tasksOf(kind, id) {
+        boardRev
+        if (!board) return []
+        return board.openTasks(kind, id).map(t => Object.assign({}, t, {
+            who: t.sid >= 0 ? "#" + t.sid : qsTr("niemand"),
+            stateText: t.waitsForYou ? qsTr("freigegeben · wartet auf Sie")
+                     : t.state === "in-review" ? qsTr("zur Prüfung · %1 von %2").arg(t.passed).arg(t.gateCount)
+                     : stageText(t)
+        }))
+    }
+    // Knoten, deren Aufträge die Seitenfelder zählen.
+    function allTasks() {
+        let ts = []
+        const fs = st.families || []
+        for (let i = 0; i < fs.length; ++i) ts = ts.concat(tasksOf("family", fs[i].id))
+        const ps = allProjects()
+        for (let i = 0; i < ps.length; ++i) ts = ts.concat(tasksOf("project", ps[i].id))
+        return ts
     }
     function allProjects() {
         let ps = (st.projects || []).slice()
@@ -128,27 +131,23 @@ FocusScope {
     readonly property var pendingReviews: {
         boardRev; st
         const out = []
-        const ps = allProjects()
-        for (let i = 0; i < ps.length; ++i) {
-            const ts = tasksOf(ps[i])
-            for (let k = 0; k < ts.length; ++k)
-                if (ts[k].state === "in-review")
-                    out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2 von %3 Toren bestanden").arg(ts[k].title).arg(ts[k].passed).arg(ts[k].gateCount) })
+        const ts = allTasks()
+        for (let k = 0; k < ts.length; ++k) {
+            if (ts[k].state === "in-review")
+                out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2 von %3 Toren bestanden").arg(ts[k].title).arg(ts[k].passed).arg(ts[k].gateCount) })
         }
         return out
     }
     readonly property var pendingOthers: {
         boardRev; st
         const out = []
-        const ps = allProjects()
-        for (let i = 0; i < ps.length; ++i) {
-            const ts = tasksOf(ps[i])
-            for (let k = 0; k < ts.length; ++k)
-                // Nachbesserung P8: die freigebende Stelle aus dem Kern (Kachel `releaseBy`), nicht
-                // aus der Projektzeile, die eine eigene Regel hatte.
-                if (ts[k].waitsForOthers)
-                    out.push({ taskId: ts[k].taskId,
-                               text: qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", ")) })
+        const ts = allTasks()
+        for (let k = 0; k < ts.length; ++k) {
+            // Nachbesserung P8: die freigebende Stelle aus dem Kern (Kachel `releaseBy`), nicht
+            // aus der Projektzeile, die eine eigene Regel hatte.
+            if (ts[k].waitsForOthers)
+                out.push({ taskId: ts[k].taskId,
+                           text: qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", ")) })
         }
         return out
     }
