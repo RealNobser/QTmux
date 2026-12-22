@@ -687,6 +687,15 @@ private slots:
             rig.store.replace(h);
             QVERIFY(rig.denied(kC, "task_release", id(first, {{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
         }
+        {   // Der Empfänger steigt auf und stünde über dem Coordinator, der ihm vergeben hat.
+            Hierarchy h = before;
+            h.setMembership(Membership{kW, NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
+            h.clearMembership(kM);
+            rig.store.replace(h);
+            QVERIFY(rig.denied(kW, "task_release", id(first, {{"node", "project:P1"}, {"action", "approve"}, {"commit", kA}}))
+                    != QLatin1String("<erlaubt>"));
+            QCOMPARE(view(kC, first).value("releaseBy").toObject().value("humanOnly").toBool(), true);
+        }
         // Zurück wie zuvor: Der Meta-Coordinator gibt frei.
         rig.store.replace(before);
         QCOMPARE(rig.ok(kM, "task_release", id(first, {{"action", "approve"}, {"commit", kA}})).value("state").toString(),
