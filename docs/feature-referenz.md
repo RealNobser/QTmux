@@ -1783,7 +1783,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
   offene Aufträge bedeuten; `applyChange` verlangt dessen `confirm`. 🔑 Die Vorschau rechnet mit
   `Book::reevaluate` auf einer Kopie des Buchs, sagt also genau das voraus, was danach geschieht.
-  `needsConfirm`: vorher fragen. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
+  `needsConfirm`: vorher fragen. Bei `severe` verlangt `applyChange` zusätzlich `acknowledged`, das
+  ausdrückliche Wort des Aufrufers, dass der Mensch die Folgen bestätigt hat. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
   beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
   Prüfprofil ist ein neues Tor, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
   wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte

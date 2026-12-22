@@ -95,7 +95,7 @@ public:
     /// Namen der vorhandenen Familien (Auswahl im Dialog; die Familie ist freiwillig).
     Q_INVOKABLE QStringList familyNames() const;
     /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName, family,
-    /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
+    /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, extraArgs, title, line,
     /// skipped}], issues: [{kind, slot, text, blocking}]}. Dazu `dirUnchecked` und `dirNote` (J8): Ein
     /// Netzpfad wird beim Planen nicht angefasst, erst beim Anlegen; `dirNote` ist der Satz dafür,
     /// sonst leer.

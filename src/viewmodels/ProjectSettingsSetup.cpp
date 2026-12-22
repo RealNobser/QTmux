@@ -230,12 +230,15 @@ QVariantMap ProjectSettingsSetup::planChange(const QString &projectId, const QVa
                                                                                 QCryptographicHash::Sha256).toHex().left(32))}};
 }
 
-QVariantMap ProjectSettingsSetup::applyChange(const QString &projectId, const QVariantMap &change, const QString &confirm)
+QVariantMap ProjectSettingsSetup::applyChange(const QString &projectId, const QVariantMap &change, const QString &confirm,
+                                              bool acknowledged)
 {
     const QVariantMap plan = planChange(projectId, change);
     if (!plan.value("ok").toBool()) return failed(plan.value("error").toString());
     if (confirm.isEmpty() || plan.value("confirm").toString() != confirm)
         return failed(tr("Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen."));
+    if (plan.value("severe").toBool() && !acknowledged)
+        return failed(tr("Diese Änderung hat schwere Folgen. Bitte bestätigen Sie sie ausdrücklich."));
     familyrules::SettingsChange c;
     HierarchyStore *st = store();
     Hierarchy h = st->hierarchy();
