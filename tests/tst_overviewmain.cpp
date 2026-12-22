@@ -1608,6 +1608,33 @@ private slots:
         QVERIFY(m_store->removeProject(p.id));
     }
 
+    // Menüleiste, Session ▸ Gruppe: Gruppen, die nach dem Start entstehen, stehen vor „Neue Gruppe …“.
+    void groupsComeFirstInTheMenuBar()
+    {
+        auto *menu = m_win->findChild<QObject *>(QStringLiteral("barGroupMenu"));
+        QVERIFY(menu);
+        const auto texts = [&] {
+            QStringList out;
+            for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                out << (it ? it->property("text").toString() : QStringLiteral("?"));
+            }
+            return out;
+        };
+        const QStringList plain{QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen")};
+        QVERIFY(m_windows->groups().isEmpty());
+        QCOMPARE(texts(), plain);
+        const auto tidy = qScopeGuard([&] { m_windows->setWindowGroup(0, {}); m_windows->setWindowGroup(1, {}); });
+        m_windows->setWindowGroup(0, QStringLiteral("Eins"));
+        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Eins")} + plain);
+        m_windows->setWindowGroup(1, QStringLiteral("Zwei"));
+        QTRY_COMPARE(texts(), m_windows->groups() + plain);
+        QCOMPARE(texts().size(), 4);
+        m_windows->setWindowGroup(0, {});
+        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Zwei")} + plain);
+    }
+
     // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren
     // Knopf löscht. An einer Familie fehlt der Eintrag.
     void projectIsDeletedFromBothMenus()

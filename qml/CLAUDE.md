@@ -51,3 +51,12 @@ ihren Typ ist ein Zyklus, den Qt 6.10 ablehnt („Cyclic dependency detected“,
 Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI rot. Wächter
 `test_qmltypecycles` über alle Dateien unter `qml/`. Gegen Qt 6.10.3 bauen und testen (Ort in
 `CLAUDE.local.md` bzw. im Auftrag), nicht nur gegen Homebrew-Qt.
+
+## Zähler als Abhängigkeit (QTMUX-83)
+
+🔑 `(window.xRevision, f())` hält eine Bindung nur wach, solange Qt sie nicht übersetzt. Kann der
+QML-Compiler den Ausdruck in C++ übersetzen (alle Typen bekannt, etwa `windows.groups()`), streicht er den
+ungenutzten linken Teil, und die Bindung rechnet nie neu; gemessen mit Qt 6.10.3 an „Session ▸ Gruppe“.
+Neue Bindungen darum so schreiben, dass der Zähler in den Wert eingeht:
+`window.xRevision >= 0 ? f() : []`. Ein Attrappen-Modul im Test lädt QML unübersetzt und sieht den
+Fehler nicht, `test_overviewmain` (echtes `Main.qml`) sieht ihn.
