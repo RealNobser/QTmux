@@ -138,6 +138,7 @@ Rectangle {
             }
             Rectangle {
                 id: famBox
+                objectName: "familyMembers"
                 visible: ff.atFamily.length > 0
                 width: metaRow.stacked ? parent.width : Math.min(260, (parent.width - metaCol.width) / 2 - 12)
                 height: famCol.implicitHeight + 14
@@ -154,6 +155,8 @@ Rectangle {
                     anchors.margins: 7
                     spacing: 6
                     Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
                         text: qsTr("An der Familie, für alle Projekte")
                         color: Theme.muted
                         font.pixelSize: 11

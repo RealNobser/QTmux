@@ -92,7 +92,31 @@ QQuickItem *findItem(QQuickItem *root, const QString &name)
         if (QQuickItem *f = findItem(c, name)) return f;
     return nullptr;
 }
+
+/// Klickt die Mitte des Elements an, aber nur, wenn sie im Fenster liegt. Liegt sie in einer
+/// rollbaren Fläche außerhalb, wird erst hingerollt. Sonst ein Satz statt eines Klicks ins Leere
+/// (auf dem Windows-Runner lag ein Knopf bei x = 1296 in einem 1280 breiten Fenster).
+QString clickProblem(QQuickWindow *win, QQuickItem *it, Qt::MouseButton button = Qt::LeftButton)
+{
+    if (!it) return QStringLiteral("Klickziel fehlt");
+    const QPointF mid(it->width() / 2, it->height() / 2);
+    for (QQuickItem *a = it->parentItem(); a; a = a->parentItem()) {
+        if (!a->inherits("QQuickFlickable")) continue;
+        const qreal y = it->mapToItem(a, mid).y();
+        if (y >= 0 && y < a->height()) continue;
+        const qreal most = qMax<qreal>(0, a->property("contentHeight").toReal() - a->height());
+        a->setProperty("contentY", qBound<qreal>(0, a->property("contentY").toReal() + y - a->height() / 2, most));
+    }
+    const QPointF c = it->mapToScene(mid);
+    if (!QRectF(0, 0, win->width(), win->height()).contains(c))
+        return QStringLiteral("Klickziel „%1“ liegt bei %2, %3 außerhalb des Fensters (%4 × %5)")
+            .arg(it->objectName()).arg(c.x()).arg(c.y()).arg(win->width()).arg(win->height());
+    QTest::mouseClick(win, button, {}, c.toPoint());
+    return {};
+}
 } // namespace
+
+#define CLICK(...) do { const QString why_ = clickProblem(__VA_ARGS__); QVERIFY2(why_.isEmpty(), qPrintable(why_)); } while (false)
 
 class tst_roleui : public QObject {
     Q_OBJECT
@@ -320,8 +344,7 @@ private:
             // Nach einer Änderung legt das Layout erst beim nächsten Bild neu aus (Polieren);
             // bis dahin hat eine neue Zeile die Breite 0, und der Klick ginge ins Leere.
             QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
-            const QPointF c = it->mapToScene(QPointF(it->width() / 2, it->height() / 2));
-            QTest::mouseClick(win, Qt::LeftButton, {}, c.toPoint());
+            CLICK(win, it);
         }
         qtmux::hierarchy::Role roleOf(int n) const
         {
@@ -672,7 +695,7 @@ private slots:
         walk(rig.item(vacancy));
         QVERIFY(later);
         QTRY_VERIFY(later->width() > 0);
-        QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(later));
+        CLICK(rig.win, later);
         QTRY_VERIFY(!rig.item(vacancy));
         QTRY_VERIFY(rig.item("waitingEmpty")->isVisible());
     }
@@ -687,7 +710,7 @@ private slots:
         QQuickItem *card = rig.item("card-" + uid(2));
         QVERIFY(card);
         QTRY_VERIFY(card->width() > 0);
-        QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(card));
+        CLICK(rig.win, card);
         // Nummern zählen prozessweit weiter: mit der Nummer der Sitzung vergleichen.
         QTRY_COMPARE(rig.root->property("opened").toInt(),
                      static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->id());
@@ -706,7 +729,7 @@ private slots:
         QQuickItem *card = rig.item("card-" + uid(3));
         QVERIFY(card);
         QTRY_VERIFY(card->width() > 0);
-        QTest::mouseClick(rig.win, Qt::RightButton, {}, centerOf(card));
+        CLICK(rig.win, card, Qt::RightButton);
         QTRY_VERIFY(rig.dlg->property("opened").toBool());
         QCOMPARE(rig.dlg->property("sessionUid").toString(), uid(3));
         QTest::keyClick(rig.win, Qt::Key_Escape);
@@ -846,6 +869,69 @@ private slots:
                                                           .arg(n).arg(right).arg(limit)));
         }
         shoot(rig.win, QStringLiteral("uebersicht-schmal-150"));
+    }
+
+    // Breite Schrift (Windows-Runner ohne Schriften, große Systemschrift): Jedes Bedienelement
+    // bleibt waagerecht in seiner Fläche, sonst ist es mit der Maus nicht erreichbar.
+    void overviewWideFontStaysInside_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("1280") << 1280;
+        QTest::newRow("860") << 860;
+    }
+    void overviewWideFontStaysInside()
+    {
+        QFETCH(int, width);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::PercentageSpacing, 165);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig, width, 820), qPrintable(m_why));
+        QTRY_VERIFY(rig.item(QStringLiteral("waiting-vacancy|project:gamma|coordinator")));
+        QTest::qWait(100);
+        shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1").arg(width));
+        QQuickItem *panel = rig.item("waitingPanel");
+        QQuickItem *canvas = rig.item("canvas");
+        QVERIFY(panel && canvas);
+        int seen = 0;
+        QStringList outside;
+        const std::function<void(QQuickItem *, qreal)> walk = [&](QQuickItem *i, qreal limit) {
+            if (!i->isVisible()) return;
+            if (i == canvas) limit = panel->mapToScene(QPointF(0, 0)).x();
+            // Karten und Kästen begrenzen ihren Inhalt: Was darin steht, ragt nicht hinaus.
+            const QString name = i->objectName();
+            if (name.startsWith(QLatin1String("family-")) || name.startsWith(QLatin1String("project-"))
+                || name.startsWith(QLatin1String("waiting-")) || name == QLatin1String("familyMembers")) {
+                const qreal right = i->mapToScene(QPointF(i->width(), 0)).x();
+                if (right > limit + 0.5) outside << QStringLiteral("%1 endet bei %2, Grenze %3").arg(name).arg(right).arg(limit);
+                limit = qMin(limit, right);
+            }
+            if (i->inherits("QQuickText")) {
+                const qreal w = i->property("contentWidth").toReal();
+                if (i->mapToScene(QPointF(w, 0)).x() > limit + 0.5 || (name == QLatin1String("zoomLabel") && w > i->width() + 0.5))
+                    outside << QStringLiteral("Text „%1“ ist breiter als sein Platz").arg(i->property("text").toString());
+            }
+            const bool operable = i->inherits("QQuickAbstractButton") || i->inherits("QQuickTextInput")
+                || (i->inherits("QQuickMouseArea") && i->isEnabled());
+            if (operable && i->width() > 0) {
+                ++seen;
+                const qreal l = i->mapToScene(QPointF(0, 0)).x();
+                const qreal r = i->mapToScene(QPointF(i->width(), 0)).x();
+                if (l < -0.5 || r > limit + 0.5)
+                    outside << QStringLiteral("%1 „%2“ reicht von %3 bis %4, Grenze %5")
+                                   .arg(QString::fromLatin1(i->metaObject()->className()),
+                                        i->objectName().isEmpty() ? i->parentItem()->objectName() : i->objectName())
+                                   .arg(l).arg(r).arg(limit);
+            }
+            for (QQuickItem *c : i->childItems()) walk(c, limit);
+        };
+        walk(rig.win->contentItem(), rig.win->width());
+        QVERIFY2(seen > 15, qPrintable(QString::number(seen)));   // die Suche findet etwas
+        QVERIFY2(outside.isEmpty(), qPrintable(outside.join(QStringLiteral("; "))));
     }
 
     // Filter nach Text und nach Rolle, „Alles einklappen“, Zoom 50–150 %.

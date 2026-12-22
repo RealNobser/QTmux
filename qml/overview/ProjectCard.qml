@@ -170,6 +170,8 @@ Rectangle {
                 }
             }
             Text {
+                width: Math.min(implicitWidth, parent.width)
+                elide: Text.ElideRight
                 text: pc.project.release
                 textFormat: Text.PlainText
                 color: Theme.muted

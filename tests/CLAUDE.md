@@ -33,3 +33,13 @@ fängt. Er ändert nichts daran, was ein Test tut. Wer unter Windows
 ein Fenster braucht, baut zusätzlich als Konsolenprogramm (`WIN32_EXECUTABLE FALSE`). Wartet ein
 Test auf eine Vorbedingung (belichtet, Fokus, Dialog offen), scheitert er mit einem Satz zum Zustand,
 nicht mit einem stummen `false`.
+
+🔑 **Klicken nur über `CLICK` (`tst_roleui`):** Auf dem Windows-Runner fehlen Schriften, Texte laufen
+breiter, und ein Klick auf x = 1296 in einem 1280 breiten Fenster traf nichts. Der Helfer rollt hin
+oder nennt die Lage. Dahinter steckte ein Produktfehler; `overviewWideFontStaysInside` stellt breite
+Schrift auf jeder Plattform nach.
+
+⚠️ **Ursache des Hängers unbewiesen:** Mit dem ersten Stand von `TestSpeaks.h` (86d13f3) hing der
+Windows-Testschritt über 15 Minuten, mit dem nächsten (4ebcf61) nicht mehr. Dazwischen fielen das
+Setzen von `QT_QPA_FONTDIR` und `printf` in den Abbruch-Handlern weg. Welches davon es war, ist nicht
+gemessen; beides nicht wieder einbauen.

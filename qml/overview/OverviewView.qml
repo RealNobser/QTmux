@@ -312,7 +312,11 @@ FocusScope {
             TextField {
                 id: filter
                 objectName: "filterField"
+                // Gibt als Einziges in der Leiste nach, damit die Knöpfe rechts im Fenster bleiben.
+                Layout.fillWidth: true
                 Layout.preferredWidth: 260
+                Layout.maximumWidth: 260
+                Layout.minimumWidth: 80
                 implicitHeight: 28
                 placeholderText: qsTr("Filtern: Name, Rolle, Kennung …")
                 placeholderTextColor: Theme.muted
@@ -341,7 +345,7 @@ FocusScope {
                 }
                 Text {
                     objectName: "zoomLabel"
-                    Layout.preferredWidth: 40
+                    Layout.preferredWidth: Math.max(40, implicitWidth)
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("%1 %").arg(Math.round(ovRoot.zoom * 100))
                     color: Theme.textBright

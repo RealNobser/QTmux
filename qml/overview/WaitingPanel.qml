@@ -159,6 +159,8 @@ Rectangle {
                         anchors.margins: 10
                         spacing: 6
                         Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
                             text: wp.kindTitle(modelData)
                             textFormat: Text.PlainText
                             color: Theme.textBright
@@ -182,7 +184,10 @@ Rectangle {
                             color: Theme.muted
                             font.pixelSize: 12
                         }
-                        RowLayout {
+                        // Bricht um: Das Feld ist fest 300 breit, mit breiter Schrift passen die
+                        // Knöpfe nicht nebeneinander und lägen sonst außerhalb des Fensters.
+                        Flow {
+                            Layout.fillWidth: true
                             spacing: 6
                             UpdateButton {
                                 visible: wp.reviewEnabled && modelData.kind !== "vacancy"
@@ -209,7 +214,7 @@ Rectangle {
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
                 visible: wp.pendingReviews.length === 0
                 Layout.fillWidth: true
@@ -231,7 +236,7 @@ Rectangle {
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { text: qsTr("Wartende Freigaben anderer"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Wartende Freigaben anderer"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
                 visible: wp.pendingOthers.length === 0
                 Layout.fillWidth: true
