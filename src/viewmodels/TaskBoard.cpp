@@ -25,10 +25,12 @@ QString unpart(const QString &s) { return QUrl::fromPercentEncoding(s.toLatin1()
 
 // Mit Zeitpunkt der Bitte (R8): Lehnt der Mensch ab und die Sitzung bittet am selben Tor noch
 // einmal, ist das ein neuer Eintrag. Eine offene Rückfrage oder ein „Später“ gilt nicht für ihn.
+// Mit Commit und Vorlage: Die Bitte überlebt eine neue Vorlage, die Entscheidung nicht. Erteilt wird die
+// Ausnahme für den gezeigten Stand.
 QString exceptionKey(const Task &t, const Exception &e)
 {
-    return QStringLiteral("exception|%1|%2|%3|%4").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
-        .arg(part(e.gate)).arg(e.requestedMs);
+    return QStringLiteral("exception|%1|%2|%3|%4|%5|%6").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(part(e.gate)).arg(e.requestedMs).arg(part(t.commit)).arg(t.submission);
 }
 // 🔑 Mit Commit: Der Mensch gibt frei, was er gesehen hat. Reicht der Empfänger dazwischen einen
 // neuen Commit ein, ist der alte Schlüssel ungültig, und ein „Später“ für den alten Stand blendet
@@ -332,7 +334,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     // Zeiten als double: `new Date()` in QML nimmt nur eine Zahl.
     out.insert("submittedMs", double(t->submittedMs));
     const QStringList parts = key.split(QLatin1Char('|'));
-    if (kind == QLatin1String("exception")) out.insert("requestedMs", parts.last().toDouble());
+    if (kind == QLatin1String("exception")) out.insert("requestedMs", parts.value(4).toDouble());
     const hierarchy::Project *p = hs->hierarchy().project(t->projectId);
     out.insert("humanRule", p && p->release == hierarchy::ReleaseRule::HumanOnly);
     qint64 judged = 0;
@@ -382,23 +384,29 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     // Nur, was gerade wartet (auch wenn „Später“ es ausblendet): Ein veralteter Schlüssel, etwa
     // aus einer schon erledigten Bitte, handelt nicht noch einmal.
     bool waitingNow = false;
-    // Bei einer Freigabe entscheidet über die Angabe der Auslieferung das Buch: Es nennt den Grund.
-    const bool release = parts.first() == QLatin1String("release");
-    const auto entry = [&](const QString &k) { return release && grantIt ? k.section(QLatin1Char('|'), 0, 4) : k; };
-    for (const QVariant &v : waitingItems(true)) waitingNow |= entry(v.toMap().value("key").toString()) == entry(key);
-    if (!waitingNow) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
+    // Unterscheidet sich bei einer Freigabe nur die Angabe der Auslieferung, lehnt das Buch ab und nennt
+    // den Grund. Ohne Unterschied an dieser Stelle bleibt es beim Nein von hier.
+    bool otherShipment = false;
+    const auto entry = [](const QString &k) { return k.section(QLatin1Char('|'), 0, 4); };
+    for (const QVariant &v : waitingItems(true)) {
+        const QString k = v.toMap().value("key").toString();
+        waitingNow |= k == key;
+        otherShipment |= grantIt && parts.first() == QLatin1String("release") && k != key && entry(k) == entry(key);
+    }
+    if (!waitingNow && !otherShipment) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
     const Task *task = taskOf(key);
     if (!task) return taskbook::reasonText(taskbook::Reason::UnknownTask);
     const taskbook::TaskRef ref = task->ref;   // Kopie: `apply` ändert die Liste
     taskbook::OpArgs a;
     a.text = note;
     taskbook::Op op;
-    if (parts.first() == QLatin1String("exception") && parts.size() == 5) {
+    if (parts.first() == QLatin1String("exception") && parts.size() == 7) {
         a.gate = unpart(parts.at(3));
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
     } else if (parts.first() == QLatin1String("release") && parts.size() == 6) {
         a.commit = unpart(parts.at(3));   // das Buch prüft ihn noch einmal (CommitMismatch)
         a.shipment = shipmentOf(parts.at(5));   // die gezeigte, nicht die jetzige (ShipmentUnseen)
+        if (!waitingNow && a.shipment == task->shipment) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);

@@ -29,6 +29,7 @@ const QString kC = QStringLiteral("c0000000-0000-4000-8000-000000000001");
 const QString kW = QStringLiteral("a1000000-0000-4000-8000-000000000002");
 const QString kT = QStringLiteral("b1000000-0000-4000-8000-000000000003");
 const QString kA = QStringLiteral("aaaaaaa1111");
+const QString kB = QStringLiteral("bbbbbbb2222");
 
 hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, bool coordinator = true,
                              const QString &pid = QStringLiteral("P1"), const QString &extraProfile = {})
@@ -328,7 +329,8 @@ private slots:
         a.commit = QStringLiteral("bbbbbbb2222");
         a.branch = QStringLiteral("zweig");
         rig.apply(kW, ref, Op::Submit, a);
-        d = rig.board.details(ask);
+        QVERIFY(!rig.board.details(ask).value("ok").toBool());   // die Bitte wartet jetzt mit der neuen Vorlage
+        d = rig.board.details(rig.only("exception").value("key").toString());
         QCOMPARE(d.value("commit").toString(), QStringLiteral("bbbbbbb2222"));
         QCOMPARE(d.value("branch").toString(), QStringLiteral("zweig"));
         QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
@@ -525,6 +527,37 @@ private slots:
         QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
     }
 
+    /// Eine Ausnahme gilt für die gezeigte Vorlage: Nach einer neuen, auch mit einem zurückgeholten Commit, ist der alte
+    /// Schlüssel ungültig, und ein „Später“ blendet den neuen Eintrag nicht aus.
+    void exceptionKeyNamesTheSubmission()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("review:a");
+        a.text = QStringLiteral("kein Reviewer");
+        rig.apply(kW, ref, Op::RequestException, a);
+        QString old = rig.only("exception").value("key").toString();
+        QCOMPARE(rig.board.details(old).value("requestedMs").toLongLong(), rig.book.book().find(ref)->exceptions.first().requestedMs);
+        rig.board.later(old);
+        QStringList seen{old};
+        for (const QString &commit : {kB, kA}) {
+            OpArgs s;
+            s.commit = commit;
+            rig.apply(kW, ref, Op::Submit, s);
+            const QString now = rig.only("exception").value("key").toString();
+            QVERIFY2(!now.isEmpty(), "„Später“ für die alte Vorlage verbirgt die neue");
+            QVERIFY(!seen.contains(now));
+            seen << now;
+            QVERIFY(!rig.board.details(old).value("ok").toBool());
+            QVERIFY(!rig.board.grant(old).isEmpty() && !rig.board.decline(old).isEmpty());
+            QCOMPARE(rig.book.book().find(ref)->exceptions.first().status, taskbook::Exception::Status::Pending);
+            old = now;
+        }
+        QCOMPARE(rig.board.grant(old), QString());
+        QCOMPARE(rig.book.book().find(ref)->exceptions.first().status, taskbook::Exception::Status::Granted);
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {
@@ -540,7 +573,7 @@ private slots:
         const QVariantMap item = rig.only("exception");
         QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a|b"));
         const QString key = item.value("key").toString();
-        QCOMPARE(key.count(QLatin1Char('|')), 4);   // genau fünf Teile
+        QCOMPARE(key.count(QLatin1Char('|')), 6);   // genau sieben Teile
         QCOMPARE(rig.board.grant(key), QString());
         QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a|b")),
                  taskbook::GateState::Waived);
@@ -556,7 +589,7 @@ private slots:
         }
         QVERIFY(vacancy);
         // Ein Schlüssel mit unmaskiertem Teil trifft nichts.
-        QVERIFY(!rig.board.grant(QStringLiteral("exception|project:P|1|2|1|test")).isEmpty());
+        QVERIFY(!rig.board.grant(QStringLiteral("exception|project:P|1|2|1|test|1|a|1")).isEmpty());
     }
 
     void releaseOnlyWhereTheHumanDecides()
