@@ -394,6 +394,8 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/GroupContextMenu.qml
         qml/sidebar/WindowContextMenu.qml
         qml/sidebar/SidebarGroupHeader.qml
+        qml/sidebar/SidebarNodeHeader.qml
+        qml/sidebar/NodeContextMenu.qml
         qml/sidebar/SidebarTile.qml
         qml/sidebar/SidebarFlyout.qml
         qml/sidebar/Sidebar.qml

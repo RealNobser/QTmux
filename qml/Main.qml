@@ -117,6 +117,14 @@ ApplicationWindow {
     // instanziiert, aber noch NICHT verdrahtet — der Flip (Sidebar/Layout auf Windows)
     // folgt zusammenhängend. So bleibt die App auf dem alten Modell lauffähig.
     WindowModel { id: windows }
+    // Reihenfolge der Seitenleiste nach Familie und Projekt (QTMUX-168). Ohne Aufbau gleich der
+    // von `windows`. Nur Anzeige: MCP, Speichern und Wiederherstellen kennen allein `windows`.
+    SidebarModel { id: sidebarModel; windows: windows; sessions: sessions }
+    // Wird ein Fenster in einem eingeklappten Projekt aktiv, klappt dessen Weg auf.
+    Connections {
+        target: windows
+        function onActiveRowChanged() { sidebarModel.reveal(windows.activeRow) }
+    }
 
     // Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6). Zählt nur Vorschläge;
     // ob ein Dialog kommt, entscheidet allein der Mensch (Hinweis, Menü, Palette).
@@ -801,10 +809,11 @@ ApplicationWindow {
     function cycleSession(dir) {
         const n = windows.count
         if (n <= 0) return
-        let r = (windows.activeRow < 0 ? 0 : windows.activeRow) + dir
+        // In der sichtbaren Reihenfolge der Seitenleiste (ohne Aufbau die von `windows`).
+        let r = (windows.activeRow < 0 ? 0 : sidebarModel.rowForSource(windows.activeRow)) + dir
         if (r < 0) r = n - 1
         else if (r >= n) r = 0
-        window.loadWindowRow(r)
+        window.loadWindowRow(sidebarModel.sourceRow(r))
     }
 
     // Setzt die Breite eines Menüs explizit auf das Maximum der Item-implicitWidths.
@@ -1158,8 +1167,44 @@ ApplicationWindow {
             activeSid: activeSid,
             typingSid: window.windowOwnerTypingSid(w),
             icon: window.sidebarIconFor(activeSid),
-            projectLine: window.projectLineOf(activeSid)
+            projectLine: window.projectLineOf(activeSid),
+            task: window.windowTask(activeSid),
+            progress: window.windowProgress(w)
         }
+    }
+    // Auftrag der Sitzung für die Kachel (TaskBoard.tileFor); wer wartet, sagt der Kern.
+    function windowTask(sid) {
+        if (sid < 0) return null
+        const t = taskBoard.tileFor(sid)
+        if (!t.hasTask) return null
+        t.waitsForYou = taskBoard.waitsForYou(t.taskId)
+        return t
+    }
+    // Fortschritt (OSC 9;4): das aktive Pane zuerst, sonst das erste, das einen meldet.
+    function windowProgress(w) {
+        if (!w) return null
+        const ids = [window.windowActiveSessionId(w)].concat(w.sessionIds())
+        for (let i = 0; i < ids.length; ++i) {
+            const s = window.sessionById(ids[i])
+            if (s && s.progressActive) return { active: true, state: s.progressState, value: s.progressValue }
+        }
+        return null
+    }
+    // In wie vielen dieser Sitzungen wartet etwas auf den Menschen (Kopf eines Projekts)?
+    function waitingIn(sids) {
+        let n = 0
+        for (let i = 0; i < sids.length; ++i) {
+            const s = window.sessionById(sids[i])
+            const t = window.windowTask(sids[i])
+            if ((s && s.needsAttention) || (t && t.waitsForYou)) ++n
+        }
+        return n
+    }
+    // Sitzung, die beim Ziehen und im Rollen-Dialog für ein Fenster steht: die, die seinen
+    // Platz in der Leiste bestimmt, sonst die des aktiven Panes.
+    function memberSidOf(row) {
+        const p = sidebarModel.place(sidebarModel.rowForSource(row))
+        return p.inHierarchy ? p.sid : window.windowActiveSessionId(windows.windowAt(row))
     }
 
     function windowRunState(w) {
@@ -2550,15 +2595,15 @@ ApplicationWindow {
     }
     // Direktsprung zu Session 1..9 (feste, nicht konfigurierbare Kürzel — sonst
     // würden 9 Einträge die Kürzel-Liste überladen). Ctrl+<N> lädt Session N.
-    Shortcut { sequence: "Ctrl+1"; enabled: !prefs.capturing; onActivated: if (windows.count > 0) { window.leaveOverview(); window.loadWindowRow(0) } }
-    Shortcut { sequence: "Ctrl+2"; enabled: !prefs.capturing; onActivated: if (windows.count > 1) { window.leaveOverview(); window.loadWindowRow(1) } }
-    Shortcut { sequence: "Ctrl+3"; enabled: !prefs.capturing; onActivated: if (windows.count > 2) { window.leaveOverview(); window.loadWindowRow(2) } }
-    Shortcut { sequence: "Ctrl+4"; enabled: !prefs.capturing; onActivated: if (windows.count > 3) { window.leaveOverview(); window.loadWindowRow(3) } }
-    Shortcut { sequence: "Ctrl+5"; enabled: !prefs.capturing; onActivated: if (windows.count > 4) { window.leaveOverview(); window.loadWindowRow(4) } }
-    Shortcut { sequence: "Ctrl+6"; enabled: !prefs.capturing; onActivated: if (windows.count > 5) { window.leaveOverview(); window.loadWindowRow(5) } }
-    Shortcut { sequence: "Ctrl+7"; enabled: !prefs.capturing; onActivated: if (windows.count > 6) { window.leaveOverview(); window.loadWindowRow(6) } }
-    Shortcut { sequence: "Ctrl+8"; enabled: !prefs.capturing; onActivated: if (windows.count > 7) { window.leaveOverview(); window.loadWindowRow(7) } }
-    Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) { window.leaveOverview(); window.loadWindowRow(8) } }
+    Shortcut { sequence: "Ctrl+1"; enabled: !prefs.capturing; onActivated: if (windows.count > 0) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(0)) } }
+    Shortcut { sequence: "Ctrl+2"; enabled: !prefs.capturing; onActivated: if (windows.count > 1) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(1)) } }
+    Shortcut { sequence: "Ctrl+3"; enabled: !prefs.capturing; onActivated: if (windows.count > 2) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(2)) } }
+    Shortcut { sequence: "Ctrl+4"; enabled: !prefs.capturing; onActivated: if (windows.count > 3) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(3)) } }
+    Shortcut { sequence: "Ctrl+5"; enabled: !prefs.capturing; onActivated: if (windows.count > 4) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(4)) } }
+    Shortcut { sequence: "Ctrl+6"; enabled: !prefs.capturing; onActivated: if (windows.count > 5) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(5)) } }
+    Shortcut { sequence: "Ctrl+7"; enabled: !prefs.capturing; onActivated: if (windows.count > 6) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(6)) } }
+    Shortcut { sequence: "Ctrl+8"; enabled: !prefs.capturing; onActivated: if (windows.count > 7) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(7)) } }
+    Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(8)) } }
 
     // Ein Feld der Statusleiste (Design 1a, Teil B): klickbar, mit Hover-Fläche und
     // ToolTip, der die Aktion benennt. Als Inline-Komponente, damit die sieben Felder
@@ -3534,6 +3579,11 @@ ApplicationWindow {
             id: sidebar
             windowModel: windows
             activeRow: windows.activeRow
+            orderModel: sidebarModel
+            waitingIn: function(sids) { return window.waitingIn(sids) }
+            dropCheck: function(row, kind, nodeId) {
+                return roleOverview.dropCheck(roleOverview.uidForId(window.memberSidOf(row)), kind, nodeId, "")
+            }
             compact: window.sidebarCollapsed
             targetWidth: window.sidebarEffectiveWidth
             sessionsRevision: window.sessionsRevision
@@ -3563,7 +3613,7 @@ ApplicationWindow {
             // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
             onWindowContextMenuRequested: (tile) => {
                 const now = window.describeWindow(tile.wobj)
-                windowMenu.row = tile.index
+                windowMenu.row = sidebarModel.sourceRow(tile.index)
                 windowMenu.windowId = tile.windowId
                 windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
                 windowMenu.currentGroup = tile.group
@@ -3572,11 +3622,27 @@ ApplicationWindow {
                 windowMenu.queueSid = tile.queueSid
                 windowMenu.typingSid = now.typingSid
                 windowMenu.groupList = windows.groups()
+                windowMenu.roleSid = roleOverview.nodeChoices().length > 1 ? window.memberSidOf(windowMenu.row) : -1
                 windowMenu.popup()
             }
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
             proposalName: window.firstProposalName
             onProposalViewRequested: window.openProjectDialog(false)
+            onNodeMenuRequested: (kind, id) => {
+                nodeMenu.kind = kind
+                nodeMenu.nodeId = id
+                nodeMenu.collapsed = sidebarModel.isCollapsed(kind, id)
+                nodeMenu.dir = kind === "project" ? sidebarModel.projectDir(id) : ""
+                nodeMenu.popup()
+            }
+            // Ablegen ändert nichts selbst: Der Dialog öffnet mit dem Ziel vorbelegt.
+            onNodeDropRequested: (row, kind, id) => {
+                const uid = roleOverview.uidForId(window.memberSidOf(row))
+                const r = roleOverview.dropCheck(uid, kind, id, "")
+                if (!r.allowed) { window.notifyToast(r.text); return }
+                roleDialog.openFor(uid, kind, id, r.chooseRole ? "none" : "")
+            }
+            onNodeDropRefused: (reason) => window.notifyToast(reason)
         }
 
         // --- Splitter: Breite ziehen, unter 140 px einrasten ------------------
@@ -4349,7 +4415,12 @@ ApplicationWindow {
         enabled: !prefs.capturing
         onTriggered: { window.overviewVisible = checked; if (!checked) window.focusActivePane() }
     }
-    TaskBoard { id: taskBoard; sessions: sessions }
+    TaskBoard {
+        id: taskBoard
+        sessions: sessions
+        onTilesChanged: window.sessionsRevision++      // Auftrag an der Kachel
+        onWaitingChanged: window.sessionsRevision++
+    }
     Loader {
         id: overviewLoader
         objectName: "overviewLoader"
@@ -4642,6 +4713,14 @@ ApplicationWindow {
     }
 
     // --- Window-Kontextmenü (QTMUX-83) --------------------------------------
+    // Rechtsklick auf den Kopf eines Projekts oder einer Familie (QTMUX-168).
+    NodeContextMenu {
+        id: nodeMenu
+        onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
+        onToggleRequested: (kind, id) => sidebarModel.toggleCollapsed(kind, id)
+        onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+    }
+
     // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die
     // Instanz bleibt hier, damit Elternteil und Fokusrückgabe des Popups unverändert bleiben;
     // die Handler sind der Code, der vorher in den Einträgen stand.
@@ -4662,6 +4741,7 @@ ApplicationWindow {
         onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
         onNewGroupRequested: (row) => groupNameDialog.start(row)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onRoleRequested: (sid) => roleDialog.openFor(roleOverview.uidForId(sid))
         onCloseRequested: (row) => window.closeWindowRow(row)
         onClearControllerRequested: (windowId) => {
             const w = windows.windowById(windowId)

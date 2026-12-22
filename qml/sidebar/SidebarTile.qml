@@ -19,6 +19,8 @@ Rectangle {
     // Zeile des aktiven Windows (Auswahl), Gruppe eingeklappt, Seitenleiste eingeklappt.
     property int activeRow: -1
     property bool groupCollapsed: false
+    // Platz in der Hierarchie (SidebarModel.place); leer = ohne Aufbau.
+    property var place: ({})
     property bool compact: false
     property color groupColor: Theme.textDim
     property string monoFamily: ""
@@ -34,6 +36,11 @@ Rectangle {
     signal queueViewRequested(int sessionId)
     // Losgelassen nach dem Ziehen: y-Mittelpunkt der gezogenen Lage in Koordinaten der Liste.
     signal dropRequested(real centerY)
+    // Während des Ziehens; `dragCanceled`: das Ziehen wurde abgebrochen, nichts wird abgelegt.
+    signal dragMoved(real pointerY)
+    signal dragCanceled()
+    property bool dropTarget: false
+    property bool dropAllowed: false
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc; darum dieser Name und kein anderer.
@@ -71,11 +78,37 @@ Rectangle {
     readonly property int activeSid: info.activeSid
     readonly property string projectLine: info.projectLine || ""
     readonly property bool selected: tile.index === tile.activeRow
+    // Rolle, Auftrag und Fortschritt (QTMUX-168). Ohne Aufbau, Auftrag und Meldung zeichnet
+    // nichts davon, die Kachel bleibt wie vorher.
+    readonly property bool inHierarchy: place.inHierarchy === true
+    readonly property string role: inHierarchy && place.role !== "none" ? (place.role || "") : ""
+    // `Theme.roleColor()` ist eine Funktion; die beiden Werte binden an den Design-Wechsel.
+    readonly property color roleColor: { Theme.dark; Theme.bgMain; return Theme.roleColor(role) }
+    readonly property var task: info.task && info.task.hasTask ? info.task : null
+    readonly property bool taskWaits: task !== null && task.waitsForYou === true
+    readonly property string stageText: {
+        if (!task) return ""
+        if (taskWaits) return qsTr("wartet auf Sie")
+        switch (task.state) {
+        case "assigned": return qsTr("beauftragt")
+        case "in-progress": return qsTr("in Arbeit")
+        case "in-review": return qsTr("zur Prüfung")
+        case "rework": return qsTr("Nachbesserung")
+        case "approved": return qsTr("freigegeben")
+        case "release-approved": return qsTr("darf ausliefern")
+        }
+        return task.state
+    }
+    readonly property bool stageUrgent: task !== null && (taskWaits || task.state === "rework")
+    readonly property var progress: info.progress && info.progress.active ? info.progress : null
     // Eingeklappte Gruppen: Kachel verschwindet (Window läuft weiter).
-    readonly property bool hidden: group.length > 0 && tile.groupCollapsed
+    readonly property bool hidden: (group.length > 0 && tile.groupCollapsed) || tile.place.collapsed === true
     // Gruppierte Kacheln eingerückt (QTMUX-45-Muster): Zugehörigkeit an der
     // Form erkennbar; die Farbmarke sitzt in der Einzugsspalte.
-    readonly property real groupIndent: group.length > 0 ? 12 : 0
+    // Im Projekt trägt dieselbe Spalte den Rollenstreifen; wer unter dem Coordinator steht,
+    // rückt an der Führungslinie weiter ein.
+    readonly property real treeIndent: place.nested === true && !compact ? 12 : 0
+    readonly property real groupIndent: group.length > 0 ? 12 : inHierarchy ? (compact ? 6 : 10) + treeIndent : 0
 
     width: ListView.view.width
     visible: !hidden
@@ -121,6 +154,14 @@ Rectangle {
                 t += "\n" + tile.queueNote + " — " + qsTr("Klick auf ⏱ zeigt den Text")
             // QTMUX-167: Projekt und Rolle, sobald die Sitzung zu einem Projekt gehört.
             if (tile.projectLine.length > 0) t += "\n" + tile.projectLine
+            if ((tile.place.otherNodes || 0) > 0)
+                t += "\n" + qsTr("Weitere Sitzungen hier: %1").arg(tile.place.otherNodesText)
+            if (tile.task) {
+                t += "\n" + tile.task.taskId + " · " + tile.stageText
+                if (tile.task.title) t += " · " + tile.task.title
+                if (tile.task.gateCount > 0)
+                    t += "\n" + qsTr("Tore: %1 von %2 bestanden").arg(tile.task.passed).arg(tile.task.gateCount)
+            }
             return t
         }
     }
@@ -156,9 +197,16 @@ Rectangle {
             const minDy = -tile.y
             const maxDy = Math.max(minDy, tile.ListView.view.contentHeight - tile.height - tile.y)
             tile.dragDy = Math.max(minDy, Math.min(maxDy, activeTranslation.y))
+            // Welcher Knoten gemeint ist, sagt der Zeiger, nicht die (geklemmte) Kachel.
+            const area = tile.ListView.view.contentItem
+            tile.dragMoved(area.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y).y)
         }
+        // Bricht das System das Ziehen ab (Fenster verliert die Maus), wird nichts abgelegt.
+        property bool dropped: true
+        onCanceled: { dropped = false; tile.dragDy = 0; tile.dragCanceled() }
         onActiveChanged: {
-            if (active) { tile.dragDy = 0; return }
+            if (active) { tile.dragDy = 0; dropped = true; return }
+            if (!dropped) return
             // Zielzeile aus der GEZOGENEN Lage (Layout-y + optischer Versatz); die Zeile
             // bestimmt und verschiebt Main.qml.
             const cy = tile.y + tile.dragDy + tile.height / 2
@@ -186,6 +234,24 @@ Rectangle {
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height - 14
+    }
+
+    // Führungslinie der Unterordnung; reicht über den Abstand bis zur nächsten Kachel.
+    Rectangle {
+        visible: tile.treeIndent > 0
+        x: 6; width: 1
+        height: parent.height + 4
+        color: Theme.border
+    }
+    // Rollenstreifen in der Einzugsspalte (Platz des Gruppenstreifens).
+    Rectangle {
+        objectName: "roleStrip"
+        visible: tile.role.length > 0
+        width: 3; radius: 1.5
+        height: tile.compact ? parent.height : parent.height - 16
+        color: tile.roleColor
+        x: tile.compact ? 0 : tile.treeIndent + 3
+        anchors.verticalCenter: parent.verticalCenter
     }
 
     // Roter Tab: irgendein Pane dieses Windows ist MCP-Controller.
@@ -216,6 +282,8 @@ Rectangle {
             // kann beim nächsten Neuaufbau auf 0 zusammenfallen). Die
             // implicit-Werte sind das, woraus das Layout die Größe ableitet.
             implicitWidth: 10; implicitHeight: 10; radius: 5
+            // Mit Rolle rückt der Punkt nach oben, darunter steht das Rollenzeichen.
+            Layout.bottomMargin: tile.role.length > 0 ? 18 : 0
             color: tile.attention ? Theme.accent
                  : tile.aggState === 1 ? Theme.ok
                  : tile.aggState === 2 ? Theme.warn
@@ -250,6 +318,16 @@ Rectangle {
                     textFormat: Text.PlainText
                     visible: tile.paneN > 1
                     text: "▦ " + tile.paneN
+                    color: Theme.textDim
+                    font.pixelSize: 10
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                // Weitere Panes gehören zu einem anderen Projekt; welches, sagt der ToolTip.
+                Text {
+                    objectName: "otherNodes"
+                    textFormat: Text.PlainText
+                    visible: (tile.place.otherNodes || 0) > 0
+                    text: "+" + tile.place.otherNodes
                     color: Theme.textDim
                     font.pixelSize: 10
                     Layout.alignment: Qt.AlignVCenter
@@ -318,9 +396,60 @@ Rectangle {
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
+                // Auftrag statt Branch und Verzeichnis (Entwurf, „Zeile 2“): Kennung, Stufe
+                // und bei „zur Prüfung“ die Tore. Der Pfad steht weiter im ToolTip.
+                Text {
+                    objectName: "taskId"
+                    textFormat: Text.PlainText
+                    visible: tile.task !== null && tile.queueNote.length === 0
+                    text: tile.task ? tile.task.taskId : ""
+                    color: Theme.textBright
+                    font.pixelSize: 10
+                    font.family: tile.monoFamily
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: parent.width * 0.5
+                }
+                Text {
+                    objectName: "taskStage"
+                    textFormat: Text.PlainText
+                    visible: tile.task !== null && tile.queueNote.length === 0
+                    text: "· " + tile.stageText
+                    color: tile.stageUrgent ? Theme.warn
+                         : tile.task && (tile.task.state === "approved" || tile.task.state === "release-approved")
+                           ? Theme.ok : Theme.textDim
+                    font.pixelSize: 10
+                    font.bold: tile.stageUrgent
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                Text {
+                    objectName: "gateCount"
+                    textFormat: Text.PlainText
+                    visible: tile.task !== null && tile.task.state === "in-review"
+                             && tile.task.showCount === true && tile.queueNote.length === 0
+                    text: tile.task ? tile.task.passed + "/" + tile.task.gateCount : ""
+                    color: Theme.textDim
+                    font.pixelSize: 10
+                }
+                Repeater {
+                    model: tile.task && tile.task.state === "in-review" && tile.task.showCount !== true
+                           && tile.queueNote.length === 0 ? tile.task.gates : []
+                    delegate: Rectangle {
+                        id: gateMark
+                        objectName: "gateMark"
+                        required property var modelData
+                        implicitWidth: 8; implicitHeight: 8
+                        radius: 2
+                        color: modelData.state === "passed" ? Theme.ok
+                             : modelData.state === "flagged" ? Theme.danger : "transparent"
+                        border.width: 1.5
+                        border.color: modelData.state === "passed" ? Theme.ok
+                                    : modelData.state === "flagged" ? Theme.danger : Theme.muted
+                    }
+                }
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0
+                    visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0 && !tile.task
                     text: (tile.dispDetached ? "➟ " : "⎇ ") + tile.dispBranch
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -329,7 +458,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.dispDir.length > 0 && tile.queueNote.length === 0
+                    visible: tile.dispDir.length > 0 && tile.queueNote.length === 0 && !tile.task
                     text: tile.info.prettyDir
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -361,6 +490,62 @@ Rectangle {
             HoverHandler { id: closeHover }
             TapHandler { onTapped: tile.closeRequested() }
         }
+    }
+
+    // Rollenzeichen: ausgeklappt unter dem Statuspunkt, eingeklappt oben links im Feld.
+    RoleGlyph {
+        objectName: "roleGlyph"
+        visible: tile.role.length > 0
+        role: tile.role
+        size: 10
+        x: tile.compact ? card.x + 3 : 10 + tile.groupIndent
+        y: tile.compact ? 3 : parent.height / 2 + 5
+    }
+
+    // Fortschritt des Programms (OSC 9;4): Balken am unteren Rand der Kachel. Zustände der
+    // Sequenz: 1 normal, 2 Fehler, 3 unbestimmt, 4 angehalten.
+    Rectangle {
+        id: progressTrack
+        objectName: "progressTrack"
+        visible: tile.progress !== null
+        anchors.left: card.left; anchors.right: card.right; anchors.bottom: card.bottom
+        anchors.leftMargin: 8; anchors.rightMargin: 8; anchors.bottomMargin: 1
+        height: 2; radius: 1
+        color: Theme.border
+        clip: true
+        Rectangle {
+            id: progressBar
+            objectName: "progressBar"
+            readonly property bool indeterminate: tile.progress !== null && tile.progress.state === 3
+            height: parent.height; radius: 1
+            // Unbestimmt: ein wanderndes Stück; mit „weniger Bewegung“ steht es über die Breite.
+            width: !tile.progress ? 0
+                 : indeterminate ? (App.reduceMotion ? parent.width : parent.width * 0.3)
+                 : parent.width * Math.max(0, Math.min(100, tile.progress.value)) / 100
+            opacity: indeterminate && App.reduceMotion ? 0.5 : 1.0
+            color: !tile.progress ? "transparent"
+                 : tile.progress.state === 2 ? Theme.danger
+                 : tile.progress.state === 4 ? Theme.warn : Theme.accent
+            NumberAnimation on x {
+                running: progressBar.indeterminate && !App.reduceMotion && progressTrack.visible && !tile.hidden
+                loops: Animation.Infinite
+                from: -progressTrack.width * 0.3; to: progressTrack.width
+                duration: 1400
+                onStopped: progressBar.x = 0
+            }
+        }
+    }
+
+    // Etwas wartet auf den Menschen: Rahmen in `warn` (Entwurf). Beim Ziehen: Ziel erlaubt
+    // oder gesperrt. Die Aufmerksamkeit (unten) liegt darüber.
+    Rectangle {
+        objectName: "tileFrame"
+        visible: tile.taskWaits || tile.dropTarget
+        anchors.fill: card
+        radius: 8
+        color: "transparent"
+        border.width: tile.compact ? 1.5 : 1
+        border.color: tile.dropTarget ? (tile.dropAllowed ? Theme.accent : Theme.danger) : Theme.warn
     }
 
     // --- Eingeklappte Darstellung (52 px, Design 2a) --------------

@@ -39,6 +39,9 @@ ThemedMenu {
     signal closeRequested(int row)
     // Für alle Panes des Windows.
     signal clearControllerRequested(int windowId)
+    // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = kein Aufbau, Eintrag fehlt).
+    property int roleSid: -1
+    signal roleRequested(int sessionId)
     // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows.
     signal roleSetRequested(string dir)
 
@@ -95,6 +98,13 @@ ThemedMenu {
         enabled: root.currentDir.length > 0
         icon.source: root.iconSrc("robot")
         onTriggered: root.roleSetRequested(root.currentDir)
+    }
+    AppMenuItem {
+        text: qsTr("Rolle und Zugehörigkeit …")
+        visible: root.roleSid >= 0
+        height: visible ? implicitHeight : 0
+        icon.source: root.iconSrc("robot")
+        onTriggered: root.roleRequested(root.roleSid)
     }
     MenuSeparator {}
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---

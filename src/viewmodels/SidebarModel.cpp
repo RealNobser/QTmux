@@ -402,6 +402,18 @@ int SidebarModel::rowForSource(int sourceRow) const
     return indexOfWindow(m_windows->windows().at(sourceRow));
 }
 
+QVariantMap SidebarModel::place(int row) const
+{
+    if (row < 0 || row >= m_rows.size()) return {};
+    const Row &r = m_rows.at(row);
+    return {{QStringLiteral("inHierarchy"), r.inHierarchy}, {QStringLiteral("nested"), r.nested},
+            {QStringLiteral("collapsed"), r.collapsed},     {QStringLiteral("role"), r.role},
+            {QStringLiteral("nodeKind"), r.nodeKind},       {QStringLiteral("nodeId"), r.nodeId},
+            {QStringLiteral("uid"), r.memberUid},           {QStringLiteral("sid"), r.memberSid},
+            {QStringLiteral("otherNodes"), r.otherNodes},
+            {QStringLiteral("otherNodesText"), r.otherNodesText}};
+}
+
 QVariantMap SidebarModel::header(const QString &section) const
 {
     if (!section.startsWith(kSep)) return {{QStringLiteral("hierarchy"), false}};
@@ -444,6 +456,13 @@ QVariantMap SidebarModel::header(const QString &section) const
         out.insert(QStringLiteral("projectCollapsed"), isCollapsed(QStringLiteral("project"), projectId));
     }
     return out;
+}
+
+QString SidebarModel::projectDir(const QString &projectId) const
+{
+    const HierarchyStore *st = store();
+    const hierarchy::Project *p = st ? st->hierarchy().project(projectId) : nullptr;
+    return p && !p->dirs.isEmpty() ? p->dirs.first().path : QString();
 }
 
 int SidebarModel::groupSize(const QString &name) const

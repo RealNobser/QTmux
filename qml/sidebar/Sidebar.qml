@@ -15,6 +15,56 @@ Rectangle {
     // --- Eingänge aus Main.qml -------------------------------------------------------------
     property var windowModel: null
     property int activeRow: -1
+    // Anzeige-Reihenfolge nach Familie und Projekt (SidebarModel, QTMUX-168); null = die Liste
+    // zeigt `windowModel` selbst. Alle Zeilen in den Signalen sind Zeilen von `windowModel`.
+    property var orderModel: null
+    readonly property int orderRevision: orderModel ? orderModel.revision : 0
+    readonly property bool structured: orderModel ? (orderRevision, orderModel.hasStructure) : false
+    function sourceRow(row) { return orderModel ? orderModel.sourceRow(row) : row }
+
+    // Ziehen über Knotengrenzen (QTMUX-168): Ob ein Ziel erlaubt ist, sagt allein
+    // `dropCheck(row, kind, id)` → {allowed, text}; losgelassen wird nur gemeldet.
+    property var dropCheck: function(row, kind, nodeId) { return { allowed: false, text: "" } }
+    property string dropKey: ""
+    property bool dropAllowed: false
+    property string dropText: ""
+    function clearDrop() { dropKey = ""; dropAllowed = false; dropText = "" }
+    function keyOfPlace(p) {
+        if (!p || p.inHierarchy !== true) return ""
+        return (p.nodeKind === "family" ? "f:" : "p:") + p.nodeId
+    }
+    // Knoten an einer Höhe der Liste: „f:<id>“, „p:<id>“, „none“ (ohne Projekt), "" (Lücke).
+    function nodeKeyAt(cy, exclude) {
+        const kids = sessionList.contentItem.children
+        for (let i = 0; i < kids.length; ++i) {
+            const k = kids[i]
+            if (!k.visible || cy < k.y || cy >= k.y + k.height) continue
+            if (k.isSectionHead === true) return k.node ? k.keyAt(cy - k.y) : "none"
+        }
+        for (let r = 0; r < sessionList.count; ++r) {
+            if (r === exclude) continue
+            const it = sessionList.itemAtIndex(r)
+            if (!it || it.height <= 0 || cy < it.y || cy >= it.y + it.height) continue
+            const p = orderModel.place(r)
+            return p.inHierarchy === true ? keyOfPlace(p) : "none"
+        }
+        return ""
+    }
+    // Liegt die gezogene Kachel über einem ANDEREN Knoten, trägt das Ziel das Urteil.
+    function trackDrop(row, cy) {
+        if (!structured) return
+        const own = keyOfPlace(orderModel.place(row)) || "none"
+        const key = nodeKeyAt(cy, row)
+        if (key === "" || key === own) { clearDrop(); return }
+        if (key === dropKey) return
+        const r = dropCheck(sourceRow(row), key === "none" ? "none" : key[0] === "f" ? "family" : "project",
+                            key === "none" ? "" : key.substring(2))
+        dropKey = key
+        dropAllowed = r.allowed === true
+        dropText = r.text || ""
+    }
+    // Wartet in einer dieser Sitzungen etwas auf den Menschen? (Main.qml)
+    property var waitingIn: function(sids) { return 0 }
     property bool compact: false
     property real targetWidth: 240
     property int sessionsRevision: 0
@@ -47,6 +97,11 @@ Rectangle {
     signal windowContextMenuRequested(var tile)
     signal queueViewRequested(int sessionId)
     signal proposalViewRequested()
+    signal nodeMenuRequested(string kind, string nodeId)
+    // Über einem anderen Knoten losgelassen (`kind` project | family | none). Nur gemeldet, wenn
+    // das Ziel erlaubt ist; sonst `nodeDropRefused` mit dem Grund, und nichts ändert sich.
+    signal nodeDropRequested(int row, string kind, string nodeId)
+    signal nodeDropRefused(string reason)
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc; darum dieser Name und kein anderer.
@@ -56,7 +111,7 @@ Rectangle {
     // (`exclude` = die gerade gezogene). Ignoriert eingeklappte Kacheln (Höhe 0).
     function rowNearestTo(cy, exclude) {
         let best = -1, bestD = Number.MAX_VALUE
-        for (let i = 0; i < sidebar.windowModel.count; ++i) {
+        for (let i = 0; i < sessionList.count; ++i) {
             if (i === exclude) continue
             const it = sessionList.itemAtIndex(i)
             if (!it || it.height <= 0) continue
@@ -181,12 +236,66 @@ Rectangle {
             // eigenem Split-Layout; Klick aktiviert das Window. Gruppen (Window-
             // Gruppen, Stufe 5) über ListView-Sections — das Model hält sie als
             // zusammenhängende Blöcke.
-            model: sidebar.windowModel
-            currentIndex: sidebar.activeRow
+            model: sidebar.orderModel ? sidebar.orderModel : sidebar.windowModel
+            currentIndex: sidebar.orderModel ? (sidebar.orderRevision, sidebar.orderModel.rowForSource(sidebar.activeRow))
+                                             : sidebar.activeRow
 
-            section.property: "group"
+            // Ohne Aufbau genau der Kopf von heute; mit Aufbau trägt ein Abschnitt entweder
+            // eine Gruppe oder einen Platz in der Hierarchie.
+            section.property: sidebar.orderModel ? "section" : "group"
             section.criteria: ViewSection.FullString
-            section.delegate: SidebarGroupHeader {
+            section.delegate: sidebar.structured ? structuredSection : groupSection
+
+            Component {
+                id: structuredSection
+                Item {
+                    id: sec
+                    required property string section
+                    readonly property var head: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.header(sec.section) : ({}))
+                    readonly property bool node: head.hierarchy === true
+                    readonly property bool isSectionHead: true
+                    function keyAt(y) { return nodeHead.keyAt(y) }
+                    width: sessionList.width
+                    height: node ? nodeHead.height : plainHead.height
+                    z: plainHead.z
+                    SidebarNodeHeader {
+                        id: nodeHead
+                        width: parent.width
+                        visible: sec.node && height > 0
+                        head: sec.node ? sec.head : ({})
+                        compact: sidebar.compact
+                        dropKey: sidebar.dropKey
+                        dropAllowed: sidebar.dropAllowed
+                        familyWaiting: sec.node && sec.head.firstOfFamily
+                            ? (sidebar.sessionsRevision, sidebar.waitingIn(sidebar.orderModel.sessionIdsIn("family", sec.head.familyId))) : 0
+                        projectWaiting: sec.node && (sec.head.projectId || "").length > 0
+                            ? (sidebar.sessionsRevision, sidebar.waitingIn(sidebar.orderModel.sessionIdsIn("project", sec.head.projectId))) : 0
+                        onToggleRequested: (kind, id) => sidebar.orderModel.toggleCollapsed(kind, id)
+                        onMenuRequested: (kind, id) => sidebar.nodeMenuRequested(kind, id)
+                    }
+                    SidebarGroupHeader {
+                        id: plainHead
+                        section: sec.node ? "" : sec.section
+                        width: parent.width
+                        compact: sidebar.compact
+                        collapsed: sidebar.isGroupCollapsed(plainHead.section)
+                        groupColor: sidebar.groupColor(plainHead.section)
+                        groupCount: (sidebar.orderRevision, sidebar.orderModel ? sidebar.orderModel.groupSize(plainHead.section) : 0)
+                        onToggleRequested: sidebar.groupToggleRequested(plainHead.section)
+                        onMenuRequested: sidebar.groupMenuRequested(plainHead.section)
+                        onDropRequested: (centerY) => {
+                            const target = sidebar.rowNearestTo(sec.y + centerY, -1)
+                            // Eine Gruppe steht nur unter den Fenstern ohne Projekt.
+                            if (target >= 0 && !sidebar.orderModel.place(target).inHierarchy)
+                                sidebar.groupMoveRequested(plainHead.section, sidebar.sourceRow(target))
+                            sessionList.forceLayout()
+                        }
+                    }
+                }
+            }
+            Component {
+            id: groupSection
+            SidebarGroupHeader {
                 id: groupHeader
                 width: sessionList.width
                 compact: sidebar.compact
@@ -197,15 +306,17 @@ Rectangle {
                 onMenuRequested: sidebar.groupMenuRequested(groupHeader.section)
                 onDropRequested: (centerY) => {
                     const target = sidebar.rowNearestTo(centerY, -1)
-                    if (target >= 0) sidebar.groupMoveRequested(groupHeader.section, target)
+                    if (target >= 0) sidebar.groupMoveRequested(groupHeader.section, sidebar.sourceRow(target))
                     sessionList.forceLayout()
                 }
+            }
             }
 
             delegate: SidebarTile {
                 id: tile
                 info: (sidebar.sessionsRevision, sidebar.windowsRevision, sidebar.describeWindow(tile.windowObject))
-                activeRow: sidebar.activeRow
+                activeRow: sessionList.currentIndex
+                place: sidebar.orderModel ? (sidebar.orderRevision, sidebar.orderModel.place(tile.index)) : ({})
                 groupCollapsed: sidebar.isGroupCollapsed(tile.group)
                 compact: sidebar.compact
                 groupColor: sidebar.groupColor(tile.group)
@@ -213,16 +324,37 @@ Rectangle {
                 stateText: function(sid) { return sidebar.stateText(sid) }
                 restorePrediction: function(sid) { return sidebar.restorePrediction(sid) }
                 restoreReason: function(p) { return sidebar.restoreReason(p) }
-                onActivateRequested: sidebar.windowActivated(tile.index)
+                onActivateRequested: sidebar.windowActivated(sidebar.sourceRow(tile.index))
                 // Rechtsklick: Window-Kontextmenü; Main.qml füllt und öffnet es.
                 onContextMenuRequested: sidebar.windowContextMenuRequested(tile)
+                dropTarget: sidebar.dropKey.length > 0 && sidebar.keyOfPlace(tile.place) === sidebar.dropKey
+                dropAllowed: sidebar.dropAllowed
+                onDragMoved: (pointerY) => sidebar.trackDrop(tile.index, pointerY)
+                onDragCanceled: sidebar.clearDrop()
                 onDropRequested: (centerY) => {
                     const from = tile.index
+                    if (sidebar.dropKey.length > 0) {
+                        const key = sidebar.dropKey, ok = sidebar.dropAllowed, why = sidebar.dropText
+                        sidebar.clearDrop()
+                        sessionList.forceLayout()
+                        if (ok) sidebar.nodeDropRequested(sidebar.sourceRow(from),
+                                    key === "none" ? "none" : key[0] === "f" ? "family" : "project",
+                                    key === "none" ? "" : key.substring(2))
+                        else sidebar.nodeDropRefused(why)
+                        return
+                    }
                     const ni = sidebar.rowNearestTo(centerY, from)
-                    if (ni >= 0 && ni !== from) sidebar.windowMoveRequested(from, ni)
+                    if (ni >= 0 && ni !== from) {
+                        const a = tile.place.inHierarchy === true
+                        const b = sidebar.orderModel ? sidebar.orderModel.place(ni).inHierarchy === true : false
+                        // Im Projekt merkt sich die Leiste die Reihenfolge; WindowModel bleibt.
+                        // Über die Grenze zwischen Projekt und „ohne Projekt“ bewegt das nichts.
+                        if (a && b) sidebar.orderModel.moveInNode(from, ni)
+                        else if (!a && !b) sidebar.windowMoveRequested(sidebar.sourceRow(from), sidebar.sourceRow(ni))
+                    }
                     sessionList.forceLayout()
                 }
-                onCloseRequested: sidebar.windowCloseRequested(tile.index)
+                onCloseRequested: sidebar.windowCloseRequested(sidebar.sourceRow(tile.index))
                 onQueueViewRequested: (sid) => sidebar.queueViewRequested(sid)
             }
         }
@@ -295,6 +427,35 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // Was beim Loslassen passiert bzw. warum es nicht geht. An fester Stelle über dem unteren
+    // Rand der Liste, damit sich beim Ziehen nichts verschiebt.
+    Rectangle {
+        objectName: "nodeDropHint"
+        visible: sidebar.dropText.length > 0 && !sidebar.compact
+        z: 10
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 60       // über der Knopfzeile (40 + Rand 12 + Abstand 8)
+        height: dropHintText.implicitHeight + 16
+        radius: 8
+        color: Theme.bgElevated
+        border.color: sidebar.dropAllowed ? Theme.accent : Theme.danger
+        Text {
+            id: dropHintText
+            objectName: "nodeDropText"
+            anchors.fill: parent
+            anchors.margins: 8
+            text: sidebar.dropText
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: sidebar.dropAllowed ? Theme.textBright : Theme.danger
+            font.pixelSize: 12
         }
     }
 }

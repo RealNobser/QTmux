@@ -1,0 +1,183 @@
+import QtQuick
+import QtQuick.Layouts
+import QTmux
+
+// Kopf eines Abschnitts der Hierarchie in der Seitenleiste (QTMUX-168, Teil B): über dem ersten
+// Abschnitt einer Familie die Familienzeile, über jedem Projekt die Projektzeile. Was drinsteht,
+// kommt als `head` aus `SidebarModel.header(section)`; ein- und ausklappen, Menü und Ablegen
+// meldet die Datei nur. Maße: Entwurf „Rollen-Hierarchie“, Abschnitt „Seitenleiste“.
+Item {
+    id: nh
+    property var head: ({})
+    property bool compact: false
+    // Zahl der Sitzungen darunter, in denen etwas auf den Menschen wartet.
+    property int familyWaiting: 0
+    property int projectWaiting: 0
+    // Knoten unter der gezogenen Kachel („f:<id>“, „p:<id>“) und ob es erlaubt ist. Den
+    // Satz dazu zeigt die Leiste an fester Stelle: Wüchse der Kopf, rutschte das Ziel unter der
+    // Maus weg.
+    property string dropKey: ""
+    property bool dropAllowed: false
+
+    signal toggleRequested(string kind, string nodeId)
+    signal menuRequested(string kind, string nodeId)
+
+    readonly property bool showFamily: head.firstOfFamily === true
+    readonly property bool showProject: (head.projectId || "").length > 0
+                                        && !(head.familyCollapsed === true)
+    // Knoten unter einem y-Wert dieses Kopfes; leer = keiner.
+    function keyAt(y) {
+        if (showFamily && y >= 0 && y < famRow.height) return "f:" + head.familyId
+        if (showProject && y >= projRow.y && y < projRow.y + projRow.height) return "p:" + head.projectId
+        return ""
+    }
+
+    implicitHeight: (showFamily ? famRow.height : 0) + (showProject ? projRow.height : 0)
+    height: implicitHeight
+    visible: height > 0
+
+    component HeadRow: Item {
+        id: hr
+        property string kind: ""
+        property string nodeId: ""
+        property string label: ""
+        property string shortLabel: ""
+        property int count: 0
+        property int waiting: 0
+        property bool collapsed: false
+        property bool family: false
+        readonly property string key: (family ? "f:" : "p:") + nodeId
+        readonly property bool target: nh.dropKey.length > 0 && nh.dropKey === key
+        width: nh.width
+        height: nh.compact ? 18 : family ? 34 : 28
+
+        Rectangle {
+            visible: hr.family || nh.compact
+            x: nh.compact && !hr.family ? 6 : 0
+            width: parent.width - 2 * x
+            height: 1
+            color: Theme.border
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: hr.family ? 8 : 2
+            radius: 6
+            color: headHover.hovered ? Theme.sidebarHover : "transparent"
+            border.width: hr.target || hr.activeFocus ? 1 : 0
+            border.color: hr.target && !nh.dropAllowed ? Theme.danger : Theme.accent
+        }
+        RowLayout {
+            visible: !nh.compact
+            x: 4
+            y: hr.family ? 10 : 6
+            width: parent.width - 6
+            height: 18
+            spacing: 6
+            Text {
+                text: hr.collapsed ? "▸" : "▾"
+                textFormat: Text.PlainText
+                color: Theme.textDim
+                font.pixelSize: 10
+                Layout.preferredWidth: 10
+            }
+            Text {
+                objectName: "nodeName"
+                Layout.fillWidth: true
+                text: hr.label
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.textBright
+                font.pixelSize: hr.family ? 11 : 12
+                font.bold: true
+                font.capitalization: hr.family ? Font.AllUppercase : Font.MixedCase
+                font.letterSpacing: hr.family ? 0.66 : 0
+            }
+            // Eingeklappt darf ein Wartender nicht verschwinden: Der Kopf nennt die Zahl.
+            Rectangle {
+                objectName: "nodeWaiting"
+                visible: hr.collapsed && hr.waiting > 0
+                implicitWidth: waitText.implicitWidth + 10
+                implicitHeight: 16
+                radius: 8
+                color: "transparent"
+                border.color: Theme.warn
+                Text {
+                    id: waitText
+                    anchors.centerIn: parent
+                    text: qsTr("%1 wartet").arg(hr.waiting)
+                    textFormat: Text.PlainText
+                    color: Theme.warn
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                }
+            }
+            Text {
+                objectName: "nodeCount"
+                text: hr.count
+                textFormat: Text.PlainText
+                color: Theme.textDim
+                font.pixelSize: 11
+            }
+        }
+        // Schmale Leiste: Kürzel, daneben ein Punkt, wenn darin etwas wartet.
+        Text {
+            id: kz
+            visible: nh.compact
+            anchors.centerIn: parent
+            text: hr.shortLabel
+            textFormat: Text.PlainText
+            color: hr.family ? Theme.textBright : Theme.muted
+            font.pixelSize: 10
+            font.weight: hr.family ? Font.Bold : Font.DemiBold
+        }
+        Rectangle {
+            visible: nh.compact && hr.waiting > 0
+            width: 6; height: 6; radius: 3
+            color: Theme.warn
+            anchors.left: kz.right
+            anchors.leftMargin: 3
+            anchors.verticalCenter: kz.verticalCenter
+        }
+        HoverHandler { id: headHover }
+        TapHandler { onTapped: nh.toggleRequested(hr.kind, hr.nodeId) }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: nh.menuRequested(hr.kind, hr.nodeId)
+        }
+        AppToolTip {
+            textFormat: Text.PlainText
+            visible: nh.compact && headHover.hovered
+            text: hr.label + "  (" + hr.count + ")"
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: hr.label
+        Accessible.onPressAction: nh.toggleRequested(hr.kind, hr.nodeId)
+    }
+
+    HeadRow {
+        id: famRow
+        objectName: "familyHead"
+        visible: nh.showFamily
+        family: true
+        kind: "family"
+        nodeId: nh.head.familyId || ""
+        label: nh.head.familyName || ""
+        shortLabel: nh.head.familyShort || ""
+        count: nh.head.familyCount || 0
+        waiting: nh.familyWaiting
+        collapsed: nh.head.familyCollapsed === true
+    }
+    HeadRow {
+        id: projRow
+        objectName: "projectHead"
+        y: nh.showFamily ? famRow.height : 0
+        visible: nh.showProject
+        kind: "project"
+        nodeId: nh.head.projectId || ""
+        label: nh.head.projectName || ""
+        shortLabel: nh.head.projectShort || ""
+        count: nh.head.projectCount || 0
+        waiting: nh.projectWaiting
+        collapsed: nh.head.projectCollapsed === true
+    }
+}

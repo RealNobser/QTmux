@@ -85,12 +85,17 @@ public:
     /// Zeile in `WindowModel` zur Zeile der Leiste und zurück (-1 = keine).
     Q_INVOKABLE int sourceRow(int row) const;
     Q_INVOKABLE int rowForSource(int sourceRow) const;
+    /// Platz einer Zeile für die Kachel: {inHierarchy, nested, collapsed, role, nodeKind, nodeId,
+    /// uid, sid, otherNodes, otherNodesText}. Leer bei ungültiger Zeile. QML bindet mit `revision`.
+    Q_INVOKABLE QVariantMap place(int row) const;
 
     /// Kopf eines Abschnitts. Gruppe: {hierarchy: false}. Sonst {hierarchy: true, familyId,
     /// familyName, familyShort, familyCount, familyCollapsed, firstOfFamily, projectId,
     /// projectName, projectShort, projectCount, projectCollapsed}. `firstOfFamily`: dieser
     /// Abschnitt ist der erste sichtbare seiner Familie (dort steht der Familienkopf).
     Q_INVOKABLE QVariantMap header(const QString &section) const;
+    /// Erstes Verzeichnis des Projekts (leer = keines), für „Rollensatz anlegen …“.
+    Q_INVOKABLE QString projectDir(const QString &projectId) const;
     /// Fenster, die unter dieser Gruppe stehen (ohne die in einem Projekt).
     Q_INVOKABLE int groupSize(const QString &name) const;
     /// Nummern der Sitzungen, die unter dem Knoten stehen (die den Platz bestimmen; für

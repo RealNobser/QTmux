@@ -86,7 +86,7 @@ private slots:
         // Echte Bausteine, die die Leiste benutzt.
         for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/AppMenuItem.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/AppToolTip.qml"})
+                              "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
         // rot), weitere werden mitgeladen.
@@ -96,7 +96,9 @@ private slots:
                                        QStringLiteral("SidebarTile.qml"),
                                        QStringLiteral("SidebarFlyout.qml"),
                                        QStringLiteral("Sidebar.qml"),
-                                       QStringLiteral("ProjectHint.qml")};
+                                       QStringLiteral("ProjectHint.qml"),
+                                       QStringLiteral("SidebarNodeHeader.qml"),
+                                       QStringLiteral("NodeContextMenu.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -118,6 +120,8 @@ private slots:
                           "  property color accentText: \"#ffffff\"\n"
                           "  property color bgElevated: \"#ffffff\"\n"
                           "  property color bgSidebar: \"#f0f0f0\"\n"
+                          "  property color bgMain: \"#ffffff\"\n"
+                          "  function roleColor(r) { return r === \"worker\" ? \"#0000ff\" : r === \"coordinator\" ? \"#aa00aa\" : \"#777777\" }\n"
                           "  property color border: \"#d0d0d0\"\n"
                           "  property color danger: \"#cc2222\"\n"
                           "  property color menuIcon: \"#333333\"\n"
@@ -199,6 +203,7 @@ private slots:
                                   QStringLiteral("Umbenennen …"), QStringLiteral("Automatischer Name"),
                                   QStringLiteral("—"), QStringLiteral("Arbeitsverzeichnis öffnen"),
                                   QStringLiteral("Pfad kopieren"), QStringLiteral("Rollensatz anlegen …"),
+                                  QStringLiteral("Rolle und Zugehörigkeit …"),
                                   QStringLiteral("—"), QString(),
                                   QStringLiteral("Alpha"), QStringLiteral("Beta"),
                                   QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen"),
@@ -206,7 +211,7 @@ private slots:
                                   QStringLiteral("—"), QStringLiteral("Controller-Markierung entfernen")};
         QTRY_COMPARE(menuTexts(menu), base);
         // Die Kopfzeile „Gruppe“ ist ein deaktivierter Eintrag mit eigenem Text-Inhalt.
-        QObject *hdr = menuItem(menu, 10);
+        QObject *hdr = menuItem(menu, 11);
         QVERIFY(hdr);
         QCOMPARE(hdr->property("enabled").toBool(), false);
         QObject *hdrText = hdr->property("contentItem").value<QObject *>();
@@ -219,14 +224,21 @@ private slots:
         QVERIFY(!enabledAt(1));   // typingSid -1
         QVERIFY(enabledAt(4));    // Name gesetzt
         QVERIFY(enabledAt(6) && enabledAt(7) && enabledAt(8));
-        QVERIFY(enabledAt(14));   // in einer Gruppe
-        QVERIFY(!visibleAt(17) && !visibleAt(18));
+        QVERIFY(enabledAt(15));   // in einer Gruppe
+        QVERIFY(!visibleAt(18) && !visibleAt(19));
+        // „Rolle und Zugehörigkeit …“ steht nur da, wenn es Projekte oder Familien gibt; sonst
+        // nimmt der Eintrag auch keinen Platz.
+        QVERIFY(!visibleAt(9));
+        QCOMPARE(menuItem(menu, 9)->property("height").toReal(), 0.0);
+        menu->setProperty("roleSid", 12);
+        QVERIFY(visibleAt(9));
+        QVERIFY(menuItem(menu, 9)->property("height").toReal() > 10);
         menu->setProperty("isController", true);
-        QVERIFY(visibleAt(17) && visibleAt(18));
+        QVERIFY(visibleAt(18) && visibleAt(19));
         menu->setProperty("currentName", QString());
         menu->setProperty("currentDir", QString());
         menu->setProperty("currentGroup", QString());
-        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(14));
+        QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(15));
         menu->setProperty("currentName", QStringLiteral("Build"));
         menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
         menu->setProperty("currentGroup", QStringLiteral("Beta"));
@@ -243,10 +255,11 @@ private slots:
         QSignalSpy close(menu, SIGNAL(closeRequested(int)));
         QSignalSpy ctrl(menu, SIGNAL(clearControllerRequested(int)));
         QSignalSpy roleSet(menu, SIGNAL(roleSetRequested(QString)));
+        QSignalSpy role(menu, SIGNAL(roleRequested(int)));
         for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
-                              &newGroup, &close, &ctrl, &roleSet})
+                              &newGroup, &close, &ctrl, &roleSet, &role})
             QVERIFY(s->isValid());
-        for (int i : {0, 1, 3, 4, 6, 7, 8, 11, 12, 13, 14, 16, 18})
+        for (int i : {0, 1, 3, 4, 6, 7, 8, 9, 12, 13, 14, 15, 17, 19})
             QVERIFY2(QMetaObject::invokeMethod(menuItem(menu, i), "triggered"), qPrintable(QString::number(i)));
         QCOMPARE(queue.count(), 1);    QCOMPARE(queue.at(0).at(0).toInt(), 4);
         QCOMPARE(release.count(), 1);  QCOMPARE(release.at(0).at(0).toInt(), 5);
@@ -256,6 +269,7 @@ private slots:
         QCOMPARE(openDir.count(), 1);  QCOMPARE(openDir.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(role.count(), 1);     QCOMPARE(role.at(0).at(0).toInt(), 12);
         // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
         // entfernen“ ebenso.
         QCOMPARE(group.count(), 3);
@@ -266,7 +280,7 @@ private slots:
         QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
         QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
 
-        QObject *x = menuItem(menu, 16);
+        QObject *x = menuItem(menu, 17);
         QCOMPARE(QQmlProperty::read(x, QStringLiteral("icon.source")).toUrl(),
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
@@ -497,9 +511,15 @@ private slots:
             "    info: ({ title: \"<b>Titel</b>\", dir: \"/d\", prettyDir: \"<i>~/d</i>\",\n"
             "             branch: \"<u>main</u>\", detached: false, queuedN: 1, queueNote: \"<s>Notiz</s>\",\n"
             "             queueSid: 2, paneN: 2, runState: 1, attention: false, controller: false, activeSid: 1,\n"
-            "             typingSid: -1, icon: \"robot\", projectLine: \"<b>Projekt</b>\" })\n"
+            "             typingSid: -1, icon: \"robot\", projectLine: \"<b>Projekt</b>\",\n"
+            "             task: { hasTask: true, taskId: \"<b>A-1</b>\", title: \"<b>x</b>\", state: \"<b>neu</b>\", gates: [],\n"
+            "                     gateCount: 0, passed: 0, showCount: false } })\n"
             "    stateText: function(sid) { return \"<b>Zustand</b>\" } }\n"
-            "  SidebarGroupHeader { id: h; y: 120; width: 240; section: \"<b>Alpha</b>\"; groupCount: 2 } }\n"));
+            "  SidebarGroupHeader { id: h; y: 120; width: 240; section: \"<b>Alpha</b>\"; groupCount: 2 }\n"
+            "  property alias node: nh\n"
+            "  SidebarNodeHeader { id: nh; y: 150; width: 240;\n"
+            "    head: ({ hierarchy: true, familyId: \"f\", familyName: \"<b>Fam</b>\", familyShort: \"FA\", familyCount: 1,\n"
+            "             firstOfFamily: true, projectId: \"p\", projectName: \"<b>Proj</b>\", projectShort: \"PR\", projectCount: 1 }) } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
         QVERIFY(QTest::qWaitForWindowExposed(win));
@@ -509,6 +529,7 @@ private slots:
         QList<QQuickItem *> texts;
         collectAllTexts(tile, texts);
         collectAllTexts(header, texts);
+        collectAllTexts(obj->property("node").value<QQuickItem *>(), texts);
         int popups = 0;
         for (QObject *o : tile->findChildren<QObject *>()) {
             if (!o->inherits("QQuickPopup")) continue;
@@ -527,7 +548,8 @@ private slots:
             QVERIFY2(t->property("textFormat").toInt() == int(Qt::PlainText), qPrintable(txt));
         }
         // Die Prüfung erreicht die Stellen, um die es geht (sonst wäre sie blind).
-        for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>"})
+        for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>",
+                                 "<b>A-1</b>", "<b>Fam</b>", "<b>Proj</b>"})
             QVERIFY2(seen.contains(QString::fromUtf8(want)), want);
     }
 
@@ -708,6 +730,159 @@ private slots:
 
     // Die gewanderten Texte kommen mit der gebauten englischen Übersetzung englisch heraus.
     // Kontext = Dateiname; ein neuer Kontext ohne Übersetzung bliebe sonst still deutsch.
+    static QQuickItem *named(QQuickItem *root, const QString &name, bool visibleOnly = true) {
+        if (!root || (visibleOnly && !root->isVisible())) return nullptr;
+        if (root->objectName() == name) return root;
+        for (QQuickItem *c : root->childItems())
+            if (QQuickItem *hit = named(c, name, visibleOnly)) return hit;
+        return nullptr;
+    }
+    static int countNamed(QQuickItem *root, const QString &name) {
+        if (!root || !root->isVisible()) return 0;
+        int n = root->objectName() == name;
+        for (QQuickItem *c : root->childItems()) n += countNamed(c, name);
+        return n;
+    }
+
+    // QTMUX-168, Teil B: Rolle, Auftrag und Fortschritt an der Kachel; ohne sie zeichnet nichts.
+    void tileRoleTaskProgress() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 300; height: 100; visible: true\n"
+            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n"
+            "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
+            "    place: root.place\n"
+            "    info: ({ title: \"T\", dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
+            "             queueNote: \"\", queueSid: -1, paneN: 1, runState: 1, attention: false, controller: false,\n"
+            "             activeSid: 1, typingSid: -1, icon: \"robot\", task: root.task, progress: root.progress }) } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *tile = obj->property("tile").value<QQuickItem *>();
+        auto has = [&](const char *n) { return named(tile, QString::fromLatin1(n)) != nullptr; };
+        for (const char *n : {"roleStrip", "roleGlyph", "taskId", "taskStage", "gateMark", "gateCount",
+                              "otherNodes", "progressTrack", "tileFrame"})
+            QVERIFY2(!has(n), n);
+        QCOMPARE(tile->property("groupIndent").toReal(), 0.0);
+        QVERIFY(visibleText(win, QStringLiteral("~/d")));
+
+        // Rolle: Streifen in der Rollenfarbe und Zeichen; eingerückt unter dem Coordinator.
+        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
+                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}, {"otherNodes", 1}});
+        QTRY_VERIFY(has("roleStrip") && has("roleGlyph"));
+        QCOMPARE(named(tile, "roleStrip")->property("color").value<QColor>(), QColor("#0000ff"));
+        QCOMPARE(named(tile, "roleGlyph")->property("role").toString(), QStringLiteral("worker"));
+        const qreal nested = tile->property("groupIndent").toReal();
+        QCOMPARE(named(tile, "otherNodes")->property("text").toString(), QStringLiteral("+1"));
+        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", false}, {"role", "none"}});
+        QTRY_VERIFY(!has("roleStrip") && !has("roleGlyph"));
+        QCOMPARE(nested - tile->property("groupIndent").toReal(), 12.0);
+
+        // Auftrag: Stufe statt Pfad; „zur Prüfung“ mit Toren, ab fünf als Zahl.
+        auto gate = [](const char *st) { return QVariantMap{{"gate", "test"}, {"state", QString::fromLatin1(st)}}; };
+        QVariantMap task{{"hasTask", true}, {"taskId", "alpha-3"}, {"title", "Titel"}, {"state", "in-review"},
+                         {"gates", QVariantList{gate("passed"), gate("flagged"), gate("open")}},
+                         {"gateCount", 3}, {"passed", 1}, {"showCount", false}, {"waitsForYou", false}};
+        obj->setProperty("task", task);
+        QTRY_VERIFY(has("taskId"));
+        QCOMPARE(named(tile, "taskId")->property("text").toString(), QStringLiteral("alpha-3"));
+        QCOMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· zur Prüfung"));
+        QCOMPARE(countNamed(tile, "gateMark"), 3);
+        QVERIFY(!has("gateCount"));
+        QVERIFY(!visibleText(win, QStringLiteral("~/d")));
+        task["showCount"] = true; task["gateCount"] = 6; task["passed"] = 2;
+        obj->setProperty("task", task);
+        QTRY_VERIFY(has("gateCount"));
+        QCOMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2/6"));
+        QCOMPARE(countNamed(tile, "gateMark"), 0);
+        const QList<QPair<QString, QString>> stages{{"assigned", "beauftragt"}, {"in-progress", "in Arbeit"},
+            {"rework", "Nachbesserung"}, {"approved", "freigegeben"}, {"release-approved", "darf ausliefern"}};
+        for (const auto &[key, text] : stages) {
+            task["state"] = key;
+            obj->setProperty("task", task);
+            QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· ") + text);
+            QVERIFY(!has("gateCount") && !has("gateMark") && !has("tileFrame"));
+        }
+        // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.
+        task["waitsForYou"] = true;
+        obj->setProperty("task", task);
+        QTRY_VERIFY(has("tileFrame"));
+        QCOMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· wartet auf Sie"));
+
+        // Fortschritt: Breite nach Wert (geklemmt), Farbe nach Zustand, unbestimmt ohne Bewegung voll.
+        auto bar = [&] { return named(tile, "progressBar"); };
+        obj->setProperty("progress", QVariantMap{{"active", true}, {"state", 1}, {"value", 40}});
+        QTRY_VERIFY(has("progressTrack"));
+        const qreal full = named(tile, "progressTrack")->width();
+        QVERIFY(full > 100);
+        QCOMPARE(bar()->width(), full * 0.4);
+        QCOMPARE(bar()->property("color").value<QColor>(), QColor("#2266dd"));
+        obj->setProperty("progress", QVariantMap{{"active", true}, {"state", 2}, {"value", 250}});
+        QTRY_COMPARE(bar()->width(), full);
+        QCOMPARE(bar()->property("color").value<QColor>(), QColor("#cc2222"));
+        obj->setProperty("progress", QVariantMap{{"active", true}, {"state", 4}, {"value", 10}});
+        QTRY_COMPARE(bar()->property("color").value<QColor>(), QColor("#cc8800"));
+        obj->setProperty("progress", QVariantMap{{"active", true}, {"state", 3}, {"value", 0}});
+        QTRY_COMPARE(bar()->width(), full);   // App.reduceMotion der Attrappe ist an
+        QCOMPARE(bar()->x(), 0.0);
+        obj->setProperty("progress", QVariant());
+        QTRY_VERIFY(!has("progressTrack"));
+
+        // Eingeklappter Knoten: Kachel ohne Höhe.
+        obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"role", "worker"}, {"collapsed", true}});
+        QTRY_COMPARE(tile->height(), 0.0);
+        QVERIFY(!tile->isVisible());
+    }
+
+    // Kopf für Familie und Projekt: Zähler, „wartet“ nur eingeklappt, Klick und Rechtsklick je
+    // Zeile, Knoten unter der Maus, schmale Leiste mit Kürzel.
+    void nodeHeaderInWindow() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 300; height: 200; visible: true\n"
+            "  property alias node: nh\n  property var log: []\n  property bool famC: false\n  property bool projC: false\n"
+            "  SidebarNodeHeader { id: nh; width: 240; familyWaiting: 2; projectWaiting: 1\n"
+            "    head: ({ hierarchy: true, familyId: \"f\", familyName: \"Werkstatt\", familyShort: \"WE\", familyCount: 5,\n"
+            "             familyCollapsed: root.famC, firstOfFamily: true, projectId: \"p\", projectName: \"Alpha\",\n"
+            "             projectShort: \"AL\", projectCount: 3, projectCollapsed: root.projC })\n"
+            "    onToggleRequested: (k, i) => root.log = root.log.concat([\"toggle \" + k + \" \" + i])\n"
+            "    onMenuRequested: (k, i) => root.log = root.log.concat([\"menu \" + k + \" \" + i]) } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto *node = obj->property("node").value<QQuickItem *>();
+        QCOMPARE(node->height(), 62.0);
+        QVERIFY(visibleText(win, QStringLiteral("Werkstatt")) && visibleText(win, QStringLiteral("5")));
+        QVERIFY(visibleText(win, QStringLiteral("Alpha")) && visibleText(win, QStringLiteral("3")));
+        QCOMPARE(countNamed(node, "nodeWaiting"), 0);   // offen: die Kacheln zeigen es selbst
+        QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
+        QTest::mouseClick(win, Qt::RightButton, {}, centerOf(visibleText(win, QStringLiteral("Werkstatt"))));
+        QTRY_COMPARE(obj->property("log").toStringList(),
+                     (QStringList{QStringLiteral("toggle project p"), QStringLiteral("menu family f")}));
+        auto keyAt = [&](qreal y) {
+            QVariant v;
+            QMetaObject::invokeMethod(node, "keyAt", Q_RETURN_ARG(QVariant, v), Q_ARG(QVariant, y));
+            return v.toString();
+        };
+        QCOMPARE(keyAt(10), QStringLiteral("f:f"));
+        QCOMPARE(keyAt(40), QStringLiteral("p:p"));
+        QCOMPARE(keyAt(80), QString());
+        obj->setProperty("projC", true);
+        QTRY_VERIFY(visibleText(win, QStringLiteral("1 wartet")));
+        // Familie eingeklappt: nur ihre Zeile bleibt.
+        obj->setProperty("famC", true);
+        QTRY_COMPARE(node->height(), 34.0);
+        QVERIFY(visibleText(win, QStringLiteral("2 wartet")));
+        QVERIFY(!visibleText(win, QStringLiteral("Alpha")));
+        obj->setProperty("famC", false);
+        node->setProperty("compact", true);
+        QTRY_COMPARE(node->height(), 36.0);
+        QVERIFY(visibleText(win, QStringLiteral("WE")) && visibleText(win, QStringLiteral("AL")));
+        QVERIFY(!visibleText(win, QStringLiteral("Werkstatt")));
+    }
+
     // QTMUX-174: Endet der Puls, setzt er die Deckkraft des EIGENEN Teils zurück. Eine Animation
     // hat kein `parent`; der Name fand den Elternteil der Kachel, also die Fläche der Liste.
     void pulseStopTouchesOnlyItself() {
@@ -765,6 +940,21 @@ private slots:
         row("SidebarTile", "Branch: %1", "Branch: %1");
         row("SidebarTile", "Klick auf ⏱ zeigt den Text", "click ⏱ to see the text");
         row("SidebarFlyout", "%1 Panes", "%1 panes");
+        row("SidebarTile", "wartet auf Sie", "waiting for you");
+        row("SidebarTile", "beauftragt", "assigned");
+        row("SidebarTile", "in Arbeit", "in progress");
+        row("SidebarTile", "zur Prüfung", "in review");
+        row("SidebarTile", "Nachbesserung", "rework");
+        row("SidebarTile", "freigegeben", "approved");
+        row("SidebarTile", "darf ausliefern", "cleared to ship");
+        row("SidebarTile", "Weitere Sitzungen hier: %1", "Other sessions here: %1");
+        row("SidebarTile", "Tore: %1 von %2 bestanden", "Gates: %1 of %2 passed");
+        row("SidebarNodeHeader", "%1 wartet", "%1 waiting");
+        row("NodeContextMenu", "Ausklappen", "Expand");
+        row("NodeContextMenu", "Einklappen", "Collapse");
+        row("NodeContextMenu", "Übersicht öffnen", "Open overview");
+        row("NodeContextMenu", "Rollensatz anlegen …", "Create role set …");
+        row("WindowContextMenu", "Rolle und Zugehörigkeit …", "Role and membership …");
         row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
         row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");
         row("SidebarFlyout", "Gruppe: %1", "Group: %1");

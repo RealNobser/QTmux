@@ -27,11 +27,13 @@
 #include "Session.h"
 #include "SessionModel.h"
 #include "SettingsIo.h"
+#include "SidebarModel.h"
 #include "TaskBookStore.h"
 #include "TestSpeaks.h"
 #include "UpdateBridge.h"
 #include "Theme.h"
 #include "VtScreen.h"
+#include "Window.h"
 #include "WindowModel.h"
 
 #include <QClipboard>
@@ -189,6 +191,50 @@ class TestOverviewMain : public QObject {
     {
         return QKeySequence(qtmux::HotkeyRegistry::instance()->sequence(id));
     }
+
+    // --- Seitenleiste mit Aufbau (Teil B) --------------------------------------------------
+    qtmux::SidebarModel *sidebarModel() const { return m_win->findChild<qtmux::SidebarModel *>(); }
+    static QPoint sceneCenter(QQuickItem *it)
+    {
+        return it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint();
+    }
+    // Kachel des Fensters `windowId` in der Leiste (nullptr = nicht erzeugt).
+    QQuickItem *tileOf(int windowId) const
+    {
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *it : all)
+            if (it->property("groupCollapsed").isValid() && it->property("windowId").toInt() == windowId) return it;
+        return nullptr;
+    }
+    // Sichtbare Kopfzeile eines Projekts oder einer Familie nach ihrem Namen.
+    QQuickItem *headOf(const QString &label) const
+    {
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *it : all)
+            if ((it->objectName() == QLatin1String("projectHead") || it->objectName() == QLatin1String("familyHead"))
+                && it->isVisible() && it->property("label").toString() == label) return it;
+        return nullptr;
+    }
+    qtmux::Session *sessionOfWindow(int row) const
+    {
+        const QList<int> ids = m_windows->windows().at(row)->sessionIds();
+        return m_sessions->sessionById(ids.first());
+    }
+    QList<int> windowIds() const
+    {
+        QList<int> out;
+        for (const auto *w : m_windows->windows()) out << w->id();
+        return out;
+    }
+    void drag(QPoint from, QPoint to, bool release = true)
+    {
+        QTest::mousePress(m_win, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 12; ++i) QTest::mouseMove(m_win, from + (to - from) * i / 12, 10);
+        if (release) QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
+    }
+    bool terminalHasFocus() const { return isInside(m_win->activeFocusItem(), child("paneTreeLoader")); }
 
 private slots:
     void initTestCase()
@@ -498,6 +544,132 @@ private slots:
         closeOverview();
         m_store->clearMembership(s1->uid());
         m_store->clearMembership(s2->uid());
+        QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
+    }
+
+    // Teil B: die Seitenleiste am echten Hauptfenster, mit echten Mausereignissen.
+    void sidebarFollowsTheStructure()
+    {
+        using namespace qtmux::hierarchy;
+        // Die Leiste braucht Platz für alle Kacheln und die Köpfe.
+        m_win->resize(1200, 900);
+        while (m_windows->count() < 4) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, false)));
+            QTRY_COMPARE(m_windows->count(), n + 1);
+        }
+        while (m_windows->count() > 4) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+        auto *model = sidebarModel();
+        QVERIFY(model);
+        QVERIFY(!model->hasStructure());
+        QVERIFY(!headOf(QStringLiteral("Alpha")));
+        const QList<int> order = windowIds();
+        const int w0 = int(m_qmlWarnings.size());
+
+        // Fenster 3 = Coordinator und Fenster 1 = Worker in Alpha (Familie), Fenster 2 in Beta,
+        // Fenster 4 ohne Projekt. Beta ist voll (höchstens eine Sitzung).
+        QVERIFY(m_store->upsertFamily({QStringLiteral("fam"), QStringLiteral("Werkstatt")}));
+        Project a; a.id = QStringLiteral("alpha"); a.name = QStringLiteral("Alpha"); a.familyId = QStringLiteral("fam");
+        a.shortName = QStringLiteral("AL");
+        Project b; b.id = QStringLiteral("beta"); b.name = QStringLiteral("Beta"); b.maxSessions = 1;
+        QVERIFY(m_store->upsertProject(a) && m_store->upsertProject(b));
+        qtmux::Session *s[4];
+        for (int i = 0; i < 4; ++i) { s[i] = sessionOfWindow(i); QVERIFY(s[i]); }
+        QVERIFY(m_store->setMembership({s[2]->uid(), {NodeKind::Project, a.id}, Role::Coordinator, {}}));
+        QVERIFY(m_store->setMembership({s[0]->uid(), {NodeKind::Project, a.id}, Role::Worker, {}}));
+        QVERIFY(m_store->setMembership({s[1]->uid(), {NodeKind::Project, b.id}, Role::Worker, {}}));
+        QTRY_VERIFY(headOf(QStringLiteral("Alpha")) && headOf(QStringLiteral("Beta")) && headOf(QStringLiteral("Werkstatt")));
+        // Anzeige: 4 (ohne Projekt), 3 (Coordinator), 1 (Worker), 2; das Fenstermodell bleibt.
+        QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(1), model->sourceRow(2), model->sourceRow(3)}),
+                     (QList<int>{3, 2, 0, 1}));
+        QCOMPARE(windowIds(), order);
+        QQuickItem *t1 = tileOf(order[0]), *t2 = tileOf(order[1]), *t3 = tileOf(order[2]), *t4 = tileOf(order[3]);
+        QVERIFY(t1 && t2 && t3 && t4);
+        QTRY_VERIFY(sceneCenter(t4).y() < sceneCenter(headOf(QStringLiteral("Werkstatt"))).y()
+                    && sceneCenter(headOf(QStringLiteral("Alpha"))).y() < sceneCenter(t3).y()
+                    && sceneCenter(t3).y() < sceneCenter(t1).y()
+                    && sceneCenter(t1).y() < sceneCenter(headOf(QStringLiteral("Beta"))).y()
+                    && sceneCenter(headOf(QStringLiteral("Beta"))).y() < sceneCenter(t2).y());
+        QCOMPARE(t3->property("role").toString(), QStringLiteral("coordinator"));
+        QCOMPARE(t1->property("treeIndent").toReal(), 12.0);
+        QCOMPARE(t3->property("treeIndent").toReal(), 0.0);
+
+        // Klick trifft das Fenster dieser Kachel, Strg/Cmd+Ziffer zählt wie die Leiste zeigt.
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(t3));
+        QTRY_COMPARE(m_windows->activeRow(), 2);
+        QVERIFY(t3->property("selected").toBool() && !t1->property("selected").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+        QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+3")));
+        QTRY_COMPARE(m_windows->activeRow(), 0);
+        QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
+        QTRY_COMPARE(m_windows->activeRow(), 1);
+
+        // Fortschritt über die echte Sequenz am Bildschirm der Sitzung.
+        s[0]->screen()->inputWrite(QByteArray("\x1b]9;4;1;40\x07"));
+        QTRY_VERIFY(itemNamed(t1, QStringLiteral("progressTrack"))->isVisible());
+        QVERIFY(!itemNamed(t3, QStringLiteral("progressTrack"))->isVisible());
+        s[0]->screen()->inputWrite(QByteArray("\x1b]9;4;0;0\x07"));
+        QTRY_VERIFY(!itemNamed(t1, QStringLiteral("progressTrack"))->isVisible());
+
+        // Auftrag aus dem Buch: Kennung an der Kachel des Workers, sonst nirgends.
+        QVERIFY(m_tasks->assign(m_store->hierarchy(), qtmux::roleaccess::Caller::session(s[2]->uid()),
+                                s[0]->uid(), QStringLiteral("Bauen"), {}).ok);
+        QTRY_VERIFY(itemNamed(t1, QStringLiteral("taskId"))->isVisible());
+        QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
+        QVERIFY(!itemNamed(t3, QStringLiteral("taskId"))->isVisible());
+
+        // Einklappen: Kacheln weg, Fenster bleiben, Fokus bleibt im Terminal; wird das Fenster
+        // aktiv, klappt sein Weg auf.
+        QTRY_VERIFY(terminalHasFocus());
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(headOf(QStringLiteral("Alpha"))));
+        QTRY_VERIFY(!t1->isVisible() && !t3->isVisible());
+        QVERIFY(t2->isVisible() && t4->isVisible());
+        QCOMPARE(m_windows->count(), 4);
+        QVERIFY(terminalHasFocus());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 0)));
+        QTRY_VERIFY(t1->isVisible() && t3->isVisible());
+
+        // Ziehen: Fenster 4 auf Beta (voll) → Grund am Kopf, nichts ändert sich.
+        QTest::qWait(400);
+        QObject *role = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid() && o->inherits("QQuickPopup")) role = o;
+        QVERIFY(role);
+        const QPoint from = sceneCenter(t4);
+        QPoint to = sceneCenter(headOf(QStringLiteral("Beta")));
+        drag(from, to, false);
+        QQuickItem *bar = m_win->contentItem();
+        QTRY_VERIFY(itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
+        QVERIFY2(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString().startsWith(QStringLiteral("Nicht möglich")),
+                 qPrintable(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString()));
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
+        QTest::qWait(150);
+        QVERIFY(!role->property("visible").toBool());
+        QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
+        QVERIFY(!itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
+
+        // Auf Alpha: Der Dialog öffnet mit dem Ziel vorbelegt; geändert ist noch nichts.
+        QTest::qWait(400);
+        drag(sceneCenter(t4), sceneCenter(headOf(QStringLiteral("Alpha"))));
+        QTRY_VERIFY(role->property("opened").toBool());
+        QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
+        QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
+        QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!role->property("visible").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+
+        // Bei allem blieb die Reihenfolge der Fenster selbst (MCP, Speichern) unberührt.
+        QCOMPARE(windowIds(), order);
+        const QStringList ws = m_qmlWarnings.mid(w0);
+        for (auto *x : s) m_store->clearMembership(x->uid());
+        QTRY_VERIFY(!model->hasStructure());
+        QTRY_VERIFY(!headOf(QStringLiteral("Alpha")));
+        QTRY_COMPARE((QList<int>{model->sourceRow(0), model->sourceRow(3)}), (QList<int>{0, 3}));
         QVERIFY2(ws.isEmpty(), qPrintable(ws.join(QLatin1Char('\n'))));
     }
 };
