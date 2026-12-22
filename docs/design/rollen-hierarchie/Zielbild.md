@@ -366,6 +366,7 @@ Alles, was hier nicht steht, bleibt wie gebaut.
 | Familien-Auftrag (K5-4) | Erst fertig, wenn alle Teile ausgeliefert oder zurückgezogen sind; ganz ohne Teile sofort. |
 | Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
 | „Rechte durchsetzen“ (P4) | Schalter in den Einstellungen, wirkt sofort; daneben, was in den letzten Tagen abgelehnt worden wäre. Unter Windows erst, wenn die Zuordnung der Aufrufer dort belegt ist. |
+| Rollensatz für die Familie (K5-8) | Meta-Coordinator mit einem Handgriff; Verzeichnis wählbar, Vorgabe das gemeinsame Elternverzeichnis der Projekte (nie Heimatverzeichnis oder Wurzel). |
 | Projekt löschen (P5) | Rückfrage mit den offenen Aufträgen; mit dem Löschen werden sie zurückgezogen, auch Aufträge der Familie an den Coordinator dieses Projekts. |
 
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
@@ -530,9 +531,8 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **B8** (Annahme, umgesetzt) Familiennamen sind eindeutig (ohne Groß- und Kleinschreibung), weil die
   Dialoge eine Familie über ihren Namen wählen. Ein Projektvorschlag schlägt keine Familie vor; das
   Feld bleibt leer. Der Rollensatz ändert die Familie eines vorhandenen Projekts nicht.
-- **B9** (offen, nicht umgesetzt) Ein Rollensatz für die Familie (Meta-Coordinator mit einem Handgriff)
-  braucht einen Umbau: Vorlage und Plan hängen am Projektverzeichnis, und eine Familie hat keines.
-  **Frage an den Owner:** Gewünscht? Und in welchem Verzeichnis startet der Meta-Coordinator?
+- **B9** (ENTSCHIEDEN am 2026-12-22, umgesetzt) Rollensatz für die Familie: Tabelle „Entscheide vom
+  2026-12-22“.
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),

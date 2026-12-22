@@ -131,6 +131,17 @@ public:
                                            const QString &name = {}, const QString &shortName = {},
                                            const QString &family = {});
 
+    /// Rollensatz für eine Familie (QTMUX-170): der Meta-Coordinator mit Agent und Modell aus der
+    /// Vorlage. `dir` leer = der Vorschlag. Felder wie `planRoleSet` (`familyId`, `family` = Name der
+    /// Familie, höchstens eine Zeile in `sessions`), dazu `suggestedDir`: das gemeinsame
+    /// Elternverzeichnis der Projekte, leer = der Mensch wählt (`choose-directory`). Gibt es schon
+    /// einen Meta-Coordinator, ist die Zeile übersprungen und genannt.
+    Q_INVOKABLE QVariantMap planFamilySet(const QString &familyId, const QString &dir = {}) const;
+    /// Führt ihn aus, mit denselben Regeln wie `executeRoleSet` (Abdruck, alles oder nichts,
+    /// `roleSetPlaced`); statt `projectId` steht im Ergebnis und im Signal `familyId`. `dir` ist das
+    /// Feld `dir` des Plans.
+    Q_INVOKABLE QVariantMap executeFamilySet(const QString &familyId, const QString &dir, const QString &fingerprint);
+
     /// Zustellstand des Rollenbriefs der Sitzung in `row`: none | pending | reached | stale |
     /// unreached (Kern `rolebrief::State`).
     Q_INVOKABLE QString roleBriefState(int row) const;
@@ -154,10 +165,15 @@ private:
     QList<proposal::SessionInfo> sessionInfos() const;
     static QString keyOf(const proposal::Proposal &p);
     void scheduleRefresh();
+    QVariantMap planMap(const roleset::Plan &p) const;
+    /// Legt die Sitzungen des Plans am Knoten an. `h` ist der Aufbau mit allem, was der Lauf dafür
+    /// schon angelegt hat (Projekt, Familie), noch nicht gespeichert.
+    QVariantMap runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, const hierarchy::NodeRef &node,
+                        bool projectCreated, const QString &createdFamilyId, const QString &group);
     void watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
-                        const QString &projectId, bool projectCreated, const QString &createdFamilyId,
+                        const hierarchy::NodeRef &node, bool projectCreated, const QString &createdFamilyId,
                         const QVariantList &sessions);
-    QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
+    QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const hierarchy::NodeRef &node,
                                 bool projectCreated, const QString &createdFamilyId, const QString &reason,
                                 bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;

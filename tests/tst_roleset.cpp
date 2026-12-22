@@ -3,6 +3,7 @@
 #include "AgentRegistry.h"
 #include "GitWorktrees.h"
 #include "Hierarchy.h"
+#include "RoleBrief.h"
 #include "RoleSet.h"
 
 using namespace qtmux;
@@ -296,6 +297,117 @@ private slots:
         QCOMPARE(a.fingerprint(), b.fingerprint());
         const Plan c = plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(), env());
         QVERIFY(a.fingerprint() != c.fingerprint());
+    }
+
+    // --- Familie (QTMUX-170) ----------------------------------------------------
+
+    /// Eine Vorlage von vorher hat keine Zeile für die Familie; eine andere Rolle nimmt sie nicht.
+    void familyRowOfTheTemplate()
+    {
+        const Template t = defaultTemplate();
+        QCOMPARE(t.family.role, Role::MetaCoordinator);
+        Template back;
+        QVERIFY(fromJson(R"({"format":"qtmux-roleset","version":1,"slots":[]})", &back));
+        QCOMPARE(back.family, t.family);
+        QVERIFY(fromJson(R"({"format":"qtmux-roleset","version":1,"slots":[],"family":{"role":"meta-coordinator","agent":"codex","model":"m"}})", &back));
+        QCOMPARE(back.family.agentId, QStringLiteral("codex"));
+        for (const char *bad : {R"({"role":"worker","agent":"claude"})", R"({"role":"meta-coordinator","agent":""})",
+                                R"({"role":"meta-coordinator","agent":"claude","extraArgs":"; ls"})", "3"}) {
+            const Template before = back;
+            const QByteArray j = QByteArray(R"({"format":"qtmux-roleset","version":1,"slots":[],"family":)") + bad + "}";
+            QString why;
+            QVERIFY2(!fromJson(j, &back, &why) && !why.isEmpty(), bad);
+            QCOMPARE(back, before);
+        }
+    }
+
+    void familyDirectoryIsTheCommonParent_data()
+    {
+        QTest::addColumn<QStringList>("dirs");   // je Eintrag ein Projekt, „wt:“ = Worktree
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("zwei Nachbarn") << QStringList{"/w/x/a", "/w/x/b"} << "/w/x";
+        QTest::newRow("verschieden tief") << QStringList{"/w/x/a", "/w/x/tief/b"} << "/w/x";
+        QTest::newRow("gleicher Anfang im Namen") << QStringList{"/w/x/ab/a", "/w/x/abc/b"} << "/w/x";
+        QTest::newRow("ein Projekt") << QStringList{"/w/x/a"} << "/w/x";
+        QTest::newRow("eines im anderen") << QStringList{"/w/x/a", "/w/x/a/b"} << "/w/x";
+        QTest::newRow("Worktree zählt nicht mit") << QStringList{"/w/x/a", "wt:/anders/b;/w/x/b"} << "/w/x";
+        QTest::newRow("nur Worktrees") << QStringList{"wt:/w/y/a", "wt:/w/y/b"} << "/w/y";
+        QTest::newRow("nur die Wurzel gemeinsam") << QStringList{"/w/a", "/v/b"} << "";
+        QTest::newRow("direkt an der Wurzel") << QStringList{"/a", "/b"} << "";
+        QTest::newRow("Heimatverzeichnis") << QStringList{"/home/u/a", "/home/u/b"} << "";
+        QTest::newRow("unter dem Heimatverzeichnis") << QStringList{"/home/u/p/a", "/home/u/p/b"} << "/home/u/p";
+        QTest::newRow("Netz, eine Freigabe") << QStringList{"//server/share/a", "//server/share/b"} << "//server/share";
+        QTest::newRow("Netz, zwei Freigaben") << QStringList{"//server/s1/a", "//server/s2/b"} << "";
+        QTest::newRow("ohne Verzeichnis") << QStringList{""} << "";
+        QTest::newRow("keine Projekte") << QStringList{} << "";
+    }
+    void familyDirectoryIsTheCommonParent()
+    {
+        QFETCH(QStringList, dirs);
+        QFETCH(QString, expected);
+        Hierarchy h;
+        h.upsertFamily({"F", "Familie"});
+        for (int i = 0; i < dirs.size(); ++i) {
+            Project p;
+            p.id = p.name = QStringLiteral("P%1").arg(i);
+            p.familyId = QStringLiteral("F");
+            for (QString d : dirs.at(i).split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+                const bool wt = d.startsWith(QLatin1String("wt:"));
+                p.dirs << ProjectDir{wt ? d.mid(3) : d, wt ? DirKind::Worktree : DirKind::GitRoot};
+            }
+            h.upsertProject(p);
+        }
+        Project other;   // gehört nicht zur Familie
+        other.id = other.name = QStringLiteral("X");
+        other.dirs << ProjectDir{QStringLiteral("/z/x"), DirKind::GitRoot};
+        h.upsertProject(other);
+        QCOMPARE(familyDirectory(h, "F", env()), expected);
+        QCOMPARE(familyDirectory(h, {}, env()), QString());
+    }
+
+    void familyPlan()
+    {
+        Hierarchy h;
+        h.upsertFamily({"F", "Werkzeuge"});
+        Project a;
+        a.id = a.name = QStringLiteral("A");
+        a.familyId = QStringLiteral("F");
+        a.dirs << ProjectDir{QStringLiteral("/w/x/a"), DirKind::GitRoot};
+        h.upsertProject(a);
+        Plan p = planFamily("F", {}, defaultTemplate(), h, env());
+        QVERIFY(p.executable());
+        QCOMPARE(p.dir, QStringLiteral("/w/x"));
+        QCOMPARE(p.sessions.size(), 1);
+        QCOMPARE(p.sessions.first().role, Role::MetaCoordinator);
+        QCOMPARE(p.sessions.first().title, QStringLiteral("Werkzeuge ") + rolebrief::roleName(Role::MetaCoordinator));
+        QVERIFY(p.sessions.first().startLine.contains(p.sessions.first().ref));
+        QVERIFY(p.dirs.isEmpty() && p.projectId.isEmpty());
+        QCOMPARE(p.fingerprint(), planFamily("F", "/w/x", defaultTemplate(), h, env()).fingerprint());
+        QVERIFY(p.fingerprint() != planFamily("F", "/w/y", defaultTemplate(), h, env()).fingerprint());
+        // Heimat und Wurzel: nie vorgeschlagen, gewählt aber erlaubt, mit Hinweis.
+        for (const char *dir : {"/home/u", "/"}) {
+            p = planFamily("F", dir, defaultTemplate(), h, env());
+            QVERIFY(p.executable() && has(p, Problem::HomeOrRoot));
+        }
+        p = planFamily("F", "/fehlt", defaultTemplate(), h, env());
+        QVERIFY(!p.executable() && has(p, Problem::NoDirectory));
+        QVERIFY(has(planFamily("G", "/w/x", defaultTemplate(), h, env()), Problem::NoFamily));
+        a.dirs.clear();
+        h.upsertProject(a);
+        p = planFamily("F", {}, defaultTemplate(), h, env());
+        QVERIFY(!p.executable() && has(p, Problem::ChooseDirectory));
+        // Schon besetzt: übersprungen und genannt.
+        h.setMembership({"c-old", {NodeKind::Family, "F"}, Role::MetaCoordinator, {}});
+        p = planFamily("F", "/w/x", defaultTemplate(), h, env());
+        QVERIFY(!p.executable() && has(p, Problem::MetaCoordinatorExists, 0) && p.sessions.first().skipped);
+        QVERIFY(issueText(p.issues.first()).contains(QStringLiteral("#42")));
+        QVERIFY(p.sessions.first().startLine.isEmpty());
+        // Ein Netzpfad wird beim Planen nicht angesehen.
+        h.clearMembership("c-old");
+        Environment e = env();
+        e.isDirectory = [](const QString &d) { if (d.startsWith("//")) qFatal("Netzpfad angefasst"); return true; };
+        p = planFamily("F", "//server/share/x", defaultTemplate(), h, e);
+        QVERIFY(p.dirUnchecked && p.executable());
     }
 };
 

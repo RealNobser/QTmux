@@ -6164,124 +6164,128 @@ ame</translation>
 <context>
     <name>qtmux::RoleSetup</name>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="230"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="291"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="491"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="233"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="294"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="511"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="554"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="293"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="296"/>
         <source>Diesen Vorschlag gibt es nicht mehr.</source>
         <translation>Diesen Vorschlag gibt es nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="322"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="325"/>
         <source>Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag.</source>
         <translation>Eine ausgewählte Sitzung gehört nicht zu diesem Vorschlag.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="325"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="328"/>
         <source>Eine ausgewählte Sitzung läuft nicht mehr.</source>
         <translation>Eine ausgewählte Sitzung läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="336"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="339"/>
         <source>Die Sitzungen dieses Vorschlags laufen nicht mehr.</source>
         <translation>Die Sitzungen dieses Vorschlags laufen nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="494"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="514"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="558"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="495"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="515"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="559"/>
         <source>Der Rollensatz lässt sich so nicht anlegen.</source>
         <translation>Der Rollensatz lässt sich so nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="502"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="522"/>
         <source>Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht.</source>
         <translation>Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="613"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="657"/>
         <source>Eine Sitzung ließ sich nicht anlegen.</source>
         <translation>Eine Sitzung ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="544"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="730"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="732"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="588"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="774"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="776"/>
         <source>Sitzung „%1“</source>
         <translation>Sitzung „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="762"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="806"/>
         <source>Projekt „%1“</source>
         <translation>Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="769"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="813"/>
         <source>Familie „%1“</source>
         <translation>Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="656"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="700"/>
         <source>Eine Sitzung bekam kein Fenster.</source>
         <translation>Eine Sitzung bekam kein Fenster.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="581"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="776"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="625"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="820"/>
         <source>Der Rollensatz wurde zurückgenommen.</source>
         <translation>Der Rollensatz wurde zurückgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="777"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="821"/>
         <source>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</source>
         <translation>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="782"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="826"/>
         <source>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</source>
         <translation>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="233"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="239"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="498"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="236"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="242"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="518"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="560"/>
         <source>Dieses Verzeichnis gibt es nicht.</source>
         <translation>Dieses Verzeichnis gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="241"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="244"/>
         <source>Das Heimatverzeichnis und die Wurzel des Dateisystems werden kein Projekt.</source>
         <translation>Das Heimatverzeichnis und die Wurzel des Dateisystems werden kein Projekt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="245"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="248"/>
         <source>Dieses Verzeichnis gehört schon zum Projekt „%1“.</source>
         <translation>Dieses Verzeichnis gehört schon zum Projekt „%1“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="305"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="308"/>
         <source>Das Verzeichnis „%1“ gehört nicht zu diesem Vorschlag.</source>
         <translation>Das Verzeichnis „%1“ gehört nicht zu diesem Vorschlag.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="323"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="326"/>
         <source>Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.</source>
         <translation>Die Sitzung „%1“ gehört nicht zu diesem Vorschlag.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="326"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="329"/>
         <source>Die ausgewählte Sitzung „%1“ läuft nicht mehr.</source>
         <translation>Die ausgewählte Sitzung „%1“ läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="619"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="663"/>
         <source>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</source>
         <translation>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</translation>
     </message>
@@ -6294,12 +6298,12 @@ ame</translation>
         <translation type="vanished">Das Projekt gibt es schon. Seine Familie ändern Sie im Aufbau, nicht mit dem Rollensatz.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="429"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="432"/>
         <source>Die Vorlage ließ sich nicht speichern.</source>
         <translation>Die Vorlage ließ sich nicht speichern.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="783"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="827"/>
         <source>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</source>
         <translation>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</translation>
     </message>
@@ -7186,127 +7190,157 @@ ame</translation>
 <context>
     <name>qtmux::roleset</name>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="84"/>
+        <location filename="../src/core/RoleSet.cpp" line="117"/>
         <source>Die Vorlage ist zu groß.</source>
         <translation>Die Vorlage ist zu groß.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="90"/>
+        <location filename="../src/core/RoleSet.cpp" line="123"/>
         <source>Die Vorlage ist kein gültiges JSON.</source>
         <translation>Die Vorlage ist kein gültiges JSON.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="95"/>
+        <location filename="../src/core/RoleSet.cpp" line="128"/>
         <source>Das ist keine Vorlage für einen Rollensatz.</source>
         <translation>Das ist keine Vorlage für einen Rollensatz.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="99"/>
+        <location filename="../src/core/RoleSet.cpp" line="132"/>
         <source>Die Fassung der Vorlage ist unbekannt.</source>
         <translation>Die Fassung der Vorlage ist unbekannt.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="104"/>
+        <location filename="../src/core/RoleSet.cpp" line="137"/>
         <source>Die Vorlage hat keine Liste „slots“.</source>
         <translation>Die Vorlage hat keine Liste „slots“.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="109"/>
+        <location filename="../src/core/RoleSet.cpp" line="142"/>
         <source>Die Vorlage hat zu viele Zeilen (%1, erlaubt sind %2).</source>
         <translation>Die Vorlage hat zu viele Zeilen (%1, erlaubt sind %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="118"/>
+        <location filename="../src/core/RoleSet.cpp" line="151"/>
         <source>Eine Zeile der Vorlage nennt keine bekannte Rolle.</source>
         <translation>Eine Zeile der Vorlage nennt keine bekannte Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="122"/>
+        <location filename="../src/core/RoleSet.cpp" line="155"/>
         <source>Die Rolle „%1“ gehört nicht an ein Projekt.</source>
         <translation>Die Rolle „%1“ gehört nicht an ein Projekt.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="132"/>
+        <location filename="../src/core/RoleSet.cpp" line="97"/>
         <source>Eine Zeile der Vorlage nennt keinen gültigen Agenten.</source>
         <translation>Eine Zeile der Vorlage nennt keinen gültigen Agenten.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="136"/>
+        <location filename="../src/core/RoleSet.cpp" line="101"/>
         <source>Das Modell „%1“ darf nicht in eine Startzeile.</source>
         <translation>Das Modell „%1“ darf nicht in eine Startzeile.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="140"/>
+        <location filename="../src/core/RoleSet.cpp" line="105"/>
         <source>Die Zusatzoptionen einer Zeile enthalten Zeichen, die QTmux nicht in eine Startzeile schreibt.</source>
         <translation>Die Zusatzoptionen einer Zeile enthalten Zeichen, die QTmux nicht in eine Startzeile schreibt.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="184"/>
+        <location filename="../src/core/RoleSet.cpp" line="166"/>
+        <source>Die Zeile für die Familie ist immer der Meta-Coordinator.</source>
+        <translation>Die Zeile für die Familie ist immer der Meta-Coordinator.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="212"/>
         <source>Das Verzeichnis gibt es nicht.</source>
         <translation>Das Verzeichnis gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="185"/>
+        <location filename="../src/core/RoleSet.cpp" line="214"/>
+        <source>Die Familie hat schon einen Meta-Coordinator.</source>
+        <translation>Die Familie hat schon einen Meta-Coordinator.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="215"/>
+        <source>Die Familie hat schon einen (#%1)</source>
+        <translation>Die Familie hat schon einen (#%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="216"/>
+        <source>Diese Familie gibt es nicht.</source>
+        <translation>Diese Familie gibt es nicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="217"/>
+        <source>Bitte ein Verzeichnis wählen.</source>
+        <translation>Bitte ein Verzeichnis wählen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="220"/>
+        <source>Sie haben das Heimatverzeichnis oder die Wurzel gewählt; der Meta-Coordinator arbeitet dann dort.</source>
+        <translation>Sie haben das Heimatverzeichnis oder die Wurzel gewählt; der Meta-Coordinator arbeitet dann dort.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="221"/>
         <source>Das Heimatverzeichnis und die Wurzel sind kein Projektverzeichnis.</source>
         <translation>Das Heimatverzeichnis und die Wurzel sind kein Projektverzeichnis.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="186"/>
+        <location filename="../src/core/RoleSet.cpp" line="222"/>
         <source>Die Vorlage des Rollensatzes ist leer.</source>
         <translation>Die Vorlage des Rollensatzes ist leer.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="187"/>
+        <location filename="../src/core/RoleSet.cpp" line="223"/>
         <source>Das Projekt erlaubt höchstens %1 Sitzungen.</source>
         <translation>Das Projekt erlaubt höchstens %1 Sitzungen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="188"/>
+        <location filename="../src/core/RoleSet.cpp" line="224"/>
         <source>Es bleibt keine Sitzung zum Anlegen.</source>
         <translation>Es bleibt keine Sitzung zum Anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="190"/>
+        <location filename="../src/core/RoleSet.cpp" line="226"/>
         <source>Projekt hat schon einen Coordinator.</source>
         <translation>Projekt hat schon einen Coordinator.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="191"/>
+        <location filename="../src/core/RoleSet.cpp" line="227"/>
         <source>Projekt hat schon einen (#%1)</source>
         <translation>Projekt hat schon einen (#%1)</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="192"/>
+        <location filename="../src/core/RoleSet.cpp" line="228"/>
         <source>QTmux kennt den Agenten „%1“ nicht.</source>
         <translation>QTmux kennt den Agenten „%1“ nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="193"/>
+        <location filename="../src/core/RoleSet.cpp" line="229"/>
         <source>„%1“ ist auf diesem Rechner nicht aufrufbar.</source>
         <translation>„%1“ ist auf diesem Rechner nicht aufrufbar.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="194"/>
+        <location filename="../src/core/RoleSet.cpp" line="230"/>
         <source>Das Modell darf nicht in eine Startzeile.</source>
         <translation>Das Modell darf nicht in eine Startzeile.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="195"/>
+        <location filename="../src/core/RoleSet.cpp" line="231"/>
         <source>Die Zusatzoptionen dürfen nicht in eine Startzeile.</source>
         <translation>Die Zusatzoptionen dürfen nicht in eine Startzeile.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="197"/>
+        <location filename="../src/core/RoleSet.cpp" line="233"/>
         <source>%1 nimmt keine Modellangabe; er startet mit seinem eigenen Modell.</source>
         <translation>%1 nimmt keine Modellangabe; er startet mit seinem eigenen Modell.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="199"/>
+        <location filename="../src/core/RoleSet.cpp" line="235"/>
         <source>%1 nimmt keine vorgegebene Kennung; nach einem Neustart kommt das Gespräch nicht exakt zurück.</source>
         <translation>%1 nimmt keine vorgegebene Kennung; nach einem Neustart kommt das Gespräch nicht exakt zurück.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleSet.cpp" line="243"/>
+        <location filename="../src/core/RoleSet.cpp" line="280"/>
         <source>Netzpfad, wird erst beim Anlegen geprüft.</source>
         <translation>Netzpfad, wird erst beim Anlegen geprüft.</translation>
     </message>

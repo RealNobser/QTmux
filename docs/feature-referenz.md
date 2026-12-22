@@ -1531,6 +1531,13 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   überschritten, nichts anzulegen. Nur die Zeile überspringend: Coordinator schon da, Agent
   unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
+- **Rollensatz für eine Familie** (`roleset::planFamily`, `RoleSetup::planFamilySet` und
+  `executeFamilySet`): eine Sitzung, der Meta-Coordinator, mit Agent und Modell aus der Zeile `family`
+  der Vorlage. Ohne genanntes Verzeichnis gilt der Vorschlag `suggestedDir`, das gemeinsame
+  Elternverzeichnis der Projekte (`familyDirectory`; Worktrees zählen nur, wenn ein Projekt sonst nichts
+  nennt). Heimatverzeichnis und Wurzel schlägt QTmux nie vor, wählen darf sie der Mensch. Ausführen und
+  Zurücknehmen laufen durch denselben Code wie beim Projekt (`runPlan`); Ergebnis und `roleSetPlaced`
+  tragen dann `familyId` statt `projectId`, eine Gruppe bekommt das Fenster nicht.
 - **Anbindung** (`viewmodels/RoleSetup`, QML-Typ, kein MCP-Werkzeug): Vorschläge aus
   `ProjectProposal` als Liste; die Gruppe einer Sitzung ist die Gruppe ihres Fensters (Z5, eine
   Quelle; `Session::group()` ist Bestand aus der Zeit vor dem Window-Modell), neu gezählt bei

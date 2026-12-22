@@ -43,7 +43,10 @@ struct Slot {
 };
 
 struct Template {
-    QList<Slot> entries;
+    QList<Slot> entries;      ///< die Zeilen für ein Projekt
+    /// Die Zeile für eine Familie (QTMUX-170): immer der Meta-Coordinator, nur Agent, Modell und
+    /// Zusatzoptionen sind wählbar.
+    Slot family{Role::MetaCoordinator, QStringLiteral("claude"), {}, {}};
     bool operator==(const Template &) const = default;
 };
 
@@ -57,7 +60,7 @@ inline constexpr qint64 kMaxJsonBytes = 64 * 1024;
 inline constexpr int kTemplateFormatVersion = 1;
 
 /// Auslieferungsvorgabe (Owner 2026-12-21): Coordinator (Claude Code, Opus), Reviewer (Claude
-/// Code, Fable), Tester (Claude Code, Opus).
+/// Code, Fable), Tester (Claude Code, Opus); an der Familie der Meta-Coordinator wie der Coordinator.
 Template defaultTemplate();
 
 /// Ablage der Vorlage als kompaktes JSON.
@@ -65,7 +68,8 @@ QByteArray toJson(const Template &t);
 /// Liest eine Vorlage; bei einem Fehler bleibt `*out` unverändert und `why` nennt den Grund.
 /// Abgelehnt wird, was in keinen Plan dürfte: unbekannte Rolle, eine Rolle, die nicht an ein
 /// Projekt gehört (Meta-Coordinator), „ohne Rolle“, zu viele Zeilen, zu lange Texte,
-/// Zeichen, die nicht in eine Startzeile dürfen.
+/// Zeichen, die nicht in eine Startzeile dürfen. Fehlt `family` (Vorlage von vorher), gilt dafür
+/// die Auslieferungsvorgabe.
 bool fromJson(const QByteArray &json, Template *out, QString *why = nullptr);
 
 /// Darf diese Zeichenkette als Zusatzoptionen in eine Startzeile? Nur Buchstaben, Ziffern,
@@ -102,6 +106,9 @@ enum class Problem {
     BadModel,            ///< das Modell darf nicht in eine Startzeile (Zeile übersprungen)
     BadExtraArgs,        ///< die Zusatzoptionen dürfen nicht in eine Startzeile (Zeile übersprungen)
     ModelNotSettable,    ///< der Agent belegt keine Modellangabe: startet mit seinem eigenen Modell
+    MetaCoordinatorExists,   ///< die Familie hat schon einen Meta-Coordinator (Zeile übersprungen)
+    NoFamily,            ///< die Familie gibt es nicht
+    ChooseDirectory,     ///< kein Verzeichnis genannt und keines vorzuschlagen
     NoStartId            ///< der Agent nimmt keine vorgegebene Kennung: nach einem Neustart nicht exakt
 };
 QString problemKey(Problem p);
@@ -143,6 +150,7 @@ struct Plan {
     QString projectId;                  ///< bei `projectExists`
     QString name;                       ///< Vorschlag bzw. Name des vorhandenen Projekts
     QString shortName;
+    QString familyId;                   ///< nur beim Rollensatz für eine Familie (`planFamily`)
     QString familyName;                 ///< Familie des vorhandenen Projekts (leer = ohne, oder neu)
     QList<hierarchy::ProjectDir> dirs;  ///< nur bei neuem Projekt
     QList<PlannedSession> sessions;     ///< je Zeile der Vorlage eine, in Reihenfolge
@@ -160,5 +168,15 @@ struct Plan {
 QString uncheckedDirText();
 /// Der Plan. Rein; ändert nichts und fasst keinen Netzpfad an.
 Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env);
+
+/// Rollensatz für eine Familie: eine Sitzung, der Meta-Coordinator, in `dir`. Leeres `dir` = der
+/// Vorschlag (`familyDirectory`). Das Heimatverzeichnis und die Wurzel sind hier erlaubt, aber
+/// genannt: Vorgeschlagen werden sie nie, wählen darf sie der Mensch.
+Plan planFamily(const QString &familyId, const QString &dir, const Template &tpl, const Hierarchy &h,
+                const Environment &env);
+/// Das gemeinsame Elternverzeichnis der Projektverzeichnisse der Familie (Worktrees zählen nur,
+/// wenn ein Projekt sonst nichts nennt). Leer, wenn es keines gibt oder es das Heimatverzeichnis
+/// oder die Wurzel wäre. Fasst keinen Netzpfad an.
+QString familyDirectory(const Hierarchy &h, const QString &familyId, const Environment &env);
 
 }  // namespace qtmux::roleset
