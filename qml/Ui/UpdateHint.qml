@@ -65,6 +65,7 @@ Item {
                 size: 14
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.h.text || ""
                 color: Theme.textBright
                 font.pixelSize: 12

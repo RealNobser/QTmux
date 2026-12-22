@@ -81,6 +81,7 @@ CatPage {
                         Layout.fillWidth: true
                         spacing: 0
                         Text {
+                            textFormat: Text.PlainText
                             text: modelData.name
                             color: Theme.textBright
                             font.pixelSize: 13
@@ -89,6 +90,7 @@ CatPage {
                             Layout.fillWidth: true
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: page.host.app.typeLabel(modelData.type) + " · " + page.host.app.profileSummary(modelData)
                             color: Theme.textDim
                             font.pixelSize: 11

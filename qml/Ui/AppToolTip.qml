@@ -9,9 +9,8 @@ ToolTip {
     id: control
     delay: 600          // beim blossen Überfahren soll nichts aufblitzen
     padding: 8
-    // Wer Text von Programmen zeigt (Titel, Pfade), setzt Text.PlainText; die Vorgabe lässt
-    // alle übrigen ToolTips, wie sie waren.
-    property int textFormat: Text.AutoText
+    // Reiner Text: Viele ToolTips zeigen Titel und Pfade von Programmen; Auszeichnung nutzt keiner.
+    property int textFormat: Text.PlainText
     // Mehrzeilige Auskünfte (eine Zeile je Tor, je Sitzung) setzen den Deckel höher.
     property int maxLines: 4
     // Nicht über den Bildschirmrand hinaus laufen lassen; lange Pfade brechen um.
@@ -26,4 +25,13 @@ ToolTip {
         width: Math.min(implicitWidth, 360)
     }
     background: AppPopupBg {}
+    // Ein ToolTip nimmt nie einen Klick an, der einem Element darunter gilt. Qt hält Ereignisse,
+    // die AUF einem Popup liegen, auch bei nicht modalen fest (QQuickPopupPrivate::blockInput
+    // fragt popupItem->contains); mit dieser Maske enthält er keinen Punkt. Ein Klick schließt
+    // ihn (closePolicy) und geht an das Element darunter.
+    QtObject {
+        id: noHit
+        function contains(point: point): bool { return false }
+    }
+    onAboutToShow: if (contentItem.parent) contentItem.parent.containmentMask = noHit
 }

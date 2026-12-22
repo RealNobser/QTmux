@@ -168,6 +168,7 @@ Rectangle {
                     Text {
                         id: badge
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: String(wp.entries.length)
                         color: Theme.bgMain
                         font.pixelSize: 11

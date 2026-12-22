@@ -76,6 +76,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
         Text {
+            textFormat: Text.PlainText
             id: summary
             text: !root.hardEnd ? root.countText
                 // Die Zahl zuerst: Sie ist der Teil, zu dem es etwas zu tun gibt; wird die
@@ -171,6 +172,7 @@ Rectangle {
                         RowLayout {
                             spacing: 6
                             Text {
+                                textFormat: Text.PlainText   // Titel kommen von Programmen
                                 text: entry.modelData.title
                                 color: Theme.textBright
                                 font.pixelSize: 12
@@ -179,6 +181,7 @@ Rectangle {
                             }
                             Text {
                                 visible: entry.group.length > 0
+                                textFormat: Text.PlainText
                                 text: entry.group
                                 color: Theme.textDim
                                 font.pixelSize: 11
@@ -186,6 +189,7 @@ Rectangle {
                                 Layout.maximumWidth: 140
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: "#" + entry.modelData.sessionId
                                 color: Theme.textDim
                                 font.pixelSize: 10
@@ -193,6 +197,7 @@ Rectangle {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: root.reasonText(entry.modelData.outcome)
                             color: Theme.textDim
                             font.pixelSize: 11
@@ -210,6 +215,7 @@ Rectangle {
                 color: Theme.border
             }
             Text {
+                textFormat: Text.PlainText
                 // Nur das Belegte (Entscheid 7).
                 text: (root.report.exact || 0) > 0
                       ? qsTr("Klicken öffnet das Terminal. Alle übrigen Agenten haben ihr Gespräch zurück.")

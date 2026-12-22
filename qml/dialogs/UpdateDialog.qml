@@ -138,6 +138,7 @@ Popup {
             Layout.fillWidth: true
             implicitHeight: 40
             Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
@@ -195,6 +196,7 @@ Popup {
                     size: 20
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: dlg.v.title || ""
                     color: Theme.textBright
@@ -204,6 +206,7 @@ Popup {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.topMargin: 8
                 visible: text.length > 0
@@ -217,6 +220,7 @@ Popup {
             Repeater {
                 model: dlg.v.extra || []
                 Text {
+                    textFormat: Text.PlainText
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.topMargin: 8
@@ -278,6 +282,7 @@ Popup {
                             size: 18
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: box.modelData.text
                             color: Theme.textBright
@@ -305,6 +310,7 @@ Popup {
                         width: 20; height: 20; radius: 10
                         color: Qt.alpha(Theme.accent, 0.16)
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: step.index + 1
                             color: Theme.accent
@@ -313,6 +319,7 @@ Popup {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: step.modelData
                         color: Theme.textBright
@@ -344,6 +351,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: dlg.v.progressLeft || ""
                         color: Theme.textBright
@@ -351,6 +359,7 @@ Popup {
                         font.features: { "tnum": 1 }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: dlg.v.progressRight || ""
                         color: Theme.textBright
                         font.pixelSize: 13
@@ -386,6 +395,7 @@ Popup {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: text.length > 0
                     Layout.fillWidth: true
                     text: dlg.v.progressNote || ""
@@ -481,6 +491,7 @@ Popup {
                         size: 16
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: (dlg.v.footnote || []).join("\n")
                         color: dlg.v.footnoteBoxed ? Theme.textBright : Theme.textDim

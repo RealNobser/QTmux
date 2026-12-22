@@ -45,6 +45,7 @@ CatPage {
                     anchors.rightMargin: 12
                     spacing: 2
                     Text {
+                        textFormat: Text.PlainText
                         text: modelData.name
                         color: Theme.textBright
                         font.pixelSize: 13
@@ -53,6 +54,7 @@ CatPage {
                         Layout.fillWidth: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: qsTr("Backend-Typen: %1").arg(page.typesOf(modelData.id) || qsTr("(keine)"))
                         color: Theme.textDim
                         font.pixelSize: 11
@@ -60,6 +62,7 @@ CatPage {
                         Layout.fillWidth: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: modelData.file
                         color: Theme.textDim
                         font.pixelSize: 11

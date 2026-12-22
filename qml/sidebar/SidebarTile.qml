@@ -205,6 +205,16 @@ Rectangle {
     transform: Translate { y: tile.dragDy }
 
     HoverHandler { id: hover }
+    // 🔑 Rückt die Kachel unter einem ruhenden Zeiger weg (Hinweis erscheint oder verschwindet,
+    // Liste scrollt, Zeilen kommen dazu), schließt ihr ToolTip und bleibt zu, bis sich der Zeiger
+    // bewegt. Qt meldet das Ende des Überfahrens sonst erst mit der nächsten Bewegung; der
+    // ToolTip stünde dann über dem Hinweis und verdeckte ihn.
+    property bool tipDismissed: false
+    readonly property real tipAnchor: tile.y + (tile.ListView.view
+                                                ? tile.ListView.view.y - tile.ListView.view.contentY : 0)
+    readonly property point tipPointer: hover.point.scenePosition
+    onTipAnchorChanged: tile.tipDismissed = hover.hovered
+    onTipPointerChanged: tile.tipDismissed = false
     TapHandler { onTapped: tile.activateRequested() }
     // Voller Titel + Verzeichnis + Session-ID (QTMUX-101): Die Kachel
     // elidiert lange Titel, und bei mehreren Agenten im selben Projekt
@@ -218,7 +228,7 @@ Rectangle {
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
         visible: hover.hovered && !dragH.active && text.length > 0
-                 && !tile.compact
+                 && !tile.compact && !tile.tipDismissed
         text: {
             const dir = tile.dispDir
             let t = tile.dispTitle

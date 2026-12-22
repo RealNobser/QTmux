@@ -1,6 +1,7 @@
 #include "AppController.h"
 #include "ProjectCommands.h"
 #include "FileManagerReveal.h"
+#include "LocalPaths.h"
 #include "McpAccess.h"   // QTMUX-127: Portprobe auf derselben Adresse wie der Server
 #include "qtmux_buildid.h"   // generiert bei JEDEM Build aus cmake/BuildId.cmake
 #include <QSettings>
@@ -112,6 +113,10 @@ bool AppController::openLocalPath(const QString &path) const {
     if (path.isEmpty()) return false;
     return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
+
+QString AppController::localPathOf(const QUrl &url) const { return localpaths::fromUrl(url); }
+
+QUrl AppController::folderUrl(const QString &path) const { return localpaths::toUrl(path); }
 
 QString AppController::keyChord(int key, int modifiers) const {
     // Reine Modifier-Tasten (oder leeres Event) ergeben keinen Akkord.

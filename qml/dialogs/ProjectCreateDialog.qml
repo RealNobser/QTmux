@@ -12,8 +12,10 @@ import QTmux
 //
 // Die Daten kommen aus `setup` (in der App der QML-Typ RoleSetup): proposals(), acceptProposal(),
 // postponeProposal(), rejectProposal(), rejectedProposals(), unrejectProposal().
-// Häkchen je Verzeichnis und Sitzung (Z1): Ist alles angehakt, geht die Auswahl nicht mit
-// (undefined = alles; so lehnt der Kern nicht ab, wenn inzwischen eine Sitzung endete).
+// 🔑 Angenommen wird, was der Mensch gesehen hat (Q2): Der Dialog schickt immer die Listen der
+// angehakten Verzeichnisse und Sitzungen, nie „alles“. Vor jeder Handlung vergleicht er mit dem
+// heutigen Vorschlag (`freshOf`): Kam etwas dazu oder ist Angehaktes fort, zeigt er den neuen
+// Stand mit einem Satz und übernimmt nichts; Neues steht dort ohne Häkchen (S2).
 // Über Menü und Befehlspalette (`showRejected`) zusätzlich „Anderes Verzeichnis …“ (Z2,
 // proposalForDirectory) und die abgelehnten Vorschläge zum Zurückholen.
 AppDialog {
@@ -22,6 +24,11 @@ AppDialog {
     property var setup: null
     // Pfad für die Anzeige (in der App: `~` statt des Heimatverzeichnisses).
     property var prettyPath: function(p) { return p }
+    // Name einer Sitzung, wie ihn die Seitenleiste zeigt (in der App: Main.sessionNameOf).
+    property var nameOf: function(id, title) { return title }
+    // Namen der gezeigten Sitzungen (uid → Name), beim Zeigen gemerkt: Endet eine inzwischen, gibt
+    // es ihr Fenster nicht mehr, und die Meldung nennt sie trotzdem so, wie sie in der Liste stand.
+    property var shownNames: ({})
     // Über das Menü geöffnet: auch die abgelehnten Vorschläge zeigen (zum Zurückholen).
     property bool showRejected: false
 
@@ -38,7 +45,9 @@ AppDialog {
     signal projectCreated(string name)
     signal chooseFolderRequested()
 
-    width: 440
+    // 440 px wie im Entwurf; in einem schmaleren Fenster mit Rand 16 px je Seite (Q11).
+    width: parent ? Math.min(440, parent.width - 32) : 440
+    height: parent ? Math.min(implicitHeight, parent.height - 32) : implicitHeight
     padding: 20
     header: null
     standardButtons: Dialog.NoButton
@@ -62,7 +71,9 @@ AppDialog {
         nameField.text = dlg.current ? dlg.current.name : ""
         shortField.text = dlg.current ? dlg.current.shortName : ""
         const d = {}, se = {}
+        dlg.shownNames = ({})
         if (dlg.current) {
+            dlg.rememberNames(dlg.current.sessions)
             for (let i = 0; i < dlg.current.dirs.length; ++i) d[dlg.current.dirs[i].path] = true
             for (let j = 0; j < dlg.current.sessions.length; ++j) se[dlg.current.sessions[j].uid] = true
         }
@@ -74,18 +85,95 @@ AppDialog {
         m[key] = on
         return m
     }
-    // Angehakte Einträge; null = alle (dann geht keine Auswahl an den Kern).
-    function chosen(map) {
+    // Angehakte Einträge in der gezeigten Reihenfolge, immer als Liste.
+    function chosen(rows, field, map) {
         const out = []
-        let all = true
-        for (const k in map) { if (map[k]) out.push(k); else all = false }
-        return all ? null : out
+        for (let i = 0; i < rows.length; ++i) if (map[rows[i][field]] === true) out.push(rows[i][field])
+        return out
+    }
+    // Der gezeigte Vorschlag, wie er heute lautet; null = gibt es nicht mehr (Q9). Vorschläge aus
+    // „Anderes Verzeichnis …“ (`askedDir`) fragt der Kern für ihr Verzeichnis neu.
+    function freshOf(cur) {
+        if (!cur || !dlg.setup) return null
+        if (cur.askedDir) {
+            const p = dlg.setup.proposalForDirectory(cur.askedDir)
+            if (p.error && p.error.length > 0) return null
+            p.askedDir = cur.askedDir
+            return p.key === cur.key ? p : null
+        }
+        dlg.setup.refreshProposals()
+        const ps = dlg.setup.proposals()
+        for (let i = 0; i < ps.length; ++i) if (ps[i].key === cur.key) return ps[i]
+        return null
+    }
+    function rememberNames(rows) {
+        const m = Object.assign({}, dlg.shownNames)
+        for (let i = 0; i < rows.length; ++i)
+            if (rows[i].id >= 0) m[rows[i].uid] = dlg.nameOf(rows[i].id, rows[i].title)
+        dlg.shownNames = m
+    }
+    function sessionLabel(s) {
+        const n = dlg.shownNames[s.uid]
+        return (s.id >= 0 ? "#" + s.id + " " : "") + (n !== undefined ? n : s.title)
+    }
+    // Zeilen aus `a`, die `b` nicht hat (`field` ist der Schlüssel).
+    function missingIn(a, b, field) {
+        return a.filter(function(x) { return !b.some(function(y) { return y[field] === x[field] }) })
+    }
+    // Zahl, Art und Namen: „2 Sitzungen (#3 Zsh, #4 Build), 1 Verzeichnis (~/x)“; leer = nichts.
+    function described(dirs, sessions) {
+        const names = function(rows, f) {
+            const n = rows.slice(0, 3).map(f)
+            return rows.length > 3 ? n.concat(["…"]).join(", ") : n.join(", ")
+        }
+        const out = []
+        const sn = names(sessions, function(x) { return dlg.sessionLabel(x) })
+        const dn = names(dirs, function(x) { return dlg.prettyPath(x.path) })
+        if (sessions.length === 1) out.push(qsTr("1 Sitzung (%1)").arg(sn))
+        else if (sessions.length > 1) out.push(qsTr("%1 Sitzungen (%2)").arg(sessions.length).arg(sn))
+        if (dirs.length === 1) out.push(qsTr("1 Verzeichnis (%1)").arg(dn))
+        else if (dirs.length > 1) out.push(qsTr("%1 Verzeichnisse (%2)").arg(dirs.length).arg(dn))
+        return out.join(", ")
+    }
+    // Was sich seit dem Zeigen geändert hat, als Satz; leer = nichts, was den Menschen angeht.
+    // Fort zählt nur Angehaktes, dazugekommen zählt alles.
+    function changesSince(cur, now) {
+        dlg.rememberNames(now.sessions)
+        const gone = dlg.described(
+            dlg.missingIn(cur.dirs, now.dirs, "path").filter(function(x) { return dlg.dirOn[x.path] === true }),
+            dlg.missingIn(cur.sessions, now.sessions, "uid").filter(function(x) { return dlg.sessionOn[x.uid] === true }))
+        const added = dlg.described(dlg.missingIn(now.dirs, cur.dirs, "path"),
+                                    dlg.missingIn(now.sessions, cur.sessions, "uid"))
+        const out = []
+        if (gone.length > 0) out.push(qsTr("Nicht mehr dabei: %1.").arg(gone))
+        if (added.length > 0) out.push(qsTr("Neu und nicht angehakt: %1.").arg(added))
+        if (out.length > 0) out.push(qsTr("Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an."))
+        return out.join(" ")
+    }
+    // Zeigt den heutigen Stand des Vorschlags; Name, Kürzel und Häkchen bleiben. Neues erscheint
+    // ohne Häkchen: Der Mensch hat es noch nicht gesehen (S2).
+    function showFresh(now) {
+        const list = dlg.items.slice()
+        list[dlg.index] = now
+        const d = {}, se = {}
+        for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] === true
+        for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] === true
+        dlg.rememberNames(now.sessions)
+        dlg.items = list
+        dlg.dirOn = d
+        dlg.sessionOn = se
+    }
+    // Der Vorschlag ist fort (Gruppe umbenannt, Sitzungen beendet, inzwischen angelegt).
+    function showGone() {
+        dlg.reload(dlg.index)
+        dlg.errorText = qsTr("Diesen Vorschlag gibt es nicht mehr. Hier steht der neue Stand.")
     }
     // Vom Ordnerdialog in Main.qml: Vorschlag für ein beliebiges Verzeichnis (Z2).
     function useDirectory(path) {
         if (!dlg.setup) return
         const p = dlg.setup.proposalForDirectory(path)
         if (p.error && p.error.length > 0) { dlg.errorText = p.error; return }
+        p.askedDir = path
         const list = dlg.items.filter(function(x) { return x.key !== p.key })
         list.unshift(p)
         dlg.items = list
@@ -100,22 +188,37 @@ AppDialog {
 
     function createProject() {
         if (!dlg.canCreate || !dlg.setup) return
+        const now = dlg.freshOf(dlg.current)
+        if (!now) { dlg.showGone(); return }
+        const changes = dlg.changesSince(dlg.current, now)
+        if (changes.length > 0) {
+            dlg.showFresh(now)
+            dlg.errorText = changes
+            return
+        }
         const name = nameField.text.trim()
-        const ds = dlg.chosen(dlg.dirOn), ss = dlg.chosen(dlg.sessionOn)
-        const why = (ds === null && ss === null)
-                ? dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "")
-                : dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
-                                           ds === null ? undefined : ds, ss === null ? undefined : ss)
+        const why = dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
+                                             dlg.chosen(dlg.current.dirs, "path", dlg.dirOn),
+                                             dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn))
         if (why.length > 0) { dlg.errorText = why; return }
         dlg.projectCreated(name)
         dlg.close()
     }
+    // Ein Vorschlag für ein Verzeichnis ohne Git-Projekt entsteht nur auf Anfrage; „Später“ und
+    // „Nicht mehr vorschlagen“ bedeuten dort nichts (Q10).
+    readonly property bool onRequestOnly: dlg.current !== null && dlg.current.key.startsWith("dir:")
     function later() {
-        if (dlg.current && dlg.setup) dlg.setup.postponeProposal(dlg.current.key)
+        if (dlg.current && dlg.setup && !dlg.onRequestOnly) {
+            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            dlg.setup.postponeProposal(dlg.current.key)
+        }
         dlg.close()
     }
     function never() {
-        if (dlg.current && dlg.setup) dlg.setup.rejectProposal(dlg.current.key)
+        if (dlg.current && dlg.setup) {
+            if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
+            dlg.setup.rejectProposal(dlg.current.key)
+        }
         dlg.close()
     }
     function unreject(key) {
@@ -125,10 +228,11 @@ AppDialog {
         dlg.reload(dlg.index)
     }
 
-    // Schlüssel eines abgelehnten Vorschlags („root:<Pfad>“, „group:<Name>“) als Text.
+    // Schlüssel eines abgelehnten Vorschlags („root:<Pfad>“, „dir:<Pfad>“, „group:<Name>“) als Text.
     function rejectedText(key) {
         if (key.startsWith("group:")) return qsTr("Gruppe „%1“").arg(key.substring(6))
         if (key.startsWith("root:")) return dlg.prettyPath(key.substring(5))
+        if (key.startsWith("dir:")) return dlg.prettyPath(key.substring(4))
         return key
     }
     // Ein Satz je Grenzfall eines Vorschlags (`occasions`).
@@ -162,264 +266,319 @@ AppDialog {
         id: body
         spacing: 14
 
-        Text {
-            textFormat: Text.PlainText
-            Layout.fillWidth: true
-            text: qsTr("Projekt anlegen")
-            color: Theme.textBright
-            font.pixelSize: 15
-            font.bold: true
-            elide: Text.ElideRight
-        }
+        // Fokus zurückholen, wenn ein Fenster, das währenddessen entsteht oder verschwindet,
+        // ihn ins Terminal legt.
+        DialogFocusGuard { popup: dlg; target: dlg.current ? nameField : createButton }
 
-        // Mehrere Vorschläge: blättern (der Hinweis nennt den ersten).
-        RowLayout {
-            objectName: "pager"
-            visible: dlg.items.length > 1
-            Layout.fillWidth: true
-            spacing: 6
+        // Inhalt rollt, die Knopfzeile darunter bleibt stehen (S5).
+        DialogBody {
+            objectName: "body"
+            spacing: 14
+
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: qsTr("Vorschlag %1 von %2").arg(dlg.index + 1).arg(dlg.items.length)
-                color: Theme.muted
-                font.pixelSize: 12
-            }
-            UpdateButton {
-                objectName: "prevButton"
-                role: "Quiet"; text: "‹"; implicitHeight: 28
-                Accessible.name: qsTr("Voriger Vorschlag")
-                enabled: dlg.index > 0
-                onClicked: { dlg.index--; dlg.errorText = ""; dlg.fillFields() }
-            }
-            UpdateButton {
-                objectName: "nextButton"
-                role: "Quiet"; text: "›"; implicitHeight: 28
-                Accessible.name: qsTr("Nächster Vorschlag")
-                enabled: dlg.index < dlg.items.length - 1
-                onClicked: { dlg.index++; dlg.errorText = ""; dlg.fillFields() }
-            }
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            objectName: "emptyText"
-            visible: dlg.current === null
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.textBright
-            font.pixelSize: 13
-            text: dlg.showRejected
-                  ? qsTr("Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.")
-                  : qsTr("Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.")
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            objectName: "sourceText"
-            visible: dlg.current !== null
-            Layout.fillWidth: true
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            color: Theme.textBright
-            font.pixelSize: 13
-            text: !dlg.current ? ""
-                  : dlg.current.source === "group"
-                    ? qsTr("Die Gruppe „%1“ kann ein Projekt werden.").arg(dlg.current.groupName)
-                    : qsTr("QTmux hat in %1 ein Git-Projekt erkannt.")
-                          .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
-        }
-
-        // Name und Kürzel nebeneinander (Kürzel 64 px, Abstand 10).
-        RowLayout {
-            visible: dlg.current !== null
-            Layout.fillWidth: true
-            spacing: 10
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
-                DialogField {
-                    id: nameField
-                    objectName: "nameField"
-                    Layout.fillWidth: true
-                    focus: true
-                    KeyNavigation.tab: shortField
-                    onAccepted: dlg.createProject()
-                }
-            }
-            ColumnLayout {
-                Layout.preferredWidth: 64
-                spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
-                DialogField {
-                    id: shortField
-                    objectName: "shortField"
-                    Layout.fillWidth: true
-                    maximumLength: 4
-                    onAccepted: dlg.createProject()
-                }
-            }
-        }
-
-        ColumnLayout {
-            visible: dlg.current !== null
-            Layout.fillWidth: true
-            spacing: 4
-            Text { textFormat: Text.PlainText; text: qsTr("Verzeichnisse"); color: Theme.muted; font.pixelSize: 12 }
-            Text {
-                textFormat: Text.PlainText
-                visible: dlg.current !== null && dlg.current.dirs.length === 0
-                text: qsTr("Keine")
+                text: qsTr("Projekt anlegen")
                 color: Theme.textBright
-                font.pixelSize: 13
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideRight
             }
-            ListView {
-                objectName: "dirList"
+
+            // Mehrere Vorschläge: blättern (der Hinweis nennt den ersten).
+            RowLayout {
+                objectName: "pager"
+                visible: dlg.items.length > 1
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 19 * 4)
-                visible: count > 0
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar { policy: dirList.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
-                id: dirList
-                model: dlg.current ? dlg.current.dirs : []
-                delegate: DialogCheck {
-                    required property var modelData
-                    objectName: "dirCheck"
-                    width: ListView.view.width
-                    elideMode: Text.ElideMiddle
-                    checked: dlg.dirOn[modelData.path] === true
-                    onToggled: dlg.dirOn = dlg.toggle(dlg.dirOn, modelData.path, checked)
-                    text: dlg.prettyPath(modelData.path) + "  ·  "
-                          + (modelData.worktree ? qsTr("Worktree") : qsTr("Git-Wurzel"))
+                spacing: 6
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: qsTr("Vorschlag %1 von %2").arg(dlg.index + 1).arg(dlg.items.length)
+                    color: Theme.muted
+                    font.pixelSize: 12
+                }
+                UpdateButton {
+                    objectName: "prevButton"
+                    role: "Quiet"; text: "‹"; implicitHeight: 28
+                    Accessible.name: qsTr("Voriger Vorschlag")
+                    enabled: dlg.index > 0
+                    onClicked: { dlg.index--; dlg.errorText = ""; dlg.fillFields() }
+                }
+                UpdateButton {
+                    objectName: "nextButton"
+                    role: "Quiet"; text: "›"; implicitHeight: 28
+                    Accessible.name: qsTr("Nächster Vorschlag")
+                    enabled: dlg.index < dlg.items.length - 1
+                    onClicked: { dlg.index++; dlg.errorText = ""; dlg.fillFields() }
                 }
             }
-        }
 
-        ColumnLayout {
-            visible: dlg.current !== null
-            Layout.fillWidth: true
-            spacing: 4
-            Text { textFormat: Text.PlainText; text: qsTr("Sitzungen, die dazugehören würden"); color: Theme.muted; font.pixelSize: 12 }
             Text {
                 textFormat: Text.PlainText
-                visible: dlg.current !== null && dlg.current.sessions.length === 0
-                text: qsTr("Keine")
-                color: Theme.textBright
-                font.pixelSize: 13
-            }
-            ListView {
-                id: sessionList
-                objectName: "sessionList"
-                Layout.fillWidth: true
-                // Höchstens sechs Zeilen; mehr scrollt, der Dialog wächst nicht aus dem Fenster.
-                Layout.preferredHeight: Math.min(contentHeight, 19 * 6,
-                                                 Math.max(19 * 2, dlg.maxBodyHeight - 420))
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar { policy: sessionList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-                model: dlg.current ? dlg.current.sessions : []
-                delegate: DialogCheck {
-                    required property var modelData
-                    objectName: "sessionCheck"
-                    width: ListView.view.width - (sessionList.interactive ? 10 : 0)
-                    checked: dlg.sessionOn[modelData.uid] === true
-                    onToggled: dlg.sessionOn = dlg.toggle(dlg.sessionOn, modelData.uid, checked)
-                    text: (modelData.id >= 0 ? "#" + modelData.id + " " : "") + modelData.title
-                }
-            }
-        }
-
-        // Grenzfälle des Vorschlags, je ein Satz.
-        Repeater {
-            model: dlg.current ? dlg.current.occasions : []
-            delegate: Text {
-                textFormat: Text.PlainText
-                required property string modelData
-                objectName: "occasion"
-                visible: text.length > 0
+                objectName: "emptyText"
+                visible: dlg.current === null
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
-                font.pixelSize: 12
-                text: "• " + dlg.occasionText(modelData)
+                font.pixelSize: 13
+                text: dlg.showRejected
+                      ? qsTr("Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.")
+                      : qsTr("Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.")
             }
-        }
 
-        Text {
-            textFormat: Text.PlainText
-            visible: dlg.current !== null
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.muted
-            font.pixelSize: 12
-            text: qsTr("Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.")
-        }
+            Text {
+                textFormat: Text.PlainText
+                objectName: "sourceText"
+                visible: dlg.current !== null
+                Layout.fillWidth: true
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                color: Theme.textBright
+                font.pixelSize: 13
+                text: !dlg.current ? ""
+                      : dlg.current.source === "group"
+                        ? qsTr("Die Gruppe „%1“ kann ein Projekt werden.").arg(dlg.current.groupName)
+                        : dlg.onRequestOnly
+                        ? qsTr("Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.")
+                              .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
+                        : qsTr("QTmux hat in %1 ein Git-Projekt erkannt.")
+                              .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
+            }
 
-        // Abgelehnte Vorschläge (nur über Menü und Befehlspalette).
-        ColumnLayout {
-            objectName: "rejectedBox"
-            visible: dlg.showRejected && dlg.rejected.length > 0
-            Layout.fillWidth: true
-            spacing: 4
-            Text { textFormat: Text.PlainText; text: qsTr("Nicht mehr vorgeschlagen"); color: Theme.muted; font.pixelSize: 12 }
-            Repeater {
-                model: dlg.rejected
-                delegate: RowLayout {
-                    id: rejRow
-                    required property string modelData
+            // Name und Kürzel nebeneinander (Kürzel 64 px, Abstand 10).
+            RowLayout {
+                visible: dlg.current !== null
+                Layout.fillWidth: true
+                spacing: 10
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        textFormat: Text.PlainText
+                    spacing: 4
+                    Text { textFormat: Text.PlainText; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
+                    DialogField {
+                        id: nameField
+                        objectName: "nameField"
                         Layout.fillWidth: true
-                        text: dlg.rejectedText(rejRow.modelData)
-                        color: Theme.textBright
-                        font.pixelSize: 13
-                        elide: Text.ElideMiddle
+                        focus: true
+                        KeyNavigation.tab: shortField
+                        onAccepted: dlg.createProject()
                     }
-                    UpdateButton {
-                        objectName: "unrejectButton"
-                        role: "Secondary"; implicitHeight: 28
-                        text: qsTr("Wieder vorschlagen")
-                        onClicked: dlg.unreject(rejRow.modelData)
+                }
+                ColumnLayout {
+                    objectName: "shortColumn"
+                    // Layouts füllen als Kind von selbst die Breite; das Kürzel bleibt 64 px (Entwurf).
+                    Layout.fillWidth: false
+                    // Breiter nur, wenn es die Beschriftung ist (englisch „Short name“); sonst ragte das
+                    // Feld über den Rand des Dialogs.
+                    Layout.preferredWidth: Math.max(64, Math.ceil(shortLabel.implicitWidth))
+                    spacing: 4
+                    Text { id: shortLabel; textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
+                    DialogField {
+                        id: shortField
+                        objectName: "shortField"
+                        Layout.fillWidth: true
+                        maximumLength: 4
+                        onAccepted: dlg.createProject()
                     }
                 }
             }
+
+            ColumnLayout {
+                visible: dlg.current !== null
+                Layout.fillWidth: true
+                spacing: 4
+                Text { textFormat: Text.PlainText; text: qsTr("Verzeichnisse"); color: Theme.muted; font.pixelSize: 12 }
+                Text {
+                    textFormat: Text.PlainText
+                    visible: dlg.current !== null && dlg.current.dirs.length === 0
+                    text: qsTr("Keine")
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
+                ListView {
+                    objectName: "dirList"
+                    cacheBuffer: 100000    // alle Zeilen anlegen: Tab erreicht nur, was es gibt
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, 19 * 4)
+                    visible: count > 0
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: dirList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                    id: dirList
+                    model: dlg.current ? dlg.current.dirs : []
+                    delegate: DialogCheck {
+                        required property var modelData
+                        objectName: "dirCheck"
+                        required property int index
+                        row: index
+                        width: ListView.view.width - (dirList.interactive ? 10 : 0)
+                        elideMode: Text.ElideMiddle
+                        checked: dlg.dirOn[modelData.path] === true
+                        onToggled: dlg.dirOn = dlg.toggle(dlg.dirOn, modelData.path, checked)
+                        text: dlg.prettyPath(modelData.path) + "  ·  "
+                              + (dlg.onRequestOnly ? qsTr("Verzeichnis")
+                                 : modelData.worktree ? qsTr("Worktree") : qsTr("Git-Wurzel"))
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: dlg.current !== null
+                Layout.fillWidth: true
+                spacing: 4
+                Text { textFormat: Text.PlainText; text: qsTr("Sitzungen, die dazugehören würden"); color: Theme.muted; font.pixelSize: 12 }
+                Text {
+                    textFormat: Text.PlainText
+                    visible: dlg.current !== null && dlg.current.sessions.length === 0
+                    text: qsTr("Keine")
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
+                ListView {
+                    id: sessionList
+                    objectName: "sessionList"
+                    cacheBuffer: 100000    // alle Zeilen anlegen: Tab erreicht nur, was es gibt
+                    Layout.fillWidth: true
+                    // Höchstens sechs Zeilen; mehr scrollt, der Dialog wächst nicht aus dem Fenster.
+                    Layout.preferredHeight: Math.min(contentHeight, 19 * 6,
+                                                     Math.max(19 * 2, dlg.maxBodyHeight - 420))
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: sessionList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                    model: dlg.current ? dlg.current.sessions : []
+                    delegate: DialogCheck {
+                        required property var modelData
+                        objectName: "sessionCheck"
+                        required property int index
+                        row: index
+                        width: ListView.view.width - (sessionList.interactive ? 10 : 0)
+                        checked: dlg.sessionOn[modelData.uid] === true
+                        onToggled: dlg.sessionOn = dlg.toggle(dlg.sessionOn, modelData.uid, checked)
+                        text: dlg.sessionLabel(modelData)
+                    }
+                }
+            }
+
+            // Grenzfälle des Vorschlags, je ein Satz. Viele Sätze scrollen (Q11).
+            ListView {
+                id: occasionList
+                objectName: "occasionList"
+                visible: count > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, Math.max(60, Math.min(180, dlg.maxBodyHeight - 440)))
+                clip: true
+                spacing: 6
+                cacheBuffer: 2000       // alle Sätze anlegen, sonst schätzt die Liste ihre Höhe
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: occasionList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                model: dlg.current ? dlg.current.occasions.filter(function(k) { return dlg.occasionText(k).length > 0 }) : []
+                delegate: Text {
+                    textFormat: Text.PlainText
+                    required property string modelData
+                    objectName: "occasion"
+                    width: ListView.view.width - (occasionList.interactive ? 10 : 0)
+                    wrapMode: Text.WordWrap
+                    color: Theme.textBright
+                    font.pixelSize: 12
+                    text: "• " + dlg.occasionText(modelData)
+                }
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                visible: dlg.current !== null
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.muted
+                font.pixelSize: 12
+                text: qsTr("Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.")
+            }
+
+            // Abgelehnte Vorschläge (nur über Menü und Befehlspalette).
+            ColumnLayout {
+                objectName: "rejectedBox"
+                visible: dlg.showRejected && dlg.rejected.length > 0
+                Layout.fillWidth: true
+                spacing: 4
+                Text { textFormat: Text.PlainText; text: qsTr("Nicht mehr vorgeschlagen"); color: Theme.muted; font.pixelSize: 12 }
+                ListView {
+                    id: rejectedList
+                    objectName: "rejectedList"
+                    Layout.fillWidth: true
+                    // Höchstens drei Zeilen, bei wenig Platz zwei; mehr scrollt (Q11).
+                    Layout.preferredHeight: Math.min(contentHeight, 32 * (dlg.maxBodyHeight > 560 ? 3 : 2))
+                    clip: true
+                    spacing: 4
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: rejectedList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                    model: dlg.rejected
+                    delegate: RowLayout {
+                        id: rejRow
+                        required property string modelData
+                        width: ListView.view.width - (rejectedList.interactive ? 10 : 0)
+                        spacing: 8
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            text: dlg.rejectedText(rejRow.modelData)
+                            color: Theme.textBright
+                            font.pixelSize: 13
+                            elide: Text.ElideMiddle
+                        }
+                        UpdateButton {
+                            objectName: "unrejectButton"
+                            role: "Secondary"; implicitHeight: 28
+                            text: qsTr("Wieder vorschlagen")
+                            onClicked: dlg.unreject(rejRow.modelData)
+                        }
+                    }
+                }
+            }
+
+            // Über Menü und Befehlspalette: ein Projekt aus einem beliebigen Verzeichnis (Z2).
+            UpdateButton {
+                objectName: "otherDirButton"
+                visible: dlg.showRejected
+                role: "Secondary"
+                implicitHeight: 28
+                text: qsTr("Anderes Verzeichnis …")
+                onClicked: dlg.chooseFolderRequested()
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                objectName: "errorText"
+                visible: dlg.errorText.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.danger
+                font.pixelSize: 12
+                text: dlg.errorText
+            }
         }
 
-        // Über Menü und Befehlspalette: ein Projekt aus einem beliebigen Verzeichnis (Z2).
-        UpdateButton {
-            objectName: "otherDirButton"
-            visible: dlg.showRejected
-            role: "Secondary"
-            implicitHeight: 28
-            text: qsTr("Anderes Verzeichnis …")
-            onClicked: dlg.chooseFolderRequested()
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            objectName: "errorText"
-            visible: dlg.errorText.length > 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.danger
-            font.pixelSize: 12
-            text: dlg.errorText
-        }
-
-        RowLayout {
+        // Passen die Knöpfe nicht nebeneinander (schmales Fenster), stehen sie untereinander;
+        // sonst hielte die Zeile den ganzen Inhalt breiter als den Dialog (Q11).
+        GridLayout {
+            id: buttonRow
+            readonly property bool stacked: dlg.availableWidth
+                < createButton.implicitWidth + 2 * columnSpacing
+                  + (laterButton.visible ? laterButton.implicitWidth : 0)
+                  + (neverButton.visible ? neverButton.implicitWidth : 0)
             Layout.fillWidth: true
             Layout.topMargin: 4
-            spacing: 8
-            Item { Layout.fillWidth: true }
+            columnSpacing: 8
+            rowSpacing: 8
+            columns: buttonRow.stacked ? 1 : 4
+            Item { visible: !buttonRow.stacked; Layout.fillWidth: true }
             UpdateButton {
                 id: neverButton
                 objectName: "neverButton"
-                visible: dlg.current !== null
+                Layout.fillWidth: buttonRow.stacked
+                visible: dlg.current !== null && !dlg.onRequestOnly
                 implicitHeight: 28
                 text: qsTr("Nicht mehr vorschlagen")
                 onClicked: dlg.never()
@@ -427,14 +586,16 @@ AppDialog {
             UpdateButton {
                 id: laterButton
                 objectName: "laterButton"
+                Layout.fillWidth: buttonRow.stacked
                 visible: dlg.current !== null
                 implicitHeight: 28
-                text: qsTr("Später")
+                text: dlg.onRequestOnly ? qsTr("Abbrechen") : qsTr("Später")
                 onClicked: dlg.later()
             }
             UpdateButton {
                 id: createButton
                 objectName: "createButton"
+                Layout.fillWidth: buttonRow.stacked
                 role: "Primary"
                 implicitHeight: 28
                 text: dlg.current ? qsTr("Projekt anlegen") : qsTr("Schließen")

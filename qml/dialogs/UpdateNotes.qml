@@ -37,6 +37,7 @@ Rectangle {
         anchors.leftMargin: 16; anchors.rightMargin: 16
         height: 36
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: root.head
             color: Theme.textBright
@@ -45,6 +46,7 @@ Rectangle {
             elide: Text.ElideRight
         }
         Text {
+            textFormat: Text.PlainText
             text: root.meta
             color: Theme.textDim
             font.pixelSize: 12
@@ -69,6 +71,7 @@ Rectangle {
             spacing: 0
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.empty
                 Layout.fillWidth: true
                 text: root.emptyText
@@ -91,8 +94,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 onLinkActivated: (url) => root.openLink(url)
                 HoverHandler { cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                ToolTip.visible: hoveredLink.length > 0
-                ToolTip.text: hoveredLink
+                AppToolTip { delay: 0; visible: parent.hoveredLink.length > 0; text: parent.hoveredLink }
             }
             Repeater {
                 model: root.blocks
@@ -174,8 +176,7 @@ Rectangle {
                                 wrapMode: Text.WordWrap
                                 onLinkActivated: (url) => root.openLink(url)
                                 HoverHandler { cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                ToolTip.visible: hoveredLink.length > 0
-                                ToolTip.text: hoveredLink
+                                AppToolTip { delay: 0; visible: parent.hoveredLink.length > 0; text: parent.hoveredLink }
                             }
                         }
                     }

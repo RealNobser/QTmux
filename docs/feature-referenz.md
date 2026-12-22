@@ -1574,6 +1574,92 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
   Eintrag.
 
+### Oberfläche: Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6)
+
+- **Hinweis** `qml/sidebar/ProjectHint.qml`: eine Zeile über der Liste, gestrichelter Rand
+  (`QtQuick.Shapes`, Entscheid 20), „Projekt erkannt: {Name}“ und „Ansehen …“. Sichtbar nur bei
+  `RoleSetup.hasProposals` und ausgeklappter Leiste; sonst belegt er keinen Platz (die Leiste ist
+  dann pixelgleich mit dem Stand davor). Er nennt den ersten Vorschlag; der Dialog blättert.
+  Gezählt wird nach dem Einfügen von Sitzungen (Start, Wiederherstellung, neue Sitzung) und
+  nach jeder Änderung der Fenstergruppen, nicht nach `cd`: Der Hinweis zu einem Verzeichnis, in das eine laufende
+  Sitzung wechselt, erscheint erst mit der nächsten neuen Sitzung oder dem nächsten Start.
+- **Dialog „Projekt anlegen“** `qml/dialogs/ProjectCreateDialog.qml` (440 px, Texte des
+  Entwurfs wörtlich, ohne Feld „Familie“ bis Stufe 5): Name und Kürzel, Verzeichnisse mit
+  „Git-Wurzel“ bzw. „Worktree“, Sitzungen, je mit Häkchen, je Grenzfall (`occasions`) ein Satz,
+  Hinweis „noch keine Rolle“. Knöpfe „Nicht mehr vorschlagen“, „Später“, Hauptknopf „Projekt
+  anlegen“; Enter = Hauptknopf, Esc schließt ohne Änderung, danach Fokus ins aktive Pane. Die
+  Sitzungsliste scrollt ab sechs Zeilen und wächst nicht aus dem Fenster. Über Menü Ansicht und
+  Befehlspalette („Projekt anlegen …“) zählt der Dialog neu, zeigt zusätzlich die abgelehnten
+  Vorschläge mit „Wieder vorschlagen“ und „Anderes Verzeichnis …“ (Ordnerdialog,
+  `proposalForDirectory`; gehört das Verzeichnis schon zu einem Projekt, steht der Satz im Dialog).
+  Ein Verzeichnis ohne Git-Projekt (`dir:`) heißt auch so und bietet kein „Nicht mehr
+  vorschlagen“. 🔑 **Angenommen wird, was der Mensch gesehen hat:** Der Dialog schickt immer die
+  Listen des Angehakten (leer = nichts), nie „alles“; vor jeder Handlung vergleicht er mit dem
+  heutigen Vorschlag (`freshOf`). Kam etwas dazu oder ist Angehaktes fort, nennt er Zahl, Art
+  und Namen, zeigt den neuen Stand (Neues ohne Häkchen) und legt erst beim nächsten Mal an. Gibt es den Vorschlag nicht mehr (Gruppe
+  umbenannt), lädt er neu und merkt sich keinen toten Schlüssel. Sitzungen heißen wie in der
+  Seitenleiste (`Main.sessionNameOf` über `windowTitle`, eine Quelle); hat ihr Fenster mehrere,
+  folgt der eigene Titel. Der Name wird beim Zeigen gemerkt, damit eine Meldung ihn auch nach dem
+  Ende der Sitzung nennt. Ohne Rolle schickt der Kern den
+  Agenten keine Nachricht.
+- **Dialog „Rollensatz anlegen“** `qml/dialogs/RoleSetDialog.qml` (kein Entwurf, Aufbau wie
+  oben): Verzeichnis (Vorgabe das des aktiven Fensters, Feld oder „Auswählen …“), Projekt neu
+  (Name, Kürzel änderbar) oder vorhanden, je Zeile Rolle, Agent und Modell, übersprungene Zeilen
+  blass mit Grund, blockierende Befunde rot. Enter im Verzeichnisfeld plant nur neu (der Plan,
+  den der Mensch sieht, ist der, der läuft); sonst Enter = Hauptknopf. Nach `executeRoleSet`
+  wartet der Dialog auf `roleSetPlaced` derselben `projectId` (Esc und Klick daneben schließen
+  dann nicht); bei Erfolg Toast „Rollensatz angelegt: …“, sonst der Satz des Kerns; er
+  nennt auch, was sich nicht zurücknehmen ließ. Von Hand geschlossene Sitzungen (`closed`) zählen
+  im Toast nicht mit. Name und Kürzel bleiben nach einem Fehlschlag stehen. Ein offener Dialog
+  startet nicht neu, sonst ginge das Ergebnis des laufenden Satzes verloren. Der Dialog schließt
+  selbst nie eine Sitzung. **Familie** (Stufe 5): Das Feld erscheint nur, wenn es Familien gibt;
+  Vorgabe „keine“, erkannt am Platz in der Liste, nicht am Wort (eine Familie darf so heißen). Ein
+  vorhandenes Projekt behält seine, der Dialog nennt sie nur. Wege: Menü Agent,
+  Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
+  Oberfläche nicht änderbar. **Grenze:** Das Verzeichnisfeld plant 300 ms nach der letzten Taste
+  auf dem GUI-Thread. An fünf Repos bis 2095 Dateien und 12 Worktrees dauerte das höchstens 1 ms
+  (2026-12-22, warmer Cache). Einen Netzpfad (`\\server`, `//server`) fasst der
+  Kern beim Planen nicht an; der Dialog zeigt dessen Satz (`dirNote`), geprüft wird beim Anlegen, und
+  ein Server, der nicht antwortet, hält die Oberfläche dann so lange an. Ein eingehängtes, hängendes
+  Laufwerk erkennt auch der Kern nicht.
+- **Niedriges oder schmales Fenster:** Der Inhalt beider Dialoge rollt (`qml/Ui/DialogBody.qml`), die
+  Knopfzeile bleibt stehen; passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
+  Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
+- **Fokus** (`qml/Ui/DialogFocusGuard.qml`, in beiden Dialogen): Fenster, die entstehen oder
+  verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
+  den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf
+  gemessen) und könnten die Rückfrage eines eben gestarteten Agenten beantworten. 🔑 Solange der
+  Dialog offen ist, landet kein Tastendruck dahinter: Der Wächter holt den Fokus sofort zurück,
+  und während der Dialog wartet, schluckt eine Senke jede Taste. Zurückgeholt wird nur von Inhalt
+  außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Andere Dialoge der App haben
+  den Wächter nicht.
+- 🔑 **Native Menüleiste (macOS):** Sie bleibt bei offenem modalem Dialog bedienbar. Darum startet
+  ein offener Rollensatz-Dialog nicht neu, und sein Eintrag ist beim Warten ausgegraut; „Projekt
+  anlegen …“ öffnet sich darüber, danach kehrt der Fokus zurück (alles gemessen). Messfalle: Qt
+  hängt die Menüs erst an, wenn das Fenster aktiv ist; in einer Testinstanz im Hintergrund trägt
+  `NSApp.mainMenu` nur die Vorgaben, ein „nicht gefunden“ dort sagt nichts.
+- 🔑 **ToolTip und ruhender Zeiger:** Verschwindet der Hinweis, rückt die erste Kachel unter den
+  Zeiger und zeigt nach 0,6 s ihren ToolTip oberhalb. Kam der Hinweis zurück, blieb der ToolTip
+  bis zur nächsten Zeigerbewegung offen, verdeckte ihn und nahm den ersten Klick an (gemessen).
+  Zwei Regeln: Der ToolTip einer Kachel schließt, sobald sie unter dem Zeiger wegrückt, und bleibt
+  bis zu dessen nächster Bewegung zu (`tipDismissed` in `SidebarTile.qml`). Und kein `AppToolTip`
+  nimmt je einen Klick an: Qt hält auch bei nicht modalen Popups Ereignisse fest, die auf ihnen
+  liegen (`enabled: false` genügt nicht); eine `containmentMask` ohne Punkte hebt das auf. Tests
+  `restingPointerHitsTheHint`, `toolTipLetsClicksThrough` (`test_sidebarqml`).
+- **Flyout und Tooltip** zeigen „Projekt: {Name}“ bzw. „Projekt: {Name} · {Rolle}“ aus
+  `SessionModel::membershipFor(sessionId)` (nur lesend, Signal `membershipsChanged` aus
+  `HierarchyStore::changed`); ohne Zugehörigkeit keine Zeile.
+- **Texte von außen** erscheinen in der ganzen App als reiner Text, auch in „Wartende Nachrichten“,
+  der SFTP-Liste und den Einstellungen; Menüeinträge mit fremden Namen (Gruppen, Shells, Plugins)
+  sind `qml/Ui/NameMenuItem.qml`. Regel und Wächter (`test_plaintext`, liest jede QML-Datei):
+  `qml/CLAUDE.md`. Einzige Auszeichnung: die Änderungshinweise des Updaters, vom Hub maskiert.
+- **Tests:** `test_roledialogsqml` (beide Dialoge gegen eine Attrappe von `RoleSetup`: Aufrufe,
+  Häkchen, Enter/Esc/Tab, Tasten beim Warten, Größe, englische Texte), `test_rolesetupqml`
+  (dieselben Dialoge am echten `RoleSetup`: Auswahl als Liste, Fortgefallenes, tote Schlüssel,
+  Rücknahme; die Verdrahtung in `Main.qml` nur am Quelltext, bedient in der E2E), `test_sidebarqml`
+  (Hinweis samt Klick, Menüeintrag, Texte als PlainText in der Leiste, `tileRuntimeStates`),
+  `test_plaintext` (alle QML-Dateien), `test_sessionmembership`.
+
 ### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
 
 - **Urteil im Kern** (`core/RoleEnforce`): `judge(modus, unknownCaller, bestand, aufrufer,

@@ -53,6 +53,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
         Text {
+            textFormat: Text.PlainText
             visible: row.title.length > 0
             width: parent.width
             text: row.title
@@ -61,6 +62,7 @@ Item {
             wrapMode: Text.WordWrap
         }
         Text {
+            textFormat: Text.PlainText
             visible: row.description.length > 0
             width: parent.width
             text: row.description

@@ -1,0 +1,50 @@
+#pragma once
+
+#include "TestSpeaks.h"
+
+#include <QFont>
+#include <QFontDatabase>
+#include <QFontMetricsF>
+#include <QGuiApplication>
+#include <QQuickWindow>
+
+/// Umgebung der Oberflächentests (QTMUX-167, S7).
+///
+/// Der Windows-Runner der CI hat keine Schriftfamilie (jedes Zeichen ein Kasten von 12 × 12), und
+/// ein Fenster kann dort inaktiv bleiben. Fälle, die echte Schriftmaße oder ein aktives Fenster
+/// brauchen, überspringen dort mit Satz, statt falsch rot zu werden oder still zu bestehen.
+/// `QTMUX_TEST_WIDE_FONT=1` stellt die breiten Zeichen auf jeder Plattform nach.
+namespace qtmux_test {
+
+inline void applyWideFontIfAsked()
+{
+    if (!qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return;
+    QFont f = QGuiApplication::font();
+    f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
+    QGuiApplication::setFont(f);
+}
+
+/// Gibt es Schriften mit unterschiedlich breiten Zeichen? Ohne sie sagen Breiten nichts.
+inline bool realFonts()
+{
+    if (QFontDatabase::families().isEmpty() || qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return false;
+    const QFontMetricsF fm(QGuiApplication::font());
+    return fm.horizontalAdvance(QStringLiteral("iiiiiiii")) < fm.horizontalAdvance(QStringLiteral("WWWWWWWW")) * 0.8;
+}
+
+}  // namespace qtmux_test
+
+/// Überspringen nur, wo es erwartet ist: unter Windows (und bei nachgestellten breiten Zeichen).
+/// Auf macOS und Linux ist eine fehlende Voraussetzung ein Fehler, sonst verschwände die Prüfung still.
+#if defined(Q_OS_WIN)
+#define QTMUX_MISSING(why) QSKIP(why)
+#else
+#define QTMUX_MISSING(why) \
+    do { if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) QSKIP(why); QFAIL(why); } while (false)
+#endif
+
+#define NEEDS_REAL_FONTS() \
+    do { if (!qtmux_test::realFonts()) QTMUX_MISSING("Hier gibt es keine echten Schriftmaße; geprüft werden Breiten und Lagen."); } while (false)
+#define NEEDS_ACTIVE_WINDOW(w) \
+    do { (w)->requestActivate(); \
+         if (!QTest::qWaitForWindowActive(w, 3000)) QTMUX_MISSING("Das Fenster wird hier nicht aktiv; geprüft werden Fokus und Tasten."); } while (false)

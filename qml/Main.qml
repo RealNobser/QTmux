@@ -154,13 +154,6 @@ ApplicationWindow {
     function openRoleSetDialog(dir) {
         roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
     }
-    // Ergebnis eines Ordnerdialogs (URL) als lokaler Pfad.
-    function localPathOf(u) {
-        let p = decodeURIComponent(u.toString())
-        if (p.startsWith("file://")) p = p.substring(7)
-        if (/^\/[A-Za-z]:/.test(p)) p = p.substring(1)   // Windows: /C:/… → C:/…
-        return p
-    }
     // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
     function projectLineOf(sid) {
         if (sid < 0) return ""
@@ -408,9 +401,9 @@ ApplicationWindow {
         background: AppPopupBg { implicitWidth: 200 }
         Repeater {
             model: sessions.availableShells()
-            delegate: AppMenuItem {
+            delegate: NameMenuItem {
                 required property var modelData
-                text: modelData.name
+                label: modelData.name
                 icon.source: window.icon("terminal-window")
                 checkable: true
                 checked: window.newSessionType === 0
@@ -439,9 +432,9 @@ ApplicationWindow {
         // Shell/SSH/Seriell wird hier sofort eine Session erzeugt (kein Default-Typ).
         Repeater {
             model: Plugins.backendTypes
-            delegate: AppMenuItem {
+            delegate: NameMenuItem {
                 required property var modelData
-                text: qsTr("%1 (Plugin)").arg(modelData.name)
+                label: qsTr("%1 (Plugin)").arg(modelData.name)
                 icon.source: window.icon("robot")
                 onTriggered: { window.leaveOverview(); window.newPluginSession(modelData.pluginId, modelData.typeId) }
             }
@@ -1160,8 +1153,16 @@ ApplicationWindow {
             return "~" + dir.substring(home.length)
         return dir
     }
-    // Aggregierter Laufzustand (wie Session.state: 0 Start,1 Run,2 Warte,3 Fehler,4 Zu),
-    // höchste Dringlichkeit gewinnt: Fehler > WartetEingabe > Läuft > Start > Zu.
+    // Name einer Sitzung in den Dialogen: der ihres Fensters, wie ihn die Seitenleiste zeigt
+    // (`windowTitle`, eine Quelle). Hat das Fenster mehrere Sitzungen, folgt ihr eigener Titel.
+    function sessionNameOf(sid, title) {
+        const s = window.sessionById(sid)
+        const w = s && s.windowId >= 0 ? windows.windowById(s.windowId) : null
+        if (!w) return title
+        const name = window.windowTitle(w)
+        return w.sessionIds().length > 1 && title.length > 0 && title !== name ? name + " · " + title : name
+    }
+
     // Anzeige einer Kachel der Seitenleiste in EINEM Objekt (QTMUX-167, Stufe 2, Tranche 4).
     // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
     // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
@@ -1210,6 +1211,8 @@ ApplicationWindow {
         return sid >= 0 ? sid : window.windowActiveSessionId(w)
     }
 
+    // Aggregierter Laufzustand (wie Session.state: 0 Start,1 Run,2 Warte,3 Fehler,4 Zu),
+    // höchste Dringlichkeit gewinnt: Fehler > WartetEingabe > Läuft > Start > Zu.
     function windowRunState(w) {
         if (!w) return 0
         const ids = w.sessionIds(); let best = -1
@@ -2652,6 +2655,7 @@ ApplicationWindow {
             }
             Text {
                 id: sfLabel
+                textFormat: Text.PlainText   // Titel und Verzeichnis kommen von Programmen
                 text: sf.label
                 color: sf.labelColor
                 font.pixelSize: 11
@@ -2669,7 +2673,7 @@ ApplicationWindow {
         HoverHandler { id: sfHover; cursorShape: sf.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { onTapped: if (sf.clickable) sf.clicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: sf.rightClicked() }
-        AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip }
+        AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip; textFormat: Text.PlainText }
     }
 
     // --- Statusleiste unten (Design 1a, Teil B) -----------------------------
@@ -2994,6 +2998,7 @@ ApplicationWindow {
 
                     // Tastenkürzel-Hinweis.
                     Text {
+                        textFormat: Text.PlainText
                         text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
                         color: Theme.textDim
                         font.pixelSize: 10
@@ -3338,6 +3343,7 @@ ApplicationWindow {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText   // auch Sitzungstitel
                                     text: cmdRow.modelData.title
                                     color: Theme.textBright
                                     font.pixelSize: 13
@@ -3345,6 +3351,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: cmdRow.modelData.sub
                                     visible: cmdRow.modelData.sub.length > 0
                                     color: Theme.textDim
@@ -3440,9 +3447,9 @@ ApplicationWindow {
                 // Plugin-Backends (QTMUX-8): je geladenem Typ ein Eintrag, wie im „+"-Menü.
                 Repeater {
                     model: Plugins.backendTypes
-                    delegate: ShortcutMenuItem {
+                    delegate: NameMenuItem {
                         required property var modelData
-                        text: qsTr("%1 (Plugin)").arg(modelData.name)
+                        label: qsTr("%1 (Plugin)").arg(modelData.name)
                         icon.source: window.icon("robot")
                         icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         onTriggered: { window.leaveOverview(); window.newPluginSession(modelData.pluginId, modelData.typeId) }
@@ -3533,9 +3540,9 @@ ApplicationWindow {
                 // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
                 Repeater {
                     model: (window.groupsRevision, windows.groups())
-                    delegate: ShortcutMenuItem {
+                    delegate: NameMenuItem {
                         required property string modelData
-                        text: modelData
+                        label: modelData
                         icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         checkable: true
                         checked: (window.groupsRevision, window.activeWindowGroup() === modelData)
@@ -3575,6 +3582,7 @@ ApplicationWindow {
             ShortcutMenuItem {
                 text: qsTr("Rollensatz anlegen …")
                 icon.source: window.icon("robot"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                enabled: !roleSetDialog.busy
                 onTriggered: window.openRoleSetDialog()
             }
             MenuSeparator {}
@@ -4091,6 +4099,7 @@ ApplicationWindow {
                     onClicked: sftpClient.cdUp()
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: sftpClient.currentPath || "…"
                     color: Theme.textBright
@@ -4146,12 +4155,14 @@ ApplicationWindow {
                             }
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.name + (modelData.isDir ? "/" : "")
                             color: Theme.textBright
                             elide: Text.ElideRight
                         }
                         Label {
+                            textFormat: Text.PlainText
                             visible: !modelData.isDir
                             text: window.humanSize(modelData.size)
                             color: Theme.textDim
@@ -4189,6 +4200,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Label {
+                    textFormat: Text.PlainText
                     text: sftpDialog.lastError !== "" ? sftpDialog.lastError : sftpClient.status
                     color: sftpDialog.lastError !== "" ? Theme.danger : Theme.textDim
                     font.pixelSize: 11
@@ -4239,7 +4251,7 @@ ApplicationWindow {
             TextField { id: cpOld; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Aktuelles Master-Passwort") }
             TextField { id: cpNew; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Neues Master-Passwort") }
             TextField { id: cpConfirm; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: qsTr("Neues Passwort bestätigen") }
-            Text { visible: vaultChangePwDialog.err.length > 0; text: vaultChangePwDialog.err; color: Theme.warn; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { textFormat: Text.PlainText; visible: vaultChangePwDialog.err.length > 0; text: vaultChangePwDialog.err; color: Theme.warn; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Button {
                 text: qsTr("Ändern")
                 onClicked: {
@@ -4263,6 +4275,7 @@ ApplicationWindow {
             width: 380
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
@@ -4330,6 +4343,7 @@ ApplicationWindow {
     ProjectCreateDialog {
         id: projectDialog
         setup: roleSetup
+        nameOf: function(id, title) { return window.sessionNameOf(id, title) }
         prettyPath: function(p) { return window.prettyDir(p) }
         onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
         onChooseFolderRequested: projectFolderDialog.open()
@@ -4338,7 +4352,7 @@ ApplicationWindow {
     FolderDialog {
         id: projectFolderDialog
         title: qsTr("Verzeichnis für das Projekt")
-        onAccepted: projectDialog.useDirectory(window.localPathOf(selectedFolder))
+        onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))
     }
     RoleSetDialog {
         id: roleSetDialog
@@ -4346,17 +4360,20 @@ ApplicationWindow {
         prettyPath: function(p) { return window.prettyDir(p) }
         onChooseFolderRequested: {
             if (roleSetDialog.dir.length > 0)
-                roleSetFolderDialog.currentFolder = "file://" + (roleSetDialog.dir.startsWith("/") ? "" : "/") + roleSetDialog.dir
+                roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)
             roleSetFolderDialog.open()
         }
+        // Kein qsTr-Plural: Die Formen der Quellsprache bleiben beim Finalisieren leer.
         onRoleSetCreated: (name, n) => window.notifyToast(
-            qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
+            n === 0 ? qsTr("Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.").arg(name)
+          : n === 1 ? qsTr("Rollensatz angelegt: 1 Sitzung im Projekt „%1“.").arg(name)
+          : qsTr("Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.").arg(n).arg(name))
         onClosed: window.focusActivePane()
     }
     FolderDialog {
         id: roleSetFolderDialog
         title: qsTr("Verzeichnis für den Rollensatz")
-        onAccepted: roleSetDialog.setDirectory(window.localPathOf(selectedFolder))
+        onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))
     }
 
     ExecOpenDialog {
@@ -4505,6 +4522,7 @@ ApplicationWindow {
         onAccepted: if (window.pendingPasteTerm) window.pendingPasteTerm.confirmPaste()
         onRejected: if (window.pendingPasteTerm) window.pendingPasteTerm.cancelPaste()
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.WordWrap
             color: Theme.textBright
@@ -4625,6 +4643,7 @@ ApplicationWindow {
         ColumnLayout {
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.preferredWidth: 500
                 wrapMode: Text.WordWrap
                 color: Theme.textDim
@@ -4657,6 +4676,7 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     elide: Label.ElideRight
                                     color: Theme.textBright
@@ -4682,6 +4702,7 @@ ApplicationWindow {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 14
@@ -4869,10 +4890,12 @@ ApplicationWindow {
                         elide: Label.ElideRight
                         color: Theme.textDim
                         font.pixelSize: 12
+                        textFormat: Text.PlainText   // Titel kommen von Programmen
                         text: "• " + title
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: sessions.count > 8
                     color: Theme.textDim
                     font.pixelSize: 12

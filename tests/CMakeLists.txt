@@ -116,6 +116,11 @@ target_compile_definitions(test_sidebarqml PRIVATE
 add_dependencies(test_sidebarqml release_translations)
 target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
+set_tests_properties(test_sidebarqml PROPERTIES TIMEOUT 120)
+if(WIN32)
+    # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).
+    set_target_properties(test_sidebarqml PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
 
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
@@ -126,6 +131,17 @@ target_compile_definitions(test_roledialogsqml PRIVATE
 add_dependencies(test_roledialogsqml release_translations)
 target_link_libraries(test_roledialogsqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_roledialogsqml COMMAND test_roledialogsqml)
+set_tests_properties(test_roledialogsqml PROPERTIES TIMEOUT 120)
+if(WIN32)
+    # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).
+    set_target_properties(test_roledialogsqml PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-167 (S1): jede QML-Datei zeigt Texte von außen als reinen Text.
+qt_add_executable(test_plaintext tst_plaintext.cpp)
+target_compile_definitions(test_plaintext PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_plaintext PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME test_plaintext COMMAND test_plaintext)
 
 # QTMUX-139: Stillstand-Erkennung fuer Agent-Sessions — Zeit injiziert, keine echten Minuten.
 qt_add_executable(test_stalldetector tst_stalldetector.cpp)
@@ -973,6 +989,26 @@ target_link_libraries(test_rolesetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_rolesetup COMMAND test_rolesetup)
 if(WIN32)
     set_target_properties(test_rolesetup PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-167/172, Tranche 6 (Nachbesserung): die Dialoge am echten RoleSetup, über QML verbunden.
+qt_add_executable(test_rolesetupqml tst_rolesetupqml.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleSetup.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_rolesetupqml PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+target_compile_definitions(test_rolesetupqml PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_rolesetupqml qtmux_buildid release_translations)
+target_link_libraries(test_rolesetupqml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick
+    Qt6::QuickControls2 Qt6::Test)
+add_test(NAME test_rolesetupqml COMMAND test_rolesetupqml)
+if(WIN32)
+    set_target_properties(test_rolesetupqml PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
 # QTMUX-167, Tranche 6: SessionModel::membershipFor (nur lesen, für Flyout und Toast).

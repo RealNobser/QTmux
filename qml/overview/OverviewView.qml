@@ -366,6 +366,7 @@ FocusScope {
                 id: lbl
                 width: Math.min(Math.ceil(implicitWidth), tb.width - 20 - (tb.chevron ? 16 : 0))
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: tb.text; color: Theme.textBright; font.pixelSize: 12
             }
         }
@@ -460,6 +461,7 @@ FocusScope {
                     Layout.preferredWidth: Math.max(40, Math.min(Math.ceil(implicitWidth), ovRoot.narrow ? 48 : 72))
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: qsTr("%1 %").arg(Math.round(ovRoot.zoom * 100))
                     color: Theme.textBright
                     font.pixelSize: 12
@@ -619,6 +621,7 @@ FocusScope {
                                 Item { width: 10; height: 10; anchors.verticalCenter: parent.verticalCenter
                                        RoleGlyph { role: roleChip.modelData; size: 10 } }
                                 Text { width: Math.min(Math.ceil(implicitWidth), legend.width - 34); elide: Text.ElideRight
+                                       textFormat: Text.PlainText
                                        text: ovRoot.overview.roleName(roleChip.modelData); color: Theme.textBright; font.pixelSize: 12 }
                             }
                             MouseArea {

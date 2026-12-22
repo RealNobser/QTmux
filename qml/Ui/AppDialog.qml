@@ -31,6 +31,7 @@ Dialog {
         border.width: 1
     }
     header: Label {
+        textFormat: Text.PlainText
         text: dlg.title
         visible: dlg.title.length > 0
         color: Theme.textBright

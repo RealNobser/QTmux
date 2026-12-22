@@ -11,6 +11,9 @@ CheckBox {
     padding: 0
     spacing: 6
     checked: true
+    // Tab bis zu einer Zeile unterhalb des Sichtbaren: Die Liste rollt mit.
+    onActiveFocusChanged: if (c.activeFocus && c.ListView.view) c.ListView.view.positionViewAtIndex(c.row, ListView.Contain)
+    property int row: -1
     indicator: Rectangle {
         x: c.leftPadding
         y: (c.height - height) / 2
@@ -18,6 +21,17 @@ CheckBox {
         color: c.checked ? Theme.accent : "transparent"
         border.width: 1
         border.color: c.checked ? Theme.accent : (c.visualFocus ? Theme.accent : Theme.border)
+        // Tastaturfokus: Ring mit Abstand, auch am angehakten Kästchen zu sehen (Q7).
+        Rectangle {
+            objectName: "focusRing"
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: 5
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.accent
+            visible: c.visualFocus
+        }
         Text {
             textFormat: Text.PlainText
             anchors.centerIn: parent

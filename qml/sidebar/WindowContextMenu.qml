@@ -129,9 +129,9 @@ ThemedMenu {
         title: qsTr("Verschieben nach")
         Repeater {
             model: root.moveTargets
-            delegate: AppMenuItem {
+            delegate: NameMenuItem {
                 required property var modelData
-                text: modelData.label
+                label: modelData.label       // Namen von Projekten und Familien: wörtlich
                 enabled: modelData.allowed === true
                 onTriggered: root.moveRequested(root.row, modelData.kind, modelData.id)
             }
@@ -151,10 +151,10 @@ ThemedMenu {
     }
     Repeater {
         model: root.groupList
-        delegate: AppMenuItem {
+        delegate: NameMenuItem {
             id: wGroupItem
             required property string modelData
-            text: modelData
+            label: modelData       // Gruppennamen kommen auch über MCP herein: wörtlich
             checkable: true
             onTriggered: root.groupRequested(root.row,
                              wGroupItem.modelData === root.currentGroup ? "" : wGroupItem.modelData)
