@@ -162,6 +162,7 @@ AppDialog {
         }
         DialogBody {
             objectName: "messages"
+            messageArea: true
             visible: dlg.error.length > 0 || (dlg.moving && dlg.plan !== null && dlg.plan.ok === true)
             Layout.minimumHeight: Math.min(implicitHeight, 28)
             spacing: 12
@@ -197,25 +198,31 @@ AppDialog {
             }
         }
 
+        // Rechts angeschlagen, Hauptknopf zuletzt, auch für Tab; passt die Reihe nicht, bricht sie um.
         Flow {
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
-            layoutDirection: Qt.RightToLeft
+            Layout.preferredWidth: Math.min(dlg.availableWidth, cancelButton.width + applyButton.width + spacing)
             spacing: 8
-            UpdateButton {
-                objectName: "familyApply"
-                role: "Primary"
-                text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "rename" ? qsTr("Umbenennen") : qsTr("Zuordnen")
-                implicitHeight: 28
-                enabled: dlg.canApply
-                onClicked: dlg.apply()
-            }
             UpdateButton {
                 id: cancelButton
                 objectName: "familyCancel"
                 text: qsTr("Abbrechen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.close()
+            }
+            UpdateButton {
+                id: applyButton
+                objectName: "familyApply"
+                role: "Primary"
+                text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "rename" ? qsTr("Umbenennen") : qsTr("Zuordnen")
+                implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
+                enabled: dlg.canApply
+                onClicked: dlg.apply()
             }
         }
     }

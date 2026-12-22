@@ -19,6 +19,7 @@
 #include <QQmlEngine>
 #include <QQmlProperty>
 #include <QPointer>
+#include <QFontInfo>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
@@ -845,6 +846,15 @@ private slots:
         QVERIFY(!rig.item("familyApply")->isEnabled());
         typeText(rig.win, "werkstatt");
         QTRY_VERIFY(rig.item("familyApply")->isEnabled());
+        // Tab in Lesereihenfolge: Feld, „Abbrechen“, Hauptknopf.
+        QStringList order;
+        for (int i = 0; i < 2; ++i) {
+            QTest::keyClick(rig.win, Qt::Key_Tab);
+            order << rig.win->activeFocusItem()->objectName();
+        }
+        QCOMPARE(order, (QStringList{QStringLiteral("familyCancel"), QStringLiteral("familyApply")}));
+        for (int i = 0; i < 2; ++i) QTest::keyClick(rig.win, Qt::Key_Backtab);
+        QCOMPARE(rig.win->activeFocusItem()->objectName(), QStringLiteral("familyName"));
         QTest::keyClick(rig.win, Qt::Key_Return);
         QTRY_VERIFY(rig.item("familyError")->isVisible());
         QVERIFY(opened());
@@ -2078,13 +2088,27 @@ private slots:
     void buttonsStayWithLongMessages_data()
     {
         QTest::addColumn<QString>("dialog");
-        QTest::newRow("rolle") << QStringLiteral("role");
-        QTest::newRow("familie") << QStringLiteral("family");
-        QTest::newRow("familie-wechseln") << QStringLiteral("move");
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<int>("bigger");
+        for (const char *d : {"role", "family", "move"}) {
+            QTest::addRow("%s-560x220", d) << QString::fromLatin1(d) << QSize(560, 220) << 0;
+            QTest::addRow("%s-560x200", d) << QString::fromLatin1(d) << QSize(560, 200) << 0;
+            QTest::addRow("%s-560x220-schrift", d) << QString::fromLatin1(d) << QSize(560, 220) << 4;   // zwei Stufen
+            QTest::addRow("%s-umbruch", d) << QString::fromLatin1(d) << QSize(240, 260) << 0;
+        }
     }
     void buttonsStayWithLongMessages()
     {
         QFETCH(QString, dialog);
+        QFETCH(QSize, size);
+        QFETCH(int, bigger);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        if (bigger > 0) {
+            QFont f = before;
+            f.setPixelSize(QFontInfo(before).pixelSize() + bigger);
+            QGuiApplication::setFont(f);
+        }
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
@@ -2103,16 +2127,16 @@ private slots:
         dlg->setProperty("error", text);
         if (role) dlg->setProperty("consequences", text);
         else if (dialog == QLatin1String("move")) dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", text}});
-        rig.win->resize(560, 220);
-        QTRY_COMPARE(rig.win->height(), 220);
+        rig.win->resize(size);
+        QTRY_COMPARE(rig.win->height(), size.height());
         QVERIFY(sceneStill(rig.win));
-        shoot(rig.win, QStringLiteral("niedrig-meldungen-") + dialog);
+        shoot(rig.win, QStringLiteral("niedrig-meldungen-") + QString::fromLatin1(QTest::currentDataTag()));
         const QStringList buttons = role ? QStringList{"applyButton", "cancelButton"} : QStringList{"familyApply", "familyCancel"};
         for (const QString &n : buttons) {
             QQuickItem *b = rig.item(n);
             const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
             qInfo().noquote() << n << "von" << r.top() << "bis" << r.bottom();
-            QVERIFY2(r.top() >= 0 && r.bottom() <= 220 - 8, qPrintable(QStringLiteral("%1: %2 bis %3").arg(n).arg(r.top()).arg(r.bottom())));
+            QVERIFY2(r.top() >= 0 && r.bottom() <= size.height() - 8, qPrintable(QStringLiteral("%1: %2 bis %3").arg(n).arg(r.top()).arg(r.bottom())));
         }
         // Von Eingabe und Meldung ist je ein Stück zu sehen, beide rollen.
         auto *holder = dlg->property("contentItem").value<QQuickItem *>();
