@@ -43,4 +43,18 @@ AppDialog {
             text: qsTr("Öffnen Sie sie nur, wenn Sie der Datei vertrauen.")
         }
     }
+
+    // Der Dialog entsteht aus einem Klick; der zweite Klick derselben Geste darf „Öffnen“ nicht treffen.
+    // Darum ist es nach jedem Öffnen kurz gesperrt. Abbrechen, Enter und Esc gelten sofort.
+    // Absichtlich ohne die Sperrzeit von AppDialog: Der Schutz soll für sich stehen.
+    Timer {
+        id: openLock
+        objectName: "openLock"
+        interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
+        onTriggered: dlg.standardButton(Dialog.Open).enabled = true
+    }
+    onAboutToShow: {
+        dlg.standardButton(Dialog.Open).enabled = false
+        openLock.restart()
+    }
 }

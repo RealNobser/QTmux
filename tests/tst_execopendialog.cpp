@@ -17,6 +17,9 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QStyleHints>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -122,6 +125,63 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dlg, "accept"));
         QCOMPARE(accepted.count(), 1);
         QCOMPARE(rejected.count(), 1);
+    }
+
+    // Der Dialog entsteht aus einem Klick: Ein zweiter an derselben Stelle öffnet die Datei nicht. Danach tut es
+    // ein Klick, und die Sperre endet von selbst. Esc und Enter lehnen immer ab, auch während der Sperre.
+    void theSecondClickDoesNotOpen() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n"
+                     "Window {\n"
+                     "  width: 800; height: 600; visible: true\n"
+                     "  property alias dialog: dlg\n"
+                     "  function openButton() { return dlg.standardButton(Dialog.Open) }\n"
+                     "  ExecOpenDialog { id: dlg; path: \"/w/werkzeug.command\" }\n"
+                     "}\n",
+                     QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("probe2.qml"))));
+        QScopedPointer<QObject> root(comp.create());
+        QVERIFY2(root, qPrintable(comp.errorString()));
+        auto *win = qobject_cast<QQuickWindow *>(root.data());
+        QVERIFY(win && QTest::qWaitForWindowExposed(win));
+        QObject *dlg = root->property("dialog").value<QObject *>();
+        QObject *lock = dlg->findChild<QObject *>(QStringLiteral("openLock"));
+        QVERIFY(lock);
+        QVERIFY(lock->property("interval").toInt() >= QGuiApplication::styleHints()->mouseDoubleClickInterval());
+        QVariant v;
+        QVERIFY(QMetaObject::invokeMethod(root.data(), "openButton", Q_RETURN_ARG(QVariant, v)));
+        auto *button = v.value<QQuickItem *>();
+        QVERIFY(button);
+        const auto click = [&] { QTest::mouseClick(win, Qt::LeftButton, {}, button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint()); };
+        QSignalSpy accepted(dlg, SIGNAL(accepted()));
+        QSignalSpy rejected(dlg, SIGNAL(rejected()));
+        for (int round = 1; round <= 2; ++round) {                  // auch beim zweiten Öffnen
+            lock->setProperty("interval", 60000);                   // sonst entschiede ein langsamer Rechner
+            QVERIFY(QMetaObject::invokeMethod(dlg, "open"));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            click();
+            QCOMPARE(accepted.count(), round - 1);
+            QVERIFY(dlg->property("visible").toBool() && !button->isEnabled());
+            lock->setProperty("interval", 1);
+            QTRY_VERIFY(button->isEnabled());
+            click();
+            QCOMPARE(accepted.count(), round);
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+        lock->setProperty("interval", 60000);
+        int declined = 0;
+        for (const bool locked : {true, false})
+            for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_Return}) {
+                QVERIFY(QMetaObject::invokeMethod(dlg, "open"));
+                QTRY_VERIFY(dlg->property("opened").toBool());
+                if (!locked) { lock->setProperty("interval", 1); QTRY_VERIFY(button->isEnabled()); lock->setProperty("interval", 60000); }
+                QTest::keyClick(win, key);
+                ++declined;
+                QTRY_COMPARE(rejected.count(), declined);
+                QTRY_VERIFY(!dlg->property("visible").toBool());
+            }
+        QCOMPARE(accepted.count(), 2);
     }
 };
 
