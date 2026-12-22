@@ -472,7 +472,7 @@ private slots:
                 const bool zip = r.bounded(2);
                 if (zip) data = packed(data, r.bounded(10));
                 if (r.bounded(3) == 0 && !data.isEmpty()) data[r.bounded(data.size())] = char(r.bounded(256));
-                s = "Gi=" + QByteArray::number(r.bounded(4)) + ",f=" + (data.startsWith("\x89PNG") ? "100" : QByteArray::number(bpp * 8)) + ",s=" + QByteArray::number(w) + ",v=" + QByteArray::number(h) + (zip ? ",o=z" : "") + (r.bounded(3) == 0 ? ",m=1" : "");
+                s = "Gi=" + QByteArray::number(r.bounded(4)) + ",f=" + (data.startsWith("\x89PNG") ? QByteArray("100") : QByteArray::number(bpp * 8)) + ",s=" + QByteArray::number(w) + ",v=" + QByteArray::number(h) + (zip ? ",o=z" : "") + (r.bounded(3) == 0 ? ",m=1" : "");
                 for (int e = r.bounded(4); e > 1; --e) s += QByteArray(",") + keys[r.bounded(22)] + '=' + values.at(r.bounded(values.size()));
                 s += ';' + data.toBase64();
                 if (r.bounded(4) == 0) s = "Gm=" + QByteArray::number(r.bounded(2)) + ';' + data.toBase64();
