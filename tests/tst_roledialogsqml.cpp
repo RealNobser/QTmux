@@ -447,6 +447,47 @@ private slots:
         for (const QString &c : calls(mock)) QVERIFY2(!c.startsWith(QLatin1String("close")), qPrintable(c));
     }
 
+    // Tab und Backtab wandern durch die Felder beider Dialoge (unter macOS springt Tab nach der
+    // Vorgabe des Systems nur zwischen Textfeldern; Knöpfe erreicht man dort mit Tab nur bei
+    // eingeschalteter Tastatursteuerung). Der Fokus bleibt im Dialog.
+    void tabMovesThroughFields() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "ProjectCreateDialog { id: d; setup: m }\n"
+            "  RoleSetDialog { id: r; objectName: \"roleDlg\"; setup: m }\n"
+            "  property alias roleDlg: r"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("items", QVariantList{proposal("root:/w/qt", "root", "QTmux", 2)});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(child(dlg, "nameField")->property("activeFocus").toBool());
+        QTest::keyClick(w, Qt::Key_Tab);
+        QTRY_VERIFY(child(dlg, "shortField")->property("activeFocus").toBool());
+        QTest::keyClick(w, Qt::Key_Backtab);
+        QTRY_VERIFY(child(dlg, "nameField")->property("activeFocus").toBool());
+        QVERIFY(dlg->property("visible").toBool());
+        QTest::keyClick(w, Qt::Key_Escape);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+
+        QObject *rd = win->property("roleDlg").value<QObject *>();
+        mock->setProperty("plan", QVariantMap{
+            {"dir", "/w/p"}, {"projectExists", false}, {"name", "p"}, {"shortName", "PP"},
+            {"executable", true}, {"fingerprint", "f1"}, {"sessions", QVariantList{}}, {"issues", QVariantList{}}});
+        QVERIFY(QMetaObject::invokeMethod(rd, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QTRY_VERIFY(child(rd, "dirField")->property("activeFocus").toBool());
+        // Bis zum nächsten Textfeld höchstens drei Schritte (dazwischen ggf. „Auswählen …“).
+        for (int i = 0; i < 3 && !child(rd, "nameField")->property("activeFocus").toBool(); ++i)
+            QTest::keyClick(w, Qt::Key_Tab);
+        QTRY_VERIFY(child(rd, "nameField")->property("activeFocus").toBool());
+        QTest::keyClick(w, Qt::Key_Tab);
+        QTRY_VERIFY(child(rd, "shortField")->property("activeFocus").toBool());
+        QVERIFY(rd->property("visible").toBool());
+    }
+
     // Fokus zurück in den offenen Dialog: Ein Fenster, das währenddessen entsteht oder
     // verschwindet, legt den Fokus ins Terminal (hier ein Feld außerhalb). Beim Warten bleibt er
     // dort, danach holt der Dialog ihn zurück; ein Popup über dem Dialog behält ihn.
