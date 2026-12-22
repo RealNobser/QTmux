@@ -292,6 +292,10 @@ private slots:
                 QCOMPARE(hints(), QStringList{QStringLiteral("root:/w/zweites")});
                 inGroup(0, QStringLiteral("alpha"));
                 QCOMPARE(hints(), QStringList{QStringLiteral("root:/w/zweites")});
+                // Kommt ein nie gezeigtes Verzeichnis dazu, ist die Gruppe etwas Neues.
+                inGroup(1, QStringLiteral("alpha"));
+                QCOMPARE(hints(), QStringList{QStringLiteral("group:alpha")});
+                inGroup(1, {});
                 inGroup(0, {});
                 rig.setup.postponeProposal("root:/w/zweites");
             }

@@ -392,6 +392,22 @@ private slots:
         QCOMPARE(calls(mock).size(), 3);
         QCOMPARE(calls(mock).last(), QStringLiteral("reject root:/w/c"));
 
+        // Enter gehalten, länger als die Sperrzeit: ein Projekt, nicht alle.
+        three();
+        QVERIFY(open(false));
+        QVERIFY(dialogsSettled(dlg));
+        QTest::keyPress(w, Qt::Key_Return);
+        QCOMPARE(calls(mock).size(), 1);
+        QVERIFY(dialogsSettled(dlg));
+        for (int i = 0; i < 3; ++i) QTest::simulateEvent(w, true, Qt::Key_Return, Qt::NoModifier, QString(), true);
+        QCOMPARE(calls(mock).size(), 1);
+        QCOMPARE(name(), QStringLiteral("b"));
+        QTest::keyRelease(w, Qt::Key_Return);
+        QTest::keyClick(w, Qt::Key_Return);   // Positivkontrolle: Neu gedrückt wirkt es.
+        QCOMPARE(calls(mock).size(), 2);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+        QVERIFY(closed());
+
         // Ein ausgelassener kommt nach dem letzten an die Reihe.
         three();
         QVERIFY(open(false));

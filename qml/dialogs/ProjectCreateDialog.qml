@@ -111,7 +111,7 @@ AppDialog {
     // Nach einer Entscheidung: der nächste offene Vorschlag, der Reihe nach, dann von vorn.
     function advance(note) {
         if (dlg.onlyDir.length > 0) { dlg.close(); return }
-        const order = dlg.items.slice(dlg.index + 1).concat(dlg.items.slice(0, dlg.index)).map(p => p.key)
+        const order = dlg.items.slice(dlg.index + 1).map(p => p.key)
         dlg.decided = dlg.toggle(dlg.decided, dlg.current.key, true)
         dlg.reload(0)
         const open = dlg.items.map(p => p.key).filter(k => dlg.decided[k] !== true)
