@@ -156,6 +156,7 @@ ApplicationWindow {
     function openRoleSetDialog(dir) {
         roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
     }
+    function openFamilySetDialog(familyId) { roleSetDialog.startFamily(familyId) }
     // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
     function projectLineOf(sid) {
         if (sid < 0) return ""
@@ -4377,6 +4378,9 @@ ApplicationWindow {
                 roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)
             roleSetFolderDialog.open()
         }
+        onFamilySetCreated: (name, n) => window.notifyToast(
+            n === 0 ? qsTr("Die neue Sitzung der Familie „%1“ ist schon wieder geschlossen.").arg(name)
+                    : qsTr("Meta-Coordinator der Familie „%1“ angelegt.").arg(name))
         // Kein qsTr-Plural: Die Formen der Quellsprache bleiben beim Finalisieren leer.
         onRoleSetCreated: (name, n) => window.notifyToast(
             n === 0 ? qsTr("Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.").arg(name)
@@ -4402,6 +4406,11 @@ ApplicationWindow {
     RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
     RoleMembershipDialog { id: roleDialog; overview: roleOverview }
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
+    ProjectSettingsDialog { id: projectSettingsDialog; setup: ProjectSettingsSetup {} }
+    function openProjectSettings(projectId) {
+        const why = projectSettingsDialog.openFor(projectId)
+        if (why.length > 0) window.notifyToast(why)
+    }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
         if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
@@ -4417,7 +4426,14 @@ ApplicationWindow {
               sub: App.shortcutText(Hotkeys.bindings["actOverview"]), icon: "eye",
               keywords: "übersicht projekte rollen familie overview",
               run: function(){ window.toggleOverview() } },
-        ]
+        ].concat(roleOverview.nodeChoices().filter(n => n.kind === "project").map(n => (
+            { safe: true, title: qsTr("Projekteinstellungen: %1 …").arg(n.label), sub: "", icon: "gear",
+              keywords: "projekt prüfkette prüfprofil höchstzahl auslieferung tor review test",
+              run: function(){ window.openProjectSettings(n.id) } })),
+            familyDialog.setup.families().map(f => (
+            { safe: true, title: qsTr("Rollensatz für die Familie: %1 …").arg(f.name), sub: "", icon: "robot",
+              keywords: "familie meta-coordinator rollensatz",
+              run: function(){ window.openFamilySetDialog(f.id) } })))
     }
 
     // Übersicht (Entwurf Tafel 4): liegt über der Terminalfläche, die darunter unverändert
@@ -4499,13 +4515,16 @@ ApplicationWindow {
         sourceComponent: OverviewView {
             overview: roleOverview
             board: taskBoard
-            dialogOpen: roleDialog.visible || familyDialog.visible
+            dialogOpen: roleDialog.visible || familyDialog.visible || projectSettingsDialog.visible || roleSetDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
             onFamilyCreateRequested: familyDialog.openCreate()
             onFamilyRenameRequested: (id) => familyDialog.openRename(id)
             onProjectFamilyRequested: (id, familyId, name) => familyDialog.openMove(id, familyId, name)
+            settingsEnabled: true
+            onProjectSettingsRequested: (id) => window.openProjectSettings(id)
+            onFamilySetRequested: (id) => window.openFamilySetDialog(id)
             monoFamily: window.terminalFontFamily
             onCloseRequested: window.toggleOverview()
             onSessionOpenRequested: (sid) => {
@@ -4519,6 +4538,10 @@ ApplicationWindow {
     }
     Connections {
         target: roleDialog
+        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+    }
+    Connections {
+        target: projectSettingsDialog
         function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     }
     Connections {
@@ -4798,6 +4821,8 @@ ApplicationWindow {
         onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
         onToggleRequested: (kind, id) => sidebarModel.toggleCollapsed(kind, id)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onFamilySetRequested: (id) => window.openFamilySetDialog(id)
+        onSettingsRequested: (id) => window.openProjectSettings(id)
     }
 
     // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die

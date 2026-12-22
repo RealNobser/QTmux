@@ -30,6 +30,9 @@ FocusScope {
     signal familyCreateRequested()
     signal familyRenameRequested(string familyId)
     signal projectFamilyRequested(string projectId, string familyId, string projectName)
+    property bool settingsEnabled: false
+    signal projectSettingsRequested(string projectId)
+    signal familySetRequested(string familyId)
 
     // --- Daten ------------------------------------------------------------------------
     // Nachbesserung P7: Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE

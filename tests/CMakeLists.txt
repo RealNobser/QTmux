@@ -618,6 +618,17 @@ if(WIN32)
     set_target_properties(test_rolesettingspage PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-170: Dialog „Projekteinstellungen“ aus dem echten Modul am echten ProjectSettingsSetup.
+qt_add_executable(test_projectsettingsdialog tst_projectsettingsdialog.cpp)
+target_link_libraries(test_projectsettingsdialog PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+target_compile_definitions(test_projectsettingsdialog PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_test(NAME test_projectsettingsdialog COMMAND test_projectsettingsdialog)
+set_tests_properties(test_projectsettingsdialog PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_projectsettingsdialog PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-168, P0: keine zyklische Typabhängigkeit unter qml/ (Qt 6.10 lädt das Modul sonst nicht,
 # Qt 6.11 lässt es durch). Reiner Quelltext-Prüfer, ohne Gui.
 qt_add_executable(test_qmltypecycles tst_qmltypecycles.cpp)

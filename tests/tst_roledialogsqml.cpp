@@ -78,6 +78,10 @@ private:
             "    property var families: []\n"
             "    function familyNames() { return families }\n"
             "    function planRoleSet(dir) { log(\"plan \" + dir); return plan }\n"
+            "    property var familyPlan: null\n"
+            "    function planFamilySet(id, dir) { log(\"famplan \" + id + \" \" + (dir || \"\")); return familyPlan }\n"
+            "    function executeFamilySet(id, dir, fp) { log(\"famexec \" + id + \" \" + dir + \" \" + fp)\n"
+            "      return {ok: true, error: \"\", familyId: id, sessions: [{id: 9}], placement: \"pending\"} }\n"
             "    function executeRoleSet(dir, fp, name, shortName, family) {\n"
             "      log(\"exec \" + dir + \" \" + fp + \" \" + name + \" \" + shortName); return execAnswer }\n"
             "  }\n";
@@ -470,6 +474,42 @@ private slots:
     // Tab und Backtab wandern durch die Felder beider Dialoge (unter macOS springt Tab nach der
     // Vorgabe des Systems nur zwischen Textfeldern; Knöpfe erreicht man dort mit Tab nur bei
     // eingeschalteter Tastatursteuerung). Der Fokus bleibt im Dialog.
+    // Rollensatz für eine Familie: Vorgabe ist das gemeinsame Elternverzeichnis, ausgeführt wird der
+    // gezeigte Plan, und fertig ist er erst mit dem Signal für DIESE Familie.
+    void familySet() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "RoleSetDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        mock->setProperty("familyPlan", QVariantMap{
+            {"dir", "/w"}, {"suggestedDir", "/w"}, {"familyId", "f1"}, {"projectExists", false}, {"name", "Werk"}, {"shortName", ""},
+            {"family", "Werk"}, {"executable", true}, {"fingerprint", "ff"},
+            {"sessions", QVariantList{QVariantMap{{"slot", 0}, {"role", "meta-coordinator"}, {"roleName", "Meta-Coordinator"}, {"agent", "claude"},
+                                                  {"model", "opus"}, {"title", "M"}, {"line", "claude --model opus"}, {"skipped", false}}}},
+            {"issues", QVariantList{QVariantMap{{"kind", "home-or-root"}, {"slot", -1}, {"text", "Hinweis"}, {"blocking", false}}}}});
+        QSignalSpy family(dlg, SIGNAL(familySetCreated(QString,int))), project(dlg, SIGNAL(roleSetCreated(QString,int)));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "startFamily", Q_ARG(QVariant, QStringLiteral("f1"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(child(dlg, "dirField")->property("text").toString(), QStringLiteral("/w"));
+        QVERIFY(!child(dlg, "nameField")->parent()->property("visible").toBool() || !qobject_cast<QQuickItem *>(child(dlg, "nameField"))->isVisible());
+        QTRY_VERIFY(child(dlg, "planHint") && child(dlg, "planHint")->property("text").toString() == QStringLiteral("Hinweis"));
+        QVERIFY(click(dlg, "runButton"));
+        QVERIFY(calls(mock).contains(QStringLiteral("famexec f1 /w ff")));
+        QVERIFY(dlg->property("busy").toBool());
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, (QVariantMap{{"ok", true}, {"familyId", "f2"}}))));
+        QVERIFY(dlg->property("busy").toBool());   // eine andere Familie
+        QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, (QVariantMap{{"ok", true}, {"familyId", "f1"}}))));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QCOMPARE(family.size(), 1);
+        QCOMPARE(family.first().at(0).toString(), QStringLiteral("Werk"));
+        QCOMPARE(project.size(), 0);
+        // Danach wieder für ein Verzeichnis: nichts von der Familie bleibt hängen.
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/p"))));
+        QVERIFY(calls(mock).last() == QStringLiteral("plan /w/p"));
+    }
+
     // Zusatzoptionen stehen im Plan, ungekürzt; ohne sie bleibt die Zeile weg.
     void extraOptionsAreShownBeforeTheStart() {
         QQmlEngine engine;

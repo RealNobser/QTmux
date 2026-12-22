@@ -87,6 +87,19 @@ Rectangle {
                     font.pixelSize: 12
                 }
                 UpdateButton {
+                    objectName: "familySet-" + ff.family.id
+                    visible: ff.view.settingsEnabled
+                    role: "Quiet"
+                    text: qsTr("Rollensatz …")
+                    textElide: Text.ElideRight
+                    Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
+                    Accessible.name: qsTr("Rollensatz für die Familie „%1“ anlegen").arg(ff.family.name)
+                    font.pixelSize: 12
+                    topPadding: 0; bottomPadding: 0
+                    implicitHeight: 22
+                    onClicked: ff.view.familySetRequested(ff.family.id)
+                }
+                UpdateButton {
                     objectName: "renameFamily-" + ff.family.id
                     visible: ff.view.familyEnabled
                     role: "Quiet"

@@ -1,0 +1,319 @@
+// Dialog „Projekteinstellungen“ (qml/dialogs/ProjectSettingsDialog.qml) aus dem echten Modul am echten
+// ProjectSettingsSetup, mit Aufbau und Auftragsbuch in einem Temp-Ordner (QTMUX-170).
+//
+// Wird rot, wenn
+//   1. der Dialog etwas anderes speichert als den gezeigten Entwurf, oder mehr als das Geänderte;
+//   2. die Folgen nicht dastehen, bevor gespeichert wird, oder eine schwere Folge ohne Häkchen durchgeht;
+//   3. ein umbenanntes Prüfprofil sein Tor verliert;
+//   4. eine Änderung von außen zwischen Anzeige und Klick überschrieben wird;
+//   5. im niedrigen oder schmalen Fenster die Knöpfe fehlen.
+#include "HierarchyStore.h"
+#include "ProjectSettingsSetup.h"
+#include "TaskBookStore.h"
+#include "UiTestEnv.h"
+#include "UpdateBridge.h"
+
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTranslator>
+#include <QtQml/QQmlExtensionPlugin>
+
+#include <memory>
+
+Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
+
+using namespace qtmux;
+using namespace qtmux::hierarchy;
+
+class TestProjectSettingsDialog : public QObject {
+    Q_OBJECT
+    QTemporaryDir m_settings;
+
+    struct Rig {
+        QTemporaryDir dir;
+        HierarchyStore store{dir.filePath(QStringLiteral("h.json")), dir.filePath(QStringLiteral("a.jsonl"))};
+        TaskBookStore book{dir.filePath(QStringLiteral("t.json"))};
+        UpdateBridge updates{[] {   // UpdateButton fragt den Kontext „Updates“ der App
+            UpdateBridge::Wiring w;
+            w.language = QStringLiteral("de");
+            w.requestQuit = [] { return false; };
+            return w;
+        }()};
+        std::unique_ptr<QQmlApplicationEngine> engine;
+        QQuickWindow *win = nullptr;
+        QObject *dlg = nullptr;
+
+        ~Rig()
+        {
+            engine.reset();
+            HierarchyStore::setInstance(nullptr);
+            TaskBookStore::setInstance(nullptr);
+        }
+        const Project &p() const { return *store.hierarchy().project(QStringLiteral("P1")); }
+        static void collect(QQuickItem *it, const QString &name, QList<QQuickItem *> &out)
+        {
+            if (!it) return;
+            if (it->objectName() == name) out << it;
+            for (QQuickItem *c : it->childItems()) collect(c, name, out);
+        }
+        QQuickItem *item(const char *name, int n = 0) const
+        {
+            QList<QQuickItem *> out;
+            collect(dlg->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(name), out);
+            return out.value(n);
+        }
+        int count(const char *name) const
+        {
+            QList<QQuickItem *> out;
+            collect(dlg->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(name), out);
+            return int(out.size());
+        }
+        void click(const char *name, int n = 0)
+        {
+            QQuickItem *b = item(name, n);
+            QVERIFY2(b && b->isEnabled() && b->isVisible(), name);
+            QVERIFY(QMetaObject::invokeMethod(b, "clicked"));
+        }
+        void type(const char *name, const QString &text, int n = 0)
+        {
+            QQuickItem *f = item(name, n);
+            QVERIFY2(f, name);
+            f->setProperty("text", text);
+            QVERIFY(QMetaObject::invokeMethod(f, "textEdited"));
+        }
+        QString text(const char *name) const { return item(name)->property("text").toString(); }
+        bool canApply() const { return item("settingsApply")->isEnabled(); }
+    };
+    // Projekt mit den Toren Test und Review intern (`gates`) oder ohne Prüfkette.
+    void load(Rig &r, bool gates)
+    {
+        r.store.setSaveDelayMs(0);
+        r.store.load();
+        r.book.setSaveDelayMs(0);
+        r.book.load();
+        Hierarchy h;
+        Project p;
+        p.id = p.shortName = QStringLiteral("P1");
+        p.name = QStringLiteral("Alpha <b>");
+        if (gates) {
+            p.reviewProfiles = QStringList{QStringLiteral("intern"), QStringLiteral("extern")};
+            p.gates = {Gate{GateKind::Test, {}}, Gate{GateKind::Review, QStringLiteral("intern")}};
+        }
+        h.upsertProject(p);
+        h.setMembership({QStringLiteral("t1"), {NodeKind::Project, QStringLiteral("P1")}, Role::Tester, {}});
+        h.setMembership({QStringLiteral("c1"), {NodeKind::Project, QStringLiteral("P1")}, Role::Coordinator, {}});
+        r.store.replace(h);
+        r.book.followHierarchy(&r.store);
+        HierarchyStore::setInstance(&r.store);
+        TaskBookStore::setInstance(&r.book);
+        r.engine = std::make_unique<QQmlApplicationEngine>();
+        r.engine->rootContext()->setContextProperty(QStringLiteral("Updates"), &r.updates);
+        r.engine->loadData(R"qml(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import QTmux
+            ApplicationWindow {
+                width: 700; height: 760; visible: true
+                color: Theme.bgMain
+                palette.text: Theme.textBright
+                palette.windowText: Theme.textBright
+                palette.buttonText: Theme.textBright
+                property alias dlg: d
+                ProjectSettingsDialog { id: d; setup: ProjectSettingsSetup {} }
+            })qml");
+        QVERIFY(!r.engine->rootObjects().isEmpty());
+        r.win = qobject_cast<QQuickWindow *>(r.engine->rootObjects().first());
+        QVERIFY(r.win && QTest::qWaitForWindowExposed(r.win));
+        r.dlg = r.win->property("dlg").value<QObject *>();
+        open(r);
+    }
+    static void open(Rig &r)
+    {
+        QVariant why;
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "openFor", Q_RETURN_ARG(QVariant, why), Q_ARG(QVariant, QStringLiteral("P1"))));
+        QCOMPARE(why.toString(), QString());
+        QTRY_VERIFY(r.dlg->property("opened").toBool());
+    }
+#define LOAD(r, gates) load(r, gates); if (QTest::currentTestFailed()) return
+
+private slots:
+    void initTestCase()
+    {
+        qtmux_test::applyWideFontIfAsked();
+        QStandardPaths::setTestModeEnabled(true);
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
+        QCoreApplication::setOrganizationName(QStringLiteral("QTmuxTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("QTmux-projectsettingsdialog-test"));
+    }
+    void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|is not defined|Unable to assign|Binding loop"))); }
+
+    // Ohne Prüfkette: Angebot „Test und Review“, die Folgen stehen da, bevor gespeichert wird.
+    void suggestionFillsTheChain()
+    {
+        Rig r;
+        LOAD(r, false);
+        QVERIFY(r.item("chainEmpty")->isVisible() && !r.canApply());
+        QVERIFY(!r.item("planText")->isVisible());
+        QCOMPARE(r.dlg->property("title").toString(), QStringLiteral("Projekteinstellungen: Alpha <b>"));
+        r.click("suggestChain");
+        QTRY_COMPARE(r.count("gateRow"), 2);
+        QVERIFY(r.item("planText")->isVisible() && r.text("planText").contains(QStringLiteral("noch keinen Prüfer")));
+        QVERIFY(r.p().gates.isEmpty());   // nur Entwurf
+        r.click("settingsApply");
+        QCOMPARE(r.p().gates, (QList<Gate>{Gate{GateKind::Test, {}}, Gate{GateKind::Review, {}}}));
+        QTRY_VERIFY(!r.dlg->property("visible").toBool());
+    }
+
+    // Umbenennen nimmt das Tor mit, auch wenn der Name beim Tippen kurz dem anderen gleicht.
+    void renamingAProfileKeepsItsGate()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.type("profileName", QStringLiteral("extern"));       // kurz gleich dem zweiten
+        QVERIFY(!r.canApply() && r.item("settingsError")->isVisible());
+        r.type("profileName", QStringLiteral("extern-neu"));
+        QVERIFY(r.canApply() && !r.item("settingsError")->isVisible());
+        r.click("settingsApply");
+        QCOMPARE(r.p().reviewProfiles, (QStringList{QStringLiteral("extern-neu"), QStringLiteral("extern")}));
+        QCOMPARE(r.p().gates.at(1).profile, QStringLiteral("extern-neu"));
+        QCOMPARE(r.p().gates.size(), 2);
+    }
+
+    void orderProfileMaximumAndRelease()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.click("gateUp", 1);
+        QMetaObject::invokeMethod(r.item("gateProfile", 0), "activated", Q_ARG(int, 2));
+        r.type("maxSessions", QStringLiteral("7"));
+        QCOMPARE(r.dlg->property("change").toMap().keys(), (QStringList{QStringLiteral("gates"), QStringLiteral("maxSessions")}));
+        QMetaObject::invokeMethod(r.item("release"), "activated", Q_ARG(int, 0));
+        if (r.item("severeCheck")->isVisible()) r.item("severeCheck")->setProperty("checked", true);
+        r.click("settingsApply");
+        QCOMPARE(r.p().gates, (QList<Gate>{Gate{GateKind::Review, QStringLiteral("extern")}, Gate{GateKind::Test, {}}}));
+        QCOMPARE(r.p().maxSessions, 7);
+        QCOMPARE(r.p().release, ReleaseRule::NextHigher);
+        // Zurück auf den alten Stand: keine Änderung, nichts zu speichern.
+        QTRY_VERIFY(!r.dlg->property("visible").toBool());
+        open(r);
+        r.type("maxSessions", QStringLiteral("8"));
+        QVERIFY(r.canApply());
+        r.type("maxSessions", QStringLiteral("7"));
+        QVERIFY(!r.canApply() && !r.item("planText")->isVisible());
+    }
+
+    // Eine leere Kette gibt offene Aufträge ungeprüft frei: nur mit Häkchen, und das gilt nicht für andere
+    // Folgen weiter.
+    void severeNeedsTheCheck()
+    {
+        Rig r;
+        LOAD(r, true);
+        QCOMPARE(r.p().release, ReleaseRule::HumanOnly);
+        QMetaObject::invokeMethod(r.item("release"), "activated", Q_ARG(int, 0));   // Agenten geben frei
+        const bool severe = r.dlg->property("severe").toBool();
+        QCOMPARE(r.item("severeCheck")->isVisible(), severe);
+        QVERIFY2(severe, "Positivkontrolle: Diese Änderung sollte schwer sein");
+        QVERIFY(!r.canApply());
+        r.item("severeCheck")->setProperty("checked", true);
+        QVERIFY(r.canApply());
+        r.type("maxSessions", QStringLiteral("1"));   // andere Folgen
+        QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.canApply());
+        r.item("severeCheck")->setProperty("checked", true);
+        r.click("settingsApply");
+        QCOMPARE(r.p().release, ReleaseRule::NextHigher);
+    }
+
+    // Zwischen Anzeige und Klick ändert jemand anderes den Aufbau: nichts wird überschrieben.
+    void aChangeFromOutsideIsNotOverwritten()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.type("maxSessions", QStringLiteral("5"));
+        Project other = r.p();
+        other.name = QStringLiteral("Beta");
+        QVERIFY(r.store.upsertProject(other));
+        r.click("settingsApply");
+        QCOMPARE(r.p().maxSessions, 0);
+        QVERIFY(r.dlg->property("visible").toBool() && r.item("settingsError")->isVisible());
+        QVERIFY(r.text("planText").contains(QStringLiteral("Beta")));
+        r.click("settingsApply");   // jetzt gesehen
+        QCOMPARE(r.p().maxSessions, 5);
+        QCOMPARE(r.p().name, QStringLiteral("Beta"));
+    }
+
+    // Enter: der Knopf mit Fokusring, sonst der Hauptknopf. Esc ändert nichts.
+    void enterAndEscape()
+    {
+        Rig r;
+        LOAD(r, true);
+        NEEDS_ACTIVE_WINDOW(r.win);
+        r.item("addTest")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QTRY_COMPARE(r.count("gateRow"), 3);
+        QVERIFY(r.dlg->property("visible").toBool());
+        QTest::keyClick(r.win, Qt::Key_Escape);
+        QTRY_VERIFY(!r.dlg->property("visible").toBool());
+        QCOMPARE(r.p().gates.size(), 2);
+        open(r);
+        QCOMPARE(r.count("gateRow"), 2);   // der verworfene Entwurf ist fort
+        r.item("maxSessions")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(r.win, Qt::Key_9);
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QTRY_COMPARE(r.p().maxSessions, 9);
+    }
+
+    void fitsAndPictures_data()
+    {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<int>("theme");
+        QTest::newRow("de-hell") << QSize(700, 760) << false << 1;
+        QTest::newRow("de-dunkel") << QSize(700, 760) << false << 2;
+        QTest::newRow("en-hell") << QSize(700, 760) << true << 1;
+        QTest::newRow("en-dunkel") << QSize(700, 760) << true << 2;
+        QTest::newRow("niedrig") << QSize(560, 220) << false << 1;
+        QTest::newRow("schmal") << QSize(340, 700) << true << 1;
+    }
+    void fitsAndPictures()
+    {
+        QFETCH(QSize, size);
+        QFETCH(bool, english);
+        QFETCH(int, theme);
+        QTranslator en;
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        Rig r;
+        LOAD(r, true);
+        QObject *t = r.engine->singletonInstance<QObject *>("QTmux", "Theme");
+        QVERIFY(t && t->setProperty("mode", theme));
+        const QString dir = qEnvironmentVariable("QTMUX_ROLES_SHOT_DIR");
+        QTest::qWait(100);
+        if (!dir.isEmpty() && size.height() == 760) QVERIFY(r.win->grabWindow().save(dir + QStringLiteral("/projekteinstellungen-offen-") + QLatin1String(QTest::currentDataTag()) + QStringLiteral(".png")));
+        r.click("gateRemove", 1);
+        r.click("gateRemove", 0);   // Kette leer: die schwerste Folge
+        r.win->resize(size);
+        QTRY_COMPARE(r.win->size(), size);
+        QTest::qWait(100);
+        // Im Dialog, nicht nur im Fenster: Er reicht bis 8 px an dessen Rand.
+        const QRectF window = QRectF(0, 0, size.width(), size.height()).adjusted(8, 8, -8, -8);
+        for (const char *n : {"settingsApply", "settingsCancel", "severeCheck", "planText"}) {
+            QQuickItem *it = r.item(n);
+            QRectF s = it->mapRectToScene(QRectF(0, 0, it->width(), qMin(it->height(), 16.0)));
+            QVERIFY2(window.contains(s), qPrintable(QStringLiteral("%1: %2,%3 bis %4,%5").arg(QLatin1String(n)).arg(s.left()).arg(s.top()).arg(s.right()).arg(s.bottom())));
+        }
+        if (!dir.isEmpty()) QVERIFY(r.win->grabWindow().save(dir + QStringLiteral("/projekteinstellungen-") + QLatin1String(QTest::currentDataTag()) + QStringLiteral(".png")));
+    }
+};
+
+QTEST_MAIN(TestProjectSettingsDialog)
+#include "tst_projectsettingsdialog.moc"

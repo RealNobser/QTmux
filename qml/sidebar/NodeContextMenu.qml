@@ -17,6 +17,8 @@ ThemedMenu {
     signal overviewRequested()
     signal toggleRequested(string kind, string nodeId)
     signal roleSetRequested(string dir)
+    signal familySetRequested(string familyId)
+    signal settingsRequested(string projectId)
 
     // Gleiche Adresse wie window.icon in Main.qml (Wächter test_icons).
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
@@ -32,8 +34,14 @@ ThemedMenu {
     }
     AppMenuItem {
         text: qsTr("Rollensatz anlegen …")
-        enabled: root.dir.length > 0
+        enabled: root.kind === "family" || root.dir.length > 0
         icon.source: root.iconSrc("robot")
-        onTriggered: root.roleSetRequested(root.dir)
+        onTriggered: root.kind === "family" ? root.familySetRequested(root.nodeId) : root.roleSetRequested(root.dir)
+    }
+    AppMenuItem {
+        text: qsTr("Projekteinstellungen …")
+        enabled: root.kind === "project"
+        icon.source: root.iconSrc("gear")
+        onTriggered: root.settingsRequested(root.nodeId)
     }
 }

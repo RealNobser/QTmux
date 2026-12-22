@@ -1579,7 +1579,8 @@ private slots:
                 QStringLiteral("queueTextDialog"), QStringLiteral("queueViewDialog"), QStringLiteral("groupNameDialog"),
                 QStringLiteral("windowRenameDialog"), QStringLiteral("quitConfirmDialog"), QStringLiteral("execOpenDialog"),
                 QStringLiteral("updateDialog"), QStringLiteral("proxyAuthDialog"), QStringLiteral("projectDialog"),
-                QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog")};
+                QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog"),
+                QStringLiteral("projectSettingsDialog")};
     }
     QObject *byId(const QString &id) const { return qmlContext(m_win)->objectForName(id); }
     void everyModalDialogIsInTheList()
@@ -1728,6 +1729,67 @@ private slots:
             QTRY_VERIFY(!itemNamed(pw->contentItem(), QStringLiteral("slotModel")));
             QVERIFY2(setup->roleSetTemplate().contains(text), qPrintable(QStringLiteral("Weg %1: %2").arg(way).arg(setup->roleSetTemplate())));
         }
+    }
+
+    // Die Wege zu „Projekteinstellungen“ und zum Rollensatz einer Familie: Kopf-Menü der Leiste,
+    // Übersicht, Palette. Jeder öffnet den Dialog für den richtigen Knoten.
+    void settingsAndFamilySetOpenFromEverywhere()
+    {
+        qtmux::hierarchy::Family f{QStringLiteral("wege-f"), QStringLiteral("Wege-Familie")};
+        QVERIFY(m_store->upsertFamily(f));
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("wege-p");
+        p.name = p.shortName = QStringLiteral("WP");
+        p.familyId = f.id;
+        QVERIFY(m_store->upsertProject(p));
+        QObject *settings = byId(QStringLiteral("projectSettingsDialog")), *set = byId(QStringLiteral("roleSetDialog")), *menu = byId(QStringLiteral("nodeMenu"));
+        QVERIFY(settings && set && menu);
+        const auto shut = qScopeGuard([&] {
+            for (QObject *d : {settings, set}) QMetaObject::invokeMethod(d, "close");
+            closeOverview();
+            m_store->removeProject(p.id);
+            m_store->removeFamily(f.id);
+        });
+        const auto opened = [&](QObject *d, const char *prop, const QString &id) {
+            const bool ok = QTest::qWaitFor([&] { return d->property("opened").toBool(); }) && d->property(prop).toString() == id;
+            QMetaObject::invokeMethod(d, "close");
+            return QTest::qWaitFor([&] { return !d->property("visible").toBool(); }) && ok;
+        };
+        QVERIFY(QMetaObject::invokeMethod(menu, "settingsRequested", Q_ARG(QString, p.id)));
+        QVERIFY(opened(settings, "projectId", p.id));
+        QVERIFY(QMetaObject::invokeMethod(menu, "familySetRequested", Q_ARG(QString, f.id)));
+        QVERIFY(opened(set, "familyId", f.id));
+
+        openOverview();
+        QQuickItem *button = nullptr;
+        QTRY_VERIFY((button = itemNamed(overviewItem(), QStringLiteral("projectSettings-wege-p"))) && button->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QVERIFY(opened(settings, "projectId", p.id));
+        QTRY_VERIFY((button = itemNamed(overviewItem(), QStringLiteral("familySet-wege-f"))) && button->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QVERIFY(opened(set, "familyId", f.id));
+        QVERIFY(overviewOpen());
+        closeOverview();
+
+        QVariant commands;
+        QVERIFY(QMetaObject::invokeMethod(m_win, "roleCommands", Q_RETURN_ARG(QVariant, commands)));
+        int found = 0;
+        const QJSValue list = commands.value<QJSValue>();
+        for (int i = 0; i < list.property(QStringLiteral("length")).toInt(); ++i) {
+            const QJSValue c = list.property(i);
+            const QString title = c.property(QStringLiteral("title")).toString();
+            if (!title.contains(QStringLiteral("WP")) && !title.contains(f.name)) continue;
+            if (title.startsWith(QStringLiteral("Projekteinstellungen: WP"))) {
+                c.property(QStringLiteral("run")).call();
+                QVERIFY(opened(settings, "projectId", p.id));
+                ++found;
+            } else if (title.startsWith(QStringLiteral("Rollensatz für die Familie"))) {
+                c.property(QStringLiteral("run")).call();
+                QVERIFY(opened(set, "familyId", f.id));
+                ++found;
+            }
+        }
+        QCOMPARE(found, 2);
     }
 
     // Ein neues Fenster (Agent per MCP) baut die Panes neu und fokussiert sie auf eigenem Weg.

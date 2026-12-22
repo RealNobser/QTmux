@@ -197,6 +197,19 @@ Rectangle {
                 verticalAlignment: Text.AlignVCenter
                 leftPadding: pc.project.gates.length > 0 ? 6 : 0
             }
+            UpdateButton {
+                objectName: "projectSettings-" + pc.project.id
+                visible: pc.view.settingsEnabled
+                role: "Quiet"
+                text: qsTr("Einstellungen …")
+                textElide: Text.ElideRight
+                width: Math.min(Math.ceil(implicitWidth), chainFlow.width)
+                Accessible.name: qsTr("Einstellungen des Projekts „%1“").arg(pc.project.name)
+                font.pixelSize: 11
+                topPadding: 0; bottomPadding: 0
+                implicitHeight: 18
+                onClicked: pc.view.projectSettingsRequested(pc.project.id)
+            }
             // Nur wenn es eine Familie gibt: Sonst gäbe es nichts zu wählen.
             UpdateButton {
                 objectName: "projectFamily-" + pc.project.id

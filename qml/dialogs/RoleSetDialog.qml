@@ -28,12 +28,13 @@ AppDialog {
     // vorhandenen. Ein vorhandenes Projekt behält seine; wechseln geht nicht über den Rollensatz.
     property var families: []
     property string family: ""
-    property string pendingProjectId: ""
+    property string pendingNodeId: ""
     property string pendingName: ""
     property int pendingCount: 0
 
     signal chooseFolderRequested()
     signal roleSetCreated(string projectName, int count)
+    signal familySetCreated(string familyName, int count)
 
     // 440 px; in einem schmaleren Fenster mit Rand 16 px je Seite (Q11).
     width: parent ? Math.min(440, parent.width - 32) : 440
@@ -51,9 +52,27 @@ AppDialog {
     // das Ergebnis des laufenden Rollensatzes verloren, samt Fehlschlag und Rücknahme (Q4).
     function start(startDir) {
         if (dlg.busy || dlg.visible) return
+        dlg.familyId = ""
         dlg.errorText = ""
         dlg.family = ""
         dlg.dir = startDir || ""
+        dirField.text = dlg.dir
+        dlg.replan()
+        dlg.open()
+    }
+    // Für eine Familie: nur der Meta-Coordinator. Vorgabe ist das gemeinsame Elternverzeichnis der
+    // Projekte; gibt es keines, wählt der Mensch.
+    property string familyId: ""
+    readonly property bool forFamily: familyId.length > 0
+    property string familyName: ""
+    function startFamily(id) {
+        if (dlg.busy || dlg.visible) return
+        dlg.familyId = id
+        dlg.errorText = ""
+        dlg.family = ""
+        const first = dlg.setup.planFamilySet(id)
+        dlg.familyName = first.family || ""
+        dlg.dir = first.suggestedDir || ""
         dirField.text = dlg.dir
         dlg.replan()
         dlg.open()
@@ -69,7 +88,8 @@ AppDialog {
     // an, sondern erst beim Anlegen, und sagt das in `dirNote`.
     // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
     function replan(keepNames) {
-        dlg.plan = (dlg.setup && dlg.dir.length > 0) ? dlg.setup.planRoleSet(dlg.dir) : null
+        dlg.plan = (dlg.setup && dlg.dir.length > 0)
+                 ? (dlg.forFamily ? dlg.setup.planFamilySet(dlg.familyId, dlg.dir) : dlg.setup.planRoleSet(dlg.dir)) : null
         dlg.families = dlg.setup ? dlg.setup.familyNames() : []
         if (dlg.families.indexOf(dlg.family) < 0) dlg.family = ""
         familyBox.currentIndex = dlg.families.indexOf(dlg.family) + 1
@@ -77,7 +97,7 @@ AppDialog {
         nameField.text = dlg.plan ? dlg.plan.name : ""
         shortField.text = dlg.plan ? dlg.plan.shortName : ""
     }
-    readonly property bool newProject: dlg.plan !== null && !dlg.plan.projectExists
+    readonly property bool newProject: !dlg.forFamily && dlg.plan !== null && !dlg.plan.projectExists
     readonly property bool canRun: !dlg.busy && dlg.plan !== null && dlg.plan.executable === true
                                    && (!dlg.newProject || (nameField.text.trim().length > 0
                                                            && shortField.text.trim().length > 0))
@@ -105,14 +125,15 @@ AppDialog {
     function execute() {
         if (replanTimer.running) { replanTimer.stop(); dlg.replan(); return }
         if (!dlg.canRun) return
-        const name = dlg.newProject ? nameField.text.trim() : dlg.plan.name
-        const r = dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
+        const name = dlg.newProject ? nameField.text.trim() : dlg.forFamily ? dlg.plan.family : dlg.plan.name
+        const r = dlg.forFamily ? dlg.setup.executeFamilySet(dlg.familyId, dlg.plan.dir, dlg.plan.fingerprint)
+                                : dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
                                            dlg.newProject ? name : "",
                                            dlg.newProject ? shortField.text.trim() : "",
                                            dlg.newProject ? dlg.family : "")
         if (!r.ok) { dlg.showFailure(r); return }
         dlg.errorText = ""
-        dlg.pendingProjectId = r.projectId
+        dlg.pendingNodeId = dlg.forFamily ? r.familyId : r.projectId
         dlg.pendingName = name
         dlg.pendingCount = r.sessions ? r.sessions.length : 0
         dlg.busy = true
@@ -132,11 +153,13 @@ AppDialog {
         target: dlg.setup
         ignoreUnknownSignals: true
         function onRoleSetPlaced(result) {
-            if (!dlg.busy || result.projectId !== dlg.pendingProjectId) return
+            if (!dlg.busy || (dlg.forFamily ? result.familyId : result.projectId) !== dlg.pendingNodeId) return
             dlg.busy = false
             if (result.ok) {
                 // Was der Mensch inzwischen selbst geschlossen hat, zählt nicht mit.
-                dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount - (result.closed ? result.closed.length : 0))
+                const n = dlg.pendingCount - (result.closed ? result.closed.length : 0)
+                if (dlg.forFamily) dlg.familySetCreated(dlg.pendingName, n)
+                else dlg.roleSetCreated(dlg.pendingName, n)
                 dlg.close()
             } else {
                 dlg.showFailure(result)
@@ -183,7 +206,9 @@ AppDialog {
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
                 font.pixelSize: 13
-                text: qsTr("Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.")
+                text: dlg.forFamily
+                      ? qsTr("Legt für die Familie „%1“ den Meta-Coordinator an. Er verteilt Aufträge an die Coordinator der Projekte.").arg(dlg.familyName)
+                      : qsTr("Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.")
             }
 
             ColumnLayout {
@@ -367,6 +392,21 @@ AppDialog {
                                   : row.note
                         }
                     }
+                }
+            }
+
+            // Hinweise zum ganzen Satz, die nichts verhindern (Heimatverzeichnis bei einer Familie).
+            Repeater {
+                model: dlg.plan ? dlg.plan.issues.filter(i => !i.blocking && i.slot < 0) : []
+                delegate: Text {
+                    required property var modelData
+                    objectName: "planHint"
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.warn
+                    font.pixelSize: 12
+                    text: modelData.text
                 }
             }
 
