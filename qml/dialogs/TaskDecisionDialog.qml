@@ -97,7 +97,7 @@ AppDialog {
         acting = false
         if (why.length === 0) { close(); return }
         if (board.details(key).ok) tell(why)
-        else lapse(why)
+        else lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie."))
     }
     function startDecline() {
         restFocus()

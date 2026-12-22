@@ -44,6 +44,15 @@ QString releaseKey(const Task &t)
     return QStringLiteral("release|%1|%2|%3|%4|").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
         .arg(part(t.commit)).arg(t.submission) + shipmentPart(t);
 }
+// Die Angabe aus einem Schlüssel zurück; leer = nicht angegeben.
+std::optional<taskbook::Shipment> shipmentOf(const QString &keyPart)
+{
+    const QString s = unpart(keyPart);
+    const qsizetype at = s.indexOf(QLatin1Char(':'));
+    const auto kind = at < 0 ? std::nullopt : taskbook::shipmentFromKey(s.left(at));
+    if (!kind) return std::nullopt;
+    return taskbook::Shipment{*kind, s.mid(at + 1)};
+}
 
 // Der Stand, an dem der Mensch einen Auftrag beendet. Knoten und Nummer an derselben Stelle wie bei
 // den anderen Schlüsseln (`taskOf`).
@@ -373,7 +382,10 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
     // Nur, was gerade wartet (auch wenn „Später“ es ausblendet): Ein veralteter Schlüssel, etwa
     // aus einer schon erledigten Bitte, handelt nicht noch einmal.
     bool waitingNow = false;
-    for (const QVariant &v : waitingItems(true)) waitingNow |= v.toMap().value("key").toString() == key;
+    // Bei einer Freigabe entscheidet über die Angabe der Auslieferung das Buch: Es nennt den Grund.
+    const bool release = parts.first() == QLatin1String("release");
+    const auto entry = [&](const QString &k) { return release && grantIt ? k.section(QLatin1Char('|'), 0, 4) : k; };
+    for (const QVariant &v : waitingItems(true)) waitingNow |= entry(v.toMap().value("key").toString()) == entry(key);
     if (!waitingNow) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
     const Task *task = taskOf(key);
     if (!task) return taskbook::reasonText(taskbook::Reason::UnknownTask);
@@ -386,7 +398,7 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
         op = grantIt ? taskbook::Op::GrantException : taskbook::Op::DeclineException;
     } else if (parts.first() == QLatin1String("release") && parts.size() == 6) {
         a.commit = unpart(parts.at(3));   // das Buch prüft ihn noch einmal (CommitMismatch)
-        a.shipment = task->shipment;      // die gezeigte: Sie steht im Schlüssel, und der wartet noch
+        a.shipment = shipmentOf(parts.at(5));   // die gezeigte, nicht die jetzige (ShipmentUnseen)
         op = grantIt ? taskbook::Op::ApproveRelease : taskbook::Op::SendBack;
     } else {
         return taskbook::reasonText(taskbook::Reason::UnknownTask);

@@ -504,6 +504,27 @@ private slots:
             QVERIFY2(!other.board.withdraw(k).isEmpty(), qPrintable(k));
     }
 
+    /// Freigegeben wird die Angabe aus dem Schlüssel: Steht am Auftrag inzwischen eine andere, lehnt das
+    /// Buch mit seinem eigenen Grund ab. Mit dem neuen Schlüssel gelingt es, auch mit Sonderzeichen im Ziel.
+    void grantCarriesTheShipmentThatWasShown()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        const auto say = [&](const std::optional<taskbook::Shipment> &s) { OpArgs a; a.shipment = s; rig.apply(kW, ref, Op::DescribeShipment, a); };
+        const auto key = [&] { return rig.only("release").value("key").toString(); };
+        const QString unseen = taskbook::reasonText(taskbook::Reason::ShipmentUnseen);
+        const QString none = key();
+        say(taskbook::Shipment{taskbook::Shipment::Kind::Push, QStringLiteral("main")});
+        const QString push = key();
+        QCOMPARE(rig.board.grant(none), unseen);
+        say(taskbook::Shipment{taskbook::Shipment::Kind::Tag, QStringLiteral("v1|2:3 %7C")});
+        QCOMPARE(rig.board.grant(push), unseen);
+        QVERIFY(!rig.board.decline(push).isEmpty());   // zurückweisen: weiter nur am gezeigten Stand
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
+        QCOMPARE(rig.board.grant(key()), QString());
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::ReleaseApproved);
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {
