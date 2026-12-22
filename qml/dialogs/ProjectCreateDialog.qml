@@ -38,7 +38,8 @@ AppDialog {
     signal projectCreated(string name)
     signal chooseFolderRequested()
 
-    width: 440
+    // 440 px wie im Entwurf; in einem schmaleren Fenster mit Rand 16 px je Seite (Q11).
+    width: parent ? Math.min(440, parent.width - 32) : 440
     padding: 20
     header: null
     standardButtons: Dialog.NoButton
@@ -255,9 +256,11 @@ AppDialog {
                 objectName: "shortColumn"
                 // Layouts füllen als Kind von selbst die Breite; das Kürzel bleibt 64 px (Entwurf).
                 Layout.fillWidth: false
-                Layout.preferredWidth: 64
+                // Breiter nur, wenn es die Beschriftung ist (englisch „Short name“); sonst ragte das
+                // Feld über den Rand des Dialogs.
+                Layout.preferredWidth: Math.max(64, Math.ceil(shortLabel.implicitWidth))
                 spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
+                Text { id: shortLabel; textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
                 DialogField {
                     id: shortField
                     objectName: "shortField"
@@ -339,15 +342,25 @@ AppDialog {
             }
         }
 
-        // Grenzfälle des Vorschlags, je ein Satz.
-        Repeater {
-            model: dlg.current ? dlg.current.occasions : []
+        // Grenzfälle des Vorschlags, je ein Satz. Viele Sätze scrollen (Q11).
+        ListView {
+            id: occasionList
+            objectName: "occasionList"
+            visible: count > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Math.max(60, Math.min(180, dlg.maxBodyHeight - 440)))
+            clip: true
+            spacing: 6
+            cacheBuffer: 2000       // alle Sätze anlegen, sonst schätzt die Liste ihre Höhe
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: occasionList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+            model: dlg.current ? dlg.current.occasions.filter(function(k) { return dlg.occasionText(k).length > 0 }) : []
             delegate: Text {
                 textFormat: Text.PlainText
                 required property string modelData
                 objectName: "occasion"
-                visible: text.length > 0
-                Layout.fillWidth: true
+                width: ListView.view.width - (occasionList.interactive ? 10 : 0)
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
                 font.pixelSize: 12
@@ -372,12 +385,22 @@ AppDialog {
             Layout.fillWidth: true
             spacing: 4
             Text { textFormat: Text.PlainText; text: qsTr("Nicht mehr vorgeschlagen"); color: Theme.muted; font.pixelSize: 12 }
-            Repeater {
+            ListView {
+                id: rejectedList
+                objectName: "rejectedList"
+                Layout.fillWidth: true
+                // Höchstens drei Zeilen, bei wenig Platz zwei; mehr scrollt (Q11).
+                Layout.preferredHeight: Math.min(contentHeight, 32 * (dlg.maxBodyHeight > 560 ? 3 : 2))
+                clip: true
+                spacing: 4
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: rejectedList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                 model: dlg.rejected
                 delegate: RowLayout {
                     id: rejRow
                     required property string modelData
-                    Layout.fillWidth: true
+                    width: ListView.view.width - (rejectedList.interactive ? 10 : 0)
                     spacing: 8
                     Text {
                         textFormat: Text.PlainText

@@ -31,7 +31,8 @@ AppDialog {
     signal chooseFolderRequested()
     signal roleSetCreated(string projectName, int count)
 
-    width: 440
+    // 440 px; in einem schmaleren Fenster mit Rand 16 px je Seite (Q11).
+    width: parent ? Math.min(440, parent.width - 32) : 440
     padding: 20
     header: null
     standardButtons: Dialog.NoButton
@@ -229,9 +230,11 @@ AppDialog {
                 objectName: "shortColumn"
                 // Layouts füllen als Kind von selbst die Breite; das Kürzel bleibt 64 px (Entwurf).
                 Layout.fillWidth: false
-                Layout.preferredWidth: 64
+                // Breiter nur, wenn es die Beschriftung ist (englisch „Short name“); sonst ragte das
+                // Feld über den Rand des Dialogs.
+                Layout.preferredWidth: Math.max(64, Math.ceil(shortLabel.implicitWidth))
                 spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
+                Text { id: shortLabel; textFormat: Text.PlainText; text: qsTr("Kürzel"); color: Theme.muted; font.pixelSize: 12 }
                 DialogField {
                     id: shortField
                     objectName: "shortField"

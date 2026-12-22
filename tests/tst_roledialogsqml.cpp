@@ -20,6 +20,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTranslator>
@@ -578,6 +579,55 @@ private slots:
         QVERIFY2(en.load(QStringLiteral(QTMUX_EN_QM)), QTMUX_EN_QM);
         auto t = [&](const char *ctx, const char *src) { return en.translate(ctx, src); };
         QCOMPARE(t("ProjectCreateDialog", "Projekt anlegen"), QStringLiteral("Create project"));
+    // Maße: Das Kürzel-Feld ragt auch englisch nicht über den Inhalt; in einem schmalen Fenster
+    // wird der Dialog schmaler; viele Grenzfälle und abgelehnte Vorschläge scrollen, die Knöpfe
+    // bleiben im Fenster; der Tastaturfokus ist an einem angehakten Kästchen zu sehen.
+    void sizesAndFocusRing() {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QCoreApplication::installTranslator(&en);
+        const auto done = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const QStringList cases = {"root-shared-by-groups", "group-spans-repos", "group-without-repo",
+                                   "repo-split-across-group", "root-already-in-project",
+                                   "ungrouped-in-several-groups", "no-free-short-name"};
+        mock->setProperty("items", QVariantList{proposal("group:Beta", "group", "Beta", 40, cases)});
+        QStringList gone;
+        for (int i = 0; i < 30; ++i) gone << QStringLiteral("group:G%1").arg(i);
+        mock->setProperty("rejectedKeys", gone);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        auto *content = dlg->property("contentItem").value<QQuickItem *>();
+        const auto rightOf = [&](const char *name) {
+            auto *it = qobject_cast<QQuickItem *>(child(dlg, name));
+            return it->mapRectToItem(content, QRectF(0, 0, it->width(), it->height())).right();
+        };
+        QTRY_VERIFY(child(dlg, "nameField")->property("width").toReal() > 200.0);
+        QVERIFY2(rightOf("shortField") <= dlg->property("availableWidth").toReal() + 0.5, qPrintable(QString::number(rightOf("shortField"))));
+        for (const char *list : {"occasionList", "rejectedList", "sessionList"}) {
+            QObject *l = child(dlg, list);
+            QTRY_VERIFY2(l->property("contentHeight").toReal() > l->property("height").toReal(), list);
+            QVERIFY2(l->property("height").toReal() <= 180.0, list);
+        }
+        auto *check = qobject_cast<QQuickItem *>(child(dlg, "dirCheck"));
+        QVERIFY(check && check->property("checked").toBool());
+        QQuickItem *ring = nullptr;
+        for (QObject *o : all(dlg, "focusRing"))
+            if (auto *r = qobject_cast<QQuickItem *>(o); check->isAncestorOf(r)) ring = r;
+        QVERIFY(ring && !ring->isVisible());
+        check->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(ring->isVisible());
+        w->resize(360, 600);
+        QTRY_VERIFY(dlg->property("width").toReal() <= 360 - 32);
+    }
+
         QCOMPARE(t("ProjectCreateDialog", "QTmux hat in %1 ein Git-Projekt erkannt."), QStringLiteral("QTmux found a Git project in %1."));
         QCOMPARE(t("ProjectCreateDialog", "Kürzel"), QStringLiteral("Short name"));
         QCOMPARE(t("ProjectCreateDialog", "Verzeichnisse"), QStringLiteral("Directories"));
