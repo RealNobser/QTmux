@@ -20,9 +20,6 @@ namespace {
 
 constexpr qint64 kRetryMs = 10 * 60 * 1000;
 constexpr int kKeptImages = 8;
-/// `ls -l` nennt die Zeit nur auf die Minute: Eine gleich große, eben ersetzte Datei sähe unverändert aus. So lange darf das
-/// alte Bild höchstens stehen; für das Hin und Her zwischen zwei Pfaden reicht es.
-constexpr qint64 kKeptMs = 30 * 1000;
 const QString kPart = QStringLiteral(".part");
 
 QString tr(const char *text) { return QCoreApplication::translate("qtmux::RemoteFiles", text); }
@@ -42,6 +39,12 @@ QByteArray fingerprint(const SftpRunner::Options &o)
 QHash<QString, QByteArray> &rejected()
 {
     static QHash<QString, QByteArray> h;
+    return h;
+}
+/// Gescheiterte Anmeldungen je Ziel: Mehrere Sitzungen zum selben Rechner vervielfachten sonst die Fehlversuche drüben.
+QHash<QString, QElapsedTimer> &refusals()
+{
+    static QHash<QString, QElapsedTimer> h;
     return h;
 }
 QString targetKey(const SftpRunner::Options &o) { return QStringLiteral("%1\n%2\n%3").arg(o.user, o.host).arg(o.port); }
@@ -68,6 +71,12 @@ bool RemoteFiles::supported()
 }
 
 void RemoteFiles::setPasswordSource(PasswordSource source) { passwordSource() = std::move(source); }
+
+void RemoteFiles::forgetRefusals()
+{
+    rejected().clear();
+    refusals().clear();
+}
 
 QList<RemoteFiles::Row> RemoteFiles::parseRows(const QString &listing)
 {
@@ -96,8 +105,9 @@ QStringList RemoteFiles::expired(const QList<Row> &rows, const QDateTime &now, c
     QList<pastedimages::Entry> files;
     for (const Row &r : rows)
         if (r.mode.startsWith(QLatin1Char('-'))) files << pastedimages::Entry{r.name.section(QLatin1Char('/'), -1), r.size};
-    // Ein Rest ist einer, sobald der Auftrag dazu längst beendet sein muss.
-    return pastedimages::expired(files, now, keep, 2 * Limits().jobMs / 1000);
+    // Der Rest einer Übertragung verfällt nach einem Tag. Früher ginge es nur nach der Uhr, und die eines anderen Rechners, der
+    // gerade in denselben Ordner überträgt, kann anders gehen.
+    return pastedimages::expired(files, now, keep);
 }
 
 QString RemoteFiles::imageAt(const QString &line, qsizetype index, const QString &dir)
@@ -124,6 +134,8 @@ RemoteFiles::RemoteFiles(const SftpRunner::Options &options, QObject *parent) : 
 {
     m_close.setSingleShot(true);
     connect(&m_close, &QTimer::timeout, &m_runner, &SftpRunner::kill);
+    m_forget.setSingleShot(true);
+    connect(&m_forget, &QTimer::timeout, this, &RemoteFiles::dropOldImages);
     m_hard.setSingleShot(true);
     connect(&m_hard, &QTimer::timeout, &m_runner, &SftpRunner::kill);
     connect(&m_runner, &SftpRunner::progress, this, [this](int percent) { if (isBusy()) emit progress(percent); });
@@ -138,12 +150,18 @@ RemoteFiles::RemoteFiles(const SftpRunner::Options &options, QObject *parent) : 
 
 RemoteFiles::~RemoteFiles() { ++m_serial; }
 
+void RemoteFiles::dropOldImages()
+{
+    m_kept.removeIf([this](const Kept &k) { return k.age.elapsed() >= m_limits.keptMs; });
+    if (!m_kept.isEmpty()) m_forget.start(int(qMax<qint64>(1, m_limits.keptMs - m_kept.last().age.elapsed())));
+}
+
 void RemoteFiles::begin(Job job)
 {
     cancel();
     m_job = job;
     m_close.stop();
-    m_hard.start(m_limits.jobMs);
+    // Die Obergrenze des Auftrags beginnt mit seiner eigenen Arbeit (`connectThen`). Läuft noch das Aufräumen, gilt bis dahin dessen.
 }
 
 bool RemoteFiles::prepareLocalFolder()
@@ -242,18 +260,24 @@ void RemoteFiles::tidy(const QString &folder, const QString &keep)
 {
     if (isBusy() || m_runner.isBusy()) return;
     const quint64 serial = m_serial;
+    m_hard.start(m_limits.tidyMs);
     m_runner.run(QStringLiteral("ls -la ") + quoted(folder), [this, folder, keep, serial](const SftpRunner::Reply &r) {
-        if (!r.ok) return;
+        if (!r.ok) { endTidying(); return; }
         auto names = std::make_shared<QStringList>(expired(parseRows(r.text), m_now, keep));
         auto next = std::make_shared<std::function<void()>>();
         *next = [this, folder, names, serial, weak = std::weak_ptr(next)] {
             const auto self = weak.lock();
-            if (!self || names->isEmpty() || serial != m_serial || m_runner.isBusy()) return;
+            if (!self || names->isEmpty() || serial != m_serial || m_runner.isBusy()) { endTidying(); return; }
             // `rm` entfernt einen Link selbst, nie sein Ziel, und keinen Ordner.
-            m_runner.run(QStringLiteral("rm ") + quoted(folder + QLatin1Char('/') + names->takeFirst()), [self](const SftpRunner::Reply &r) { if (r.ok) (*self)(); });
+            m_runner.run(QStringLiteral("rm ") + quoted(folder + QLatin1Char('/') + names->takeFirst()), [this, self](const SftpRunner::Reply &r) { if (r.ok) (*self)(); else endTidying(); });
         };
         (*next)();
     });
+}
+
+void RemoteFiles::endTidying()
+{
+    if (!m_runner.isBusy()) m_hard.stop();
 }
 
 bool RemoteFiles::fetch(const QString &path)
@@ -265,7 +289,7 @@ bool RemoteFiles::fetch(const QString &path)
         fail(tr("Dieser Pfad lässt sich nicht sicher übertragen."));
         return true;
     }
-    if (!m_runner.isOpen() && m_refused.isValid() && m_refused.elapsed() < kRetryMs) {
+    if (const auto last = refusals().constFind(targetKey(m_options)); !m_runner.isOpen() && last != refusals().constEnd() && last->elapsed() < kRetryMs) {
         fail(tr("Kein SFTP-Zugang zu %1 ohne Rückfrage.").arg(host()));
         return true;
     }
@@ -283,7 +307,7 @@ bool RemoteFiles::fetch(const QString &path)
             }
             const QString row = rows.first().raw;
             for (const Kept &k : std::as_const(m_kept))
-                if (k.path == full && k.row == row && k.age.elapsed() < kKeptMs) {
+                if (k.path == full && k.row == row && k.age.elapsed() < m_limits.keptMs) {
                     const QByteArray data = k.data;
                     done();
                     emit fetched(path, data);
@@ -303,6 +327,7 @@ bool RemoteFiles::fetch(const QString &path)
                 m_kept.removeIf([&full](const Kept &k) { return k.path == full; });
                 m_kept.prepend({full, row, file.data, {}});
                 m_kept.first().age.start();
+                if (!m_forget.isActive()) m_forget.start(m_limits.keptMs);
                 qint64 bytes = 0;
                 for (qsizetype i = 0; i < m_kept.size(); ++i) {
                     bytes += m_kept.at(i).data.size();
@@ -334,6 +359,7 @@ void RemoteFiles::connectThen(std::function<void()> next)
         });
         return;
     }
+    m_hard.start(m_limits.jobMs);
     if (m_runner.isOpen()) {
         if (m_home.isEmpty()) homeThen(std::move(next));
         else next();
@@ -342,19 +368,26 @@ void RemoteFiles::connectThen(std::function<void()> next)
     m_home.clear();
     SftpRunner::Options o = m_options;
     if (isPasting() && passwordSource()) o.password = passwordSource()(o.host, o.port, o.user);
-    const QString no = tr("Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.").arg(host());
-    const QString refused = tr("%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.").arg(host());
+    const QString refused = tr("%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn der Eintrag dort neu gespeichert ist.").arg(host());
     const QByteArray print = o.password.isEmpty() ? QByteArray() : fingerprint(o);
     if (!print.isEmpty() && rejected().value(targetKey(o)) == print) { fail(refused); return; }
-    m_runner.open(o, [this, next = std::move(next), serial = m_serial, print, no, refused, key = targetKey(o)](const SftpRunner::Reply &r) {
-        const bool wrong = !r.ok && r.passwordSent;
-        if (wrong) rejected().insert(key, print);
-        else if (r.ok) rejected().remove(key);
-        if (!r.ok) m_refused.start();
-        else m_refused.invalidate();
+    m_runner.open(o, [this, next = std::move(next), serial = m_serial, print, refused, key = targetKey(o)](const SftpRunner::Reply &r) {
+        using Why = SftpRunner::Why;
+        if (r.ok) {
+            rejected().remove(key);
+            refusals().remove(key);
+        } else {
+            if (r.why == Why::Rejected && r.passwordSent) rejected().insert(key, print);
+            refusals()[key].start();
+        }
         if (serial != m_serial) return;
-        if (!r.ok) { fail(wrong ? refused : no); return; }
-        homeThen(next);
+        if (r.ok) { homeThen(next); return; }
+        if (r.why == Why::OtherHost)
+            fail(tr("Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.").arg(host()));
+        else if (r.passwordSent && r.why == Why::Rejected) fail(refused);
+        else if (r.passwordSent && r.why == Why::NeedsMore) fail(tr("%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.").arg(host()));
+        else if (r.passwordSent) fail(tr("Die Anmeldung an %1 brach ab.").arg(host()));
+        else fail(tr("Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.").arg(host()));
     });
 }
 
@@ -390,7 +423,9 @@ void RemoteFiles::done()
     m_png.clear();
     m_waiting = nullptr;
     m_local.reset();
-    m_hard.stop();
+    // Was der Auftrag hinterlässt, eine abgebrochene Übertragung, hat noch so lange Zeit wie das Aufräumen.
+    if (m_runner.isBusy()) m_hard.start(m_limits.tidyMs);
+    else m_hard.stop();
     m_close.start(m_limits.closeMs);
 }
 

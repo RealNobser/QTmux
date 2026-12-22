@@ -1,5 +1,7 @@
 #include "SftpRunner.h"
 
+#include "ProcessInfo.h"
+
 #include <QRegularExpression>
 
 #include <utility>
@@ -20,11 +22,15 @@ SftpRunner::SftpRunner(QObject *parent) : QObject(parent)
     });
     m_idle.setSingleShot(true);
     connect(&m_idle, &QTimer::timeout, this, &SftpRunner::kill);
+    m_answer.setSingleShot(true);
+    connect(&m_answer, &QTimer::timeout, this, &SftpRunner::answer);
 }
 
 SftpRunner::~SftpRunner()
 {
     m_done = nullptr;
+    m_config.disconnect(this);
+    m_config.kill();
     m_pty.terminate();
 }
 
@@ -45,6 +51,10 @@ QStringList SftpRunner::arguments(const Options &o)
     // Nie einen neuen Rechnerschlüssel annehmen und nie in `known_hosts` schreiben (sonst trägt ssh weitere Schlüssel nach).
     set("StrictHostKeyChecking=yes");
     set("UpdateHostKeys=no");
+    set("CheckHostIP=no");   // trüge zu einem bekannten Namen eine neue Adresse nach
+    // Und keinen auf anderem Weg für bekannt halten.
+    set("VerifyHostKeyDNS=no");
+    set("NoHostAuthenticationForLocalhost=no");
     // Eigene Verbindung: keinen bestehenden Master mitbenutzen, keinen hinterlassen. Sonst endete sie nicht mit QTmux.
     set("ControlMaster=no");
     set("ControlPath=none");
@@ -56,8 +66,14 @@ QStringList SftpRunner::arguments(const Options &o)
     // Nichts, was jemanden um etwas bittet: keine Aufnahme in den Agenten, kein Schlüssel auf einem Sicherheitsstick (er
     // wartet auf eine Berührung). Ob ein Agent selbst nachfragt, ist von hier nicht zu sehen.
     set("AddKeysToAgent=no");
-    set("IgnoreUnknown=PubkeyAcceptedAlgorithms");
+    // Den Namen gibt es seit OpenSSH 8.5. Ältere Fassungen lehnen ihn ab; dann gibt es keine Verbindung statt einer ohne Filter.
     set("PubkeyAcceptedAlgorithms=-sk-*,webauthn-sk-*");
+    set("PKCS11Provider=none");   // eine Karte fragt nach ihrer PIN
+    // Nichts drüben lassen, was über die Verbindung hinausgeht.
+    set("ForwardAgent=no");
+    set("GSSAPIDelegateCredentials=no");
+    // Kein Begrüßungstext: Er könnte wie eine Frage aussehen. Weniger dürfte es nicht sein, sonst fehlte „Permission denied“.
+    set("LogLevel=ERROR");
     set("NumberOfPasswordPrompts=1");
     if (o.password.isEmpty()) set("BatchMode=yes");
     // Ein Befehl oder Terminal aus der Konfiguration verhinderte `sftp`.
@@ -83,14 +99,58 @@ void SftpRunner::open(const Options &o, Callback done)
     m_buffer.clear();
     m_password = o.password;
     m_passwordSent = false;
+    m_question.clear();
+    m_denied = false;
+    m_helperSeen = 0;
     m_done = std::move(done);
+    if (o.ssh.isEmpty()) { launch(o); return; }
+    // Steht in der Konfiguration ein Zwischenrechner, wäre der gerade Weg vergeblich. `ssh -G` verbindet nicht. Ohne Terminal,
+    // damit auch ein Programm aus der Konfiguration niemanden fragt; sagt es nichts, geht es weiter wie ohne.
+    QStringList a{QStringLiteral("-G"), QStringLiteral("-o"), QStringLiteral("BatchMode=yes")};
+    if (o.port > 0 && o.port != 22) a << QStringLiteral("-p") << QString::number(o.port);
+    if (!o.user.isEmpty()) a << QStringLiteral("-o") << QStringLiteral("User=") + o.user;
+    a << QStringLiteral("--") << o.host;
+    m_config.disconnect(this);
+    const auto next = [this, o, opening = ++m_opening](const QByteArray &said) {
+        if (opening != m_opening || !isBusy()) return;
+        ++m_opening;
+        static const QRegularExpression via(QStringLiteral("^proxy(?:jump|command) (?!none\\s*$)\\S"), QRegularExpression::MultilineOption);
+        if (via.match(QString::fromUtf8(said.left(kMaxReply))).hasMatch()) { giveUp(Why::OtherHost); return; }
+        launch(o);
+    };
+    connect(&m_config, &QProcess::finished, this, [this, next] { next(m_config.readAllStandardOutput()); });
+    connect(&m_config, &QProcess::errorOccurred, this, [next](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) next({}); });
+#ifndef Q_OS_WIN
+    m_config.setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
+#endif
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("never"));
+    m_config.setProcessEnvironment(env);
+    m_config.setStandardInputFile(QProcess::nullDevice());
+    m_config.setStandardErrorFile(QProcess::nullDevice());
+    m_config.start(o.ssh, a);
+    QTimer::singleShot(5000, this, [this, next, opening = m_opening] {
+        if (opening != m_opening) return;
+        m_config.disconnect(this);
+        m_config.kill();
+        next({});
+    });
+}
+
+QStringList SftpRunner::environment()
+{
 #ifdef Q_OS_MACOS
     const QString utf8 = QStringLiteral("LC_CTYPE=UTF-8");
 #else
     const QString utf8 = QStringLiteral("LC_CTYPE=C.UTF-8");
 #endif
+    return {QStringLiteral("TERM=dumb"), utf8, QStringLiteral("SSH_ASKPASS_REQUIRE=never")};
+}
+
+void SftpRunner::launch(const Options &o)
+{
     // Breit, damit `sftp` lange Zeilen nicht umbricht; `dumb`, damit sein Zeileneditor nichts zeichnet.
-    if (!m_pty.start(o.program, arguments(o), 1000, 24, {QStringLiteral("TERM=dumb"), utf8, QStringLiteral("SSH_ASKPASS_REQUIRE=never")})) {
+    if (!m_pty.start(o.program, arguments(o), 1000, 24, environment())) {
         finish({});
         return;
     }
@@ -102,6 +162,7 @@ void SftpRunner::run(const QString &line, Callback done, int idleMs)
     if (!m_open || isBusy() || line.contains(QLatin1Char('\n')) || line.contains(QLatin1Char('\r'))) { done({}); return; }
     m_buffer.clear();
     m_seen.clear();
+    m_interrupted = false;
     m_done = std::move(done);
     m_verb = line.left(line.indexOf(QLatin1Char(' ')) + 1).toLatin1();
     if (m_verb.isEmpty()) m_verb = line.toLatin1();
@@ -116,15 +177,51 @@ void SftpRunner::interrupt()
     // zweiten Prompt; siehe `onData`.
     if (!m_open || !isBusy() || (m_verb != "get " && m_verb != "put ")) return;
     m_pty.write(QByteArray(1, '\x03'));
+    m_interrupted = true;   // ab jetzt verlängert Fortschritt nichts mehr
     m_idle.start(5000);
 }
 
-void SftpRunner::kill()
+void SftpRunner::kill() { giveUp(Why::Broken); }
+
+void SftpRunner::giveUp(Why why)
 {
+    // Erst alles ablegen, dann beenden: `terminate` meldet das Ende sofort, und der Aufrufer fängt darauf womöglich neu an.
+    const Callback done = std::exchange(m_done, nullptr);
+    const bool sent = m_passwordSent;
+    ++m_opening;
     m_open = false;
     m_password.clear();
+    m_idle.stop();
+    m_answer.stop();
+    m_buffer.clear();
+    if (m_config.state() != QProcess::NotRunning) {
+        m_config.disconnect(this);
+        m_config.kill();
+    }
     m_pty.terminate();
-    finish({});
+    if (done) done({false, {}, sent, why});
+}
+
+/// 🔑 Das Passwort bekommt nur ssh. Woran man es erkennt: Die Frage steht als letzte Zeile da, das Terminal verbirgt die
+/// Eingabe, und unter `sftp` läuft höchstens ein Prozess, eben ssh. Ein Hilfsprogramm aus der Konfiguration, das am selben
+/// Terminal fragt, wäre ein weiterer. Eine Lücke bleibt: eines, das sich von ssh gelöst hat.
+void SftpRunner::answer()
+{
+    if (m_open || !isBusy() || m_passwordSent || !lastLine().endsWith("password:") || !m_pty.hidesInput()) return;
+    if (procinfo::descendantPids(m_pty.pid()).size() > 1) {
+        if (++m_helperSeen > 20) giveUp(Why::NeedsMore);
+        else m_answer.start(100);   // vielleicht endet es gleich
+        return;
+    }
+    m_question = lastLine();
+    m_passwordSent = true;
+    m_buffer += '\n';   // die Frage ist beantwortet, sie zählt nicht noch einmal
+    m_after = m_buffer.size();
+    QByteArray secret = m_password.toUtf8() + '\n';
+    m_pty.write(secret);
+    secret.fill('\0');
+    m_password.fill(QLatin1Char('\0'));
+    m_password.clear();
 }
 
 void SftpRunner::onData(const QByteArray &data)
@@ -133,23 +230,30 @@ void SftpRunner::onData(const QByteArray &data)
     m_buffer += data;
     if (m_buffer.size() > kMaxReply) { kill(); return; }
     if (!m_open) {
-        const QByteArray tail = m_buffer.mid(m_buffer.lastIndexOf('\n') + 1).trimmed().toLower();
+        const QByteArray tail = lastLine();
         // Geantwortet wird nur, wenn das Terminal die Eingabe gerade verbirgt, wie ssh es beim Fragen einrichtet. Der Text
         // allein beweist nichts: Den kann auch ein Begrüßungstext tragen.
-        if (tail.endsWith("password:") && m_pty.hidesInput()) {
-            if (m_password.isEmpty()) { kill(); return; }
-            m_pty.write(std::exchange(m_password, {}).toUtf8() + '\n');
-            m_passwordSent = true;
-            m_buffer += '\n';   // die Frage ist beantwortet, sie zählt nicht noch einmal
+        if (!m_passwordSent && tail.endsWith("password:") && m_pty.hidesInput()) {
+            if (m_password.isEmpty()) giveUp(Why::NeedsMore);
+            else m_answer.start(100);   // steht die Frage dann noch da?
             return;
         }
+        if (m_passwordSent) {
+            // Dieselbe Frage noch einmal, oder die nach dem Passwort des Kontos, nachdem der Server vorher anders gefragt hat.
+            if (!tail.isEmpty() && m_pty.hidesInput()) {
+                giveUp(tail == m_question || (!tail.startsWith('(') && tail.endsWith("'s password:")) ? Why::Rejected : Why::NeedsMore);
+                return;
+            }
+            static const QRegularExpression denied(QStringLiteral("^[^\\n]*(?:: Permission denied \\(|Permission denied, please try again)"), QRegularExpression::MultilineOption);
+            m_denied = m_denied || denied.match(QString::fromUtf8(m_buffer.mid(m_after))).hasMatch();
+        }
         // Jede andere Frage bliebe unbeantwortet stehen.
-        if (tail.startsWith("enter passphrase") || tail.endsWith("(yes/no/[fingerprint])?")) { kill(); return; }
+        if (tail.startsWith("enter passphrase") || tail.endsWith("(yes/no/[fingerprint])?")) { giveUp(Why::NeedsMore); return; }
     } else {
         static const QRegularExpression meter(QStringLiteral("([0-9]{1,3})%\\s+([0-9.]+\\s*[KMGT]?B?)[^%]*$"));
         const auto m = meter.match(QString::fromLatin1(m_buffer.right(2000)));
         const bool transfer = m_verb == "get " || m_verb == "put ";
-        if (!transfer || (m.hasMatch() && m.captured(1) + m.captured(2) != m_seen)) {
+        if (!m_interrupted && (!transfer || (m.hasMatch() && m.captured(1) + m.captured(2) != m_seen))) {
             m_idle.start();
             m_seen = m.captured(1) + m.captured(2);
         }
@@ -170,9 +274,11 @@ void SftpRunner::onData(const QByteArray &data)
 void SftpRunner::finish(const Reply &r)
 {
     m_idle.stop();
+    m_answer.stop();
     m_buffer.clear();
     Reply reply = r;
     reply.passwordSent = m_passwordSent;
+    if (!r.ok) reply.why = m_denied ? Why::Rejected : Why::Broken;
     if (const Callback done = std::exchange(m_done, nullptr)) done(reply);
 }
 

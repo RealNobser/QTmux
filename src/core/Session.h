@@ -388,6 +388,8 @@ public:
     /// Meldet die Shell einer SSH-Sitzung inzwischen einen anderen Rechner als bei ihrer ersten Meldung (OSC 7)? Verglichen
     /// wird Meldung mit Meldung, nicht mit dem Ziel: Das ist oft ein Kurzname oder eine Adresse und hieße dort anders.
     bool reportsAnotherHost() const;
+    /// Überträgt gerade ein eingefügtes Bild ans andere Ende.
+    bool pastesRemotely() const;
     void setSshPassword(const QString &pw);
 
     /// Setzt den Anzeigetitel (z. B. Portname für serielle Sessions).
@@ -610,7 +612,7 @@ private:
     bool m_reportedLocal = true;
     QString m_reportedDir;     // zuletzt gemeldeter Pfad (getrennt vom Anzeige-Cache)
     QString m_reportedHost;
-    QString m_firstHost;       // nur SSH: der Rechner der ersten Meldung
+    QString m_firstHost;       // nur SSH: der Rechner, mit dem verglichen wird, siehe setReportedWorkingDirectory
     quint64 m_inputSerial = 0;
     RemoteFiles *m_remoteFiles = nullptr;   // Kind dieser Sitzung, bei Bedarf angelegt
     QString m_agentId;

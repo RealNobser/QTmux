@@ -204,7 +204,14 @@ private slots:
         QVERIFY(p.item.remoteImage().isEmpty());
         p.item.paste();
         QVERIFY(!p.item.transferRunning() && p.item.linkNotice().contains("anderen Rechner als build01"));
-        report("srv-0815");      // zurück
+        report("srv-0815.anderswo.example");   // gleicher Kurzname wie zuerst; mehr weiß QTmux hier nicht
+        QCOMPARE(p.item.remoteImage(), QString("~/a.png"));
+        report("build01.firma.example");      // das Ziel selbst: Ab hier ist es der Maßstab
+        report("build01.andere.example");
+        QVERIFY(p.item.remoteImage().isEmpty());
+        report("srv-0815");
+        QVERIFY(p.item.remoteImage().isEmpty());
+        report("build01");      // zurück
         QCOMPARE(p.item.remoteImage(), QString("~/a.png"));
         QVERIFY(arrived().isEmpty());
     }

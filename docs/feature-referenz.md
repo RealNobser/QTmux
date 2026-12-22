@@ -443,7 +443,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Lehnt es ab (Shell ohne Integration, Programm ohne Klammer, verbotenes Zeichen, `#…` oder `?…`, über 100
     Dateien) oder ist eine Webadresse dabei, kommt wie früher der Text dazu, auf dem früheren Weg samt
     Mehrzeilen-Rückfrage; meist ist das der Dateiname. Ebenso bei „Eingabe an alle“, dann an alle. Nur ohne
-    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt nur ihr Text, nie der Verweis; ohne Text nichts. Nie wird das
+    Text bleibt es bei der Absage. Bei verdeckter Eingabe kommt nur ihr Text, nie der Verweis, auch nicht als Text, der bloß dessen Pfad, Adresse oder Name ist; sonst nichts. Nie wird das
     Bild ihres Symbols abgelegt. Was Finder, Explorer und Linux-Dateimanager wirklich ablegen, ist nicht
     gemessen.
   - Über SSH siehe unten. Seriell, bei Plugins und unter Windows über SSH noch nicht: Die Datei läge auf dem
@@ -498,17 +498,23 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Unter Windows aus, der Ablauf ist dort nicht belegt.
   - 🔑 **Sie fragt nie nach und nimmt aus der SSH-Konfiguration nichts mit, was fragt, etwas ändert oder zurücklässt**
     (`SftpRunner::arguments`, Liste im Test Wort für Wort): keine gemeinsamen Verbindungen, kein Eintrag in `known_hosts`,
-    kein unbekannter Rechnerschlüssel, keine Aufnahme in den Agenten, kein Schlüssel auf einem Sicherheitsstick,
-    **kein Zwischenrechner** (`ProxyJump`, `ProxyCommand`): Für den gälten die strengen Optionen nicht, ssh nähme dessen
-    neuen Schlüssel still an, wenn die Konfiguration es erlaubt (gemessen). Was nicht geht, endet mit einem festen Satz
-    und dem Verweis auf das SFTP-Fenster; Text des anderen Rechners steht nie darin. Fragt ein Agent selbst nach,
-    ist das von hier nicht zu sehen.
+    kein unbekannter Rechnerschlüssel (auch nicht über DNS oder die Ausnahme für `localhost`), keine Aufnahme in den Agenten,
+    kein Schlüssel auf einem Sicherheitsstick oder einer Karte, **kein Zwischenrechner** (`ProxyJump`, `ProxyCommand`): Für den
+    gälten die strengen Optionen nicht, ssh nähme dessen neuen Schlüssel still an, wenn die Konfiguration es erlaubt (gemessen).
+    Ob einer eingestellt ist, sagt vorher `ssh -G`; dann kommt ein eigener Satz ohne Versuch. Fehlertexte des anderen Rechners
+    zeigt QTmux nie; Pfade von dort (geprüft, als reiner Text) schon.
+    Grenzen: Es liest die Konfiguration des Benutzers, `Match exec` und `KnownHostsCommand` laufen also mit. Fragt ein Agent selbst
+    nach, ist das von hier nicht zu sehen. Unter OpenSSH 8.5 gibt es keine Verbindung (`PubkeyAcceptedAlgorithms` fehlt dort).
   - 🔑 **Passwort aus dem entsperrten Vault nur beim Einfügen**, nie durch Zeigen auf einen Pfad. Geantwortet wird genau einmal und nur,
-    wenn das Terminal die Eingabe gerade verbirgt. Ein abgelehntes geht nicht noch einmal hinaus, bis im Vault ein anderes
-    steht (über alle Sitzungen zum selben Ziel): Sonst sperrte ein Server mit Fehlversuchszähler das Konto. Nach einer
-    gescheiterten Anmeldung versucht es die Vorschau zehn Minuten nicht wieder; das Einfügen versucht es jedes Mal.
+    wenn die Frage als letzte Zeile dasteht, das Terminal die Eingabe verbirgt und unter `sftp` nur ssh läuft; ein
+    Hilfsprogramm, das am selben Terminal fragt, bekommt es nicht (Lücke: eines, das sich von ssh gelöst hat). Hat der Rechner es
+    abgelehnt, und nur dann, geht es nicht noch einmal hinaus, bis im Vault etwas gespeichert wird (über alle Sitzungen zum
+    selben Ziel): Sonst sperrte ein Server mit Fehlversuchszähler das Konto. Fragt er danach noch etwas, bricht die Leitung ab
+    oder fehlt `sftp`, sagt es ein eigener Satz, ohne Sperre. Nach einer gescheiterten Anmeldung versucht es die
+    Vorschau zu diesem Ziel zehn Minuten nicht wieder, in keiner Sitzung; das Einfügen versucht es jedes Mal.
   - **Fristen:** 25 s für die Anmeldung, 60 s ohne Fortschritt (gemessen an den übertragenen Bytes; `sftp` schreibt seine
-    Zeile auch im Stillstand weiter), 10 min je Auftrag. Geschlossen wird nur im Leerlauf.
+    Zeile auch im Stillstand weiter), 10 min je Auftrag, 60 s fürs Aufräumen danach. Geschlossen
+    wird nur im Leerlauf. Beenden während einer Übertragung fragt immer nach und sagt, dass sie abbricht.
   - **Einfügen:** Das Bild (höchstens 10 MiB als PNG) kommt nach `~/.cache/qtmux/paste/`, erst unter vorläufigem
     Namen. Danach steht der absolute Pfad von drüben in der Eingabezeile, nie abgeschickt. Hat sich
     inzwischen etwas geändert oder jemand getippt, nennt die Karte den Pfad, mit „Pfad kopieren“. Abbrechen
@@ -517,7 +523,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     fiele auf; danach muss die Liste genau eine Zeile für ihn selbst zeigen, mit `drwx------`. `~/.cache` selbst
     darf ein Link sein. Aufgeräumt wird nach dem Einfügen, dieselbe Regel wie lokal, nur gewöhnliche Dateien
     mit genau dem eigenen Namensmuster. Ohne neues Einfügen bleibt also liegen, was dort liegt. Reste
-    abgebrochener Übertragungen gehen dabei nach 20 min. Erweiterte Rechte (ACL) sieht `ls` nicht.
+    abgebrochener Übertragungen gehen dabei nach mehr als einem Tag: Die Uhr eines anderen Rechners, der gerade überträgt, kann anders gehen. Erweiterte Rechte (ACL) sieht `ls` nicht.
   - 🔑 **Ob ein Befehl gelang, sagt das Ergebnis**, nicht der Fehlertext: nachsehen statt deuten. Pfade in Befehlen bestehen
     nur aus Zeichen, die `core/ShellQuote` erlaubt; `sftp` deutet `*`, `?`, `[` und Rückstrich selbst.
   - **Vorschau:** wie lokal mit gehaltener Taste, für absolute Pfade, `~/…` und, wenn die Shell drüben ihr
@@ -527,11 +533,12 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     auf (gemessen); alles gilt dann für ihr Ziel. Bis zu acht Bilder bleiben 30 s im Speicher: `ls -l` nennt die Zeit nur auf
     die Minute, eine gleich große, eben ersetzte Datei zeigt so lange das alte Bild.
   - Springt der Mensch in der Sitzung auf einen dritten Rechner weiter, merkt QTmux das nur, wenn die Shell einen anderen
-    Rechnernamen meldet als bei ihrer ersten Meldung (OSC 7); dann gibt es weder Vorschau noch Einfügen. Verglichen wird nicht
-    mit dem Ziel, das ist oft ein Kurzname. Karte und Pille nennen darum immer den Rechner. Während eingefügt wird, holt die Vorschau nichts.
+    Rechnernamen meldet als bei ihrer ersten Meldung (OSC 7); dann gibt es weder Vorschau noch Einfügen. Verglichen wird
+    mit dem Ziel, sobald eine Meldung dazu passt, bis dahin mit der ersten: Das Ziel ist oft nur ein Kurzname. Meldet die Shell am Ziel
+    nichts und erst die auf dem dritten Rechner, merkt QTmux es nicht. Karte und Pille nennen darum immer den Rechner. Während eingefügt wird, holt die Vorschau nichts.
   - Tests: `test_remotefiles`, `test_remoteimages`, gegen das echte `sftp` und den `sftp-server` des Systems, und einmal über
-    eine echte SSH-Verbindung mit Schlüssel zu einem eigenen `sshd` auf 127.0.0.1. Eine echte Passwortabfrage und eine
-    langsame Leitung sind nicht gemessen.
+    eine echte SSH-Verbindung zu einem eigenen `sshd` auf 127.0.0.1, mit Schlüssel und mit einem abgelehnten Passwort. Ein
+    angenommenes Passwort, ein zweiter Faktor und eine langsame Leitung sind nicht an einem echten Rechner gemessen.
 
 ### PTY-Layer
 - `UnixPty`: forkpty, O_NONBLOCK-Master. **⚠️ `write()` ist gepuffert** (`pending` +

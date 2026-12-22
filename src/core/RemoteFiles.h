@@ -49,10 +49,12 @@ public:
 
     /// Wer beim Verbinden ein Passwort kennt (entsperrter Vault). Gefragt wird je Verbindung neu und nur beim Einfügen: Auf
     /// einen Pfad zu zeigen, soll niemanden anmelden, außer es geht ohne jede Rückfrage (Schlüssel, Agent). Ein
-    /// abgelehntes Passwort schickt QTmux nicht noch einmal, bis im Vault ein anderes steht: Sonst sperrte ein Server mit
-    /// Fehlversuchszähler das Konto. Gemerkt wird davon nur eine Prüfsumme, bis zum Ende von QTmux.
+    /// abgelehntes Passwort schickt QTmux nicht noch einmal, bis der Eintrag im Vault neu gespeichert ist: Sonst sperrte ein Server mit
+    /// Fehlversuchszähler das Konto. Gemerkt wird davon nur eine Prüfsumme.
     using PasswordSource = std::function<QString(const QString &host, int port, const QString &user)>;
     static void setPasswordSource(PasswordSource source);
+    /// Der Mensch hat im Vault etwas gespeichert: Alles darf wieder versucht werden, auch dasselbe.
+    static void forgetRefusals();
 
     QString host() const { return m_options.host; }
     bool isBusy() const { return m_job != Job::None; }
@@ -68,9 +70,11 @@ public:
     void cancel();
 
     SftpRunner *runnerForTest() { return &m_runner; }
-    /// Ruhe bis zum Schließen, Stillstand einer Übertragung, Obergrenze eines Auftrags.
-    struct Limits { int closeMs = 5 * 60 * 1000, stallMs = 60 * 1000, jobMs = 10 * 60 * 1000; };
+    /// Ruhe bis zum Schließen, Stillstand einer Übertragung, Obergrenze eines Auftrags und des Aufräumens, Dauer gehaltener Bilder.
+    /// Zu `keptMs`: `ls -l` nennt die Zeit nur auf die Minute, eine gleich große, eben ersetzte Datei sähe unverändert aus.
+    struct Limits { int closeMs = 5 * 60 * 1000, stallMs = 60 * 1000, jobMs = 10 * 60 * 1000, tidyMs = 60 * 1000, keptMs = 30 * 1000; };
     void setLimitsForTest(const Limits &l) { m_limits = l; }
+    int keptImages() const { return int(m_kept.size()); }
     bool hasLocalFolder() const { return m_local.has_value(); }
 
 signals:
@@ -91,6 +95,8 @@ private:
     void enterFolder(const QStringList &parts, const QString &at, std::function<void(const QString &)> next);
     void upload(const QString &folder);
     void tidy(const QString &folder, const QString &keep);
+    void endTidying();
+    void dropOldImages();
     void done();
     void fail(const QString &error);
     QString localFile(const QString &name) const { return m_local ? m_local->filePath(name) : QString(); }
@@ -101,7 +107,7 @@ private:
     Limits m_limits;
     QTimer m_close;               // läuft nur, solange kein Auftrag läuft
     QTimer m_watch, m_hard;
-    QElapsedTimer m_refused;      // läuft ab der letzten gescheiterten Anmeldung
+    QTimer m_forget;              // gibt gehaltene Bilder nach ihrer Frist frei
     Job m_job = Job::None;
     quint64 m_serial = 0;         // ein abgebrochener Auftrag erkennt daran, dass er es ist
     QString m_home, m_name;

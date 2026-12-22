@@ -528,6 +528,8 @@ static int runApp(int argc, char *argv[])
         return {};
     });
 
+    QObject::connect(qtmux::SecretsVault::instance(), &qtmux::SecretsVault::changed, &app, &qtmux::RemoteFiles::forgetRefusals);
+
     // Inter-Agenten-Benachrichtigung: zentraler Ereignis-Bus. QML-Dialog liest/setzt
     // Abos; Session speist OSC-Ereignisse ein, der McpServer liefert sie per Long-Poll.
     engine.rootContext()->setContextProperty(

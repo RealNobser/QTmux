@@ -18,6 +18,12 @@
 
 namespace qtmux {
 
+/// „web1“ und „web1.example.com“ sind derselbe, „web1.a“ und „web1.b“ nicht.
+static bool sameHost(const QString &a, const QString &b) {
+    const QStringList x = a.toLower().split(QLatin1Char('.')), y = b.toLower().split(QLatin1Char('.'));
+    return x == y || (x.first() == y.first() && qMin(x.size(), y.size()) == 1);
+}
+
 namespace {
 
 // Macht aus einem rohen Fenstertitel/Programmpfad einen lesbaren Namen:
@@ -308,7 +314,13 @@ void Session::onWorkingDirectoryReported(const QString &path, const QString &hos
     m_reportedLocal = local;
     m_reportedDir = path;
     m_reportedHost = host;
-    if (m_type == Type::Ssh && m_firstHost.isEmpty()) m_firstHost = host;
+    if (m_type == Type::Ssh) {
+        // Maßstab ist das Ziel, sobald eine Meldung dazu passt. Bis dahin die erste: Das Ziel ist oft nur ein Kurzname aus der
+        // Konfiguration oder eine Adresse.
+        const auto *ssh = qobject_cast<const SshBackend *>(m_backend.get());
+        const QString target = ssh ? ssh->host() : m_remoteFiles ? m_remoteFiles->host() : QString();
+        if (m_firstHost.isEmpty() || (!target.isEmpty() && !host.isEmpty() && !sameHost(target, m_firstHost) && sameHost(target, host))) m_firstHost = host;
+    }
     if (path == m_workingDir) return;
     m_workingDir = path;
     emit workingDirectoryChanged();
@@ -1005,17 +1017,17 @@ void Session::setLoginScript(const QString &s) {
 
 bool Session::reportsAnotherHost() const {
     if (m_firstHost.isEmpty() || m_reportedHost.isEmpty()) return false;
-    // „web1“ und „web1.example.com“ sind derselbe.
-    const QStringList a = m_firstHost.toLower().split(QLatin1Char('.')), b = m_reportedHost.toLower().split(QLatin1Char('.'));
-    const qsizetype n = qMin(a.size(), b.size());
-    return a.first(n) != b.first(n);
+    return !sameHost(m_firstHost, m_reportedHost);
 }
 
+bool Session::pastesRemotely() const { return m_remoteFiles && m_remoteFiles->isPasting(); }
+
 RemoteFiles *Session::remoteFiles() {
-    if (m_remoteFiles || m_type != Type::Ssh || !RemoteFiles::supported()) return m_remoteFiles;
+    if (m_remoteFiles || !RemoteFiles::supported()) return m_remoteFiles;
     const auto *ssh = qobject_cast<const SshBackend *>(m_backend.get());
-    if (!ssh) return nullptr;
+    if (!ssh) return nullptr;   // nur wer selbst verbunden hat, kennt das Ziel
     SftpRunner::Options o;
+    o.ssh = QStringLiteral("ssh");
     o.host = ssh->host();
     o.port = ssh->port();
     o.user = ssh->user();
