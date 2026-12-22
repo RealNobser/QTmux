@@ -743,6 +743,45 @@ private slots:
         QCOMPARE(rig.store.hierarchy().projects().first().familyId, QStringLiteral("F1"));
     }
 
+    /// Offene Liste „Familie“: Enter gehört ihr, wie auch immer sie aufging. Es wählt und führt nichts aus;
+    /// zugeklappt gilt es wieder dem Dialog. Qt sperrt das Kürzel des Dialogs, solange ein Popup darüber steht.
+    void enterBelongsToTheOpenList_data()
+    {
+        QTest::addColumn<QString>("how");
+        for (const char *h : {"maus", "leertaste", "ohne-fokus"}) QTest::newRow(h) << QString::fromLatin1(h);
+    }
+    void enterBelongsToTheOpenList()
+    {
+        QFETCH(QString, how);
+        Rig rig(m_dir.path());
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("F1"), QStringLiteral("Werk")}));
+        QVERIFY(rig.open("RoleSetDialog"));
+        NEEDS_ACTIVE_WINDOW(rig.win);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QQuickItem *box = all(rig.dlg, "familyBox").value(0);
+        QObject *popup = box->property("popup").value<QObject *>();
+        QVERIFY(dialogsSettled(rig.win));
+        if (how == QLatin1String("maus")) QVERIFY(press(rig.win, box));
+        else if (how == QLatin1String("leertaste")) { box->forceActiveFocus(Qt::TabFocusReason); QTest::keyClick(rig.win, Qt::Key_Space); }
+        else { all(rig.dlg, "nameField").value(0)->forceActiveFocus(Qt::TabFocusReason); QVERIFY(QMetaObject::invokeMethod(popup, "open")); }
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(!rig.dlg->property("settling").toBool());   // sonst täte Enter schon darum nichts
+        QTest::keyClick(rig.win, Qt::Key_Down);
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QCOMPARE(rig.sessions.count(), 0);
+        QVERIFY(!rig.dlg->property("busy").toBool());
+        if (how != QLatin1String("ohne-fokus")) {
+            QTRY_VERIFY(!popup->property("visible").toBool());
+            QCOMPARE(rig.dlg->property("family").toString(), QStringLiteral("Werk"));
+        } else QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QVERIFY(dialogsSettled(rig.win));
+        QTest::keyClick(rig.win, Qt::Key_Return);   // Gegenprobe: Jetzt führt Enter aus.
+        QTRY_VERIFY(rig.sessions.count() > 0);
+    }
+
     /// Vorgabe „keine“: Das Projekt entsteht ohne Familie, auch wenn es Familien gibt und eine sogar
     /// „keine“ heißt; auch nach Wählen und Zurückwählen.
     void familyIsVoluntary()
