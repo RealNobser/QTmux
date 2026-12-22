@@ -1897,7 +1897,7 @@ private slots:
             if (!QRectF(QPointF(), QSizeF(least)).contains(at) || (wants > at.height() + 1 && !rolls))
                 bad << size + QStringLiteral(" (braucht %1)").arg(wants);
             QMetaObject::invokeMethod(dlg, "close");
-            QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); });
+            if (!QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); })) bad << id + QStringLiteral(": schließt nicht");
         }
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QStringLiteral("; "))));
     }
