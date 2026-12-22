@@ -1872,6 +1872,13 @@ private slots:
     {
         const QSize was = m_win->size(), least = m_win->minimumSize();
         QVERIFY2(least.width() > 0 && least.height() > 0, "Das Hauptfenster hat keine Mindestgröße");
+        // Eigener ctest-Lauf mit kleinem Bildschirm (`_smallscreen`): Das Minimum gibt nach, die Knöpfe bleiben.
+        const QRect screen = m_win->screen()->availableGeometry();
+        const bool small = qEnvironmentVariableIsSet("QTMUX_TEST_SMALL_SCREEN");
+        QCOMPARE(small, screen.height() < 620);
+        QVERIFY2(m_win->frameGeometry().top() >= screen.top(), "Die Titelleiste liegt über dem Bildschirm");
+        QVERIFY(least.width() <= screen.width() && least.height() + m_win->frameMargins().top() <= screen.height());
+        if (small) qInfo() << "Bildschirm" << screen << "Fenster" << m_win->frameGeometry() << "Minimum" << least;
         const auto back = qScopeGuard([&] { m_win->resize(was); });
         m_win->resize(least);
         QTRY_COMPARE(m_win->contentItem()->size().toSize(), least);
@@ -1893,9 +1900,15 @@ private slots:
             const qreal wants = dlg->property("implicitHeight").toReal();
             // Wer seinen Inhalt rollt, darf niedriger sein; seine Knopfreihe steht dann fest im Bild.
             auto *row = dlg->property("buttonArea").value<QQuickItem *>();
+            if (!row && small) row = dlg->property("footer").value<QQuickItem *>();   // Knopfreihe von Qt
             const bool rolls = row && at.contains(row->mapRectToScene(QRectF(0, 0, row->width(), row->height())));
             if (!QRectF(QPointF(), QSizeF(least)).contains(at) || (wants > at.height() + 1 && !rolls))
                 bad << size + QStringLiteral(" (braucht %1)").arg(wants);
+            if (small && id == QLatin1String("sftpDialog")) {   // höher als der Bildschirm: Die Liste gibt nach
+                auto *list = qobject_cast<QQuickItem *>(byId(QStringLiteral("sftpList")));
+                const qreal end = list->mapRectToScene(QRectF(0, 0, list->width(), list->height())).bottom();
+                if (end > row->mapToScene(QPointF()).y()) bad << id + QStringLiteral(": die Liste liegt über den Knöpfen");
+            }
             QMetaObject::invokeMethod(dlg, "close");
             if (!QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); })) bad << id + QStringLiteral(": schließt nicht");
         }

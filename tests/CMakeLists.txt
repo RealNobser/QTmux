@@ -670,6 +670,12 @@ add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain
 set_tests_properties(test_overviewmain_inactive PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_INACTIVE=1")
 
+# Derselbe Messtest auf einem Bildschirm, der kleiner ist als die Mindestgröße (640 × 480).
+add_test(NAME test_overviewmain_smallscreen COMMAND test_overviewmain everyDialogFitsTheSmallestWindow)
+set_tests_properties(test_overviewmain_smallscreen PROPERTIES TIMEOUT 120
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=small-screen.json;QTMUX_TEST_SMALL_SCREEN=1")
+
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
 qt_add_executable(test_updatequitreset tst_updatequitreset.cpp)
