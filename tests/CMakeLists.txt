@@ -860,3 +860,9 @@ if(DEFINED _qtmux_helper)
     set_tests_properties(test_update_helper_build_id_bites PROPERTIES
         PASS_REGULAR_EXPRESSION "HELPER-BUILD-ID FAIL:")
 endif()
+
+# QTMUX-166: Die für die Agentenerkennung mitgeführte Eingabezeile ist begrenzt und führt bei
+# verborgener Eingabe (Passwortabfrage) nichts mit.
+qt_add_executable(test_typedline tst_typedline.cpp)
+target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_typedline COMMAND test_typedline)

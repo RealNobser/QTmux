@@ -288,6 +288,13 @@ qint64 Pty::foregroundProcessGroup() const {
     return pg > 0 ? static_cast<qint64>(pg) : -1;
 }
 
+bool Pty::hidesInput() const {
+    if (!d || d->masterFd < 0) return false;
+    struct termios t {};
+    if (::tcgetattr(d->masterFd, &t) != 0) return false;
+    return (t.c_lflag & ICANON) && !(t.c_lflag & ECHO);
+}
+
 bool Pty::processGroupAlive(qint64 pgid) {
     if (pgid <= 1) return false;
     // Signal 0 prueft nur die Zustellbarkeit. EPERM heisst: die Gruppe gibt es, sie

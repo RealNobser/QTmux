@@ -341,6 +341,7 @@ void Pty::terminate() {
 // ConPTY kennt keine Vordergrund-Prozessgruppe; die Session weicht dann auf die Marken
 // der Shell-Integration aus (AgentPresence.h, Foreground::Unknown).
 qint64 Pty::foregroundProcessGroup() const { return -1; }
+bool Pty::hidesInput() const { return false; }   // ConPTY gibt den Eingabemodus nicht heraus
 bool Pty::processGroupAlive(qint64) { return false; }
 QString Pty::processName(qint64) { return {}; }
 

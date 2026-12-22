@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 
+#include "TypedLine.h"
 #include "OwnerDraft.h"
 #include "PromptQueue.h"
 #include "StallDetector.h"
@@ -275,6 +276,7 @@ public:
     /// Nur für Tests: Vordergrund und „Gruppe lebt“ vorgeben statt am PTY messen.
     void setPresenceProbeForTest(Foreground fg, bool agentGroupAlive);
     void setAgentStartAgeForTest(qint64 ms) { m_agentStartAgeForTest = ms; }
+    const QString &typedLineForTest() const { return m_inputLine.text(); }
 
     /// Der EINE frische Versuch für den Fall, dass das Fortsetzen der Unterhaltung
     /// scheitert (QTMUX-166, `AgentRegistry::restorePlan`): Endet der wiederhergestellte
@@ -606,7 +608,7 @@ private:
     QString m_agentModel;      // vom Agenten gemeldetes Modell (QTMUX-166)
     QString m_group;           // Sidebar-Gruppe (QTMUX-42), leer = ohne Gruppe
     int m_windowId = -1;       // Window-Zugehörigkeit (QTMUX-83, B1), -1 = keins
-    QString m_inputLine;       // Puffer der aktuell getippten Zeile
+    TypedLine m_inputLine;     // aktuell getippte Zeile, nur für die Erkennung eines Agentenstarts
     QString m_loginScript;     // Auto-Befehle nach Verbindungsaufbau (QTMUX-23)
     bool m_loginScriptPending = false;  // Login-Script noch zu senden?
     bool m_loginArmed = false;          // Fallback-Timer bereits gestartet?

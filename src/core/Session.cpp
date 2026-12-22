@@ -697,26 +697,25 @@ void Session::flushPendingEnter() {
 }
 
 void Session::observeInput(const QByteArray &data) {
+    // Solange das Terminal Eingaben verbirgt (Passwortabfrage), wird nichts mitgeführt, auch nicht,
+    // was davor schon in der Zeile stand. Gefragt vor dem Schreiben: Es gilt, was der Mensch sah.
+    if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && pty->hidesInput()) {
+        m_inputLine.discard();
+        return;
+    }
     // Rekonstruiert die getippte Zeile zeichenweise und erkennt beim Enter
     // ein bekanntes Agenten-Kommando (z. B. "agy" -> AntiGravity).
     for (char ch : data) {
-        if (ch == '\r' || ch == '\n') {
-            // Nur am Prompt der Shell zählt die Zeile als Start (QTMUX-166). Im laufenden
-            // Agenten ist dieselbe Zeile ein Prompttext an ihn — und überschrieb vorher
-            // die aufbewahrte Startzeile (gemessen 2026-12-19).
-            if (const AgentInfo *agent = AgentRegistry::detect(m_inputLine)) {
-                if (inputMayStartAgent(inputGate()))
-                    noteAgentStart(*agent, m_inputLine, /*keepRef=*/false);
-            }
-            m_inputLine.clear();
-        } else if (ch == '\x7f' || ch == '\b') {  // Backspace
-            m_inputLine.chop(1);
-        } else if (static_cast<unsigned char>(ch) >= 0x20) {
-            m_inputLine.append(QChar::fromLatin1(ch));
-        } else {
-            // Steuerzeichen (Ctrl-C, Pfeiltasten-Escapes …) verwerfen die Zeilenannahme.
-            m_inputLine.clear();
+        if (m_inputLine.input(ch) != TypedLine::Step::Submitted) continue;
+        // Nur am Prompt der Shell zählt die Zeile als Start (QTMUX-166). Im laufenden
+        // Agenten ist dieselbe Zeile ein Prompttext an ihn — und überschrieb vorher
+        // die aufbewahrte Startzeile (gemessen 2026-12-19).
+        const QString &line = m_inputLine.text();   // keine Kopie, die `discard` nicht mehr erreichte
+        if (const AgentInfo *agent = AgentRegistry::detect(line)) {
+            if (inputMayStartAgent(inputGate()))
+                noteAgentStart(*agent, line, /*keepRef=*/false);
         }
+        m_inputLine.discard();
     }
 }
 
