@@ -45,15 +45,17 @@ roleset::Environment fakeEnv()
     e.git.homeDir = QStringLiteral("/home/u");
     e.git.locate = [](const QString &dir) {
         gitrepo::Location l;
-        if (!hierarchy::pathIsInside(hierarchy::lexicalNormalizer(dir), QStringLiteral("/w/alpha"))) return l;
-        l.valid = true;
-        l.workTreeRoot = l.mainRoot = QStringLiteral("/w/alpha");
-        l.commonDir = l.gitDir = QStringLiteral("/w/alpha/.git");
+        for (const QString &root : {QStringLiteral("/w/alpha"), QStringLiteral("/w/zweites")}) {
+            if (!hierarchy::pathIsInside(hierarchy::lexicalNormalizer(dir), root)) continue;
+            l.valid = true;
+            l.workTreeRoot = l.mainRoot = root;
+            l.commonDir = l.gitDir = root + QStringLiteral("/.git");
+        }
         return l;
     };
-    e.git.workTrees = [](const gitrepo::Location &) {
+    e.git.workTrees = [](const gitrepo::Location &l) {
         gitrepo::WorkTreeList out;
-        out.trees.append({QStringLiteral("/w/alpha"), gitrepo::TreeKind::Main, true});
+        out.trees.append({l.mainRoot, gitrepo::TreeKind::Main, true});
         return out;
     };
     return e;
@@ -227,6 +229,82 @@ private slots:
         QCOMPARE(rig.setup.projectIdOfDirectory("/w/alpha/src"), rig.store.hierarchy().projects().first().id);
     }
 
+    /// Arbeitet eine Sitzung des Vorschlags schon in einem ANDEREN Projekt, sagt er es; das eigene zählt nicht.
+    void proposalNamesDirectoriesElsewhere()
+    {
+        Rig rig;
+        hierarchy::Hierarchy h;
+        for (const auto &[id, dir] : {std::pair{"A", "/w/alpha"}, std::pair{"B", "/w/beta"}}) {
+            hierarchy::Project p{.id = id, .name = id, .shortName = id};
+            p.dirs = {{dir, hierarchy::DirKind::GitRoot}};
+            QVERIFY(h.upsertProject(p));
+        }
+        QVERIFY(h.upsertProject({.id = "P", .name = "Gemischt", .shortName = "GE"}));
+        rig.store.replace(h);
+        const QString one = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000031"), "/w/alpha", "Gemischt");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000032"), "/w/beta", "Gemischt");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000033"), "/w/alpha", "Nur A");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_COMPARE(rig.setup.proposalCount(), 2);
+        for (const QVariant &v : rig.setup.proposals()) {
+            const QVariantMap p = v.toMap();
+            const bool mixed = p.value("key") == QVariant("group:Gemischt");
+            QCOMPARE(p.value("dirsElsewhere").toBool(), mixed);
+            QCOMPARE(p.value("joinNameOnly").toBool(), mixed);
+            QCOMPARE(p.value("joinProjectId").toString(), mixed ? QStringLiteral("P") : QStringLiteral("A"));
+        }
+
+        // Hängt die einzige gewählte Sitzung inzwischen woanders, meldet das Hinzufügen keinen Erfolg.
+        QVERIFY(rig.store.setMembership({one, {hierarchy::NodeKind::Project, "A"}, hierarchy::Role::None, {}}));
+        const QString why = rig.setup.acceptProposal("group:Gemischt", {}, {}, {}, QStringList{}, QStringList{one}, "P");
+        QVERIFY2(why.startsWith(QStringLiteral("Es ändert sich nichts")), qPrintable(why));
+        QCOMPARE(rig.store.hierarchy().membershipOf(one)->node.id, QStringLiteral("A"));
+    }
+
+    /// Zurückgestelltes und mit × Ausgeblendetes bleibt still, auch wenn eine Sitzung in eine Gruppe kommt und
+    /// derselbe Vorschlag damit anders heißt. Eine Gruppe mit etwas Neuem meldet sich.
+    void quietProposalsStayQuietInAGroup()
+    {
+        for (const bool dismiss : {false, true}) {
+            Rig rig;
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000041"), "/w/alpha/src", {});
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000042"), "/w/zweites", {});
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000043"), "/home/u", {});
+            rig.setup.setSessions(&rig.sessions);
+            const auto hints = [&] {
+                QStringList out;
+                for (const QVariant &v : rig.setup.proposals())
+                    if (!v.toMap().value("postponed").toBool() && !v.toMap().value("dismissed").toBool()) out << v.toMap().value("key").toString();
+                out.sort();
+                return out;
+            };
+            QTRY_COMPARE(hints(), (QStringList{QStringLiteral("root:/w/alpha"), QStringLiteral("root:/w/zweites")}));
+            const auto inGroup = [&](int i, const QString &g) {
+                rig.infos[i].group = g;
+                rig.setup.refreshProposals();
+            };
+            if (dismiss) {
+                rig.setup.dismissProposals();
+            } else {
+                // Der Fall des Owners: nur der erste zurückgestellt. Der zweite war nie gezeigt und bleibt gemeldet,
+                // unabhängig von der Gruppe.
+                rig.setup.postponeProposal("root:/w/alpha");
+                QCOMPARE(hints(), QStringList{QStringLiteral("root:/w/zweites")});
+                inGroup(0, QStringLiteral("alpha"));
+                QCOMPARE(hints(), QStringList{QStringLiteral("root:/w/zweites")});
+                inGroup(0, {});
+                rig.setup.postponeProposal("root:/w/zweites");
+            }
+            QCOMPARE(hints(), QStringList{});
+            inGroup(0, QStringLiteral("alpha"));
+            QCOMPARE(hints(), QStringList{});
+            QCOMPARE(rig.setup.hasProposals(), dismiss);
+            // Die Sitzung im Heimatverzeichnis stand in keinem Vorschlag: Ihre Gruppe ist neu.
+            inGroup(2, QStringLiteral("neu"));
+            QCOMPARE(hints(), QStringList{QStringLiteral("group:neu")});
+        }
+    }
+
     /// Passt ein Vorschlag zu einem Projekt, das es gibt (Verzeichnis vor Name), nennt er es und lässt sich
     /// dorthin annehmen: kein zweites Projekt, Name und Kürzel bleiben, Neues kommt dazu.
     void proposalJoinsTheMatchingProject()
@@ -249,6 +327,9 @@ private slots:
         QCOMPARE(join.value("group:geraet"), QStringLiteral("P|Geraet"));
         QCOMPARE(join.value("group:Geraet 2"), QStringLiteral("A|Alpha"));
         QCOMPARE(join.value("group:Neu"), QStringLiteral("|"));
+        // Vorbelegen darf der Dialog nur, was am Verzeichnis hängt.
+        for (const QVariant &v : rig.setup.proposals())
+            QCOMPARE(v.toMap().value("joinNameOnly").toBool(), v.toMap().value("key") == QVariant("group:geraet"));
 
         QVERIFY(!rig.setup.acceptProposal("group:geraet", {}, {}, {}, {}, {}, "weg").isEmpty());
         QCOMPARE(rig.setup.acceptProposal("group:geraet", "egal", "XX", "Fam", {}, {}, "P"), QString());

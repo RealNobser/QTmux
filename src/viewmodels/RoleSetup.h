@@ -97,6 +97,8 @@ public:
     Q_INVOKABLE QString projectIdOfDirectory(const QString &dir) const;
     /// „Später“: Der Hinweis nennt ihn bis zum nächsten Start von QTmux nicht mehr.
     Q_INVOKABLE void postponeProposal(const QString &key);
+    /// × am Hinweis: Was es gerade gibt, meldet er bis zum nächsten Start nicht mehr; im Dialog steht es weiter.
+    Q_INVOKABLE void dismissProposals();
     /// „Nicht mehr vorschlagen“: je Profil gespeichert, widerrufbar.
     Q_INVOKABLE void rejectProposal(const QString &key);
     Q_INVOKABLE void unrejectProposal(const QString &key);
@@ -194,7 +196,13 @@ private:
                                 bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     proposal::DirectoryProposal forDirectory(const QString &dir) const;
-    QString joinTarget(const proposal::Proposal &p) const;
+    /// Zu welchem vorhandenen Projekt ein Vorschlag passt.
+    struct JoinTarget {
+        QString id;                  ///< leer = keines
+        bool nameOnly = false;       ///< nur der Name passt, kein Verzeichnis gehört dorthin
+        bool dirsElsewhere = false;  ///< ein Verzeichnis gehört schon zu einem ANDEREN Projekt
+    };
+    JoinTarget joinTarget(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();
 
@@ -209,8 +217,16 @@ private:
     QList<proposal::Proposal> m_dirProposals;   ///< aus `proposalForDirectory`, je Schlüssel einer
     /// M3: je Schlüssel der zuletzt gelieferte Vorschlag; angenommen wird, was er zeigte.
     mutable QHash<QString, proposal::Proposal> m_shown;
-    QSet<QString> m_postponed;
-    QHash<QString, QString> m_join;   ///< je Schlüssel das passende Projekt, beim Zählen bestimmt
+    /// Vorschläge, zu denen bis zum nächsten Start kein Hinweis mehr kommt. Gemerkt sind auch ihre
+    /// Verzeichnisse: Kommt eine der Sitzungen in eine Gruppe, trägt derselbe Vorschlag einen anderen Schlüssel.
+    struct Quiet {
+        QSet<QString> keys, dirs;
+        void add(const proposal::Proposal &p);
+        bool contains(const proposal::Proposal &p) const;
+    };
+    Quiet m_postponed;   ///< „Später“ im Dialog
+    Quiet m_dismissed;   ///< × am Hinweis
+    QHash<QString, JoinTarget> m_join;   ///< je Schlüssel das passende Projekt, beim Zählen bestimmt
     /// Titel der Sitzungen aus den Vorschlägen: Ist eine inzwischen geschlossen, nennt die Meldung
     /// trotzdem ihren Titel und nicht ihre Kennung.
     QHash<QString, QString> m_knownTitles;
