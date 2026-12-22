@@ -866,3 +866,15 @@ endif()
 qt_add_executable(test_typedline tst_typedline.cpp)
 target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_typedline COMMAND test_typedline)
+
+# QTMUX-171, MESSUNG (kein ctest-Test): welche Grafik-Folgen ConPTY durchlässt. Der CI-Schritt „ConPTY-Grafik messen“
+# startet sie und druckt den Bericht. Der Sender ist ein Konsolenprogramm, der Messende eines ohne Konsole.
+if(WIN32)
+    add_executable(conpty_graphics_emitter conpty_graphics/emitter.cpp)
+    add_executable(conpty_graphics_measure WIN32 conpty_graphics/measure.cpp)
+    foreach(t conpty_graphics_emitter conpty_graphics_measure)
+        target_compile_definitions(${t} PRIVATE UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+        target_compile_options(${t} PRIVATE /utf-8 /EHsc)
+    endforeach()
+    target_link_options(conpty_graphics_emitter PRIVATE /ENTRY:wmainCRTStartup)
+endif()

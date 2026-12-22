@@ -152,6 +152,24 @@ jobs:
           echo "BUILD-TMPDIR-NEW: $(comm -13 "$RUNNER_TEMP/tmpdir-empty-start.txt" "$RUNNER_TEMP/tmpdir-empty-end.txt" | xargs -n1 basename 2>/dev/null | head -20 | tr '\n' ' ')"
           echo "BUILD-ARCH: $(grep -o -- '-arch [a-z0-9_]*' build/build.ninja | sort | uniq -c | tr '\n' ' ')"
 
+      # QTMUX-171, Messung auf einem eigenen Zweig, nicht für main: Was lässt ConPTY von Grafik-Folgen durch? Vor den
+      # Tests, damit der Bericht auch dann da ist, wenn dort etwas hängt.
+      - name: ConPTY-Grafik messen (Windows)
+        if: matrix.host == 'windows'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: powershell
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $dir = Join-Path $PWD 'build\tests'
+          $report = Join-Path $env:RUNNER_TEMP 'conpty.txt'
+          $p = Start-Process -FilePath "$dir\conpty_graphics_measure.exe" -ArgumentList "`"$dir\conpty_graphics_emitter.exe`" `"$report`"" -PassThru -WindowStyle Hidden
+          $null = $p.Handle
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Output 'Frist abgelaufen' }
+          if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
+          Write-Output "Exit $($p.ExitCode)"
+          exit $p.ExitCode
+
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
         if: matrix.host != 'windows'
