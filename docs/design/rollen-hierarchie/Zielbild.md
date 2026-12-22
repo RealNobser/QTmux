@@ -459,6 +459,35 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   das inzwischen jemand anderes gekommen ist, bleibt). Vorher blieben die Sitzungen stehen.
   **Frage an den Owner:** Lieber zurücknehmen (so) oder stehen lassen und nur melden? Die
   Agenten laufen da schon und haben sich womöglich verbunden.
+- **B2** (Annahme zu Stufe 5 vom 2026-12-22, umgesetzt) Ein Tor gilt als besetzt, wenn im Projekt
+  oder an seiner Familie eine Sitzung mit passender Rolle und passendem Prüfprofil eingetragen ist.
+  Jede passende darf urteilen, ein Urteil je Tor genügt. **Frage an den Owner:** Soll bei einem Prüfer
+  im Projekt der an der Familie zurücktreten?
+- **B3** (Annahme, umgesetzt) Ein Auftrag des Meta-Coordinators an einen Coordinator hängt an der
+  Familie und hat keine Tore. Die Aufträge, die der Coordinator daraus vergibt, laufen durch die Kette
+  seines Projekts und nennen ihn unter „gehört zu“. **Frage an den Owner:** Reicht das, oder soll ein
+  Familien-Auftrag erst fertig sein können, wenn alle Teile ausgeliefert sind?
+- **B4** (Annahme, umgesetzt) Die Auslieferung eines Familien-Auftrags gibt nur der Mensch frei; über
+  dem Meta-Coordinator steht kein Agent. **Frage an den Owner:** Braucht ein Familien-Auftrag die
+  Freigabe überhaupt, oder genügt die Meldung des Coordinators?
+- **B5** (Annahme, umgesetzt) Ist der Meta-Coordinator eingetragen, läuft aber nicht, erscheint die
+  Freigabe zusätzlich unter „Wartet auf Sie“; der Mensch darf sie dann erteilen. **Frage an den
+  Owner:** Soll sie dort auch stehen, wenn der Meta-Coordinator läuft?
+- **B6** (Annahme, umgesetzt) Wechselt ein Projekt die Familie, bleiben alle offenen Aufträge stehen.
+  Für die Aufträge im Projekt prüfen und geben ab dann die Stellen der neuen Familie frei, erteilte
+  Urteile bleiben gültig. Ein Familien-Auftrag bleibt an der alten Familie und ist als verwaist
+  gekennzeichnet; nur sie sieht ihn und zieht ihn zurück. **Frage an den Owner:** So, oder soll der
+  Wechsel bei offenen Familien-Aufträgen abgelehnt werden?
+- **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
+  wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
+  Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der
+  Zeile „Ihre Rolle hat sich geändert“ an alle Sitzungen des Projekts.
+- **B8** (Annahme, umgesetzt) Familiennamen sind eindeutig (ohne Groß- und Kleinschreibung), weil die
+  Dialoge eine Familie über ihren Namen wählen. Ein Projektvorschlag schlägt keine Familie vor; das
+  Feld bleibt leer. Der Rollensatz ändert die Familie eines vorhandenen Projekts nicht.
+- **B9** (offen, nicht umgesetzt) Ein Rollensatz für die Familie (Meta-Coordinator mit einem Handgriff)
+  braucht einen Umbau: Vorlage und Plan hängen am Projektverzeichnis, und eine Familie hat keines.
+  **Frage an den Owner:** Gewünscht? Und in welchem Verzeichnis startet der Meta-Coordinator?
 - **A18** „Nur lesen“ bei `roles/unknownCaller=read` (E18) heißt: Das Werkzeug ändert nichts.
   Gemeint sind alle Werkzeuge, deren Prüfungen ausschließlich „sehen“ oder „Bildschirm lesen“
   sind, dazu `whoami` und `message_status`. Alles Übrige wird abgelehnt (`unknown-caller-read-only`),

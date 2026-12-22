@@ -1464,17 +1464,17 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   zählen bei „und N weitere“), dann Vorgesetzte bis auf einen, zuletzt wird hart gekürzt. Ohne
   Rolle kein Brief. Übersetzung im Kontext `qtmux::rolebrief`.
 - **Änderungen** (`changesBetween`): je Sitzung, deren Brief sich ändert: hinzugekommen,
-  entfernt, Rolle, Platz, Stelle darüber, Team. `changeNotice` setzt eine Kopfzeile davor;
+  entfernt, Rolle, Platz, Stelle darüber, Team, Familie des Projekts. `changeNotice` setzt eine Kopfzeile davor;
   entfernt gibt einen eigenen Satz ohne Brief. Den vollen Brief braucht nur eine eigene
-  Änderung (`needsFullBrief`); eine reine Team-Änderung ergibt `teamNotice`, eine Zeile mit
+  Änderung (`needsFullBrief`, nicht die Familie des Projekts, E5); sie und eine Team-Änderung ergeben `teamNotice`, eine Zeile mit
   neu, nicht mehr dabei, andere Rolle (höchstens `kMaxTeamNames` Namen). Fremde Namen gehen
   durch `cleanName` (Steuerzeichen, Zeilenumbrüche, Richtungszeichen fallen weg). Zustellung
   im Server (`deliverBriefChanges`, `deliverTeamNotices`): Team-Zeilen länger gebündelt und nie
   an den Auslöser (Aufrufer des Werkzeugs, das den Aufbau änderte), ein Zeitbudget je Lauf mit
   Rest im nächsten, keine Nachricht, wenn der Stand schon `reached` ist.
 - **Zustellstand** (`rolebrief::Ledger` im `HierarchyStore`, nur zur Laufzeit): je Sitzung und
-  Weg der letzte Versuch mit Abdruck der Grundlage `basisFor` (Brief ohne Sitzungsnummern und
-  ohne die übrigen Beteiligten; abgefragt über `HierarchyStore::briefState`). `reached`, wenn
+  Weg der letzte Versuch mit Abdruck der Grundlage `basisFor` (Brief ohne Sitzungsnummern,
+  ohne die übrigen Beteiligten und ohne die Familie des Projekts; abgefragt über `HierarchyStore::briefState`). `reached`, wenn
   ein gelungener Versuch den heutigen Stand trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
   `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
   „Rollenbrief“.
@@ -1492,7 +1492,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `ProjectProposal` als Liste; die Gruppe einer Sitzung ist die Gruppe ihres Fensters (Z5, eine
   Quelle; `Session::group()` ist Bestand aus der Zeit vor dem Window-Modell), neu gezählt bei
   jeder Änderung der Fenstergruppen; Übernehmen legt das Projekt an und ordnet die Sitzungen OHNE
-  Rolle zu, die Gruppen der Seitenleiste bleiben; „Später“ gilt bis zum Neustart, „Nicht mehr
+  Rolle zu, die Gruppen der Seitenleiste bleiben; die Familie ist freiwillig (`familyNames`,
+  Parameter `family` beim Übernehmen und beim Rollensatz: bekannter Name nimmt die vorhandene,
+  ein neuer legt sie an; für ein vorhandenes Projekt lehnt der Rollensatz eine andere ab); „Später“ gilt bis zum Neustart, „Nicht mehr
   vorschlagen“ je Profil und widerrufbar (auch für Gruppen). Beim Start wird nur gezählt
   (`hasProposals`), nie etwas geöffnet; `suggestMode` `start` | `never`. Rollensatz ausführen:
   nur bei gleichem Abdruck, alles oder nichts. Zugehörigkeit vor dem Start, Start über den Weg
@@ -1503,7 +1505,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
   hat. Dann nimmt der Kern den Lauf zurück (Z3, Annahme, Owner-Frage im Zielbild): Er
   schließt die Sitzungen dieses Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn
-  der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`); das Signal
+  der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`), ebenso eine von ihm
+  angelegte, leere Familie; das Signal
   trägt `rolledBack` und den Satz. Scheitert das Anlegen, werden alle angelegten Sitzungen
   geschlossen (auch eine mit falscher Kennung), die Start-Merker geräumt, und der Aufbau wird
   nur zurückgesetzt, wenn er sich geändert hatte. Übernehmen gleicht den Vorschlag gegen die
@@ -1574,6 +1577,18 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
   Benachrichtigungen entstehen im Kern, immer einzeilig. Die Schlüssel unter „Wartet auf Sie“
   sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
+- **Familie** (Stufe 5, QTMUX-170): Ein Auftrag des Meta-Coordinators hängt an der Familie und hat
+  keine Tore; frei gibt ihn nur der Mensch (über dem Meta-Coordinator steht kein Agent). Prüfer an
+  der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
+  genügt; leer = Tor unbesetzt). `partOf` verbindet den Teil im Projekt mit dem Familien-Auftrag, ohne
+  dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
+  `task_assign` prüft zuerst, ob der Aufrufer an den Empfänger vergeben darf, mit derselben Regel für
+  eine Sitzung, die es nicht gibt (sonst verriete der Grund, ob eine verborgene existiert).
+  Den Aufbau ändert der Mensch über `core/FamilyRules`: `create`, `rename` (Namen eindeutig, ohne
+  Rücksicht auf Groß- und Kleinschreibung), `moveProject`; `impactBetween` zählt vorher, was das für
+  offene Aufträge heißt (verwaist, andere freigebende Stelle, Tor ohne Prüfer). Tests:
+  `test_taskbookfamily`, `test_familyrules`, `test_mcptaskbook` (`familyWay`,
+  `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit

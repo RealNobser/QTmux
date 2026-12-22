@@ -914,7 +914,9 @@ Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `callerS
 `role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
 `superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
 role, sessionId, running}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
-`general` und den Werten `yes`, `some`, `no`, `undetermined`.
+`general` und den Werten `yes`, `some`, `no`, `undetermined`. `family` ist `{id, name}` oder
+`null`; eine Sitzung mit Rolle **an** der Familie (Meta-Coordinator, Reviewer, Tester) bekommt dort
+zusätzlich `projects: [{id, name, shortName}]`, auch die Projekte, in denen keine Sitzung steht.
 
 `list_team` nennt, wen die Session kennt: alle Sitzungen ihres Projekts (an einer Familie die
 Sitzungen dort), wen sie sehen darf und die Stellen, an die sie meldet. Je Eintrag `uid`,
@@ -1074,10 +1076,12 @@ sich an keiner Antwort etwas.
   fremder Dienst mit `text/plain`, gibt es dessen Text (höchstens 8 KiB) als Kontext aus
   (Grenze, in `tst_mcphttp` festgehalten).
 - **Bei einer Änderung des Aufbaus:** Den vollen Brief bekommt nur eine Sitzung, deren eigene
-  Rolle, deren Knoten (auch Name, Kürzel, Familie) oder deren Stelle darüber sich ändert:
+  Rolle, deren Knoten (auch Name und Kürzel) oder deren Stelle darüber sich ändert:
   gebündelt (still 1,5 s, spätestens 10 s nach der ersten Änderung) EINE Nachricht von QTmux
   selbst, über den Posteingangs-Task oder den gemeldeten Sitzungs-Socket, nie über die
-  Eingabezeile. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
+  Eingabezeile. Kommt das Projekt in eine Familie, wechselt oder verlässt sie, betrifft das nur
+  den Coordinator als Stelle darüber (und nur, wenn die Familie einen Meta-Coordinator hat); die
+  übrigen Sitzungen bekommen die kurze Zeile mit dem Namen der Familie. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
   geändert (neu: …; nicht mehr dabei: …). Einzelheiten nennt list_team.“, höchstens sechs
   Namen), länger gebündelt (still 30 s, spätestens 3 min) und nicht an die Sitzung, deren
   Werkzeugaufruf die Änderung auslöste. Keine zweite Nachricht, wenn ein anderer Weg den
@@ -1100,9 +1104,9 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 
 | Werkzeug | Wer | Wirkung |
 |---|---|---|
-| `task_assign {to, title, pointer?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben) |
+| `task_assign {to, title, pointer?, partOf?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben); `partOf` nennt den Familien-Auftrag, zu dem er gehört |
 | `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
-| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
+| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts oder seiner Familie, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
 | `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
 | `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
@@ -1113,6 +1117,15 @@ ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `
 `approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
 judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
+
+**Aufträge an der Familie** (Stufe 5): Was der Meta-Coordinator vergibt, hängt an der Familie
+(`node: family:<id>`) und hat keine Tore: `in-review` macht ihn gleich `approved`, die Auslieferung gibt
+nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er ihn mit `partOf`;
+diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
+Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
+an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
+Argument `node`. Verlässt ein Projekt die Familie, bleiben die Aufträge stehen; ein Familien-Auftrag
+trägt dann `orphans.family`.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
