@@ -191,10 +191,20 @@ void tst_themeroles::existingValuesUnchanged()
     }
     QFile f(QStringLiteral(QTMUX_SOURCE_DIR "/tests/data/theme-values.txt"));
     QVERIFY2(f.open(QIODevice::ReadOnly), qPrintable(f.fileName()));
-    const QStringList before = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    // Positivkontrolle: Die Liste trägt alle Schemata und mindestens die Statusrollen.
-    QVERIFY2(before.size() >= 8 * 17, qPrintable(QString::number(before.size())));
-    QVERIFY(before.contains(QStringLiteral("QTmux Hell\twarn\t#ff765b0d")));
+    // Zeilenenden: Unter Windows macht `core.autocrlf` aus der Datei CRLF (seit QTMUX-168 hält
+    // `.gitattributes` sie auf LF); ein „\r“ am Zeilenende ließe sonst jede Zeile verschieden
+    // erscheinen. Darum auch hier ohne CR einlesen.
+    const QByteArray raw = f.readAll();
+    QStringList before = QString::fromUtf8(raw).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (QString &l : before)
+        if (l.endsWith(QLatin1Char('\r'))) l.chop(1);
+    // Positivkontrolle: Die Liste trägt alle Schemata und mindestens die Statusrollen. Jede
+    // Prüfung nennt, was sie sah, damit ein Fehlschlag unter Windows nicht stumm bleibt.
+    QVERIFY2(before.size() >= 8 * 17,
+             qPrintable(QStringLiteral("%1 Zeilen in %2 (%3 Bytes, CR: %4)")
+                            .arg(before.size()).arg(f.fileName()).arg(raw.size()).arg(raw.count('\r'))));
+    QVERIFY2(before.contains(QStringLiteral("QTmux Hell\twarn\t#ff765b0d")),
+             qPrintable(QStringLiteral("Zeile „QTmux Hell warn“ fehlt; erste Zeile: %1").arg(before.value(0))));
     QStringList diff;
     for (const QString &l : before)
         if (!now.contains(l)) diff << QStringLiteral("fehlt/anders: ") + l;
