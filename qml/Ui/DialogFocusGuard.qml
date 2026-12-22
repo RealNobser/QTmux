@@ -48,6 +48,8 @@ Item {
         else if (guard.last && guard.last.visible && guard.last.enabled) guard.last.forceActiveFocus(guard.lastReason)
         else if (guard.target) guard.target.forceActiveFocus()
     }
+    // 🔑 Nach dem Warten bewusst nach `target`, nicht nach `last`: Dort lag meist der Hauptknopf, und
+    // das nächste Enter liefe nach einem Fehlschlag sofort wieder los.
     onWaitingChanged: {
         if (!guard.popup || !guard.popup.visible) return
         if (guard.waiting) sink.forceActiveFocus()

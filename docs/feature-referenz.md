@@ -1631,7 +1631,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   den Fokus ins Terminal des aktiven Panes; Enter und Esc gingen dann dorthin (am echten Ablauf
   gemessen) und könnten die Rückfrage eines eben gestarteten Agenten beantworten. 🔑 Solange der
   Dialog offen ist, landet kein Tastendruck dahinter: Der Wächter holt den Fokus sofort dorthin zurück, wo er im Dialog lag,
-  und während der Dialog wartet, schluckt eine Senke jede Taste. Zurückgeholt wird nur von Inhalt
+  und während der Dialog wartet, schluckt eine Senke jede Taste. Ausnahme: Endet das Warten, geht er ins
+  erste Feld (Rollensatz: Verzeichnis), nicht auf den Knopf, der das Warten auslöste; sonst liefe das
+  nächste Enter nach einem Fehlschlag sofort wieder los. Zurückgeholt wird nur von Inhalt
   außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Die älteren Dialoge der App
   haben den Wächter nicht; ob Tasten dort durchkommen, ist nicht gemessen.
 - 🔑 **Native Menüleiste (macOS):** Sie bleibt bei offenem modalem Dialog bedienbar. Darum startet
