@@ -489,15 +489,17 @@ private slots:
     }
 
     // Fokus zurück in den offenen Dialog: Ein Fenster, das währenddessen entsteht oder
-    // verschwindet, legt den Fokus ins Terminal (hier ein Feld außerhalb). Beim Warten bleibt er
-    // dort, danach holt der Dialog ihn zurück; ein Popup über dem Dialog behält ihn.
+    // verschwindet, legt den Fokus ins Terminal (hier ein Feld außerhalb). Der Dialog holt ihn sofort
+    // zurück; auch beim Warten kommt dort kein Tastendruck an. Ein Popup darüber behält ihn.
     void focusComesBack() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> win(create(engine,
             "RoleSetDialog { id: d; setup: m }\n"
             "  ProjectCreateDialog { id: p; objectName: \"projectDlg\"; setup: m }\n"
-            "  TextInput { id: outside; objectName: \"outside\"; width: 50; height: 20 }\n"
+            "  property int outsideKeys: 0\n"
+            "  TextInput { id: outside; objectName: \"outside\"; width: 50; height: 20\n"
+            "    Keys.onPressed: (e) => { outsideKeys++; e.accepted = false } }\n"
             "  Popup { id: over; objectName: \"over\"; focus: true; width: 60; height: 30\n"
             "    TextInput { objectName: \"overField\"; width: 50; height: 20 } }\n"
             "  property alias outside: outside\n  property alias projectDlg: p\n  property alias over: over"));
@@ -522,13 +524,19 @@ private slots:
         outside->forceActiveFocus();
         QTRY_VERIFY(dirField->property("activeFocus").toBool());
 
-        // Beim Warten bleibt der Fokus, wo ihn die neuen Fenster hinlegen; nach der Rücknahme
-        // kommt er zurück, und Esc schließt wieder den Dialog.
+        // Beim Warten: Der Fokus wird nach außen gelegt (wie von einem neuen Fenster), aber kein
+        // Tastendruck kommt dort an. Enter und Esc lösen im Dialog nichts aus.
         QVERIFY(click(dlg, "runButton"));
         QVERIFY(dlg->property("busy").toBool());
         outside->forceActiveFocus();
-        QTest::qWait(50);
-        QVERIFY(outside->hasActiveFocus());
+        QTest::keyClick(w, 'y');
+        QTest::keyClick(w, Qt::Key_Return);
+        QTest::keyClick(w, Qt::Key_Escape);
+        QCOMPARE(outside->property("text").toString(), QString());
+        QCOMPARE(win->property("outsideKeys").toInt(), 0);
+        QVERIFY(dlg->property("visible").toBool());
+        QCOMPARE(int(calls(mock).size()), before);
+        // Gegenprobe des Messwegs: Ohne offenen Dialog kommen Tasten dort an (unten).
         const QVariant failed = QVariantMap{{"ok", false}, {"projectId", "p1"}, {"rolledBack", true},
                                             {"error", QStringLiteral("Zurückgenommen.")}};
         QVERIFY(QMetaObject::invokeMethod(mock, "roleSetPlaced", Q_ARG(QVariant, failed)));
@@ -542,6 +550,11 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(pd, "start", Q_ARG(QVariant, false)));
         QTRY_VERIFY(pd->property("opened").toBool());
         QObject *nameField = child(pd, "nameField");
+        outside->forceActiveFocus();
+        QTest::keyClick(w, 'y');
+        QCOMPARE(outside->property("text").toString(), QStringLiteral("y"));
+        QVERIFY(win->property("outsideKeys").toInt() > 0);
+        outside->setProperty("text", QString());
         QTRY_VERIFY(nameField->property("activeFocus").toBool());
         outside->forceActiveFocus();
         QTRY_VERIFY(nameField->property("activeFocus").toBool());
@@ -551,6 +564,8 @@ private slots:
         QQuickItem *overField = nullptr;
         for (QObject *o : all(over, "overField")) overField = qobject_cast<QQuickItem *>(o);
         if (!overField) overField = over->findChild<QQuickItem *>(QStringLiteral("overField"));
+        QTest::keyClick(w, 'z');
+        QCOMPARE(outside->property("text").toString(), QString());
         QVERIFY(overField);
         overField->forceActiveFocus();
         QTest::qWait(50);
