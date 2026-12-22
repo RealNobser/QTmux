@@ -42,6 +42,7 @@ private slots:
     void hyperlinkCellsCarryTheTarget();
     void hyperlinkEndsWhereItShould();
     void hyperlinkLimits();
+    void titleInPieces();
     void hyperlinkSurvivesSerialize();
     void serializeKeepsPaddedRowsApartUnderConPty();
     void oversizedOscIsDropped();
@@ -851,6 +852,25 @@ void TestVtScreen::oversizedOscIsDropped() {
                   + QByteArray(200000, 'a') + "\007x");
     QVERIFY(vt.cell(0, 0).link != 0);
     QCOMPARE(vt.cell(0, 1).link, quint32(0));
+}
+
+/// Der Titel gilt erst, wenn er ganz da ist, gleich wo die Lesung ihn teilt.
+void TestVtScreen::titleInPieces()
+{
+    const QByteArray whole("\033]2;Größe\007");
+    for (int cut = 1; cut < whole.size(); ++cut) {
+        VtScreen vt(3, 20);
+        QSignalSpy titles(&vt, &VtScreen::titleChanged);
+        vt.inputWrite(whole.left(cut));
+        vt.inputWrite(whole.mid(cut));
+        QCOMPARE(titles.count(), 1);
+        QCOMPARE(vt.title(), QStringLiteral("Größe"));
+    }
+    // Ein abgebrochener gilt nicht, auch nicht als Anfang des nächsten.
+    VtScreen vt(3, 20);
+    vt.inputWrite("\033]2;alt");
+    vt.inputWrite("\030\033]2;neu\007");
+    QCOMPARE(vt.title(), QStringLiteral("neu"));
 }
 
 QTEST_MAIN(TestVtScreen)

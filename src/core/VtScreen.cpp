@@ -114,8 +114,8 @@ int cbMoveCursor(VTermPos pos, VTermPos, int visible, void *user) {
 }
 int cbSetTermProp(VTermProp prop, VTermValue *val, void *user) {
     auto *self = static_cast<VtScreen *>(user);
-    if (prop == VTERM_PROP_TITLE && val->string.str) {
-        self->cbSetTitle(QString::fromUtf8(val->string.str, static_cast<int>(val->string.len)));
+    if (prop == VTERM_PROP_TITLE) {
+        self->cbTitlePart(val->string.str, static_cast<int>(val->string.len), val->string.initial, val->string.final);
     } else if (prop == VTERM_PROP_CURSORVISIBLE) {
         self->cbMoveCursor(self->cursor().y(), self->cursor().x(), val->boolean != 0);
     } else if (prop == VTERM_PROP_MOUSE) {
@@ -461,6 +461,13 @@ bool VtScreen::cbResize(int rows, int cols) {
     m_rows = rows;
     m_cols = cols;
     return true;
+}
+
+void VtScreen::cbTitlePart(const char *str, int len, bool initial, bool final) {
+    constexpr qsizetype kMaxTitleBytes = 4096;
+    if (initial) m_titlePart.clear();
+    if (str && len > 0) m_titlePart.append(str, std::min<qsizetype>(len, kMaxTitleBytes - m_titlePart.size()));
+    if (final) cbSetTitle(QString::fromUtf8(std::exchange(m_titlePart, {})));
 }
 
 void VtScreen::cbSetTitle(const QString &title) {
