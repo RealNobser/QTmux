@@ -982,6 +982,13 @@ private slots:
         QTRY_COMPARE(delivered.size(), 1);
         QCOMPARE(delivered.first(), (QPair<QString, QString>{"assigned", "discarded"}));
         QVERIFY(!rig.mcp.m_pendingNotices.contains(kW));
+        // G4: Kommt der Worker zurück, erfährt er am Auftrag, dass ihm eine Nachricht fehlt.
+        h.setMembership(Membership{kW, NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
+        rig.store.replace(h);
+        const QJsonObject back = rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+        QCOMPARE(back.value("undeliveredNotices").toObject().value("dropped").toInt(), 1);
+        const QJsonObject other = rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
+        QVERIFY(!other.contains("undeliveredNotices"));   // nur ihm angerechnet
         const QJsonObject got = json(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId))
                                     .value("result").toObject();
         QCOMPARE(got.value("status").toString(), QStringLiteral("working"));   // nichts kam an
@@ -1052,7 +1059,22 @@ private slots:
             QVERIFY(dropped(kW, one) >= 1);
             QCOMPARE(dropped(kT, "A-2"), 1);
             QCOMPARE(dropped(kC, "A-2"), 0);   // nicht an fremden Aufträgen
-            QVERIFY(rig.mcp.m_noticesDropped.value("project:P1#1").size() <= McpServer::kMaxPendingNoticeRecipients + 1);
+            // G5: Auch bei vielen Empfängern zählt jeder für sich; wer nichts verlor, liest nichts.
+            QCOMPARE(dropped(kC, one), 0);
+            QCOMPARE(dropped(kT, one), 0);
+        }
+        {
+            // G4: Geräumte Vorgemerkte (Empfänger fort) bleiben gezählt. Kommt einer zurück, liest er es.
+            Rig rig;
+            rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Eins"}});
+            QList<taskbook::Notice> mine = ghosts.mid(1);
+            mine.prepend(taskbook::Notice{QStringLiteral("wiederkehrer"), "x", "x",
+                                          taskbook::TaskRef{NodeRef{NodeKind::Project, "P1"}, 1}});
+            rig.mcp.m_pendingNotices.clear();
+            rig.mcp.deliverTaskNotices(mine);
+            rig.mcp.evictGoneNoticeRecipients();
+            QVERIFY(rig.mcp.m_pendingNotices.isEmpty());
+            QCOMPARE(rig.mcp.m_noticesDropped.value("project:P1#1").value("wiederkehrer"), 1);
         }
     }
 

@@ -1032,7 +1032,8 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 - **Ereignisse** kommen bei `wait_for_events` und `await_events` nur aus Quellen, die der
   Abonnent sehen darf, geprüft beim Ausliefern; `nextSeq` rückt auch über verborgene vor. Ist
   die Quelle inzwischen geschlossen, zählt ihr Platz beim Entstehen des Ereignisses (D7): Das
-  „fertig“ eines Workers, der sich danach schließt, kommt weiter an.
+  „fertig“ eines Workers, der sich danach schließt, kommt weiter an. Ist der Aufbau inzwischen voll,
+  lässt sich das nicht mehr beurteilen, und das Ereignis bleibt verborgen.
 - **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
   oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
   Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
@@ -1190,12 +1191,13 @@ offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Em
 neuesten, höchstens 256 Empfänger) und geht beim nächsten Anlass
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
 Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. `dropped` zählt,
-was zu diesem Auftrag herausfiel (Grenze, Nachricht zu lang), und verschwindet, sobald wieder eine
+was dem Empfänger zu diesem Auftrag entging (Grenze, zu lang, geräumt, oder verworfen, weil er den
+Auftrag beim Zustellen nicht sehen durfte), und verschwindet, sobald wieder eine
 Nachricht zu ihm ankommt: Sie trägt den heutigen Stand. Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
 Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
-darf; sonst wird sie verworfen. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+darf; sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
 Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.

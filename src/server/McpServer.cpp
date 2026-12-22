@@ -424,6 +424,8 @@ QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId,
                                                  roleaccess::Target::session(uid)).allowed;
                   // Je EREIGNIS sein Platz: Die Quelle kann zwischen zweien gewechselt haben (E2).
                   if (!withGone) withGone = h;
+                  // Grenze (G6): Passt der Platz nicht mehr in die Kopie (Zahl der Mitglieder, Größe),
+                  // bleibt das Ereignis ungeurteilt und damit verborgen. Die sichere Seite.
                   if (!withGone->setMembership(*e.sourcePlace)) return true;
                   return !roleaccess::decide(*withGone, c, roleaccess::Action::View,
                                              roleaccess::Target::session(uid)).allowed;
@@ -521,7 +523,7 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
         Task probe;
         if (to) probe.recipientUid = to->uid();
         if (const Reason why = whoMay(h, c, Op::Assign, probe); why != Reason::None) { deny(why); return; }
-        if (!to) { deny(Reason::RecipientNotAllowed); return; }
+        if (!to) { deny(Reason::RecipientNotAllowed); return; }   // nur zur Sicherheit: whoMay lehnt ohne Empfänger immer ab
         // „Gehört zu“ (Stufe 5): Kennung eines Familien-Auftrags, nur unter den sichtbaren.
         std::optional<TaskRef> partOf;
         if (const QString po = args.value("partOf").toString(); !po.isEmpty()) {
@@ -612,6 +614,9 @@ bool McpServer::noticeStillValid(const QString &uid, const taskbook::Notice &n) 
 
 bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook::Notice &n) {
     if (!noticeStillValid(uid, n)) {
+        // G4: Auch eine verworfene zählt; bekommt der Empfänger den Auftrag wieder zu sehen, erfährt
+        // er dort, dass etwas fehlte.
+        noteDroppedNotice(uid, n.ref);
         if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, QStringLiteral("discarded"));
         return true;
     }
@@ -629,6 +634,8 @@ void McpServer::evictGoneNoticeRecipients() {
     const HierarchyStore *hs = hierarchyStore();
     for (auto it = m_pendingNotices.begin(); it != m_pendingNotices.end();) {
         const bool gone = liveSessionNumber(it.key()) <= 0 && (!hs || !hs->hierarchy().membershipOf(it.key()));
+        if (gone)
+            for (const taskbook::Notice &n : std::as_const(*it)) noteDroppedNotice(it.key(), n.ref);   // G4
         it = gone ? m_pendingNotices.erase(it) : std::next(it);
     }
 }
@@ -647,9 +654,15 @@ void McpServer::noteDroppedNotice(const QString &uid, const taskbook::TaskRef &r
         m_noticesDropped.removeIf([&](const auto &it) { return !known.contains(it.key()); });
     }
     QHash<QString, int> &perUid = m_noticesDropped[noticeTaskKey(ref)];
-    // Über der Zahl der Empfänger zählt der Auftrag ohne Namen weiter (jeder, der ihn sieht,
-    // bekommt die Zahl genannt): nie still.
-    ++perUid[perUid.contains(uid) || perUid.size() < kMaxPendingNoticeRecipients ? uid : QString()];
+    // Jeder Empfänger zählt für sich (G5: nie einem anderen angerechnet). Begrenzt durch den Aufbau:
+    // Wer weder läuft noch dort steht, fällt heraus, sobald es mehr werden, als er fassen kann.
+    if (!perUid.contains(uid) && perUid.size() >= hierarchy::limits::kMaxMembers) {
+        const HierarchyStore *hs = hierarchyStore();
+        perUid.removeIf([&](const auto &it) {
+            return liveSessionNumber(it.key()) <= 0 && (!hs || !hs->hierarchy().membershipOf(it.key()));
+        });
+    }
+    ++perUid[uid];
 }
 
 void McpServer::forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref) {
@@ -739,8 +752,7 @@ QJsonObject McpServer::withUndelivered(QJsonObject o, const QString &viewerUid, 
     QJsonArray kinds;
     for (const taskbook::Notice &n : m_pendingNotices.value(viewerUid))
         if (n.ref == ref) kinds.append(n.kind);
-    const QHash<QString, int> perUid = m_noticesDropped.value(noticeTaskKey(ref));
-    const int dropped = perUid.value(viewerUid) + perUid.value(QString());
+    const int dropped = m_noticesDropped.value(noticeTaskKey(ref)).value(viewerUid);
     if (kinds.isEmpty() && dropped == 0) return o;
     QJsonObject u{{"kinds", kinds}};
     if (dropped > 0) u.insert("dropped", dropped);
