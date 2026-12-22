@@ -15,8 +15,16 @@ ApplicationWindow {
     // Kopfleiste und braucht deshalb gut 610); Kopfleiste, eine Kachel und
     // ein Terminal haben darin reichlich Platz. Wer einen Dialog breiter macht, hebt das hier mit an
     // (Wächter: test_windowminimum).
-    minimumWidth: 720
-    minimumHeight: 620
+    // Gibt der Bildschirm weniger her, gilt dessen nutzbare Fläche.
+    readonly property int wantedMinimumWidth: 720
+    readonly property int wantedMinimumHeight: 620
+    property int screenRevision: 0
+    readonly property size smallest: App.minimumSizeFor(window, Qt.size(wantedMinimumWidth, wantedMinimumHeight), screenRevision)
+    minimumWidth: smallest.width
+    minimumHeight: smallest.height
+    onScreenChanged: ++screenRevision
+    onVisibilityChanged: Qt.callLater(() => { ++window.screenRevision })   // erst gezeigt steht der Rahmen fest
+    Connections { target: App; function onScreenAreasChanged() { ++window.screenRevision } }
     visible: true
     // Fenstertitel trägt die BUILD-ID, nicht nur den Namen (Owner-Vorgabe
     // 2026-08-05): Man muss einer laufenden Anwendung ansehen können, ob sie der
@@ -2082,29 +2090,7 @@ ApplicationWindow {
     // braucht (es persistiert `ui/prefsX|Y` genauso) und über `host.app` hier hereinruft.
     // Liefert true, wenn korrigiert wurde.
     function ensureWindowOnScreen(win) {
-        const screens = Qt.application.screens
-        if (!win || !screens || screens.length === 0) return false
-        // „Sichtbar" heißt: ein nennenswertes Stück liegt auf einem Bildschirm. Ein paar
-        // Pixel Überlappung reichen NICHT — ein Fenster, das mit 5 px am Rand klebt, ist
-        // genauso unbedienbar wie ein ganz verschwundenes.
-        const minVis = 120
-        for (let i = 0; i < screens.length; ++i) {
-            const s = screens[i]
-            const ox = Math.min(win.x + win.width,  s.virtualX + s.width)  - Math.max(win.x, s.virtualX)
-            const oy = Math.min(win.y + win.height, s.virtualY + s.height) - Math.max(win.y, s.virtualY)
-            if (ox >= Math.min(minVis, win.width) && oy >= Math.min(minVis, win.height))
-                return false
-        }
-        // Nicht sichtbar → auf den Bildschirm holen, dem Qt das Fenster zuordnet (bei
-        // fehlendem Monitor der primäre). Vorher notfalls die Größe einpassen, sonst hängt
-        // ein zu großes Fenster gleich wieder halb heraus.
-        const s = win.screen ? win.screen : screens[0]
-        const maxW = s.width - 80, maxH = s.height - 80
-        if (win.width  > maxW) win.width  = maxW
-        if (win.height > maxH) win.height = maxH
-        win.x = s.virtualX + Math.round((s.width  - win.width)  / 2)
-        win.y = s.virtualY + Math.round((s.height - win.height) / 2)
-        return true
+        return win ? App.ensureOnScreen(win) : false   // Regeln: WindowFit.h
     }
 
     // Beim Start die persistierten Sessions wiederherstellen; sonst eine neue öffnen.
@@ -4116,7 +4102,7 @@ ApplicationWindow {
     }
     AppDialog {
         id: sftpDialog
-        width: 660
+        width: Math.min(660, window.width)
         property string targetLabel: ""
         property string lastError: ""
         title: qsTr("SFTP – %1").arg(targetLabel)
@@ -4164,6 +4150,8 @@ ApplicationWindow {
                 id: sftpList
                 Layout.fillWidth: true
                 Layout.preferredHeight: 320
+                Layout.fillHeight: true        // im niedrigen Fenster gibt die Liste nach, nicht die Knöpfe
+                Layout.minimumHeight: 60
                 clip: true
                 model: sftpClient.entries
                 currentIndex: -1

@@ -476,6 +476,7 @@ qt_add_qml_module(qtmux_app
         src/viewmodels/Theme.h
         src/viewmodels/Theme.cpp
         src/viewmodels/AppController.h
+        src/viewmodels/WindowFit.h
         src/viewmodels/AppController.cpp
         src/viewmodels/SettingsIo.h
         src/viewmodels/SettingsIo.cpp

@@ -3,6 +3,7 @@
 #include "ProjectCommands.h"
 #include "FileManagerReveal.h"
 #include "LocalPaths.h"
+#include "WindowFit.h"
 #include "McpAccess.h"   // QTMUX-127: Portprobe auf derselben Adresse wie der Server
 #include "qtmux_buildid.h"   // generiert bei JEDEM Build aus cmake/BuildId.cmake
 #include <QSettings>
@@ -17,7 +18,9 @@
 #include <QUrl>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QScreen>
 #include <QTcpServer>
+#include <QWindow>
 #include <QHostAddress>
 #include <QtGlobal>
 #include <Qt>
@@ -56,7 +59,43 @@ bool systemReduceMotion() {
 
 namespace qtmux {
 
+namespace {
+QRect usableArea(const QWindow *w, const QScreen *s)
+{
+    QMargins frame = w->frameMargins();
+    // Vor dem ersten Zeigen kennt das Fenstersystem den Rahmen noch nicht: die übliche Titelleiste ansetzen.
+    if (frame.isNull() && !w->flags().testFlag(Qt::FramelessWindowHint)) frame.setTop(32);
+    return windowfit::usable(s->availableGeometry(), frame);
+}
+}  // namespace
+
+QSize AppController::minimumSizeFor(QObject *window, const QSize &wanted, int) const
+{
+    const auto *w = qobject_cast<QWindow *>(window);
+    return w && w->screen() ? windowfit::minimum(wanted, usableArea(w, w->screen())) : wanted;
+}
+
+bool AppController::ensureOnScreen(QObject *window) const
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w || !w->screen()) return false;
+    QList<QRect> areas;
+    for (const QScreen *s : QGuiApplication::screens()) areas << usableArea(w, s);
+    const QRect to = windowfit::placed(w->geometry(), w->minimumSize(), areas, usableArea(w, w->screen()));
+    if (to == w->geometry()) return false;
+    w->setGeometry(to);
+    return true;
+}
+
 AppController::AppController(QObject *parent) : QObject(parent) {
+    if (qGuiApp) {   // manche Tests haben keine
+        const auto watch = [this](QScreen *s) {
+            connect(s, &QScreen::availableGeometryChanged, this, &AppController::screenAreasChanged);
+        };
+        for (QScreen *s : QGuiApplication::screens()) watch(s);
+        connect(qGuiApp, &QGuiApplication::screenAdded, this, [this, watch](QScreen *s) { watch(s); emit screenAreasChanged(); });
+        connect(qGuiApp, &QGuiApplication::screenRemoved, this, &AppController::screenAreasChanged, Qt::QueuedConnection);
+    }
     QSettings s;
     // Default: System-Sprache, sofern unterstützt, sonst Englisch.
     const QString sys = QLocale::system().name().left(2);

@@ -61,6 +61,7 @@ add_test(NAME test_executabletarget COMMAND test_executabletarget)
 # Mindestgröße des Hauptfensters gegen die festen Dialogbreiten, aus dem Quelltext gelesen.
 qt_add_executable(test_windowminimum tst_windowminimum.cpp)
 target_link_libraries(test_windowminimum PRIVATE Qt6::Core Qt6::Test)
+target_include_directories(test_windowminimum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
 target_compile_definitions(test_windowminimum PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME test_windowminimum COMMAND test_windowminimum)
 

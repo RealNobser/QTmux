@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSize>
 #include <QString>
 #include <QUrl>
 #include <QVariant>
@@ -57,6 +58,12 @@ public:
     /// bewusst ohne erneutes Persistieren; fehlt der Schlüssel, gilt wieder die
     /// System-Sprache. Löst `languageChanged` aus → main.cpp tauscht den Translator.
     Q_INVOKABLE void reloadLanguage();
+
+    /// Mindestgröße für `window`: `wanted`, aber nie mehr, als sein Bildschirm hergibt (`WindowFit.h`).
+    /// `revision` tut nichts; ein Binding hängt damit an `screenAreasChanged`.
+    Q_INVOKABLE QSize minimumSizeFor(QObject *window, const QSize &wanted, int revision = 0) const;
+    /// Holt ein Fenster zurück, das auf keinem Bildschirm zu bedienen ist. true = es wurde bewegt.
+    Q_INVOKABLE bool ensureOnScreen(QObject *window) const;
 
     /// Wandelt ein QML-Tasten-Event (Qt::Key + Qt::KeyboardModifiers als int) in einen
     /// kanonischen Akkord-String im Portable-Format um (z. B. "Ctrl+Shift+E"). Reine
@@ -126,6 +133,8 @@ public:
 signals:
     void languageChanged(const QString &lang);
     void reduceMotionChanged();
+    /// Nutzbare Fläche eines Bildschirms geändert (Auflösung, Skalierung, Taskleiste), Bildschirm dazu oder fort.
+    void screenAreasChanged();
 
 private:
     QString m_language;
