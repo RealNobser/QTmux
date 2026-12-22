@@ -952,6 +952,18 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     neue Fassung startet jeden mit `--resume <eigene Kennung>`. ⚠️ macOS gibt die Umgebung
     seiner Systemprogramme (`/bin/sh`, `/bin/sleep`) über `ps` nicht heraus: eine Attrappe als
     Shell-Skript ist für das Skript unsichtbar, der Test nimmt darum `idle_agent_helper`.
+    **Windows:** `shell-integration/qtmux-migrate-sessions.ps1`, gleiche Ausgabe, gleiche
+    Exit-Codes, Schalter auch als `-Apply`/`-Out`/`-Port`/`-Force`. `procStart` ist dort die
+    Erzeugungszeit als FILETIME (dezimal; gegen `Process.StartTime.ToFileTimeUtc()`). Die
+    Umgebung eines fremden Prozesses liest das Skript per eingebettetem C# aus dessen PEB
+    (`NtQueryInformationProcess` + `ReadProcessMemory`, x64-Offsets 0x20/0x80, seitenweise bis
+    `\0\0`), wie `Pty::currentWorkingDirectory()`; nur 64-Bit-PowerShell, sonst Exit 3. Die Datei
+    ist UTF-8 **mit** BOM (PS 5.1 läse sie sonst als ANSI). Derselbe Testfall in `tst_mcphttp`
+    prüft unter Windows die `.ps1` (Startzeit unabhängig über `GetProcessTimes`).
+    ⚠️ **Hintergrund-Agenten** (`"kind":"bg"` in `sessions/<pid>.json`, Kindprozesse von
+    `claude`, erben `QTMUX_SESSION_ID`) zählen in beiden Fassungen nicht, sonst wird die Sitzung
+    ihres Hauptagenten MEHRDEUTIG; ohne `kind` (ältere Claude-Code-Fassungen) zählt der Prozess
+    wie bisher. Gefunden am 2026-12-21 am echten Umstieg unter Windows (Claude Code 2.1.353).
     Leitfaden für Anwender: [umstieg-exakte-wiederherstellung.md](umstieg-exakte-wiederherstellung.md).
   - **Scheitert das Fortsetzen, startet der Agent einmal frisch.** Gemessen an Claude Code
     2.1.353 (C10, C11): `--resume` mit einer Kennung ohne Gespräch endet sofort, und unter

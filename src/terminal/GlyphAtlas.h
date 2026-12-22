@@ -56,7 +56,9 @@ public:
         bool empty = false;    ///< keine Tinte (z. B. Leerzeichen) → nichts zeichnen
         bool color = false;    ///< Farb-Glyphe (Emoji): RGB direkt nutzen, nicht tönen
     };
-    const IndexedEntry &glyphByIndex(const QRawFont &rawFont, quint32 glyphIndex, qreal dpr);
+    const IndexedEntry &glyphByIndex(const QRawFont &rawFont, const QString &fontKey, quint32 glyphIndex, qreal dpr);
+    /// Schlüssel eines Fonts für glyphByIndex, einmal je Glyph-Run; leer = Font ungültig.
+    static QString fontKey(const QRawFont &rawFont);
 
     const QImage &image() const { return m_image; }
     int width() const { return m_image.width(); }
