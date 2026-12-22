@@ -1016,7 +1016,12 @@ target_include_directories(test_roleui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sr
 add_dependencies(test_roleui qtmux_buildid)
 target_compile_definitions(test_roleui PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+target_link_libraries(test_roleui PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg Qt6::Test)
+qt_add_resources(test_roleui "test_roleui_res"
+    PREFIX "/icons"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/../resources/icons"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../resources/icons/caret-down.svg"
+)
 add_test(NAME test_roleui COMMAND test_roleui)
 set_tests_properties(test_roleui PROPERTIES TIMEOUT 120)
 if(WIN32)
