@@ -573,10 +573,12 @@ void Session::toProgram(const QByteArray &data) {
     if (m_backend) m_backend->write(data);
 }
 
-void Session::writeFromUser(const QByteArray &data) {
+void Session::writeFromUser(const QByteArray &data, bool directKey) {
     humanInput(data, HumanInputKind::Key);
     write(data);
-    if (data == "\x03") m_emptyLine.interruptKey();   // die Taste allein, nicht das Byte in einem Text
+    // Die Taste allein, nicht das Byte in einem Text. Über „Eingabe an alle“ kommen Tasten und Einfügungen
+    // auf demselben Weg an; dort zählt es darum nie.
+    if (directKey && data == "\x03") m_emptyLine.interruptKey();
 }
 
 void Session::pasteFromUser(const QByteArray &data) {
@@ -923,12 +925,15 @@ pathreader::Target Session::pathTarget() const {
     p.local = m_type == Type::Shell;
     p.emptyLine = m_emptyLine.proven();
     p.promptSeen = m_emptyLine.promptSeen();
+    p.typed = m_emptyLine.length();
     p.pasteFrame = m_screen && m_screen->pasteFrameWanted();
     if (const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get()); pty && p.local) {
         p.foreground = pty->foregroundProcessGroup();
         p.name = Pty::processName(p.foreground);
         p.others = Pty::processGroupHasOthers(p.foreground);
         p.lineLimit = pty->lineLimit();
+        p.knownAgent = (m_programIsAgent && p.foreground == pty->processId())
+                       || (!m_agentId.isEmpty() && m_agentSeenRunning && p.foreground == m_agentGroup);
     }
     return pathreader::decide(p);
 }

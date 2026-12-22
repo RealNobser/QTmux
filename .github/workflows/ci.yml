@@ -159,6 +159,16 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
 
+      # Zieh-Tests laut (QTMUX-171): ctest zeigt die Ausgabe bestandener Tests nicht, also auch nicht, was
+      # übersprungen wurde. Nur zur Auskunft, darum continue-on-error; der volle Schritt macht sie rot.
+      - name: Zieh-Tests laut (Windows)
+        if: matrix.host == 'windows'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(panedrop|shellquote)$'
+
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum
       # ausgenommen. Vorher lief der GANZE Schritt mit continue-on-error und hat damit

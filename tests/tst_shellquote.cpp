@@ -6,6 +6,7 @@
 #include <QtTest>
 
 #include "ShellQuote.h"
+#include "SkipSummary.h"
 #include "TestSpeaks.h"
 
 using namespace qtmux;
@@ -32,16 +33,12 @@ QStringList nastyNames()
 
 class TestShellQuote : public QObject {
     Q_OBJECT
-    QStringList m_missing;
+    SkipSummary m_summary;
 
 private slots:
-    /// Eine Zeile am Ende, welche Shells hier nicht gelesen wurden.
-    void cleanupTestCase()
-    {
-        m_missing.removeDuplicates();
-        qInfo("NICHT GELESEN, weil auf diesem Rechner nicht vorhanden: %s",
-              m_missing.isEmpty() ? "keine" : qPrintable(m_missing.join(QStringLiteral(", "))));
-    }
+    void init() { m_summary.caseStarted(); }
+    void cleanupTestCase() { m_summary.print("test_shellquote"); }
+
     void table_data()
     {
         QTest::addColumn<QString>("name");
@@ -161,8 +158,7 @@ private slots:
         QFETCH(Style, style);
         QFETCH(bool, typed);
         const QString exe = QStandardPaths::findExecutable(shell);
-        if (exe.isEmpty()) m_missing << shell;
-        if (exe.isEmpty()) QSKIP(qPrintable(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell)));
+        if (exe.isEmpty()) SKIP_WITH_REASON(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell));
         const QString self = QCoreApplication::applicationFilePath();
         const bool ps = shell.contains(QLatin1String("pwsh")) || shell.contains(QLatin1String("powershell"));
         const bool cmd = shell == QLatin1String("cmd");

@@ -1209,6 +1209,8 @@ bool TerminalItem::dropUrls(const QList<QUrl> &urls) {
     // Der Pfad meint die Datei hier, der Leser drüben sieht sie nicht.
     if (target.elsewhere)
         notes << QCoreApplication::translate("TerminalItem", "Der Pfad gilt auf diesem Rechner, nicht am anderen Ende der Verbindung.");
+    else if (target.maybeElsewhere)
+        notes << QCoreApplication::translate("TerminalItem", "Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.");
     if (!notes.isEmpty()) showLinkNotice(notes.join(QLatin1Char(' ')));
     return true;
 }

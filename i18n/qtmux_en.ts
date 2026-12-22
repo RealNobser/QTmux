@@ -3679,47 +3679,47 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Agent stalled for %1 min — hidden system dialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="620"/>
+        <location filename="../src/core/Session.cpp" line="622"/>
         <source>unbekanntem Absender</source>
         <translation>an unknown sender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="624"/>
+        <location filename="../src/core/Session.cpp" line="626"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>From %1 — message waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="625"/>
+        <location filename="../src/core/Session.cpp" line="627"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>From %2 first — %1 messages waiting</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="648"/>
+        <location filename="../src/core/Session.cpp" line="650"/>
         <source>Nachricht zugestellt</source>
         <translation>Message delivered</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="649"/>
+        <location filename="../src/core/Session.cpp" line="651"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1119"/>
+        <location filename="../src/core/Session.cpp" line="1124"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1124"/>
+        <location filename="../src/core/Session.cpp" line="1129"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1136"/>
+        <location filename="../src/core/Session.cpp" line="1141"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1139"/>
+        <location filename="../src/core/Session.cpp" line="1144"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -3811,7 +3811,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/terminal/TerminalItem.cpp" line="1020"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1292"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1294"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>This target is not opened: %1</translation>
     </message>
@@ -3846,16 +3846,21 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The path is valid on this computer, not at the other end of the connection.</translation>
     </message>
     <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1213"/>
+        <source>Reicht das Programm an einen anderen Rechner weiter, gilt der Pfad dort nicht.</source>
+        <translation>If the program passes this on to another computer, the path is not valid there.</translation>
+    </message>
+    <message>
         <source>Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten.</source>
         <translation type="vanished">The path is valid on this computer, not on the remote one.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1299"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1301"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Not opened: the program names a file as the link target. QTmux opens files only when their path is visible in the text. Target: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1320"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1322"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
     </message>
@@ -4235,65 +4240,88 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::droptext</name>
     <message>
-        <location filename="../src/core/DropText.cpp" line="41"/>
+        <location filename="../src/core/DropText.cpp" line="43"/>
         <source>Bitte die Zeile mit Strg+C leeren, die Datei auf die leere Zeile ziehen und den Befehl danach davor tippen.</source>
         <translation>Please clear the line with Ctrl+C, drag the file onto the empty line and then type the command in front of it.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="43"/>
+        <location filename="../src/core/DropText.cpp" line="44"/>
+        <source>Es geht nur auf einer leeren Zeile (Strg+C leert sie); hinter einem Befehl bitte den Pfad selbst tippen.</source>
+        <translation>This works only on an empty line (Ctrl+C clears it); after a command, please type the path yourself.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="46"/>
         <source>Dafür braucht QTmux die Shell-Integration.</source>
         <translation>QTmux needs the shell integration for this.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="45"/>
         <source>Gerade liest ein Programm, nicht die Shell.</source>
-        <translation>A program is reading at the moment, not the shell.</translation>
+        <translation type="vanished">A program is reading at the moment, not the shell.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="47"/>
         <source>Die Schreibweise dieser Shell kennt QTmux nicht.</source>
-        <translation>QTmux does not know the quoting of this shell.</translation>
+        <translation type="vanished">QTmux does not know the quoting of this shell.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="70"/>
-        <location filename="../src/core/DropText.cpp" line="88"/>
-        <location filename="../src/core/DropText.cpp" line="102"/>
+        <location filename="../src/core/DropText.cpp" line="48"/>
+        <source>QTmux sieht hier nicht, wer liest, und fügt nur Namen aus Buchstaben, Ziffern und . _ - ein. Bitte die Datei umbenennen oder den Pfad selbst tippen.</source>
+        <translation>QTmux cannot see who is reading here and inserts only names made of letters, digits and . _ -. Please rename the file or type the path yourself.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="49"/>
+        <source>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm am anderen Ende Einfügungen anfordert, und das tut es gerade nicht.</source>
+        <translation>QTmux cannot see who is reading here. This works only if the program at the other end asks for pastes, and right now it does not.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="51"/>
+        <source>Bitte die Datei umbenennen oder den Pfad selbst tippen.</source>
+        <translation>Please rename the file or type the path yourself.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="53"/>
+        <source>Die Schreibweise dieser Shell kennt QTmux nicht. Bitte die Datei umbenennen oder den Pfad selbst tippen.</source>
+        <translation>QTmux does not know the quoting of this shell. Please rename the file or type the path yourself.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/DropText.cpp" line="76"/>
+        <location filename="../src/core/DropText.cpp" line="94"/>
+        <location filename="../src/core/DropText.cpp" line="108"/>
         <source>Hier lassen sich nur Dateien und Ordner ablegen.</source>
         <translation>Only files and folders can be dropped here.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="72"/>
-        <location filename="../src/core/DropText.cpp" line="93"/>
+        <location filename="../src/core/DropText.cpp" line="78"/>
+        <location filename="../src/core/DropText.cpp" line="99"/>
         <source>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</source>
         <translation>This address does not name a single file and is not inserted.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="76"/>
+        <location filename="../src/core/DropText.cpp" line="82"/>
         <source>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</source>
         <translation>The file is on another computer (“%1”); there is no path for it here.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="86"/>
+        <location filename="../src/core/DropText.cpp" line="92"/>
         <source>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</source>
         <translation>The program waiting here does not expect a paste; nothing was inserted.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="87"/>
+        <location filename="../src/core/DropText.cpp" line="93"/>
         <source>Hier lassen sich gerade keine Dateien einfügen.</source>
         <translation>Files cannot be inserted here at the moment.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="90"/>
+        <location filename="../src/core/DropText.cpp" line="96"/>
         <source>Zu viele Dateien auf einmal: %1, höchstens %2.</source>
         <translation>Too many files at once: %1, at most %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="104"/>
+        <location filename="../src/core/DropText.cpp" line="110"/>
         <source>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</source>
         <translation>“%1” contains a line break or an invisible or unreadable character and is not inserted.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="107"/>
+        <location filename="../src/core/DropText.cpp" line="113"/>
         <source>„%1“ enthält Zeichen, die hier nicht sicher einzufügen sind.</source>
         <translation>“%1” contains characters that cannot be inserted safely here.</translation>
     </message>
@@ -4322,7 +4350,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Several names with “%” cannot be inserted together in this shell.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="118"/>
+        <location filename="../src/core/DropText.cpp" line="124"/>
         <source>Die Pfade sind zusammen zu lang für eine Eingabezeile.</source>
         <translation>Together the paths are too long for one input line.</translation>
     </message>

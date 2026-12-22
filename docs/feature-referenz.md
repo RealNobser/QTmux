@@ -371,29 +371,40 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     der letzten gültigen höchstens eine Zeile abging und nach ihrem Enter nichts mehr. Nach einem mehrzeiligen Kommando,
     nach Eingaben an `vim` oder einen Agenten und wenn ein Programm das Terminal befragt hat, gilt erst wieder eine, wenn der
     Mensch Strg+C drückt (die Taste, nicht das Byte in einem Text).
+  - **Im Alltag** (gemessen an bash 3.2 und zsh mit zweizeiligem Prompt, Farben, Git-Zweig und Uhr rechts): Nach gewöhnlichen
+    Befehlen, auch mit Korrektur, Verlauf, Ergänzung und Anführungszeichen, gilt die freie Form am nächsten leeren Prompt wieder.
+    Nach jedem Programm, das Tasten bekam (`less`, `vim`, `fzf`, ein Agent), nach einem mehrzeiligen Kommando und wenn etwas
+    das Terminal befragt hat, erst nach Strg+C. Fragt schon der Prompt das Terminal ab, gilt sie nie.
   - **Was damit nicht geht** (bewusst): ein Name mit Leerzeichen hinter einem schon getippten Befehl (erst die Datei auf
-    die leere Zeile, dann den Befehl davor) oder in einem Agenten; `cmd`, PowerShell und jede Shell unter Windows, die keine
-    Klammer anfordert (dort ist der Vordergrund nicht messbar); eine Shell ohne Shell-Integration, deren Zeileneditor
-    keine Klammer anfordert (bash 3.2 von macOS, dash); `sleep`, `cat` und andere Programme ohne Klammer.
+    die leere Zeile, dann den Befehl davor), in einem Agenten, über SSH, seriell, bei Plugins und hinter `tmux`, `screen` oder `sudo`;
+    dazu alles, was weder den Prompt belegt noch die Klammer anfordert: `sleep`, `cat`, eine Shell ohne Integration, deren
+    Zeileneditor keine kennt (bash 3.2 von macOS, dash).
+  - **Windows:** nie die freie Form, denn der Vordergrund ist nicht messbar. Die strenge, sobald das Programm die Einfügeklammer
+    anfordert; ob ConPTY die Anforderung bis zu QTmux durchreicht, ist nicht gemessen.
   - Windows-Pfade stehen in der strengen Form mit `/` (`C:/a/b`): `\` deuten viele Shells, Programme lesen beides als dieselbe
     Datei. Shells, deren Schreibweise QTmux nicht kennt (nu, xonsh, elvish, csh), bekommen auch auf leerer Zeile die strenge.
-  - ⚠️ **Rest: Marken lassen sich nachahmen.** Jede Ausgabe kann eine enthalten, auch eine angezeigte Datei, und QTmux
-    erkennt ihre Herkunft nicht. Zwei Folgen: Liest die Shell selbst weiter (`printf …133;A…; read x`), landet der maskierte Name
-    in dieser Abfrage. Und zeigt ein Befehl eine fremde Marke, während der Mensch schon eine Zeile mit offener Anführung
-    vorausschickt, gilt danach die echte Marke dieses Befehls als Beleg für jene Zeile; ein Drop ohne jeden Tastendruck dazwischen
-    stünde dann in der Anführung. Schließen ließe sich das nur mit einem Geheimwert je Sitzung in der Marke der Shell-Integration.
+  - ⚠️ **Drei Reste, in denen „leer“ gilt, obwohl es nicht stimmt.** Folge ist jeweils dieselbe: Der maskierte Name steht in
+    einer Zeile, die schon etwas enthält, im schlimmsten Fall in einer offenen Anführung; dann wirkt ein `$(…)` darin. Abgeschickt
+    wird dabei nie etwas, das tut erst der Mensch mit Enter.
+    1. **Fortsetzungszeile:** Das letzte Enter schloss keinen Befehl ab (offene Anführung, Here-Doc, Schleifenrumpf), UND danach
+       kam trotzdem eine Marke, gleich wer sie schrieb. Eine Shell selbst schreibt dort keine.
+    2. **Vorbelegte Zeile:** Die Shell füllt die Zeile nach dem Prompt selbst (`print -z`, eine zurückgestellte Zeile in zsh). Die Marke kommt,
+       bevor der Zeileneditor den Text lädt; kein Byte ging hinaus.
+    3. **Nachgeahmte Marke:** Jede Ausgabe kann eine enthalten, auch eine angezeigte Datei. Liest die Shell selbst weiter
+       (`printf …133;A…; read x`), landet der Name in dieser Abfrage. Schickt der Mensch während eines solchen Befehls eine Zeile
+       mit offener Anführung voraus, gilt danach dessen echte Marke für jene Zeile. Dagegen hülfe ein Geheimwert je Sitzung in der Marke.
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer-, Richtungs- und unsichtbare Zeichen lehnen das Ganze ab. Ebenso U+FFFD:
     `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name zeigte auf eine andere Datei.
   - Nur `file:`-Adressen, die einen absoluten Pfad dieses Rechners ergeben, ohne `#…` und `?…`; ein relativer
     Name könnte mit `-` beginnen und wäre auch in Anführungszeichen eine Option. `file://host/…` nur unter
     Windows. QTmux sieht nie nach, ob es die Datei gibt. Webadressen lehnt es ab (ein Bild aus dem Browser
     sieht aus wie eine Datei).
-  - Höchstens 100 Dateien und 16 KiB. Wo nicht messbar ist, wer liest (SSH, seriell, Plugin, Windows), 1000 Bytes; wo
-    lokal zeilenweise über den Kern gelesen wird (dash), dessen Grenze: macOS 1024, Linux 4095. Was darüber ist,
-    verschwände still (`Pty::lineLimit`; macOS gemessen).
-  - Der Mensch erfährt, dass der Pfad am anderen Ende nicht gilt: bei SSH, seriell, Plugins und wenn lokal
-    `ssh`, `mosh`, `telnet`, `docker`, `podman` oder `kubectl` das Terminal hält. Bei „Eingabe an alle“ sagt die Pille,
-    dass nur dieses Pane den Text bekam.
+  - Höchstens 100 Dateien und 16 KiB. Als hier gelesen gilt nur, was QTmux kennt: eine Shell oder der erkannte Agent. Sonst
+    (SSH, seriell, Plugin, Windows, jedes andere Programm, denn es kann weiterreichen) 1000 Bytes. Wird über den Kern zeilenweise
+    gelesen (dash), dessen Grenze: macOS 1024, Linux 4095; was darüber ist, verschwände still (`Pty::lineLimit`, gemessen auf macOS
+    und in der CI auf Linux). Abgezogen wird, was seit dem letzten Enter hinausging, und die Einfügeklammer.
+  - Die Pille sagt bei SSH, seriell und Plugins, dass der Pfad am anderen Ende nicht gilt, bei Programmen, die weiterreichen können,
+    dass er dort nicht gälte, und bei „Eingabe an alle“, dass nur dieses Pane den Text bekam.
   - 🔑 Angenommen wird immer als „Kopieren“: Bei „Verschieben“ dürfte der Dateimanager die Quelle
     danach löschen.
   - Tests: `test_pathreader` (Regeln, auch die für Windows, auf jeder Plattform), `test_shellquote` (Tabelle und

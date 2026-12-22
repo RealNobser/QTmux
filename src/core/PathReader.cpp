@@ -17,6 +17,8 @@ void EmptyLine::sent(const QByteArray &data)
     // Nach dem Enter (oder vor dem ersten Prompt) kam noch etwas: Es kann schon in der nächsten Zeile stehen.
     if (m_ended || enter + 1 < data.size()) m_nextCounts = false;
     m_ended = m_ended || enter < data.size();
+    const qsizetype last = std::max(data.lastIndexOf('\r'), data.lastIndexOf('\n'));
+    m_length = last < 0 ? m_length + int(data.size()) : int(data.size() - 1 - last);
 }
 
 void EmptyLine::interruptKey()
@@ -26,6 +28,7 @@ void EmptyLine::interruptKey()
     // Zwei Strg+C ohne Prompt dazwischen: Dessen zweiter Prompt käme womöglich erst nach der nächsten Zeile.
     m_nextCounts = !m_interrupted;
     m_interrupted = true;
+    m_length = 0;
 }
 
 void EmptyLine::promptShown()
@@ -50,16 +53,22 @@ Target decide(const Probe &p)
         t.why = t.style == Style::Strict ? Why::ShellUnknown : Why::Free;
     } else {
         t.accepts = p.pasteFrame;
-        t.why = measured && !shell ? Why::OtherProgram : p.promptSeen ? Why::LineNotEmpty : Why::NoShellMarks;
+        t.why = !measured ? Why::ReaderHidden
+                : !shell  ? Why::OtherProgram
+                : p.promptSeen ? Why::LineNotEmpty : Why::NoShellMarks;
     }
-    static const QStringList remote{QStringLiteral("ssh"), QStringLiteral("mosh"), QStringLiteral("mosh-client"),
-                                    QStringLiteral("telnet"), QStringLiteral("docker"), QStringLiteral("podman"),
-                                    QStringLiteral("kubectl")};
-    t.elsewhere = !p.local || (measured && remote.contains(p.name));
-    if (!measured) t.maxBytes = kUnmeasuredLimit;
-    // Auf der leeren Zeile zählt nur der Pfad; sonst kann davor schon etwas stehen.
-    else if (p.lineLimit > 0) t.maxBytes = p.emptyLine ? p.lineLimit - 1 : p.lineLimit / 2;
-    else if (t.elsewhere) t.maxBytes = kUnmeasuredLimit;
+    // Sicher hier liest nur, was QTmux kennt: eine Shell oder der erkannte Agent. Jedes andere Programm kann
+    // weiterreichen (ssh, tmux, screen, sudo, script, picocom …); eine Liste davon wäre nie vollständig.
+    const bool here = shell || (measured && p.knownAgent);
+    t.elsewhere = !p.local;
+    t.maybeElsewhere = measured && !here;
+    t.lineEditor = p.lineLimit <= 0;
+    if (!here || p.lineLimit > 0) {
+        constexpr int kFrame = 12;   // ESC[200~ und ESC[201~
+        const int limit = !here && p.lineLimit <= 0 ? kUnmeasuredLimit
+                          : here ? p.lineLimit - 1 : std::min(kUnmeasuredLimit, p.lineLimit - 1);
+        t.maxBytes = std::max(1, limit - p.typed - (p.pasteFrame ? kFrame : 0));   // 1 = es passt nichts mehr
+    }
     return t;
 }
 

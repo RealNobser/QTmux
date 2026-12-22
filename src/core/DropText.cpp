@@ -32,19 +32,25 @@ QString culprit(const QString &path, bool (*bad)(const QString &))
     return shown(parts.isEmpty() ? path : parts.last());
 }
 
-/// Wie es geht, wenn hier nur schlichte Namen sicher sind bzw. gar nichts angenommen wird.
-QString howTo(pathreader::Why why)
+/// Wie es geht. `named` = es ging um einen Namen, der eine Maskierung bräuchte; sonst wird hier gar nichts
+/// angenommen. Nur Wege, die wirklich zum Ziel führen.
+QString howTo(const pathreader::Target &target, bool named)
 {
     using pathreader::Why;
-    switch (why) {
+    switch (target.why) {
     case Why::LineNotEmpty:
-        return tr("Bitte die Zeile mit Strg+C leeren, die Datei auf die leere Zeile ziehen und den Befehl danach davor tippen.");
+        return target.lineEditor
+                   ? tr("Bitte die Zeile mit Strg+C leeren, die Datei auf die leere Zeile ziehen und den Befehl danach davor tippen.")
+                   : tr("Es geht nur auf einer leeren Zeile (Strg+C leert sie); hinter einem Befehl bitte den Pfad selbst tippen.");
     case Why::NoShellMarks:
         return tr("Dafür braucht QTmux die Shell-Integration.");
+    case Why::ReaderHidden:
+        return named ? tr("QTmux sieht hier nicht, wer liest, und fügt nur Namen aus Buchstaben, Ziffern und . _ - ein. Bitte die Datei umbenennen oder den Pfad selbst tippen.")
+                     : tr("QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm am anderen Ende Einfügungen anfordert, und das tut es gerade nicht.");
     case Why::OtherProgram:
-        return tr("Gerade liest ein Programm, nicht die Shell.");
+        return tr("Bitte die Datei umbenennen oder den Pfad selbst tippen.");
     case Why::ShellUnknown:
-        return tr("Die Schreibweise dieser Shell kennt QTmux nicht.");
+        return tr("Die Schreibweise dieser Shell kennt QTmux nicht. Bitte die Datei umbenennen oder den Pfad selbst tippen.");
     case Why::Free:
         break;
     }
@@ -84,7 +90,7 @@ Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os 
     if (!target.accepts)
         return refuse(target.why == pathreader::Why::OtherProgram
                           ? tr("Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.")
-                          : tr("Hier lassen sich gerade keine Dateien einfügen.") + QLatin1Char(' ') + howTo(target.why));
+                          : tr("Hier lassen sich gerade keine Dateien einfügen.") + QLatin1Char(' ') + howTo(target, false));
     if (paths.isEmpty()) return refuse(tr("Hier lassen sich nur Dateien und Ordner ablegen."));
     if (paths.size() > kMaxFiles)
         return refuse(tr("Zu viele Dateien auf einmal: %1, höchstens %2.").arg(paths.size()).arg(kMaxFiles));
@@ -108,7 +114,7 @@ Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os 
                               .arg(culprit(path, [](const QString &p) {
                                   return !shellquote::quote(QLatin1Char('/') + p, shellquote::Style::Strict).ok();
                               }))
-                          + QLatin1Char(' ') + howTo(target.why));
+                          + QLatin1Char(' ') + howTo(target, true));
         }
         words << q.text;
     }

@@ -188,8 +188,9 @@ public:
     /// `writeWithEnter` bleiben der Weg für alles Maschinelle (MCP, Warteschlange,
     /// Mausrad) und fassen den Merker nicht an: Die Herkunft kennt nur der Aufrufer, an
     /// den Bytes ist sie nicht zu erkennen (Tastatur und MCP `send_keys` erzeugen
-    /// dieselben).
-    void writeFromUser(const QByteArray &data);
+    /// dieselben). `directKey` = false: „Eingabe an alle“, wo Tasten und Einfügungen auf
+    /// demselben Weg ankommen; ein Strg+C darin zählt nicht als Taste (EmptyLine).
+    void writeFromUser(const QByteArray &data, bool directKey = true);
     /// Eingang für eine Einfügung des Menschen (Zwischenablage); rahmt wie `writePasted`.
     void pasteFromUser(const QByteArray &data);
     /// Hat der Mensch hier getippt und noch nicht abgeschickt?

@@ -29,6 +29,8 @@ public:
     void interruptKey();
     void promptShown();
     bool proven() const { return m_proven; }
+    /// Bytes, die seit dem letzten Enter hinausgingen.
+    int length() const { return m_length; }
     /// Kam je eine Marke? Sonst fehlt die Shell-Integration.
     bool promptSeen() const { return m_seen; }
 
@@ -37,6 +39,7 @@ private:
     bool m_seen = false;
     bool m_nextCounts = true;   ///< gilt die nächste Marke?
     bool m_ended = true;        ///< davor darf nichts mehr hinausgehen (Enter, Strg+C, Beginn)
+    int m_length = 0;
     bool m_interrupted = false; ///< Strg+C, auf das noch kein Prompt kam
 };
 
@@ -48,6 +51,8 @@ struct Probe {
     bool emptyLine = false;   ///< `EmptyLine::proven`
     bool promptSeen = false;  ///< `EmptyLine::promptSeen`
     bool pasteFrame = false;  ///< das Programm hat die Einfügeklammer angefordert (Modus 2004)
+    bool knownAgent = false;  ///< die Vordergrundgruppe ist der erkannte Agent dieser Sitzung
+    int typed = 0;            ///< `EmptyLine::length`
     int lineLimit = 0;        ///< liest zeilenweise über den Kern: dessen Grenze; 0 = nein oder nicht messbar
 };
 
@@ -55,6 +60,7 @@ struct Probe {
 enum class Why {
     Free,             ///< die freie Form gilt
     OtherProgram,     ///< ein Programm hält das Terminal
+    ReaderHidden,     ///< SSH, seriell, Plugin, Windows: Es ist nicht messbar, wer liest, also nie frei
     LineNotEmpty,     ///< die Shell meldet Prompts, aber die Zeile ist nicht belegt leer
     NoShellMarks,     ///< es kam nie eine Marke
     ShellUnknown      ///< leer und belegt, aber diese Shell schreibt anders (nu, xonsh, elvish, csh)
@@ -67,8 +73,10 @@ struct Target {
     bool accepts = false;
     shellquote::Style style = shellquote::Style::Strict;
     Why why = Why::NoShellMarks;
-    bool elsewhere = false;   ///< der Leser läuft (soweit erkennbar) nicht auf diesem Rechner
-    int maxBytes = 0;         ///< 0 = keine eigene Grenze
+    bool lineEditor = true;   ///< false: Die Zeile lässt sich nur am Ende ändern (dash)
+    bool elsewhere = false;   ///< der Leser läuft sicher nicht auf diesem Rechner
+    bool maybeElsewhere = false;   ///< ein Programm, das weiterreichen kann (tmux, sudo, ssh, …)
+    int maxBytes = 0;         ///< für den Text samt Einfügeklammer; 0 = keine eigene Grenze
 };
 
 Target decide(const Probe &p);

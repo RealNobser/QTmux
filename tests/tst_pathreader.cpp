@@ -42,6 +42,7 @@ private slots:
         Probe p = shell();
         QVERIFY(!pathreader::decide(p).accepts);
         QCOMPARE(pathreader::decide(p).why, Why::LineNotEmpty);
+        QVERIFY(pathreader::decide(p).lineEditor);
         p.promptSeen = false;
         QCOMPARE(pathreader::decide(p).why, Why::NoShellMarks);
         p.promptSeen = p.emptyLine = true;
@@ -81,25 +82,46 @@ private slots:
         }
     }
 
-    void limitsAndTheOtherEnd()
+    /// Gemessen gilt nur, was QTmux kennt: eine Shell oder der erkannte Agent. Alles andere kann
+    /// weiterreichen: kleinste Grenze und der Hinweis dazu.
+    void onlyKnownReadersCountAsHere()
     {
-        Probe p = shell();
-        QCOMPARE(pathreader::decide(p).maxBytes, 0);
-        p.lineLimit = 1024;
-        p.emptyLine = true;
-        QCOMPARE(pathreader::decide(p).maxBytes, 1023);
-        p.emptyLine = false;
-        QCOMPARE(pathreader::decide(p).maxBytes, 512);
-        QVERIFY(!pathreader::decide(p).elsewhere);
-        QCOMPARE(pathreader::decide(Probe{}).maxBytes, pathreader::kUnmeasuredLimit);
+        for (const char *name : {"tmux", "screen", "sudo", "script", "picocom", "minicom", "ssh", "vim", "node", "neues-programm"}) {
+            Probe p = shell(name);
+            p.pasteFrame = true;
+            const Target t = pathreader::decide(p);
+            QVERIFY2(t.maybeElsewhere && !t.elsewhere, name);
+            QCOMPARE(t.maxBytes, pathreader::kUnmeasuredLimit - 12);
+            p.knownAgent = true;
+            QVERIFY2(!pathreader::decide(p).maybeElsewhere && pathreader::decide(p).maxBytes == 0, name);
+        }
+        QVERIFY(!pathreader::decide(shell()).maybeElsewhere);
         QVERIFY(pathreader::decide(Probe{}).elsewhere);
-        Probe ssh = shell("ssh");
-        QCOMPARE(pathreader::decide(ssh).maxBytes, pathreader::kUnmeasuredLimit);
-        QVERIFY(pathreader::decide(ssh).elsewhere);
         Probe windows;
         windows.local = true;
+        QVERIFY(!pathreader::decide(windows).elsewhere && !pathreader::decide(windows).maybeElsewhere);
         QCOMPARE(pathreader::decide(windows).maxBytes, pathreader::kUnmeasuredLimit);
-        QVERIFY(!pathreader::decide(windows).elsewhere);
+        QCOMPARE(pathreader::decide(windows).why, Why::ReaderHidden);
+    }
+
+    /// Gezählt, nicht geraten: Grenze minus dem, was seit dem letzten Enter hinausging, minus der Klammer.
+    void limitIsWhatIsLeft()
+    {
+        Probe p = shell("dash");
+        QCOMPARE(pathreader::decide(p).maxBytes, 0);   // liest selbst
+        p.lineLimit = 1024;
+        QCOMPARE(pathreader::decide(p).maxBytes, 1023);
+        QVERIFY(!pathreader::decide(p).lineEditor);
+        p.typed = 100;
+        QCOMPARE(pathreader::decide(p).maxBytes, 923);
+        p.pasteFrame = true;
+        QCOMPARE(pathreader::decide(p).maxBytes, 911);
+        p.typed = 5000;
+        QCOMPARE(pathreader::decide(p).maxBytes, 1);   // nichts passt mehr, und nicht „keine Grenze“
+        QCOMPARE(run({"A", "abc", "de"}).length(), 5);
+        QCOMPARE(run({"A", "abc\rde"}).length(), 2);
+        QCOMPARE(run({"A", "abc\r"}).length(), 0);
+        QCOMPARE(run({"A", "abc", "^C"}).length(), 0);
     }
 
     void emptyIsWhatThePromptProves()

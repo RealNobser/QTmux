@@ -64,24 +64,57 @@ private slots:
         QVERIFY2(local.ok() && !local.text.contains("localhost"), qPrintable(local.error));
     }
 
-    /// Der Satz nennt das Stück des Pfads, das ihn auslöst, den wahren Grund und den Weg.
-    void refusalsNamePieceReasonAndWay()
+    /// Der Satz nennt das Stück des Pfads, das ihn auslöst, und je Grund einen Weg, der zum Ziel führt. Ein
+    /// Rat, der nicht hilft (Strg+C, wo nie frei gilt; davor tippen ohne Zeileneditor), kommt nicht vor.
+    void refusalsNameAWayThatWorks()
     {
-        using pathreader::Why;
-        const auto say = [](const char *path, Why why) { return droptext::fromPaths({QString::fromUtf8(path)}, to(Style::Strict, why), Os::Unix).error; };
-        const QString folder = say("/Eigene Dateien/x.txt", Why::LineNotEmpty);
-        QVERIFY2(folder.contains("„Eigene Dateien“") && !folder.contains("x.txt") && folder.contains("Strg+C"), qPrintable(folder));
-        QVERIFY(say("/a b", Why::NoShellMarks).contains("Shell-Integration"));
-        QVERIFY(say("/a b", Why::OtherProgram).contains("Gerade liest ein Programm"));
-        QVERIFY(say("/a b", Why::ShellUnknown).contains("kennt QTmux nicht"));
-        QVERIFY(say("/ab", Why::NoShellMarks).isEmpty());
-        for (const Why why : {Why::OtherProgram, Why::LineNotEmpty, Why::NoShellMarks}) {
-            Target t = to(Style::Strict, why);
-            t.accepts = false;
-            const auto r = droptext::fromPaths({"/ab"}, t, Os::Unix);
-            QVERIFY(!r.ok() && r.text.isEmpty());
-            QCOMPARE(r.error.contains("keine Einfügung erwartet"), why == Why::OtherProgram);
+        using pathreader::Probe;
+        const auto say = [](const Probe &p, const char *path = "/Eigene Dateien/x.txt") {
+            return droptext::fromPaths({QString::fromUtf8(path)}, pathreader::decide(p), Os::Unix).error;
+        };
+        Probe shell;
+        shell.local = true;
+        shell.foreground = 1;
+        shell.name = "zsh";
+        shell.promptSeen = true;
+        Probe dash = shell;
+        dash.name = "dash";
+        dash.lineLimit = 1024;
+        Probe unmarked = shell;
+        unmarked.promptSeen = false;
+        Probe agent = shell;
+        agent.name = "node";
+        agent.knownAgent = true;
+        Probe nu = shell;
+        nu.name = "nu";
+        nu.emptyLine = true;
+        Probe remote;            // SSH, seriell, Plugin
+        remote.promptSeen = true;
+        Probe windows;
+        windows.local = windows.promptSeen = true;
+        struct Case { const char *what; Probe p; bool ctrlC, before, integration, rename; };
+        const QList<Case> cases{{"zsh", shell, true, true, false, false},   {"dash", dash, true, false, false, false},
+                                {"ohne Marke", unmarked, false, false, true, false}, {"Agent", agent, false, false, false, true},
+                                {"nu", nu, false, false, false, true},      {"anderes Ende", remote, false, false, false, true},
+                                {"Windows", windows, false, false, false, true}};
+        for (const Case &c : cases) {
+            Probe p = c.p;
+            p.pasteFrame = true;
+            const QString named = say(p);
+            QVERIFY2(named.contains("„Eigene Dateien“") && !named.contains("x.txt"), qPrintable(named));
+            QVERIFY2(named.contains("Strg+C") == c.ctrlC && named.contains("davor tippen") == c.before
+                         && named.contains("Shell-Integration") == c.integration && named.contains("umbenennen") == c.rename,
+                     qPrintable(QLatin1String(c.what) + ": " + named));
+            QVERIFY2(say(p, "/ab").isEmpty(), c.what);
+            // Ohne Einfügeklammer: gar nichts; am anderen Ende führt keiner der Wege dorthin.
+            p.pasteFrame = false;
+            const QString nothing = say(p, "/ab");
+            if (p.emptyLine) continue;
+            QVERIFY2(!nothing.isEmpty(), c.what);
+            if (p.foreground < 0)
+                QVERIFY2(nothing.contains("anfordert") && !nothing.contains("Strg+C") && !nothing.contains("Shell-Integration"), qPrintable(nothing));
         }
+        QVERIFY(say(agent, "/ab").contains("keine Einfügung erwartet"));
     }
 
     /// Nichts wird angesehen: kein Zugriff auf das Dateisystem, auch nicht für einen Netzpfad.
