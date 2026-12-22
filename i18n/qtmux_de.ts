@@ -4829,8 +4829,13 @@ ame</translation>
         <translation>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
-        <location filename="../src/core/RoleEnforce.cpp" line="130"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="114"/>
+        <source>Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.</source>
+        <translation>Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="134"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="144"/>
         <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
         <translation>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</translation>
     </message>

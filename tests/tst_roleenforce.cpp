@@ -100,6 +100,23 @@ private slots:
         QCOMPARE(o.value("message").toString(), roleenforce::reasonText(Reason::NotControllable));
     }
 
+    /// D2: dieselbe Ablehnung, Wort für Wort, für die drei Fälle.
+    void unseenTargetsLookAlike()
+    {
+        const hierarchy::Hierarchy h = bestand();
+        const Caller w = Caller::session("w");
+        const auto run = [&](const Evaluation &ev) {
+            return roleenforce::judge(roleaudit::Mode::Enforce, roleenforce::UnknownCaller::Allow, h, w,
+                                      QStringLiteral("read_screen"), ev).toJson();
+        };
+        Evaluation missing;
+        missing.errors << roleaudit::EvalError{1, QStringLiteral("target-unresolved"), QStringLiteral("session 9999")};
+        const QJsonObject a = run(denied(mcptoolroles::TargetKind::Session, Reason::NotVisible));
+        QCOMPARE(run(denied(mcptoolroles::TargetKind::Session, Reason::TargetOutsideHierarchy)), a);
+        QCOMPARE(run(missing), a);
+        QVERIFY(!a.value("message").toString().contains(QStringLiteral("9999")));
+    }
+
     void checkFailedRefuses()
     {
         const auto v = roleenforce::checkFailed();
@@ -143,7 +160,14 @@ private slots:
         QTest::newRow("behauptet ablehnen") << "enforce" << "deny" << true << "~w" << "list_sessions" << "none" << "unknown-caller";
         QTest::newRow("erkannt bei deny") << "enforce" << "deny" << true << "w" << "send_text" << "none" << "";
         // Lieber nein als ungeprüft.
-        QTest::newRow("Prueffehler lehnt ab") << "enforce" << "allow" << true << "w" << "subscribe_events" << "error" << "target-unresolved";
+        // D2: Für eine Rolle sehen „gibt es nicht“, „außerhalb des Aufbaus“ und „nicht sichtbar“
+        // gleich aus; ohne Rolle (kein begrenzter Blick) bleibt der genaue Grund.
+        QTest::newRow("Prueffehler lehnt ab") << "enforce" << "allow" << true << "w" << "subscribe_events" << "error" << "not-visible";
+        QTest::newRow("Prueffehler ohne Rolle") << "enforce" << "allow" << true << "n" << "subscribe_events" << "error" << "target-unresolved";
+        QTest::newRow("anderer Pruefehler bleibt") << "enforce" << "allow" << true << "w" << "subscribe_events" << "error-exception" << "exception";
+        QTest::newRow("Rolle, nicht sichtbar") << "enforce" << "allow" << true << "w" << "read_screen" << "invisible" << "not-visible";
+        QTest::newRow("Rolle, ausserhalb") << "enforce" << "allow" << true << "w" << "read_screen" << "outside" << "not-visible";
+        QTest::newRow("ohne Rolle, ausserhalb") << "enforce" << "allow" << true << "n" << "read_screen" << "outside" << "target-outside-hierarchy";
         QTest::newRow("Prueffehler unter log nicht") << "log" << "allow" << true << "w" << "subscribe_events" << "error" << "";
     }
     void judgeTable()
@@ -161,8 +185,11 @@ private slots:
                                            : Caller::session(caller);
         Evaluation ev = denial == "session" ? denied(mcptoolroles::TargetKind::Session)
                         : denial == "listing" ? denied(mcptoolroles::TargetKind::AllSessions, Reason::NotVisible)
+                        : denial == "invisible" ? denied(mcptoolroles::TargetKind::Session, Reason::NotVisible)
+                        : denial == "outside" ? denied(mcptoolroles::TargetKind::Session, Reason::TargetOutsideHierarchy)
                                               : Evaluation{};
         if (denial == "error") ev.errors << roleaudit::EvalError{1, QStringLiteral("target-unresolved"), {}};
+        if (denial == "error-exception") ev.errors << roleaudit::EvalError{1, QStringLiteral("exception"), {}};
         const auto v = roleenforce::judge(roleaudit::modeFromKey(mode), roleenforce::unknownCallerFromKey(unknown),
                                           setup ? bestand() : hierarchy::Hierarchy{}, c, tool, ev);
         QCOMPARE(v.refused, !expect.isEmpty());

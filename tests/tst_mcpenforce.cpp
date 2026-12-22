@@ -226,9 +226,18 @@ private slots:
         QCOMPARE(refusal(rig.as(kR, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})), QStringLiteral("not-controllable"));
         // Meta-Coordinator
         QCOMPARE(refusal(rig.as(kM, "list_team")), QStringLiteral("<erlaubt>"));
-        QCOMPARE(refusal(rig.as(kM, "read_screen", {{"id", u}})), QStringLiteral("target-outside-hierarchy"));
+        // D2: außerhalb des Aufbaus, nicht sichtbar und gibt es nicht sehen für eine Rolle gleich aus.
+        QCOMPARE(refusal(rig.as(kM, "read_screen", {{"id", u}})), QStringLiteral("not-visible"));
         // Worker eines anderen Projekts sieht P1 nicht.
         QCOMPARE(refusal(rig.as(kW2, "read_screen", {{"id", w}})), QStringLiteral("not-visible"));
+        {
+            const auto outside = rig.as(kW2, "read_screen", {{"id", u}});
+            const auto hidden = rig.as(kW2, "read_screen", {{"id", w}});
+            const auto missing = rig.as(kW2, "read_screen", {{"id", 9999}});
+            QVERIFY(outside.first && hidden.first && missing.first);
+            QCOMPARE(outside.second, hidden.second);
+            QCOMPARE(missing.second, hidden.second);
+        }
         // Ohne Zugehörigkeit: frei wie heute.
         QCOMPARE(refusal(rig.as(kU, "read_screen", {{"id", w2}})), QStringLiteral("<erlaubt>"));
         // Dieselben Aufrufe im Protokollmodus: keine Ablehnung (Bestandsschutz bis „durchsetzen“).

@@ -465,13 +465,13 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     auto reply = [&](const Result &r) {
         if (!r.ok) { deny(r.reason); return; }
         const Task *t = ts->book().find(r.task.ref);
-        text = compact(ts->book().taskJson(h, t ? *t : r.task, num));
+        text = compact(ts->book().taskJson(h, t ? *t : r.task, num, &c));
     };
 
     if (name == QLatin1String("list_tasks")) {
         QJsonArray arr;
         for (const Task &t : ts->book().visibleTo(h, c, args.value("all").toBool(false)))
-            arr.append(ts->book().taskJson(h, t, num));
+            arr.append(ts->book().taskJson(h, t, num, &c));
         text = compact(arr);
         return;
     }
@@ -2379,7 +2379,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
                 if (const TaskBookStore *ts = taskStore()) {
                     QJsonArray mine;
                     for (const taskbook::Task &t : ts->book().openFor(rc.sessionUid))
-                        mine.append(ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }));
+                        mine.append(ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }, &rc));
                     if (!mine.isEmpty()) o.insert("tasks", mine);
                 }
             }

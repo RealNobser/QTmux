@@ -999,6 +999,13 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
   scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
+- **Ein Grund für Unsichtbares:** Für eine Sitzung mit Rolle sehen „das Ziel gibt es nicht“
+  (`target-unresolved`), „gehört zu keinem Knoten“ (`target-outside-hierarchy`) und „liegt
+  außerhalb des Blicks“ gleich aus: `not-visible` mit einem Satz. Die Unterscheidung steht nur
+  im Protokoll des Menschen. Ohne Rolle bleibt der genaue Grund.
+- **Auftragsauskunft:** `releaseBy.sessions[]` und `release.by` nennen die freigebende Stelle
+  einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der sie
+  meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
   `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
   `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne

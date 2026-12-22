@@ -414,6 +414,12 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   niemand (`own-task`).
   **Frage an den Owner:** Passt das so, auch dass Sitzungen ohne Rolle am Projekt steuerbar
   bleiben?
+- **D2** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Für eine Rolle sieht ein Ziel, das
+  es nicht gibt, das zu keinem Knoten gehört oder das sie nicht sehen darf, in der Ablehnung
+  gleich aus (`not-visible`, ein Satz); das Protokoll unterscheidet weiter. Die Auftragsauskunft
+  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle. Offen: Urteile,
+  Verlauf und Ausnahmen nennen die Kennung des Urhebers weiter jedem, der den Auftrag sieht
+  (ohne Nummer, also ohne Weg dorthin). **Frage an den Owner:** Auch dort kürzen?
 - **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
   Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
   Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in

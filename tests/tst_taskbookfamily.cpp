@@ -291,6 +291,24 @@ private slots:
         QCOMPARE(s5.task.state, State::Approved);
         QCOMPARE(releaseApprovers(h, s5.task).sessions, QStringList{});   // F3 ohne Meta-Coordinator
         QVERIFY(b5.apply(h, Caller::human(), r5.task.ref, Op::ApproveRelease, {}, kT0).ok);
+
+        // D2: Die Auskunft nennt die freigebende Stelle nur dem, der sie kennt. c1 meldet an m1,
+        // w1 kennt ihn nicht (sieht nur die Rolle), der Mensch alles; ebenso nach der Freigabe.
+        const auto releaseBy = [&](const Caller *v) {
+            return b.taskJson(h, *b.find(p1), {}, v).value("releaseBy").toObject().value("sessions").toArray()
+                .first().toObject();
+        };
+        const Caller c1 = S("c1"), w1 = S("w1");
+        QCOMPARE(releaseBy(nullptr).value("uid").toString(), QStringLiteral("m1"));
+        QCOMPARE(releaseBy(&c1).value("uid").toString(), QStringLiteral("m1"));
+        const QJsonObject masked = releaseBy(&w1);
+        QCOMPARE(masked, (QJsonObject{{"role", "meta-coordinator"}}));
+        QVERIFY(b.apply(h, S("m1"), p1, Op::ApproveRelease, commit(A), kT0).ok);
+        QCOMPARE(b.taskJson(h, *b.find(p1), {}, &w1).value("release").toObject().value("byRole").toString(),
+                 QStringLiteral("meta-coordinator"));
+        QVERIFY(!b.taskJson(h, *b.find(p1), {}, &w1).value("release").toObject().contains("by"));
+        QCOMPARE(b.taskJson(h, *b.find(p1), {}, &c1).value("release").toObject().value("by").toString(),
+                 QStringLiteral("m1"));
     }
 
     /// Projekt wechselt die Familie mit offenen Aufträgen (B6): Der Familien-Auftrag bleibt an

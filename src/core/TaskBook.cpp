@@ -979,8 +979,19 @@ QJsonObject partyJson(const QString &uid, const NumberOf &number)
 
 }  // namespace
 
-QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number) const
+QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number, const Caller *viewer) const
 {
+    // D2: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle.
+    const bool limited = viewer && roleaccess::restricted(h, *viewer);
+    const QStringList reports = limited ? roleaccess::reportTargets(h, viewer->sessionUid) : QStringList{};
+    auto knownParty = [&](const QString &uid) {
+        if (!limited || uid.isEmpty() || uid == viewer->sessionUid || reports.contains(uid))
+            return partyJson(uid, number);
+        if (roleaccess::decide(h, *viewer, roleaccess::Action::View, roleaccess::Target::session(uid)).allowed)
+            return partyJson(uid, number);
+        const auto m = h.membershipOf(uid);
+        return QJsonObject{{"role", m ? hierarchy::roleKey(m->role) : QStringLiteral("unknown")}};
+    };
     QJsonObject o{{"id", t.label()},
                   {"node", nodeJson(t.ref.node)},
                   {"project", t.projectId},
@@ -1031,12 +1042,13 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.release) {
         QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
         if (t.release->byUid.isEmpty()) rel.insert("human", true);
-        else rel.insert("by", t.release->byUid);
+        else if (const QJsonObject p = knownParty(t.release->byUid); p.contains("uid")) rel.insert("by", t.release->byUid);
+        else rel.insert("byRole", p.value("role"));
         o.insert("release", rel);
     }
     const ReleaseApprovers a = releaseApprovers(h, t);
     QJsonArray approvers;
-    for (const QString &s : a.sessions) approvers.append(partyJson(s, number));
+    for (const QString &s : a.sessions) approvers.append(knownParty(s));
     o.insert("releaseBy", QJsonObject{{"humanOnly", a.sessions.isEmpty()}, {"sessions", approvers}});
     const Orphans orph = orphansOf(h, t);
     if (orph.any())

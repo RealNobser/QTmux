@@ -4804,8 +4804,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>QTmux does not recognise the caller; without a recognised session only reading is allowed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
-        <location filename="../src/core/RoleEnforce.cpp" line="130"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="114"/>
+        <source>Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.</source>
+        <translation>This target does not exist, or it lies outside your view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleEnforce.cpp" line="134"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="144"/>
         <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
         <translation>The details of this call could not be checked; under the role rule it is therefore refused.</translation>
     </message>

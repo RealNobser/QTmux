@@ -104,13 +104,27 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
         }
         return v;
     }
+    // D2: Für eine Rolle sehen „gibt es nicht“, „gehört zu keinem Knoten“ und „liegt außerhalb
+    // des Blicks“ gleich aus (ein Grund, ein Satz); sonst verriete die Ablehnung, was es außerhalb
+    // gibt. Die Unterscheidung bleibt im Protokoll des Menschen (`roles/checkLog`).
+    const bool limited = roleaccess::restricted(h, c);
+    auto unseen = [&v] {
+        v.refused = true;
+        v.reason = roleaccess::reasonKey(Reason::NotVisible);
+        v.message = tr("Dieses Ziel gibt es nicht, oder es liegt außerhalb Ihres Blicks.");
+        return v;
+    };
     for (const roleaudit::Denial &d : ev.denials) {
         if (d.targetKind == TargetKind::AllSessions || d.targetKind == TargetKind::Senders) continue;
+        if (limited && (d.decision.reason == Reason::NotVisible || d.decision.reason == Reason::TargetOutsideHierarchy))
+            return unseen();
         v.refused = true;
         v.reason = roleaccess::reasonKey(d.decision.reason);
         v.message = reasonText(d.decision.reason);
         return v;
     }
+    if (limited && !ev.errors.isEmpty() && ev.errors.first().key == QLatin1String("target-unresolved"))
+        return unseen();
     // 🔑 Lieber nein als ungeprüft: Ließ sich eine Prüfung nicht beurteilen (Ziel nicht
     // auflösbar, ungültige Kennung), lehnt `enforce` ab. Sonst wäre eine fehlerhafte Angabe
     // der Weg an der Regel vorbei (eine gestrichene Quelle macht aus einer Liste „alle“).

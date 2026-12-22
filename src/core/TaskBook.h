@@ -332,7 +332,12 @@ public:
     QList<Task> openFor(const QString &recipientUid) const;
 
     /// Auskunft über einen Auftrag (feste Schlüssel, für MCP und Oberfläche).
-    QJsonObject taskJson(const Hierarchy &h, const Task &t, const NumberOf &number = {}) const;
+    /// D2: Mit `viewer` (Rolle mit begrenztem Blick) nennt sie die freigebende Stelle
+    /// (`releaseBy`, `release.by`) nur, wenn der Fragende sie kennt: sich selbst, eine Sitzung,
+    /// die er sehen darf, oder die Stelle, der er meldet (`reportTargets`). Sonst steht dort nur
+    /// die Rolle (`{"role": …}`), ohne Kennung und Nummer. Ohne `viewer` (Mensch) alles.
+    QJsonObject taskJson(const Hierarchy &h, const Task &t, const NumberOf &number = {},
+                         const Caller *viewer = nullptr) const;
 
     QByteArray toJson() const;
     static LoadResult fromJson(const QByteArray &json, Book *out);
