@@ -227,6 +227,49 @@ private slots:
         QCOMPARE(rig.setup.projectIdOfDirectory("/w/alpha/src"), rig.store.hierarchy().projects().first().id);
     }
 
+    /// Passt ein Vorschlag zu einem Projekt, das es gibt (Verzeichnis vor Name), nennt er es und lässt sich
+    /// dorthin annehmen: kein zweites Projekt, Name und Kürzel bleiben, Neues kommt dazu.
+    void proposalJoinsTheMatchingProject()
+    {
+        Rig rig;
+        hierarchy::Hierarchy h;
+        QVERIFY(h.upsertProject({.id = "P", .name = "Geraet", .shortName = "GE"}));
+        hierarchy::Project other{.id = "A", .name = "Alpha", .shortName = "AL"};
+        other.dirs = {{"/w/alpha", hierarchy::DirKind::GitRoot}};
+        QVERIFY(h.upsertProject(other));
+        rig.store.replace(h);
+        const QString home = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000021"), "/home/u", "geraet");
+        const QString inA = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000022"), "/w/alpha/src", "Geraet 2");
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000023"), "/w/neu", "Neu");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_COMPARE(rig.setup.proposalCount(), 3);
+        QHash<QString, QString> join;
+        for (const QVariant &v : rig.setup.proposals())
+            join.insert(v.toMap().value("key").toString(), v.toMap().value("joinProjectId").toString() + "|" + v.toMap().value("joinProjectName").toString());
+        QCOMPARE(join.value("group:geraet"), QStringLiteral("P|Geraet"));
+        QCOMPARE(join.value("group:Geraet 2"), QStringLiteral("A|Alpha"));
+        QCOMPARE(join.value("group:Neu"), QStringLiteral("|"));
+
+        QVERIFY(!rig.setup.acceptProposal("group:geraet", {}, {}, {}, {}, {}, "weg").isEmpty());
+        QCOMPARE(rig.setup.acceptProposal("group:geraet", "egal", "XX", "Fam", {}, {}, "P"), QString());
+        QCOMPARE(rig.setup.acceptProposal("group:Geraet 2", {}, {}, {}, {}, {}, "A"), QString());
+        const auto &now = rig.store.hierarchy();
+        QCOMPARE(now.projects().size(), 2);
+        QVERIFY(now.families().isEmpty());
+        QCOMPARE(now.project("P")->name, QStringLiteral("Geraet"));
+        QCOMPARE(now.project("P")->shortName, QStringLiteral("GE"));
+        QCOMPARE(now.membershipOf(home)->node.id, QStringLiteral("P"));
+        QCOMPARE(now.membershipOf(inA)->node.id, QStringLiteral("A"));
+        QCOMPARE(now.project("A")->dirs.size(), 1);
+
+        // Ein Verzeichnis gleichen Namens: Es kommt zum Projekt dazu, einmal.
+        QVariantMap p = rig.setup.proposalForDirectory("/w/geraet");
+        QCOMPARE(p.value("joinProjectId").toString(), QStringLiteral("P"));
+        QCOMPARE(rig.setup.acceptProposal(p.value("key").toString(), {}, {}, {}, {}, {}, "P"), QString());
+        QCOMPARE(rig.store.hierarchy().project("P")->dirs.size(), 1);
+        QCOMPARE(rig.setup.projectIdOfDirectory("/w/geraet"), QStringLiteral("P"));
+    }
+
     void suggestNeverCountsNothingAtStart()
     {
         Rig rig;

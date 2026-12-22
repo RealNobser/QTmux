@@ -2010,6 +2010,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   der Zeile, Esc führt zurück ins Terminal. Ein Klick in die Leiste lässt die Tastatur im Terminal.
 - **„Verschieben nach“** im Kontextmenü der Kachel ist der zweite Weg neben dem Ziehen: dieselbe
   Vorabprüfung (gesperrte Ziele stehen grau da) und derselbe Dialog, geändert wird erst dort.
+- **Gruppe oder Projekt:** Beide dürfen gleich heißen. Sobald die Leiste Projekte zeigt, trägt der
+  Gruppenkopf das Wort „Gruppe“ (`named`), der Projektkopf sein Kürzel im Kästchen (`nodeBadge`, dasselbe
+  wie in der schmalen Leiste); Tooltip und Vorleser sagen „Projekt …“ bzw. „Familie …“. Ohne Projekte
+  bleibt die Leiste, wie sie war. Eine Gruppe zuzuweisen öffnet nie einen Dialog.
+- **Vorschlag zu einem vorhandenen Projekt** (`joinProjectId`, `RoleSetup::joinTarget`): Arbeiten seine
+  Sitzungen in genau einem Projekt, sonst: heißt ein Projekt genauso (ohne Groß/klein), dann sagt das Band
+  „Passt zu Projekt: …“, und der Dialog fügt Verzeichnisse und Sitzungen dort hinzu. Ohne das Häkchen
+  entsteht wie sonst ein neues Projekt. Eine Sitzung mit Zugehörigkeit bleibt, wo sie ist.
 - **Band „Projekt erkannt“** (`ProjectHint.qml`): × blendet die genannten Vorschläge bis zum nächsten
   Start aus, im Dialog stehen sie weiter. Mit `suggestMode` „never“ kommt das Band auf keinem Weg,
   auch nicht, nachdem „Projekt anlegen …“ neu gezählt hat. „Nicht mehr vorschlagen“ merkt sich bei

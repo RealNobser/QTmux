@@ -1543,6 +1543,36 @@ private slots:
         QVERIFY(!visibleText(win, QStringLiteral("Werkstatt")));
     }
 
+    // Befund des Owners: Gruppe und Projekt gleichen Namens sahen gleich aus. Neben Projekten trägt die
+    // Gruppe das Wort „Gruppe“, das Projekt sein Kürzel im Kästchen; ohne Projekte bleibt der Gruppenkopf,
+    // wie er war. Die Zeichen gehen in einer schmalen Leiste mit langem Namen nicht verloren.
+    void groupAndProjectLookDifferent() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { id: root; width: 300; height: 200; visible: true\n"
+            "  property alias grp: g\n  property alias node: nh\n  property alias plain: p\n"
+            "  SidebarGroupHeader { id: g; width: 156; section: \"geraet mit einem langen Namen\"; groupCount: 1; named: true }\n"
+            "  SidebarGroupHeader { id: p; y: 40; width: 156; section: \"geraet\"; groupCount: 1 }\n"
+            "  SidebarNodeHeader { id: nh; y: 80; width: 156; head: ({ hierarchy: true, familyId: \"f\", familyName: \"Fam\", familyShort: \"FA\",\n"
+            "    firstOfFamily: true, projectId: \"p\", projectName: \"geraet mit einem langen Namen\", projectShort: \"GE\", projectCount: 2 }) } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        auto item = [&](const char *n) { return obj->property(n).value<QQuickItem *>(); };
+        QQuickItem *word = named(item("grp"), "groupWord");
+        QVERIFY(word && word->isVisible() && word->width() > 0);
+        QVERIFY(word->mapToItem(item("grp"), QPointF(word->width(), 0)).x() <= 156);
+        // `named` findet nur Sichtbares.
+        QVERIFY(!named(item("plain"), "groupWord"));
+        QVERIFY(named(item("node"), "familyHead") && !named(named(item("node"), "familyHead"), "nodeBadge"));
+        QQuickItem *badge = named(named(item("node"), "projectHead"), "nodeBadge");
+        QVERIFY(badge && badge->width() > 0);
+        QVERIFY(visibleText(win, QStringLiteral("GE")));
+        if (const QString dir = qEnvironmentVariable("QTMUX_ROLEUI_SHOT_DIR"); !dir.isEmpty())
+            win->grabWindow().save(dir + QStringLiteral("/koepfe.png"));
+    }
+
     // V7: Ein gekürzter Name hat auch in der breiten Leiste einen Tooltip mit dem ganzen Namen,
     // ein ungekürzter keinen. Gilt für Familie, Projekt und den Hinweis.
     void shortenedNamesHaveATooltip() {
@@ -1562,8 +1592,8 @@ private slots:
         auto *node = obj->property("node").value<QQuickItem *>();
         auto *hint = obj->property("hint").value<QQuickItem *>();
         struct Case { QQuickItem *area; QString tip, prefix; };
-        const QList<Case> cases{{named(node, "familyHead"), QStringLiteral("nodeTip"), QStringLiteral("F")},
-                                {named(node, "projectHead"), QStringLiteral("nodeTip"), QStringLiteral("P")},
+        const QList<Case> cases{{named(node, "familyHead"), QStringLiteral("nodeTip"), QStringLiteral("Familie F")},
+                                {named(node, "projectHead"), QStringLiteral("nodeTip"), QStringLiteral("Projekt P")},
                                 {hint, QStringLiteral("hintTip"), QStringLiteral("Projekt erkannt: ")}};
         const QString longName = QStringLiteral("Ein Name, der in keine Leiste dieser Breite passt und gekürzt wird");
         for (const Case &c : cases) {

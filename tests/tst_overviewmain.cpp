@@ -48,6 +48,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeySequence>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlError>
@@ -1642,6 +1643,78 @@ private slots:
             QCoreApplication::processEvents();
             QVERIFY(!role->property("visible").toBool());
         }
+    }
+
+    // Befund des Owners: Wer ein Fenster der GRUPPE „geraet“ zuweist, bekommt die Gruppe und keinen Dialog
+    // zum gleichnamigen PROJEKT. Es kommt nur ein Hinweis, und der führt in das vorhandene Projekt.
+    void groupOfTheSameNameStaysAGroup()
+    {
+        showWindow(0);
+        auto *setup = m_win->findChild<qtmux::RoleSetup *>();
+        // Sobald die Leiste sich neu aufbaut, gehen Tooltips alter Zeilen fort.
+        QList<QPointer<QObject>> popups;
+        QObject *project = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            popups << o;
+            if (o->property("onRequestOnly").isValid()) project = o;
+        }
+        QVERIFY(setup && project);
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("g1");
+        p.name = QStringLiteral("geraet");
+        p.shortName = QStringLiteral("GE");
+        QVERIFY(m_store->upsertProject(p));
+        qtmux::Session *s = sessionOfWindow(0);
+        auto *w = qobject_cast<qtmux::Window *>(m_windows->windowAt(0));
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(project, "close");
+            m_store->clearMembership(s->uid());
+            m_store->removeProject(p.id);
+            m_windows->setWindowGroup(m_windows->rowForId(w->id()), QString());
+        });
+        QTRY_VERIFY(headOf(QStringLiteral("geraet")));
+        QObject *menu = nullptr;
+        for (const auto &o : popups) if (o && o->property("groupList").isValid() && o->property("moveTargets").isValid()) menu = o;
+        QVERIFY(menu);
+        QVERIFY(QMetaObject::invokeMethod(menu, "groupRequested", Q_ARG(int, w->id()), Q_ARG(QString, QStringLiteral("geraet"))));
+        QCOMPARE(w->group(), QStringLiteral("geraet"));
+        QVERIFY(!m_store->hierarchy().membershipOf(s->uid()));
+        // Der Hinweis kommt nach der Ruhezeit von selbst; bis dahin und danach ist kein Dialog offen.
+        auto text = [&] { QQuickItem *h = child("projectHint"); QQuickItem *n = h && h->isVisible() ? itemNamed(h, QStringLiteral("hintName")) : nullptr;
+                          return n ? n->property("text").toString() : QString(); };
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("Passt zu Projekt: geraet"), 10000);
+        for (const auto &o : popups) if (o && o->property("modal").toBool()) QVERIFY2(!o->property("visible").toBool(), o->metaObject()->className());
+        QQuickItem *word = nullptr;
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *i : all) if (i->objectName() == QLatin1String("groupWord") && i->isVisible()) word = i;
+        QVERIFY2(word, "Der Gruppenkopf neben einem Projekt trägt kein „Gruppe“");
+
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectDialog", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(project->property("opened").toBool());
+        QVERIFY(project->property("joining").toBool());
+        // Schon während der Sperrzeit liegt die Tastatur im Dialog, nicht im Terminal dahinter.
+        QCOMPARE(focusTarget()->objectName(), QStringLiteral("joinCheck"));
+        QVERIFY(!terminalHasFocus());
+        // Das Fenster selbst behält die Tastatur, auch wenn das Namensfeld mit Fokus verschwindet und
+        // wiederkommt; sonst hielte sie danach kein Dialog mehr.
+        auto windowKeeps = [&] { return !m_win->isActive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()); };
+        QVERIFY(windowKeeps());
+        project->setProperty("joinOn", false);
+        for (QObject *o : project->findChildren<QObject *>())
+            if (o->objectName() == QLatin1String("nameField")) QVERIFY(QMetaObject::invokeMethod(o, "forceActiveFocus"));
+        QCOMPARE(focusTarget()->objectName(), QStringLiteral("nameField"));
+        project->setProperty("joinOn", true);
+        QCOMPARE(focusTarget()->objectName(), QStringLiteral("joinCheck"));
+        QVERIFY(windowKeeps());
+        QVERIFY(dialogsSettled(project));
+        QVERIFY(QMetaObject::invokeMethod(project, "createProject"));
+        QTRY_VERIFY(!project->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().projects().size(), 1);
+        QVERIFY(m_store->hierarchy().membershipOf(s->uid()));
+        QCOMPARE(m_store->hierarchy().membershipOf(s->uid())->node.id, p.id);
+        QTRY_VERIFY(windowKeeps() && terminalHasFocus());
     }
 
     // Solange ein Dialog offen ist, landet keine Taste dahinter: auch nicht, wenn etwas anderes

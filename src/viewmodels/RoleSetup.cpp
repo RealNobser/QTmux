@@ -188,6 +188,21 @@ int RoleSetup::proposalCount() const
                              [this](const proposal::Proposal &p) { return !m_postponed.contains(keyOf(p)); }));
 }
 
+QString RoleSetup::joinTarget(const proposal::Proposal &p) const
+{
+    const HierarchyStore *st = store();
+    if (!st || st->hierarchy().projects().isEmpty()) return {};
+    // Zuerst das Verzeichnis; arbeiten die Sitzungen in mehreren Projekten, entscheidet es nichts.
+    QSet<QString> byDir;
+    for (const proposal::SessionInfo &s : sessionInfos())
+        if (p.sessionUids.contains(s.uid))
+            if (const QString id = projectIdOfDirectory(s.workingDir); !id.isEmpty()) byDir.insert(id);
+    if (byDir.size() == 1) return *byDir.cbegin();
+    for (const hierarchy::Project &x : st->hierarchy().projects())
+        if (x.name.trimmed().compare(p.name.trimmed(), Qt::CaseInsensitive) == 0) return x.id;
+    return {};
+}
+
 void RoleSetup::refreshProposals()
 {
     const HierarchyStore *st = store();
@@ -211,6 +226,7 @@ void RoleSetup::refreshProposals()
             if (rejected.contains(key)) continue;
             if (p.sessionUids.isEmpty()) continue;
             m_proposals << p;
+            m_join.insert(key, joinTarget(p));
             rememberTitles(p);
         }
     }
@@ -282,6 +298,7 @@ QVariantMap RoleSetup::proposalForDirectory(const QString &dir)
     for (qsizetype i = m_dirProposals.size() - 1; i >= 0; --i)
         if (keyOf(m_dirProposals.at(i)) == key) m_dirProposals.removeAt(i);
     m_dirProposals << d.proposal;
+    m_join.insert(key, joinTarget(d.proposal));
     m_shown.insert(key, d.proposal);
     rememberTitles(d.proposal);
     QVariantMap m = proposalMap(d.proposal);
@@ -303,6 +320,8 @@ QVariantMap RoleSetup::proposalMap(const proposal::Proposal &p) const
                     if (x->uid() == uid) s = x;
             sessions << QVariantMap{{"uid", uid}, {"id", s ? s->id() : -1}, {"title", s ? s->title() : QString()}};
         }
+        const HierarchyStore *st = store();
+        const hierarchy::Project *join = st ? st->hierarchy().project(m_join.value(keyOf(p))) : nullptr;
         return QVariantMap{{"key", keyOf(p)},
                            {"source", p.source == proposal::Source::Group ? "group" : "root"},
                            {"name", p.name},
@@ -312,13 +331,15 @@ QVariantMap RoleSetup::proposalMap(const proposal::Proposal &p) const
                            {"dirs", dirs},
                            {"sessions", sessions},
                            {"occasions", occasionKeys(p.occasions)},
-                           {"postponed", m_postponed.contains(keyOf(p))}};
+                           {"postponed", m_postponed.contains(keyOf(p))},
+                           {"joinProjectId", join ? join->id : QString()},
+                           {"joinProjectName", join ? join->name : QString()}};
     }
 }
 
 QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, const QString &shortIn,
                                   const QString &familyName, const QVariant &dirsIn,
-                                  const QVariant &sessionsIn)
+                                  const QVariant &sessionsIn, const QString &joinProjectId)
 {
     HierarchyStore *st = store();
     if (!st) return tr("Der Aufbau ist nicht verfügbar.");
@@ -372,13 +393,21 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
 
     hierarchy::Hierarchy h = st->hierarchy();
     hierarchy::Project pr;
-    pr.id = newId();
-    pr.name = nameIn.trimmed().isEmpty() ? p->name : nameIn.trimmed();
-    pr.shortName = shortIn.trimmed().isEmpty() ? p->shortName : shortIn.trimmed();
-    if (const QString bad = familyrules::projectNameProblem(pr.name, pr.shortName); !bad.isEmpty()) return bad;
-    for (const proposal::ProposedDir &d : std::as_const(dirs)) pr.dirs << hierarchy::ProjectDir{d.path, d.kind};
+    if (!joinProjectId.isEmpty()) {
+        const hierarchy::Project *there = h.project(joinProjectId);
+        if (!there) return tr("Das Projekt gibt es nicht mehr.");
+        pr = *there;
+    } else {
+        pr.id = newId();
+        pr.name = nameIn.trimmed().isEmpty() ? p->name : nameIn.trimmed();
+        pr.shortName = shortIn.trimmed().isEmpty() ? p->shortName : shortIn.trimmed();
+        if (const QString bad = familyrules::projectNameProblem(pr.name, pr.shortName); !bad.isEmpty()) return bad;
+    }
+    for (const proposal::ProposedDir &d : std::as_const(dirs))
+        if (std::none_of(pr.dirs.cbegin(), pr.dirs.cend(), [&d](const hierarchy::ProjectDir &x) { return x.path == d.path; }))
+            pr.dirs << hierarchy::ProjectDir{d.path, d.kind};
     QString why;
-    if (!familyName.trimmed().isEmpty()) {
+    if (joinProjectId.isEmpty() && !familyName.trimmed().isEmpty()) {
         pr.familyId = familyrules::familyByName(h, familyName);
         if (pr.familyId.isEmpty()) {
             pr.familyId = newId();

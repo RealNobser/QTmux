@@ -42,7 +42,24 @@ AppDialog {
     property var dirOn: ({})
     property var sessionOn: ({})
 
+    // Passt der Vorschlag zu einem Projekt, das es schon gibt (`joinProjectId`), geht er dorthin; ohne
+    // das Häkchen entsteht wie sonst ein neues.
+    property bool joinOn: true
+    readonly property bool joining: dlg.current !== null && (dlg.current.joinProjectId || "").length > 0 && dlg.joinOn
+
+    // Name und Kürzel fallen dann weg. 🔑 Hält ein Feld beim Schließen den Fokus und ist es beim nächsten
+    // Öffnen unsichtbar, verliert das ganze Fenster die Tastatur (gemessen, Qt 6.10.3): Danach hielte sie kein
+    // Dialog mehr, und Tasten gingen ins Terminal dahinter. Darum `forgetFocus`. Verschwindet das Feld bei
+    // offenem Dialog, geht der Fokus vorher ans Häkchen.
+    property bool fieldsShown: true
+    forgetFocus: true
+    onJoiningChanged: {
+        if (dlg.joining && (nameField.activeFocus || shortField.activeFocus)) joinCheck.forceActiveFocus()
+        dlg.fieldsShown = !dlg.joining
+    }
+
     signal projectCreated(string name)
+    signal projectJoined(string name)
     signal chooseFolderRequested()
 
     // 440 px wie im Entwurf; in einem schmaleren Fenster mit Rand 16 px je Seite (Q11).
@@ -50,7 +67,9 @@ AppDialog {
     height: parent ? Math.min(implicitHeight, parent.height - 32) : implicitHeight
     padding: 20
     header: null
-    focusTarget: dlg.current ? nameField : createButton
+    // Nie der Hauptknopf eines Vorschlags: Beim Öffnen ist er gesperrt, und ein gesperrter Knopf hält
+    // keinen Fokus; die Tasten gingen dann ins Terminal dahinter.
+    focusTarget: !dlg.current ? createButton : dlg.joining ? joinCheck : nameField
     standardButtons: Dialog.NoButton
     // Nie aus dem Fenster wachsen: die Listen scrollen, der Rest bleibt stehen.
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
@@ -72,6 +91,7 @@ AppDialog {
     function fillFields() {
         nameField.text = dlg.current ? dlg.current.name : ""
         shortField.text = dlg.current ? dlg.current.shortName : ""
+        dlg.joinOn = true
         const d = {}, se = {}
         dlg.shownNames = ({})
         if (dlg.current) {
@@ -149,7 +169,10 @@ AppDialog {
         const out = []
         if (gone.length > 0) out.push(qsTr("Nicht mehr dabei: %1.").arg(gone))
         if (added.length > 0) out.push(qsTr("Neu und nicht angehakt: %1.").arg(added))
-        if (out.length > 0) out.push(qsTr("Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an."))
+        if ((cur.joinProjectId || "") !== (now.joinProjectId || ""))
+            out.push(qsTr("Das passende Projekt ist inzwischen ein anderes."))
+        if (out.length > 0) out.push(dlg.joining ? qsTr("Bitte prüfen Sie die Auswahl.")
+                                                 : qsTr("Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an."))
         return out.join(" ")
     }
     // Zeigt den heutigen Stand des Vorschlags; Name, Kürzel und Häkchen bleiben. Neues erscheint
@@ -182,11 +205,13 @@ AppDialog {
         dlg.index = 0
         dlg.fillFields()
         dlg.errorText = ""
+        if (dlg.joining) { joinCheck.forceActiveFocus(); return }
         nameField.forceActiveFocus()
         nameField.selectAll()
     }
-    readonly property bool canCreate: dlg.current !== null && nameField.text.trim().length > 0
-                                      && shortField.text.trim().length > 0
+    readonly property bool canCreate: dlg.current === null ? false
+        : dlg.joining ? dlg.chosen(dlg.current.dirs, "path", dlg.dirOn).length + dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn).length > 0
+        : nameField.text.trim().length > 0 && shortField.text.trim().length > 0
 
     function createProject() {
         if (!dlg.canCreate || !dlg.setup || dlg.settling) return
@@ -199,12 +224,15 @@ AppDialog {
             dlg.settle()
             return
         }
-        const name = nameField.text.trim()
-        const why = dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "",
-                                             dlg.chosen(dlg.current.dirs, "path", dlg.dirOn),
-                                             dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn))
+        const join = dlg.joining
+        const name = join ? dlg.current.joinProjectName : nameField.text.trim()
+        const dirs = dlg.chosen(dlg.current.dirs, "path", dlg.dirOn)
+        const sessions = dlg.chosen(dlg.current.sessions, "uid", dlg.sessionOn)
+        const why = join ? dlg.setup.acceptProposal(dlg.current.key, "", "", "", dirs, sessions, dlg.current.joinProjectId)
+                         : dlg.setup.acceptProposal(dlg.current.key, name, shortField.text.trim(), "", dirs, sessions)
         if (why.length > 0) { dlg.errorText = why; dlg.settle(); return }
-        dlg.projectCreated(name)
+        if (join) dlg.projectJoined(name)
+        else dlg.projectCreated(name)
         dlg.close()
     }
     // Ein Vorschlag für ein Verzeichnis ohne Git-Projekt entsteht nur auf Anfrage; „Später“ und
@@ -242,6 +270,8 @@ AppDialog {
     }
     // Ein Satz je Grenzfall eines Vorschlags (`occasions`).
     function occasionText(key) {
+        // Diese drei sprechen von dem neuen Projekt, das hier keines wird.
+        if (dlg.joining && ["root-already-in-project", "group-without-repo", "no-free-short-name"].includes(key)) return ""
         switch (key) {
         case "root-shared-by-groups":
             return qsTr("Dieses Verzeichnis nutzen auch Sitzungen einer anderen Gruppe. Legen Sie beide Projekte an, meldet QTmux das geteilte Verzeichnis.")
@@ -262,7 +292,7 @@ AppDialog {
     }
 
     // Der gezeigte Vorschlag; Name, Kürzel und Häkchen setzt der Mensch selbst.
-    shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
+    shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.joinProjectId, dlg.current.joinProjectName, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
     ownEnter: true
     buttonArea: buttonRow
     onEnterPressed: dlg.current ? dlg.createProject() : dlg.close()
@@ -279,7 +309,8 @@ AppDialog {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: qsTr("Projekt anlegen")
+                objectName: "headline"
+                text: dlg.joining ? qsTr("Zu Projekt hinzufügen") : qsTr("Projekt anlegen")
                 color: Theme.textBright
                 font.pixelSize: 15
                 font.bold: true
@@ -338,7 +369,8 @@ AppDialog {
                 font.pixelSize: 13
                 text: !dlg.current ? ""
                       : dlg.current.source === "group"
-                        ? qsTr("Die Gruppe „%1“ kann ein Projekt werden.").arg(dlg.current.groupName)
+                        ? (dlg.joining ? qsTr("Die Gruppe „%1“ passt zu einem Projekt, das es schon gibt.")
+                                       : qsTr("Die Gruppe „%1“ kann ein Projekt werden.")).arg(dlg.current.groupName)
                         : dlg.onRequestOnly
                         ? qsTr("Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.")
                               .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
@@ -346,9 +378,20 @@ AppDialog {
                               .arg(dlg.current.dirs.length > 0 ? dlg.prettyPath(dlg.current.dirs[0].path) : "")
             }
 
+            DialogCheck {
+                id: joinCheck
+                objectName: "joinCheck"
+                visible: dlg.current !== null && (dlg.current.joinProjectId || "").length > 0
+                Layout.fillWidth: true
+                wrap: true
+                checked: dlg.joinOn
+                onToggled: dlg.joinOn = checked
+                text: qsTr("Zum vorhandenen Projekt „%1“ hinzufügen, statt ein neues anzulegen").arg(dlg.current ? dlg.current.joinProjectName || "" : "")
+            }
+
             // Name und Kürzel nebeneinander (Kürzel 64 px, Abstand 10).
             RowLayout {
-                visible: dlg.current !== null
+                visible: dlg.current !== null && dlg.fieldsShown
                 Layout.fillWidth: true
                 spacing: 10
                 ColumnLayout {
@@ -609,7 +652,7 @@ AppDialog {
                 role: "Primary"
                 singleHeight: 28
                 wrapText: true
-                text: dlg.current ? qsTr("Projekt anlegen") : qsTr("Schließen")
+                text: !dlg.current ? qsTr("Schließen") : dlg.joining ? qsTr("Hinzufügen") : qsTr("Projekt anlegen")
                 enabled: dlg.current ? dlg.canCreate && !dlg.settling : true
                 onClicked: dlg.current ? dlg.createProject() : dlg.close()
             }
@@ -617,7 +660,8 @@ AppDialog {
     }
 
     onOpened: {
-        if (dlg.current) { nameField.forceActiveFocus(); nameField.selectAll() }
+        if (dlg.joining) joinCheck.forceActiveFocus()
+        else if (dlg.current) { nameField.forceActiveFocus(); nameField.selectAll() }
         else createButton.forceActiveFocus()
     }
 }

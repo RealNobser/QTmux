@@ -13,6 +13,8 @@ Item {
     id: hint
 
     property string name: ""
+    // Der Vorschlag passt zu einem Projekt, das es schon gibt; `name` ist dann dessen Name.
+    property bool joins: false
     signal viewRequested()
     // × am Band: Diese Vorschläge meldet es bis zum nächsten Start nicht mehr. Im Dialog stehen
     // sie weiter.
@@ -50,7 +52,7 @@ Item {
             textFormat: Text.PlainText
             objectName: "hintName"
             Layout.fillWidth: true
-            text: qsTr("Projekt erkannt: %1").arg(hint.name)
+            text: (hint.joins ? qsTr("Passt zu Projekt: %1") : qsTr("Projekt erkannt: %1")).arg(hint.name)
             color: Theme.textBright
             font.pixelSize: 11
             elide: Text.ElideRight

@@ -67,7 +67,8 @@ private:
             "    function proposals() { return items }\n"
             "    function rejectedProposals() { return rejectedKeys }\n"
             "    function refreshProposals() { log(\"refresh\") }\n"
-            "    function acceptProposal(key, name, shortName, family, dirs, sessions) {\n"
+            "    function acceptProposal(key, name, shortName, family, dirs, sessions, join) {\n"
+            "      if (join !== undefined) { log(\"join \" + join + \" \" + key + \" \" + JSON.stringify(sessions)); return acceptAnswer }\n"
             "      log(\"accept \" + key + \" \" + name + \" \" + shortName + \" n=\" + arguments.length\n"
             "          + \" dirs=\" + (dirs === undefined ? \"*\" : JSON.stringify(dirs))\n"
             "          + \" sessions=\" + (sessions === undefined ? \"*\" : JSON.stringify(sessions)))\n"
@@ -315,6 +316,49 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
             QTRY_VERIFY(!dlg->property("visible").toBool());
         }
+    }
+
+    // Passt der Vorschlag zu einem vorhandenen Projekt, geht er dorthin; ohne das Häkchen wie sonst.
+    void joinsAnExistingProject() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        QVariantMap p = proposal("group:geraet", "group", "geraet", 1, {"group-without-repo"});
+        p["joinProjectId"] = "p1";
+        p["joinProjectName"] = "<b>geraet</b>";
+        mock->setProperty("items", QVariantList{p});
+        QSignalSpy joined(dlg, SIGNAL(projectJoined(QString))), created(dlg, SIGNAL(projectCreated(QString)));
+
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(child(dlg, "headline")->property("text").toString(), QStringLiteral("Zu Projekt hinzufügen"));
+        QVERIFY(child(dlg, "joinCheck")->property("text").toString().contains(QStringLiteral("„<b>geraet</b>“")));
+        QVERIFY(!child(dlg, "nameField")->property("visible").toBool());
+        QCOMPARE(all(dlg, "occasion").size(), 0);
+        QCOMPARE(child(dlg, "createButton")->property("text").toString(), QStringLiteral("Hinzufügen"));
+        QVERIFY(click(dlg, "createButton"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QCOMPARE(calls(mock), QStringList{QStringLiteral("join p1 group:geraet [\"u1\"]")});
+        QCOMPARE(joined.count(), 1);
+        QCOMPARE(created.count(), 0);
+
+        mock->setProperty("calls", QStringList{});
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QObject *check = child(dlg, "joinCheck");
+        QVERIFY(check->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(check, "toggle"));
+        QVERIFY(QMetaObject::invokeMethod(check, "toggled"));
+        QTRY_VERIFY(child(dlg, "nameField")->property("visible").toBool());
+        QTRY_COMPARE(all(dlg, "occasion").size(), 1);
+        QVERIFY(click(dlg, "createButton"));
+        QTRY_COMPARE(created.count(), 1);
+        QVERIFY(calls(mock).value(0).startsWith(QStringLiteral("accept group:geraet geraet QT n=6")));
     }
 
     // Der zweite Klick eines Doppelklicks: Der erste wurde abgelehnt, oder der Vorschlag war fort und ein anderer

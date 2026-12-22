@@ -17,6 +17,8 @@ Item {
     property bool collapsed: false
     property color groupColor: Theme.textDim
     property int groupCount: 0
+    // Neben Projekten trägt der Kopf das Wort „Gruppe“: Beide dürfen gleich heißen.
+    property bool named: false
     // Die Tastatur steht auf diesem Kopf.
     property bool navFocus: false
 
@@ -81,6 +83,14 @@ Item {
                 font.bold: true
                 elide: Text.ElideRight
                 Layout.fillWidth: true
+            }
+            Text {
+                objectName: "groupWord"
+                visible: groupHeader.named
+                textFormat: Text.PlainText
+                text: qsTr("Gruppe")
+                color: Theme.textDim
+                font.pixelSize: 10
             }
             Text {
                 textFormat: Text.PlainText

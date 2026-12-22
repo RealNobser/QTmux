@@ -62,20 +62,27 @@ public:
     /// Vorschläge neu berechnen (aus den laufenden Sitzungen, ihren Gruppen und Git).
     Q_INVOKABLE void refreshProposals();
     /// Je Vorschlag {key, source: "group"|"root", name, shortName, family, groupName,
-    /// dirs: [{path, worktree}], sessions: [{id, uid, title}], occasions: [Schlüssel], postponed}.
+    /// dirs: [{path, worktree}], sessions: [{id, uid, title}], occasions: [Schlüssel], postponed,
+    /// joinProjectId, joinProjectName}.
+    /// `join…`: ein vorhandenes Projekt, zu dem der Vorschlag passt (eine seiner Sitzungen arbeitet in
+    /// dessen Verzeichnis, sonst derselbe Name); leer = keines. Dann bietet der Dialog an, dorthin zu
+    /// gehen, statt ein zweites gleichen Namens anzulegen.
     /// Zurückgestellte („Später“) stehen mit `postponed: true` dabei: Wer den Dialog selbst öffnet,
     /// findet sie wieder; nur der Hinweis lässt sie aus.
     Q_INVOKABLE QVariantList proposals() const;
     /// Übernimmt den Vorschlag: Projekt im Aufbau, die Sitzungen OHNE Rolle zugeordnet. Die
     /// Gruppen der Seitenleiste bleiben, wie sie sind. `family` leer = ohne Familie; ein
     /// unbekannter Name legt sie an. Leerer Rückgabewert = gelungen, sonst der Grund.
+    /// `joinProjectId`: kein neues Projekt, sondern Verzeichnisse und Sitzungen zu diesem dazu; Name,
+    /// Kürzel und Familie des Projekts bleiben.
     /// Z1: `dirs` (Pfade wie in `proposals()`) und `sessions` (`uid`) wählen aus, was übernommen
     /// wird; nicht angegeben (undefined) = alles, eine leere Liste = nichts davon. Was nicht zum
     /// Vorschlag gehört oder nicht mehr läuft, lehnt den ganzen Aufruf ab (nichts still
     /// übergangen). Ohne Auswahl gilt wie bisher: inzwischen geschlossene Sitzungen fallen weg.
     Q_INVOKABLE QString acceptProposal(const QString &key, const QString &name,
                                        const QString &shortName, const QString &family = {},
-                                       const QVariant &dirs = {}, const QVariant &sessions = {});
+                                       const QVariant &dirs = {}, const QVariant &sessions = {},
+                                       const QString &joinProjectId = {});
     /// Z2: Vorschlag für ein beliebiges Verzeichnis im Format eines Eintrags von `proposals()`,
     /// dazu `error` (leer = gelungen; sonst der Satz, bei „gehört schon zu“ mit `projectId` und
     /// `projectName`). Git-Wurzel mit Worktrees, sonst das Verzeichnis selbst (E9); auch ohne
@@ -187,6 +194,7 @@ private:
                                 bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     proposal::DirectoryProposal forDirectory(const QString &dir) const;
+    QString joinTarget(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();
 
@@ -202,6 +210,7 @@ private:
     /// M3: je Schlüssel der zuletzt gelieferte Vorschlag; angenommen wird, was er zeigte.
     mutable QHash<QString, proposal::Proposal> m_shown;
     QSet<QString> m_postponed;
+    QHash<QString, QString> m_join;   ///< je Schlüssel das passende Projekt, beim Zählen bestimmt
     /// Titel der Sitzungen aus den Vorschlägen: Ist eine inzwischen geschlossen, nennt die Meldung
     /// trotzdem ihren Titel und nicht ihre Kennung.
     QHash<QString, QString> m_knownTitles;

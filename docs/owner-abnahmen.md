@@ -175,6 +175,24 @@ starten; sleep 6; for P in geraet geraet geraet auswertung auswertung; do fenste
 Links stehen jetzt sechs Fenster: `#1` ohne Projekt, `#2` bis `#4` in „geraet“, `#5` und `#6` in
 „auswertung“. Wer später nur noch `starten` eingibt, bekommt denselben Stand wieder.
 
+**Nachprüfung der Befunde aus dem ersten Durchklick (4 min).** Zuerst, solange noch kein Projekt da ist.
+Wer danach das Zehn-Minuten-Rezept durchgeht, räumt vorher auf (Block am Ende) und fügt die Vorbereitung
+noch einmal ein.
+
+- **N1, „Später“:** Über der Liste „Ansehen …“ › „Später“, bis der Hinweis fort ist (zweimal: „geraet“,
+  „auswertung“). Dann Ansicht › „Projekt anlegen …“. *Erwartet:* Beide Vorschläge stehen wieder da („Vorschlag
+  1 von 2“). Esc.
+- **N2, Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › unter „Gehört
+  zu“ ganz unten „Projekt aus „geraet“ anlegen …“ › „Projekt anlegen“. *Erwartet:* Der Rollen-Dialog kommt
+  zurück, „geraet“ ist gewählt. „Abbrechen“. Links steht der Kopf „geraet“ mit `#2` bis `#4`.
+- **N3, der neue Fehler:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“ › unter „Gehört zu“ von „Kein
+  Projekt“ auf „geraet“. *Erwartet:* Dort steht „geraet“, und „Übernehmen“ ist frei. (Vorher: „Projekt „“
+  (gibt es nicht mehr)“, gesperrt.) „Abbrechen“.
+- **N4, Gruppe gegen Projekt:** Rechtsklick auf `#1` › „Neue Gruppe …“, Name „geraet“, bestätigen.
+  *Erwartet:* Es öffnet sich **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“,
+  einer mit dem Kürzel im Kästchen. Kurz darauf sagt der Hinweis „Passt zu Projekt: geraet“. „Ansehen …“ ›
+  „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites Projekt gibt es nicht.
+
 **Aufbau (3 min)**
 
 1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Danach dasselbe

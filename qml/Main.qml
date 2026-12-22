@@ -142,10 +142,11 @@ ApplicationWindow {
     property int proposalsRevision: 0
     // Name des ersten Vorschlags für den Hinweis in der Seitenleiste; leer = kein Hinweis. Mit
     // „nie“ gibt es ihn auf keinem Weg, auch wenn der Dialog Vorschläge gezählt hat.
-    readonly property string firstProposalName: {
-        if (window.proposalsRevision < 0 || !roleSetup.hasProposals || roleSetup.suggestMode === "never") return ""
-        const p = roleSetup.proposals().find(x => !x.postponed && !window.dismissedProposals.includes(x.key))
-        return p ? p.name : ""
+    readonly property string firstProposalName: firstProposal ? firstProposal.joinProjectName || firstProposal.name : ""
+    readonly property var firstProposal: {
+        if (window.proposalsRevision < 0 || !roleSetup.hasProposals || roleSetup.suggestMode === "never") return null
+        return roleSetup.proposals().find(x => !x.postponed && !window.dismissedProposals.includes(x.key))
+            || null
     }
     // Mit × am Hinweis ausgeblendet, bis zum nächsten Start.
     property var dismissedProposals: []
@@ -3695,6 +3696,7 @@ ApplicationWindow {
             }
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
             proposalName: window.firstProposalName
+            proposalJoins: window.firstProposal !== null && (window.firstProposal.joinProjectId || "").length > 0
             onProposalViewRequested: window.openProjectDialog(false)
             onProposalDismissRequested: window.dismissProposalHint()
             onNodeMenuRequested: (kind, id) => {
@@ -4373,6 +4375,7 @@ ApplicationWindow {
         nameOf: function(id, title) { return window.sessionNameOf(id, title) }
         prettyPath: function(p) { return window.prettyDir(p) }
         onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
+        onProjectJoined: (name) => window.notifyToast(qsTr("Zum Projekt „%1“ hinzugefügt.").arg(name))
         onChooseFolderRequested: projectFolderDialog.open()
         onClosed: {
             const back = window.roleDialogAfter

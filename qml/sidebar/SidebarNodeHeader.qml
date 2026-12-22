@@ -48,6 +48,7 @@ Item {
         property string nodeId: ""
         property string label: ""
         property string shortLabel: ""
+        readonly property string kindLabel: (family ? qsTr("Familie %1") : qsTr("Projekt %1")).arg(label)
         property int count: 0
         property var wait: ({})
         readonly property int waiting: wait.count || 0
@@ -95,6 +96,26 @@ Item {
                 color: Theme.textDim
                 font.pixelSize: 10
                 Layout.preferredWidth: 10
+            }
+            // Kürzel im Kästchen: das Zeichen des Projekts, hier wie in der schmalen Leiste. Eine Gruppe
+            // hat keines, ihr Kopf trägt das Wort „Gruppe“.
+            Rectangle {
+                objectName: "nodeBadge"
+                visible: !hr.family && hr.shortLabel.length > 0
+                implicitWidth: badgeText.implicitWidth + 8
+                implicitHeight: 15
+                radius: 4
+                color: "transparent"
+                border.color: Theme.muted
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: hr.shortLabel
+                    textFormat: Text.PlainText
+                    color: Theme.muted
+                    font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                }
             }
             Text {
                 id: nodeName
@@ -189,10 +210,10 @@ Item {
             textFormat: Text.PlainText
             maxLines: 40
             visible: headHover.hovered && (nh.compact || nodeName.truncated || hr.waitText.length > 0)
-            text: hr.label + "  (" + hr.count + ")" + hr.waitText
+            text: hr.kindLabel + "  (" + hr.count + ")" + hr.waitText
         }
         Accessible.role: Accessible.Button
-        Accessible.name: hr.label + hr.waitText
+        Accessible.name: hr.kindLabel + hr.waitText
         Accessible.onPressAction: nh.toggleRequested(hr.kind, hr.nodeId)
     }
 

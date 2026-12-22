@@ -198,6 +198,7 @@ Rectangle {
     // Hinweis „Projekt erkannt“ (QTMUX-167, Tranche 6): Name des ersten Vorschlags, leer = kein
     // Hinweis. Ohne Vorschlag nimmt er keinen Platz ein (die Leiste bleibt pixelgleich).
     property string proposalName: ""
+    property bool proposalJoins: false   // passt zu einem Projekt, das es schon gibt
 
     // --- Handlungen (Main.qml entscheidet) -------------------------------------------------
     signal toggleRequested()
@@ -341,6 +342,7 @@ Rectangle {
             visible: !sidebar.compact && sidebar.proposalName.length > 0
             Layout.bottomMargin: -2     // 6 px bis zur Liste wie im Entwurf (Abstand der Spalte 8)
             name: sidebar.proposalName
+            joins: sidebar.proposalJoins
             onViewRequested: sidebar.proposalViewRequested()
             onDismissRequested: sidebar.proposalDismissRequested()
         }
@@ -396,6 +398,7 @@ Rectangle {
                     SidebarGroupHeader {
                         id: plainHead
                         section: sec.node ? "" : sec.section
+                        named: sidebar.hasNodes     // neben Projekten sagt die Gruppe, was sie ist
                         width: parent.width
                         compact: sidebar.compact
                         collapsed: sidebar.isGroupCollapsed(plainHead.section)
