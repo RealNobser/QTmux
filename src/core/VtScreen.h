@@ -286,6 +286,10 @@ private:
     std::deque<SbLine> m_scrollback;
     qint64 m_scrollbackDropped = 0;
     static constexpr int kMaxScrollback = 10000;
+    /// Zeilen liegen in voller Breite da, auch leere. Bis 1024 Spalten gilt allein die Zahl der Zeilen; darüber werden es
+    /// weniger, damit der Verlauf nicht mit der Breite wächst (rund 0,5 GB ohne den Text, bei 4096 Spalten sonst 2 GB).
+    static constexpr qint64 kMaxScrollbackCells = qint64(kMaxScrollback) * 1024;
+    qint64 m_scrollbackCells = 0;
 
     int m_oscCommand = -1;     // aktuell gesammelte OSC-Nummer
     QByteArray m_oscBuffer;    // akkumulierte OSC-Fragmente bis 'final'

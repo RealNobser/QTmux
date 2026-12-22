@@ -46,6 +46,7 @@ private slots:
     void hyperlinkLimits();
     void titleInPieces();
     void clipboardTextInPieces();
+    void historyIsBoundedInCellsToo();
     void anyBytesLeaveAWorkingScreen();
     void hyperlinkSurvivesSerialize();
     void serializeKeepsPaddedRowsApartUnderConPty();
@@ -873,6 +874,18 @@ void TestVtScreen::clipboardTextInPieces()
                 QCOMPARE(set.count(), 1);
                 QCOMPARE(set.first().first().toString(), QString::fromLatin1(text));
             }
+    }
+}
+
+/// Der Verlauf zählt Zeilen, bei sehr breiten Bildschirmen auch Zellen; die Zeilennummern bleiben stimmig.
+void TestVtScreen::historyIsBoundedInCellsToo()
+{
+    for (const int cols : {40, 1024, 4096}) {
+        VtScreen vt(2, cols);
+        vt.inputWrite(QByteArray("x\r\n").repeated(10100));
+        QCOMPARE(vt.scrollbackCount(), cols == 4096 ? 2500 : 10000);
+        QCOMPARE(vt.scrollbackCount() + vt.scrollbackDropped(), qint64(10100 - 1));
+        QCOMPARE(vt.scrollbackLine(0).front().text, QStringLiteral("x"));
     }
 }
 

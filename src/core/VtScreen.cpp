@@ -478,8 +478,10 @@ void VtScreen::cbSetTitle(const QString &title) {
 }
 
 void VtScreen::cbPushScrollback(std::vector<Cell> &&line, bool continuation) {
+    m_scrollbackCells += qint64(line.size());
     m_scrollback.push_back(SbLine{std::move(line), continuation});
-    while (static_cast<int>(m_scrollback.size()) > kMaxScrollback) {
+    while (static_cast<int>(m_scrollback.size()) > kMaxScrollback || m_scrollbackCells > kMaxScrollbackCells) {
+        m_scrollbackCells -= qint64(m_scrollback.front().cells.size());
         m_scrollback.pop_front();
         ++m_scrollbackDropped;
     }
