@@ -1726,6 +1726,9 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(decision(rig)->property("opened").toBool());
 
+        QObject *lock = decision(rig)->property("settleLock").value<QObject *>();
+        QVERIFY(lock && dialogsSettled(rig.root.data()));
+        lock->setProperty("interval", 60000);   // sonst entschiede ein langsamer Rechner
         rig.click("decisionDecline");
         QTRY_VERIFY(shown(rig, "decisionSend") && rig.item("decisionSend")->width() > 0);
         for (const char *b : {"decisionSend", "decisionBack"}) {
@@ -1733,6 +1736,7 @@ private slots:
             QCOMPARE(releaseKey(rig), key);
             QVERIFY2(shown(rig, "decisionSend"), b);
         }
+        lock->setProperty("interval", 500);   // läuft aus; sofort geklickt, zählte es als Doppelklick mit eben
         // Danach wirkt „Zurück“, und beim zweiten Mal „Zurückweisen“ samt Begründung.
         rig.click("decisionBack");
         QTRY_VERIFY(shown(rig, "decisionGrant"));
@@ -2246,14 +2250,222 @@ private slots:
         hit();
         QVERIFY2(dlg->property("visible").toBool(), "der Klick hat den Dialog geschlossen");
         QCOMPARE(world(), before);
-        if (button == QLatin1String("decisionSend")) QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionBack"));
+        if (button == QLatin1String("decisionSend")) QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionNote"));   // wer tippt, behält das Feld
 
-        lock->setProperty("interval", 500);
-        lock->setProperty("running", false);
+        lock->setProperty("interval", 500);   // läuft aus; sofort geklickt, zählte es als Doppelklick mit eben
         if (which == QLatin1String("dlg") && !refused) dlg->setProperty("consequences", QString());
         if (button == QLatin1String("decisionGrant")) return;   // offene Tore: Freigeben lehnt der Kern weiter ab
         rig.click(button);
         QTRY_VERIFY(world() != before);
+    }
+
+    // Die Sperre hält auf jedem Weg, nicht nur, weil daneben noch etwas anderes sperrt: Der Knopf ist gesperrt,
+    // und auch die Funktion dahinter tut nichts (Enter und jeder künftige Aufrufer kommen dort an). Danach
+    // geschieht es. Beim Freigeben ist das Häkchen schon gesetzt, sonst verdeckte es die Sperre.
+    void theLockHoldsOnItsOwn_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::addColumn<QString>("button");
+        QTest::addColumn<QString>("call");
+        QTest::addColumn<QVariant>("arg");
+        QTest::newRow("loeschen") << "deleting" << "projectDeleteConfirm" << "remove" << QVariant();
+        QTest::newRow("zurueckziehen") << "closing" << "closeTaskWithdraw" << "act" << QVariant(true);
+        QTest::newRow("ausgeliefert") << "closing" << "closeTaskReleased" << "act" << QVariant(false);
+        QTest::newRow("freigeben") << "decision" << "decisionGrant" << "decide" << QVariant(true);
+        QTest::newRow("zurueckweisen") << "decision" << "decisionSend" << "decide" << QVariant(false);
+        QTest::newRow("familie") << "fam" << "familyApply" << "apply" << QVariant();
+        QTest::newRow("rolle") << "dlg" << "applyButton" << "apply" << QVariant();
+    }
+    void theLockHoldsOnItsOwn()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(QString, which);
+        QFETCH(QString, button);
+        QFETCH(QString, call);
+        QFETCH(QVariant, arg);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Werk")}));
+        const QString key = releaseKey(rig);
+        if (button == QLatin1String("closeTaskReleased")) QCOMPARE(rig.board.grant(key), QString());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property(which.toLatin1()).value<QObject *>();
+        QObject *lock = dlg->property("settleLock").value<QObject *>();
+        QVERIFY(lock);
+        lock->setProperty("interval", 60000);   // sonst entschiede ein langsamer Rechner
+        const auto open = [&](const QVariantList &a) {
+            const auto v = [&](int i) { return a.value(i); };
+            if (a.size() == 1) return QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, v(0)));
+            if (a.size() == 2) return QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, v(0)), Q_ARG(QVariant, v(1)));
+            if (a.size() == 3) return QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, v(0)), Q_ARG(QVariant, v(1)), Q_ARG(QVariant, v(2)));
+            return QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, v(0)), Q_ARG(QVariant, v(1)), Q_ARG(QVariant, v(2)), Q_ARG(QVariant, v(3)));
+        };
+        QVERIFY(open(which == QLatin1String("deleting") ? QVariantList{"e1"} : which == QLatin1String("closing") ? QVariantList{"project:e1", 1}
+                   : which == QLatin1String("decision") ? QVariantList{key} : which == QLatin1String("fam") ? QVariantList{"e1", "", "Eins"}
+                                                        : QVariantList{uid(3), "project", "e1", "tester"}));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        rig.dlg = dlg;
+        if (which == QLatin1String("fam")) QVERIFY(QMetaObject::invokeMethod(dlg, "choose", Q_ARG(QVariant, QStringLiteral("fam"))));
+        if (button == QLatin1String("decisionSend")) QVERIFY(QMetaObject::invokeMethod(dlg, "startDecline"));
+        if (button == QLatin1String("decisionGrant")) rig.item("decisionAgree")->setProperty("checked", true);
+        const auto world = [&] {
+            const auto *p = rig.store.hierarchy().project("e1");
+            return QStringLiteral("%1 %2 %3 %4 %5").arg(int(book.book().tasks().first().state)).arg(p != nullptr)
+                .arg(p ? p->familyId : QString()).arg(int(rig.roleOf(3))).arg(releaseKey(rig));
+        };
+        const auto run = [&] { return arg.isValid() ? QMetaObject::invokeMethod(dlg, call.toLatin1().constData(), Q_ARG(QVariant, arg))
+                                                    : QMetaObject::invokeMethod(dlg, call.toLatin1().constData()); };
+        const QString before = world();
+        QVERIFY(dlg->property("settling").toBool());
+        QVERIFY2(rig.item(button)->isVisible() && !rig.item(button)->isEnabled(), "der Knopf ist frei");
+        QVERIFY(run());
+        QVERIFY2(world() == before && dlg->property("visible").toBool(), "die Funktion hat trotz Sperrzeit gehandelt");
+        lock->setProperty("running", false);
+        QVERIFY(rig.item(button)->isEnabled());
+        QVERIFY(run());
+        QVERIFY(world() != before);
+    }
+
+    // Beginnt die Sperrzeit, während ein Knopf den Fokus hat: Der gesperrte gibt ihn ab und holt ihn danach
+    // nicht zurück, ein freier behält ihn samt Ring.
+    void theLockMovesTheFocusOnce()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Werk")}));
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("fam").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreate"));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        auto *field = rig.dlg->property("focusTarget").value<QQuickItem *>();
+        field->setProperty("text", QStringLiteral("Neu"));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.item("familyApply")->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "settle"));
+        QCOMPARE(rig.win->activeFocusItem(), field);
+        QVERIFY2(!rig.item("familyApply")->hasFocus(), "der gesperrte Knopf hat seinen Fokuswunsch behalten");
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QCOMPARE(rig.win->activeFocusItem(), field);
+        rig.item("familyCancel")->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "settle"));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("familyCancel"));
+        QVERIFY(rig.item("familyCancel")->property("visualFocus").toBool());
+    }
+
+    // Wer im zweiten Schritt tippt, tippt weiter, auch wenn sich die Tore ändern oder der Eintrag verfällt:
+    // Sonst löste das nächste Leerzeichen „Zurück“ oder „Schließen“ aus. Von einem Knopf geht der Fokus zurück.
+    void typingKeepsTheFocus()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("review-" + key) && rig.item("review-" + key)->width() > 0);
+        review(rig, key);
+        QObject *dlg = decision(rig);
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "startDecline"));
+        QTRY_VERIFY(rig.item("decisionNote")->hasActiveFocus());
+        typeText(rig.win, "noch");
+        const auto gates = [&](QList<Gate> g) { Project e = *rig.store.hierarchy().project("e1"); e.gates = g; return rig.store.upsertProject(e); };
+        QVERIFY(gates({{GateKind::Test, {}}}));
+        QTRY_VERIFY(!dlg->property("message").toString().isEmpty());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionNote"));
+        QVERIFY(dlg->property("settling").toBool() || rig.item("decisionSend")->isEnabled());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        typeText(rig.win, " nicht");
+        QCOMPARE(rig.item("decisionNote")->property("text").toString(), QStringLiteral("noch nicht"));
+        QVERIFY(dlg->property("declining").toBool());
+
+        rig.item("decisionSend")->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(gates({}));
+        QTRY_COMPARE(rig.win->activeFocusItem(), rig.item("decisionBack"));
+
+        rig.item("decisionNote")->forceActiveFocus(Qt::TabFocusReason);
+        QCOMPARE(rig.board.decline(key, {}), QString());   // anderswo entschieden
+        QTRY_VERIFY(dlg->property("lapsed").toBool());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionNote"));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        typeText(rig.win, " x");
+        QCOMPARE(rig.item("decisionNote")->property("text").toString(), QStringLiteral("noch nicht"));   // nur noch lesbar
+        QVERIFY(dlg->property("visible").toBool());
+    }
+
+    // Was eine Rolle darf und welche erlaubt sind, ändert sich von außen: Der Klick, der dem alten Bild galt,
+    // wirkt nicht. Die eigene Wahl sperrt dagegen nicht.
+    void whatARoleMayDoIsPartOfThePicture()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openFor", Q_ARG(QVariant, uid(3)), Q_ARG(QVariant, QStringLiteral("project")),
+                                          Q_ARG(QVariant, QStringLiteral("e1")), Q_ARG(QVariant, QStringLiteral("coordinator"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QVERIFY(!rig.item("applyButton")->isEnabled());   // der Platz ist besetzt
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        QVERIFY(rig.store.clearMembership(uid(1)));
+        QTRY_VERIFY(rig.dlg->property("canApply").toBool());
+        QVERIFY(!rig.item("applyButton")->isEnabled());
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, centerOf(rig.item("applyButton")));
+        QVERIFY(rig.roleOf(3) != Role::Coordinator);
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 500);
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.dlg->setProperty("role", QStringLiteral("tester"));
+        QVERIFY(!rig.dlg->property("settling").toBool());
+        rig.dlg->setProperty("role", QStringLiteral("coordinator"));
+        rig.click("applyButton");
+        QTRY_COMPARE(rig.roleOf(3), Role::Coordinator);
+    }
+
+    // Auch ein Knopf, der nur den Platz wechselt, liegt plötzlich unter dem Zeiger: Bricht die Reihe anders um
+    // oder wechselt die Sprache, beginnt die Sperrzeit.
+    void movedButtonsAreNotArmed()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("deleting").value<QObject *>();
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        const auto top = [&](const char *n) { return rig.item(QString::fromLatin1(n))->y(); };
+        QCOMPARE(top("projectDeleteConfirm"), top("projectDeleteCancel"));
+        rig.win->resize(1100, 820);   // schmaler, aber nichts rückt in eine andere Zeile
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(!dlg->property("settling").toBool());
+        rig.win->resize(240, 820);
+        QTRY_VERIFY(top("projectDeleteConfirm") != top("projectDeleteCancel"));
+        QTRY_VERIFY(dlg->property("settling").toBool());
+        QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());
+
+        dlg->property("settleLock").value<QObject *>()->setProperty("running", false);
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QVERIFY(QCoreApplication::installTranslator(&en));
+        const auto back = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        rig.engine.retranslate();
+        QVERIFY(dlg->property("settling").toBool());
     }
 
     // Erscheint „Ausgeliefert melden“ oder geht „Projekt löschen“ auf, bleiben die übrigen Knöpfe, wo sie sind,
@@ -3406,11 +3618,13 @@ private slots:
             QVERIFY2(part->isVisible() && part->height() >= 16, qPrintable(QStringLiteral("%1: %2 px").arg(QString::fromLatin1(n)).arg(part->height())));
         }
         QVERIFY(findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());
-        // Bei genug Platz ist nichts gekürzt. Eine Folge genügt: Fünf sind mit sehr breiten Zeichen höher als
-        // jedes Fenster, das ein Bildschirm zulässt.
-        dlg->setProperty("error", five.first());
-        if (role) dlg->setProperty("consequences", five.first());
-        else if (dialog == QLatin1String("move")) dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", five.first()}});
+        // Bei genug Platz ist nichts gekürzt. Mit den breiten Kästen nur eine Folge: Fünf sind damit höher
+        // als jedes Fenster, das ein Bildschirm zulässt.
+        if (bigger < 0) {
+            dlg->setProperty("error", five.first());
+            if (role) dlg->setProperty("consequences", five.first());
+            else if (dialog == QLatin1String("move")) dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", five.first()}});
+        }
         rig.win->resize(560, 2000);
         QTRY_COMPARE(rig.win->height(), 2000);
         QTRY_VERIFY(!findItem(holder, QStringLiteral("messages"))->property("interactive").toBool());

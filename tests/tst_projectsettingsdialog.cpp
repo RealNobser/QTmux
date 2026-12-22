@@ -296,6 +296,8 @@ private slots:
         QVERIFY(r.store.upsertProject(other));
         r.store.setMembership({QStringLiteral("t2"), {NodeKind::Project, QStringLiteral("P1")}, Role::Tester, {}});
         r.click("settingsApply");
+        // Auch das Häkchen gilt erst wieder, wenn man die neuen Folgen lesen konnte.
+        QVERIFY(r.dlg->property("settling").toBool() && !r.item("severeCheck")->isEnabled());
         QCOMPARE(r.p().gates, other.gates);
         QCOMPARE(r.p().maxSessions, 0);
         QVERIFY2(r.text("settingsError").contains(QStringLiteral("aus Ihrem Entwurf genommen: Prüfkette und Prüfprofile.")), qPrintable(r.text("settingsError")));

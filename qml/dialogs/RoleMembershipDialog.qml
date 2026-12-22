@@ -66,6 +66,7 @@ AppDialog {
     function keep(name, value) {
         if (JSON.stringify(dlg[name]) !== JSON.stringify(value)) dlg[name] = value
     }
+    function offered() { return JSON.stringify([options, capabilityLines, reviewProfile]) }
     function recompute() {
         const has = sessionUid.length > 0
         // Nachbesserung P10: Eine verwaiste Zugehörigkeit (der Knoten ist aus dem Aufbau
@@ -115,7 +116,14 @@ AppDialog {
     onNodeChoicesChanged: nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
     Connections {
         target: dlg.overview
-        function onChanged() { if (dlg.visible) dlg.recompute() }
+        // Von außen: Was erlaubt ist und was die Rolle darf, zählt hier als neuer Stand. In `shownState`
+        // stünde es falsch: Beides ändert sich auch mit jeder eigenen Wahl, und die sperrt nicht.
+        function onChanged() {
+            if (!dlg.visible) return
+            const was = dlg.offered()
+            dlg.recompute()
+            if (dlg.offered() !== was) dlg.settle()
+        }
     }
     readonly property var chosen: {
         for (let i = 0; i < options.length; ++i)
@@ -179,6 +187,7 @@ AppDialog {
     // Folgen und Sperren zählen als Stand; die eigene Wahl steht im Dialog, wo man sie trifft.
     shownState: JSON.stringify([sessionUid, loadedState, consequences, sessionEnded, changedOutside, outsideText])
     ownEnter: true
+    buttonArea: buttonRow
     enterWaits: nodeBox.popup.visible || profileBox.popup.visible
     // Nachbesserung P10, Regel der Familie: Enter löst nie etwas anderes aus als das sichtbar
     // Hervorgehobene. Trägt ein Knopf den Fokusring, löst Enter DIESEN aus (auch

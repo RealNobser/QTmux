@@ -72,13 +72,16 @@ AppDialog {
     }
     // Was eben noch frei war, ist jetzt gesperrt: Häkchen fort, Fokus zurück auf „Später“ bzw.
     // „Schließen“, im zweiten Schritt auf „Zurück“: Dort stehen die Tore nicht, und wer sie prüfen will,
-    // geht zurück.
+    // geht zurück. Ein Feld, in dem der Mensch gerade tippt, behält den Fokus: Sonst löste das nächste
+    // Leerzeichen den Knopf aus, zu dem er sprang.
     function tell(why) {
-        restFocus()   // vor dem Sperren
+        const typing = note.activeFocus
+        if (!typing) restFocus()   // vor dem Sperren
         agree.checked = false
         message = why
         stepFresh = false
         settle()
+        if (typing) return
         const to = declining && !lapsed ? backButton : laterButton
         to.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -86,7 +89,7 @@ AppDialog {
     // Doppelklicks auf „Zurückweisen …“.
     property bool stepFresh: false
     function lapse(why) {
-        restFocus()
+        if (!note.activeFocus) restFocus()
         lapsed = true
         tell(why)
     }
@@ -137,6 +140,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     focusTarget: laterButton.visible ? laterButton : backButton
     ownEnter: true
+    buttonArea: buttonRow
     onEnterPressed: {
         for (const b of [laterButton, declineButton, grantButton, backButton, sendButton])
             if (b.activeFocus && b.enabled) { b.clicked(); return }
@@ -394,7 +398,8 @@ AppDialog {
                     id: note
                     objectName: "decisionNote"
                     Layout.fillWidth: true
-                    enabled: !dlg.lapsed
+                    readOnly: dlg.lapsed   // nicht gesperrt, sonst verlöre es den Fokus
+                    opacity: dlg.lapsed ? 0.45 : 1.0
                     maximumLength: 1000
                     Accessible.name: qsTr("Ihre Begründung (freiwillig)")
                 }
