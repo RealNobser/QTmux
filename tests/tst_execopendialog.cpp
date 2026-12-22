@@ -105,7 +105,7 @@ private slots:
         QVERIFY(label->property("lineCount").toInt() > 1);
 
         // Enter lehnt ab. Der Shortcut ist scharf, solange der Dialog sichtbar ist.
-        QObject *enter = dlg->findChild<QObject *>(QStringLiteral("enterRejects"));
+        QObject *enter = dlg->findChild<QObject *>(QStringLiteral("dialogEnter"));
         QVERIFY(enter);
         QCOMPARE(enter->property("enabled").toBool(), true);
         const QVariantList keys = enter->property("sequences").toList();

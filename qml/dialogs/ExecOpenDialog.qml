@@ -6,7 +6,7 @@ import QTmux
 // im Terminal; ohne Rückfrage startete ein Strg-/Cmd-Klick das Programm sofort.
 //
 // Die Vorgabe ist ABBRECHEN: `Dialog.Open` zählt in AppDialog nicht als Bestätigen-Knopf, Enter
-// bestätigt also nicht, und der Shortcut hier lehnt ausdrücklich ab. Es gibt bewusst kein „nicht
+// bestätigt also nicht, und `onEnterPressed` lehnt ausdrücklich ab. Es gibt bewusst kein „nicht
 // mehr fragen“. Gezeigt wird der vollständige Pfad, umbrochen statt gekürzt.
 AppDialog {
     id: dlg
@@ -15,12 +15,8 @@ AppDialog {
     title: qsTr("Ausführbare Datei öffnen?")
     standardButtons: Dialog.Open | Dialog.Cancel
 
-    Shortcut {
-        objectName: "enterRejects"
-        sequences: ["Return", "Enter"]
-        enabled: dlg.visible
-        onActivated: dlg.reject()
-    }
+    ownEnter: true
+    onEnterPressed: dlg.reject()
 
     Column {
         width: 420
