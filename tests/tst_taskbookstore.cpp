@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 
 #include <QDir>
 #include <QFile>
