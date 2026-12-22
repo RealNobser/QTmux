@@ -18,6 +18,7 @@
 // wie die Eigenschaft; „none“ und Unbekanntes liefern „transparent“.
 
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QColor>
 #include <QFile>
 #include <QMetaProperty>
