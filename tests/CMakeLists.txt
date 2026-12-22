@@ -984,3 +984,9 @@ add_test(NAME test_mcpenforce COMMAND test_mcpenforce)
 if(WIN32)
     set_target_properties(test_mcpenforce PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-170, Stufe 5: Auftragsbuch an der Familie (Prüfer an der Familie, Familien-Aufträge,
+# „gehört zu“, Familienwechsel), ohne Platte.
+qt_add_executable(test_taskbookfamily tst_taskbookfamily.cpp)
+target_link_libraries(test_taskbookfamily PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_taskbookfamily COMMAND test_taskbookfamily)

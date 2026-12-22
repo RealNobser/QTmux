@@ -4183,12 +4183,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="141"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="185"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>You fill a vacant position through the roles, not here.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="146"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="190"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>This item is no longer waiting for you.</translation>
     </message>
@@ -4679,88 +4679,88 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::roleenforce</name>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="50"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="53"/>
         <source>Den Aufbau aus Familien, Projekten und Rollen ändert nur der Mensch.</source>
         <translation>Only the human changes the structure of families, projects and roles.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="51"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="54"/>
         <source>Globale Einstellungen ändert nur der Mensch.</source>
         <translation>Only the human changes global settings.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="52"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
         <source>Diese Handlung passt nicht zu diesem Ziel.</source>
         <translation>This action does not fit this target.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="53"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="56"/>
         <source>Das Ziel gehört zu keinem Projekt und keiner Familie.</source>
         <translation>The target belongs to no project and no family.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="54"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
         <source>Diese Sitzung liegt außerhalb Ihres Blicks.</source>
         <translation>This session is outside your view.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="55"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
         <source>Diese Sitzung steuern Sie nicht.</source>
         <translation>You do not control this session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="57"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
         <source>Nachrichten gehen nach oben oder an Sitzungen, die Sie führen.</source>
         <translation>Messages go upwards or to sessions you lead.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="58"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="61"/>
         <source>Das gilt nur für die eigene Sitzung.</source>
         <translation>This applies only to your own session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="59"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
         <source>Ihre Rolle legt hier keine Sitzungen an.</source>
         <translation>Your role does not create sessions here.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="60"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
         <source>Das Projekt hat die Höchstzahl an Sitzungen erreicht.</source>
         <translation>The project has reached its maximum number of sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="62"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
         <source>„Alle, auch künftige“ ist für eine Rolle nicht möglich; nennen Sie die Sitzungen.</source>
         <translation>“All, including future ones” is not possible for a role; name the sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="63"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="66"/>
         <source>Das Ziel enthält keine Sitzung.</source>
         <translation>The target contains no session.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="64"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="67"/>
         <source>Coordinators desselben Projekts steuern einander nicht.</source>
         <translation>Coordinators of the same project do not control each other.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="65"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="68"/>
         <source>Den Fokus wechselt nur der Mensch.</source>
         <translation>Only the human changes the focus.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="96"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="99"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.</source>
         <translation>QTmux does not recognise the caller; calls without a recognised session are switched off.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="100"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="103"/>
         <source>QTmux erkennt den Aufrufer nicht; ohne erkannte Sitzung ist nur Lesen erlaubt.</source>
         <translation>QTmux does not recognise the caller; without a recognised session only reading is allowed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleEnforce.cpp" line="117"/>
-        <location filename="../src/core/RoleEnforce.cpp" line="127"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="120"/>
+        <location filename="../src/core/RoleEnforce.cpp" line="130"/>
         <source>Die Angaben dieses Aufrufs ließen sich nicht prüfen; unter der Rechte-Regel wird er darum abgelehnt.</source>
         <translation>The details of this call could not be checked; under the role rule it is therefore refused.</translation>
     </message>
@@ -4906,231 +4906,236 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Task %1 “%2”</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="184"/>
+        <location filename="../src/core/TaskBook.cpp" line="185"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.</source>
         <translation>QTmux does not recognise the caller; only recognised sessions handle tasks.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="186"/>
+        <location filename="../src/core/TaskBook.cpp" line="187"/>
         <source>QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er lesen, aber nichts ändern.</source>
         <translation>QTmux does not recognise the caller as a session; the caller only names one. It can read the task book but change nothing.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="189"/>
+        <location filename="../src/core/TaskBook.cpp" line="190"/>
         <source>Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.</source>
         <translation>This session has no role; sessions without a role handle no tasks.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="191"/>
+        <location filename="../src/core/TaskBook.cpp" line="192"/>
         <source>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</source>
         <translation>Only the coordinator assigns tasks (the meta-coordinator assigns to coordinators).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="193"/>
+        <location filename="../src/core/TaskBook.cpp" line="194"/>
         <source>An diese Sitzung dürfen Sie keinen Auftrag vergeben.</source>
         <translation>You may not assign a task to this session.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="195"/>
+        <location filename="../src/core/TaskBook.cpp" line="196"/>
         <source>Einen Auftrag an sich selbst vergibt niemand.</source>
         <translation>Nobody assigns a task to themselves.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="197"/>
+        <location filename="../src/core/TaskBook.cpp" line="198"/>
         <source>Das meldet nur die Sitzung, die den Auftrag hat.</source>
         <translation>Only the session that holds the task reports this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="199"/>
+        <location filename="../src/core/TaskBook.cpp" line="200"/>
         <source>Das meldet nur der Auftraggeber oder der Mensch.</source>
         <translation>Only the assigner or the human reports this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="201"/>
+        <location filename="../src/core/TaskBook.cpp" line="202"/>
         <source>Das können nur Auftraggeber und Empfänger.</source>
         <translation>Only the assigner and the recipient can do this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="203"/>
+        <location filename="../src/core/TaskBook.cpp" line="204"/>
         <source>Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</source>
         <translation>Your role or review profile does not judge this gate.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="205"/>
+        <location filename="../src/core/TaskBook.cpp" line="206"/>
         <source>Über den eigenen Auftrag urteilt niemand.</source>
         <translation>Nobody judges their own task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="207"/>
+        <location filename="../src/core/TaskBook.cpp" line="208"/>
         <source>Sie gehören nicht zum Projekt dieses Auftrags.</source>
         <translation>You do not belong to the project of this task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="209"/>
+        <location filename="../src/core/TaskBook.cpp" line="210"/>
         <source>Das entscheidet nur der Mensch.</source>
         <translation>Only the human decides this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="211"/>
+        <location filename="../src/core/TaskBook.cpp" line="212"/>
         <source>In diesem Projekt gibt nur der Mensch die Auslieferung frei.</source>
         <translation>In this project only the human approves the release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="213"/>
+        <location filename="../src/core/TaskBook.cpp" line="214"/>
         <source>Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.</source>
         <translation>The next higher position approves the release, not you.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="215"/>
+        <location filename="../src/core/TaskBook.cpp" line="216"/>
         <source>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</source>
         <translation>The task does not allow this in its current state.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="217"/>
+        <location filename="../src/core/TaskBook.cpp" line="218"/>
         <source>Diesen Auftrag gibt es nicht.</source>
         <translation>This task does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="219"/>
+        <location filename="../src/core/TaskBook.cpp" line="220"/>
         <source>Dieses Tor steht nicht in der Prüfkette des Projekts.</source>
         <translation>This gate is not in the project&apos;s review chain.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="221"/>
+        <location filename="../src/core/TaskBook.cpp" line="222"/>
         <source>Bitte den Commit angeben.</source>
         <translation>Please give the commit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="223"/>
+        <location filename="../src/core/TaskBook.cpp" line="224"/>
         <source>Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).</source>
         <translation>This is not a commit id (7 to 64 hex characters).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="225"/>
+        <location filename="../src/core/TaskBook.cpp" line="226"/>
         <source>Das ist nicht der Commit, der zur Prüfung steht.</source>
         <translation>This is not the commit under review.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="227"/>
+        <location filename="../src/core/TaskBook.cpp" line="228"/>
         <source>Dieser Commit steht schon zur Prüfung.</source>
         <translation>This commit is already under review.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="229"/>
+        <location filename="../src/core/TaskBook.cpp" line="230"/>
         <source>Für dieses Tor ist keine Ausnahme erbeten.</source>
         <translation>No exception has been requested for this gate.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="231"/>
+        <location filename="../src/core/TaskBook.cpp" line="232"/>
         <source>Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.</source>
         <translation>An exception for this gate has already been requested or granted.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="233"/>
+        <location filename="../src/core/TaskBook.cpp" line="234"/>
         <source>Der Text ist zu lang.</source>
         <translation>The text is too long.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="235"/>
+        <location filename="../src/core/TaskBook.cpp" line="236"/>
         <source>Bitte einen Titel angeben.</source>
         <translation>Please give a title.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="237"/>
+        <location filename="../src/core/TaskBook.cpp" line="238"/>
         <source>Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.</source>
         <translation>The task book is full; please wait for tasks to close or withdraw some.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="239"/>
+        <location filename="../src/core/TaskBook.cpp" line="240"/>
         <source>Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.</source>
         <translation>This id matches several tasks; please give the node.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="242"/>
+        <source>„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.</source>
+        <translation>“Part of” names only an open family task that you received yourself.</translation>
     </message>
 </context>
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="639"/>
+        <location filename="../src/core/TaskBook.cpp" line="706"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: You have been assigned a task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="640"/>
+        <location filename="../src/core/TaskBook.cpp" line="707"/>
         <source>Verweis: %1</source>
         <translation>Pointer: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="756"/>
+        <location filename="../src/core/TaskBook.cpp" line="823"/>
         <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
         <translation>%1: The exception for gate %2 is declined.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="772"/>
+        <location filename="../src/core/TaskBook.cpp" line="839"/>
         <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
         <translation>%1: The human has waived gate %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="814"/>
+        <location filename="../src/core/TaskBook.cpp" line="881"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in progress.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="817"/>
+        <location filename="../src/core/TaskBook.cpp" line="884"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: in review, commit %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="821"/>
+        <location filename="../src/core/TaskBook.cpp" line="888"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="825"/>
+        <location filename="../src/core/TaskBook.cpp" line="892"/>
         <source>%1: Tor %2 %3 (Commit %4).</source>
         <translation>%1: gate %2 %3 (commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="830"/>
+        <location filename="../src/core/TaskBook.cpp" line="897"/>
         <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
         <translation>%1: exception for gate %2 requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="834"/>
+        <location filename="../src/core/TaskBook.cpp" line="901"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="836"/>
+        <location filename="../src/core/TaskBook.cpp" line="903"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: release approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="839"/>
+        <location filename="../src/core/TaskBook.cpp" line="906"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: released.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="842"/>
+        <location filename="../src/core/TaskBook.cpp" line="909"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="849"/>
-        <location filename="../src/core/TaskBook.cpp" line="852"/>
+        <location filename="../src/core/TaskBook.cpp" line="916"/>
+        <location filename="../src/core/TaskBook.cpp" line="919"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: sent back for rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="850"/>
+        <location filename="../src/core/TaskBook.cpp" line="917"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: flagged, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="857"/>
+        <location filename="../src/core/TaskBook.cpp" line="924"/>
         <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="860"/>
+        <location filename="../src/core/TaskBook.cpp" line="927"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
