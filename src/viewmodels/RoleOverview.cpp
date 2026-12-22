@@ -107,7 +107,7 @@ void RoleOverview::flush()
     m_pending = false;
     if (!m_dirty || !m_active) return;
     m_dirty = false;
-    ++m_revision;
+    m_revision = m_revision < 1000000 ? m_revision + 1 : 0;
     emit changed();
 }
 

@@ -141,7 +141,7 @@ TaskBookStore *TaskBoard::book() const { return m_tForTest ? m_tForTest : TaskBo
 
 void TaskBoard::announce()
 {
-    ++m_revision;   // vor dem Signal: Wer zuerst hört, liest schon den neuen Stand
+    m_revision = m_revision < 1000000 ? m_revision + 1 : 0;   // vor dem Signal: Wer zuerst hört, liest schon den neuen Stand
     emit waitingChanged();
 }
 
