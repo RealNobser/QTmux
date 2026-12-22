@@ -15,7 +15,10 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <functional>
+
 #include "ITerminalBackend.h"
+#include "Pty.h"
 #include "PtyBackend.h"
 #include "Session.h"
 #include "TerminalItem.h"
@@ -232,43 +235,72 @@ private slots:
         s.start(200, 24);
         item.setSession(&s);
         s.writeFromUser("PS1='bereit> '\r");
-        QTRY_VERIFY_WITH_TIMEOUT(s.screen()->screenText().contains("bereit> "), 10000);
-        QCOMPARE(s.pathStyle(), shellquote::Style::Posix);
-        // Hält ein anderes Programm das Terminal, gilt nur, was überall gleich ankommt.
-        s.writeFromUser("sleep 30\r");
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
-        s.writeFromUser("\x03");
+        // Am ZEILENANFANG: Das Echo der getippten Zeile enthält den Text schon, bevor die Shell läuft.
+        QTRY_VERIFY_WITH_TIMEOUT(s.screen()->screenText().split('\n').contains(QStringLiteral("bereit>"))
+                                     || s.screen()->screenText().contains("\nbereit> "), 10000);
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
-        // Ein Skript heißt wie eine Shell, aber es liest ein Programm darin.
+        // Der Prompt steht und ist zur Ruhe gekommen: Was man einer Shell davor tippt, verwirft sie.
+        const auto atPrompt = [&](int tries = 400) {
+            const auto lastLine = [&] { return s.screen()->screenText().trimmed().split('\n').last(); };
+            for (int calm = 0, n = 0; n < tries; ++n) {
+                calm = lastLine() == QLatin1String("bereit>") ? calm + 1 : 0;
+                if (calm >= 6) return true;
+                QTest::qWait(25);
+            }
+            return false;
+        };
+        // Tippt das Kommando, bis `seen` gilt, und bricht es danach ab.
+        const auto during = [&](const QByteArray &line, const std::function<bool()> &seen) {
+            for (int attempt = 0; attempt < 5; ++attempt) {
+                if (!atPrompt()) return false;
+                s.writeFromUser(line + "\r");
+                const bool ok = QTest::qWaitFor(seen, 2000);
+                // Ein Abbruch in dem Augenblick, bevor das Programm läuft, geht verloren.
+                bool back = false;
+                for (int k = 0; k < 10 && !back; ++k) {
+                    s.writeFromUser("\x03");
+                    back = atPrompt(40);
+                }
+                if (ok) return back;
+            }
+            return false;
+        };
+        const auto style = [&](shellquote::Style want) { return [&s, want] { return s.pathStyle() == want; }; };
+        // Hält ein anderes Programm das Terminal, gilt nur, was überall gleich ankommt.
+        QVERIFY(during("sleep 30", style(shellquote::Style::Unknown)));
+        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        // Ein Skript heißt wie eine Shell, aber es liest ein Programm darin. Erst nachsehen, wenn
+        // dieses läuft (es legt eine Datei an).
         {
             QFile f(home.filePath("huelle"));
-            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\ncat >/dev/null\necho ende\n") > 0);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\nsh -c 'touch laeuft; exec cat' >/dev/null\necho ende\n") > 0);
             f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         }
-        s.writeFromUser("./huelle\r");
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
-        QTest::qWait(300);
-        QCOMPARE(s.pathStyle(), shellquote::Style::Unknown);
-        s.writeFromUser("\x03");
+        QVERIFY(during("./huelle", [&] {
+            return QFile::exists(home.filePath("laeuft")) && s.pathStyle() == shellquote::Style::Unknown;
+        }));
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
         // Eine darin gestartete Shell am Prompt.
-        s.writeFromUser("/bin/bash --norc\r");
-        QTest::qWait(500);
+        QVERIFY(atPrompt());
+        s.writeFromUser("PS1='innen> ' /bin/bash --norc\r");
+        QTRY_VERIFY(s.screen()->screenText().trimmed().split('\n').last() == QLatin1String("innen>"));
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
         s.writeFromUser("exit\r");
-        QTest::qWait(300);
+        QVERIFY(atPrompt());
         // Ein Agent: erst, wenn er selbst gesehen wurde, und danach nicht mehr.
         QVERIFY(QFile::link("/bin/sleep", home.filePath("claude")));
-        s.writeFromUser("PATH=$PWD:$PATH\r");
-        s.writeFromUser("claude 30\r");
-        QTRY_COMPARE(s.agentId(), QStringLiteral("claude"));
-        QTRY_VERIFY((s.refreshAgentPresence(), s.pathStyle() == shellquote::Style::Posix));
-        s.writeFromUser("\x03");
-        QTest::qWait(300);
-        s.writeFromUser("sleep 30\r");           // der Vermerk steht noch, der Agent ist fort
-        QTRY_COMPARE(s.pathStyle(), shellquote::Style::Unknown);
-        s.writeFromUser("\x03");
+        // Per Pfad: nie ein echter Agent aus dem Suchpfad. Gewartet wird, bis das Programm selbst
+        // läuft; davor hält für einen Augenblick eine Kopie der Shell das Terminal.
+        QVERIFY(during("./claude 30", [&] {
+            s.refreshAgentPresence();
+            const QString name = Pty::processName(pty->foregroundProcessGroup());
+            return !name.isEmpty() && !isShellProcessName(name) && s.agentId() == QLatin1String("claude")
+                   && s.pathStyle() == shellquote::Style::Posix;
+        }));
+        QVERIFY(!s.agentId().isEmpty());          // der Vermerk steht noch, der Agent ist fort
+        QVERIFY(during("sleep 30", style(shellquote::Style::Unknown)));
         QTRY_COMPARE(s.pathStyle(), shellquote::Style::Posix);
+        QVERIFY(atPrompt());
         s.writeFromUser("cat ");
         QVERIFY(item.dropUrls({QUrl::fromLocalFile(home.filePath(name))}));
         QTRY_VERIFY(s.screen()->screenText().contains("!x.txt"));
