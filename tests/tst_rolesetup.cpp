@@ -309,6 +309,40 @@ private slots:
         }
     }
 
+    /// Zwei Gruppen im selben Repository: „Später“ bei der einen lässt die andere stehen. × blendet beide aus.
+    void postponingOneGroupKeepsTheOther()
+    {
+        for (const bool dismiss : {false, true}) {
+            Rig rig;
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000051"), "/w/alpha/a", "Eins");
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000052"), "/w/alpha/b", "Zwei");
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000053"), "/w/alpha/c", {});   // steht in beiden
+            rig.setup.setSessions(&rig.sessions);
+            QTRY_COMPARE(rig.setup.proposalCount(), 2);
+            const auto flag = [&](const char *key, const char *name) {
+                for (const QVariant &v : rig.setup.proposals())
+                    if (v.toMap().value("key").toString() == QLatin1String(key)) return v.toMap().value(name).toBool();
+                return false;
+            };
+            const QVariantList all = rig.setup.proposals();
+            QCOMPARE(all.at(0).toMap().value("dirs"), all.at(1).toMap().value("dirs"));   // Positivkontrolle
+            if (dismiss) {
+                rig.setup.dismissProposals();
+                QVERIFY(flag("group:Eins", "dismissed") && flag("group:Zwei", "dismissed"));
+                continue;
+            }
+            rig.setup.postponeProposal("group:Eins");
+            QVERIFY(flag("group:Eins", "postponed"));
+            QVERIFY(!flag("group:Zwei", "postponed"));
+            QCOMPARE(rig.setup.proposalCount(), 1);
+            // Umbenannt ist es weiter derselbe Vorschlag.
+            rig.infos[0].group = QStringLiteral("Uno");
+            rig.setup.refreshProposals();
+            QVERIFY(flag("group:Uno", "postponed"));
+            QVERIFY(!flag("group:Zwei", "postponed"));
+        }
+    }
+
     /// Passt ein Vorschlag zu einem Projekt, das es gibt (Verzeichnis vor Name), nennt er es und lässt sich
     /// dorthin annehmen: kein zweites Projekt, Name und Kürzel bleiben, Neues kommt dazu.
     void proposalJoinsTheMatchingProject()

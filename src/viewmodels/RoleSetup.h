@@ -217,15 +217,18 @@ private:
     QList<proposal::Proposal> m_dirProposals;   ///< aus `proposalForDirectory`, je Schlüssel einer
     /// M3: je Schlüssel der zuletzt gelieferte Vorschlag; angenommen wird, was er zeigte.
     mutable QHash<QString, proposal::Proposal> m_shown;
-    /// Vorschläge, zu denen bis zum nächsten Start kein Hinweis mehr kommt. Gemerkt sind auch ihre
-    /// Verzeichnisse: Kommt eine der Sitzungen in eine Gruppe, trägt derselbe Vorschlag einen anderen Schlüssel.
+    /// Vorschläge, zu denen bis zum nächsten Start kein Hinweis mehr kommt. Gemerkt sind auch ihre Verzeichnisse
+    /// und Sitzungen: Kommt eine der Sitzungen in eine Gruppe, trägt derselbe Vorschlag einen anderen Schlüssel.
+    /// Verzeichnisse allein genügen nur nach ×, das alles ausblendet: Zwei Gruppen können eine Wurzel teilen, und
+    /// „Später“ bei der einen darf die andere nicht verschlucken.
     struct Quiet {
-        QSet<QString> keys, dirs;
+        bool dirsAlone = false;
+        QSet<QString> keys, dirs, sessions;
         void add(const proposal::Proposal &p);
         bool contains(const proposal::Proposal &p) const;
     };
     Quiet m_postponed;   ///< „Später“ im Dialog
-    Quiet m_dismissed;   ///< × am Hinweis
+    Quiet m_dismissed{.dirsAlone = true, .keys = {}, .dirs = {}, .sessions = {}};   ///< × am Hinweis
     QHash<QString, JoinTarget> m_join;   ///< je Schlüssel das passende Projekt, beim Zählen bestimmt
     /// Titel der Sitzungen aus den Vorschlägen: Ist eine inzwischen geschlossen, nennt die Meldung
     /// trotzdem ihren Titel und nicht ihre Kennung.

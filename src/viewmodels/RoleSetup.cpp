@@ -445,13 +445,16 @@ void RoleSetup::Quiet::add(const proposal::Proposal &p)
 {
     keys.insert(keyOf(p));
     for (const proposal::ProposedDir &d : p.dirs) dirs.insert(d.path);
+    for (const QString &uid : p.sessionUids) sessions.insert(uid);
 }
 
 bool RoleSetup::Quiet::contains(const proposal::Proposal &p) const
 {
-    return keys.contains(keyOf(p))
-           || (!p.dirs.isEmpty()
-               && std::all_of(p.dirs.cbegin(), p.dirs.cend(), [this](const proposal::ProposedDir &d) { return dirs.contains(d.path); }));
+    if (keys.contains(keyOf(p))) return true;
+    const bool dirsSeen = std::all_of(p.dirs.cbegin(), p.dirs.cend(), [this](const proposal::ProposedDir &d) { return dirs.contains(d.path); });
+    const bool sessionsSeen = !p.sessionUids.isEmpty()
+        && std::all_of(p.sessionUids.cbegin(), p.sessionUids.cend(), [this](const QString &uid) { return sessions.contains(uid); });
+    return dirsSeen && (sessionsSeen || (dirsAlone && !p.dirs.isEmpty()));
 }
 
 void RoleSetup::dismissProposals()
