@@ -68,7 +68,10 @@ Rectangle {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("Familie · %1 Sitzungen · %2 Projekte").arg(ff.family.sessionCount).arg(ff.family.projectCount)
+                    objectName: "familyCount-" + ff.family.id
+                    text: qsTr("Familie · %1 · %2")
+                          .arg(ff.family.sessionCount === 1 ? qsTr("1 Sitzung") : qsTr("%1 Sitzungen").arg(ff.family.sessionCount))
+                          .arg(ff.family.projectCount === 1 ? qsTr("1 Projekt") : qsTr("%1 Projekte").arg(ff.family.projectCount))
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.muted

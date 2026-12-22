@@ -1239,24 +1239,40 @@
         <translation>Collapse “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="71"/>
         <source>Familie · %1 Sitzungen · %2 Projekte</source>
-        <translation>Family · %1 sessions · %2 projects</translation>
+        <translation type="vanished">Family · %1 sessions · %2 projects</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="150"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="153"/>
         <source>An der Familie, für alle Projekte</source>
         <translation>On the family, for all projects</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="223"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="73"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="226"/>
         <source>1 Sitzung</source>
         <translation>1 session</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="223"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="72"/>
+        <source>Familie · %1 · %2</source>
+        <translation>Family · %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="73"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="226"/>
         <source>%1 Sitzungen</source>
         <translation>%1 sessions</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="74"/>
+        <source>1 Projekt</source>
+        <translation>1 project</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="74"/>
+        <source>%1 Projekte</source>
+        <translation>%1 projects</translation>
     </message>
 </context>
 <context>
@@ -3775,37 +3791,51 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>%1 without a role</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="118"/>
-        <source>%1 Aufträge · %2 zur Prüfung · %3 freigegeben</source>
-        <translation>%1 tasks · %2 in review · %3 approved</translation>
+        <location filename="../qml/overview/ProjectCard.qml" line="119"/>
+        <source>%1 · %2 zur Prüfung · %3 freigegeben</source>
+        <translation>%1 · %2 in review · %3 approved</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="135"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="120"/>
+        <source>1 Auftrag</source>
+        <translation>1 task</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="120"/>
+        <source>%1 Aufträge</source>
+        <translation>%1 tasks</translation>
+    </message>
+    <message>
+        <source>%1 Aufträge · %2 zur Prüfung · %3 freigegeben</source>
+        <translation type="vanished">%1 tasks · %2 in review · %3 approved</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="136"/>
         <source>Prüfkette</source>
         <translation>Review chain</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="159"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="160"/>
         <source>%1 · unbesetzt</source>
         <translation>%1 · vacant</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="231"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="232"/>
         <source>Führt aus</source>
         <translation>Doing the work</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="246"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="247"/>
         <source>Prüft im Projekt</source>
         <translation>Reviewing in the project</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="271"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="272"/>
         <source>Ohne Rolle</source>
         <translation>No role</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="317"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="318"/>
         <source>Offene Aufträge</source>
         <translation>Open tasks</translation>
     </message>
@@ -4528,13 +4558,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="237"/>
         <source>Prüfprofil „%1“ gibt es in „%2“ nicht</source>
-        <translation>Review profile “%1” doesn't exist in “%2”</translation>
+        <translation>Review profile “%1” doesn&apos;t exist in “%2”</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="239"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="250"/>
         <source>Diesen Knoten gibt es nicht.</source>
-        <translation>This node doesn't exist.</translation>
+        <translation>This node doesn&apos;t exist.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="241"/>
@@ -4552,7 +4582,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/RoleOverview.cpp" line="651"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="667"/>
         <source>Der Aufbau ist nicht geladen.</source>
-        <translation>The structure isn't loaded.</translation>
+        <translation>The structure isn&apos;t loaded.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="313"/>
@@ -4563,7 +4593,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="318"/>
         <source>Nicht möglich: Die Sitzung gehört zu keinem Projekt.</source>
-        <translation>Not possible: the session doesn't belong to a project.</translation>
+        <translation>Not possible: the session doesn&apos;t belong to a project.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="327"/>
@@ -4593,22 +4623,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="354"/>
         <source>die Sitzungen der Familie</source>
-        <translation>the family's sessions</translation>
+        <translation>the family&apos;s sessions</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="354"/>
         <source>die Sitzungen des Projekts</source>
-        <translation>the project's sessions</translation>
+        <translation>the project&apos;s sessions</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="355"/>
         <source>einen Teil der Sitzungen der Familie</source>
-        <translation>some of the family's sessions</translation>
+        <translation>some of the family&apos;s sessions</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="356"/>
         <source>einen Teil der Sitzungen des Projekts</source>
-        <translation>some of the project's sessions</translation>
+        <translation>some of the project&apos;s sessions</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="357"/>
@@ -4623,22 +4653,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="366"/>
         <source>Hält die Projekte der Familie auf gleichem Stand. Sieht und liest alles in der Familie, weist nur Coordinators an und gibt Auslieferungen frei.</source>
-        <translation>Keeps the family's projects in step. Sees and reads everything in the family, instructs only coordinators and approves releases.</translation>
+        <translation>Keeps the family&apos;s projects in step. Sees and reads everything in the family, instructs only coordinators and approves releases.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="369"/>
         <source>Führt das Projekt. Erschafft, startet, stoppt und löscht Sitzungen des Projekts und vergibt Aufträge.</source>
-        <translation>Leads the project. Creates, starts, stops and deletes the project's sessions and assigns tasks.</translation>
+        <translation>Leads the project. Creates, starts, stops and deletes the project&apos;s sessions and assigns tasks.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="373"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Sie. Erschafft, startet und stoppt keine Sitzungen.</source>
-        <translation>Works on a task and controls only itself. Reports to you. Doesn't create, start or stop sessions.</translation>
+        <translation>Works on a task and controls only itself. Reports to you. Doesn&apos;t create, start or stop sessions.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="374"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an %1. Erschafft, startet und stoppt keine Sitzungen.</source>
-        <translation>Works on a task and controls only itself. Reports to %1. Doesn't create, start or stop sessions.</translation>
+        <translation>Works on a task and controls only itself. Reports to %1. Doesn&apos;t create, start or stop sessions.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="378"/>
@@ -4768,7 +4798,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="576"/>
         <source>Die Familie des Projekts gibt es nicht.</source>
-        <translation>The project's family doesn't exist.</translation>
+        <translation>The project&apos;s family doesn&apos;t exist.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="579"/>
@@ -4788,12 +4818,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="653"/>
         <source>Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).</source>
-        <translation>The structure can't be saved in this session (%1).</translation>
+        <translation>The structure can&apos;t be saved in this session (%1).</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="655"/>
         <source>Die Änderung wurde nicht angenommen.</source>
-        <translation>The change wasn't accepted.</translation>
+        <translation>The change wasn&apos;t accepted.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="662"/>
@@ -4804,14 +4834,14 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/RoleOverview.cpp" line="683"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="715"/>
         <source>Der Name darf nicht leer sein.</source>
-        <translation>The name can't be empty.</translation>
+        <translation>The name can&apos;t be empty.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="686"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="699"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="708"/>
         <source>Dieses Projekt gibt es nicht.</source>
-        <translation>This project doesn't exist.</translation>
+        <translation>This project doesn&apos;t exist.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="696"/>
@@ -4822,7 +4852,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/RoleOverview.cpp" line="718"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="727"/>
         <source>Diese Familie gibt es nicht.</source>
-        <translation>This family doesn't exist.</translation>
+        <translation>This family doesn&apos;t exist.</translation>
     </message>
 </context>
 <context>

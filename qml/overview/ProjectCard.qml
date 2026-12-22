@@ -115,8 +115,9 @@ Rectangle {
             }
             Item { Layout.fillWidth: true }
             Text {
-                text: qsTr("%1 Aufträge · %2 zur Prüfung · %3 freigegeben")
-                      .arg(pc.tasks.length)
+                objectName: "taskCount-" + pc.project.id
+                text: qsTr("%1 · %2 zur Prüfung · %3 freigegeben")
+                      .arg(pc.tasks.length === 1 ? qsTr("1 Auftrag") : qsTr("%1 Aufträge").arg(pc.tasks.length))
                       .arg(pc.tasks.filter(t => t.state === "in-review").length)
                       .arg(pc.tasks.filter(t => t.state === "approved" || t.state === "release-approved").length)
                 textFormat: Text.PlainText

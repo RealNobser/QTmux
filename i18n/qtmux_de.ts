@@ -1245,24 +1245,40 @@ ame</translation>
         <translation>„%1“ einklappen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="71"/>
         <source>Familie · %1 Sitzungen · %2 Projekte</source>
-        <translation>Familie · %1 Sitzungen · %2 Projekte</translation>
+        <translation type="vanished">Familie · %1 Sitzungen · %2 Projekte</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="150"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="153"/>
         <source>An der Familie, für alle Projekte</source>
         <translation>An der Familie, für alle Projekte</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="223"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="73"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="226"/>
         <source>1 Sitzung</source>
         <translation>1 Sitzung</translation>
     </message>
     <message>
-        <location filename="../qml/overview/FamilyFrame.qml" line="223"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="72"/>
+        <source>Familie · %1 · %2</source>
+        <translation>Familie · %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="73"/>
+        <location filename="../qml/overview/FamilyFrame.qml" line="226"/>
         <source>%1 Sitzungen</source>
         <translation>%1 Sitzungen</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="74"/>
+        <source>1 Projekt</source>
+        <translation>1 Projekt</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/FamilyFrame.qml" line="74"/>
+        <source>%1 Projekte</source>
+        <translation>%1 Projekte</translation>
     </message>
 </context>
 <context>
@@ -3794,37 +3810,51 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>%1 ohne Rolle</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="118"/>
-        <source>%1 Aufträge · %2 zur Prüfung · %3 freigegeben</source>
-        <translation>%1 Aufträge · %2 zur Prüfung · %3 freigegeben</translation>
+        <location filename="../qml/overview/ProjectCard.qml" line="119"/>
+        <source>%1 · %2 zur Prüfung · %3 freigegeben</source>
+        <translation>%1 · %2 zur Prüfung · %3 freigegeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="135"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="120"/>
+        <source>1 Auftrag</source>
+        <translation>1 Auftrag</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="120"/>
+        <source>%1 Aufträge</source>
+        <translation>%1 Aufträge</translation>
+    </message>
+    <message>
+        <source>%1 Aufträge · %2 zur Prüfung · %3 freigegeben</source>
+        <translation type="vanished">%1 Aufträge · %2 zur Prüfung · %3 freigegeben</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/ProjectCard.qml" line="136"/>
         <source>Prüfkette</source>
         <translation>Prüfkette</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="159"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="160"/>
         <source>%1 · unbesetzt</source>
         <translation>%1 · unbesetzt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="231"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="232"/>
         <source>Führt aus</source>
         <translation>Führt aus</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="246"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="247"/>
         <source>Prüft im Projekt</source>
         <translation>Prüft im Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="271"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="272"/>
         <source>Ohne Rolle</source>
         <translation>Ohne Rolle</translation>
     </message>
     <message>
-        <location filename="../qml/overview/ProjectCard.qml" line="317"/>
+        <location filename="../qml/overview/ProjectCard.qml" line="318"/>
         <source>Offene Aufträge</source>
         <translation>Offene Aufträge</translation>
     </message>

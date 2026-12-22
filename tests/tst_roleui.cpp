@@ -559,6 +559,21 @@ private:
     }
 
 private slots:
+    // Einzahl im Familienkopf: eine Sitzung, ein Projekt (nicht „1 Sitzungen · 1 Projekte“).
+    void overviewFamilyCountSingular()
+    {
+        using namespace qtmux::hierarchy;
+        DialogRig rig(2, false);
+        rig.store.upsertFamily({"fam", "Werkstatt"});
+        Project a;
+        a.id = "alpha"; a.name = "Alpha"; a.shortName = "AL"; a.familyId = "fam";
+        QVERIFY(rig.store.upsertProject(a));
+        QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "alpha"}, Role::Worker, {}}));
+        QVERIFY(openOverview(rig));
+        QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
+                 QStringLiteral("Familie · 1 Sitzung · 1 Projekt"));
+    }
+
     // Ohne Aufbau: leerer Zustand, „Projekt anlegen“ ausgegraut, Seitenfeld leer.
     void overviewEmpty_data()
     {
@@ -608,6 +623,10 @@ private slots:
         for (int n = 1; n <= 9; ++n)
             QVERIFY2(rig.item("card-" + uid(n)), qPrintable(uid(n)));
         QVERIFY(!rig.item("emptyState")->isVisible());
+        // Zählwörter nach Einzahl und Mehrzahl (ein „1 Projekte“ fiel erst am englischen Bild auf).
+        QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
+                 QStringLiteral("Familie · %1 Sitzungen · 2 Projekte")
+                     .arg(rig.item("family-fam")->property("family").toMap().value("sessionCount").toInt()));
         // Gamma hat Beteiligte, aber keinen Coordinator: wartet auf Sie.
         const QString vacancy = QStringLiteral("waiting-vacancy|project:gamma|coordinator");
         QTRY_VERIFY(rig.item(vacancy));
@@ -825,6 +844,8 @@ private slots:
 
         rig.click("collapseAll");
         QTRY_VERIFY(ov(rig)->property("allCollapsed").toBool());
+        QTRY_COMPARE(rig.item("taskCount-alpha")->property("text").toString(),
+                     QStringLiteral("0 Aufträge · 0 zur Prüfung · 0 freigegeben"));
         QTRY_VERIFY(!visibleCard(2));
         shoot(rig.win, QStringLiteral("uebersicht-eingeklappt"));
         rig.click("collapseAll");
