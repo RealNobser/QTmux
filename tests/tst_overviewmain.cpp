@@ -978,13 +978,18 @@ private slots:
                 const QString line = t1->property("othersText").toString();
                 QVERIFY2(line.contains(QStringLiteral("#%1").arg(second->id())) && line.contains(QStringLiteral("Reviewer"))
                              && line.contains(QStringLiteral("A-2")), qPrintable(line));
+                QVariant moved;   // was Ziehen umhängt
+                QVERIFY(QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, moved), Q_ARG(QVariant, 0)));
+                QCOMPARE(moved.toInt(), s[0]->id());
             }
-            // Ziehen hängt den Worker um; der Dialog sagt, wer bleibt.
-            QVariant moved;
-            QVERIFY(QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, moved), Q_ARG(QVariant, 0)));
-            QCOMPARE(moved.toInt(), s[0]->id());
-            const QString note = model->moveNote(m_windows->windows().at(0), moved.toInt());
+            // Der Dialog nach dem Ziehen sagt, wer bleibt.
+            const QString note = model->moveNote(m_windows->windows().at(0), s[0]->id());
             QVERIFY2(note.contains(QStringLiteral("#%1").arg(second->id())), qPrintable(note));
+
+            // Gleiche Rolle am selben Projekt: Der eigene Auftrag allein hält das „+1“.
+            QVERIFY(m_store->setMembership({secondUid, {NodeKind::Project, a.id}, Role::Worker, {}}));
+            QTRY_VERIFY(!t1->property("othersText").toString().contains(QStringLiteral("Reviewer")));
+            QCOMPARE(info("others").property(QStringLiteral("length")).toInt(), 1);
 
             QVERIFY(QMetaObject::invokeMethod(m_win, "openSessionById", Q_ARG(QVariant, second->id())));
             QTRY_COMPARE(activePaneSid(), second->id());
@@ -1205,6 +1210,7 @@ private slots:
         const auto mode = theme->mode();
         auto restore = qScopeGuard([&] { theme->setMode(mode); });
 
+        m_win->resize(1200, 900);
         // Drei Fenster: geteilt mit Name, in einer Gruppe mit Aufmerksamkeit, in einer Gruppe mit
         // Fortschritt (OSC 9;4), den die Leiste ohne Aufbau nicht zeigt.
         const int start = m_windows->count(), active = m_windows->activeRow();
@@ -1257,11 +1263,18 @@ private slots:
             if (!item) { qWarning() << c.errorString(); return QImage(); }
             item->setParentItem(m_win->contentItem());
             item->setZ(1000);
-            item->setSize(QSizeF(compact ? 52 : 240, 420));
+            item->setSize(QSizeF(compact ? 52 : 240, m_win->height()));
             QTest::qWait(300);   // Einklappen und Einblenden sind animiert
+            int tiles = 0;       // jede Kachel steht im Bild, auch die mit Fortschritt
+            QList<QQuickItem *> all;
+            allItems(item, all);
+            for (QQuickItem *t : std::as_const(all))
+                if (t->property("windowObject").isValid())
+                    tiles += t->mapToItem(item, QPointF(0, t->height())).y() < m_win->height() - 60;
+            if (tiles != m_windows->count()) { qWarning() << tiles << "von" << m_windows->count() << "Kacheln im Bild"; return QImage(); }
             const QImage img = m_win->grabWindow();
             const qreal d = img.devicePixelRatio();
-            return img.copy(0, 0, int(item->width() * d), int(420 * d)).convertToFormat(QImage::Format_RGB32);
+            return img.copy(0, 0, int(item->width() * d), img.height()).convertToFormat(QImage::Format_RGB32);
         };
         QTest::mouseMove(m_win, QPoint(m_win->width() - 5, m_win->height() - 5));
         for (const bool dark : {false, true})
