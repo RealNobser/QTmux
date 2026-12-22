@@ -545,6 +545,16 @@ private slots:
         mock->setProperty("plan", plan);
         QVERIFY(QMetaObject::invokeMethod(dlg, "replan", Q_ARG(QVariant, false)));
         QTRY_VERIFY(!child(dlg, "extraHint")->property("visible").toBool());
+        // Abgelehnte Zusatzoptionen: Die Angabe selbst steht da (in `line` fehlt sie) und der Grund des Kerns.
+        QVariantMap refused = slot(0, "opus", "claude --model opus", "--a $(id)");
+        refused["skipped"] = true;
+        plan["sessions"] = QVariantList{refused, slot(1, "opus", "claude --model opus")};
+        plan["issues"] = QVariantList{QVariantMap{{"kind", "bad-extra-args"}, {"slot", 0}, {"text", "Grund des Kerns."}, {"blocking", false}}};
+        mock->setProperty("plan", plan);
+        QVERIFY(QMetaObject::invokeMethod(dlg, "replan", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(all(dlg, "slotLine").value(0)->property("text").toString(), QStringLiteral("Zusätzliche Optionen: --a $(id)"));
+        QVERIFY(all(dlg, "slotLine").first()->property("visible").toBool());
+        QCOMPARE(all(dlg, "slotNote").first()->property("text").toString(), QStringLiteral("Wird übersprungen: Grund des Kerns."));
     }
 
     void tabMovesThroughFields() {

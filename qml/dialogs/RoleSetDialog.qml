@@ -388,7 +388,9 @@ AppDialog {
                             wrapMode: Text.WrapAnywhere
                             color: Theme.warn
                             font.pixelSize: 12
-                            text: qsTr("Startet mit: %1").arg(line)
+                            // Eine übersprungene Zeile startet nichts; abgelehnte Optionen fehlen in `line`.
+                            text: row.modelData.skipped ? qsTr("Zusätzliche Optionen: %1").arg(row.modelData.extraArgs)
+                                                        : qsTr("Startet mit: %1").arg(line)
                         }
                         Text {
                             textFormat: Text.PlainText

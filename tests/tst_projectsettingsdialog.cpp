@@ -13,6 +13,7 @@
 #include "UiTestEnv.h"
 #include "UpdateBridge.h"
 
+#include <QSignalSpy>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -232,8 +233,6 @@ private slots:
         QVERIFY(!r.canApply());
         // Ohne Häkchen speichert auch Enter nicht, weder aus einem Feld noch über das Kürzel.
         const auto unsaved = [&] { return r.p().release == ReleaseRule::HumanOnly && r.dlg->property("visible").toBool(); };
-        QVERIFY(QMetaObject::invokeMethod(r.item("maxSessions"), "accepted"));
-        QVERIFY(QMetaObject::invokeMethod(r.item("profileName"), "accepted"));
         QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
         QVERIFY(unsaved());
         if (r.win->isActive()) {
@@ -330,6 +329,52 @@ private slots:
         r.item("maxSessions")->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(r.win, Qt::Key_Return);
         QTRY_COMPARE(r.p().maxSessions, 9);
+    }
+
+    // Enter in einem Feld geht an das Kürzel des Dialogs, nicht an das Feld; gehalten speichert es
+    // höchstens einmal, und nach einem Neuladen (Aufbau inzwischen geändert) gar nicht.
+    void heldEnterSavesOnce_data()
+    {
+        QTest::addColumn<QString>("field");
+        QTest::addColumn<bool>("moved");
+        for (const char *f : {"maxSessions", "profileName"})
+            for (const bool moved : {false, true}) QTest::addRow("%s%s", f, moved ? "-neu-geladen" : "") << QString::fromLatin1(f) << moved;
+    }
+    void heldEnterSavesOnce()
+    {
+        QFETCH(QString, field);
+        QFETCH(bool, moved);
+        Rig r;
+        LOAD(r, true);
+        NEEDS_ACTIVE_WINDOW(r.win);
+        QQuickItem *f = r.item(field.toLatin1().constData());
+        QVERIFY(f);
+        f->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(f->hasActiveFocus());
+        r.type("maxSessions", QStringLiteral("7"));
+        QVERIFY(r.canApply());
+        QSignalSpy fieldTook(f, SIGNAL(accepted()));
+        QSignalSpy written(&r.store, &HierarchyStore::changed);
+        if (moved) {
+            Project other = r.p();
+            other.name = QStringLiteral("Beta");
+            QVERIFY(r.store.upsertProject(other));
+            written.clear();
+        }
+        const auto press = [&](bool repeat) { qt_handleKeyEvent(r.win, QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"), repeat); };
+        press(false);
+        for (int i = 0; i < 5; ++i) press(true);
+        QTest::qWait(50);
+        for (int i = 0; i < 5; ++i) press(true);
+        QTest::keyRelease(r.win, Qt::Key_Return);
+        QCOMPARE(fieldTook.size(), 0);
+        QCOMPARE(written.size(), moved ? 0 : 1);
+        QCOMPARE(r.p().maxSessions, moved ? 0 : 7);
+        QCOMPARE(r.dlg->property("visible").toBool(), moved);
+        if (!moved) return;
+        QTest::keyClick(r.win, Qt::Key_Return);   // ein neuer Druck, jetzt mit den neuen Folgen vor Augen
+        QTRY_COMPARE(r.p().maxSessions, 7);
+        QCOMPARE(r.p().name, QStringLiteral("Beta"));
     }
 
     void fitsAndPictures_data()

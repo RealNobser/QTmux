@@ -176,6 +176,7 @@ AppDialog {
 
     // Regel der Familie: Enter löst den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen
     // Liste wählt es.
+    // Auch aus einem Feld kommt Enter hier an, nie als `accepted` des Feldes: ein Weg, und gehalten zählt es einmal.
     // Die Auswahlliste schließt sich beim LOSLASSEN von Enter. Das Loslassen des Tastendrucks, der sie
     // geöffnet hat, zählt darum nicht.
     property bool openedByEnter: false
@@ -377,7 +378,6 @@ AppDialog {
                             placeholderText: qsTr("Name des Prüfprofils")
                             Accessible.name: qsTr("Prüfprofil %1").arg(prof.index + 1)
                             onTextEdited: { profileModel.setProperty(prof.index, "name", text); dlg.replan() }
-                            onAccepted: dlg.apply()
                         }
                         UpdateButton {
                             objectName: "profileRemove"
@@ -415,7 +415,6 @@ AppDialog {
                     inputMethodHints: Qt.ImhDigitsOnly
                     Accessible.name: qsTr("Höchstzahl der Sitzungen (leer oder 0: keine Grenze)")
                     onTextEdited: { dlg.maxText = text; dlg.replan() }
-                    onAccepted: dlg.apply()
                 }
                 Text {
                     objectName: "sessionsNow"
