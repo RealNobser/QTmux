@@ -22,7 +22,8 @@ Dialog {
                              || (standardButtons & Dialog.Save)
                              || (standardButtons & Dialog.Yes)
     // Eigene Enter-Regel: `ownEnter` setzen und `onEnterPressed` behandeln, kein eigenes Kürzel.
-    // `enterWaits`: Enter gehört gerade jemand anderem (offene Auswahlliste).
+    // `enterWaits`: Enter wirkt gerade nicht. Eine offene Auswahlliste braucht das nicht: Solange ein
+    // Popup über dem Dialog steht, sperrt Qt das Kürzel (gemessen mit Qt 6.10.3 und 6.11.2).
     property bool ownEnter: false
     property bool enterWaits: false
     signal enterPressed()
@@ -41,6 +42,18 @@ Dialog {
     property string shownState: ""
     onShownStateChanged: settle()
     readonly property bool settling: settleLock.running
+    // Auch ein Knopf, der nur den Platz wechselt, liegt plötzlich unter dem Zeiger: Bricht die Knopfreihe
+    // (`buttonArea`) anders um oder wechselt die Sprache, beginnt die Sperrzeit ebenso.
+    property Item buttonArea: null
+    readonly property string buttonLines: {
+        const out = []
+        const row = dlg.buttonArea ? dlg.buttonArea.children : []
+        for (let i = 0; i < row.length; ++i) if (row[i].visible) out.push(Math.round(row[i].y))
+        return out.join()
+    }
+    onButtonLinesChanged: if (dlg.visible) settle()
+    readonly property string inLanguage: qsTr("Abbrechen")   // ändert sich genau mit der Sprache
+    onInLanguageChanged: if (dlg.visible) settle()
     readonly property Timer settleLock: Timer {
         interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
     }

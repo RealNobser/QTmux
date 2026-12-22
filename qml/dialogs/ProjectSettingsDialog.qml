@@ -186,6 +186,7 @@ AppDialog {
     }
     readonly property bool listOpen: releaseBox.popup.visible || gateRows.openLists > 0
     ownEnter: true
+    buttonArea: buttonRow
     enterWaits: dlg.listOpen
     onEnterPressed: {
         const f = body.Window.activeFocusItem
@@ -482,6 +483,7 @@ AppDialog {
 
         // Rechts angeschlagen, Hauptknopf zuletzt; passt die Reihe nicht, bricht sie um.
         Flow {
+            id: buttonRow
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
             Layout.preferredWidth: Math.min(dlg.availableWidth, cancelButton.width + applyButton.width + spacing)

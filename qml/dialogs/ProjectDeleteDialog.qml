@@ -64,6 +64,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     focusTarget: cancelButton
     ownEnter: true
+    buttonArea: buttonRow
     onEnterPressed: {
         for (const b of [cancelButton, removeButton])
             if (b.activeFocus && b.enabled) { b.clicked(); return }

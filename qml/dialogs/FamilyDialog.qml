@@ -95,6 +95,7 @@ AppDialog {
     focusTarget: dlg.moving ? targetBox : nameField
     shownState: JSON.stringify([mode, familyId, projectId, plan])
     ownEnter: true
+    buttonArea: buttonRow
     enterWaits: targetBox.popup.visible
     onEnterPressed: cancelButton.visualFocus ? dlg.close() : dlg.apply()
 
