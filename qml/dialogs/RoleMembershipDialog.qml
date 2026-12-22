@@ -42,6 +42,13 @@ AppDialog {
     property bool changedOutside: false
     property string outsideText: ""
     function stateOf(s) { return JSON.stringify([s.nodeKind, s.nodeId, s.role, s.reviewProfile]) }
+    // R11: Folgen für offene Aufträge, VOR dem Zuordnen genannt. `apply()` fragt noch einmal:
+    // Kam inzwischen eine Folge dazu, steht sie erst da, bevor sie eintritt.
+    property string consequences: ""
+    function currentConsequences() {
+        return sessionUid.length > 0 && chosen !== null && chosen.allowed
+               ? overview.consequences(sessionUid, nodeKind, nodeId, role, role === "reviewer" ? reviewProfile : "") : ""
+    }
     // Nachbesserung P10: Der gewählte Knoten steht nicht (mehr) im Aufbau.
     property bool orphaned: false
 
@@ -75,6 +82,7 @@ AppDialog {
         keep("options", has ? overview.roleOptions(sessionUid, nodeKind, nodeId) : [])
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
+        consequences = currentConsequences()
         if (visible && openedRunning && has) {
             const s = overview.session(sessionUid)
             sessionEnded = !s || !s.uid || !s.running
@@ -98,6 +106,7 @@ AppDialog {
     onSessionUidChanged: recompute()
     onNodeKindChanged: recompute()
     onNodeIdChanged: recompute()
+    onReviewProfileChanged: recompute()
     onRoleChanged: recompute()
     onVisibleChanged: recompute()
     onNodeChoicesChanged: nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
@@ -150,6 +159,8 @@ AppDialog {
 
     function apply() {
         if (!canApply) return
+        const now = currentConsequences()
+        if (now !== consequences) { consequences = now; return }
         const why = overview.assign(sessionUid, nodeKind, nodeId, role,
                                     role === "reviewer" ? reviewProfile : "")
         if (why.length > 0) { error = why; return }
@@ -384,6 +395,15 @@ AppDialog {
             }
         }
 
+        Label {
+            objectName: "consequencesLabel"
+            Layout.fillWidth: true
+            visible: dlg.consequences.length > 0 && dlg.canApply
+            text: dlg.consequences
+            textFormat: Text.PlainText
+            color: Theme.warn
+            wrapMode: Text.WordWrap
+        }
         Label {
             objectName: "endedLabel"
             Layout.fillWidth: true

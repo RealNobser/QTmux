@@ -10,6 +10,7 @@
 #include "RoleOverview.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "TaskBookStore.h"
 #include "Window.h"
 #include "WindowModel.h"
 
@@ -645,6 +646,10 @@ private slots:
         QVERIFY(!rig.view.setProjectShortName("alpha", "").isEmpty());
         QVERIFY(!rig.view.setProjectShortName("alpha", "VIELZU").isEmpty());
         QVERIFY(!rig.view.renameProject("gibtsnicht", "x").isEmpty());
+        // R12: Zeilenumbruch, Steuer- und Richtungszeichen gingen sonst in Rückfragen und Briefe.
+        for (const QString &bad : {QStringLiteral("A\nB"), QStringLiteral("A\x1b[31mB"), QStringLiteral("A\u202eB")})
+            QVERIFY(!rig.view.renameProject("alpha", bad).isEmpty());
+        QVERIFY(!rig.view.setProjectShortName("alpha", QStringLiteral("A\nB")).isEmpty());
         QCOMPARE(rig.snapshot(), before);
         // Löschen: die Sitzungen werden frei, nichts wird geschlossen.
         const int count = rig.sessions.rowCount();
@@ -655,11 +660,36 @@ private slots:
         QVERIFY(rig.view.structure().value("unassigned").toList().size() >= 4);
     }
 
+    // R11: Ein Auftrag gehört zu Knoten UND Rolle. Was beim Wechsel zurückbleibt, steht vorher da.
+    void consequencesNameTheTasksLeftBehind()
+    {
+        using qtmux::roleaccess::Caller;
+        Rig rig;
+        TaskBookStore book(rig.dir.filePath(QStringLiteral("t.json")));
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.view.setBookForTest(&book);
+        QCOMPARE(rig.view.consequences(uid(3), "project", "alpha", "tester"), QString());   // kein Auftrag
+        for (const char *t : {"Eins", "Zwei"})
+            QVERIFY(book.assign(rig.store.hierarchy(), Caller::session(uid(2)), uid(3), QString::fromLatin1(t), {}).ok);
+        const QByteArray before = rig.snapshot();
+        // Unverändert: keine Folge.
+        QCOMPARE(rig.view.consequences(uid(3), "project", "alpha", "worker"), QString());
+        // Andere Rolle, anderer Knoten, ohne Zugehörigkeit: Beide Aufträge bleiben zurück.
+        const QString left = QStringLiteral("Offene Aufträge, die zurückbleiben und als verwaist gelten: 2.");
+        QVERIFY(rig.view.consequences(uid(3), "project", "alpha", "tester").contains(left));
+        QVERIFY(rig.view.consequences(uid(3), "project", "beta", "worker").contains(left));
+        QVERIFY(rig.view.consequences(uid(3), "none", "", "none").contains(left));
+        // Der Auftraggeber geht: ebenso.
+        QVERIFY(rig.view.consequences(uid(2), "none", "", "none").contains(left));
+        // Wer nichts damit zu tun hat: nichts.
+        QCOMPARE(rig.view.consequences(uid(5), "project", "beta", "worker"), QString());
+        QCOMPARE(rig.snapshot(), before);
+    }
+
     void familyEdits()
     {
         Rig rig;
-        QCOMPARE(rig.view.renameFamily("fam", "Familie"), QString());
-        QCOMPARE(rig.store.hierarchy().family("fam")->name, QStringLiteral("Familie"));
         QCOMPARE(rig.view.removeFamily("fam"), QString());
         QVERIFY(!rig.store.hierarchy().family("fam"));
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(1)));

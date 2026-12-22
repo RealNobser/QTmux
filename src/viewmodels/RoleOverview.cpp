@@ -1,10 +1,12 @@
 #include "RoleOverview.h"
 #include "MembershipInfo.h"
 
+#include "FamilyRules.h"
 #include "HierarchyStore.h"
 #include "RoleAccess.h"
 #include "RoleBrief.h"
 #include "Session.h"
+#include "TaskBookStore.h"
 
 #include <QJsonObject>
 #include <QTimer>
@@ -70,6 +72,7 @@ HierarchyStore *RoleOverview::store() const
 {
     return m_storeForTest ? m_storeForTest : HierarchyStore::instance();
 }
+TaskBookStore *RoleOverview::book() const { return m_bookForTest ? m_bookForTest : TaskBookStore::instance(); }
 
 void RoleOverview::setStoreForTest(HierarchyStore *s)
 {
@@ -779,13 +782,37 @@ QString RoleOverview::assign(const QString &uid, const QString &nodeKind, const 
     });
 }
 
+QString RoleOverview::consequences(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                   const QString &role, const QString &reviewProfile) const
+{
+    const HierarchyStore *st = store();
+    const TaskBookStore *ts = book();
+    const std::optional<Role> r = roleFrom(role);
+    if (!st || !ts || !r || uid.isEmpty()) return {};
+    Hierarchy after = st->hierarchy();
+    if (const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId)) {
+        if (!after.setMembership({uid, *node, *r, *r == Role::Reviewer ? reviewProfile : QString()})) return {};
+    } else {
+        after.clearMembership(uid);
+    }
+    const familyrules::Impact i = familyrules::impactBetween(st->hierarchy(), after, ts->book());
+    QStringList lines;
+    if (i.detached)
+        lines << tr("Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.").arg(i.detached);
+    if (i.releaseChanged)
+        lines << tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
+    if (i.gatesUnstaffed)
+        lines << tr("Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
+    return lines.join(QLatin1Char('\n'));
+}
+
 QString RoleOverview::renameProject(const QString &projectId, const QString &name)
 {
     const QString n = name.trimmed();
-    if (n.isEmpty()) return tr("Der Name darf nicht leer sein.");
     const HierarchyStore *st = store();
     const Project *p = st ? st->hierarchy().project(projectId) : nullptr;
     if (!p) return tr("Dieses Projekt gibt es nicht.");
+    if (const QString why = familyrules::projectNameProblem(n, p->shortName); !why.isEmpty()) return why;
     Project copy = *p;
     copy.name = n;
     return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertProject(copy, why); });
@@ -799,6 +826,7 @@ QString RoleOverview::setProjectShortName(const QString &projectId, const QStrin
     const HierarchyStore *st = store();
     const Project *p = st ? st->hierarchy().project(projectId) : nullptr;
     if (!p) return tr("Dieses Projekt gibt es nicht.");
+    if (const QString why = familyrules::projectNameProblem(p->name, k); !why.isEmpty()) return why;
     Project copy = *p;
     copy.shortName = k;
     return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertProject(copy, why); });
@@ -809,18 +837,6 @@ QString RoleOverview::removeProject(const QString &projectId)
     const HierarchyStore *st = store();
     if (!st || !st->hierarchy().project(projectId)) return tr("Dieses Projekt gibt es nicht.");
     return applyChange([&](HierarchyStore *s, QString *) { return s->removeProject(projectId); });
-}
-
-QString RoleOverview::renameFamily(const QString &familyId, const QString &name)
-{
-    const QString n = name.trimmed();
-    if (n.isEmpty()) return tr("Der Name darf nicht leer sein.");
-    const HierarchyStore *st = store();
-    const hierarchy::Family *f = st ? st->hierarchy().family(familyId) : nullptr;
-    if (!f) return tr("Diese Familie gibt es nicht.");
-    hierarchy::Family copy = *f;
-    copy.name = n;
-    return applyChange([&](HierarchyStore *s, QString *why) { return s->upsertFamily(copy, why); });
 }
 
 QString RoleOverview::removeFamily(const QString &familyId)

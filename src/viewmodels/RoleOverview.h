@@ -16,6 +16,7 @@ namespace qtmux {
 
 class HierarchyStore;
 class Session;
+class TaskBookStore;
 
 /// Aufbau von Familien, Projekten und Rollen für die Oberfläche (QTMUX-168, Stufe 3): liest
 /// ihn für die Übersicht und den Dialog „Rolle und Zugehörigkeit“ und führt die Handgriffe des
@@ -99,6 +100,12 @@ public:
     Q_INVOKABLE QVariantMap dropCheck(const QString &uid, const QString &nodeKind,
                                       const QString &nodeId, const QString &role) const;
 
+    /// Was diese Zuordnung für offene Aufträge bedeutet (R11), je Folge ein Satz; leer = nichts.
+    /// Ein Auftrag gehört zu Knoten UND Rolle: Wechselt die Sitzung eines von beiden, bleibt er
+    /// zurück. Ändert nichts; dieselbe Regel wie beim Wechsel der Familie (`impactBetween`).
+    Q_INVOKABLE QString consequences(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                     const QString &role, const QString &reviewProfile = {}) const;
+
     // --- Ändern (nur der Mensch) ------------------------------------------------------
     /// Zugehörigkeit und Rolle setzen. `nodeKind` „none“ nimmt die Zugehörigkeit weg.
     /// Leerer Rückgabewert = ausgeführt, sonst der Grund (nichts geändert).
@@ -108,7 +115,7 @@ public:
     Q_INVOKABLE QString setProjectShortName(const QString &projectId, const QString &shortName);
     /// Löscht das Projekt; seine Sitzungen werden frei, nichts wird geschlossen.
     Q_INVOKABLE QString removeProject(const QString &projectId);
-    Q_INVOKABLE QString renameFamily(const QString &familyId, const QString &name);
+    // Umbenennen einer Familie: `FamilySetup::renameFamily`, mit deren Regeln und sofort gespeichert.
     /// Löscht die Familie; ihre Sitzungen werden frei, ihre Projekte stehen danach ohne Familie.
     Q_INVOKABLE QString removeFamily(const QString &familyId);
 
@@ -117,6 +124,7 @@ public:
 
     /// Test-Naht: eigene Ablage statt der Prozess-Instanz.
     void setStoreForTest(HierarchyStore *s);
+    void setBookForTest(TaskBookStore *b) { m_bookForTest = b; }
 
 signals:
     void sessionsChanged();
@@ -125,6 +133,7 @@ signals:
 
 private:
     HierarchyStore *store() const;
+    TaskBookStore *book() const;
     void bump();
     void flush();
     void connectStore();
@@ -146,6 +155,7 @@ private:
 
     QPointer<SessionModel> m_sessions;
     HierarchyStore *m_storeForTest = nullptr;
+    TaskBookStore *m_bookForTest = nullptr;
     QPointer<HierarchyStore> m_connected;
     int m_revision = 0;
     bool m_active = true;

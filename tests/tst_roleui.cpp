@@ -1791,6 +1791,36 @@ private slots:
         rig.win->resize(1000, 700);
         QTRY_VERIFY(panel->isVisible() && !rig.item("panelToggle")->isVisible());
     }
+    // R11: Der Dialog nennt die Folgen für offene Aufträge, bevor sie eintreten. Kommt ein Auftrag
+    // dazu, während der Dialog offen ist, zeigt der erste Klick die neue Folge und ändert nichts.
+    void dialogNamesConsequencesBeforeApplying()
+    {
+        using qtmux::roleaccess::Caller;
+        setDark(false);
+        DialogRig rig;
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.view.setBookForTest(&book);
+        const auto &h = rig.store.hierarchy();
+        QVERIFY(book.assign(h, Caller::session(uid(1)), uid(2), "Bauen", {}).ok);
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QQuickItem *label = rig.item("consequencesLabel");
+        QVERIFY(label);
+        QVERIFY(!label->isVisible());   // so, wie es ist, bleibt nichts zurück
+        rig.click("role-none");
+        QTRY_VERIFY(label->isVisible());
+        QVERIFY2(label->property("text").toString().contains(QStringLiteral("verwaist gelten: 1.")), qPrintable(label->property("text").toString()));
+        shoot(rig.win, QStringLiteral("dialog-folgen"));
+        QVERIFY(book.assign(h, Caller::session(uid(1)), uid(2), "Noch einer", {}).ok);
+        rig.click("applyButton");
+        QTRY_VERIFY(label->property("text").toString().contains(QStringLiteral("verwaist gelten: 2.")));
+        QVERIFY(rig.dlg->property("visible").toBool());
+        QCOMPARE(int(h.membershipOf(uid(2))->role), int(qtmux::hierarchy::Role::Worker));
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(int(h.membershipOf(uid(2))->role), int(qtmux::hierarchy::Role::None));
+    }
     void dialogFitsANarrowWindow()
     {
         setDark(false);
