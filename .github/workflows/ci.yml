@@ -153,6 +153,12 @@ jobs:
           echo "BUILD-TMPDIR-NEW: $(comm -13 "$RUNNER_TEMP/tmpdir-empty-start.txt" "$RUNNER_TEMP/tmpdir-empty-end.txt" | xargs -n1 basename 2>/dev/null | head -20 | tr '\n' ' ')"
           echo "BUILD-ARCH: $(grep -o -- '-arch [a-z0-9_]*' build/build.ninja | sort | uniq -c | tr '\n' ' ')"
 
+      # fish für test_shellquote (QTMUX-171), aus der Distribution. Fehlt es, überspringt der Test es mit Namen.
+      - name: fish installieren (Linux)
+        if: matrix.host == 'linux'
+        continue-on-error: true
+        run: sudo apt-get install -y --no-install-recommends fish
+
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
         if: matrix.host != 'windows'
@@ -162,13 +168,12 @@ jobs:
 
       # Zieh-Tests laut (QTMUX-171): ctest zeigt die Ausgabe bestandener Tests nicht, also auch nicht, was
       # übersprungen wurde. Nur zur Auskunft, darum continue-on-error; der volle Schritt macht sie rot.
-      - name: Zieh-Tests laut (Windows)
-        if: matrix.host == 'windows'
+      - name: Zieh-Tests laut
         continue-on-error: true
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(panedrop|shellquote)$'
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(panedrop|shellquote|droptext)$'
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum

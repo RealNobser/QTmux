@@ -29,8 +29,10 @@ QString culprit(const QString &path)
 {
     static const QRegularExpression separators(QStringLiteral("[/\\\\]"));
     const QStringList parts = path.split(separators, Qt::SkipEmptyParts);
-    for (const QString &p : parts)
-        if (!shellquote::quote(QLatin1Char('/') + p).ok()) return shown(p);
+    for (qsizetype i = 0; i < parts.size(); ++i) {
+        const bool drive = i == 0 && parts.at(i).size() == 2 && parts.at(i).endsWith(QLatin1Char(':'));
+        if (!drive && !shellquote::quote(QLatin1Char('/') + parts.at(i)).ok()) return shown(parts.at(i));
+    }
     return shown(parts.isEmpty() ? path : parts.last());
 }
 
@@ -72,6 +74,8 @@ Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os 
         return refuse(tr("Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration."));
     case Why::NotAsked:
         return refuse(tr("Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt."));
+    case Why::InputHidden:
+        return refuse(tr("Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt."));
     case Why::ReaderHidden:
         return refuse(tr("QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft."));
     }
@@ -92,6 +96,8 @@ Result fromPaths(const QStringList &paths, const pathreader::Target &target, Os 
             return refuse(tr("Hier lassen sich nur Dateien und Ordner ablegen."));
         case shellquote::Refusal::ControlCharacter:
             return refuse(tr("„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.").arg(culprit(written)));
+        case shellquote::Refusal::NotPlainPath:
+            return refuse(tr("Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt."));
         case shellquote::Refusal::Character:
             return refuse(tr("„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.").arg(culprit(written), q.what) + rename);
         case shellquote::Refusal::Spacing:

@@ -362,18 +362,30 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     | `Bericht.txt`, `Größe_2.png` | | der Pfad, wie er ist |
     | `Bildschirmfoto 2026-12-22 um 13.45.12.png`, `Foto - Kopie.png`, Ordner mit Leerzeichen | | der Pfad in einfachen Anführungszeichen |
     | | `Datei (1).pdf`, `Fotos & mehr`, `Jörg's Büro`, alles mit `$`, Gravis, `;`, `,`, `%`, Emoji | nichts; der Satz nennt den Namen und das Zeichen |
-    | | Leerzeichen am Ende eines Namens oder vor `-x`, `.x` | nichts, mit Satz |
+    | | Leerzeichen am Ende eines Namens oder vor `-x`, `.x`; ein `:` außer im Laufwerk (`C:`); Teile `.` und `..` | nichts, mit Satz |
 
-  - 🔑 **Ob die Zeile leer ist, fragt niemand** (`core/ShellQuote`). Eingefügt wird nur, was in jeder Lage
-    harmlos ist. Frühere Fassungen maskierten beliebige Namen und mussten dafür wissen, was in der Zeile
-    steht; jede Prüfung fand eine neue Lücke. Nicht wieder einführen. Der Rest: Steht davor eine offene
-    Anführung, zerfällt der Name in Wörter. Ausgeführt wird daraus nichts, und kein Wort ist eine Option
-    oder ein anderer absoluter Pfad; ein `rm` träfe aber andere Dateien als gemeint.
+  - 🔑 **Ob die Zeile leer ist, fragt niemand** (`core/ShellQuote`). Eingefügt wird nur, woraus in sh, bash, zsh,
+    dash, fish und PowerShell nichts ausgeführt wird, gleich was schon dasteht. Frühere Fassungen maskierten
+    beliebige Namen und mussten dafür wissen, was in der Zeile steht; jede Prüfung fand eine neue Lücke.
+    Nicht wieder einführen. Der Rest: Steht davor eine offene Anführung, zerfällt der Name in Wörter. Das
+    erste ist dann ein Stück des eigenen Pfads, den so niemand meinte; kein weiteres beginnt mit `/`, `.` oder
+    `-`. Nur ein einzelnes `-` („Foto - Kopie“) bleibt möglich, und manche Programme lesen es als
+    Standardeingabe. Ein `rm` träfe also andere Dateien als gemeint.
+  - ⚠️ **cmd unter Windows ist eine offene Grenze:** Der Pfad steht mit `/` da, und eingebaute cmd-Befehle lesen `/x`
+    auch mitten im Wort als Schalter. Hinter einem getippten cmd-Befehl kann ein gezogener Pfad darum etwas
+    anderes bedeuten als die Datei. Die Schreibweise unter Windows ist noch nicht entschieden.
   - **Wer annimmt** (`core/PathReader`, Messwerte aus `Session::pathTarget`): Das Programm hat die
     Einfügeklammer angefordert (Modus 2004: zsh, neue bash, fish, Agenten, vim), oder die Shell der Sitzung
-    meldet ihren Prompt (OSC 133, Shell-Integration; so nehmen auch die bash 3.2 von macOS und dash an).
-    Wer beides nicht hat (`sleep`, `cat`, eine Shell ohne Integration und ohne Klammer), bekommt nichts, mit
-    Satz. Die Marke belegt nur „hier liest eine Shell“, nie etwas über die Zeile.
+    meldet ihren Prompt (OSC 133, Shell-Integration; so nehmen auch die bash 3.2 von macOS und dash an) und
+    liest selbst: nicht nach `exec`, und nicht, solange ein Programm in ihrer Prozessgruppe läuft. Wer beides
+    nicht hat (`sleep`, `cat`, eine Shell ohne Integration und ohne Klammer), bekommt nichts, mit Satz. Die
+    Marke belegt nur „hier liest eine Shell“, nie etwas über die Zeile.
+  - **Verdeckte Eingabe** (`Pty::hidesInput`, etwa eine Passwortabfrage): nie, auch nicht mit Klammer oder Marke. Die
+    Klammer kann von einem abgeschossenen Programm stehen geblieben sein. Grenzen wie dort beschrieben:
+    unter Windows und am anderen Ende nicht erkennbar.
+  - **Am anderen Ende (SSH, seriell, Plugin) und unter Windows** ist nicht messbar, wer liest. Dort gilt ein einmal
+    gemeldeter Prompt, bis eine Marke etwas anderes sagt: Ein Programm, dessen Shell den Beginn eines Befehls
+    nicht meldet, bekommt den Text.
   - ⚠️ **Nachgeahmte Marke:** Jede Ausgabe kann eine enthalten. Damit lässt sich erreichen, dass ein Pfad,
     den der Mensch selbst zieht, in einer Abfrage landet, die keine Einfügung erwartet. Mehr nicht: Der
     Text ist derselbe harmlose Pfad, und abgeschickt wird er nicht.
@@ -385,7 +397,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     | PowerShell mit Shell-Integration | nimmt an. Sie meldet den Beginn eines Befehls nicht: Läuft gerade einer, geht der Text an ihn. Die Regel prüft `test_pathreader` auf jeder Plattform; an einer echten Sitzung unter Windows **noch nicht** gemessen |
     | PowerShell ohne, cmd | nur, wenn etwas die Einfügeklammer anfordert; ob ConPTY das durchreicht, ist **noch nicht** gemessen. Sonst nichts, mit Satz |
     | cmd und Namen mit Leerzeichen | cmd kennt keine einfachen Anführungszeichen; liest cmd selbst, zerfällt der Name in Wörter |
-    | Schreibweise | liest PowerShell wie gedacht, cmd ohne Leerzeichen ebenso (`test_shellquote` unter Windows) |
+    | Schreibweise | PowerShell liest sie wie gedacht. Für cmd belegt der Test nur, dass ein fremdes Programm einen Pfad ohne Leerzeichen und ohne Laufwerk unverändert bekommt, nichts über eingebaute Befehle (`test_shellquote` unter Windows) |
     | Ziehen aus dem Explorer | **noch nicht** gemessen |
   - 🔑 Es wird nie bereinigt: Zeilenumbruch, Steuer-, Richtungs- und unsichtbare Zeichen lehnen das Ganze ab. Ebenso U+FFFD:
     `QUrl` setzt es still für Bytes ein, die kein UTF-8 sind (gemessen), der Name zeigte auf eine andere Datei.

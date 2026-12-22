@@ -7,6 +7,7 @@
 #endif
 
 #include "DropText.h"
+#include "SkipSummary.h"
 #include "TestSpeaks.h"
 
 using namespace qtmux;
@@ -46,7 +47,12 @@ class TestDropText : public QObject {
         return droptext::hostOs() == Os::Windows ? QStringLiteral("C:/") + rest : QStringLiteral("/") + rest;
     }
 
+    SkipSummary m_summary;
+
 private slots:
+    void init() { m_summary.caseStarted(); }
+    void cleanupTestCase() { m_summary.print("test_droptext"); }
+
     void filesBecomeWords()
     {
         const auto quoted = droptext::fromPaths({"/a/eins.txt", "/a/zwei drei"}, yes(), Os::Unix);
@@ -74,9 +80,10 @@ private slots:
         QVERIFY2(win.contains("„Program Files (x86)“") && win.contains("Zeichen ("), qPrintable(win));
         for (const char *p : {"/a -rf", "/ordner /x", "/a .b"}) QVERIFY2(say(p).contains("Leerzeichen") && say(p).contains("umbenennen"), p);
         QVERIFY(say("/ab c").isEmpty());
+        QVERIFY(say("/a/../b").contains("„..“") && !say("/a/../b").contains("Leerzeichen"));
         // Nimmt niemand an, sagt der Satz, was fehlt.
         QStringList reasons;
-        for (const pathreader::Why why : {pathreader::Why::NoShellMarks, pathreader::Why::NotAsked, pathreader::Why::ReaderHidden}) {
+        for (const pathreader::Why why : {pathreader::Why::NoShellMarks, pathreader::Why::NotAsked, pathreader::Why::ReaderHidden, pathreader::Why::InputHidden}) {
             Target t;
             t.why = why;
             const auto r = droptext::fromPaths({"/ab"}, t, Os::Unix);
@@ -90,7 +97,7 @@ private slots:
     void nothingIsLookedAt()
     {
 #ifndef QTMUX_COUNT_FILE_ACCESS
-        QSKIP("Diese Qt-Installation bringt die private Schnittstelle zum Mitzählen nicht mit.");
+        SKIP_WITH_REASON("Diese Qt-Installation bringt die private Schnittstelle zum Mitzählen nicht mit.");
 #else
         CountingHandler disk;
         QFileInfo(QStringLiteral("/gibt/es/nicht")).exists();

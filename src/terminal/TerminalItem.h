@@ -135,9 +135,9 @@ public:
     /// Bei mehrzeiligem Inhalt + aktiver Warnung wird stattdessen
     /// `multilinePasteWarning` ausgelöst (QML bestätigt via confirmPaste()).
     Q_INVOKABLE void paste();
-    /// Dateien, die der Mensch auf dieses Pane gezogen hat (QTMUX-171): maskierte Pfade in die
+    /// Dateien, die der Mensch auf dieses Pane gezogen hat (QTMUX-171): ihre Pfade in die
     /// Eingabezeile, ohne abzuschicken, auf dem Weg jeder Einfügung. Immer nur DIESE Sitzung, auch
-    /// wenn die Eingabe an alle geht: Jede Shell brauchte eine eigene Maskierung. Bei `false` ist
+    /// wenn die Eingabe an alle geht: Ob ein Pane Pfade annimmt, ist je Pane verschieden. Bei `false` ist
     /// nichts eingefügt, und die Pille sagt warum.
     Q_INVOKABLE bool dropUrls(const QList<QUrl> &urls);
     /// Führt eine zuvor zurückgehaltene (mehrzeilige) Einfügung aus.

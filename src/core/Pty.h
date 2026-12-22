@@ -69,6 +69,10 @@ public:
     static bool processGroupAlive(qint64 pgid);
     /// Kurzname des Prozesses (`zsh`, `node`); leer, wenn nicht ermittelbar (Windows).
     static QString processName(qint64 pid);
+    /// Läuft in der Prozessgruppe `pgid` außer ihrem Führer noch ein Nachfahre von ihm? Dann liest
+    /// womöglich der: Ohne Auftragssteuerung (`set +m`) startet eine Shell Programme in ihrer eigenen
+    /// Gruppe. Windows: immer false.
+    static bool processGroupHasOthers(qint64 pgid);
 
     /// App-Quit-Modus: terminate() beendet dann synchron + nicht-blockierend
     /// (SIGKILL an den ganzen Baum, KEIN waitpid — der Prozess endet ohnehin und

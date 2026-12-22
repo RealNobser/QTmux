@@ -64,7 +64,32 @@ private slots:
         gap("versteckte Datei", "/a .b");
         gap("Leerzeichen am Ende", "/a ");
         gap("Bindestrich am Ende", "/a -");
-        gap("relativ mit Strich", "-rf");
+        gap("Akzent als erstes Zeichen des Worts", "/a \u0308b");
+        const auto foreign = [](const char *tag, const char *n) {
+            QTest::newRow(tag) << QString::fromUtf8(n) << QString() << int(Refusal::NotPlainPath) << QString();
+        };
+        foreign("relativ mit Strich", "-rf");
+        foreign("Ordner darüber als Teil", "/a/../b");
+        foreign("derselbe Ordner als Teil", "/a/./b");
+        foreign("Ordner darüber am Ende", "/a/..");
+        foreign("Gerät unter Windows", "//./COM1");
+        ok("Punkte im Namen", "/a..b/...", "/a..b/...");
+        // Der Doppelpunkt nur als Laufwerk.
+        ok("Laufwerk mit Leerzeichen", "c:/a b", "'c:/a b'");
+        no("Datenstrom", "C:/a.txt:geheim", ":");
+        no("entfernter Rechner", "/x/b:c", ":");
+        no("Wort mit Doppelpunkt", "/a b:c", ":");
+        no("nach Leerzeichen", "/a :b", ":");
+        no("zwei Buchstaben", "CD:/a", ":");
+        no("Laufwerk anderer Schrift", "ä:/a", ":");
+        // Striche, die PowerShell als „-“ liest, und Zeichen, aus denen eine alte Zeichentabelle etwas anderes macht.
+        no("Halbgeviertstrich", "/a \u2013x", "\u2013");
+        no("Geviertstrich", "/a\u2014b", "\u2014");
+        no("waagerechter Strich", "/a\u2015b", "\u2015");
+        no("Modifikator wie ein Apostroph", "/a\u02bcb", "\u02bc");
+        no("Modifikator wie ^", "/a\u02c6b", "\u02c6");
+        ok("japanisches Längenzeichen", "/ラーメン", "/ラーメン");
+        no("Akzent am Anfang eines Namens", "/a/\u0308b", "\u0308");
         no("Apostroph", "/a'b", "'");
         no("Apostroph und Leerzeichen", "/Jörg's Büro", "'");
         no("Anführungszeichen", "/a\"b", "\"");
@@ -103,32 +128,54 @@ private slots:
             if (shellquote::isPlain(c)) ok += QChar(c);
             if (shellquote::isSpace(c)) spaces += QChar(c);
         }
-        QCOMPARE(ok, QStringLiteral("-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"));
+        QCOMPARE(ok, QStringLiteral("-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"));
         QCOMPARE(spaces, QStringLiteral(" "));
         for (const char32_t c : {U'ü', U'ß', U'日', U'٣', char32_t(0x0308)}) QVERIFY(shellquote::isPlain(c));
-        for (const char32_t c : {U'\u00a0', U'«', U'’', U'€', U'😀', char32_t(0xFE0F), char32_t(0xE0100)}) QVERIFY(!shellquote::isPlain(c));
+        for (const char32_t c : {U'\u00a0', U'«', U'’', U'€', U'😀', char32_t(0xFE0F), char32_t(0xE0100), char32_t(0x180B), char32_t(0x02B0), char32_t(0x02FF)})
+            QVERIFY(!shellquote::isPlain(c));
         for (const char32_t c : {char32_t(0x2003), char32_t(0x3000), char32_t(0x1680)}) QVERIFY(!shellquote::isSpace(c) && !shellquote::isPlain(c));
     }
 
     /// Der schlimmste Fall am echten Ablauf: In der Zeile steht schon eine offene Anführung. Dann
-    /// zerfällt der Name in Wörter; keines ist eine Option oder ein fremder Pfad, und nichts läuft.
+    /// zerfällt der Name in Wörter. Das erste ist ein Stück des eigenen Pfads; kein weiteres beginnt mit
+    /// `/`, `.` oder `-` (außer dem einzelnen Bindestrich), und nichts läuft.
+    void brokenOpenQuoteStaysHarmless_data()
+    {
+        QTest::addColumn<QString>("shell");
+        QTest::addColumn<QStringList>("args");
+        QTest::newRow("sh") << "/bin/sh" << QStringList{"-c"};
+        QTest::newRow("bash") << "bash" << QStringList{"--norc", "-c"};
+        QTest::newRow("zsh") << "zsh" << QStringList{"-f", "-c"};
+        QTest::newRow("dash") << "dash" << QStringList{"-c"};
+        QTest::newRow("fish") << "fish" << QStringList{"--no-config", "-c"};
+        QTest::newRow("pwsh") << "pwsh" << QStringList{"-NoProfile", "-Command"};
+#ifdef Q_OS_WIN
+        QTest::newRow("powershell") << "powershell" << QStringList{"-NoProfile", "-Command"};
+#endif
+    }
     void brokenOpenQuoteStaysHarmless()
     {
-#ifdef Q_OS_WIN
-        SKIP_WITH_REASON(QStringLiteral("Braucht eine POSIX-Shell."));
-#endif
-        const QString self = QCoreApplication::applicationFilePath();
+        QFETCH(QString, shell);
+        QFETCH(QStringList, args);
+        const QString exe = QStandardPaths::findExecutable(shell);
+        if (exe.isEmpty()) SKIP_WITH_REASON(QStringLiteral("Die Shell „%1“ gibt es auf diesem Rechner nicht.").arg(shell));
+        const QString call = (shell.contains("pwsh") || shell.contains("powershell") ? QStringLiteral("& '%1'") : QStringLiteral("'%1'"))
+                                 .arg(QCoreApplication::applicationFilePath());
+        QStringList names = goodNames();
+        names.removeIf([](const QString &n) { return n.size() > 1000; });
         for (const QString &open : {QStringLiteral("'"), QStringLiteral("\"")})
-            for (const QString &name : goodNames()) {
+            for (const QString &name : std::as_const(names)) {
                 QProcess p;
-                p.start(QStringLiteral("/bin/sh"), {"-c", QStringLiteral("'%1' --echo-args %2%3 %2").arg(self, open, shellquote::quote(name).text)});
-                QVERIFY(p.waitForFinished(20000));
+                p.start(exe, args + QStringList{QStringLiteral("%1 --echo-args %2%3 %2").arg(call, open, shellquote::quote(name).text)});
+                QVERIFY(p.waitForFinished(30000));
                 QStringList got;
                 for (const QByteArray &l : p.readAllStandardOutput().split('\n'))
-                    if (l.startsWith("ARG:")) got << QString::fromUtf8(QByteArray::fromHex(l.mid(4)));
-                QVERIFY2(!got.isEmpty() && p.exitCode() == 0, qPrintable(name.left(80)));
-                for (qsizetype i = 1; i < got.size(); ++i)
-                    QVERIFY2(got.at(i).trimmed() == QLatin1String("-") || !(got.at(i).startsWith('-') || got.at(i).startsWith('/')), qPrintable(got.join('|').left(200)));
+                    if (l.startsWith("ARG:")) got << QString::fromUtf8(QByteArray::fromHex(l.mid(4).trimmed()));
+                QVERIFY2(!got.isEmpty() && p.exitCode() == 0, qPrintable(name + p.readAllStandardError().left(200)));
+                for (qsizetype i = 1; i < got.size(); ++i) {
+                    const QString w = got.at(i).trimmed();
+                    QVERIFY2(w == QLatin1String("-") || !(w.startsWith('-') || w.startsWith('/') || w.startsWith('.')), qPrintable(got.join('|')));
+                }
             }
     }
 
@@ -137,7 +184,7 @@ private slots:
     {
         for (const char *rest : {"b", " b"}) {
             for (const char16_t bad : {u'\n', u'\r', u'\t', u'\0', u'\x1b', u'\x7f', u'\x85', u'\x9b', u'\u2028', u'\u2029',
-                                       u'\u202e', u'\u2066', u'\u200e', u'\u200f', u'\u061c', u'\ufffd', u'\u200b', u'\u200d', u'\u2060', u'\ufeff', u'\u00ad', u'\u3164', char16_t(0xD800), char16_t(0xDC00)}) {
+                                       u'\u202e', u'\u2066', u'\u200e', u'\u200f', u'\u061c', u'\ufffd', u'\u200b', u'\u200d', u'\u2060', u'\ufeff', u'\u00ad', u'\u3164', u'\u115f', u'\u1160', u'\uffa0', u'\u034f', u'\u17b4', u'\u17b5', char16_t(0xD800), char16_t(0xDC00)}) {
                 const shellquote::Result r = shellquote::quote(QStringLiteral("/a") + QChar(bad) + QLatin1String(rest));
                 QCOMPARE(r.refusal, Refusal::ControlCharacter);
                 QVERIFY(r.text.isEmpty());
@@ -145,6 +192,7 @@ private slots:
             QCOMPARE(shellquote::quote({}).refusal, Refusal::Empty);
             // Unsichtbare Zeichen jenseits der ersten Ebene (Tags).
             QCOMPARE(shellquote::quote(QStringLiteral("/a") + QString::fromUcs4(U"\U000E0041")).refusal, Refusal::ControlCharacter);
+            QCOMPARE(shellquote::quote(QStringLiteral("/a") + QString::fromUcs4(U"\U00016FE4")).refusal, Refusal::ControlCharacter);
         }
     }
 
@@ -169,6 +217,7 @@ private slots:
         row("pwsh", "pwsh", {"-NoProfile", "-Command"});
 #else
         row("powershell", "powershell", {"-NoProfile", "-Command"});
+        row("pwsh", "pwsh", {"-NoProfile", "-Command"});
         row("cmd, nur ohne Leerzeichen", "cmd", {});
 #endif
     }

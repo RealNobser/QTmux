@@ -922,6 +922,8 @@ pathreader::Target Session::pathTarget() const {
         p.measured = fg > 0;
         p.ownShell = p.measured && fg == pty->processId();
         p.shell = p.measured && isShellProcessName(Pty::processName(fg));
+        p.others = p.ownShell && Pty::processGroupHasOthers(fg);
+        p.hidesInput = pty->hidesInput();
         p.lineLimit = pty->lineLimit();
         p.knownAgent = (m_programIsAgent && p.ownShell)
                        || (!m_agentId.isEmpty() && m_agentSeenRunning && fg == m_agentGroup);
