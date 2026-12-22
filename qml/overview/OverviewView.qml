@@ -24,6 +24,7 @@ FocusScope {
     signal sessionOpenRequested(int sessionId)
     signal dialogRequested(string uid, string nodeKind, string nodeId, string role)
     signal createProjectRequested()
+    signal taskCloseRequested(string node, int number)   // „Beenden …“ an einem Auftrag
     signal reviewRequested(string key)   // Eintrag von „Wartet auf Sie“
     // Familien-Ebene (`FamilyDialog`): anlegen, umbenennen, Projekt zuordnen. Ohne die Freigabe
     // des Einbinders stehen die Handgriffe nicht da.

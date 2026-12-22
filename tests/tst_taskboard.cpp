@@ -405,6 +405,44 @@ private slots:
         QVERIFY(rig.board.openTasks(QStringLiteral("project"), QStringLiteral("P1")).isEmpty());
     }
 
+    /// Der Mensch beendet einen Auftrag: nur am gesehenen Stand, „ausgeliefert“ erst nach Freigabe.
+    void humanFinishesATask()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();   // ohne Tore sofort „freigegeben“
+        const QString node = taskbook::nodeKey(ref.node);
+        auto state = [&] { return rig.book.book().find(ref)->state; };
+        QVariantMap d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("ok").toBool() && !d.value("canReport").toBool());
+        QCOMPARE(d.value("place").toString(), QStringLiteral("Eins"));
+        QCOMPARE(d.value("recipientId").toInt(), rig.ids.value(kW));
+        QVERIFY(!rig.board.reportReleased(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::Approved);
+        QCOMPARE(rig.board.grant(rig.only("release").value("key").toString()), QString());
+        // Der Schlüssel von vorher gilt nicht mehr.
+        QVERIFY(!rig.board.withdraw(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::ReleaseApproved);
+        d = rig.board.closeDetails(node, ref.number);
+        QVERIFY(d.value("canReport").toBool());
+        QCOMPARE(rig.board.reportReleased(d.value("key").toString()), QString());
+        QCOMPARE(state(), taskbook::State::Released);
+        QVERIFY(!rig.board.closeDetails(node, ref.number).value("ok").toBool());
+        QVERIFY(!rig.board.withdraw(d.value("key").toString()).isEmpty());
+        QCOMPARE(state(), taskbook::State::Released);
+
+        // Zurückziehen, auch verwaist, mit Begründung im Verlauf.
+        Rig other(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef r2 = other.inReview();
+        other.store.clearMembership(kW);
+        d = other.board.closeDetails(taskbook::nodeKey(r2.node), r2.number);
+        QCOMPARE(d.value("recipientId").toInt(), -1);
+        QCOMPARE(other.board.withdraw(d.value("key").toString(), QStringLiteral("überholt")), QString());
+        QCOMPARE(other.book.book().find(r2)->state, taskbook::State::Withdrawn);
+        QCOMPARE(other.book.book().find(r2)->history.last().detail, QStringLiteral("überholt"));
+        for (const QString &k : {QString(), QStringLiteral("finish|x|1"), QStringLiteral("finish")})
+            QVERIFY2(!other.board.withdraw(k).isEmpty(), qPrintable(k));
+    }
+
     /// D6: Ein `|` in Kennung, Tor oder Profil zerlegt keinen Schlüssel.
     void keysSurviveABar()
     {

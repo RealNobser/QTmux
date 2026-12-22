@@ -1852,6 +1852,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
   Eintrag bleibt im Feld. Der Entwurf nennt zusätzlich, was ausgeliefert wird; das kennt das
   Auftragsbuch nicht, die Zeile fehlt darum.
+- **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
+  Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
+  den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.
+  „Beenden …“ öffnet `qml/dialogs/TaskCloseDialog.qml`: Der Mensch zieht zurück oder meldet, nach
+  freigegebener Auslieferung, „ausgeliefert“. Der Schlüssel trägt Zustand, Commit und Vorlage; ein
+  anderer Stand wird abgelehnt.
 - **Fokus und Kürzel** (`qml/overview/OverviewFocusGuard.qml`): Solange die Übersicht offen ist,
   gehört die Tastatur ihr, einem Dialog, dem Befehlsfeld oder der Menüleiste; von überall sonst
   holt die Wache sie zurück, und `focusActivePane()` gibt an sie ab. Kürzel, Menüpunkte und Knöpfe,

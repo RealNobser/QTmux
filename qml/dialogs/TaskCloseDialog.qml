@@ -1,0 +1,183 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QTmux
+
+// Einen Auftrag beenden (QTMUX-168): zurückziehen, oder als ausgeliefert melden, wenn die Auslieferung
+// freigegeben ist. Geöffnet aus „Offene Aufträge“ der Übersicht: `openFor(node, number)`.
+//
+// Der Dialog IST die Rückfrage: Er nennt Auftrag und Stand, der Fokus startet auf „Abbrechen“, und
+// Enter löst nur den Knopf mit Fokus aus, weil es zwei gegensätzliche Handgriffe gibt. Entschieden
+// wird, was dasteht: Der Schlüssel nennt Zustand, Commit und Vorlage; hat sich davon etwas geändert,
+// lehnt `TaskBoard` ab, und der Dialog zeigt den neuen Stand mit einem Satz dazu.
+AppDialog {
+    id: dlg
+    width: parent ? Math.min(440, parent.width - 16) : 440
+    height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
+    closePolicy: Popup.CloseOnEscape
+
+    required property var board        // TaskBoard: closeDetails, withdraw, reportReleased
+    required property var stageText    // Zustand eines Auftrags in Worten (OverviewView)
+    property string node: ""
+    property int number: 0
+    property var info: ({})
+    property bool gone: false
+    property bool acting: false
+    property string message: ""
+
+    title: qsTr("Auftrag beenden")
+
+    function openFor(n, nr) {
+        const d = board ? board.closeDetails(n, nr) : { ok: false }
+        if (!d.ok) return
+        node = n
+        number = nr
+        info = d
+        gone = false
+        message = ""
+        note.text = ""
+        open()
+        cancelButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function check() {
+        if (!visible || acting || gone) return
+        const d = board.closeDetails(node, number)
+        if (d.ok && d.key === info.key) return
+        if (d.ok) info = d
+        else gone = true
+        message = d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
+                       : qsTr("Dieser Auftrag ist nicht mehr offen.")
+        cancelButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function act(withdraw) {
+        if (gone) return
+        acting = true
+        const why = withdraw ? board.withdraw(info.key, note.text) : board.reportReleased(info.key)
+        acting = false
+        if (why.length === 0) { close(); return }
+        message = why
+        check()
+    }
+
+    Connections {
+        target: dlg.board
+        ignoreUnknownSignals: true
+        function onWaitingChanged() { dlg.check() }
+    }
+
+    standardButtons: Dialog.NoButton
+    Shortcut {
+        objectName: "closeTaskEnter"
+        sequences: ["Return", "Enter"]
+        autoRepeat: false
+        enabled: dlg.visible
+        onActivated: {
+            for (const b of [cancelButton, withdrawButton, releasedButton])
+                if (b.activeFocus && b.enabled) { b.clicked(); return }
+        }
+    }
+
+    ColumnLayout {
+        width: dlg.availableWidth
+        height: parent ? parent.height : implicitHeight
+        spacing: 14
+
+        DialogFocusGuard { popup: dlg; target: cancelButton }
+
+        DialogBody {
+            objectName: "closeTaskBody"
+            Layout.minimumHeight: Math.min(implicitHeight, 28)
+            spacing: 10
+            Text {
+                objectName: "closeTaskName"
+                Layout.fillWidth: true
+                text: (dlg.info.taskId || "") + " " + (dlg.info.title || "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.textBright
+                font.pixelSize: 14
+                font.bold: true
+            }
+            Text {
+                objectName: "closeTaskState"
+                Layout.fillWidth: true
+                // Einzeln verkettet, nie `.arg().arg()`: Der Titel der Sitzung kommt von außen.
+                text: [dlg.info.place || "",
+                       dlg.info.recipientId >= 0 ? dlg.info.recipient + " (#" + dlg.info.recipientId + ")" : qsTr("niemand führt ihn"),
+                       dlg.stageText(dlg.info),
+                       dlg.info.commit ? qsTr("Commit %1").arg(dlg.info.commit.substring(0, 12)) : ""].filter(s => s.length > 0).join(" · ")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+            Text {
+                objectName: "closeTaskEffect"
+                Layout.fillWidth: true
+                text: (dlg.info.canReport ? qsTr("„Ausgeliefert melden“ schließt den Auftrag als erledigt ab.") + " " : "")
+                    + qsTr("„Zurückziehen“ beendet ihn ohne Ergebnis.")
+                    + " " + qsTr("Das lässt sich nicht rückgängig machen; die Beteiligten erfahren es.")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Begründung für das Zurückziehen (freiwillig)")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+            DialogField {
+                id: note
+                objectName: "closeTaskNote"
+                Layout.fillWidth: true
+                enabled: !dlg.gone
+                maximumLength: 500
+                Accessible.name: qsTr("Begründung für das Zurückziehen (freiwillig)")
+            }
+        }
+        Text {
+            objectName: "closeTaskMessage"
+            visible: text.length > 0
+            Layout.fillWidth: true
+            text: dlg.message
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.danger
+            font.pixelSize: 13
+        }
+        Flow {
+            Layout.fillWidth: true
+            layoutDirection: Qt.RightToLeft
+            spacing: 8
+            UpdateButton {
+                id: releasedButton
+                objectName: "closeTaskReleased"
+                visible: !dlg.gone && dlg.info.canReport === true
+                role: "Primary"
+                text: qsTr("Ausgeliefert melden")
+                implicitHeight: 28
+                onClicked: dlg.act(false)
+            }
+            UpdateButton {
+                id: withdrawButton
+                objectName: "closeTaskWithdraw"
+                visible: !dlg.gone
+                role: "Warning"
+                text: qsTr("Zurückziehen")
+                implicitHeight: 28
+                onClicked: dlg.act(true)
+            }
+            UpdateButton {
+                id: cancelButton
+                objectName: "closeTaskCancel"
+                text: dlg.gone ? qsTr("Schließen") : qsTr("Abbrechen")
+                implicitHeight: 28
+                onClicked: dlg.close()
+            }
+        }
+    }
+}

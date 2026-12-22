@@ -234,7 +234,7 @@ private slots:
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
-                              "qml/dialogs/TaskDecisionDialog.qml", "qml/Ui/DialogCheck.qml",
+                              "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
@@ -258,6 +258,7 @@ private slots:
                           "DialogBody 1.0 DialogBody.qml\n"
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
                           "TaskDecisionDialog 1.0 TaskDecisionDialog.qml\n"
+                          "TaskCloseDialog 1.0 TaskCloseDialog.qml\n"
                           "DialogCheck 1.0 DialogCheck.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"
@@ -757,12 +758,13 @@ private:
             "    onCloseRequested: closed = true\n"
             "    onSessionOpenRequested: (sid) => opened = sid\n"
             "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r)\n"
-            "    dialogOpen: d.visible || f.visible || t.visible; familyEnabled: true\n"
-            "    onReviewRequested: (k) => t.openFor(k)\n"
+            "    dialogOpen: d.visible || f.visible || t.visible || tc.visible; familyEnabled: true\n"
+            "    onReviewRequested: (k) => t.openFor(k)\n    onTaskCloseRequested: (n, i) => tc.openFor(n, i)\n"
             "    onFamilyCreateRequested: f.openCreate()\n"
             "    onFamilyRenameRequested: (id) => f.openRename(id)\n"
             "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n"
-            "  property alias fam: f\n  property alias decision: t\n"
+            "  property alias fam: f\n  property alias decision: t\n  property alias closing: tc\n"
+            "  TaskCloseDialog { id: tc; board: theBoard; stageText: (x) => o.stageText(x)\n    onClosed: o.forceActiveFocus() }\n"
             "  TaskDecisionDialog { id: t; board: theBoard\n    onClosed: o.forceActiveFocus() }\n"
             "  FamilyDialog { id: f; setup: FamilySetup {}\n    onClosed: o.forceActiveFocus() }\n"
             "  RoleMembershipDialog { id: d; overview: theOverview\n"
@@ -1839,6 +1841,81 @@ private slots:
         QTRY_COMPARE(lines("project-e1"), want);
         QCOMPARE(lines("family-f1"), QStringList{"A-1 Für die Familie #" + n(0)});
         shoot(rig.win, QStringLiteral("uebersicht-auftraege"));
+    }
+
+    // Auftrag beenden: Abbrechen und Enter ändern nichts, ein neuer Stand wird gezeigt statt
+    // entschieden, dann wirken „Ausgeliefert melden“ bzw. „Zurückziehen“. Auch im niedrigen Fenster.
+    void humanFinishesATask_data()
+    {
+        QTest::addColumn<bool>("withdraw");
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("zurueckziehen-de-hell") << true << false << false;
+        QTest::newRow("zurueckziehen-en-dunkel") << true << true << true;
+        QTest::newRow("ausgeliefert-de-dunkel") << false << false << true;
+        QTest::newRow("ausgeliefert-en-hell") << false << true << false;
+    }
+    void humanFinishesATask()
+    {
+        QFETCH(bool, withdraw);
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto state = [&] { return book.book().tasks().first().state; };
+        const auto closing = [&] { return rig.root->property("closing").value<QObject *>(); };
+        const auto open = [&] {
+            rig.click("closeTask-project:e1-1");
+            QTRY_VERIFY(closing()->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+        };
+        open();
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("closeTaskCancel"));
+        QVERIFY(!shown(rig, "closeTaskReleased"));   // noch nicht freigegeben
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QCOMPARE(state(), qtmux::taskbook::State::Approved);
+        open();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QCOMPARE(state(), qtmux::taskbook::State::Approved);
+
+        // Der Stand ändert sich bei offenem Dialog, ohne dass die Meldung ankommt.
+        open();
+        const QPoint at = centerOf(rig.item("closeTaskWithdraw"));
+        const bool was = rig.board.blockSignals(true);
+        QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
+        rig.board.blockSignals(was);
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(textOf(rig, "closeTaskMessage"),
+                     english ? QStringLiteral("The task has changed. Please review it again.")
+                             : QStringLiteral("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QCOMPARE(state(), qtmux::taskbook::State::ReleaseApproved);
+        QTRY_VERIFY(shown(rig, "closeTaskReleased"));
+        QVERIFY(textOf(rig, "closeTaskState").contains(english ? "cleared to ship" : "darf ausliefern"));
+        shoot(rig.win, QStringLiteral("beenden-") + QString::fromLatin1(QTest::currentDataTag()));
+
+        rig.win->resize(560, 240);
+        QVERIFY(sceneStill(rig.win));
+        for (const char *n : {"closeTaskCancel", "closeTaskWithdraw", "closeTaskReleased"}) {
+            QQuickItem *b = rig.item(QString::fromLatin1(n));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.top() >= 0 && r.bottom() <= 232 && r.left() >= 8 && r.right() <= 552, n);
+        }
+        shoot(rig.win, QStringLiteral("beenden-niedrig-") + QString::fromLatin1(QTest::currentDataTag()));
+        rig.click(withdraw ? "closeTaskWithdraw" : "closeTaskReleased");
+        QTRY_COMPARE(state(), withdraw ? qtmux::taskbook::State::Withdrawn : qtmux::taskbook::State::Released);
+        QTRY_VERIFY(!closing()->property("visible").toBool());
+        QTRY_VERIFY(rig.item("project-e1")->property("tasks").toList().isEmpty());
     }
 
     // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht

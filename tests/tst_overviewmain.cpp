@@ -1499,6 +1499,7 @@ private slots:
         QTest::newRow("familie") << QStringLiteral("family");
         QTest::newRow("familie-wechseln") << QStringLiteral("move");
         QTest::newRow("entscheidung") << QStringLiteral("decision");
+        QTest::newRow("auftrag-beenden") << QStringLiteral("close");
     }
     void noKeyReachesTheTerminalBehindADialog()
     {
@@ -1510,11 +1511,12 @@ private slots:
         p.id = QStringLiteral("dicht");
         p.name = QStringLiteral("Dicht");
         QVERIFY(m_store->upsertProject(p));
-        const bool decision = dialog == QLatin1String("decision");
-        const char *own = dialog == QLatin1String("role") ? "nodeKind" : decision ? "lapsed" : "familyId";
+        const bool closing = dialog == QLatin1String("close");
+        const bool decision = closing || dialog == QLatin1String("decision");
+        const char *own = dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(decision ? "declining" : "canApply") >= 0) dlg = o;
+            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(closing ? "number" : decision ? "declining" : "canApply") >= 0) dlg = o;
         QVERIFY(dlg);
         if (dialog == QLatin1String("role"))
             QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
@@ -1541,7 +1543,10 @@ private slots:
             for (const QVariant &v : board->waiting())
                 if (v.toMap().value("title").toString() == QLatin1String("Dicht")) key = v.toMap().value("key").toString();
             QVERIFY(!key.isEmpty());
-            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, key)));
+            if (closing)
+                QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:") + p.id), Q_ARG(QVariant, r.task.ref.number)));
+            else
+                QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, key)));
         } else
             QVERIFY(QMetaObject::invokeMethod(dlg, "openMove", Q_ARG(QVariant, p.id), Q_ARG(QVariant, QString()), Q_ARG(QVariant, p.name)));
         QTRY_VERIFY(dlg->property("opened").toBool());
@@ -1555,7 +1560,7 @@ private slots:
         }
         // Zurück geht der Fokus dorthin, wo er im Dialog lag, samt Fokusring.
         const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton")
-                             : decision ? QStringLiteral("decisionLater") : QStringLiteral("familyCancel");
+                             : closing ? QStringLiteral("closeTaskCancel") : decision ? QStringLiteral("decisionLater") : QStringLiteral("familyCancel");
         QQuickItem *cancel = nullptr;
         QList<QQuickItem *> todo{dlg->property("contentItem").value<QQuickItem *>()};
         while (!todo.isEmpty() && !cancel) {

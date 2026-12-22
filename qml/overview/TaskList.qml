@@ -49,13 +49,23 @@ ColumnLayout {
                 color: Theme.muted
             }
             Text {
-                Layout.preferredWidth: 176
+                Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), 176)
                 text: row.modelData.stateText
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.pixelSize: 12
                 color: row.modelData.waitsForYou ? Theme.warn : row.modelData.state === "rework" ? Theme.warn : Theme.muted
                 font.weight: row.modelData.waitsForYou ? Font.DemiBold : Font.Normal
+            }
+            UpdateButton {
+                objectName: "closeTask-" + row.modelData.node + "-" + row.modelData.number
+                role: "Quiet"
+                text: qsTr("Beenden …")
+                Accessible.name: qsTr("Auftrag %1 beenden").arg(row.modelData.taskId)
+                font.pixelSize: 12
+                topPadding: 0; bottomPadding: 0
+                implicitHeight: 20
+                onClicked: tl.view.taskCloseRequested(row.modelData.node, row.modelData.number)
             }
         }
     }

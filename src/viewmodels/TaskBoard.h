@@ -94,6 +94,16 @@ public:
     /// nennt die Liste jeden Auftrag, auch den zweiten einer Sitzung und den verwaisten.
     Q_INVOKABLE QVariantList openTasks(const QString &nodeKind, const QString &nodeId) const;
 
+    /// Einen offenen Auftrag beenden (QTMUX-168): was der Mensch vorher sieht. {ok, key, taskId,
+    /// title, place, recipient, recipientId (-1 = niemand führt ihn), state, passed, gateCount,
+    /// commit, canReport}. `key` steht für genau diesen Stand (Zustand, Commit, Vorlage);
+    /// `canReport`: Die Auslieferung ist freigegeben. Sonst `{ok: false}`.
+    Q_INVOKABLE QVariantMap closeDetails(const QString &node, int number) const;
+    /// Zurückziehen bzw. als ausgeliefert melden. Leer = gelungen, sonst der Grund; ein
+    /// veralteter Schlüssel ändert nichts.
+    Q_INVOKABLE QString withdraw(const QString &key, const QString &note = {});
+    Q_INVOKABLE QString reportReleased(const QString &key);
+
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
     /// Fragen an das Auftragsbuch seit dem Start (`waiting`, `tileFor`).
@@ -120,6 +130,7 @@ private:
     QString act(const QString &key, bool grant, const QString &note);
     /// Kennung, Titel, Stand, Tore und auf wen die Auslieferung wartet; für Kachel und Liste.
     QVariantMap taskInfo(const taskbook::Task &t) const;
+    QString finish(const QString &key, bool withdraw, const QString &note);
 
     QPointer<SessionModel> m_sessions;
     HierarchyStore *m_hForTest = nullptr;

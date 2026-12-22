@@ -40,6 +40,17 @@ QString releaseKey(const Task &t)
         .arg(part(t.commit)).arg(t.submission);
 }
 
+// Der Stand, an dem der Mensch einen Auftrag beendet. Knoten und Nummer an derselben Stelle wie bei
+// den anderen Schlüsseln (`taskOf`).
+QString finishKey(const Task &t)
+{
+    return QStringLiteral("finish|%1|%2|%3|%4|%5").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number)
+        .arg(taskbook::stateKey(t.state)).arg(part(t.commit)).arg(t.submission);
+}
+
+// Ablehnung des Buchs in Worten; leer = gelungen. EINE Stelle für alle Handgriffe.
+QString said(const taskbook::Result &r) { return r.ok ? QString() : taskbook::reasonText(r.reason); }
+
 QString gateName(const QString &key)
 {
     const std::optional<hierarchy::Gate> g = hierarchy::gateFromKey(key);
@@ -364,7 +375,7 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
         return taskbook::reasonText(taskbook::Reason::UnknownTask);
     }
     const taskbook::Result r = ts->apply(hs->hierarchy(), roleaccess::Caller::human(), ref, op, a);
-    return r.ok ? QString() : taskbook::reasonText(r.reason);
+    return said(r);
 }
 
 QString TaskBoard::grant(const QString &key, const QString &note) { return act(key, true, note); }
@@ -418,6 +429,44 @@ QVariantList TaskBoard::openTasks(const QString &nodeKind, const QString &nodeId
     }
     return out;
 }
+
+QVariantMap TaskBoard::closeDetails(const QString &node, int number) const
+{
+    const Task *t = taskOf(QStringLiteral("finish|%1|%2").arg(part(node)).arg(number));
+    const HierarchyStore *hs = hierarchy();
+    if (!t || !hs || taskbook::isClosed(t->state)) return {{"ok", false}};
+    QVariantMap out = taskInfo(*t);
+    const hierarchy::Hierarchy &h = hs->hierarchy();
+    const hierarchy::Project *p = h.project(t->projectId);
+    const hierarchy::Family *f = taskbook::isFamilyTask(*t) ? h.family(t->ref.node.id) : nullptr;
+    const Session *s = ledByRecipient(h, *t) ? sessionOf(t->recipientUid) : nullptr;
+    out.insert("ok", true);
+    out.insert("key", finishKey(*t));
+    out.insert("place", f ? f->name : p ? p->name : QString());
+    out.insert("recipient", s ? s->title() : QString());
+    out.insert("recipientId", s ? s->id() : -1);
+    out.insert("commit", t->commit);
+    out.insert("canReport", t->state == State::ReleaseApproved);
+    return out;
+}
+
+QString TaskBoard::finish(const QString &key, bool withdraw, const QString &note)
+{
+    const HierarchyStore *hs = hierarchy();
+    TaskBookStore *ts = book();
+    const Task *t = taskOf(key);
+    if (!hs || !ts || !t) return taskbook::reasonText(taskbook::Reason::UnknownTask);
+    if (finishKey(*t) != key) return tr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.");
+    const taskbook::TaskRef ref = t->ref;   // Kopie: `apply` ändert die Liste
+    taskbook::OpArgs a;
+    if (withdraw) a.text = note;
+    else a.commit = t->commit;   // das Buch prüft ihn gegen den freigegebenen
+    return said(ts->apply(hs->hierarchy(), roleaccess::Caller::human(), ref,
+                          withdraw ? taskbook::Op::Withdraw : taskbook::Op::MarkReleased, a));
+}
+
+QString TaskBoard::withdraw(const QString &key, const QString &note) { return finish(key, true, note); }
+QString TaskBoard::reportReleased(const QString &key) { return finish(key, false, {}); }
 
 QVariantMap TaskBoard::taskInfo(const Task &t) const
 {
