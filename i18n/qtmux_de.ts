@@ -3972,7 +3972,7 @@ ame</translation>
 <context>
     <name>RoleSetDialog</name>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="145"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="134"/>
         <source>Der Rollensatz ließ sich nicht vollständig anlegen.</source>
         <translation>Der Rollensatz ließ sich nicht vollständig anlegen.</translation>
     </message>
@@ -3981,99 +3981,104 @@ ame</translation>
         <translation type="vanished">Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="178"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="435"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="135"/>
+        <source>Der Rollensatz wurde zurückgenommen.</source>
+        <translation>Der Rollensatz wurde zurückgenommen.</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="185"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="442"/>
         <source>Rollensatz anlegen</source>
         <translation>Rollensatz anlegen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="189"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="196"/>
         <source>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</source>
         <translation>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="195"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="202"/>
         <source>Verzeichnis</source>
         <translation>Verzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="215"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="222"/>
         <source>Auswählen …</source>
         <translation>Auswählen …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="230"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="237"/>
         <source>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</source>
         <translation>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="240"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="247"/>
         <source>Neues Projekt</source>
         <translation>Neues Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="257"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="264"/>
         <source>Kürzel</source>
         <translation>Kürzel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="275"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="283"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="282"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="290"/>
         <source>Familie</source>
         <translation>Familie</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="284"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="291"/>
         <source>keine</source>
         <translation>keine</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="296"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="303"/>
         <source>Familie: %1</source>
         <translation>Familie: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="304"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="311"/>
         <source>Sitzungen</source>
         <translation>Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="342"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="349"/>
         <source>Modell des Agenten</source>
         <translation>Modell des Agenten</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="354"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="361"/>
         <source>Wird übersprungen: %1</source>
         <translation>Wird übersprungen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="354"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="361"/>
         <source>ohne Angabe</source>
         <translation>ohne Angabe</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="384"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="391"/>
         <source>Das ist ein Netzpfad. QTmux fragt ihn erst ab, wenn Sie auf „Prüfen“ klicken.</source>
         <translation>Das ist ein Netzpfad. QTmux fragt ihn erst ab, wenn Sie auf „Prüfen“ klicken.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="385"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="392"/>
         <source>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</source>
         <translation>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="391"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="398"/>
         <source>Prüfen</source>
         <translation>Prüfen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="402"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="409"/>
         <source>Die Sitzungen werden angelegt …</source>
         <translation>Die Sitzungen werden angelegt …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="426"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="433"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>

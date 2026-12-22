@@ -117,16 +117,26 @@ AppDialog {
                                            dlg.newProject ? name : "",
                                            dlg.newProject ? shortField.text.trim() : "",
                                            dlg.newProject ? dlg.family : "")
-        if (!r.ok) {
-            dlg.errorText = r.error
-            dlg.replan(true)
-            return
-        }
+        if (!r.ok) { dlg.showFailure(r); return }
         dlg.errorText = ""
         dlg.pendingProjectId = r.projectId
         dlg.pendingName = name
         dlg.pendingCount = r.sessions ? r.sessions.length : 0
         dlg.busy = true
+    }
+
+    // Ein Weg für beide Fälle (S4): gescheitert mitten im Anlegen (gleich beim Ausführen) oder beim
+    // Warten auf die Fenster. Was BLEIBT, nennt der Satz des Kerns in beiden Fällen mit Namen
+    // (`remaining` daneben sagte es doppelt). Dass alles zurückgenommen ist, sagt er beim Warten
+    // selbst, mitten im Anlegen nur über `rolledBack`; dann steht es hier dabei.
+    function showFailure(result) {
+        let t = result.error && result.error.length > 0
+                ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
+        const undone = qsTr("Der Rollensatz wurde zurückgenommen.")
+        if (result.rolledBack === true && (result.undone || []).length > 0 && t.indexOf(undone) < 0)
+            t += " " + undone
+        dlg.errorText = t
+        dlg.replan(true)
     }
 
     Connections {
@@ -140,10 +150,7 @@ AppDialog {
                 dlg.roleSetCreated(dlg.pendingName, dlg.pendingCount - (result.closed ? result.closed.length : 0))
                 dlg.close()
             } else {
-                // Der Satz des Kerns nennt, was zurückgenommen wurde und was bleibt (Z6).
-                dlg.errorText = result.error && result.error.length > 0
-                        ? result.error : qsTr("Der Rollensatz ließ sich nicht vollständig anlegen.")
-                dlg.replan(true)
+                dlg.showFailure(result)
             }
         }
     }

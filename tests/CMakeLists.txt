@@ -954,8 +954,9 @@ target_include_directories(test_rolesetupqml PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
     ${CMAKE_BINARY_DIR}/generated)
-target_compile_definitions(test_rolesetupqml PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
-add_dependencies(test_rolesetupqml qtmux_buildid)
+target_compile_definitions(test_rolesetupqml PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+add_dependencies(test_rolesetupqml qtmux_buildid release_translations)
 target_link_libraries(test_rolesetupqml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick
     Qt6::QuickControls2 Qt6::Test)
 add_test(NAME test_rolesetupqml COMMAND test_rolesetupqml)

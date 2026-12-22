@@ -14,9 +14,11 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtTest>
 
 #include <memory>
@@ -455,11 +457,70 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("busy").toBool());
         QVERIFY(rig.dlg->property("visible").toBool());
         QVERIFY(!r.value("error").toString().isEmpty());
-        QVERIFY(textOf(rig.dlg, "errorText").startsWith(r.value("error").toString()));
+        QCOMPARE(textOf(rig.dlg, "errorText"), r.value("error").toString());
+        QCOMPARE(textOf(rig.dlg, "errorText").count(QStringLiteral("Der Rollensatz wurde zurückgenommen.")), 1);
         QCOMPARE(rig.sessions.count(), 0);
         QVERIFY(rig.store.hierarchy().projects().isEmpty());
         QCOMPARE(textOf(rig.dlg, "nameField"), QStringLiteral("Mein Name"));
         QCOMPARE(textOf(rig.dlg, "shortField"), QStringLiteral("MN"));
+    }
+
+    /// S4: Scheitert der Lauf MITTEN IM ANLEGEN, steht im Dialog dieselbe Auskunft wie nach dem
+    /// Zeitablauf: was zurückgenommen wurde bzw. was bleibt, mit Namen, ohne Kennung und ohne
+    /// Sitzungsnummer, in beiden Sprachen.
+    void failureHalfWayTellsTheSame_data()
+    {
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("stuck");
+        QTest::newRow("deutsch, alles zurück") << false << false;
+        QTest::newRow("deutsch, eine bleibt") << false << true;
+        QTest::newRow("englisch, alles zurück") << true << false;
+        QTest::newRow("englisch, eine bleibt") << true << true;
+    }
+    void failureHalfWayTellsTheSame()
+    {
+        QFETCH(bool, english);
+        QFETCH(bool, stuck);
+        QTranslator en;
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        const auto done = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        while (Session().id() < 7000) {}     // Nummern, die in keinem Satz zufällig vorkommen
+        Rig rig(m_dir.path());
+        int creates = 0;
+        QStringList secret;
+        rig.setup.m_createForTest = [&](const QString &, const QString &) {
+            if (++creates == 3) return -1;   // die dritte Sitzung lässt sich nicht anlegen
+            const int row = rig.serial();
+            auto *s = static_cast<Session *>(rig.sessions.sessionAt(row));
+            secret << s->uid() << QString::number(s->id());
+            return row;
+        };
+        // Die erste Sitzung lässt sich nie schließen, auch beim zweiten Anlauf nicht.
+        if (stuck) rig.setup.m_closeForTest = [&](int row) {
+            if (static_cast<Session *>(rig.sessions.sessionAt(row))->uid() != secret.value(0)) rig.sessions.closeSession(row);
+        };
+        QVERIFY(rig.open("RoleSetDialog"));
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_VERIFY(!textOf(rig.dlg, "errorText").isEmpty());
+        QCOMPARE(placed.count(), 0);                       // nicht der Weg über das Warten
+        QVERIFY(!rig.dlg->property("busy").toBool());
+        QVERIFY(rig.dlg->property("visible").toBool());
+        const QString said = textOf(rig.dlg, "errorText");
+        const char *want = stuck ? (english ? "Coordinator" : "Es bleiben: Sitzung „AL Coordinator“")
+                                 : (english ? "The role set was taken back." : "Der Rollensatz wurde zurückgenommen.");
+        QVERIFY2(said.count(QString::fromUtf8(want)) == 1, qPrintable(said));   // gesagt, aber nicht doppelt
+        if (english) QVERIFY2(!said.contains(QStringLiteral("Rollensatz")) && !said.contains(QStringLiteral("Sitzung")), qPrintable(said));
+        secret << rig.dlg->property("plan").toMap().value("fingerprint").toString();
+        for (const hierarchy::Project &p : rig.store.hierarchy().projects()) secret << p.id;
+        QVERIFY(secret.size() >= 5);
+        for (const QString &x : std::as_const(secret)) QVERIFY2(!said.contains(x), qPrintable(said + " / " + x));
+        QCOMPARE(rig.sessions.count(), stuck ? 1 : 0);
     }
 
     /// Q3: Lässt sich etwas nicht zurücknehmen, steht im Dialog, was bleibt, mit Namen und einmal.
