@@ -417,9 +417,9 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **D2** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Für eine Rolle sieht ein Ziel, das
   es nicht gibt, das zu keinem Knoten gehört oder das sie nicht sehen darf, in der Ablehnung
   gleich aus (`not-visible`, ein Satz); das Protokoll unterscheidet weiter. Die Auftragsauskunft
-  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle. Offen: Urteile,
-  Verlauf und Ausnahmen nennen die Kennung des Urhebers weiter jedem, der den Auftrag sieht
-  (ohne Nummer, also ohne Weg dorthin). **Frage an den Owner:** Auch dort kürzen?
+  nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle; seit G1 gilt das für
+  jedes Feld, auch für Urteile, Verlauf und Ausnahmen. **Frage an den Owner:** Genügt einem Worker,
+  dass „ein Tester“ geurteilt hat, oder soll er wissen, welcher?
 - **D3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Eine Benachrichtigung, die sich
   nicht zustellen lässt, bleibt bis zum nächsten Anlass vorgemerkt (begrenzt; was herausfällt,
   wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den

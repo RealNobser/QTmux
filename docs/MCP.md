@@ -1017,7 +1017,9 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Gruppe dieses Namens gibt, sonst nichts über sie.
 - **Auftragsauskunft:** `assigner`, `recipient`, `releaseBy.sessions[]` und `release.by` nennen eine
   Sitzung einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der
-  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Diese
+  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Ebenso
+  `judgements[].by` (`byRole`), `history[].by` (`byRole`) und `exceptions[].requestedBy`
+  (`requestedByRole`): kein Feld nennt eine Sitzung, die der Fragende nicht kennt (G1). Diese
   Kürzung gilt **in jedem Modus**, auch bei `log` (E10): Das Auftragsbuch ist mit den Rollen neu
   gekommen, es gibt kein Verhalten von vorher, das `log` zu bewahren hätte.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von

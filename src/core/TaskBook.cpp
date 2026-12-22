@@ -1326,7 +1326,8 @@ QJsonObject partyJson(const QString &uid, const NumberOf &number)
 
 QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &number, const Caller *viewer) const
 {
-    // D2: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle.
+    // D2/G1: Wen der Fragende nicht kennt, nennt die Auskunft nur mit der Rolle. JEDE Stelle, die
+    // eine Partei nennt, geht durch `knownParty` bzw. `named`; ein Test liest alle Felder.
     const bool limited = viewer && roleaccess::restricted(h, *viewer);
     const QStringList reports = limited ? roleaccess::reportTargets(h, viewer->sessionUid) : QStringList{};
     auto knownParty = [&](const QString &uid) {
@@ -1336,6 +1337,11 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
             return partyJson(uid, number);
         const auto m = h.membershipOf(uid);
         return QJsonObject{{"role", m ? hierarchy::roleKey(m->role) : QStringLiteral("unknown")}};
+    };
+    /// Setzt `key` auf die Kennung oder, wenn der Fragende sie nicht kennt, `roleKey` auf die Rolle.
+    auto named = [&](QJsonObject &into, const QString &key, const QString &roleKey, const QString &uid) {
+        if (const QJsonObject p = knownParty(uid); p.contains("uid")) into.insert(key, uid);
+        else into.insert(roleKey, p.value("role"));
     };
     QJsonObject o{{"id", t.label()},
                   {"node", nodeJson(t.ref.node)},
@@ -1370,8 +1376,9 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray judgements;
     for (const Judgement &j : t.judgements) {
         QJsonObject e{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
-                      {"by", j.byUid}, {"at", iso(j.atMs)},
+                      {"at", iso(j.atMs)},
                       {"current", j.commit == t.commit && j.submission == t.submission}};
+        named(e, "by", "byRole", j.byUid);
         if (!j.finding.isEmpty()) e.insert("finding", j.finding);
         judgements.append(e);
     }
@@ -1382,7 +1389,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
                          : e.status == Exception::Status::Granted ? "granted" : "declined";
         QJsonObject x{{"gate", e.gate}, {"status", st}};
         if (!e.reason.isEmpty()) x.insert("reason", e.reason);
-        if (!e.requestedBy.isEmpty()) x.insert("requestedBy", e.requestedBy);
+        if (!e.requestedBy.isEmpty()) named(x, "requestedBy", "requestedByRole", e.requestedBy);
         if (!e.note.isEmpty()) x.insert("note", e.note);
         exceptions.append(x);
     }
@@ -1390,8 +1397,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     if (t.release) {
         QJsonObject rel{{"commit", t.release->commit}, {"at", iso(t.release->atMs)}};
         if (t.release->byUid.isEmpty()) rel.insert("human", true);
-        else if (const QJsonObject p = knownParty(t.release->byUid); p.contains("uid")) rel.insert("by", t.release->byUid);
-        else rel.insert("byRole", p.value("role"));
+        else named(rel, "by", "byRole", t.release->byUid);
         o.insert("release", rel);
     }
     const ReleaseApprovers a = releaseApprovers(h, t);
@@ -1406,7 +1412,8 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     QJsonArray hist;
     for (const Event &e : t.history) {
         QJsonObject x{{"at", iso(e.atMs)}, {"op", e.op}, {"state", e.state}};
-        x.insert("by", e.byUid.isEmpty() ? QJsonValue(QStringLiteral("human")) : QJsonValue(e.byUid));
+        if (e.byUid.isEmpty()) x.insert("by", QStringLiteral("human"));
+        else named(x, "by", "byRole", e.byUid);
         if (!e.detail.isEmpty()) x.insert("detail", e.detail);
         hist.append(x);
     }
