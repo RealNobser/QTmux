@@ -1559,8 +1559,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`QtQuick.Shapes`, Entscheid 20), „Projekt erkannt: {Name}“ und „Ansehen …“. Sichtbar nur bei
   `RoleSetup.hasProposals` und ausgeklappter Leiste; sonst belegt er keinen Platz (die Leiste ist
   dann pixelgleich mit dem Stand davor). Er nennt den ersten Vorschlag; der Dialog blättert.
-  Gezählt wird nur nach dem Einfügen von Sitzungen (Start, Wiederherstellung, neue Sitzung),
-  nicht nach `cd` oder Gruppenwechsel: Der Hinweis zu einem Verzeichnis, in das eine laufende
+  Gezählt wird nach dem Einfügen von Sitzungen (Start, Wiederherstellung, neue Sitzung) und
+  nach jeder Änderung der Fenstergruppen, nicht nach `cd`: Der Hinweis zu einem Verzeichnis, in das eine laufende
   Sitzung wechselt, erscheint erst mit der nächsten neuen Sitzung oder dem nächsten Start.
 - **Dialog „Projekt anlegen“** `qml/dialogs/ProjectCreateDialog.qml` (440 px, Texte des
   Entwurfs wörtlich, ohne Feld „Familie“ bis Stufe 5): Name und Kürzel, Verzeichnisse mit
