@@ -98,10 +98,11 @@ FocusScope {
         const t = tileOf(entry)
         return t ? t.taskId + " · " + stageText(t) : ""
     }
+    // P8: Die freigebende Stelle kennt allein der Kern (TaskBoard über releaseApprovers); hier
+    // gibt es keine zweite Regel. Auch ein mit „Später“ ausgeblendeter Eintrag zählt.
     function waitsForYou(taskId) {
-        for (let i = 0; i < waitingList.length; ++i)
-            if (waitingList[i].kind === "release" && waitingList[i].taskId === taskId) return true
-        return false
+        boardRev
+        return board ? board.waitsForYou(taskId) : false
     }
     function tasksOf(p) {
         const out = []
@@ -114,6 +115,7 @@ FocusScope {
             const wfy = t.state === "approved" && waitsForYou(t.taskId)
             out.push({ taskId: t.taskId, title: t.title || "", who: "#" + all[i].id, state: t.state,
                        waitsForYou: wfy, passed: t.passed, gateCount: t.gateCount,
+                       releaseBy: t.releaseBy || [],
                        stateText: wfy ? qsTr("freigegeben · wartet auf Sie")
                                 : t.state === "in-review" ? qsTr("zur Prüfung · %1 von %2").arg(t.passed).arg(t.gateCount)
                                 : stageText(t) })
@@ -145,8 +147,13 @@ FocusScope {
         for (let i = 0; i < ps.length; ++i) {
             const ts = tasksOf(ps[i])
             for (let k = 0; k < ts.length; ++k)
+                // Nachbesserung P8: die freigebende Stelle aus dem Kern (Kachel `releaseBy`), nicht
+                // aus der Projektzeile, die eine eigene Regel hatte.
                 if (ts[k].state === "approved" && !ts[k].waitsForYou)
-                    out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2").arg(ts[k].title).arg(ps[i].release) })
+                    out.push({ taskId: ts[k].taskId,
+                               text: ts[k].releaseBy.length > 0
+                                     ? qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", "))
+                                     : qsTr("%1 · Freigabe durch Sie").arg(ts[k].title) })
         }
         return out
     }

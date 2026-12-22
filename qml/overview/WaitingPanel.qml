@@ -13,13 +13,14 @@ import QTmux
 // `waiting()`. Lehnt die Quelle ihn als veraltet ab („Dieser Eintrag wartet nicht mehr auf
 // Sie.“), zeigt das Feld den Satz und liest die Liste neu (`decide`).
 //
-// Erteilen und Freigeben laufen über die eigenen Dialoge „Ausnahme von der Prüfkette“ und
-// „Auslieferung freigeben“ (Stufe 4, mit Bestätigungsfeld). Das Feld ruft sie über das Signal
-// `reviewRequested(entry)` auf; der Knopf „Prüfen …“ erscheint nur mit `reviewEnabled`.
+// Nachbesserung P8: Das Feld ist bedienbar. Eine Ausnahme wird gewährt oder abgelehnt, eine
+// Auslieferung freigegeben oder abgelehnt (zur Nachbesserung zurück). Jede Entscheidung braucht
+// einen zweiten Klick im selben Eintrag; die Frage nennt bei der Freigabe den Commit, den das
+// Buch beim Freigeben noch einmal prüft. „Später“ blendet nur den Eintrag aus; die Auftragszeile
+// der Übersicht behält ihr Kennzeichen (TaskBoard::waitsForYou).
 Rectangle {
     id: wp
     property var source: null
-    property bool reviewEnabled: false
     /// Wartende Prüfungen und Freigaben anderer: Listen von {taskId, text} (von der Übersicht).
     property var pendingReviews: []
     property var pendingOthers: []
@@ -27,8 +28,20 @@ Rectangle {
     property string topLabel: ""
     property string message: ""
     property string monoFamily: "monospace"
-    signal reviewRequested(var entry)
     signal assignRequested(var entry)
+    /// Eintrag, dessen Entscheidung auf den zweiten Klick wartet ("" = keiner), und welche.
+    property string armedKey: ""
+    property bool armedGrant: false
+    function arm(key, grant) { armedKey = key; armedGrant = grant; message = "" }
+    function disarm() { armedKey = "" }
+    function confirmText(e) {
+        if (e.kind === "release")
+            return armedGrant ? qsTr("Auslieferung von Commit %1 freigeben?").arg(shortCommit(e.commit))
+                              : qsTr("Auftrag zur Nachbesserung zurückgeben?")
+        return armedGrant ? qsTr("Ausnahme von „%1“ gewähren?").arg(e.gate)
+                          : qsTr("Ausnahme von „%1“ ablehnen?").arg(e.gate)
+    }
+    function shortCommit(c) { return (c || "").length > 12 ? c.substring(0, 12) : (c || "") }
 
     property int rev: 0
     readonly property var entries: { rev; return source ? source.waiting() : [] }
@@ -45,6 +58,7 @@ Rectangle {
         if (!source) return ""
         const why = grant ? source.grant(key, note || "") : source.decline(key, note || "")
         message = why
+        armedKey = ""
         rev++                       // Liste immer neu lesen, auch nach einem Fehler
         return why
     }
@@ -52,6 +66,7 @@ Rectangle {
         if (!source) return
         source.later(key)
         message = ""
+        if (armedKey === key) armedKey = ""
         rev++
     }
 
@@ -184,16 +199,71 @@ Rectangle {
                             color: Theme.muted
                             font.pixelSize: 12
                         }
+                        Text {
+                            objectName: "commit-" + modelData.key
+                            visible: modelData.kind === "release"
+                            Layout.fillWidth: true
+                            text: qsTr("Commit %1").arg(wp.shortCommit(modelData.commit))
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: Theme.textBright
+                            font.family: wp.monoFamily
+                            font.pixelSize: 12
+                        }
+                        // Zweiter Schritt: die Frage mit „Ja“ und „Abbrechen“.
+                        ColumnLayout {
+                            visible: wp.armedKey === modelData.key
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text {
+                                objectName: "confirmText"
+                                Layout.fillWidth: true
+                                text: wp.armedKey === modelData.key ? wp.confirmText(modelData) : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WordWrap
+                                color: Theme.textBright
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                UpdateButton {
+                                    objectName: "confirm-" + modelData.key
+                                    role: wp.armedGrant ? "Primary" : "Warning"
+                                    text: qsTr("Ja")
+                                    implicitHeight: 26
+                                    onClicked: wp.decide(modelData.key, wp.armedGrant, "")
+                                }
+                                UpdateButton {
+                                    objectName: "cancelConfirm-" + modelData.key
+                                    role: "Quiet"
+                                    text: qsTr("Abbrechen")
+                                    implicitHeight: 26
+                                    onClicked: wp.disarm()
+                                }
+                            }
+                        }
                         // Bricht um: Das Feld ist fest 300 breit, mit breiter Schrift passen die
                         // Knöpfe nicht nebeneinander und lägen sonst außerhalb des Fensters.
                         Flow {
+                            visible: wp.armedKey !== modelData.key
                             Layout.fillWidth: true
                             spacing: 6
                             UpdateButton {
-                                visible: wp.reviewEnabled && modelData.kind !== "vacancy"
-                                text: qsTr("Prüfen …")
+                                objectName: "grant-" + modelData.key
+                                visible: modelData.kind !== "vacancy"
+                                role: "Primary"
+                                text: modelData.kind === "release" ? qsTr("Freigeben") : qsTr("Gewähren")
                                 implicitHeight: 26
-                                onClicked: wp.reviewRequested(modelData)
+                                onClicked: wp.arm(modelData.key, true)
+                            }
+                            UpdateButton {
+                                objectName: "decline-" + modelData.key
+                                visible: modelData.kind !== "vacancy"
+                                text: qsTr("Ablehnen")
+                                implicitHeight: 26
+                                onClicked: wp.arm(modelData.key, false)
                             }
                             UpdateButton {
                                 visible: modelData.kind === "vacancy"

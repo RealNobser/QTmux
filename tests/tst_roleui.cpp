@@ -31,6 +31,7 @@
 #include "Session.h"
 #include "SessionModel.h"
 #include "TaskBoard.h"
+#include "TaskBookStore.h"
 #include "Theme.h"
 #include "TestSpeaks.h"
 
@@ -979,6 +980,106 @@ private slots:
         QTest::qWait(50);
         QVERIFY2(!row.isNull(), "die Rollenzeile wurde neu aufgebaut");
         QVERIFY(row->hasActiveFocus());
+    }
+
+    // --- „Wartet auf Sie“ (Nachbesserung P8) -------------------------------------------
+
+private:
+    /// Projekt „E1“ mit „nur der Mensch gibt frei“, Coordinator #1 vergibt an Worker #2, der meldet
+    /// Commit `kCommit`: Die Auslieferung wartet auf den Menschen.
+    static constexpr const char *kCommit = "abcdef0123456789";
+    static void buildRelease(DialogRig &rig, qtmux::TaskBookStore &book, qtmux::hierarchy::ReleaseRule rule)
+    {
+        using namespace qtmux::hierarchy;
+        Project p;
+        p.id = "e1"; p.name = "Eins"; p.shortName = "E1"; p.release = rule;
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "e1"}, Role::Coordinator, {}}));
+        QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+        const auto me = qtmux::roleaccess::Caller::session(uid(1));
+        const qtmux::taskbook::Result r = book.assign(rig.store.hierarchy(), me, uid(2), "Bauen", {});
+        QVERIFY(r.ok);
+        const auto w = qtmux::roleaccess::Caller::session(uid(2));
+        QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, qtmux::taskbook::Op::Start, {}).ok);
+        qtmux::taskbook::OpArgs a;
+        a.commit = QString::fromLatin1(kCommit);
+        QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, qtmux::taskbook::Op::Submit, a).ok);
+    }
+    static QString releaseKey(DialogRig &rig)
+    {
+        for (const QVariant &v : rig.board.waiting())
+            if (v.toMap().value("kind").toString() == QLatin1String("release")) return v.toMap().value("key").toString();
+        return {};
+    }
+
+private slots:
+    // Freigeben: erster Klick fragt nach (mit dem Commit, den der Mensch sieht), der zweite gibt
+    // frei; der Schlüssel kommt unverändert aus dem Modell. Vorher gab es nur „Später“.
+    void waitingReleaseCanBeGranted()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(!key.isEmpty(), "Positivkontrolle: die Auslieferung wartet auf den Menschen");
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("grant-" + key));
+        QVERIFY(rig.item("commit-" + key)->property("text").toString().contains(QStringLiteral("abcdef012345")));
+        rig.click("grant-" + key);
+        QTRY_VERIFY(rig.item("confirm-" + key) && rig.item("confirm-" + key)->isVisible());
+        QVERIFY2(rig.item("confirmText")->property("text").toString().contains(QStringLiteral("abcdef012345")),
+                 qPrintable(rig.item("confirmText")->property("text").toString()));
+        QVERIFY(releaseKey(rig) == key);   // erst der zweite Klick
+        rig.click("confirm-" + key);
+        QTRY_VERIFY(releaseKey(rig).isEmpty());
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::ReleaseApproved);
+    }
+    // „Später“ blendet den Eintrag aus, die Auftragszeile behält „wartet auf Sie“, und er steht
+    // nicht unter „Wartende Freigaben anderer“.
+    void waitingLaterKeepsTheMark()
+    {
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY(!key.isEmpty());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("waiting-" + key));
+        const QString taskId = book.book().tasks().first().label();
+        QVERIFY(ov(rig)->property("pendingOthers").toList().isEmpty());
+        rig.click("later");
+        QTRY_VERIFY(!rig.item("waiting-" + key));
+        QVariant wfy;
+        QVERIFY(QMetaObject::invokeMethod(ov(rig), "waitsForYou", Q_RETURN_ARG(QVariant, wfy), Q_ARG(QVariant, taskId)));
+        QVERIFY(wfy.toBool());
+        QVERIFY2(ov(rig)->property("pendingOthers").toList().isEmpty(),
+                 "„Später“ sortierte den Eintrag unter „Freigaben anderer“ ein");
+    }
+    // Freigabe durch eine andere Stelle: Der Text nennt, wen der Kern nennt (`releaseApprovers`).
+    void pendingOthersNamesTheApproverFromTheCore()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::NextHigher);
+        // Projekt in die Familie mit Meta-Coordinator #3 (läuft): Er gibt frei, nicht der Mensch.
+        Project p = *rig.store.hierarchy().project("e1");
+        p.familyId = "fam";
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
+        QVERIFY(releaseKey(rig).isEmpty());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const int id3 = rig.view.session(uid(3)).value("id").toInt();
+        QTRY_COMPARE(ov(rig)->property("pendingOthers").toList().size(), 1);
+        const QString text = ov(rig)->property("pendingOthers").toList().first().toMap().value("text").toString();
+        QVERIFY2(text.endsWith(QStringLiteral("Freigabe durch #%1").arg(id3)), qPrintable(text));
     }
 
     // Schmale Fläche (Terminalbereich neben der Seitenleiste): nichts läuft unter das Seitenfeld.

@@ -50,6 +50,11 @@ public:
     /// Ablehnen bzw. zur Nachbesserung zurückgeben.
     Q_INVOKABLE QString decline(const QString &key, const QString &note = {});
     Q_INVOKABLE void later(const QString &key);
+    /// Wartet die Freigabe des Auftrags `taskId` (wie `waiting()[].taskId`, etwa „alpha-3“) auf
+    /// den Menschen? Dieselbe Regel wie der Eintrag „Auslieferung freigeben“ (freigebende Stelle
+    /// aus `taskbook::releaseApprovers`), aber auch, wenn „Später“ den Eintrag ausblendet: Die
+    /// Auftragszeile der Übersicht behält ihr Kennzeichen (QTMUX-168, Nachbesserung P8).
+    Q_INVOKABLE bool waitsForYou(const QString &taskId) const;
 
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
     /// gateCount, passed, flagged, waived, open, showCount, more}. `state` ist der Schlüssel

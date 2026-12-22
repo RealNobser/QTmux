@@ -175,6 +175,17 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
 
 QVariantList TaskBoard::waiting() const { return waitingItems(); }
 
+bool TaskBoard::waitsForYou(const QString &taskId) const
+{
+    if (taskId.isEmpty()) return false;
+    for (const QVariant &v : waitingItems(true)) {
+        const QVariantMap m = v.toMap();
+        if (m.value("kind").toString() == QLatin1String("release") && m.value("taskId").toString() == taskId)
+            return true;
+    }
+    return false;
+}
+
 QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
 {
     const QStringList parts = key.split(QLatin1Char('|'));
@@ -256,6 +267,17 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
     out.insert("open", openGates);
     out.insert("showCount", gates.size() >= 5);
     out.insert("more", int(open.size()) - 1);
+    // Nachbesserung P8: Wer die Auslieferung freigibt, sagt der Kern (`releaseApprovers`), nie
+    // eine zweite Regel in der Oberfläche. `releaseBy` = Nummern der Sitzungen („#3“, „läuft
+    // nicht“); leer = nur der Mensch.
+    QStringList by;
+    for (const QString &u : taskbook::releaseApprovers(hs->hierarchy(), t).sessions) {
+        const Session *a = nullptr;
+        for (Session *x : m_sessions->sessions())
+            if (x->uid() == u) { a = x; break; }
+        by << (a ? QStringLiteral("#%1").arg(a->id()) : tr("läuft nicht"));
+    }
+    out.insert("releaseBy", by);
     return out;
 }
 
