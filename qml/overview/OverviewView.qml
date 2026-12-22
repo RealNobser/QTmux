@@ -747,6 +747,7 @@ FocusScope {
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily
         onReviewRequested: (key) => ovRoot.reviewRequested(key)
+        onEndRequested: (node, number) => ovRoot.taskCloseRequested(node, number)
         // Der Handgriff zeigt etwas auf der Fläche; liegt das Feld darüber, macht es Platz.
         onAssignRequested: (e) => { ovRoot.panelOpen = false; ovRoot.setFilter(e.projectName || e.familyName || "") }
     }

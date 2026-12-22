@@ -2107,6 +2107,9 @@ private slots:
              "Position vacant", "The project “Eins” has no coordinator."},
             {"vacancy-family", "Stelle unbesetzt", "Die Familie „Werkstatt“ hat keinen Meta-Coordinator.", "assign-",
              "Position vacant", "The family “Werkstatt” has no meta-coordinator."},
+            {"orphan", "Auftrag ohne Projekt",
+             "Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.", "end-",
+             "Task without a project", "This task's project is missing, and QTmux could not withdraw the task on its own. You can."},
             {"book", "Auftragsbuch gesperrt", "Platte voll", "retry-", "Task book locked", "Platte voll"},
             {"book-notice", "Meldungen entfallen", "Die Aufträge selbst sind vollständig.", "dismiss-",
              "Notifications lost", ""},
@@ -2185,6 +2188,10 @@ private slots:
                 a.text = QStringLiteral("kein Prüfer da");
                 QVERIFY(book.apply(rig.store.hierarchy(), w, r.task.ref, Op::RequestException, a).ok);
             }
+            if (kind == QLatin1String("orphan")) {   // der Aufbau fehlte beim Laden: QTmux zieht nichts zurück
+                QVERIFY(rig.store.removeProject("e1"));
+                book.followHierarchy(&rig.store);
+            }
             if (kind == QLatin1String("book")) {
                 fail = true;
                 book.setRetryDelayMs(0);
@@ -2235,6 +2242,18 @@ private slots:
             rig.click(button);
             QTRY_VERIFY(!rig.item("waiting-" + key));
             QVERIFY(book.deliveryProblem().isEmpty());   // endgültig, nicht nur ausgeblendet
+        } else if (handle == QLatin1String("end-")) {
+            auto *closing = rig.root->property("closing").value<QObject *>();
+            QVERIFY(!book.book().tasks().first().commit.isEmpty() && !rig.item("review-" + key)->isVisible());
+            rig.click(button);
+            QTRY_VERIFY(closing->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(book.book().openCount(), 1);
+            const QString state = textOf(rig, "closeTaskState");
+            QVERIFY2(!state.contains(QStringLiteral("undefined")) && !state.startsWith(QStringLiteral(" ·")), qPrintable(state));
+            rig.click("closeTaskWithdraw");
+            QTRY_VERIFY(!rig.item("waiting-" + key));
+            QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Withdrawn);
         } else if (handle == QLatin1String("later")) {
             QVERIFY(!rig.item("retry-" + key)->isVisible());
             rig.click(button);

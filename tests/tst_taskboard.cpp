@@ -732,6 +732,34 @@ private slots:
         QVERIFY(rig.board.tileFor(w).value("hasTask").toBool());
     }
 
+    // L1: Ein Auftrag ohne Projekt, den die Ablage stehen lassen musste (der Aufbau fehlte beim Laden),
+    // steht genau einmal im Feld, auch wenn er auf eine Freigabe wartete, an keiner Kachel, und geht mit
+    // dem Zurückziehen. Ohne solche Aufträge gibt es die Art nicht.
+    void taskWithoutProjectWaitsForYou()
+    {
+        Rig rig({}, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        QVERIFY(!rig.only("release").isEmpty() && rig.only("orphan").isEmpty());
+        QVERIFY(rig.store.removeProject("P1"));
+        rig.book.followHierarchy(&rig.store);
+        QCOMPARE(rig.board.waitingCount(), 1);
+        const QVariantMap m = rig.only("orphan");
+        QCOMPARE(m.value("node").toString(), taskbook::nodeKey(ref.node));
+        QCOMPARE(m.value("number").toInt(), ref.number);
+        QCOMPARE(m.value("title").toString(), QStringLiteral("Bauen"));
+        QCOMPARE(m.value("sid").toInt(), -1);
+        rig.board.later(m.value("key").toString());
+        QCOMPARE(rig.board.waitingCount(), 0);
+        QCOMPARE(rig.board.laterCount(), 1);
+        const QVariantMap d = rig.board.closeDetails(m.value("node").toString(), ref.number);
+        QVERIFY(d.value("ok").toBool() && !d.value("canReport").toBool());
+        QSignalSpy changed(&rig.board, &TaskBoard::waitingChanged);
+        QCOMPARE(rig.board.withdraw(d.value("key").toString(), {}), QString());
+        QTRY_VERIFY(changed.count() > 0);
+        QCOMPARE(rig.board.laterCount(), 0);
+        QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Withdrawn);
+    }
+
     void fiveGatesShowACount()
     {
         QList<Gate> five{Gate{GateKind::Test, {}}};

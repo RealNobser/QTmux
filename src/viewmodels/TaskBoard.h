@@ -37,6 +37,9 @@ namespace taskbook { struct Task; }
 ///   `reason` ist der Grund in einem Satz, `retry` sagt, ob `grant` das Speichern erneut versucht
 ///   (nur nach einem gescheiterten Schreiben; ein unlesbares Buch löst nur der Mensch an der
 ///   Datei). `decline` gibt es nicht.
+/// - `orphan` (L1): ein offener Auftrag, dessen Projekt es im Aufbau nicht gibt und den QTmux nicht
+///   selbst zurückziehen konnte (`TaskBookStore::tasksWithoutProject`); `number` dazu. Weder erteilen
+///   noch ablehnen; beendet wird er über `closeDetails`/`withdraw`. Er steht an keinem Kopf.
 /// „Später“ (`later`) blendet einen Eintrag bis zum nächsten Start von QTmux aus.
 /// `key` ist für die Oberfläche undurchsichtig: Seine Teile sind maskiert (D6), ein `|` in einer
 /// Kennung, einem Tor oder einem Profil zerlegt ihn nicht.

@@ -1898,7 +1898,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Über Ausnahme und Auslieferung entscheidet der Mensch in einem Dialog, den „Prüfen …“ öffnet
   (nächster Punkt); „Später“ im Feld räumt nur das Feld auf.
   „Rolle zuweisen …“ einer unbesetzten Stelle setzt nur den Filter auf Projekt oder Familie. Ließ
-  sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“.
+  sich das Auftragsbuch nicht speichern, steht das hier mit „Erneut speichern“. Einen Auftrag, dessen
+  Projekt fehlt und den QTmux nicht selbst zurückziehen konnte, beendet der Mensch hier („Beenden …“,
+  derselbe Dialog wie an der Auftragsliste).
 - **Dialoge „Auslieferung freigeben“ und „Ausnahme von der Prüfkette“**
   (`qml/dialogs/TaskDecisionDialog.qml`, Daten `TaskBoard::details(key)`): Sie nennen Auftrag, Commit,
   Tore mit Stand, Prüfer und Befund bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
@@ -1908,8 +1910,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   🔑 Entschieden wird, was dasteht: Der Schlüssel trägt Commit und Nummer der Meldung. Wartet genau
   dieser Eintrag nicht mehr, sagt der Dialog es, sperrt sich und behält den alten Stand im Bild. Ändert
   sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
-  Eintrag bleibt im Feld. Der Entwurf nennt zusätzlich, was ausgeliefert wird; das kennt das
-  Auftragsbuch nicht, die Zeile fehlt darum.
+  Eintrag bleibt im Feld. „Was ausgeliefert wird“ gehört zum Schlüssel wie der Commit.
 - **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
   Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
   den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.

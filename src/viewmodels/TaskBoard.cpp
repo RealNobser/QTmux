@@ -201,8 +201,18 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
         out << QVariantMap{{"key", QStringLiteral("delivery")}, {"kind", QStringLiteral("book")},
                            {"reason", ts->deliveryProblem()}, {"retry", false}};
     if (ts) {
+        const QList<taskbook::TaskRef> orphans = ts->tasksWithoutProject();
         for (const Task &t : ts->book().tasks()) {
             if (taskbook::isClosed(t.state)) continue;
+            if (orphans.contains(t.ref)) {   // ohne Projekt gibt es nichts zu prüfen oder freizugeben
+                const QString key = QStringLiteral("orphan|%1|%2").arg(part(taskbook::nodeKey(t.ref.node))).arg(t.ref.number);
+                if (hidden(key)) continue;
+                QVariantMap m = base(t, QStringLiteral("orphan"), key);
+                m.insert("number", t.ref.number);
+                m.insert("sid", -1);
+                out << m;
+                continue;
+            }
             for (const Exception &e : t.exceptions) {
                 if (e.status != Exception::Status::Pending || !answerable(h, t, e.gate)) continue;
                 const QString key = exceptionKey(t, e);

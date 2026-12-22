@@ -18,7 +18,7 @@ import QTmux
 // Eintrag aus; die Auftragszeile der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`,
 // waitsForYou).
 //
-// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book), hat hier einen Titel,
+// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book, orphan), hat hier einen Titel,
 // einen vollständigen Satz und einen Handgriff, der wirkt.
 Rectangle {
     id: wp
@@ -32,6 +32,7 @@ Rectangle {
     property string monoFamily: "monospace"
     signal assignRequested(var entry)
     signal reviewRequested(string key)
+    signal endRequested(string node, int number)
     function shortCommit(c) { return (c || "").length > 12 ? c.substring(0, 12) : (c || "") }
 
     // Die Liste wird nur ersetzt, wenn ihr Inhalt sich ändert: Ein neues Array baut alle Einträge
@@ -72,6 +73,7 @@ Rectangle {
         case "exception": return qsTr("Ausnahme von der Prüfkette")
         case "release": return qsTr("Auslieferung freigeben")
         case "vacancy": return qsTr("Stelle unbesetzt")
+        case "orphan": return qsTr("Auftrag ohne Projekt")
         // Zwei Fälle des Auftragsbuchs: gesperrt, oder nur ein Verlust zur Kenntnis (`isNotice`).
         case "book": return isNotice(e) ? qsTr("Meldungen entfallen") : qsTr("Auftragsbuch gesperrt")
         }
@@ -99,6 +101,7 @@ Rectangle {
         case "vacancy":
             return e.role === "meta-coordinator" ? qsTr("Die Familie „%1“ hat keinen Meta-Coordinator.").arg(e.familyName)
                                                  : qsTr("Das Projekt „%1“ hat keinen Coordinator.").arg(e.projectName)
+        case "orphan": return qsTr("Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.")
         case "book": return e.reason
         }
         return ""
@@ -266,6 +269,16 @@ Rectangle {
                                 text: qsTr("Rolle zuweisen …")
                                 implicitHeight: 26
                                 onClicked: wp.assignRequested(modelData)
+                            }
+                            UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
+                                objectName: "end-" + modelData.key
+                                visible: modelData.kind === "orphan"
+                                role: "Primary"
+                                text: qsTr("Beenden …")
+                                implicitHeight: 26
+                                onClicked: wp.endRequested(modelData.node, modelData.number)
                             }
                             // Nichts Endgültiges, darum ohne Rückfrage.
                             UpdateButton {
