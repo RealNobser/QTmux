@@ -335,6 +335,7 @@ private slots:
         QTest::newRow("nur die Wurzel gemeinsam") << QStringList{"/w/a", "/v/b"} << "";
         QTest::newRow("direkt an der Wurzel") << QStringList{"/a", "/b"} << "";
         QTest::newRow("Heimatverzeichnis") << QStringList{"/home/u/a", "/home/u/b"} << "";
+        QTest::newRow("über dem Heimatverzeichnis") << QStringList{"/home/u/a", "/home/v/b"} << "";
         QTest::newRow("unter dem Heimatverzeichnis") << QStringList{"/home/u/p/a", "/home/u/p/b"} << "/home/u/p";
         QTest::newRow("Netz, eine Freigabe") << QStringList{"//server/share/a", "//server/share/b"} << "//server/share";
         QTest::newRow("Netz, zwei Freigaben") << QStringList{"//server/s1/a", "//server/s2/b"} << "";

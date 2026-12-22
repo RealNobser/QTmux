@@ -58,7 +58,8 @@ struct SettingsChange {
 /// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
 /// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
 /// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
-/// Änderung berührt: Ein alter Befund an der Prüfkette hält eine neue Höchstzahl nicht auf.
+/// Änderung berührt. Ein Test-Tor darf eine Beschriftung tragen („Einheit“, „Ende zu Ende“): Tester
+/// haben kein Prüfprofil, also urteilt über jedes jeder Tester, und zwei sind zwei Tore. Ein alter Befund an der Prüfkette hält eine neue Höchstzahl nicht auf.
 bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why = nullptr);
 
 /// Was geänderte Einstellungen für die offenen Aufträge des Projekts bedeuten. Gerechnet mit

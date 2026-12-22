@@ -19,7 +19,8 @@ class TaskBookStore;
 /// Kein MCP-Werkzeug (F10): den Aufbau ändert nur der Mensch.
 ///
 /// Eine Änderung (`change`) nennt nur, was anders wird; ein unbekanntes Feld lehnt sie ab:
-/// - `gates`: [{kind: "test" | "review", profile: Text}], die ganze Kette in ihrer Reihenfolge
+/// - `gates`: [{kind: "test" | "review", profile: Text}], die ganze Kette in ihrer Reihenfolge. Bei
+///   „test“ ist `profile` nur eine freie Beschriftung, bei „review“ ein Prüfprofil aus der Liste.
 /// - `profiles`: [Name], alle Prüfprofile
 /// - `maxSessions`: Zahl, 0 = keine Höchstzahl
 /// - `release`: "next-higher" | "human-only"

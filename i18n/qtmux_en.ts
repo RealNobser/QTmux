@@ -8040,10 +8040,6 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>An earlier objection applies again, please rework.</translation>
     </message>
     <message>
-        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
-        <translation type="vanished">%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
-    </message>
-    <message>
         <location filename="../src/core/TaskBook.cpp" line="1375"/>
         <location filename="../src/core/TaskBook.cpp" line="1627"/>
         <source>%1: freigegeben (Commit %2).</source>
