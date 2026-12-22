@@ -922,8 +922,7 @@ private slots:
         QVERIFY(b.apply(h, S("c1"), done, Op::MarkReleased, {}, kT0).ok);
         QCOMPARE(b.bytes(), qint64(b.toJson().size()));
         QVERIFY(b.bytes() <= max);   // nie über die harte Grenze (sonst läse der Start die Datei nicht)
-        // An der harten Grenze selbst: Ein leerender Handgriff, der wächst und für den kein
-        // Abgeschlossener Platz macht, wird abgelehnt statt die Grenze zu reißen.
+        // An der harten Grenze selbst, ohne Abgeschlossenen, der Platz machen könnte.
         Book c;
         const TaskRef only = c.assign(h, S("c1"), "w1", "einzig", {}, kT0).task.ref;
         c.setMaxBytesForTest(c.bytes());

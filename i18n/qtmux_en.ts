@@ -4068,12 +4068,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1143"/>
+        <location filename="../src/server/McpServer.cpp" line="1155"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1148"/>
+        <location filename="../src/server/McpServer.cpp" line="1160"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
     </message>
@@ -5345,7 +5345,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1112"/>
-        <location filename="../src/core/TaskBook.cpp" line="1310"/>
+        <location filename="../src/core/TaskBook.cpp" line="1331"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>
@@ -5392,29 +5392,29 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1149"/>
-        <location filename="../src/core/TaskBook.cpp" line="1317"/>
+        <location filename="../src/core/TaskBook.cpp" line="1338"/>
         <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1152"/>
-        <location filename="../src/core/TaskBook.cpp" line="1319"/>
+        <location filename="../src/core/TaskBook.cpp" line="1340"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1302"/>
+        <location filename="../src/core/TaskBook.cpp" line="1323"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: The project’s gate chain was changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1305"/>
-        <location filename="../src/core/TaskBook.cpp" line="1307"/>
+        <location filename="../src/core/TaskBook.cpp" line="1326"/>
+        <location filename="../src/core/TaskBook.cpp" line="1328"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1314"/>
+        <location filename="../src/core/TaskBook.cpp" line="1335"/>
         <source>Damit sind alle Tore bestanden oder ausgenommen.</source>
         <translation>All gates are now passed or waived.</translation>
     </message>

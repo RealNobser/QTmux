@@ -252,6 +252,26 @@ private slots:
         QCOMPARE(r.value("w1"), ChangeKinds(ChangeKind::FamilyChanged));
     }
 
+    /// Der volle Brief eines Coordinators und eines Meta-Coordinators nennt nur Sitzungen, die er sehen
+    /// darf oder an die er meldet. (Ein Worker kennt nach dem Owner-Entscheid vom 2026-12-20 dazu die
+    /// übrigen seines Knotens, auch wenn er sie nicht sieht.)
+    void leadersReadOnlyWhomTheyMaySee() {
+        const Hierarchy h = fixture();
+        for (const QString uid : {"c1", "c3", "m1"}) {
+            const Caller c = Caller::session(uid);
+            const QStringList up = roleaccess::reportTargets(h, uid);
+            const Facts f = factsFor(h, uid, numbers());
+            int seen = 0;
+            for (const Party &p : f.superiors + f.others) {
+                ++seen;
+                QVERIFY2(up.contains(p.uid)
+                             || roleaccess::decide(h, c, roleaccess::Action::View, roleaccess::Target::session(p.uid)).allowed,
+                         qPrintable(uid + " nennt " + p.uid));
+            }
+            if (uid != QLatin1String("c3")) QVERIFY(seen > 0);
+        }
+    }
+
     void teamNoticeNamesTheDifference() {
         const Hierarchy before = fixture();
         Hierarchy after = before;
