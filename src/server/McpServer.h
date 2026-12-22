@@ -413,6 +413,12 @@ private:
     void scheduleNoticeFlush(int sessionId);
     /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
     QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref) const;
+    /// D4: `list_tasks` blättert. Vorgabe 25: Ein Auftrag mit Verlauf ist meist 1 bis 4 KB, eine
+    /// Seite bleibt so unter etwa 100 KB im Kontext des Agenten; die neuesten kommen zuerst, die
+    /// laufende Arbeit steht also auf der ersten Seite. Höchstens 100 je Aufruf. `whoami.tasks`
+    /// nennt ebenso höchstens 25 (der Rest über `list_tasks`).
+    static constexpr int kListTasksDefault = 25;
+    static constexpr int kListTasksMax = 100;
     static constexpr int kMaxPendingNoticesPerRecipient = 50;
     static constexpr int kMaxPendingNoticeRecipients = 256;
     QHash<QString, QList<taskbook::Notice>> m_pendingNotices;

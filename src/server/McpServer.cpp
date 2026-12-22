@@ -470,11 +470,33 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     };
 
     if (name == QLatin1String("list_tasks")) {
+        // D4: begrenzt und blätternd; {tasks, total, offset, next?}.
+        int limit = kListTasksDefault;
+        int offset = 0;
+        if (args.contains("limit")) {
+            const QJsonValue v = args.value("limit");
+            if (!v.isDouble() || v.toDouble() != double(v.toInt()) || v.toInt() < 1 || v.toInt() > kListTasksMax) {
+                badArg(QStringLiteral("limit muss eine ganze Zahl von 1 bis %1 sein.").arg(kListTasksMax));
+                return;
+            }
+            limit = v.toInt();
+        }
+        if (args.contains("offset")) {
+            const QJsonValue v = args.value("offset");
+            if (!v.isDouble() || v.toDouble() != double(v.toInt()) || v.toInt() < 0) {
+                badArg(QStringLiteral("offset muss eine ganze Zahl ab 0 sein."));
+                return;
+            }
+            offset = v.toInt();
+        }
+        const QList<Task> all = ts->book().visibleTo(h, c, args.value("all").toBool(false));
         QJsonArray arr;
-        for (const Task &t : ts->book().visibleTo(h, c, args.value("all").toBool(false)))
-            arr.append(withUndelivered(ts->book().taskJson(h, t, num, &c),
-                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), t.ref));
-        text = compact(arr);
+        for (qsizetype i = offset; i < all.size() && arr.size() < limit; ++i)
+            arr.append(withUndelivered(ts->book().taskJson(h, all.at(i), num, &c),
+                                       c.kind == Caller::Kind::Session ? c.sessionUid : QString(), all.at(i).ref));
+        QJsonObject page{{"tasks", arr}, {"total", int(all.size())}, {"offset", offset}};
+        if (offset + arr.size() < all.size()) page.insert("next", int(offset + arr.size()));
+        text = compact(page);
         return;
     }
     if (name == QLatin1String("task_assign")) {
@@ -2051,8 +2073,12 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Die Aufträge, die Sie sehen dürfen (Ihr Projekt bzw. Ihre Familie), neueste "
                       "zuerst; je Auftrag {id, node, state, title, recipient, assigner, commit, "
                       "gates [{gate, state: open, passed, flagged, waived}], exceptions, release, "
-                      "history}. Abgeschlossene nur mit all=true.",
+                      "history}. Abgeschlossene nur mit all=true. Antwort {tasks, total, offset, "
+                      "next?}: höchstens limit (Vorgabe 25, bis 100) ab offset; next ist der offset "
+                      "der nächsten Seite.",
                       QJsonObject{{"all", boolProp("auch ausgelieferte und zurückgezogene")},
+                                  {"limit", intProp("optional: höchstens so viele (1 bis 100, Vorgabe 25)")},
+                                  {"offset", intProp("optional: ab dem wievielten (Vorgabe 0)")},
                                   {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
     if (modern) {
@@ -2492,11 +2518,15 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             if (rc.kind == roleaccess::Caller::Kind::Session) {
                 if (const TaskBookStore *ts = taskStore()) {
                     QJsonArray mine;
-                    for (const taskbook::Task &t : ts->book().openFor(rc.sessionUid))
+                    const QList<taskbook::Task> open = ts->book().openFor(rc.sessionUid);
+                    for (const taskbook::Task &t : open) {
+                        if (mine.size() >= kListTasksDefault) break;   // D4: der Rest über list_tasks
                         mine.append(withUndelivered(
                             ts->book().taskJson(h, t, [this](const QString &u) { return liveSessionNumber(u); }, &rc),
                             rc.sessionUid, t.ref));
+                    }
                     if (!mine.isEmpty()) o.insert("tasks", mine);
+                    if (open.size() > mine.size()) o.insert("tasksMore", int(open.size() - mine.size()));
                 }
             }
             text = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));

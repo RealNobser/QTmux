@@ -1096,7 +1096,7 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 | `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
 | `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved`, `send-back` → `rework` |
-| `list_tasks {all?}` | jeder | die sichtbaren Aufträge, abgeschlossene nur mit `all` |
+| `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
 
 `task` ist die Kennung (`A-3`), bei mehrdeutiger Kennung zusätzlich `node`
 (`project:<id>` bzw. `family:<id>`). Einen Auftrag, den der Aufrufer nicht sehen darf, gibt es für
@@ -1104,6 +1104,11 @@ ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `
 `approved`, `release-approved`, `released`, `withdrawn`. Ein Auftrag {id, node, state, title,
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
 judgements, exceptions, release, history, orphans?}.
+
+**Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie (`node-full`) und 2000
+insgesamt, das Buch höchstens 8 MB (`book-full`). Zurückziehen und „ausgeliefert“ gehen auch an
+der Größengrenze. Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
 `reason` ist sprachfrei (etwa `recipient-only`, `not-a-judge`, `own-task`,
@@ -1114,7 +1119,8 @@ Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`,
 **Nur erkannte Aufrufer ändern etwas.** Gehört die Verbindung zu keiner Sitzung und nennt nur das
 Argument `sessionId` eine (in `whoami` `callerSource: "claimed"`), lehnen die fünf ändernden
 Werkzeuge ab (`reason: "claimed-identity"`), in jedem Modus. `list_tasks` und `whoami.tasks`
-zeigen dann, was der genannten Sitzung zusteht; ohne `sessionId` sieht ein nicht erkannter
+zeigen dann, was der genannten Sitzung zusteht (`whoami.tasks` höchstens 25, der Rest steht als
+Zahl in `tasksMore`); ohne `sessionId` sieht ein nicht erkannter
 Aufrufer keinen Auftrag. Ein Agent, den QTmux nicht erkennt (etwa über das Netz), kann am
 Auftragsbuch also nur lesen.
 

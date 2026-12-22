@@ -420,6 +420,17 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   nennt die freigebende Stelle nur dem, der sie kennt, sonst nur die Rolle. Offen: Urteile,
   Verlauf und Ausnahmen nennen die Kennung des Urhebers weiter jedem, der den Auftrag sieht
   (ohne Nummer, also ohne Weg dorthin). **Frage an den Owner:** Auch dort kürzen?
+- **D3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Eine Benachrichtigung, die sich
+  nicht zustellen lässt, bleibt bis zum nächsten Anlass vorgemerkt (begrenzt; was herausfällt,
+  wird gezählt und in der Auftragsauskunft genannt) und geht nur hinaus, wenn der Empfänger den
+  Auftrag dann noch sehen darf.
+- **D4** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Grenzen je Projekt: höchstens 400
+  offene Aufträge je Projekt bzw. Familie, 2000 insgesamt. Ein wiederholtes Urteil derselben
+  Sitzung über dasselbe Tor und denselben Commit ersetzt das vorige. Zurückziehen und
+  „ausgeliefert“ gehen auch an der Größengrenze. Abgeschlossene Aufträge werden gekürzt (20
+  Verlaufseinträge, nur Urteile über den letzten Commit, Texte 512 Zeichen). `list_tasks` blättert
+  (Vorgabe 25, höchstens 100), `whoami.tasks` nennt höchstens 25. **Frage an den Owner:** Passen die
+  Zahlen, und genügt ein Kürzen statt eines eigenen Archivs?
 - **Z3** (Annahme des Koordinators vom 2026-12-22, umgesetzt) Bekommt beim Rollensatz eine
   Sitzung binnen 10 s kein Fenster, nimmt QTmux den ganzen Lauf zurück wie bei einem
   Fehlschlag in der Mitte (Sitzungen, Zugehörigkeiten, neu angelegtes Projekt; ein Projekt, in

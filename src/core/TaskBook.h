@@ -104,6 +104,7 @@ enum class Reason {
     TextTooLong,
     TitleMissing,
     BookFull,              ///< eine Grenze des Buchs ist erreicht
+    NodeFull,              ///< D4: das Projekt (bzw. die Familie) hat die Höchstzahl offener Aufträge
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
@@ -201,6 +202,13 @@ namespace limits {
 inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
 /// Offene Aufträge: darüber lehnt das Buch eine Vergabe ab (`BookFull`).
 inline constexpr int kMaxOpenTasks = 2000;
+/// D4: Offene Aufträge je Knoten (Projekt bzw. Familie, an dem der Auftrag hängt); darüber
+/// `NodeFull`. Ein Fünftel der Gesamtzahl: Ein volles Projekt lässt den übrigen immer Platz.
+inline constexpr int kMaxOpenTasksPerNode = 400;
+/// D4: Ein abgeschlossener Auftrag behält so viele Verlaufseinträge (der Rest wird gezählt),
+/// nur die Urteile über seinen letzten Commit, und Befunde und Begründungen gekürzt.
+inline constexpr int kMaxClosedHistory = 20;
+inline constexpr int kMaxClosedText = 512;
 /// Abgeschlossene Aufträge, die lesbar bleiben; darüber fällt der am längsten abgeschlossene
 /// weg. Begründung im Bericht: Ein Auftrag mit Verlauf braucht in der Regel 1 bis 4 KB;
 /// 1000 abgeschlossene bleiben so unter 4 MB, die Hälfte der Grenze der Datei.
@@ -345,6 +353,12 @@ public:
 
     bool operator==(const Book &o) const { return m_tasks == o.m_tasks && m_counters == o.m_counters; }
 
+    /// D4: Größe von `toJson()` in Bytes, ohne das Buch zu serialisieren (wird je Änderung um
+    /// den geänderten Auftrag fortgeschrieben; nur beim ersten Abruf einmal ganz gerechnet).
+    qint64 bytes() const;
+    /// Offene Aufträge an einem Knoten.
+    int openCountAt(const hierarchy::NodeRef &node) const;
+
     /// Test-Naht: Größengrenze für Buchtests ohne 8 MB (0 = `limits::kMaxJsonBytes`).
     void setMaxBytesForTest(qint64 n) { m_maxBytesForTest = n; }
 
@@ -353,11 +367,14 @@ private:
     void recompute(const Hierarchy &h, Task &t) const;
     void pruneClosed();
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
-    bool fits(const Book &candidate) const;
+    qint64 maxBytes() const;
+    static qint64 taskBytes(const Task &t);
+    static qint64 frameBytes(const QMap<QString, int> &counters);
 
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
     qint64 m_maxBytesForTest = 0;
+    mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet
 };
 
 /// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.

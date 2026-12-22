@@ -171,6 +171,7 @@ QString reasonKey(Reason r)
     case Reason::TextTooLong: return QStringLiteral("text-too-long");
     case Reason::TitleMissing: return QStringLiteral("title-missing");
     case Reason::BookFull: return QStringLiteral("book-full");
+    case Reason::NodeFull: return QStringLiteral("node-full");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
     }
@@ -236,6 +237,9 @@ QString reasonText(Reason r)
         return tr("Bitte einen Titel angeben.");
     case Reason::BookFull:
         return tr("Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.");
+    case Reason::NodeFull:
+        return tr("Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte "
+                  "abgeschlossene abwarten oder welche zurückziehen.");
     case Reason::Ambiguous:
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
     case Reason::PartOfNotAllowed:
@@ -570,6 +574,12 @@ int Book::openCount() const
     return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return !isClosed(t.state); }));
 }
 
+int Book::openCountAt(const NodeRef &node) const
+{
+    return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(),
+                             [&node](const Task &t) { return !isClosed(t.state) && t.ref.node == node; }));
+}
+
 void Book::addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const
 {
     Event e;
@@ -613,14 +623,40 @@ void Book::pruneClosed()
     const int drop = int(closed.size()) - limits::kMaxClosedTasks;
     QList<int> gone = closed.mid(0, drop);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
-    for (int i : gone) m_tasks.removeAt(i);
+    for (int i : gone) {
+        if (m_bytes >= 0) m_bytes -= taskBytes(m_tasks.at(i)) + 1;   // samt Komma (es bleiben viele)
+        m_tasks.removeAt(i);
+    }
 }
 
-bool Book::fits(const Book &candidate) const
+qint64 Book::maxBytes() const
 {
-    const qint64 limit = m_maxBytesForTest > 0 ? m_maxBytesForTest : limits::kMaxJsonBytes;
-    return candidate.toJson().size() <= limit;
+    return m_maxBytesForTest > 0 ? m_maxBytesForTest : limits::kMaxJsonBytes;
 }
+
+namespace {
+
+/// D4: Ein abgeschlossener Auftrag wird gekürzt (Grenzen in `limits`).
+void shortenClosed(Task &t)
+{
+    QList<Judgement> keep;
+    for (Judgement j : std::as_const(t.judgements)) {
+        if (j.commit != t.commit) continue;
+        j.finding = j.finding.left(limits::kMaxClosedText);
+        keep << j;
+    }
+    t.judgements = keep;
+    for (Exception &e : t.exceptions) {
+        e.reason = e.reason.left(limits::kMaxClosedText);
+        e.note = e.note.left(limits::kMaxClosedText);
+    }
+    while (t.history.size() > limits::kMaxClosedHistory) {
+        t.history.removeFirst();
+        ++t.historyDropped;
+    }
+}
+
+}  // namespace
 
 namespace {
 
@@ -681,24 +717,29 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
     }
     t.projectId = to.node.kind == NodeKind::Project ? to.node.id : QString();
 
+    if (openCountAt(t.ref.node) >= limits::kMaxOpenTasksPerNode) { r.reason = Reason::NodeFull; return r; }
+
     const QString key = nodeKey(t.ref.node);
     if (!m_counters.contains(key) && m_counters.size() >= limits::kMaxCounters) {
         r.reason = Reason::BookFull;
         return r;
     }
-    Book next = *this;
-    const int number = next.m_counters.value(key, 0) + 1;
-    next.m_counters.insert(key, number);
+    QMap<QString, int> counters = m_counters;
+    const int number = counters.value(key, 0) + 1;
+    counters.insert(key, number);
     t.ref.number = number;
     t.title = title;
     t.pointer = pointer;
     t.state = State::Assigned;
     t.createdMs = nowMs;
     addEvent(t, Op::Assign, c, QString(), nowMs);
-    next.m_tasks.append(t);
-    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
-    m_tasks = std::move(next.m_tasks);
-    m_counters = std::move(next.m_counters);
+    // D4: Die Größe wird fortgeschrieben, nicht das ganze Buch serialisiert.
+    const qint64 after = bytes() - frameBytes(m_counters) + frameBytes(counters) + taskBytes(t)
+                         + (m_tasks.isEmpty() ? 0 : 1);
+    if (after > maxBytes()) { r.reason = Reason::BookFull; return r; }
+    m_tasks.append(t);
+    m_counters = std::move(counters);
+    m_bytes = after;
 
     r.ok = true;
     r.task = t;
@@ -765,13 +806,22 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
         const QString finding = multiLine(args.text);
         if (finding.size() > limits::kMaxFinding) { r.reason = Reason::TextTooLong; return r; }
-        t.judgements << Judgement{gate, args.verdict, t.commit, me, finding, nowMs};
-        // Grenze: zuerst Urteile über alte Commits, dann die ältesten.
-        while (t.judgements.size() > limits::kMaxJudgements) {
+        const Judgement fresh{gate, args.verdict, t.commit, me, finding, nowMs};
+        // D4: Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+        // ersetzt das vorige. An der Grenze fällt nur ein Urteil über einen alten Commit weg,
+        // nie eines über den gemeldeten (sonst verdrängte es das Bestanden einer anderen Sitzung).
+        auto same = std::find_if(t.judgements.begin(), t.judgements.end(), [&](const Judgement &j) {
+            return j.byUid == me && j.gate == gate && j.commit == t.commit;
+        });
+        if (same != t.judgements.end()) {
+            t.judgements.erase(same);
+        } else if (t.judgements.size() >= limits::kMaxJudgements) {
             auto old = std::find_if(t.judgements.begin(), t.judgements.end(),
                                     [&t](const Judgement &j) { return j.commit != t.commit; });
-            t.judgements.erase(old != t.judgements.end() ? old : t.judgements.begin());
+            if (old == t.judgements.end()) { r.reason = Reason::BookFull; return r; }
+            t.judgements.erase(old);
         }
+        t.judgements << fresh;
         if (args.verdict == Verdict::Flagged) t.state = State::Rework;
         detail = gate + QLatin1Char(' ') + verdictKey(args.verdict);
         break;
@@ -928,11 +978,15 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                tr("%1: freigegeben (Commit %2).").arg(head(t), commitShort));
     }
 
-    Book next = *this;
-    *next.findMutable(ref) = t;
-    next.pruneClosed();
-    if (!fits(next)) { r.reason = Reason::BookFull; return r; }
-    m_tasks = std::move(next.m_tasks);
+    // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
+    // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
+    if (isClosed(t.state) && !isClosed(before)) shortenClosed(t);
+    const bool clears = op == Op::Withdraw || op == Op::MarkReleased;
+    const qint64 after = bytes() - taskBytes(*found) + taskBytes(t);
+    if (!clears && after > maxBytes()) { r.reason = Reason::BookFull; return r; }
+    *findMutable(ref) = t;
+    m_bytes = after;
+    pruneClosed();
 
     r.ok = true;
     r.task = t;
@@ -1070,55 +1124,93 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
 
 // --- Ablage ----------------------------------------------------------------------
 
-QByteArray Book::toJson() const
+namespace {
+
+QJsonObject taskObject(const Task &t)
+{
+    QJsonObject o{{"node", nodeJson(t.ref.node)},
+                  {"number", t.ref.number},
+                  {"project", t.projectId},
+                  {"assigner", t.assignerUid},
+                  {"recipient", t.recipientUid},
+                  {"title", t.title},
+                  {"pointer", t.pointer},
+                  {"state", stateKey(t.state)},
+                  {"commit", t.commit},
+                  {"branch", t.branch},
+                  {"submitted", double(t.submittedMs)},
+                  {"created", double(t.createdMs)},
+                  {"updated", double(t.updatedMs)},
+                  {"historyDropped", t.historyDropped}};
+    // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
+    if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
+    QJsonArray js;
+    for (const Judgement &j : t.judgements)
+        js.append(QJsonObject{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+                              {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}});
+    o.insert("judgements", js);
+    QJsonArray xs;
+    for (const Exception &e : t.exceptions) {
+        const char *st = e.status == Exception::Status::Pending ? "pending"
+                         : e.status == Exception::Status::Granted ? "granted" : "declined";
+        xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
+                              {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
+                              {"decided", double(e.decidedMs)}});
+    }
+    o.insert("exceptions", xs);
+    if (t.release)
+        o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
+                                        {"at", double(t.release->atMs)}});
+    QJsonArray hs;
+    for (const Event &e : t.history)
+        hs.append(QJsonObject{{"at", double(e.atMs)}, {"op", e.op}, {"by", e.byUid},
+                              {"state", e.state}, {"detail", e.detail}});
+    o.insert("history", hs);
+    return o;
+}
+
+QJsonObject counterObject(const QMap<QString, int> &m)
 {
     QJsonObject counters;
-    for (auto it = m_counters.cbegin(); it != m_counters.cend(); ++it) counters.insert(it.key(), it.value());
-    QJsonArray tasks;
-    for (const Task &t : m_tasks) {
-        QJsonObject o{{"node", nodeJson(t.ref.node)},
-                      {"number", t.ref.number},
-                      {"project", t.projectId},
-                      {"assigner", t.assignerUid},
-                      {"recipient", t.recipientUid},
-                      {"title", t.title},
-                      {"pointer", t.pointer},
-                      {"state", stateKey(t.state)},
-                      {"commit", t.commit},
-                      {"branch", t.branch},
-                      {"submitted", double(t.submittedMs)},
-                      {"created", double(t.createdMs)},
-                      {"updated", double(t.updatedMs)},
-                      {"historyDropped", t.historyDropped}};
-        // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
-        if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
-        QJsonArray js;
-        for (const Judgement &j : t.judgements)
-            js.append(QJsonObject{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
-                                  {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}});
-        o.insert("judgements", js);
-        QJsonArray xs;
-        for (const Exception &e : t.exceptions) {
-            const char *st = e.status == Exception::Status::Pending ? "pending"
-                             : e.status == Exception::Status::Granted ? "granted" : "declined";
-            xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
-                                  {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
-                                  {"decided", double(e.decidedMs)}});
-        }
-        o.insert("exceptions", xs);
-        if (t.release)
-            o.insert("release", QJsonObject{{"commit", t.release->commit}, {"by", t.release->byUid},
-                                            {"at", double(t.release->atMs)}});
-        QJsonArray hs;
-        for (const Event &e : t.history)
-            hs.append(QJsonObject{{"at", double(e.atMs)}, {"op", e.op}, {"by", e.byUid},
-                                  {"state", e.state}, {"detail", e.detail}});
-        o.insert("history", hs);
-        tasks.append(o);
-    }
+    for (auto it = m.cbegin(); it != m.cend(); ++it) counters.insert(it.key(), it.value());
+    return counters;
+}
+
+QByteArray document(const QJsonObject &counters, const QJsonArray &tasks)
+{
     return QJsonDocument(QJsonObject{{"format", kFormat}, {"version", kFormatVersion},
                                      {"counters", counters}, {"tasks", tasks}})
         .toJson(QJsonDocument::Compact);
+}
+
+}  // namespace
+
+QByteArray Book::toJson() const
+{
+    QJsonArray tasks;
+    for (const Task &t : m_tasks) tasks.append(taskObject(t));
+    return document(counterObject(m_counters), tasks);
+}
+
+qint64 Book::taskBytes(const Task &t)
+{
+    return QJsonDocument(taskObject(t)).toJson(QJsonDocument::Compact).size();
+}
+
+qint64 Book::frameBytes(const QMap<QString, int> &counters)
+{
+    return document(counterObject(counters), {}).size();
+}
+
+qint64 Book::bytes() const
+{
+    if (m_bytes < 0) {
+        qint64 n = frameBytes(m_counters);
+        for (const Task &t : m_tasks) n += taskBytes(t);
+        if (!m_tasks.isEmpty()) n += m_tasks.size() - 1;   // Kommas zwischen den Aufträgen
+        m_bytes = n;
+    }
+    return m_bytes;
 }
 
 namespace {
@@ -1289,6 +1381,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
     if (b.openCount() > limits::kMaxOpenTasks) return fail(LoadResult::Error::TooMany, QStringLiteral("open"));
     if (out) {
         b.m_maxBytesForTest = out->m_maxBytesForTest;
+        b.bytes();   // D4: einmal beim Laden, damit die erste Änderung es nicht muss
         *out = std::move(b);
     }
     return r;

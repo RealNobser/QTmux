@@ -259,8 +259,8 @@ private slots:
         QCOMPARE(rig.noticesTo(kW, "closed").size(), 1);
         // Gespeichert, und in der Liste nur mit all=true.
         QVERIFY(QFile::exists(rig.book.filePath()));
-        QCOMPARE(rig.call(kC, "list_tasks", {}).toArray().size(), 0);
-        QCOMPARE(rig.call(kC, "list_tasks", {{"all", true}}).toArray().size(), 1);
+        QCOMPARE(rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().size(), 0);
+        QCOMPARE(rig.call(kC, "list_tasks", {{"all", true}}).toObject().value("tasks").toArray().size(), 1);
         // Keine Benachrichtigung landet in einer Eingabezeile, keine geht an den Aufrufer selbst.
         for (const Seen &s : rig.seen) QVERIFY(!s.text.contains(QLatin1Char('\n')));
     }
@@ -325,7 +325,7 @@ private slots:
         QCOMPARE(rig.denied(kU, "task_report", id(task, {{"state", "in-progress"}})), QStringLiteral("unknown-task"));
         QCOMPARE(rig.denied(kW, "task_report", id("A-99", {{"state", "in-progress"}})), QStringLiteral("unknown-task"));
         QCOMPARE(rig.denied(kC, "task_report", id(task, {{"state", "in-progress"}})), QStringLiteral("recipient-only"));
-        QCOMPARE(rig.call(kU, "list_tasks", {}).toArray().size(), 0);
+        QCOMPARE(rig.call(kU, "list_tasks", {}).toObject().value("tasks").toArray().size(), 0);
         bool err = false;
         const QJsonObject bad = rig.call(kW, "task_report", id(task, {{"state", "fertig"}}), &err).toObject();
         QVERIFY(err);
@@ -377,9 +377,9 @@ private slots:
             rig.mcp.callTool(tool, args, err, text);
             return QJsonDocument::fromJson(text.toUtf8());
         };
-        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kW)}}).array().size(), 1);
-        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kU)}}).array().size(), 0);
-        QCOMPARE(read("list_tasks", {}).array().size(), 0);   // nicht erkannt, nichts genannt
+        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kW)}}).object().value("tasks").toArray().size(), 1);
+        QCOMPARE(read("list_tasks", {{"sessionId", rig.ids.value(kU)}}).object().value("tasks").toArray().size(), 0);
+        QCOMPARE(read("list_tasks", {}).object().value("tasks").toArray().size(), 0);   // nicht erkannt, nichts genannt
         const QJsonObject who = read("whoami", {{"sessionId", rig.ids.value(kW)}}).object();
         QCOMPARE(who.value("callerSource").toString(), QStringLiteral("claimed"));
         QCOMPARE(who.value("tasks").toArray().size(), 1);
@@ -435,10 +435,10 @@ private slots:
         };
         rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Später"}});
         QVERIFY(delivered.isEmpty());   // kein Posteingang, kein Socket: vorgemerkt
-        const QJsonObject mine = rig.call(kW, "list_tasks", {}).toArray().first().toObject();
+        const QJsonObject mine = rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject();
         QCOMPARE(mine.value("undeliveredNotices").toObject().value("kinds").toArray(), (QJsonArray{"assigned"}));
         // Der Auftraggeber sieht keine Kennzeichnung (sie gilt dem Empfänger).
-        QVERIFY(!rig.call(kC, "list_tasks", {}).toArray().first().toObject().contains("undeliveredNotices"));
+        QVERIFY(!rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject().contains("undeliveredNotices"));
 
         rig.caller = rig.ids.value(kW);
         const QByteArray armed = postModern(rig.port(), QStringLiteral("tools/call"),
@@ -456,9 +456,42 @@ private slots:
             QTest::qWait(25);
         }
         QVERIFY(QString::fromUtf8(QJsonDocument(got).toJson()).contains(QStringLiteral("A-1")));
-        QVERIFY(!rig.call(kW, "list_tasks", {}).toArray().first().toObject().contains("undeliveredNotices"));
+        QVERIFY(!rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject().contains("undeliveredNotices"));
         QTest::qWait(50);
         QCOMPARE(delivered.size(), 1);   // nicht doppelt
+    }
+
+    /// D4: `list_tasks` begrenzt und blättert; `whoami.tasks` nennt höchstens eine Seite.
+    void listTasksPages()
+    {
+        Rig rig;
+        const int n = McpServer::kListTasksDefault + 5;
+        for (int i = 0; i < n; ++i)
+            rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", QStringLiteral("t%1").arg(i)}});
+        QJsonObject p = rig.call(kC, "list_tasks", {}).toObject();
+        QCOMPARE(p.value("tasks").toArray().size(), McpServer::kListTasksDefault);
+        QCOMPARE(p.value("total").toInt(), n);
+        QCOMPARE(p.value("offset").toInt(), 0);
+        QCOMPARE(p.value("next").toInt(), McpServer::kListTasksDefault);
+        p = rig.call(kC, "list_tasks", {{"offset", p.value("next")}}).toObject();
+        QCOMPARE(p.value("tasks").toArray().size(), 5);
+        QVERIFY(!p.contains("next"));
+        QCOMPARE(p.value("tasks").toArray().last().toObject().value("title").toString(), QStringLiteral("t0"));
+        p = rig.call(kC, "list_tasks", {{"limit", 3}, {"offset", 1}}).toObject();
+        QCOMPARE(p.value("tasks").toArray().size(), 3);
+        QCOMPARE(p.value("next").toInt(), 4);
+        QCOMPARE(rig.call(kC, "list_tasks", {{"limit", McpServer::kListTasksMax}}).toObject().value("tasks").toArray().size(), n);
+        for (const QJsonObject &bad : {QJsonObject{{"limit", 0}}, QJsonObject{{"limit", McpServer::kListTasksMax + 1}},
+                                       QJsonObject{{"limit", 2.5}}, QJsonObject{{"offset", -1}},
+                                       QJsonObject{{"offset", "1"}}}) {
+            bool err = false;
+            const QJsonObject r = rig.call(kC, "list_tasks", bad, &err).toObject();
+            QVERIFY2(err, qPrintable(QJsonDocument(bad).toJson()));
+            QCOMPARE(r.value("error").toString(), QStringLiteral("bad-argument"));
+        }
+        const QJsonObject me = rig.call(kW, "whoami", {}).toObject();
+        QCOMPARE(me.value("tasks").toArray().size(), McpServer::kListTasksDefault);
+        QCOMPARE(me.value("tasksMore").toInt(), 5);
     }
 
     /// Befund der Sicherheitsprüfung zu D3: Eine vorgemerkte Notiz geht nur hinaus, wenn der
@@ -541,7 +574,7 @@ private slots:
         for (int i = 0; i < McpServer::kMaxPendingNoticesPerRecipient + 9; ++i)
             many << taskbook::Notice{kW, QStringLiteral("note-%1").arg(i), QStringLiteral("A-1: %1").arg(i), ref};
         rig.mcp.deliverTaskNotices(many);
-        const QJsonObject u = rig.call(kW, "list_tasks", {}).toArray().first().toObject().value("undeliveredNotices").toObject();
+        const QJsonObject u = rig.call(kW, "list_tasks", {}).toObject().value("tasks").toArray().first().toObject().value("undeliveredNotices").toObject();
         QCOMPARE(u.value("kinds").toArray().size(), McpServer::kMaxPendingNoticesPerRecipient);
         QCOMPARE(u.value("dropped").toInt(), 10);   // 59 neue + 1 aus der Vergabe, 50 bleiben
         QCOMPARE(u.value("kinds").toArray().last().toString(),
