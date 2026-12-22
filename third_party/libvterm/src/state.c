@@ -1730,7 +1730,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
 
   if(!frag.len) {
     /* Clear selection if we're already finished but didn't do anything */
-    if(frag.final && state->selection.callbacks->set) {
+    if(frag.final && state->tmp.selection.state != SELECTION_INVALID && state->selection.callbacks->set) {
       (*state->selection.callbacks->set)(state->tmp.selection.mask, (VTermStringFragment){
               .str     = NULL,
               .len     = 0,
@@ -1766,6 +1766,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
 
     uint32_t x = 0; /* Current decoding value */
     int n = 0;      /* Number of sextets consumed */
+    bool ended = false; /* QTMUX: Ende gemeldet */
 
     if(state->tmp.selection.recvpartial) {
       n = state->tmp.selection.recvpartial >> 24;
@@ -1790,6 +1791,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
           frag.str++, frag.len--;
 
         n = 0;
+        x = 0;   /* QTMUX: danach beginnt eine neue Gruppe */
       }
       else {
         uint8_t b = unbase64one(frag.str[0]);
@@ -1831,6 +1833,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
               .initial = state->tmp.selection.state == SELECTION_SET_INITIAL,
               .final   = frag.final && !frag.len,
             }, state->selection.user);
+          ended = frag.final && !frag.len;
           state->tmp.selection.state = SELECTION_SET;
         }
 
@@ -1839,8 +1842,17 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
       }
     }
 
-    if(n)
-      state->tmp.selection.recvpartial = (n << 24) | x;
+    /* QTMUX: Das letzte Stueck meldet das Ende, auch wenn es selbst keine Bytes mehr ergibt */
+    if(frag.final && !ended && state->tmp.selection.state != SELECTION_INVALID)
+      (*state->selection.callbacks->set)(state->tmp.selection.mask, (VTermStringFragment){
+          .str     = NULL,
+          .len     = 0,
+          .initial = state->tmp.selection.state == SELECTION_SET_INITIAL,
+          .final   = true,
+        }, state->selection.user);
+
+    if(n)   /* QTMUX: nur die hoechstens 18 Bits, die noch keine Gruppe ergaben */
+      state->tmp.selection.recvpartial = ((uint32_t)n << 24) | (x & 0x03FFFF);
   }
 }
 

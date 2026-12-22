@@ -75,7 +75,7 @@ der Suchbefehl):
 > Feldern. Im Einzelnen: höchstens 32 Parameter je Steuerfolge, der Rest entfällt, eine Angabe mit Doppelpunkten nur
 > ganz, kein Wert über 9 999 999 · gesicherter Cursor und Rollbereich passen nach einer Größenänderung · leere
 > Bereiche tun nichts · eine Zeile ist nie 0 Spalten breit, ein Zeichen nie negativ breit · Wiederholen ohne Vorgänger
-> tut nichts · die Länge eines Textstücks wird nie negativ, und jede Folge beginnt leer · vor jedem gelesenen
+> tut nichts · nach Füllzeichen in Base64 beginnt eine neue Gruppe · die Länge eines Textstücks wird nie negativ, und jede Folge beginnt leer · vor jedem gelesenen
 > Zeichen ist Platz · wer während einer Größenänderung nach Zeilen fragt, bekommt die neuen. Vorlage war teils Vims
 > Fassung von libvterm (MIT wie diese). Nach jeder Änderung an libvterm `tst_vtscreen::anyBytesLeaveAWorkingScreen` unter
 > dem Speicherprüfer mit `QTMUX_FUZZ_SECONDS=240` fahren. Seine Stücke müssen jede feste Grenze erreichen
