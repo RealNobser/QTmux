@@ -1,6 +1,7 @@
 #include "VtScreen.h"
 #include "ColorScheme.h"
 #include "LinkDetector.h"
+#include "TerminalGrid.h"
 
 #include <vterm.h>
 #include <QChar>
@@ -215,7 +216,7 @@ const VTermScreenCallbacks kScreenCallbacks = {
 } // namespace
 
 VtScreen::VtScreen(int rows, int cols, QObject *parent)
-    : QObject(parent), m_rows(std::max(rows, 1)), m_cols(std::max(cols, 1)) {
+    : QObject(parent), m_rows(boundedRows(rows)), m_cols(boundedCols(cols)) {
     m_vt = vterm_new(m_rows, m_cols);
     vterm_set_utf8(m_vt, 1);
     vterm_output_set_callback(m_vt, &qtmux::cbOutput, this);
@@ -267,9 +268,10 @@ void VtScreen::setReflow(bool on) {
 }
 
 void VtScreen::setSize(int rows, int cols) {
-    // libvterm lehnt weniger als eine Zeile oder Spalte still ab; die gemerkte Größe liefe ihr dann davon.
-    rows = std::max(rows, 1);
-    cols = std::max(cols, 1);
+    // libvterm lehnt weniger als eine Zeile oder Spalte still ab und prüft nach oben nichts; die gemerkte Größe liefe ihr
+    // sonst davon.
+    rows = boundedRows(rows);
+    cols = boundedCols(cols);
     if (rows == m_rows && cols == m_cols) return;
     m_rows = rows;
     m_cols = cols;

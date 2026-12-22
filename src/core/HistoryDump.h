@@ -19,6 +19,8 @@
 // hätte jeden vorhandenen Verlauf auf einen Schlag entwertet — für eine Angabe, die nur
 // in einem Randfall gebraucht wird.
 
+#include "TerminalGrid.h"
+
 #include <QByteArray>
 
 namespace qtmux::historydump {
@@ -28,12 +30,12 @@ inline constexpr char kHeaderPrefix[] = "QTMUX-HISTORY 1 cols=";
 /// Kopfzeile für einen Dump, der bei `cols` Spalten entstand. Leer bei `cols <= 0` —
 /// eine unbekannte Breite wird nicht als Zahl behauptet.
 inline QByteArray header(int cols) {
-    if (cols <= 0) return {};
+    if (cols <= 0 || cols > kMaxCols) return {};
     return QByteArray(kHeaderPrefix) + QByteArray::number(cols) + '\n';
 }
 
 /// Trennt eine etwaige Kopfzeile ab: schneidet sie aus `data` heraus und liefert die
-/// Breite. 0 = keine oder unlesbare Kopfzeile; `data` bleibt dann unangetastet.
+/// Breite. 0 = keine Kopfzeile (dann bleibt `data` unangetastet) oder eine ohne brauchbare Breite (dann ist sie entfernt).
 ///
 /// ⚠️ Ohne Zeilenumbruch (abgeschnittene Datei) wird NICHT geschnitten — sonst
 /// verschwände bei einem halb geschriebenen Dump der komplette Inhalt.
@@ -45,7 +47,8 @@ inline int takeHeader(QByteArray &data) {
     bool ok = false;
     const int cols = data.mid(prefixLen, nl - prefixLen).toInt(&ok);
     data.remove(0, nl + 1);
-    return ok && cols > 0 ? cols : 0;
+    // Eine Breite, die kein Fenster hat, ist keine Angabe: wie eine Datei ohne Kopfzeile.
+    return ok && cols > 0 && cols <= kMaxCols ? cols : 0;
 }
 
 }  // namespace qtmux::historydump

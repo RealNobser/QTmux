@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include <QtGlobal>
 
 namespace qtmux {
@@ -10,6 +12,15 @@ struct TerminalGrid {
     int rows = 0;
     bool valid = false;   ///< false = keine belastbare Größe (Item (noch) ungelayoutet)
 };
+
+/// Größen, die ein Terminal annehmen darf, für alle Wege: Fenster, gespeicherter Verlauf, was noch kommt.
+/// Begründung der Obergrenzen: Ein Fenster über zwei 8K-Bildschirme (15360 Punkte) mit 4 Punkten je Zeichen hat 3840
+/// Spalten, einer (4320 Punkte) mit 6 Punkten je Zeile 720 Zeilen. Darüber ist eine Angabe falsch, nicht
+/// groß. Am oberen Ende kostet ein Bildschirm rund 0,4 GB je Puffer; den Verlauf begrenzt `VtScreen` für sich.
+inline constexpr int kMaxCols = 4096;
+inline constexpr int kMaxRows = 2048;
+inline int boundedCols(int cols) { return std::clamp(cols, 1, kMaxCols); }
+inline int boundedRows(int rows) { return std::clamp(rows, 1, kMaxRows); }
 
 /// Rechnet Item-Größe + Zellmaß in ein Zellraster um. Gui-frei, damit die Regel unten
 /// unit-testbar ist (`test_terminalgrid`) — `TerminalItem::recomputeGrid` delegiert hierher.

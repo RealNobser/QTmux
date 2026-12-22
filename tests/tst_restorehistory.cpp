@@ -224,6 +224,14 @@ void TestRestoreHistory::headerRoundTrip() {
     // Unbekannte Breite wird nicht als Zahl behauptet.
     QVERIFY(historydump::header(0).isEmpty());
     QVERIFY(historydump::header(-1).isEmpty());
+    // Eine Breite, die kein Fenster hat, gilt als unbekannt; der Inhalt bleibt.
+    for (const char *cols : {"4097", "0", "x"}) {
+        QByteArray falsch = QByteArray(historydump::kHeaderPrefix) + cols + "\nInhalt";
+        QCOMPARE(historydump::takeHeader(falsch), 0);
+        QCOMPARE(falsch, QByteArray("Inhalt"));
+    }
+    QByteArray breit = historydump::header(4096) + "Inhalt";
+    QCOMPARE(historydump::takeHeader(breit), 4096);
 }
 
 // ⚠️ Dumps aus einer aelteren Fassung haben keine Kopfzeile. Sie muessen unveraendert
