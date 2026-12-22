@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace qtmux::kitty {
 
@@ -108,18 +109,62 @@ Parsed parseControl(QByteArrayView control)
     return p;
 }
 
-void Receiver::reset() { *this = {}; }
+namespace { qint64 g_held = 0; }   // nur im Oberflächen-Thread
+
+qint64 Receiver::heldInApp() { return g_held; }
+
+void Receiver::dropData()
+{
+    m_data = {};
+    g_held -= std::exchange(m_held, 0);
+}
+
+/// Platz für `bytes` mehr. Wächst in eigenen Schritten: Der Vorrat von `QByteArray` ginge bis aufs Doppelte.
+bool Receiver::room(qsizetype bytes)
+{
+    const qsizetype need = m_data.size() + bytes;
+    if (need <= m_held) return true;
+    const qint64 next = std::min<qint64>(kMaxTransferBytes + 16, std::max<qint64>(need, 2 * m_held));
+    if (need > next || g_held - m_held + next > kMaxHeldInApp) return false;
+    g_held += next - m_held;
+    m_held = next;
+    m_data.reserve(next);
+    return true;
+}
+
+void Receiver::reset()
+{
+    dropData();
+    m_part = Part::None;
+    m_control.clear();
+    m_open = false;
+    m_command = {};
+    m_error = Error::None;
+    m_bits = 0;
+    m_sextets = 0;
+    m_padded = false;
+    m_pauseMs = m_totalMs = 0;
+}
+
+void Receiver::advance(qint64 nowMs)
+{
+    const qint64 step = std::max<qint64>(0, nowMs - std::exchange(m_now, nowMs));
+    m_pauseMs += step;
+    m_totalMs += step;
+}
 
 void Receiver::expire(qint64 nowMs)
 {
-    if (m_open && nowMs - m_last > kMaxPauseMs) reset();
+    advance(nowMs);
+    if (m_open && (m_pauseMs > kMaxPauseMs || m_totalMs > kMaxTransferMs)) reset();
 }
 
 std::optional<Transfer> Receiver::feed(QByteArrayView piece, bool initial, bool final, qint64 nowMs)
 {
     expire(nowMs);
-    m_last = nowMs;
     if (initial) {
+        // Die vorige Folge hatte kein Ende. War es eine von uns, fehlt der Übertragung etwas.
+        if (m_part == Part::Payload || (m_part == Part::Control && m_control.startsWith('G'))) reset();
         m_part = Part::Control;
         m_control.clear();
     }
@@ -141,15 +186,18 @@ std::optional<Transfer> Receiver::feed(QByteArrayView piece, bool initial, bool 
                     m_command.more = p.command.more;
                     m_command.quiet = std::max(m_command.quiet, p.command.quiet);
                     if (m_error == Error::None) m_error = p.error;
+                } else if (p.command.continuation) {
+                    m_part = Part::Ignored;   // ein Stück ohne Anfang: der Rest von etwas Verfallenem
                 } else {
                     // Eine neue verdrängt eine unfertige: Kitty schreibt sie nacheinander.
                     m_open = true;
                     m_command = p.command;
                     m_error = p.error;
-                    m_data = {};
+                    dropData();
                     m_bits = 0;
                     m_sextets = 0;
                     m_padded = false;
+                    m_pauseMs = m_totalMs = 0;
                 }
             }
             piece = semicolon < 0 ? QByteArrayView() : piece.sliced(semicolon + 1);
@@ -165,10 +213,12 @@ std::optional<Transfer> Receiver::feed(QByteArrayView piece, bool initial, bool 
 
 void Receiver::take(QByteArrayView payload)
 {
+    if (!payload.isEmpty()) m_pauseMs = 0;
     if (m_error != Error::None) return;
-    if (payload.size() / 4 * 3 > kMaxTransferBytes - m_data.size() + 3) {
+    // Vor dem ersten Byte: Passt das ganze Stück?
+    if (payload.size() / 4 * 3 > kMaxTransferBytes - m_data.size() + 3 || !room(payload.size() / 4 * 3 + 6)) {
         m_error = Error::TooBig;
-        m_data = {};
+        dropData();
         return;
     }
     for (const char c : payload) {
@@ -194,7 +244,7 @@ void Receiver::take(QByteArrayView payload)
         m_sextets = 0;
     }
     if (m_data.size() > kMaxTransferBytes) m_error = Error::TooBig;
-    if (m_error != Error::None) m_data = {};
+    if (m_error != Error::None) dropData();
 }
 
 std::optional<Transfer> Receiver::finishSequence()
@@ -202,14 +252,14 @@ std::optional<Transfer> Receiver::finishSequence()
     if (m_command.more) return {};   // auch bei einem Fehler weiter schlucken, bis das letzte Stück da war
     // Ohne Füllzeichen am Ende ist ein Rest von zwei oder drei Zeichen ebenso vollständig.
     if (m_error == Error::None && m_sextets == 1) m_error = Error::Invalid;
-    if (m_error == Error::None && m_sextets >= 2) {
+    if (m_error == Error::None && m_sextets >= 2) {   // `take` hat dafür Platz gelassen
         m_data.append(char(m_bits >> (m_sextets == 2 ? 4 : 10)));
         if (m_sextets == 3) m_data.append(char(m_bits >> 2));
         if (m_data.size() > kMaxTransferBytes) m_error = Error::TooBig;
     }
     Transfer t{m_command, m_error == Error::None ? std::move(m_data) : QByteArray(), m_error};
     m_open = false;
-    m_data = {};
+    dropData();
     m_bits = 0;
     m_sextets = 0;
     m_padded = false;

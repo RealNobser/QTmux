@@ -69,6 +69,76 @@ private slots:
         QVERIFY(!inflateZlib(packed("0123456789", 0), 9).ok);   // ungepackter Block
     }
 
+    /// Von Hand gebaute Ströme mit je einem Fehler, den kein Packer macht.
+    void inflateRejectsBrokenTables()
+    {
+        // Bits in der Reihenfolge des Formats: Zahlen vom niedrigsten Bit an, Codes vom höchsten.
+        struct Bits {
+            QByteArray out = QByteArray("\x78\x9c", 2);
+            int used = 8;
+            void bit(int b) { if (used == 8) { out.append('\0'); used = 0; } out.back() = char(uchar(out.back()) | b << used++); }
+            void number(int v, int n) { for (int i = 0; i < n; ++i) bit(v >> i & 1); }
+            void code(int v, int n) { for (int i = n - 1; i >= 0; --i) bit(v >> i & 1); }
+            QByteArray end(quint32 adler) const { return out + char(adler >> 24) + char(adler >> 16) + char(adler >> 8) + char(adler); }
+        };
+        // Ein Block mit eigenen Tabellen. Codelängen-Codes: 0, 1, 2, 16, 17, 18 je mit 3 Bit (000 … 101), 3 und 4 füllen auf.
+        const auto head = [](Bits &b) {
+            b.number(1, 1); b.number(2, 2);
+            b.number(0, 5); b.number(0, 5); b.number(15, 4);
+            const int order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+            for (const int s : order) b.number(s <= 4 || s >= 16 ? 3 : 0, 3);
+        };
+        enum { L0, L1, L2, L3, L4, R16, R17, R18 };
+        const auto zeros = [](Bits &b, int n) { while (n > 0) { const int k = qMin(n, 138); b.code(R18, 3); b.number(k - 11, 7); n -= k; } };
+        // Gut: 'a' und das Ende je ein Bit, kein Abstand. Ergibt „aa“.
+        const auto block = [&](bool withEnd, bool full, bool repeatFirst) {
+            Bits b;
+            head(b);
+            if (repeatFirst) { b.code(R16, 3); b.number(0, 2); zeros(b, 94); } else zeros(b, 97);
+            b.code(full ? L1 : L2, 3);                          // 'a'
+            if (withEnd) { zeros(b, 158); b.code(full ? L1 : L2, 3); }
+            else { b.code(L1, 3); zeros(b, 157); b.code(L0, 3); b.code(L0, 3); }
+            if (withEnd) b.code(L0, 3);                         // kein Abstand
+            if (!full) {   // mit der Lücke wären das „a“ und das Ende
+                b.code(0, 2); b.code(1, 2);
+                return b.end(0x00620062);
+            }
+            b.bit(0); b.bit(0); b.bit(1);
+            return b.end(0x012500C3);
+        };
+        const Inflated good = inflateZlib(block(true, true, false), 100);
+        QVERIFY(good.ok);
+        QCOMPARE(good.data, QByteArray("aa"));
+        QVERIFY(!inflateZlib(block(true, false, false), 100).ok);    // Lücke: zwei Codes zu zwei Bit
+        QVERIFY(!inflateZlib(block(false, true, false), 100).ok);    // kein Endezeichen
+        QVERIFY(!inflateZlib(block(true, true, true), 100).ok);      // „wie vorher“ am Anfang
+        // Ein vorgegebenes Wörterbuch hat hier niemand.
+        QByteArray dictionary = packed("hallo");
+        dictionary[1] = char(0x20);
+        while ((uchar(dictionary[0]) * 256 + uchar(dictionary[1])) % 31) ++dictionary[1];
+        QVERIFY(uchar(dictionary[1]) & 0x20);
+        QVERIFY(!inflateZlib(dictionary, 100).ok);
+        QVERIFY(!inflateZlib(packed("hallo") + 'x', 100).ok);        // etwas dahinter
+    }
+
+    /// Die Arbeit folgt der Eingabe: 16 MiB, die nichts ergeben, in den drei teuersten Formen.
+    void inflateStaysFast()
+    {
+        const auto timed = [](const QByteArray &d) { QElapsedTimer t; t.start(); const bool ok = inflateZlib(d, 64 * 1024 * 1024).ok; qInfo("%lld ms, %s", t.elapsed(), ok ? "gut" : "abgelehnt"); return t.elapsed(); };
+        constexpr qsizetype n = 16 * 1024 * 1024 - 2;
+        const QByteArray zlib("\x78\x9c", 2);
+        // Leere Blöcke mit festen Tabellen: je zehn Bit, „010“ und sieben Nullen; vier davon sind fünf Bytes.
+        QVERIFY(timed(zlib + QByteArray("\x02\x08\x20\x80\x00", 5).repeated(n / 5)) < 10000);
+        QVERIFY(timed(zlib + QByteArray("\x00\x00\x00\xff\xff", 5).repeated(n / 5)) < 10000);   // leere rohe
+        // Eigene Tabellen, die sofort enden: aus einem echten Strom viele kleine Blöcke.
+        const QByteArray own = QByteArray::fromHex("04c081000000000090ff6b100007020000000040feaf41001c080000000000f9bf060170200000000000e4ff1a");
+        QVERIFY(timed(zlib + own.repeated(n / own.size())) < 10000);
+        // Tausend leere Tabellen gehen, weit mehr nicht.
+        const QByteArray last = QByteArray("\x01\x00\x00\xff\xff\x00\x00\x00\x01", 9);
+        QVERIFY(inflateZlib(zlib + own.repeated(250) + last, 100).ok);
+        QVERIFY(!inflateZlib(zlib + own.repeated(300) + last, 100).ok);
+    }
+
     /// Jede Verkürzung und jedes gekippte Bit: abgelehnt oder zufällig gleichwertig, nie falscher Inhalt.
     void inflateRejectsDamage()
     {
@@ -152,7 +222,7 @@ private slots:
         QCOMPARE(t->command.action, Action::TransmitAndShow);
         QCOMPARE(t->data, data);
         QCOMPARE(kitty::prepare(*t).size, QSize(10, 100));
-        QCOMPARE(k.heldBytes(), 0);
+        QCOMPARE(k.heldBytes(), qint64(0));
 
         // Eine neue verdrängt eine unfertige.
         QVERIFY(!whole(k, "Ga=t,i=1,m=1;QUJD"));
@@ -182,18 +252,32 @@ private slots:
         kitty::Receiver k;
         const QByteArray mega(1024 * 1024, 'A');
         QVERIFY(!k.feed("Gi=1;", true, false, 0));
-        qsizetype most = 0;
+        qint64 most = 0;
         for (int i = 0; i < 64; ++i) {
             QVERIFY(!k.feed(mega, false, false, 0));
             most = qMax(most, k.heldBytes());
         }
-        QVERIFY(most <= 2 * kitty::kMaxTransferBytes);
-        QCOMPARE(k.heldBytes(), 0);
+        QVERIFY(most <= kitty::kMaxTransferBytes + 16);
+        QCOMPARE(k.heldBytes(), qint64(0));
         const auto t = k.feed({}, false, true, 0);
         QVERIFY(t && t->error == Error::TooBig && t->data.isEmpty());
         // Genau an der Grenze: 16 MiB gehen, ein Byte mehr nicht.
         QCOMPARE(whole(k, "Gi=1;" + QByteArray(kitty::kMaxTransferBytes, 'x').toBase64())->data.size(), kitty::kMaxTransferBytes);
         QCOMPARE(whole(k, "Gi=1;" + QByteArray(kitty::kMaxTransferBytes + 1, 'x').toBase64())->error, Error::TooBig);
+        {   // Ein einziges Stück, das nicht passt, wird gar nicht erst angefangen.
+            QVERIFY(!k.feed("Gi=1;", true, false, 0));
+            QVERIFY(!k.feed(QByteArray(kitty::kMaxTransferBytes * 2, 'A'), false, false, 0));
+            QCOMPARE(k.heldBytes(), qint64(0));
+            QCOMPARE(k.feed({}, false, true, 0)->error, Error::TooBig);
+        }
+        {   // Alle Sitzungen zusammen.
+            kitty::Receiver many[5];
+            for (int i = 0; i < 5; ++i) QVERIFY(!many[i].feed("Gi=1,m=1;" + QByteArray(kitty::kMaxTransferBytes - 3, 'x').toBase64(), true, true, 0));
+            QVERIFY(kitty::Receiver::heldInApp() <= kitty::kMaxHeldInApp);
+            QVERIFY(many[0].heldBytes() > 0);
+            QCOMPARE(many[4].heldBytes(), qint64(0));
+        }
+        QCOMPARE(kitty::Receiver::heldInApp(), qint64(0));
         // Ein endloser Kopf.
         QVERIFY(!k.feed("Gi=1", true, false, 0));
         for (int i = 0; i < 100; ++i) QVERIFY(!k.feed(QByteArray(1000, ','), false, false, 0));
@@ -202,16 +286,57 @@ private slots:
 
     void anAbandonedTransferExpires()
     {
+        const qint64 pause = kitty::kMaxPauseMs;
         kitty::Receiver k;
         QVERIFY(!whole(k, "Gi=1,m=1;QUJD", 1000));
-        QVERIFY(!whole(k, "Gm=1;QUJD", 1000 + kitty::kMaxPauseMs));   // noch rechtzeitig
-        k.expire(1000 + 2 * kitty::kMaxPauseMs);
-        QVERIFY(k.heldBytes() > 0);
-        k.expire(1001 + 2 * kitty::kMaxPauseMs);
-        QCOMPARE(k.heldBytes(), 0);
+        QVERIFY(!whole(k, "Gm=1;QUJD", 1000 + pause));   // noch rechtzeitig
+        k.expire(1000 + 2 * pause);
+        QVERIFY(k.isOpen() && k.heldBytes() > 0);
+        k.expire(1001 + 2 * pause);
+        QVERIFY(!k.isOpen() && k.heldBytes() == 0);
+        // Der Rest einer verfallenen beginnt keine neue.
+        QVERIFY(!whole(k, "Gm=1;QUJD", 1002 + 2 * pause));
+        QVERIFY(!whole(k, "Gm=0;QUJD", 1003 + 2 * pause));
+        QVERIFY(!k.isOpen());
         // Mitten in einer Folge: Der Rest gehört zu nichts mehr.
         QVERIFY(!k.feed("Gi=1;QU", true, false, 50000));
-        QVERIFY(!k.feed("JD", false, true, 50001 + kitty::kMaxPauseMs));
+        QVERIFY(!k.feed("JD", false, true, 50001 + pause));
+        // Fremde Folgen und leere Stücke halten sie nicht am Leben.
+        qint64 now = 100000;
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD", now));
+        for (int i = 0; i < 11; ++i) {
+            whole(k, i % 2 ? "Xfremd" : "Gm=1;", now += 1000);
+            QCOMPARE(k.isOpen(), i < 10);
+        }
+        // Tröpfeln auch nicht ewig.
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD", now));
+        for (qint64 t = 0; t <= kitty::kMaxTransferMs + 5000; t += 5000) whole(k, "Gm=1;QUJD", now += 5000);
+        QVERIFY(!k.isOpen());
+        // Geht die Uhr zurück, verfällt nichts vorzeitig, und die Frist läuft danach weiter.
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD", now));
+        k.expire(now - 5000000);
+        QVERIFY(k.isOpen());
+        k.expire(now - 5000000 + pause);
+        QVERIFY(k.isOpen());
+        k.expire(now - 5000000 + pause + 1);
+        QVERIFY(!k.isOpen());
+    }
+
+    /// libvterm meldet einer abgebrochenen Folge kein Ende. Dann fehlt der Übertragung etwas, und sie ist verloren.
+    void anAbortedSequenceEndsTheTransfer()
+    {
+        kitty::Receiver k;
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD"));
+        QVERIFY(!k.feed("Gm=1;QUJ", true, false, 0));   // hier kam CAN
+        QVERIFY(!whole(k, "Gm=0;REVG"));
+        QVERIFY(!k.isOpen());
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD"));
+        QVERIFY(!k.feed("Gm=", true, false, 0));         // schon im Kopf
+        QVERIFY(!whole(k, "Gm=0;REVG"));
+        // Eine fremde, die abbricht, stört nicht.
+        QVERIFY(!whole(k, "Gi=1,m=1;QUJD"));
+        QVERIFY(!k.feed("Xabc", true, false, 0));
+        QCOMPARE(whole(k, "Gm=0;REVG")->data, QByteArray("ABCDEF"));
     }
 
     void imagesAreCheckedBeforeDecoding()
@@ -228,7 +353,7 @@ private slots:
         QCOMPARE(made("f=32,s=2,v=3,o=z", packed(QByteArray(25, 'x'))).error, Error::Invalid);   // ein Byte mehr als behauptet
         QCOMPARE(made("f=32,s=2,v=3,o=z", packed(QByteArray(23, 'x'))).error, Error::Incomplete);
         // Produkte, die in 32 Bit auf eine kleine Zahl überliefen.
-        for (const char *size : {"s=65536,v=65536", "s=1073741824,v=4", "s=4294967295,v=4294967295", "s=32768,v=32769", "s=8193,v=1", "s=8192,v=8192"})
+        for (const char *size : {"s=65536,v=65536", "s=1073741824,v=4", "s=4294967295,v=4294967295", "s=32768,v=32769", "s=8193,v=1", "s=8192,v=8192", "s=4097,v=4096"})
             QCOMPARE(made(QByteArray("f=32,") + size, QByteArray(16, 'x')).error, Error::TooBig);
         QCOMPARE(made("f=32,s=0,v=3", "xxxx").error, Error::Invalid);
         QCOMPARE(made("f=32", "xxxx").error, Error::Invalid);
@@ -236,7 +361,9 @@ private slots:
         QCOMPARE(made("f=100", "").error, Error::Incomplete);
         QCOMPARE(made("f=100", pngHead(8193, 1)).error, Error::TooBig);
         QCOMPARE(made("f=100", pngHead(4294967295u, 4294967295u)).error == Error::None, false);
-        QCOMPARE(made("f=100", "GIF89a\x10\x00\x10\x00").error, Error::Invalid);   // ein anderes Format unter diesem Namen
+        QCOMPARE(made("f=100", QByteArray("GIF89a\x10\x00\x10\x00\x00\x00\x00", 13)).error, Error::Invalid);   // ein anderes Format unter diesem Namen
+        QCOMPARE(made("f=100,o=z", packed(pngHead(3, 3) + QByteArray(kitty::kMaxTransferBytes, '\0'))).error, Error::Invalid);   // gepackt klein, entpackt über der Grenze
+        QCOMPARE(made("f=32,s=4096,v=4096,o=z", packed(QByteArray(ImageStore::kMaxBytes, 'x'))).data.size(), ImageStore::kMaxBytes);   // das größte, das der Speicher nimmt
         const kitty::Image png = made("f=100,o=z", packed(pngHead(30, 40)));
         QVERIFY(png.error == Error::None && png.png);
         QCOMPARE(png.size, QSize(30, 40));
@@ -259,6 +386,8 @@ private slots:
         QVERIFY(!kitty::reply(c, Error::TooBig).isEmpty());
         c.quiet = 2;
         QCOMPARE(kitty::reply(c, Error::TooBig), QByteArray());
+        QVERIFY(kitty::mayReply("abc", 0) && kitty::mayReply("abc", kitty::kMaxPendingReplies - 3));
+        QVERIFY(!kitty::mayReply("abc", kitty::kMaxPendingReplies - 2) && !kitty::mayReply({}, 0));
     }
 
     void storeKeepsSessionsApart()
@@ -267,14 +396,16 @@ private slots:
         const auto picture = [](int side) { return ImageStore::Picture{QSize(side, side), QByteArray(side * side * 4, 'x')}; };
         QCOMPARE(a.insert(5, 0, picture(10)), 5u);
         QVERIFY(a.contains(5) && !b.contains(5));
-        QVERIFY(b.show(5) == nullptr);
+        QVERIFY(b.show(5).rgba.isEmpty());
         b.remove(5);
-        QVERIFY(a.show(5));
+        const ImageStore::Picture shown = a.show(5);
+        QCOMPARE(shown.size, QSize(10, 10));
         const quint32 own = a.insert(0, 77, picture(2));
         QVERIFY(own && own != 5 && a.idForNumber(77) == own && b.idForNumber(77) == 0 && a.idForNumber(0) == 0);
         const quint32 newer = a.insert(0, 77, picture(2));
         QCOMPARE(a.idForNumber(77), newer);
         QCOMPARE(a.insert(5, 0, picture(4)), 5u);   // ersetzt
+        QVERIFY(shown.rgba.size() == 400 && shown.rgba.endsWith('x'));   // das gezeigte lebt weiter
         QCOMPARE(a.bytes(), qint64(64 + 16 + 16));
         QCOMPARE(a.insert(6, 0, {QSize(3, 3), QByteArray(35, 'x')}), 0u);
         QCOMPARE(a.insert(6, 0, {QSize(65536, 65536), {}}), 0u);
@@ -292,7 +423,7 @@ private slots:
             a.onGone = [&](quint32 id) { gone << id; };
             for (quint32 i = 1; i <= 4; ++i) QVERIFY(a.insert(i, 0, mega(16)));
             QCOMPARE(a.bytes(), ImageStore::kMaxBytes);
-            QVERIFY(a.show(1));   // eben gezeigt: Es geht das nächste
+            QVERIFY(!a.show(1).rgba.isEmpty());   // eben gezeigt: Es geht das nächste
             QVERIFY(a.insert(9, 0, mega(16)));
             QCOMPARE(gone, QList<quint32>{2});
             QCOMPARE(a.insert(10, 0, mega(65)), 0u);
@@ -302,11 +433,19 @@ private slots:
             QCOMPARE(a.count(), ImageStore::kMaxImages);
         }
         QCOMPARE(ImageStore::bytesInApp(), 0);
-        // Über alle Sitzungen: Die älteste gibt nach.
-        ImageStore s[5];
-        for (ImageStore &one : s) QVERIFY(one.insert(1, 0, mega(60)));
-        QVERIFY(ImageStore::bytesInApp() <= ImageStore::kMaxBytesInApp);
-        QVERIFY(!s[0].contains(1) && s[1].contains(1) && s[4].contains(1));
+        // Ist die App voll, geht nichts Fremdes: Wer noch nichts hat, bekommt eine Absage, wer etwas hat, ersetzt Eigenes.
+        ImageStore s[6];
+        for (int i = 0; i < 4; ++i) QVERIFY(s[i].insert(1, 0, mega(60)));
+        QCOMPARE(s[4].insert(1, 0, mega(16)), 1u);
+        QCOMPARE(ImageStore::bytesInApp(), ImageStore::kMaxBytesInApp);
+        QCOMPARE(s[5].insert(1, 0, mega(1)), 0u);
+        QCOMPARE(s[4].insert(1, 0, mega(17)), 0u);
+        QCOMPARE(s[4].show(1).size, mega(16).size);   // das alte bleibt, wenn das neue nicht passt
+        QList<quint32> gone;
+        s[4].onGone = [&](quint32 id) { gone << id; QVERIFY(ImageStore::bytesInApp() <= ImageStore::kMaxBytesInApp); s[4].remove(id); };
+        QCOMPARE(s[4].insert(2, 0, mega(8)), 2u);
+        QCOMPARE(gone, QList<quint32>{1});
+        for (int i = 0; i < 4; ++i) QVERIFY(s[i].contains(1));
     }
 
     /// Beliebige Bytes, beliebig geteilt, dazu gültige Folgen mit einem Fehler darin. Länger mit QTMUX_FUZZ_SECONDS.
@@ -316,11 +455,11 @@ private slots:
         quint32 seed = quint32(qEnvironmentVariableIntValue("QTMUX_FUZZ_SEED"));
         QElapsedTimer t;
         t.start();
-        int runs = 0, transfers = 0, images = 0;
+        int runs = 0, transfers = 0, images = 0, kinds = 0;
         const char *keys = "aftomqsviIpcrxywhCUzdk";
         const QByteArrayList values{"t", "T", "q", "p", "d", "0", "1", "2", "3", "24", "32", "100", "z", "65536", "4294967295", "4294967296", "-1", "8192", "", "99999999999999999999"};
         while (seconds ? t.elapsed() < seconds * 1000 : runs < 3000) {
-            if (seconds) std::fprintf(stderr, "%u ", seed);   // vorher, falls er abbricht
+            std::fprintf(stderr, "%u ", seed);   // vorher, falls er abbricht
             QRandomGenerator r(seed++);
             ++runs;
             kitty::Receiver k;
@@ -364,8 +503,22 @@ private slots:
                 }
             }
             inflateZlib(QByteArray("\x78\x9c", 2) + noise(r, r.bounded(300)), r.bounded(5000));
+            // Gültige Ströme aller drei Blockarten, dann einer mit wenigen Fehlern.
+            for (const int kind : {0, 1, 2}) {
+                QByteArray plain = kind == 1 ? QByteArray("kurz").left(1 + r.bounded(4)) : noise(r, 1 + r.bounded(60));
+                if (kind == 2) for (int k = r.bounded(200); k > 0; --k) plain += char('a' + r.bounded(1 + r.bounded(9)));
+                QByteArray stream = packed(plain, kind == 0 ? 0 : 9);
+                kinds |= 1 << (uchar(stream[2]) >> 1 & 3);
+                const Inflated right = inflateZlib(stream, plain.size());
+                QVERIFY(right.ok && right.data == plain);
+                for (int e = 1 + r.bounded(3); e > 0; --e) stream[r.bounded(stream.size())] = char(r.bounded(256));
+                const Inflated bent = inflateZlib(stream, 5000);
+                QVERIFY(bent.data.size() <= 5000);
+            }
         }
-        qInfo("%d Läufe in %lld ms, %d Übertragungen, %d Bilder, zuletzt %u", runs, t.elapsed(), transfers, images, seed - 1);
+        std::fprintf(stderr, "\n");
+        qInfo("%d L\xC3\xA4ufe in %lld ms, %d \xC3\x9C" "bertragungen, %d Bilder, zuletzt %u", runs, t.elapsed(), transfers, images, seed - 1);
+        QCOMPARE(kinds, 7);
         QVERIFY(images > runs / 4);   // sonst übte er nur das Ablehnen
     }
 };

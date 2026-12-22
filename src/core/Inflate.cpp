@@ -145,9 +145,27 @@ bool dynamicTables(Reader &r, Huffman &lengths, Huffman &distances)
         if (r.failed || i + times > nLengths + nDistances) return false;
         for (int k = 0; k < times; ++k) of[i++] = value;
     }
-    if (of[256] == 0) return false;   // ohne Endezeichen kein Ende
+    if (of[256] == 0) return false;   // ohne Endezeichen kein Ende; sonst scheiterte es erst am Ende der Eingabe
     const auto all = of;
     return lengths.build(all.data(), nLengths) && distances.build(all.data() + nLengths, nDistances);
+}
+
+/// Die festen Tabellen des Formats, einmal gebaut.
+struct Fixed {
+    Huffman lengths, distances;
+    Fixed()
+    {
+        std::array<quint8, 288> of{};
+        for (int i = 0; i < 288; ++i) of[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+        lengths.build(of.data(), 288);
+        of.fill(5);
+        distances.build(of.data(), 30);   // bewusst unvollständig, so schreibt es das Format vor
+    }
+};
+const Fixed &fixedTables()
+{
+    static const Fixed f;
+    return f;
 }
 
 quint32 adler32(const QByteArray &d)
@@ -168,6 +186,7 @@ Inflated inflateZlib(const QByteArray &packed, qsizetype limit)
     if (packed.size() < 6 || limit < 0 || (p[0] & 0x0F) != 8 || (p[0] >> 4) > 7 || (p[0] * 256 + p[1]) % 31 != 0 || (p[1] & 0x20)) return {};
     Reader r{p + 2, p + packed.size()};
     Output out{{}, limit};
+    qsizetype tables = 0;
     for (bool last = false; !last;) {
         last = r.bits(1);
         const int type = r.bits(2);
@@ -182,24 +201,17 @@ Inflated inflateZlib(const QByteArray &packed, qsizetype limit)
             out.data.append(reinterpret_cast<const char *>(r.at), n);
             r.at += n;
         } else if (type == 1 || type == 2) {
+            // Tabellen zu bauen kostet weit mehr als die paar Bytes Eingabe, die es verlangen: Wer es oft tut, muss auch etwas liefern.
+            if (type == 2 && ++tables > 1024 + out.data.size() / 16) return {};
             Huffman lengths, distances;
-            if (type == 1) {
-                std::array<quint8, 288> of{};
-                for (int i = 0; i < 288; ++i) of[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
-                lengths.build(of.data(), 288);
-                of.fill(5);
-                distances.build(of.data(), 30);   // bewusst unvollständig, so schreibt es das Format vor
-            } else if (!dynamicTables(r, lengths, distances)) {
-                return {};
-            }
-            if (!codes(r, out, lengths, distances)) return {};
+            if (type == 2 && !dynamicTables(r, lengths, distances)) return {};
+            if (!(type == 1 ? codes(r, out, fixedTables().lengths, fixedTables().distances) : codes(r, out, lengths, distances))) return {};
         } else {
             return {};
         }
     }
-    // Ganze Bytes, die schon im Bitpuffer stehen, gehören zur Prüfsumme.
-    r.at -= r.have / 8;
-    if (r.end - r.at < 4) return {};
+    // Der Leser holt nie mehr als das angefangene Byte: Dahinter steht die Prüfsumme, und danach nichts mehr.
+    if (r.end - r.at != 4) return {};
     const quint32 sum = quint32(r.at[0]) << 24 | quint32(r.at[1]) << 16 | quint32(r.at[2]) << 8 | r.at[3];
     if (sum != adler32(out.data)) return {};
     return {true, out.data};
