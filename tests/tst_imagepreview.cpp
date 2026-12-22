@@ -508,7 +508,9 @@ private slots:
             if (!ok) p.kill();
             return ok ? out.toInt() : -1;
         };
-        const int own = quit("--quit-own"), shared = quit("--quit-shared"), busy = quit("--quit-busy"), store = quit("--quit-store");
+        const int own = quit("--quit-own"), shared = quit("--quit-shared"), busy = quit("--quit-busy"), store = quit("--quit-store"), stuck = quit("--quit-stuck"), useless = quit("--quit-useless");
+        QVERIFY2(stuck >= 0 && stuck < 2500, qPrintable(QString::number(stuck)));       // seine Frist ist vorbei
+        QVERIFY2(useless >= 0 && useless < 2500, qPrintable(QString::number(useless)));   // auf sein Ergebnis wartet niemand mehr
         qInfo("Beenden: wartende Vorschau %d ms, rechnende %d ms, Vorrat von Qt %d ms, Ablegen %d ms", own, busy, shared, store);
         QVERIFY(own >= 0 && own < 1500);
         QVERIFY(busy >= 0 && busy < 1500);
@@ -717,6 +719,11 @@ int main(int argc, char **argv)
                 ::close(::open(fifo.constData(), O_RDONLY));
             });
 #endif
+            else if (mode == "--quit-stuck" || mode == "--quit-useless") {
+                static ImageWork hang(ImageWork::Lane::Store);
+                const bool stuck = mode == "--quit-stuck";
+                hang.start([&runs]() -> ImageWork::Report { runs = true; QThread::msleep(5000); return {}; }, stuck ? 100 : 10000, stuck);
+            }
             else if (mode == "--quit-store") {
                 QImage image(400, 400, QImage::Format_RGB32);
                 image.fill(Qt::red);

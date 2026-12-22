@@ -344,6 +344,8 @@ public:
     bool sleepInhibited() const;
     /// Kann diese Plattform das überhaupt? (Linux: derzeit nein.)
     Q_INVOKABLE bool sleepInhibitSupported() const;
+    /// Überträgt gerade eine Sitzung ein eingefügtes Bild an einen anderen Rechner? Für die Rückfrage beim Beenden.
+    Q_INVOKABLE bool transferring() const;
 
     // --- Stillstand-Erkennung (QTMUX-139) -----------------------------------------
     /// Takt der Abtastung. 5 s: Die Schwelle liegt im Minutenbereich, eine Abtastung je

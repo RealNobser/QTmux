@@ -72,7 +72,7 @@ void StoredImage::pack(const QImage &image, qint64 limit)
         if (!png.isEmpty()) return [this, png] { emit packed(png); };
         const QString why = tooBig ? tr("Das Bild ist zu groß (erlaubt sind %1 MB als PNG).").arg(limit / 1048576) : tr("Das Bild ließ sich nicht packen.");
         return [this, why] { emit done({{}, why}); };
-    }, m_limitMs);
+    }, m_limitMs, false);   // für eine Verbindung, die mit QTmux endet
     if (!taken) failLater(tr("Ein früheres Bild wird noch abgelegt und hängt; es wurde nichts eingefügt."));
 }
 

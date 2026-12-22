@@ -583,7 +583,7 @@ ApplicationWindow {
     // Rückfrage für den bestätigten Durchlauf ab (sonst fragte onClosing erneut).
     property bool quitConfirmed: false
     function requestQuit() {
-        if (confirmQuit && !quitConfirmed && sessions.count > 0) {
+        if ((confirmQuit || sessions.transferring()) && !quitConfirmed && sessions.count > 0) {
             quitConfirmDialog.open()
             return
         }
@@ -2006,7 +2006,7 @@ ApplicationWindow {
     // Beenden-Aktion abzufangen; umgekehrt greift die Rückfrage hier auch für das
     // Fenster-Schließkreuz und Alt+F4.
     onClosing: (close) => {
-        if (window.confirmQuit && !window.quitConfirmed && sessions.count > 0) {
+        if ((window.confirmQuit || sessions.transferring()) && !window.quitConfirmed && sessions.count > 0) {
             close.accepted = false
             quitConfirmDialog.open()
             return
@@ -5398,8 +5398,17 @@ ApplicationWindow {
         standardButtons: Dialog.Ok | Dialog.Cancel
         // `quitConfirmed` verhindert, dass der onClosing-Wächter gleich noch einmal fragt.
         onAccepted: { window.quitConfirmed = true; window.close() }
+        property bool transferring: false
+        onAboutToShow: transferring = sessions.transferring()
         ColumnLayout {
             spacing: 8
+            Label {
+                visible: quitConfirmDialog.transferring
+                Layout.preferredWidth: 380
+                wrapMode: Text.WordWrap
+                color: Theme.warn
+                text: qsTr("Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.")
+            }
             Label {
                 Layout.preferredWidth: 380
                 wrapMode: Text.WordWrap
