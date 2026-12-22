@@ -459,6 +459,19 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   das inzwischen jemand anderes gekommen ist, bleibt). Vorher blieben die Sitzungen stehen.
   **Frage an den Owner:** Lieber zurücknehmen (so) oder stehen lassen und nur melden? Die
   Agenten laufen da schon und haben sich womöglich verbunden.
+- **E4** (Annahme vom 2026-12-22, umgesetzt) Reviewer und Tester eines Projekts sehen einen Auftrag
+  nicht, den ihr Coordinator vom Meta-Coordinator bekommen hat: Er hat keine Tore, zu prüfen gibt es
+  dort nichts. Auftraggeber und Empfänger stehen in jeder Auskunft nur dann mit Nummer, wenn der
+  Fragende sie sehen darf oder an sie meldet, sonst nur mit der Rolle. **Frage an den Owner:** Sollen
+  Prüfer den übergeordneten Auftrag gekürzt sehen, um den Zusammenhang zu kennen?
+- **E5** (Annahme vom 2026-12-22, dokumentiert statt umgebaut) Eine Gruppe ist nur ihr Name. Gibt eine
+  Rolle ihrem Fenster einen Gruppennamen, der außerhalb ihres Blicks schon vergeben ist, lehnt QTmux
+  ab; bei einem neuen Namen nicht. Daran erkennt sie, dass es den Namen gibt. Schließen ließe sich das
+  nur mit Gruppen, die eine eigene Kennung haben (zwei gleichnamige nebeneinander). **Frage an den
+  Owner:** So hinnehmen, oder Gruppen eine Kennung geben?
+- **E9** (Annahme vom 2026-12-22, umgesetzt) Kommt derselbe Commit nach einem anderen noch einmal zur
+  Prüfung, muss ein Urteil die Nummer der Vorlage nennen; ein spätes Urteil über die frühere zählt
+  nicht.
 - **B2** (Annahme zu Stufe 5 vom 2026-12-22, umgesetzt) Ein Tor gilt als besetzt, wenn im Projekt
   oder an seiner Familie eine Sitzung mit passender Rolle und passendem Prüfprofil eingetragen ist.
   Jede passende darf urteilen, ein Urteil je Tor genügt. **Frage an den Owner:** Soll bei einem Prüfer

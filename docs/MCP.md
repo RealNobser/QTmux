@@ -1115,7 +1115,7 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 |---|---|---|
 | `task_assign {to, title, pointer?, partOf?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben); `partOf` nennt den Familien-Auftrag, zu dem er gehört |
 | `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
-| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts oder seiner Familie, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
+| `task_verdict {task, gate, commit, submission?, verdict, finding?}` | Reviewer bzw. Tester des Projekts oder seiner Familie, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
 | `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
 | `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
@@ -1138,7 +1138,9 @@ trägt dann `orphans.family`.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
-gemeldeten Fassung gehört. **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+gemeldeten Fassung gehört. `submission` ist die Nummer der Vorlage. Stand derselbe Commit schon
+einmal zur Prüfung, muss `task_verdict` sie nennen (`submission-missing`, die Nachricht an die Prüfer
+trägt sie); passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
 `awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
@@ -1151,7 +1153,9 @@ Werkzeuge mit `book-unavailable` ab, bis das behoben ist; lesen geht weiter.
 Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 
 **Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
-(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
+(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Ein volles Projekt lässt den
+übrigen Platz, mehrere zusammen nicht: Fünf mit je 400 offenen Aufträgen oder vier mit je 2 MB
+sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
 fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
 an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
 aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
@@ -1178,9 +1182,11 @@ jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die
 bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
 Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
 offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
-neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht beim nächsten Anlass
+neuesten, höchstens 256 Empfänger) und geht beim nächsten Anlass
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
-Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. Ein Lauf
+Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. `dropped` zählt,
+was zu diesem Auftrag herausfiel (Grenze, Nachricht zu lang), und verschwindet, sobald wieder eine
+Nachricht zu ihm ankommt: Sie trägt den heutigen Stand. Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
 Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen

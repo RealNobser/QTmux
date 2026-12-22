@@ -1577,6 +1577,13 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`gates-open`). Ein Buch ohne `awaitingSubmission` bekommt den Halt beim Laden aus dem Verlauf.
   Benachrichtigungen entstehen im Kern, immer einzeilig. Die Schlüssel unter „Wartet auf Sie“
   sind maskiert (ein `|` in Kennung, Tor oder Profil zerlegt keinen, D6).
+- **Zweite Nachbesserung** (E1 bis E10): `reevaluate` hält die Grenzen wie jeder Handgriff (jenseits
+  der halben Reserve gibt der Auftrag eigene alte Urteile und Verlaufseinträge ab, zuletzt den neuen
+  Eintrag; auf das Byte voll bleibt er stehen, `gates-open` schützt). Beim Laden fällt
+  `release-approved` ohne passende Freigabe auf `approved`. `commitReportedBefore` sagt, wann ein Urteil
+  die Vorlage nennen muss. Eine Notiz, die nicht ankommt, zählt `McpServer::noteDroppedNotice` je
+  Auftrag und Empfänger. Ereignisse geschlossener Quellen gelten je Ereignis nach seinem Platz.
+  Prüfer am Projekt sehen Familien-Aufträge an ihren Coordinator nicht.
 - **Familie** (Stufe 5, QTMUX-170): Ein Auftrag des Meta-Coordinators hängt an der Familie und hat
   keine Tore; frei gibt ihn nur der Mensch (über dem Meta-Coordinator steht kein Agent). Prüfer an
   der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
