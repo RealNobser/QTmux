@@ -19,7 +19,7 @@ Rectangle {
     // zeigt `windowModel` selbst. Alle Zeilen in den Signalen sind Zeilen von `windowModel`.
     property var orderModel: null
     readonly property int orderRevision: orderModel ? orderModel.revision : 0
-    readonly property bool structured: orderModel ? (orderRevision, orderModel.hasStructure) : false
+    readonly property bool structured: orderModel ? orderModel.hasStructure : false
     function sourceRow(row) { return orderModel ? orderModel.sourceRow(row) : row }
 
     // Ziehen über Knotengrenzen (QTMUX-168): Ob ein Ziel erlaubt ist, sagt allein
@@ -314,7 +314,8 @@ Rectangle {
 
             delegate: SidebarTile {
                 id: tile
-                info: (sidebar.sessionsRevision, sidebar.windowsRevision, sidebar.describeWindow(tile.windowObject))
+                info: (sidebar.sessionsRevision, sidebar.windowsRevision, sidebar.structured ? sidebar.orderRevision : 0,
+                       sidebar.describeWindow(tile.windowObject))
                 activeRow: sessionList.currentIndex
                 place: sidebar.orderModel ? (sidebar.orderRevision, sidebar.orderModel.place(tile.index)) : ({})
                 groupCollapsed: sidebar.isGroupCollapsed(tile.group)

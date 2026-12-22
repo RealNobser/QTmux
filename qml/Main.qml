@@ -119,7 +119,7 @@ ApplicationWindow {
     WindowModel { id: windows }
     // Reihenfolge der Seitenleiste nach Familie und Projekt (QTMUX-168). Ohne Aufbau gleich der
     // von `windows`. Nur Anzeige: MCP, Speichern und Wiederherstellen kennen allein `windows`.
-    SidebarModel { id: sidebarModel; windows: windows; sessions: sessions }
+    SidebarModel { id: sidebarModel; windows: windows; sessions: sessions; board: taskBoard }
     // Wird ein Fenster in einem eingeklappten Projekt aktiv, klappt dessen Weg auf.
     Connections {
         target: windows
@@ -948,13 +948,15 @@ ApplicationWindow {
         const ids = w.sessionIds()
         return ids.length ? ids[0] : -1
     }
-    function windowTitle(w) {
+    // `speaker` (optional): die Sitzung, deren Titel gilt, statt der des aktiven Panes.
+    function windowTitle(w, speaker) {
         if (!w) return qsTr("Fenster")
         // Aktive Session bestimmen — sie liefert den Auto-Titel UND den Aktivitäts-Indikator.
         const ids = w.sessionIds()
         let s = null
         if (ids.length) {
             let sid = window.sessionIdForPane(w, w.activePaneId)
+            if (speaker !== undefined && speaker >= 0) sid = speaker
             s = (sid >= 0) ? window.sessionById(sid) : null
             if (!s) s = window.sessionById(ids[0])
         }
@@ -1010,15 +1012,6 @@ ApplicationWindow {
     // Rastergröße des aktiven Panes als „80×24" (QTMUX-120). Leer, solange es keine
     // Session gibt. Die Werte kommen aus der Session, nicht aus dem TerminalItem —
     // Begründung an der Q_PROPERTY in Session.h (Entprellung, QTMUX-86).
-    // Git-Branch des aktiven Panes (QTMUX-58). Leer, wenn dort kein Repository liegt,
-    // die Session keine lokale Shell ist oder das Verzeichnis von einem fremden Rechner
-    // gemeldet wurde (Begruendung an Session::refreshGitBranch).
-    function windowGitBranch(w) {
-        const sid = window.windowActiveSessionId(w)
-        if (sid < 0) return ""
-        const s = window.sessionById(sid)
-        return s ? (s.gitBranch || "") : ""
-    }
     // Anzahl eingereihter Prompts über ALLE Panes des Windows (QTMUX-90). Nicht nur das
     // aktive: Eine Nachricht, die in einem Nachbar-Pane wartet, wäre sonst unsichtbar.
     function windowQueuedCount(w) {
@@ -1062,12 +1055,6 @@ ApplicationWindow {
             if (s && s.ownerTyping) return ids[i]
         }
         return -1
-    }
-    function windowGitDetached(w) {
-        const sid = window.windowActiveSessionId(w)
-        if (sid < 0) return false
-        const s = window.sessionById(sid)
-        return s ? (s.gitDetached || false) : false
     }
     function windowGridText(w) {
         const sid = window.windowActiveSessionId(w)
@@ -1151,14 +1138,22 @@ ApplicationWindow {
     // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
     // und werfen nicht; ein Wurf hier leerte sonst alle Felder auf einmal.
     function describeWindow(w) {
-        const dir = window.windowWorkingDir(w)
-        const activeSid = window.windowActiveSessionId(w)
+        // Im Aufbau spricht die Kachel für die Sitzung, die ihren Platz bestimmt, sonst wie immer
+        // für das aktive Pane. Welche das ist, was sie tut und was die übrigen Panes haben, sagt
+        // allein `sidebarModel`; ohne Aufbau wird das Auftragsbuch nicht gefragt.
+        const extra = sidebarModel.hasStructure ? sidebarModel.details(w) : ({})
+        const activeSid = window.speakerSid(w)
+        const s = activeSid >= 0 ? window.sessionById(activeSid) : null
+        const dir = s ? (s.workingDirectory || "") : ""
         return {
-            title: window.windowTitle(w),
+            title: window.windowTitle(w, extra.sid),
             dir: dir,
             prettyDir: window.prettyDir(dir),
-            branch: window.windowGitBranch(w),
-            detached: window.windowGitDetached(w),
+            // Git-Branch (QTMUX-58): leer, wenn dort kein Repository liegt, die Session keine lokale
+            // Shell ist oder das Verzeichnis von einem fremden Rechner gemeldet wurde
+            // (Begründung an Session::refreshGitBranch).
+            branch: s ? (s.gitBranch || "") : "",
+            detached: s ? (s.gitDetached || false) : false,
             queuedN: window.windowQueuedCount(w),
             queueNote: window.windowQueueNote(w),
             queueSid: window.windowQueueSid(w),
@@ -1170,20 +1165,10 @@ ApplicationWindow {
             typingSid: window.windowOwnerTypingSid(w),
             icon: window.sidebarIconFor(activeSid),
             projectLine: window.projectLineOf(activeSid),
-            task: window.windowTask(w),
-            progress: window.windowProgress(w)
+            task: extra.task || null,
+            progress: extra.progress || null,
+            others: extra.others || []
         }
-    }
-    // Auftrag eines Fensters: das aktive Pane zuerst, sonst das erste mit einem Auftrag. Sonst
-    // verschwände „wartet auf Sie“, sobald daneben eine Shell ohne Rolle den Fokus hat.
-    function windowTask(w) {
-        if (!w) return null
-        const ids = [window.windowActiveSessionId(w)].concat(w.sessionIds())
-        for (let i = 0; i < ids.length; ++i) {
-            const t = window.sessionTask(ids[i])
-            if (t) return t
-        }
-        return null
     }
     // Auftrag der Sitzung für die Kachel (TaskBoard.tileFor); wer wartet, sagt der Kern.
     function sessionTask(sid) {
@@ -1191,16 +1176,6 @@ ApplicationWindow {
         const t = taskBoard.tileFor(sid)
         if (!t.hasTask) return null
         return t
-    }
-    // Fortschritt (OSC 9;4): das aktive Pane zuerst, sonst das erste, das einen meldet.
-    function windowProgress(w) {
-        if (!w) return null
-        const ids = [window.windowActiveSessionId(w)].concat(w.sessionIds())
-        for (let i = 0; i < ids.length; ++i) {
-            const s = window.sessionById(ids[i])
-            if (s && s.progressActive) return { active: true, state: s.progressState, value: s.progressValue }
-        }
-        return null
     }
     // In wie vielen dieser Sitzungen wartet etwas auf den Menschen (Kopf eines Projekts)?
     function waitingIn(sids) {
@@ -1215,8 +1190,11 @@ ApplicationWindow {
     // Sitzung, die beim Ziehen und im Rollen-Dialog für ein Fenster steht: die, die seinen
     // Platz in der Leiste bestimmt, sonst die des aktiven Panes.
     function memberSidOf(row) {
-        const p = sidebarModel.place(sidebarModel.rowForSource(row))
-        return p.inHierarchy ? p.sid : window.windowActiveSessionId(windows.windowAt(row))
+        return window.speakerSid(windows.windowAt(row))
+    }
+    function speakerSid(w) {
+        const sid = sidebarModel.hasStructure ? sidebarModel.speakerSid(w) : -1
+        return sid >= 0 ? sid : window.windowActiveSessionId(w)
     }
 
     function windowRunState(w) {
@@ -3680,6 +3658,7 @@ ApplicationWindow {
                 const r = roleOverview.dropCheck(uid, kind, id, "")
                 if (!r.allowed) { window.notifyToast(r.text); return }
                 roleDialog.openFor(uid, kind, id, r.chooseRole ? "none" : "")
+                roleDialog.windowNote = sidebarModel.moveNote(windows.windowAt(row), window.memberSidOf(row))
             }
             onNodeDropRefused: (reason) => window.notifyToast(reason)
         }

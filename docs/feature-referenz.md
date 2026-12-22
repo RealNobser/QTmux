@@ -1776,8 +1776,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Identität**, die Leiste bleibt pixelgleich. Änderungen gehen als kleinste Zahl Verschiebungen
   hinaus, nie als Zurücksetzen; Eigenschaftsprobe `randomSceneLosesNothing`.
 - **Platz eines Fensters:** Die erste Sitzung in Pane-Reihenfolge mit einer Zugehörigkeit
-  entscheidet, nicht die aktive (sonst spränge die Kachel beim Pane-Wechsel). Weitere Knoten zeigt
-  „+n“. Reihenfolge: ohne Projekt wie bisher mit Gruppen · je Familie ihre eigenen Sitzungen, dann
+  entscheidet, nicht die aktive (sonst spränge die Kachel beim Pane-Wechsel). 🔑 **Für diese
+  eine Sitzung spricht die ganze Kachel** (`speakerSid`, `details`): Rolle, Titel, Nummer,
+  Verzeichnis, Branch, Auftrag, Tore, Fortschritt, Projektzeile, Tooltip, Flyout und was das Ziehen
+  umhängt. Panes mit anderer Rolle, anderem Knoten oder eigenem Auftrag zählt „+n“, der Tooltip
+  nennt sie je Zeile. Aufmerksamkeit, Laufzustand und Warteschlange gelten weiter für alle Panes.
+  Ohne Platz im Aufbau spricht wie immer das aktive Pane. Reihenfolge: ohne Projekt wie bisher mit Gruppen · je Familie ihre eigenen Sitzungen, dann
   ihre Projekte · Projekte ohne Familie. Im Projekt steht der Coordinator oben, die übrigen
   eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Ein Projekt ohne Fenster
   erscheint nicht; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
@@ -1786,12 +1790,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
   Reihenfolge.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
-  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4. Beide nehmen das aktive Pane zuerst, sonst das
-  erste, das etwas hat: Neben einer Shell mit Fokus bleibt „wartet auf Sie“ sichtbar. Unter 200 px
+  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4 (nur im Aufbau). Unter 200 px
   entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne
   Angabe wird nichts gezeichnet.
 - **Ziehen** auf einen anderen Kopf fragt dieselbe Probe wie die Übersicht (`dropCheck`); erlaubt
-  öffnet den Dialog vorbelegt, verboten nennt den Grund. 🔑 Das Ziel bestimmt der Mauszeiger, nicht
+  öffnet den Dialog vorbelegt, verboten nennt den Grund. Hat das Fenster mehrere Panes, sagt der
+  Dialog, welche Sitzung umgehängt wird und welche bleiben (`moveNote`). 🔑 Das Ziel bestimmt der Mauszeiger, nicht
   die (an den Rand geklemmte) Kachel, und der Satz steht an fester Stelle: Ein Satz am Ziel verschöbe
   das Ziel unter der Maus.
 

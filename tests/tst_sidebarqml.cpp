@@ -750,12 +750,12 @@ private slots:
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
             "Window { id: root; width: 300; height: 100; visible: true\n"
-            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n"
+            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n  property var others: []\n"
             "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
             "    place: root.place\n"
             "    info: ({ title: \"T\", dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
             "             queueNote: \"\", queueSid: -1, paneN: root.panes, runState: 1, attention: false, controller: false,\n"
-            "             activeSid: 1, typingSid: -1, icon: \"robot\", task: root.task, progress: root.progress }) } }\n"));
+            "             activeSid: 1, typingSid: -1, icon: \"robot\", others: root.others, task: root.task, progress: root.progress }) } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
         QVERIFY(QTest::qWaitForWindowExposed(win));
@@ -769,12 +769,18 @@ private slots:
 
         // Rolle: Streifen in der Rollenfarbe und Zeichen; eingerückt unter dem Coordinator.
         obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
-                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}, {"otherNodes", 1}});
+                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}});
+        const QVariantList others{QVariantMap{{"sid", 7}, {"title", "<b>x</b>"}, {"role", "tester"}, {"roleName", "Tester"}, {"place", "Beta"},
+                                              {"task", QVariantMap{{"taskId", "B-2"}, {"state", "in-progress"}}}}};
+        obj->setProperty("others", others);
         QTRY_VERIFY(has("roleStrip") && has("roleGlyph"));
+        QCOMPARE(tile->property("othersText").toString(), QStringLiteral("#7 <b>x</b> · Tester · Beta · B-2 · in Arbeit"));
         QCOMPARE(named(tile, "roleStrip")->property("color").value<QColor>(), QColor("#0000ff"));
         QCOMPARE(named(tile, "roleGlyph")->property("role").toString(), QStringLiteral("worker"));
         const qreal nested = tile->property("groupIndent").toReal();
         QCOMPARE(named(tile, "otherNodes")->property("text").toString(), QStringLiteral("+1"));
+        obj->setProperty("others", QVariantList{});
+        QTRY_VERIFY(!has("otherNodes"));
         obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", false}, {"role", "none"}});
         QTRY_VERIFY(!has("roleStrip") && !has("roleGlyph"));
         QCOMPARE(nested - tile->property("groupIndent").toReal(), 12.0);
@@ -833,8 +839,9 @@ private slots:
         // den Namen.
         tile->setWidth(156);
         obj->setProperty("place", QVariantMap{{"inHierarchy", true}, {"nested", true}, {"collapsed", false},
-                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}, {"otherNodes", 1}});
+                                              {"role", "worker"}, {"nodeKind", "project"}, {"nodeId", "p"}});
         obj->setProperty("panes", 2);
+        obj->setProperty("others", others);
         QTRY_VERIFY(has("otherNodes"));
         QTRY_VERIFY2(named(tile, "tileTitle")->width() >= 45, qPrintable(QString::number(named(tile, "tileTitle")->width())));
         QVERIFY(!visibleText(win, QStringLiteral("▦ 2")));
@@ -959,7 +966,7 @@ private slots:
         row("SidebarTile", "Nachbesserung", "rework");
         row("SidebarTile", "freigegeben", "approved");
         row("SidebarTile", "darf ausliefern", "cleared to ship");
-        row("SidebarTile", "Weitere Sitzungen hier: %1", "Other sessions here: %1");
+        row("SidebarTile", "Weitere Sitzungen hier:", "Other sessions here:");
         row("SidebarTile", "Tore: %1 von %2 bestanden", "Gates: %1 of %2 passed");
         row("SidebarNodeHeader", "%1 wartet", "%1 waiting");
         row("NodeContextMenu", "Ausklappen", "Expand");

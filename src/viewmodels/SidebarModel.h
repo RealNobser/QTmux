@@ -10,6 +10,7 @@
 #include <qqmlintegration.h>
 
 #include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
+#include "TaskBoard.h"      // vollständiger Typ für Q_PROPERTY(TaskBoard*)
 #include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
 
 namespace qtmux {
@@ -27,7 +28,9 @@ class Window;
 /// Abbildung:
 /// - Ein Fenster steht bei dem Knoten der ERSTEN Sitzung (Reihenfolge der Panes), die eine
 ///   Zugehörigkeit hat; die aktive Sitzung zählt nicht, sonst spränge die Kachel beim
-///   Pane-Wechsel. Gehören weitere Sitzungen zu anderen Knoten, nennt `otherNodes` sie.
+///   Pane-Wechsel. 🔑 Für diese EINE Sitzung spricht die ganze Kachel (`speakerSid`, `details`):
+///   Rolle, Titel, Auftrag, Fortschritt, Ziehen. Weitere Panes mit eigener Zugehörigkeit oder
+///   eigenem Auftrag nennt `details().others`.
 /// - Reihenfolge: Fenster ohne Projekt wie in `WindowModel` (mit Gruppen) · je Familie die
 ///   Fenster an der Familie, dann ihre Projekte · Projekte ohne Familie. Im Projekt stehen die
 ///   Coordinators oben (ohne Einzug), die übrigen eingerückt; sonst gilt die Reihenfolge von
@@ -45,6 +48,8 @@ class SidebarModel : public QAbstractListModel {
     QML_ELEMENT
     Q_PROPERTY(qtmux::WindowModel *windows READ windows WRITE setWindows NOTIFY windowsChanged)
     Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
+    /// Auftragsbuch für `details`; wird ohne Aufbau nie gefragt.
+    Q_PROPERTY(qtmux::TaskBoard *board READ board WRITE setBoard NOTIFY boardChanged)
     /// Zählt jede Änderung an Reihenfolge, Abschnitten oder Einklappen; QML bindet daran neu.
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     /// Steht mindestens ein Fenster in einer Familie oder einem Projekt?
@@ -63,8 +68,6 @@ public:
         ProjectIdRole,
         MemberUidRole,     ///< Kennung der Sitzung, die den Platz bestimmt
         MemberSidRole,     ///< ihre Nummer (-1 = keine)
-        OtherNodesRole,    ///< Zahl weiterer Knoten im Fenster
-        OtherNodesTextRole,///< ihre Namen, durch „, “ getrennt
         NodeCollapsedRole, ///< Familie oder Projekt eingeklappt: Kachel verborgen
     };
     Q_ENUM(Roles)
@@ -75,6 +78,8 @@ public:
     void setWindows(WindowModel *m);
     SessionModel *sessions() const { return m_sessions; }
     void setSessions(SessionModel *m);
+    TaskBoard *board() const { return m_board; }
+    void setBoard(TaskBoard *b);
     int revision() const { return m_revision; }
     bool hasStructure() const;
 
@@ -86,8 +91,21 @@ public:
     Q_INVOKABLE int sourceRow(int row) const;
     Q_INVOKABLE int rowForSource(int sourceRow) const;
     /// Platz einer Zeile für die Kachel: {inHierarchy, nested, collapsed, role, nodeKind, nodeId,
-    /// uid, sid, otherNodes, otherNodesText}. Leer bei ungültiger Zeile. QML bindet mit `revision`.
+    /// uid, sid}. Leer bei ungültiger Zeile. QML bindet mit `revision`.
     Q_INVOKABLE QVariantMap place(int row) const;
+
+    /// Nummer der Sitzung, für die die Kachel dieses Fensters spricht (die seinen Platz bestimmt);
+    /// -1 = Fenster ohne Platz im Aufbau, dann gilt wie bisher das aktive Pane.
+    Q_INVOKABLE int speakerSid(QObject *window) const;
+    /// Was die Kachel im Aufbau über ihre Sitzung und die übrigen Panes sagt: {sid, task (wie
+    /// `TaskBoard::tileFor`, fehlt ohne Auftrag), progress {active, state, value} (fehlt ohne),
+    /// others: [{sid, title, role, roleName, place, task}]}. `others` sind die Panes mit anderer
+    /// Zugehörigkeit (Knoten oder Rolle) oder eigenem Auftrag. Leer ohne Platz im Aufbau, und
+    /// dann ohne Frage an das Auftragsbuch.
+    Q_INVOKABLE QVariantMap details(QObject *window) const;
+    /// Satz für den Dialog nach dem Ziehen: umgehängt wird nur `sid`, die übrigen Panes des
+    /// Fensters bleiben. Leer, wenn es keine übrigen gibt.
+    Q_INVOKABLE QString moveNote(QObject *window, int sid) const;
 
     /// Kopf eines Abschnitts. Gruppe: {hierarchy: false}. Sonst {hierarchy: true, familyId,
     /// familyName, familyShort, familyCount, familyCollapsed, firstOfFamily, projectId,
@@ -125,6 +143,7 @@ public:
 signals:
     void windowsChanged();
     void sessionsChanged();
+    void boardChanged();
     void changed();
 
 private:
@@ -142,8 +161,6 @@ private:
         QString projectId;
         QString memberUid;
         int memberSid = -1;
-        int otherNodes = 0;
-        QString otherNodesText;
         bool collapsed = false;
         bool sameDisplay(const Row &o) const;
     };
@@ -167,6 +184,7 @@ private:
 
     QPointer<WindowModel> m_windows;
     QPointer<SessionModel> m_sessions;
+    QPointer<TaskBoard> m_board;
     HierarchyStore *m_storeForTest = nullptr;
     QPointer<HierarchyStore> m_connectedStore;
     QList<Row> m_rows;

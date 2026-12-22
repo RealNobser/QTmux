@@ -61,8 +61,8 @@ bool SidebarModel::Row::sameDisplay(const Row &o) const
     return section == o.section && group == o.group && inHierarchy == o.inHierarchy
            && nested == o.nested && top == o.top && role == o.role && nodeKind == o.nodeKind
            && nodeId == o.nodeId && familyId == o.familyId && projectId == o.projectId
-           && memberUid == o.memberUid && memberSid == o.memberSid && otherNodes == o.otherNodes
-           && otherNodesText == o.otherNodesText && collapsed == o.collapsed;
+           && memberUid == o.memberUid && memberSid == o.memberSid
+           && collapsed == o.collapsed;
 }
 
 SidebarModel::SidebarModel(QObject *parent) : QAbstractListModel(parent)
@@ -190,8 +190,6 @@ SidebarModel::Row SidebarModel::describe(Window *w) const
     const HierarchyStore *st = store();
     if (!w || !st || !m_sessions) return r;
     const Hierarchy &h = st->hierarchy();
-    QStringList others;
-    QString decidingKey;
     for (const int sid : w->sessionIds()) {
         const Session *s = m_sessions->sessionById(sid);
         if (!s || s->uid().isEmpty()) continue;
@@ -203,24 +201,16 @@ SidebarModel::Row SidebarModel::describe(Window *w) const
         const bool exists = kind == QLatin1String("project") ? h.project(id) != nullptr
                                                               : h.family(id) != nullptr;
         if (!exists) continue;
-        const QString key = nodeKey(kind, id);
-        if (decidingKey.isEmpty()) {
-            decidingKey = key;
-            r.inHierarchy = true;
-            r.nodeKind = kind;
-            r.nodeId = id;
-            r.role = m.value(QStringLiteral("role")).toString();
-            r.memberUid = s->uid();
-            r.memberSid = sid;
-            r.familyId = m.value(QStringLiteral("familyId")).toString();
-            if (!r.familyId.isEmpty() && !h.family(r.familyId)) r.familyId.clear();   // Familie fehlt
-            r.projectId = m.value(QStringLiteral("projectId")).toString();
-        } else if (key != decidingKey) {
-            const QString name = kind == QLatin1String("project")
-                                     ? m.value(QStringLiteral("projectName")).toString()
-                                     : m.value(QStringLiteral("familyName")).toString();
-            if (!others.contains(name)) others << name;
-        }
+        r.inHierarchy = true;
+        r.nodeKind = kind;
+        r.nodeId = id;
+        r.role = m.value(QStringLiteral("role")).toString();
+        r.memberUid = s->uid();
+        r.memberSid = sid;
+        r.familyId = m.value(QStringLiteral("familyId")).toString();
+        if (!r.familyId.isEmpty() && !h.family(r.familyId)) r.familyId.clear();   // Familie fehlt
+        r.projectId = m.value(QStringLiteral("projectId")).toString();
+        break;   // die erste entscheidet; die übrigen nennt details()
     }
     if (!r.inHierarchy) return r;
     r.group.clear();
@@ -228,8 +218,6 @@ SidebarModel::Row SidebarModel::describe(Window *w) const
     const bool inProject = r.nodeKind == QLatin1String("project");
     r.top = inProject && r.role == QLatin1String("coordinator");
     r.nested = inProject && !r.top;
-    r.otherNodes = int(others.size());
-    r.otherNodesText = others.join(QStringLiteral(", "));
     r.collapsed = (!r.familyId.isEmpty() && m_collapsed.contains(nodeKey(QStringLiteral("family"), r.familyId)))
                   || (inProject && m_collapsed.contains(nodeKey(QStringLiteral("project"), r.projectId)));
     return r;
@@ -357,8 +345,6 @@ QHash<int, QByteArray> SidebarModel::roleNames() const
     names.insert(ProjectIdRole, "projectId");
     names.insert(MemberUidRole, "memberUid");
     names.insert(MemberSidRole, "memberSid");
-    names.insert(OtherNodesRole, "otherNodes");
-    names.insert(OtherNodesTextRole, "otherNodesText");
     names.insert(NodeCollapsedRole, "nodeCollapsed");
     return names;
 }
@@ -379,8 +365,6 @@ QVariant SidebarModel::data(const QModelIndex &idx, int role) const
     case ProjectIdRole: return r.projectId;
     case MemberUidRole: return r.memberUid;
     case MemberSidRole: return r.memberSid;
-    case OtherNodesRole: return r.otherNodes;
-    case OtherNodesTextRole: return r.otherNodesText;
     case NodeCollapsedRole: return r.collapsed;
     case WindowModel::GroupRole: return r.group;
     default: break;
@@ -409,9 +393,82 @@ QVariantMap SidebarModel::place(int row) const
     return {{QStringLiteral("inHierarchy"), r.inHierarchy}, {QStringLiteral("nested"), r.nested},
             {QStringLiteral("collapsed"), r.collapsed},     {QStringLiteral("role"), r.role},
             {QStringLiteral("nodeKind"), r.nodeKind},       {QStringLiteral("nodeId"), r.nodeId},
-            {QStringLiteral("uid"), r.memberUid},           {QStringLiteral("sid"), r.memberSid},
-            {QStringLiteral("otherNodes"), r.otherNodes},
-            {QStringLiteral("otherNodesText"), r.otherNodesText}};
+            {QStringLiteral("uid"), r.memberUid},           {QStringLiteral("sid"), r.memberSid}};
+}
+
+void SidebarModel::setBoard(TaskBoard *b)
+{
+    if (m_board == b) return;
+    m_board = b;
+    emit boardChanged();
+}
+
+int SidebarModel::speakerSid(QObject *window) const
+{
+    const int i = indexOfWindow(qobject_cast<Window *>(window));
+    return i >= 0 && m_rows.at(i).inHierarchy ? m_rows.at(i).memberSid : -1;
+}
+
+QVariantMap SidebarModel::details(QObject *window) const
+{
+    const int i = indexOfWindow(qobject_cast<Window *>(window));
+    const HierarchyStore *st = store();
+    if (i < 0 || !m_rows.at(i).inHierarchy || !st || !m_sessions) return {};
+    const Row &r = m_rows.at(i);
+    auto taskOf = [this](int sid) {
+        const QVariantMap t = m_board ? m_board->tileFor(sid) : QVariantMap{};
+        return t.value(QStringLiteral("hasTask")).toBool() ? t : QVariantMap{};
+    };
+    QVariantMap out{{QStringLiteral("sid"), r.memberSid}};
+    if (const QVariantMap t = taskOf(r.memberSid); !t.isEmpty()) out.insert(QStringLiteral("task"), t);
+    if (const Session *s = m_sessions->sessionById(r.memberSid); s && s->progressActive())
+        out.insert(QStringLiteral("progress"),
+                   QVariantMap{{QStringLiteral("active"), true},
+                               {QStringLiteral("state"), s->progressState()},
+                               {QStringLiteral("value"), s->progressValue()}});
+    const Hierarchy &h = st->hierarchy();
+    QVariantList others;
+    for (const int sid : r.window->sessionIds()) {
+        const Session *s = sid == r.memberSid ? nullptr : m_sessions->sessionById(sid);
+        if (!s) continue;
+        QVariantMap m = membershipinfo::entry(h, s->uid());
+        const bool project = m.value(QStringLiteral("nodeKind")).toString() == QLatin1String("project");
+        const QString place = m.value(project ? QStringLiteral("projectName") : QStringLiteral("familyName")).toString();
+        if (place.isEmpty()) m.clear();   // Knoten, den es nicht gibt
+        const bool sameSeat = m.isEmpty()
+                              || (m.value(QStringLiteral("nodeKind")).toString() == r.nodeKind
+                                  && m.value(QStringLiteral("nodeId")).toString() == r.nodeId
+                                  && m.value(QStringLiteral("role")).toString() == r.role);
+        const QVariantMap t = taskOf(sid);
+        if (sameSeat && t.isEmpty()) continue;
+        QVariantMap o{{QStringLiteral("sid"), sid}, {QStringLiteral("title"), s->title()},
+                      {QStringLiteral("role"), m.value(QStringLiteral("role"))},
+                      {QStringLiteral("roleName"), m.value(QStringLiteral("roleName")).toString()},
+                      {QStringLiteral("place"), place}};
+        if (!t.isEmpty()) o.insert(QStringLiteral("task"), t);
+        others << o;
+    }
+    out.insert(QStringLiteral("others"), others);
+    return out;
+}
+
+QString SidebarModel::moveNote(QObject *window, int sid) const
+{
+    const auto *w = qobject_cast<Window *>(window);
+    if (!w || !m_sessions) return {};
+    auto name = [this](int id) {
+        const Session *s = m_sessions->sessionById(id);
+        return s ? tr("„%1“ (#%2)").arg(s->title(), QString::number(id)) : QString();
+    };
+    QStringList stay;
+    for (const int id : w->sessionIds())
+        if (id != sid)
+            if (const QString n = name(id); !n.isEmpty()) stay << n;
+    const QString moved = name(sid);
+    if (stay.isEmpty() || moved.isEmpty()) return {};
+    // Mehrstufiges arg() setzte Platzhalter aus Titeln ein; alle Teile in einem Zug.
+    return tr("Umgehängt wird nur %1. Unverändert bleiben im selben Fenster: %2.")
+        .arg(moved, stay.join(QStringLiteral(", ")));
 }
 
 QVariantMap SidebarModel::header(const QString &section) const

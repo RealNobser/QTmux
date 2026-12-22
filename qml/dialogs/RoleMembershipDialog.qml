@@ -45,6 +45,8 @@ AppDialog {
     // R11: Folgen für offene Aufträge, VOR dem Zuordnen genannt. `apply()` fragt noch einmal:
     // Kam inzwischen eine Folge dazu, steht sie erst da, bevor sie eintritt.
     property string consequences: ""
+    // Aus dem Ziehen einer Kachel mit mehreren Panes: welche Sitzung umgehängt wird, welche bleiben.
+    property string windowNote: ""
     function currentConsequences() {
         return sessionUid.length > 0 && chosen !== null && chosen.allowed
                ? overview.consequences(sessionUid, nodeKind, nodeId, role, role === "reviewer" ? reviewProfile : "") : ""
@@ -151,6 +153,7 @@ AppDialog {
         if (nodeKind === "none") role = "none"
         reviewProfile = s.reviewProfile
         profileNote = ""
+        windowNote = ""
         fitProfile()
         error = ""
         nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
@@ -395,6 +398,15 @@ AppDialog {
             }
         }
 
+        Label {
+            objectName: "windowNoteLabel"
+            Layout.fillWidth: true
+            visible: dlg.windowNote.length > 0
+            text: dlg.windowNote
+            textFormat: Text.PlainText
+            color: Theme.textDim
+            wrapMode: Text.WordWrap
+        }
         Label {
             objectName: "consequencesLabel"
             Layout.fillWidth: true

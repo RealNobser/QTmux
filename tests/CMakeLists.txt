@@ -1044,6 +1044,7 @@ endif()
 # WindowModel), echte Ablage im Temp-Ordner, ohne QML.
 qt_add_executable(test_sidebarmodel tst_sidebarmodel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SidebarModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)

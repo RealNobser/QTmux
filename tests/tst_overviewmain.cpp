@@ -320,6 +320,13 @@ class TestOverviewMain : public QObject {
         const QList<int> ids = m_windows->windows().at(row)->sessionIds();
         return m_sessions->sessionById(ids.first());
     }
+    int activePaneSid() const
+    {
+        QVariant sid;
+        QMetaObject::invokeMethod(m_win, "windowActiveSessionId", Q_RETURN_ARG(QVariant, sid),
+                                  Q_ARG(QVariant, QVariant::fromValue<QObject *>(m_windows->windowAt(m_windows->activeRow()))));
+        return sid.toInt();
+    }
     QList<int> windowIds() const
     {
         QList<int> out;
@@ -923,19 +930,49 @@ private slots:
         QTRY_VERIFY(itemNamed(t1, QStringLiteral("taskId"))->isVisible());
         QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
         QVERIFY(!itemNamed(t3, QStringLiteral("taskId"))->isVisible());
-        // Hat im selben Fenster eine Shell ohne Rolle den Fokus, bleibt der Auftrag sichtbar.
+        // Ein zweites Pane mit eigener Rolle und eigenem Auftrag: Die Kachel spricht weiter für den
+        // Worker, der ihren Platz bestimmt, gleich welches Pane den Fokus hat; das zweite nennt sie.
         {
             const int row = m_windows->activeRow();
             QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 0)));
             const int panes = m_windows->windows().at(0)->sessionIds().size();
             QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
             QTRY_COMPARE(m_windows->windows().at(0)->sessionIds().size(), panes + 1);
-            auto activeSid = [&] { return t1->property("info").value<QJSValue>().property(QStringLiteral("activeSid")).toInt(); };
-            QTRY_VERIFY(activeSid() > 0 && activeSid() != s[0]->id());
-            QVERIFY(itemNamed(t1, QStringLiteral("taskId"))->isVisible());
-            QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
+            const int activeId = m_sessions->sessions().last()->id();
+            qtmux::Session *second = m_sessions->sessionById(activeId);
+            const QString secondUid = second->uid();
+            QVERIFY(m_store->setMembership({secondUid, {NodeKind::Project, a.id}, Role::Reviewer, {}}));
+            QVERIFY(m_tasks->assign(m_store->hierarchy(), qtmux::roleaccess::Caller::session(s[2]->uid()),
+                                    secondUid, QStringLiteral("Lesen"), {}).ok);
+            second->screen()->inputWrite(QByteArray("\x1b]9;4;1;70\x07"));
+            auto info = [&](const char *k) { return t1->property("info").value<QJSValue>().property(QLatin1String(k)); };
+            QTRY_COMPARE(info("others").property(QStringLiteral("length")).toInt(), 1);
+            for (qtmux::Session *focus : {second, s[0]}) {
+                QVERIFY(QMetaObject::invokeMethod(m_win, "openSessionById", Q_ARG(QVariant, focus->id())));
+                QTRY_COMPARE(activePaneSid(), focus->id());
+                QTest::qWait(50);
+                QCOMPARE(info("activeSid").toInt(), s[0]->id());
+                QCOMPARE(t1->property("role").toString(), QStringLiteral("worker"));
+                QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
+                QVERIFY(!itemNamed(t1, QStringLiteral("progressTrack"))->isVisible());   // der des anderen Panes
+                QCOMPARE(info("projectLine").toString(), QStringLiteral("Projekt: Alpha · Worker"));
+                QCOMPARE(itemNamed(t1, QStringLiteral("otherNodes"))->property("text").toString(), QStringLiteral("+1"));
+                const QString line = t1->property("othersText").toString();
+                QVERIFY2(line.contains(QStringLiteral("#%1").arg(second->id())) && line.contains(QStringLiteral("Reviewer"))
+                             && line.contains(QStringLiteral("A-2")), qPrintable(line));
+            }
+            // Ziehen hängt den Worker um; der Dialog sagt, wer bleibt.
+            QVariant moved;
+            QVERIFY(QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, moved), Q_ARG(QVariant, 0)));
+            QCOMPARE(moved.toInt(), s[0]->id());
+            const QString note = model->moveNote(m_windows->windows().at(0), moved.toInt());
+            QVERIFY2(note.contains(QStringLiteral("#%1").arg(second->id())), qPrintable(note));
+
+            QVERIFY(QMetaObject::invokeMethod(m_win, "openSessionById", Q_ARG(QVariant, second->id())));
+            QTRY_COMPARE(activePaneSid(), second->id());
             QVERIFY(QMetaObject::invokeMethod(m_win, "closePane"));
             QTRY_COMPARE(m_windows->windows().at(0)->sessionIds().size(), panes);
+            QTRY_VERIFY(!itemNamed(t1, QStringLiteral("otherNodes"))->isVisible());
             QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, row)));
         }
 

@@ -281,13 +281,32 @@ private slots:
         QCOMPARE(r.at(0, SidebarModel::ProjectIdRole).toString(), QStringLiteral("au"));
         QCOMPARE(r.at(0, SidebarModel::MemberSidRole).toInt(), s2);
         QCOMPARE(r.at(0, SidebarModel::MemberRoleRole).toString(), QStringLiteral("worker"));
-        QCOMPARE(r.at(0, SidebarModel::OtherNodesRole).toInt(), 1);
-        QCOMPARE(r.at(0, SidebarModel::OtherNodesTextRole).toString(), QStringLiteral("Geraet"));
+        auto others = [&] { return r.model.details(w).value(QStringLiteral("others")).toList(); };
+        QCOMPARE(r.model.speakerSid(w), s2);
+        QCOMPARE(r.model.details(w).value(QStringLiteral("sid")).toInt(), s2);
+        QCOMPARE(others().size(), 1);   // die Shell ohne Zugehörigkeit zählt nicht
+        QCOMPARE(others().first().toMap().value(QStringLiteral("sid")).toInt(), s3);
+        QCOMPARE(others().first().toMap().value(QStringLiteral("place")).toString(), QStringLiteral("Geraet"));
+        QCOMPARE(others().first().toMap().value(QStringLiteral("roleName")).toString(), QStringLiteral("Coordinator"));
+        // Beim Ziehen geht nur die eine; die beiden anderen nennt der Satz.
+        const QString note = r.model.moveNote(w, s2);
+        QVERIFY2(note.contains(QStringLiteral("#%1").arg(s2)) && note.contains(QStringLiteral("#%1").arg(s3))
+                     && note.contains(QStringLiteral("#%1").arg(r.sid.value(1)))
+                     && note.indexOf(QStringLiteral("#%1").arg(s2)) < note.indexOf(QStringLiteral("#%1").arg(s3)),
+                 qPrintable(note));
         w->setActivePaneId(52);
         QCOMPARE(r.at(0, SidebarModel::ProjectIdRole).toString(), QStringLiteral("au"));
-        // Zwei Sitzungen desselben Knotens sind kein „weiterer Knoten“.
+        QCOMPARE(r.model.speakerSid(w), s2);
+        // Derselbe Knoten mit anderer Rolle ist eine andere Zugehörigkeit, dieselbe Rolle nicht.
         r.set(3, NodeKind::Project, "au", Role::Tester);
-        QCOMPARE(r.at(0, SidebarModel::OtherNodesRole).toInt(), 0);
+        QCOMPARE(others().size(), 1);
+        r.set(3, NodeKind::Project, "au", Role::Worker);
+        QCOMPARE(others().size(), 0);
+        // Ein Fenster ohne Platz sagt nichts, und eines mit einem Pane braucht keinen Satz.
+        Window *w9 = r.addWindow(9);
+        QCOMPARE(r.model.speakerSid(w9), -1);
+        QVERIFY(r.model.details(w9).isEmpty());
+        QVERIFY(r.model.moveNote(w9, r.sid.value(9)).isEmpty());
     }
 
     // Die Gruppe eines Fensters im Projekt wirkt nicht, bleibt aber am Fenster.
@@ -503,7 +522,7 @@ private slots:
                     QVERIFY2(static_cast<Window *>(r.windows.windowAt(src))->sessionIds().contains(sid), where);
                     ++structured;
                 }
-                several += r.at(i, SidebarModel::OtherNodesRole).toInt() > 0;
+                several += !r.model.details(r.windows.windowAt(src)).value(QStringLiteral("others")).toList().isEmpty();
                 hidden += r.at(i, SidebarModel::NodeCollapsedRole).toBool();
                 const QString section = r.at(i, SidebarModel::SectionRole).toString();
                 if (i && section != last) closedSections << last;

@@ -86,9 +86,10 @@ Rectangle {
     readonly property color roleColor: { Theme.dark; Theme.bgMain; return Theme.roleColor(role) }
     readonly property var task: info.task && info.task.hasTask ? info.task : null
     readonly property bool taskWaits: task !== null && task.waitsForYou === true
-    readonly property string stageText: {
+    readonly property string stageText: stageOf(task)
+    function stageOf(task) {
         if (!task) return ""
-        if (taskWaits) return qsTr("wartet auf Sie")
+        if (task.waitsForYou === true) return qsTr("wartet auf Sie")
         switch (task.state) {
         case "assigned": return qsTr("beauftragt")
         case "in-progress": return qsTr("in Arbeit")
@@ -100,6 +101,20 @@ Rectangle {
         return task.state
     }
     readonly property bool stageUrgent: task !== null && (taskWaits || task.state === "rework")
+    // Panes dieses Fensters mit anderer Zugehörigkeit oder eigenem Auftrag, je eine Zeile.
+    readonly property var others: info.others || []
+    readonly property string othersText: {
+        let lines = []
+        for (let i = 0; i < others.length; ++i) {
+            const o = others[i]
+            let l = "#" + o.sid + " " + o.title
+            if (o.roleName) l += " · " + o.roleName
+            if (o.place) l += " · " + o.place
+            if (o.task) l += " · " + o.task.taskId + " · " + stageOf(o.task)
+            lines.push(l)
+        }
+        return lines.join("\n")
+    }
     readonly property var progress: info.progress && info.progress.active ? info.progress : null
     // Eingeklappte Gruppen: Kachel verschwindet (Window läuft weiter).
     readonly property bool hidden: (group.length > 0 && tile.groupCollapsed) || tile.place.collapsed === true
@@ -158,8 +173,7 @@ Rectangle {
                 t += "\n" + tile.queueNote + " — " + qsTr("Klick auf ⏱ zeigt den Text")
             // QTMUX-167: Projekt und Rolle, sobald die Sitzung zu einem Projekt gehört.
             if (tile.projectLine.length > 0) t += "\n" + tile.projectLine
-            if ((tile.place.otherNodes || 0) > 0)
-                t += "\n" + qsTr("Weitere Sitzungen hier: %1").arg(tile.place.otherNodesText)
+            if (tile.others.length > 0) t += "\n" + qsTr("Weitere Sitzungen hier:") + "\n" + tile.othersText
             if (tile.task) {
                 t += "\n" + tile.task.taskId + " · " + tile.stageText
                 if (tile.task.title) t += " · " + tile.task.title
@@ -327,12 +341,12 @@ Rectangle {
                     font.pixelSize: 10
                     Layout.alignment: Qt.AlignVCenter
                 }
-                // Weitere Panes gehören zu einem anderen Projekt; welches, sagt der ToolTip.
+                // Weitere Panes mit eigener Rolle oder eigenem Auftrag; welche, sagt der ToolTip.
                 Text {
                     objectName: "otherNodes"
                     textFormat: Text.PlainText
-                    visible: (tile.place.otherNodes || 0) > 0
-                    text: "+" + tile.place.otherNodes
+                    visible: tile.others.length > 0
+                    text: "+" + tile.others.length
                     color: Theme.textDim
                     font.pixelSize: 10
                     Layout.alignment: Qt.AlignVCenter
@@ -649,7 +663,8 @@ Rectangle {
         stateText: function(sid) { return tile.stateText(sid) }
         restorePrediction: function(sid) { return tile.restorePrediction(sid) }
         restoreReason: function(p) { return tile.restoreReason(p) }
-        projectLine: tile.projectLine
+        projectLine: tile.projectLine + (tile.others.length > 0
+                         ? "\n" + qsTr("Weitere Sitzungen hier:") + "\n" + tile.othersText : "")
     }
 
     // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.
