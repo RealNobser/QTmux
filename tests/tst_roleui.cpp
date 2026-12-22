@@ -1986,6 +1986,140 @@ private slots:
         QCOMPARE(book.book().find(ref)->exceptions.first().status, qtmux::taskbook::Exception::Status::Granted);
     }
 
+    // Lehnt das Buch ab, während der Eintrag weiter wartet, zeigt der Dialog den Grund und die Tore, wie sie
+    // jetzt sind; er gilt nicht als überholt. Ohne Änderung an den Toren steht nur der Grund da.
+    void refusedDecisionShowsTheCurrentGates()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        const QString key = releaseKey(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        review(rig, key);
+        rig.click("decisionAgree");
+        QTRY_VERIFY(rig.item("decisionGrant")->isEnabled());
+        const bool was = rig.board.blockSignals(true);   // die Meldung kommt nicht an
+        Project e = *rig.store.hierarchy().project("e1");
+        e.gates = {{GateKind::Test, {}}};
+        QVERIFY(rig.store.upsertProject(e));
+        rig.click("decisionGrant");
+        rig.board.blockSignals(was);
+        const QString why = qtmux::taskbook::reasonText(qtmux::taskbook::Reason::GatesOpen);
+        QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QCOMPARE(releaseKey(rig), key);
+        QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item("gate-test"));
+        QVERIFY(!rig.item("decisionGrant")->isEnabled());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
+        rig.click("decisionAgree");
+        rig.click("decisionGrant");
+        QTRY_COMPARE(textOf(rig, "decisionMessage"), why);
+        // Der andere Handgriff geht weiter.
+        rig.click("decisionDecline");
+        rig.click("decisionSend");
+        QTRY_VERIFY(!decision(rig)->property("visible").toBool());
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Rework);
+    }
+
+    // „Auftrag beenden“ zeigt alles frisch, was dasteht: Empfänger fort, Projekt umbenannt. Ein neuer Titel
+    // der Sitzung ist keine Änderung. Die getippte Begründung kommt am Auftrag an.
+    void closingATaskFollowsWhatItShows_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<bool>("silent");
+        for (const char *w : {"verwaist", "projektname"})
+            for (const bool silent : {false, true}) QTest::addRow("%s%s", w, silent ? "-stumm" : "") << QString::fromLatin1(w) << silent;
+    }
+    void closingATaskFollowsWhatItShows()
+    {
+        QFETCH(QString, what);
+        QFETCH(bool, silent);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("closing").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        static_cast<qtmux::Session *>(rig.sessions.sessionAt(1))->setTitle(QStringLiteral("anders"));
+        emit rig.board.waitingChanged();
+        QTRY_VERIFY(textOf(rig, "closeTaskState").contains(QStringLiteral("anders")));
+        QVERIFY(textOf(rig, "closeTaskMessage").isEmpty());
+        QTRY_VERIFY(rig.item("closeTaskWithdraw")->isEnabled());
+
+        const bool was = rig.board.blockSignals(silent);
+        if (what == QLatin1String("verwaist")) {
+            rig.store.clearMembership(uid(2));
+        } else {
+            qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
+            e.name = QStringLiteral("Umbenannt");
+            QVERIFY(rig.store.upsertProject(e));
+        }
+        if (silent) rig.click("closeTaskWithdraw");
+        rig.board.blockSignals(was);
+        QTRY_COMPARE(textOf(rig, "closeTaskMessage"), QStringLiteral("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QVERIFY(textOf(rig, "closeTaskState").contains(what == QLatin1String("verwaist") ? QStringLiteral("niemand führt ihn") : QStringLiteral("Umbenannt")));
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Approved);
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("closeTaskCancel"));
+
+        rig.item("closeTaskNote")->forceActiveFocus(Qt::TabFocusReason);
+        typeText(rig.win, "doppelt vergeben");
+        rig.click("closeTaskWithdraw");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QCOMPARE(book.book().tasks().first().state, qtmux::taskbook::State::Withdrawn);
+        QCOMPARE(book.book().tasks().first().history.last().detail, QStringLiteral("doppelt vergeben"));
+    }
+
+    // Gehaltenes Enter löst den Hauptknopf nicht aus (nur ein neuer Druck), und ein Klick daneben schließt
+    // keinen der drei Dialoge.
+    void heldEnterAndAClickBesideDoNothing_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::addColumn<QString>("main");
+        QTest::newRow("beenden") << QStringLiteral("closing") << QStringLiteral("closeTaskWithdraw");
+        QTest::newRow("loeschen") << QStringLiteral("deleting") << QStringLiteral("projectDeleteConfirm");
+        QTest::newRow("entscheiden") << QStringLiteral("decision") << QStringLiteral("decisionGrant");
+    }
+    void heldEnterAndAClickBesideDoNothing()
+    {
+        QFETCH(QString, which);
+        QFETCH(QString, main);
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property(which.toLatin1()).value<QObject *>();
+        if (which == QLatin1String("closing"))
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("project:e1")), Q_ARG(QVariant, 1)));
+        else QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, which == QLatin1String("deleting") ? QStringLiteral("e1") : releaseKey(rig))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(sceneStill(rig.win));
+        QTest::mouseClick(rig.win, Qt::LeftButton, {}, QPoint(6, 6));
+        QTest::qWait(50);
+        QVERIFY2(dlg->property("opened").toBool(), "ein Klick daneben hat den Dialog geschlossen");
+
+        if (which == QLatin1String("decision")) rig.click("decisionAgree");
+        QTRY_VERIFY(rig.item(main)->isEnabled());
+        rig.item(main)->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_COMPARE(rig.win->activeFocusItem(), rig.item(main));
+        const auto before = book.book().tasks().first().state;
+        for (int i = 0; i < 5; ++i) qt_handleKeyEvent(rig.win, QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"), true);
+        QTest::qWait(50);
+        QVERIFY2(dlg->property("opened").toBool(), "gehaltenes Enter hat gehandelt");
+        QCOMPARE(book.book().tasks().first().state, before);
+        QVERIFY(rig.store.hierarchy().project("e1"));
+        QTest::keyRelease(rig.win, Qt::Key_Return);
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().project("e1") || book.book().tasks().first().state != before);
+    }
+
     // Niedriges und schmales Fenster, auch mit breiter Schrift: Knöpfe und Bestätigung bleiben im
     // Bild, der Rest rollt, und der Handgriff wirkt.
     void decisionFitsALowWindow_data()

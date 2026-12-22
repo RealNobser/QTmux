@@ -88,16 +88,23 @@ AppDialog {
         if (!d.ok) { lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie.")); return }
         if (stand(d) === stand(info)) return
         info = d
-        tell(qsTr("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."))
+        tell(gatesChanged)
     }
+    readonly property string gatesChanged: qsTr("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
     function decide(grant) {
         if (lapsed || (grant && !agree.checked)) return
         acting = true
         const why = grant ? board.grant(key, "") : board.decline(key, note.text)
         acting = false
         if (why.length === 0) { close(); return }
-        if (board.details(key).ok) tell(why)
-        else lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie."))
+        // Wartet der Eintrag noch, gilt er weiter: Der Schlüssel nennt Commit, Vorlage und Auslieferung.
+        // Anders sein können nur die Tore; der Dialog zeigt sie neu und sagt es, das Häkchen ist fort.
+        const d = board.details(key)
+        if (d.ok) {
+            const same = stand(d) === stand(info)
+            info = d
+            tell(same ? why : why + " " + gatesChanged)
+        } else lapse(qsTr("Dieser Eintrag wartet nicht mehr auf Sie."))
     }
     function startDecline() {
         restFocus()

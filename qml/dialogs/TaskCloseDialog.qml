@@ -8,8 +8,9 @@ import QTmux
 //
 // Der Dialog IST die Rückfrage: Er nennt Auftrag und Stand, der Fokus startet auf „Abbrechen“, und
 // Enter löst nur den Knopf mit Fokus aus, weil es zwei gegensätzliche Handgriffe gibt. Entschieden
-// wird, was dasteht: Der Schlüssel nennt Zustand, Commit, Vorlage und was ausgeliefert wird; hat sich davon etwas geändert,
-// lehnt `TaskBoard` ab, und der Dialog zeigt den neuen Stand mit einem Satz dazu.
+// wird, was dasteht: Der Schlüssel nennt Zustand, Commit, Vorlage und was ausgeliefert wird; der Dialog
+// vergleicht dazu alles, was er zeigt (`stand`). Hat sich etwas geändert, geschieht nichts, und er zeigt den
+// neuen Stand mit einem Satz dazu.
 AppDialog {
     id: dlg
     width: parent ? Math.min(440, parent.width - 16) : 440
@@ -40,19 +41,23 @@ AppDialog {
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
+    // Alles, was dasteht. Nur der Titel der Sitzung zählt nicht: Den ändert ihr Programm laufend.
+    function stand(d) { return JSON.stringify([d.key, d.taskId, d.title, d.place, d.recipientId, stageText(d), d.canReport]) }
+    // true = Der Dialog zeigt den Stand, der gilt.
     function check() {
-        if (!visible || acting || gone) return
+        if (!visible || acting || gone) return false
         const d = board.closeDetails(node, number)
-        if (d.ok && d.key === info.key) return
+        if (d.ok && stand(d) === stand(info)) { info = d; return true }
         restFocus()
         if (d.ok) info = d
         else gone = true
         message = d.ok ? qsTr("Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
                        : qsTr("Dieser Auftrag ist nicht mehr offen.")
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
+        return false
     }
     function act(withdraw) {
-        if (gone) return
+        if (!check()) return
         acting = true
         const why = withdraw ? board.withdraw(info.key, note.text) : board.reportReleased(info.key)
         acting = false
