@@ -1,4 +1,5 @@
 #include "SidebarModel.h"
+#include "Revision.h"
 
 #include "HierarchyStore.h"
 #include "MembershipInfo.h"
@@ -325,7 +326,7 @@ void SidebarModel::sync()
 
 void SidebarModel::bump()
 {
-    m_revision = m_revision < 1000000 ? m_revision + 1 : 0;
+    m_revision = nextRevision(m_revision);
     const bool now = std::any_of(m_rows.cbegin(), m_rows.cend(), [](const Row &r) { return r.inHierarchy; });
     if (now != m_structured) {
         m_structured = now;
