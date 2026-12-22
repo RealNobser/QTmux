@@ -7317,77 +7317,82 @@ ame</translation>
         <translation>Melden Sie einen Auftrag mit task_report zur Prüfung, nennen Sie mit shipment auch, was ausgeliefert werden soll (Art und Ziel).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="338"/>
+        <location filename="../src/core/RoleBrief.cpp" line="339"/>
+        <source>Geben Sie eine Auslieferung mit task_release frei, nennen Sie commit und shipment genau so, wie der Auftrag sie trägt.</source>
+        <translation>Geben Sie eine Auslieferung mit task_release frei, nennen Sie commit und shipment genau so, wie der Auftrag sie trägt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="341"/>
         <source>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</source>
         <translation>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="341"/>
+        <location filename="../src/core/RoleBrief.cpp" line="344"/>
         <source>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</source>
         <translation>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="410"/>
+        <location filename="../src/core/RoleBrief.cpp" line="413"/>
         <source>QTmux: Ihr Projekt gehört zu keiner Familie mehr.</source>
         <translation>QTmux: Ihr Projekt gehört zu keiner Familie mehr.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="411"/>
+        <location filename="../src/core/RoleBrief.cpp" line="414"/>
         <source>QTmux: Die Familie Ihres Projekts ist jetzt „%1“.</source>
         <translation>QTmux: Die Familie Ihres Projekts ist jetzt „%1“.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="426"/>
+        <location filename="../src/core/RoleBrief.cpp" line="429"/>
         <source>neu: %1</source>
         <translation>neu: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="427"/>
+        <location filename="../src/core/RoleBrief.cpp" line="430"/>
         <source>nicht mehr dabei: %1</source>
         <translation>nicht mehr dabei: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="428"/>
+        <location filename="../src/core/RoleBrief.cpp" line="431"/>
         <source>andere Rolle: %1</source>
         <translation>andere Rolle: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="429"/>
+        <location filename="../src/core/RoleBrief.cpp" line="432"/>
         <source>und %1 weitere</source>
         <translation>und %1 weitere</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="430"/>
+        <location filename="../src/core/RoleBrief.cpp" line="433"/>
         <source>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</source>
         <translation>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="471"/>
+        <location filename="../src/core/RoleBrief.cpp" line="474"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="474"/>
+        <location filename="../src/core/RoleBrief.cpp" line="477"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="482"/>
+        <location filename="../src/core/RoleBrief.cpp" line="485"/>
         <source>QTmux: Sie haben eine Rolle bekommen.</source>
         <translation>QTmux: Sie haben eine Rolle bekommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="484"/>
+        <location filename="../src/core/RoleBrief.cpp" line="487"/>
         <source>QTmux: Ihre Rolle hat sich geändert.</source>
         <translation>QTmux: Ihre Rolle hat sich geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="486"/>
+        <location filename="../src/core/RoleBrief.cpp" line="489"/>
         <source>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</source>
         <translation>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="488"/>
+        <location filename="../src/core/RoleBrief.cpp" line="491"/>
         <source>QTmux: Ihr Team hat sich geändert.</source>
         <translation>QTmux: Ihr Team hat sich geändert.</translation>
     </message>

@@ -87,6 +87,15 @@ private slots:
         QVERIFY(b.size() <= kMaxBriefChars);
     }
 
+    /// R3-8: Wer meldet, nennt, was ausgeliefert wird; wer freigibt, nennt, was er gesehen hat.
+    void shipmentIsNamedToWhoeverNeedsIt() {
+        const Hierarchy h = fixture();
+        for (const char *uid : {"w1", "c1"}) QVERIFY(briefFor(h, QString::fromLatin1(uid), numbers()).contains("task_report"));
+        const QString meta = briefFor(h, "m1", numbers());
+        QVERIFY(meta.contains("task_release") && meta.contains("shipment") && !meta.contains("task_report"));
+        QVERIFY(!briefFor(h, "r1", numbers()).contains("shipment"));
+    }
+
     void reviewerNamesProfile() {
         const QString b = briefFor(fixture(), "r1", numbers());
         QVERIFY2(b.contains(QStringLiteral("Prüfprofil: intern.")), qPrintable(b));
