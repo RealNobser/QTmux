@@ -3,6 +3,7 @@
 #include <QSettings>
 #include "SessionModel.h"
 #include "Session.h"
+#include "ITerminalBackend.h"
 
 using namespace qtmux;
 
@@ -13,6 +14,7 @@ using namespace qtmux;
 class TestSessionGroups : public QObject {
     Q_OBJECT
 private slots:
+    void closedSessionNeverTakesTheNextOneAlong();
     void initTestCase();
     void init();
     void statusBarCounters();
@@ -463,6 +465,46 @@ void TestSessionGroups::restoreReportCountsAgentsAndFollowsTheSessions() {
     QCOMPARE(r.value("surprises").toInt(), 0);
     QVERIFY(!r.value("showsNotice").toBool());
     QCOMPARE(r.value("exact").toInt(), 2);
+}
+
+// Eine geschlossene Sitzung meldet noch aus ihrem Destruktor „Closed“. Der verzögerte Aufruf
+// daraus darf nie die nächste Sitzung treffen, auch wenn sie dieselbe Speicheradresse bekommt.
+void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
+    class NullBackend final : public ITerminalBackend {
+    public:
+        bool start(int, int) override { setState(BackendState::Running); return true; }
+        void write(const QByteArray &) override {}
+        void resize(int, int) override {}
+        void terminate() override { setState(BackendState::Closed); }
+        ~NullBackend() override { terminate(); }
+        qint64 processId() const override { return -1; }
+    };
+    SessionModel m;
+    auto add = [&m] {
+        auto *s = static_cast<Session *>(m.sessionAt(m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600)));
+        s->attachBackend(new NullBackend, Session::Type::Shell, 80, 24);
+        s->start(80, 24);
+        return s;
+    };
+    add();
+    int sameAddress = 0;
+    for (int i = 0; i < 200; ++i) {
+        const quintptr old = quintptr(add());
+        QCOMPARE(m.count(), 2);
+        m.closeSession(1);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        const Session *next = add();
+        const int id = next->id();
+        sameAddress += quintptr(next) == old;
+        QCoreApplication::processEvents();
+        QCOMPARE(m.count(), 2);
+        QCOMPARE(m.sessions().at(1)->id(), id);
+        m.closeSession(1);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCoreApplication::processEvents();
+    }
+    if (!sameAddress) QSKIP("Der Speicher vergab keine Adresse zweimal; der Fall kam hier nicht vor.");
+    qInfo() << "gleiche Adresse" << sameAddress << "von 200";
 }
 
 QTEST_MAIN(TestSessionGroups)

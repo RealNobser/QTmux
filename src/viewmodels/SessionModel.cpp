@@ -13,6 +13,7 @@
 #include "SshBackend.h"
 #include "ShellRegistry.h"
 
+#include <QPointer>
 #include <QSerialPortInfo>
 #include <QSettings>
 #include <QTimer>
@@ -197,12 +198,15 @@ void SessionModel::wireSession(Session *s, int row) {
     // Verzögert (QueuedConnection), um nicht während der Signalauslösung zu löschen.
     // NICHT beim App-Quit: dort hat saveState() den Zustand bereits gesichert; ein
     // Auto-Remove würde die gerade gespeicherte Session-Liste wieder leeren.
+    // 🔑 QPointer statt Zeiger: Eine schon entfernte Sitzung meldet noch aus ihrem Destruktor
+    // „Closed“. Bekam die nächste Sitzung danach dieselbe Speicheradresse, fand indexOf(s) die
+    // NEUE, und das eben geöffnete Fenster verschwand.
     connect(s, &Session::stateChanged, this, [this, s]() {
-        if (m_shuttingDown) return;
+        if (m_shuttingDown || !m_sessions.contains(s)) return;
         if (s->state() == BackendState::Closed) {
-            QMetaObject::invokeMethod(this, [this, s]() {
-                if (m_shuttingDown) return;
-                const int r = static_cast<int>(m_sessions.indexOf(s));
+            QMetaObject::invokeMethod(this, [this, p = QPointer<Session>(s)]() {
+                if (m_shuttingDown || !p) return;
+                const int r = static_cast<int>(m_sessions.indexOf(p.data()));
                 if (r >= 0) closeSession(r);
             }, Qt::QueuedConnection);
         }
