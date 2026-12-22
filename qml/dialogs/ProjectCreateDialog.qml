@@ -24,6 +24,11 @@ AppDialog {
     property var setup: null
     // Pfad für die Anzeige (in der App: `~` statt des Heimatverzeichnisses).
     property var prettyPath: function(p) { return p }
+    // Name einer Sitzung, wie ihn die Seitenleiste zeigt (in der App: Main.sessionNameOf).
+    property var nameOf: function(id, title) { return title }
+    // Namen der gezeigten Sitzungen (uid → Name), beim Zeigen gemerkt: Endet eine inzwischen, gibt
+    // es ihr Fenster nicht mehr, und die Meldung nennt sie trotzdem so, wie sie in der Liste stand.
+    property var shownNames: ({})
     // Über das Menü geöffnet: auch die abgelehnten Vorschläge zeigen (zum Zurückholen).
     property bool showRejected: false
 
@@ -65,7 +70,9 @@ AppDialog {
         nameField.text = dlg.current ? dlg.current.name : ""
         shortField.text = dlg.current ? dlg.current.shortName : ""
         const d = {}, se = {}
+        dlg.shownNames = ({})
         if (dlg.current) {
+            dlg.rememberNames(dlg.current.sessions)
             for (let i = 0; i < dlg.current.dirs.length; ++i) d[dlg.current.dirs[i].path] = true
             for (let j = 0; j < dlg.current.sessions.length; ++j) se[dlg.current.sessions[j].uid] = true
         }
@@ -98,7 +105,16 @@ AppDialog {
         for (let i = 0; i < ps.length; ++i) if (ps[i].key === cur.key) return ps[i]
         return null
     }
-    function sessionLabel(s) { return (s.id >= 0 ? "#" + s.id + " " : "") + s.title }
+    function rememberNames(rows) {
+        const m = Object.assign({}, dlg.shownNames)
+        for (let i = 0; i < rows.length; ++i)
+            if (rows[i].id >= 0) m[rows[i].uid] = dlg.nameOf(rows[i].id, rows[i].title)
+        dlg.shownNames = m
+    }
+    function sessionLabel(s) {
+        const n = dlg.shownNames[s.uid]
+        return (s.id >= 0 ? "#" + s.id + " " : "") + (n !== undefined ? n : s.title)
+    }
     // Angehaktes, das der heutige Vorschlag nicht mehr enthält, mit Titel bzw. Pfad.
     function goneFrom(cur, now) {
         const has = function(rows, field, v) {
@@ -121,6 +137,7 @@ AppDialog {
         const d = {}, se = {}
         for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] !== false
         for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] !== false
+        dlg.rememberNames(now.sessions)
         dlg.items = list
         dlg.dirOn = d
         dlg.sessionOn = se

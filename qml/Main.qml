@@ -1127,6 +1127,16 @@ ApplicationWindow {
     }
     // Aggregierter Laufzustand (wie Session.state: 0 Start,1 Run,2 Warte,3 Fehler,4 Zu),
     // höchste Dringlichkeit gewinnt: Fehler > WartetEingabe > Läuft > Start > Zu.
+    // Name einer Sitzung in den Dialogen: der ihres Fensters, wie ihn die Seitenleiste zeigt
+    // (`windowTitle`, eine Quelle). Hat das Fenster mehrere Sitzungen, folgt ihr eigener Titel.
+    function sessionNameOf(sid, title) {
+        const s = window.sessionById(sid)
+        const w = s && s.windowId >= 0 ? windows.windowById(s.windowId) : null
+        if (!w) return title
+        const name = window.windowTitle(w)
+        return w.sessionIds().length > 1 && title.length > 0 && title !== name ? name + " · " + title : name
+    }
+
     // Anzeige einer Kachel der Seitenleiste in EINEM Objekt (QTMUX-167, Stufe 2, Tranche 4).
     // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
     // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
@@ -4201,6 +4211,7 @@ ApplicationWindow {
     ProjectCreateDialog {
         id: projectDialog
         setup: roleSetup
+        nameOf: function(id, title) { return window.sessionNameOf(id, title) }
         prettyPath: function(p) { return window.prettyDir(p) }
         onProjectCreated: (name) => window.notifyToast(qsTr("Projekt „%1“ angelegt.").arg(name))
         onChooseFolderRequested: projectFolderDialog.open()

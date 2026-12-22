@@ -8,6 +8,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -70,6 +71,22 @@ roleset::Environment fakeEnv()
 QString uidOf(int n) { return QStringLiteral("a0000000-0000-4000-8000-%1").arg(n, 12, 10, QLatin1Char('0')); }
 
 }  // namespace
+
+/// Fenstername zur Sitzung, wie ihn die App über `windowTitle` bildet (hier: der gesetzte Name).
+class SidebarNames : public QObject {
+    Q_OBJECT
+public:
+    SidebarNames(SessionModel &s, WindowModel &w) : m_s(s), m_w(w) {}
+    Q_INVOKABLE QString nameFor(int id) const
+    {
+        const Session *s = m_s.sessionById(id);
+        const Window *w = s ? m_w.windowById(s->windowId()) : nullptr;
+        return w && !w->name().isEmpty() ? w->name() : s ? s->title() : QString();
+    }
+private:
+    SessionModel &m_s;
+    WindowModel &m_w;
+};
 
 // Name wie in tst_rolesetup.cpp: RoleSetup nennt diese Klasse als Freund (Test-Nähte).
 class TestRoleSetup : public QObject {
@@ -191,6 +208,14 @@ class TestRoleSetup : public QObject {
             if (s != it && s->inherits("QQuickAbstractButton") && s->isVisible() && s->contains(s->mapFromScene(p))) return false;
         QTest::mouseClick(w, Qt::LeftButton, {}, p.toPoint());
         return true;
+    }
+
+    /// Zeile einer Liste, deren Text `part` enthält.
+    static QQuickItem *check(QObject *dlg, const char *list, const QString &part)
+    {
+        for (QQuickItem *c : all(dlg, list))
+            if (c->property("text").toString().contains(part)) return c;
+        return nullptr;
     }
 
 private slots:
@@ -433,6 +458,103 @@ private slots:
 
     /// Q13: URL eines Ordnerdialogs ↔ lokaler Pfad.
     void localPaths_data()
+    /// Familie im Rollensatz: Ohne Familien kein Feld. Mit welchen: Vorgabe „keine“, gewählt mit der
+    /// Tastatur; Enter in der offenen Liste wählt nur und führt nicht aus. Namen wörtlich.
+    void familyOfANewProject()
+    {
+        Rig rig(m_dir.path());
+        QVERIFY(rig.open("RoleSetDialog"));
+        const auto row = [&] { return all(rig.dlg, "familyRow").value(0); };
+        const auto box = [&] { return all(rig.dlg, "familyBox").value(0); };
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(!row()->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "close"));
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("F1"), QStringLiteral("<b>Mess</b>technik")}));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(row()->isVisible());
+        QCOMPARE(box()->property("currentIndex").toInt(), 0);
+        QCOMPARE(box()->property("currentText").toString(), QStringLiteral("keine"));
+        QCOMPARE(box()->property("textFormat").toInt(), int(Qt::PlainText));
+        QVERIFY(press(rig.win, box()));
+        QObject *popup = box()->property("popup").value<QObject *>();
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Down);
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QCOMPARE(rig.sessions.count(), 0);                 // Enter hat nur gewählt
+        QCOMPARE(rig.dlg->property("family").toString(), QStringLiteral("<b>Mess</b>technik"));
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        for (Session *s : rig.sessions.sessions()) rig.addWindowFor(s);
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+        QCOMPARE(rig.store.hierarchy().projects().first().familyId, QStringLiteral("F1"));
+
+        // Dasselbe Verzeichnis noch einmal: Das Projekt ist da, die Familie steht nur noch da.
+        rig.close(rig.sessions.sessions().last()->uid());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(!row()->isVisible());
+        QVERIFY(all(rig.dlg, "existingFamily").value(0)->isVisible());
+        QCOMPARE(textOf(rig.dlg, "existingFamily"), QStringLiteral("Familie: <b>Mess</b>technik"));
+        const int before = rig.sessions.count();
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QCOMPARE(rig.sessions.count(), before + 2);   // nur der Coordinator ist schon da
+        QCOMPARE(rig.store.hierarchy().projects().first().familyId, QStringLiteral("F1"));
+    }
+
+    /// Vorgabe „keine“: Das Projekt entsteht ohne Familie, auch wenn es Familien gibt und eine sogar
+    /// „keine“ heißt; auch nach Wählen und Zurückwählen.
+    void familyIsVoluntary()
+    {
+        Rig rig(m_dir.path());
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("F1"), QStringLiteral("keine")}));   // heißt wie die Vorgabe
+        QVERIFY(rig.open("RoleSetDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QQuickItem *box = all(rig.dlg, "familyBox").value(0);
+        QCOMPARE(box->property("currentIndex").toInt(), 0);
+        QCOMPARE(rig.dlg->property("family").toString(), QString());
+        QObject *popup = box->property("popup").value<QObject *>();
+        for (const auto &[key, index, family] : {std::tuple(Qt::Key_Down, 1, "keine"), std::tuple(Qt::Key_Up, 0, "")}) {
+            QVERIFY(press(rig.win, box));
+            QTRY_VERIFY(popup->property("opened").toBool());
+            QTest::keyClick(rig.win, key);
+            QTest::keyClick(rig.win, Qt::Key_Return);
+            QTRY_VERIFY(!popup->property("visible").toBool());
+            QCOMPARE(box->property("currentIndex").toInt(), index);
+            QCOMPARE(rig.dlg->property("family").toString(), QString::fromUtf8(family));
+        }
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+        QCOMPARE(rig.store.hierarchy().projects().first().familyId, QString());
+    }
+
+    /// Name einer Sitzung im Projektdialog: der, den die Seitenleiste zeigt. Endet die Sitzung,
+    /// nennt die Meldung denselben Namen, obwohl es ihr Fenster nicht mehr gibt.
+    void sessionNamesAreThoseOfTheSidebar()
+    {
+        Rig rig(m_dir.path());
+        rig.add(1, QStringLiteral("/w/alpha"));
+        const QString b = rig.add(2, QStringLiteral("/w/alpha"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        QQmlExpression names(rig.engine.rootContext(), rig.dlg,
+                             QStringLiteral("nameOf = function(id, title) { return realSessions.nameFor(id) }"));
+        SidebarNames source{rig.sessions, rig.windows};
+        rig.engine.rootContext()->setContextProperty(QStringLiteral("realSessions"), &source);
+        names.evaluate();
+        QVERIFY2(!names.hasError(), qPrintable(names.error().toString()));
+        static_cast<Window *>(rig.windows.windowAt(1))->setName(QStringLiteral("Build"));
+        rig.setup.refreshProposals();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 2);
+        QVERIFY(check(rig.dlg, "sessionCheck", QStringLiteral("Build")));
+        rig.close(b);
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY(textOf(rig.dlg, "errorText").contains(QStringLiteral("Build")));
+    }
+
     {
         QTest::addColumn<QString>("path");
         QTest::newRow("schlicht") << QStringLiteral("/w/alpha");
@@ -475,6 +597,9 @@ private slots:
                  "proposalName: window.firstProposalName",
                  "onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))",
                  "onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))",
+                 // Ein Name, eine Quelle: Kachel und Dialog rechnen beide mit windowTitle.
+                 "nameOf: function(id, title) { return window.sessionNameOf(id, title) }",
+                 "const name = window.windowTitle(w)", "title: window.windowTitle(w),",
                  "roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)"})
             QVERIFY2(s.contains(QLatin1String(must)), must);
         QCOMPARE(s.count(QStringLiteral("onChooseFolderRequested:")), 2);
