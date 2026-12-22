@@ -116,6 +116,8 @@ static void scroll(VTermState *state, VTermRect rect, int downward, int rightwar
     return;
 
   int rows = rect.end_row - rect.start_row;
+  if(rows <= 0 || rect.end_col <= rect.start_col)   /* QTMUX: leerer Bereich */
+    return;
   if(downward > rows)
     downward = rows;
   else if(downward < -rows)
@@ -1547,8 +1549,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     else
       UBOUND(state->scrollregion_right, state->cols);
 
-    if(state->scrollregion_right > -1 &&
-       state->scrollregion_right <= state->scrollregion_left) {
+    if((state->scrollregion_right > -1 ? state->scrollregion_right : state->cols) <= state->scrollregion_left) {   /* QTMUX: auch ohne rechte Grenze */
       // Invalid
       state->scrollregion_left  = 0;
       state->scrollregion_right = -1;
@@ -2041,6 +2042,15 @@ static int on_resize(int rows, int cols, void *user)
     UBOUND(state->scrollregion_bottom, state->rows);
   if(state->scrollregion_right > -1)
     UBOUND(state->scrollregion_right, state->cols);
+  /* QTMUX: Liegt der Bereich ganz ausserhalb des neuen Bildschirms, gilt wieder der ganze. */
+  if((state->scrollregion_bottom > -1 ? state->scrollregion_bottom : rows) <= state->scrollregion_top) {
+    state->scrollregion_top    = 0;
+    state->scrollregion_bottom = -1;
+  }
+  if((state->scrollregion_right > -1 ? state->scrollregion_right : cols) <= state->scrollregion_left) {
+    state->scrollregion_left  = 0;
+    state->scrollregion_right = -1;
+  }
 
   VTermStateFields fields = {
     .pos       = state->pos,

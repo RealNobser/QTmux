@@ -826,6 +826,12 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
   }
 
+  /* QTMUX: Die Meldungen unten laufen sofort, und wer sie bekommt, darf nach Zeilen fragen. Die alten Angaben sind schon
+   * freigegeben, also gelten ab hier die neuen. */
+  for(int i = BUFIDX_PRIMARY; i <= BUFIDX_ALTSCREEN; i++)
+    screen->state->lineinfos[i] = fields->lineinfos[i];
+  screen->state->lineinfo = fields->lineinfos[altscreen_active ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY];
+
   /* TODO: Maaaaybe we can optimise this if there's no reflow happening */
   damagescreen(screen);
 
