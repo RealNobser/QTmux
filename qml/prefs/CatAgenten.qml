@@ -224,9 +224,14 @@ CatPage {
                                 font.pixelSize: 11
                             }
                             HoverHandler { id: hcolHover }
-                            ToolTip.visible: hcolHover.hovered
-                            ToolTip.text: hcol.workingDir.length > 0
-                                          ? hcol.title + " · " + hcol.workingDir : hcol.title
+                            // Titel und Pfad kommen von Programmen; ein angehängtes ToolTip läse
+                            // Auszeichnung.
+                            AppToolTip {
+                                delay: 0
+                                visible: hcolHover.hovered
+                                text: hcol.workingDir.length > 0
+                                      ? hcol.title + " · " + hcol.workingDir : hcol.title
+                            }
                         }
                     }
                     Text {

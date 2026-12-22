@@ -112,7 +112,7 @@ bool onlyFixedText(const QString &in)
 const QSet<QString> kTexts{"Text", "Label", "ToolTip"};
 // Ihr Label ist ein Standard-Label von Qt (AutoText, „&“ als Marke) ohne Eigenschaft für das Format.
 const QSet<QString> kControls{"Button", "ToolButton", "MenuItem", "AppMenuItem", "ShortcutMenuItem", "CheckBox",
-                              "RadioButton", "Switch", "ItemDelegate", "TabButton", "Action"};
+                              "RadioButton", "Switch", "ItemDelegate", "TabButton", "Action", "IconToolButton"};
 
 QList<Finding> findingsIn(const QString &source)
 {
@@ -135,11 +135,23 @@ QList<Finding> findingsIn(const QString &source)
             if (c == '"' || c == '\'' || c == '`') { for (++i; i < own.size() && own.at(i) != c; ++i) if (own.at(i) == '\\') ++i; continue; }
             if (c == '{') { const qsizetype e = skipBlock(own, i); for (qsizetype k = i + 1; k < e - 1; ++k) if (own.at(k) != '\n') own[k] = ' '; i = e - 1; }
         }
-        const auto t = textProp.match(own);
+        // Der Hinweis der Werkzeugleiste ist ein angehängter ToolTip (IconToolButton.qml).
+        static const QRegularExpression tipProp(QStringLiteral(R"((?<![\w.])tip\s*:(?!:))"));
+        const auto t = (type == QLatin1String("IconToolButton") ? tipProp : textProp).match(own);
         if (!t.hasMatch() || (text && plain.match(own).hasMatch())) continue;
         const QString expr = expressionAt(body, t.capturedEnd());
         if (onlyFixedText(expr)) continue;
         out << Finding{int(QStringView(s).left(open).count(QLatin1Char('\n'))) + 1, type, expr};
+    }
+    // Angehängte ToolTips (`ToolTip.text:`, `ToolTip.show(…)`) kennen kein Textformat: Fremder Text
+    // gehört in AppToolTip.
+    static const QRegularExpression attached(QStringLiteral(R"((?<![\w])ToolTip\s*\.\s*(?:text\s*:|show\s*\())"));
+    for (auto it = attached.globalMatch(s); it.hasNext();) {
+        const auto m = it.next();
+        const bool call = m.captured().endsWith(QLatin1Char('('));
+        const QString expr = call ? splitTop(s.mid(m.capturedEnd(), skipBlock(s, m.capturedEnd() - 1) - m.capturedEnd() - 1), ',').first().trimmed()
+                                  : expressionAt(s, m.capturedEnd());
+        if (!onlyFixedText(expr)) out << Finding{int(QStringView(s).left(m.capturedStart()).count(QLatin1Char('\n'))) + 1, QStringLiteral("ToolTip.text"), expr};
     }
     return out;
 }
@@ -153,6 +165,8 @@ const Exception kExceptions[] = {
     {"qml/prefs/CatUpdates.qml", "page.t(", "fester Text aus dem Katalog des Updaters"},
     {"qml/dialogs/ProxyAuthDialog.qml", "dlg.a.rememberLabel", "fester Text aus dem Katalog des Updaters"},
     {"qml/sidebar/Sidebar.qml", "sidebar.compact ? \"\" : sidebar.newTypeLabel", "Art der neuen Sitzung: feste Texte (Main.typeLabel)"},
+    {"qml/Ui/IconToolButton.qml", "tip", "Beschriftung der Werkzeugleiste; jede Aufrufstelle (`tip:`) prüft dieser Wächter selbst"},
+    {"qml/Ui/UpdateHint.qml", "root.h.", "feste Texte aus dem Katalog des Updaters (n.dismiss, n.tip.avail)"},
     {"qml/dialogs/UpdateNotes.qml", "root.styled(", "Teilset aus <b>, <a>, <code>; der Hub maskiert alles Übrige (ReleaseNotes.cpp)"},
     {"qml/dialogs/UpdateNotes.qml", "blk.modelData.title", "wie oben: vom Hub maskiert"},
     {"qml/Ui/AppToolTip.qml", "control.text", "Format aus der Eigenschaft textFormat, siehe ownComponentsArePlain"},
@@ -207,6 +221,11 @@ private slots:
         row("Klammer im Text", "Label { text: \"}\" + name }", 1);
         row("ToolTip", "ToolTip { text: name }", 1);
         row("Menüeintrag", "AppMenuItem { text: modelData.name }", 1);
+        row("angehängter ToolTip", "Item { ToolTip.visible: h; ToolTip.text: s.title }", 1);
+        row("angehängter ToolTip, fest", "Item { ToolTip.text: qsTr(\"Fest\") }", 0);
+        row("Hinweis der Werkzeugleiste", "IconToolButton { tip: s.title }", 1);
+        row("Hinweis der Werkzeugleiste, fest", "IconToolButton { tip: qsTr(\"Fest\") }", 0);
+        row("ToolTip.show", "Item { onX: ToolTip.show(s.title, 500) }", 1);
         row("Baustein für Namen", "NameMenuItem { label: modelData.name }", 0);
         row("StyledText genügt nicht", "Text { textFormat: Text.StyledText; text: html }", 1);
         row("Eigenschaft fremden Namens", "Text { property string subtext: x; text: \"fest\" }", 0);

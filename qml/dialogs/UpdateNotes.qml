@@ -94,8 +94,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 onLinkActivated: (url) => root.openLink(url)
                 HoverHandler { cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                ToolTip.visible: hoveredLink.length > 0
-                ToolTip.text: hoveredLink
+                AppToolTip { delay: 0; visible: parent.hoveredLink.length > 0; text: parent.hoveredLink }
             }
             Repeater {
                 model: root.blocks
@@ -177,8 +176,7 @@ Rectangle {
                                 wrapMode: Text.WordWrap
                                 onLinkActivated: (url) => root.openLink(url)
                                 HoverHandler { cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                ToolTip.visible: hoveredLink.length > 0
-                                ToolTip.text: hoveredLink
+                                AppToolTip { delay: 0; visible: parent.hoveredLink.length > 0; text: parent.hoveredLink }
                             }
                         }
                     }
