@@ -1170,12 +1170,23 @@ ApplicationWindow {
             typingSid: window.windowOwnerTypingSid(w),
             icon: window.sidebarIconFor(activeSid),
             projectLine: window.projectLineOf(activeSid),
-            task: window.windowTask(activeSid),
+            task: window.windowTask(w),
             progress: window.windowProgress(w)
         }
     }
+    // Auftrag eines Fensters: das aktive Pane zuerst, sonst das erste mit einem Auftrag. Sonst
+    // verschwände „wartet auf Sie“, sobald daneben eine Shell ohne Rolle den Fokus hat.
+    function windowTask(w) {
+        if (!w) return null
+        const ids = [window.windowActiveSessionId(w)].concat(w.sessionIds())
+        for (let i = 0; i < ids.length; ++i) {
+            const t = window.sessionTask(ids[i])
+            if (t) return t
+        }
+        return null
+    }
     // Auftrag der Sitzung für die Kachel (TaskBoard.tileFor); wer wartet, sagt der Kern.
-    function windowTask(sid) {
+    function sessionTask(sid) {
         if (sid < 0) return null
         const t = taskBoard.tileFor(sid)
         if (!t.hasTask) return null
@@ -1196,7 +1207,7 @@ ApplicationWindow {
         let n = 0
         for (let i = 0; i < sids.length; ++i) {
             const s = window.sessionById(sids[i])
-            const t = window.windowTask(sids[i])
+            const t = window.sessionTask(sids[i])
             if ((s && s.needsAttention) || (t && t.waitsForYou)) ++n
         }
         return n

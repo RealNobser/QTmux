@@ -50,6 +50,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QTcpServer>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTranslator>
@@ -901,6 +902,8 @@ private slots:
         QVERIFY(t3->property("selected").toBool() && !t1->property("selected").toBool());
         QTRY_VERIFY(terminalHasFocus());
         if (m_win->isActive()) {
+            QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+1")));
+            QTRY_COMPARE(m_windows->activeRow(), 3);
             QTest::keySequence(m_win, QKeySequence(QStringLiteral("Ctrl+3")));
             QTRY_COMPARE(m_windows->activeRow(), 0);
             QTest::keySequence(m_win, binding(QStringLiteral("actNextSession")));
@@ -920,6 +923,21 @@ private slots:
         QTRY_VERIFY(itemNamed(t1, QStringLiteral("taskId"))->isVisible());
         QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
         QVERIFY(!itemNamed(t3, QStringLiteral("taskId"))->isVisible());
+        // Hat im selben Fenster eine Shell ohne Rolle den Fokus, bleibt der Auftrag sichtbar.
+        {
+            const int row = m_windows->activeRow();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 0)));
+            const int panes = m_windows->windows().at(0)->sessionIds().size();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(m_windows->windows().at(0)->sessionIds().size(), panes + 1);
+            auto activeSid = [&] { return t1->property("info").value<QJSValue>().property(QStringLiteral("activeSid")).toInt(); };
+            QTRY_VERIFY(activeSid() > 0 && activeSid() != s[0]->id());
+            QVERIFY(itemNamed(t1, QStringLiteral("taskId"))->isVisible());
+            QCOMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(), QStringLiteral("A-1"));
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closePane"));
+            QTRY_COMPARE(m_windows->windows().at(0)->sessionIds().size(), panes);
+            QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, row)));
+        }
 
         // Einklappen: Kacheln weg, Fenster bleiben, Fokus bleibt im Terminal; wird das Fenster
         // aktiv, klappt sein Weg auf.
@@ -938,6 +956,15 @@ private slots:
         for (QObject *o : m_win->findChildren<QObject *>())
             if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid() && o->inherits("QQuickPopup")) role = o;
         QVERIFY(role);
+        // Was die Leiste selbst meldet: Main.qml prüft ein Ziel noch einmal und verdeckte sonst
+        // einen Fehler der Leiste.
+        QObject *side = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->metaObject()->indexOfSignal("nodeDropRefused(QString)") >= 0) side = o;
+        QVERIFY(side);
+        QSignalSpy asked(side, SIGNAL(nodeDropRequested(int,QString,QString)));
+        QSignalSpy refused(side, SIGNAL(nodeDropRefused(QString)));
+        QVERIFY(asked.isValid() && refused.isValid());
         const QPoint from = sceneCenter(t4);
         QPoint to = sceneCenter(headOf(QStringLiteral("Beta")));
         drag(from, to, false);
@@ -950,6 +977,55 @@ private slots:
         QVERIFY(!role->property("visible").toBool());
         QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
         QVERIFY(!itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
+        QCOMPARE(refused.count(), 1);
+        QCOMPARE(asked.count(), 0);
+
+        // Über dem eigenen Projekt gibt es kein Ziel: kein Satz, keine Meldung.
+        QTest::qWait(400);
+        to = sceneCenter(headOf(QStringLiteral("Alpha")));
+        drag(sceneCenter(t1), to, false);
+        QTest::qWait(50);
+        QVERIFY(!itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
+        QTest::qWait(400);
+        QCOMPARE(refused.count() + asked.count(), 1);
+        QCOMPARE(windowIds(), order);
+
+        // Unterhalb der letzten Kachel losgelassen: Die nächste gehört zu einem Projekt, darum
+        // bleibt die Reihenfolge der Fenster, wie sie ist.
+        to = sceneCenter(t2) + QPoint(0, int(t2->height()));
+        drag(sceneCenter(t4), to);
+        QTest::qWait(400);
+        QCOMPARE(refused.count() + asked.count(), 1);
+        QCOMPARE(windowIds(), order);
+
+        // Rechtsklick und „×“ treffen das Fenster der Kachel, nicht die Zeile der Leiste.
+        QObject *menu = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) menu = o;
+        QVERIFY(menu);
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t1));
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QCOMPARE(menu->property("row").toInt(), 0);
+        QCOMPARE(menu->property("windowId").toInt(), order[0]);
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(m_windows->count(), 5);
+        const QString fifth = sessionOfWindow(4)->uid();
+        QVERIFY(m_store->setMembership({fifth, {NodeKind::Project, a.id}, Role::Worker, {}}));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 4)));
+        QTRY_COMPARE(model->rowForSource(4), 3);
+        QQuickItem *t5 = tileOf(windowIds().at(4));
+        QVERIFY(t5);
+        QTRY_VERIFY(t5->property("selected").toBool());
+        QTest::qWait(400);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, t5->mapToScene(QPointF(t5->width() - 20, t5->height() / 2)).toPoint());
+        QTRY_COMPARE(m_windows->count(), 4);
+        QCOMPARE(windowIds(), order);
+        m_store->clearMembership(fifth);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, 0)));
 
         // Auf Alpha: Der Dialog öffnet mit dem Ziel vorbelegt; geändert ist noch nichts.
         QTest::qWait(400);
