@@ -415,6 +415,7 @@ private:
 
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
+    static void trimOwn(Task &t, qint64 limitBytes);
     qint64 m_maxBytesForTest = 0;
     mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet (dann auch m_nodeBytes nicht)
     mutable QMap<QString, qint64> m_nodeBytes;

@@ -1130,20 +1130,7 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             // frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt). Was dann noch
             // bleibt (ein Auftrag mit kurzem Verlauf), darf bis an die harte Grenze.
             Task trim = bare;
-            auto grows = [&] { return taskBytes(trim) - taskBytes(*found); };
-            while (grows() > 0) {
-                auto old = std::find_if(trim.judgements.begin(), trim.judgements.end(), [&](const Judgement &j) {
-                    return j.commit != trim.commit || j.submission != trim.submission;
-                });
-                if (old != trim.judgements.end()) {
-                    trim.judgements.erase(old);
-                } else if (trim.history.size() > 1) {
-                    trim.history.removeFirst();
-                    ++trim.historyDropped;
-                } else {
-                    break;
-                }
-            }
+            trimOwn(trim, taskBytes(*found));
             const Plan m = plan(trim, maxBytes(), 0);
             if (m.drops) {
                 t = trim;
@@ -1201,11 +1188,39 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             ++next.historyDropped;
         }
         next.updatedMs = nowMs;
-        // Eine Handlung des Menschen an der Kette: ohne Grenze, die Änderung ist klein.
-        const qint64 delta = taskBytes(next) - taskBytes(t);
-        if (m_bytes >= 0) {
-            m_bytes += delta;
-            m_nodeBytes[nodeKey(t.ref.node)] += delta;
+/// Lässt einen Auftrag Eigenes abgeben, bis er höchstens `limitBytes` belegt: Urteile über
+/// frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt); der letzte bleibt.
+void Book::trimOwn(Task &t, qint64 limitBytes)
+{
+    while (taskBytes(t) > limitBytes) {
+        auto old = std::find_if(t.judgements.begin(), t.judgements.end(), [&t](const Judgement &j) {
+            return j.commit != t.commit || j.submission != t.submission;
+        });
+        if (old != t.judgements.end()) {
+            t.judgements.erase(old);
+        } else if (t.history.size() > 1) {
+            t.history.removeFirst();
+            ++t.historyDropped;
+        } else {
+            return;
+        }
+    }
+}
+
+        // E3: Auch diese Änderung hält die Grenzen des Buchs; ein unspeicherbares sperrte sich
+        // selbst. Jenseits der halben Reserve gibt der Auftrag Eigenes ab, zuletzt den Eintrag
+        // im Verlauf: Das Ergebnis zählt, nicht seine Spur. Geht nicht einmal das (das Buch ist
+        // auf das Byte voll), bleibt der Auftrag stehen; Freigabe und „ausgeliefert“ prüfen die
+        // Tore selbst (`gates-open`).
+        const qint64 was = taskBytes(t);
+        const qint64 shared = softMaxBytes() + (maxBytes() - softMaxBytes()) / 2;
+        if (taskBytes(next) > was && bytes() + taskBytes(next) - was > shared) {
+            trimOwn(next, was);
+            if (taskBytes(next) > was && !next.history.isEmpty()) {
+                next.history.clear();
+                ++next.historyDropped;
+            }
+            if (taskBytes(next) > was && bytes() + taskBytes(next) - was > maxBytes()) continue;
         }
         t = next;
         if (changed) *changed << t.ref;
@@ -1239,6 +1254,10 @@ QList<Task> Book::visibleTo(const Hierarchy &h, const Caller &c, bool includeClo
         if ((includeClosed || !isClosed(t.state)) && mayView(h, c, t)) out << t;
     std::sort(out.begin(), out.end(), [](const Task &a, const Task &b) {
         if (a.createdMs != b.createdMs) return a.createdMs > b.createdMs;
+        const qint64 delta = taskBytes(next) - was;
+        bytes();   // die fortgeschriebene Summe steht jetzt sicher
+        m_bytes += delta;
+        m_nodeBytes[nodeKey(t.ref.node)] += delta;
         return nodeKey(a.ref.node) + QString::number(a.ref.number) > nodeKey(b.ref.node) + QString::number(b.ref.number);
     });
     return out;
