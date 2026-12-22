@@ -4363,6 +4363,7 @@ ApplicationWindow {
         sourceComponent: OverviewView {
             overview: roleOverview
             board: taskBoard
+            dialogOpen: roleDialog.visible
             monoFamily: window.terminalFontFamily
             onCloseRequested: window.toggleOverview()
             onSessionOpenRequested: (sid) => {

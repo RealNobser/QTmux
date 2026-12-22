@@ -27,10 +27,33 @@ AppDialog {
     property string reviewProfile: ""
     property string error: ""
 
-    // Neu berechnet bei jeder Änderung an Aufbau, Wahl oder Sitzungen (`revision`).
-    readonly property var options: {
-        overview.revision
-        return sessionUid.length > 0 ? overview.roleOptions(sessionUid, nodeKind, nodeId) : []
+    // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
+    // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
+    // Dialog und bei jeder Änderung an der Übersicht, solange er offen ist. Eine geänderte Liste
+    // baut alle ihre Zeilen neu auf (die fokussierte Rolle verliert dann den Fokus).
+    property var options: []
+    property var nodeChoices: []
+    property var profiles: [""]
+    property var capabilityLines: []
+    function keep(name, value) {
+        if (JSON.stringify(dlg[name]) !== JSON.stringify(value)) dlg[name] = value
+    }
+    function recompute() {
+        const has = sessionUid.length > 0
+        keep("nodeChoices", overview.nodeChoices())
+        keep("options", has ? overview.roleOptions(sessionUid, nodeKind, nodeId) : [])
+        keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
+        keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
+    }
+    onSessionUidChanged: recompute()
+    onNodeKindChanged: recompute()
+    onNodeIdChanged: recompute()
+    onRoleChanged: recompute()
+    onVisibleChanged: recompute()
+    onNodeChoicesChanged: nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
+    Connections {
+        target: dlg.overview
+        function onChanged() { if (dlg.visible) dlg.recompute() }
     }
     readonly property var chosen: {
         for (let i = 0; i < options.length; ++i)
@@ -38,14 +61,6 @@ AppDialog {
         return null
     }
     readonly property bool canApply: chosen !== null && chosen.allowed
-    readonly property var profiles: {
-        overview.revision
-        return overview.reviewProfiles(nodeKind, nodeId)
-    }
-    readonly property var capabilityLines: {
-        overview.revision
-        return sessionUid.length > 0 ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : []
-    }
 
     function openFor(uid, presetKind, presetId, presetRole) {
         const s = overview.session(uid)
@@ -110,7 +125,7 @@ AppDialog {
                 Layout.fillWidth: true
                 implicitHeight: 28
                 textRole: "label"
-                model: { dlg.overview.revision; return dlg.overview.nodeChoices() }
+                model: dlg.nodeChoices
                 function indexFor(kind, id) {
                     const m = model
                     for (let i = 0; i < m.length; ++i)

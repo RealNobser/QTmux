@@ -16,6 +16,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlProperty>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
@@ -832,6 +833,79 @@ private slots:
         QVERIFY(!rig.dlg->property("visible").toBool());
         QVERIFY(!rig.root->property("closed").toBool());
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(3)));
+    }
+
+    // Nachbesserung P7, Messung (gleich unter Qt 6.10.3 und 6.11.2): Ein neues, inhaltsgleiches
+    // Array lässt die Delegates eines Repeaters stehen. Ändert sich EIN Eintrag, baut er ALLE neu.
+    // Darum friert die Übersicht beim Ziehen und bei offenem Dialog ein.
+    void measureRepeaterRebuildsAllOnOneChange()
+    {
+        QQmlEngine engine;
+        QString err;
+        QScopedPointer<QObject> root(create(engine,
+            "import QtQuick\n"
+            "Item { id: probe; property var m: [{a: 1}, {a: 2}]; property int made: 0\n"
+            "  function same() { m = [{a: 1}, {a: 2}] }\n"
+            "  function oneChanged() { m = [{a: 1}, {a: 3}] }\n"
+            "  Repeater { model: probe.m; Item { Component.onCompleted: probe.made++ } } }\n", &err));
+        QVERIFY2(root, qPrintable(err));
+        QTRY_COMPARE(root->property("made").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(root.data(), "same"));
+        QTest::qWait(50);
+        QCOMPARE(root->property("made").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(root.data(), "oneChanged"));
+        QTRY_COMPARE(root->property("made").toInt(), 4);
+    }
+
+    // Nachbesserung P7: Während des Ziehens baut ein geänderter Titel die gezogene Karte nicht neu
+    // auf; nach dem Abbrechen wird nachgeholt und nichts bleibt hängen.
+    void overviewKeepsCardsWhileDragging()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QPointer<QQuickItem> card = rig.item("card-" + uid(3));
+        QQuickItem *gamma = rig.item("project-gamma");
+        QVERIFY(card && gamma);
+        QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
+        dragTo(rig.win, card, gamma, false);
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        const int rebuilds = ov(rig)->property("rebuilds").toInt();
+        auto *s3 = qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(2));
+        s3->setTitle(QStringLiteral("neuer Titel während des Ziehens"));
+        QTest::qWait(50);
+        QVERIFY2(!card.isNull(), "die gezogene Karte wurde neu aufgebaut");
+        QCOMPARE(ov(rig)->property("rebuilds").toInt(), rebuilds);
+        QVERIFY(ov(rig)->property("stStale").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
+        QTRY_COMPARE(ov(rig)->property("rebuilds").toInt(), rebuilds + 1);   // nachgeholt
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QCOMPARE(ov(rig)->property("dragUid").toString(), QString());
+        QVERIFY(ov(rig)->property("hoverTarget").value<QObject *>() == nullptr);
+        QTRY_VERIFY(rig.item("card-" + uid(3)));
+        QCOMPARE(rig.item("card-" + uid(3))->property("entry").toMap().value("label").toString().contains(
+                     QStringLiteral("neuer Titel")), true);
+    }
+
+    // Nachbesserung P7: Bei offenem Dialog bleibt die fokussierte Rollenzeile bestehen, auch wenn
+    // sich anderswo etwas ändert.
+    void dialogKeepsRowsWhileOpen()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QPointer<QQuickItem> row = rig.item("role-reviewer");
+        QVERIFY(row);
+        row->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(row->hasActiveFocus());
+        auto *s3 = qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(2));
+        s3->setTitle(QStringLiteral("anders"));
+        QVERIFY(rig.view.assign(uid(3), "project", "alpha", "worker").isEmpty());
+        QTest::qWait(50);
+        QVERIFY2(!row.isNull(), "die Rollenzeile wurde neu aufgebaut");
+        QVERIFY(row->hasActiveFocus());
     }
 
     // Schmale Fläche (Terminalbereich neben der Seitenleiste): nichts läuft unter das Seitenfeld.

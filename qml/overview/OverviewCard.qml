@@ -139,6 +139,7 @@ Rectangle {
         onReleased: (m) => {
             if (card.view.dragging || card.view.dragCancelled) { card.view.endDrag(); return }
         }
+        onCanceled: card.view.dragLost()
         onClicked: (m) => {
             if (dragged) return
             if (m.button === Qt.RightButton) card.view.requestDialog(card.entry.uid, "", "", "")

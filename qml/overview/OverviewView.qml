@@ -25,15 +25,56 @@ FocusScope {
     signal createProjectRequested()
 
     // --- Daten ------------------------------------------------------------------------
+    // Nachbesserung P7: Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE
+    // Delegates neu (gemessen: measureRepeaterRebuildsAllOnOneChange). Darum übernimmt die
+    // Übersicht nichts, solange gezogen wird oder der Dialog offen ist: Sonst verschwände bei
+    // einem fremden Titelwechsel die Karte unter der Maus, und das Ziehen bliebe hängen. Was in
+    // der Zeit auflief, kommt danach als ein Schritt. Ein inhaltsgleicher Stand wird gar nicht
+    // erst zugewiesen; das spart nur das Neurechnen der Bindungen.
+    property bool dialogOpen: false
+    readonly property bool frozen: dragging || dialogOpen
     property int boardRev: 0
+    property bool boardStale: false
+    property var st: ({})
+    property string stJson: ""
+    property bool stStale: false
+    // Wie oft der gezeigte Stand wirklich ersetzt wurde (für Tests und Messung).
+    property int rebuilds: 0
+    function refresh() {
+        if (frozen) { stStale = true; return }
+        stStale = false
+        const s = overview.structure()
+        const j = JSON.stringify(s)
+        if (j === stJson) return
+        stJson = j
+        st = s
+        rebuilds++
+    }
+    function boardTick() {
+        if (frozen) { boardStale = true; return }
+        boardStale = false
+        boardRev++
+    }
+    onFrozenChanged: if (!frozen) { if (stStale) refresh(); if (boardStale) boardTick() }
+    Connections {
+        target: ovRoot.overview
+        function onChanged() { ovRoot.refresh() }
+    }
     Connections {
         target: ovRoot.board
         ignoreUnknownSignals: true
-        function onTilesChanged() { ovRoot.boardRev++ }
-        function onWaitingChanged() { ovRoot.boardRev++ }
+        function onTilesChanged() { ovRoot.boardTick() }
+        function onWaitingChanged() { ovRoot.boardTick() }
     }
-    readonly property var st: { overview.revision; return overview.structure() }
-    readonly property var waitingList: { boardRev; return board ? board.waiting() : [] }
+    Component.onCompleted: { refresh(); boardTick() }
+    property var waitingList: []
+    property string waitingJson: ""
+    onBoardRevChanged: {
+        const w = board ? board.waiting() : []
+        const j = JSON.stringify(w)
+        if (j !== waitingJson) { waitingJson = j; waitingList = w }
+    }
+    onBoardChanged: boardTick()
     readonly property bool empty: (st.families || []).length === 0 && (st.projects || []).length === 0
 
     function stageText(t) {
@@ -213,12 +254,27 @@ FocusScope {
         if (dragging && !dragCancelled) ghost.Drag.drop()
         dragging = false
         dragCancelled = false
-        hover(null, false, "")
+        clearDrag()
     }
     function cancelDrag() {
         dragCancelled = true
         dragging = false
+        clearDrag()
+    }
+    // Nachbesserung P7: Nach dem Ziehen bleibt nichts stehen (Ziel, Satz, Kennung, Rolle).
+    // `dragCancelled` hält bis zum Loslassen, damit dieselbe Bewegung kein neues Ziehen beginnt.
+    function clearDrag() {
         hover(null, false, "")
+        dragKind = ""
+        dragUid = ""
+        dragRole = ""
+        dragLabel = ""
+    }
+    // Die Maus ging verloren (Fenster verliert den Fokus, Popup, Wegnahme durch das System):
+    // wie Esc, und auch der Merker für das Loslassen geht weg.
+    function dragLost() {
+        if (dragging) cancelDrag()
+        dragCancelled = false
     }
     function hover(target, allowed, text) {
         hoverTarget = target
@@ -511,6 +567,7 @@ FocusScope {
                                         ovRoot.moveDrag(p)
                                 }
                                 onReleased: ovRoot.endDrag()
+                                onCanceled: ovRoot.dragLost()
                             }
                         }
                     }
