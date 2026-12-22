@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QAbstractItemModelTester>
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -392,6 +393,120 @@ private slots:
         r.addWindow(2);
         QCOMPARE(r.titles(), QStringList({"w3", "w1", "w2"}));
     }
+
+    // Eine Zugehörigkeit zu einem Knoten, den es nicht gibt (beschädigte oder ältere Ablage):
+    // Das Fenster steht ohne Projekt da, statt aus der Leiste zu verschwinden.
+    void windowOfAnUnknownNodeStays()
+    {
+        Rig r;
+        r.addWindow(1);
+        r.addWindow(2);
+        r.set(1, NodeKind::Project, "weg", Role::Worker);
+        QCOMPARE(r.titles(), QStringList({"w1", "w2"}));
+        QVERIFY(!r.at(0, SidebarModel::InHierarchyRole).toBool());
+    }
+
+    // Beim Wiederherstellen kann das Layout vor der Sitzung da sein, die es nennt.
+    void sessionArrivingAfterItsWindowPlacesIt()
+    {
+        Rig r;
+        r.project("solo", "Solo");
+        const int known = r.addSession(1);
+        const int row = r.windows.createWindow(QStringLiteral("w2"));
+        static_cast<Window *>(r.windows.windowAt(row))->setLayoutJson(onePane(1, known + 1));
+        r.set(2, NodeKind::Project, "solo", Role::Worker);
+        QVERIFY(!r.at(0, SidebarModel::InHierarchyRole).toBool());
+        QCOMPARE(r.addSession(2), known + 1);
+        QVERIFY(r.at(0, SidebarModel::InHierarchyRole).toBool());
+    }
+
+    // R10, Eigenschaft statt Beispiel: Eine zufällige Folge von Handgriffen (Fenster anlegen,
+    // schließen, verschieben, gruppieren, Rollen, Knoten, Einklappen, zwei Panes). Nach JEDEM
+    // Schritt steht jedes Fenster genau einmal in der Leiste, jede Sitzung bestimmt höchstens
+    // einen Platz und hängt am richtigen Fenster, und jeder Abschnitt ist zusammenhängend.
+    void randomSceneLosesNothing_data()
+    {
+        QTest::addColumn<quint32>("seed");
+        for (quint32 s = 1; s <= 12; ++s) QTest::addRow("%u", s) << s;
+    }
+    void randomSceneLosesNothing()
+    {
+        QFETCH(quint32, seed);
+        QRandomGenerator rnd(seed);
+        Rig r;
+        QAbstractItemModelTester tester(&r.model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        const char *fams[] = {"f1", "f2"}, *projs[] = {"p1", "p2", "p3", "p4", "weg"};   // „weg“ gibt es nicht
+        r.family("f1", "Eins");
+        r.family("f2", "Zwei");
+        for (int i = 0; i < 4; ++i) r.project(projs[i], projs[i], i < 2 ? "f1" : i == 2 ? "f2" : "");
+        const Role roles[] = {Role::Coordinator, Role::Worker, Role::Reviewer, Role::Tester, Role::MetaCoordinator, Role::None};
+        int next = 1, structured = 0, several = 0, moved = 0, hidden = 0;
+        for (int step = 0; step < 160; ++step) {
+            const int rows = r.windows.rowCount();
+            const auto any = [&](int n) { return int(rnd.bounded(n)); };
+            const int op = rows < 3 ? 0 : any(11);
+            if (op <= 1 && rows < 14) r.addWindow(next++, any(3) ? QString() : QStringLiteral("G%1").arg(any(2)));
+            else if (op == 2) r.windows.closeWindow(any(rows));
+            else if (op == 3) r.windows.moveWindow(any(rows), any(rows));
+            else if (op == 4) r.windows.setWindowGroup(any(rows), any(2) ? QString() : QStringLiteral("G%1").arg(any(2)));
+            else if (op == 5) r.store.clearMembership(uid(1 + any(next)));
+            else if (op == 6) r.model.setCollapsed(any(2) ? "project" : "family", any(2) ? projs[any(4)] : fams[any(2)], any(2));
+            else if (op == 7) moved += r.model.moveInNode(any(rows), any(rows));
+            else if (op == 8) {
+                auto *w = static_cast<Window *>(r.windows.windowAt(any(rows)));
+                const int extra = r.addSession(next++);
+                w->setLayoutJson(twoPanes(r.nextPane, w->sessionIds().first(), r.nextPane + 1, extra));
+                r.nextPane += 2;
+            } else {   // Was die Regeln nicht erlauben, lehnt die Ablage ab; auch das gehört zur Szene.
+                const bool fam = any(4) == 0;
+                (void)r.store.setMembership(Membership{uid(1 + any(next)), {fam ? NodeKind::Family : NodeKind::Project,
+                        QString::fromLatin1(fam ? fams[any(2)] : projs[any(5)])}, roles[any(6)], {}});
+            }
+
+            const QByteArray where = QByteArray("Schritt ") + QByteArray::number(step) + ", Handgriff " + QByteArray::number(op);
+            const int n = r.windows.rowCount();
+            QVERIFY2(r.model.rowCount() == n, where);
+            QSet<int> source, sids;
+            QSet<QString> closedSections;
+            QString last;
+            for (int i = 0; i < n; ++i) {
+                const int src = r.model.sourceRow(i);
+                QVERIFY2(src >= 0 && src < n && !source.contains(src), where);
+                source << src;
+                QVERIFY2(r.model.rowForSource(src) == i, where);
+                const int sid = r.at(i, SidebarModel::MemberSidRole).toInt();
+                if (sid >= 0) {
+                    QVERIFY2(!sids.contains(sid), where);
+                    sids << sid;
+                    QVERIFY2(static_cast<Window *>(r.windows.windowAt(src))->sessionIds().contains(sid), where);
+                    ++structured;
+                }
+                several += r.at(i, SidebarModel::OtherNodesRole).toInt() > 0;
+                hidden += r.at(i, SidebarModel::NodeCollapsedRole).toBool();
+                const QString section = r.at(i, SidebarModel::SectionRole).toString();
+                if (i && section != last) closedSections << last;
+                // Nur in der Hierarchie; Gruppen dürfen ohne Aufbau wie bisher verstreut stehen.
+                if (section.startsWith(kSep)) QVERIFY2(!closedSections.contains(section), where);
+                last = section;
+            }
+            // Die Köpfe zählen dieselben Fenster.
+            int inNodes = 0;
+            for (const char *f : fams) inNodes += r.model.sessionIdsIn("family", f).size();
+            inNodes += r.model.sessionIdsIn("project", "p4").size();
+            QVERIFY2(inNodes == sids.size(), where);
+        }
+        s_structured += structured; s_several += several; s_moved += moved; s_hidden += hidden;
+    }
+    void randomSceneCoveredTheCases()
+    {
+        if (!s_structured) QSKIP("gehört zu randomSceneLosesNothing");
+        // Positivkontrolle: Die Szenen enthielten, wovon die Aussagen handeln.
+        qInfo() << "in der Hierarchie" << s_structured << "· mehrere Knoten" << s_several << "· umsortiert" << s_moved << "· eingeklappt" << s_hidden;
+        QVERIFY(s_structured > 1000 && s_several > 50 && s_moved > 5 && s_hidden > 50);
+    }
+
+private:
+    int s_structured = 0, s_several = 0, s_moved = 0, s_hidden = 0;
 };
 
 }  // namespace qtmux

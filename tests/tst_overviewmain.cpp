@@ -67,7 +67,7 @@ Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 namespace {
 
 // Die „Shell“ der Sitzungen: dieses Programm selbst mit `--test-shell`. Sie schreibt sofort
-// eine feste Zeile, kennt nur `cd <Ordner>` und hängt damit an keiner Shell des Rechners.
+// eine feste Zeile, kennt nur `cd <Ordner>` und `exit` und hängt damit an keiner Shell des Rechners.
 int testShell()
 {
     char line[4096];
@@ -76,6 +76,7 @@ int testShell()
         std::fflush(stdout);
         if (!std::fgets(line, sizeof line, stdin)) return 0;
         const QByteArray cmd = QByteArray(line).trimmed();
+        if (cmd == "exit") return 0;
         if (cmd.startsWith("cd ")) QDir::setCurrent(QString::fromLocal8Bit(cmd.mid(3)));
     }
 }
@@ -162,9 +163,13 @@ class TestOverviewMain : public QObject {
         }
         return all;
     }
-    // Alles, was ein Kürzel am Terminal ändern könnte.
+    // Alles, was ein Kürzel am Terminal ändern könnte. Ohne Leerraum und ohne die Marken von
+    // `afterEcho`: Übrig bleibt, was jemand geschrieben oder gelöscht hat.
     QString snapshot() const
     {
+        QString text = screens();
+        text.remove(QLatin1Char('~'));
+        text = text.simplified().remove(QLatin1Char(' '));
         return QStringLiteral("windows=%1 sessions=%2 panes=%3 activePane=%4 activeRow=%5 "
                               "zoomed=%6 broadcast=%7 typing=%8 screens=%9")
             .arg(m_windows->count())
@@ -175,7 +180,7 @@ class TestOverviewMain : public QObject {
             .arg(prop("zoomedPane").toInt())
             .arg(prop("broadcastInput").toBool())
             .arg(anyOwnerTyping())
-            .arg(screens());
+            .arg(text);
     }
     // Tastatur ins Hauptfenster. Ob das System es aktiv macht, ist keine Vorbedingung des ganzen
     // Tests: Ohne aktives Fenster kennt Qt Quick kein Fokuselement, dann entfallen nur die
@@ -209,6 +214,20 @@ class TestOverviewMain : public QObject {
     {
         QVERIFY(QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, row)));
         call("focusActivePane");
+    }
+    // „Es kam nichts an“ ohne feste Wartezeit: Je Sitzung geht eine Marke denselben Weg wie ein
+    // Tastendruck (Eingabe → PTY → Echo → Bildschirm), nur ohne den Merker des Menschen. Steht
+    // sie da, stünde auch alles Frühere da, und was die Oberfläche aufgeschoben hatte
+    // (Qt.callLater), ist gelaufen.
+    void afterEcho()
+    {
+        for (int r = 0; r < m_sessions->count(); ++r) {
+            auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
+            if (!s || !s->screen() || s->state() != qtmux::BackendState::Running) continue;
+            const auto n = s->screen()->screenText().count(QLatin1Char('~'));
+            s->write("~");
+            QTRY_VERIFY2(s->screen()->screenText().count(QLatin1Char('~')) > n, qPrintable(s->screen()->screenText()));
+        }
     }
     void openOverview()
     {
@@ -420,7 +439,7 @@ private slots:
         openOverview();
         const QString before = snapshot();
         QTest::keySequence(m_win, seq);
-        QTest::qWait(150);
+        afterEcho();
         QVERIFY2(overviewOpen(), qPrintable(action));
         QCOMPARE(snapshot(), before);
         QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
@@ -456,7 +475,7 @@ private slots:
         QTest::keySequence(m_win, QKeySequence(QKeySequence::SelectAll));
         QTest::keySequence(m_win, QKeySequence(QKeySequence::Copy));
         typeText(m_win, QStringLiteral("xyz"));
-        QTest::qWait(150);
+        afterEcho();
         QVERIFY(overviewOpen());
         QCOMPARE(snapshot(), before);
     }
@@ -575,14 +594,14 @@ private slots:
         QVERIFY(QTest::qWaitForWindowActive(&other));
         m_win->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(m_win));
-        QTest::qWait(50);   // Qt.callLater von focusActivePane läuft
+        afterEcho();   // Qt.callLater von focusActivePane ist gelaufen
         QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
 
         // Derselbe Weg wie MCP new_window mit focus=true (Main.qml, onNewWindowRequested).
         const int windowsBefore = m_windows->count();
         QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, true)));
         QTRY_COMPARE(m_windows->count(), windowsBefore + 1);
-        QTest::qWait(150);  // neuer Pane-Baum, SplitNode.onCompleted, callLater
+        afterEcho();   // neuer Pane-Baum, SplitNode.onCompleted, callLater; die neue Shell antwortet
         QVERIFY(overviewOpen());
         QVERIFY(isInside(m_win->activeFocusItem(), overviewItem()));
 
@@ -590,8 +609,160 @@ private slots:
         QTest::keyClick(m_win, Qt::Key_Escape);
         QTRY_VERIFY(!overviewOpen());
         QTRY_VERIFY(isInside(m_win->activeFocusItem(), child("paneTreeLoader")));
-        QTest::qWait(150);
+        afterEcho();
         QVERIFY2(!anyOwnerTyping(), "ein Zeichen kam im Terminal an");
+    }
+
+    // R10: Auch wenn unter der Übersicht eine Sitzung endet, ein Dialog schließt oder ein Klick
+    // ins Leere geht, bleibt die Tastatur bei der Übersicht.
+    void focusSurvivesSessionEndDialogAndEmptyClick()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        auto focusHere = [&] { return isInside(m_win->activeFocusItem(), overviewItem()); };
+
+        // Sitzung endet: ein eigenes Fenster, das gerade vorn steht.
+        const int windowsBefore = m_windows->count();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "newSession", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->count(), windowsBefore + 1);
+        QPointer<qtmux::Session> ending = sessionOfWindow(windowsBefore);
+        QVERIFY(ending);
+        QTRY_VERIFY(ending->screen()->screenText().contains(QStringLiteral("bereit>")));
+        openOverview();
+        ending->write("exit\r");
+        QTRY_VERIFY(!ending || ending->state() != qtmux::BackendState::Running);
+        afterEcho();
+        QVERIFY(overviewOpen());
+        QVERIFY2(focusHere(), "nach dem Ende der Sitzung");
+        typeText(m_win, QStringLiteral("q"));
+
+        // Dialog schließen.
+        QObject *role = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid() && o->inherits("QQuickPopup")) role = o;
+        QVERIFY(role);
+        QVERIFY(QMetaObject::invokeMethod(overviewItem(), "requestDialog", Q_ARG(QVariant, sessionOfWindow(0)->uid()),
+                                          Q_ARG(QVariant, QString()), Q_ARG(QVariant, QString()), Q_ARG(QVariant, QString())));
+        QTRY_VERIFY(role->property("opened").toBool());
+        QVERIFY2(!focusHere(), "Positivkontrolle: Im Dialog liegt die Tastatur im Dialog");
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!role->property("visible").toBool());
+        QTRY_VERIFY2(focusHere(), "nach dem Schließen des Dialogs");
+        QVERIFY(overviewOpen());
+
+        // Klick ins Leere: unten links auf der Fläche, wo keine Karte liegt.
+        QQuickItem *canvas = itemNamed(overviewItem(), QStringLiteral("canvas"));
+        QVERIFY(canvas);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, canvas->mapToScene(QPointF(6, canvas->height() - 6)).toPoint());
+        QVERIFY2(focusHere(), "nach dem Klick ins Leere");
+        typeText(m_win, QStringLiteral("q"));
+        afterEcho();
+        QVERIFY2(!anyOwnerTyping(), "ein Zeichen kam im Terminal an");
+        QVERIFY(overviewOpen());
+        closeOverview();
+        while (m_windows->count() > windowsBefore) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+    }
+
+    // R10: Freigeben am echten Fenster, mit der Ablage der App und nur mit der Maus. Kommt
+    // zwischen Rückfrage und „Ja“ ein neuer Commit, gilt die Rückfrage nicht mehr; „Ablehnen“
+    // gibt den Auftrag zurück; eine erbetene Ausnahme wird gewährt.
+    void waitingPanelActsOnTheRealTaskBook()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        using qtmux::taskbook::Op;
+        m_win->resize(1200, 900);
+        const QString c = sessionOfWindow(0)->uid(), w = sessionOfWindow(1)->uid();
+        Project p;
+        p.id = QStringLiteral("frei"); p.name = QStringLiteral("Frei"); p.release = ReleaseRule::HumanOnly;
+        QVERIFY(m_store->upsertProject(p));
+        QVERIFY(m_store->setMembership({c, {NodeKind::Project, p.id}, Role::Coordinator, {}}));
+        QVERIFY(m_store->setMembership({w, {NodeKind::Project, p.id}, Role::Worker, {}}));
+        auto apply = [&](const Caller &who, const qtmux::taskbook::TaskRef &ref, Op op, const char *commit = "", const char *gate = "") {
+            qtmux::taskbook::OpArgs a;
+            a.commit = QString::fromLatin1(commit);
+            a.gate = QString::fromLatin1(gate);
+            const auto r = m_tasks->apply(m_store->hierarchy(), who, ref, op, a);
+            if (!r.ok) qWarning() << "apply" << int(op) << int(r.reason);
+            return r.ok;
+        };
+        auto statusOf = [&](const qtmux::taskbook::TaskRef &ref) { return m_tasks->book().find(ref)->state; };
+        auto button = [&](const QString &prefix) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(overviewItem(), all);
+            for (QQuickItem *it : all)
+                if (it->objectName().startsWith(prefix) && it->isVisible()) return it;
+            return nullptr;
+        };
+        auto press = [&](const QString &prefix) {
+            // Erst klicken, wenn der Knopf steht: Nach einer Änderung ordnet sich das Feld neu.
+            QPoint last(-1, -1);
+            QVERIFY2(QTest::qWaitFor([&] {
+                QQuickItem *b = button(prefix);
+                const QPoint now = b ? sceneCenter(b) : QPoint(-1, -1);
+                const bool still = b && now == last;
+                last = now;
+                if (!still) QTest::qWait(30);
+                return still;
+            }, 5000), qPrintable(prefix));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(button(prefix)));
+        };
+        const Caller worker = Caller::session(w);
+        auto order = [&](const char *title) {
+            const auto r = m_tasks->assign(m_store->hierarchy(), Caller::session(c), w, QString::fromLatin1(title), {});
+            return r.ok ? r.task.ref : qtmux::taskbook::TaskRef{};
+        };
+        const auto tidy = qScopeGuard([&] {
+            for (const QString &u : {c, w}) m_store->clearMembership(u);
+            m_store->removeProject(p.id);
+        });
+        openOverview();
+
+        // Neuer Commit zwischen Rückfrage und „Ja“.
+        const auto t1 = order("Erster");
+        QVERIFY(apply(worker, t1, Op::Start));
+        QVERIFY(apply(worker, t1, Op::Submit, "abcdef0123456789"));
+        press(QStringLiteral("grant-release|"));
+        QTRY_VERIFY(button(QStringLiteral("confirm-release|")));
+        const QPoint yes = sceneCenter(button(QStringLiteral("confirm-release|")));
+        QVERIFY(apply(Caller::human(), t1, Op::SendBack));
+        QVERIFY(apply(worker, t1, Op::Submit, "fedcba9876543210"));
+        const auto waiting = statusOf(t1);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, yes);   // der Mensch klickt dorthin, wo „Ja“ stand
+        QCOMPARE(int(statusOf(t1)), int(waiting));
+        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
+        if (QQuickItem *n = button(QStringLiteral("cancelConfirm-release|"))) QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(n));
+        // Ohne Zwischenfall wirkt derselbe Weg.
+        press(QStringLiteral("grant-release|"));
+        press(QStringLiteral("confirm-release|"));
+        QTRY_VERIFY(int(statusOf(t1)) != int(waiting));
+        QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
+
+        // Ablehnen gibt den Auftrag zurück.
+        const auto t2 = order("Zweiter");
+        QVERIFY(apply(worker, t2, Op::Start));
+        QVERIFY(apply(worker, t2, Op::Submit, "abcdef0123456789"));
+        press(QStringLiteral("decline-release|"));
+        press(QStringLiteral("confirm-release|"));
+        QTRY_COMPARE(int(statusOf(t2)), int(qtmux::taskbook::State::Rework));
+        QTRY_VERIFY(!button(QStringLiteral("waiting-release|")));
+
+        // Ausnahme von einem Tor.
+        p.gates = {{GateKind::Test, {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto t3 = order("Dritter");
+        QVERIFY(apply(worker, t3, Op::Start));
+        QVERIFY(apply(worker, t3, Op::Submit, "abcdef0123456789", "test"));
+        QVERIFY(apply(worker, t3, Op::RequestException, "abcdef0123456789", "test"));
+        press(QStringLiteral("grant-exception|"));
+        press(QStringLiteral("confirm-exception|"));
+        QTRY_VERIFY(!button(QStringLiteral("waiting-exception|")));
+        // Das Tor ist erledigt, der Auftrag wartet jetzt auf die Auslieferung.
+        QTRY_VERIFY(button(QStringLiteral("grant-release|")));
+        closeOverview();
     }
 
     // P9: Die Rollen-Dateien aus dem ECHTEN Modul (Unterordner qml/Ui, qml/overview), nicht flach
@@ -752,7 +923,7 @@ private slots:
         QVERIFY2(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString().startsWith(QStringLiteral("Nicht möglich")),
                  qPrintable(itemNamed(bar, QStringLiteral("nodeDropText"))->property("text").toString()));
         QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
-        QTest::qWait(150);
+        afterEcho();
         QVERIFY(!role->property("visible").toBool());
         QVERIFY(!m_store->hierarchy().membershipOf(s[3]->uid()));
         QVERIFY(!itemNamed(bar, QStringLiteral("nodeDropText"))->isVisible());
@@ -816,7 +987,7 @@ private slots:
             else QVERIFY2(!btn->isEnabled(), n);
             QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(btn));
         }
-        QTest::qWait(100);
+        afterEcho();
         QVERIFY(overviewOpen());
         QCOMPARE(snapshot(), before);
         closeOverview();
@@ -877,7 +1048,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(popup, "close"));
         openOverview();
         QVERIFY(QMetaObject::invokeMethod(popup, "runCurrent"));
-        QTest::qWait(50);
+        afterEcho();
         QCOMPARE(prop("paneCount").toInt(), panesBefore);
         QCOMPARE(m_windows->count(), windowsBefore);
         QVERIFY(QMetaObject::invokeMethod(popup, "close"));
