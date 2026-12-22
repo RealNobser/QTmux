@@ -766,12 +766,12 @@ private slots:
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
             "Window { id: root; width: 300; height: 100; visible: true\n"
-            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n  property var others: []\n"
+            "  property alias tile: t\n  property var place: ({})\n  property var task: null\n  property var progress: null\n  property int panes: 1\n  property var others: []\n  property var wait: null\n"
             "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0\n"
             "    place: root.place\n"
             "    info: ({ title: \"T\", dir: \"/d\", prettyDir: \"~/d\", branch: \"main\", detached: false, queuedN: 0,\n"
             "             queueNote: \"\", queueSid: -1, paneN: root.panes, runState: 1, attention: false, controller: false,\n"
-            "             activeSid: 1, typingSid: -1, icon: \"robot\", others: root.others, task: root.task, progress: root.progress }) } }\n"));
+            "             activeSid: 1, typingSid: -1, icon: \"robot\", others: root.others, wait: root.wait, task: root.task, progress: root.progress }) } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
         QVERIFY(QTest::qWaitForWindowExposed(win));
@@ -827,10 +827,26 @@ private slots:
             QVERIFY(!has("gateCount") && !has("gateMark") && !has("tileFrame"));
         }
         // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.
-        task["waitsForYou"] = true;
+        // Ausnahme am eigenen Auftrag in der Prüfung: Die Tore bleiben stehen.
+        task["state"] = "in-review"; task["showCount"] = false;
         obj->setProperty("task", task);
+        obj->setProperty("wait", QVariantMap{{"count", 1}, {"sid", 1}, {"taskId", "alpha-3"}, {"text", "#1 alpha-3: Ausnahme"}});
         QTRY_VERIFY(has("tileFrame"));
         QCOMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· wartet auf Sie"));
+        QCOMPARE(named(tile, "taskId")->property("text").toString(), QStringLiteral("alpha-3"));
+        QCOMPARE(countNamed(tile, "gateMark"), 3);
+        // Bittet ein anderer Pane, nennt die Zeile ihn; auch ohne eigenen Auftrag der Kachel.
+        const QVariantMap other{{"count", 2}, {"sid", 7}, {"taskId", "B-2"}, {"text", "#7 B-2: Ausnahme\n#7 B-3: Auslieferung"}};
+        obj->setProperty("wait", other);
+        QTRY_COMPARE(named(tile, "taskId")->property("text").toString(), QStringLiteral("#7 B-2"));
+        QCOMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· wartet auf Sie (2)"));
+        QCOMPARE(countNamed(tile, "gateMark"), 0);
+        obj->setProperty("task", QVariant());
+        QTRY_VERIFY(tile->property("task").isNull());
+        QVERIFY(has("tileFrame") && has("taskStage"));
+        obj->setProperty("wait", QVariant());
+        QTRY_VERIFY(!has("tileFrame") && !has("taskStage"));
+        obj->setProperty("task", task);
 
         // Fortschritt: Breite nach Wert (geklemmt), Farbe nach Zustand, unbestimmt ohne Bewegung voll.
         auto bar = [&] { return named(tile, "progressBar"); };
@@ -877,8 +893,9 @@ private slots:
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
             "Window { id: root; width: 300; height: 200; visible: true\n"
-            "  property alias node: nh\n  property var log: []\n  property bool famC: false\n  property bool projC: false\n"
-            "  SidebarNodeHeader { id: nh; width: 240; familyWaiting: 2; projectWaiting: 1\n"
+            "  property alias node: nh\n  property var log: []\n  property bool famC: false\n  property bool projC: false\n  property int famLoose: 0\n"
+            "  SidebarNodeHeader { id: nh; width: 240; familyWait: ({ count: 2, loose: root.famLoose, attention: 1, text: \"x\" });\n"
+            "    projectWait: ({ count: 1, loose: 0, attention: 0, text: \"#7 B-2: Ausnahme\" })\n"
             "    head: ({ hierarchy: true, familyId: \"f\", familyName: \"Werkstatt\", familyShort: \"WE\", familyCount: 5,\n"
             "             familyCollapsed: root.famC, firstOfFamily: true, projectId: \"p\", projectName: \"Alpha\",\n"
             "             projectShort: \"AL\", projectCount: 3, projectCollapsed: root.projC })\n"
@@ -892,6 +909,11 @@ private slots:
         QVERIFY(visibleText(win, QStringLiteral("Werkstatt")) && visibleText(win, QStringLiteral("5")));
         QVERIFY(visibleText(win, QStringLiteral("Alpha")) && visibleText(win, QStringLiteral("3")));
         QCOMPARE(countNamed(node, "nodeWaiting"), 0);   // offen: die Kacheln zeigen es selbst
+        QCOMPARE(countNamed(node, "nodeAttention"), 0);
+        obj->setProperty("famLoose", 1);                // was an keiner Kachel steht, sagt der Kopf
+        QTRY_VERIFY(visibleText(win, QStringLiteral("2 wartet")));
+        obj->setProperty("famLoose", 0);
+        QTRY_COMPARE(countNamed(node, "nodeWaiting"), 0);
         QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(visibleText(win, QStringLiteral("Alpha"))));
         QTest::mouseClick(win, Qt::RightButton, {}, centerOf(visibleText(win, QStringLiteral("Werkstatt"))));
         QTRY_COMPARE(obj->property("log").toStringList(),
@@ -910,10 +932,12 @@ private slots:
         obj->setProperty("famC", true);
         QTRY_COMPARE(node->height(), 34.0);
         QVERIFY(visibleText(win, QStringLiteral("2 wartet")));
+        QVERIFY(visibleText(win, QStringLiteral("● 1")));
         QVERIFY(!visibleText(win, QStringLiteral("Alpha")));
         obj->setProperty("famC", false);
         node->setProperty("compact", true);
         QTRY_COMPARE(node->height(), 36.0);
+        QCOMPARE(countNamed(node, "nodeWaitingMark"), 2);
         QVERIFY(visibleText(win, QStringLiteral("WE")) && visibleText(win, QStringLiteral("AL")));
         QVERIFY(!visibleText(win, QStringLiteral("Werkstatt")));
     }

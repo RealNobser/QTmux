@@ -1166,26 +1166,10 @@ ApplicationWindow {
             icon: window.sidebarIconFor(activeSid),
             projectLine: window.projectLineOf(activeSid),
             task: extra.task || null,
+            wait: extra.wait || null,
             progress: extra.progress || null,
             others: extra.others || []
         }
-    }
-    // Auftrag der Sitzung für die Kachel (TaskBoard.tileFor); wer wartet, sagt der Kern.
-    function sessionTask(sid) {
-        if (sid < 0) return null
-        const t = taskBoard.tileFor(sid)
-        if (!t.hasTask) return null
-        return t
-    }
-    // In wie vielen dieser Sitzungen wartet etwas auf den Menschen (Kopf eines Projekts)?
-    function waitingIn(sids) {
-        let n = 0
-        for (let i = 0; i < sids.length; ++i) {
-            const s = window.sessionById(sids[i])
-            const t = window.sessionTask(sids[i])
-            if ((s && s.needsAttention) || (t && t.waitsForYou)) ++n
-        }
-        return n
     }
     // Sitzung, die beim Ziehen und im Rollen-Dialog für ein Fenster steht: die, die seinen
     // Platz in der Leiste bestimmt, sonst die des aktiven Panes.
@@ -3597,7 +3581,6 @@ ApplicationWindow {
             windowModel: windows
             activeRow: windows.activeRow
             orderModel: sidebarModel
-            waitingIn: function(sids) { return window.waitingIn(sids) }
             dropCheck: function(row, kind, nodeId) {
                 return roleOverview.dropCheck(roleOverview.uidForId(window.memberSidOf(row)), kind, nodeId, "")
             }

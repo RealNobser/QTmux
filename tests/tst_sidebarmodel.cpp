@@ -9,6 +9,8 @@
 #include "Session.h"
 #include "SessionModel.h"
 #include "SidebarModel.h"
+#include "TaskBoard.h"
+#include "TaskBookStore.h"
 #include "Window.h"
 #include "WindowModel.h"
 #include "TestSpeaks.h"
@@ -243,8 +245,6 @@ private slots:
         QCOMPARE(r.model.header(sec("fam", "au")).value("projectShort").toString(), QStringLiteral("AU"));
         QCOMPARE(r.model.header(sec("", "solo")).value("familyName").toString(), QString());
         QCOMPARE(r.model.header(QStringLiteral("G")).value("hierarchy").toBool(), false);
-        QCOMPARE(r.model.sessionIdsIn(QStringLiteral("family"), QStringLiteral("fam")).size(), 6);
-        QCOMPARE(r.model.sessionIdsIn(QStringLiteral("project"), QStringLiteral("ge")).size(), 3);
     }
 
     // Ohne Fenster an der Familie steht der Familienkopf über ihrem ersten Projekt.
@@ -307,6 +307,101 @@ private slots:
         QCOMPARE(r.model.speakerSid(w9), -1);
         QVERIFY(r.model.details(w9).isEmpty());
         QVERIFY(r.model.moveNote(w9, r.sid.value(9)).isEmpty());
+    }
+
+    // V3: Was auf den Menschen wartet, zählen Seitenfeld, Kopf und Kachel aus derselben Liste:
+    // jede Art, über alle Panes, jeden Eintrag einmal, auch nach „Später“ und bei Eingeklapptem.
+    void waitingIsCountedOnceEverywhere()
+    {
+        using taskbook::Op;
+        using roleaccess::Caller;
+        Rig r;
+        TaskBookStore book(r.dir.filePath(TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        TaskBoard board;
+        board.setStoresForTest(&r.store, &book);
+        board.setSessions(&r.sessions);
+        r.model.setBoard(&board);
+        r.family("fam", "Mess");
+        r.project("ge", "Geraet", "fam");
+        r.project("au", "Auswertung", "fam");
+        Project ge = *r.store.hierarchy().project(QStringLiteral("ge"));
+        ge.gates = {hierarchy::Gate{hierarchy::GateKind::Test, {}}};
+        QVERIFY(r.store.upsertProject(ge));
+        // Fenster 1: Coordinator (bestimmt den Platz) und Worker. Fenster 2: Worker in „au“, das
+        // keinen Coordinator hat.
+        Window *w1 = r.addWindow(1);
+        const int s1 = r.sid.value(1), s2 = r.addSession(2);
+        w1->setLayoutJson(twoPanes(50, s1, 51, s2));
+        Window *w3 = r.addWindow(3);
+        r.set(1, NodeKind::Project, "ge", Role::Coordinator);
+        r.set(2, NodeKind::Project, "ge", Role::Worker);
+        r.set(3, NodeKind::Project, "au", Role::Worker);
+        auto wait = [&](Window *w) { return r.model.details(w).value(QStringLiteral("wait")).toMap(); };
+        auto head = [&](const char *kind, const char *id, const char *what) {
+            return r.model.waiting(QString::fromLatin1(kind), QString::fromLatin1(id)).value(QString::fromLatin1(what)).toInt();
+        };
+        // Unbesetzte Stelle: an keiner Kachel, darum lose am Kopf.
+        QCOMPARE(board.waitingCount(), 1);
+        QCOMPARE(head("project", "au", "count"), 1);
+        QCOMPARE(head("project", "au", "loose"), 1);
+        QCOMPARE(head("family", "fam", "count"), 1);
+        QCOMPARE(head("family", "fam", "loose"), 0);   // sagt der Kopf des Projekts
+        QCOMPARE(head("project", "ge", "count"), 0);
+        QVERIFY(wait(w3).isEmpty() && wait(w1).isEmpty());
+
+        // Die ZWEITE Sitzung in Fenster 1 bittet um eine Ausnahme.
+        const taskbook::Result t = book.assign(r.store.hierarchy(), Caller::session(uid(1)), uid(2), QStringLiteral("Bauen"), {});
+        QVERIFY(t.ok);
+        taskbook::OpArgs a;
+        QVERIFY(book.apply(r.store.hierarchy(), Caller::session(uid(2)), t.task.ref, Op::Start, a).ok);
+        a.commit = QStringLiteral("aaaaaaa1111");
+        QVERIFY(book.apply(r.store.hierarchy(), Caller::session(uid(2)), t.task.ref, Op::Submit, a).ok);
+        a.commit.clear();
+        a.gate = QStringLiteral("test");
+        a.text = QStringLiteral("kein Tester");
+        QVERIFY(book.apply(r.store.hierarchy(), Caller::session(uid(2)), t.task.ref, Op::RequestException, a).ok);
+        QCOMPARE(board.waitingCount(), 2);
+        QCOMPARE(wait(w1).value(QStringLiteral("count")).toInt(), 1);
+        QCOMPARE(wait(w1).value(QStringLiteral("sid")).toInt(), s2);
+        QCOMPARE(wait(w1).value(QStringLiteral("text")).toString(),
+                 QStringLiteral("#%1 %2: Ausnahme vom Tor „Test“").arg(s2).arg(t.task.label()));
+        QCOMPARE(head("project", "ge", "count"), 1);
+        QCOMPARE(head("project", "ge", "loose"), 0);
+        QCOMPARE(head("family", "fam", "count"), 2);
+
+        // Eingeklappt ändert keine Zahl; „Später“ räumt nur das Seitenfeld auf.
+        r.model.setCollapsed(QStringLiteral("project"), QStringLiteral("ge"), true);
+        for (const QVariant &v : board.waiting()) board.later(v.toMap().value(QStringLiteral("key")).toString());
+        QCOMPARE(board.waitingCount(), 0);
+        QCOMPARE(board.laterCount(), 2);
+        QCOMPARE(head("project", "ge", "count"), 1);
+        QCOMPARE(head("family", "fam", "count"), 2);
+        QCOMPARE(wait(w1).value(QStringLiteral("count")).toInt(), 1);
+
+        // Meldet sich die zweite Sitzung, zählt der Kopf auch das, über alle Panes.
+        QCOMPARE(head("project", "ge", "attention"), 0);
+        r.sessions.sessionById(s2)->flagAttention({});
+        QCOMPARE(head("project", "ge", "attention"), 1);
+        QCOMPARE(head("family", "fam", "attention"), 1);
+
+        // Ein Fenster in „au“ mit einer Sitzung aus „ge“: beide Köpfe nennen den Eintrag, die
+        // Familie ihn trotzdem einmal.
+        w1->setLayoutJson(onePane(60, s1));
+        w3->setLayoutJson(twoPanes(61, r.sid.value(3), 62, s2));
+        QCOMPARE(wait(w3).value(QStringLiteral("sid")).toInt(), s2);
+        QVERIFY(wait(w1).isEmpty());
+        QCOMPARE(head("project", "ge", "count"), 1);
+        QCOMPARE(head("project", "au", "count"), 2);
+        QCOMPARE(head("family", "fam", "count"), 2);
+
+        // Läuft die Sitzung nicht mehr, bleibt der Eintrag am Kopf.
+        w3->setLayoutJson(onePane(63, r.sid.value(3)));
+        for (int i = 0; i < r.sessions.rowCount(); ++i)
+            if (static_cast<Session *>(r.sessions.sessionAt(i))->id() == s2) { r.sessions.closeSession(i); break; }
+        QCOMPARE(head("project", "ge", "count"), 1);
+        QCOMPARE(head("project", "ge", "loose"), 1);
     }
 
     // Die Gruppe eines Fensters im Projekt wirkt nicht, bleibt aber am Fenster.
@@ -515,7 +610,7 @@ private slots:
             const int n = r.windows.rowCount();
             QVERIFY2(r.model.rowCount() == n, where);
             QSet<int> source, sids;
-            QSet<QString> closedSections;
+            QSet<QString> closedSections, headSections;
             QString last;
             for (int i = 0; i < n; ++i) {
                 const int src = r.model.sourceRow(i);
@@ -532,6 +627,7 @@ private slots:
                 several += !r.model.details(r.windows.windowAt(src)).value(QStringLiteral("others")).toList().isEmpty();
                 hidden += r.at(i, SidebarModel::NodeCollapsedRole).toBool();
                 const QString section = r.at(i, SidebarModel::SectionRole).toString();
+                if (section.startsWith(kSep)) headSections.insert(section);
                 if (i && section != last) closedSections << last;
                 // Nur in der Hierarchie; Gruppen dürfen ohne Aufbau wie bisher verstreut stehen.
                 if (section.startsWith(kSep)) QVERIFY2(!closedSections.contains(section), where);
@@ -539,8 +635,13 @@ private slots:
             }
             // Die Köpfe zählen dieselben Fenster.
             int inNodes = 0;
-            for (const char *f : fams) inNodes += r.model.sessionIdsIn("family", f).size();
-            inNodes += r.model.sessionIdsIn("project", "p4").size();
+            QSet<QString> familiesSeen;
+            for (const QString &section : std::as_const(headSections)) {
+                const QVariantMap h = r.model.header(section);
+                const QString f = h.value(QStringLiteral("familyId")).toString();
+                if (f.isEmpty()) inNodes += h.value(QStringLiteral("projectCount")).toInt();
+                else if (!familiesSeen.contains(f)) { familiesSeen.insert(f); inNodes += h.value(QStringLiteral("familyCount")).toInt(); }
+            }
             QVERIFY2(inNodes == sids.size(), where);
         }
         s_structured += structured; s_several += several; s_moved += moved; s_hidden += hidden;

@@ -70,14 +70,14 @@ void TaskBoard::setSessions(SessionModel *m)
     // Öffnet oder schließt sich eine Sitzung, kann eine Freigabe auf den Menschen übergehen
     // (freigebende Stelle läuft nicht, Stufe 5).
     if (m_sessions) {
-        auto again = [this] { emit waitingChanged(); };
+        auto again = [this] { announce(); };
         connect(m_sessions, &QAbstractItemModel::rowsInserted, this, again);
         connect(m_sessions, &QAbstractItemModel::rowsRemoved, this, again);
         connect(m_sessions, &QAbstractItemModel::modelReset, this, again);
     }
     watch();
     emit sessionsChanged();
-    emit waitingChanged();
+    announce();
     emit tilesChanged();
 }
 
@@ -91,17 +91,23 @@ void TaskBoard::setStoresForTest(HierarchyStore *h, TaskBookStore *t)
 HierarchyStore *TaskBoard::hierarchy() const { return m_hForTest ? m_hForTest : HierarchyStore::instance(); }
 TaskBookStore *TaskBoard::book() const { return m_tForTest ? m_tForTest : TaskBookStore::instance(); }
 
+void TaskBoard::announce()
+{
+    ++m_revision;   // vor dem Signal: Wer zuerst hört, liest schon den neuen Stand
+    emit waitingChanged();
+}
+
 void TaskBoard::watch()
 {
     if (HierarchyStore *h = hierarchy(); h && h != m_watchedH) {
         if (m_watchedH) disconnect(m_watchedH, nullptr, this, nullptr);
         m_watchedH = h;
-        connect(h, &HierarchyStore::changed, this, [this] { emit waitingChanged(); emit tilesChanged(); });
+        connect(h, &HierarchyStore::changed, this, [this] { announce(); emit tilesChanged(); });
     }
     if (TaskBookStore *t = book(); t && t != m_watchedT) {
         if (m_watchedT) disconnect(m_watchedT, nullptr, this, nullptr);
         m_watchedT = t;
-        connect(t, &TaskBookStore::changed, this, [this] { emit waitingChanged(); emit tilesChanged(); });
+        connect(t, &TaskBookStore::changed, this, [this] { announce(); emit tilesChanged(); });
     }
 }
 
@@ -141,6 +147,12 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                       {"commit", t.commit}};
         return m;
     };
+    // An wessen Kachel der Eintrag steht: bei der Sitzung, die bittet, sonst beim Empfänger; -1,
+    // wenn keine davon läuft (dann steht er am Kopf des Knotens).
+    auto ownerSid = [this](const Task &t, const Session *by) {
+        const Session *s = by ? by : sessionOf(t.recipientUid);
+        return s ? s->id() : -1;
+    };
     if (ts && !ts->acceptsChanges() && !hidden(QStringLiteral("book"))) {
         // D5: Der Mensch sieht, dass das Buch nichts annimmt, und warum.
         out << QVariantMap{{"key", QStringLiteral("book")}, {"kind", QStringLiteral("book")},
@@ -164,6 +176,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 const Session *by = sessionOf(e.requestedBy);
                 m.insert("bySession", by ? by->id() : -1);
                 m.insert("byTitle", by ? by->title() : QString());
+                m.insert("sid", ownerSid(t, by));
                 out << m;
             }
             if (t.state == State::Approved) {
@@ -184,6 +197,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 m.insert("why", !approvers.isEmpty() ? QStringLiteral("not-running")
                                 : vacant             ? QStringLiteral("vacant")
                                                      : QStringLiteral("human-only"));
+                m.insert("sid", ownerSid(t, nullptr));
                 out << m;
             }
         }
@@ -223,6 +237,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
 }
 
 QVariantList TaskBoard::waiting() const { return waitingItems(); }
+QVariantList TaskBoard::waitingAll() const { return waitingItems(true); }
 
 QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
 {
@@ -277,7 +292,7 @@ void TaskBoard::later(const QString &key)
 {
     if (key.isEmpty() || m_later.contains(key)) return;
     m_later.insert(key);
-    emit waitingChanged();
+    announce();
 }
 
 QVariantMap TaskBoard::tileFor(int sessionId) const

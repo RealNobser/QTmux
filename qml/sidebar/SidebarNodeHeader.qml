@@ -10,9 +10,9 @@ Item {
     id: nh
     property var head: ({})
     property bool compact: false
-    // Zahl der Sitzungen darunter, in denen etwas auf den Menschen wartet.
-    property int familyWaiting: 0
-    property int projectWaiting: 0
+    // Was darunter auf den Menschen wartet (SidebarModel.waiting): {count, loose, attention, text}.
+    property var familyWait: ({})
+    property var projectWait: ({})
     // Knoten unter der gezogenen Kachel („f:<id>“, „p:<id>“) und ob es erlaubt ist. Den
     // Satz dazu zeigt die Leiste an fester Stelle: Wüchse der Kopf, rutschte das Ziel unter der
     // Maus weg.
@@ -43,7 +43,17 @@ Item {
         property string label: ""
         property string shortLabel: ""
         property int count: 0
-        property int waiting: 0
+        property var wait: ({})
+        readonly property int waiting: wait.count || 0
+        // Aufgeklappt sprechen die Kacheln; was an keiner steht, sagt weiter der Kopf.
+        readonly property bool showWaiting: waiting > 0 && (collapsed || nh.compact || (wait.loose || 0) > 0)
+        readonly property bool showAttention: collapsed && (wait.attention || 0) > 0
+        readonly property string waitText: {
+            let t = ""
+            if (waiting > 0) t += "\n" + qsTr("Wartet auf Sie:") + "\n" + wait.text
+            if ((wait.attention || 0) > 0) t += "\n" + qsTr("Meldet sich: %1").arg(wait.attention)
+            return t
+        }
         property bool collapsed: false
         property bool family: false
         readonly property string key: (family ? "f:" : "p:") + nodeId
@@ -92,10 +102,19 @@ Item {
                 font.capitalization: hr.family ? Font.AllUppercase : Font.MixedCase
                 font.letterSpacing: hr.family ? 0.66 : 0
             }
+            // Eine Sitzung meldet sich (blauer Ring der Kachel), während der Knoten zu ist.
+            Text {
+                objectName: "nodeAttention"
+                visible: hr.showAttention
+                text: "● " + (hr.wait.attention || 0)
+                textFormat: Text.PlainText
+                color: Theme.accent
+                font.pixelSize: 10
+            }
             // Eingeklappt darf ein Wartender nicht verschwinden: Der Kopf nennt die Zahl.
             Rectangle {
                 objectName: "nodeWaiting"
-                visible: hr.collapsed && hr.waiting > 0
+                visible: hr.showWaiting
                 implicitWidth: waitText.implicitWidth + 10
                 implicitHeight: 16
                 radius: 8
@@ -119,7 +138,7 @@ Item {
                 font.pixelSize: 11
             }
         }
-        // Schmale Leiste: Kürzel, daneben ein Punkt, wenn darin etwas wartet.
+        // Schmale Leiste: Kürzel, rechts „!“, wenn etwas wartet, links „●“, wenn sich eine meldet.
         Text {
             id: kz
             visible: nh.compact
@@ -130,10 +149,24 @@ Item {
             font.pixelSize: 10
             font.weight: hr.family ? Font.Bold : Font.DemiBold
         }
-        Rectangle {
-            visible: nh.compact && hr.waiting > 0
-            width: 6; height: 6; radius: 3
+        Text {
+            visible: nh.compact && hr.showAttention
+            text: "●"
+            textFormat: Text.PlainText
+            color: Theme.accent
+            font.pixelSize: 8
+            anchors.right: kz.left
+            anchors.rightMargin: 2
+            anchors.verticalCenter: kz.verticalCenter
+        }
+        Text {
+            objectName: "nodeWaitingMark"
+            visible: nh.compact && hr.showWaiting
+            text: "!"
+            textFormat: Text.PlainText
             color: Theme.warn
+            font.pixelSize: 11
+            font.bold: true
             anchors.left: kz.right
             anchors.leftMargin: 3
             anchors.verticalCenter: kz.verticalCenter
@@ -146,11 +179,11 @@ Item {
         }
         AppToolTip {
             textFormat: Text.PlainText
-            visible: nh.compact && headHover.hovered
-            text: hr.label + "  (" + hr.count + ")"
+            visible: headHover.hovered && (nh.compact || hr.waitText.length > 0)
+            text: hr.label + "  (" + hr.count + ")" + hr.waitText
         }
         Accessible.role: Accessible.Button
-        Accessible.name: hr.label
+        Accessible.name: hr.label + hr.waitText
         Accessible.onPressAction: nh.toggleRequested(hr.kind, hr.nodeId)
     }
 
@@ -164,7 +197,7 @@ Item {
         label: nh.head.familyName || ""
         shortLabel: nh.head.familyShort || ""
         count: nh.head.familyCount || 0
-        waiting: nh.familyWaiting
+        wait: nh.familyWait
         collapsed: nh.head.familyCollapsed === true
     }
     HeadRow {
@@ -177,7 +210,7 @@ Item {
         label: nh.head.projectName || ""
         shortLabel: nh.head.projectShort || ""
         count: nh.head.projectCount || 0
-        waiting: nh.projectWaiting
+        wait: nh.projectWait
         collapsed: nh.head.projectCollapsed === true
     }
 }

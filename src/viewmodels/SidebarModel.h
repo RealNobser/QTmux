@@ -101,6 +101,7 @@ public:
     Q_INVOKABLE int speakerSid(QObject *window) const;
     /// Was die Kachel im Aufbau über ihre Sitzung und die übrigen Panes sagt: {sid, task (wie
     /// `TaskBoard::tileFor`, fehlt ohne Auftrag), progress {active, state, value} (fehlt ohne),
+    /// wait {count, sid, taskId, text} (was im ganzen Fenster auf den Menschen wartet; fehlt ohne),
     /// others: [{sid, title, role, roleName, place, task}]}. `others` sind die Panes mit anderer
     /// Zugehörigkeit (Knoten oder Rolle) oder eigenem Auftrag. Leer ohne Platz im Aufbau, und
     /// dann ohne Frage an das Auftragsbuch.
@@ -118,9 +119,13 @@ public:
     Q_INVOKABLE QString projectDir(const QString &projectId) const;
     /// Fenster, die unter dieser Gruppe stehen (ohne die in einem Projekt).
     Q_INVOKABLE int groupSize(const QString &name) const;
-    /// Nummern der Sitzungen, die unter dem Knoten stehen (die den Platz bestimmen; für
-    /// Zähler wie „wartet“). `kind` family zählt die Projekte der Familie mit.
-    Q_INVOKABLE QList<int> sessionIdsIn(const QString &kind, const QString &id) const;
+    /// Was unter diesem Knoten auf den Menschen wartet: {count, loose, attention, text}. `count`
+    /// zählt die Einträge von „Wartet auf Sie“ (`TaskBoard::waitingAll`), die zum Knoten gehören
+    /// oder an einer Sitzung in einem seiner Fenster hängen, jeden einmal; dieselben Einträge
+    /// nennen die Kacheln (`details().wait`). `loose`: davon an keiner Kachel (unbesetzte Stelle,
+    /// Sitzung läuft nicht), sie zeigt allein der Kopf. `attention`: Sitzungen, die sich melden,
+    /// über alle Panes. `text`: je Eintrag eine Zeile. `kind` family zählt ihre Projekte mit.
+    Q_INVOKABLE QVariantMap waiting(const QString &kind, const QString &id) const;
 
     /// Einklappen je Familie und Projekt; gemerkt in der Einstellung `sidebar/collapsedNodes`.
     Q_INVOKABLE bool isCollapsed(const QString &kind, const QString &id) const;
@@ -168,6 +173,16 @@ private:
         bool sameDisplay(const Row &o) const;
     };
 
+    struct Wait {
+        int sid = -1;
+        QString node;       // „project:<id>“ | „family:<id>“; leer = gehört zu keinem Knoten
+        QString familyId;   // Familie des Knotens
+        QString taskId;
+        QString text;
+    };
+    const QList<Wait> &waits() const;   // gemerkt je Stand von `m_board`
+    int rowOfSession(int sid) const;    // Zeile des Fensters im Aufbau, das die Sitzung zeigt
+
     HierarchyStore *store() const;
     void connectStore();
     void connectSource();
@@ -188,6 +203,8 @@ private:
     QPointer<WindowModel> m_windows;
     QPointer<SessionModel> m_sessions;
     QPointer<TaskBoard> m_board;
+    mutable QList<Wait> m_waits;
+    mutable int m_waitsRevision = -1;
     HierarchyStore *m_storeForTest = nullptr;
     QPointer<HierarchyStore> m_connectedStore;
     QList<Row> m_rows;

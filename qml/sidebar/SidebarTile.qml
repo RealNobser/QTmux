@@ -85,8 +85,15 @@ Rectangle {
     // `Theme.roleColor()` ist eine Funktion; die beiden Werte binden an den Design-Wechsel.
     readonly property color roleColor: { Theme.dark; Theme.bgMain; return Theme.roleColor(role) }
     readonly property var task: info.task && info.task.hasTask ? info.task : null
-    readonly property bool taskWaits: task !== null && task.waitsForYou === true
-    readonly property string stageText: stageOf(task)
+    // Was im ganzen Fenster auf den Menschen wartet, dieselben Einträge wie im Seitenfeld der
+    // Übersicht (SidebarModel.details().wait). Es geht der Stufe des eigenen Auftrags vor.
+    readonly property var wait: info.wait && info.wait.count > 0 ? info.wait : null
+    readonly property bool taskWaits: wait !== null
+    readonly property bool taskLine: (task !== null || taskWaits) && queueNote.length === 0
+    readonly property bool waitIsOwn: wait !== null && wait.sid === activeSid
+    readonly property string lineId: !wait ? (task ? task.taskId : "") : (waitIsOwn ? "" : "#" + wait.sid + " ") + wait.taskId
+    readonly property string stageText: !wait ? stageOf(task)
+        : wait.count > 1 ? qsTr("wartet auf Sie (%1)").arg(wait.count) : qsTr("wartet auf Sie")
     function stageOf(task) {
         if (!task) return ""
         if (task.waitsForYou === true) return qsTr("wartet auf Sie")
@@ -100,7 +107,10 @@ Rectangle {
         }
         return task.state
     }
-    readonly property bool stageUrgent: task !== null && (taskWaits || task.state === "rework")
+    readonly property bool stageUrgent: taskWaits || (task !== null && task.state === "rework")
+    // Die Tore gehören zum Auftrag dieser Sitzung; nennt die Zeile einen anderen, fehlen sie.
+    readonly property bool showGates: taskLine && task !== null && task.state === "in-review"
+                                      && (!wait || (waitIsOwn && wait.taskId === task.taskId))
     // Panes dieses Fensters mit anderer Zugehörigkeit oder eigenem Auftrag, je eine Zeile.
     readonly property var others: info.others || []
     readonly property string othersText: {
@@ -175,11 +185,12 @@ Rectangle {
             if (tile.projectLine.length > 0) t += "\n" + tile.projectLine
             if (tile.others.length > 0) t += "\n" + qsTr("Weitere Sitzungen hier:") + "\n" + tile.othersText
             if (tile.task) {
-                t += "\n" + tile.task.taskId + " · " + tile.stageText
+                t += "\n" + tile.task.taskId + " · " + tile.stageOf(tile.task)
                 if (tile.task.title) t += " · " + tile.task.title
                 if (tile.task.gateCount > 0)
                     t += "\n" + qsTr("Tore: %1 von %2 bestanden").arg(tile.task.passed).arg(tile.task.gateCount)
             }
+            if (tile.wait) t += "\n" + qsTr("Wartet auf Sie:") + "\n" + tile.wait.text
             return t
         }
     }
@@ -420,8 +431,8 @@ Rectangle {
                 Text {
                     objectName: "taskId"
                     textFormat: Text.PlainText
-                    visible: tile.task !== null && tile.queueNote.length === 0
-                    text: tile.task ? tile.task.taskId : ""
+                    visible: tile.taskLine
+                    text: tile.lineId
                     color: Theme.textBright
                     font.pixelSize: 10
                     font.family: tile.monoFamily
@@ -431,7 +442,7 @@ Rectangle {
                 Text {
                     objectName: "taskStage"
                     textFormat: Text.PlainText
-                    visible: tile.task !== null && tile.queueNote.length === 0
+                    visible: tile.taskLine
                     text: "· " + tile.stageText
                     color: tile.stageUrgent ? Theme.warn
                          : tile.task && (tile.task.state === "approved" || tile.task.state === "release-approved")
@@ -444,15 +455,13 @@ Rectangle {
                 Text {
                     objectName: "gateCount"
                     textFormat: Text.PlainText
-                    visible: tile.task !== null && tile.task.state === "in-review"
-                             && tile.task.showCount === true && tile.queueNote.length === 0
+                    visible: tile.showGates && tile.task.showCount === true
                     text: tile.task ? tile.task.passed + "/" + tile.task.gateCount : ""
                     color: Theme.textDim
                     font.pixelSize: 10
                 }
                 Repeater {
-                    model: tile.task && tile.task.state === "in-review" && tile.task.showCount !== true
-                           && tile.queueNote.length === 0 ? tile.task.gates : []
+                    model: tile.showGates && tile.task.showCount !== true ? tile.task.gates : []
                     delegate: Rectangle {
                         id: gateMark
                         objectName: "gateMark"
@@ -468,7 +477,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0 && !tile.task
+                    visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0 && !tile.taskLine
                     text: (tile.dispDetached ? "➟ " : "⎇ ") + tile.dispBranch
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -477,7 +486,7 @@ Rectangle {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.dispDir.length > 0 && tile.queueNote.length === 0 && !tile.task
+                    visible: tile.dispDir.length > 0 && tile.queueNote.length === 0 && !tile.taskLine
                     text: tile.info.prettyDir
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -665,6 +674,7 @@ Rectangle {
         restoreReason: function(p) { return tile.restoreReason(p) }
         projectLine: tile.projectLine + (tile.others.length > 0
                          ? "\n" + qsTr("Weitere Sitzungen hier:") + "\n" + tile.othersText : "")
+                     + (tile.wait ? "\n" + qsTr("Wartet auf Sie:") + "\n" + tile.wait.text : "")
     }
 
     // Aufmerksamkeit: der ganze Tab pulsiert mit blauem Rahmen.

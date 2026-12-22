@@ -190,6 +190,19 @@ Rectangle {
                 font.pixelSize: 12
             }
 
+            // „Später“ entscheidet nichts: Kacheln und Köpfe zählen den Eintrag weiter mit.
+            Text {
+                objectName: "waitingLater"
+                readonly property int n: wp.source && wp.source.laterCount ? wp.source.laterCount : 0
+                visible: n > 0
+                Layout.fillWidth: true
+                text: qsTr("Auf später gelegt: %1. Kommt mit dem nächsten Start wieder.").arg(n)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.muted
+                font.pixelSize: 12
+            }
+
             Repeater {
                 model: wp.entries
                 delegate: Rectangle {

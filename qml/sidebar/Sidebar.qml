@@ -63,8 +63,6 @@ Rectangle {
         dropAllowed = r.allowed === true
         dropText = r.text || ""
     }
-    // Wartet in einer dieser Sitzungen etwas auf den Menschen? (Main.qml)
-    property var waitingIn: function(sids) { return 0 }
     property bool compact: false
     property real targetWidth: 240
     property int sessionsRevision: 0
@@ -266,10 +264,10 @@ Rectangle {
                         compact: sidebar.compact
                         dropKey: sidebar.dropKey
                         dropAllowed: sidebar.dropAllowed
-                        familyWaiting: sec.node && sec.head.firstOfFamily
-                            ? (sidebar.sessionsRevision, sidebar.waitingIn(sidebar.orderModel.sessionIdsIn("family", sec.head.familyId))) : 0
-                        projectWaiting: sec.node && (sec.head.projectId || "").length > 0
-                            ? (sidebar.sessionsRevision, sidebar.waitingIn(sidebar.orderModel.sessionIdsIn("project", sec.head.projectId))) : 0
+                        familyWait: sec.node && sec.head.firstOfFamily
+                            ? (sidebar.sessionsRevision, sidebar.orderModel.waiting("family", sec.head.familyId)) : ({})
+                        projectWait: sec.node && (sec.head.projectId || "").length > 0
+                            ? (sidebar.sessionsRevision, sidebar.orderModel.waiting("project", sec.head.projectId)) : ({})
                         onToggleRequested: (kind, id) => sidebar.orderModel.toggleCollapsed(kind, id)
                         onMenuRequested: (kind, id) => sidebar.nodeMenuRequested(kind, id)
                     }

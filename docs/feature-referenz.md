@@ -1793,9 +1793,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Ein Projekt ohne Fenster
   erscheint nicht; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
 - **Köpfe** (`SidebarNodeHeader.qml`): Zähler, Einklappen (Einstellung `sidebar/collapsedNodes`),
-  „wartet“, solange eingeklappt. Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
+  „wartet“ (nächster Punkt). Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
   Reihenfolge.
+- **„Wartet auf Sie“ ist überall dieselbe Liste** (`TaskBoard::waitingAll`): Ausnahme, Auslieferung,
+  unbesetzte Stelle. Die Kachel nennt, was an einer Sitzung ihres Fensters hängt, über alle Panes
+  (`details().wait`, fremdes Pane als „#7 A-2“); der Kopf zählt jeden Eintrag seines Knotens und
+  seiner Fenster einmal (`waiting`), eingeklappt immer, offen nur, wenn einer an keiner Kachel
+  steht (unbesetzte Stelle, Sitzung läuft nicht). „Später“ räumt nur das Seitenfeld auf, das die
+  Zahl der zurückgestellten nennt. Ein gesperrtes Auftragsbuch gehört zu keinem Knoten und steht
+  nur im Seitenfeld. Getrennt davon: „● n“ am eingeklappten Kopf = Sitzungen, die sich melden.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
   (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4 (nur im Aufbau). Unter 200 px
   entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne

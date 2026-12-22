@@ -21,7 +21,8 @@ class TaskBookStore;
 ///
 /// Einträge von „Wartet auf Sie“ (`waiting()`), je {key, kind, taskId, node, projectId,
 /// projectName, familyName, title, gate, gateName, reason, bySession, byTitle, commit}.
-/// `projectName` ist am Auftrag einer Familie leer, dann steht `familyName`:
+/// `sid` = Sitzung, an deren Kachel der Eintrag steht (Ausnahme: wer bittet, sonst der Empfänger;
+/// -1 = keine läuft). `projectName` ist am Auftrag einer Familie leer, dann steht `familyName`:
 /// - `exception`: eine Sitzung bittet um eine Ausnahme von einem Tor → `grant` / `decline`.
 /// - `release`: ein freigegebener Auftrag, dessen Auslieferung jetzt nur der Mensch freigeben
 ///   kann → `grant` (freigeben) / `decline` (zur Nachbesserung zurück). `why`: `human-only`
@@ -43,6 +44,7 @@ class TaskBoard : public QObject {
     QML_ELEMENT
     Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
     Q_PROPERTY(int waitingCount READ waitingCount NOTIFY waitingChanged)
+    Q_PROPERTY(int laterCount READ laterCount NOTIFY waitingChanged)
 public:
     explicit TaskBoard(QObject *parent = nullptr);
 
@@ -51,6 +53,13 @@ public:
 
     int waitingCount() const { return int(waitingItems().size()); }
     Q_INVOKABLE QVariantList waiting() const;
+    /// Dieselben Einträge samt den mit „Später“ ausgeblendeten: „Später“ räumt nur das Seitenfeld
+    /// auf, entschieden ist nichts. Köpfe und Kacheln der Seitenleiste zählen hiermit; das Feld
+    /// nennt die Zahl der ausgeblendeten (`laterCount`), damit beide Zahlen aufgehen.
+    QVariantList waitingAll() const;
+    int laterCount() const { return int(waitingItems(true).size() - waitingItems().size()); }
+    /// Steigt vor jedem `waitingChanged`; wer die Liste merkt, vergleicht damit.
+    int revision() const { return m_revision; }
     /// Erteilen bzw. freigeben. Leerer Rückgabewert = gelungen, sonst der Grund in der Sprache
     /// der App.
     Q_INVOKABLE QString grant(const QString &key, const QString &note = {});
@@ -85,6 +94,7 @@ private:
     HierarchyStore *hierarchy() const;
     TaskBookStore *book() const;
     void watch();
+    void announce();
     const Session *sessionOf(const QString &uid) const;
     /// `withLater`: auch die mit „Später“ ausgeblendeten.
     QVariantList waitingItems(bool withLater = false) const;
@@ -96,6 +106,7 @@ private:
     QPointer<HierarchyStore> m_watchedH;
     QPointer<TaskBookStore> m_watchedT;
     QSet<QString> m_later;
+    int m_revision = 0;
     mutable int m_queries = 0;
 };
 

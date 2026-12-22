@@ -1038,6 +1038,31 @@ private slots:
                 QVERIFY(QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, moved), Q_ARG(QVariant, 0)));
                 QCOMPARE(moved.toInt(), s[0]->id());
             }
+            // V3: Das ZWEITE Pane legt vor; ohne Tore wartet die Auslieferung auf den Menschen. Die
+            // Kachel nennt es, der eingeklappte Kopf auch. Beta hat keinen Coordinator: das steht
+            // an keiner Kachel, darum am Kopf, obwohl er offen ist.
+            {
+                using qtmux::taskbook::Op;
+                const auto who = qtmux::roleaccess::Caller::session(secondUid);
+                const qtmux::taskbook::TaskRef ref = m_tasks->book().openFor(secondUid).first().ref;
+                qtmux::taskbook::OpArgs args;
+                args.commit = QStringLiteral("abcdef0123456789");
+                QVERIFY(m_tasks->apply(m_store->hierarchy(), who, ref, Op::Start, {}).ok);
+                QVERIFY(m_tasks->apply(m_store->hierarchy(), who, ref, Op::Submit, args).ok);
+                QTRY_COMPARE(itemNamed(t1, QStringLiteral("taskId"))->property("text").toString(),
+                             QStringLiteral("#%1 A-2").arg(second->id()));
+                QVERIFY(itemNamed(t1, QStringLiteral("tileFrame"))->isVisible());
+                auto pill = [&](const char *name) {
+                    QQuickItem *row = headOf(QString::fromLatin1(name));
+                    return row ? itemNamed(row, QStringLiteral("nodeWaiting")) : nullptr;
+                };
+                QVERIFY(pill("Beta") && pill("Alpha"));
+                QTRY_VERIFY(pill("Beta")->isVisible());
+                QVERIFY(!pill("Alpha")->isVisible());
+                model->setCollapsed(QStringLiteral("project"), a.id, true);
+                QTRY_VERIFY(pill("Alpha")->isVisible());
+                model->setCollapsed(QStringLiteral("project"), a.id, false);
+            }
             // Der Dialog nach dem Ziehen sagt, wer bleibt.
             const QString note = model->moveNote(m_windows->windows().at(0), s[0]->id());
             QVERIFY2(note.contains(QStringLiteral("#%1").arg(second->id())), qPrintable(note));

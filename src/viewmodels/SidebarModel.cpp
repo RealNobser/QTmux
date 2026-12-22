@@ -398,6 +398,8 @@ void SidebarModel::setBoard(TaskBoard *b)
 {
     if (m_board == b) return;
     m_board = b;
+    m_waits.clear();
+    m_waitsRevision = -1;
     emit boardChanged();
 }
 
@@ -424,6 +426,24 @@ QVariantMap SidebarModel::details(QObject *window) const
                    QVariantMap{{QStringLiteral("active"), true},
                                {QStringLiteral("state"), s->progressState()},
                                {QStringLiteral("value"), s->progressValue()}});
+    // Über ALLE Panes: Was eine zweite Sitzung im Fenster erbittet, stünde sonst nirgends.
+    const QList<int> panes = r.window->sessionIds();
+    QVariantMap wait;
+    QStringList lines;
+    for (const Wait &w : waits()) {
+        if (!panes.contains(w.sid)) continue;
+        // Genannt wird zuerst, was die Sitzung der Kachel betrifft.
+        if (lines.isEmpty() || (w.sid == r.memberSid && wait.value(QStringLiteral("sid")).toInt() != w.sid)) {
+            wait.insert(QStringLiteral("sid"), w.sid);
+            wait.insert(QStringLiteral("taskId"), w.taskId);
+        }
+        lines << QStringLiteral("#%1 ").arg(w.sid) + w.text;
+    }
+    if (!lines.isEmpty()) {
+        wait.insert(QStringLiteral("count"), int(lines.size()));
+        wait.insert(QStringLiteral("text"), lines.join(QLatin1Char('\n')));
+        out.insert(QStringLiteral("wait"), wait);
+    }
     const Hierarchy &h = st->hierarchy();
     QVariantList others;
     for (const int sid : r.window->sessionIds()) {
@@ -528,16 +548,71 @@ int SidebarModel::groupSize(const QString &name) const
     return n;
 }
 
-QList<int> SidebarModel::sessionIdsIn(const QString &kind, const QString &id) const
+const QList<SidebarModel::Wait> &SidebarModel::waits() const
 {
-    QList<int> out;
-    for (const Row &r : m_rows) {
-        if (!r.inHierarchy || r.memberSid < 0) continue;
-        const bool hit = kind == QLatin1String("family") ? r.familyId == id
-                                                          : (r.nodeKind == kind && r.nodeId == id);
-        if (hit) out << r.memberSid;
+    if (!m_board || m_waitsRevision == m_board->revision()) return m_waits;
+    m_waitsRevision = m_board->revision();
+    m_waits.clear();
+    const HierarchyStore *st = store();
+    for (const QVariant &v : m_board->waitingAll()) {
+        const QVariantMap e = v.toMap();
+        const QString kind = e.value(QStringLiteral("kind")).toString();
+        Wait w;
+        w.sid = e.value(QStringLiteral("sid"), -1).toInt();
+        w.node = e.value(QStringLiteral("node")).toString();
+        if (w.node.isEmpty()) continue;   // das Buch selbst: steht nur im Seitenfeld
+        if (w.node.startsWith(QLatin1String("family:"))) w.familyId = w.node.mid(7);
+        else if (const hierarchy::Project *p = st ? st->hierarchy().project(w.node.mid(8)) : nullptr)
+            w.familyId = p->familyId;
+        w.taskId = e.value(QStringLiteral("taskId")).toString();
+        // Alle Teile in einem Zug: Ein Platzhalter in einem Profilnamen bleibt Text.
+        if (kind == QLatin1String("exception"))
+            w.text = tr("%1: Ausnahme vom Tor „%2“").arg(w.taskId, e.value(QStringLiteral("gateName")).toString());
+        else if (kind == QLatin1String("release"))
+            w.text = tr("%1: Auslieferung freigeben").arg(w.taskId);
+        else
+            w.text = e.value(QStringLiteral("role")).toString() == QLatin1String("meta-coordinator")
+                         ? tr("Meta-Coordinator fehlt") : tr("Coordinator fehlt");
+        m_waits << w;
     }
-    return out;
+    return m_waits;
+}
+
+int SidebarModel::rowOfSession(int sid) const
+{
+    if (sid < 0) return -1;
+    for (int i = 0; i < m_rows.size(); ++i)
+        if (m_rows.at(i).inHierarchy && m_rows.at(i).window && m_rows.at(i).window->sessionIds().contains(sid))
+            return i;
+    return -1;
+}
+
+QVariantMap SidebarModel::waiting(const QString &kind, const QString &id) const
+{
+    const bool family = kind == QLatin1String("family");
+    auto under = [&](const Row &r) {
+        return family ? r.familyId == id : r.nodeKind == kind && r.nodeId == id;
+    };
+    int count = 0, loose = 0, attention = 0;
+    QStringList lines;
+    if (m_structured && !id.isEmpty()) {
+        const QString node = kind + QLatin1Char(':') + id;
+        for (const Wait &w : waits()) {
+            const int row = rowOfSession(w.sid);
+            const bool here = w.node == node || (family && w.familyId == id);
+            if (!here && !(row >= 0 && under(m_rows.at(row)))) continue;
+            ++count;
+            if (row < 0 && w.node == node) ++loose;
+            lines << (row >= 0 ? QStringLiteral("#%1 ").arg(w.sid) + w.text : w.text);
+        }
+        for (const Row &r : m_rows) {
+            if (!r.inHierarchy || !under(r) || !m_sessions) continue;
+            for (const int sid : r.window->sessionIds())
+                if (const Session *s = m_sessions->sessionById(sid); s && s->needsAttention()) ++attention;
+        }
+    }
+    return {{QStringLiteral("count"), count}, {QStringLiteral("loose"), loose},
+            {QStringLiteral("attention"), attention}, {QStringLiteral("text"), lines.join(QLatin1Char('\n'))}};
 }
 
 QString SidebarModel::nodeKey(const QString &kind, const QString &id)
