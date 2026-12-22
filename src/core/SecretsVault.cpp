@@ -252,6 +252,7 @@ bool SecretsVault::setSecret(const QString &name, const QString &value) {
     m_secrets.insert(name, value);
     if (!persist()) return false;
     emit changed();
+    emit secretSaved(name);
     return true;
 }
 

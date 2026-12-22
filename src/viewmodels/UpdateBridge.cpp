@@ -49,6 +49,10 @@ UpdateBridge::UpdateBridge(Wiring wiring, QObject *parent)
             return false;
         }
         m_sessionsAtConsent = -1;
+        if (m_transferring && !m_transferAccepted) {   // begann erst nach dem Klick
+            qInfo("QTmux: Beenden fuer das Update abgelehnt: Eine Uebertragung laeuft.");
+            return false;
+        }
         return quit ? quit() : false;
     };
     // Was beim Beenden endet: die laufenden Sitzungen (Daten, der Satz kommt aus
@@ -311,12 +315,29 @@ bool UpdateBridge::perform(int action)
 {
     // Die Zustimmung zum Beenden gilt der Zahl Sitzungen, die der Dialog jetzt nennt.
     const auto a = static_cast<Flow::Action>(action);
-    if (a == Flow::Action::QuitAndInstall || a == Flow::Action::RetryInstall)
+    if (a == Flow::Action::QuitAndInstall || a == Flow::Action::RetryInstall) {
+        if (m_transferring && !m_transferAccepted) {
+            emit transferNeedsConfirmation(action);
+            return false;
+        }
         m_sessionsAtConsent = m_runningSessions;
+    }
     const bool ok = m_flow->perform(a);
     // „Version überspringen“ und „Später“ ändern sichtbare Einstellungen.
     emit settingsChanged();
     return ok;
+}
+
+bool UpdateBridge::performDespiteTransfer(int action)
+{
+    m_transferAccepted = true;   // bis diese Übertragung endet
+    return perform(action);
+}
+
+void UpdateBridge::setTransferring(bool on)
+{
+    if (!on) m_transferAccepted = false;
+    if (std::exchange(m_transferring, on) != on) emit transferringChanged();
 }
 
 bool UpdateBridge::openByHand() { return m_flow->openByHand(); }

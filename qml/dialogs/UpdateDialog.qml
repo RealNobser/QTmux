@@ -58,6 +58,7 @@ Popup {
     focus: true
     // Esc und × gehen über die escapeAction des Zustands, nicht über Qts Schließen.
     closePolicy: Popup.NoAutoClose
+    property bool paused: false   // eine Rückfrage liegt darüber; ihre Tasten gehören ihr
 
     onOpened: { Updates.setDialogVisible(true); dlg.detailsOpen = false; dlg.focusPrimary() }
     onClosed: Updates.setDialogVisible(false)
@@ -98,7 +99,7 @@ Popup {
 
     Shortcut {
         sequences: ["Escape"]
-        enabled: dlg.opened
+        enabled: dlg.opened && !dlg.paused
         onActivated: dlg.act(dlg.v.escapeAction)
     }
     // Enter wie im Widgets-Dialog des Hubs: Steht der Tastaturfokus im Dialog auf einem
@@ -117,7 +118,7 @@ Popup {
     }
     Shortcut {
         sequences: ["Return", "Enter"]
-        enabled: dlg.opened
+        enabled: dlg.opened && !dlg.paused
         onActivated: dlg.enterPressed()
     }
 

@@ -388,8 +388,10 @@ public:
     /// Meldet die Shell einer SSH-Sitzung inzwischen einen anderen Rechner als bei ihrer ersten Meldung (OSC 7)? Verglichen
     /// wird Meldung mit Meldung, nicht mit dem Ziel: Das ist oft ein Kurzname oder eine Adresse und hieße dort anders.
     bool reportsAnotherHost() const;
-    /// Überträgt gerade ein eingefügtes Bild ans andere Ende.
+    /// Ein eingefügtes Bild ist auf dem Weg ans andere Ende, vom Packen bis zum Ablegen.
     bool pastesRemotely() const;
+    /// Das Pane packt es gerade; danach zählt die Übertragung selbst.
+    void setPackingForRemote(bool on);
     void setSshPassword(const QString &pw);
 
     /// Setzt den Anzeigetitel (z. B. Portname für serielle Sessions).
@@ -533,6 +535,7 @@ signals:
     void ownerTypingChanged();
     void queueNoteChanged();
     void stallChanged();
+    void remotePasteChanged();
     void groupChanged();
     void windowIdChanged();
     void sizeChanged();
@@ -614,6 +617,7 @@ private:
     QString m_reportedHost;
     QString m_firstHost;       // nur SSH: der Rechner, mit dem verglichen wird, siehe setReportedWorkingDirectory
     quint64 m_inputSerial = 0;
+    bool m_packingForRemote = false;
     RemoteFiles *m_remoteFiles = nullptr;   // Kind dieser Sitzung, bei Bedarf angelegt
     QString m_agentId;
     QString m_agentCommand;    // zuletzt erkannte Agenten-Kommandozeile (QTMUX-85)

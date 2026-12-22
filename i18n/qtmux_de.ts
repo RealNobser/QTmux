@@ -2053,13 +2053,13 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2955"/>
-        <location filename="../qml/Main.qml" line="5282"/>
+        <location filename="../qml/Main.qml" line="5299"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Arbeitsverzeichnis öffnen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2956"/>
-        <location filename="../qml/Main.qml" line="5288"/>
+        <location filename="../qml/Main.qml" line="5305"/>
         <source>Pfad kopieren</source>
         <translation>Pfad kopieren</translation>
     </message>
@@ -2070,7 +2070,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2959"/>
-        <location filename="../qml/Main.qml" line="5293"/>
+        <location filename="../qml/Main.qml" line="5310"/>
         <source>Pfad kopiert: %1</source>
         <translation>Pfad kopiert: %1</translation>
     </message>
@@ -2312,37 +2312,37 @@ Version %1</source>
 Version %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4852"/>
+        <location filename="../qml/Main.qml" line="4869"/>
         <source>Farbschema importieren</source>
         <translation>Farbschema importieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4853"/>
+        <location filename="../qml/Main.qml" line="4870"/>
         <source>Farbschemata (*.itermcolors *.Xresources *.conf *.txt)</source>
         <translation>Farbschemata (*.itermcolors *.Xresources *.conf *.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4854"/>
+        <location filename="../qml/Main.qml" line="4871"/>
         <source>Alle Dateien (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4863"/>
+        <location filename="../qml/Main.qml" line="4880"/>
         <source>Import fehlgeschlagen</source>
         <translation>Import fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4869"/>
+        <location filename="../qml/Main.qml" line="4886"/>
         <source>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</source>
         <translation>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4885"/>
+        <location filename="../qml/Main.qml" line="4902"/>
         <source>Mehrzeilig einfügen?</source>
         <translation>Mehrzeilig einfügen?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4893"/>
+        <location filename="../qml/Main.qml" line="4910"/>
         <source>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</source>
         <translation>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</translation>
     </message>
@@ -2352,8 +2352,8 @@ Version %1</translation>
         <location filename="../qml/Main.qml" line="3056"/>
         <location filename="../qml/Main.qml" line="3059"/>
         <location filename="../qml/Main.qml" line="3365"/>
-        <location filename="../qml/Main.qml" line="4937"/>
-        <location filename="../qml/Main.qml" line="5302"/>
+        <location filename="../qml/Main.qml" line="4954"/>
+        <location filename="../qml/Main.qml" line="5319"/>
         <source>Gruppe</source>
         <translation>Gruppe</translation>
     </message>
@@ -2365,8 +2365,8 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3382"/>
-        <location filename="../qml/Main.qml" line="4976"/>
-        <location filename="../qml/Main.qml" line="5324"/>
+        <location filename="../qml/Main.qml" line="4993"/>
+        <location filename="../qml/Main.qml" line="5341"/>
         <source>Neue Gruppe …</source>
         <translation>Neue Gruppe …</translation>
     </message>
@@ -2402,8 +2402,8 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3387"/>
-        <location filename="../qml/Main.qml" line="4984"/>
-        <location filename="../qml/Main.qml" line="5329"/>
+        <location filename="../qml/Main.qml" line="5001"/>
+        <location filename="../qml/Main.qml" line="5346"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Aus Gruppe entfernen</translation>
     </message>
@@ -2443,98 +2443,98 @@ Version %1</translation>
         <translation>Nicht exakt wiederherstellbar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4994"/>
-        <location filename="../qml/Main.qml" line="5344"/>
+        <location filename="../qml/Main.qml" line="5011"/>
+        <location filename="../qml/Main.qml" line="5361"/>
         <source>Controller-Markierung entfernen</source>
         <translation>Controller-Markierung entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5007"/>
+        <location filename="../qml/Main.qml" line="5024"/>
         <source>Gruppe nach oben</source>
         <translation>Gruppe nach oben</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5011"/>
+        <location filename="../qml/Main.qml" line="5028"/>
         <source>Gruppe nach unten</source>
         <translation>Gruppe nach unten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5016"/>
+        <location filename="../qml/Main.qml" line="5033"/>
         <source>Gruppe umbenennen …</source>
         <translation>Gruppe umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5020"/>
+        <location filename="../qml/Main.qml" line="5037"/>
         <source>Gruppe auflösen</source>
         <translation>Gruppe auflösen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5034"/>
+        <location filename="../qml/Main.qml" line="5051"/>
         <source>In die Warteschlange einreihen</source>
         <translation>In die Warteschlange einreihen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5053"/>
+        <location filename="../qml/Main.qml" line="5070"/>
         <source>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</source>
         <translation>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5058"/>
+        <location filename="../qml/Main.qml" line="5075"/>
         <source>z. B. Danach bitte die Tests laufen lassen</source>
         <translation>z. B. Danach bitte die Tests laufen lassen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5075"/>
+        <location filename="../qml/Main.qml" line="5092"/>
         <source>Wartende Nachrichten</source>
         <translation>Wartende Nachrichten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5104"/>
+        <location filename="../qml/Main.qml" line="5121"/>
         <source>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</source>
         <translation>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5105"/>
+        <location filename="../qml/Main.qml" line="5122"/>
         <source>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</source>
         <translation>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5110"/>
+        <location filename="../qml/Main.qml" line="5127"/>
         <source>Es wartet nichts mehr.</source>
         <translation>Es wartet nichts mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5138"/>
+        <location filename="../qml/Main.qml" line="5155"/>
         <source>Von %1</source>
         <translation>Von %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5138"/>
+        <location filename="../qml/Main.qml" line="5155"/>
         <source>Absender unbekannt</source>
         <translation>Absender unbekannt</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5144"/>
+        <location filename="../qml/Main.qml" line="5161"/>
         <source>Entfernen</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5173"/>
+        <location filename="../qml/Main.qml" line="5190"/>
         <source>Meine Eingabezeile ist leer — jetzt zustellen</source>
         <translation>Meine Eingabezeile ist leer — jetzt zustellen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5189"/>
+        <location filename="../qml/Main.qml" line="5206"/>
         <source>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</source>
         <translation>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5199"/>
+        <location filename="../qml/Main.qml" line="5216"/>
         <source>Gruppe umbenennen</source>
         <translation>Gruppe umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5199"/>
+        <location filename="../qml/Main.qml" line="5216"/>
         <source>Neue Gruppe</source>
         <translation>Neue Gruppe</translation>
     </message>
@@ -2543,12 +2543,13 @@ Version %1</translation>
         <translation type="vanished">Sitzungen einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5224"/>
+        <location filename="../qml/Main.qml" line="5241"/>
         <source>z. B. Release 1.5</source>
         <translation>z. B. Release 1.5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5397"/>
+        <location filename="../qml/Main.qml" line="4841"/>
+        <location filename="../qml/Main.qml" line="5414"/>
         <source>QTmux beenden?</source>
         <translation>QTmux beenden?</translation>
     </message>
@@ -2573,7 +2574,7 @@ Version %1</translation>
         <translation type="vanished">%1 Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5446"/>
+        <location filename="../qml/Main.qml" line="5461"/>
         <source>… und %1 weitere</source>
         <translation>… und %1 weitere</translation>
     </message>
@@ -2695,63 +2696,64 @@ Version %1</translation>
         <translation>Gruppe: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5219"/>
+        <location filename="../qml/Main.qml" line="5236"/>
         <source>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</source>
         <translation>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2427"/>
-        <location filename="../qml/Main.qml" line="5266"/>
+        <location filename="../qml/Main.qml" line="5283"/>
         <source>Umbenennen …</source>
         <translation>Umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5248"/>
+        <location filename="../qml/Main.qml" line="5265"/>
         <source>Wartende Nachrichten …</source>
         <translation>Wartende Nachrichten …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5256"/>
+        <location filename="../qml/Main.qml" line="5273"/>
         <source>Eingabe freigeben (Zeile ist leer)</source>
         <translation>Eingabe freigeben (Zeile ist leer)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5271"/>
+        <location filename="../qml/Main.qml" line="5288"/>
         <source>Automatischer Name</source>
         <translation>Automatischer Name</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5336"/>
+        <location filename="../qml/Main.qml" line="5353"/>
         <source>Fenster schließen</source>
         <translation>Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5364"/>
+        <location filename="../qml/Main.qml" line="5381"/>
         <source>Fenster umbenennen</source>
         <translation>Fenster umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5379"/>
+        <location filename="../qml/Main.qml" line="5396"/>
         <source>Leer lassen = automatischer Name (Titel des aktiven Panes).</source>
         <translation>Leer lassen = automatischer Name (Titel des aktiven Panes).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5384"/>
+        <location filename="../qml/Main.qml" line="5401"/>
         <source>z. B. Build, Server, Logs</source>
         <translation>z. B. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5410"/>
+        <location filename="../qml/Main.qml" line="4848"/>
+        <location filename="../qml/Main.qml" line="5425"/>
         <source>Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.</source>
         <translation>Ein eingefügtes Bild wird gerade auf einen anderen Rechner übertragen. Beim Beenden bricht das ab.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5418"/>
+        <location filename="../qml/Main.qml" line="5433"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="5421"/>
+        <location filename="../qml/Main.qml" line="5436"/>
         <source>Offene Sitzungen:</source>
         <translation>Offene Sitzungen:</translation>
     </message>
@@ -3747,22 +3749,22 @@ ame</translation>
         <translation>Nachricht zugestellt — von %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1161"/>
+        <location filename="../src/core/Session.cpp" line="1168"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1166"/>
+        <location filename="../src/core/Session.cpp" line="1173"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1178"/>
+        <location filename="../src/core/Session.cpp" line="1185"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1181"/>
+        <location filename="../src/core/Session.cpp" line="1188"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</translation>
     </message>
@@ -3884,7 +3886,7 @@ ame</translation>
     </message>
     <message>
         <location filename="../src/terminal/TerminalItem.cpp" line="1135"/>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1576"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1580"/>
         <source>Dieses Ziel wird nicht geöffnet: %1</source>
         <translation>Dieses Ziel wird nicht geöffnet: %1</translation>
     </message>
@@ -3959,27 +3961,27 @@ ame</translation>
         <translation>Bild wird auf %1 abgelegt …</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1438"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1442"/>
         <source>Bild auf %1 abgelegt. QTmux löscht es dort, wenn nach %2 Tagen wieder eines eingefügt wird.</source>
         <translation>Bild auf %1 abgelegt. QTmux löscht es dort, wenn nach %2 Tagen wieder eines eingefügt wird.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1444"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1448"/>
         <source>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt auf %1 unter %2</source>
         <translation>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt auf %1 unter %2</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1490"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1494"/>
         <source>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</source>
         <translation>Bild abgelegt (%1 × %2), QTmux löscht es nach %3 Tagen.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1496"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1500"/>
         <source>Nicht eingefügt, hier wird gerade verdeckt etwas abgefragt. Das Bild liegt unter %1</source>
         <translation>Nicht eingefügt, hier wird gerade verdeckt etwas abgefragt. Das Bild liegt unter %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1497"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1501"/>
         <source>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1</source>
         <translation>Nicht eingefügt, die Eingabe hat sich inzwischen geändert. Das Bild liegt unter %1</translation>
     </message>
@@ -3988,12 +3990,12 @@ ame</translation>
         <translation type="vanished">Der Pfad gilt auf diesem Rechner, nicht auf dem entfernten.</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1583"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1587"/>
         <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
         <translation>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1604"/>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1608"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>Kein Link an dieser Stelle</translation>
     </message>
@@ -4233,79 +4235,84 @@ ame</translation>
 <context>
     <name>qtmux::RemoteFiles</name>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="181"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="193"/>
         <source>Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).</source>
         <translation>Das Bild ist zu groß für die Übertragung (%1 MB, erlaubt sind %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="193"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="205"/>
         <source>Auf %1 ließ sich kein Ordner für eingefügte Bilder anlegen.</source>
         <translation>Auf %1 ließ sich kein Ordner für eingefügte Bilder anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="212"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="224"/>
         <source>Der Ordner „%1“ auf %2 ist kein eigener, gewöhnlicher Ordner. Es wurde nichts übertragen.</source>
         <translation>Der Ordner „%1“ auf %2 ist kein eigener, gewöhnlicher Ordner. Es wurde nichts übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="227"/>
-        <location filename="../src/core/RemoteFiles.cpp" line="317"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="239"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="329"/>
         <source>Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen.</source>
         <translation>Der Zwischenordner für die Übertragung fehlt oder lässt sich nicht sicher ansprechen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="233"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="245"/>
         <source>Das Bild ließ sich nicht zwischenspeichern: %1</source>
         <translation>Das Bild ließ sich nicht zwischenspeichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="247"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="259"/>
         <source>Das Bild kam auf %1 nicht vollständig an.</source>
         <translation>Das Bild kam auf %1 nicht vollständig an.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="289"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="301"/>
         <source>Dieser Pfad lässt sich nicht sicher übertragen.</source>
         <translation>Dieser Pfad lässt sich nicht sicher übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="293"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="305"/>
         <source>Kein SFTP-Zugang zu %1 ohne Rückfrage.</source>
         <translation>Kein SFTP-Zugang zu %1 ohne Rückfrage.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="301"/>
-        <location filename="../src/core/RemoteFiles.cpp" line="326"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="313"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="338"/>
         <source>Auf %1 gibt es dort keine lesbare Datei.</source>
         <translation>Auf %1 gibt es dort keine lesbare Datei.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="305"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="317"/>
         <source>Die Datei ist zu groß für die Vorschau (%1 MB, erlaubt sind %2 MB).</source>
         <translation>Die Datei ist zu groß für die Vorschau (%1 MB, erlaubt sind %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="371"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="383"/>
         <source>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn der Eintrag dort neu gespeichert ist.</source>
         <translation>%1 hat das Passwort aus dem Vault abgelehnt. QTmux versucht es erst wieder, wenn der Eintrag dort neu gespeichert ist.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="386"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="398"/>
         <source>Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</source>
         <translation>Laut SSH-Konfiguration führt der Weg zu %1 über einen Zwischenrechner oder ein Hilfsprogramm; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="388"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="400"/>
         <source>%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</source>
         <translation>%1 fragt nach dem Passwort noch etwas; das geht im Hintergrund nicht. Bitte über das SFTP-Fenster übertragen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="389"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="401"/>
+        <source>%1 bietet kein SFTP an; das Bild lässt sich so nicht übertragen.</source>
+        <translation>%1 bietet kein SFTP an; das Bild lässt sich so nicht übertragen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RemoteFiles.cpp" line="402"/>
         <source>Die Anmeldung an %1 brach ab.</source>
         <translation>Die Anmeldung an %1 brach ab.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="390"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="403"/>
         <source>Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.</source>
         <translation>Kein SFTP-Zugang zu %1 ohne Rückfrage. Bitte über das SFTP-Fenster übertragen.</translation>
     </message>
@@ -4318,12 +4325,12 @@ ame</translation>
         <translation type="vanished">%1 hat das Passwort aus dem Tresor abgelehnt. QTmux versucht es erst wieder, wenn dort ein anderes steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="403"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="416"/>
         <source>Der eigene Ordner auf %1 lässt sich nicht sicher ansprechen.</source>
         <translation>Der eigene Ordner auf %1 lässt sich nicht sicher ansprechen.</translation>
     </message>
     <message>
-        <location filename="../src/core/RemoteFiles.cpp" line="414"/>
+        <location filename="../src/core/RemoteFiles.cpp" line="427"/>
         <source>Die Verbindung zu %1 ist abgerissen.</source>
         <translation>Die Verbindung zu %1 ist abgerissen.</translation>
     </message>
@@ -4331,7 +4338,7 @@ ame</translation>
 <context>
     <name>qtmux::SessionModel</name>
     <message>
-        <location filename="../src/viewmodels/SessionModel.cpp" line="680"/>
+        <location filename="../src/viewmodels/SessionModel.cpp" line="682"/>
         <source>Ihnen (Oberfläche)</source>
         <translation>Ihnen (Oberfläche)</translation>
     </message>
@@ -4555,70 +4562,70 @@ ame</translation>
         <translation type="vanished">Die Schreibweise dieser Shell kennt QTmux nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="71"/>
-        <location filename="../src/core/DropText.cpp" line="98"/>
-        <location filename="../src/core/DropText.cpp" line="112"/>
+        <location filename="../src/core/DropText.cpp" line="81"/>
+        <location filename="../src/core/DropText.cpp" line="108"/>
+        <location filename="../src/core/DropText.cpp" line="122"/>
         <source>Hier lassen sich nur Dateien und Ordner ablegen.</source>
         <translation>Hier lassen sich nur Dateien und Ordner ablegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="73"/>
-        <location filename="../src/core/DropText.cpp" line="103"/>
+        <location filename="../src/core/DropText.cpp" line="83"/>
+        <location filename="../src/core/DropText.cpp" line="113"/>
         <source>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</source>
         <translation>Diese Adresse nennt keine einzelne Datei und wird nicht eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="77"/>
+        <location filename="../src/core/DropText.cpp" line="87"/>
         <source>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</source>
         <translation>Die Datei liegt auf einem anderen Rechner („%1“); dafür gibt es hier keinen Pfad.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="90"/>
+        <location filename="../src/core/DropText.cpp" line="100"/>
         <source>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</source>
         <translation>Diese Shell meldet nicht, dass sie auf Eingabe wartet. Dafür braucht QTmux die Shell-Integration.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="92"/>
+        <location filename="../src/core/DropText.cpp" line="102"/>
         <source>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</source>
         <translation>Hier wartet ein Programm, das keine Einfügung erwartet; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="94"/>
+        <location filename="../src/core/DropText.cpp" line="104"/>
         <source>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</source>
         <translation>Hier wird gerade verdeckt etwas abgefragt, etwa ein Passwort; es wurde nichts eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="96"/>
+        <location filename="../src/core/DropText.cpp" line="106"/>
         <source>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</source>
         <translation>QTmux sieht hier nicht, wer liest. Es geht nur, wenn das Programm Einfügungen anfordert oder die Shell-Integration läuft.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="116"/>
+        <location filename="../src/core/DropText.cpp" line="126"/>
         <source>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</source>
         <translation>Dieser Pfad führt über „.“ oder „..“ und wird nicht eingefügt.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="118"/>
+        <location filename="../src/core/DropText.cpp" line="128"/>
         <source>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</source>
         <translation>„%1“ enthält das Zeichen %2 und lässt sich darum nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="120"/>
+        <location filename="../src/core/DropText.cpp" line="130"/>
         <source>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</source>
         <translation>In „%1“ steht ein Leerzeichen am Ende oder vor einem Strich oder Punkt; das lässt sich nicht sicher einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="100"/>
+        <location filename="../src/core/DropText.cpp" line="110"/>
         <source>Zu viele Dateien auf einmal: %1, höchstens %2.</source>
         <translation>Zu viele Dateien auf einmal: %1, höchstens %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="107"/>
+        <location filename="../src/core/DropText.cpp" line="117"/>
         <source>Bitte umbenennen oder den Pfad selbst tippen.</source>
         <translation>Bitte umbenennen oder den Pfad selbst tippen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="114"/>
+        <location filename="../src/core/DropText.cpp" line="124"/>
         <source>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</source>
         <translation>„%1“ enthält einen Zeilenumbruch oder ein unsichtbares oder unlesbares Zeichen und wird nicht eingefügt.</translation>
     </message>
@@ -4647,7 +4654,7 @@ ame</translation>
         <translation type="vanished">Mehrere Namen mit „%“ lassen sich in dieser Shell nicht zusammen einfügen.</translation>
     </message>
     <message>
-        <location filename="../src/core/DropText.cpp" line="127"/>
+        <location filename="../src/core/DropText.cpp" line="137"/>
         <source>Die Pfade sind zusammen zu lang für eine Eingabezeile.</source>
         <translation>Die Pfade sind zusammen zu lang für eine Eingabezeile.</translation>
     </message>

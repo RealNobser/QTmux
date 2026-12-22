@@ -1406,13 +1406,17 @@ bool TerminalItem::pasteImageRemotely(const pathreader::Target &, const QImage &
     m_transferContext = back;
     const QString host = files->host();
     setTransfer(QCoreApplication::translate("TerminalItem", "Bild wird auf %1 abgelegt …").arg(host), true);
+    m_session->setPackingForRemote(true);
+    const auto packed = [session = QPointer<Session>(m_session)] { if (session) session->setPackingForRemote(false); };
+    connect(back, &QObject::destroyed, m_session, packed);   // auch wenn das Pane vorher geht
     connect(back, &StoredImage::done, this, [this, back](const pastedimages::Result &r) {
         back->deleteLater();
         setTransfer(r.error, false);
     });
-    connect(back, &StoredImage::packed, this, [this](const QByteArray &png) {
+    connect(back, &StoredImage::packed, this, [this, packed](const QByteArray &png) {
         if (m_transferVia) m_transferVia->paste(png);
         else setTransfer({}, false);
+        packed();   // erst danach: Dazwischen gälte sonst einen Moment lang nichts als unterwegs
     });
     connect(files, &RemoteFiles::progress, back, [this](int percent) {
         if (m_transferRunning) setTransfer(m_transferText, true, percent);

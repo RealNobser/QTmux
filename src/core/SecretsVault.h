@@ -57,6 +57,7 @@ public:
 
 signals:
     void changed();        // Geheimnis-Liste/Existenz geändert
+    void secretSaved(const QString &name);   // auch, wenn der Wert derselbe blieb
     void lockedChanged();  // entsperrt/gesperrt
 
 private:

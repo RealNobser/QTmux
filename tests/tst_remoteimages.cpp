@@ -76,6 +76,7 @@ private slots:
     void init()
     {
         m_summary.caseStarted();
+        RemoteFiles::forgetRefusalsForTest();   // ein Fall lässt die Anmeldung scheitern; gemerkt wird das je Ziel, für alle
         m_home = QDir(m_tmp.path()).canonicalPath() + QStringLiteral("/home%1").arg(++m_serial);
         QVERIFY(QDir().mkpath(m_home));
         QGuiApplication::clipboard()->setImage(picture());
@@ -87,12 +88,16 @@ private slots:
         Pane p(sftpInto(m_home));
         p.item.paste();
         QVERIFY(p.item.transferRunning() && p.item.transferText().contains("build01"));
+        QVERIFY(p.session.pastesRemotely() && !p.session.remoteFiles()->isPasting());   // es wird noch gepackt
+        bool gap = false;   // vom Packen bis zum Ablegen ohne Lücke
+        connect(&p.session, &Session::remotePasteChanged, this, [&] { gap = gap || (p.item.transferRunning() && !p.session.pastesRemotely() && arrived().isEmpty()); });
         QTRY_VERIFY_WITH_TIMEOUT(!p.backend->captured.isEmpty(), 20000);
         QCOMPARE(arrived().size(), 1);
         const QString path = m_home + "/.cache/qtmux/paste/" + arrived().first();
         QCOMPARE(p.backend->captured, "\x1b[200~" + path.toUtf8() + " \x1b[201~");   // nichts abgeschickt
         QCOMPARE(QImage(path).size(), QSize(320, 200));
         QVERIFY(p.item.transferText().isEmpty() && !p.item.transferRunning());
+        QVERIFY(!gap && !p.session.pastesRemotely());
         QVERIFY2(p.item.linkNotice().contains("build01") && !p.item.linkNotice().contains("gilt auf diesem Rechner"), qPrintable(p.item.linkNotice()));
     }
 

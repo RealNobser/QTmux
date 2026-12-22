@@ -53,9 +53,11 @@ private slots:
     void textThatOnlyNamesTheFiles()
     {
         const QList<QUrl> two{QUrl("file:///home/ich/a%20b.png"), QUrl("file:///home/ich/\xC3\xA4.txt")};
-        for (const char *t : {"/home/ich/a b.png", "a b.png", "file:///home/ich/a%20b.png", "file:///home/ich/a b.png", "/home/ich/a b.png\n/home/ich/\xC3\xA4.txt\n", "file:///home/ich/%C3%A4.txt\r\n"})
+        for (const char *t : {"/home/ich/a b.png", "a b.png", "file:///home/ich/a%20b.png", "file:///home/ich/a b.png", "/home/ich/a b.png\n/home/ich/\xC3\xA4.txt\n", "file:///home/ich/%C3%A4.txt\r\n",
+                              "a b.png\r\xC3\xA4.txt", "a\xCC\x88.txt", "\"/home/ich/a b.png\"", "'a b.png'", "file://localhost/home/ich/a%20b.png"})
             QVERIFY2(droptext::onlyNames(QString::fromUtf8(t), two), t);
         for (const char *t : {"", "\n", "geheim", "/home/ich/a b.png geheim", "a b.png\ngeheim", "/home/ich"}) QVERIFY2(!droptext::onlyNames(QString::fromUtf8(t), two), t);
+        QVERIFY(droptext::onlyNames("~/x.png", {QUrl::fromLocalFile(QDir::homePath() + "/x.png")}));
         QVERIFY(droptext::onlyNames("C:\\bilder\\a.png", {QUrl("file:///C:/bilder/a.png")}) == (droptext::hostOs() == droptext::Os::Windows));
     }
 

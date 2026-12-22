@@ -49,13 +49,23 @@ bool isAbsolute(const QString &path, Os os)
 
 bool onlyNames(const QString &text, const QList<QUrl> &urls)
 {
+    const auto plain = [](const QString &s) { return s.normalized(QString::NormalizationForm_C); };   // macOS zerlegt „ä“
     QStringList names;
-    for (const QUrl &u : urls)
-        names << u.toLocalFile() << QString(u.toLocalFile()).replace(QLatin1Char('/'), QLatin1Char('\\')) << u.fileName() << u.toString() << u.toString(QUrl::FullyEncoded)
-              << QString::fromLatin1(u.toEncoded());
+    const QString home = QDir::homePath();
+    for (const QUrl &u : urls) {
+        const QString path = u.toLocalFile();
+        QUrl local = u;
+        local.setHost(QStringLiteral("localhost"));
+        names << path << QString(path).replace(QLatin1Char('/'), QLatin1Char('\\')) << u.fileName();
+        if (path.startsWith(home + QLatin1Char('/'))) names << QLatin1Char('~') + path.mid(home.size());
+        for (const QUrl &a : {u, local}) names << a.toString() << a.toString(QUrl::FullyEncoded);
+    }
+    for (QString &n : names) n = plain(n);
+    static const QRegularExpression ends(QStringLiteral("[\\r\\n]+"));   // der Finder trennt mit Wagenrücklauf
     bool any = false;
-    for (QStringView line : QStringView(text).split(QLatin1Char('\n'))) {
-        line = line.trimmed();
+    for (const QString &part : text.split(ends, Qt::SkipEmptyParts)) {
+        QString line = plain(part.trimmed());
+        if (line.size() >= 2 && line.front() == line.back() && (line.front() == QLatin1Char('"') || line.front() == QLatin1Char('\''))) line = line.sliced(1, line.size() - 2);
         if (line.isEmpty()) continue;
         if (!names.contains(line)) return false;
         any = true;

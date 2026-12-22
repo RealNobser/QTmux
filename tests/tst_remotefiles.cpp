@@ -51,12 +51,19 @@ class TestRemoteFiles : public QObject {
         return o;
     }
 
+    /// Ebenso, aber wie bei `sftp`: Die Anmeldung führt ein eigener Prozess darunter. Nur dem antwortet QTmux.
+    SftpRunner::Options fakeLogin(const QByteArray &script)
+    {
+        put(m_home + "/anmeldung.sh", script);
+        return fake("sh -c \"$(cat '" + (m_home + "/anmeldung.sh").toUtf8() + "')\" \"$0\"; exit $?\n");
+    }
+
 private slots:
     void cleanupTestCase() { m_summary.print("test_remotefiles"); }
     void init()
     {
         m_summary.caseStarted();
-        RemoteFiles::forgetRefusals();
+        RemoteFiles::forgetRefusalsForTest();
         QVERIFY(m_tmp.isValid());
         m_home = QDir(m_tmp.path()).canonicalPath() + QStringLiteral("/home%1").arg(++m_serial);
         QVERIFY(QDir().mkpath(m_home));
@@ -366,7 +373,7 @@ private slots:
     {
         NEEDS_SERVER();
         const auto open = [this](const QByteArray &script, const QString &password) {
-            SftpRunner::Options o = fake(script);
+            SftpRunner::Options o = fakeLogin(script);
             o.password = password;
             SftpRunner runner;
             int answer = -1;
@@ -438,7 +445,7 @@ private slots:
         RemoteFiles::setPasswordSource([&](const QString &host, int, const QString &) { return host == "build01" ? password : QString(); });
         const auto reset = qScopeGuard([] { RemoteFiles::setPasswordSource(nullptr); });
         const auto count = [this] { QFile f(m_home + "/fake.sh.pw"); return f.open(QIODevice::ReadOnly) ? int(f.readAll().count('x')) : 0; };
-        const SftpRunner::Options o = fake("case \"$*\" in *BatchMode=yes*) exit 255;; esac\n"
+        const SftpRunner::Options o = fakeLogin("case \"$*\" in *BatchMode=yes*) exit 255;; esac\n"
                                            "stty -echo; printf \"build01's password: \"; read -r p; stty echo; echo; echo x >> \"$0.pw\"; echo 'ich@build01: Permission denied (publickey,password).'; exit 255\n");
         RemoteFiles r(o);
         QSignalSpy failed(&r, &RemoteFiles::pasteFailed), noPreview(&r, &RemoteFiles::fetchFailed);
@@ -467,7 +474,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 3, 20000);
         QCOMPARE(count(), 3);
         // Im Vault neu gespeichert, auch dasselbe: Es darf wieder hinaus.
-        RemoteFiles::forgetRefusals();
+        RemoteFiles::forgetRefusalsForTest();
         r.paste("bild");
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 4, 20000);
         QCOMPARE(count(), 4);
@@ -480,12 +487,12 @@ private slots:
         QTest::addColumn<QByteArray>("after");
         QTest::addColumn<QString>("says");
         QTest::addColumn<bool>("locked");
-        const QByteArray again = "stty -echo; printf \"%s\"; read -r q; ";
         QTest::newRow("abgelehnt") << QByteArray("echo 'x: Permission denied (password).'") << "abgelehnt" << true;
         QTest::newRow("noch einmal") << QByteArray("stty -echo; printf \"ich@build01's password: \"; read -r q; echo x >> \"$0.zwei\"") << "abgelehnt" << true;
         QTest::newRow("erst gefragt, dann das Passwort") << QByteArray("stty -echo; printf \"du@build01's password: \"; read -r q; echo x >> \"$0.zwei\"") << "abgelehnt" << true;
         QTest::newRow("Netz weg") << QByteArray("echo 'Connection reset by peer'") << "brach ab" << false;
-        QTest::newRow("kein sftp") << QByteArray("echo 'subsystem request failed on channel 0'; echo 'Connection closed'") << "brach ab" << false;
+        QTest::newRow("kein sftp") << QByteArray("echo 'subsystem request failed on channel 0'; echo 'Connection closed'") << "kein SFTP" << false;
+        QTest::newRow("Frage des Servers, die nur so endet") << QByteArray("stty -echo; printf \"(ich@build01) Token's password: \"; read -r q; echo x >> \"$0.zwei\"") << "noch etwas" << false;
         QTest::newRow("zweiter Faktor") << QByteArray("stty -echo; printf '(ich@build01) Verification code: '; read -r q; echo x >> \"$0.zwei\"") << "noch etwas" << false;
     }
     void onlyARefusalLocksThePassword()
@@ -496,7 +503,7 @@ private slots:
         QFETCH(bool, locked);
         RemoteFiles::setPasswordSource([](const QString &, int, const QString &) { return QStringLiteral("geheim"); });
         const auto reset = qScopeGuard([] { RemoteFiles::setPasswordSource(nullptr); });
-        RemoteFiles r(fake("stty -echo; printf \"ich@build01's password: \"; read -r p; stty echo; echo; echo \"$p\" >> \"$0.pw\"; " + after + "; exit 255\n"));
+        RemoteFiles r(fakeLogin("stty -echo; printf \"ich@build01's password: \"; read -r p; stty echo; echo; echo \"$p\" >> \"$0.pw\"; " + after + "; exit 255\n"));
         const auto sent = [this] { QFile f(m_home + "/fake.sh.pw"); return f.open(QIODevice::ReadOnly) ? int(f.readAll().count("geheim")) : 0; };
         QSignalSpy failed(&r, &RemoteFiles::pasteFailed);
         r.paste("bild");
@@ -524,6 +531,14 @@ private slots:
         QVERIFY(!runner.holdsPasswordForTest());
         QFile leak(m_home + "/fake.sh.leck");
         QVERIFY(!leak.open(QIODevice::ReadOnly) || !leak.readAll().contains("geheim"));
+        // Und im Zweifel, wenn unter `sftp` niemand zu sehen ist, auch nicht.
+        SftpRunner::Options alone = fake("stty -echo; printf 'password: '; read -r p; echo \"[$p]\" > \"$0.leck2\"\n");
+        alone.password = "geheim";
+        SftpRunner second;
+        back = false;
+        second.open(alone, [&](const SftpRunner::Reply &r) { got = r; back = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(back, 20000);
+        QVERIFY(!got.ok && !got.passwordSent && !QFileInfo::exists(m_home + "/fake.sh.leck2"));
     }
 
     /// Ein eingestellter Zwischenrechner: eigener Satz, kein Versuch. Sagt `ssh -G` nichts, geht es weiter wie ohne.
@@ -550,8 +565,11 @@ private slots:
         QFile::setPermissions(o.ssh, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         RemoteFiles r(o);
         QSignalSpy failed(&r, &RemoteFiles::pasteFailed);
+        QElapsedTimer t;
+        t.start();
         r.paste("bild");
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 20000);
+        QVERIFY(t.elapsed() < 9000);   // fünf Sekunden Geduld
         QCOMPARE(connections(), tries ? 1 : 0);
         QCOMPARE(failed.first().first().toString().contains("Zwischenrechner"), !tries);
         QFile args(o.ssh + ".args");
@@ -589,6 +607,45 @@ private slots:
         r.fetch("/srv/ewig.png");
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 20000);
         QVERIFY(t.elapsed() >= 1400 && t.elapsed() < 6000);
+    }
+
+    /// Wer immer wieder bestellt und abbestellt, während ein Rest hängt, verlängert dessen Frist nicht.
+    void lingeringRestIsNotExtended()
+    {
+        NEEDS_SERVER();
+        RemoteFiles r(fake(slowServer("i=0; while :; do i=$((i+1)); printf '\\ra.png  1%%  %sKB 1.0KB/s 99:00 ETA' $i; sleep 0.1; done")));
+        r.setLimitsForTest({60000, 60000, 60000, 2000, 200});
+        r.fetch("/srv/a.png");
+        QTRY_VERIFY(r.runnerForTest()->isBusy() && r.hasLocalFolder());
+        QElapsedTimer t;
+        t.start();
+        while (connections() < 2 && t.elapsed() < 8000) {
+            r.cancel();
+            r.fetch("/srv/a.png");
+            QTest::qWait(300);
+        }
+        QVERIFY2(t.elapsed() < 4500, qPrintable(QString::number(t.elapsed())));
+        r.cancel();
+    }
+
+    /// Ein neuer Auftrag wartet beim Aufräumen nur auf den Befehl, der gerade läuft.
+    void newOrderStopsTheTidying()
+    {
+        NEEDS_SERVER();
+        QByteArray listing = "echo 'drwx------ 2 u g 5 Jan  2 10:00 .'";
+        for (int i = 0; i < 20; ++i) listing += "; echo '-rw------- 1 u g 4 Jan  2 10:00 " + pastedimages::fileName(QDateTime::currentDateTime().addDays(-30), quint32(i)).toUtf8() + "'";
+        RemoteFiles r(fake("d=/home/ich; printf 'x\\nsftp> '\nwhile read -r c rest; do set -- $(echo \"$rest\" | tr -d '\"'); case \"$c\" in\n"
+                           " cd) d=$1;;\n pwd) echo \"Remote working directory: $d\";;\n rm) echo x >> \"$0.rm\"; sleep 0.3;;\n"
+                           " ls) if [ \"$1\" = -la ]; then " + listing + "; else echo '-rw------- 1 u g 4 Jan  2 10:00 a.png'; fi;;\n"
+                           " get) printf bild > \"$2\";;\nesac; printf '\\nsftp> '; done\n"));
+        QSignalSpy pasted(&r, &RemoteFiles::pasted), fetched(&r, &RemoteFiles::fetched);
+        const auto removed = [this] { QFile f(m_home + "/fake.sh.rm"); return f.open(QIODevice::ReadOnly) ? int(f.readAll().count('x')) : 0; };
+        r.paste("bild");
+        QTRY_COMPARE_WITH_TIMEOUT(pasted.count(), 1, 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(removed() > 0, 5000);
+        r.fetch("/srv/a.png");
+        QTRY_COMPARE_WITH_TIMEOUT(fetched.count(), 1, 3000);
+        QVERIFY2(removed() <= 3, qPrintable(QString::number(removed())));
     }
 
     /// Verschwindet die Sitzung mitten in der Übertragung, bleibt hier nichts liegen.
@@ -674,7 +731,7 @@ private slots:
         QVERIFY(config.open(QIODevice::ReadOnly));
         const QByteArray before = config.readAll();
         put(k.filePath("config"), "NoHostAuthenticationForLocalhost yes\nVerifyHostKeyDNS yes\nCheckHostIP yes\n" + before);
-        RemoteFiles::forgetRefusals();
+        RemoteFiles::forgetRefusalsForTest();
         r.fetch("~/x.png");
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 2, 20000);
         // Eine echte Abfrage, ein echtes Nein. (Annehmen kann dieser sshd ohne besondere Rechte keines.)

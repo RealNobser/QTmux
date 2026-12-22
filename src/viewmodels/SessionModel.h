@@ -22,6 +22,7 @@ class Session;
 class SessionModel : public QAbstractListModel {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(bool transferring READ transferring NOTIFY transferringChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool preventSleep READ preventSleep WRITE setPreventSleep NOTIFY preventSleepChanged)
     // Programmen in neuen Sitzungen melden, dass QTmux Hyperlinks (OSC 8) versteht. Vorgabe AUS;
@@ -271,6 +272,7 @@ public:
     /// (für die Statusleiste; `mode`/`restoreAgents` wie bei restorePrediction).
     Q_INVOKABLE QVariantMap restoreReport(int mode, bool restoreAgents) const;
 signals:
+    void transferringChanged();
     /// Ein Ergebnis hat sich geändert (Fortsetzen gescheitert, Agent beendet).
     void restoreReportChanged();
     /// Der Mensch hat in einer Sitzung zu tippen begonnen (für „15 s nach der ersten
@@ -344,8 +346,10 @@ public:
     bool sleepInhibited() const;
     /// Kann diese Plattform das überhaupt? (Linux: derzeit nein.)
     Q_INVOKABLE bool sleepInhibitSupported() const;
-    /// Überträgt gerade eine Sitzung ein eingefügtes Bild an einen anderen Rechner? Für die Rückfrage beim Beenden.
-    Q_INVOKABLE bool transferring() const;
+    /// Ist gerade ein eingefügtes Bild auf dem Weg zu einem anderen Rechner?
+    bool transferring() const;
+    /// Fragt QTmux vor dem Beenden nach? `wanted` ist die Einstellung; eine laufende Übertragung fragt immer.
+    Q_INVOKABLE bool asksBeforeQuit(bool wanted) const { return count() > 0 && (wanted || transferring()); }
 
     // --- Stillstand-Erkennung (QTMUX-139) -----------------------------------------
     /// Takt der Abtastung. 5 s: Die Schwelle liegt im Minutenbereich, eine Abtastung je
