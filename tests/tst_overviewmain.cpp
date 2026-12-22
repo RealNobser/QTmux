@@ -43,6 +43,8 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -53,6 +55,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QTcpServer>
+#include <QTcpSocket>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -1639,6 +1642,64 @@ private slots:
         QTRY_VERIFY(!dlg->property("visible").toBool());
         call("focusActivePane");
         QTRY_VERIFY(terminalHasFocus());   // danach gehört sie wieder dem Terminal
+    }
+
+    // Dieselbe Regel mit dem echten Auslöser: ein Agent ruft über HTTP `create_session` mit
+    // focus=true und danach `close_session` auf.
+    QString mcp(const QString &tool, const QJsonObject &args)
+    {
+        const QByteArray body = QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/call"},
+            {"params", QJsonObject{{"name", tool}, {"arguments", args}}}}).toJson(QJsonDocument::Compact);
+        QTcpSocket s;
+        s.connectToHost(QHostAddress(QHostAddress::LocalHost), quint16(qgetenv("QTMUX_MCP_PORT").toUInt()));
+        s.write("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        QByteArray in;
+        (void)QTest::qWaitFor([&] { in += s.readAll(); return in.contains("\r\n\r\n") && in.contains("\"id\":1"); }, 5000);
+        return QString::fromUtf8(in);
+    }
+    void anAgentOverMcpNeverTakesTheKeyboard_data()
+    {
+        QTest::addColumn<QString>("id");
+        for (const char *d : {"", "vaultChangePwDialog", "quitConfirmDialog", "windowMenu", "cmdPopup"})
+            QTest::newRow(*d ? d : "ohne-Dialog") << QString::fromLatin1(d);
+    }
+    void anAgentOverMcpNeverTakesTheKeyboard()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, id);
+        QObject *server = byId(QStringLiteral("mcp"));
+        QVERIFY(server);
+        if (!server->property("listening").toBool()) QVERIFY(QMetaObject::invokeMethod(server, "start"));
+        QTRY_VERIFY(server->property("listening").toBool());
+        showWindow(0);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        releaseDrafts();
+        const int n = m_windows->count();
+        QObject *dlg = id.isEmpty() ? nullptr : byId(id);
+        const auto shut = qScopeGuard([&] {
+            if (dlg) QMetaObject::invokeMethod(dlg, "close");
+            byId(QStringLiteral("cmdInput"))->setProperty("text", QString());
+            dropClosedTiles();
+        });
+        if (id == QLatin1String("cmdPopup")) QVERIFY(QMetaObject::invokeMethod(byId(QStringLiteral("cmdInput")), "forceActiveFocus"));
+        else if (dlg) QVERIFY(QMetaObject::invokeMethod(dlg, "open"));
+        if (dlg) QTRY_VERIFY(dlg->property("opened").toBool());
+
+        const QString made = mcp(QStringLiteral("create_session"), {{"focus", true}});
+        QTRY_VERIFY2(m_windows->count() == n + 1, qPrintable(made));
+        QTRY_COMPARE(m_windows->activeRow(), n);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        if (!dlg) QTRY_VERIFY(terminalHasFocus());   // Positivkontrolle: Der Auslöser nimmt den Fokus wirklich
+        else QVERIFY2(!terminalHasFocus(), "create_session nahm dem Dialog die Tastatur");
+        const int sid = sessionOfWindow(n)->id();
+        const QString gone = mcp(QStringLiteral("close_session"), {{"id", sid}});
+        QTRY_VERIFY2(m_windows->count() == n, qPrintable(gone));
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        if (!dlg) return;
+        QVERIFY2(!terminalHasFocus(), "close_session nahm dem Dialog die Tastatur");
+        QTest::keyClick(m_win, Qt::Key_X);
+        QVERIFY(!anyOwnerTyping());
     }
 
     // Ein neues Fenster (Agent per MCP) baut die Panes neu und fokussiert sie auf eigenem Weg.
