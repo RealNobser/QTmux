@@ -487,24 +487,31 @@ void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
         return s;
     };
     add();
-    int sameAddress = 0;
-    for (int i = 0; i < 200; ++i) {
+    // Die Adresse soll wiederkehren: Je Runde kommen neue Sitzungen dazu, bis eine den alten Platz
+    // bekommt (höchstens 32), ohne dass dazwischen ein Ereignis läuft.
+    int sameAddress = 0, rounds = 0;
+    for (; rounds < 200 && sameAddress < 20; ++rounds) {
         const quintptr old = quintptr(add());
         QCOMPARE(m.count(), 2);
         m.closeSession(1);
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        const Session *next = add();
-        const int id = next->id();
-        sameAddress += quintptr(next) == old;
+        QList<int> ids;
+        bool again = false;
+        for (int k = 0; k < 32 && !again; ++k) {
+            const Session *next = add();
+            ids << next->id();
+            again = quintptr(next) == old;
+        }
+        sameAddress += again;
         QCoreApplication::processEvents();
-        QCOMPARE(m.count(), 2);
-        QCOMPARE(m.sessions().at(1)->id(), id);
-        m.closeSession(1);
+        QCOMPARE(m.count(), 1 + int(ids.size()));
+        for (int k = 0; k < ids.size(); ++k) QCOMPARE(m.sessions().at(1 + k)->id(), ids.at(k));
+        while (m.count() > 1) m.closeSession(m.count() - 1);
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QCoreApplication::processEvents();
     }
-    if (!sameAddress) QSKIP("Der Speicher vergab keine Adresse zweimal; der Fall kam hier nicht vor.");
-    qInfo() << "gleiche Adresse" << sameAddress << "von 200";
+    qInfo() << "gleiche Adresse" << sameAddress << "mal in" << rounds << "Runden";
+    QVERIFY2(sameAddress > 0, "Der Speicher vergab in 200 Runden keine Adresse zweimal; der Fall kam nicht vor");
 }
 
 QTEST_MAIN(TestSessionGroups)
