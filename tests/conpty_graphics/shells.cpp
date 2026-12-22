@@ -2,7 +2,9 @@
 // mit einem geladenen. Je Handgriff drei Bilder: was unser Terminal aus dem Strom macht (`VtScreen`, umbrechend wie unter
 // Windows), was die Konsole selbst für den Bildschirm hält (aus ihrem Puffer gelesen), und wie es mit der anderen Konsole aussieht.
 //   shells <cmd|powershell|pwsh> <Berichtsdatei> <conpty.dll>
+//   shells starts <Berichtsdatei> <conpty.dll>    zählt nur: Wie oft kommt ein Prompt, und wie schnell?
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -11,6 +13,7 @@
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <string>
@@ -80,10 +83,11 @@ QString trimmedRight(QString s)
 
 class ShellRun {
 public:
-    ShellRun(const Api &api, const QString &command, int cols, int rows, bool reflow) : m_api(api), m_screen(rows, cols)
+    ShellRun(const Api &api, const QString &command, int cols, int rows, bool reflow, bool answers = true) : m_api(api), m_screen(rows, cols)
     {
         m_screen.setReflow(reflow);   // an wie jede Sitzung unter Windows; aus nur für die Gegenprobe
-        QObject::connect(&m_screen, &VtScreen::outputToPty, &m_screen, [this](const QByteArray &answer) { write(answer); });
+        m_whole.start();
+        if (answers) QObject::connect(&m_screen, &VtScreen::outputToPty, &m_screen, [this](const QByteArray &answer) { write(answer); });
         HANDLE inRead = nullptr, outWrite = nullptr;
         CreatePipe(&inRead, &m_in, nullptr, 0);
         CreatePipe(&m_out, &outWrite, nullptr, 0);
@@ -127,13 +131,13 @@ public:
     }
 
     /// Bis `quietMs` lang nichts mehr kommt, und mindestens bis `until` auf dem Schirm steht (leer = egal). Falsch nach 20 s.
-    bool settle(int quietMs = 700, const QString &until = {})
+    bool settle(int quietMs = 700, const QString &until = {}, int limitMs = 20000)
     {
         QElapsedTimer total, quiet;
         total.start();
         quiet.start();
         m_untilMs = -1;
-        while (total.elapsed() < 20000) {
+        while (total.elapsed() < limitMs) {
             if (pump()) {
                 if (m_untilMs < 0 && !until.isEmpty() && m_screen.screenText().contains(until)) m_untilMs = m_since.elapsed();
                 quiet.restart();
@@ -155,11 +159,21 @@ public:
         if (got.isEmpty()) return false;
         if (m_firstMs < 0) m_firstMs = m_since.elapsed();
         m_stream += got;
+        note("kam:    ", got);
         m_screen.inputWrite(got);
         return true;
     }
+    void note(const char *what, const QByteArray &data)
+    {
+        if (m_course.size() < 60) m_course << QStringLiteral("%1 ms %2%3").arg(m_whole.elapsed(), 6).arg(QLatin1String(what), shown(data, 300));
+    }
+    /// Der Verlauf der ersten Augenblicke, mit Zeiten.
+    const QStringList &course() const { return m_course; }
+    bool alive() const { return WaitForSingleObject(m_process.hProcess, 0) == WAIT_TIMEOUT; }
+    DWORD pid() const { return m_process.dwProcessId; }
     void write(const QByteArray &data)
     {
+        note("ging hin:", data);
         DWORD n = 0;
         WriteFile(m_in, data.constData(), DWORD(data.size()), &n, nullptr);
     }
@@ -282,7 +296,8 @@ private:
     std::vector<char> m_room;
     QMutex m_mutex;
     QByteArray m_queue, m_stream;
-    QElapsedTimer m_since;
+    QElapsedTimer m_since, m_whole;
+    QStringList m_course;
     qint64 m_firstMs = -1, m_untilMs = -1;
     QList<std::pair<QString, int>> m_expected;
 };
@@ -398,9 +413,74 @@ void judge(const Snapshot &s, bool withStream)
     if (withStream) say("      Strom: " + shown(s.stream, 1500));
 }
 
+DWORD g_patienceMs = 290000;
+
+/// Wer lebt: die Shell, ihre Kinder und jede Konsole.
+void sayProcesses(DWORD shell)
+{
+    const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W e{};
+    e.dwSize = sizeof e;
+    for (BOOL more = Process32FirstW(all, &e); more; more = Process32NextW(all, &e)) {
+        const QString name = QString::fromWCharArray(e.szExeFile);
+        if (e.th32ProcessID == shell || e.th32ParentProcessID == shell || e.th32ParentProcessID == GetCurrentProcessId() || name.compare("OpenConsole.exe", Qt::CaseInsensitive) == 0)
+            say(QStringLiteral("        %1 %2, Elternprozess %3, %4 Threads").arg(name).arg(e.th32ProcessID).arg(e.th32ParentProcessID).arg(e.cntThreads));
+    }
+    CloseHandle(all);
+}
+
+/// Zählt Starts. Die Arten wechseln sich ab, damit ein kalter oder belegter Rechner alle gleich trifft.
+int starts(const Api &loaded)
+{
+    struct Kind { QString name; Api api; bool answers = true; };
+    const QList<Kind> kinds{{"System", Api()}, {"geladen", loaded}, {"geladen, Terminal antwortet nicht", loaded, false}};
+    struct Tally { QList<qint64> ms; int hung = 0; };
+    int detailed = 0;
+    bool anyLoadedPrompt = false;
+    for (const QString &shell : {QStringLiteral("pwsh"), QStringLiteral("cmd"), QStringLiteral("powershell")}) {
+        QMap<int, Tally> tally;
+        for (int round = 0; round < (shell == "pwsh" ? 30 : 10); ++round) {
+            for (int k = 0; k < kinds.size(); ++k) {
+                const int at = (k + round) % int(kinds.size());   // jedes Mal ein anderer zuerst
+                const Kind &kind = kinds.at(at);
+                if (!kind.answers && round >= 10) continue;
+                ShellRun run(kind.api, shell == "cmd" ? "cmd.exe /d" : shell + ".exe -NoLogo -NoProfile", 80, 25, true, kind.answers);
+                if (!run.error.isEmpty()) { say("  FEHLER: " + run.error); return 4; }
+                const bool here = run.settle(0, "C:\\>", detailed < 4 ? 20000 : 8000);
+                if (here) {
+                    tally[at].ms << run.untilMs();
+                    anyLoadedPrompt = anyLoadedPrompt || at == 1;
+                    continue;
+                }
+                ++tally[at].hung;
+                say(QStringLiteral("  KEIN PROMPT: %1, %2, Runde %3, Shell %4").arg(shell, kind.name).arg(round + 1).arg(run.alive() ? "lebt" : "ist beendet"));
+                if (++detailed > 4) continue;
+                sayProcesses(run.pid());
+                // Hilft ein Anstoß? Erst Enter, dann eine neue Größe.
+                run.write("\r");
+                say(QStringLiteral("        nach Enter: %1").arg(run.settle(0, "C:\\>", 4000) ? "Prompt da" : "weiter nichts"));
+                run.resize(81, 25);
+                say(QStringLiteral("        nach neuer Groesse: %1").arg(run.settle(0, "C:\\>", 4000) ? "Prompt da" : "weiter nichts"));
+                for (const QString &line : run.course()) say("        " + line);
+            }
+        }
+        for (int k = 0; k < kinds.size(); ++k) {
+            QList<qint64> ms = tally[k].ms;
+            std::sort(ms.begin(), ms.end());
+            const auto of = [&ms](double part) { return ms.isEmpty() ? -1 : ms.at(qMin(ms.size() - 1, qsizetype(part * double(ms.size())))); };
+            say(QStringLiteral("STARTS %1, %2: %3 von %4 mit Prompt; schnellster %5 ms, Mitte %6, langsamster %7")
+                    .arg(shell, kinds.at(k).name).arg(ms.size()).arg(ms.size() + tally[k].hung).arg(of(0)).arg(of(0.5)).arg(of(1)));
+        }
+    }
+    say("ENDE DER MESSUNG");
+    if (!anyLoadedPrompt) { say("KONTROLLE FEHLT: mit der geladenen Konsole kam nie ein Prompt."); return 1; }
+    say("Kontrolle in Ordnung.");
+    return 0;
+}
+
 DWORD WINAPI watchdog(void *)
 {
-    Sleep(290000);
+    Sleep(g_patienceMs);
     say("ZEITABLAUF, hier abgebrochen");
     ExitProcess(9);
 }
@@ -412,6 +492,7 @@ int run(const QStringList &args)
     g_reportPath = args.at(2).toStdWString();
     const std::wstring dllPath = args.at(3).toStdWString();
     DeleteFileW(g_reportPath.c_str());
+    if (shell == "starts") g_patienceMs = 690000;
     CreateThread(nullptr, 0, watchdog, nullptr, 0, nullptr);
     g_job = CreateJobObjectW(nullptr, nullptr);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -426,6 +507,7 @@ int run(const QStringList &args)
     if (!loaded.create || !loaded.resize || !loaded.close) { say(QStringLiteral("Die geladene Konsole laesst sich nicht benutzen, Fehler %1").arg(GetLastError())); return 3; }
 
     say("#### " + shell);
+    if (shell == "starts") return starts(loaded);
     say("== System");
     const QList<Snapshot> a = drive(Api(), shell);
     for (const Snapshot &s : a) judge(s, false);
