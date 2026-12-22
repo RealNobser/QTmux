@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <utility>
 
 namespace qtmux {
@@ -33,15 +34,15 @@ struct Pool {
 /// Nie abgebaut: Der Abbau eines Vorrats wartet auf seine Fäden, ohne Grenze.
 Pool &pool(ImageWork::Lane lane)
 {
-    static Pool *pools[2] = {};
+    static Pool *pools[std::size(ImageWork::kLanes)] = {};
     static const bool once = [] {
-        for (const auto l : {ImageWork::Lane::Preview, ImageWork::Lane::Store}) {
+        for (const auto l : ImageWork::kLanes) {
             pools[int(l)] = new Pool;
             pools[int(l)]->threads.setMaxThreadCount(ImageWork::threads(l));
         }
         qAddPostRoutine([] {
-            pools[int(ImageWork::Lane::Preview)]->threads.clear();
-            for (const auto l : {ImageWork::Lane::Store, ImageWork::Lane::Preview}) {
+            for (const auto l : {ImageWork::Lane::Preview, ImageWork::Lane::Output}) pools[int(l)]->threads.clear();
+            for (const auto l : {ImageWork::Lane::Store, ImageWork::Lane::Preview, ImageWork::Lane::Output}) {
                 // Auf einen, der seine Frist schon hinter sich hat, wartet niemand mehr.
                 QElapsedTimer t;
                 t.start();
@@ -90,7 +91,7 @@ bool ImageWork::allStuck(Lane lane) { return pool(lane).overdue() >= threads(lan
 
 void ImageWork::leaveIfRunning(int exitCode)
 {
-    for (const auto l : {Lane::Preview, Lane::Store}) {
+    for (const auto l : kLanes) {
         if (pool(l).threads.activeThreadCount() == 0) continue;
         std::fflush(nullptr);
         std::_Exit(exitCode);
@@ -108,7 +109,7 @@ bool ImageWork::start(Job job, int limitMs)
             const QMutexLocker lock(&t->mutex);
             // Die Frist lief ab, bevor er an der Reihe war: Dem Menschen ist schon gesagt, dass nichts daraus wurde. Verschwand
             // nur das Pane, entfällt eine Vorschau; ein eingefügtes Bild wird trotzdem abgelegt.
-            if (t->dropped || (!t->owner && lane == Lane::Preview)) return;
+            if (t->dropped || (!t->owner && lane != Lane::Store)) return;
             t->began = true;
             if (t->owner)
                 QMetaObject::invokeMethod(t->owner, [self = t->owner, t, limitMs] { if (self->m_current == t) self->m_timer.start(limitMs); }, Qt::QueuedConnection);

@@ -396,6 +396,7 @@ private slots:
     {
         QCOMPARE(ImageWork::threads(ImageWork::Lane::Preview), 2);
         QCOMPARE(ImageWork::threads(ImageWork::Lane::Store), 1);
+        QCOMPARE(ImageWork::threads(ImageWork::Lane::Output), 1);
         std::atomic_bool release = false;
         std::atomic_int loads = 0;
         const auto hang = [&](const QString &, const std::atomic_bool &) {
@@ -427,6 +428,10 @@ private slots:
         store.start(image, path("ablage"));
         QTRY_COMPARE(done.count(), 1);
         QVERIFY(done.first().first().value<pastedimages::Result>().ok());
+        ImageWork output(ImageWork::Lane::Output);
+        bool drawn = false;
+        QVERIFY(output.start([&]() -> ImageWork::Report { return [&] { drawn = true; }; }, 5000));
+        QTRY_VERIFY(drawn);
 
         release = true;
         QTRY_VERIFY(!ImageWork::allStuck(ImageWork::Lane::Preview));

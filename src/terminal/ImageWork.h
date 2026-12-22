@@ -10,8 +10,8 @@ namespace qtmux {
 
 /// Bildarbeit neben dem Oberflächen-Thread (QTMUX-171), ein Auftrag zur Zeit je `ImageWork`.
 ///
-/// 🔑 Zwei getrennte Vorräte für die ganze App, beide nicht der gemeinsame von Qt (auf den wartet die
-/// Anwendung beim Beenden ohne Grenze): zwei Fäden für die Vorschau, einer fürs Ablegen. Eine Vorschau, die an
+/// 🔑 Getrennte Vorräte für die ganze App, alle nicht der gemeinsame von Qt (auf den wartet die
+/// Anwendung beim Beenden ohne Grenze): zwei Fäden für die Vorschau, einer fürs Ablegen, einer für Bilder aus der Ausgabe eines Programms. Eine Vorschau, die an
 /// einem toten Netzlaufwerk hängt, hält so kein Einfügen auf.
 ///
 /// Ein hängender Auftrag lässt sich nicht beenden. Nach seiner Frist gilt er als überfällig: Der Auftraggeber
@@ -20,12 +20,13 @@ namespace qtmux {
 class ImageWork : public QObject {
     Q_OBJECT
 public:
-    enum class Lane { Preview, Store };
+    enum class Lane { Preview, Store, Output };
+    static constexpr Lane kLanes[] = {Lane::Preview, Lane::Store, Lane::Output};
     static constexpr int threads(Lane lane) { return lane == Lane::Preview ? 2 : 1; }
-    /// Beim Beenden wartet die App höchstens so lange auf laufende Aufträge. Eine Vorschau braucht dann niemand mehr. Auf
+    /// Beim Beenden wartet die App höchstens so lange auf laufende Aufträge. Eine Vorschau oder ein Bild aus der Ausgabe braucht dann niemand mehr. Auf
     /// das Ablegen wartet sie bis zu dessen Frist: Der Mensch hat es eben ausgelöst, und nach dem Ende könnte ihm
     /// niemand mehr sagen, dass nichts daraus wurde. Gewöhnlich ist das eine viertel Sekunde.
-    static constexpr int quitWaitMs(Lane lane) { return lane == Lane::Preview ? 300 : 20000; }
+    static constexpr int quitWaitMs(Lane lane) { return lane == Lane::Store ? 20000 : 300; }
 
     using Report = std::function<void()>;    ///< läuft danach im Oberflächen-Thread
     using Job = std::function<Report()>;     ///< läuft im Hintergrund
