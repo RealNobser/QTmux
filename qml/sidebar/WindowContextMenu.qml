@@ -13,7 +13,8 @@ ThemedMenu {
     id: root
 
     // Setzt der Öffnende vor popup().
-    property int row: -1
+    // 🔑 Die Kennung, nie die Zeile: Entsteht oder endet bei offenem Menü ein Fenster davor, meinte
+    // die Zeile ein anderes.
     property int windowId: -1
     property string currentName: ""
     property string currentGroup: ""
@@ -34,9 +35,9 @@ ThemedMenu {
     signal openDirRequested(string dir)
     signal copyPathRequested(string dir)
     // group = "" heißt: aus der Gruppe nehmen.
-    signal groupRequested(int row, string group)
-    signal newGroupRequested(int row)
-    signal closeRequested(int row)
+    signal groupRequested(int windowId, string group)
+    signal newGroupRequested(int windowId)
+    signal closeRequested(int windowId)
     // Für alle Panes des Windows.
     signal clearControllerRequested(int windowId)
     // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = kein Aufbau, Eintrag fehlt).
@@ -45,7 +46,7 @@ ThemedMenu {
     // Zweiter Weg neben dem Ziehen: Knoten, an die das Fenster kann, [{kind, id, label, allowed}].
     // Leer = kein Aufbau, das Untermenü fehlt.
     property var moveTargets: []
-    signal moveRequested(int row, string kind, string nodeId)
+    signal moveRequested(int windowId, string kind, string nodeId)
     // Der Eintrag eines Untermenüs entsteht aus dieser Vorlage; Aussehen wie die übrigen, und ohne
     // Ziele nimmt er keinen Platz. Sein Zeichen steht am Untermenü selbst (siehe dort).
     delegate: AppMenuItem {
@@ -136,7 +137,7 @@ ThemedMenu {
                 required property var modelData
                 label: modelData.label       // Namen von Projekten und Familien: wörtlich
                 enabled: modelData.allowed === true
-                onTriggered: root.moveRequested(root.row, modelData.kind, modelData.id)
+                onTriggered: root.moveRequested(root.windowId, modelData.kind, modelData.id)
             }
         }
     }
@@ -168,7 +169,7 @@ ThemedMenu {
             required property string modelData
             label: modelData       // Gruppennamen kommen auch über MCP herein: wörtlich
             checkable: true
-            onTriggered: root.groupRequested(root.row,
+            onTriggered: root.groupRequested(root.windowId,
                              wGroupItem.modelData === root.currentGroup ? "" : wGroupItem.modelData)
             Binding {
                 target: wGroupItem
@@ -180,19 +181,19 @@ ThemedMenu {
     AppMenuItem {
         text: qsTr("Neue Gruppe …")
         icon.source: root.iconSrc("plus")
-        onTriggered: root.newGroupRequested(root.row)
+        onTriggered: root.newGroupRequested(root.windowId)
     }
     AppMenuItem {
         text: qsTr("Aus Gruppe entfernen")
         enabled: root.currentGroup.length > 0
         icon.source: root.iconSrc("x")
-        onTriggered: root.groupRequested(root.row, "")
+        onTriggered: root.groupRequested(root.windowId, "")
     }
     MenuSeparator {}
     AppMenuItem {
         text: qsTr("Fenster schließen")
         icon.source: root.iconSrc("x")
-        onTriggered: root.closeRequested(root.row)
+        onTriggered: root.closeRequested(root.windowId)
     }
     // Roter MCP-Controller-Tab lässt sich sonst vom Menschen nicht zurücksetzen
     // (attach_controller ist MCP-only) — für alle Panes des Windows entfernen.

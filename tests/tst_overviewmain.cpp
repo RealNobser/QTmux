@@ -383,15 +383,15 @@ class TestOverviewMain : public QObject {
         for (int i = 1; i <= 12; ++i) QTest::mouseMove(m_win, from + (to - from) * i / 12, 10);
         if (release) QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
     }
-    static void emitMove(QObject *menu, int row, const QString &kind, const QString &id)
+    static void emitMove(QObject *menu, int windowId, const QString &kind, const QString &id)
     {
-        QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, row), Q_ARG(QString, kind), Q_ARG(QString, id));
+        QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, windowId), Q_ARG(QString, kind), Q_ARG(QString, id));
     }
     // Das Kontextmenü der Fenster-Kacheln.
     QObject *windowMenu() const
     {
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("row").isValid()) return o;
+            if (o->property("currentGroup").isValid() && o->property("typingSid").isValid() && o->property("moveTargets").isValid()) return o;
         return nullptr;
     }
     // Wohin die Tasten gehen (oder gingen, sobald das System das Fenster aktiv macht): die Kette der
@@ -1355,7 +1355,6 @@ private slots:
         QVERIFY(menu);
         QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t1));
         QTRY_VERIFY(menu->property("visible").toBool());
-        QCOMPARE(menu->property("row").toInt(), 0);
         QCOMPARE(menu->property("windowId").toInt(), order[0]);
         QMetaObject::invokeMethod(menu, "close");
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -1407,7 +1406,7 @@ private slots:
         QCOMPARE(names, (QStringList{QStringLiteral("Alpha (Werkstatt)"), QStringLiteral("Beta"), QStringLiteral("Familie Werkstatt")}));
         QMetaObject::invokeMethod(menu, "close");
         QTRY_VERIFY(!menu->property("visible").toBool());
-        emitMove(menu, 3, QStringLiteral("project"), QStringLiteral("alpha"));
+        emitMove(menu, order[3], QStringLiteral("project"), QStringLiteral("alpha"));
         QTRY_VERIFY(role->property("opened").toBool());
         QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
         QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
@@ -1923,6 +1922,104 @@ private slots:
         QCOMPARE(texts().size(), 4);
         m_windows->setWindowGroup(0, {});
         QTRY_COMPARE(texts(), QStringList{QStringLiteral("Zwei")} + plain);
+    }
+
+    // Das Fenstermenü wirkt auf das Fenster, für das es geöffnet wurde, auch wenn davor inzwischen eines
+    // entstand oder endete. Gibt es das gemeinte nicht mehr, geschieht nichts.
+    void windowMenuKeepsItsWindow_data()
+    {
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<QString>("entry");
+        for (const char *c : {"davor-neu", "davor-weg", "selbst-weg"})
+            for (const char *e : {"schliessen", "gruppe", "neue-gruppe", "verschieben"})
+                QTest::addRow("%s-%s", c, e) << QString::fromLatin1(c) << QString::fromLatin1(e);
+    }
+    void windowMenuKeepsItsWindow()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(QString, change);
+        QFETCH(QString, entry);
+        const int before = m_windows->count();
+        Project p;
+        p.id = QStringLiteral("wm");
+        p.name = QStringLiteral("Menueprobe");
+        QVERIFY(m_store->upsertProject(p));
+        QObject *role = nullptr, *naming = byId(QStringLiteral("groupNameDialog"));
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && o->property("sessionUid").isValid() && o->property("windowNote").isValid()) role = o;
+        QVERIFY(role && naming);
+        QList<qtmux::Session *> s;
+        for (int i = 0; i < 3; ++i) { s << addWindow(); QVERIFY(s.last()); }
+        const QList<int> ids = windowIds();
+        const int first = ids[before], meant = ids[before + 1], after = ids[before + 2];
+        const QString meantUid = s[1]->uid();
+        const auto closeId = [&](int id) {
+            const int row = m_windows->rowForId(id);
+            if (row >= 0) QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, row));
+        };
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(role, "close");
+            QMetaObject::invokeMethod(naming, "close");
+            QMetaObject::invokeMethod(windowMenu(), "close");
+            (void)QTest::qWaitFor([&] { return !windowMenu()->property("visible").toBool() && !role->property("visible").toBool() && !naming->property("visible").toBool(); });
+            while (m_windows->count() > before) closeId(m_windows->windows().last()->id());
+            m_store->removeProject(QStringLiteral("wm"));
+            dropClosedTiles();
+        });
+        QTRY_VERIFY(tileOf(meant));
+        QVERIFY(sceneStill(m_win));
+        QObject *menu = windowMenu();
+        QVERIFY(menu);
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(meant)));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("windowId").toInt(), meant);
+
+        if (change == QLatin1String("davor-neu")) {
+            QVERIFY(addWindow());
+            m_windows->moveWindow(m_windows->count() - 1, before);
+            QCOMPARE(m_windows->rowForId(meant), before + 2);
+        } else {
+            closeId(change == QLatin1String("davor-weg") ? first : meant);
+        }
+        const bool gone = change == QLatin1String("selbst-weg");
+        const QList<int> now = windowIds();
+        const auto groups = [&] { QStringList g; for (auto *w : m_windows->windows()) g << w->group(); return g; };
+        const QStringList plain = groups();
+        const auto choose = [&](QObject *in, const QString &text) {
+            for (int i = 0; i < in->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(in, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->property("text").toString() == text) return QMetaObject::invokeMethod(it, "triggered");
+            }
+            return false;
+        };
+        const auto groupOf = [&](int id) { auto *w = m_windows->windowById(id); return w ? w->group() : QStringLiteral("fort"); };
+        if (entry == QLatin1String("schliessen")) {
+            QVERIFY(choose(menu, QStringLiteral("Fenster schließen")));
+            QList<int> want = now;
+            want.removeAll(meant);
+            QCOMPARE(windowIds(), want);
+        } else if (entry == QLatin1String("gruppe")) {
+            QVERIFY(QMetaObject::invokeMethod(menu, "groupRequested", Q_ARG(int, menu->property("windowId").toInt()), Q_ARG(QString, QStringLiteral("Gemeint"))));
+            QCOMPARE(groupOf(meant), gone ? QStringLiteral("fort") : QStringLiteral("Gemeint"));
+            QCOMPARE(groups().count(QStringLiteral("Gemeint")), gone ? 0 : 1);
+        } else if (entry == QLatin1String("neue-gruppe")) {
+            QVERIFY(choose(menu, QStringLiteral("Neue Gruppe …")));
+            if (gone) { QTest::qWait(50); QVERIFY(!naming->property("visible").toBool()); return; }
+            QTRY_VERIFY(naming->property("opened").toBool());
+            // Auch solange der Dialog offen steht, darf sich die Liste ändern.
+            m_windows->moveWindow(m_windows->rowForId(after), before);
+            byId(QStringLiteral("groupNameField"))->setProperty("text", QStringLiteral("Getauft"));
+            QVERIFY(QMetaObject::invokeMethod(naming, "accept"));
+            QCOMPARE(groupOf(meant), QStringLiteral("Getauft"));
+            QCOMPARE(groups().count(QStringLiteral("Getauft")), 1);
+        } else {
+            QVERIFY(choose(menu->findChild<QObject *>(QStringLiteral("moveMenu")), QStringLiteral("Menueprobe")));
+            if (gone) { QTest::qWait(50); QVERIFY(!role->property("visible").toBool()); return; }
+            QTRY_VERIFY(role->property("opened").toBool());
+            QCOMPARE(role->property("sessionUid").toString(), meantUid);
+        }
+        if (gone) QCOMPARE(groups(), plain);
     }
 
     // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren

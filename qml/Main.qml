@@ -3209,7 +3209,7 @@ ApplicationWindow {
                             let cw = window.activeWindowObj()
                             let cwTitle = cw ? window.windowTitle(cw) : qsTr("Aktives Fenster")
                             c.push({ title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
-                                     run: function(){ groupNameDialog.start(windows.activeRow) } })
+                                     run: function(){ groupNameDialog.start(window.activeWindowId) } })
                             let gs = windows.groups()
                             for (let gi = 0; gi < gs.length; ++gi) {
                                 c.push({ title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
@@ -3578,7 +3578,7 @@ ApplicationWindow {
                 ShortcutMenuItem {
                     text: qsTr("Neue Gruppe …")
                     icon.source: window.icon("plus"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                    onTriggered: groupNameDialog.start(windows.activeRow)
+                    onTriggered: groupNameDialog.start(window.activeWindowId)
                 }
                 ShortcutMenuItem {
                     text: qsTr("Aus Gruppe entfernen")
@@ -3678,7 +3678,6 @@ ApplicationWindow {
             // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
             onWindowContextMenuRequested: (tile) => {
                 const now = window.describeWindow(tile.wobj)
-                windowMenu.row = sidebarModel.sourceRow(tile.index)
                 windowMenu.windowId = tile.windowId
                 windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
                 windowMenu.currentGroup = tile.group
@@ -3687,7 +3686,7 @@ ApplicationWindow {
                 windowMenu.queueSid = tile.queueSid
                 windowMenu.typingSid = now.typingSid
                 windowMenu.groupList = windows.groups()
-                windowMenu.roleSid = roleOverview.nodeChoices().length > 1 ? window.memberSidOf(windowMenu.row) : -1
+                windowMenu.roleSid = roleOverview.nodeChoices().length > 1 ? window.memberSidOf(windows.rowForId(tile.windowId)) : -1
                 windowMenu.moveTargets = windowMenu.roleSid >= 0 ? window.moveTargetsOf(windowMenu.roleSid) : []
                 window.popupSidebarMenu(windowMenu)
             }
@@ -4818,20 +4817,20 @@ ApplicationWindow {
     AppDialog {
         id: groupNameDialog
         width: 380
-        property int row: -1          // >= 0: Window dieser Zeile zuordnen
+        property int windowId: -1     // >= 0: dieses Window zuordnen; Kennung, die Zeile kann wandern
         property string renaming: ""  // nicht leer: bestehende Gruppe umbenennen
         title: renaming.length > 0 ? qsTr("Gruppe umbenennen") : qsTr("Neue Gruppe")
         standardButtons: Dialog.Ok | Dialog.Cancel
 
-        function start(r) { row = r; renaming = ""; groupNameField.text = ""; open() }
-        function startRename(name) { row = -1; renaming = name; groupNameField.text = name; open() }
+        function start(id) { windowId = id; renaming = ""; groupNameField.text = ""; open() }
+        function startRename(name) { windowId = -1; renaming = name; groupNameField.text = name; open() }
 
         onOpened: { groupNameField.forceActiveFocus(); groupNameField.selectAll() }
         onAccepted: {
             const name = groupNameField.text.trim()
             if (name.length === 0) return
             if (renaming.length > 0) windows.renameGroup(renaming, name)
-            else if (row >= 0) windows.setWindowGroup(row, name)
+            else windows.setWindowGroup(windows.rowForId(windowId), name)
         }
         ColumnLayout {
             spacing: 8
@@ -4880,12 +4879,13 @@ ApplicationWindow {
             App.copyToClipboard(dir)
             window.notifyToast(qsTr("Pfad kopiert: %1").arg(dir))
         }
-        onGroupRequested: (row, group) => windows.setWindowGroup(row, group)
-        onNewGroupRequested: (row) => groupNameDialog.start(row)
+        // Gibt es das Fenster nicht mehr, ist die Zeile -1, und es geschieht nichts.
+        onGroupRequested: (id, group) => windows.setWindowGroup(windows.rowForId(id), group)
+        onNewGroupRequested: (id) => { if (windows.windowById(id)) groupNameDialog.start(id) }
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
-        onMoveRequested: (row, kind, id) => window.moveWindowToNode(row, kind, id)
+        onMoveRequested: (windowId, kind, id) => { if (windows.windowById(windowId)) window.moveWindowToNode(windows.rowForId(windowId), kind, id) }
         onRoleRequested: (sid) => roleDialog.openFor(roleOverview.uidForId(sid))
-        onCloseRequested: (row) => window.closeWindowRow(row)
+        onCloseRequested: (id) => window.closeWindowRow(windows.rowForId(id))
         onClearControllerRequested: (windowId) => {
             const w = windows.windowById(windowId)
             if (!w) return

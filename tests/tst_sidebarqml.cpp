@@ -215,7 +215,7 @@ private slots:
         QScopedPointer<QObject> win(create(engine,
             "Window { width: 500; height: 900; visible: true\n"
             "  property alias menu: m\n"
-            "  WindowContextMenu { id: m; row: 3; currentGroup: \"B\" } }\n"));
+            "  WindowContextMenu { id: m; windowId: 3; currentGroup: \"B\" } }\n"));
         QVERIFY(win);
         auto *menu = win->property("menu").value<QObject *>();
         QVERIFY(menu);
@@ -253,7 +253,7 @@ private slots:
         QScopedPointer<QObject> win(create(engine,
             "Window { width: 500; height: 900; visible: true\n"
             "  property alias menu: m\n"
-            "  WindowContextMenu { id: m; row: 3; windowId: 7; currentName: \"Build\"; currentGroup: \"Beta\";\n"
+            "  WindowContextMenu { id: m; windowId: 7; currentName: \"Build\"; currentGroup: \"Beta\";\n"
             "    groupList: [\"Alpha\", \"Beta\"]; currentDir: \"/tmp/x\"; queueSid: 4; typingSid: -1 } }\n"));
         QVERIFY(win);
         QPointer<QObject> m = win->property("menu").value<QObject *>();
@@ -384,15 +384,15 @@ private slots:
         QSignalSpy moved(menu, SIGNAL(moveRequested(int,QString,QString)));
         QVERIFY(QMetaObject::invokeMethod(menuItem(menu->findChild<QObject *>(QStringLiteral("moveMenu")), 0), "triggered"));
         QCOMPARE(moved.count(), 1);
-        QCOMPARE(moved.at(0), (QVariantList{3, QStringLiteral("none"), QString()}));
+        QCOMPARE(moved.at(0), (QVariantList{7, QStringLiteral("none"), QString()}));
         // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
         // entfernen“ ebenso.
         QCOMPARE(group.count(), 3);
-        QCOMPARE(group.at(0), (QVariantList{3, QStringLiteral("Alpha")}));
-        QCOMPARE(group.at(1), (QVariantList{3, QString()}));
-        QCOMPARE(group.at(2), (QVariantList{3, QString()}));
-        QCOMPARE(newGroup.count(), 1); QCOMPARE(newGroup.at(0).at(0).toInt(), 3);
-        QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 3);
+        QCOMPARE(group.at(0), (QVariantList{7, QStringLiteral("Alpha")}));
+        QCOMPARE(group.at(1), (QVariantList{7, QString()}));
+        QCOMPARE(group.at(2), (QVariantList{7, QString()}));
+        QCOMPARE(newGroup.count(), 1); QCOMPARE(newGroup.at(0).at(0).toInt(), 7);
+        QCOMPARE(close.count(), 1);    QCOMPARE(close.at(0).at(0).toInt(), 7);
         QCOMPARE(ctrl.count(), 1);     QCOMPARE(ctrl.at(0).at(0).toInt(), 7);
 
         QObject *x = menuItem(menu, 18);
@@ -685,7 +685,7 @@ private slots:
             "    newTypeLabel: \"<b>Zsh</b>\"; toggleShortcutText: \"Ctrl+B\"; proposalName: \"<b>P</b>\"\n"
             "    describeWindow: function(w) { return {} }\n"
             "    isGroupCollapsed: function(n) { return false }\n    groupSize: function(n) { return 0 } }\n"
-            "  WindowContextMenu { id: m; row: 0; windowId: 1; groupList: [\"<b>Beta</b> & Co\"] } }\n"));
+            "  WindowContextMenu { id: m; windowId: 1; groupList: [\"<b>Beta</b> & Co\"] } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
         QVERIFY(QTest::qWaitForWindowExposed(win));
