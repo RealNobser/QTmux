@@ -422,6 +422,7 @@ QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId,
                   if (h.membershipOf(uid) || src || !e.sourcePlace)
                       return !roleaccess::decide(h, c, roleaccess::Action::View,
                                                  roleaccess::Target::session(uid)).allowed;
+                  // Je EREIGNIS sein Platz: Die Quelle kann zwischen zweien gewechselt haben (E2).
                   if (!withGone) withGone = h;
                   if (!withGone->membershipOf(uid) && !withGone->setMembership(*e.sourcePlace)) return true;
                   return !roleaccess::decide(*withGone, c, roleaccess::Action::View,

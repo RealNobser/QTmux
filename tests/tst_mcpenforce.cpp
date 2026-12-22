@@ -419,6 +419,102 @@ private slots:
         AgentEventHub::instance()->unsubscribe(c);
     }
 
+    /// E2: Die Quelle wechselt zwischen zwei Ereignissen das Projekt und schließt sich dann. Jedes
+    /// Ereignis zählt nach SEINEM Platz, gleich in welcher Reihenfolge.
+    void eventsOfAMovedAndClosedSource()
+    {
+        for (const bool visibleFirst : {true, false}) {
+            Rig rig;
+            const int c = rig.ids.value(kC), t = rig.ids.value(kT);
+            AgentEventHub::instance()->subscribe(c, {}, {});
+            const auto placeAt = [&](const char *project) {
+                hierarchy::Hierarchy h = rig.store.hierarchy();
+                h.setMembership(Membership{kT, NodeRef{NodeKind::Project, QString::fromLatin1(project)}, Role::Tester, {}});
+                rig.store.replace(h);
+            };
+            quint64 first = 0;
+            for (const bool visible : {visibleFirst, !visibleFirst}) {
+                placeAt(visible ? "P1" : "P2");
+                const quint64 seq = AgentEventHub::instance()->postEvent(
+                    t, AgentEventHub::Kind::Info, visible ? QStringLiteral("sichtbar") : QStringLiteral("geheim"));
+                if (!first) first = seq;
+            }
+            rig.sessions.closeSession(rig.sessions.rowForId(t));
+            rig.store.sessionClosed(kT);
+            const QJsonArray evs = rig.mcp.pollResult(c, first - 1).value("events").toArray();
+            QCOMPARE(evs.size(), 1);
+            QCOMPARE(evs.first().toObject().value("text").toString(), QStringLiteral("sichtbar"));
+            AgentEventHub::instance()->unsubscribe(c);
+        }
+    }
+
+    /// E11, Regel 2 über den Server und damit über `evaluate` gegen die echten Sitzungen und
+    /// Fenster: Ein verborgenes Ziel und eines, das es nicht gibt, ergeben Byte für Byte dieselbe
+    /// Antwort, je Werkzeug mit einem Ziel und je Rolle, auch neben einem bekannten Ziel.
+    void hiddenLooksLikeMissingForEveryTool()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const auto window = [&](const QString &uid, const QString &group) {
+            const int row = rig.windows.createWindow();
+            Window *win = qobject_cast<Window *>(rig.windows.windowAt(row));
+            const int sid = rig.ids.value(uid);
+            rig.sessions.sessionById(sid)->setWindowId(win->id());
+            win->setLayoutJson(QString::fromUtf8(QJsonDocument(QJsonObject{{"paneId", 100 + sid}, {"sessionId", sid}})
+                                                     .toJson(QJsonDocument::Compact)));
+            rig.windows.setWindowGroup(row, group);
+            return win->id();
+        };
+        const int hiddenWin = window(kW2, "fremd");
+        const int knownWin = window(kC, "eigen");
+        const int hidden = rig.ids.value(kW2), missing = 999999;
+        const int hiddenPane = 100 + hidden;
+        struct Case { const char *tool; QJsonObject hiddenArgs, missingArgs; };
+        const auto by = [&](const char *key, int a, int b, QJsonObject more = {}) {
+            QJsonObject x = more, y = more;
+            x.insert(QLatin1String(key), a);
+            y.insert(QLatin1String(key), b);
+            return std::pair(x, y);
+        };
+        QList<Case> cases;
+        const auto add = [&](const char *tool, const std::pair<QJsonObject, QJsonObject> &p) { cases << Case{tool, p.first, p.second}; };
+        add("read_screen", by("id", hidden, missing));
+        add("send_text", by("id", hidden, missing, {{"text", "x"}}));
+        add("send_keys", by("id", hidden, missing, {{"keys", QJsonArray{"enter"}}}));
+        add("queue_text", by("id", hidden, missing, {{"text", "x"}}));
+        add("send_message", by("id", hidden, missing, {{"text", "x"}}));
+        add("close_session", by("id", hidden, missing));
+        add("attach_controller", by("id", hidden, missing));
+        add("set_session_group", by("id", hidden, missing, {{"group", "neu"}}));
+        add("set_window_group", by("windowId", hiddenWin, 9999, {{"group", "neu"}}));
+        add("rename_window", by("windowId", hiddenWin, 9999, {{"name", "x"}}));
+        add("close_window", by("windowId", hiddenWin, 9999));
+        add("close_pane", by("paneId", hiddenPane, 88888));
+        add("subscribe_events", {QJsonObject{{"sources", QJsonArray{hidden}}}, QJsonObject{{"sources", QJsonArray{missing}}}});
+        add("rename_group", {QJsonObject{{"from", "fremd"}, {"to", "x"}}, QJsonObject{{"from", "gibt-es-nicht"}, {"to", "x"}}});
+        // Neben einem bekannten Ziel, das abgelehnt wird (Fenster des Coordinators).
+        add("set_window_group", {QJsonObject{{"windowId", knownWin}, {"group", "fremd"}},
+                                 QJsonObject{{"windowId", knownWin}, {"group", "gibt-es-nicht"}}});
+        int refusedAll = 0;
+        for (const QString &who : {kC, kW, kT, kR}) {
+            for (const Case &c : std::as_const(cases)) {
+                // Grenze E5 (docs/MCP.md): Wer das genannte Fenster steuern darf, erkennt an der
+                // Ablehnung, dass ein Gruppenname außerhalb seines Blicks vergeben ist.
+                if (who == kC && c.hiddenArgs.value("group") == QLatin1String("fremd")) continue;
+                const auto h = rig.as(who, QLatin1String(c.tool), c.hiddenArgs);
+                const auto m = rig.as(who, QLatin1String(c.tool), c.missingArgs);
+                QVERIFY2(h == m, qPrintable(who + " " + QLatin1String(c.tool) + ": " + h.second + " / " + m.second));
+                QVERIFY2(isRoleDenied(h), c.tool);
+                ++refusedAll;
+            }
+        }
+        QCOMPARE(refusedAll, 4 * cases.size() - 1);
+        // Die Grenze selbst, damit die Doku stimmt: vergebener Name abgelehnt, neuer erlaubt.
+        QVERIFY(isRoleDenied(rig.as(kC, "set_window_group", {{"windowId", knownWin}, {"group", "fremd"}})));
+        QVERIFY(!isRoleDenied(rig.as(kC, "set_window_group", {{"windowId", knownWin}, {"group", "ganz-neu"}})));
+        QVERIFY(rig.sessions.sessionById(hidden));
+    }
+
     /// F11: Was ein Coordinator anlegt, gehört zu seinem Projekt als Worker; die Höchstzahl gilt.
     void coordinatorCreatedSessionsBelongToItsProject()
     {
