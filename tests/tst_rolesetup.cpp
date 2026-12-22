@@ -539,6 +539,38 @@ private slots:
         QCOMPARE(rig.store.hierarchy().sessionsOf(m->node).size(), 1);
     }
 
+    /// J4: „Gelungen“ heißt gespeichert, beim Übernehmen eines Vorschlags und beim Rollensatz.
+    void nothingIsDoneThatIsNotSaved()
+    {
+        Rig rig;
+        rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000071"), "/w/alpha", "Team");
+        rig.setup.setSessions(&rig.sessions);
+        QTRY_VERIFY(rig.setup.hasProposals());
+        QSignalSpy changed(&rig.store, &HierarchyStore::changed);
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QVERIFY(rig.setup.acceptProposal("group:Team", {}, {}).contains("Platte voll"));
+        const QString print = rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString();
+        const QVariantMap r = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", "Neu");
+        QVERIFY(!r.value("ok").toBool());
+        QVERIFY(r.value("error").toString().contains("Platte voll"));
+        QCOMPARE(r.value("rolledBack").toBool(), true);
+        QCOMPARE(r.value("undone").toList().size(), 3);
+        QVERIFY(r.value("remaining").toList().isEmpty());
+        QCOMPARE(rig.sessions.count(), 1);
+        QCOMPARE(rig.store.expectedStartBriefs(), 0);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty() && rig.store.hierarchy().families().isEmpty());
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(rig.setup.hasProposals());   // der Vorschlag ist noch da
+        rig.store.setWriterForTest(nullptr);
+        QCOMPARE(rig.setup.acceptProposal("group:Team", {}, {}), QString());
+        HierarchyStore again(rig.store.filePath());
+        again.load();
+        QCOMPARE(again.hierarchy(), rig.store.hierarchy());
+    }
+
     void projectNamesWithoutControlCharacters()
     {
         Rig rig;

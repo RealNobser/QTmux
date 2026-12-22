@@ -346,7 +346,7 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     }
     const auto problems = h.check();
     Q_UNUSED(problems);   // Befunde zeigt die Oberfläche über den Aufbau; sie verhindern nichts.
-    st->replace(h);
+    if (!st->commit(h, &why)) return why;
     m_dirProposals.removeIf([&key](const proposal::Proposal &x) { return keyOf(x) == key; });
     refreshProposals();
     return {};
@@ -578,7 +578,8 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         if (failAt == ps.slot + 1)
             return rollback(tr("Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.").arg(failAt));
     }
-    st->replace(h);
+    // J4: Erst gespeichert ist es gelungen; sonst nimmt sich der Lauf ganz zurück.
+    if (!st->commit(h, &why)) return rollback(why);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
     watchPlacement(created, plannedUids, group, projectId, !p.projectExists, createdFamilyId, out);

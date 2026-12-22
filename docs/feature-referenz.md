@@ -1618,8 +1618,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `planMove`, `moveProject`). `planMove` sagt vor dem Wechsel, was er für offene Aufträge heißt
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
   lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
-  (`HierarchyStore::revision`). „Gelungen“ meldet `FamilySetup` nur, wenn gespeichert ist, sonst steht
-  der alte Stand wieder da (H5). ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
+  (`HierarchyStore::revision`). „Gelungen“ melden `FamilySetup` und `RoleSetup` nur, wenn gespeichert
+  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). ⚠️ Eine Oberfläche dafür gibt es noch nicht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
