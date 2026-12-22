@@ -399,6 +399,27 @@ private slots:
         QVERIFY(rig.setup.hasProposals());
     }
 
+    /// S6: „Anderes Verzeichnis …“ für eine Wurzel, die der Kern schon vorschlägt (gleicher
+    /// Schlüssel), mit einer Sitzung, die er seit dem letzten Zählen nicht kennt.
+    void otherDirectoryWithTheKeyOfAKnownProposal()
+    {
+        Rig rig(m_dir.path());
+        const QString a = rig.add(1, QStringLiteral("/w/alpha"));
+        rig.setup.refreshProposals();
+        QCOMPARE(rig.setup.proposals().size(), 1);
+        rig.setup.m_refreshDelayMs = 600000;          // ab jetzt zählt er nicht von selbst
+        QCoreApplication::processEvents();
+        const QString b = rig.add(2, QStringLiteral("/w/alpha"));
+        QVERIFY(rig.open("ProjectCreateDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "useDirectory", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_COMPARE(all(rig.dlg, "sessionCheck").size(), 2);
+        QVERIFY(press(rig.win, all(rig.dlg, "createButton").value(0)));
+        QTRY_VERIFY2(!rig.dlg->property("visible").toBool(), qPrintable(textOf(rig.dlg, "errorText")));
+        QVERIFY(rig.store.hierarchy().membershipOf(a) && rig.store.hierarchy().membershipOf(b));
+    }
+
     /// Q10: Ein Verzeichnis ohne Git-Projekt, auf Anfrage: lesbar, ohne „Nicht mehr vorschlagen“.
     void directoryWithoutGit()
     {
