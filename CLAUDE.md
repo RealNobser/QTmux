@@ -58,12 +58,10 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/VtScreen.{h,cpp}` | libvterm-Wrapper; `Cell` Qt-freundlich; OSC-Parser (133/9/777/Maus) |
 | `src/core/LinkDetector.{h,cpp}` | Gui-freie Link-Heuristik (URLs + existierende Dateipfade, Scheme-Whitelist) für klickbare Links (QTMUX-39) |
 | `src/core/ScreenLinks.{h,cpp}` | Gui-frei: Zellen ↔ Link (Hyperlinks des Programms per OSC 8 zuerst, sonst logische Zeile über weiche Umbrüche, Emoji-feste Spalten; ein am Rand abgeschnittener Text-Link ist keiner) + Link-Gesten aller drei Plattformen |
-| `src/core/{ShellQuote,PathReader,DropText,PastedImages}.{h,cpp}` | Dateien ziehen, Bild einfügen (QTMUX-171): harmlose Schreibweise · nimmt wer an? · Text oder Satz |
-| `src/core/ImageProbe.{h,cpp}` + `src/terminal/{ImagePreview,StoredImage,ImageWork}.{h,cpp}`, `src/core/LocalVolume.{h,cpp}` | Bildvorschau unter der Maus (QTMUX-171): Kopf prüfen, dann klein laden |
-| `src/core/{SftpRunner,RemoteFiles}.{h,cpp}` | Bild einfügen und Vorschau über SSH (QTMUX-171): `sftp` im Hintergrund, das nie nachfragt |
-| `src/core/TerminalSelection.{h,cpp}` | Gui-frei: Auswahl, die genau den markierten Text trägt oder verschwindet (stabile Zeilennummern + Inhaltsvergleich); wo beim Kopieren kein Zeilenumbruch steht, sagt `VtScreen::joinsPreviousLine` |
-| `src/core/FileManagerReveal.{h,cpp}` | Gui-frei: „Im Finder/Explorer/Dateimanager zeigen" — Befehl je Plattform + lokale Existenzprüfung (QTMUX-138, Mechanik in der Feature-Referenz) |
-| `src/core/ExecutableTarget.{h,cpp}` | Gui-frei: Würde das System die Datei beim Öffnen ausführen? Regel je Plattform (Endungen, Ausführungsrecht, Bündel, Datenströme) für die Rückfrage vor dem Klick auf einen Datei-Link (QTMUX-151); der Dialog ist `qml/dialogs/ExecOpenDialog.qml` |
+| `src/core/{ShellQuote,PathReader,DropText,PastedImages,ImageProbe,LocalVolume,SftpRunner,RemoteFiles}`, `src/terminal/{ImagePreview,StoredImage,ImageWork}` | Dateien ziehen, Bild einfügen, Bildvorschau, beides auch über SSH (QTMUX-171) |
+| `src/core/TerminalSelection.{h,cpp}` | Gui-frei: Auswahl, die genau den markierten Text trägt oder verschwindet; Umbrüche beim Kopieren: `VtScreen::joinsPreviousLine` |
+| `src/core/FileManagerReveal.{h,cpp}` | Gui-frei: „Im Finder/Explorer/Dateimanager zeigen" (QTMUX-138) |
+| `src/core/ExecutableTarget.{h,cpp}` | Gui-frei: Würde das System die Datei beim Öffnen ausführen? Regel für die Rückfrage vor dem Klick auf einen Datei-Link (QTMUX-151, `qml/dialogs/ExecOpenDialog.qml`) |
 | `src/core/OwnerDraft.{h,cpp}` | Gui-frei: Merker „der Mensch hat getippt und noch nicht abgeschickt“ als reine Zustandsfunktion (QTMUX-157) — solange er steht, wartet die Warteschlange und MCP `send_text`/`send_keys` lehnen ab. Eingänge: `Session::writeFromUser`/`pasteFromUser` |
 | `src/core/AgentInbox.{h,cpp}` + `src/server/AgentInboxClient.{h,cpp}` | Nachrichten an einen Agenten OHNE Eingabezeile (QTMUX-157, MCP `send_message`/`set_agent_inbox`): Regeln + Rahmen Gui-frei im Kern, das Schreiben auf den Sitzungs-Socket von Claude Code (`QLocalSocket`) beim Server. ⚠️ Rahmenformat undokumentiert, belegt an 2.1.323 |
 | `src/core/Session.{h,cpp}` | Backend + VtScreen; Activity/Attention/Progress; Login-Script; SSH-Passwort-Auto-Fill |
