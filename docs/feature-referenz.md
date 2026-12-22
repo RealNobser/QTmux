@@ -1551,6 +1551,47 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Client neu und der Hook läuft, das Modell sieht den Hook-Block dann aber nicht als neuen
   Eintrag.
 
+### Oberfläche: Projekt anlegen und Rollensatz (QTMUX-167/172, Stufe 2, Tranche 6)
+
+- **Hinweis** `qml/sidebar/ProjectHint.qml`: eine Zeile über der Liste, gestrichelter Rand
+  (`QtQuick.Shapes`, Entscheid 20), „Projekt erkannt: {Name}“ und „Ansehen …“. Sichtbar nur bei
+  `RoleSetup.hasProposals` und ausgeklappter Leiste; sonst belegt er keinen Platz (die Leiste ist
+  dann pixelgleich mit dem Stand davor). Er nennt den ersten Vorschlag; der Dialog blättert.
+  Gezählt wird nur nach dem Einfügen von Sitzungen (Start, Wiederherstellung, neue Sitzung),
+  nicht nach `cd` oder Gruppenwechsel: Der Hinweis zu einem Verzeichnis, in das eine laufende
+  Sitzung wechselt, erscheint erst mit der nächsten neuen Sitzung oder dem nächsten Start.
+- **Dialog „Projekt anlegen“** `qml/dialogs/ProjectCreateDialog.qml` (440 px, Texte des
+  Entwurfs wörtlich, ohne Feld „Familie“ bis Stufe 5): Name und Kürzel, Verzeichnisse mit
+  „Git-Wurzel“ bzw. „Worktree“, Sitzungen, je mit Häkchen (alle angehakt = keine Auswahl an
+  `acceptProposal`, sonst die angehakten Pfade bzw. `uid`), je Grenzfall (`occasions`) ein Satz,
+  Hinweis „noch keine Rolle“. Knöpfe „Nicht mehr vorschlagen“, „Später“, Hauptknopf „Projekt
+  anlegen“; Enter = Hauptknopf, Esc schließt ohne Änderung, danach Fokus ins aktive Pane. Die
+  Sitzungsliste scrollt ab sechs Zeilen und wächst nicht aus dem Fenster. Über Menü Ansicht und
+  Befehlspalette („Projekt anlegen …“) zählt der Dialog neu, zeigt zusätzlich die abgelehnten
+  Vorschläge mit „Wieder vorschlagen“ und „Anderes Verzeichnis …“ (Ordnerdialog,
+  `proposalForDirectory`; gehört das Verzeichnis schon zu einem Projekt, steht der Satz im Dialog).
+- **Dialog „Rollensatz anlegen“** `qml/dialogs/RoleSetDialog.qml` (kein Entwurf, Aufbau wie
+  oben): Verzeichnis (Vorgabe das des aktiven Fensters, Feld oder „Auswählen …“), Projekt neu
+  (Name, Kürzel änderbar) oder vorhanden, je Zeile Rolle, Agent und Modell, übersprungene Zeilen
+  blass mit Grund, blockierende Befunde rot. Enter im Verzeichnisfeld plant nur neu (der Plan,
+  den der Mensch sieht, ist der, der läuft); sonst Enter = Hauptknopf. Nach `executeRoleSet`
+  wartet der Dialog auf `roleSetPlaced` derselben `projectId` (Esc und Klick daneben schließen
+  dann nicht); bei Erfolg Toast „Rollensatz angelegt: …“, sonst der Satz des Kerns, bei
+  `projectKept` ein Zusatz. Der Dialog schließt selbst nie eine Sitzung. Wege: Menü Agent,
+  Befehlspalette, Kontextmenü einer Kachel (Verzeichnis der Kachel). Die Vorlage ist an der
+  Oberfläche nicht änderbar.
+- **Flyout und Tooltip** zeigen „Projekt: {Name}“ bzw. „Projekt: {Name} · {Rolle}“ aus
+  `SessionModel::membershipFor(sessionId)` (nur lesend, Signal `membershipsChanged` aus
+  `HierarchyStore::changed`); ohne Zugehörigkeit keine Zeile.
+- **Texte von Programmen** (Sitzungs- und Fenstertitel, Verzeichnis, Branch, Notiz, Gruppen- und
+  Projektnamen) stehen in den Dateien unter `qml/sidebar/`, in beiden Dialogen und im Toast auf
+  `Text.PlainText`; `AppToolTip` hat dafür `textFormat` (Vorgabe unverändert `AutoText`).
+  Gleichartige Stellen außerhalb (Pane-Kopfleiste, Statusleiste, Befehlspalette,
+  Beenden-Rückfrage, Wiederherstellungsbericht) sind gemeldet, nicht geändert.
+- **Tests:** `test_roledialogsqml` (beide Dialoge gegen eine Attrappe von `RoleSetup`: Aufrufe,
+  Häkchen, Enter/Esc, Warten, Rücknahme, Größe, englische Texte), `test_sidebarqml`
+  (Hinweis, Menüeintrag, `programTextsArePlain`, `tileRuntimeStates`), `test_sessionmembership`.
+
 ### Rechte-Regel durchsetzen (QTMUX-169, Stufe 4, Teil 5)
 
 - **Urteil im Kern** (`core/RoleEnforce`): `judge(modus, unknownCaller, bestand, aufrufer,
