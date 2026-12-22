@@ -10,8 +10,11 @@
 /// `roleaudit::evaluate`, ob ein MCP-Aufruf abgelehnt wird. Kürzen von Auflistungen und Filtern
 /// von Ereignissen macht die Anbindung (sie kennt die Antwortformen).
 ///
-/// 🔑 Bestandsschutz: Ohne Modus `enforce`, ohne Bestand, für den Menschen und für Sitzungen ohne
-/// Rolle lehnt `judge` nie ab. Die Oberfläche geht nicht über MCP und ist nie betroffen.
+/// 🔑 Bestandsschutz: Ohne Modus `enforce`, ohne Bestand und für den Menschen lehnt `judge` nie
+/// ab. Für Sitzungen ohne Rolle sorgt der AUFRUFER dafür (D10): Die Anbindung fragt `judge` für
+/// sie gar nicht, weil `roleaccess::restricted` falsch ist; `judge` selbst lehnt auch für sie ab,
+/// sobald `ev` Ablehnungen trägt (Tabelle `judgeTable`, Zeilen „ohne Rolle“). Die Oberfläche geht
+/// nicht über MCP und ist nie betroffen.
 /// 🔑 Kein MCP-Werkzeug schaltet den Modus oder die Einstellung um (Schutz vor dem Aussperren):
 /// Beides steht nur in den Einstellungen des Menschen.
 namespace qtmux::roleenforce {

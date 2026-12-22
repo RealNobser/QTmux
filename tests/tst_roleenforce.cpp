@@ -233,6 +233,10 @@ private slots:
         QTest::newRow("anderer Pruefehler bleibt") << "enforce" << "allow" << true << "w" << "subscribe_events" << "error-exception" << "exception";
         QTest::newRow("Rolle, nicht sichtbar") << "enforce" << "allow" << true << "w" << "read_screen" << "invisible" << "not-visible";
         QTest::newRow("Rolle, ausserhalb") << "enforce" << "allow" << true << "w" << "read_screen" << "outside" << "not-visible";
+        // D10: Für Sitzungen ohne Rolle schützt der Aufrufer (fragt judge nicht); judge selbst
+        // urteilt nach `ev`: leer = nicht abgelehnt, mit Ablehnung = abgelehnt.
+        QTest::newRow("ohne Rolle, leeres Urteil") << "enforce" << "deny" << true << "n" << "send_text" << "none" << "";
+        QTest::newRow("ohne Rolle, mit Ablehnung") << "enforce" << "allow" << true << "n" << "send_text" << "session" << "not-controllable";
         QTest::newRow("ohne Rolle, ausserhalb") << "enforce" << "allow" << true << "n" << "read_screen" << "outside" << "target-outside-hierarchy";
         QTest::newRow("Prueffehler unter log nicht") << "log" << "allow" << true << "w" << "subscribe_events" << "error" << "";
     }

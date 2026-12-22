@@ -266,7 +266,8 @@ private slots:
         QVERIFY(QFile::exists(rig.book.filePath()));
         QCOMPARE(rig.call(kC, "list_tasks", {}).toObject().value("tasks").toArray().size(), 0);
         QCOMPARE(rig.call(kC, "list_tasks", {{"all", true}}).toObject().value("tasks").toArray().size(), 1);
-        // Keine Benachrichtigung landet in einer Eingabezeile, keine geht an den Aufrufer selbst.
+        // Keine Benachrichtigung landet in einer Eingabezeile (die Regel „nie an den Aufrufer
+        // selbst“ prüft `noNoticeToTheCaller`; dieser Weg hätte sie nie verletzt).
         for (const Seen &s : rig.seen) QVERIFY(!s.text.contains(QLatin1Char('\n')));
     }
 
@@ -294,6 +295,23 @@ private slots:
     }
 
     /// Ausnahme: der Worker bittet über MCP, nur der Mensch erteilt (in QTmux, hier direkt am Buch).
+    /// D10: Eine Benachrichtigung geht nie an den Aufrufer selbst. Der Coordinator ist
+    /// Auftraggeber; bittet er selbst um eine Ausnahme, ginge „reported“ sonst an ihn.
+    void noNoticeToTheCaller()
+    {
+        Rig rig;
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "x"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        const int before = rig.noticesTo(kC, "reported").size();
+        QVERIFY(before >= 1);   // Positivkontrolle: als Auftraggeber bekommt er „reported“
+        QVERIFY(!rig.ok(kC, "task_request_exception", id(task, {{"gate", "review:intern"}})).contains("FEHLER"));
+        QCOMPARE(rig.noticesTo(kC, "reported").size(), before);
+        // Derselbe Handgriff vom Worker erreicht ihn.
+        rig.ok(kW, "task_request_exception", id(task, {{"gate", "test"}}));
+        QCOMPARE(rig.noticesTo(kC, "reported").size(), before + 1);
+    }
+
     void exceptionGrantedByHuman()
     {
         Rig rig;

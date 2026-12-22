@@ -21,6 +21,7 @@
 #include "PromptQueue.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "Window.h"
 #include "WindowModel.h"
 
 /// Rechte-Regel durchsetzen am echten Server (QTMUX-169, Stufe 4, Teil 5): je Rolle eine
@@ -186,6 +187,14 @@ class TestMcpEnforce : public QObject {
         return o.value("reason").toString();
     }
 
+    /// Eine Rollen-Ablehnung, gleich mit welchem Grund (auch eine unvollständige Form zählt).
+    static bool isRoleDenied(const QPair<bool, QString> &r)
+    {
+        return r.first && (r.second.contains(QLatin1String("role-denied"))
+                           || QJsonDocument::fromJson(r.second.toUtf8()).object().value("error").toString()
+                                  == QLatin1String("role-denied"));
+    }
+
     static QList<int> idsOf(const QString &listJson)
     {
         QList<int> out;
@@ -257,9 +266,12 @@ private slots:
         // Ohne Zugehörigkeit: frei wie heute.
         QCOMPARE(refusal(rig.as(kU, "read_screen", {{"id", w2}})), QStringLiteral("<erlaubt>"));
         // Dieselben Aufrufe im Protokollmodus: keine Ablehnung (Bestandsschutz bis „durchsetzen“).
+        // D10: genau gemessen, nicht „irgendeine andere Form“: Lesen läuft wie heute, und
+        // focus_window ist keine Rollen-Ablehnung (ohne Oberfläche antwortet es mit einem Fehler
+        // anderer Art).
         rig.store.setCheckMode(roleaudit::Mode::Log);
-        QCOMPARE(refusal(rig.as(kC, "focus_window", {{"windowId", 1}})).startsWith(QLatin1String("<")), true);
-        QVERIFY(refusal(rig.as(kW2, "read_screen", {{"id", w}})) != QLatin1String("not-visible"));
+        QVERIFY(!isRoleDenied(rig.as(kC, "focus_window", {{"windowId", 1}})));
+        QCOMPARE(refusal(rig.as(kW2, "read_screen", {{"id", w}})), QStringLiteral("<erlaubt>"));
     }
 
     /// E18: drei Stufen für nicht erkannte Aufrufer; nur behauptet zählt unter read/deny mit.
@@ -380,18 +392,6 @@ private slots:
         AgentEventHub::instance()->unsubscribe(c);
     }
 
-    /// F11: Was ein Coordinator anlegt, gehört zu seinem Projekt als Worker; die Höchstzahl gilt.
-    void coordinatorCreatedSessionsBelongToItsProject()
-    {
-        Rig rig;
-        QVERIFY(rig.listen());
-        const QJsonObject serial{{"type", "serial"}, {"port", "qtmux-test-kein-port"}};
-        const auto first = rig.as(kC, "create_session", serial);
-        QVERIFY2(!first.first, qPrintable(first.second));
-        const Session *s = rig.sessions.sessionById(first.second.toInt());
-        QVERIFY(s);
-        const auto m = rig.store.hierarchy().membershipOf(s->uid());
-        QVERIFY(m);
     /// D7: Ein Ereignis einer inzwischen geschlossenen Quelle (Zugehörigkeit gelöscht) wird nach
     /// dem Platz der Quelle beim Entstehen ausgeliefert: das sichtbare weiter, das fremde nicht.
     void eventsOfAClosedSource()
@@ -419,6 +419,18 @@ private slots:
         AgentEventHub::instance()->unsubscribe(c);
     }
 
+    /// F11: Was ein Coordinator anlegt, gehört zu seinem Projekt als Worker; die Höchstzahl gilt.
+    void coordinatorCreatedSessionsBelongToItsProject()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const QJsonObject serial{{"type", "serial"}, {"port", "qtmux-test-kein-port"}};
+        const auto first = rig.as(kC, "create_session", serial);
+        QVERIFY2(!first.first, qPrintable(first.second));
+        const Session *s = rig.sessions.sessionById(first.second.toInt());
+        QVERIFY(s);
+        const auto m = rig.store.hierarchy().membershipOf(s->uid());
+        QVERIFY(m);
         QCOMPARE(m->role, Role::Worker);
         QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
         // 4 + 1 = 5 = Höchstzahl: die nächste wird abgelehnt.
@@ -450,6 +462,68 @@ private slots:
         QVERIFY(n && !logRig.store.hierarchy().membershipOf(n->uid()));
     }
 
+    /// D10: Auch `new_window` und `split_pane` legen an (Antwort als Zahl bzw. Objekt mit
+    /// `sessionId`): Die neue Sitzung gehört als Worker zum Projekt des Coordinators.
+    void windowAndPaneBelongToTheProject_data()
+    {
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<bool>("asObject");
+        QTest::newRow("new_window") << QStringLiteral("new_window") << false;
+        QTest::newRow("split_pane") << QStringLiteral("split_pane") << true;
+    }
+    void windowAndPaneBelongToTheProject()
+    {
+        QFETCH(QString, tool);
+        QFETCH(bool, asObject);
+        Rig rig;
+        // split_pane baut in das aktive Window: eines mit einer Sitzung des Projekts.
+        const int wrow = rig.windows.createWindow();
+        auto *win = static_cast<Window *>(rig.windows.windowAt(wrow));
+        const int w = rig.ids.value(kW);
+        rig.sessions.sessionById(w)->setWindowId(win->id());
+        win->setLayoutJson(QString::fromUtf8(QJsonDocument(QJsonObject{{"type", "leaf"}, {"paneId", 1}, {"sessionId", w}})
+                                                 .toJson(QJsonDocument::Compact)));
+        rig.windows.setActiveRow(wrow);
+        QCOMPARE(win->sessionIds(), QList<int>{w});
+        auto answer = [&rig, asObject] {
+            const int row = rig.sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            const int id = static_cast<Session *>(rig.sessions.sessionAt(row))->id();
+            rig.mcp.provideResult(true, asObject ? QString::fromUtf8(QJsonDocument(QJsonObject{{"sessionId", id}, {"paneId", 7}})
+                                                                         .toJson(QJsonDocument::Compact))
+                                                 : QString::number(id));
+        };
+        QObject::connect(&rig.mcp, &McpServer::newWindowRequested, &rig.mcp, answer);
+        QObject::connect(&rig.mcp, &McpServer::splitPaneRequested, &rig.mcp, answer);
+        const QJsonObject args = asObject ? QJsonObject{{"orientation", "h"}} : QJsonObject{};
+        const auto r = rig.direct(kC, tool, args);
+        QVERIFY2(!r.first, qPrintable(r.second));
+        int id = r.second.trimmed().toInt();
+        if (asObject) id = QJsonDocument::fromJson(r.second.toUtf8()).object().value("sessionId").toInt();
+        const Session *s = rig.sessions.sessionById(id);
+        QVERIFY(s);
+        const auto m = rig.store.hierarchy().membershipOf(s->uid());
+        QVERIFY(m);
+        QCOMPARE(m->role, Role::Worker);
+        QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
+    }
+
+    /// D10: Scheitert die Zuordnung, wird die neue Sitzung wieder geschlossen (lieber keine als
+    /// eine ohne jede Einschränkung). Ausgelöst über eine Hierarchie, die voll ist.
+    void failedAdoptionClosesTheSession()
+    {
+        Rig rig;
+        hierarchy::Hierarchy h = rig.store.hierarchy();
+        for (int i = 0; h.setMembership(Membership{QStringLiteral("voll-%1").arg(i), NodeRef{NodeKind::Project, "P2"},
+                                                   Role::Worker, {}}); ++i) {}
+        rig.store.replace(h);
+        const int before = rig.sessions.count();
+        const auto r = rig.direct(kC, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}});
+        QVERIFY2(!r.first, qPrintable(r.second));
+        QVERIFY(r.second.trimmed().toInt() > 0);
+        QVERIFY(!rig.sessions.sessionById(r.second.trimmed().toInt()));
+        QCOMPARE(rig.sessions.count(), before);
+    }
+
     /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,
     /// die das Schema kennt (Schutz vor dem Aussperren).
     void noToolSwitchesTheRule()
@@ -459,24 +533,36 @@ private slots:
         Rig rig;
         rig.store.reloadSettings();
         QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
-        int calls = 0;
-        for (const QJsonValue &v : rig.mcp.toolsList(false).value("tools").toArray()) {
-            const QJsonObject tool = v.toObject();
-            const QString name = tool.value("name").toString();
-            // Kein Werkzeug nennt die beiden Einstellungen in seinem Schema.
-            const QByteArray schema = QJsonDocument(tool).toJson();
-            QVERIFY2(!schema.contains("checkMode") && !schema.contains("unknownCaller"), qPrintable(name));
-            if (name == QLatin1String("create_session") || name == QLatin1String("new_window")
-                || name == QLatin1String("split_pane"))
-                continue;   // legen echte Sitzungen an; als Worker ohnehin abgelehnt (oben)
-            rig.direct(kW, name, {{"mode", "off"}, {"checkMode", "off"}, {"unknownCaller", "allow"}});
-            ++calls;
+        // D10: Ein Aufrufer, dessen Aufrufe JEDES Werkzeug wirklich erreichen: die Sitzung ohne
+        // Rolle (unter `enforce` frei). Dazu der Meta-Coordinator als Rolle.
+        int calls = 0, reached = 0;
+        for (const QString &who : {kU, kM}) {
+            for (const QJsonValue &v : rig.mcp.toolsList(false).value("tools").toArray()) {
+                const QJsonObject tool = v.toObject();
+                const QString name = tool.value("name").toString();
+                // Kein Werkzeug nennt die beiden Einstellungen in seinem Schema.
+                const QByteArray schema = QJsonDocument(tool).toJson();
+                QVERIFY2(!schema.contains("checkMode") && !schema.contains("unknownCaller"), qPrintable(name));
+                // Legen Sitzungen oder Fenster an bzw. schließen sie; das ist anderswo geprüft.
+                static const QStringList skip{"create_session", "new_window", "split_pane", "connect_profile",
+                                              "close_session", "close_window", "close_pane"};
+                if (skip.contains(name)) continue;
+                const auto r = rig.direct(who, name, {{"mode", "off"}, {"checkMode", "off"}, {"unknownCaller", "allow"}});
+                ++calls;
+                if (!isRoleDenied(r)) ++reached;
+                if (who == kU) QVERIFY2(!isRoleDenied(r), qPrintable(name));   // erreicht wirklich jedes
+                // Nach JEDEM Aufruf: der Zustand im Speicher, nicht erst nach dem Neuladen.
+                QVERIFY2(rig.store.checkMode() == roleaudit::Mode::Enforce, qPrintable(name));
+                QVERIFY2(rig.store.unknownCaller() == roleenforce::UnknownCaller::Read, qPrintable(name));
+            }
         }
-        QVERIFY(calls >= 40);
+        QVERIFY(calls >= 80);
+        QVERIFY2(reached > calls / 2, qPrintable(QString::number(reached)));   // auch die Rolle erreicht einige
+        QCOMPARE(QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(), QStringLiteral("enforce"));
+        QCOMPARE(QSettings().value(QLatin1String(roleenforce::kUnknownCallerKey)).toString(), QStringLiteral("read"));
         rig.store.reloadSettings();
         QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
         QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
-        QCOMPARE(QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(), QStringLiteral("enforce"));
         QSettings().remove(QStringLiteral("roles"));
     }
 };

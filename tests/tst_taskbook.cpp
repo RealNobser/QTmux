@@ -222,6 +222,7 @@ private slots:
             {Op::Verdict, {"t1"}},               // Tor „test“: der Tester des Projekts
             {Op::RequestException, {"w1", "c1"}},
             {Op::GrantException, {"human"}},
+            {Op::DeclineException, {"human"}},   // D10: fehlte, die Zellenzahl stimmte trotzdem
             {Op::ApproveRelease, {"human", "m1"}},
             {Op::SendBack, {"human", "m1"}},
             {Op::MarkReleased, {"human", "c1"}},
@@ -234,6 +235,7 @@ private slots:
             {Op::Verdict, {State::InReview}},
             {Op::RequestException, {State::InReview, State::Rework}},
             {Op::GrantException, {State::InReview, State::Rework}},
+            {Op::DeclineException, {State::InReview, State::Rework}},
             {Op::ApproveRelease, {State::Approved}},
             {Op::SendBack, {State::Approved, State::ReleaseApproved}},
             {Op::MarkReleased, {State::ReleaseApproved}},
@@ -258,9 +260,18 @@ private slots:
                     OpArgs a;
                     if (op == Op::Submit) a.commit = B;
                     if (op == Op::Verdict) a = verdict("test", base.find(ref)->commit, Verdict::Passed);
-                    if (op == Op::RequestException || op == Op::GrantException) a.gate = "test";
+                    if (op == Op::RequestException || op == Op::GrantException || op == Op::DeclineException)
+                        a.gate = "test";
                     if (op == Op::ApproveRelease) a.commit = base.find(ref)->commit;   // D6: Pflicht
-                    Book b = base;
+                    // Ablehnen braucht eine offene Bitte; wo der Zustand sie erlaubt, liegt eine vor.
+                    Book prepared = base;
+                    if (op == Op::DeclineException && when.value(Op::RequestException).contains(s)) {
+                        OpArgs req;
+                        req.gate = "test";
+                        if (!prepared.apply(h, Caller::session("w1"), ref, Op::RequestException, req, kT0 + 4).ok)
+                            qFatal("Bitte um Ausnahme in %s", stateKey(s).toUtf8().constData());
+                    }
+                    Book b = prepared;
                     const Result r = b.apply(h, c, ref, op, a, kT0 + 5);
                     const bool allowedCaller = it.value().contains(who);
                     const bool allowedState = when.value(op).contains(s);
@@ -271,10 +282,10 @@ private slots:
                     if (who == "nobody" || who == "n1") QVERIFY2(r.reason == Reason::NotMember, where.constData());
                     if (!allowedCaller) {
                         QVERIFY2(!r.ok && r.reason != Reason::WrongState && r.reason != Reason::None, where.constData());
-                        QCOMPARE(b, base);   // nichts geändert
+                        QCOMPARE(b, prepared);   // nichts geändert
                     } else if (!allowedState) {
                         QVERIFY2(!r.ok && r.reason == Reason::WrongState, where.constData());
-                        QCOMPARE(b, base);
+                        QCOMPARE(b, prepared);
                     } else {
                         QVERIFY2(r.ok, where.constData());
                     }
@@ -282,7 +293,14 @@ private slots:
                 }
             }
         }
-        QCOMPARE(cells, 8 * 9 * 18);
+        // Jeder Handgriff außer Vergeben steht in der Tabelle (gegen die echte Liste, nicht gezählt).
+        QList<Op> listed = who.keys();
+        QList<Op> expected = allOps();
+        expected.removeAll(Op::Assign);
+        std::sort(listed.begin(), listed.end());
+        std::sort(expected.begin(), expected.end());
+        QCOMPARE(listed, expected);
+        QCOMPARE(cells, 8 * expected.size() * 18);
     }
 
     // --- Ganze Wege ----------------------------------------------------------
@@ -997,24 +1015,6 @@ private slots:
         QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, gate("review:intern"), kT0).ok);
     }
 
-    /// D6: Ändert der Mensch die Prüfkette, werden die offenen Aufträge neu beurteilt, mit
-    /// Benachrichtigung an die Betroffenen. Ein zurückgegebener Auftrag bleibt, wie er ist.
-    void chainChangeReevaluates()
-    {
-        Hierarchy h = fixture();
-        Book b;
-        const TaskRef approved = toState(b, h, State::Approved);
-        const TaskRef released = toState(b, h, State::ReleaseApproved);
-        const TaskRef review = toState(b, h, State::InReview);
-        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
-        const TaskRef sentBack = toState(b, h, State::Approved);
-        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0).ok);
-        QCOMPARE(b.reevaluate(h, kT0).size(), 0);   // nichts geändert, nichts zu tun
-
-        // Ein Tor kommt hinzu.
-        hierarchy::Project p = *h.project("P1");
-        p.gates << Gate{GateKind::Review, "extern"};
-        h.upsertProject(p);
     /// Sicherheitsprüfung zu D11: Ein Buch von vorher (ohne `awaitingSubmission`) bekommt den
     /// Halt aus dem Verlauf; fehlt der Verlauf, gilt die vorsichtige Regel.
     void legacyBookKnowsTheHold()
@@ -1065,6 +1065,24 @@ private slots:
         QCOMPARE(b.apply(h, human(), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
     }
 
+    /// D6: Ändert der Mensch die Prüfkette, werden die offenen Aufträge neu beurteilt, mit
+    /// Benachrichtigung an die Betroffenen. Ein zurückgegebener Auftrag bleibt, wie er ist.
+    void chainChangeReevaluates()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef approved = toState(b, h, State::Approved);
+        const TaskRef released = toState(b, h, State::ReleaseApproved);
+        const TaskRef review = toState(b, h, State::InReview);
+        QVERIFY(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed), kT0).ok);
+        const TaskRef sentBack = toState(b, h, State::Approved);
+        QVERIFY(b.apply(h, S("m1"), sentBack, Op::SendBack, {}, kT0).ok);
+        QCOMPARE(b.reevaluate(h, kT0).size(), 0);   // nichts geändert, nichts zu tun
+
+        // Ein Tor kommt hinzu.
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        h.upsertProject(p);
         QList<TaskRef> changed;
         QList<Notice> ns = b.reevaluate(h, kT0 + 10, &changed);
         QCOMPARE(changed.size(), 2);
