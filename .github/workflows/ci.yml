@@ -169,8 +169,14 @@ jobs:
           $report = Join-Path $env:RUNNER_TEMP 'conpty.txt'
           $p = Start-Process -FilePath $measure -ArgumentList "`"$emitter`" `"$report`"" -PassThru -WindowStyle Hidden
           $null = $p.Handle
-          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Output 'Frist abgelaufen' }
+          if (-not $p.WaitForExit(360000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output 'Frist abgelaufen, der Bericht endet beim letzten fertigen Fall' }
           if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
+          # Nichts Eigenes zurücklassen, sonst hält es womöglich den Runner auf.
+          $mine = { Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'conpty_graphics_*' -or ($_.Name -eq 'OpenConsole.exe' -and $_.ExecutablePath -like "$env:RUNNER_TEMP*") } }
+          & $mine | ForEach-Object { "beende $($_.Name) $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 1
+          "Eigene Prozesse danach: $(@(& $mine).Count)"
+          "Konsolen im System: $(@(Get-Process conhost, OpenConsole -ErrorAction SilentlyContinue).Count), freier Speicher $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)) MB"
           Write-Output "Exit $($p.ExitCode)"
           exit $p.ExitCode
 
@@ -204,11 +210,28 @@ jobs:
           $report = Join-Path $env:RUNNER_TEMP 'conpty-neu.txt'
           $p = Start-Process -FilePath $measure -ArgumentList "`"$emitter`" `"$report`" `"$(Join-Path $dir 'conpty.dll')`"" -PassThru -WindowStyle Hidden
           $null = $p.Handle
-          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Output 'Frist abgelaufen' }
+          if (-not $p.WaitForExit(360000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Output 'Frist abgelaufen, der Bericht endet beim letzten fertigen Fall' }
           if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
-          Get-Process OpenConsole -ErrorAction SilentlyContinue | ForEach-Object { "noch da: OpenConsole $($_.Path)" }
+          # Nichts Eigenes zurücklassen, sonst hält es womöglich den Runner auf.
+          $mine = { Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'conpty_graphics_*' -or ($_.Name -eq 'OpenConsole.exe' -and $_.ExecutablePath -like "$env:RUNNER_TEMP*") } }
+          & $mine | ForEach-Object { "beende $($_.Name) $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 1
+          "Eigene Prozesse danach: $(@(& $mine).Count)"
+          "Konsolen im System: $(@(Get-Process conhost, OpenConsole -ErrorAction SilentlyContinue).Count), freier Speicher $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)) MB"
           Write-Output "Exit $($p.ExitCode)"
           exit $p.ExitCode
+
+      # Geht der Runner danach verloren, ist wenigstens der Bericht da. Zwei kleine Textdateien.
+      - name: Messberichte sichern (Windows)
+        if: ${{ always() && matrix.host == 'windows' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: conpty-messung
+          path: |
+            ${{ runner.temp }}/conpty.txt
+            ${{ runner.temp }}/conpty-neu.txt
+          retention-days: 3
+          if-no-files-found: warn
 
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
@@ -222,8 +245,9 @@ jobs:
       # ausgenommen. Vorher lief der GANZE Schritt mit continue-on-error und hat damit
       # auch die 18 übrigen Windows-Tests still durchgewinkt: ein echter Regressionsfund
       # dort wäre unsichtbar geblieben.
+      # Auf diesem Messzweig aus: Der Job endet gleich nach der Messung und behält sein Log.
       - name: Tests (Windows, ohne test_pty)
-        if: matrix.host == 'windows'
+        if: false
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120 -E '^test_pty$'

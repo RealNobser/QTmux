@@ -20,7 +20,7 @@ struct Case {
     const char *replyNeedle;  // steht es so in der Eingabe des Programms, kam die Antwort an
 };
 
-std::string g_report;
+const wchar_t *g_reportPath = nullptr;
 
 // Die Konsole, gegen die gemessen wird: die des Systems oder eine geladene.
 HRESULT (WINAPI *g_create)(COORD, HANDLE, HANDLE, DWORD, HPCON *) = CreatePseudoConsole;
@@ -29,7 +29,11 @@ void (WINAPI *g_close)(HPCON) = ClosePseudoConsole;
 
 void say(const std::string &line)
 {
-    g_report += line + "\n";
+    // Jede Zeile gleich auf die Platte: Endet die Messung vorzeitig, steht da, wie weit sie kam.
+    if (FILE *f = _wfopen(g_reportPath, L"ab")) {
+        fwrite((line + "\n").data(), 1, line.size() + 1, f);
+        fclose(f);
+    }
 }
 
 std::string shown(const std::string &s, size_t limit = 700)
@@ -183,6 +187,8 @@ std::string repeat(const std::string &s, size_t n)
 static int run(int argc, wchar_t **argv)
 {
     if (argc < 3) return 2;
+    g_reportPath = argv[2];
+    DeleteFileW(g_reportPath);
     if (argc > 3) {
         const HMODULE dll = LoadLibraryExW(argv[3], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         g_create = dll ? reinterpret_cast<decltype(g_create)>(GetProcAddress(dll, "ConptyCreatePseudoConsole")) : nullptr;
@@ -323,7 +329,6 @@ static int run(int argc, wchar_t **argv)
     place("lange Zeile, dann schmaler", repeat("C", 150) + "\r\nende", true);
     say(blind ? "KONTROLLE FEHLT: Die Messung ist blind, ihre Ergebnisse zaehlen nicht." : "Kontrolle kam an.");
     say("ENDE DER MESSUNG");
-    spit(argv[2], g_report);
     return blind ? 1 : 0;
 }
 
