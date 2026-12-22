@@ -34,6 +34,13 @@ AppDialog {
     // ist, sperrt er sich mit einem Satz (die Ablage hat die Zugehörigkeit dann schon entfernt).
     property bool openedRunning: false
     property bool sessionEnded: false
+    // R8: Zugehörigkeit beim Öffnen. Ändert sie jemand anderes, während der Dialog offen ist
+    // (ein Coordinator über MCP, ein Rollensatz), sperrt er sich und bietet „Neu laden“ an: Sonst
+    // überschriebe „Übernehmen“ einen Stand, den der Mensch nie gesehen hat.
+    property string loadedState: ""
+    property bool changedOutside: false
+    property string outsideText: ""
+    function stateOf(s) { return JSON.stringify([s.nodeKind, s.nodeId, s.role, s.reviewProfile]) }
     // Nachbesserung P10: Der gewählte Knoten steht nicht (mehr) im Aufbau.
     property bool orphaned: false
 
@@ -73,6 +80,19 @@ AppDialog {
         } else {
             sessionEnded = false
         }
+        if (visible && has && !sessionEnded && loadedState.length > 0) {
+            const now = overview.session(sessionUid)
+            changedOutside = stateOf(now) !== loadedState
+            if (changedOutside) {
+                let place = ""
+                for (let k = 0; k < choices.length; ++k)
+                    if (choices[k].kind === now.nodeKind && (now.nodeKind === "none" || choices[k].id === now.nodeId)) place = choices[k].label
+                outsideText = qsTr("Die Zugehörigkeit wurde inzwischen an anderer Stelle geändert. Jetzt gilt: %1.")
+                                  .arg(place.length > 0 ? place + " · " + now.roleName : now.roleName)
+            }
+        } else {
+            changedOutside = false
+        }
     }
     onSessionUidChanged: recompute()
     onNodeKindChanged: recompute()
@@ -89,7 +109,7 @@ AppDialog {
             if (options[i].role === role) return options[i]
         return null
     }
-    readonly property bool canApply: chosen !== null && chosen.allowed && !sessionEnded
+    readonly property bool canApply: chosen !== null && chosen.allowed && !sessionEnded && !changedOutside
     // Gilt das gemerkte Prüfprofil am gewählten Knoten nicht (anderes Projekt, Vorbelegung aus
     // dem Ziehen), wird es auf das erste gültige gesetzt, und ein Satz sagt es. Ohne diesen
     // Schritt zeigte die Auswahlliste das erste Profil, geschickt wurde aber das alte.
@@ -112,6 +132,8 @@ AppDialog {
         sessionLabel = s.label
         openedRunning = s.running === true
         sessionEnded = false
+        changedOutside = false
+        loadedState = stateOf(s)
         nodeKind = presetKind !== undefined && presetKind !== "" ? presetKind : s.nodeKind
         nodeId = presetKind !== undefined && presetKind !== "" ? (presetId || "") : s.nodeId
         role = presetRole !== undefined && presetRole !== "" ? presetRole : s.role
@@ -130,6 +152,7 @@ AppDialog {
         const why = overview.assign(sessionUid, nodeKind, nodeId, role,
                                     role === "reviewer" ? reviewProfile : "")
         if (why.length > 0) { error = why; return }
+        loadedState = ""    // die eigene Änderung ist keine fremde
         close()
     }
 
@@ -146,6 +169,7 @@ AppDialog {
         // „Übernehmen“ gab.
         onActivated: {
             if (cancelButton.visualFocus) dlg.close()
+            else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
             else dlg.apply()
         }
     }
@@ -369,6 +393,15 @@ AppDialog {
             wrapMode: Text.WordWrap
         }
         Label {
+            objectName: "outsideLabel"
+            Layout.fillWidth: true
+            visible: dlg.changedOutside
+            text: dlg.outsideText
+            textFormat: Text.PlainText
+            color: Theme.warn
+            wrapMode: Text.WordWrap
+        }
+        Label {
             objectName: "errorLabel"
             Layout.fillWidth: true
             visible: dlg.error.length > 0
@@ -383,6 +416,14 @@ AppDialog {
             Layout.topMargin: 4
             spacing: 8
             Item { Layout.fillWidth: true }
+            UpdateButton {
+                id: reloadButton
+                objectName: "reloadButton"
+                visible: dlg.changedOutside
+                text: qsTr("Neu laden")
+                implicitHeight: 28
+                onClicked: dlg.openFor(dlg.sessionUid)
+            }
             UpdateButton {
                 id: cancelButton
                 objectName: "cancelButton"

@@ -4230,75 +4230,85 @@ ame</translation>
         <translation>Rolle und Zugehörigkeit · %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="175"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="197"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="199"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="221"/>
         <source>Gehört zu</source>
         <translation>Gehört zu</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="216"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="240"/>
         <source>Rolle</source>
         <translation>Rolle</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="296"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="306"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="320"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="330"/>
         <source>Prüfprofil (nur für Reviewer)</source>
         <translation>Prüfprofil (nur für Reviewer)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="103"/>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="303"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="123"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="327"/>
         <source>ohne Prüfprofil</source>
         <translation>ohne Prüfprofil</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="64"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="71"/>
         <source>Familie „%1“ (gibt es nicht mehr)</source>
         <translation>Familie „%1“ (gibt es nicht mehr)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="65"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="72"/>
         <source>Projekt „%1“ (gibt es nicht mehr)</source>
         <translation>Projekt „%1“ (gibt es nicht mehr)</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="102"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="90"/>
+        <source>Die Zugehörigkeit wurde inzwischen an anderer Stelle geändert. Jetzt gilt: %1.</source>
+        <translation>Die Zugehörigkeit wurde inzwischen an anderer Stelle geändert. Jetzt gilt: %1.</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="122"/>
         <source>Das Prüfprofil „%1“ gibt es hier nicht. Es ist auf „%2“ zurückgesetzt.</source>
         <translation>Das Prüfprofil „%1“ gibt es hier nicht. Es ist auf „%2“ zurückgesetzt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="208"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="232"/>
         <source>Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</source>
         <translation>Diese Familie gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="209"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="233"/>
         <source>Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</source>
         <translation>Dieses Projekt gibt es nicht mehr. Wählen Sie „Kein Projekt“ oder einen anderen Platz.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="337"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="361"/>
         <source>Was eine Sitzung ohne Rolle darf</source>
         <translation>Was eine Sitzung ohne Rolle darf</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="338"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="362"/>
         <source>Was ein %1 darf</source>
         <translation>Was ein %1 darf</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="366"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="390"/>
         <source>Die Sitzung ist beendet. Hier wird nichts mehr geändert.</source>
         <translation>Die Sitzung ist beendet. Hier wird nichts mehr geändert.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="389"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="423"/>
+        <source>Neu laden</source>
+        <translation>Neu laden</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="430"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="396"/>
+        <location filename="../qml/dialogs/RoleMembershipDialog.qml" line="437"/>
         <source>Übernehmen</source>
         <translation>Übernehmen</translation>
     </message>
@@ -4860,102 +4870,102 @@ ame</translation>
         <translation>Auftragsbuch gesperrt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="92"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
         <source>Projekt „%1“</source>
         <translation>Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="92"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
         <source>Familie „%1“</source>
         <translation>Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="97"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="100"/>
         <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</source>
         <translation>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="102"/>
         <source>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
         <translation>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="101"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
         <source>Begründung: %1</source>
         <translation>Begründung: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="103"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="106"/>
         <source>Die Prüfung in %1 ist abgeschlossen.</source>
         <translation>Die Prüfung in %1 ist abgeschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="107"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
         <translation>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="105"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="108"/>
         <source>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</source>
         <translation>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="106"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="109"/>
         <source>Die Auslieferung geben Sie frei.</source>
         <translation>Die Auslieferung geben Sie frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="108"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="111"/>
         <source>Die Familie „%1“ hat keinen Meta-Coordinator.</source>
         <translation>Die Familie „%1“ hat keinen Meta-Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="109"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="112"/>
         <source>Das Projekt „%1“ hat keinen Coordinator.</source>
         <translation>Das Projekt „%1“ hat keinen Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="138"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="141"/>
         <source>Wartet auf Sie</source>
         <translation>Wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="180"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="183"/>
         <source>Nichts wartet auf Sie.</source>
         <translation>Nichts wartet auf Sie.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="180"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="183"/>
         <source>Keine Aufträge geladen.</source>
         <translation>Keine Aufträge geladen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="233"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="236"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="263"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="266"/>
         <source>Ja</source>
         <translation>Ja</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="272"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="275"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="290"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="293"/>
         <source>Freigeben</source>
         <translation>Freigeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="290"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="293"/>
         <source>Gewähren</source>
         <translation>Gewähren</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="299"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="302"/>
         <source>Ablehnen</source>
         <translation>Ablehnen</translation>
     </message>
@@ -4964,38 +4974,38 @@ ame</translation>
         <translation type="vanished">Prüfen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="308"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="311"/>
         <source>Rolle zuweisen …</source>
         <translation>Rolle zuweisen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="319"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="322"/>
         <source>Erneut speichern</source>
         <translation>Erneut speichern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="328"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="331"/>
         <source>Später</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="338"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="341"/>
         <source>Wartende Prüfungen</source>
         <translation>Wartende Prüfungen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="343"/>
-        <location filename="../qml/overview/WaitingPanel.qml" line="365"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="346"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="368"/>
         <source>Keine.</source>
         <translation>Keine.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="361"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="364"/>
         <source>Wartende Freigaben anderer</source>
         <translation>Wartende Freigaben anderer</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="365"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="368"/>
         <source>Keine. %1 hat nichts offen.</source>
         <translation>Keine. %1 hat nichts offen.</translation>
     </message>
@@ -5841,13 +5851,13 @@ ame</translation>
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="232"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="235"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="226"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="237"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="229"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="240"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>Dieser Eintrag wartet nicht mehr auf Sie.</translation>
     </message>
@@ -5862,7 +5872,7 @@ ame</translation>
         <translation>Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="314"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="318"/>
         <source>läuft nicht</source>
         <translation>läuft nicht</translation>
     </message>

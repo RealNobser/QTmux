@@ -1256,6 +1256,36 @@ private slots:
         QVERIFY(row->hasActiveFocus());
     }
 
+    // R8: Ändert jemand anderes die Zugehörigkeit, sperrt sich der offene Dialog, sagt den neuen
+    // Stand und lädt auf Wunsch neu. Eine Änderung an einer anderen Sitzung sperrt nichts.
+    void dialogNoticesAChangeFromOutside()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        rig.click("role-reviewer");
+        QTRY_VERIFY(rig.dlg->property("canApply").toBool());
+        QVERIFY(rig.view.assign(uid(3), "project", "alpha", "tester").isEmpty());
+        QTRY_VERIFY(rig.view.session(uid(3)).value("role") == QLatin1String("tester"));
+        QCoreApplication::processEvents();
+        QVERIFY(rig.dlg->property("canApply").toBool() && !rig.item("outsideLabel")->isVisible());
+
+        QVERIFY(rig.view.assign(uid(2), "project", "alpha", "tester").isEmpty());
+        QTRY_VERIFY(rig.item("outsideLabel")->isVisible());
+        QCOMPARE(rig.item("outsideLabel")->property("text").toString(),
+                 QStringLiteral("Die Zugehörigkeit wurde inzwischen an anderer Stelle geändert. Jetzt gilt: Alpha · Tester."));
+        QVERIFY(!rig.dlg->property("canApply").toBool());
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Tester);
+        QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));   // die Wahl bleibt sichtbar
+        rig.click("reloadButton");
+        QTRY_COMPARE(rig.dlg->property("role").toString(), QStringLiteral("tester"));
+        QVERIFY(!rig.item("outsideLabel")->isVisible() && !rig.item("reloadButton")->isVisible());
+        rig.click("role-worker");
+        rig.click("applyButton");
+        QTRY_COMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Worker);
+    }
+
     // --- „Wartet auf Sie“ (Nachbesserung P8) -------------------------------------------
 
 private:
