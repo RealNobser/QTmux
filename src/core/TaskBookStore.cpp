@@ -174,6 +174,61 @@ void TaskBookStore::load()
     }
 }
 
+QList<taskbook::TaskRef> TaskBookStore::tasksWithoutProject(const hierarchy::Hierarchy &h) const
+{
+    QList<taskbook::TaskRef> out;
+    for (const taskbook::Task &t : m_book.tasks())
+        if (!taskbook::isClosed(t.state) && !t.projectId.isEmpty() && !h.project(t.projectId)) out << t.ref;
+    return out;
+}
+
+QList<taskbook::TaskRef> TaskBookStore::tasksWithoutProject() const
+{
+    return m_follow ? tasksWithoutProject(m_follow->hierarchy()) : QList<taskbook::TaskRef>{};
+}
+
+void TaskBookStore::withdrawWithoutProject(const hierarchy::Hierarchy &h, QList<taskbook::TaskRef> *changed)
+{
+    // Der Aufbau, in dem es das Projekt zuletzt gab: Nur er weiß, wer beteiligt war. Er bleibt, bis
+    // kein offener Auftrag des Projekts mehr übrig ist.
+    if (m_judgedBy)
+        for (const hierarchy::Project &p : m_judgedBy->projects())
+            if (!h.project(p.id)) m_lastWith.insert(p.id, *m_judgedBy);
+    m_lastWith.removeIf([&h](const auto &it) { return h.project(it.key()) != nullptr; });
+    // Fehlt es schon beim Laden, gilt es nur als gelöscht, wenn der Aufbau wirklich gelesen ist. Eine
+    // fehlende, kaputte oder fremde Datei sieht genauso leer aus und darf nichts zurückziehen.
+    const bool readable = m_follow && m_follow->loadState() == HierarchyStore::LoadState::Loaded;
+    taskbook::OpArgs why;
+    why.text = tr("Projekt gelöscht");
+    for (const taskbook::TaskRef &ref : tasksWithoutProject(h)) {
+        const taskbook::Task t = *m_book.find(ref);
+        const auto known = m_lastWith.constFind(t.projectId);
+        if (known == m_lastWith.cend() && !readable) continue;
+        const taskbook::Result r = m_book.apply(known == m_lastWith.cend() ? h : *known, roleaccess::Caller::human(),
+                                                ref, taskbook::Op::Withdraw, why, now());
+        if (!r.ok) continue;   // bleibt in `tasksWithoutProject`; der nächste Lauf versucht es wieder
+        m_held += r.notices;
+        // Ohne den alten Aufbau findet das Buch den Auftraggeber nicht mehr. Auch er soll es erfahren.
+        if (!t.assignerUid.isEmpty()
+            && std::none_of(r.notices.cbegin(), r.notices.cend(), [&t](const taskbook::Notice &n) { return n.toUid == t.assignerUid; })) {
+            taskbook::Notice n;
+            n.toUid = t.assignerUid;
+            n.kind = QStringLiteral("closed");
+            n.text = taskbook::neutralEndText();
+            n.ref = ref;
+            n.final = true;
+            m_held << n;
+        }
+        *changed << ref;
+    }
+    const QList<taskbook::Task> &all = m_book.tasks();
+    m_lastWith.removeIf([&all](const auto &it) {
+        return std::none_of(all.cbegin(), all.cend(), [&it](const taskbook::Task &t) {
+            return !taskbook::isClosed(t.state) && t.projectId == it.key();
+        });
+    });
+}
+
 int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
 {
     // Sicherheitsprüfung zu D6: Nimmt das Buch gerade nichts an, geht die Neubeurteilung nicht
@@ -184,21 +239,7 @@ int TaskBookStore::reevaluate(const hierarchy::Hierarchy &h)
     }
     m_reevaluatePending = false;
     QList<taskbook::TaskRef> changedRefs;
-    if (m_judgedBy) {
-        QList<taskbook::TaskRef> gone;
-        for (const taskbook::Task &t : m_book.tasks())
-            if (!taskbook::isClosed(t.state) && !t.projectId.isEmpty() && m_judgedBy->project(t.projectId) && !h.project(t.projectId))
-                gone << t.ref;
-        taskbook::OpArgs why;
-        why.text = tr("Projekt gelöscht");
-        for (const taskbook::TaskRef &ref : std::as_const(gone)) {
-            // Mit dem Aufbau von vorher: Nur er weiß, wer beteiligt war und Bescheid bekommt.
-            const taskbook::Result r = m_book.apply(*m_judgedBy, roleaccess::Caller::human(), ref, taskbook::Op::Withdraw, why, now());
-            if (!r.ok) continue;
-            m_held += r.notices;
-            changedRefs << ref;
-        }
-    }
+    withdrawWithoutProject(h, &changedRefs);
     const QList<taskbook::Notice> notices =
         m_book.reevaluate(h, now(), &changedRefs, m_judgedBy ? &*m_judgedBy : nullptr);
     m_judgedBy = h;
@@ -465,7 +506,7 @@ bool TaskBookStore::saveNow()
     m_savedDelivery = delivery;
     if (recovered) emit changed();
     releaseHeld();
-    if (m_reevaluatePending && m_follow) reevaluate(m_follow->hierarchy());
+    if (m_follow && (m_reevaluatePending || !tasksWithoutProject().isEmpty())) reevaluate(m_follow->hierarchy());
     return true;
 }
 

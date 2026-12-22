@@ -1785,9 +1785,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). **Projekt löschen** (`planRemove`,
   `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
   an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
-  Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate` und gilt darum auf jedem Weg, auf
-  dem ein Projekt verschwindet, aber nie für eines, das schon beim Laden fehlt. Test:
-  `test_projectsettingssetup`.
+  Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate`: Es gilt auf jedem Weg, auf dem ein
+  Projekt verschwindet, auch wenn es erst beim nächsten Start fehlt (QTmux endete zwischen den beiden
+  Dateien) oder das Buch gerade nichts annahm. Nur wenn der Aufbau nicht gelesen werden konnte (fehlt,
+  kaputt, neuere Fassung), bleiben die Aufträge stehen, und `tasksWithoutProject` nennt sie. Tests:
+  `test_projectsettingssetup`, `test_taskbookstore`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);
   höchstens 2000 offene Aufträge und 400 je Projekt bzw. Familie (`node-full`; ein Fünftel, damit
