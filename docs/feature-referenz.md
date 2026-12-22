@@ -1618,8 +1618,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   und während der Dialog wartet, schluckt eine Senke jede Taste. Zurückgeholt wird nur von Inhalt
   außerhalb der Overlay-Ebene: Popups über dem Dialog behalten ihn. Andere Dialoge der App haben
   den Wächter nicht.
-- **Menü:** Unter macOS steht das Menü im Fenster, nicht in der Systemleiste (dort gemessen: kein
-  Eintrag von QTmux); ein modaler Dialog sperrt es mit.
+- 🔑 **Native Menüleiste (macOS):** Sie bleibt bei offenem modalem Dialog bedienbar. Darum startet
+  ein offener Rollensatz-Dialog nicht neu, und sein Eintrag ist beim Warten ausgegraut; „Projekt
+  anlegen …“ öffnet sich darüber, danach kehrt der Fokus zurück (alles gemessen). Messfalle: Qt
+  hängt die Menüs erst an, wenn das Fenster aktiv ist; in einer Testinstanz im Hintergrund trägt
+  `NSApp.mainMenu` nur die Vorgaben, ein „nicht gefunden“ dort sagt nichts.
 - 🔑 **ToolTip und ruhender Zeiger:** Verschwindet der Hinweis, rückt die erste Kachel unter den
   Zeiger und zeigt nach 0,6 s ihren ToolTip oberhalb. Kam der Hinweis zurück, blieb der ToolTip
   bis zur nächsten Zeigerbewegung offen, verdeckte ihn und nahm den ersten Klick an (gemessen).
