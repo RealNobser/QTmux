@@ -166,7 +166,10 @@ jobs:
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(sidebarqml|roledialogsqml|rolesetupqml|plaintext)$'
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_(sidebarqml|roledialogsqml|rolesetupqml|plaintext)$' -LogDir "$env:RUNNER_TEMP/tests-dialoge" -TotalSeconds 270
+          exit $LASTEXITCODE
 
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
@@ -176,6 +179,9 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
 
+      # Die Windows-Tests laufen über tools/ci-windows-tests.ps1, je Test ein eigener Prozess mit eigener Frist:
+      # Ein übrig gebliebener Prozess hielt sonst die Ausgabe des Schritts offen, über timeout-minutes hinaus
+      # und ohne Log (Läufe 50978396090, 51180060879).
       # Eigener Schritt VOR dem vollen Lauf: Hängt dort etwas, ist das Log dieses beendeten
       # Schritts schon gesichert. Ein Hänger im vollen Lauf hat einmal das ganze Job-Log
       # gekostet (QTMUX-168).
@@ -187,7 +193,10 @@ jobs:
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui|roleui_second|overviewmain|overviewmain_inactive|terminalligatures|procowner)$'
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_(qmltypecycles|themeroles|roleoverview|roleui|roleui_second|overviewmain|overviewmain_inactive|terminalligatures|procowner)$' -LogDir "$env:RUNNER_TEMP/tests-rollen" -TotalSeconds 270
+          exit $LASTEXITCODE
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum
@@ -200,7 +209,21 @@ jobs:
         timeout-minutes: 12
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure --timeout 120 -E '^test_pty$'
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-alle" -TotalSeconds 690
+          exit $LASTEXITCODE
+
+      # Auch wenn ein Schritt stehen bleibt oder der Lauf abgebrochen wird: Hier steht, WO. Kleine Textdateien.
+      - name: Testberichte sichern (Windows)
+        if: ${{ always() && matrix.host == 'windows' }}
+        timeout-minutes: 3
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte
+          path: ${{ runner.temp }}/tests-*/*.txt
+          retention-days: 3
+          if-no-files-found: warn
 
       # Linux-Installer: AppImage packen (QTMUX-10). Nutzt das bereits gebaute build/
       # (QTMUX_BUILD_DIR) statt neu zu bauen; linuxdeploy + Qt-Plugin holt das Skript.
