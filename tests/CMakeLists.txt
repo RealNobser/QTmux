@@ -1252,3 +1252,9 @@ if(WIN32)
     set_target_properties(test_hierarchystore test_projectsettingssetup test_rolerights test_taskbookstore
                           PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+
+# QTMUX-166: Die für die Agentenerkennung mitgeführte Eingabezeile ist begrenzt und führt bei
+# verborgener Eingabe (Passwortabfrage) nichts mit.
+qt_add_executable(test_typedline tst_typedline.cpp)
+target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_typedline COMMAND test_typedline)

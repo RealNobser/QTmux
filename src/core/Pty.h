@@ -54,6 +54,13 @@ public:
     /// gestartetes Programm (QTMUX-166). -1, wenn nicht ermittelbar. Unix: tcgetpgrp am
     /// Master. Windows: immer -1, ConPTY kennt keine Vordergrund-Gruppe.
     qint64 foregroundProcessGroup() const;
+    /// Verbirgt das Terminal gerade, was getippt wird, wie bei einer Passwortabfrage? Unix: Das
+    /// Terminal liest zeilenweise, aber ohne Echo (ICANON ohne ECHO; so arbeiten sudo, ssh, getpass
+    /// und `read -s`). „Kein Echo“ allein genügt nicht: Eine Shell am Prompt schaltet es ebenfalls
+    /// ab und zeichnet selbst, dann aber zeichenweise. Falsch, wenn nicht messbar: Windows (ConPTY
+    /// gibt den Modus nicht heraus), eine Abfrage auf einem anderen Rechner (die lokale Seite von ssh
+    /// steht dann zeichenweise) und Programme, die ihre Abfrage selbst zeichnen.
+    bool hidesInput() const;
     /// Lebt die Prozessgruppe noch? Angehalten (Strg-Z) zaehlt als lebend.
     /// Windows: immer false.
     static bool processGroupAlive(qint64 pgid);

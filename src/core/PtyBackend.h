@@ -40,6 +40,8 @@ public:
     /// virtuelle Methode in ITerminalBackend: die gehoert zum Plugin-SDK.
     qint64 foregroundProcessGroup() const { return m_pty->foregroundProcessGroup(); }
 
+    bool hidesInput() const { return m_pty->hidesInput(); }
+
     /// Ersatzprogramm nach dem Ende (QTMUX-166): Endet das Programm von selbst, wird
     /// `next` gefragt. Liefert es eine Zeile, startet das Backend sie im selben
     /// Verzeichnis und mit derselben Umgebung und bleibt „Running“ — sonst schließt es

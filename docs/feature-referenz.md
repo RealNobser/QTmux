@@ -817,6 +817,19 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   wird direkt exec't und bei argumentloser Angabe als Login-Shell markiert (`argv0 = "-claude"`),
   der Agent liefe ohne Shell-Umgebung und sein `exit` schlösse das Pane.
   Schalter `window/restoreAgents`, **Vorgabe AUS**.
+  - **Mitgeführte Eingabezeile** (`core/TypedLine`): Durch sie geht alles, was getippt wird, darum hält
+    sie so wenig wie möglich. Höchstens 8192 Zeichen; eine längere Zeile gilt nicht mehr als Agentenstart
+    (abgeschnitten wäre sie beim Wiederherstellen eine andere), bis zum nächsten Enter auch dann nicht,
+    wenn sie wieder kürzer wird. Solange das Terminal Eingaben verbirgt, wird nichts mitgeführt. Der
+    eigene Puffer der Zeile wird überschrieben, wenn sie wegfällt; Kopien auf dem Weg ins Terminal
+    (Schreibpuffer des PTY, Erkennung) nicht. „Verborgen“ erkennt
+    `Pty::hidesInput` am Zustand des Terminals: zeilenweises Lesen ohne Echo, wie bei sudo, ssh und
+    `read -s`. Kein Echo allein genügt nicht, das hat auch jede Shell am Prompt. ⚠️ Nicht erkannt:
+    unter Windows (ConPTY gibt den Modus nicht heraus), Abfragen auf einem anderen Rechner (sudo in einer
+    SSH-Sitzung), serielle Verbindungen und Plugins (kein PTY, also keine Prüfung) und Programme, die
+    ihre Abfrage selbst zeichnen (pinentry; vermutlich auch sudo mit Sternchen je Zeichen, nicht
+    gemessen). Gemessen sind sudo in der Vorgabe, `getpass` von Python, `stty -echo` und `read -s`. Dort bleibt die Zeile bis zum Enter im Speicher, gespeichert oder über MCP
+    gezeigt wird sie nie. Test: `test_typedline`.
 - ✅ **REAKTIVIERT seit 2026-08-13 (Owner-Entscheid Stufe 2b, QTMUX-132)** — nach der
   Abschaltung vom 2026-08-07 (`6788a82`, „arbeitete nicht zuverlässig"). 🔑 **Die
   Ursachen-Rekonstruktion in Stufe 2 ergab:** Die konkrete damalige Ursache ist nirgends
