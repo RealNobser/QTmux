@@ -40,7 +40,8 @@ ThemedMenu {
     signal closeRequested(int windowId)
     // Für alle Panes des Windows.
     signal clearControllerRequested(int windowId)
-    // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = kein Aufbau, Eintrag fehlt).
+    // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = das Fenster hat keine, der Eintrag fehlt). Auch
+    // ohne Projekt: Der Dialog bietet dann den Weg zum ersten an.
     property int roleSid: -1
     signal roleRequested(int sessionId)
     // Zweiter Weg neben dem Ziehen: Knoten, an die das Fenster kann, [{kind, id, label, allowed}].

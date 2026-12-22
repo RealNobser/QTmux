@@ -1651,6 +1651,101 @@ private slots:
 
     // Befund des Owners: Wer ein Fenster der GRUPPE „geraet“ zuweist, bekommt die Gruppe und keinen Dialog
     // zum gleichnamigen PROJEKT. Es kommt nur ein Hinweis, und der führt in das vorhandene Projekt.
+    // Befund des Owners: Ohne ein einziges Projekt fehlte „Rolle und Zugehörigkeit …“ im Kontextmenü. Der Weg mit
+    // der Maus vom Menü bis zum ersten Projekt.
+    void roleEntryWithoutAnyProject()
+    {
+        showWindow(0);
+        QVERIFY(!sidebarModel()->hasStructure());
+        QObject *role = nullptr, *project = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid()) role = o;
+            if (o->property("onRequestOnly").isValid()) project = o;
+        }
+        QObject *menu = windowMenu();
+        QVERIFY(menu && role && project);
+        QVariant spoken;
+        QVERIFY(QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, spoken), Q_ARG(QVariant, 0)));
+        qtmux::Session *s = m_sessions->sessionById(spoken.toInt());
+        QVERIFY(s);
+        const QString was = s->workingDirectory();
+        QTemporaryDir place;
+        const QString dir = place.filePath(QStringLiteral("erstes"));
+        QVERIFY(QDir().mkpath(dir));
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {menu, role, project}) QMetaObject::invokeMethod(d, "close");
+            const auto all = m_store->hierarchy().projects();
+            for (const auto &p : all) m_store->removeProject(p.id);
+            s->write("cd " + was.toLocal8Bit() + "\r");
+            (void)QTest::qWaitFor([&] { return s->workingDirectory() == was; }, 5000);
+        });
+        s->write("\r");
+        s->write("cd " + dir.toLocal8Bit() + "\r");
+        QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QStringLiteral("/erstes")), qPrintable(sessionReport()), 15000);
+        QTRY_VERIFY(tileOf(m_windows->windowAt(0) ? qobject_cast<qtmux::Window *>(m_windows->windowAt(0))->id() : -1));
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(qobject_cast<qtmux::Window *>(m_windows->windowAt(0))->id())));
+        QTRY_VERIFY2(menu->property("opened").toBool(), qPrintable(QStringLiteral("Klick auf %1, Maus trifft %2").arg(QDebug::toString(sceneCenter(tileOf(qobject_cast<qtmux::Window *>(m_windows->windowAt(0))->id()))), QDebug::toString(m_win->contentItem()->childAt(60, 160)))));
+        QQuickItem *entry = nullptr;
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            if (it && it->property("text").toString() == QStringLiteral("Rolle und Zugehörigkeit …")) entry = it;
+        }
+        QVERIFY(entry && entry->isVisible() && entry->height() > 10);
+        QVERIFY(menu->property("moveTargets").toList().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(entry, "triggered"));
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(role->property("opened").toBool());
+        // Ohne Projekt keine Rollenliste, sondern ein Satz und der Weg zum ersten.
+        const auto part = [&](const char *n) {
+            QList<QQuickItem *> all;
+            allItems(role->property("contentItem").value<QQuickItem *>(), all);
+            for (QQuickItem *i : all) if (i->objectName() == QLatin1String(n)) return i;
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        // Keine offene Liste vom letzten Mal: Sie verdeckte Satz und Knopf, und der Klick unten träfe ihren Eintrag.
+        QVERIFY(!part("nodeBox")->property("popup").value<QObject *>()->property("visible").toBool());
+        QVERIFY(part("bareNote") && part("bareNote")->isVisible());
+        QVERIFY(part("role-worker") && !part("role-worker")->isVisible());
+        QVERIFY(!part("applyButton")->isVisible() && !part("capabilities")->isVisible());
+        QTRY_VERIFY(!role->property("settling").toBool());
+        QVERIFY(sceneStill(m_win));
+        if (const QString d = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR"); !d.isEmpty())
+            m_win->grabWindow().save(d + QStringLiteral("/rolle-ohne-projekt.png"));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(part("bareCreate")));
+        QTRY_VERIFY(project->property("opened").toBool() && !role->property("visible").toBool());
+        QCOMPARE(project->property("current").toMap().value("name").toString(), QStringLiteral("erstes"));
+        QVERIFY(dialogsSettled(project));
+        QVERIFY(QMetaObject::invokeMethod(project, "createProject"));
+        QTRY_VERIFY(role->property("opened").toBool() && !project->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().projects().size(), 1);
+        QCOMPARE(role->property("nodeId").toString(), m_store->hierarchy().projects().first().id);
+        QVERIFY(!part("bareNote")->isVisible() && part("role-worker")->isVisible());
+        // Der geklickte Knopf ist jetzt unsichtbar; das Fenster behält die Tastatur trotzdem.
+        QVERIFY(!m_win->isActive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()));
+        QVERIFY(!terminalHasFocus());
+        QVERIFY(QMetaObject::invokeMethod(role, "close"));
+        QTRY_VERIFY(!role->property("visible").toBool());
+
+        // Solange „Projekt anlegen“ offen ist, baut die Übersicht dahinter nicht um.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
+        QObject *view = nullptr;
+        QTRY_VERIFY([&] {
+            for (QObject *o : m_win->findChildren<QObject *>())
+                if (o->property("frozen").isValid() && o->property("dialogOpen").isValid()) view = o;
+            return view != nullptr;
+        }());
+        QVERIFY(!view->property("frozen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectDialog", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(project->property("opened").toBool());
+        QVERIFY(view->property("frozen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(project, "close"));
+        QTRY_VERIFY(!project->property("visible").toBool());
+        QTRY_VERIFY(!view->property("frozen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
+    }
     void groupOfTheSameNameStaysAGroup()
     {
         showWindow(0);
@@ -1697,6 +1792,10 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectDialog", Q_ARG(QVariant, false)));
         QTRY_VERIFY(project->property("opened").toBool());
+        // Nur der Name passt: angeboten, nicht vorbelegt. Ein Handgriff wählt es.
+        QVERIFY(!project->property("joining").toBool());
+        QCOMPARE(project->property("current").toMap().value("joinProjectId").toString(), p.id);
+        project->setProperty("joinOn", true);
         QVERIFY(project->property("joining").toBool());
         // Schon während der Sperrzeit liegt die Tastatur im Dialog, nicht im Terminal dahinter.
         QCOMPARE(focusTarget()->objectName(), QStringLiteral("joinCheck"));

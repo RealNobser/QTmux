@@ -59,6 +59,8 @@ private:
             "    property var items: []\n"
             "    property var rejectedKeys: []\n"
             "    property string acceptAnswer: \"\"\n"
+            "    property bool live: false\n"   // Entscheidungen wirken wie bei RoleSetup
+            "    function drop(key) { if (live) items = items.filter(p => p.key !== key) }\n"
             "    property var dirAnswer: ({})\n"
             "    property var plan: null\n"
             "    property var execAnswer: ({ok: true, error: \"\", projectId: \"p1\", sessions: [{id: 1}, {id: 2}, {id: 3}], placement: \"pending\"})\n"
@@ -72,9 +74,10 @@ private:
             "      log(\"accept \" + key + \" \" + name + \" \" + shortName + \" n=\" + arguments.length\n"
             "          + \" dirs=\" + (dirs === undefined ? \"*\" : JSON.stringify(dirs))\n"
             "          + \" sessions=\" + (sessions === undefined ? \"*\" : JSON.stringify(sessions)))\n"
-            "      return acceptAnswer }\n"
-            "    function postponeProposal(key) { log(\"postpone \" + key) }\n"
-            "    function rejectProposal(key) { log(\"reject \" + key) }\n"
+            "      drop(key); return acceptAnswer }\n"
+            "    function postponeProposal(key) { log(\"postpone \" + key)\n"
+            "      if (live) items = items.map(p => p.key === key ? Object.assign({}, p, {postponed: true}) : p) }\n"
+            "    function rejectProposal(key) { log(\"reject \" + key); drop(key) }\n"
             "    function unrejectProposal(key) { log(\"unreject \" + key)\n"
             "      rejectedKeys = rejectedKeys.filter(function(k) { return k !== key }) }\n"
             "    function proposalForDirectory(dir) { log(\"dir \" + dir); return dirAnswer }\n"
@@ -312,10 +315,198 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, asked)));
             QTRY_VERIFY(dlg->property("opened").toBool());
             QCOMPARE(dlg->property("items").toList().size(), asked ? 2 : 1);
-            QCOMPARE(child(dlg, "nameField")->property("text").toString(), asked ? QStringLiteral("geraet") : QStringLiteral("QTmux"));
+            // Beginn beim ersten noch nicht zurückgestellten; der andere ist mit ‹ zu erreichen.
+            QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("QTmux"));
+            if (asked) {
+                QVERIFY(QMetaObject::invokeMethod(child(dlg, "prevButton"), "clicked"));
+                QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("geraet"));
+            }
             QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
             QTRY_VERIFY(!dlg->property("visible").toBool());
         }
+    }
+
+    // Befund des Owners: Der Dialog zeigte „1 von 2“ und schloss nach „Später“. Er führt durch alle.
+    void walksThroughEveryProposal() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        auto *w = qobject_cast<QQuickWindow *>(win.data());
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const auto name = [&] { return child(dlg, "nameField")->property("text").toString(); };
+        const auto shown = [&](const char *n) { return child(dlg, n)->property("visible").toBool(); };
+        const auto note = [&] { return shown("noteText") ? child(dlg, "noteText")->property("text").toString() : QString(); };
+        const auto pager = [&] {
+            const auto *row = qobject_cast<QQuickItem *>(child(dlg, "pager"));
+            return row->isVisible() ? row->childItems().first()->property("text").toString() : QString();
+        };
+        const auto open = [&](bool asked) {
+            return QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, asked))
+                   && QTest::qWaitFor([&] { return dlg->property("opened").toBool(); });
+        };
+        const auto closed = [&] { return QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); }); };
+        const auto three = [&] {
+            mock->setProperty("live", true);
+            mock->setProperty("items", QVariantList{proposal("root:/w/a", "root", "a", 1), proposal("root:/w/b", "root", "b", 1),
+                                                    proposal("root:/w/c", "root", "c", 1)});
+            mock->setProperty("calls", QStringList{});
+        };
+
+        // Blättern und Schließen entscheiden nichts.
+        three();
+        QVERIFY(open(false));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3"));
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
+        QCOMPARE(name(), QStringLiteral("b"));
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
+        QVERIFY(!child(dlg, "nextButton")->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "prevButton"), "clicked"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3"));
+        QVERIFY(click(dlg, "closeButton"));
+        QVERIFY(closed());
+        QCOMPARE(calls(mock), QStringList{});
+
+        // Später, anlegen, nicht mehr vorschlagen: jedes Mal steht der nächste da, nach dem letzten ist Schluss.
+        QVERIFY(open(false));
+        QVERIFY(click(dlg, "laterButton"));
+        QVERIFY(dlg->property("visible").toBool());
+        QCOMPARE(name(), QStringLiteral("b"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 3"));
+        QCOMPARE(note(), QStringLiteral("„a“ ist zurückgestellt. Hier steht der nächste Vorschlag."));
+        // Ein Doppelklick oder ein zweites Enter trifft den neuen Vorschlag nicht.
+        QVERIFY(dlg->property("settling").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dlg, "createProject"));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "later"));
+        QTest::keyClick(w, Qt::Key_Return);
+        QCOMPARE(calls(mock), QStringList{QStringLiteral("postpone root:/w/a")});
+        QCOMPARE(name(), QStringLiteral("b"));
+        QVERIFY(click(dlg, "createButton"));
+        QCOMPARE(name(), QStringLiteral("c"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 2 von 2"));   // „a“ ist zurückgestellt, aber erreichbar
+        QCOMPARE(note(), QStringLiteral("Projekt „b“ angelegt. Hier steht der nächste Vorschlag."));
+        QVERIFY(click(dlg, "neverButton"));
+        QVERIFY(closed());
+        QCOMPARE(calls(mock).size(), 3);
+        QCOMPARE(calls(mock).last(), QStringLiteral("reject root:/w/c"));
+
+        // Ein ausgelassener kommt nach dem letzten an die Reihe.
+        three();
+        QVERIFY(open(false));
+        QVERIFY(QMetaObject::invokeMethod(child(dlg, "nextButton"), "clicked"));
+        QVERIFY(click(dlg, "laterButton"));
+        QCOMPARE(name(), QStringLiteral("c"));
+        QVERIFY(click(dlg, "laterButton"));
+        QCOMPARE(name(), QStringLiteral("a"));
+        QTest::keyClick(w, Qt::Key_Escape);
+        QVERIFY(closed());
+        QCOMPARE(calls(mock), (QStringList{QStringLiteral("postpone root:/w/b"), QStringLiteral("postpone root:/w/c")}));
+        // Über das Menü: beim offenen beginnen, alle drei erreichbar.
+        QVERIFY(open(true));
+        QCOMPARE(name(), QStringLiteral("a"));
+        QCOMPARE(pager(), QStringLiteral("Vorschlag 1 von 3"));
+        QVERIFY(click(dlg, "laterButton"));
+        QVERIFY(closed());
+        // Alle zurückgestellt: Das Menü geht sie noch einmal durch.
+        QVERIFY(open(true));
+        for (const char *n : {"a", "b", "c"}) {
+            QCOMPARE(name(), QString::fromLatin1(n));
+            QVERIFY(click(dlg, "laterButton"));
+        }
+        QVERIFY(closed());
+    }
+
+    // Aus „Rolle und Zugehörigkeit“: genau dieses Verzeichnis, kein Blättern, kein „Später“ und kein „Nicht mehr
+    // vorschlagen“; geht es nicht, stehen Meldung und Rückweg da, nie ein fremder Vorschlag.
+    void nestedWayKeepsToItsDirectory() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const auto shown = [&](const char *n) { return child(dlg, n)->property("visible").toBool(); };
+        mock->setProperty("live", true);
+        mock->setProperty("items", QVariantList{proposal("root:/w/fremd", "root", "fremd", 1), proposal("root:/w/auch", "root", "auch", 1)});
+        mock->setProperty("rejectedKeys", QStringList{QStringLiteral("root:/w/x")});
+        mock->setProperty("dirAnswer", proposal("root:/w/qt", "root", "QTmux", 1));
+        const auto open = [&] {
+            return QMetaObject::invokeMethod(dlg, "startFor", Q_ARG(QVariant, QStringLiteral("/w/qt")))
+                   && QTest::qWaitFor([&] { return dlg->property("opened").toBool(); });
+        };
+        QVERIFY(open());
+        QCOMPARE(child(dlg, "nameField")->property("text").toString(), QStringLiteral("QTmux"));
+        for (const char *n : {"pager", "neverButton", "closeButton", "otherDirButton", "rejectedBox"}) QVERIFY2(!shown(n), n);
+        QCOMPARE(child(dlg, "laterButton")->property("text").toString(), QStringLiteral("Abbrechen"));
+        QVERIFY(click(dlg, "laterButton"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        for (const QString &c : calls(mock)) QVERIFY2(c.startsWith(QStringLiteral("dir ")), qPrintable(c));
+
+        // Angelegt: Schluss, auch wenn es weitere Vorschläge gibt.
+        QVERIFY(open());
+        QVERIFY(click(dlg, "createButton"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+
+        mock->setProperty("calls", QStringList{});
+        mock->setProperty("dirAnswer", QVariantMap{{"error", QStringLiteral("Gehört schon zu „X“.")}});
+        QVERIFY(open());
+        QCOMPARE(dlg->property("items").toList().size(), 0);
+        QVERIFY(shown("emptyText"));
+        QCOMPARE(child(dlg, "emptyText")->property("text").toString(), QStringLiteral("Aus diesem Verzeichnis wird gerade kein Projekt."));
+        QCOMPARE(child(dlg, "errorText")->property("text").toString(), QStringLiteral("Gehört schon zu „X“."));
+        QVERIFY(dialogsSettled(dlg));
+        QVERIFY(QMetaObject::invokeMethod(dlg, "enterPressed"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        for (const QString &c : calls(mock)) QVERIFY2(c.startsWith(QStringLiteral("dir ")), qPrintable(c));
+
+        // Der gewöhnliche Weg danach zeigt wieder alles.
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(dlg->property("items").toList().size(), 2);
+        QVERIFY(shown("pager") && shown("neverButton"));
+    }
+
+    // Passt nur der Name, bietet der Dialog das Projekt an, wählt es aber nicht vor, und sagt es.
+    void joinByNameOnlyIsNotPreset() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine, "ProjectCreateDialog { id: d; setup: m }"));
+        QVERIFY(win);
+        QObject *mock = win->property("mock").value<QObject *>();
+        QObject *dlg = win->property("dlg").value<QObject *>();
+        const auto shown = [&](const char *n) { return child(dlg, n)->property("visible").toBool(); };
+        QVariantMap p = proposal("group:geraet", "group", "geraet", 1, {"root-already-in-project"});
+        p["joinProjectId"] = "p1";
+        p["joinProjectName"] = "geraet";
+        for (const bool nameOnly : {true, false}) {
+            p["joinNameOnly"] = nameOnly;
+            p["dirsElsewhere"] = nameOnly;
+            mock->setProperty("items", QVariantList{p});
+            QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QCOMPARE(dlg->property("joining").toBool(), !nameOnly);
+            QCOMPARE(child(dlg, "joinCheck")->property("checked").toBool(), !nameOnly);
+            QCOMPARE(shown("nameOnlyText"), nameOnly);
+            QCOMPARE(shown("nameField"), nameOnly);
+            QVERIFY(child(dlg, "joinCheck")->property("activeFocus").toBool() || !qobject_cast<QQuickWindow *>(win.data())->isActive());
+            // Ein Verzeichnis in einem ANDEREN Projekt wird auch beim Hinzufügen genannt.
+            dlg->setProperty("joinOn", true);
+            QTRY_COMPARE(all(dlg, "occasion").size(), nameOnly ? 1 : 0);
+            QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+        // Hing das Ziel am Verzeichnis und passt jetzt nur noch der Name, hält der Dialog an und hakt ab.
+        QVERIFY(QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(dlg->property("joining").toBool());
+        p["joinNameOnly"] = true;
+        mock->setProperty("items", QVariantList{p});
+        QVERIFY(click(dlg, "createButton"));
+        QVERIFY(dlg->property("visible").toBool() && !dlg->property("joining").toBool());
+        QVERIFY(child(dlg, "errorText")->property("text").toString().startsWith(QStringLiteral("Zu diesem Projekt passt nur noch der Name.")));
+        QCOMPARE(calls(mock), QStringList{});
     }
 
     // Passt der Vorschlag zu einem vorhandenen Projekt, geht er dorthin; ohne das Häkchen wie sonst.

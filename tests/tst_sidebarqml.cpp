@@ -327,8 +327,8 @@ private slots:
         QVERIFY(enabledAt(6) && enabledAt(7) && enabledAt(8));
         QVERIFY(enabledAt(16));   // in einer Gruppe
         QVERIFY(!visibleAt(19) && !visibleAt(20));
-        // „Rolle und Zugehörigkeit …“ steht nur da, wenn es Projekte oder Familien gibt; sonst
-        // nimmt der Eintrag auch keinen Platz.
+        // „Rolle und Zugehörigkeit …“ steht nur da, wenn das Fenster eine Sitzung hat; sonst
+        // nimmt der Eintrag auch keinen Platz. „Verschieben nach“ braucht dazu Ziele.
         QVERIFY(!visibleAt(9));
         QCOMPARE(menuItem(menu, 9)->property("height").toReal(), 0.0);
         QVERIFY(!visibleAt(10));

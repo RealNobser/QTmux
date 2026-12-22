@@ -42,8 +42,13 @@ AppDialog {
     property var dirOn: ({})
     property var sessionOn: ({})
 
-    // Passt der Vorschlag zu einem Projekt, das es schon gibt (`joinProjectId`), geht er dorthin; ohne
-    // das Häkchen entsteht wie sonst ein neues.
+    // Aus „Rolle und Zugehörigkeit“ (`startFor`): nur dieses Verzeichnis, sonst nichts. Kein Blättern, kein
+    // „Später“ oder „Nicht mehr vorschlagen“; geht es nicht, stehen hier die Meldung und der Rückweg.
+    property string onlyDir: ""
+
+    // Passt der Vorschlag zu einem Projekt, das es schon gibt (`joinProjectId`), kann er dorthin; ohne
+    // das Häkchen entsteht wie sonst ein neues. Vorbelegt ist es nur, wenn schon ein Verzeichnis dorthin
+    // gehört; ein gleicher Name allein (`joinNameOnly`) kann auch ein fremdes Projekt treffen.
     property bool joinOn: true
     readonly property bool joining: dlg.current !== null && (dlg.current.joinProjectId || "").length > 0 && dlg.joinOn
 
@@ -58,6 +63,11 @@ AppDialog {
         dlg.fieldsShown = !dlg.joining
     }
 
+    // Der Dialog führt durch alle Vorschläge: Nach jeder Entscheidung („Später“ zählt mit) steht der nächste
+    // offene da, erst nach dem letzten schließt er. Blättern und Schließen entscheiden nichts.
+    property var decided: ({})          // Schlüssel → schon entschieden
+    property string noteText: ""        // was eben geschah, über dem nächsten Vorschlag
+
     signal projectCreated(string name)
     signal projectJoined(string name)
     signal chooseFolderRequested()
@@ -69,7 +79,7 @@ AppDialog {
     header: null
     // Nie der Hauptknopf eines Vorschlags: Beim Öffnen ist er gesperrt, und ein gesperrter Knopf hält
     // keinen Fokus; die Tasten gingen dann ins Terminal dahinter.
-    focusTarget: !dlg.current ? createButton : dlg.joining ? joinCheck : nameField
+    focusTarget: !dlg.current ? createButton : joinCheck.visible ? joinCheck : nameField
     standardButtons: Dialog.NoButton
     // Nie aus dem Fenster wachsen: die Listen scrollen, der Rest bleibt stehen.
     readonly property real maxBodyHeight: parent ? parent.height - 80 : 600
@@ -77,12 +87,65 @@ AppDialog {
     // Öffnen. `withRejected`: Der Mensch öffnet selbst (Menü, Befehlspalette, Übersicht). Dann steht auch
     // da, was er mit „Später“ zurückgestellt hat; „Später“ räumt nur den Hinweis in der Seitenleiste weg.
     function start(withRejected) {
+        dlg.onlyDir = ""
         dlg.showRejected = withRejected === true
+        dlg.noteText = ""
+        dlg.decided = ({})
+        dlg.reload(0)
+        const before = {}
+        for (let i = 0; i < dlg.items.length; ++i) if (dlg.items[i].postponed === true) before[dlg.items[i].key] = true
+        // Beginn beim ersten, der nicht zurückgestellt ist; sind es alle, ist jeder wieder offen.
+        if (Object.keys(before).length < dlg.items.length) dlg.decided = before
+        dlg.show(Math.max(0, dlg.items.findIndex(p => dlg.decided[p.key] !== true)))
+        dlg.open()
+    }
+    function show(i) {
+        dlg.index = i
+        dlg.errorText = ""
+        dlg.fillFields()
+    }
+    function turn(step) {
+        dlg.noteText = ""
+        dlg.show(dlg.index + step)
+    }
+    // Nach einer Entscheidung: der nächste offene Vorschlag, der Reihe nach, dann von vorn.
+    function advance(note) {
+        if (dlg.onlyDir.length > 0) { dlg.close(); return }
+        const order = dlg.items.slice(dlg.index + 1).concat(dlg.items.slice(0, dlg.index)).map(p => p.key)
+        dlg.decided = dlg.toggle(dlg.decided, dlg.current.key, true)
+        dlg.reload(0)
+        const open = dlg.items.map(p => p.key).filter(k => dlg.decided[k] !== true)
+        if (open.length === 0) { dlg.close(); return }
+        const next = order.find(k => open.includes(k)) || open[0]
+        dlg.show(dlg.items.findIndex(p => p.key === next))
+        dlg.noteText = note
+        // Die Tastatur steht wieder am Anfang, wie nach dem Öffnen; der alte Knopf ist noch gesperrt.
+        dlg.focusFirst()
+    }
+    function focusFirst() {
+        dlg.focusTarget.forceActiveFocus()
+        if (dlg.focusTarget === nameField) nameField.selectAll()
+    }
+    function startFor(dir) {
+        dlg.noteText = ""
+        dlg.onlyDir = dir
+        dlg.showRejected = false
         dlg.reload(0)
         dlg.open()
     }
     function reload(keepIndex) {
-        dlg.items = dlg.setup ? dlg.setup.proposals().filter(p => dlg.showRejected || p.postponed !== true) : []
+        if (dlg.onlyDir.length > 0) {
+            const p = dlg.setup ? dlg.setup.proposalForDirectory(dlg.onlyDir) : { error: "" }
+            const ok = dlg.setup && !(p.error && p.error.length > 0)
+            if (ok) p.askedDir = dlg.onlyDir
+            dlg.items = ok ? [p] : []
+            dlg.rejected = []
+            dlg.index = 0
+            dlg.errorText = ok ? "" : p.error
+            dlg.fillFields()
+            return
+        }
+        dlg.items = dlg.setup ? dlg.setup.proposals().filter(p => dlg.showRejected || p.postponed !== true || dlg.decided[p.key] === true) : []
         dlg.rejected = (dlg.showRejected && dlg.setup) ? dlg.setup.rejectedProposals() : []
         dlg.index = Math.max(0, Math.min(keepIndex || 0, dlg.items.length - 1))
         dlg.errorText = ""
@@ -91,7 +154,7 @@ AppDialog {
     function fillFields() {
         nameField.text = dlg.current ? dlg.current.name : ""
         shortField.text = dlg.current ? dlg.current.shortName : ""
-        dlg.joinOn = true
+        dlg.joinOn = dlg.joinPreset(dlg.current)
         const d = {}, se = {}
         dlg.shownNames = ({})
         if (dlg.current) {
@@ -102,6 +165,7 @@ AppDialog {
         dlg.dirOn = d
         dlg.sessionOn = se
     }
+    function joinPreset(p) { return p !== null && p.joinNameOnly !== true }
     function toggle(map, key, on) {
         const m = Object.assign({}, map)
         m[key] = on
@@ -171,6 +235,8 @@ AppDialog {
         if (added.length > 0) out.push(qsTr("Neu und nicht angehakt: %1.").arg(added))
         if ((cur.joinProjectId || "") !== (now.joinProjectId || ""))
             out.push(qsTr("Das passende Projekt ist inzwischen ein anderes."))
+        else if (dlg.joining && now.joinNameOnly === true && cur.joinNameOnly !== true)
+            out.push(qsTr("Zu diesem Projekt passt nur noch der Name."))
         if (out.length > 0) out.push(dlg.joining ? qsTr("Bitte prüfen Sie die Auswahl.")
                                                  : qsTr("Bitte prüfen Sie die Auswahl und legen Sie das Projekt dann an."))
         return out.join(" ")
@@ -179,19 +245,23 @@ AppDialog {
     // ohne Häkchen: Der Mensch hat es noch nicht gesehen (S2).
     function showFresh(now) {
         const list = dlg.items.slice()
+        const was = list[dlg.index]
+        const other = (was.joinProjectId || "") !== (now.joinProjectId || "") || (now.joinNameOnly === true && was.joinNameOnly !== true)
         list[dlg.index] = now
         const d = {}, se = {}
         for (let i = 0; i < now.dirs.length; ++i) d[now.dirs[i].path] = dlg.dirOn[now.dirs[i].path] === true
         for (let j = 0; j < now.sessions.length; ++j) se[now.sessions[j].uid] = dlg.sessionOn[now.sessions[j].uid] === true
         dlg.rememberNames(now.sessions)
         dlg.items = list
+        if (other) dlg.joinOn = dlg.joinPreset(now)   // für das neue Ziel hat der Mensch noch nichts gewählt
         dlg.dirOn = d
         dlg.sessionOn = se
     }
     // Der Vorschlag ist fort (Gruppe umbenannt, Sitzungen beendet, inzwischen angelegt).
     function showGone() {
         dlg.reload(dlg.index)
-        dlg.errorText = qsTr("Diesen Vorschlag gibt es nicht mehr. Hier steht der neue Stand.")
+        if (dlg.onlyDir.length === 0 || dlg.current)
+            dlg.errorText = qsTr("Diesen Vorschlag gibt es nicht mehr. Hier steht der neue Stand.")
     }
     // Vom Ordnerdialog in Main.qml: Vorschlag für ein beliebiges Verzeichnis (Z2).
     function useDirectory(path) {
@@ -205,7 +275,7 @@ AppDialog {
         dlg.index = 0
         dlg.fillFields()
         dlg.errorText = ""
-        if (dlg.joining) { joinCheck.forceActiveFocus(); return }
+        if (dlg.focusTarget === joinCheck) { joinCheck.forceActiveFocus(); return }
         nameField.forceActiveFocus()
         nameField.selectAll()
     }
@@ -233,16 +303,19 @@ AppDialog {
         if (why.length > 0) { dlg.errorText = why; dlg.settle(); return }
         if (join) dlg.projectJoined(name)
         else dlg.projectCreated(name)
-        dlg.close()
+        dlg.advance((join ? qsTr("Zum Projekt „%1“ hinzugefügt.") : qsTr("Projekt „%1“ angelegt.")).arg(name) + " " + qsTr("Hier steht der nächste Vorschlag."))
     }
     // Ein Vorschlag für ein Verzeichnis ohne Git-Projekt entsteht nur auf Anfrage; „Später“ und
     // „Nicht mehr vorschlagen“ bedeuten dort nichts (Q10).
     readonly property bool onRequestOnly: dlg.current !== null && dlg.current.key.startsWith("dir:")
+    readonly property bool cancelOnly: dlg.onRequestOnly || dlg.onlyDir.length > 0
     function later() {
-        if (!dlg.onRequestOnly && dlg.settling) return
-        if (dlg.current && dlg.setup && !dlg.onRequestOnly) {
+        if (!dlg.cancelOnly && dlg.settling) return
+        if (dlg.current && dlg.setup && !dlg.cancelOnly) {
             if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
             dlg.setup.postponeProposal(dlg.current.key)
+            dlg.advance(qsTr("„%1“ ist zurückgestellt.").arg(dlg.current.name) + " " + qsTr("Hier steht der nächste Vorschlag."))
+            return
         }
         dlg.close()
     }
@@ -251,6 +324,8 @@ AppDialog {
         if (dlg.current && dlg.setup) {
             if (!dlg.freshOf(dlg.current)) { dlg.showGone(); return }
             dlg.setup.rejectProposal(dlg.current.key)
+            dlg.advance(qsTr("„%1“ wird nicht mehr vorgeschlagen.").arg(dlg.current.name) + " " + qsTr("Hier steht der nächste Vorschlag."))
+            return
         }
         dlg.close()
     }
@@ -270,8 +345,10 @@ AppDialog {
     }
     // Ein Satz je Grenzfall eines Vorschlags (`occasions`).
     function occasionText(key) {
-        // Diese drei sprechen von dem neuen Projekt, das hier keines wird.
-        if (dlg.joining && ["root-already-in-project", "group-without-repo", "no-free-short-name"].includes(key)) return ""
+        // Diese sprechen von dem neuen Projekt, das hier keines wird; das Verzeichnis, das schon in einem
+        // Projekt ist, kann das gewählte sein.
+        if (dlg.joining && ["group-without-repo", "no-free-short-name"].includes(key)) return ""
+        if (dlg.joining && key === "root-already-in-project" && dlg.current.dirsElsewhere !== true) return ""
         switch (key) {
         case "root-shared-by-groups":
             return qsTr("Dieses Verzeichnis nutzen auch Sitzungen einer anderen Gruppe. Legen Sie beide Projekte an, meldet QTmux das geteilte Verzeichnis.")
@@ -292,7 +369,7 @@ AppDialog {
     }
 
     // Der gezeigte Vorschlag; Name, Kürzel und Häkchen setzt der Mensch selbst.
-    shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.joinProjectId, dlg.current.joinProjectName, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
+    shownState: dlg.current ? JSON.stringify([dlg.current.key, dlg.current.joinProjectId, dlg.current.joinNameOnly, dlg.current.joinProjectName, dlg.current.dirs.map(d => d.path), dlg.current.sessions.map(s => s.uid)]) : ""
     ownEnter: true
     buttonArea: buttonRow
     onEnterPressed: dlg.current ? dlg.createProject() : dlg.close()
@@ -306,15 +383,41 @@ AppDialog {
             objectName: "body"
             spacing: 14
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    objectName: "headline"
+                    text: dlg.joining ? qsTr("Zu Projekt hinzufügen") : qsTr("Projekt anlegen")
+                    color: Theme.textBright
+                    font.pixelSize: 15
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                // Schließen, ohne etwas zu entscheiden (wie Esc); „Später“ geht ja weiter.
+                UpdateButton {
+                    objectName: "closeButton"
+                    visible: dlg.current !== null && !dlg.cancelOnly
+                    role: "Quiet"; text: "×"; implicitHeight: 28
+                    Accessible.name: qsTr("Schließen")
+                    onClicked: dlg.close()
+                }
+            }
+
             Text {
                 textFormat: Text.PlainText
+                objectName: "noteText"
+                visible: dlg.noteText.length > 0
                 Layout.fillWidth: true
-                objectName: "headline"
-                text: dlg.joining ? qsTr("Zu Projekt hinzufügen") : qsTr("Projekt anlegen")
-                color: Theme.textBright
-                font.pixelSize: 15
-                font.bold: true
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
+                color: Theme.muted
+                font.pixelSize: 12
+                text: dlg.noteText
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+                onTextChanged: if (text.length > 0 && Accessible.announce) Accessible.announce(text)   // ab Qt 6.8
             }
 
             // Mehrere Vorschläge: blättern (der Hinweis nennt den ersten).
@@ -335,14 +438,14 @@ AppDialog {
                     role: "Quiet"; text: "‹"; implicitHeight: 28
                     Accessible.name: qsTr("Voriger Vorschlag")
                     enabled: dlg.index > 0
-                    onClicked: { dlg.index--; dlg.errorText = ""; dlg.fillFields() }
+                    onClicked: dlg.turn(-1)
                 }
                 UpdateButton {
                     objectName: "nextButton"
                     role: "Quiet"; text: "›"; implicitHeight: 28
                     Accessible.name: qsTr("Nächster Vorschlag")
                     enabled: dlg.index < dlg.items.length - 1
-                    onClicked: { dlg.index++; dlg.errorText = ""; dlg.fillFields() }
+                    onClicked: dlg.turn(1)
                 }
             }
 
@@ -354,7 +457,8 @@ AppDialog {
                 wrapMode: Text.WordWrap
                 color: Theme.textBright
                 font.pixelSize: 13
-                text: dlg.showRejected
+                text: dlg.onlyDir.length > 0 ? qsTr("Aus diesem Verzeichnis wird gerade kein Projekt.")
+                      : dlg.showRejected
                       ? qsTr("Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.")
                       : qsTr("Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.")
             }
@@ -387,6 +491,17 @@ AppDialog {
                 checked: dlg.joinOn
                 onToggled: dlg.joinOn = checked
                 text: qsTr("Zum vorhandenen Projekt „%1“ hinzufügen, statt ein neues anzulegen").arg(dlg.current ? dlg.current.joinProjectName || "" : "")
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                objectName: "nameOnlyText"
+                visible: joinCheck.visible && dlg.current.joinNameOnly === true
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.muted
+                font.pixelSize: 12
+                text: qsTr("Nur der Name passt; kein Verzeichnis dieser Auswahl gehört bisher dorthin. Ohne das Häkchen entsteht ein zweites Projekt.")
             }
 
             // Name und Kürzel nebeneinander (Kürzel 64 px, Abstand 10).
@@ -627,7 +742,7 @@ AppDialog {
                 id: neverButton
                 objectName: "neverButton"
                 Layout.fillWidth: buttonRow.stacked
-                visible: dlg.current !== null && !dlg.onRequestOnly
+                visible: dlg.current !== null && !dlg.cancelOnly
                 singleHeight: 28
                 wrapText: true
                 enabled: !dlg.settling
@@ -641,8 +756,8 @@ AppDialog {
                 visible: dlg.current !== null
                 singleHeight: 28
                 wrapText: true
-                enabled: dlg.onRequestOnly || !dlg.settling   // „Abbrechen“ bleibt frei
-                text: dlg.onRequestOnly ? qsTr("Abbrechen") : qsTr("Später")
+                enabled: dlg.cancelOnly || !dlg.settling   // „Abbrechen“ bleibt frei
+                text: dlg.cancelOnly ? qsTr("Abbrechen") : qsTr("Später")
                 onClicked: dlg.later()
             }
             UpdateButton {
@@ -660,7 +775,7 @@ AppDialog {
     }
 
     onOpened: {
-        if (dlg.joining) joinCheck.forceActiveFocus()
+        if (dlg.focusTarget === joinCheck) joinCheck.forceActiveFocus()
         else if (dlg.current) { nameField.forceActiveFocus(); nameField.selectAll() }
         else createButton.forceActiveFocus()
     }

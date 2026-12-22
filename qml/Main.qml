@@ -160,13 +160,7 @@ ApplicationWindow {
     readonly property string firstProposalName: firstProposal ? firstProposal.joinProjectName || firstProposal.name : ""
     readonly property var firstProposal: {
         if (window.proposalsRevision < 0 || !roleSetup.hasProposals || roleSetup.suggestMode === "never") return null
-        return roleSetup.proposals().find(x => !x.postponed && !window.dismissedProposals.includes(x.key))
-            || null
-    }
-    // Mit × am Hinweis ausgeblendet, bis zum nächsten Start.
-    property var dismissedProposals: []
-    function dismissProposalHint() {
-        dismissedProposals = dismissedProposals.concat(roleSetup.proposals().map(p => p.key))
+        return roleSetup.proposals().find(x => !x.postponed && !x.dismissed) || null
     }
     function openProjectDialog(withRejected) {
         if (withRejected) roleSetup.refreshProposals()
@@ -3687,15 +3681,15 @@ ApplicationWindow {
                 windowMenu.queueSid = tile.queueSid
                 windowMenu.typingSid = now.typingSid
                 windowMenu.groupList = windows.groups()
-                windowMenu.roleSid = roleOverview.nodeChoices().length > 1 ? window.memberSidOf(windows.rowForId(tile.windowId)) : -1
-                windowMenu.moveTargets = windowMenu.roleSid >= 0 ? window.moveTargetsOf(windowMenu.roleSid) : []
+                windowMenu.roleSid = window.memberSidOf(windows.rowForId(tile.windowId))
+                windowMenu.moveTargets = windowMenu.roleSid >= 0 && roleOverview.nodeChoices().length > 1 ? window.moveTargetsOf(windowMenu.roleSid) : []
                 window.popupSidebarMenu(windowMenu)
             }
             onQueueViewRequested: (sid) => queueViewDialog.start(sid)
             proposalName: window.firstProposalName
             proposalJoins: window.firstProposal !== null && (window.firstProposal.joinProjectId || "").length > 0
             onProposalViewRequested: window.openProjectDialog(false)
-            onProposalDismissRequested: window.dismissProposalHint()
+            onProposalDismissRequested: roleSetup.dismissProposals()
             onNodeMenuRequested: (kind, id) => {
                 nodeMenu.kind = kind
                 nodeMenu.nodeId = id
@@ -4435,8 +4429,7 @@ ApplicationWindow {
         onProjectRequested: (uid, dir) => {
             window.roleDialogAfter = { uid: uid, dir: dir, note: roleDialog.windowNote }
             roleDialog.close()
-            window.openProjectDialog(true)
-            projectDialog.useDirectory(dir)
+            projectDialog.startFor(dir)
         }
     }
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
@@ -4569,6 +4562,7 @@ ApplicationWindow {
             board: taskBoard
             dialogOpen: roleDialog.visible || familyDialog.visible || projectSettingsDialog.visible || roleSetDialog.visible
                         || decisionDialog.visible || taskCloseDialog.visible || projectDeleteDialog.visible
+                        || projectDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true

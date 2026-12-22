@@ -62,6 +62,8 @@ AppDialog {
     }
     // Nachbesserung P10: Der gewählte Knoten steht nicht (mehr) im Aufbau.
     property bool orphaned: false
+    // Es gibt weder Projekt noch Familie: Eine Rolle lässt sich nicht vergeben, der Dialog zeigt den Weg dahin.
+    readonly property bool bare: !nodeChoices.some(c => c.kind === "project" || c.kind === "family")
 
     // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
     // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
@@ -187,6 +189,9 @@ AppDialog {
 
 
     function openFor(uid, presetKind, presetId, presetRole) {
+        // Eine beim letzten Schließen noch offene Liste stünde sonst wieder da und verdeckte den Dialog.
+        nodeBox.popup.close()
+        profileBox.popup.close()
         const s = overview.session(uid)
         if (!s || !s.uid) return
         offer = projectOffer(uid)
@@ -225,6 +230,9 @@ AppDialog {
     // solange eine Auswahlliste offen ist (dort wählt Enter).
     standardButtons: Dialog.NoButton
     focusTarget: nodeBox
+    // „Projekt aus … anlegen …“ trägt beim Schließen den Fokus und ist beim nächsten Öffnen womöglich fort;
+    // dann verlöre das Fenster die Tastatur (siehe ProjectCreateDialog).
+    forgetFocus: true
     // Folgen und Sperren zählen als Stand; die eigene Wahl steht im Dialog, wo man sie trifft.
     shownState: JSON.stringify([sessionUid, loadedState, consequences, sessionEnded, changedOutside, outsideText])
     ownEnter: true
@@ -236,6 +244,8 @@ AppDialog {
     // „Übernehmen“ gab.
     onEnterPressed: {
         if (cancelButton.visualFocus) dlg.close()
+        else if (dlg.bare && !bareCreate.visible) dlg.close()
+        else if (dlg.bare) { if (bareCreate.enabled) bareCreate.clicked() }
         else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
         else dlg.apply()
     }
@@ -321,7 +331,38 @@ AppDialog {
             }
 
             ColumnLayout {
+                objectName: "bareBox"
+                visible: dlg.bare
                 Layout.fillWidth: true
+                spacing: 8
+                Label {
+                    objectName: "bareNote"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                    color: Theme.textBright
+                    font.pixelSize: 12
+                    text: dlg.offer.dir
+                          ? qsTr("Noch gibt es kein Projekt. Eine Rolle hat eine Sitzung immer in einem Projekt oder einer Familie.")
+                          : qsTr("Noch gibt es kein Projekt. Eine Rolle hat eine Sitzung immer in einem Projekt oder einer Familie. Aus dem Verzeichnis dieser Sitzung wird keines; legen Sie eines mit Ansicht › „Projekt anlegen …“ an.")
+                }
+                UpdateButton {
+                    id: bareCreate
+                    objectName: "bareCreate"
+                    visible: dlg.offer.dir !== undefined
+                    Layout.maximumWidth: parent.width
+                    role: "Primary"
+                    singleHeight: 28
+                    wrapText: true
+                    enabled: !dlg.settling
+                    text: qsTr("Projekt aus „%1“ anlegen …").arg(dlg.offer.name || "")
+                    onClicked: dlg.projectRequested(dlg.sessionUid, dlg.offer.dir)
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: !dlg.bare
                 spacing: 5
                 Label { text: qsTr("Rolle"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
                 Repeater {
@@ -406,6 +447,7 @@ AppDialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
+                visible: !dlg.bare
                 opacity: dlg.role === "reviewer" ? 1.0 : 0.5
                 Label { text: qsTr("Prüfprofil (nur für Reviewer)"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
                 AppComboBox {
@@ -432,6 +474,7 @@ AppDialog {
             }
 
             Rectangle {
+                visible: !dlg.bare
                 Layout.fillWidth: true
                 implicitHeight: capCol.implicitHeight + 20
                 radius: 8
@@ -536,7 +579,7 @@ AppDialog {
             id: buttonRow
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
-            Layout.preferredWidth: Math.min(dlg.availableWidth, applyButton.width + cancelButton.width + spacing
+            Layout.preferredWidth: Math.min(dlg.availableWidth, (applyButton.visible ? applyButton.width + spacing : 0) + cancelButton.width
                                                                 + (reloadButton.visible ? reloadButton.width + spacing : 0))
             spacing: 8
             UpdateButton {
@@ -561,6 +604,7 @@ AppDialog {
             UpdateButton {
                 id: applyButton
                 objectName: "applyButton"
+                visible: !dlg.bare   // es gibt nichts zu übernehmen; Hauptknopf ist „Projekt aus … anlegen …“
                 role: "Primary"
                 text: qsTr("Übernehmen")
                 singleHeight: 28
