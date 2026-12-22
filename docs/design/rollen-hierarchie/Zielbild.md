@@ -363,6 +363,7 @@ Alles, was hier nicht steht, bleibt wie gebaut.
 | Projekteinstellungen (P1) | An der Oberfläche änderbar, mit Rückfrage zu den Folgen für offene Aufträge. |
 | Neues Projekt (P2) | Beginnt ohne Prüfkette; der Dialog bietet „Test und Review“ mit einem Klick an. |
 | Ein Tor fällt weg, das beanstandet hat | Der Auftrag wird frei, nur nach ausdrücklicher Bestätigung, die ihn nennt. |
+| Familien-Auftrag (K5-4) | Erst fertig, wenn alle Teile ausgeliefert oder zurückgezogen sind; ganz ohne Teile sofort. |
 | Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
 
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
@@ -490,8 +491,8 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
   im Projekt der an der Familie zurücktreten?
 - **B3** (Annahme, umgesetzt) Ein Auftrag des Meta-Coordinators an einen Coordinator hängt an der
   Familie und hat keine Tore. Die Aufträge, die der Coordinator daraus vergibt, laufen durch die Kette
-  seines Projekts und nennen ihn unter „gehört zu“. **Frage an den Owner:** Reicht das, oder soll ein
-  Familien-Auftrag erst fertig sein können, wenn alle Teile ausgeliefert sind?
+  seines Projekts und nennen ihn unter „gehört zu“. ENTSCHIEDEN am 2026-12-22: Er ist erst fertig,
+  wenn alle Teile ausgeliefert oder zurückgezogen sind.
 - **B4** (Annahme, umgesetzt) Die Auslieferung eines Familien-Auftrags gibt nur der Mensch frei; über
   dem Meta-Coordinator steht kein Agent. **Frage an den Owner:** Braucht ein Familien-Auftrag die
   Freigabe überhaupt, oder genügt die Meldung des Coordinators?

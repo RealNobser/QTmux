@@ -1725,7 +1725,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   keine Tore; frei gibt ihn nur der Mensch (über dem Meta-Coordinator steht kein Agent). Prüfer an
   der Familie urteilen über die Aufträge ihrer Projekte (`gateJudges`: jeder passende darf, ein Urteil
   genügt; leer = Tor unbesetzt). `partOf` verbindet den Teil im Projekt mit dem Familien-Auftrag, ohne
-  dass ein Recht daran hängt. `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
+  dass ein Recht daran hängt. **Fertig ist er erst, wenn jeder Teil ausgeliefert oder zurückgezogen
+  ist** (`Book::openPartsOf`): Bis dahin lehnen Fertigmeldung, Freigabe und „ausgeliefert“ mit
+  `parts-open` ab, auch für den Menschen; ohne Teile geht es sofort. Zurückziehen geht immer, die Teile
+  laufen dann in ihrem Projekt weiter. Eine Sackgasse gibt es nicht, auch nicht nach Familienwechsel,
+  neuem Coordinator oder gelöschtem Projekt (`partsLeaveNoDeadEnd`). `noticeFor` nennt den Knoten, wenn der Empfänger nicht dort sitzt.
   Wem ein Auftrag heute gehört, sagen `holdsRecipientSeat` (Platz und Rolle beim Vergeben,
   `Task::recipientRole`) und `assignersToday` (der ursprüngliche Auftraggeber oder wer seinen Platz
   hält, nie der Empfänger); `releaseApprovers` nimmt beide immer aus.

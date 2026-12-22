@@ -190,6 +190,7 @@ QString reasonKey(Reason r)
     case Reason::SubmissionMismatch: return QStringLiteral("submission-mismatch");
     case Reason::Ambiguous: return QStringLiteral("ambiguous");
     case Reason::PartOfNotAllowed: return QStringLiteral("part-of-not-allowed");
+    case Reason::PartsOpen: return QStringLiteral("parts-open");
     }
     return {};
 }
@@ -271,6 +272,8 @@ QString reasonText(Reason r)
         return tr("Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.");
     case Reason::PartOfNotAllowed:
         return tr("„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.");
+    case Reason::PartsOpen:
+        return tr("Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.");
     }
     return {};
 }
@@ -700,6 +703,14 @@ QList<TaskRef> Book::partsOf(const TaskRef &ref) const
     return out;
 }
 
+QList<TaskRef> Book::openPartsOf(const TaskRef &ref) const
+{
+    QList<TaskRef> out;
+    for (const Task &t : m_tasks)
+        if (t.partOf && *t.partOf == ref && !isClosed(t.state)) out << t.ref;
+    return out;
+}
+
 int Book::openCount() const
 {
     return int(std::count_if(m_tasks.cbegin(), m_tasks.cend(), [](const Task &t) { return !isClosed(t.state); }));
@@ -999,6 +1010,22 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     r.reason = whoMay(h, c, op, t, args.gate);
     if (r.reason != Reason::None) return r;
     if (!stateAllows(op, t.state)) { r.reason = Reason::WrongState; return r; }
+    if (isFamilyTask(t) && (op == Op::Submit || op == Op::ApproveRelease || op == Op::MarkReleased)) {
+        if (const QList<TaskRef> open = openPartsOf(ref); !open.isEmpty()) {
+            // Die Zahl darf jeder wissen, der hier handeln darf; Titel nur, wer den Teil sieht
+            // (nicht mehr, wenn dessen Projekt die Familie verlassen hat).
+            constexpr qsizetype kNamed = 8;
+            QStringList names;
+            for (const TaskRef &x : open)
+                if (const Task *part = find(x); part && names.size() < kNamed && mayView(h, c, *part))
+                    names << part->label() + QStringLiteral(" „") + part->title + QStringLiteral("“");
+            r.reason = Reason::PartsOpen;
+            r.detail = names.isEmpty() ? tr("Offene Teile: %1.").arg(open.size())
+                                       : tr("Offene Teile: %1 (%2).").arg(QString::number(open.size()),
+                                             names.join(QStringLiteral(", ")) + (names.size() < open.size() ? QStringLiteral(", …") : QString()));
+            return r;
+        }
+    }
 
     const QString me = c.kind == Caller::Kind::Session ? c.sessionUid : QString();
     const QString commitIn = args.commit.trimmed().toLower();

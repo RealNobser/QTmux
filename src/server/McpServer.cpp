@@ -456,9 +456,10 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     using namespace taskbook;
     auto compact = [](const auto &v) { return QString::fromUtf8(QJsonDocument(v).toJson(QJsonDocument::Compact)); };
     // Sprachfreier Schlüssel plus Text in der Sprache der App (Form wie die Ablehnungen von Teil 5).
-    auto deny = [&](Reason r) {
+    auto deny = [&](Reason r, const QString &message = {}) {
         isError = true;
-        text = compact(QJsonObject{{"error", "task-denied"}, {"reason", reasonKey(r)}, {"message", reasonText(r)}});
+        text = compact(QJsonObject{{"error", "task-denied"}, {"reason", reasonKey(r)},
+                                   {"message", message.isEmpty() ? reasonText(r) : message}});
     };
     auto badArg = [&](const QString &msg) {
         isError = true;
@@ -476,7 +477,7 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     const NumberOf num = [this](const QString &u) { return liveSessionNumber(u); };
     watchTasks();   // stellt die Benachrichtigungen zu (Signal der Ablage)
     auto reply = [&](const Result &r) {
-        if (!r.ok) { deny(r.reason); return; }
+        if (!r.ok) { deny(r.reason, r.message()); return; }
         const Task *t = ts->book().find(r.task.ref);
         QJsonObject o = withUndelivered(ts->book().taskJson(h, t ? *t : r.task, num, &c),
                                         c, r.task.ref);

@@ -1134,6 +1134,9 @@ judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
 (`node: family:<id>`) und hat keine Tore: `in-review` macht ihn gleich `approved`, die Auslieferung gibt
 nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er ihn mit `partOf`;
 diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
+Fertig melden lässt er sich erst, wenn jeder Teil `released` oder `withdrawn` ist (`parts-open`, `message`
+nennt die Zahl der offenen Teile und die Titel, die der Aufrufer sehen darf); dasselbe gilt für die
+Freigabe und `released`. Zurückziehen geht immer.
 Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
 an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
 Argument `node`. **Sicht und Handgriffe richten sich nach dem heutigen Platz** (G2): Verlässt ein

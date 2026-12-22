@@ -360,6 +360,10 @@ private slots:
         QVERIFY(rig.denied(kU, "task_release", at({{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
         t = rig.ok(kM, "task_release", at({{"action", "approve"}, {"commit", kA}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("release-approved"));
+        // K5-4: Der Teil ist noch nicht ausgeliefert, also ist der Familien-Auftrag nicht fertig.
+        const QJsonObject early = rig.call(kC, "task_report", id(famId, {{"node", "family:F1"}, {"state", "in-review"}, {"commit", kA}})).toObject();
+        QCOMPARE(early.value("reason").toString(), QStringLiteral("parts-open"));
+        QVERIFY(early.value("message").toString().contains(QStringLiteral("Offene Teile: 1 (") + task + QStringLiteral(" „Teil“)")));
         t = rig.ok(kC, "task_report", at({{"state", "released"}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("released"));
         // Zurück nach oben: Der Familien-Auftrag hat keine Tore, frei gibt ihn nur der Mensch.
