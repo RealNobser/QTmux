@@ -443,15 +443,35 @@ private slots:
         int next = 1, structured = 0, several = 0, moved = 0, hidden = 0;
         for (int step = 0; step < 160; ++step) {
             const int rows = r.windows.rowCount();
+            // Höchstens EIN Zug je Ausdruck: Die Reihenfolge, in der Argumente ausgewertet werden,
+            // legt C++ nicht fest. GCC zog anders als Clang, und dieselbe Saat ergab unter Linux
+            // eine andere Szene, die zu wenig abdeckte.
             const auto any = [&](int n) { return int(rnd.bounded(n)); };
             const int op = rows < 3 ? 0 : any(11);
-            if (op <= 1 && rows < 14) r.addWindow(next++, any(3) ? QString() : QStringLiteral("G%1").arg(any(2)));
+            if (op <= 1 && rows < 14) {
+                const QString group = any(3) ? QString() : QStringLiteral("G%1").arg(any(2));
+                r.addWindow(next++, group);
+            }
             else if (op == 2) r.windows.closeWindow(any(rows));
-            else if (op == 3) r.windows.moveWindow(any(rows), any(rows));
-            else if (op == 4) r.windows.setWindowGroup(any(rows), any(2) ? QString() : QStringLiteral("G%1").arg(any(2)));
+            else if (op == 3) { const int from = any(rows), to = any(rows); r.windows.moveWindow(from, to); }
+            else if (op == 4) {
+                const int row = any(rows);
+                r.windows.setWindowGroup(row, any(2) ? QString() : QStringLiteral("G%1").arg(any(2)));
+            }
             else if (op == 5) r.store.clearMembership(uid(1 + any(next)));
-            else if (op == 6) r.model.setCollapsed(any(2) ? "project" : "family", any(2) ? projs[any(4)] : fams[any(2)], any(2));
-            else if (op == 7) moved += r.model.moveInNode(any(rows), any(rows));
+            else if (op == 6) {
+                const bool project = any(2);
+                const char *id = project ? projs[any(4)] : fams[any(2)];
+                r.model.setCollapsed(project ? "project" : "family", id, any(2));
+            }
+            else if (op == 7) {
+                // Zwei beliebige Zeilen liegen selten im selben Knoten: Danach das erste
+                // Nachbarpaar ab hier, das sich tauschen lässt.
+                const int from = any(rows), to = any(rows);
+                bool ok = r.model.moveInNode(from, to);
+                for (int k = 0; k + 1 < rows && !ok; ++k) ok = r.model.moveInNode(k, k + 1);
+                moved += ok;
+            }
             else if (op == 8) {
                 auto *w = static_cast<Window *>(r.windows.windowAt(any(rows)));
                 const int extra = r.addSession(next++);
@@ -459,8 +479,10 @@ private slots:
                 r.nextPane += 2;
             } else {   // Was die Regeln nicht erlauben, lehnt die Ablage ab; auch das gehört zur Szene.
                 const bool fam = any(4) == 0;
-                (void)r.store.setMembership(Membership{uid(1 + any(next)), {fam ? NodeKind::Family : NodeKind::Project,
-                        QString::fromLatin1(fam ? fams[any(2)] : projs[any(5)])}, roles[any(6)], {}});
+                const QString who = uid(1 + any(next));
+                const QString node = QString::fromLatin1(fam ? fams[any(2)] : projs[any(5)]);
+                const Role role = roles[any(6)];
+                (void)r.store.setMembership(Membership{who, {fam ? NodeKind::Family : NodeKind::Project, node}, role, {}});
             }
 
             const QByteArray where = QByteArray("Schritt ") + QByteArray::number(step) + ", Handgriff " + QByteArray::number(op);
@@ -501,8 +523,10 @@ private slots:
     {
         if (!s_structured) QSKIP("gehört zu randomSceneLosesNothing");
         // Positivkontrolle: Die Szenen enthielten, wovon die Aussagen handeln.
-        qInfo() << "in der Hierarchie" << s_structured << "· mehrere Knoten" << s_several << "· umsortiert" << s_moved << "· eingeklappt" << s_hidden;
-        QVERIFY(s_structured > 1000 && s_several > 50 && s_moved > 5 && s_hidden > 50);
+        const QString seen = QStringLiteral("in der Hierarchie %1 (> 1000), mehrere Knoten %2 (> 50), umsortiert %3 (> 20), eingeklappt %4 (> 50)")
+                                 .arg(s_structured).arg(s_several).arg(s_moved).arg(s_hidden);
+        qInfo().noquote() << seen;
+        QVERIFY2(s_structured > 1000 && s_several > 50 && s_moved > 20 && s_hidden > 50, qPrintable(seen));
     }
 
 private:
