@@ -1299,6 +1299,25 @@ private slots:
         QVERIFY(!tight.find(at(0, 1)) && tight.find(at(0, 2)));
     }
 
+    /// M1: Auch die Meldung „Prüfkette geändert“ macht den Nachfolger auf dem Platz befangen; die Größe
+    /// des Buchs zählt das mit.
+    void gatesChangedNoticeMakesThePartial()
+    {
+        Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::Approved);
+        h.clearMembership("c1");
+        h.setMembership(Membership{"neu", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        hierarchy::Project p = *h.project("P1");
+        p.gates << Gate{GateKind::Review, "extern"};
+        QVERIFY(h.upsertProject(p));
+        QVERIFY(!isParty(*b.find(ref), "neu"));
+        const QList<Notice> ns = b.reevaluate(h, kT0 + 1);
+        QVERIFY(std::any_of(ns.cbegin(), ns.cend(), [](const Notice &n) { return n.toUid == QLatin1String("neu"); }));
+        QVERIFY(isParty(*b.find(ref), "neu"));
+        QCOMPARE(b.bytes(), qint64(b.toJson().size()));
+    }
+
     /// J6: Ein Auftrag von vorher ohne die Rolle des Empfängers bekommt beim Anschluss an den Aufbau die
     /// heutige; danach verliert auch ihn, wer die Rolle wechselt.
     void olderTaskLearnsTheRecipientsRole()

@@ -900,11 +900,12 @@ private slots:
     /// J1: Wer einen Auftrag auch nur zwischendurch geführt hat, ist für ihn befangen, gleich wo er
     /// später sitzt. (a) Der Nachfolger führt, wird Reviewer und urteilt nicht. (b) Der ursprüngliche
     /// Auftraggeber kehrt zurück, der Nachfolger wird Meta-Coordinator und gibt nicht frei. Die
-    /// Befangenheit übersteht das Kürzen des Verlaufs und den Neustart. Ein Nachfolger, der nie
-    /// handelte, ist nicht befangen.
+    /// Befangenheit übersteht das Kürzen des Verlaufs und den Neustart. M1: Es genügt, dass der
+    /// Nachfolger auf dem Platz eine Meldung bekam; wer dort nur saß, ist nicht befangen.
     void whoeverLedTheTaskStaysPartial()
     {
-        for (const bool acted : {true, false}) {
+        for (const char *how : {"handelt", "bekommt eine Meldung", "sitzt nur"}) {
+            const bool acted = qstrcmp(how, "sitzt nur") != 0;
             Rig rig;
             const NodeRef P1{NodeKind::Project, "P1"};
             const Hierarchy before = rig.store.hierarchy();
@@ -915,7 +916,11 @@ private slots:
             h.clearMembership(kC);
             h.setMembership(Membership{kU, P1, Role::Coordinator, {}});
             rig.store.replace(h);
-            if (acted) rig.ok(kU, "task_request_exception", id(task, {{"gate", "review:intern"}, {"reason", "eilt"}}));
+            if (qstrcmp(how, "bekommt eine Meldung") == 0) {
+                rig.seen.clear();
+                rig.ok(kW, "task_request_exception", id(task, {{"gate", "review:intern"}, {"reason", "eilt"}}));
+                QCOMPARE(std::count_if(rig.seen.cbegin(), rig.seen.cend(), [](const Seen &n) { return n.uid == kU; }), 1);
+            } else if (acted) rig.ok(kU, "task_request_exception", id(task, {{"gate", "review:intern"}, {"reason", "eilt"}}));
             // Der Verlauf geht verloren (Größengrenze), das Buch wird neu geladen.
             {
                 QJsonObject doc = QJsonDocument::fromJson(rig.book.book().toJson()).object();

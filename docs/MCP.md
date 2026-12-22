@@ -1144,8 +1144,8 @@ Empfänger das Projekt oder die Rolle, bleibt der Auftrag zurück (`orphans.reci
 ohne Familie. Hat der Auftraggeber gewechselt (`orphans.assigner`), führt weiter, wer seinen Platz
 heute hält (H4): Er bekommt die Meldungen, zieht zurück oder meldet „ausgeliefert“. Ist der Platz leer
 oder sitzt dort der Empfänger selbst, entscheidet der Mensch. **Niemand entscheidet über seinen eigenen
-Auftrag** (H2, J1): Wer ihn je als Empfänger oder Auftraggeber geführt hat, auch nur als Nachfolger
-zwischendurch, urteilt nicht über ihn und gibt ihn nicht frei, gleich wo er heute sitzt
+Auftrag** (H2, J1, M1): Wer ihn je als Empfänger oder Auftraggeber geführt hat, auch nur als Nachfolger
+zwischendurch, sobald er dort handelt oder eine Meldung zu ihm bekommt, urteilt nicht über ihn und gibt ihn nicht frei, gleich wo er heute sitzt
 (`formerParties`, mit derselben Kürzung wie jede Partei). Bleibt niemand, entscheidet der Mensch.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
@@ -1178,7 +1178,7 @@ aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Reicht das
 Verlauf und ältere Urteile ab (Antwort dann auch mit `"traceDropped": true`, `historyDropped` zählt mit);
 der Handgriff selbst bleibt stehen, und der Auftrag wartet auf eine neue Meldung. Nur wenn
 ein Auftrag keinen Verlauf mehr abzugeben hat und auch kein abgeschlossener mehr weichen kann, bleibt allein
-der neue Zustand; dafür sind vor der harten Grenze 128 KiB reserviert, genug für alle 2000 offenen (H8, J6). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+der neue Zustand; dafür sind vor der harten Grenze 256 KiB reserviert, genug für alle 2000 offenen (H8, J6). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;

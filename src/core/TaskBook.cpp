@@ -991,7 +991,12 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     };
     // An den Platz des Auftraggebers: ihn selbst, sonst wer ihn heute hält (H4).
     auto notifyAssigner = [&](const QString &kind, const QString &text) {
-        for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text);
+        for (const QString &uid : assignersToday(h, t)) {
+            notify(uid, kind, text);
+            // M1: Wer am Platz des Auftraggebers eine Meldung dazu bekommt, führt ihn und ist befangen.
+            // Beim Ende gibt es nichts mehr zu urteilen.
+            if (uid != me && !isClosed(t.state) && !isParty(t, uid)) t.formerParties << uid;
+        }
     };
     const State before = t.state;
 
@@ -1419,6 +1424,8 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             ++next.historyDropped;
         }
         next.updatedMs = nowMs;
+        for (const QString &uid : assignersToday(h, next))   // M1: er bekommt gleich eine Meldung
+            if (!isParty(next, uid)) next.formerParties << uid;
         // E3: Auch diese Änderung hält die Grenzen des Buchs; ein unspeicherbares sperrte sich
         // selbst. Jenseits der halben Reserve gibt der Auftrag Eigenes ab, zuletzt den Eintrag
         // im Verlauf: Das Ergebnis zählt, nicht seine Spur. Geht nicht einmal das (das Buch ist

@@ -181,7 +181,7 @@ struct Task {
     /// H3: die Rolle, in der der Empfänger ihn bekam (`None` = Buch von vorher, unbekannt).
     hierarchy::Role recipientRole = hierarchy::Role::None;
     /// J1: wer den Auftrag außer `assignerUid` und `recipientUid` je als Partei geführt hat (der
-    /// Nachfolger auf dem Platz des Auftraggebers, sobald er handelt). Hängt nicht am Verlauf, der
+    /// Nachfolger auf dem Platz des Auftraggebers, sobald er handelt oder eine Meldung dazu bekommt, M1). Hängt nicht am Verlauf, der
     /// gekürzt wird. Voll (`kMaxParties`) gilt jede Sitzung als befangen, dann entscheidet der Mensch.
     QStringList formerParties;
     QString title;
@@ -239,13 +239,14 @@ inline constexpr int kMaxClosedText = 512;
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
 inline constexpr int kNodeShareDivisor = 4;
-/// H8, J6: Dieser Rest vor der harten Grenze (128 KiB) gehört allein der letzten Stufe einer
-/// Rücknahme (beanstanden, zurückgeben, Ausnahme ablehnen): dem Zustand ohne jede Spur, rund 50 Bytes.
+/// H8, J6: Dieser Rest vor der harten Grenze (256 KiB) gehört allein der letzten Stufe einer
+/// Rücknahme (beanstanden, zurückgeben, Ausnahme ablehnen): dem Zustand ohne jede Spur, rund
+/// 50 Bytes, samt der Kennung, die M1 dabei festhält (rund 60).
 /// Meist braucht sie ihn nicht, denn davor gibt der Auftrag seinen Verlauf ab, und der ist nach einer
 /// Meldung zur Prüfung größer als das neue Urteil. Er schützt den Auftrag ohne Verlauf (nach G7 oder
 /// einer früheren kleinsten Form), wenn auch kein abgeschlossener mehr weichen kann, und reicht dann
 /// für alle `kMaxOpenTasks`. Beides hält `tst_taskbook::everyRestrictionFitsAtTheRealLimit` fest.
-inline constexpr int kRestrictFloorDivisor = 64;
+inline constexpr int kRestrictFloorDivisor = 32;
 /// H8: So viele zuletzt abgeschlossene Aufträge jedes Knotens verdrängt kein anderer Knoten, außer
 /// (J6) ein Abschluss oder eine Rücknahme scheiterte sonst; dann weicht der älteste von ihnen.
 inline constexpr int kKeptPerNode = 20;
