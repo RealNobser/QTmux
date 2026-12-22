@@ -1746,6 +1746,198 @@ private slots:
         QTRY_VERIFY(!view->property("frozen").toBool());
         QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
     }
+    // Das Rezept „Nachprüfung“ (N1 bis N5) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
+    // dieser Reihenfolge. Ein Rezept, das niemand nachgefahren hat, versprach schon einmal einen Menüeintrag, den es
+    // nicht gab. Eigener ctest-Lauf (`_recipe`), denn er braucht ein frisches Profil.
+    void ownerRecipe()
+    {
+        if (!qEnvironmentVariableIsSet("QTMUX_TEST_RECIPE")) QSKIP("eigener Lauf: test_overviewmain_recipe");
+        const QString shots = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR");
+        const auto shot = [&](const char *n) {
+            if (!shots.isEmpty()) m_win->grabWindow().save(shots + QLatin1Char('/') + QLatin1String(n) + QStringLiteral(".png"));
+        };
+        QTemporaryDir place;
+        QObject *role = nullptr, *project = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            if (o->property("sessionUid").isValid() && o->property("nodeKind").isValid()) role = o;
+            if (o->property("onRequestOnly").isValid()) project = o;
+        }
+        QObject *menu = windowMenu();
+        auto *setup = m_win->findChild<qtmux::RoleSetup *>();
+        QVERIFY(role && project && menu && setup);
+        // Freier, sichtbarer Knopf oder Eintrag mit diesem Text, wo immer er steht.
+        const auto button = [&](const QString &text) {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all)
+                if (i->inherits("QQuickAbstractButton") && i->isVisible() && i->isEnabled() && i->height() > 4
+                    && i->property("text").toString() == text) return i;
+            // „Ansehen …“ im Hinweis ist ein Text mit eigener Maussteuerung.
+            for (QQuickItem *i : all)
+                if (i->inherits("QQuickText") && i->isVisible() && isInside(i, child("projectHint")) && i->property("text").toString() == text) return i;
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        const auto says = [&](const QString &text) {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all)
+                if (i->isVisible() && i->property("text").toString().contains(text)) return true;
+            return false;
+        };
+        const auto press = [&](const QString &text) {
+            if (!QTest::qWaitFor([&] { return button(text) != nullptr; }, 3000) || !sceneStill(m_win)) {
+                qWarning().noquote() << "Kein freier Knopf" << text;
+                return false;
+            }
+            QQuickItem *b = button(text);
+            if (!b) return false;
+            const QPoint p = sceneCenter(b);
+            if (!QRect({}, m_win->size()).contains(p)) { qWarning().noquote() << text << "liegt außerhalb" << p; return false; }
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, p);
+            return true;
+        };
+        const auto open = [](QObject *d) { return QTest::qWaitFor([d] { return d->property("opened").toBool(); }, 3000); };
+        const auto gone = [](QObject *d) { return QTest::qWaitFor([d] { return !d->property("visible").toBool(); }, 3000); };
+        const auto rightClick = [&](int row) {
+            QQuickItem *t = tileOf(m_windows->windows().at(row)->id());
+            if (!t || !sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(t));
+            return open(menu);
+        };
+        const auto fromMenuBar = [&](const QString &text) {   // unter macOS ist die Menüleiste nativ
+            for (QObject *o : m_win->findChildren<QObject *>())
+                if (o->inherits("QQuickMenuItem") && o->property("text").toString() == text) return QMetaObject::invokeMethod(o, "triggered");
+            return false;
+        };
+        const auto shown = [&] { return project->property("current").toMap().value("name").toString(); };
+        const auto hint = [&] { QQuickItem *h = child("projectHint"); return h && h->isVisible(); };
+
+        // Vorbereitung: #1 im Heimatverzeichnis, drei Fenster in „geraet“, zwei in „auswertung“.
+        for (const char *p : {"geraet", "auswertung"}) {
+            const QString g = place.filePath(QString::fromLatin1(p)) + QStringLiteral("/.git");
+            QVERIFY(QDir().mkpath(g + QStringLiteral("/objects")) && QDir().mkpath(g + QStringLiteral("/refs/heads")));
+            QFile head(g + QStringLiteral("/HEAD"));
+            QVERIFY(head.open(QIODevice::WriteOnly) && head.write("ref: refs/heads/main\n") > 0);
+        }
+        while (m_windows->count() < 6) QVERIFY(addWindow());
+        for (int row = 1; row < 6; ++row) {
+            const QString name = row < 4 ? QStringLiteral("geraet") : QStringLiteral("auswertung");
+            qtmux::Session *s = sessionOfWindow(row);
+            s->write("cd " + place.filePath(name).toLocal8Bit() + "\r");
+            QTRY_VERIFY2_WITH_TIMEOUT(s->workingDirectory().endsWith(QLatin1Char('/') + name), qPrintable(sessionReport()), 15000);
+        }
+        m_win->resize(1100, 760);
+        setup->refreshProposals();
+        QTRY_VERIFY(hint());
+
+        // N1
+        QVERIFY(press(QStringLiteral("Ansehen …")) && open(project));
+        QCOMPARE(shown(), QStringLiteral("geraet"));
+        QVERIFY(says(QStringLiteral("Vorschlag 1 von 2")));
+        shot("n1-erster");
+        QVERIFY(press(QStringLiteral("Später")));
+        QTRY_COMPARE(shown(), QStringLiteral("auswertung"));
+        QVERIFY(says(QStringLiteral("„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.")));
+        QVERIFY(says(QStringLiteral("Vorschlag 2 von 2")));
+        shot("n1-zweiter");
+        QVERIFY(press(QStringLiteral("Später")) && gone(project));
+        QTRY_VERIFY(!hint());
+        QVERIFY(fromMenuBar(QStringLiteral("Projekt anlegen …")) && open(project));
+        QCOMPARE(shown(), QStringLiteral("geraet"));
+        QVERIFY(press(QStringLiteral("›")));
+        QTRY_COMPARE(shown(), QStringLiteral("auswertung"));
+        QVERIFY(press(QStringLiteral("‹")));
+        QTRY_COMPARE(shown(), QStringLiteral("geraet"));
+        QVERIFY(press(QStringLiteral("×")) && gone(project));
+        QVERIFY(!hint());
+        QCOMPARE(m_store->hierarchy().projects().size(), 0);
+
+        // N2
+        QVERIFY(rightClick(1));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(says(QStringLiteral("Noch gibt es kein Projekt.")));
+        shot("n2-ohne-projekt");
+        QVERIFY(press(QStringLiteral("Projekt aus „geraet“ anlegen …")) && open(project));
+        QVERIFY(!says(QStringLiteral("Vorschlag 1 von")));
+        QVERIFY(button(QStringLiteral("Abbrechen")) && !button(QStringLiteral("Später")));
+        QVERIFY(press(QStringLiteral("Projekt anlegen")) && gone(project) && open(role));
+        QCOMPARE(m_store->hierarchy().projects().size(), 1);
+        const QString id = m_store->hierarchy().projects().first().id;
+        QCOMPARE(role->property("nodeId").toString(), id);
+        shot("n2-zurueck");
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
+        QTRY_VERIFY(headOf(QStringLiteral("geraet")));
+        for (int i = 0; i < m_windows->count(); ++i) {
+            const auto m = m_store->hierarchy().membershipOf(sessionOfWindow(i)->uid());
+            QCOMPARE(m.has_value(), sessionOfWindow(i)->workingDirectory().endsWith(QStringLiteral("/geraet")));
+        }
+
+        // N3
+        QVERIFY(rightClick(0));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QList<QQuickItem *> parts;
+        allItems(role->property("contentItem").value<QQuickItem *>(), parts);
+        QQuickItem *box = nullptr;
+        for (QQuickItem *i : parts) if (i->objectName() == QLatin1String("nodeBox")) box = i;
+        QVERIFY(box && sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(box));
+        QVERIFY(open(box->property("popup").value<QObject *>()));
+        shot("n3-liste");
+        auto *list = box->property("popup").value<QObject *>()->property("contentItem").value<QQuickItem *>();
+        QQuickItem *entry = nullptr;   // 0 ist „Kein Projekt“
+        QTRY_VERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, entry), Q_ARG(int, 1)) && entry);
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(entry));
+        QTRY_COMPARE(role->property("nodeId").toString(), id);
+        QCOMPARE(box->property("displayText").toString(), QStringLiteral("geraet"));
+        QTRY_VERIFY(button(QStringLiteral("Übernehmen")));
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
+
+        // N4
+        QVERIFY(rightClick(0));
+        QVERIFY(press(QStringLiteral("Neue Gruppe …")));
+        QTRY_VERIFY(says(QStringLiteral("Fenster einer Gruppe stehen in der Seitenleiste zusammen")));
+        QVERIFY(sceneStill(m_win));
+        if (m_win->isActive()) {
+            typeText(m_win, QStringLiteral("geraet"));
+            QTest::keyClick(m_win, Qt::Key_Return);
+        } else {
+            m_windows->setWindowGroup(0, QStringLiteral("geraet"));
+        }
+        QTRY_COMPARE(m_windows->windows().at(0)->group(), QStringLiteral("geraet"));
+        QTRY_VERIFY(hint());
+        QVERIFY(!project->property("visible").toBool() && !role->property("visible").toBool());
+        QVERIFY(says(QStringLiteral("Passt zu Projekt: geraet")));
+        QVERIFY(headOf(QStringLiteral("geraet")) && says(QStringLiteral("Gruppe")));
+        shot("n4-koepfe");
+        QVERIFY(press(QStringLiteral("Ansehen …")) && open(project));
+        QVERIFY(says(QStringLiteral("Nur der Name passt")));
+        QVERIFY(!project->property("joining").toBool());
+        shot("n4-dialog");
+        QVERIFY(says(QStringLiteral("Zum vorhandenen Projekt „geraet“ hinzufügen")));
+        parts.clear();
+        allItems(project->property("contentItem").value<QQuickItem *>(), parts);
+        QQuickItem *check = nullptr;   // erst suchen, dann klicken: Der Klick baut Zeilen neu
+        for (QQuickItem *i : parts) if (i->objectName() == QLatin1String("joinCheck")) check = i;
+        QVERIFY(check);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(check));
+        QTRY_VERIFY(project->property("joining").toBool());
+        QVERIFY(press(QStringLiteral("Hinzufügen")) && gone(project));
+        QCOMPARE(m_store->hierarchy().projects().size(), 1);
+        QTRY_VERIFY(m_store->hierarchy().membershipOf(sessionOfWindow(0)->uid()).has_value());
+        QTRY_VERIFY(!hint());
+        shot("n4-danach");
+
+        // N5
+        m_win->resize(m_win->minimumSize());
+        QVERIFY(m_win->minimumWidth() <= 720 && m_win->minimumHeight() <= 620);
+        QVERIFY(sceneStill(m_win));
+        QVERIFY(rightClick(1));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));   // `press` verlangt ihn im Fenster
+        QCOMPARE(m_store->hierarchy().projects().size(), 1);
+    }
     void groupOfTheSameNameStaysAGroup()
     {
         showWindow(0);

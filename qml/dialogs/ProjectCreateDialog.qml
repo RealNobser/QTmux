@@ -417,7 +417,7 @@ AppDialog {
                 text: dlg.noteText
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
-                onTextChanged: if (text.length > 0 && Accessible.announce) Accessible.announce(text)   // ab Qt 6.8
+                onTextChanged: if (dlg.noteText.length > 0 && Accessible.announce) Accessible.announce(dlg.noteText)   // ab Qt 6.8
             }
 
             // Mehrere Vorschläge: blättern (der Hinweis nennt den ersten).
