@@ -1787,7 +1787,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
   an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
   Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate` und gilt darum auf jedem Weg, auf
-  dem ein Projekt verschwindet, aber nie für eines, das schon beim Laden fehlt. Test:
+  dem ein Projekt verschwindet, aber nie für eines, das schon beim Laden fehlt. In der Oberfläche gibt es
+  genau einen Weg: „Projekt löschen …“ (Rechtsklick auf den Projektkopf der Seitenleiste oder die Karte der
+  Übersicht) öffnet `qml/dialogs/ProjectDeleteDialog.qml` mit dem Text aus `planRemove`. Test:
   `test_projectsettingssetup`.
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096
   Zeichen; je Auftrag höchstens 200 Einträge im Verlauf (ältere fallen weg und werden gezählt);

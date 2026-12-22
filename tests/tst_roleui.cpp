@@ -25,6 +25,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QRegularExpression>
+#include <QDirIterator>
 #include <QTranslator>
 #include <QtTest>
 
@@ -36,6 +37,7 @@
 #include "Session.h"
 #include "SessionModel.h"
 #include "TaskBoard.h"
+#include "ProjectSettingsSetup.h"
 #include "TaskBookStore.h"
 #include "Theme.h"
 #include "SceneStill.h"
@@ -234,7 +236,7 @@ private slots:
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
-                              "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/Ui/DialogCheck.qml",
+                              "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
@@ -259,6 +261,7 @@ private slots:
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
                           "TaskDecisionDialog 1.0 TaskDecisionDialog.qml\n"
                           "TaskCloseDialog 1.0 TaskCloseDialog.qml\n"
+                          "ProjectDeleteDialog 1.0 ProjectDeleteDialog.qml\n"
                           "DialogCheck 1.0 DialogCheck.qml\n"
                           "OverviewView 1.0 OverviewView.qml\n"
                           "OverviewCard 1.0 OverviewCard.qml\n"
@@ -271,6 +274,7 @@ private slots:
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
         qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
         qmlRegisterType<qtmux::FamilySetup>("QTmux", 1, 0, "FamilySetup");
+        qmlRegisterType<qtmux::ProjectSettingsSetup>("QTmux", 1, 0, "ProjectSettingsSetup");
     }
 
     // Jede Rolle hat ein Zeichen in ihrer Farbe; „none“ und Unbekanntes zeichnen nichts.
@@ -758,11 +762,14 @@ private:
             "    onCloseRequested: closed = true\n"
             "    onSessionOpenRequested: (sid) => opened = sid\n"
             "    onDialogRequested: (u, k, n, r) => d.openFor(u, k, n, r)\n"
-            "    dialogOpen: d.visible || f.visible || t.visible || tc.visible; familyEnabled: true\n"
+            "    dialogOpen: d.visible || f.visible || t.visible || tc.visible || pd.visible; familyEnabled: true\n"
             "    onReviewRequested: (k) => t.openFor(k)\n    onTaskCloseRequested: (n, i) => tc.openFor(n, i)\n"
+            "    onProjectMenuRequested: (id) => projectMenus = projectMenus.concat([id])\n"
             "    onFamilyCreateRequested: f.openCreate()\n"
             "    onFamilyRenameRequested: (id) => f.openRename(id)\n"
             "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n"
+            "  property var projectMenus: []\n  property alias deleting: pd\n"
+            "  ProjectDeleteDialog { id: pd; board: theBoard; setup: ProjectSettingsSetup {}\n    onClosed: o.forceActiveFocus() }\n"
             "  property alias fam: f\n  property alias decision: t\n  property alias closing: tc\n"
             "  TaskCloseDialog { id: tc; board: theBoard; stageText: (x) => o.stageText(x)\n    onClosed: o.forceActiveFocus() }\n"
             "  TaskDecisionDialog { id: t; board: theBoard\n    onClosed: o.forceActiveFocus() }\n"
@@ -1722,6 +1729,125 @@ private slots:
         shoot(rig.win, QStringLiteral("entscheidung-") + QString::fromLatin1(QTest::currentDataTag()) + QStringLiteral("-ablehnen"));
         const bool texts = !textOf(rig, "decisionSend").contains(QStringLiteral("undefined"));
         QVERIFY(texts);
+    }
+
+    // Projekt löschen: Die Rückfrage nennt die Folgen, Abbrechen und Enter ändern nichts, geänderte Folgen
+    // werden neu gezeigt statt gelöscht, und erst dann verschwindet das Projekt samt seinen Aufträgen.
+    void projectIsDeletedOnlyAfterAsking_data()
+    {
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("de-hell") << false << false;
+        QTest::newRow("en-dunkel") << true << true;
+    }
+    void projectIsDeletedOnlyAfterAsking()
+    {
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, qtmux::hierarchy::ReleaseRule::HumanOnly);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        book.followHierarchy(&rig.store);
+        qtmux::hierarchy::Project p = *rig.store.hierarchy().project("e1");
+        p.name = QStringLiteral("<b>Eins</b> %1");
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(dlg);
+
+        // Rechtsklick auf die Karte meldet das Projekt; auf einer Sitzungskarte gehört er ihr.
+        QQuickItem *card = rig.item("project-e1");
+        QVERIFY(card && sceneStill(rig.win));
+        const auto menus = [&] { return rig.root->property("projectMenus").value<QVariantList>(); };
+        QTest::mouseClick(rig.win, Qt::RightButton, {}, card->mapToScene(QPointF(card->width() / 2, 6)).toPoint());
+        QTRY_COMPARE(menus(), QVariantList{QStringLiteral("e1")});
+        QVERIFY(!dlg->property("visible").toBool());
+
+        const auto openIt = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("e1"))));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+        };
+        openIt();
+        const QString text = textOf(rig, "projectDeleteText");
+        QVERIFY2(text.contains(QStringLiteral("<b>Eins</b> %1")) && text.contains(QStringLiteral("A-1 „Bauen“")), qPrintable(text));
+        QCOMPARE(rig.item("projectDeleteText")->property("textFormat").toInt(), int(Qt::PlainText));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+        shoot(rig.win, QStringLiteral("projekt-loeschen-") + QString::fromLatin1(QTest::currentDataTag()));
+        QTest::keyClick(rig.win, Qt::Key_Return);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+        openIt();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+
+        // Ein neuer Auftrag bei offenem Dialog: einmal mit Meldung, einmal ohne (Klick auf den alten Stand).
+        openIt();
+        const auto assign = [&](const QString &title) {
+            QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), title, {}).ok);
+        };
+        assign(QStringLiteral("Zweiter"));
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("Zweiter")));
+        QCOMPARE(textOf(rig, "projectDeleteMessage"), english ? QStringLiteral("The consequences have changed. Please review them again.")
+                                                             : QStringLiteral("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal."));
+        const bool was = rig.board.blockSignals(true);
+        assign(QStringLiteral("Dritter"));
+        QVERIFY(sceneStill(rig.win));
+        rig.click("projectDeleteConfirm");
+        rig.board.blockSignals(was);
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("Dritter")));
+        QVERIFY(!textOf(rig, "projectDeleteMessage").isEmpty());
+        QVERIFY(rig.store.hierarchy().project("e1"));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+
+        rig.win->resize(560, 240);
+        QVERIFY(sceneStill(rig.win));
+        for (const char *n : {"projectDeleteCancel", "projectDeleteConfirm"}) {
+            QQuickItem *b = rig.item(QString::fromLatin1(n));
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(r.top() >= 0 && r.bottom() <= 232 && r.left() >= 8 && r.right() <= 552, n);
+        }
+        shoot(rig.win, QStringLiteral("projekt-loeschen-niedrig-") + QString::fromLatin1(QTest::currentDataTag()));
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().project("e1"));
+        for (const auto &t : book.book().tasks()) QCOMPARE(t.state, qtmux::taskbook::State::Withdrawn);
+        QTRY_VERIFY(!rig.item("project-e1"));
+
+        // Gibt es das Projekt nicht mehr, sagt der Dialog das und bietet nichts an.
+        openIt();
+        QVERIFY(!shown(rig, "projectDeleteConfirm") && !shown(rig, "projectDeleteText"));
+        QVERIFY(!textOf(rig, "projectDeleteMessage").isEmpty());
+        rig.click("projectDeleteCancel");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+    }
+
+    // In der Oberfläche löscht nur ProjectDeleteDialog ein Projekt; die Übersicht hat keinen eigenen Weg.
+    void onlyTheDialogDeletesProjects()
+    {
+        const QMetaObject &mo = qtmux::RoleOverview::staticMetaObject;
+        for (int i = 0; i < mo.methodCount(); ++i) QVERIFY(mo.method(i).name() != "removeProject");
+        QStringList callers;
+        QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml"), {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QFile f(it.next());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QByteArray all = f.readAll();
+            QVERIFY2(!all.contains("removeFamily("), qPrintable(f.fileName()));
+            if (all.contains("removeProject")) callers << it.fileName();
+        }
+        QCOMPARE(callers, QStringList{QStringLiteral("ProjectDeleteDialog.qml")});
     }
 
     // Ändert sich ein Tor, während der Dialog offen ist, zeigt er den neuen Stand, sagt es und

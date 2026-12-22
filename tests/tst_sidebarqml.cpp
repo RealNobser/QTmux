@@ -1725,6 +1725,7 @@ private slots:
         row("NodeContextMenu", "Einklappen", "Collapse");
         row("NodeContextMenu", "Übersicht öffnen", "Open overview");
         row("NodeContextMenu", "Rollensatz anlegen …", "Create role set …");
+        row("NodeContextMenu", "Projekt löschen …", "Delete project …");
         row("WindowContextMenu", "Rolle und Zugehörigkeit …", "Role and membership …");
         row("Sidebar", "Seitenleiste ausklappen (%1)", "Expand sidebar (%1)");
         row("Sidebar", "Seitenleiste einklappen (%1)", "Collapse sidebar (%1)");

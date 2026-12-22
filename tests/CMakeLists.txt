@@ -1080,6 +1080,7 @@ endif()
 # QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
 # Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
 qt_add_executable(test_roleui tst_roleui.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsSetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/FamilySetup.cpp

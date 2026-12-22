@@ -41,6 +41,13 @@ Rectangle {
         color: pc.dropAllowed ? Theme.accent : Theme.danger
     }
 
+    // Unter dem Inhalt: Ein Rechtsklick auf eine Sitzungskarte gehört ihr.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: pc.view.projectMenuRequested(pc.project.id)
+    }
+
     ColumnLayout {
         id: col
         anchors.left: parent.left

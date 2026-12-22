@@ -1505,6 +1505,7 @@ private slots:
         QTest::newRow("familie-wechseln") << QStringLiteral("move");
         QTest::newRow("entscheidung") << QStringLiteral("decision");
         QTest::newRow("auftrag-beenden") << QStringLiteral("close");
+        QTest::newRow("projekt-loeschen") << QStringLiteral("delete");
     }
     void noKeyReachesTheTerminalBehindADialog()
     {
@@ -1518,12 +1519,15 @@ private slots:
         QVERIFY(m_store->upsertProject(p));
         const bool closing = dialog == QLatin1String("close");
         const bool decision = closing || dialog == QLatin1String("decision");
-        const char *own = dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
+        const bool deleting = dialog == QLatin1String("delete");
+        const char *own = deleting ? "projectId" : dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(closing ? "number" : decision ? "declining" : "canApply") >= 0) dlg = o;
+            if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(deleting ? "plan" : closing ? "number" : decision ? "declining" : "canApply") >= 0) dlg = o;
         QVERIFY(dlg);
-        if (dialog == QLatin1String("role"))
+        if (deleting) {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, p.id)));
+        } else if (dialog == QLatin1String("role"))
             QVERIFY(QMetaObject::invokeMethod(m_win, "moveWindowToNode", Q_ARG(QVariant, 0),
                                               Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, p.id)));
         else if (dialog == QLatin1String("family"))
@@ -1564,7 +1568,7 @@ private slots:
             QTest::keyClick(m_win, Qt::Key_X);
         }
         // Zurück geht der Fokus dorthin, wo er im Dialog lag, samt Fokusring.
-        const QString wanted = dialog == QLatin1String("role") ? QStringLiteral("cancelButton")
+        const QString wanted = deleting ? QStringLiteral("projectDeleteCancel") : dialog == QLatin1String("role") ? QStringLiteral("cancelButton")
                              : closing ? QStringLiteral("closeTaskCancel") : decision ? QStringLiteral("decisionLater") : QStringLiteral("familyCancel");
         QQuickItem *cancel = nullptr;
         QList<QQuickItem *> todo{dlg->property("contentItem").value<QQuickItem *>()};
@@ -1602,6 +1606,77 @@ private slots:
         QTRY_VERIFY(terminalHasFocus());
         if (decision) for (int i : {0, 1}) m_store->clearMembership(sessionOfWindow(i)->uid());
         QVERIFY(m_store->removeProject(p.id));
+    }
+
+    // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren
+    // Knopf löscht. An einer Familie fehlt der Eintrag.
+    void projectIsDeletedFromBothMenus()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QVERIFY(m_store->upsertFamily({QStringLiteral("lf"), QStringLiteral("Loeschfamilie")}));
+        const auto tidy = qScopeGuard([&] {
+            if (prop("overviewVisible").toBool()) QMetaObject::invokeMethod(m_win, "toggleOverview");
+            m_store->removeProject(QStringLiteral("l1"));
+            m_store->removeFamily(QStringLiteral("lf"));
+        });
+        QObject *dlg = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && o->property("projectId").isValid() && o->metaObject()->indexOfProperty("plan") >= 0
+                && o->metaObject()->indexOfProperty("acting") >= 0) dlg = o;
+        QVERIFY(dlg);
+        const auto inDialog = [&](const char *name) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(dlg->property("contentItem").value<QQuickItem *>(), all);
+            for (QQuickItem *it : all) if (it->objectName() == QLatin1String(name)) return it;
+            return nullptr;
+        };
+        const auto entry = [&](const char *name) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *it : all) if (it->objectName() == QLatin1String(name) && it->isVisible()) return it;
+            return nullptr;
+        };
+        const auto press = [&](QQuickItem *it) { QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(it)); };
+        for (const bool overview : {false, true}) {
+            Project p;
+            p.id = QStringLiteral("l1");
+            p.name = QStringLiteral("Loeschprobe");
+            p.familyId = QStringLiteral("lf");
+            QVERIFY(m_store->upsertProject(p));
+            const char *name = overview ? "projectRemoveEntry" : "nodeRemoveEntry";
+            QPoint at;
+            if (overview) {
+                QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
+                QTRY_VERIFY(entry("project-l1"));
+                QVERIFY(sceneStill(m_win));
+                QQuickItem *card = entry("project-l1");
+                at = card->mapToScene(QPointF(card->width() / 2, 6)).toPoint();
+            } else {
+                QTRY_VERIFY(headOf(p.name) && headOf(QStringLiteral("Loeschfamilie")));
+                QVERIFY(sceneStill(m_win));
+                QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(headOf(QStringLiteral("Loeschfamilie"))));
+                QTest::qWait(300);
+                QVERIFY2(!entry(name), "an der Familie steht „Projekt löschen …“");
+                QTest::keyClick(m_win, Qt::Key_Escape);
+                QVERIFY(sceneStill(m_win));
+                at = sceneCenter(headOf(p.name));
+            }
+            for (const bool yes : {false, true}) {
+                QTest::mouseClick(m_win, Qt::RightButton, {}, at);
+                QTRY_VERIFY(entry(name));
+                QVERIFY(sceneStill(m_win));
+                press(entry(name));
+                QTRY_VERIFY(dlg->property("opened").toBool());
+                QCOMPARE(dlg->property("projectId").toString(), p.id);
+                QVERIFY(sceneStill(m_win));
+                QVERIFY(m_store->hierarchy().project(p.id));
+                press(inDialog(yes ? "projectDeleteConfirm" : "projectDeleteCancel"));
+                QTRY_VERIFY(!dlg->property("visible").toBool());
+                QCOMPARE(m_store->hierarchy().project(p.id) == nullptr, yes);
+                QVERIFY(sceneStill(m_win));
+            }
+        }
     }
 
     // Zweite Nachbesserung, R2: Tab wandert nicht aus der Übersicht in Haupt- oder Seitenleiste,

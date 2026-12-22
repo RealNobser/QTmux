@@ -4396,6 +4396,16 @@ ApplicationWindow {
         stageText: (t) => overviewLoader.item ? overviewLoader.item.stageText(t) : ""
         onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
     }
+    ProjectDeleteDialog {
+        id: projectDeleteDialog
+        setup: ProjectSettingsSetup {}
+        board: taskBoard
+        onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+    }
+    ProjectContextMenu {
+        id: projectMenu
+        onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
+    }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
         if (!s) { window.notifyToast(qsTr("Keine aktive Session.")); return }
@@ -4494,6 +4504,7 @@ ApplicationWindow {
             overview: roleOverview
             board: taskBoard
             dialogOpen: roleDialog.visible || familyDialog.visible || decisionDialog.visible || taskCloseDialog.visible
+                        || projectDeleteDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
@@ -4504,6 +4515,7 @@ ApplicationWindow {
             onCloseRequested: window.toggleOverview()
             onReviewRequested: (key) => decisionDialog.openFor(key)
             onTaskCloseRequested: (node, number) => taskCloseDialog.openFor(node, number)
+            onProjectMenuRequested: (id) => { projectMenu.projectId = id; projectMenu.popup() }
             onSessionOpenRequested: (sid) => {
                 window.overviewVisible = false
                 window.openSessionById(sid)
@@ -4799,6 +4811,7 @@ ApplicationWindow {
         onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
         onToggleRequested: (kind, id) => sidebarModel.toggleCollapsed(kind, id)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
     }
 
     // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die

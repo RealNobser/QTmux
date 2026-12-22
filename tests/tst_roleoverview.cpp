@@ -653,7 +653,7 @@ private slots:
         QCOMPARE(rig.snapshot(), before);
         // Löschen: die Sitzungen werden frei, nichts wird geschlossen.
         const int count = rig.sessions.rowCount();
-        QCOMPARE(rig.view.removeProject("alpha"), QString());
+        QVERIFY(rig.store.removeProject("alpha"));
         QVERIFY(!rig.store.hierarchy().project("alpha"));
         QVERIFY(!rig.store.hierarchy().membershipOf(uid(2)));
         QCOMPARE(rig.sessions.rowCount(), count);

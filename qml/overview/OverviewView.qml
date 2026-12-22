@@ -32,6 +32,7 @@ FocusScope {
     signal familyCreateRequested()
     signal familyRenameRequested(string familyId)
     signal projectFamilyRequested(string projectId, string familyId, string projectName)
+    signal projectMenuRequested(string projectId)   // Rechtsklick auf die Karte
 
     // --- Daten ------------------------------------------------------------------------
     // Nachbesserung P7: Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE
