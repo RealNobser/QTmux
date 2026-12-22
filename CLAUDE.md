@@ -70,7 +70,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/viewmodels/SftpClient.{h,cpp}` | SFTP-Browser (treibt System-`sftp` interaktiv im PTY) |
 | `src/core/{AgentRegistry,ShellRegistry,ColorScheme,HotkeyRegistry,ConnectionProfile,SecretsVault,AgentEventHub,GlobalHotkey,ProcessInfo,KeyEncoding}.{h,cpp}` | Gui-freie Registries/Helfer (Details: Feature-Referenz) |
 | `src/plugins/QTmuxPlugin.h` / `PluginHost.{h,cpp}` | Plugin-SDK (IID `com.qtmux.PluginInterface/1.0`) + Loader |
-| `src/server/McpServer.{h,cpp}` + `McpAccess.{h,cpp}` | Eingebetteter MCP-Server (45 Tools, in der Fassung 2026-07-28 zusätzlich die Tasks `await_events`/`await_message`, also 47; Doku `docs/MCP.md`) + dessen Gui-freie **Zugriffsregeln** (Bind-Adresse, Token-Pflicht, QTMUX-127) |
+| `src/server/McpServer.{h,cpp}` + `McpAccess.{h,cpp}` | Eingebetteter MCP-Server (51 Tools, in der Fassung 2026-07-28 zusätzlich die Tasks `await_events`/`await_message`, also 53; Doku `docs/MCP.md`) + dessen Gui-freie **Zugriffsregeln** (Bind-Adresse, Token-Pflicht, QTMUX-127) |
 | `third_party/updater/update/` + `src/viewmodels/UpdateBridge.{h,cpp}` + `qml/dialogs/UpdateDialog.qml` | Online-Update (QTMUX-125, seit 1.10.0 Hub-Ablauf `UpdateFlow`, QTMUX-160): vendierter Kern (Target `qtmux_updater`) + Verdrahtung/QML; Abgleich `tools/check-updater-sync.sh`, Herkunft `third_party/updater/UPSTREAM.md` |
 | `src/terminal/TerminalItem.{h,cpp}` / `GlyphAtlas.{h,cpp}` | Rendering (GPU-Atlas + Fallback), Selektion, Copy/Paste, Maus-Reporting |
 | `qml/Main.qml` / `qml/SplitNode.qml` | App-Shell + rekursiver Split-Layout-Baum |
@@ -82,8 +82,8 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/StallDetector.{h,cpp}` | Gui-frei: Stillstand-Erkennung (QTMUX-139) — Agent zeigt „arbeitet" (Merkmal `AgentInfo::workingMarkers`), Bildschirm steht seit N min still → `needsAttention`; Mechanik in der Feature-Referenz |
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
-| `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167): Familie/Projekt/Rolle, Projektvorschlag aus Git, Ablage je Profil, Rechte-Regel, Zuordnung Werkzeug → Prüfung, Beurteilung jedes MCP-Aufrufs im Protokollmodus (ändert keinen Aufruf) |
-| `tests/` | **89** ctest-Tests auf macOS (Stand `main`, 2026-12-21). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
+| `tests/` | **102** ctest-Tests auf macOS (Stand QTMUX-170, 2026-12-22; `main` 89). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -367,7 +367,7 @@ Arbeitsbeginn → „In Progress" (on-prem 31) / „In Arbeit" (Cloud 21); ferti
 Plugins + MacPCAN, Installer), dazu **Online-Update** (QTMUX-125) und die **GUI-Auffrischung
 Design 1a/2a** (einklappbare Seitenleiste + Flyout, Statusleiste, sechs Menüs, neugestaltetes
 Einstellungsfenster, Reset/Import/Export — Details im Abschnitt „Design 1a/2a" unten).
-**45 MCP-Tools, 47 mit Tasks** (GUI-MCP-Parität für den geplanten AI-Companion), i18n finalisiert,
+**51 MCP-Tools, 53 mit Tasks** (GUI-MCP-Parität für den geplanten AI-Companion), i18n finalisiert,
 Installer für alle drei Plattformen (DMG/MSI+ZIP/AppImage).
 
 **Window-Modell (QTMUX-83, seit v1.7.0):** Kein globales Split-Layout mehr, sondern das
@@ -511,12 +511,9 @@ liegen auf `main`, ohne Release und ohne Oberfläche: Datenmodell und Projektvor
 Rechte-Regel und Zuordnung der MCP-Werkzeuge · Ablage je Profil, Zugehörigkeit je `Session::uid`,
 `whoami`, `list_team` und die Beurteilung im Protokollmodus (`roles/checkMode`; ohne Bestand
 kein Aufwand, kein Aufruf ändert sich). Entscheide (F1 bis F24, offen nur F1): Zielbild.
-Rest der Stufe: Umstieg der Gruppen an der Oberfläche, Rollenbrief, Rollensatz. Steckbrief
-(Name, Farbe) ist auf Owner-Wort vom 2026-12-20 nach Stufe 2 verschoben. Wunsch vom 2026-12-20: Rollensatz für ein neues
-Projektverzeichnis mit einem Handgriff, QTMUX-172, und Rollenbrief (jede Sitzung erfährt Rolle
-und Beteiligte von selbst), beides Umsetzung mit Stufe 2 (Zielbild). Reihenfolge: Fundament „exakte
-Wiederherstellung“ als eigenes Release (QTMUX-166), Designanfrage an den Claude Designer
-parallel, dann Rollen. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
+**Stufen 2 bis 5 liegen im Kern auf dem Zweig `rollen-kern`** (2026-12-22, dazu Rollenbrief, Rollensatz,
+Auftragsbuch, Durchsetzen, Familien-Ebene); Oberfläche, Release und die Annahmen im Zielbild (Owner-Fragen)
+sind offen. Steckbrief (Name, Farbe) auf Owner-Wort nach Stufe 2 verschoben. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
 verbindet es sich mit dem MCP-Server der Produktivinstanz.
 

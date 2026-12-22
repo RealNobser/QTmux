@@ -50,6 +50,7 @@ void TestShellIntegration::allBundledFilesExistInResources() {
     QVERIFY(files.contains(QStringLiteral("qtmux-agent-session.sh")));
     // Der Helfer für den Umstieg von einer Fassung ohne exakte Wiederherstellung.
     QVERIFY(files.contains(QStringLiteral("qtmux-migrate-sessions.sh")));
+    QVERIFY(files.contains(QStringLiteral("qtmux-migrate-sessions.ps1")));   // dito unter Windows
 }
 
 void TestShellIntegration::installWritesEveryFile() {

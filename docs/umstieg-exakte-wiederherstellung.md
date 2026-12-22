@@ -24,15 +24,22 @@ kam.
 
 ### Der Weg
 
-Voraussetzungen: macOS oder Linux, Claude Code, und in QTmux ist „Agenten beim Start
+Voraussetzungen: macOS, Linux oder Windows, Claude Code, und in QTmux ist „Agenten beim Start
 wiederherstellen“ eingeschaltet (sonst startet QTmux nach dem Neustart gar keine Agenten).
 
 1. **Skript holen**, solange die alte Fassung noch läuft:
-   `https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh`
+   - macOS/Linux: `https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh`
+   - Windows: `https://raw.githubusercontent.com/RealNobser/QTmux/main/shell-integration/qtmux-migrate-sessions.ps1`
 2. **Probelauf.** Ohne Schalter zeigt das Skript nur, was es melden würde, und schreibt nichts:
 
    ```sh
    sh qtmux-migrate-sessions.sh
+   ```
+
+   Unter Windows (aus PowerShell oder `cmd`):
+
+   ```bat
+   powershell -NoProfile -ExecutionPolicy Bypass -File qtmux-migrate-sessions.ps1
    ```
 
    Jede Zeile nennt eine Sitzung, die gefundene Kennung und den Titel. „NICHT ZUGEORDNET“ und
@@ -42,6 +49,8 @@ wiederherstellen“ eingeschaltet (sonst startet QTmux nach dem Neustart gar kei
    ```sh
    sh qtmux-migrate-sessions.sh --apply
    ```
+
+   Unter Windows dieselbe Zeile wie oben mit `--apply` am Ende.
 
    Das Skript meldet die Kennungen an QTmux und schreibt ein Protokoll nach
    `~/qtmux-migration-<Zeit>.txt`.
@@ -60,8 +69,10 @@ Diesen Text können Sie in eine Agenten-Sitzung einfügen:
 ```text
 Ich aktualisiere gleich QTmux auf eine Fassung mit exakter Wiederherstellung. Bereiten Sie
 den Umstieg vor:
-1. Laden Sie
+1. Laden Sie unter macOS/Linux
    https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh
+   bzw. unter Windows
+   https://raw.githubusercontent.com/RealNobser/QTmux/main/shell-integration/qtmux-migrate-sessions.ps1
    in einen neuen, leeren Ordner und lesen Sie das Skript, bevor Sie es ausführen.
 2. Führen Sie es ohne Schalter aus (Probelauf, schreibt nichts) und zeigen Sie mir die
    Ausgabe vollständig.
@@ -79,6 +90,8 @@ zurück:
 cd <Verzeichnis> && claude --resume <Kennung>
 ```
 
+Unter Windows in PowerShell: `cd <Verzeichnis>; claude --resume <Kennung>`.
+
 ### Was das Skript nicht kann
 
 - **„NICHT ZUGEORDNET“:** Zu dieser Sitzung läuft auf diesem Rechner kein Agenten-Prozess,
@@ -89,9 +102,11 @@ cd <Verzeichnis> && claude --resume <Kennung>
   dem Neustart nicht. Ihre Kennung steht trotzdem im Protokoll.
 - **Andere Agenten als Claude Code** melden ihre Kennung selbst über das MCP-Werkzeug
   `set_agent_session`.
-- **Windows:** Das Skript ist POSIX-sh.
+- **Windows:** Die `.ps1` braucht die 64-Bit-PowerShell und den vollen Sprachmodus (sie
+  liest die Umgebung der Agenten-Prozesse mit eingebettetem C#); sonst endet sie mit Exit 3
+  und prüft nichts.
 - Das Skript liest eine Datei, die Claude Code je laufendem Prozess führt. Ihr Format ist nicht
-  dokumentiert; belegt ist es an Claude Code 2.1.339 und 2.1.353.
+  dokumentiert; belegt ist es an Claude Code 2.1.339 und 2.1.353, unter Windows an 2.1.353.
 
 Wie bei jedem Neustart enden offene Rückfragen, laufende Hintergrundaufgaben und Subagenten
 der Agenten. Das Gespräch selbst kommt zurück.
@@ -117,15 +132,22 @@ report after startup names every agent for which things turned out differently.
 
 ### The steps
 
-Requirements: macOS or Linux, Claude Code, and “Restore agents on start” switched on in
+Requirements: macOS, Linux or Windows, Claude Code, and “Restore agents on start” switched on in
 QTmux (otherwise QTmux starts no agents after a restart).
 
 1. **Get the script** while the old version is still running:
-   `https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh`
+   - macOS/Linux: `https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh`
+   - Windows: `https://raw.githubusercontent.com/RealNobser/QTmux/main/shell-integration/qtmux-migrate-sessions.ps1`
 2. **Dry run.** Without options the script only shows what it would report and writes nothing:
 
    ```sh
    sh qtmux-migrate-sessions.sh
+   ```
+
+   On Windows (from PowerShell or `cmd`):
+
+   ```bat
+   powershell -NoProfile -ExecutionPolicy Bypass -File qtmux-migrate-sessions.ps1
    ```
 
    Each line names a session, the ID found and the title. “NOT MATCHED” and “AMBIGUOUS” are
@@ -135,6 +157,8 @@ QTmux (otherwise QTmux starts no agents after a restart).
    ```sh
    sh qtmux-migrate-sessions.sh --apply
    ```
+
+   On Windows, the same line as above with `--apply` at the end.
 
    The script reports the IDs to QTmux and writes a protocol to
    `~/qtmux-migration-<time>.txt`.
@@ -152,8 +176,10 @@ You can paste this text into an agent session:
 
 ```text
 I'm about to update QTmux to a version with exact restore. Prepare the move:
-1. Download
+1. Download, on macOS/Linux,
    https://raw.githubusercontent.com/RealNobser/QTmux/v1.12.0/shell-integration/qtmux-migrate-sessions.sh
+   or, on Windows,
+   https://raw.githubusercontent.com/RealNobser/QTmux/main/shell-integration/qtmux-migrate-sessions.ps1
    into a new, empty folder and read the script before you run it.
 2. Run it without options (dry run, writes nothing) and show me the complete output.
 3. Wait for my OK. Then run it with --apply and tell me the path of the protocol.
@@ -169,6 +195,8 @@ hand:
 cd <directory> && claude --resume <ID>
 ```
 
+On Windows in PowerShell: `cd <directory>; claude --resume <ID>`.
+
 ### What the script can't do
 
 - **“NOT MATCHED”:** no agent process for this session runs on this machine, for example
@@ -179,9 +207,11 @@ cd <directory> && claude --resume <ID>
   QTmux after the restart. Their ID is in the protocol all the same.
 - **Agents other than Claude Code** report their ID themselves through the MCP tool
   `set_agent_session`.
-- **Windows:** the script is POSIX sh.
+- **Windows:** the `.ps1` needs the 64-bit PowerShell and full language mode (it reads the
+  environment of the agent processes with embedded C#); otherwise it ends with exit 3 and
+  checks nothing.
 - The script reads a file Claude Code keeps per running process. Its format is undocumented;
-  it is confirmed for Claude Code 2.1.339 and 2.1.353.
+  it is confirmed for Claude Code 2.1.339 and 2.1.353, on Windows for 2.1.353.
 
 As with any restart, open questions, running background tasks and subagents of the agents end.
 The conversation itself comes back.

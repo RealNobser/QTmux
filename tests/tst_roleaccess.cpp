@@ -593,6 +593,28 @@ private slots:
                      .value("kind").toString(), QStringLiteral("human"));
     }
 
+    /// Stufe 5: Wer an der Familie eine Rolle hat, erfährt ihre Projekte, auch eines ohne
+    /// Sitzung; fremde nie. Sitzungen eines Projekts und solche ohne Rolle nur den Namen.
+    void whoAmIFamilyProjects() {
+        Hierarchy h = fixture();
+        h.upsertProject(project("P9", "F1"));   // ohne Sitzung
+        h.upsertProject(project("P8", ""));
+        h.setMembership(member("fn", NodeKind::Family, "F1", Role::None));
+        const auto family = [&h](const char *uid) {
+            return whoAmI(h, Caller::session(QString::fromLatin1(uid))).value("family").toObject();
+        };
+        for (const char *uid : {"m1", "fr", "ft"}) {
+            QStringList ids;
+            for (const QJsonValue &v : family(uid).value("projects").toArray()) ids << v.toObject().value("id").toString();
+            QCOMPARE(ids, (QStringList{"P1", "P2", "P9"}));
+        }
+        QCOMPARE(family("m2").value("projects").toArray().size(), 1);
+        for (const char *uid : {"c1", "w1", "r1", "fn"}) {
+            QCOMPARE(family(uid).value("id").toString(), QStringLiteral("F1"));
+            QVERIFY2(!family(uid).contains("projects"), uid);
+        }
+    }
+
     void whoAmIReviewerProfile() {
         const QJsonObject o = whoAmI(fixture(), Caller::session("r1"));
         QCOMPARE(o.value("reviewProfile").toString(), QStringLiteral("intern"));

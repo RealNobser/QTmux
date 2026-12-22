@@ -108,6 +108,8 @@ enum class Reason {
     BookUnavailable,       ///< D5: das Buch lässt sich nicht speichern und nimmt nichts an
     GateDone,              ///< D11: das Tor ist für diese Meldung schon bestanden
     GatesOpen,             ///< D6: nicht alle Tore sind bestanden oder ausgenommen
+    SubmissionMissing,     ///< E9: der Commit stand schon einmal zur Prüfung, die Nummer der Vorlage fehlt
+    SubmissionMismatch,    ///< E9: das Urteil gilt einer anderen Vorlage als der heutigen
     Ambiguous,             ///< die Kennung trifft mehrere Aufträge (Knoten angeben)
     PartOfNotAllowed       ///< „gehört zu“: nur ein offener Familien-Auftrag an den Vergebenden (Stufe 5)
 };
@@ -214,7 +216,9 @@ inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
 /// Offene Aufträge: darüber lehnt das Buch eine Vergabe ab (`BookFull`).
 inline constexpr int kMaxOpenTasks = 2000;
 /// D4: Offene Aufträge je Knoten (Projekt bzw. Familie, an dem der Auftrag hängt); darüber
-/// `NodeFull`. Ein Fünftel der Gesamtzahl: Ein volles Projekt lässt den übrigen immer Platz.
+/// `NodeFull`. Ein Fünftel der Gesamtzahl: EIN volles Projekt lässt den übrigen Platz. Fünf volle
+/// (5 × 400 = 2000) sperren die Vergabe für alle, bis einer Aufträge abschließt; das ist
+/// hingenommen (E7).
 inline constexpr int kMaxOpenTasksPerNode = 400;
 /// D4: Ein abgeschlossener Auftrag behält so viele Verlaufseinträge (der Rest wird gezählt),
 /// nur die Urteile über seinen letzten Commit, und Befunde und Begründungen gekürzt.
@@ -222,7 +226,9 @@ inline constexpr int kMaxClosedHistory = 20;
 inline constexpr int kMaxClosedText = 512;
 /// Sicherheitsprüfung zu D4: Ein Sechzehntel der Größengrenze bleibt den Handgriffen vorbehalten,
 /// die das Buch leeren (zurückziehen, als ausgeliefert melden); alles andere endet davor. Ein
-/// Knoten (Projekt bzw. Familie) belegt höchstens ein Viertel der Grenze. Bevor das Buch
+/// Knoten (Projekt bzw. Familie) belegt höchstens ein Viertel der Grenze (2 MB von 8 MB). Vier
+/// volle Knoten zusammen reichen also über die weiche Grenze (7,5 MB) und sperren, was wächst, für
+/// alle (E7); leeren und einschränken geht weiter. Bevor das Buch
 /// ablehnt, fallen die am längsten abgeschlossenen Aufträge weg (beim Knoten zuerst dessen
 /// eigene). Was schrumpft, geht immer; die Datei wird nie größer als die Lesegrenze.
 inline constexpr int kClearReserveDivisor = 16;
@@ -264,6 +270,7 @@ struct OpArgs {
     QString gate;     ///< `hierarchy::gateKey`
     Verdict verdict = Verdict::Passed;
     QString text;     ///< Befund, Begründung oder Notiz
+    int submission = 0;   ///< nur Urteil: Nummer der geprüften Vorlage (E9), 0 = nicht genannt
 };
 
 /// Was ein Aufruf bewirkt hat.
@@ -292,6 +299,9 @@ QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
 GateState gateState(const Task &t, const QString &gateKey);
 /// Sind alle Tore der Kette für die gemeldete Fassung bestanden oder ausgenommen?
 bool allGatesDone(const Hierarchy &h, const Task &t);
+/// E9: Stand der gemeldete Commit schon in einer früheren Vorlage zur Prüfung? Dann sagt der
+/// Commit allein nicht, welche Vorlage ein Prüfer gesehen hat. Im Zweifel (gekürzter Verlauf) ja.
+bool commitReportedBefore(const Task &t);
 /// Wer über dieses Tor des Auftrags urteilen darf (Stufe 5): Reviewer bzw. Tester mit passendem
 /// Prüfprofil am Projekt des Auftrags ODER an dessen Familie, nie Empfänger oder Auftraggeber;
 /// sortiert. Leer = das Tor ist unbesetzt. Jeder genannte darf urteilen, ein Urteil genügt
@@ -405,6 +415,7 @@ private:
     void pruneClosed();
     void addEvent(Task &t, Op op, const Caller &c, const QString &detail, qint64 nowMs) const;
     static qint64 taskBytes(const Task &t);
+    static void trimOwn(Task &t, qint64 limitBytes);
     /// Welche abgeschlossenen Aufträge (am längsten abgeschlossen zuerst) müssten wegfallen, damit
     /// das Buch `needTotal` und der Knoten `node` `needNode` Bytes frei hat? Nichts = es reicht
     /// nicht. Indizes absteigend.

@@ -914,7 +914,9 @@ Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `callerS
 `role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
 `superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
 role, sessionId, running}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
-`general` und den Werten `yes`, `some`, `no`, `undetermined`.
+`general` und den Werten `yes`, `some`, `no`, `undetermined`. `family` ist `{id, name}` oder
+`null`; eine Sitzung mit Rolle **an** der Familie (Meta-Coordinator, Reviewer, Tester) bekommt dort
+zusätzlich `projects: [{id, name, shortName}]`, auch die Projekte, in denen keine Sitzung steht.
 
 `list_team` nennt, wen die Session kennt: alle Sitzungen ihres Projekts (an einer Familie die
 Sitzungen dort), wen sie sehen darf und die Stellen, an die sie meldet. Je Eintrag `uid`,
@@ -1005,10 +1007,19 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   Ziele des Aufrufs: `not-visible` mit einem Satz. Das gilt auch für eine
   andere Ablehnung (steuern, Nachricht) an eine Sitzung, die die Rolle nicht kennt (nicht
   sichtbar und nicht die Stelle, der sie meldet). Die Unterscheidung steht nur im Protokoll des
-  Menschen. Ohne Rolle bleibt der genaue Grund.
-- **Auftragsauskunft:** `releaseBy.sessions[]` und `release.by` nennen die freigebende Stelle
-  einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der sie
-  meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer.
+  Menschen. Ohne Rolle bleibt der genaue Grund. Das Auftragsbuch hält dieselbe Regel mit seinen
+  eigenen Gründen, in jedem Modus: Ein fremder Auftrag ist `unknown-task` wie einer, den es nicht gibt,
+  eine fremde Sitzung als Empfänger `recipient-not-allowed` wie eine, die es nicht gibt.
+  ⚠️ **Grenze bei Gruppen** (E5): Eine Gruppe ist nur ihr Name, gleich für alle Fenster. Wer ein
+  Fenster oder eine Gruppe steuern darf und als Ziel einen Namen angibt (`set_window_group`,
+  `set_session_group`, `rename_group` mit `to`), bekommt für einen neuen Namen Erfolg, für einen
+  außerhalb seines Blicks schon vergebenen `not-visible`. Daran lässt sich erkennen, dass es eine
+  Gruppe dieses Namens gibt, sonst nichts über sie.
+- **Auftragsauskunft:** `assigner`, `recipient`, `releaseBy.sessions[]` und `release.by` nennen eine
+  Sitzung einer Rolle nur, wenn sie sie kennt (sich selbst, eine sichtbare Sitzung, die Stelle, der
+  sie meldet); sonst steht dort `{"role": …}` bzw. `release.byRole`, ohne Kennung und Nummer. Diese
+  Kürzung gilt **in jedem Modus**, auch bei `log` (E10): Das Auftragsbuch ist mit den Rollen neu
+  gekommen, es gibt kein Verhalten von vorher, das `log` zu bewahren hätte.
 - **Auflistungen** werden gekürzt statt abgelehnt: `list_sessions` und die Sitzungsliste von
   `get_layout` zeigen nur sichtbare Sitzungen; ein Eintrag von `list_windows` oder
   `list_subscriptions`, der auch fremde Sitzungen nennt, erscheint um diese gekürzt (ohne
@@ -1074,10 +1085,12 @@ sich an keiner Antwort etwas.
   fremder Dienst mit `text/plain`, gibt es dessen Text (höchstens 8 KiB) als Kontext aus
   (Grenze, in `tst_mcphttp` festgehalten).
 - **Bei einer Änderung des Aufbaus:** Den vollen Brief bekommt nur eine Sitzung, deren eigene
-  Rolle, deren Knoten (auch Name, Kürzel, Familie) oder deren Stelle darüber sich ändert:
+  Rolle, deren Knoten (auch Name und Kürzel) oder deren Stelle darüber sich ändert:
   gebündelt (still 1,5 s, spätestens 10 s nach der ersten Änderung) EINE Nachricht von QTmux
   selbst, über den Posteingangs-Task oder den gemeldeten Sitzungs-Socket, nie über die
-  Eingabezeile. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
+  Eingabezeile. Kommt das Projekt in eine Familie, wechselt oder verlässt sie, betrifft das nur
+  den Coordinator als Stelle darüber (und nur, wenn die Familie einen Meta-Coordinator hat); die
+  übrigen Sitzungen bekommen die kurze Zeile mit dem Namen der Familie. Ändert sich nur das Team, kommt eine kurze Zeile („QTmux: Ihr Team hat sich
   geändert (neu: …; nicht mehr dabei: …). Einzelheiten nennt list_team.“, höchstens sechs
   Namen), länger gebündelt (still 30 s, spätestens 3 min) und nicht an die Sitzung, deren
   Werkzeugaufruf die Änderung auslöste. Keine zweite Nachricht, wenn ein anderer Weg den
@@ -1100,9 +1113,9 @@ Sechs Werkzeuge, in beiden Fassungen (damit 51, mit den Task-Werkzeugen 53):
 
 | Werkzeug | Wer | Wirkung |
 |---|---|---|
-| `task_assign {to, title, pointer?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben) |
+| `task_assign {to, title, pointer?, partOf?}` | Coordinator an Sitzungen seines Projekts; Meta-Coordinator an Coordinators seiner Familie | neuer Auftrag `A-<n>` (je Projekt bzw. Familie, nie wieder vergeben); `partOf` nennt den Familien-Auftrag, zu dem er gehört |
 | `task_report {task, state, commit?, branch?, text?}` | `in-progress`, `in-review` (mit `commit`) nur der Empfänger; `released`, `withdrawn` der Auftraggeber | ein neuer Commit macht frühere Urteile und eine Freigabe ungültig |
-| `task_verdict {task, gate, commit, verdict, finding?}` | Reviewer bzw. Tester des Projekts, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
+| `task_verdict {task, gate, commit, submission?, verdict, finding?}` | Reviewer bzw. Tester des Projekts oder seiner Familie, deren Rolle und Prüfprofil zum Tor passen, nie über den eigenen Auftrag | gilt nur für den gemeldeten Commit; alle Tore bestanden oder ausgenommen ergibt `approved` |
 | `task_request_exception {task, gate, reason?}` | Auftraggeber oder Empfänger | Bitte an den Menschen; erteilen und ablehnen kann nur er, in QTmux |
 | `task_release {task, action, commit?, text?}` | die Stelle der Auslieferungsregel (nur der Mensch, oder die Stelle über dem Auftraggeber) | `approve` → `release-approved` (D6: `commit` Pflicht, der gemeldete), `send-back` → `rework` |
 | `list_tasks {all?, limit?, offset?}` | jeder | die sichtbaren Aufträge, neueste zuerst, abgeschlossene nur mit `all`; Antwort `{tasks, total, offset, next?}`, höchstens `limit` (Vorgabe 25, bis 100) |
@@ -1114,9 +1127,20 @@ ihn nicht (`unknown-task`). Zustände: `assigned`, `in-progress`, `in-review`, `
 pointer, recipient, assigner, commit, gates [{gate, state: open | passed | flagged | waived}],
 judgements, exceptions, release, history, orphans?, awaitingSubmission?}.
 
+**Aufträge an der Familie** (Stufe 5): Was der Meta-Coordinator vergibt, hängt an der Familie
+(`node: family:<id>`) und hat keine Tore: `in-review` macht ihn gleich `approved`, die Auslieferung gibt
+nur der Mensch frei. Teilt der Coordinator ihn in seinem Projekt auf, nennt er ihn mit `partOf`;
+diese Teile laufen durch die Kette des Projekts, und der Familien-Auftrag zählt sie unter `parts` auf.
+Kennungen zählen je Knoten, wer mehrere Knoten sieht, trifft auf mehrere `A-1`. Eine Benachrichtigung
+an jemanden, der nicht am Knoten des Auftrags sitzt, endet darum mit `[node=…]`, dem Wert für das
+Argument `node`. Verlässt ein Projekt die Familie, bleiben die Aufträge stehen; ein Familien-Auftrag
+trägt dann `orphans.family`.
+
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
-gemeldeten Fassung gehört. **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
+gemeldeten Fassung gehört. `submission` ist die Nummer der Vorlage. Stand derselbe Commit schon
+einmal zur Prüfung, muss `task_verdict` sie nennen (`submission-missing`, die Nachricht an die Prüfer
+trägt sie); passt sie nicht zur heutigen, zählt das Urteil nicht (`submission-mismatch`, E9). **Nach `send-back` wartet der Auftrag auf eine neue Meldung** (D11,
 `awaitingSubmission: true`): bis dahin führt kein Handgriff zurück zu `approved`, auch keine
 Entscheidung über eine Ausnahme. Für ein bestandenes Tor gibt es keine Ausnahme (`gate-done`).
 Freigabe und „ausgeliefert“ prüfen die Tore der heutigen Kette selbst nach (`gates-open`).
@@ -1129,7 +1153,9 @@ Werkzeuge mit `book-unavailable` ab, bis das behoben ist; lesen geht weiter.
 Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 
 **Grenzen:** höchstens 400 offene Aufträge je Projekt bzw. Familie und ein Viertel der Größe
-(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Bevor abgelehnt wird,
+(`node-full`), 2000 insgesamt, das Buch höchstens 8 MB (`book-full`). Ein volles Projekt lässt den
+übrigen Platz, mehrere zusammen nicht: Fünf mit je 400 offenen Aufträgen oder vier mit je 2 MB
+sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
 fallen die am längsten abgeschlossenen Aufträge weg. Zurückziehen und „ausgeliefert“ gehen auch
 an der Größengrenze. Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
 aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
@@ -1156,9 +1182,11 @@ jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die
 bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
 Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
 offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
-neuesten, höchstens 256 Empfänger, Herausgefallenes wird gezählt) und geht beim nächsten Anlass
+neuesten, höchstens 256 Empfänger) und geht beim nächsten Anlass
 hinaus: neue Verbindung, neu gestelltes `await_message`, `set_agent_inbox`. Bis dahin trägt die
-Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. Ein Lauf
+Auskunft des Empfängers zu dem Auftrag `undeliveredNotices: {kinds: [...], dropped?}`. `dropped` zählt,
+was zu diesem Auftrag herausfiel (Grenze, Nachricht zu lang), und verschwindet, sobald wieder eine
+Nachricht zu ihm ankommt: Sie trägt den heutigen Stand. Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
 Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen

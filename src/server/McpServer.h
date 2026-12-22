@@ -422,7 +422,10 @@ private:
     static constexpr int kMaxPendingNoticesPerRecipient = 50;
     static constexpr int kMaxPendingNoticeRecipients = 256;
     QHash<QString, QList<taskbook::Notice>> m_pendingNotices;
-    QHash<QString, int> m_noticesDropped;
+    /// E6: nicht zugestellte und verworfene Notizen je Auftrag und Empfänger ("" = weitere).
+    QHash<QString, QHash<QString, int>> m_noticesDropped;
+    void noteDroppedNotice(const QString &uid, const taskbook::TaskRef &ref);
+    void forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref);
     QSet<QString> m_noticeRetry;
     QTimer *m_noticeTimer = nullptr;
     /// Test-Naht: jede tatsächliche Zustellung (Empfänger-uid, Art, Weg).

@@ -596,8 +596,20 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
         } else {
             familyId = cm->node.id;
         }
-        if (const auto *f = h.family(familyId))
-            family = QJsonObject{{"id", f->id}, {"name", f->name}};
+        if (const auto *f = h.family(familyId)) {
+            QJsonObject fo{{"id", f->id}, {"name", f->name}};
+            // Stufe 5: Wer an der Familie eine Rolle hat, erfährt auch, welche Projekte dazugehören
+            // (auch solche ohne Sitzung, die `list_team` nicht zeigt). Jede Rolle, die an eine
+            // Familie gehört, sieht deren Projekte (`visible`, F7).
+            if (cm->node.kind == NodeKind::Family && cm->role != Role::None && placed(h, *cm)) {
+                QJsonArray projects;
+                for (const Project &p : h.projects())
+                    if (p.familyId == f->id)
+                        projects.append(QJsonObject{{"id", p.id}, {"name", p.name}, {"shortName", p.shortName}});
+                fo.insert("projects", projects);
+            }
+            family = fo;
+        }
         node = nodeJson(h, cm->node);
     }
     o.insert("node", node);

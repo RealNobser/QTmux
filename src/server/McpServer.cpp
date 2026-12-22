@@ -422,8 +422,9 @@ QList<AgentEventHub::Event> McpServer::visibleEventsFor(int subscriberSessionId,
                   if (h.membershipOf(uid) || src || !e.sourcePlace)
                       return !roleaccess::decide(h, c, roleaccess::Action::View,
                                                  roleaccess::Target::session(uid)).allowed;
+                  // Je EREIGNIS sein Platz: Die Quelle kann zwischen zweien gewechselt haben (E2).
                   if (!withGone) withGone = h;
-                  if (!withGone->membershipOf(uid) && !withGone->setMembership(*e.sourcePlace)) return true;
+                  if (!withGone->setMembership(*e.sourcePlace)) return true;
                   return !roleaccess::decide(*withGone, c, roleaccess::Action::View,
                                              roleaccess::Target::session(uid)).allowed;
               }),
@@ -514,6 +515,12 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     }
     if (name == QLatin1String("task_assign")) {
         const Session *to = m_sessions->sessionById(args.value("to").toInt(0));
+        // Zuerst, ob der Aufrufer an diesen Empfänger vergeben darf, mit derselben Regel auch für
+        // eine Sitzung, die es nicht gibt: Sonst verriete ein anderer Grund (der Rolle, von
+        // `partOf`), ob eine verborgene Sitzung existiert (D2).
+        Task probe;
+        if (to) probe.recipientUid = to->uid();
+        if (const Reason why = whoMay(h, c, Op::Assign, probe); why != Reason::None) { deny(why); return; }
         if (!to) { deny(Reason::RecipientNotAllowed); return; }
         // „Gehört zu“ (Stufe 5): Kennung eines Familien-Auftrags, nur unter den sichtbaren.
         std::optional<TaskRef> partOf;
@@ -564,6 +571,14 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
         else if (v == QLatin1String("flagged")) a.verdict = Verdict::Flagged;
         else { badArg(QStringLiteral("verdict muss passed oder flagged sein.")); return; }
         a.text = args.value("finding").toString();
+        if (args.contains("submission")) {
+            const QJsonValue sv = args.value("submission");
+            if (!sv.isDouble() || sv.toDouble() != double(sv.toInt()) || sv.toInt() < 1) {
+                badArg(QStringLiteral("submission muss eine ganze Zahl ab 1 sein."));
+                return;
+            }
+            a.submission = sv.toInt();
+        }
     } else if (name == QLatin1String("task_request_exception")) {
         op = Op::RequestException;
         a.gate = args.value("gate").toString();
@@ -602,6 +617,10 @@ bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook:
     }
     const SystemDelivery d = deliverFromQtmux(s, n.text, taskNoticeHint(), m_briefInboxTimeoutMs);
     if (!d.ok && d.detail != QLatin1String("too-long")) return false;
+    // E6: Eine zu lange Notiz kommt nie an: gezählt. Kommt eine an, trägt sie den Stand des
+    // Auftrags; was vorher herausfiel, ist damit überholt.
+    if (d.ok) forgetDroppedNotices(uid, n.ref);
+    else noteDroppedNotice(uid, n.ref);
     if (m_taskNoticeDeliveredForTest) m_taskNoticeDeliveredForTest(uid, n.kind, d.ok ? d.via : d.detail);
     return true;
 }
@@ -612,9 +631,32 @@ void McpServer::evictGoneNoticeRecipients() {
         const bool gone = liveSessionNumber(it.key()) <= 0 && (!hs || !hs->hierarchy().membershipOf(it.key()));
         it = gone ? m_pendingNotices.erase(it) : std::next(it);
     }
-    for (auto it = m_noticesDropped.begin(); it != m_noticesDropped.end();)
-        it = m_pendingNotices.contains(it.key()) || liveSessionNumber(it.key()) > 0 ? std::next(it)
-                                                                                   : m_noticesDropped.erase(it);
+}
+
+static QString noticeTaskKey(const taskbook::TaskRef &ref) {
+    return taskbook::nodeKey(ref.node) + QLatin1Char('#') + QString::number(ref.number);
+}
+
+void McpServer::noteDroppedNotice(const QString &uid, const taskbook::TaskRef &ref) {
+    const TaskBookStore *ts = taskStore();
+    if (!ts || !ts->book().find(ref)) return;   // ohne Auftrag gibt es keine Stelle, die es nennt
+    // Begrenzt durch das Buch: Aufträge, die es nicht mehr gibt, fallen heraus.
+    if (m_noticesDropped.size() >= taskbook::limits::kMaxOpenTasks && !m_noticesDropped.contains(noticeTaskKey(ref))) {
+        QSet<QString> known;
+        for (const taskbook::Task &t : ts->book().tasks()) known.insert(noticeTaskKey(t.ref));
+        m_noticesDropped.removeIf([&](const auto &it) { return !known.contains(it.key()); });
+    }
+    QHash<QString, int> &perUid = m_noticesDropped[noticeTaskKey(ref)];
+    // Über der Zahl der Empfänger zählt der Auftrag ohne Namen weiter (jeder, der ihn sieht,
+    // bekommt die Zahl genannt): nie still.
+    ++perUid[perUid.contains(uid) || perUid.size() < kMaxPendingNoticeRecipients ? uid : QString()];
+}
+
+void McpServer::forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref) {
+    const auto it = m_noticesDropped.find(noticeTaskKey(ref));
+    if (it == m_noticesDropped.end()) return;
+    it->remove(uid);
+    if (it->isEmpty()) m_noticesDropped.erase(it);
 }
 
 void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
@@ -632,18 +674,16 @@ void McpServer::deliverTaskNotices(const QList<taskbook::Notice> &notices) {
             if (s && clock.elapsed() < m_briefRunBudgetMs && deliverNoticeNow(s, n.toUid, n)) continue;
             if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) evictGoneNoticeRecipients();
             if (m_pendingNotices.size() >= kMaxPendingNoticeRecipients) {
-                // Begrenzt; was herausfällt, wird gezählt (`undeliveredNotices.dropped`).
-                if (m_noticesDropped.size() >= kMaxPendingNoticeRecipients) evictGoneNoticeRecipients();
-                if (m_noticesDropped.contains(n.toUid) || m_noticesDropped.size() < kMaxPendingNoticeRecipients)
-                    ++m_noticesDropped[n.toUid];
+                // Begrenzt; was herausfällt, wird am Auftrag gezählt (`undeliveredNotices.dropped`).
+                noteDroppedNotice(n.toUid, n.ref);
                 continue;
             }
         }
         QList<taskbook::Notice> &q = m_pendingNotices[n.toUid];
         q.append(n);
         while (q.size() > kMaxPendingNoticesPerRecipient) {
-            q.removeFirst();
-            ++m_noticesDropped[n.toUid];
+            const taskbook::TaskRef gone = q.takeFirst().ref;
+            noteDroppedNotice(n.toUid, gone);
         }
         if (!touched.contains(n.toUid)) touched << n.toUid;
     }
@@ -699,7 +739,8 @@ QJsonObject McpServer::withUndelivered(QJsonObject o, const QString &viewerUid, 
     QJsonArray kinds;
     for (const taskbook::Notice &n : m_pendingNotices.value(viewerUid))
         if (n.ref == ref) kinds.append(n.kind);
-    const int dropped = m_noticesDropped.value(viewerUid);
+    const QHash<QString, int> perUid = m_noticesDropped.value(noticeTaskKey(ref));
+    const int dropped = perUid.value(viewerUid) + perUid.value(QString());
     if (kinds.isEmpty() && dropped == 0) return o;
     QJsonObject u{{"kinds", kinds}};
     if (dropped > 0) u.insert("dropped", dropped);
@@ -2071,10 +2112,11 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       QJsonArray{"task", "state"}));
     tools.append(tool("task_verdict",
                       "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
-                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts mit passendem "
-                      "Prüfprofil, nie über den eigenen Auftrag.",
+                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts oder seiner Familie mit "
+                      "passendem Prüfprofil, nie über den eigenen Auftrag.",
                       withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
                                {"commit", strProp("der Commit, der zur Prüfung steht")},
+                               {"submission", intProp("Nummer der Vorlage, die Sie geprüft haben (aus list_tasks bzw. der Nachricht); Pflicht, wenn derselbe Commit schon einmal zur Prüfung stand")},
                                {"verdict", strProp("passed oder flagged")},
                                {"finding", strProp("Befund (bei flagged erwartet)")}}),
                       QJsonArray{"task", "gate", "commit", "verdict"}));
