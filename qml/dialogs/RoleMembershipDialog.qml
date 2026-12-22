@@ -203,6 +203,8 @@ AppDialog {
         bottomPadding: 6
     }
 
+    // Jede Beschriftung füllt die Breite und bricht um: Eine Zeile, die ihre Textbreite verlangt,
+    // schiebt sonst die ganze Spalte aus einem schmalen Dialog.
     ColumnLayout {
         id: body
         width: dlg.availableWidth
@@ -211,7 +213,7 @@ AppDialog {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 4
-            Label { text: qsTr("Gehört zu"); color: Theme.muted; font.pixelSize: 12 }
+            Label { text: qsTr("Gehört zu"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
             AppComboBox {
                 id: nodeBox
                 objectName: "nodeBox"
@@ -252,7 +254,7 @@ AppDialog {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 5
-            Label { text: qsTr("Rolle"); color: Theme.muted; font.pixelSize: 12 }
+            Label { text: qsTr("Rolle"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
             Repeater {
                 id: roleRows
                 model: dlg.options
@@ -312,6 +314,10 @@ AppDialog {
                         Label {
                             text: row.modelData.name
                             textFormat: Text.PlainText
+                            // Der Name geht vor; gekürzt wird zuerst der Grund daneben.
+                            Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), row.width - 48)
+                            Layout.maximumWidth: Layout.minimumWidth
+                            elide: Label.ElideRight
                             color: Theme.textBright
                             font.pixelSize: 13
                         }
@@ -332,7 +338,7 @@ AppDialog {
             Layout.fillWidth: true
             spacing: 4
             opacity: dlg.role === "reviewer" ? 1.0 : 0.5
-            Label { text: qsTr("Prüfprofil (nur für Reviewer)"); color: Theme.muted; font.pixelSize: 12 }
+            Label { text: qsTr("Prüfprofil (nur für Reviewer)"); Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
             AppComboBox {
                 id: profileBox
                 objectName: "profileBox"
@@ -375,6 +381,8 @@ AppDialog {
                     textFormat: Text.PlainText
                     text: dlg.role === "none" ? qsTr("Was eine Sitzung ohne Rolle darf")
                                               : qsTr("Was ein %1 darf").arg(dlg.chosen ? dlg.chosen.name : "")
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     color: Theme.textBright
                     font.pixelSize: 12
                     font.bold: true
@@ -444,17 +452,22 @@ AppDialog {
             wrapMode: Text.WordWrap
         }
 
-        RowLayout {
-            Layout.fillWidth: true
+        // Rechts angeschlagen, Hauptknopf zuletzt; passt die Reihe nicht, bricht sie um.
+        Flow {
+            id: buttonRow
+            Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
+            Layout.preferredWidth: Math.min(dlg.availableWidth, applyButton.width + cancelButton.width + spacing
+                                                                + (reloadButton.visible ? reloadButton.width + spacing : 0))
             spacing: 8
-            Item { Layout.fillWidth: true }
             UpdateButton {
                 id: reloadButton
                 objectName: "reloadButton"
                 visible: dlg.changedOutside
                 text: qsTr("Neu laden")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.openFor(dlg.sessionUid)
             }
             UpdateButton {
@@ -462,13 +475,18 @@ AppDialog {
                 objectName: "cancelButton"
                 text: qsTr("Abbrechen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 onClicked: dlg.close()
             }
             UpdateButton {
+                id: applyButton
                 objectName: "applyButton"
                 role: "Primary"
                 text: qsTr("Übernehmen")
                 implicitHeight: 28
+                width: Math.min(implicitWidth, dlg.availableWidth)
+                textElide: Text.ElideRight
                 enabled: dlg.canApply
                 onClicked: dlg.apply()
             }

@@ -122,7 +122,8 @@ QString clickProblem(QQuickWindow *win, QQuickItem *it, Qt::MouseButton button =
     return {};
 }
 
-/// Ziehen mit echten Mausereignissen, losgelassen wird nicht. Beide Enden liegen nachweislich im
+/// Ziehen mit echten Mausereignissen, losgelassen wird nicht. Das Fenster muss hoch genug sein, dass
+/// Quelle und Ziel auch mit den breiten Zeichen eines Systems ohne Schriften zugleich zu sehen sind. Beide Enden liegen nachweislich im
 /// Fenster und in der rollenden Fläche: Es wird so weit gerollt, dass die Quelle oben steht, und
 /// das Ziel an der Mitte seines SICHTBAREN Teils getroffen (Abstand zum Rand, sonst rollt die
 /// Fläche beim Ziehen mit). Geht das nicht, sagt ein Satz, warum; `end` ist der Ort des Loslassens.
@@ -1084,7 +1085,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY2(openOverview(rig, 1280, 1200), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QVERIFY(card && gamma);
@@ -1155,7 +1156,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY2(openOverview(rig, 1280, 1200), qPrintable(m_why));
         QQuickItem *card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
@@ -1308,7 +1309,7 @@ private slots:
         setDark(false);
         DialogRig rig(9, false);
         buildFull(rig);
-        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY2(openOverview(rig, 1280, 1200), qPrintable(m_why));
         QPointer<QQuickItem> card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QVERIFY(card && gamma);
@@ -1375,6 +1376,10 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Return);
         QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Tester);
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("reviewer"));   // die Wahl bleibt sichtbar
+        // Drei Knöpfe nebeneinander, der Hauptknopf rechts; erst wenn sie stehen, wird geklickt.
+        const auto x = [&](const char *n) { return rig.item(n)->mapToScene(QPointF(0, 0)).x(); };
+        QTRY_VERIFY(x("reloadButton") < x("cancelButton") && x("cancelButton") < x("applyButton"));
+        QCOMPARE(rig.item("reloadButton")->mapToScene(QPointF(0, 0)).y(), rig.item("applyButton")->mapToScene(QPointF(0, 0)).y());
         rig.click("reloadButton");
         QTRY_COMPARE(rig.dlg->property("role").toString(), QStringLiteral("tester"));
         QVERIFY(!rig.item("outsideLabel")->isVisible() && !rig.item("reloadButton")->isVisible());
@@ -1880,8 +1885,9 @@ private slots:
                 qreal w = i->property("contentWidth").toReal();
                 if (i->property("truncated").toBool()) w = qMin(w, i->width());
                 if (i->mapToScene(QPointF(w, 0)).x() > limit + 0.5 || (name == QLatin1String("zoomLabel") && w > i->width() + 0.5))
-                    outside << QStringLiteral("Text „%1“ ist breiter als sein Platz (%2 statt %3, gekürzt %4)")
-                                   .arg(i->property("text").toString()).arg(w).arg(i->width()).arg(int(i->property("truncated").toBool()));
+                    outside << QStringLiteral("Text „%1“ endet bei %2, Grenze %3 (Text %4, Element %5 breit, gekürzt %6)")
+                                   .arg(i->property("text").toString()).arg(i->mapToScene(QPointF(w, 0)).x()).arg(limit)
+                                   .arg(w).arg(i->width()).arg(int(i->property("truncated").toBool()));
             }
             const bool operable = i->inherits("QQuickAbstractButton") || i->inherits("QQuickTextInput")
                 || (i->inherits("QQuickMouseArea") && i->isEnabled());
@@ -1970,9 +1976,21 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(int(h.membershipOf(uid(2))->role), int(qtmux::hierarchy::Role::None));
     }
+    void dialogFitsANarrowWindow_data()
+    {
+        QTest::addColumn<int>("spacing");
+        QTest::newRow("normal") << 100;
+        QTest::newRow("kasten") << 330;   // so breit zeichnet ein System ohne Schriften
+    }
     void dialogFitsANarrowWindow()
     {
+        QFETCH(int, spacing);
         setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
+        QGuiApplication::setFont(wide);
         DialogRig rig;
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
         rig.win->resize(320, 700);

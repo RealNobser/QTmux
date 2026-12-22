@@ -565,7 +565,8 @@ FocusScope {
                             spacing: 6
                             leftPadding: 10
                             Rectangle { width: 22; height: ovRoot.hairline; color: Theme.textBright; anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: qsTr("steuert"); color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                            Text { width: Math.max(0, Math.min(Math.ceil(implicitWidth), trayRow.width - 38)); elide: Text.ElideRight
+                                   text: qsTr("steuert"); color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
                     DropArea {

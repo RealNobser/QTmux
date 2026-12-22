@@ -197,6 +197,7 @@ class TestOverviewMain : public QObject {
     {
         QString text = screens();
         text.remove(QLatin1Char('~'));
+        text.remove(QLatin1Char('^'));
         text = text.simplified().remove(QLatin1Char(' '));
         return QStringLiteral("windows=%1 sessions=%2 panes=%3 activePane=%4 activeRow=%5 "
                               "zoomed=%6 broadcast=%7 typing=%8 screens=%9")
@@ -247,14 +248,24 @@ class TestOverviewMain : public QObject {
     // Tastendruck (Eingabe → PTY → Echo → Bildschirm), nur ohne den Merker des Menschen. Steht
     // sie da, stünde auch alles Frühere da, und was die Oberfläche aufgeschoben hatte
     // (Qt.callLater), ist gelaufen.
+    // Zwei Zeichen: Wird ein Pane schmaler, schneidet das Terminal ab und der Cursor steht AUF der
+    // letzten Marke; die nächste ersetzt sie und wäre als gleiche nicht zu sehen.
     void afterEcho()
     {
         for (int r = 0; r < m_sessions->count(); ++r) {
             auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
             if (!s || !s->screen() || s->state() != qtmux::BackendState::Running) continue;
-            const auto n = s->screen()->screenText().count(QLatin1Char('~'));
-            s->write("~");
-            QTRY_VERIFY2(s->screen()->screenText().count(QLatin1Char('~')) > n, qPrintable(s->screen()->screenText()));
+            const char mark = s->screen()->screenText().endsWith(QLatin1Char('~')) ? '^' : '~';
+            // Auch im Verlauf zählen: In einem schmalen Pane rollen die Marken aus dem Bild.
+            const auto marks = [s, mark] {
+                qsizetype n = s->screen()->screenText().count(QLatin1Char(mark));
+                for (int l = 0; l < s->screen()->scrollbackCount(); ++l)
+                    for (const auto &c : s->screen()->scrollbackLine(l)) n += c.text == QLatin1String(&mark, 1);
+                return n;
+            };
+            const auto n = marks();
+            s->write(QByteArray(1, mark));
+            QTRY_VERIFY2(marks() > n, qPrintable(s->screen()->screenText()));
         }
     }
     void openOverview()

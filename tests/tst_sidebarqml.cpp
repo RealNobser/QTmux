@@ -1282,12 +1282,12 @@ private slots:
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());
         QScopedPointer<QObject> obj(create(engine,
-            "Window { id: root; width: 260; height: 200; visible: true\n"
+            "Window { id: root; width: 440; height: 200; visible: true\n"
             "  property alias node: nh\n  property alias hint: ph\n  property string n: \"Kurz\"\n  property var log: []\n"
             "  SidebarNodeHeader { id: nh; width: 200; head: ({ hierarchy: true, familyId: \"f\", familyName: \"F\" + root.n, familyShort: \"F\",\n"
             "    familyCount: 1, familyCollapsed: false, firstOfFamily: true, projectId: \"p\", projectName: \"P\" + root.n, projectShort: \"P\",\n"
             "    projectCount: 1, projectCollapsed: false }) }\n"
-            "  ProjectHint { id: ph; y: 100; width: 250; name: root.n; onViewRequested: root.log = root.log.concat([\"view\"])\n"
+            "  ProjectHint { id: ph; y: 100; width: 420; name: root.n; onViewRequested: root.log = root.log.concat([\"view\"])\n"
             "    onDismissRequested: root.log = root.log.concat([\"dismiss\"]) } }\n"));
         QVERIFY(obj);
         auto *win = qobject_cast<QQuickWindow *>(obj.data());
@@ -1303,7 +1303,7 @@ private slots:
             QVERIFY(c.area);
             auto *tip = c.area->findChild<QObject *>(c.tip);
             QVERIFY(tip);
-            QTest::mouseMove(win, QPoint(250, 190));
+            QTest::mouseMove(win, QPoint(430, 190));
             obj->setProperty("n", longName);
             QTest::mouseMove(win, c.area->mapToScene(QPointF(40, c.area->height() - 10)).toPoint());
             QTRY_VERIFY2(tip->property("opened").toBool(), qPrintable(c.prefix));
