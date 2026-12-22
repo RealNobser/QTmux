@@ -319,7 +319,10 @@ FocusScope {
         property bool chevron: false
         signal clicked()
         implicitHeight: 28
-        implicitWidth: row.implicitWidth + 20
+        // Der Einbinder deckelt die Breite; langer Text kürzt (der Name steht für Hilfsmittel
+        // weiter ganz in Accessible.name).
+        property real maxWidth: 100000
+        implicitWidth: Math.min(maxWidth, Math.ceil(lbl.implicitWidth) + (chevron ? 16 : 0) + 20)
         radius: 6
         color: !enabled ? Theme.bgMain : ma.pressed ? Theme.sidebarSelected : ma.containsMouse ? Theme.sidebarHover : Theme.bgMain
         border.color: activeFocus ? Theme.accent : Theme.border
@@ -346,7 +349,12 @@ FocusScope {
                     PathSvg { path: "M6.5 2 L3.5 5 L6.5 8" }
                 }
             }
-            Text { text: tb.text; color: Theme.textBright; font.pixelSize: 12 }
+            Text {
+                id: lbl
+                width: Math.min(Math.ceil(implicitWidth), tb.width - 20 - (tb.chevron ? 16 : 0))
+                elide: Text.ElideRight
+                text: tb.text; color: Theme.textBright; font.pixelSize: 12
+            }
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: tb.enabled; onClicked: tb.clicked() }
     }
@@ -368,10 +376,13 @@ FocusScope {
                 objectName: "backButton"
                 text: qsTr("Terminals")
                 chevron: true
+                maxWidth: toolbar.width * 0.2
                 onClicked: ovRoot.closeRequested()
             }
             Text {
                 text: qsTr("Übersicht")
+                Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), toolbar.width * 0.15)
+                elide: Text.ElideRight
                 color: Theme.textBright
                 font.pixelSize: 14
                 font.bold: true
@@ -408,13 +419,15 @@ FocusScope {
                 ToolBtn {
                     objectName: "zoomOut"
                     text: "−"
+                    maxWidth: 40
                     enabled: ovRoot.zoom > 0.5
                     Accessible.name: qsTr("Verkleinern")
                     onClicked: ovRoot.setZoom(ovRoot.zoom - 0.1)
                 }
                 Text {
                     objectName: "zoomLabel"
-                    Layout.preferredWidth: Math.max(40, implicitWidth)
+                    Layout.preferredWidth: Math.max(40, Math.min(Math.ceil(implicitWidth), 72))
+                    elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("%1 %").arg(Math.round(ovRoot.zoom * 100))
                     color: Theme.textBright
@@ -423,6 +436,7 @@ FocusScope {
                 ToolBtn {
                     objectName: "zoomIn"
                     text: "+"
+                    maxWidth: 40
                     enabled: ovRoot.zoom < 1.5
                     Accessible.name: qsTr("Vergrößern")
                     onClicked: ovRoot.setZoom(ovRoot.zoom + 0.1)
@@ -431,6 +445,7 @@ FocusScope {
             ToolBtn {
                 objectName: "collapseAll"
                 text: ovRoot.allCollapsed ? qsTr("Alles ausklappen") : qsTr("Alles einklappen")
+                maxWidth: toolbar.width * 0.22
                 enabled: !ovRoot.empty
                 onClicked: ovRoot.setAllCollapsed(!ovRoot.allCollapsed)
             }
@@ -491,9 +506,12 @@ FocusScope {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
-                        Text { text: qsTr("Ohne Projekt"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
+                        Text { width: Math.min(Math.ceil(implicitWidth), trayRow.width); elide: Text.ElideRight
+                               text: qsTr("Ohne Projekt"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
                                height: 26; verticalAlignment: Text.AlignVCenter }
                         Text {
+                            width: Math.min(Math.ceil(implicitWidth), trayRow.width)
+                            elide: Text.ElideRight
                             text: tray.dropText.length > 0 ? tray.dropText : qsTr("zum Zuordnen in ein Projekt ziehen")
                             textFormat: Text.PlainText
                             color: tray.dropText.length > 0 && !tray.dropAllowed ? Theme.danger : Theme.muted
@@ -507,6 +525,7 @@ FocusScope {
                                     entry: modelData
                                     view: ovRoot
                                     chip: true
+                                    maxChipWidth: trayRow.width
                                 }
                             }
                         Row {
@@ -539,13 +558,16 @@ FocusScope {
 
                 // „Rolle zuweisen“: Zeichen zum Ziehen auf eine Karte.
                 Flow {
+                    id: legend
                     visible: !ovRoot.empty
                     Layout.fillWidth: true
                     Layout.topMargin: -6
                     spacing: 8
-                    Text { text: qsTr("Rolle zuweisen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
+                    Text { width: Math.min(Math.ceil(implicitWidth), legend.width); elide: Text.ElideRight
+                           text: qsTr("Rolle zuweisen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true
                            height: 26; verticalAlignment: Text.AlignVCenter }
-                    Text { text: qsTr("Zeichen auf eine Karte ziehen"); color: Theme.muted; font.pixelSize: 12
+                    Text { width: Math.min(Math.ceil(implicitWidth), legend.width); elide: Text.ElideRight
+                           text: qsTr("Zeichen auf eine Karte ziehen"); color: Theme.muted; font.pixelSize: 12
                            height: 26; verticalAlignment: Text.AlignVCenter }
                     Repeater {
                         model: ["meta-coordinator", "coordinator", "worker", "reviewer", "tester"]
@@ -564,7 +586,8 @@ FocusScope {
                                 spacing: 6
                                 Item { width: 10; height: 10; anchors.verticalCenter: parent.verticalCenter
                                        RoleGlyph { role: roleChip.modelData; size: 10 } }
-                                Text { text: ovRoot.overview.roleName(roleChip.modelData); color: Theme.textBright; font.pixelSize: 12 }
+                                Text { width: Math.min(Math.ceil(implicitWidth), legend.width - 34); elide: Text.ElideRight
+                                       text: ovRoot.overview.roleName(roleChip.modelData); color: Theme.textBright; font.pixelSize: 12 }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -602,7 +625,9 @@ FocusScope {
                         width: Math.min(parent.width - 48, 420)
                         spacing: 10
                         Text {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
                             text: qsTr("Noch keine Projekte")
                             color: Theme.textBright
                             font.pixelSize: 15
@@ -611,7 +636,7 @@ FocusScope {
                         Text {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             text: qsTr("Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.")
                             color: Theme.muted
                             font.pixelSize: 12
@@ -620,6 +645,7 @@ FocusScope {
                             objectName: "createProject"
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Projekt anlegen …")
+                            maxWidth: emptyCol.width
                             enabled: ovRoot.createProjectEnabled
                             onClicked: ovRoot.createProjectRequested()
                         }
@@ -697,7 +723,7 @@ FocusScope {
             anchors.rightMargin: 10
             text: ovRoot.hoverText
             textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             color: ovRoot.dragForbidden ? Theme.danger : Theme.textBright
             font.pixelSize: 12
             font.weight: ovRoot.dragForbidden ? Font.DemiBold : Font.Normal
@@ -742,7 +768,7 @@ FocusScope {
         objectName: "dragGhost"
         visible: ovRoot.dragging
         z: 1000
-        width: ghostText.implicitWidth + 22
+        width: ghostText.width + 22
         height: 26
         radius: 13
         color: Theme.bgMain
@@ -755,6 +781,8 @@ FocusScope {
         Text {
             id: ghostText
             anchors.centerIn: parent
+            width: Math.min(Math.ceil(implicitWidth), 320)
+            elide: Text.ElideRight
             text: ovRoot.dragLabel
             textFormat: Text.PlainText
             color: Theme.textBright

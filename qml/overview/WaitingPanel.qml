@@ -113,13 +113,17 @@ Rectangle {
                 spacing: 8
                 Text {
                     text: qsTr("Wartet auf Sie")
+                    // Nie breiter als das Feld neben dem Zähler: Ein RowLayout, dessen Mindestbreite
+                    // größer ist als sein Platz, zieht sonst das ganze Feld aus dem Fenster.
+                    Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), col.width - 56)
+                    elide: Text.ElideRight
                     color: Theme.textBright
                     font.pixelSize: 14
                     font.bold: true
                 }
                 Rectangle {
                     visible: wp.entries.length > 0
-                    implicitWidth: Math.max(18, badge.implicitWidth + 12)
+                    implicitWidth: Math.min(48, Math.max(18, badge.implicitWidth + 12))
                     implicitHeight: 18
                     radius: 9
                     color: Theme.warn
@@ -140,7 +144,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: wp.message
                 textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: Theme.danger
                 font.pixelSize: 12
             }
@@ -151,7 +155,7 @@ Rectangle {
                 visible: wp.entries.length === 0
                 Layout.fillWidth: true
                 text: wp.source ? qsTr("Nichts wartet auf Sie.") : qsTr("Keine Aufträge geladen.")
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: Theme.muted
                 font.pixelSize: 12
             }
@@ -175,7 +179,7 @@ Rectangle {
                         spacing: 6
                         Text {
                             Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             text: wp.kindTitle(modelData)
                             textFormat: Text.PlainText
                             color: Theme.textBright
@@ -195,7 +199,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: wp.kindDetail(modelData)
                             textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             color: Theme.muted
                             font.pixelSize: 12
                         }
@@ -220,7 +224,7 @@ Rectangle {
                                 Layout.fillWidth: true
                                 text: wp.armedKey === modelData.key ? wp.confirmText(modelData) : ""
                                 textFormat: Text.PlainText
-                                wrapMode: Text.WordWrap
+                                wrapMode: Text.Wrap
                                 color: Theme.textBright
                                 font.pixelSize: 12
                                 font.bold: true
@@ -229,6 +233,8 @@ Rectangle {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 UpdateButton {
+                                    width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                    textElide: Text.ElideRight
                                     objectName: "confirm-" + modelData.key
                                     role: wp.armedGrant ? "Primary" : "Warning"
                                     text: qsTr("Ja")
@@ -236,6 +242,8 @@ Rectangle {
                                     onClicked: wp.decide(modelData.key, wp.armedGrant, "")
                                 }
                                 UpdateButton {
+                                    width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                    textElide: Text.ElideRight
                                     objectName: "cancelConfirm-" + modelData.key
                                     role: "Quiet"
                                     text: qsTr("Abbrechen")
@@ -251,6 +259,8 @@ Rectangle {
                             Layout.fillWidth: true
                             spacing: 6
                             UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
                                 objectName: "grant-" + modelData.key
                                 visible: modelData.kind !== "vacancy"
                                 role: "Primary"
@@ -259,6 +269,8 @@ Rectangle {
                                 onClicked: wp.arm(modelData.key, true)
                             }
                             UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
                                 objectName: "decline-" + modelData.key
                                 visible: modelData.kind !== "vacancy"
                                 text: qsTr("Ablehnen")
@@ -266,6 +278,8 @@ Rectangle {
                                 onClicked: wp.arm(modelData.key, false)
                             }
                             UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
                                 objectName: "assign-" + modelData.key
                                 visible: modelData.kind === "vacancy"
                                 text: qsTr("Rolle zuweisen …")
@@ -273,6 +287,8 @@ Rectangle {
                                 onClicked: wp.assignRequested(modelData)
                             }
                             UpdateButton {
+                                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                                textElide: Text.ElideRight
                                 objectName: "later"
                                 role: "Quiet"
                                 text: qsTr("Später")
@@ -285,10 +301,11 @@ Rectangle {
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
+            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
                 visible: wp.pendingReviews.length === 0
                 Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: qsTr("Keine.")
                 color: Theme.muted
                 font.pixelSize: 12
@@ -300,20 +317,20 @@ Rectangle {
                     Layout.fillWidth: true
                     text: modelData.taskId + " · " + modelData.text
                     textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     color: Theme.textBright
                     font.pixelSize: 12
                 }
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Wartende Freigaben anderer"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
+            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wartende Freigaben anderer"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
                 visible: wp.pendingOthers.length === 0
                 Layout.fillWidth: true
                 text: wp.topLabel.length > 0 ? qsTr("Keine. %1 hat nichts offen.").arg(wp.topLabel) : qsTr("Keine.")
                 textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: Theme.muted
                 font.pixelSize: 12
             }
@@ -324,7 +341,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: modelData.taskId + " · " + modelData.text
                     textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     color: Theme.textBright
                     font.pixelSize: 12
                 }

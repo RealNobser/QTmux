@@ -66,6 +66,9 @@ Rectangle {
                 }
                 Text {
                     text: ff.family.name.toUpperCase()
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     textFormat: Text.PlainText
                     color: Theme.textBright
                     font.pixelSize: 13
@@ -108,7 +111,7 @@ Rectangle {
             Layout.fillWidth: true
             text: ff.dropText
             textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             color: ff.dropAllowed ? Theme.textBright : Theme.danger
             font.pixelSize: 12
         }
@@ -123,7 +126,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: modelData.text
                 textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: Theme.danger
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -176,7 +179,7 @@ Rectangle {
                     spacing: 6
                     Text {
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                         text: qsTr("An der Familie, für alle Projekte")
                         color: Theme.muted
                         font.pixelSize: 11

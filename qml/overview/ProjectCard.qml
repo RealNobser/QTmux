@@ -68,17 +68,20 @@ Rectangle {
                 font.pixelSize: 14
                 font.bold: true
                 elide: Text.ElideRight
-                Layout.maximumWidth: pc.width * 0.55
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.min(Math.ceil(implicitWidth), pc.width * 0.55)
             }
             Rectangle {
                 visible: pc.project.shortName.length > 0
-                implicitWidth: kz.implicitWidth + 8
+                implicitWidth: kz.width + 8
                 implicitHeight: kz.implicitHeight + 2
                 radius: 4
                 color: "transparent"
                 border.color: Theme.border
                 Text {
                     id: kz
+                    width: Math.min(Math.ceil(implicitWidth), 56)
+                    elide: Text.ElideRight
                     anchors.centerIn: parent
                     text: pc.project.shortName
                     textFormat: Text.PlainText
@@ -93,6 +96,8 @@ Rectangle {
                       ? qsTr("%1 von höchstens %2 Sitzungen").arg(pc.project.sessionCount).arg(pc.project.maxSessions)
                       : (pc.project.sessionCount === 1 ? qsTr("1 Sitzung") : qsTr("%1 Sitzungen").arg(pc.project.sessionCount))
                 textFormat: Text.PlainText
+                elide: Text.ElideRight
+                Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), pc.width * 0.4)
                 color: Theme.muted
                 font.pixelSize: 11
             }
@@ -112,6 +117,8 @@ Rectangle {
                     spacing: 4
                     Item { implicitWidth: 10; implicitHeight: 10; RoleGlyph { role: modelData; size: 10 } }
                     Text {
+                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), 110)
+                        elide: Text.ElideRight
                         text: modelData === "none" ? qsTr("%1 ohne Rolle").arg(parent.n) : String(parent.n)
                         textFormat: Text.PlainText
                         color: Theme.textBright
@@ -122,6 +129,9 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Text {
                 objectName: "taskCount-" + pc.project.id
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                elide: Text.ElideRight
                 text: qsTr("%1 · %2 zur Prüfung · %3 freigegeben")
                       .arg(pc.tasks.length === 1 ? qsTr("1 Auftrag") : qsTr("%1 Aufträge").arg(pc.tasks.length))
                       .arg(pc.tasks.filter(t => t.state === "in-review").length)
@@ -134,12 +144,15 @@ Rectangle {
 
         // Prüfkette und Auslieferung
         Flow {
+            id: chainFlow
             visible: !pc.collapsed
             Layout.fillWidth: true
             spacing: 6
             Text {
                 visible: pc.project.gates.length > 0
                 text: qsTr("Prüfkette")
+                width: Math.min(Math.ceil(implicitWidth), chainFlow.width)
+                elide: Text.ElideRight
                 color: Theme.muted
                 font.pixelSize: 11
                 height: 18
@@ -161,6 +174,8 @@ Rectangle {
                         Item { width: 9; height: 9; anchors.verticalCenter: parent.verticalCenter
                                RoleGlyph { role: modelData.role; size: 9 } }
                         Text {
+                            width: Math.min(Math.ceil(implicitWidth), chainFlow.width - 30)
+                            elide: Text.ElideRight
                             text: modelData.sessions.length > 0
                                   ? modelData.label + " · " + modelData.sessions.join(", ")
                                   : qsTr("%1 · unbesetzt").arg(modelData.label)
@@ -172,7 +187,7 @@ Rectangle {
                 }
             }
             Text {
-                width: Math.min(implicitWidth, parent.width)
+                width: Math.min(Math.ceil(implicitWidth), parent.width)
                 elide: Text.ElideRight
                 text: pc.project.release
                 textFormat: Text.PlainText
@@ -192,7 +207,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: modelData.text
                 textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: Theme.danger
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -237,6 +252,8 @@ Rectangle {
                     spacing: 6
                     Text {
                         visible: pc.visibleDoers.length > 0
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("Führt aus")
                         color: Theme.muted
                         font.pixelSize: 11
@@ -252,6 +269,8 @@ Rectangle {
                     }
                     Text {
                         visible: pc.visibleCheckers.length > 0
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("Prüft im Projekt")
                         color: Theme.muted
                         font.pixelSize: 11
@@ -271,12 +290,14 @@ Rectangle {
                         Layout.fillWidth: true
                         text: pc.project.noOwnChecker
                         textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                         color: Theme.muted
                         font.pixelSize: 12
                     }
                     Text {
                         visible: pc.visibleOthers.length > 0
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("Ohne Rolle")
                         color: Theme.muted
                         font.pixelSize: 11
@@ -310,7 +331,7 @@ Rectangle {
                 anchors.margins: 8
                 text: pc.dropText
                 textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 color: pc.dropAllowed ? Theme.textBright : Theme.danger
                 font.pixelSize: 12
                 font.weight: pc.dropAllowed ? Font.Normal : Font.DemiBold
@@ -323,7 +344,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 5
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-            Text { text: qsTr("Offene Aufträge"); color: Theme.muted; font.pixelSize: 11; font.bold: true }
+            Text { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Offene Aufträge"); color: Theme.muted; font.pixelSize: 11; font.bold: true }
             Repeater {
                 model: pc.tasks
                 delegate: RowLayout {
@@ -332,6 +353,7 @@ Rectangle {
                     spacing: 8
                     Text {
                         Layout.preferredWidth: 44
+                        elide: Text.ElideRight
                         text: modelData.taskId
                         textFormat: Text.PlainText
                         font.family: pc.view.monoFamily
@@ -348,6 +370,8 @@ Rectangle {
                     }
                     Text {
                         text: modelData.who
+                        elide: Text.ElideRight
+                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), 60)
                         textFormat: Text.PlainText
                         font.pixelSize: 12
                         color: Theme.muted

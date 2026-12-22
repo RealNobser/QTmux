@@ -10,6 +10,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QFontDatabase>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
 #include <QQmlComponent>
@@ -116,8 +118,47 @@ QString clickProblem(QQuickWindow *win, QQuickItem *it, Qt::MouseButton button =
     QTest::mouseClick(win, button, {}, c.toPoint());
     return {};
 }
+
+/// Ziehen mit echten Mausereignissen, losgelassen wird nicht. Beide Enden liegen nachweislich im
+/// Fenster und in der rollenden Fläche: Es wird so weit gerollt, dass die Quelle oben steht, und
+/// das Ziel an der Mitte seines SICHTBAREN Teils getroffen (Abstand zum Rand, sonst rollt die
+/// Fläche beim Ziehen mit). Geht das nicht, sagt ein Satz, warum; `end` ist der Ort des Loslassens.
+QString dragProblem(QQuickWindow *win, QQuickItem *from, QQuickItem *to, QPoint *end)
+{
+    if (!from || !to) return QStringLiteral("Quelle oder Ziel fehlt");
+    QQuickItem *area = to->parentItem();
+    while (area && !area->inherits("QQuickFlickable")) area = area->parentItem();
+    const auto sceneRect = [](QQuickItem *i) { return i->mapRectToScene(QRectF(0, 0, i->width(), i->height())); };
+    QRectF room(0, 0, win->width(), win->height());
+    constexpr qreal edge = 40;   // etwas mehr als der Randstreifen `edgeBand` der Übersicht
+    if (area) {
+        room = room.intersected(sceneRect(area)).adjusted(0, edge, 0, -edge);
+        const auto seen = [&] { return sceneRect(to).intersected(room).height(); };
+        if (seen() < 16) {
+            const qreal most = qMax<qreal>(0, area->property("contentHeight").toReal() - area->height());
+            const qreal up = sceneRect(from).top() - sceneRect(area).top() - 4;
+            area->setProperty("contentY", qBound<qreal>(0, area->property("contentY").toReal() + up, most));
+        }
+    }
+    const QRectF part = sceneRect(to).intersected(room);
+    const QPointF a = sceneRect(from).center();
+    if (part.height() < 8 || part.width() < 8)
+        return QStringLiteral("Ziel „%1“ ist nicht sichtbar: %2 bis %3, sichtbar ist %4 bis %5")
+            .arg(to->objectName()).arg(sceneRect(to).top()).arg(sceneRect(to).bottom()).arg(room.top()).arg(room.bottom());
+    if (!QRectF(0, 0, win->width(), win->height()).contains(a))
+        return QStringLiteral("Quelle „%1“ liegt bei %2, %3 außerhalb des Fensters").arg(from->objectName()).arg(a.x()).arg(a.y());
+    const QPoint p = a.toPoint(), q = part.center().toPoint();
+    QTest::mousePress(win, Qt::LeftButton, {}, p);
+    for (int i = 1; i <= 10; ++i) {
+        QTest::mouseMove(win, p + (q - p) * i / 10);
+        QTest::qWait(10);
+    }
+    *end = q;
+    return {};
+}
 } // namespace
 
+#define DRAG(win, from, to, end) do { const QString why_ = dragProblem(win, from, to, end); QVERIFY2(why_.isEmpty(), qPrintable(why_)); } while (false)
 #define CLICK(...) do { const QString why_ = clickProblem(__VA_ARGS__); QVERIFY2(why_.isEmpty(), qPrintable(why_)); } while (false)
 
 class tst_roleui : public QObject {
@@ -729,17 +770,6 @@ private:
     {
         return it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint();
     }
-    /// Ziehen mit echten Mausereignissen; `release` = loslassen, sonst bleibt die Maus gedrückt.
-    static void dragTo(QQuickWindow *win, QQuickItem *from, QQuickItem *to, bool release = true)
-    {
-        const QPoint a = centerOf(from), b = centerOf(to);
-        QTest::mousePress(win, Qt::LeftButton, {}, a);
-        for (int i = 1; i <= 10; ++i) {
-            QTest::mouseMove(win, a + (b - a) * i / 10);
-            QTest::qWait(10);
-        }
-        if (release) QTest::mouseRelease(win, Qt::LeftButton, {}, b);
-    }
     /// Der volle Aufbau für Bilder und Ziehen: Familie mit Meta-Coordinator und einem Tester an
     /// der Familie, zwei Projekte darin, ein Projekt ohne Familie ohne Coordinator (wartet),
     /// Sitzung 3 ohne Zugehörigkeit.
@@ -839,6 +869,22 @@ private slots:
         for (int n = 1; n <= 9; ++n)
             QVERIFY2(rig.item("card-" + uid(n)), qPrintable(uid(n)));
         QVERIFY(!rig.item("emptyState")->isVisible());
+        // Mit normaler Schrift kürzt nichts, was Platz hat: Eine Breite, die das Layout auf
+        // ganze Pixel abrundet, machte aus „Gamma“ ein „Gam…“.
+        QTest::qWait(50);
+        QStringList cut;
+        int texts = 0;
+        const std::function<void(QQuickItem *)> look = [&](QQuickItem *i) {
+            if (!i->isVisible()) return;
+            if (i->inherits("QQuickText") && !i->property("text").toString().isEmpty()) {
+                ++texts;
+                if (i->property("truncated").toBool()) cut << i->property("text").toString();
+            }
+            for (QQuickItem *c : i->childItems()) look(c);
+        };
+        look(rig.win->contentItem());
+        QVERIFY2(texts > 40, qPrintable(QString::number(texts)));
+        QVERIFY2(cut.isEmpty(), qPrintable(cut.join(QStringLiteral("; "))));
         // „Befund-freier Stand“ belegt statt behauptet (P11): kein Befund an Familie und Projekten.
         {
             const QVariantMap st = rig.view.structure();
@@ -932,12 +978,13 @@ private slots:
         QQuickItem *gamma = rig.item("project-gamma");
         QVERIFY(card && gamma);
         QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
-        dragTo(rig.win, card, gamma, false);
+        QPoint end;
+        DRAG(rig.win, card, gamma, &end);
         QTRY_VERIFY(ov(rig)->property("dragging").toBool());
         QTRY_COMPARE(gamma->property("dropAllowed").toBool(), true);
         QVERIFY(gamma->property("dropText").toString().startsWith(QStringLiteral("Loslassen:")));
         shoot(rig.win, QStringLiteral("uebersicht-ziehen-erlaubt"));
-        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
         QTRY_VERIFY(rig.dlg->property("opened").toBool());
         QCOMPARE(rig.dlg->property("sessionUid").toString(), uid(3));
         QCOMPARE(rig.dlg->property("nodeKind").toString(), QStringLiteral("project"));
@@ -967,8 +1014,9 @@ private slots:
         QVERIFY(chip && card);
         QTRY_VERIFY(chip->width() > 0 && card->width() > 0);
         const QByteArray before = QFile(rig.dir.filePath("h.json")).exists()
-            ? [&] { QFile f(rig.dir.filePath("h.json")); f.open(QIODevice::ReadOnly); return f.readAll(); }() : QByteArray();
-        dragTo(rig.win, chip, card, false);
+            ? [&] { QFile f(rig.dir.filePath("h.json")); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }() : QByteArray();
+        QPoint end;
+        DRAG(rig.win, chip, card, &end);
         QTRY_VERIFY(ov(rig)->property("dragging").toBool());
         QTRY_VERIFY(card->property("dropText").toString().length() > 0);
         QCOMPARE(card->property("dropAllowed").toBool(), false);
@@ -981,7 +1029,7 @@ private slots:
         QTRY_VERIFY(hint->isVisible());
         QCOMPARE(ov(rig)->property("hoverText").toString(), card->property("dropText").toString());
         shoot(rig.win, QStringLiteral("uebersicht-ziehen-verboten"));
-        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(card));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
         QTest::qWait(200);
         QVERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(rig.roleOf(2), qtmux::hierarchy::Role::Worker);
@@ -1000,11 +1048,15 @@ private slots:
         QQuickItem *card = rig.item("card-" + uid(3));
         QQuickItem *gamma = rig.item("project-gamma");
         QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
-        dragTo(rig.win, card, gamma, false);
+        QPoint end;
+        DRAG(rig.win, card, gamma, &end);
         QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        // Ohne Esc würde das Loslassen hier den Dialog öffnen; sonst belegte der Test nichts.
+        QTRY_COMPARE(gamma->property("dropAllowed").toBool(), true);
+        QVERIFY(gamma->property("dropText").toString().length() > 0);
         QTest::keyClick(rig.win, Qt::Key_Escape);
         QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
-        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
         QTest::qWait(200);
         QVERIFY(!rig.dlg->property("visible").toBool());
         QVERIFY(!rig.root->property("closed").toBool());
@@ -1071,12 +1123,13 @@ private slots:
         QQuickItem *alpha = rig.item("project-alpha");
         QVERIFY(card && alpha);
         QTRY_VERIFY(card->width() > 0 && alpha->width() > 0);
-        dragTo(rig.win, card, alpha, false);
+        QPoint end;
+        DRAG(rig.win, card, alpha, &end);
         QTRY_VERIFY(ov(rig)->property("dragging").toBool());
         QTRY_COMPARE(alpha->property("dropAllowed").toBool(), true);
         QVERIFY2(alpha->property("dropText").toString().contains(QStringLiteral("andere Rolle wählen")),
                  qPrintable(alpha->property("dropText").toString()));
-        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(alpha));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
         QTRY_VERIFY(rig.dlg->property("opened").toBool());
         QCOMPARE(rig.dlg->property("nodeId").toString(), QStringLiteral("alpha"));
         QCOMPARE(rig.dlg->property("role").toString(), QStringLiteral("none"));
@@ -1149,7 +1202,8 @@ private slots:
         QQuickItem *gamma = rig.item("project-gamma");
         QVERIFY(card && gamma);
         QTRY_VERIFY(card->width() > 0 && gamma->width() > 0);
-        dragTo(rig.win, card, gamma, false);
+        QPoint end;
+        DRAG(rig.win, card, gamma, &end);
         QTRY_VERIFY(ov(rig)->property("dragging").toBool());
         const int rebuilds = ov(rig)->property("rebuilds").toInt();
         auto *s3 = qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(2));
@@ -1161,7 +1215,7 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Escape);
         QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
         QTRY_COMPARE(ov(rig)->property("rebuilds").toInt(), rebuilds + 1);   // nachgeholt
-        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, centerOf(gamma));
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, end);
         QCOMPARE(ov(rig)->property("dragUid").toString(), QString());
         QVERIFY(ov(rig)->property("hoverTarget").value<QObject *>() == nullptr);
         QTRY_VERIFY(rig.item("card-" + uid(3)));
@@ -1330,24 +1384,33 @@ private slots:
     void overviewWideFontStaysInside_data()
     {
         QTest::addColumn<int>("width");
-        QTest::newRow("1280") << 1280;
-        QTest::newRow("860") << 860;
+        QTest::addColumn<int>("spacing");
+        QTest::newRow("1280") << 1280 << 165;
+        QTest::newRow("860") << 860 << 165;
+        // Ohne Schriften rechnet Qt jedes Zeichen als Kasten von Schrifthöhe (Windows-Runner);
+        // die Laufweite 330 % kommt auf den anderen Plattformen dorthin.
+        QTest::newRow("1280-kasten") << 1280 << 330;
+        QTest::newRow("860-kasten") << 860 << 330;
     }
     void overviewWideFontStaysInside()
     {
         QFETCH(int, width);
+        QFETCH(int, spacing);
         setDark(false);
+        const QFontMetricsF fm(QGuiApplication::font());
+        qInfo("Schriftmaße: Familien %d, Ziffer %.1f breit, Zeile %.1f hoch",
+              int(QFontDatabase::families().size()), fm.horizontalAdvance(QLatin1Char('1')), fm.height());
         const QFont before = QGuiApplication::font();
         const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
         QFont wide = before;
-        wide.setLetterSpacing(QFont::PercentageSpacing, 165);
+        wide.setLetterSpacing(QFont::PercentageSpacing, spacing);
         QGuiApplication::setFont(wide);
         DialogRig rig(9, false);
         buildFull(rig);
         QVERIFY2(openOverview(rig, width, 820), qPrintable(m_why));
         QTRY_VERIFY(rig.item(QStringLiteral("waiting-vacancy|project:gamma|coordinator")));
         QTest::qWait(100);
-        shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1").arg(width));
+        shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1-%2").arg(width).arg(spacing));
         QQuickItem *panel = rig.item("waitingPanel");
         QQuickItem *canvas = rig.item("canvas");
         QVERIFY(panel && canvas);
@@ -1365,9 +1428,12 @@ private slots:
                 limit = qMin(limit, right);
             }
             if (i->inherits("QQuickText")) {
-                const qreal w = i->property("contentWidth").toReal();
+                // Gekürzter Text endet mit „…“ in seiner Breite; Qt zählt dahinter noch eine Laufweite.
+                qreal w = i->property("contentWidth").toReal();
+                if (i->property("truncated").toBool()) w = qMin(w, i->width());
                 if (i->mapToScene(QPointF(w, 0)).x() > limit + 0.5 || (name == QLatin1String("zoomLabel") && w > i->width() + 0.5))
-                    outside << QStringLiteral("Text „%1“ ist breiter als sein Platz").arg(i->property("text").toString());
+                    outside << QStringLiteral("Text „%1“ ist breiter als sein Platz (%2 statt %3, gekürzt %4)")
+                                   .arg(i->property("text").toString()).arg(w).arg(i->width()).arg(int(i->property("truncated").toBool()));
             }
             const bool operable = i->inherits("QQuickAbstractButton") || i->inherits("QQuickTextInput")
                 || (i->inherits("QQuickMouseArea") && i->isEnabled());
@@ -1416,6 +1482,7 @@ private slots:
 
         rig.click("collapseAll");
         QTRY_VERIFY(ov(rig)->property("allCollapsed").toBool());
+        QTRY_VERIFY(!rig.item("taskCount-gamma")->property("truncated").toBool());
         QTRY_COMPARE(rig.item("taskCount-alpha")->property("text").toString(),
                      QStringLiteral("0 Aufträge · 0 zur Prüfung · 0 freigegeben"));
         QTRY_VERIFY(!visibleCard(2));

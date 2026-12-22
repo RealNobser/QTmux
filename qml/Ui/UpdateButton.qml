@@ -14,6 +14,9 @@ Button {
     property string role: "Secondary"
     property int flowAction: 0
     property string glyph: ""
+    // Knopftexte kürzen im Update-Dialog nie (Entwurf §4). Wo die Breite des Knopfs gedeckelt
+    // ist (Seitenfeld der Übersicht), setzt der Einbinder Text.ElideRight.
+    property int textElide: Text.ElideNone
     readonly property bool quiet: role === "Quiet" || role === "InText"
     readonly property bool primary: role === "Primary"
     readonly property bool warning: role === "Warning"
@@ -45,7 +48,7 @@ Button {
             color: parent.fg
             horizontalAlignment: b.glyph.length > 0 ? Text.AlignLeft : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideNone      // Knopftexte brechen nie um (Entwurf §4)
+            elide: b.textElide
         }
     }
     background: Rectangle {

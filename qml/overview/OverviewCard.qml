@@ -25,7 +25,9 @@ Rectangle {
     readonly property bool dropHover: dropText.length > 0
 
     objectName: "card-" + entry.uid
-    implicitWidth: chip ? chipRow.implicitWidth + 18 : 248
+    // Höchstbreite des Chips (die Breite der Reihe, in der er liegt): Langer Text kürzt.
+    property real maxChipWidth: 100000
+    implicitWidth: chip ? Math.min(Math.ceil(chipText.implicitWidth) + 18, maxChipWidth) : 248
     implicitHeight: chip ? 26 : 44
     radius: chip ? 6 : 8
     color: chip ? Theme.bgMain : Theme.bgSidebar
@@ -79,6 +81,8 @@ Rectangle {
                 textFormat: Text.PlainText
                 color: Theme.muted
                 font.pixelSize: 11
+                elide: Text.ElideRight
+                Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), card.width * 0.3)
             }
         }
         Text {
@@ -95,11 +99,14 @@ Rectangle {
 
     // Chip: nur Titel und Nummer.
     RowLayout {
-        id: chipRow
         visible: card.chip
         anchors.centerIn: parent
+        width: Math.min(Math.ceil(chipText.implicitWidth), parent.width - 18)
         spacing: 4
         Text {
+            id: chipText
+            Layout.fillWidth: true
+            elide: Text.ElideRight
             text: card.entry.title + (card.entry.id >= 0 ? " #" + card.entry.id : "")
             textFormat: Text.PlainText
             color: Theme.textBright
