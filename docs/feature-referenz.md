@@ -1563,9 +1563,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   als ausgeliefert melden; ohne Grenze des Knotens). Was einschränkt (zurückgeben, Ausnahme
   ablehnen, beanstanden), sperrt ein volles Projekt nie, legt aber auch keinen Text grenzenlos
   ab: Passt es nicht, geht es ohne den Text des Aufrufers (`textDropped`), innerhalb der halben
-  Reserve und eines Achtels über dem Anteil des Knotens. Jeder solche Handgriff setzt einen
-  üblichen voraus, der an den Grenzen endet. So gehen sie auch an der Grenze, ohne dass die Datei je größer wird
-  als das, was der nächste Start liest. Bevor das Buch ablehnt, fallen die am längsten
+  Reserve und eines Achtels über dem Anteil des Knotens. Ist auch das verbraucht (andere können
+  es aufbrauchen), gibt der Auftrag Eigenes ab, bis er nicht mehr wächst: Urteile über frühere
+  Meldungen, dann die ältesten Verlaufseinträge (gezählt in `historyDropped`); ein Rest bei kurzem
+  Verlauf darf bis an die harte Grenze. So gehen sie auch an der Grenze, ohne dass die Datei je
+  größer wird als das, was der nächste Start liest. Bevor das Buch ablehnt, fallen die am längsten
   abgeschlossenen Aufträge weg (bei der Grenze eines Knotens zuerst dessen eigene); offene nie.
   Was schrumpft, geht immer. `saveNow` schreibt zur Sicherheit nie mehr als die Lesegrenze (D4,
   Sicherheitsprüfung).

@@ -1079,6 +1079,32 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             t = bare;
             p = q;
             r.textDropped = true;
+        } else {
+            // Letzte Stufe: Andere können den Zuschlag aufbrauchen, darum hängt die Rücknahme
+            // nicht an ihm. Der Auftrag gibt Eigenes ab, bis er nicht mehr wächst: Urteile über
+            // frühere Meldungen, dann die ältesten Verlaufseinträge (gezählt). Was dann noch
+            // bleibt (ein Auftrag mit kurzem Verlauf), darf bis an die harte Grenze.
+            Task trim = bare;
+            auto grows = [&] { return taskBytes(trim) - taskBytes(*found); };
+            while (grows() > 0) {
+                auto old = std::find_if(trim.judgements.begin(), trim.judgements.end(), [&](const Judgement &j) {
+                    return j.commit != trim.commit;
+                });
+                if (old != trim.judgements.end()) {
+                    trim.judgements.erase(old);
+                } else if (trim.history.size() > 1) {
+                    trim.history.removeFirst();
+                    ++trim.historyDropped;
+                } else {
+                    break;
+                }
+            }
+            const Plan m = plan(trim, maxBytes(), 0);
+            if (m.drops) {
+                t = trim;
+                p = m;
+                r.textDropped = true;
+            }
         }
     }
     if (!p.drops) {

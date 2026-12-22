@@ -953,9 +953,10 @@ private slots:
         QCOMPARE(b.bytes(), qint64(b.toJson().size()));
     }
 
-    /// Sicherheitsprüfung zu D4: Einschränkende Handgriffe legen keinen Text grenzenlos ab. Viele
-    /// Aufträge stehen zugleich zur Prüfung, dann beanstandet ein Prüfer alle mit langem Befund:
-    /// Sie enden am Zuschlag des Knotens bzw. an der halben Reserve; die geschlossenen Aufträge
+    /// Sicherheitsprüfung zu D4: Einschränkende Handgriffe legen keinen Text grenzenlos ab und
+    /// gehen trotzdem immer. Viele Aufträge stehen zugleich zur Prüfung, dann beanstandet ein
+    /// Prüfer alle mit langem Befund: Das Buch bleibt im Zuschlag des Knotens bzw. in der halben
+    /// Reserve, darüber geben die Aufträge eigene Verlaufseinträge ab; die geschlossenen Aufträge
     /// eines anderen Projekts überleben, und dessen Rückgabe und Zurückziehen gehen.
     void restrictionsStayWithinTheirShare_data()
     {
@@ -1011,7 +1012,12 @@ private slots:
             dropped += v.ok && v.textDropped;
         }
         QVERIFY(dropped > 0);
-        QVERIFY2(flagged < inReview.size(), "der Zuschlag muss enden");
+        // Jede Beanstandung geht: Über den Zuschlag hinaus gibt der Auftrag Eigenes ab.
+        QCOMPARE(flagged, int(inReview.size()));
+        int trimmed = 0;
+        for (const TaskRef &ref : std::as_const(inReview)) trimmed += b.find(ref)->historyDropped > 0;
+        QVERIFY(trimmed > 0);
+        for (const TaskRef &ref : std::as_const(inReview)) QCOMPARE(b.find(ref)->state, State::Rework);
         QVERIFY(b.bytesAt(NodeRef{NodeKind::Project, "P1"}) <= b.nodeMaxBytes() + b.nodeMaxBytes() / 8);
         QVERIFY2(b.bytes() <= b.softMaxBytes() + (b.maxBytes() - b.softMaxBytes()) / 2,
                  qPrintable(QString::number(b.bytes())));
