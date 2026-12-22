@@ -105,8 +105,36 @@ Rectangle {
         case "approved": return qsTr("freigegeben")
         case "release-approved": return qsTr("darf ausliefern")
         }
-        return task.state
+        return qsTr("Stand unbekannt")   // nie der rohe Schlüssel
     }
+    // Zeichen und Wort je Tor: Die Farbe allein unterscheidet nichts.
+    function gateSign(state) {
+        return state === "passed" ? "✓" : state === "flagged" ? "✕" : state === "waived" ? "–" : state === "open" ? "" : "?"
+    }
+    function gateWord(state) {
+        switch (state) {
+        case "passed": return qsTr("bestanden")
+        case "flagged": return qsTr("beanstandet")
+        case "waived": return qsTr("Ausnahme gewährt")
+        case "open": return qsTr("offen")
+        }
+        return qsTr("Stand unbekannt")
+    }
+    // Je Tor eine Zeile. Die Prüfkette ist nicht begrenzt, der Tooltip schon.
+    readonly property int gateLines: 12
+    readonly property string gatesText: {
+        const gs = task && task.gates ? task.gates : []
+        let lines = []
+        for (let i = 0; i < gs.length && i < gateLines; ++i) {
+            const sign = gateSign(gs[i].state)
+            lines.push((sign.length > 0 ? sign : "○") + " " + (gs[i].name || gs[i].gate) + ": " + gateWord(gs[i].state))
+        }
+        if (gs.length > gateLines) lines.push(qsTr("… und %1 weitere Tore").arg(gs.length - gateLines))
+        return lines.join("\n")
+    }
+    // Fertig: Haken statt Punkt und fett. Wartet etwas auf den Menschen, geht das vor.
+    readonly property bool stageDone: !taskWaits && task !== null && task.waitsForYou !== true
+                                      && (task.state === "approved" || task.state === "release-approved")
     readonly property bool stageUrgent: taskWaits || (task !== null && task.state === "rework")
     // Die Tore gehören zum Auftrag dieser Sitzung; nennt die Zeile einen anderen, fehlen sie.
     readonly property bool showGates: taskLine && task !== null && task.state === "in-review"
@@ -170,7 +198,10 @@ Rectangle {
     // sind die Titel vorne identisch — ohne ToolTip ist nicht
     // unterscheidbar, welche Kachel welche ist.
     AppToolTip {
+        objectName: "tileTip"
         textFormat: Text.PlainText   // Titel, Pfad, Branch und Notiz kommen von Programmen
+        // Tore, weitere Sitzungen und Wartendes brauchen je eine Zeile; ohne Aufbau wie immer.
+        maxLines: tile.task || tile.wait || tile.others.length > 0 ? 40 : 4
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
         visible: hover.hovered && !dragH.active && text.length > 0
@@ -199,6 +230,7 @@ Rectangle {
                 if (tile.task.title) t += " · " + tile.task.title
                 if (tile.task.gateCount > 0)
                     t += "\n" + qsTr("Tore: %1 von %2 bestanden").arg(tile.task.passed).arg(tile.task.gateCount)
+                         + "\n" + tile.gatesText
             }
             if (tile.wait) t += "\n" + qsTr("Wartet auf Sie:") + "\n" + tile.wait.text
             return t
@@ -453,12 +485,10 @@ Rectangle {
                     objectName: "taskStage"
                     textFormat: Text.PlainText
                     visible: tile.taskLine
-                    text: "· " + tile.stageText
-                    color: tile.stageUrgent ? Theme.warn
-                         : tile.task && (tile.task.state === "approved" || tile.task.state === "release-approved")
-                           ? Theme.ok : Theme.textDim
+                    text: (tile.stageDone ? "✓ " : "· ") + tile.stageText
+                    color: tile.stageUrgent ? Theme.warn : tile.stageDone ? Theme.ok : Theme.textDim
                     font.pixelSize: 10
-                    font.bold: tile.stageUrgent
+                    font.bold: tile.stageUrgent || tile.stageDone
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -466,7 +496,7 @@ Rectangle {
                     objectName: "gateCount"
                     textFormat: Text.PlainText
                     visible: tile.showGates && tile.task.showCount === true
-                    text: tile.task ? tile.task.passed + "/" + tile.task.gateCount : ""
+                    text: tile.task ? qsTr("%1 von %2").arg(tile.task.passed).arg(tile.task.gateCount) : ""
                     color: Theme.textDim
                     font.pixelSize: 10
                 }
@@ -476,13 +506,25 @@ Rectangle {
                         id: gateMark
                         objectName: "gateMark"
                         required property var modelData
-                        implicitWidth: 8; implicitHeight: 8
-                        radius: 2
+                        implicitWidth: 10; implicitHeight: 10
+                        // Bestanden rund, beanstandet eckig, dazu das Zeichen; offen und
+                        // Ausnahme nur mit Rand.
+                        radius: modelData.state === "passed" ? 5 : 2
                         color: modelData.state === "passed" ? Theme.ok
                              : modelData.state === "flagged" ? Theme.danger : "transparent"
                         border.width: 1.5
                         border.color: modelData.state === "passed" ? Theme.ok
                                     : modelData.state === "flagged" ? Theme.danger : Theme.muted
+                        Text {
+                            objectName: "gateSign"
+                            anchors.centerIn: parent
+                            text: tile.gateSign(gateMark.modelData.state)
+                            textFormat: Text.PlainText
+                            color: gateMark.modelData.state === "passed" || gateMark.modelData.state === "flagged"
+                                   ? Theme.bgMain : Theme.textBright
+                            font.pixelSize: 8
+                            font.bold: true
+                        }
                     }
                 }
                 Text {

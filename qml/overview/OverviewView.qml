@@ -85,7 +85,7 @@ FocusScope {
         case "approved": return qsTr("freigegeben")
         case "release-approved": return qsTr("darf ausliefern")
         }
-        return t.state
+        return qsTr("Stand unbekannt")
     }
     function tileOf(entry) {
         boardRev

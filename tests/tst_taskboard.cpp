@@ -394,6 +394,8 @@ private slots:
         const QVariantList gates = tile.value("gates").toList();
         QCOMPARE(gates.at(0).toMap().value("state").toString(), QStringLiteral("flagged"));
         QCOMPARE(gates.at(1).toMap().value("state").toString(), QStringLiteral("open"));
+        QCOMPARE(gates.at(0).toMap().value("name").toString(), QStringLiteral("Test"));
+        QCOMPARE(gates.at(1).toMap().value("name").toString(), QStringLiteral("Review a"));
         QCOMPARE(tile.value("more").toInt(), 0);
         // Der Tester hat keinen eigenen Auftrag.
         QVERIFY(!rig.board.tileFor(rig.ids.value(kT)).value("hasTask").toBool());

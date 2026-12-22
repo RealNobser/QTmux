@@ -3427,6 +3427,11 @@ Qt %1</translation>
         <translation>cleared to ship</translation>
     </message>
     <message>
+        <location filename="../qml/overview/OverviewView.qml" line="88"/>
+        <source>Stand unbekannt</source>
+        <translation>Status unknown</translation>
+    </message>
+    <message>
         <location filename="../qml/overview/OverviewView.qml" line="115"/>
         <source>freigegeben · wartet auf Sie</source>
         <translation>approved · waiting for you</translation>
@@ -4539,12 +4544,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../qml/sidebar/Sidebar.qml" line="211"/>
+        <location filename="../qml/sidebar/Sidebar.qml" line="223"/>
         <source>Seitenleiste ausklappen (%1)</source>
         <translation>Expand sidebar (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/Sidebar.qml" line="212"/>
+        <location filename="../qml/sidebar/Sidebar.qml" line="224"/>
         <source>Seitenleiste einklappen (%1)</source>
         <translation>Collapse sidebar (%1)</translation>
     </message>
@@ -4634,43 +4639,79 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>cleared to ship</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="175"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="108"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="121"/>
+        <source>Stand unbekannt</source>
+        <translation>status unknown</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="116"/>
+        <source>bestanden</source>
+        <translation>passed</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="117"/>
+        <source>beanstandet</source>
+        <translation>flagged</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="118"/>
+        <source>Ausnahme gewährt</source>
+        <translation>exception granted</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="119"/>
+        <source>offen</source>
+        <translation>open</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="132"/>
+        <source>… und %1 weitere Tore</source>
+        <translation>… and %1 more gates</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="216"/>
         <source>%1 Panes</source>
         <translation>%1 panes</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="180"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="221"/>
         <source>Commit: %1</source>
         <translation>Commit: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="180"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="221"/>
         <source>Branch: %1</source>
         <translation>Branch: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="183"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="224"/>
         <source>Klick auf ⏱ zeigt den Text</source>
         <translation>click ⏱ to see the text</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="186"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="676"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="227"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="728"/>
         <source>Weitere Sitzungen hier:</source>
         <translation>Other sessions here:</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="193"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="677"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="235"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="729"/>
         <source>Wartet auf Sie:</source>
         <translation>Waiting for you:</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="499"/>
+        <source>%1 von %2</source>
+        <translation>%1 of %2</translation>
     </message>
     <message>
         <source>Weitere Sitzungen hier: %1</source>
         <translation type="vanished">Other sessions here: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="191"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="232"/>
         <source>Tore: %1 von %2 bestanden</source>
         <translation>Gates: %1 of %2 passed</translation>
     </message>
@@ -4970,6 +5011,11 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
         <source>Meldungen entfallen</source>
         <translation>Notifications lost</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/WaitingPanel.qml" line="93"/>
+        <source>Unbekannter Eintrag</source>
+        <translation>Unknown entry</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
@@ -6001,32 +6047,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::SidebarModel</name>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="479"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="487"/>
         <source>„%1“ (#%2)</source>
         <translation>“%1” (#%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="488"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="496"/>
         <source>Umgehängt wird nur %1. Unverändert bleiben im selben Fenster: %2.</source>
         <translation>Only %1 is moved. Unchanged in the same window: %2.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="570"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="578"/>
         <source>%1: Ausnahme vom Tor „%2“</source>
         <translation>%1: exception from gate “%2”</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="572"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="580"/>
         <source>%1: Auslieferung freigeben</source>
         <translation>%1: approve the release</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="575"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="583"/>
         <source>Meta-Coordinator fehlt</source>
         <translation>No meta coordinator</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="575"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="583"/>
         <source>Coordinator fehlt</source>
         <translation>No coordinator</translation>
     </message>
@@ -6034,13 +6080,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="258"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="268"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>You fill a vacant position through the roles, not here.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="248"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="263"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="258"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="273"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>This item is no longer waiting for you.</translation>
     </message>
@@ -6055,7 +6101,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="342"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="353"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>

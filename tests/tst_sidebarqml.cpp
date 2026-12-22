@@ -22,6 +22,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTranslator>
@@ -950,13 +951,58 @@ private slots:
         QTRY_VERIFY(!has("roleStrip") && !has("roleGlyph"));
         QCOMPARE(nested - tile->property("groupIndent").toReal(), 12.0);
 
+        // V6: Farbe ist nie der einzige Träger. Jeder Torzustand hat sein eigenes Zeichen, und der
+        // Tooltip nennt jedes Tor beim Namen mit seinem Zustand; ein fremder Zustand steht nie roh da.
+        {
+            QVariantList gates;
+            for (const char *s : {"passed", "flagged", "waived", "open", "x-neu"})
+                gates << QVariantMap{{"gate", "review:g"}, {"name", QStringLiteral("Review %1").arg(gates.size())}, {"state", QString::fromLatin1(s)}};
+            QVariantMap t{{"hasTask", true}, {"taskId", "A-1"}, {"title", "Titel"}, {"state", "in-review"}, {"gates", gates},
+                          {"gateCount", 5}, {"passed", 1}, {"showCount", false}, {"waitsForYou", false}};
+            obj->setProperty("task", t);
+            QTRY_COMPARE(countNamed(tile, "gateMark"), 5);
+            QStringList signs;
+            const std::function<void(QQuickItem *)> collect = [&](QQuickItem *i) {
+                if (i->objectName() == QLatin1String("gateSign")) signs << i->property("text").toString();
+                for (QQuickItem *c : i->childItems()) collect(c);
+            };
+            collect(tile);
+            QCOMPARE(signs.size(), 5);
+            QCOMPARE(QSet<QString>(signs.cbegin(), signs.cend()).size(), 5);
+            auto *tip = tile->findChild<QObject *>(QStringLiteral("tileTip"));
+            QVERIFY(tip);
+            const QString text = tip->property("text").toString();
+            for (const char *line : {"Tore: 1 von 5 bestanden", "✓ Review 0: bestanden", "✕ Review 1: beanstandet",
+                                     "– Review 2: Ausnahme gewährt", "○ Review 3: offen", "? Review 4: Stand unbekannt"})
+                QVERIFY2(text.contains(QString::fromUtf8(line)), line);
+            QVERIFY(!text.contains(QStringLiteral("x-neu")));
+            // Alle Zeilen haben Platz: nichts fällt der Kürzung in der Mitte zum Opfer.
+            QVERIFY(QMetaObject::invokeMethod(tip, "open"));
+            QTRY_VERIFY(tip->property("opened").toBool());
+            auto *content = tip->property("contentItem").value<QQuickItem *>();
+            QVERIFY(content);
+            QVERIFY(!content->property("truncated").toBool());
+            QVERIFY(content->property("lineCount").toInt() >= text.count(QLatin1Char('\n')) + 1);
+            QVERIFY(QMetaObject::invokeMethod(tip, "close"));
+            // Eine lange Prüfkette sprengt den Tooltip nicht.
+            for (int i = 0; i < 15; ++i) gates << gates.first();
+            t["gates"] = gates;
+            obj->setProperty("task", t);
+            QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 8 weitere Tore")));
+            t["state"] = QStringLiteral("x-stufe");
+            obj->setProperty("task", t);
+            QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· Stand unbekannt"));
+            QVERIFY(!tip->property("text").toString().contains(QStringLiteral("x-stufe")));
+        }
+
         // Auftrag: Stufe statt Pfad; „zur Prüfung“ mit Toren, ab fünf als Zahl.
         auto gate = [](const char *st) { return QVariantMap{{"gate", "test"}, {"state", QString::fromLatin1(st)}}; };
         QVariantMap task{{"hasTask", true}, {"taskId", "alpha-3"}, {"title", "Titel"}, {"state", "in-review"},
                          {"gates", QVariantList{gate("passed"), gate("flagged"), gate("open")}},
                          {"gateCount", 3}, {"passed", 1}, {"showCount", false}, {"waitsForYou", false}};
         obj->setProperty("task", task);
-        QTRY_VERIFY(has("taskId"));
+        QTRY_COMPARE(countNamed(tile, "gateMark"), 3);
+        QVERIFY(has("taskId"));
         QCOMPARE(named(tile, "taskId")->property("text").toString(), QStringLiteral("alpha-3"));
         QCOMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· zur Prüfung"));
         QCOMPARE(countNamed(tile, "gateMark"), 3);
@@ -965,14 +1011,17 @@ private slots:
         task["showCount"] = true; task["gateCount"] = 6; task["passed"] = 2;
         obj->setProperty("task", task);
         QTRY_VERIFY(has("gateCount"));
-        QCOMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2/6"));
+        QCOMPARE(named(tile, "gateCount")->property("text").toString(), QStringLiteral("2 von 6"));
         QCOMPARE(countNamed(tile, "gateMark"), 0);
         const QList<QPair<QString, QString>> stages{{"assigned", "beauftragt"}, {"in-progress", "in Arbeit"},
             {"rework", "Nachbesserung"}, {"approved", "freigegeben"}, {"release-approved", "darf ausliefern"}};
         for (const auto &[key, text] : stages) {
             task["state"] = key;
             obj->setProperty("task", task);
-            QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· ") + text);
+            // Fertig: Haken und fett; „Nachbesserung“ fett, der Rest normal.
+            const bool done = key.endsWith(QLatin1String("approved"));
+            QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), (done ? QStringLiteral("✓ ") : QStringLiteral("· ")) + text);
+            QCOMPARE(named(tile, "taskStage")->property("font").value<QFont>().bold(), done || key == QLatin1String("rework"));
             QVERIFY(!has("gateCount") && !has("gateMark") && !has("tileFrame"));
         }
         // Wartet auf den Menschen: geht jeder Stufe vor, mit Rahmen.

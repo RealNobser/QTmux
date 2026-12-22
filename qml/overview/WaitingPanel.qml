@@ -90,7 +90,7 @@ Rectangle {
         // Zwei Fälle des Auftragsbuchs: gesperrt, oder nur ein Verlust zur Kenntnis (`isNotice`).
         case "book": return isNotice(e) ? qsTr("Meldungen entfallen") : qsTr("Auftragsbuch gesperrt")
         }
-        return e.kind
+        return qsTr("Unbekannter Eintrag")
     }
     // In EINEM Durchgang einsetzen: Den Titel setzt das laufende Programm, und bei `.arg().arg()`
     // ersetzte ein „%2“ darin den nächsten Platzhalter.

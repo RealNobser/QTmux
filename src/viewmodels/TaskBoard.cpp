@@ -329,7 +329,7 @@ QVariantMap TaskBoard::tileFor(int sessionId) const
         case taskbook::GateState::Waived: ++waived; break;
         case taskbook::GateState::Open: ++openGates; break;
         }
-        gates << QVariantMap{{"gate", key}, {"state", taskbook::gateStateKey(st)}};
+        gates << QVariantMap{{"gate", key}, {"name", gateName(key)}, {"state", taskbook::gateStateKey(st)}};
     }
     out.insert("hasTask", true);
     out.insert("taskId", t.label());
