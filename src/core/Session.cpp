@@ -1175,6 +1175,7 @@ void Session::flushPendingHistory() {
 }
 
 void Session::resize(int cols, int rows) {
+    m_pendingCols = 0;   // gemessen: Die Breite aus der Verlaufsdatei gilt nur, solange niemand gemessen hat
     if (cols == m_cols && rows == m_rows) {
         // QTMUX-130: Auch eine unveraenderte Groesse ist die ERSTE gemessene. Traefe ein
         // Pane zufaellig genau die Startwerte 80x24, bliebe der Verlauf sonst bis zum

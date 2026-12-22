@@ -52,6 +52,7 @@ private slots:
     void identicalSizeAlsoReleasesHistory();
     void historyArrivesEvenWithoutResize();
     void safetyNetUsesLastKnownWidth();
+    void measuredWidthBeatsTheOneInTheFile();
     void pendingHistoryIsReportedUntilFlushed();
     void headerRoundTrip();
     void headerlessDumpStaysValid();
@@ -189,6 +190,26 @@ void TestRestoreHistory::safetyNetUsesLastKnownWidth() {
     QCOMPARE(rowText(*sess.screen(), 0), line);       // ungebrochen, obwohl nie vermessen
     QCOMPARE(sess.cols(), 120);                       // Session meldet die uebernommene Breite
     QCOMPARE(fake->resizeCols, 120);                  // und das Backend weiss davon
+}
+
+// Die Breite aus der Datei gilt nur, solange nichts gemessen ist. Danach richten sich Sitzung, Programm und Bildschirm nach dem
+// Fenster, auch wenn der Verlauf aus einem schmaleren oder breiteren stammt.
+void TestRestoreHistory::measuredWidthBeatsTheOneInTheFile() {
+    const QString line(100, QLatin1Char('X'));
+    for (const int inFile : {110, 200}) {
+        Session sess;
+        auto *fake = new FakeBackend;
+        sess.attachBackend(fake, Session::Type::Shell, 80, 24);
+        sess.setPendingHistory(dumpWithLongLine(line), inFile);
+
+        sess.resize(140, 30);
+
+        QVERIFY(!sess.hasPendingHistory());
+        QCOMPARE(sess.cols(), 140);
+        QCOMPARE(fake->resizeCols, 140);
+        QCOMPARE(sess.screen()->cols(), 140);
+        QCOMPARE(rowText(*sess.screen(), 0), line);
+    }
 }
 
 // ⚠️ Waehrend der Verlauf aussteht, ist der Bildschirm leer. Wer in diesem Zustand
