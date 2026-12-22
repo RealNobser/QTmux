@@ -161,9 +161,13 @@ jobs:
         shell: powershell
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          $dir = Join-Path $PWD 'build\tests'
+          $exe = Get-ChildItem build -Recurse -Filter 'conpty_graphics_*.exe'
+          $measure = ($exe | Where-Object Name -eq 'conpty_graphics_measure.exe' | Select-Object -First 1).FullName
+          $emitter = ($exe | Where-Object Name -eq 'conpty_graphics_emitter.exe' | Select-Object -First 1).FullName
+          Write-Output "Messender: $measure" "Sender: $emitter"
+          if (-not $measure -or -not $emitter) { Write-Output 'FEHLT, in build liegen:'; Get-ChildItem build -Filter *.exe | ForEach-Object Name; exit 2 }
           $report = Join-Path $env:RUNNER_TEMP 'conpty.txt'
-          $p = Start-Process -FilePath "$dir\conpty_graphics_measure.exe" -ArgumentList "`"$dir\conpty_graphics_emitter.exe`" `"$report`"" -PassThru -WindowStyle Hidden
+          $p = Start-Process -FilePath $measure -ArgumentList "`"$emitter`" `"$report`"" -PassThru -WindowStyle Hidden
           $null = $p.Handle
           if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Output 'Frist abgelaufen' }
           if (Test-Path $report) { Get-Content -Encoding UTF8 $report } else { Write-Output 'KEIN BERICHT' }
