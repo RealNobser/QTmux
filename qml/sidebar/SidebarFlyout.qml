@@ -59,6 +59,7 @@ Popup {
                      : Theme.textDim
             }
             Text {
+                textFormat: Text.PlainText
                 text: flyout.title
                 color: Theme.textBright
                 font.pixelSize: 13
@@ -66,6 +67,7 @@ Popup {
                 Layout.fillWidth: true
             }
             Text {
+                textFormat: Text.PlainText
                 text: flyout.activeSid >= 0 ? "#" + flyout.activeSid : ""
                 color: Theme.textDim
                 font.pixelSize: 10
@@ -73,6 +75,7 @@ Popup {
             }
         }
         Text {
+            textFormat: Text.PlainText
             visible: text.length > 0
             text: flyout.prettyDir
             color: Theme.textDim
@@ -81,6 +84,7 @@ Popup {
             Layout.fillWidth: true
         }
         Text {
+            textFormat: Text.PlainText
             visible: text.length > 0
             // Zustand steht als TEXT da, nicht nur als Punktfarbe
             // (D4: kein Informationsverlust allein über Farbe).
@@ -91,14 +95,15 @@ Popup {
             Layout.fillWidth: true
         }
         Text {
+            textFormat: Text.PlainText
             visible: flyout.paneN > 1
             text: qsTr("%1 Panes").arg(flyout.paneN)
             color: Theme.textDim
             font.pixelSize: 11
         }
         Text {
-            objectName: "projectLine"
             textFormat: Text.PlainText
+            objectName: "projectLine"
             visible: text.length > 0
             text: flyout.projectLine
             color: Theme.textDim
@@ -107,6 +112,7 @@ Popup {
             Layout.fillWidth: true
         }
         Text {
+            textFormat: Text.PlainText
             visible: flyout.group.length > 0
             text: qsTr("Gruppe: %1").arg(flyout.group)
             color: flyout.groupColor
@@ -116,6 +122,7 @@ Popup {
         // Neustart mit genau seinem Gespräch zurück? `flyout.tick`
         // hält die Auskunft frisch, solange das Flyout offen ist.
         Text {
+            textFormat: Text.PlainText
             readonly property int prediction:
                 (flyout.tick, flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0)
             visible: prediction !== 0 && prediction !== 7
@@ -126,6 +133,7 @@ Popup {
             Layout.fillWidth: true
         }
         Text {
+            textFormat: Text.PlainText
             readonly property int prediction:
                 (flyout.tick, flyout.opened ? flyout.restorePrediction(flyout.activeSid) : 0)
             visible: text.length > 0

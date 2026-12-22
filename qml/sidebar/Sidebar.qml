@@ -99,6 +99,7 @@ Rectangle {
             Layout.bottomMargin: 8
             spacing: 6
             Text {
+                textFormat: Text.PlainText
                 // Eingeklappt weicht der Schriftzug dem Chevron: In der 52-px-Leiste
                 // ist nur EIN Element sinnvoll unterzubringen, und das muss die
                 // Bedienung sein, nicht die Marke.

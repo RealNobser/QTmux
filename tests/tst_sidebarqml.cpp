@@ -477,6 +477,59 @@ private slots:
     // Die ganze Leiste mit Attrappen-Modell: Kopfzeile, Gruppenkopf, Kacheln, Neu-Knopfzeile.
     // Jede Handlung kommt als Signal mit den richtigen Werten heraus; die Leiste ruft nichts
     // selbst auf. rowNearestTo wohnt jetzt hier und liest die eigene Liste.
+    // Texte von Programmen (Sitzungs- und Fenstertitel, Verzeichnis, Branch, Notiz, Gruppe)
+    // zeigt die Seitenleiste wörtlich: Jedes Text-Element in Kachel, Flyout, Gruppenkopf und
+    // Tooltip steht auf PlainText, auch die gerade unsichtbaren (eingeklappt, Flyout zu). Ein
+    // Titel wie „<img src=…>“ würde sonst als Rich Text gelesen und lüde eine Adresse.
+    static void collectAllTexts(QQuickItem *it, QList<QQuickItem *> &out) {
+        if (!it) return;
+        if (QByteArray(it->metaObject()->className()) == "QQuickText") out << it;
+        for (QQuickItem *c : it->childItems()) collectAllTexts(c, out);
+    }
+    void programTextsArePlain() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine,
+            "Window { width: 300; height: 200; visible: true\n"
+            "  property alias tile: t\n  property alias header: h\n"
+            "  SidebarTile { id: t; width: 240; windowObject: null; index: 0; windowId: 1; group: \"\"; activeRow: 0; compact: false\n"
+            "    info: ({ title: \"<b>Titel</b>\", dir: \"/d\", prettyDir: \"<i>~/d</i>\",\n"
+            "             branch: \"<u>main</u>\", detached: false, queuedN: 1, queueNote: \"<s>Notiz</s>\",\n"
+            "             queueSid: 2, paneN: 2, runState: 1, attention: false, controller: false, activeSid: 1,\n"
+            "             typingSid: -1, icon: \"robot\", projectLine: \"<b>Projekt</b>\" })\n"
+            "    stateText: function(sid) { return \"<b>Zustand</b>\" } }\n"
+            "  SidebarGroupHeader { id: h; y: 120; width: 240; section: \"<b>Alpha</b>\"; groupCount: 2 } }\n"));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        QQuickItem *tile = obj->property("tile").value<QQuickItem *>();
+        QQuickItem *header = obj->property("header").value<QQuickItem *>();
+        QVERIFY(tile && header);
+        QList<QQuickItem *> texts;
+        collectAllTexts(tile, texts);
+        collectAllTexts(header, texts);
+        int popups = 0;
+        for (QObject *o : tile->findChildren<QObject *>()) {
+            if (!o->inherits("QQuickPopup")) continue;
+            ++popups;
+            QQuickItem *ci = o->property("contentItem").value<QQuickItem *>();
+            QVERIFY2(ci, o->metaObject()->className());
+            collectAllTexts(ci, texts);
+            if (o->inherits("QQuickToolTip"))
+                QCOMPARE(o->property("textFormat").toInt(), int(Qt::PlainText));
+        }
+        QVERIFY2(popups >= 2, "Flyout und Tooltip der Kachel nicht gefunden");
+        QStringList seen;
+        for (QQuickItem *t : std::as_const(texts)) {
+            const QString txt = t->property("text").toString();
+            seen << txt;
+            QVERIFY2(t->property("textFormat").toInt() == int(Qt::PlainText), qPrintable(txt));
+        }
+        // Die Prüfung erreicht die Stellen, um die es geht (sonst wäre sie blind).
+        for (const char *want : {"<b>Titel</b>", "<i>~/d</i>", "<b>Alpha</b>", "<b>Projekt</b>"})
+            QVERIFY2(seen.contains(QString::fromUtf8(want)), want);
+    }
+
     void sidebarInWindow() {
         QQmlEngine engine;
         engine.addImportPath(m_dir.path());

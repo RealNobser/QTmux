@@ -98,6 +98,7 @@ Rectangle {
     // sind die Titel vorne identisch — ohne ToolTip ist nicht
     // unterscheidbar, welche Kachel welche ist.
     AppToolTip {
+        textFormat: Text.PlainText   // Titel, Pfad, Branch und Notiz kommen von Programmen
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
         visible: hover.hovered && !dragH.active && text.length > 0
@@ -237,6 +238,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
+                    textFormat: Text.PlainText
                     text: tile.dispTitle
                     color: Theme.textBright
                     font.pixelSize: 13
@@ -245,6 +247,7 @@ Rectangle {
                 }
                 // Pane-Zahl (nur bei Splits) als kleines Badge.
                 Text {
+                    textFormat: Text.PlainText
                     visible: tile.paneN > 1
                     text: "▦ " + tile.paneN
                     color: Theme.textDim
@@ -267,6 +270,7 @@ Rectangle {
                     radius: 7
                     color: Theme.accent
                     Text {
+                        textFormat: Text.PlainText
                         id: qLabel
                         anchors.centerIn: parent
                         text: "⏱ " + tile.queuedN
@@ -277,6 +281,7 @@ Rectangle {
                     TapHandler { onTapped: tile.queueViewRequested(tile.queueSid) }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: tile.activeSid >= 0 ? "#" + tile.activeSid : ""
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -305,6 +310,7 @@ Rectangle {
                 // und diese Auskunft ist die dringendere (beides zeigt der
                 // ToolTip weiterhin).
                 Text {
+                    textFormat: Text.PlainText
                     visible: tile.queueNote.length > 0
                     text: "✉ " + tile.queueNote
                     color: Theme.warn
@@ -313,6 +319,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: tile.dispBranch.length > 0 && tile.queueNote.length === 0
                     text: (tile.dispDetached ? "➟ " : "⎇ ") + tile.dispBranch
                     color: Theme.textDim
@@ -321,6 +328,7 @@ Rectangle {
                     Layout.maximumWidth: parent.width * 0.5
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: tile.dispDir.length > 0 && tile.queueNote.length === 0
                     text: tile.info.prettyDir
                     color: Theme.textDim
@@ -381,6 +389,7 @@ Rectangle {
         }
         // Session-Nummer darunter — ohne „#", dafür ist kein Platz.
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 3

@@ -56,11 +56,13 @@ Item {
             anchors.rightMargin: 6
             spacing: 6
             Text {
+                textFormat: Text.PlainText
                 text: groupHeader.collapsed ? "▸" : "▾"
                 color: groupHeader.groupColor
                 font.pixelSize: 11
             }
             Text {
+                textFormat: Text.PlainText
                 text: groupHeader.section
                 color: Theme.textBright
                 font.pixelSize: 11
@@ -69,6 +71,7 @@ Item {
                 Layout.fillWidth: true
             }
             Text {
+                textFormat: Text.PlainText
                 text: groupHeader.groupCount
                 color: Theme.textDim
                 font.pixelSize: 10

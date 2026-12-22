@@ -102,6 +102,7 @@ ThemedMenu {
         enabled: false
         height: 26
         contentItem: Text {
+            textFormat: Text.PlainText
             text: qsTr("Gruppe"); color: Theme.textDim
             font.pixelSize: 10; font.bold: true
             verticalAlignment: Text.AlignVCenter; leftPadding: 8
