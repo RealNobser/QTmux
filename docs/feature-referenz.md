@@ -1786,7 +1786,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der sichtbaren
   Reihenfolge.
 - **Kachel:** Rollenstreifen und Zeichen, Kennung und Stand des Auftrags mit Toren
-  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4. Ohne Angabe wird nichts gezeichnet.
+  (`TaskBoard::tileFor`), Fortschritt aus OSC 9;4. Beide nehmen das aktive Pane zuerst, sonst das
+  erste, das etwas hat: Neben einer Shell mit Fokus bleibt „wartet auf Sie“ sichtbar. Unter 200 px
+  entfallen im Aufbau die Pane-Zahl und das „×“ ohne Zeiger, damit der Name Platz behält. Ohne
+  Angabe wird nichts gezeichnet.
 - **Ziehen** auf einen anderen Kopf fragt dieselbe Probe wie die Übersicht (`dropCheck`); erlaubt
   öffnet den Dialog vorbelegt, verboten nennt den Grund. 🔑 Das Ziel bestimmt der Mauszeiger, nicht
   die (an den Rand geklemmte) Kachel, und der Satz steht an fester Stelle: Ein Satz am Ziel verschöbe
