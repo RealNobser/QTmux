@@ -300,7 +300,7 @@ private slots:
         a.gate = QStringLiteral("review:a");
         a.text = QStringLiteral("kein Reviewer");
         rig.apply(kW, ref, Op::RequestException, a);
-        const QString ask = rig.only("exception").value("key").toString();
+        QString ask = rig.only("exception").value("key").toString();
         QVariantMap d = rig.board.details(ask);
         QVERIFY(d.value("ok").toBool());
         QCOMPARE(d.value("kind").toString(), QStringLiteral("exception"));
@@ -330,7 +330,8 @@ private slots:
         a.branch = QStringLiteral("zweig");
         rig.apply(kW, ref, Op::Submit, a);
         QVERIFY(!rig.board.details(ask).value("ok").toBool());   // die Bitte wartet jetzt mit der neuen Vorlage
-        d = rig.board.details(rig.only("exception").value("key").toString());
+        ask = rig.only("exception").value("key").toString();
+        d = rig.board.details(ask);
         QCOMPARE(d.value("commit").toString(), QStringLiteral("bbbbbbb2222"));
         QCOMPARE(d.value("branch").toString(), QStringLiteral("zweig"));
         QCOMPARE(gate(0).value("state").toString(), QStringLiteral("open"));
