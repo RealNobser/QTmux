@@ -822,12 +822,14 @@ ApplicationWindow {
 
     // Fenster an einen anderen Knoten, per Ziehen oder „Verschieben nach“: Der Dialog öffnet mit
     // dem Ziel vorbelegt, geändert wird erst dort.
-    function moveWindowToNode(row, kind, id) {
-        const uid = roleOverview.uidForId(window.memberSidOf(row))
+    // `sid`: die Sitzung, um die es geht; das Ziehen nimmt die, für die das Fenster spricht.
+    function moveWindowToNode(row, kind, id) { window.moveSessionToNode(window.memberSidOf(row), row, kind, id) }
+    function moveSessionToNode(sid, row, kind, id) {
+        const uid = roleOverview.uidForId(sid)
         const r = roleOverview.dropCheck(uid, kind, id, "")
         if (!r.allowed) { window.notifyToast(r.text); return }
         roleDialog.openFor(uid, kind, id, r.chooseRole ? "none" : "")
-        roleDialog.windowNote = sidebarModel.moveNote(windows.windowAt(row), window.memberSidOf(row))
+        roleDialog.windowNote = sidebarModel.moveNote(windows.windowAt(row), sid)
     }
     // Ziele für „Verschieben nach“: alle Knoten außer dem jetzigen; gesperrte sind ausgegraut.
     function moveTargetsOf(sid) {
@@ -4883,7 +4885,11 @@ ApplicationWindow {
         onGroupRequested: (id, group) => windows.setWindowGroup(windows.rowForId(id), group)
         onNewGroupRequested: (id) => { if (windows.windowById(id)) groupNameDialog.start(id) }
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
-        onMoveRequested: (windowId, kind, id) => { if (windows.windowById(windowId)) window.moveWindowToNode(windows.rowForId(windowId), kind, id) }
+        // Die Ziele galten der Sitzung beim Öffnen. Steckt sie nicht mehr in diesem Fenster, geschieht nichts.
+        onMoveRequested: (windowId, sid, kind, id) => {
+            const w = windows.windowById(windowId)
+            if (w && w.sessionIds().indexOf(sid) >= 0) window.moveSessionToNode(sid, windows.rowForId(windowId), kind, id)
+        }
         onRoleRequested: (sid) => roleDialog.openFor(roleOverview.uidForId(sid))
         onCloseRequested: (id) => window.closeWindowRow(windows.rowForId(id))
         onClearControllerRequested: (windowId) => {

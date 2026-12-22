@@ -32,6 +32,7 @@
 #include "SidebarModel.h"
 #include "TaskBoard.h"
 #include "TaskBookStore.h"
+#include "DialogSettled.h"
 #include "TestSpeaks.h"
 #include "UpdateBridge.h"
 #include "Theme.h"
@@ -383,9 +384,9 @@ class TestOverviewMain : public QObject {
         for (int i = 1; i <= 12; ++i) QTest::mouseMove(m_win, from + (to - from) * i / 12, 10);
         if (release) QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
     }
-    static void emitMove(QObject *menu, int windowId, const QString &kind, const QString &id)
+    static void emitMove(QObject *menu, int windowId, int sid, const QString &kind, const QString &id)
     {
-        QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, windowId), Q_ARG(QString, kind), Q_ARG(QString, id));
+        QMetaObject::invokeMethod(menu, "moveRequested", Q_ARG(int, windowId), Q_ARG(int, sid), Q_ARG(QString, kind), Q_ARG(QString, id));
     }
     // Das Kontextmenü der Fenster-Kacheln.
     QObject *windowMenu() const
@@ -1406,7 +1407,7 @@ private slots:
         QCOMPARE(names, (QStringList{QStringLiteral("Alpha (Werkstatt)"), QStringLiteral("Beta"), QStringLiteral("Familie Werkstatt")}));
         QMetaObject::invokeMethod(menu, "close");
         QTRY_VERIFY(!menu->property("visible").toBool());
-        emitMove(menu, order[3], QStringLiteral("project"), QStringLiteral("alpha"));
+        emitMove(menu, order[3], m_windows->windowById(order[3])->sessionIds().value(0), QStringLiteral("project"), QStringLiteral("alpha"));
         QTRY_VERIFY(role->property("opened").toBool());
         QCOMPARE(role->property("sessionUid").toString(), s[3]->uid());
         QCOMPARE(role->property("nodeId").toString(), QStringLiteral("alpha"));
@@ -2064,6 +2065,88 @@ private slots:
             QCOMPARE(role->property("sessionUid").toString(), meantUid);
         }
         if (gone) QCOMPARE(groups(), plain);
+    }
+
+    // „Verschieben nach“ gilt der Sitzung, für die das Menü die Ziele berechnet hat: Spricht das Fenster beim
+    // Klick für eine andere (hier bekam die zweite Pane eine Rolle), bleibt es bei der ersten. Ist sie nicht
+    // mehr da, geschieht nichts.
+    void moveMenuKeepsItsSession_data()
+    {
+        QTest::addColumn<bool>("gone");
+        QTest::newRow("andere-spricht") << false;
+        QTest::newRow("fort") << true;
+    }
+    void moveMenuKeepsItsSession()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(bool, gone);
+        const int before = m_windows->count();
+        for (const char *id : {"mk", "mz"}) {
+            Project p;
+            p.id = QString::fromLatin1(id);
+            p.name = QStringLiteral("Ziel ") + p.id;
+            QVERIFY(m_store->upsertProject(p));
+        }
+        QObject *role = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->inherits("QQuickPopup") && o->property("sessionUid").isValid() && o->property("windowNote").isValid()) role = o;
+        QVERIFY(role);
+        qtmux::Session *a = addWindow();
+        QVERIFY(a);
+        const QString uidA = a->uid();
+        const int sidA = a->id(), win = windowIds().last();
+        QString uidB;
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(role, "close");
+            QMetaObject::invokeMethod(windowMenu(), "close");
+            (void)QTest::qWaitFor([&] { return !windowMenu()->property("visible").toBool() && !role->property("visible").toBool(); });
+            while (m_windows->count() > before)
+                QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, m_windows->rowForId(m_windows->windows().last()->id())));
+            m_store->clearMembership(uidB);
+            for (const char *id : {"mk", "mz"}) m_store->removeProject(QString::fromLatin1(id));
+            dropClosedTiles();
+        });
+        showWindow(m_windows->rowForId(win));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->windowById(win)->sessionIds().size(), 2);
+        int sidB = -1;
+        for (int id : m_windows->windowById(win)->sessionIds()) if (id != sidA) sidB = id;
+        uidB = m_sessions->sessionById(sidB)->uid();
+        QObject *menu = windowMenu();
+        QTRY_VERIFY(tileOf(win));
+        QVERIFY(sceneStill(m_win));
+        // Das Fenster spricht für die Pane mit Rolle, sonst für die aktive: erst A, dann B.
+        QVERIFY(m_store->setMembership({uidA, {NodeKind::Project, "mz"}, Role::Worker, {}}));
+        QTRY_VERIFY(tileOf(win));
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(win)));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("roleSid").toInt(), sidA);
+        QVERIFY(m_store->clearMembership(uidA));
+        QVERIFY(m_store->setMembership({uidB, {NodeKind::Project, "mz"}, Role::Worker, {}}));
+        const auto speaks = [&] {
+            QVariant v;
+            QMetaObject::invokeMethod(m_win, "memberSidOf", Q_RETURN_ARG(QVariant, v), Q_ARG(QVariant, m_windows->rowForId(win)));
+            return v.toInt();
+        };
+        QTRY_COMPARE(speaks(), sidB);   // Positivkontrolle
+        if (gone) {
+            for (int r = 0; r < m_sessions->count(); ++r)
+                if (static_cast<qtmux::Session *>(m_sessions->sessionAt(r))->id() == sidA) { m_sessions->closeSession(r); break; }
+            QTRY_VERIFY(!m_windows->windowById(win) || !m_windows->windowById(win)->sessionIds().contains(sidA));
+        }
+        QObject *targets = menu->findChild<QObject *>(QStringLiteral("moveMenu"));
+        QVERIFY(targets);
+        bool chosen = false;
+        for (int i = 0; i < targets->property("count").toInt() && !chosen; ++i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(targets, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            if (it && it->property("text").toString() == QLatin1String("Ziel mk")) chosen = QMetaObject::invokeMethod(it, "triggered");
+        }
+        QVERIFY(chosen);
+        if (gone) { QTest::qWait(50); QVERIFY(!role->property("visible").toBool()); return; }
+        QTRY_VERIFY(role->property("opened").toBool());
+        QCOMPARE(role->property("sessionUid").toString(), uidA);
     }
 
     // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren

@@ -46,7 +46,8 @@ ThemedMenu {
     // Zweiter Weg neben dem Ziehen: Knoten, an die das Fenster kann, [{kind, id, label, allowed}].
     // Leer = kein Aufbau, das Untermenü fehlt.
     property var moveTargets: []
-    signal moveRequested(int windowId, string kind, string nodeId)
+    // `sessionId`: für wen die Ziele berechnet sind (`roleSid`); das Fenster kann inzwischen für eine andere sprechen.
+    signal moveRequested(int windowId, int sessionId, string kind, string nodeId)
     // Der Eintrag eines Untermenüs entsteht aus dieser Vorlage; Aussehen wie die übrigen, und ohne
     // Ziele nimmt er keinen Platz. Sein Zeichen steht am Untermenü selbst (siehe dort).
     delegate: AppMenuItem {
@@ -137,7 +138,7 @@ ThemedMenu {
                 required property var modelData
                 label: modelData.label       // Namen von Projekten und Familien: wörtlich
                 enabled: modelData.allowed === true
-                onTriggered: root.moveRequested(root.windowId, modelData.kind, modelData.id)
+                onTriggered: root.moveRequested(root.windowId, root.roleSid, modelData.kind, modelData.id)
             }
         }
     }

@@ -419,10 +419,10 @@ private slots:
         QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(role.count(), 1);     QCOMPARE(role.at(0).at(0).toInt(), 12);
-        QSignalSpy moved(menu, SIGNAL(moveRequested(int,QString,QString)));
+        QSignalSpy moved(menu, SIGNAL(moveRequested(int,int,QString,QString)));
         QVERIFY(QMetaObject::invokeMethod(menuItem(menu->findChild<QObject *>(QStringLiteral("moveMenu")), 0), "triggered"));
         QCOMPARE(moved.count(), 1);
-        QCOMPARE(moved.at(0), (QVariantList{7, QStringLiteral("none"), QString()}));
+        QCOMPARE(moved.at(0), (QVariantList{7, 12, QStringLiteral("none"), QString()}));
         // Alpha (nicht die eigene) setzt Alpha, Beta (die eigene) nimmt heraus, „Aus Gruppe
         // entfernen“ ebenso.
         QCOMPARE(group.count(), 3);
