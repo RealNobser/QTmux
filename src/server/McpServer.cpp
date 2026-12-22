@@ -478,7 +478,20 @@ void McpServer::callTaskTool(const QString &name, const QJsonObject &args, bool 
     if (name == QLatin1String("task_assign")) {
         const Session *to = m_sessions->sessionById(args.value("to").toInt(0));
         if (!to) { deny(Reason::RecipientNotAllowed); return; }
-        reply(ts->assign(h, c, to->uid(), args.value("title").toString(), args.value("pointer").toString(), num));
+        // „Gehört zu“ (Stufe 5): Kennung eines Familien-Auftrags, nur unter den sichtbaren.
+        std::optional<TaskRef> partOf;
+        if (const QString po = args.value("partOf").toString(); !po.isEmpty()) {
+            QList<TaskRef> hits;
+            for (const TaskRef &r : ts->book().byLabel(po)) {
+                const Task *t = ts->book().find(r);
+                if (t && isFamilyTask(*t) && mayView(h, c, *t)) hits << r;
+            }
+            if (hits.size() > 1) { deny(Reason::Ambiguous); return; }
+            if (hits.isEmpty()) { deny(Reason::PartOfNotAllowed); return; }
+            partOf = hits.first();
+        }
+        reply(ts->assign(h, c, to->uid(), args.value("title").toString(), args.value("pointer").toString(), num,
+                         partOf));
         return;
     }
 
@@ -1883,6 +1896,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       QJsonObject{{"to", intProp("Session-ID des Empfängers")},
                                   {"title", strProp("kurzer Titel, eine Zeile")},
                                   {"pointer", strProp("optional: Verweis auf den Auftragstext (Pfad, Ticket)")},
+                                  {"partOf", strProp("optional: Kennung des Familien-Auftrags, zu dem dieser gehört (A-3); nur ein offener, den Sie selbst erhalten haben")},
                                   {"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       QJsonArray{"to", "title"}));
     tools.append(tool("task_report",
