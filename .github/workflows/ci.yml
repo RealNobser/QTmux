@@ -168,7 +168,7 @@ jobs:
         timeout-minutes: 10
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui)$'
+        run: ctest --test-dir build -V --timeout 120 --no-tests=error -R '^test_(qmltypecycles|themeroles|roleoverview|roleui|overviewmain)$'
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum

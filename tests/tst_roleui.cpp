@@ -884,7 +884,19 @@ private slots:
         };
         look(rig.win->contentItem());
         QVERIFY2(texts > 40, qPrintable(QString::number(texts)));
-        QVERIFY2(cut.isEmpty(), qPrintable(cut.join(QStringLiteral("; "))));
+        const int families = int(QFontDatabase::families().size());
+#ifndef Q_OS_WIN
+        QVERIFY2(families > 0, "ohne Schriften prüfte der Fall unten nichts");
+#endif
+        if (families > 0) {
+            QVERIFY2(cut.isEmpty(), qPrintable(cut.join(QStringLiteral("; "))));
+        } else {
+            // Der Windows-Runner hat keine Schrift, jedes Zeichen ist ein Kasten; „nichts
+            // gekürzt“ ist eine Aussage über echte Schrift. Der Rest des Falls läuft weiter.
+            const QFontMetricsF fm(QGuiApplication::font());
+            qInfo().noquote() << QStringLiteral("„Nichts gekürzt“ nicht geprüft: 0 Schriftfamilien, Ziffer %1 breit; gekürzt: %2")
+                                     .arg(fm.horizontalAdvance(QLatin1Char('1'))).arg(cut.join(QStringLiteral("; ")));
+        }
         // „Befund-freier Stand“ belegt statt behauptet (P11): kein Befund an Familie und Projekten.
         {
             const QVariantMap st = rig.view.structure();
