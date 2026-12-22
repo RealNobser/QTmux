@@ -412,18 +412,19 @@ private:
     void evictGoneNoticeRecipients();
     void scheduleNoticeFlush(int sessionId);
     /// Die Auskunft `o` um die noch nicht zugestellten Notizen an `viewerUid` ergänzt.
-    QJsonObject withUndelivered(QJsonObject o, const QString &viewerUid, const taskbook::TaskRef &ref);
+    QJsonObject withUndelivered(QJsonObject o, const roleaccess::Caller &viewer, const taskbook::TaskRef &ref);
+    /// J6: Verluste des Fragenden zu Aufträgen, die nicht mehr im Buch stehen; gelesen heißt erledigt.
+    int takeLostWithoutTask(const roleaccess::Caller &viewer);
     /// D4: `list_tasks` blättert. Vorgabe 25: Ein Auftrag mit Verlauf ist meist 1 bis 4 KB, eine
     /// Seite bleibt so unter etwa 100 KB im Kontext des Agenten; die neuesten kommen zuerst, die
     /// laufende Arbeit steht also auf der ersten Seite. Höchstens 100 je Aufruf. `whoami.tasks`
     /// nennt ebenso höchstens 25 (der Rest über `list_tasks`).
     static constexpr int kListTasksDefault = 25;
     static constexpr int kListTasksMax = 100;
-    static constexpr int kMaxPendingNoticesPerRecipient = 50;
-    static constexpr int kMaxPendingNoticeRecipients = 256;
-    QHash<QString, QList<taskbook::Notice>> m_pendingNotices;
-    /// E6: nicht zugestellte und verworfene Notizen je Auftrag und Empfänger.
-    QHash<QString, QHash<QString, int>> m_noticesDropped;
+    /// J2: Vorgemerkte Notizen je Empfänger und gezählte Verluste je Auftrag und Empfänger (E6).
+    /// Sie liegen beim Auftragsbuch und überstehen einen Neustart.
+    Delivery &delivery();
+    Delivery m_noDelivery;   ///< ohne Buch, bleibt leer
     void noteDroppedNotice(const QString &uid, const taskbook::TaskRef &ref);
     void forgetDroppedNotices(const QString &uid, const taskbook::TaskRef &ref);
     QSet<QString> m_noticeRetry;

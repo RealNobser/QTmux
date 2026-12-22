@@ -1519,7 +1519,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   ein gelungener Versuch den heutigen Stand trägt; `unreached`, wenn ein Fehlschlag nach der letzten Übergabe liegt;
   `stale`, wenn nur ältere Fassungen übergeben sind. Die drei Wege und `whoami.brief`: MCP.md,
   „Rollenbrief“.
-- **Rollensatz** (`core/RoleSet`): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
+- **Rollensatz** (`core/RoleSet`; ein als solcher geschriebener Netzpfad wird beim Planen nicht angefasst, `dirUnchecked`
+  und `dirNote`, geprüft erst beim Anlegen, J8; verbundene Laufwerke, eingehängte Freigaben und Verknüpfungen
+  dorthin sind am Text nicht zu erkennen): Vorlage je Profil (JSON `qtmux-roleset` v1, höchstens 16
   Zeilen; Rolle muss an ein Projekt gehören, Modell und Zusatzoptionen dürfen nur Zeichen
   enthalten, die gefahrlos in eine Startzeile gehen). Vorgabe Coordinator (Opus), Reviewer
   (Fable), Tester (Opus), alle Claude Code. Der Plan ist rein: Projekt neu (Vorschlag aus der
@@ -1647,9 +1649,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `planMove`, `moveProject`). `planMove` sagt vor dem Wechsel, was er für offene Aufträge heißt
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
   lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
-  (`HierarchyStore::revision`). „Gelungen“ meldet `FamilySetup` nur, wenn gespeichert ist, sonst steht
-  der alte Stand wieder da (H5). Anlegen, Umbenennen und Umhängen einer Familie haben noch keine
-  Bedienung; Familien anzeigen und Sitzungen ihnen zuordnen können Übersicht und Seitenleiste. Tests:
+  (`HierarchyStore::revision`). „Gelungen“ melden `FamilySetup` und `RoleSetup` nur, wenn gespeichert
+  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). Anlegen,
+  Umbenennen und Umhängen einer Familie haben noch keine Bedienung; Familien anzeigen und Sitzungen
+  ihnen zuordnen können Übersicht und Seitenleiste. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Grenzen** (`taskbook::limits`): Titel 512, Verweis 4096, Befund 8192, Begründung 4096

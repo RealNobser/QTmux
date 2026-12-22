@@ -96,7 +96,9 @@ public:
     Q_INVOKABLE QStringList familyNames() const;
     /// Was der Rollensatz für `dir` anlegen würde: {dir, projectExists, name, shortName, family,
     /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, title, line,
-    /// skipped}], issues: [{kind, slot, text, blocking}]}.
+    /// skipped}], issues: [{kind, slot, text, blocking}]}. Dazu `dirUnchecked` und `dirNote` (J8): Ein
+    /// Netzpfad wird beim Planen nicht angefasst, erst beim Anlegen; `dirNote` ist der Satz dafür,
+    /// sonst leer.
     Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
     /// `family` (Stufe 5) nur für ein neues Projekt: leer = ohne Familie, ein unbekannter Name legt
     /// sie an. Für ein vorhandenes Projekt lehnt eine andere Familie den Lauf ab; wechseln lässt
@@ -118,8 +120,10 @@ public:
     /// angelegt hat und niemand sonst darin steht (sonst `projectKept`). Dann nennt das Signal, was
     /// WIRKLICH geschah (Z6): `rolledBack` nur, wenn nichts übrig und der Stand gespeichert ist;
     /// `undone` und `remaining` je [{kind: "session"|"project"|"family", id, name}], `name` fertig zum
-    /// Anzeigen („Sitzung „AL Tester““, bei Sitzungen der Titel); `saved`; `error` ist der fertige Satz
-    /// dazu und nennt das Übrige schon.
+    /// Anzeigen („Sitzung „AL Tester““, bei Sitzungen der Titel); `saved`; `onDisk` sagt, was
+    /// gespeichert ist: "current" (wie im Speicher), "role-set" (noch der ganze Satz) oder "before" (der
+    /// Stand vor dem Lauf, M2). `error` ist der fertige Satz dazu, nennt das Übrige und eine
+    /// vollständige Rücknahme selbst (M3).
     /// Z4 (Testhilfe): Mit gesetztem `QTMUX_PROFILE` lässt `QTMUX_ROLESET_FAIL_AT=<n>` den Lauf
     /// nach dem Anlegen der Sitzung in Zeile n (ab 1, wie `slot`+1) scheitern; im
     /// Standardprofil wirkt die Variable nie.
@@ -154,7 +158,8 @@ private:
                         const QString &projectId, bool projectCreated, const QString &createdFamilyId,
                         const QVariantList &sessions);
     QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
-                                bool projectCreated, const QString &createdFamilyId, const QString &reason);
+                                bool projectCreated, const QString &createdFamilyId, const QString &reason,
+                                bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     const proposal::Proposal *findProposal(const QString &key) const;
     static int failAtForTest();
@@ -168,6 +173,8 @@ private:
     int m_placementTimeoutMs = 10000;
     QList<proposal::Proposal> m_proposals;
     QList<proposal::Proposal> m_dirProposals;   ///< aus `proposalForDirectory`, je Schlüssel einer
+    /// M3: je Schlüssel der zuletzt gelieferte Vorschlag; angenommen wird, was er zeigte.
+    mutable QHash<QString, proposal::Proposal> m_shown;
     QSet<QString> m_postponed;
     /// Titel der Sitzungen aus den Vorschlägen: Ist eine inzwischen geschlossen, nennt die Meldung
     /// trotzdem ihren Titel und nicht ihre Kennung.
@@ -182,6 +189,7 @@ private:
     std::function<int(const QString &dir, const QString &line)> m_createForTest;
     /// Schließt beim Zurücknehmen die Sitzung in dieser Zeile (Vorgabe: `closeSession`).
     std::function<void(int row)> m_closeForTest;
+    bool m_settingsFailForTest = false;   ///< die Einstellungen nehmen nichts an
 };
 
 }  // namespace qtmux

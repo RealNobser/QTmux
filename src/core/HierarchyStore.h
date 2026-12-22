@@ -136,6 +136,10 @@ public:
     /// gab nichts zu schreiben); false = nicht geschrieben (`Refused`, Sicherung oder
     /// Schreiben gescheitert; die alte Datei steht unverändert).
     bool saveNow();
+    /// Schreibt `h` sofort und übernimmt es erst danach (J4). Bei `false` ist nichts geändert, auch
+    /// kein Signal ging hinaus; `why` sagt den Grund. Für Handgriffe des Menschen, deren „gelungen“
+    /// den nächsten Start überstehen muss.
+    bool commit(const hierarchy::Hierarchy &h, QString *why = nullptr);
     QString lastWriteError() const { return m_lastWriteError; }
 
     // --- Rechte-Regel ---
@@ -172,6 +176,7 @@ private:
     QString m_path;
     hierarchy::Hierarchy m_h;
     LoadState m_state = LoadState::NotLoaded;
+    bool writeOut(const QByteArray &data);
     QString m_message;
     QString m_backupPath;
     QString m_lastWriteError;

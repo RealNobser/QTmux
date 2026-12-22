@@ -385,6 +385,31 @@ bool inAssignerSeat(const Hierarchy &h, const QString &uid, const Task &t)
     return m && m->node == t.ref.node && m->role == (isFamilyTask(t) ? Role::MetaCoordinator : Role::Coordinator);
 }
 
+bool isParty(const Task &t, const QString &uid)
+{
+    return uid == t.recipientUid || (!uid.isEmpty() && uid == t.assignerUid) || t.formerParties.contains(uid)
+           || t.formerParties.size() >= limits::kMaxParties;
+}
+
+QString neutralEndText() { return tr("Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende."); }
+
+QString seatOf(const Hierarchy &h, const QString &uid)
+{
+    const std::optional<Membership> m = h.membershipOf(uid);
+    return m && m->role != Role::None ? nodeKey(m->node) + QLatin1Char('|') + hierarchy::roleKey(m->role) : QString();
+}
+
+bool endNoticeMayName(const Hierarchy &h, const Notice &n)
+{
+    const std::optional<Membership> m = h.membershipOf(n.toUid);
+    if (n.seat.isEmpty() || !m || seatOf(h, n.toUid) != n.seat) return false;
+    if (m->node == n.ref.node) return true;
+    // Der Auftrag stand am anderen Ende der Familie: nur, solange Projekt und Familie zusammengehören.
+    const bool upward = n.ref.node.kind == NodeKind::Family;
+    const hierarchy::Project *p = h.project(upward ? m->node.id : n.ref.node.id);
+    return p && !p->familyId.isEmpty() && p->familyId == (upward ? n.ref.node.id : m->node.id);
+}
+
 QStringList assignersToday(const Hierarchy &h, const Task &t)
 {
     if (t.assignerUid.isEmpty()) return {};
@@ -409,8 +434,7 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t)
             if (!r.sessions.contains(up)) r.sessions << up;
     // H2: Niemand gibt frei, was er selbst bekommen oder vergeben hat, auch nicht nach einem
     // Rollentausch. Bleibt niemand, entscheidet der Mensch.
-    r.sessions.removeAll(t.recipientUid);
-    r.sessions.removeAll(t.assignerUid);
+    r.sessions.removeIf([&t](const QString &uid) { return isParty(t, uid); });   // J1: auch wer ihn zwischendurch führte
     r.sessions.sort();
     return r;
 }
@@ -462,7 +486,7 @@ QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
         if (hierarchy::gateKey(g) == key) gate = g;
     if (!gate) return out;
     for (const QString &uid : judgeCandidates(h, t)) {
-        if (uid == t.recipientUid || uid == t.assignerUid || out.contains(uid)) continue;
+        if (isParty(t, uid) || out.contains(uid)) continue;
         const std::optional<Membership> m = h.membershipOf(uid);
         if (!m || !isJudgeRole(m->role) || !judgeCovers(h, *m, t)) continue;
         if (hierarchy::gateAccepts(*gate, m->role, m->reviewProfile)) out << uid;
@@ -532,7 +556,7 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
     case Op::Verdict: {
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
         if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
-        if (uid == t.recipientUid || uid == t.assignerUid) return Reason::OwnTask;
+        if (isParty(t, uid)) return Reason::OwnTask;
         const std::optional<Gate> g = hierarchy::gateFromKey(gate);
         if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) return Reason::UnknownGate;
         if (!hierarchy::gateAccepts(*g, me->role, me->reviewProfile)) return Reason::NotAJudge;
@@ -984,7 +1008,12 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     };
     // An den Platz des Auftraggebers: ihn selbst, sonst wer ihn heute hält (H4).
     auto notifyAssigner = [&](const QString &kind, const QString &text) {
-        for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text);
+        for (const QString &uid : assignersToday(h, t)) {
+            notify(uid, kind, text);
+            // M1: Wer am Platz des Auftraggebers eine Meldung dazu bekommt, führt ihn und ist befangen.
+            // Beim Ende gibt es nichts mehr zu urteilen.
+            if (uid != me && !isClosed(t.state) && !isParty(t, uid)) t.formerParties << uid;
+        }
     };
     const State before = t.state;
 
@@ -1153,6 +1182,11 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         break;
     }
 
+    // J1: Wer als Partei handelt, ist für diesen Auftrag ab jetzt befangen.
+    const bool asParty = op == Op::Start || op == Op::Submit || op == Op::RequestException || op == Op::MarkReleased
+                         || op == Op::Withdraw;
+    if (asParty && !me.isEmpty() && !isParty(t, me)) t.formerParties << me;
+
     // Eine Rückgabe ist ein Entscheid über den Auftrag, nicht über die Tore: Sind alle Tore
     // erledigt, machte die Neuberechnung sonst sofort wieder „freigegeben“ daraus.
     if (op != Op::SendBack) recompute(h, t);
@@ -1188,10 +1222,13 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
                tr("%1: Auslieferung freigegeben (Commit %2).").arg(head(t), commitShort));
         break;
     case Op::MarkReleased:
+        // J5: Vom Ende erfahren beide Seiten, außer dem, der es ausgelöst hat.
         notify(t.recipientUid, QStringLiteral("closed"), tr("%1: ausgeliefert.").arg(head(t)));
+        notifyAssigner(QStringLiteral("closed"), tr("%1: ausgeliefert.").arg(head(t)));
         break;
     case Op::Withdraw:
         notify(t.recipientUid, QStringLiteral("closed"), tr("%1: zurückgezogen.").arg(head(t)));
+        notifyAssigner(QStringLiteral("closed"), tr("%1: zurückgezogen.").arg(head(t)));
         break;
     default:
         break;
@@ -1213,7 +1250,11 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     }
 
     if (isClosed(t.state))
-        for (Notice &n : notices) n.final = mayView(h, Caller::session(n.toUid), t);
+        for (Notice &n : notices) {
+            n.final = true;
+            if (mayView(h, Caller::session(n.toUid), t)) n.seat = seatOf(h, n.toUid);
+            else n.text = neutralEndText();
+        }
 
     // D4: Abgeschlossenes wird gekürzt; was das Buch leert (zurückziehen, als ausgeliefert
     // melden), geht auch an der Größengrenze. Die Größe wird fortgeschrieben.
@@ -1269,26 +1310,39 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             trimOwn(trim, taskBytes(*found));
             Plan m = plan(trim, trimmedMaxBytes(), 0);
             if (!m.drops) {
-                // H8: Sperren darf die Grenze eine Rücknahme nie. Kleinste Form: der Zustand allein,
-                // ohne Urteile und Verlauf; der Auftrag wartet dann wie nach einer Rückgabe auf eine
-                // neue Meldung. Der Rest `kRestrictFloor` ist nur hierfür da und reicht für jeden
-                // offenen Auftrag einmal.
-                trim = *found;
-                trim.judgements.clear();
-                trim.historyDropped += int(trim.history.size()) + 1;
+                // H8, J6: Kleinste Form mit Spur: der neue Zustand und der Handgriff selbst (das Urteil
+                // bzw. der Eintrag „zurückgegeben“); der übrige Verlauf und die anderen Urteile
+                // weichen, `historyDropped` hält das fest. Der Auftrag wartet dann wie nach einer
+                // Rückgabe auf eine neue Meldung.
+                trim = bare;
+                const Event own = trim.history.isEmpty() ? Event{} : trim.history.last();
+                trim.historyDropped += int(trim.history.size());
                 trim.history.clear();
-                trim.updatedMs = nowMs;
-                if (op == Op::DeclineException) {
-                    trim.exceptions = bare.exceptions;
-                    trim.judgements = bare.judgements;
+                if (op == Op::Verdict) {
+                    ++trim.historyDropped;   // sein Eintrag; das Urteil sagt dasselbe
+                    if (!trim.judgements.isEmpty()) trim.judgements = {trim.judgements.last()};
                 } else {
-                    trim.state = State::Rework;
-                    trim.awaitingSubmission = true;
-                    trim.release.reset();
+                    --trim.historyDropped;
+                    trim.history << own;
                 }
-                m = plan(trim, maxBytes(), 0);
+                if (op == Op::SendBack) trim.judgements.clear();
+                if (op != Op::DeclineException) trim.awaitingSubmission = true;
+                m = plan(trim, trimmedMaxBytes(), 0);
+                // J6: Bevor die Rücknahme scheiterte, weichen auch die geschützten Abgeschlossenen
+                // anderer Knoten, die ältesten zuerst.
+                if (!m.drops) m.drops = planDrops(m.needTotal, m.needNode, key, ref, true);
+                if (!m.drops) {
+                    // Sperren darf die Grenze eine Rücknahme nie: zuletzt der Zustand allein. Nur er
+                    // darf in den Rest vor der harten Grenze, sonst reichte der nicht für alle.
+                    trim.historyDropped += int(trim.history.size());
+                    trim.history.clear();
+                    if (op != Op::DeclineException) trim.judgements.clear();
+                    m = plan(trim, maxBytes(), 0);
+                }
             }
             if (m.drops) {
+                r.traceDropped = trim.historyDropped > found->historyDropped
+                                 || trim.judgements.size() < found->judgements.size();
                 t = trim;
                 p = m;
                 r.textDropped = true;
@@ -1354,6 +1408,14 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             if (n.toUid == to && n.kind == kind && n.ref == ref) return;
         notices << noticeFor(h, to, kind, text, ref);
     };
+    // J6: Ein Buch von vorher nennt die Rolle des Empfängers nicht. Sitzt er noch am Knoten, gilt die
+    // heutige als die, in der er den Auftrag führt.
+    for (Task &t : m_tasks)
+        if (!isClosed(t.state) && t.recipientRole == Role::None && holdsRecipientSeat(h, t)) {
+            t.recipientRole = h.membershipOf(t.recipientUid)->role;
+            m_bytes = -1;
+            if (changed) *changed << t.ref;
+        }
     for (Task &t : m_tasks) {
         auto notifyAssigner = [&](const QString &kind, const QString &text, const TaskRef &ref) {
             for (const QString &uid : assignersToday(h, t)) notify(uid, kind, text, ref);
@@ -1380,6 +1442,8 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
             ++next.historyDropped;
         }
         next.updatedMs = nowMs;
+        for (const QString &uid : assignersToday(h, next))   // M1: er bekommt gleich eine Meldung
+            if (!isParty(next, uid)) next.formerParties << uid;
         // E3: Auch diese Änderung hält die Grenzen des Buchs; ein unspeicherbares sperrte sich
         // selbst. Jenseits der halben Reserve gibt der Auftrag Eigenes ab, zuletzt den Eintrag
         // im Verlauf: Das Ergebnis zählt, nicht seine Spur. Geht nicht einmal das (das Buch ist
@@ -1407,7 +1471,7 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
         m_bytes += delta;
         m_nodeBytes[nodeKey(t.ref.node)] += delta;
         t = next;
-        if (changed) *changed << t.ref;
+        if (changed && !changed->contains(t.ref)) *changed << t.ref;
         const QString commitShort = t.commit.left(12);
         const QString text = tr("%1: Die Prüfkette des Projekts wurde geändert.").arg(head(t));
         if (t.state == State::InReview) {
@@ -1500,6 +1564,11 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
                   {"recipient", knownParty(t.recipientUid)},
                   {"created", iso(t.createdMs)},
                   {"updated", iso(t.updatedMs)}};
+    if (!t.formerParties.isEmpty()) {
+        QJsonArray former;
+        for (const QString &uid : t.formerParties) former.append(knownParty(uid));
+        o.insert("formerParties", former);
+    }
     if (!t.pointer.isEmpty()) o.insert("pointer", t.pointer);
     if (!t.commit.isEmpty()) o.insert("commit", t.commit);
     if (!t.branch.isEmpty()) o.insert("branch", t.branch);
@@ -1604,6 +1673,7 @@ QJsonObject taskObject(const Task &t)
                   {"historyDropped", t.historyDropped}};
     // Nur, wenn gesetzt: Ein Buch ohne Bezüge bleibt Byte für Byte wie vor Stufe 5.
     if (t.recipientRole != Role::None) o.insert("recipientRole", hierarchy::roleKey(t.recipientRole));
+    if (!t.formerParties.isEmpty()) o.insert("formerParties", QJsonArray::fromStringList(t.formerParties));
     if (t.partOf) o.insert("partOf", QJsonObject{{"node", nodeJson(t.partOf->node)}, {"number", t.partOf->number}});
     // D6/D11 ebenso nur, wenn gesetzt.
     if (t.submission > 0) o.insert("submission", t.submission);
@@ -1862,6 +1932,20 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             const std::optional<Role> role = hierarchy::roleFromKey(rk);
             if (!role) return fail(LoadResult::Error::Invalid, QStringLiteral("recipientRole"));
             t.recipientRole = *role;
+        }
+        if (!o.contains(QStringLiteral("formerParties")) && !isClosed(t.state)) {
+            // M4: Ein Stand von vorher nennt sie nicht; wer laut Verlauf als Partei handelte, zählt.
+            for (const Event &e : std::as_const(t.history))
+                if (!e.byUid.isEmpty() && !isParty(t, e.byUid)
+                    && (e.op == opKey(Op::Start) || e.op == opKey(Op::Submit) || e.op == opKey(Op::RequestException)))
+                    t.formerParties << e.byUid;
+        }
+        const QJsonArray former = o.value(QStringLiteral("formerParties")).toArray();
+        if (former.size() > limits::kMaxParties) return fail(LoadResult::Error::TooMany, QStringLiteral("formerParties"));
+        for (const QJsonValue &v : former) {
+            if (!v.isString() || v.toString().isEmpty() || v.toString().size() > 256)
+                return fail(LoadResult::Error::Invalid, QStringLiteral("formerParties"));
+            t.formerParties << v.toString();
         }
         // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
         // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.

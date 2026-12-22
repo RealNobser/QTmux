@@ -252,13 +252,36 @@ bool HierarchyStore::saveNow()
 {
     m_saveTimer->stop();
     if (!m_dirty) return true;
+    if (!writeOut(m_h.toJson())) return false;
+    m_dirty = false;
+    return true;
+}
+
+bool HierarchyStore::commit(const hierarchy::Hierarchy &h, QString *why)
+{
+    // Erst schreiben, dann gilt es: Scheitert das Schreiben, hat niemand einen Stand gesehen, der
+    // gleich wieder verschwindet (Briefe, Neubeurteilung und Oberfläche hängen an `changed`).
+    m_saveTimer->stop();
+    if (!writeOut(h.toJson())) {
+        if (why) *why = m_lastWriteError.isEmpty() ? m_message : m_lastWriteError;
+        if (m_dirty && writable()) m_saveTimer->start(m_saveDelayMs);
+        return false;
+    }
+    m_h = h;
+    m_dirty = false;
+    ++m_revision;
+    emit changed();
+    return true;
+}
+
+bool HierarchyStore::writeOut(const QByteArray &data)
+{
     if (!writable()) return false;
     if (m_state == LoadState::Unreadable && !makeBackup()) {
         qWarning("QTmux: %s", qPrintable(m_lastWriteError));
         emit saveFailed(m_lastWriteError);
         return false;
     }
-    const QByteArray data = m_h.toJson();
     QString err;
     bool ok = false;
     if (m_writerForTest) {

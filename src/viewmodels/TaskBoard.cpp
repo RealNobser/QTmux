@@ -147,6 +147,9 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                            {"reason", ts->problem()},
                            {"retry", ts->writable() && !ts->lastWriteError().isEmpty()}};
     }
+    if (ts && !ts->deliveryProblem().isEmpty() && !hidden(QStringLiteral("delivery")))   // M4: zur Kenntnis
+        out << QVariantMap{{"key", QStringLiteral("delivery")}, {"kind", QStringLiteral("book")},
+                           {"reason", ts->deliveryProblem()}, {"retry", false}};
     if (ts) {
         for (const Task &t : ts->book().tasks()) {
             if (taskbook::isClosed(t.state)) continue;
@@ -230,6 +233,10 @@ QString TaskBoard::act(const QString &key, bool grantIt, const QString &note)
         if (ts->acceptsChanges()) return tr("Dieser Eintrag wartet nicht mehr auf Sie.");
         if (!grantIt || !ts->writable()) return ts->problem();
         return ts->saveNow() ? QString() : ts->problem();   // erneut speichern
+    }
+    if (key == QLatin1String("delivery") && ts) {
+        ts->dismissDeliveryProblem();
+        return {};
     }
     if (parts.size() < 3 || !hs || !ts) return taskbook::reasonText(taskbook::Reason::UnknownTask);
     if (parts.first() == QLatin1String("vacancy"))

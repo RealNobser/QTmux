@@ -150,6 +150,23 @@ private slots:
 
     /// D5: Nimmt das Buch nichts an, steht das zuerst unter „Wartet auf Sie“, mit dem Grund; die
     /// Handgriffe des Menschen lehnen mit dem eigenen Grund ab; „Erteilen“ versucht das Speichern
+    /// M4: Entfielen beim Laden vorgemerkte Meldungen, steht das zur Kenntnis in der Liste; abgehakt ist
+    /// es fort. Das Buch nimmt derweil Änderungen an.
+    void lostDeliveryIsShownOnce()
+    {
+        Rig rig(twoGates(), hierarchy::ReleaseRule::HumanOnly);
+        QFile f(rig.book.filePath());
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("{\"delivery\":{\"version\":99},\"format\":\"qtmux-taskbook\",\"tasks\":[],\"version\":1}") > 0);
+        f.close();
+        rig.book.load();
+        QVERIFY2(rig.book.acceptsChanges(), qPrintable(rig.book.problem()));
+        const QVariantMap item = rig.only("book");
+        QCOMPARE(item.value("reason").toString(), rig.book.deliveryProblem());
+        QCOMPARE(item.value("retry").toBool(), false);
+        QCOMPARE(rig.board.decline(item.value("key").toString()), QString());
+        QVERIFY(rig.only("book").isEmpty());
+    }
+
     /// erneut.
     void bookThatCannotBeSavedShowsAndRefuses()
     {

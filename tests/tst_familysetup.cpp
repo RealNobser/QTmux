@@ -79,6 +79,7 @@ private slots:
         Rig rig;
         const Hierarchy before = rig.store.hierarchy();
         const QString confirm = rig.setup.planMove("P1", "F2").value("confirm").toString();
+        QSignalSpy changed(&rig.store, &HierarchyStore::changed);
         rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
             if (why) *why = QStringLiteral("Platte voll");
             return false;
@@ -88,8 +89,11 @@ private slots:
             QVERIFY(!r.value("ok").toBool());
             QVERIFY(!r.value("error").toString().isEmpty());
             QVERIFY(!r.contains("familyId"));
+            QVERIFY(r.value("error").toString().contains("Platte voll"));
             QCOMPARE(rig.store.hierarchy(), before);
         }
+        QCOMPARE(changed.count(), 0);   // J4: niemand sah einen Stand, der gleich wieder verschwand
+        QVERIFY(!rig.store.dirty());
         rig.store.setWriterForTest(nullptr);
         QVERIFY(rig.setup.createFamily("Neu").value("ok").toBool());
     }

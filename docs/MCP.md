@@ -1144,8 +1144,9 @@ Empfänger das Projekt oder die Rolle, bleibt der Auftrag zurück (`orphans.reci
 ohne Familie. Hat der Auftraggeber gewechselt (`orphans.assigner`), führt weiter, wer seinen Platz
 heute hält (H4): Er bekommt die Meldungen, zieht zurück oder meldet „ausgeliefert“. Ist der Platz leer
 oder sitzt dort der Empfänger selbst, entscheidet der Mensch. **Niemand entscheidet über seinen eigenen
-Auftrag** (H2): Empfänger und Auftraggeber urteilen nicht und geben nicht frei, auch nicht nach einem
-Rollentausch.
+Auftrag** (H2, J1, M1): Wer ihn je als Empfänger oder Auftraggeber geführt hat, auch nur als Nachfolger
+zwischendurch, sobald er dort handelt oder eine Meldung zu ihm bekommt, urteilt nicht über ihn und gibt ihn nicht frei, gleich wo er heute sitzt
+(`formerParties`, mit derselben Kürzung wie jede Partei). Bleibt niemand, entscheidet der Mensch.
 
 **Urteile gehören zur Meldung** (D6): Jedes `in-review` beginnt die Urteile neu, auch wenn ein
 früherer Commit noch einmal gemeldet wird; `judgements[].current` sagt, ob ein Urteil zur
@@ -1170,11 +1171,14 @@ Benachrichtigungen gehen erst hinaus, wenn das Buch gespeichert ist.
 sperren neue Aufträge und Urteile „bestanden“ für alle (E7). Bevor abgelehnt wird,
 fallen abgeschlossene Aufträge weg: zuerst die ältesten des eigenen Projekts, dann die ältesten der
 anderen, nie die 20 jüngsten eines anderen und nie ein offener. Zurückziehen und „ausgeliefert“ gehen auch
-an der Größengrenze; findet sich dafür gar kein Platz mehr, weichen auch
-diese 20, und zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
-aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Im äußersten Fall bleibt nur der
-neue Zustand, ohne Urteil und Verlauf, und der Auftrag wartet auf eine neue Meldung; dafür sind 128 KiB
-vor der harten Grenze reserviert, genug für alle 2000 offenen Aufträge (H8). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
+an der Größengrenze; fände sich dafür (oder für eine Rücknahme, siehe gleich) sonst kein Platz, weichen auch
+diese 20, die ältesten zuerst; ebenso, wenn mehr als 1000 abgeschlossene Aufträge stehen und nur noch
+geschützte übrig sind (J6). Zuletzt fällt der eben abgeschlossene Auftrag selbst weg (G9). Zurückgeben, eine Ausnahme ablehnen und beanstanden gehen dort ebenfalls,
+aber ohne den Text des Aufrufers (Antwort mit `"textDropped": true`). Reicht das nicht, gibt der Auftrag
+Verlauf und ältere Urteile ab (Antwort dann auch mit `"traceDropped": true`, `historyDropped` zählt mit);
+der Handgriff selbst bleibt stehen, und der Auftrag wartet auf eine neue Meldung. Nur wenn
+ein Auftrag keinen Verlauf mehr abzugeben hat und auch kein abgeschlossener mehr weichen kann, bleibt allein
+der neue Zustand; dafür sind vor der harten Grenze 256 KiB reserviert, genug für alle 2000 offenen (H8, J6). Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
 ersetzt das vorige.
 
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
@@ -1194,7 +1198,8 @@ Auftragsbuch also nur lesen.
 **Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und immer als
 eine Zeile: an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
-jeder Meldung und jedem Urteil, an die passenden Prüfer bei `in-review`, an die freigebende Stelle
+jeder Meldung und jedem Urteil, an beide Seiten beim Ende (zurückgezogen, ausgeliefert; außer an den, der es auslöst),
+an die passenden Prüfer bei `in-review`, an die freigebende Stelle
 bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
 Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein
 offener Posteingang, kein Kanal auf der Plattform), bleibt sie vorgemerkt (je Empfänger die 50
@@ -1206,9 +1211,17 @@ Auftrag beim Zustellen nicht sehen durfte). Die Zahl fällt erst, wenn der Empf�
 seiner eigenen Abfrage des Auftrags oder mit der nächsten Nachricht zu ihm, die dann dazusagt, wie viele
 davor verloren gingen (H6). Ein Lauf
 der Zustellung endet nach etwa einer Sekunde (wie beim Rollenbrief), der Rest folgt gleich danach.
-Vorgemerktes lebt nur bis zum Ende von QTmux; der Stand selbst steht im Buch. Eine vorgemerkte
+Vorgemerktes und die Zähler stehen in der Datei des Auftragsbuchs (`delivery`, höchstens 1 MB) und
+überstehen einen Neustart (J2); endet QTmux genau zwischen Schreiben und Zustellen, kommt eine Notiz
+danach ein zweites Mal, nie gar nicht. Ist dieser Teil der Datei beschädigt, fällt nur er weg, und der
+Mensch sieht es in der Liste „Wartet auf Sie“ (M4). Gelesen heißt nur für eine **erkannte** Sitzung erledigt: Unter
+einem bloß genannten `sessionId` fällt kein Zähler, und ein Posteingang, dessen Prozess QTmux keiner
+Sitzung zuordnet, bekommt keine Meldung von QTmux selbst (J3). Verluste zu Aufträgen, die nicht mehr im
+Buch stehen, nennt `whoami` als Zahl `lostNotices`, ohne deren Kennung (J6). Vom Ende eines Auftrags
+erfährt die Sitzung, die ihn zuletzt als Empfänger führte, auch wenn sie ihren Platz verlassen hat; darf
+sie ihn nicht mehr sehen, ohne Kennung und Titel. Eine vorgemerkte
 Notiz geht nur hinaus, wenn es den Auftrag noch gibt und der Empfänger ihn beim Zustellen sehen
-darf (eine über das Ende des Auftrags auch danach, wenn er ihn dabei sehen durfte, H1); sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
+darf (eine über das Ende des Auftrags immer, H1); sonst wird sie verworfen und gezählt. Wartet vor ihr nichts, geht sie gleich hinaus, an einer vollen
 Vormerkliste vorbei; ist die Liste voll, machen zuerst Sitzungen Platz, die es nicht mehr gibt.
 `whoami` nennt unter `tasks` die eigenen offenen Aufträge (das Feld fehlt ohne Auftrag).
 QTmux verhindert kein Pushen; das Buch hält fest, wer was gemeldet und freigegeben hat.

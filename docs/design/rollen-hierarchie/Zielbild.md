@@ -500,6 +500,14 @@ Bei der Umsetzung getroffen, damit die Arbeit weiterlaufen konnte; mit den Entsc
 - **H4** (Annahme vom 2026-12-22, umgesetzt) Wer den Platz des Auftraggebers übernimmt, führt dessen
   Aufträge weiter (zurückziehen, „ausgeliefert“, Meldungen empfangen). **Frage an den Owner:** So, oder
   soll nach einem Wechsel jeder Auftrag erst durch den Menschen gehen?
+- **J1** (Annahme vom 2026-12-22, umgesetzt) Wer einen Auftrag je geführt hat, auch nur als Nachfolger
+  zwischendurch, urteilt nicht über ihn und gibt ihn nicht frei, gleich in welcher Rolle er später sitzt.
+  Bleibt niemand Unbefangenes, entscheidet der Mensch. **Frage an den Owner:** So, oder soll die
+  Befangenheit eines Nachfolgers mit seinem Platz enden?
+- **J3** (Annahme vom 2026-12-22, umgesetzt) Ein Agent, den QTmux keiner Sitzung zuordnen kann (etwa über
+  das Netz), bekommt keine Meldungen des Auftragsbuchs und keinen geänderten Rollenbrief in seinen
+  Posteingang; er liest den Stand mit `list_tasks`. **Frage an den Owner:** Reicht das für Agenten auf
+  anderen Rechnern?
 - **B7** (Annahme, umgesetzt) Kommt ein Projekt in eine Familie, bekommt den vollen Rollenbrief nur,
   wessen vorgesetzte Stelle sich ändert (E5), also der Coordinator, und nur, wenn die Familie einen
   Meta-Coordinator hat. Alle übrigen bekommen eine kurze Zeile. Vorher ging der volle Brief mit der

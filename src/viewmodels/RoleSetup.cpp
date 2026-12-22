@@ -142,6 +142,12 @@ QString RoleSetup::keyOf(const proposal::Proposal &p)
 
 const proposal::Proposal *RoleSetup::findProposal(const QString &key) const
 {
+    // M3: Es gilt, was der Mensch zuletzt gezeigt bekam, solange es den Vorschlag noch gibt.
+    const auto known = [&key](const proposal::Proposal &x) { return keyOf(x) == key; };
+    if (const auto shown = m_shown.constFind(key); shown != m_shown.cend()
+        && (std::any_of(m_proposals.cbegin(), m_proposals.cend(), known)
+            || std::any_of(m_dirProposals.cbegin(), m_dirProposals.cend(), known)))
+        return &*shown;
     for (const proposal::Proposal &x : m_proposals)
         if (keyOf(x) == key) return &x;
     for (const proposal::Proposal &x : m_dirProposals)
@@ -199,13 +205,21 @@ void RoleSetup::refreshProposals()
             rememberTitles(p);
         }
     }
+    m_shown.removeIf([this](const auto &it) {
+        const auto same = [&it](const proposal::Proposal &x) { return keyOf(x) == it.key(); };
+        return std::none_of(m_proposals.cbegin(), m_proposals.cend(), same)
+               && std::none_of(m_dirProposals.cbegin(), m_dirProposals.cend(), same);
+    });
     if (had != hasProposals() || count != proposalCount() || hasProposals()) emit proposalsChanged();
 }
 
 QVariantList RoleSetup::proposals() const
 {
     QVariantList out;
-    for (const proposal::Proposal &p : m_proposals) out << proposalMap(p);
+    for (const proposal::Proposal &p : m_proposals) {
+        out << proposalMap(p);
+        m_shown.insert(keyOf(p), p);
+    }
     return out;
 }
 
@@ -236,6 +250,7 @@ QVariantMap RoleSetup::proposalForDirectory(const QString &dir)
     for (qsizetype i = m_dirProposals.size() - 1; i >= 0; --i)
         if (keyOf(m_dirProposals.at(i)) == key) m_dirProposals.removeAt(i);
     m_dirProposals << d.proposal;
+    m_shown.insert(key, d.proposal);
     rememberTitles(d.proposal);
     QVariantMap m = proposalMap(d.proposal);
     m.insert("error", QString());
@@ -346,8 +361,9 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     }
     const auto problems = h.check();
     Q_UNUSED(problems);   // Befunde zeigt die Oberfläche über den Aufbau; sie verhindern nichts.
-    st->replace(h);
+    if (!st->commit(h, &why)) return why;
     m_dirProposals.removeIf([&key](const proposal::Proposal &x) { return keyOf(x) == key; });
+    m_shown.remove(key);
     refreshProposals();
     return {};
 }
@@ -401,7 +417,17 @@ QString RoleSetup::setRoleSetTemplate(const QString &json)
     roleset::Template t;
     QString why;
     if (!roleset::fromJson(json.toUtf8(), &t, &why)) return why;
-    QSettings().setValue(kTemplateKey, roleset::toJson(t));
+    // M4: Erst geschrieben und zurückgelesen ist es gespeichert; sonst gilt weiter die alte Vorlage.
+    const QByteArray data = roleset::toJson(t);
+    QSettings s;
+    const QVariant old = s.value(kTemplateKey);
+    s.setValue(kTemplateKey, data);
+    s.sync();
+    if (m_settingsFailForTest || s.status() != QSettings::NoError || QSettings().value(kTemplateKey).toByteArray() != data) {
+        if (old.isValid()) s.setValue(kTemplateKey, old);
+        else s.remove(kTemplateKey);
+        return tr("Die Vorlage ließ sich nicht speichern.");
+    }
     emit roleSetTemplateChanged();
     return {};
 }
@@ -449,7 +475,8 @@ QVariantMap RoleSetup::planRoleSet(const QString &dir) const
     for (const roleset::Issue &i : p.issues)
         issues << QVariantMap{{"kind", roleset::problemKey(i.kind)}, {"slot", i.slot},
                               {"text", roleset::issueText(i)}, {"blocking", i.blocking}};
-    return QVariantMap{{"dir", p.dir}, {"projectExists", p.projectExists}, {"name", p.name},
+    return QVariantMap{{"dir", p.dir}, {"dirUnchecked", p.dirUnchecked},
+                       {"dirNote", p.dirUnchecked ? roleset::uncheckedDirText() : QString()}, {"projectExists", p.projectExists}, {"name", p.name},
                        {"shortName", p.shortName}, {"family", p.familyName}, {"executable", p.executable() && st && m_sessions},
                        {"fingerprint", QString::fromLatin1(p.fingerprint())},
                        {"sessions", sessions}, {"issues", issues}};
@@ -466,6 +493,9 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     if (QString::fromLatin1(p.fingerprint()) != fingerprint)
         return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
     if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
+    // J8: Einen Netzpfad hat der Plan nicht angefasst; jetzt hat der Mensch ausdrücklich angelegt.
+    if (const roleset::Environment env = environment(); p.dirUnchecked && (!env.isDirectory || !env.isDirectory(p.dir)))
+        return fail(tr("Dieses Verzeichnis gibt es nicht."));
 
     if (p.projectExists && !familyIn.trimmed().isEmpty()
         && familyIn.trimmed().compare(p.familyName.trimmed(), Qt::CaseInsensitive) != 0)
@@ -526,8 +556,16 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
                     h.setMembership(Membership{uid, NodeRef{NodeKind::Project, projectId}, role.value_or(Role::Worker), {}});
                 }
             }
+            // M2: Im Aufbau steht ab jetzt nur, was bleibt, nie der ganze Satz.
+            for (const QString &uid : std::as_const(plannedUids)) {
+                const bool stays = std::any_of(stubborn.cbegin(), stubborn.cend(), [&](const QVariant &v) {
+                    return m_sessions->sessionById(v.toMap().value("id").toInt())->uid() == uid;
+                });
+                if (!stays) h.clearMembership(uid);
+            }
             st->replace(h);
-            QVariantMap r = rollBackRoleSet(stubborn, uids, projectId, !p.projectExists, createdFamilyId, reason);
+            QVariantMap r = rollBackRoleSet(stubborn, uids, projectId, !p.projectExists, createdFamilyId, reason,
+                                            /*wasSaved=*/false);
             r.insert("undone", undone + r.value("undone").toList());
             r.insert("ok", false);
             refreshProposals();
@@ -539,7 +577,9 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         // hat (closeSession räumt Zugehörigkeiten), wird er zurückgesetzt; sonst schreibt der
         // Rückweg nichts und meldet keine Änderung.
         if (!(st->hierarchy() == snapshot)) st->replace(snapshot);
-        QVariantMap r = fail(reason);
+        // M3: Der Satz steht hier wie bei jeder anderen Rücknahme, die Dialoge ergänzen nichts.
+        QVariantMap r = fail(undone.isEmpty() ? reason : reason + QLatin1Char(' ') + tr("Der Rollensatz wurde zurückgenommen."));
+        r.insert("onDisk", QStringLiteral("before"));
         r.insert("rolledBack", true);
         r.insert("undone", undone);
         r.insert("remaining", QVariantList());
@@ -578,7 +618,8 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         if (failAt == ps.slot + 1)
             return rollback(tr("Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.").arg(failAt));
     }
-    st->replace(h);
+    // J4: Erst gespeichert ist es gelungen; sonst nimmt sich der Lauf ganz zurück.
+    if (!st->commit(h, &why)) return rollback(why);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
     watchPlacement(created, plannedUids, group, projectId, !p.projectExists, createdFamilyId, out);
@@ -658,7 +699,8 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
 }
 
 QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const QString &projectId,
-                                      bool projectCreated, const QString &createdFamilyId, const QString &reason)
+                                      bool projectCreated, const QString &createdFamilyId, const QString &reason,
+                                      bool wasSaved)
 {
     // Z3 (Annahme, Owner-Frage): nichts halb stehen lassen. Zurück nimmt der Lauf nur, was ER
     // angelegt hat; was der Mensch inzwischen dazugetan hat, bleibt. Z6: Danach wird nachgesehen,
@@ -734,10 +776,14 @@ QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStri
     text += remaining.isEmpty() ? tr("Der Rollensatz wurde zurückgenommen.")
                                 : tr("Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.")
                                       .arg(names.join(QStringLiteral(", ")));
+    // M2: Was auf der Platte steht, hängt davon ab, ob der Satz je gespeichert war.
     if (!saved)
         text += QLatin1Char(' ')
-                + tr("Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.");
+                + (wasSaved ? tr("Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.")
+                            : tr("Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart "
+                                 "fehlt, was hier geblieben ist."));
     return QVariantMap{{"rolledBack", remaining.isEmpty() && saved}, {"undone", undone}, {"remaining", remaining}, {"saved", saved},
+                       {"onDisk", saved ? QStringLiteral("current") : wasSaved ? QStringLiteral("role-set") : QStringLiteral("before")},
                        {"projectKept", kept}, {"error", text}};
 }
 
