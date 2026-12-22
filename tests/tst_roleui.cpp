@@ -1685,6 +1685,11 @@ private slots:
         // die Laufweite 330 % kommt auf den anderen Plattformen dorthin.
         QTest::newRow("1280-kasten") << 1280 << 330;
         QTest::newRow("860-kasten") << 860 << 330;
+        // R9: schmale Fläche, Seitenfeld ausklappbar.
+        for (int w : {719, 480, 320}) {
+            QTest::addRow("%d", w) << w << 100;
+            QTest::addRow("%d-kasten", w) << w << 330;
+        }
     }
     void overviewWideFontStaysInside()
     {
@@ -1712,7 +1717,7 @@ private slots:
         QStringList outside;
         const std::function<void(QQuickItem *, qreal)> walk = [&](QQuickItem *i, qreal limit) {
             if (!i->isVisible()) return;
-            if (i == canvas) limit = panel->mapToScene(QPointF(0, 0)).x();
+            if (i == canvas) limit = canvas->mapToScene(QPointF(canvas->width(), 0)).x();
             // Karten und Kästen begrenzen ihren Inhalt: Was darin steht, ragt nicht hinaus.
             const QString name = i->objectName();
             if (name.startsWith(QLatin1String("family-")) || name.startsWith(QLatin1String("project-"))
@@ -1744,8 +1749,63 @@ private slots:
             for (QQuickItem *c : i->childItems()) walk(c, limit);
         };
         walk(rig.win->contentItem(), rig.win->width());
+        const bool narrow = width < 720;
+        QCOMPARE(panel->isVisible(), !narrow);
+        if (narrow) {
+            // Ausgeklappt liegt das Feld über der Fläche; auch darin ragt nichts hinaus.
+            QCOMPARE(canvas->width(), qreal(width));
+            rig.click("panelToggle");
+            QTRY_VERIFY(panel->isVisible());
+            QTest::qWait(50);
+            shoot(rig.win, QStringLiteral("uebersicht-breite-schrift-%1-%2-feld").arg(width).arg(spacing));
+            walk(panel, rig.win->width());
+        } else {
+            QCOMPARE(canvas->mapToScene(QPointF(canvas->width(), 0)).x(), panel->mapToScene(QPointF(0, 0)).x());
+        }
         QVERIFY2(seen > 15, qPrintable(QString::number(seen)));   // die Suche findet etwas
         QVERIFY2(outside.isEmpty(), qPrintable(outside.join(QStringLiteral("; "))));
+    }
+
+    // R9: Schmale Fläche bedienen: Knopf mit Zahl, Esc schließt erst das Feld, „Rolle zuweisen …“
+    // gibt die Fläche frei, der Dialog passt ins Fenster, breiter gezogen ist alles wie zuvor.
+    void overviewNarrowPanelFoldsOut()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY2(openOverview(rig, 400, 700), qPrintable(m_why));
+        QQuickItem *panel = rig.item("waitingPanel");
+        QTRY_VERIFY(rig.item("panelToggle")->property("text").toString().contains(QStringLiteral("(1)")));
+        QVERIFY(!panel->isVisible());
+        rig.click("panelToggle");
+        QTRY_VERIFY(panel->isVisible());
+        ov(rig)->forceActiveFocus();
+        QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QVERIFY(!rig.root->property("closed").toBool());
+        rig.click("panelToggle");
+        rig.click("assign-vacancy|project:gamma|coordinator");
+        QTRY_VERIFY(!panel->isVisible());
+        QCOMPARE(ov(rig)->property("filterText").toString(), QStringLiteral("Gamma"));
+        QTRY_VERIFY(rig.item("card-" + uid(9)));
+        rig.win->resize(1000, 700);
+        QTRY_VERIFY(panel->isVisible() && !rig.item("panelToggle")->isVisible());
+    }
+    void dialogFitsANarrowWindow()
+    {
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        rig.win->resize(320, 700);
+        QTRY_COMPARE(rig.dlg->property("width").toReal(), 304.0);
+        QTest::qWait(50);
+        shoot(rig.win, QStringLiteral("dialog-schmal"));
+        for (const char *n : {"nodeBox", "role-worker", "applyButton", "cancelButton", "capabilities"}) {
+            QQuickItem *it = rig.item(n);
+            QVERIFY2(it, n);
+            const qreal l = it->mapToScene(QPointF(0, 0)).x(), r = it->mapToScene(QPointF(it->width(), 0)).x();
+            QVERIFY2(l >= 8 && r <= 312, qPrintable(QStringLiteral("%1: %2 bis %3").arg(QString::fromLatin1(n)).arg(l).arg(r)));
+        }
     }
 
     // Filter nach Text und nach Rolle, „Alles einklappen“, Zoom 50–150 %.

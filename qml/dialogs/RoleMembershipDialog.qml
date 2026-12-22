@@ -15,7 +15,8 @@ import QTmux
 // Esc schließt.
 AppDialog {
     id: dlg
-    width: 440
+    // Im schmalen Fenster schmaler (R9); alles darin füllt die Breite oder bricht um.
+    width: parent ? Math.min(440, parent.width - 16) : 440
     title: sessionLabel.length > 0 ? qsTr("Rolle und Zugehörigkeit · %1").arg(sessionLabel) : ""
 
     required property RoleOverview overview

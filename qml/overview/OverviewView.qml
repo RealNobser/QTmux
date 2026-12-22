@@ -221,6 +221,15 @@ FocusScope {
     readonly property real hairline: 1 / Math.min(1, zoom)
     function setZoom(z) { zoom = Math.max(0.5, Math.min(1.5, Math.round(z * 10) / 10)) }
 
+    // --- Schmale Fläche (R9) ------------------------------------------------------------
+    // Das Hauptfenster hat keine Mindestbreite, und die Seitenleiste nimmt bis zu 420 px. Unter
+    // 720 px bliebe neben dem festen Seitenfeld weniger als eine Karte. Dann liegt „Wartet auf
+    // Sie“ ausklappbar ÜBER der Fläche (Knopf mit Zahl in der Leiste), und die Werkzeugleiste
+    // hat zwei Zeilen. Getestet bis 320 px.
+    readonly property bool narrow: width < 720
+    property bool panelOpen: false
+    onNarrowChanged: panelOpen = false
+
     // --- Ziehen -------------------------------------------------------------------------
     property bool dragging: false
     property bool dragCancelled: false
@@ -297,9 +306,10 @@ FocusScope {
     // letzten Halt holt die Fokus-Wache zurück.
     activeFocusOnTab: true
 
-    // Esc in Stufen: erst ein Ziehen abbrechen, dann einen Filter löschen, dann schließen.
+    // Esc in Stufen: erst ein Ziehen abbrechen, dann das ausgeklappte Seitenfeld, dann einen Filter löschen, dann schließen.
     Keys.onEscapePressed: (e) => {
         if (ovRoot.dragging) ovRoot.cancelDrag()
+        else if (ovRoot.narrow && ovRoot.panelOpen) ovRoot.panelOpen = false
         else if (ovRoot.filterText.length > 0) ovRoot.setFilter("")
         else ovRoot.closeRequested()
         e.accepted = true
@@ -360,23 +370,25 @@ FocusScope {
         id: toolbar
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 48
+        height: ovRoot.narrow ? 84 : 48
         color: Theme.bgSidebar
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
         RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            id: leadRow
+            x: 12
+            width: ovRoot.narrow ? parent.width - 24 : implicitWidth
+            height: 48
             spacing: 10
             ToolBtn {
                 objectName: "backButton"
                 text: qsTr("Terminals")
                 chevron: true
-                maxWidth: toolbar.width * 0.2
+                maxWidth: toolbar.width * (ovRoot.narrow ? 0.35 : 0.2)
                 onClicked: ovRoot.closeRequested()
             }
             Text {
                 text: qsTr("Übersicht")
+                visible: toolbar.width >= 600
                 Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), toolbar.width * 0.15)
                 elide: Text.ElideRight
                 color: Theme.textBright
@@ -384,15 +396,31 @@ FocusScope {
                 font.bold: true
                 Layout.rightMargin: 8
             }
-            Item { Layout.fillWidth: true }
+            Item { visible: ovRoot.narrow; Layout.fillWidth: true }
+            ToolBtn {
+                objectName: "panelToggle"
+                visible: ovRoot.narrow
+                readonly property int count: panel.entries.length
+                text: count > 0 ? qsTr("Wartet auf Sie (%1)").arg(count) : qsTr("Wartet auf Sie")
+                maxWidth: toolbar.width * 0.4
+                onClicked: ovRoot.panelOpen = !ovRoot.panelOpen
+            }
+        }
+        RowLayout {
+            x: ovRoot.narrow ? 12 : leadRow.x + leadRow.width + 10
+            y: ovRoot.narrow ? 40 : 0
+            width: parent.width - 12 - x
+            height: ovRoot.narrow ? 40 : 48
+            spacing: ovRoot.narrow ? 6 : 10
+            Item { visible: !ovRoot.narrow; Layout.fillWidth: true }
             TextField {
                 id: filter
                 objectName: "filterField"
                 // Gibt als Einziges in der Leiste nach, damit die Knöpfe rechts im Fenster bleiben.
                 Layout.fillWidth: true
                 Layout.preferredWidth: 260
-                Layout.maximumWidth: 260
-                Layout.minimumWidth: 80
+                Layout.maximumWidth: ovRoot.narrow ? 100000 : 260
+                Layout.minimumWidth: 60
                 implicitHeight: 28
                 placeholderText: qsTr("Filtern: Name, Rolle, Kennung …")
                 placeholderTextColor: Theme.muted
@@ -422,7 +450,7 @@ FocusScope {
                 }
                 Text {
                     objectName: "zoomLabel"
-                    Layout.preferredWidth: Math.max(40, Math.min(Math.ceil(implicitWidth), 72))
+                    Layout.preferredWidth: Math.max(40, Math.min(Math.ceil(implicitWidth), ovRoot.narrow ? 48 : 72))
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("%1 %").arg(Math.round(ovRoot.zoom * 100))
@@ -441,7 +469,7 @@ FocusScope {
             ToolBtn {
                 objectName: "collapseAll"
                 text: ovRoot.allCollapsed ? qsTr("Alles ausklappen") : qsTr("Alles einklappen")
-                maxWidth: toolbar.width * 0.22
+                maxWidth: toolbar.width * (ovRoot.narrow ? 0.26 : 0.22)
                 enabled: !ovRoot.empty
                 onClicked: ovRoot.setAllCollapsed(!ovRoot.allCollapsed)
             }
@@ -454,7 +482,7 @@ FocusScope {
         objectName: "canvas"
         anchors.top: toolbar.bottom
         anchors.left: parent.left
-        anchors.right: panel.left
+        anchors.right: ovRoot.narrow ? parent.right : panel.left
         anchors.bottom: parent.bottom
         clip: true
         contentWidth: width
@@ -690,13 +718,15 @@ FocusScope {
         anchors.top: toolbar.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        width: 300
+        width: Math.min(300, ovRoot.width)
+        visible: !ovRoot.narrow || ovRoot.panelOpen
         source: ovRoot.board
         pendingReviews: ovRoot.pendingReviews
         pendingOthers: ovRoot.pendingOthers
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily
-        onAssignRequested: (e) => ovRoot.setFilter(e.projectName || e.familyName || "")
+        // Der Handgriff zeigt etwas auf der Fläche; liegt das Feld darüber, macht es Platz.
+        onAssignRequested: (e) => { ovRoot.panelOpen = false; ovRoot.setFilter(e.projectName || e.familyName || "") }
     }
 
     // Was beim Loslassen passiert bzw. warum es nicht geht, direkt unter der Maus.
