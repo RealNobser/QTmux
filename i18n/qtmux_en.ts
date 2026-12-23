@@ -6597,7 +6597,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="228"/>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="276"/>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="350"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="351"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>This family does not exist.</translation>
     </message>
@@ -6623,22 +6623,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>%1 as %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="353"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="355"/>
         <source>Die Familie ist nicht aufgelöst.</source>
         <translation>The family has not been dissolved.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="354"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="356"/>
         <source>Noch offen: %1.</source>
         <translation>Still open: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="355"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="357"/>
         <source>Schon zurückgezogen: %1.</source>
         <translation>Already withdrawn: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="356"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="358"/>
         <source>Zurückgezogen, aber noch nicht gespeichert: %1.</source>
         <translation>Withdrawn, but not saved yet: %1.</translation>
     </message>
@@ -6970,13 +6970,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::RoleOverview</name>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="197"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="198"/>
         <source>%1 (#%2)</source>
         <translation>%1 (#%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="198"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="228"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="199"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="229"/>
         <source>Sitzung läuft nicht</source>
         <translation>Session not running</translation>
     </message>
@@ -7006,371 +7006,376 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Tester</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="205"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="206"/>
         <source>ohne Rolle</source>
         <translation>No role</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="267"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="559"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="268"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="572"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="271"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="272"/>
         <source>Nicht möglich: „%1“ hat schon einen Coordinator (%2).</source>
         <translation>Not possible: “%1” already has a coordinator (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="272"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="273"/>
         <source>Projekt hat schon einen (%1)</source>
         <translation>Project already has one (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="274"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="275"/>
         <source>Nicht möglich: „%1“ hat schon einen Meta-Coordinator (%2).</source>
         <translation>Not possible: “%1” already has a meta coordinator (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="275"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="276"/>
         <source>Familie hat schon einen (%1)</source>
         <translation>Family already has one (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="281"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="282"/>
         <source>Nicht möglich: Ein %1 gehört an eine Familie.</source>
         <translation>Not possible: a %1 belongs on a family.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="282"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="283"/>
         <source>Nicht möglich: Ein %1 gehört an ein Projekt.</source>
         <translation>Not possible: a %1 belongs on a project.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="283"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="284"/>
         <source>nur an einer Familie</source>
         <translation>only on a family</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="283"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="284"/>
         <source>nur an einem Projekt</source>
         <translation>only on a project</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="288"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="289"/>
         <source>Nicht möglich: „%1“ hat schon %2 Sitzungen, mehr erlaubt das Projekt nicht.</source>
         <translation>Not possible: “%1” already has %2 sessions, the project allows no more.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="289"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="290"/>
         <source>Höchstzahl erreicht (%1)</source>
         <translation>Limit reached (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="292"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="293"/>
         <source>Prüfprofil „%1“ gibt es in „%2“ nicht</source>
         <translation>Review profile “%1” doesn&apos;t exist in “%2”</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="294"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="305"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="295"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="306"/>
         <source>Diesen Knoten gibt es nicht.</source>
         <translation>This node doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="296"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="297"/>
         <source>Der Aufbau hätte danach einen Befund.</source>
         <translation>The structure would then have a finding.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="304"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="305"/>
         <source>nur mit Projekt oder Familie</source>
         <translation>only with a project or family</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="334"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="357"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="752"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="768"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="335"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="358"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="765"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="781"/>
         <source>Der Aufbau ist nicht geladen.</source>
         <translation>The structure isn&apos;t loaded.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="368"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="765"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="369"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="778"/>
         <source>Unbekannte Rolle.</source>
         <translation>Unknown role.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="373"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="374"/>
         <source>Nicht möglich: Die Sitzung gehört zu keinem Projekt.</source>
         <translation>Not possible: the session doesn&apos;t belong to a project.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="389"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="390"/>
         <source>Loslassen: in „%1“ aufnehmen, andere Rolle wählen …</source>
         <translation>Drop: add to “%1”, choose another role …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="394"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="395"/>
         <source>Loslassen: aus dem Projekt nehmen …</source>
         <translation>Drop: remove from the project …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="396"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="397"/>
         <source>Loslassen: in „%1“ als %2 aufnehmen …</source>
         <translation>Drop: add to “%1” as %2 …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="398"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="399"/>
         <source>Loslassen: Rolle %1 wählen …</source>
         <translation>Drop: choose the role %1 …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="400"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="401"/>
         <source>Loslassen: in „%1“ aufnehmen, Rolle wählen …</source>
         <translation>Drop: add to “%1”, choose a role …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="408"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="409"/>
         <source>Eine Sitzung wie bisher.</source>
         <translation>A session as before.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="421"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
         <source>die Sitzungen der Familie</source>
         <translation>the family&apos;s sessions</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="421"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
         <source>die Sitzungen des Projekts</source>
         <translation>the project&apos;s sessions</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="423"/>
         <source>einen Teil der Sitzungen der Familie</source>
         <translation>some of the family&apos;s sessions</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="423"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="424"/>
         <source>einen Teil der Sitzungen des Projekts</source>
         <translation>some of the project&apos;s sessions</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="424"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="425"/>
         <source>die Sitzungen der Projekte darin</source>
         <translation>the sessions of its projects</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="424"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="425"/>
         <source>weitere Sitzungen</source>
         <translation>other sessions</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="433"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="445"/>
         <source>Hält die Projekte der Familie auf gleichem Stand. Sieht und liest alles in der Familie, weist nur Coordinators an und gibt Auslieferungen frei.</source>
         <translation>Keeps the family&apos;s projects in step. Sees and reads everything in the family, instructs only coordinators and approves releases.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="436"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="448"/>
         <source>Führt das Projekt. Erschafft, startet, stoppt und löscht Sitzungen des Projekts und vergibt Aufträge.</source>
         <translation>Leads the project. Creates, starts, stops and deletes the project&apos;s sessions and assigns tasks.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="440"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="452"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Sie. Erschafft, startet und stoppt keine Sitzungen.</source>
         <translation>Works on a task and controls only itself. Reports to you. Doesn&apos;t create, start or stop sessions.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="441"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="453"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an %1. Erschafft, startet und stoppt keine Sitzungen.</source>
         <translation>Works on a task and controls only itself. Reports to %1. Doesn&apos;t create, start or stop sessions.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="445"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="457"/>
         <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
         <translation>Reviews against the review profile. Reads sessions and tasks, writes findings and a verdict, and changes nothing.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="448"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="460"/>
         <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
         <translation>Checks that it runs. Reads sessions and tasks, writes findings and a verdict, and changes nothing.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="456"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="468"/>
         <source>sich selbst</source>
         <translation>itself</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="465"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="474"/>
+        <source>die Coordinators der Projekte darin</source>
+        <translation>the coordinators of its projects</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="478"/>
         <source>Sieht und liest: %1</source>
         <translation>Sees and reads: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="467"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="480"/>
         <source>Steuert: nichts</source>
         <translation>Controls: nothing</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="467"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="480"/>
         <source>Steuert: %1</source>
         <translation>Controls: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="469"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="482"/>
         <source>Erschafft Sitzungen: ja, an diesem Platz</source>
         <translation>Creates sessions: yes, at this place</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="470"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="483"/>
         <source>Erschafft Sitzungen: nein</source>
         <translation>Creates sessions: no</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="471"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="484"/>
         <source>Meldet an: Sie</source>
         <translation>Reports to: you</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="471"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="484"/>
         <source>Meldet an: %1</source>
         <translation>Reports to: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="473"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="486"/>
         <source>Aufbau und Fokus ändern nur Sie.</source>
         <translation>Only you change the structure and the focus.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="481"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="494"/>
         <source>Kein Projekt</source>
         <translation>No project</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="488"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="501"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="492"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="505"/>
         <source>Familie %1</source>
         <translation>Family %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="584"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="597"/>
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="584"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="597"/>
         <source>Review</source>
         <translation>Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="605"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="618"/>
         <source>Kein eigener Prüfer. %1 kommt von der Familie (%2).</source>
         <translation>No reviewer of its own. %1 comes from the family (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="616"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="629"/>
         <source>Auslieferung: nur durch Sie</source>
         <translation>Release: only by you</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="622"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="635"/>
         <source>Auslieferung: Freigabe durch Sie</source>
         <translation>Release: approved by you</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="623"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="636"/>
         <source>Auslieferung: Freigabe durch %1</source>
         <translation>Release: approved by %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="634"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="647"/>
         <source>Mehrere Coordinators: %1</source>
         <translation>Several coordinators: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="638"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="651"/>
         <source>Mehr Sitzungen als erlaubt: %1 von höchstens %2</source>
         <translation>More sessions than allowed: %1 of at most %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="642"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="655"/>
         <source>Verzeichnis auch in einem anderen Projekt: %1</source>
         <translation>Directory also in another project: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="645"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="715"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="658"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="728"/>
         <source>Rolle am falschen Platz: %1</source>
         <translation>Role in the wrong place: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="648"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="718"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="661"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="731"/>
         <source>Unbekanntes Prüfprofil: %1</source>
         <translation>Unknown review profile: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="651"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="664"/>
         <source>Die Familie des Projekts gibt es nicht.</source>
         <translation>The project&apos;s family doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="654"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="667"/>
         <source>Ein Tor steht zweimal in der Prüfkette: %1</source>
         <translation>A gate appears twice in the review chain: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="657"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="670"/>
         <source>Tor mit unbekanntem Prüfprofil: %1</source>
         <translation>Gate with an unknown review profile: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="660"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="721"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="673"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="734"/>
         <source>Befund am Aufbau</source>
         <translation>Finding in the structure</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="711"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="724"/>
         <source>Mehrere Meta-Coordinatoren: %1</source>
         <translation>Several meta coordinators: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="754"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="767"/>
         <source>Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).</source>
         <translation>The structure can&apos;t be saved in this session (%1).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="756"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="769"/>
         <source>Die Änderung wurde nicht angenommen.</source>
         <translation>The change wasn&apos;t accepted.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="763"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="776"/>
         <source>Keine Sitzung gewählt.</source>
         <translation>No session selected.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="773"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="786"/>
         <source>Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.</source>
         <translation>This session is no longer running. Nothing was changed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="802"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="815"/>
         <source>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</source>
         <translation>Open tasks that stay behind and count as orphaned: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="804"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="817"/>
         <source>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</source>
         <translation>Open tasks whose release someone else decides afterwards: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="806"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="819"/>
         <source>Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.</source>
         <translation>Open tasks with a gate that has no reviewer afterwards: %1.</translation>
     </message>
@@ -7379,13 +7384,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The name can&apos;t be empty.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="815"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="829"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="828"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="842"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="826"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="839"/>
         <source>Das Kürzel hat ein bis vier Zeichen.</source>
         <translation>The short name has one to four characters.</translation>
     </message>

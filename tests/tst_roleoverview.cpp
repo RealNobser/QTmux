@@ -566,6 +566,31 @@ private slots:
         }
     }
 
+    // An der Familie: Der Meta-Coordinator liest alles, steuert aber nur die Coordinators. Ein Prüfer
+    // dort steuert niemanden. Beide Hälften stehen auch in der Regel selbst.
+    void atAFamilyTheBoxNamesOnlyTheCoordinators()
+    {
+        Rig rig;
+        const auto lineOf = [](const QStringList &all, const QString &start) {
+            for (const QString &l : all) if (l.startsWith(start)) return l;
+            return QString();
+        };
+        const QStringList meta = rig.view.capabilities(uid(1), "family", "fam", "meta-coordinator");
+        QCOMPARE(lineOf(meta, "Sieht und liest: "),
+                 QStringLiteral("Sieht und liest: sich selbst, die Sitzungen der Familie, die Sitzungen der Projekte darin"));
+        QCOMPARE(lineOf(meta, "Steuert: "), QStringLiteral("Steuert: sich selbst, die Coordinators der Projekte darin"));
+        const auto steers = [&](int n) {
+            return roleaccess::decide(rig.store.hierarchy(), roleaccess::Caller::session(uid(1)),
+                                      roleaccess::Action::SendInput, roleaccess::Target::session(uid(n))).allowed;
+        };
+        QVERIFY(steers(2) && steers(4) && !steers(3) && !steers(7));
+        for (const char *role : {"reviewer", "tester"}) {
+            const QStringList c = rig.view.capabilities(uid(5), "family", "fam", role);
+            QCOMPARE(lineOf(c, "Steuert: "), QStringLiteral("Steuert: sich selbst"));
+            QVERIFY2(lineOf(c, "Sieht und liest: ").contains("die Sitzungen der Projekte darin"), role);
+        }
+    }
+
     void workerReportsToItsCoordinator()
     {
         Rig rig;

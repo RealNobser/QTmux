@@ -9,6 +9,7 @@
 #include "Session.h"
 #include "TaskBookStore.h"
 
+#include <QUuid>
 #include <QJsonObject>
 #include <QTimer>
 #include <QSet>
@@ -422,6 +423,17 @@ QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKi
     const QString partNode = atFamily ? tr("einen Teil der Sitzungen der Familie")
                                       : tr("einen Teil der Sitzungen des Projekts");
     const QString others = atFamily ? tr("die Sitzungen der Projekte darin") : tr("weitere Sitzungen");
+    // `whoAmI` fasst alles außerhalb des eigenen Platzes zu einem „einen Teil“ zusammen. Ob ein Worker in
+    // einem Projekt der Familie dazugehört, sagt erst die Regel selbst, an einer Probe (QTMUX-168).
+    const auto reachesWorkers = [&](roleaccess::Action action) {
+        Hierarchy probe = trial;
+        hierarchy::Project p;
+        p.id = p.name = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        p.familyId = node->id;
+        const QString worker = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        return probe.upsertProject(p) && probe.setMembership({worker, {NodeKind::Project, p.id}, Role::Worker, {}})
+            && roleaccess::decide(probe, me, action, roleaccess::Target::session(worker)).allowed;
+    };
 
     QStringList superiors;
     for (const QString &u : roleaccess::reportTargets(trial, uid)) superiors << labelOf(u);
@@ -451,19 +463,20 @@ QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKi
         break;
     }
     // Abgeleitet aus der Rechte-Regel.
-    auto scopes = [&](const char *action) {
+    auto scopes = [&](const char *action, roleaccess::Action rule) {
         QStringList parts;
         if (right(action, "self") == QLatin1String("yes")) parts << tr("sich selbst");
         const QString n = right(action, "node");
         if (n == QLatin1String("yes")) parts << ownNode;
         else if (n == QLatin1String("some")) parts << partNode;
         const QString o = right(action, "other");
-        if (o == QLatin1String("yes") || o == QLatin1String("some")) parts << others;
+        if (o == QLatin1String("yes") || o == QLatin1String("some"))
+            parts << (!atFamily || reachesWorkers(rule) ? others : tr("die Coordinators der Projekte darin"));
         return parts;
     };
-    const QStringList sees = scopes("read-screen");
+    const QStringList sees = scopes("read-screen", roleaccess::Action::ReadScreen);
     if (!sees.isEmpty()) out << tr("Sieht und liest: %1").arg(sees.join(QStringLiteral(", ")));
-    const QStringList steers = scopes("send-input");
+    const QStringList steers = scopes("send-input", roleaccess::Action::SendInput);
     out << (steers.isEmpty() ? tr("Steuert: nichts") : tr("Steuert: %1").arg(steers.join(QStringLiteral(", "))));
     const QString create = right("create-session", "node");
     out << (create == QLatin1String("yes") ? tr("Erschafft Sitzungen: ja, an diesem Platz")
