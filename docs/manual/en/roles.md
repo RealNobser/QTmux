@@ -529,6 +529,8 @@ count.** If there are none, the dialog warns you, because every task then stops 
   role, the role dialog opens, and afterwards you are back. Your draft is kept; the role applies at once.
 - **If the checker isn't running,** start it again, or give the role to a running session.
 - **If you take the role away from the last checker of a check,** the role dialog says so and requires a tick.
+- **Checkers in the family** only check while the project belongs to it. If the project changes family, or you dissolve the family,
+  and a check would lose its last checker, that dialog requires a tick too.
 
 Nobody checks a task they are involved in. For a single task there may therefore be fewer.
 

@@ -245,8 +245,9 @@ vorher den Block „Aufräumen“ am Ende ausführen.
     durchgestrichen mit „Rückgängig“, unten steht „Schwere Folge: Aufträge gelten sofort als freigegeben.“ „Folgen
     ansehen …“ **doppelklicken**. *Erwartet:* Die Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“
     ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“. *Erwartet:* „Keine Änderungen.“ Dann „Prüfschritt
-    hinzufügen“ › „Review“, rechts bei „Wer das Review machen darf“ „Neues Prüfprofil …“, „Funk“, „Anlegen und
-    verlangen“. *Erwartet:* „Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.“ „Abbrechen“,
+    hinzufügen“ › „Review“, rechts bei „Wer das Review machen darf“ „Neues Prüfprofil …“, „Funk“ eintippen und
+    links „Test“ anklicken. *Erwartet:* Am neuen Schritt steht „neues Prüfprofil angefangen“, „Speichern“ ist gesperrt. Zurück auf
+    den neuen Schritt: Der Kasten steht mit „Funk“ noch da. „Anlegen und verlangen“. *Erwartet:* „Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.“ „Abbrechen“,
     „Verwerfen“.
 12. **Nichts geht still verloren:** Projekteinstellungen, bei „Test“ den Namen ändern, dann neben den Dialog klicken.
     *Erwartet:* Unten „Änderungen verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe

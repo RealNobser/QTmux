@@ -553,6 +553,8 @@ stehen.
   sofort.
 - **Läuft der Prüfer nicht,** starten Sie ihn wieder, oder geben Sie einer laufenden Sitzung die Rolle.
 - **Nehmen Sie im Rollen-Dialog dem letzten Prüfer eines Schritts die Rolle,** sagt er das und verlangt ein Häkchen.
+- **Prüfer an der Familie** prüfen nur, solange das Projekt dazugehört. Wechselt es die Familie oder lösen Sie sie auf und fehlt
+  einem Schritt danach der letzte Prüfer, verlangt auch dieser Dialog ein Häkchen.
 
 Wer an einem Auftrag selbst beteiligt ist, prüft ihn nicht. Bei einem einzelnen Auftrag können es deshalb weniger sein.
 

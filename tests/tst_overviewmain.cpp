@@ -3031,7 +3031,12 @@ private slots:
             QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(last));
         }
         QVERIFY(enter(settings, QStringLiteral("newProfileName"), QStringLiteral("Funk")));
+        QVERIFY(choose(0));   // der angefangene Kasten wartet am dritten Schritt
+        QTRY_VERIFY(says(QStringLiteral("neues Prüfprofil angefangen")));
+        QVERIFY(!button(QStringLiteral("Speichern")));
         shot("p4-neu");
+        QVERIFY(choose(2));
+        QTRY_VERIFY(part("newProfileName") && part("newProfileName")->property("text").toString() == QStringLiteral("Funk"));
         QVERIFY(press(QStringLiteral("Anlegen und verlangen")));
         QTRY_COMPARE(line(), QStringLiteral("Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer."));
         shot("p4-kein-pruefer");
