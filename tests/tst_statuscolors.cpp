@@ -11,7 +11,8 @@
 //     bgSidebar, sidebarHover, sidebarSelected, bgElevated  — alle vier Rollen;
 //   Text >= 4,5:1: warn gegen bgMain (Einstellungen), bgSidebar + sidebarHover
 //     (MCP-Feld der Statusleiste, auch gehovert), bgElevated (Dialoge);
-//     danger gegen bgElevated (Dialoge); textBright auf der 14-%-danger-Tönung
+//     danger gegen bgElevated (Dialoge); danger und muted gegen bgMain (Mittelteil der
+//     „Projekteinstellungen“, QTMUX-187); textBright auf der 14-%-danger-Tönung
 //     des Downgrade-Kastens (UpdateDialog).
 // Teil 2 (oldLiteralsFailContract): eingebaute Gegenprobe — dieselbe Prüfung mit den
 // alten Literalen muss im hellen Design scheitern. Ohne sie bewiese ein grüner
@@ -86,6 +87,9 @@ QStringList violations(const Theme &t, const Roles &r)
     need("warn-Text", r.warn, "sidebarHover", t.sidebarHover(), 4.5);
     need("warn-Text", r.warn, "bgElevated", t.bgElevated(), 4.5);
     need("danger-Text", r.danger, "bgElevated", t.bgElevated(), 4.5);
+    need("danger-Text", r.danger, "bgMain", t.bgMain(), 4.5);
+    need("muted-Text", r.muted, "bgMain", t.bgMain(), 4.5);
+    need("ok", r.ok, "bgMain", t.bgMain(), 3.0);
     need("textBright", t.textBright(), "danger-Toenung", over(r.danger, 0.14, t.bgElevated()), 4.5);
     return out;
 }
@@ -177,6 +181,12 @@ void tst_statuscolors::oldLiteralsFailContract()
              qPrintable(v.join(QLatin1Char('\n'))));
     QVERIFY(has(QStringLiteral("ok #46d369 auf bgSidebar")));
     QVERIFY(has(QStringLiteral("danger-Text #e5534b auf bgElevated")));
+    QVERIFY(has(QStringLiteral("danger-Text #e5534b auf bgMain")));
+    Theme d;
+    d.setMode(Theme::Dark);
+    const QStringList dark = violations(d, old);
+    QVERIFY2(std::any_of(dark.cbegin(), dark.cend(), [](const QString &s) { return s.startsWith(QStringLiteral("muted-Text #5a5d6a auf bgMain")); }),
+             qPrintable(dark.join(QLatin1Char('\n'))));
     // Kontrollwert unabhängig vom Theme: Schwarz/Weiß = 21:1.
     QCOMPARE(qRound(contrast(Qt::black, Qt::white) * 100), 2100);
 }
