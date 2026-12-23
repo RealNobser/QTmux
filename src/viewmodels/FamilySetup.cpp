@@ -331,7 +331,8 @@ QVariantMap FamilySetup::dissolveFamily(const QString &familyId, const QString &
     const QList<taskbook::Task> open = openTasksOf(ts->book(), familyId);
     QStringList stored, unsaved, left;
     const auto settle = [&] { if (!ts->dirty()) { stored += unsaved; unsaved.clear(); } };
-    QString reason;
+    QStringList why;   // jeder Grund einmal; ein späterer verdrängt keinen früheren
+    const auto because = [&why](const QString &r) { if (!r.isEmpty() && !why.contains(r)) why << r; };
     for (const taskbook::Task &t : open) {
         // Nach dem ersten Fehlschlag nichts mehr anfassen. Reine Absicherung: Die Rückfrage hat jeden Rückzug
         // vorher durchgespielt, und ein Buch, das nicht schreibt, lehnt die übrigen ohnehin ab.
@@ -339,22 +340,23 @@ QVariantMap FamilySetup::dissolveFamily(const QString &familyId, const QString &
         const taskbook::Result r = ts->apply(st->hierarchy(), roleaccess::Caller::human(), t.ref, taskbook::Op::Withdraw, withdrawArgs());
         if (r.ok) { unsaved << taskName(t); settle(); continue; }
         left << taskName(t);
-        reason = ts->acceptsChanges() ? r.message() : ts->problem();
+        because(ts->acceptsChanges() ? r.message() : ts->problem());
     }
     bool written = left.isEmpty();
     // Nur schreiben, was sich geändert hat; ein leeres Buch braucht keine Datei.
-    if (!open.isEmpty() && !ts->saveNow()) { written = false; reason = ts->problem(); }
+    if (!open.isEmpty() && !ts->saveNow()) { written = false; because(ts->problem()); }
     settle();
     if (written) {
         hierarchy::Hierarchy h = st->hierarchy();
-        if (!h.removeFamily(familyId)) reason = tr("Diese Familie gibt es nicht.");
-        else if (st->commit(h, &reason)) return done();
+        QString reason = tr("Diese Familie gibt es nicht.");
+        if (h.removeFamily(familyId) && st->commit(h, &reason)) return done();
+        because(reason);
     }
     QStringList said{tr("Die Familie ist nicht aufgelöst.")};
     if (!left.isEmpty()) said << tr("Noch offen: %1.").arg(left.join(QStringLiteral(", ")));
     if (!stored.isEmpty()) said << tr("Schon zurückgezogen: %1.").arg(stored.join(QStringLiteral(", ")));
     if (!unsaved.isEmpty()) said << tr("Zurückgezogen, aber noch nicht gespeichert: %1.").arg(unsaved.join(QStringLiteral(", ")));
-    said << reason;
+    said << why;
     return failed(said.join(QLatin1Char(' ')));
 }
 

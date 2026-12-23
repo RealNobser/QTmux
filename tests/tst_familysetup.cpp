@@ -355,6 +355,7 @@ private slots:
         QTest::addColumn<QString>("unsaved");
         QTest::addColumn<QString>("open");
         QTest::newRow("beim ersten") << 0 << 0 << "" << "„Eins“" << "„Zwei“ „Drei“";
+        QTest::newRow("andere Gruende") << 0 << 0 << "" << "„Eins“" << "„Zwei“ „Drei“";   // jeder Versuch scheitert anders
         QTest::newRow("mittendrin") << 0 << 2 << "„Eins“" << "„Zwei“" << "„Drei“";
         QTest::newRow("am Ende") << 60000 << 0 << "" << "„Eins“ „Zwei“ „Drei“" << "";
     }
@@ -374,12 +375,14 @@ private slots:
         rig.book.setRetryDelayMs(0);
         const QString confirm = rig.setup.planDissolve("F1").value("confirm").toString();
         int writes = 0;
+        const bool differs = QTest::currentDataTag() == QByteArray("andere Gruende");
         rig.book.setWriterForTest([&](const QString &p, const QByteArray &d, QString *why) {
             if (writes++ < good) {
                 QFile f(p);
                 return f.open(QIODevice::WriteOnly) && f.write(d) == d.size();
             }
             *why = QStringLiteral("Platte voll");
+            if (differs) *why += QStringLiteral(" (%1)").arg(writes);
             return false;
         });
         const QVariantMap r = rig.setup.dissolveFamily("F1", confirm);
@@ -387,6 +390,9 @@ private slots:
         QVERIFY(!r.value("ok").toBool());
         QVERIFY(rig.store.hierarchy() == before);
         QVERIFY2(said.startsWith(QStringLiteral("Die Familie ist nicht aufgelöst.")) && said.contains(QStringLiteral("Platte voll")), qPrintable(said));
+        // Der spätere Grund verdrängt den früheren nicht, und derselbe steht nur einmal da.
+        QCOMPARE(said.count(QStringLiteral("Platte voll")), differs ? 2 : 1);
+        if (differs) QVERIFY2(said.contains(QStringLiteral("(%1)").arg(writes)) && said.contains(QStringLiteral("(%1)").arg(writes - 1)), qPrintable(said));
         // Jeder Name steht genau hinter seinem Satz; ohne Namen fehlt der Satz.
         const QStringList heads{QStringLiteral("Noch offen: "), QStringLiteral("Schon zurückgezogen: "), QStringLiteral("Zurückgezogen, aber noch nicht gespeichert: ")};
         const QStringList want{open, stored, unsaved};
