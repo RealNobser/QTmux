@@ -20,7 +20,7 @@
   // dist/main.js) — eine `type: shell`-Task findet sie nicht und baut still wieder selbst.
   // Der Weg, der wirklich trägt: die Erweiterung auf den cmake-Wrapper zeigen lassen, der
   // die VS-2022-Umgebung selbst herstellt (Details in tools/cmake-vsdev.cmd):
-  //     "cmake.cmakePath": "d:\\projects\\_ClaudeWorkspace\\QTmux\\tools\\cmake-vsdev.cmd"
+  //     "cmake.cmakePath": "C:\\Pfad\\zu\\QTmux\\tools\\cmake-vsdev.cmd"
   // Das gehört in die BENUTZER-Einstellungen und nicht hierher: diese Datei gilt für alle
   // Plattformen, der Pfad existiert nur unter Windows. Ohne den Wrapper bleiben
   // Strg+Umschalt+B und F5 (beide gehen über tasks.json → tools/vsdev-build.cmd) die

@@ -19,7 +19,7 @@ struct TerminalGrid {
 /// und Neuaufbauen des Pane-Baums (Window-Wechsel, Pane-Reorder) meldet Qt für ein Item
 /// transient die Größe 0×0 — und `geometryChange` feuert dafür. Ein auf 1 geklemmtes Raster
 /// hätte `Session::resize(1, 1)` zur Folge: libvterm kürzt dann JEDE Zeile auf ihr erstes
-/// Zeichen (aus `H:\_ClaudeWorkspace>` wird `H`) und schiebt alles in den Scrollback. Der
+/// Zeichen (aus `H:\Projekte>` wird `H`) und schiebt alles in den Scrollback. Der
 /// Bildschirm ist danach leer, das Pane sieht „nicht gerendert" aus, obwohl die Session lebt
 /// und korrekt gezeichnet wird — der Inhalt ist unwiederbringlich verstümmelt.
 /// Ohne gültige Größe behält der Aufrufer sein bisheriges Raster, bis eine echte Größe kommt.
