@@ -47,6 +47,24 @@ QString digest(const QStringList &parts)
     return QString::fromLatin1(QCryptographicHash::hash(parts.join(QChar(0x1f)).toUtf8(), QCryptographicHash::Sha256).toHex().left(32));
 }
 
+/// „A-3 „Titel““, für einen Satz.
+QString taskName(const taskbook::Task &t) { return shown(FamilySetup::tr("%1 „%2“").arg(t.label(), t.title)); }
+
+QList<taskbook::Task> openTasksOf(const taskbook::Book &b, const QString &familyId)
+{
+    QList<taskbook::Task> out;
+    for (const taskbook::Task &t : b.tasks())
+        if (!taskbook::isClosed(t.state) && t.ref.node == hierarchy::NodeRef{hierarchy::NodeKind::Family, familyId}) out << t;
+    return out;
+}
+
+taskbook::OpArgs withdrawArgs()
+{
+    taskbook::OpArgs a;
+    a.text = FamilySetup::tr("Familie aufgelöst");
+    return a;
+}
+
 QString nameOfFamily(const hierarchy::Hierarchy &h, const QString &id)
 {
     const hierarchy::Family *f = h.family(id);
@@ -202,7 +220,9 @@ QVariantMap FamilySetup::planFamily(const QString &familyId, const QStringList &
     hierarchy::Hierarchy after = now;
     QString why, bad;
     // Eine neue Familie gibt es im Vergleich schon, unter vorläufiger Kennung: Ihr Name ändert keine Folge.
-    const QString id = familyId.isEmpty() ? QStringLiteral("new-family") : familyId;
+    // Sie ist bei gleichem Aufbau immer dieselbe (der Abdruck enthält sie) und nie die einer vorhandenen.
+    QString id = familyId.isEmpty() ? QStringLiteral("new-family") : familyId;
+    while (familyId.isEmpty() && now.family(id)) id += QLatin1Char('-');
     if (familyId.isEmpty() && !after.upsertFamily({id, id}, &why)) return failed(why);
     if (!after.family(id)) return failed(tr("Diese Familie gibt es nicht."));
     if (!setProjects(&after, id, projectIds, &bad, &why)) return failedAt(bad, why);
@@ -263,30 +283,34 @@ QVariantMap FamilySetup::planDissolve(const QString &familyId, const QVariantMap
         const QString role = rolebrief::roleName(now.membershipOf(uid)->role), title = shown(sessionNames.value(uid).toString());
         sessions << (title.isEmpty() ? role : tr("%1 als %2").arg(title, role));
     }
-    static const taskbook::Book kEmpty;
+    // Ein Buch, das nicht gelesen ist, sieht leer aus: Ob die Familie offene Aufträge hat, weiß dann niemand.
     const TaskBookStore *ts = book();
-    const taskbook::Book &b = ts ? ts->book() : kEmpty;
-    const familyrules::Impact i = familyrules::impactBetween(now, after, b);
-    for (const taskbook::Task &t : b.tasks()) {
-        if (taskbook::isClosed(t.state)) continue;
-        const QString key = taskbook::nodeKey(t.ref.node) + QLatin1Char('#') + QString::number(t.ref.number);
-        const QString said = shown(tr("%1 „%2“").arg(t.label(), t.title));
-        const bool own = t.ref.node == hierarchy::NodeRef{hierarchy::NodeKind::Family, familyId};
-        if (!own && !i.affected.contains(key)) continue;
-        (own ? tasks : others) << said;
-        print << key + QLatin1Char('/') + taskbook::stateKey(t.state) + said;
+    if (!ts) return failed(tr("Das Auftragsbuch ist nicht verfügbar."));
+    if (!ts->acceptsChanges()) return failed(ts->problem());
+    if (!st->writable()) return failed(st->status().value(QLatin1String("message")).toString());
+    const auto note = [&print](QStringList *to, const taskbook::Task &t) {
+        *to << taskName(t);
+        print << taskbook::nodeKey(t.ref.node) + QLatin1Char('#') + QString::number(t.ref.number) + QLatin1Char('/')
+                     + taskbook::stateKey(t.state) + to->last();
+    };
+    // Die Folgen zählen am Buch von danach: Was zurückgezogen wird, ist weder verwaist noch wartet es auf
+    // eine Freigabe. Ginge ein Rückzug nicht, zeigte es sich hier, bevor etwas geschieht.
+    taskbook::Book b = ts->book();
+    for (const taskbook::Task &t : openTasksOf(ts->book(), familyId)) {
+        note(&tasks, t);
+        const taskbook::Result r = b.apply(now, roleaccess::Caller::human(), t.ref, taskbook::Op::Withdraw, withdrawArgs(), t.updatedMs);
+        if (!r.ok) return failed(taskName(t) + QStringLiteral(": ") + r.message());
     }
-    // Sonst blieben sie offen an einer Familie, die es nicht mehr gibt, und niemand sähe sie.
-    if (!tasks.isEmpty() && !ts->acceptsChanges()) return failed(ts->problem());
+    const familyrules::Impact i = familyrules::impactBetween(now, after, b);
+    for (const taskbook::Task &t : b.tasks())
+        if (i.affected.contains(taskbook::nodeKey(t.ref.node) + QLatin1Char('#') + QString::number(t.ref.number))) note(&others, t);
 
     QStringList lines{tr("Die Familie „%1“ wird aufgelöst. Ihre Projekte bleiben, und keine Sitzung wird beendet.").arg(shown(f->name))};
     line(&lines, tr("Projekte, die danach zu keiner Familie gehören:"), projects);
     line(&lines, tr("Sitzungen an der Familie, die Rolle und Platz verlieren, aber weiterlaufen:"), sessions);
     line(&lines, tr("Offene Aufträge der Familie, die zurückgezogen werden:"), tasks, true);   // was endet, steht einzeln da
     line(&lines, tr("Offene Aufträge in den Projekten, für die sich etwas ändert:"), others);
-    familyrules::Impact rest = i;
-    rest.detached = std::max<int>(0, i.detached - int(tasks.size()));   // die der Familie stehen schon oben
-    impactLines(&lines, rest);
+    impactLines(&lines, i);
     if (tasks.isEmpty() && !i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
     return QVariantMap{{"ok", true}, {"error", QString()}, {"text", lines.join(QLatin1Char('\n'))},
                        {"projects", int(projects.size())}, {"sessions", int(sessions.size())},
@@ -299,25 +323,33 @@ QVariantMap FamilySetup::dissolveFamily(const QString &familyId, const QString &
     if (!plan.value("ok").toBool()) return failed(plan.value("error").toString());
     if (confirm.isEmpty() || plan.value("confirm").toString() != confirm) return failed(staleText());
     HierarchyStore *st = store();
-    const hierarchy::Hierarchy before = st->hierarchy();
-    hierarchy::Hierarchy h = before;
-    QString why;
-    if (!h.removeFamily(familyId)) return failed(tr("Diese Familie gibt es nicht."));
-    if (!st->commit(h, &why)) return failed(why);
     TaskBookStore *ts = book();
-    if (!ts) return done();
-    // Mit dem Aufbau von vorher: Nur er weiß noch, wer beteiligt war und Bescheid bekommt.
-    QList<taskbook::TaskRef> open;
-    for (const taskbook::Task &t : ts->book().tasks())
-        if (!taskbook::isClosed(t.state) && t.ref.node == hierarchy::NodeRef{hierarchy::NodeKind::Family, familyId}) open << t.ref;
-    taskbook::OpArgs a;
-    a.text = tr("Familie aufgelöst");
-    for (const taskbook::TaskRef &ref : std::as_const(open)) {
-        const taskbook::Result r = ts->apply(before, roleaccess::Caller::human(), ref, taskbook::Op::Withdraw, a);
-        if (!r.ok) qWarning("QTmux: Auftrag %d der aufgelösten Familie blieb offen: %s", ref.number, qPrintable(taskbook::reasonText(r.reason)));
+    // Erst die Aufträge, dann der Aufbau: Bricht es dazwischen ab, steht die Familie noch da und ihre
+    // Aufträge sind zurückgezogen, zu sehen und zu wiederholen. Umgekehrt blieben sie offen an einer
+    // Familie, die es nicht mehr gibt, und niemand sähe sie.
+    const QList<taskbook::Task> open = openTasksOf(ts->book(), familyId);
+    QStringList withdrawn, left;
+    QString reason;
+    for (const taskbook::Task &t : open) {
+        if (!left.isEmpty()) { left << taskName(t); continue; }
+        const taskbook::Result r = ts->apply(st->hierarchy(), roleaccess::Caller::human(), t.ref, taskbook::Op::Withdraw, withdrawArgs());
+        if (r.ok) { withdrawn << taskName(t); continue; }
+        left << taskName(t);
+        reason = ts->acceptsChanges() ? r.message() : ts->problem();
     }
-    ts->saveNow();   // Gleich schreiben, wie beim Löschen eines Projekts
-    return done();
+    bool written = left.isEmpty();
+    // Nur schreiben, was sich geändert hat; ein leeres Buch braucht keine Datei.
+    if (written && !open.isEmpty() && !ts->saveNow()) { written = false; reason = ts->problem(); }
+    if (written) {
+        hierarchy::Hierarchy h = st->hierarchy();
+        if (!h.removeFamily(familyId)) return failed(tr("Diese Familie gibt es nicht."));
+        if (st->commit(h, &reason)) return done();
+    }
+    QStringList said{tr("Die Familie ist nicht aufgelöst.")};
+    if (!left.isEmpty()) said << tr("Noch offen: %1.").arg(left.join(QStringLiteral(", ")));
+    if (!withdrawn.isEmpty()) said << tr("Schon zurückgezogen: %1.").arg(withdrawn.join(QStringLiteral(", ")));
+    said << reason;
+    return failed(said.join(QLatin1Char(' ')));
 }
 
 }  // namespace qtmux

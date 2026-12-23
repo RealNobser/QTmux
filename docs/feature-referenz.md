@@ -1826,8 +1826,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Hinweis. **Auflösen** (`planDissolve`/`dissolveFamily`, Rückfrage in `ProjectDeleteDialog.qml`): Projekte
   bleiben, Sitzungen an der Familie verlieren Rolle und Platz und laufen weiter, offene Aufträge der
   Familie werden zurückgezogen und stehen einzeln in der Rückfrage. ⚠️ Der Rückzug ist nötig:
-  `Hierarchy::removeFamily` ließe sie offen im Buch stehen, ohne Knoten und nirgends sichtbar. Aufbau und
-  Buch werden nacheinander gespeichert; ein Absturz genau dazwischen hinterließe einen solchen Auftrag. Tests:
+  `Hierarchy::removeFamily` ließe sie offen im Buch stehen, ohne Knoten und nirgends sichtbar. 🔑 Erst
+  das Buch, dann der Aufbau: Bricht es dazwischen ab, steht die Familie noch da, ihre Aufträge sind
+  zurückgezogen, und der Handgriff lässt sich wiederholen. Scheitert ein Schritt, bleibt der Dialog offen
+  und nennt, was offen und was schon zurückgezogen ist. Ohne gelesenes und beschreibbares Buch gibt es
+  keine Rückfrage, auch wenn es leer aussieht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Was ausgeliefert wird** (R3-8, `taskbook::Shipment`, `Op::DescribeShipment`): Art aus fester Liste

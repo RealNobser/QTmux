@@ -8,9 +8,9 @@ import QTmux
 // Rückfrage stellt er vor „Familie auflösen …“: `openForFamily(familyId, sessionNames)`.
 //
 // 🔑 Der einzige Weg der Oberfläche, ein Projekt zu löschen oder eine Familie aufzulösen. Text und
-// Bestätigung kommen aus `ProjectSettingsSetup::planRemove` und `FamilySetup::planDissolve`; gelöscht wird nur, was dasteht: Ändern sich die Folgen, zeigt
-// der Dialog die neuen, sagt es und löscht nicht. Fokus auf „Abbrechen“, Enter löst nur den Knopf mit
-// Fokus aus.
+// Bestätigung kommen aus `ProjectSettingsSetup::planRemove` und `FamilySetup::planDissolve`; gelöscht
+// wird nur, was dasteht: Ändern sich die Folgen, zeigt der Dialog die neuen, sagt es und löscht nicht.
+// Fokus auf „Abbrechen“, Enter löst nur den Knopf mit Fokus aus.
 AppDialog {
     id: dlg
     width: parent ? Math.min(460, parent.width - 16) : 460
@@ -50,7 +50,7 @@ AppDialog {
         const same = p.ok && plan.ok && p.confirm === plan.confirm
         if (!same || why) restFocus()
         plan = p
-        const change = !p.ok ? p.error : !same ? qsTr("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal.") : ""
+        const change = !p.ok ? (why && why.indexOf(p.error) >= 0 ? "" : p.error) : !same ? qsTr("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal.") : ""
         if (same && !why) return
         message = sentences([why, change])
         settle()

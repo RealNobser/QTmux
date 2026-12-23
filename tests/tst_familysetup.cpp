@@ -289,14 +289,36 @@ private slots:
         QVERIFY(!rig.setup.dissolveFamily("F1", plan.value("confirm").toString()).value("ok").toBool());
         QVERIFY(h().family("F1"));
 
-        // Lässt sich der Aufbau nicht speichern, bleibt alles, auch die Aufträge.
-        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
-        const QString confirm = rig.setup.planDissolve("F1").value("confirm").toString();
-        QVERIFY(!rig.setup.dissolveFamily("F1", confirm).value("ok").toBool());
-        QCOMPARE(rig.book.book().openCount(), 12);
+        // Lässt sich der Aufbau nicht speichern, steht die Familie noch da, und der Satz sagt, was schon geschah.
+        // Genau in dem Augenblick steht auf der Platte, was ein Absturz hinterließe: ein neuer Start zeigt die
+        // Familie ohne offene Aufträge und löst sie auf.
+        bool restarted = false;
+        rig.store.setWriterForTest([&](const QString &, const QByteArray &, QString *why) {
+            HierarchyStore h2(rig.store.filePath());
+            h2.setSaveDelayMs(0);
+            h2.load();
+            TaskBookStore b2(rig.dir.filePath(QStringLiteral("t.json")));
+            b2.load();
+            b2.followHierarchy(&h2);
+            FamilySetup again;
+            again.m_storeForTest = &h2;
+            again.m_bookForTest = &b2;
+            const QVariantMap p = again.planDissolve("F1");
+            restarted = h2.hierarchy().family("F1") && b2.book().openCount() == 1 && p.value("ok").toBool()
+                        && p.value("familyTasks").toInt() == 0;
+            *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QVariantMap said = rig.setup.dissolveFamily("F1", rig.setup.planDissolve("F1").value("confirm").toString());
+        QVERIFY(restarted);
+        QVERIFY(!said.value("ok").toBool() && h().family("F1") && h().membershipOf("m1"));
+        const QString why = said.value("error").toString();
+        QVERIFY2(why.startsWith(QStringLiteral("Die Familie ist nicht aufgelöst. Schon zurückgezogen: ")) && why.contains(QStringLiteral("„Familie 10“"))
+                     && why.contains(QStringLiteral("Platte voll")) && !why.contains(QStringLiteral("Noch offen")), qPrintable(why));
+        QCOMPARE(rig.book.book().openCount(), 1);
         rig.store.setWriterForTest(nullptr);
 
-        QVERIFY(rig.setup.dissolveFamily("F1", confirm).value("ok").toBool());
+        QVERIFY(rig.setup.dissolveFamily("F1", rig.setup.planDissolve("F1").value("confirm").toString()).value("ok").toBool());
         QVERIFY(!h().family("F1") && h().family("F2"));
         QCOMPARE(rig.familyOf("P1"), QString());
         QVERIFY(!h().membershipOf("m1") && !h().membershipOf("tf") && h().membershipOf("c1"));
@@ -314,6 +336,125 @@ private slots:
         QCOMPARE(h2.hierarchy(), h());
         QVERIFY(noneLost(b2.book(), h2.hierarchy()));
         QCOMPARE(b2.book().openCount(), 1);
+    }
+
+    // Das Buch lässt sich mittendrin oder erst am Ende nicht schreiben: Die Familie bleibt, und der Mensch
+    // erfährt mit Namen, was offen und was schon zurückgezogen ist. Danach geht es weiter, wo es stand.
+    void dissolvingStopsWhenTheBookIsNotWritten_data()
+    {
+        QTest::addColumn<int>("delay");
+        QTest::addColumn<int>("good");
+        QTest::addColumn<QString>("withdrawn");
+        QTest::addColumn<QString>("open");
+        QTest::newRow("beim ersten") << 0 << 0 << "„Eins“" << "„Zwei“ „Drei“";
+        QTest::newRow("mittendrin") << 0 << 2 << "„Eins“ „Zwei“" << "„Drei“";
+        QTest::newRow("am Ende") << 60000 << 0 << "„Eins“ „Zwei“ „Drei“" << "";
+    }
+    void dissolvingStopsWhenTheBookIsNotWritten()
+    {
+        QFETCH(int, delay);
+        QFETCH(int, good);
+        QFETCH(QString, withdrawn);
+        QFETCH(QString, open);
+        Rig rig;
+        rig.book.followHierarchy(&rig.store);
+        for (const char *t : {"Eins", "Zwei", "Drei"})
+            QVERIFY(rig.book.assign(rig.store.hierarchy(), Caller::session("m1"), "c1", QString::fromLatin1(t), {}).ok);
+        const Hierarchy before = rig.store.hierarchy();
+        rig.book.setSaveDelayMs(delay);
+        rig.book.setRetryDelayMs(0);
+        const QString confirm = rig.setup.planDissolve("F1").value("confirm").toString();
+        int writes = 0;
+        rig.book.setWriterForTest([&](const QString &p, const QByteArray &d, QString *why) {
+            if (writes++ < good) {
+                QFile f(p);
+                return f.open(QIODevice::WriteOnly) && f.write(d) == d.size();
+            }
+            *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        const QVariantMap r = rig.setup.dissolveFamily("F1", confirm);
+        const QString said = r.value("error").toString();
+        QVERIFY(!r.value("ok").toBool());
+        QVERIFY(rig.store.hierarchy() == before);
+        QVERIFY2(said.startsWith(QStringLiteral("Die Familie ist nicht aufgelöst.")) && said.contains(QStringLiteral("Platte voll")), qPrintable(said));
+        const QString done = said.section(QStringLiteral("Schon zurückgezogen: "), 1);
+        const QString left = said.section(QStringLiteral("Schon zurückgezogen: "), 0, 0).section(QStringLiteral("Noch offen: "), 1);
+        for (const QString &n : withdrawn.split(u' ', Qt::SkipEmptyParts)) QVERIFY2(done.contains(n) && !left.contains(n), qPrintable(n + said));
+        for (const QString &n : open.split(u' ', Qt::SkipEmptyParts)) QVERIFY2(left.contains(n) && !done.contains(n), qPrintable(n + said));
+        QVERIFY2(!open.isEmpty() || !said.contains(QStringLiteral("Noch offen")), qPrintable(said));
+        // Bis das Buch wieder annimmt, gibt es auch keine Rückfrage; danach geht es zu Ende.
+        QCOMPARE(rig.setup.planDissolve("F1").value("error").toString(), rig.book.problem());
+        rig.book.setWriterForTest(nullptr);
+        QVERIFY(rig.book.saveNow());
+        QVERIFY(rig.setup.dissolveFamily("F1", rig.setup.planDissolve("F1").value("confirm").toString()).value("ok").toBool());
+        QVERIFY(!rig.store.hierarchy().family("F1"));
+        QCOMPARE(rig.book.book().openCount(), 0);
+    }
+
+    // Ein Buch, das nicht gelesen ist, sieht leer aus. Ob die Familie Aufträge hat, weiß dann niemand.
+    void noDissolvingWithoutAReadableBook()
+    {
+        Rig rig;
+        QVERIFY(rig.setup.planDissolve("F2").value("ok").toBool());
+        TaskBookStore unread(rig.dir.filePath(QStringLiteral("t.json")));
+        rig.setup.m_bookForTest = &unread;
+        QVariantMap r = rig.setup.planDissolve("F2");
+        QVERIFY(!r.value("ok").toBool());
+        QCOMPARE(r.value("error").toString(), unread.problem());
+        const QString path = rig.dir.filePath(QStringLiteral("kaputt.json"));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("{kein json") > 0);
+        f.close();
+        TaskBookStore broken(path);
+        broken.load();
+        QVERIFY(!broken.acceptsChanges());
+        rig.setup.m_bookForTest = &broken;
+        r = rig.setup.planDissolve("F2");
+        QVERIFY(!r.value("ok").toBool() && !r.value("error").toString().isEmpty());
+        QVERIFY(!rig.setup.dissolveFamily("F2", "x").value("ok").toBool());
+        rig.setup.m_bookForTest = nullptr;   // gar kein Buch
+        QVERIFY(!rig.setup.planDissolve("F2").value("ok").toBool());
+        QVERIFY(rig.store.hierarchy().family("F2"));
+    }
+
+    // Was zurückgezogen wird, zählt in keiner der Zahlen darunter mit, auch nicht, wenn sein Platz schon
+    // vorher leer war. Gezählt wird nur, was offen bleibt.
+    void theNumbersLeaveOutWhatIsWithdrawn()
+    {
+        Rig rig;
+        Hierarchy h = rig.store.hierarchy();
+        QVERIFY(rig.book.assign(h, Caller::session("m1"), "c1", "Schon verwaist", {}).ok);
+        h.clearMembership("c1");
+        h.setMembership({"c2", {NodeKind::Project, "P1"}, Role::Coordinator, {}});
+        rig.store.replace(h);
+        QVERIFY(taskbook::orphansOf(h, rig.book.book().tasks().first()).any());
+        QVERIFY(rig.book.assign(h, Caller::session("m1"), "c2", "Mit Platz", {}).ok);
+        QVERIFY(rig.book.assign(h, Caller::session("c2"), "w1", "Im Projekt", {}).ok);
+        const QString text = rig.setup.planDissolve("F1").value("text").toString();
+        QVERIFY2(text.contains(QStringLiteral("zurückgezogen werden: 2 (")) && text.contains(QStringLiteral("„Schon verwaist“")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("für die sich etwas ändert: 1 (")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("jemand anderes entscheidet: 1.")) && !text.contains(QStringLiteral("gelten:")), qPrintable(text));
+    }
+
+    // Die vorläufige Kennung einer neuen Familie trifft nie eine, die es schon gibt.
+    void aNewFamilyIsPlannedUnderAFreeId()
+    {
+        Rig rig;
+        Hierarchy h = rig.store.hierarchy();
+        QVERIFY(h.upsertFamily({"new-family", "Alt"}));
+        Project p;
+        p.id = p.shortName = p.name = QStringLiteral("P9");
+        p.familyId = QStringLiteral("new-family");
+        QVERIFY(h.upsertProject(p));
+        rig.store.replace(h);
+        const QVariantMap plan = rig.setup.planFamily({}, {QStringLiteral("P1")});
+        QVERIFY(plan.value("ok").toBool());
+        QVERIFY2(!plan.value("text").toString().contains(QStringLiteral("P9")), qPrintable(plan.value("text").toString()));
+        const QVariantMap r = rig.setup.applyFamily({}, "Neu", {QStringLiteral("P1")}, plan.value("confirm").toString());
+        QVERIFY2(r.value("ok").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(rig.familyOf("P9"), QStringLiteral("new-family"));
+        QCOMPARE(rig.familyOf("P1"), r.value("familyId").toString());
     }
 
     void dissolvingAnEmptyFamily()
