@@ -1,7 +1,7 @@
 # QTmux
 
 [![CI](https://github.com/RealNobser/QTmux/actions/workflows/ci.yml/badge.svg)](https://github.com/RealNobser/QTmux/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.12.0-blue)
+![Version](https://img.shields.io/badge/version-1.12.1-blue)
 ![Plattformen](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-supported-success)
 [![Lizenz](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
@@ -79,7 +79,7 @@ von Qt oder dem System.
 
 ### Status
 
-Aktuelles Release: **1.12.0** für **macOS** (ab 13, Apple Silicon), **Windows** (x64) und **Linux**
+Aktuelles Release: **1.12.1** für **macOS** (ab 13, Apple Silicon), **Windows** (x64) und **Linux**
 (x86_64), zu laden auf der [Release-Seite](https://github.com/RealNobser/QTmux/releases).
 
 Wer unter macOS noch 1.11.0 oder älter nutzt, installiert das aktuelle DMG einmal von Hand: Diese
@@ -198,9 +198,9 @@ selbst ausgestellte Signatur ohne Apple-Notarisierung, MSI und AppImage sind uns
 
 | Plattform | Befehl | Ergebnis |
 |---|---|---|
-| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.0` | `dist/QTmux-1.12.0-macos.dmg` |
-| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.0` | `dist\QTmux-1.12.0-win64.msi` (+ portables ZIP) |
-| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.0` | `dist/QTmux-1.12.0-x86_64.AppImage` |
+| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.1` | `dist/QTmux-1.12.1-macos.dmg` |
+| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.1` | `dist\QTmux-1.12.1-win64.msi` (+ portables ZIP) |
+| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.1` | `dist/QTmux-1.12.1-x86_64.AppImage` |
 
 **macOS (DMG):** braucht das offizielle Qt in der Version der CI (6.10.3), nicht das aus Homebrew:
 
@@ -286,7 +286,7 @@ else comes from Qt or the system.
 
 ### Status
 
-Current release: **1.12.0** for **macOS** (13 or later, Apple silicon), **Windows** (x64) and
+Current release: **1.12.1** for **macOS** (13 or later, Apple silicon), **Windows** (x64) and
 **Linux** (x86_64), available on the [release page](https://github.com/RealNobser/QTmux/releases).
 
 If you still run 1.11.0 or older on macOS, install the current DMG once by hand: those versions can
@@ -402,9 +402,9 @@ self-issued signature without Apple notarization, the MSI and the AppImage are u
 
 | Platform | Command | Output |
 |---|---|---|
-| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.0` | `dist/QTmux-1.12.0-macos.dmg` |
-| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.0` | `dist\QTmux-1.12.0-win64.msi` (+ portable ZIP) |
-| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.0` | `dist/QTmux-1.12.0-x86_64.AppImage` |
+| macOS | [`installer/build-dmg.sh`](installer/build-dmg.sh) `1.12.1` | `dist/QTmux-1.12.1-macos.dmg` |
+| Windows | [`installer\build-msi.ps1`](installer/build-msi.ps1) `-Version 1.12.1` | `dist\QTmux-1.12.1-win64.msi` (+ portable ZIP) |
+| Linux | [`installer/build-appimage.sh`](installer/build-appimage.sh) `1.12.1` | `dist/QTmux-1.12.1-x86_64.AppImage` |
 
 **macOS (DMG):** needs the official Qt in the version used by CI (6.10.3), not the one from Homebrew:
 

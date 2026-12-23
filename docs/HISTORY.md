@@ -5,6 +5,21 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.12.1 (Wartung)
+
+**Inhalt:** Der Terminal-Kern (`third_party/libvterm`, lokale Patches) hält seine Grenzen selbst ein: Parameter, Spalten, Zeilen,
+Textlängen und Zeichen je Zelle haben je eine Obergrenze, und eine neue Größe gilt auch für alles Gemerkte. Beliebige Bytes, beliebig
+geteilt, hinterlassen einen Bildschirm, mit dem es weitergeht; ein Zufallstest in `test_vtscreen` prüft das bei jedem Lauf. Nach einem
+Neustart gilt die gemessene Fensterbreite, nicht die aus der Verlaufsdatei (QTMUX-130).
+
+Dazu, was seit 1.12.0 schon auf `main` lag: Ligaturen (QTMUX-168), Schließen einer beendeten Sitzung (QTMUX-168), die mitgeführte
+Eingabezeile hält keine verborgene Eingabe (QTMUX-166), das Umstiegs-Skript für Windows, der Kern von Stufe 2 der Rollen, ohne
+Oberfläche (QTMUX-167), Links auf Dateipfade, die ein Programm selbst über mehrere Zeilen umbricht (QTMUX-186), und unter Windows
+Pfade ohne Laufwerk, die nicht mehr am Laufwerk von QTmux hängen (QTMUX-188).
+Die Shell-Integration für bash meldet nur noch an das Terminal, nie in eine umgeleitete Ausgabe, und nennt einen Befehl erst dann
+gestartet, wenn einer eingegeben wurde (QTMUX-207). Wer sie herausgeschrieben hat, holt die neue Fassung mit
+`qtmux --install-shell-integration`; ein Update erneuert die Dateien nicht.
+
 ## Release v1.12.0 (2026-12-20)
 
 **Inhalt:** QTMUX-166, exakte Wiederherstellung nach einem Neustart (Stufe 1 des Vorhabens

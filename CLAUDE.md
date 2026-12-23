@@ -409,7 +409,7 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (`main`, 2026-12-22):** **92** auf macOS, CI-Linux **85**, CI-Windows **86** (ohne
+**Teststände (`main`, 2026-12-24):** **93** auf macOS, CI-Linux **86**, CI-Windows **87** (ohne
 `test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
 lokal nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
