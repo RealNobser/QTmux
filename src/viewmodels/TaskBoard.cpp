@@ -69,14 +69,6 @@ QString finishKey(const Task &t)
 // Ablehnung des Buchs in Worten; leer = gelungen. EINE Stelle für alle Handgriffe.
 QString said(const taskbook::Result &r) { return r.ok ? QString() : r.message(); }
 
-// Name eines Prüfschritts: der heutige, für einen inzwischen entfernten der von damals.
-QString gateName(const hierarchy::Hierarchy &h, const Task &t, const QString &key, const QString &then = {})
-{
-    for (const hierarchy::Gate &g : taskbook::gatesOf(h, t))
-        if (hierarchy::gateKey(g) == key) return g.name;
-    return then;
-}
-
 // Nummer des Schritts, auf den dieser wartet; 0 = keiner. Der Stand bleibt „offen“: Wer das Feld nicht
 // kennt, zeigt nichts Falsches.
 int waitNumber(const hierarchy::Hierarchy &h, const Task &t, const QString &key, taskbook::GateState st)
@@ -249,7 +241,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 if (hidden(key)) continue;
                 QVariantMap m = base(t, QStringLiteral("exception"), key);
                 m.insert("gate", e.gate);
-                m.insert("gateName", gateName(h, t, e.gate, e.gateName));
+                m.insert("gateName", taskbook::gateName(h, t, e.gate, e.gateName));
                 m.insert("reason", e.reason);
                 const Session *by = sessionOf(e.requestedBy);
                 m.insert("bySession", by ? by->id() : -1);

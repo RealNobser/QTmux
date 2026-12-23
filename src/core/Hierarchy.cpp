@@ -69,6 +69,13 @@ bool checkId(const QString &v, const char *what, QString *why)
                         .arg(QLatin1String(what)).arg(v.size()).arg(limits::kMaxTextLength));
         return false;
     }
+    // Kennungen stehen in Antworten an Agenten und im Rollenbrief. Beim Lesen ist eine beschädigte hier schon
+    // ersetzt (`safeId`).
+    if (plaintext::hasForbidden(v, false)) {
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.")
+                        .arg(QLatin1String(what)));
+        return false;
+    }
     return true;
 }
 
@@ -116,7 +123,7 @@ bool checkPlain(const QString &v, const char *what, QString *why, int maxLen, bo
 bool validSizes(const Project &p, QString *why)
 {
     if (!checkId(p.id, "id", why) || !checkText(p.name, "name", why)
-        || !checkText(p.shortName, "shortName", why) || !checkText(p.familyId, "family", why)
+        || !checkText(p.shortName, "shortName", why) || (!p.familyId.isEmpty() && !checkId(p.familyId, "family", why))
         || !checkCount(p.dirs.size(), limits::kMaxDirsPerProject, "dirs", why)
         || !checkCount(p.gates.size(), limits::kMaxGatesPerProject, "gates", why)
         || !checkCount(p.reviewProfiles.size(), limits::kMaxReviewProfiles, "reviewProfiles", why))
@@ -457,6 +464,14 @@ class Cleaner {
 public:
     plaintext::Restorer texts;
 
+    /// Kennungen von Knoten und Sitzungen: ersetzt, sobald sie gelesen sind, also VOR jeder Prüfung auf Doppelte.
+    /// Eine zu lange bleibt stehen, die lehnt `checkId` ab.
+    void identity(QString *id)
+    {
+        if (id->size() > limits::kMaxTextLength) return;
+        if (const QString safe = safeId(*id); safe != *id) { *id = safe; ++texts.cleaned; }
+    }
+
     /// Zuerst alle Namen von Prüfprofilen melden, gleich wo sie stehen.
     void see(const QString &profile)
     {
@@ -483,7 +498,7 @@ public:
         for (const Gate &g : std::as_const(p->gates))
             if (!plaintext::hasForbidden(g.name, false)) steps.insert(g.name.toCaseFolded());
         for (Gate &g : p->gates) {
-            if (const QString id = safeId(g.id); id != g.id) { g.id = id; ++texts.cleaned; }
+            identity(&g.id);
             if (plaintext::hasForbidden(g.name, false)) {
                 g.name = available(g.name, defaultGateName(Gate{g.kind, {}}), limits::kMaxGateName, &steps);
                 ++texts.cleaned;
@@ -495,6 +510,7 @@ public:
         for (QString &name : p->reviewProfiles) {
             ProfileDetail d = p->profileDetails.value(name);
             texts.block(&d.description);
+            identity(&d.id);
             profile(&name);
             details.insert(name, d);
         }
@@ -1018,6 +1034,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
 
     Hierarchy h;
     QJsonArray arr;
+    Cleaner cleaner;
 
     // Familien
     if (!r.array(root, "families", &arr, limits::kMaxFamilies))
@@ -1026,9 +1043,10 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const QJsonValue &v : std::as_const(arr)) {
         QJsonObject o;
         Family f;
-        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id) || !r.text(o, "name", &f.name)
-            || !r.valid(validFamily, f))
+        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id) || !r.text(o, "name", &f.name))
             return r.result;
+        cleaner.identity(&f.id);
+        if (!r.valid(validFamily, f)) return r.result;
         if (famIds.contains(f.id)) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Familie „%1“ steht doppelt im Aufbau.").arg(f.id));
             return r.result;
@@ -1047,6 +1065,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         if (!r.object(v, "projects", &o) || !r.text(o, "id", &p.id) || !r.text(o, "name", &p.name)
             || !r.text(o, "shortName", &p.shortName) || !r.text(o, "family", &p.familyId))
             return r.result;
+        cleaner.identity(&p.id);
+        cleaner.identity(&p.familyId);
 
         QJsonArray sub;
         if (!r.array(o, "dirs", &sub, limits::kMaxDirsPerProject))
@@ -1131,8 +1151,11 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             || !r.choice<NodeKind>(o, "node", {{"project", NodeKind::Project},
                                                {"family", NodeKind::Family}}, &m.node.kind)
             || !r.text(o, "nodeId", &m.node.id) || !r.text(o, "role", &roleText)
-            || !r.text(o, "reviewProfile", &m.reviewProfile) || !r.valid(membershipSizes, m))
+            || !r.text(o, "reviewProfile", &m.reviewProfile))
             return r.result;
+        cleaner.identity(&m.sessionUid);
+        cleaner.identity(&m.node.id);
+        if (!r.valid(membershipSizes, m)) return r.result;
         const auto role = roleText.isEmpty() ? std::optional<Role>(Role::None) : roleFromKey(roleText);
         if (!role) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Rolle „%1“ ist unbekannt.").arg(roleText));
@@ -1141,15 +1164,15 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         m.role = *role;
         if (h.m_members.contains(m.sessionUid)) {
             // Genau EIN Knoten je Sitzung: Ein doppelter Eintrag ist ein Widerspruch, den die
-            // Ablage nicht still auflöst.
+            // Ablage nicht still auflöst. Das gilt auch, wenn erst eine ersetzte Kennung mit einer anderen
+            // zusammenfällt.
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Sitzung „%1“ steht doppelt im Aufbau.").arg(m.sessionUid));
             return r.result;
         }
         h.m_members.insert(m.sessionUid, m);
     }
 
-    // Zuletzt die Zeichen, über den ganzen Aufbau, damit kein Verweis an seinem Namen vorbeigeht.
-    Cleaner cleaner;
+    // Zuletzt die Zeichen in den Texten, über den ganzen Aufbau, damit kein Verweis an seinem Namen vorbeigeht.
     for (const Project &p : std::as_const(h.m_projects)) {
         for (const QString &name : p.reviewProfiles) cleaner.see(name);
         for (const Gate &g : p.gates) cleaner.see(g.profile);
@@ -1157,13 +1180,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const Membership &m : std::as_const(h.m_members)) cleaner.see(m.reviewProfile);
     cleaner.settle();
     for (Project &p : h.m_projects) cleaner.project(&p);
-    QMap<QString, Membership> members;
-    for (Membership m : std::as_const(h.m_members)) {
-        cleaner.profile(&m.reviewProfile);
-        if (const QString id = safeId(m.sessionUid); id != m.sessionUid) { m.sessionUid = id; ++cleaner.texts.cleaned; }
-        members.insert(m.sessionUid, m);
-    }
-    h.m_members = members;
+    for (Membership &m : h.m_members) cleaner.profile(&m.reviewProfile);
     r.result.cleaned = cleaner.texts.cleaned;
 
     h.m_bytes = -1;

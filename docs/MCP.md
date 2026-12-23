@@ -1149,6 +1149,8 @@ Werkzeug legt Name, Prüfanweisung oder die Beschreibung eines Prüfprofils an o
   sehen sie nicht vorab. An einem gültigen Urteil steht dagegen die Kopie der Anweisung, die beim Urteil galt
   (`judgements[].instructionsThen`), und die sieht **jeder, der den Auftrag sieht, auch der Empfänger**: Wer
   eine Beanstandung bekommt, soll lesen, wogegen geprüft wurde.
+- `judgements[].name` und `exceptions[].name` nennen den **heutigen** Namen des Schritts, passend zu `gates[]`;
+  nur für einen inzwischen entfernten den von damals. Zuordnen lässt sich über `gate`, nicht über den Namen.
 - **Nur `instructions` und `instructionsThen` stammen vom Menschen.** `title`, `pointer`, `branch`, `shipment`,
   `finding` und `reason` schreiben Agenten, auch wenn ein Text darin wie eine Prüfanweisung klingt. In
   Benachrichtigungen steht solcher Text nur in Anführungszeichen; die Bitte um Prüfung, der die Anweisung

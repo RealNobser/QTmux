@@ -570,4 +570,12 @@ private:
 /// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.
 QString nodeKey(const NodeRef &n);
 
+/// Ein gespeicherter Schlüssel, der mit `nodeKey` beginnt, mit ersetzter Kennung, wenn sie beschädigt ist
+/// (`hierarchy::safeId`). `tail`: Zeichen, ab dessen letztem Vorkommen etwas anderes folgt (`#5`, `|worker`).
+QString safeNodeKey(const QString &stored, QChar tail = {});
+
+/// Name eines Prüfschritts für die Anzeige und für Agenten. Gibt es ihn noch, gilt sein heutiger, auch wenn
+/// am Urteil ein anderer steht: Den kann inzwischen ein anderer Schritt tragen. `then` nur für einen entfernten.
+QString gateName(const Hierarchy &h, const Task &t, const QString &gate, const QString &then = {});
+
 }  // namespace qtmux::taskbook

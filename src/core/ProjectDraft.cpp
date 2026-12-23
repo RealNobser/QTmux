@@ -402,14 +402,20 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         out.all << c;
     };
     for (const auto &[name, sessions] : applied.leftBehind) sessionsOf(QStringLiteral("profile-left-behind"), name, sessions);
-    // 🔑 Wächst der Kreis der Prüfer eines Schritts, dessen Urteile weiter gelten, sagt es diese Folge, gleich
-    // auf welchem Weg: Verglichen wird, wer vorher durfte und wer nachher darf, nicht, was der Entwurf tat.
+    const bool open = std::any_of(book.tasks().cbegin(), book.tasks().cend(), [&](const taskbook::Task &t) {
+        return !taskbook::isClosed(t.state) && !taskbook::isFamilyTask(t) && t.projectId == projectId;
+    });
+    // 🔑 Darf über einen bestehenden Schritt jemand neu urteilen, sagt es diese Folge, gleich auf welchem Weg:
+    // Verglichen wird, wer vorher durfte und wer nachher darf, nicht, was der Entwurf tat.
     // (Etwa: Ein Prüfprofil bekommt einen Namen, den ein Reviewer noch von einem entfernten trägt.)
+    // Zählt der Schritt als neuer, weil er etwas anderes verlangt, betrifft es nur offene Aufträge; ohne sie
+    // sagt die Folge nichts, was der Mensch nicht gerade selbst eingestellt hat.
     struct Joined { QStringList sessions, steps; };
     QMap<QString, Joined> joined;       // Name des Prüfprofils
     for (const Gate &g : will->gates) {
-        const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const Gate &x) { return x.id == g.id; });
-        if (old == was->gates.cend()) continue;           // neu: Dort fragt niemand nach vorher
+        const QString draftId = applied.stepOf.value(g.id, g.id);     // im Entwurf behält der Schritt seine Kennung
+        const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&](const Gate &x) { return x.id == draftId; });
+        if (old == was->gates.cend() || (old->id != g.id && !open)) continue;    // neu: Dort gibt es kein Vorher
         const QStringList before1 = familyrules::gateStaff(before, projectId, *old);
         for (const QString &uid : familyrules::gateStaff(after, projectId, g)) {
             if (before1.contains(uid)) continue;
@@ -467,10 +473,6 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         return std::any_of(was->gates.cbegin(), was->gates.cend(), [&g](const Gate &x) {
             return x.id == g.id && (x.name != g.name || x.instructions != g.instructions);
         });
-    });
-    const auto &all = book.tasks();
-    const bool open = std::any_of(all.cbegin(), all.cend(), [&](const taskbook::Task &t) {
-        return !taskbook::isClosed(t.state) && !taskbook::isFamilyTask(t) && t.projectId == projectId;
     });
     if (texts && open) plain("texts-apply-next", Weight::Info);
     return out;

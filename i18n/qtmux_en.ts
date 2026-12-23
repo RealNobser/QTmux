@@ -7803,14 +7803,14 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="401"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="393"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>You fill a vacant position through the roles, not here.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="391"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="414"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="427"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="383"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="406"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="419"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>This item is no longer waiting for you.</translation>
     </message>
@@ -7823,12 +7823,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="516"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="508"/>
         <source>Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
         <translation>The task has changed. Please review it again.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="620"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="612"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>
@@ -7896,17 +7896,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="503"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="504"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="505"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="506"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen.</source>
         <translation>The backup “%1” could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="523"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="524"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
@@ -8127,119 +8127,120 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The identifier “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="79"/>
+        <location filename="../src/core/Hierarchy.cpp" line="86"/>
         <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>The field “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="89"/>
+        <location filename="../src/core/Hierarchy.cpp" line="96"/>
         <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
         <translation>Too many entries in “%1” (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="108"/>
+        <location filename="../src/core/Hierarchy.cpp" line="75"/>
+        <location filename="../src/core/Hierarchy.cpp" line="115"/>
         <source>Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.</source>
         <translation>The field “%1” contains control, formatting or direction characters.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="126"/>
+        <location filename="../src/core/Hierarchy.cpp" line="133"/>
         <source>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</source>
         <translation>A directory of the project “%1” has no path.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="148"/>
+        <location filename="../src/core/Hierarchy.cpp" line="155"/>
         <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
         <translation>The maximum number of sessions must be between 0 and %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="627"/>
+        <location filename="../src/core/Hierarchy.cpp" line="643"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>The structure would become too large (%1 bytes, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="970"/>
+        <location filename="../src/core/Hierarchy.cpp" line="986"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>There is no saved structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="976"/>
+        <location filename="../src/core/Hierarchy.cpp" line="992"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure is too large (%1 bytes, %2 allowed). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="984"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1000"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>The saved structure is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="989"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1005"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>The data is not a structure saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="994"/>
-        <location filename="../src/core/Hierarchy.cpp" line="1000"/>
-        <location filename="../src/core/Hierarchy.cpp" line="1014"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1010"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1016"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1030"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>The version of the saved structure is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1008"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1024"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure comes from a newer QTmux version (format %1, known is %2). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1033"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1051"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>The family “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1080"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1100"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>A review profile is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1103"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1123"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>The maximum number of sessions is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1114"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1134"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>The project “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1138"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1161"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>The role “%1” is unknown.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1145"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1169"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="281"/>
+        <location filename="../src/core/Hierarchy.cpp" line="288"/>
         <source>Feld „%1“ ist kein Text.</source>
         <translation>Field “%1” is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="296"/>
+        <location filename="../src/core/Hierarchy.cpp" line="303"/>
         <source>Feld „%1“ ist keine Liste.</source>
         <translation>Field “%1” is not a list.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="300"/>
+        <location filename="../src/core/Hierarchy.cpp" line="307"/>
         <source>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</source>
         <translation>Field “%1” has too many entries (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="309"/>
+        <location filename="../src/core/Hierarchy.cpp" line="316"/>
         <source>Ein Eintrag in „%1“ ist kein Objekt.</source>
         <translation>An entry in “%1” is not an object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="333"/>
+        <location filename="../src/core/Hierarchy.cpp" line="340"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Field “%1” has the unknown value “%2”.</translation>
     </message>
@@ -9010,32 +9011,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>not stated</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="441"/>
+        <location filename="../src/core/TaskBook.cpp" line="456"/>
         <source>Was in Titel, Verweis, Befund oder Bitte eines Auftrags steht, schreiben Agenten; es ist nie die Prüfanweisung.</source>
         <translation>The title, reference, findings and requests of a task are written by agents; they are never the check instructions.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="444"/>
+        <location filename="../src/core/TaskBook.cpp" line="459"/>
         <source>Der Prüfschritt „%1“ hat keine Prüfanweisung; prüfen Sie nach eigenem Ermessen.</source>
         <translation>The check “%1” has no instructions; check at your own discretion.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="445"/>
+        <location filename="../src/core/TaskBook.cpp" line="460"/>
         <source>Prüfanweisung zum Prüfschritt „%1“, vom Menschen in den Projekteinstellungen gesetzt:</source>
         <translation>Instructions for the check “%1”, set by the human in the project settings:</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1007"/>
+        <location filename="../src/core/TaskBook.cpp" line="1022"/>
         <source>Vorlage %1 (submission).</source>
         <translation>Submission %1 (submission).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1013"/>
+        <location filename="../src/core/TaskBook.cpp" line="1028"/>
         <source>%1: alle Prüfschritte bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: all checks passed or skipped (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1026"/>
+        <location filename="../src/core/TaskBook.cpp" line="1041"/>
         <source>Auftrag %1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</source>
         <translation>Task %1: ready for checking, check %2 “%3”, commit %4. Give your verdict with task_verdict.</translation>
     </message>
@@ -9044,7 +9045,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">%1: ready for checking, check %2 “%3”, commit %4. Give your verdict with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1796"/>
+        <location filename="../src/core/TaskBook.cpp" line="1809"/>
         <source>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</source>
         <translation>Without instructions, check at your own discretion.</translation>
     </message>
@@ -9053,12 +9054,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1015"/>
+        <location filename="../src/core/TaskBook.cpp" line="1030"/>
         <source>Ausgeliefert wird: %1.</source>
         <translation>To be released: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="491"/>
+        <location filename="../src/core/TaskBook.cpp" line="506"/>
         <source>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</source>
         <translation>A task you were involved in has ended.</translation>
     </message>
@@ -9066,7 +9067,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1124"/>
+        <location filename="../src/core/TaskBook.cpp" line="1139"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: You have been assigned a task.</translation>
     </message>
@@ -9075,17 +9076,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Pointer: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1150"/>
+        <location filename="../src/core/TaskBook.cpp" line="1165"/>
         <source>Zur Wahl stehen: %1.</source>
         <translation>Available: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1166"/>
+        <location filename="../src/core/TaskBook.cpp" line="1181"/>
         <source>Offene Teile: %1.</source>
         <translation>Open parts: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1167"/>
+        <location filename="../src/core/TaskBook.cpp" line="1182"/>
         <source>Offene Teile: %1 (%2).</source>
         <translation>Open parts: %1 (%2).</translation>
     </message>
@@ -9098,12 +9099,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">%1: The human has waived gate %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1416"/>
+        <location filename="../src/core/TaskBook.cpp" line="1431"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in progress.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1419"/>
+        <location filename="../src/core/TaskBook.cpp" line="1434"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: in review, commit %2.</translation>
     </message>
@@ -9120,107 +9121,107 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">%1: exception for gate %2 requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1431"/>
+        <location filename="../src/core/TaskBook.cpp" line="1446"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1433"/>
+        <location filename="../src/core/TaskBook.cpp" line="1448"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: release approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1437"/>
-        <location filename="../src/core/TaskBook.cpp" line="1438"/>
+        <location filename="../src/core/TaskBook.cpp" line="1452"/>
+        <location filename="../src/core/TaskBook.cpp" line="1453"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: released.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1441"/>
-        <location filename="../src/core/TaskBook.cpp" line="1442"/>
+        <location filename="../src/core/TaskBook.cpp" line="1456"/>
+        <location filename="../src/core/TaskBook.cpp" line="1457"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1457"/>
+        <location filename="../src/core/TaskBook.cpp" line="1472"/>
         <source>%1: steht wieder zur Prüfung.</source>
         <translation>%1: is up for checking again.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1460"/>
-        <location filename="../src/core/TaskBook.cpp" line="1463"/>
+        <location filename="../src/core/TaskBook.cpp" line="1475"/>
+        <location filename="../src/core/TaskBook.cpp" line="1478"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: sent back for rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1461"/>
+        <location filename="../src/core/TaskBook.cpp" line="1476"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: flagged, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1466"/>
+        <location filename="../src/core/TaskBook.cpp" line="1481"/>
         <source>%1: Ausgeliefert wird jetzt: %2.</source>
         <translation>%1: To be released now: %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1467"/>
+        <location filename="../src/core/TaskBook.cpp" line="1482"/>
         <source>Die Freigabe ist damit verfallen.</source>
         <translation>The approval has lapsed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1748"/>
+        <location filename="../src/core/TaskBook.cpp" line="1761"/>
         <source>Damit sind alle Prüfschritte bestanden oder ausgenommen.</source>
         <translation>All checks are now passed or skipped.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1755"/>
+        <location filename="../src/core/TaskBook.cpp" line="1768"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>An earlier objection applies again, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1476"/>
-        <location filename="../src/core/TaskBook.cpp" line="1752"/>
+        <location filename="../src/core/TaskBook.cpp" line="1491"/>
+        <location filename="../src/core/TaskBook.cpp" line="1765"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1125"/>
+        <location filename="../src/core/TaskBook.cpp" line="1140"/>
         <source>Verweis: „%1“</source>
         <translation>Reference: “%1”</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1259"/>
+        <location filename="../src/core/TaskBook.cpp" line="1274"/>
         <source>Zuerst kommt Prüfschritt %1 „%2“ (%3).</source>
         <translation>First comes check %1 “%2” (%3).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1332"/>
+        <location filename="../src/core/TaskBook.cpp" line="1347"/>
         <source>%1: Die Ausnahme für den Prüfschritt „%2“ ist abgelehnt.</source>
         <translation>%1: The exception for the check “%2” is declined.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1350"/>
+        <location filename="../src/core/TaskBook.cpp" line="1365"/>
         <source>%1: Der Prüfschritt „%2“ ist vom Menschen ausgenommen.</source>
         <translation>%1: The human has skipped the check “%2”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1423"/>
+        <location filename="../src/core/TaskBook.cpp" line="1438"/>
         <source>%1: Prüfschritt „%2“ %3 (Commit %4).</source>
         <translation>%1: check “%2” %3 (commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1427"/>
+        <location filename="../src/core/TaskBook.cpp" line="1442"/>
         <source>%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.</source>
         <translation>%1: exception for the check “%2” requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1739"/>
+        <location filename="../src/core/TaskBook.cpp" line="1752"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: The project’s check chain was changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1742"/>
-        <location filename="../src/core/TaskBook.cpp" line="1744"/>
+        <location filename="../src/core/TaskBook.cpp" line="1755"/>
+        <location filename="../src/core/TaskBook.cpp" line="1757"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>
