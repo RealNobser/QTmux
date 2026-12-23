@@ -2062,6 +2062,33 @@ private slots:
     // Geht ein Menü nach einem Mausklick wieder auf, ist nichts hervorgehoben; dann darf auch kein Eintrag den Fokus
     // haben. Leertaste und Enter lösten ihn sonst unsichtbar aus („Aus der Familie nehmen“ wirkt ohne Rückfrage).
     // 🔑 Gefragt wird das Fenster: `activeFocus` am Eintrag bleibt nach dem Schließen veraltet auf wahr stehen.
+    // Datum und Uhrzeit folgen der Sprache der App, nicht der des Systems: Sonst stand im englischen Dialog
+    // „23.12.26 16:03“. Beide Sprachen, damit der Test nicht an der Einstellung des Rechners hängt.
+    void datesFollowTheLanguageOfTheApp()
+    {
+        QObject *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        const QVariant spoken = app->property("language"), saved = prop("restoreSavedAt");
+        const auto back = qScopeGuard([&] {
+            app->setProperty("language", spoken);
+            m_win->setProperty("restoreSavedAt", saved);
+        });
+        const QDateTime at(QDate(2026, 12, 23), QTime(16, 3));
+        QObject *decision = byId(QStringLiteral("decisionDialog")), *notice = byId(QStringLiteral("restoreNotice"));
+        QVERIFY(decision && notice);
+        m_win->setProperty("restoreSavedAt", double(at.toMSecsSinceEpoch()));
+        QStringList seen;
+        for (const char *lang : {"de", "en"}) {
+            app->setProperty("language", QString::fromLatin1(lang));
+            const QString want = QLocale(QString::fromLatin1(lang)).toString(at, QLocale::ShortFormat);
+            QVariant said;
+            QVERIFY(QMetaObject::invokeMethod(decision, "when", Q_RETURN_ARG(QVariant, said),
+                                              Q_ARG(QVariant, double(at.toMSecsSinceEpoch()))));
+            QCOMPARE(said.toString(), want);
+            QCOMPARE(notice->property("savedAtText").toString(), want);
+            seen << want;
+        }
+        QVERIFY(seen.first() != seen.last());
+    }
     void aReopenedMenuHasNoHiddenChoice_data()
     {
         QTest::addColumn<int>("key");

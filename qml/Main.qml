@@ -3773,7 +3773,7 @@ ApplicationWindow {
                 report: window.restoreReport
                 hardEnd: window.restoreHardEnd
                 savedAtText: window.restoreSavedAt > 0
-                             ? new Date(window.restoreSavedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+                             ? new Date(window.restoreSavedAt).toLocaleString(Qt.locale(App.language), Locale.ShortFormat) : ""
                 groupOf: function(sid) { return window.groupOfSession(sid) }
                 monoFamily: window.terminalFontFamily
                 closeIcon: window.icon("x")

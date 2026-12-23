@@ -250,9 +250,12 @@ private slots:
                              QStringLiteral("QTmux/") + QFileInfo(QString::fromLatin1(f)).fileName()));
         QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"), kUpdateIconShim));
         QVERIFY(writeFile(QStringLiteral("QTmux/Theme.qml"), kThemeShim));
+        QVERIFY(writeFile(QStringLiteral("QTmux/App.qml"),
+                          "pragma Singleton\nimport QtQuick\nQtObject { property string language: \"de\" }\n"));
         QVERIFY(writeFile(QStringLiteral("QTmux/qmldir"),
                           "module QTmux\n"
                           "singleton Theme 1.0 Theme.qml\n"
+                          "singleton App 1.0 App.qml\n"
                           "RoleGlyph 1.0 RoleGlyph.qml\n"
                           "AppDialog 1.0 AppDialog.qml\n"
                           "AppComboBox 1.0 AppComboBox.qml\n"

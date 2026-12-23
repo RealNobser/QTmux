@@ -42,7 +42,7 @@ AppDialog {
     // `.arg().arg()` der nächste Platzhalter.
     function fill(text, values) { return text.replace(/%([1-9])/g, (m, n) => String(values[n - 1])) }
     function person(title, id) { return id >= 0 ? title + " (#" + id + ")" : qsTr("Sitzung läuft nicht") }
-    function when(ms) { return new Date(ms).toLocaleString(Qt.locale(), Locale.ShortFormat) }
+    function when(ms) { return new Date(ms).toLocaleString(Qt.locale(App.language), Locale.ShortFormat) }
     readonly property string place: info.projectName || info.familyName || ""
     function stateWord(s) {
         return s === "passed" ? qsTr("bestanden") : s === "flagged" ? qsTr("beanstandet")
