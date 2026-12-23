@@ -3359,15 +3359,19 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QVERIFY(toast->property("text").toString().contains(QStringLiteral("„FB“")));
         if (keysArrive()) {
+            // Der Zeiger liegt noch, wo zuletzt geklickt wurde. Das Menü soll sich nicht darunter öffnen.
+            QTest::mouseMove(m_win, QPoint(1, 1));
             QTRY_VERIFY(cardOf() && sceneStill(m_win));
             itemNamed(cardOf(), QStringLiteral("projectSettings-fb"))->forceActiveFocus(Qt::TabFocusReason);
             QTest::keyClick(m_win, Qt::Key_Menu);
             QVERIFY(open(menu));
-            const auto current = [&]() -> QString {   // was im innersten offenen Menü hervorgehoben ist
+            // Was im innersten offenen Menü hervorgehoben ist. Der Fokus allein sagt es nicht: Nach einem Klick
+            // behält ihn der Eintrag, auch wenn das Menü beim nächsten Öffnen noch nichts ausgewählt hat.
+            const auto current = [&]() -> QString {
                 QString out;
                 QList<QQuickItem *> all;
                 allItems(m_win->contentItem(), all);
-                for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && it->hasActiveFocus()) out = it->property("text").toString();
+                for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && it->hasActiveFocus() && it->property("highlighted").toBool()) out = it->property("text").toString();
                 return out;
             };
             const auto walkTo = [&](const QString &text) {
@@ -4014,6 +4018,9 @@ int main(int argc, char **argv)
 #endif
     QTEST_SET_MAIN_SOURCE_PATH
     QGuiApplication app(argc, argv);
+    // Unter macOS wirkt der Zeiger offscreen auf keinen Knopf und keinen Menüeintrag, unter Linux schon. Überall
+    // gleich, sonst zeigt nur die CI, was dabei schiefgeht.
+    if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_HOVER_ENABLED")) qputenv("QT_QUICK_CONTROLS_HOVER_ENABLED", "1");
     if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {   // breite Zeichen wie auf einem Rechner ohne Schriften
         QFont f = QGuiApplication::font();
         f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
