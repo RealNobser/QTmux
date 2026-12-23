@@ -490,7 +490,9 @@ bool mayIdentify(const Hierarchy &h, const Caller &caller, const QString &sender
 
 namespace {
 
-const QString kProbe = QStringLiteral("\x01probe");
+/// Kennungen der gedachten Knoten und Sitzungen. Der Doppelpunkt hält sie von echten fern (`Hierarchy::newId`
+/// ergibt eine UUID); ein Steuerzeichen lehnte der Aufbau ab, und jede Auskunft hieße „nicht bestimmbar“.
+const QString kProbe = QStringLiteral("probe:");
 
 /// Ein Probeziel: eine gedachte Sitzung `uid` mit Zugehörigkeit in einer eigenen Kopie des
 /// Bestands, in der die nötigen Knoten angelegt sind.
