@@ -560,14 +560,14 @@ QVariantMap TaskBoard::checks(const QString &node, int number) const
                 by << j->byUid;
                 at = j->atMs;
                 finding = j->finding;
-                instructions = j->instructions;   // die, nach der geurteilt wurde, auch eine leere
+                instructions = j->instructions;   // die, nach der geurteilt wurde; leer auch, wenn das Buch sie aus Platzgründen fallen ließ
                 asJudged = true;
             }
             steps << QVariantMap{{"number", int(steps.size()) + 1}, {"gate", key}, {"name", g.name},
                                  {"kind", g.kind == hierarchy::GateKind::Test ? "test" : "review"},
                                  {"state", taskbook::gateStateKey(st)}, {"waitsFor", waitNumber(h, t, key, st)}, {"by", by},
                                  {"atMs", double(at)}, {"instructions", instructions}, {"asJudged", asJudged},
-                                 {"instructionsChanged", asJudged && instructions != g.instructions},
+                                 {"instructionsChanged", asJudged && !instructions.isEmpty() && instructions != g.instructions},
                                  {"noChecker", st == taskbook::GateState::Open && by.isEmpty()}, {"finding", finding}};
         }
         return {{"ok", true}, {"steps", steps}};

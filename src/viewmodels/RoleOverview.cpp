@@ -842,16 +842,7 @@ QString RoleOverview::stepsLeftWithoutChecker(const QString &uid, const QString 
     } else {
         after.clearMembership(uid);
     }
-    const QList<familyrules::LostStep> lost = familyrules::stepsLosingCheckers(st->hierarchy(), after);
-    if (lost.isEmpty()) return {};
-    const auto projectName = [&](const familyrules::LostStep &l) { return after.project(l.projectId)->name; };
-    // Namen vom Menschen: beide in EINEM `arg`, sonst nähme ein „%2“ darin den nächsten Wert an sich.
-    if (lost.size() == 1)
-        return tr("Der Prüfschritt „%1“ in „%2“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.")
-            .arg(lost.first().step, projectName(lost.first()));
-    QStringList names;
-    for (const familyrules::LostStep &l : lost) names << QStringLiteral("%1 (%2)").arg(l.step, projectName(l));
-    return tr("Diese Prüfschritte haben danach keinen Prüfer mehr: %1. Jeder Auftrag bleibt daran stehen.").arg(names.join(QStringLiteral(", ")));
+    return familyrules::lostStepsText(after, familyrules::stepsLosingCheckers(st->hierarchy(), after));
 }
 
 QString RoleOverview::renameProject(const QString &projectId, const QString &name)

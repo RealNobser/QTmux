@@ -132,6 +132,23 @@ class TestProjectSettingsDialog : public QObject {
                 if (r->property("name").toString() == what) return r;
             return item(what.toUtf8().constData());
         }
+        /// Mit der Maus, dort, wo der Knopf zu sehen ist. `click` löst nur sein Signal aus.
+        void mouse(const char *name)
+        {
+            QVERIFY2(dialogsSettled(dlg), name);
+            QQuickItem *b = item(name);
+            QVERIFY2(b && b->isEnabled() && b->width() >= 14 && b->height() >= 14, name);
+            for (QQuickItem *p = b->parentItem(); p; p = p->parentItem())      // in die Sicht rollen
+                if (p->inherits("QQuickFlickable")) {
+                    const double top = b->mapToItem(p, QPointF(0, 0)).y(), room = p->height() - b->height() - 8;
+                    if (top < 0 || top > room) p->setProperty("contentY", p->property("contentY").toDouble() + top - room);
+                }
+            QVERIFY(sceneStill(win));
+            const QPointF at = b->mapToScene(QPointF(b->width() / 2, b->height() / 2));
+            QVERIFY2(QRectF(QPointF(0, 0), win->size()).contains(at), name);
+            QTest::mouseClick(win, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+            QCoreApplication::processEvents();
+        }
         void choose(const QString &what)
         {
             QQuickItem *r = row(what);
@@ -366,11 +383,11 @@ private slots:
         QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 3));
         QTRY_VERIFY(r.item("profileCreateBox"));
         QCOMPARE(box->property("currentIndex").toInt(), 2);
-        r.item("newProfileName")->setProperty("text", QStringLiteral("Intern"));
+        r.type("newProfileName", QStringLiteral("Intern"));
         QVERIFY(r.item("newProfileError") && !r.item("newProfileCreate")->isEnabled());
-        r.item("newProfileName")->setProperty("text", QStringLiteral("Sicherheit"));
+        r.type("newProfileName", QStringLiteral("Sicherheit"));
         r.type("newProfileAbout", QStringLiteral("Kennt %1."));
-        r.click("newProfileCreate");
+        r.mouse("newProfileCreate");
         QVERIFY(!r.item("profileCreateBox"));
         QTRY_COMPARE(box->property("currentIndex").toInt(), 3);
         QCOMPARE(r.text("stepProfileAbout"), QStringLiteral("Kennt %1."));
@@ -827,8 +844,9 @@ private slots:
         overtake(QStringLiteral("Meine zweite"), QStringLiteral("B"));
         QCOMPARE(r.count("copyLostText"), 2);
         QVERIFY(!r.dlg->property("draft").value<QObject *>()->property("dirty").toBool());
+        // Am Entwurf ist nichts mehr offen; gefragt wird nach dem, was wirklich verloren ginge.
         r.click("settingsCancel");
-        QCOMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
+        QCOMPARE(r.line(), QStringLiteral("Ihren nicht kopierten Text verwerfen?"));
         r.click("settingsCancel");
         QVERIFY(r.open());
         r.click("copyLostText");
@@ -836,10 +854,16 @@ private slots:
         // Gespeichert wird, aber der Dialog bleibt für den zweiten Text.
         r.choose(QStringLiteral("maxRow"));
         r.type("maxSessions", QStringLiteral("6"));
+        QVERIFY(r.item("movedBox")->property("title").toString().startsWith(QStringLiteral("Nicht gespeichert")));
+        r.click("settingsCancel");
+        QCOMPARE(r.line(), QStringLiteral("Änderungen und nicht kopierten Text verwerfen?"));
+        r.click("settingsCancel");
         r.click("settingsApply");
         QCOMPARE(r.p().maxSessions, 6);
         QVERIFY(r.open() && r.count("copyLostText") == 2);
-        QCOMPARE(r.line(), QStringLiteral("Keine Änderungen."));
+        QCOMPARE(r.line(), QStringLiteral("Gespeichert. Der Dialog bleibt offen, bis Sie Ihren Text kopiert oder verworfen haben."));
+        QCOMPARE(r.item("movedBox")->property("title").toString(), QStringLiteral("Ihr Text, der nicht übernommen wurde"));
+        QCOMPARE(r.text("settingsCancel"), QStringLiteral("Schließen"));
         r.click("copyLostText", 1);
         QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("  Meine erste "));      // Zeichen für Zeichen
         r.click("settingsCancel");
@@ -863,7 +887,34 @@ private slots:
         }
     }
 
-    // Ein angefangenes „Neues Prüfprofil“ geht weder beim Schließen noch beim Speichern still verloren.
+    // Einspaltig ist die Seite rechts nicht zu sehen: Der Kasten steht dann über der Liste. Sein Satz nennt, was er zeigt.
+    void rescuedTextIsReachableInOneColumn()
+    {
+        Rig r;
+        LOAD(r, true, QSize(480, 640));
+        r.choose(QStringLiteral("Unit-Tests"));
+        const auto overtake = [&](const char *field, const QString &mine, const std::function<void(Project &)> &theirs) {
+            if (r.item("toList")) r.click("toList");
+            r.choose(r.p().gates.first().name);
+            r.type(field, mine);
+            r.change(theirs);
+            r.click("settingsApply");
+        };
+        overtake("stepInstructions", QStringLiteral("Meine"), [](Project &p) { p.gates[0].instructions = QStringLiteral("A"); });
+        overtake("stepName", QStringLiteral("Mein Name"), [](Project &p) { p.gates[0].name = QStringLiteral("Anders"); });
+        if (r.item("toList")) r.click("toList");
+        QVERIFY(r.item("pathList") && !r.item("stepTitle") && r.item("movedBox"));
+        const QString box = r.item("movedBox")->property("text").toString();
+        QVERIFY2(box.contains(QStringLiteral("Name von „")) && box.contains(QStringLiteral("Prüfanweisung von „")), qPrintable(box));
+        QCOMPARE(r.count("copyLostText"), 1);
+        r.click("copyLostText");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("Meine"));
+        r.click("settingsCancel");
+        QTRY_VERIFY(!r.open());
+    }
+
+    // Ein angefangenes „Neues Prüfprofil“ übersteht den Wechsel der Stelle und Esc, hält Speichern auf und fragt beim
+    // Schließen. Fort ist es erst mit „Abbrechen“ im Kasten.
     void aTypedProfileIsNotLost()
     {
         Rig r;
@@ -874,21 +925,38 @@ private slots:
         QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
         QTRY_VERIFY(r.item("profileCreateBox"));
         QVERIFY(r.mainFree());                          // noch leer: nichts zu verlieren
+        r.type("newProfileName", QStringLiteral("Neu %1"));
         r.type("newProfileAbout", QStringLiteral("Angefangen"));
-        QCOMPARE(r.line(), QStringLiteral("Bitte zuerst das neue Prüfprofil anlegen oder abbrechen."));
+        const auto kept = [&] {
+            return r.item("profileCreateBox") && r.text("newProfileName") == QStringLiteral("Neu %1")
+                   && r.item("newProfileAbout")->property("value").toString() == QStringLiteral("Angefangen");
+        };
+        const QString held = QStringLiteral("Das neue Prüfprofil an „Lesen“ ist angefangen. Bitte anlegen oder abbrechen.");
+        QCOMPARE(r.line(), held);
         QVERIFY(!r.mainFree());
         r.choose(QStringLiteral("maxRow"));
         r.type("maxSessions", QString());
+        QCOMPARE(r.line(), held);
+        QCOMPARE(r.text("rowSub", 1), QStringLiteral("neues Prüfprofil angefangen"));
         r.choose(QStringLiteral("Lesen"));
+        QVERIFY(kept());
+        // Eine Stufe zurück schließt den Kasten; ein Druck auf die Zeile holt ihn wieder.
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "back"));
+        QVERIFY(!r.item("profileCreateBox"));
+        r.choose(QStringLiteral("Lesen"));
+        QVERIFY(kept());
+        // Fenster schließen hält es ebenso auf wie ein geänderter Entwurf.
+        QVariant holds;
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "holdsWindow", Q_RETURN_ARG(QVariant, holds)));
+        QVERIFY(holds.toBool());
+        QCOMPARE(r.line(), QStringLiteral("Das angefangene Prüfprofil verwerfen?"));
+        r.click("settingsCancel");
+        QVERIFY(kept());
+        r.mouse("newProfileCancel");
+        QVERIFY(!r.dlg->property("unsaved").toBool() && !r.item("profileCreateBox"));
         QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
         QTRY_VERIFY(r.item("profileCreateBox"));
-        QVERIFY(!r.dlg->property("unsaved").toBool());
-        r.type("newProfileAbout", QStringLiteral("Angefangen"));
-        r.click("settingsCancel");
-        QCOMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
-        r.click("settingsApply");
-        QTRY_VERIFY(!r.open());
-        QCOMPARE(r.p().maxSessions, 0);
+        QCOMPARE(r.text("newProfileName"), QString());
     }
 
     // Gescheitert heißt: Der Grund steht da, nichts gibt Entwarnung, und ein zweiter Versuch geht.
@@ -1214,6 +1282,17 @@ private slots:
                 QQuickItem *it = r.item(n);
                 QVERIFY2(it && window.contains(it->mapRectToScene(QRectF(0, 0, it->width(), it->height()))), what);
             }
+            // 🔑 Ein Knopf ohne Fläche fällt der Prüfung darunter nicht auf (0 px ragt nie hinaus): So fehlten beide
+            // Knöpfe im Kasten „Neues Prüfprofil“, und jeder Test, der `clicked` selbst auslöst, blieb grün.
+            const std::function<void(QQuickItem *)> clickable = [&](QQuickItem *i) {
+                if (!i->isVisible()) return;
+                if (i->inherits("QQuickAbstractButton") && i->isEnabled())
+                    QVERIFY2(i->width() >= 14 && i->height() >= 14, qPrintable(QStringLiteral("%1: Knopf „%2“ (%3) ist %4 × %5").arg(QString::fromLatin1(what),
+                             i->property("text").toString(), i->objectName()).arg(i->width()).arg(i->height())));
+                for (QQuickItem *c : i->childItems()) clickable(c);
+            };
+            clickable(r.dlg->property("contentItem").value<QQuickItem *>());
+            if (QTest::currentTestFailed()) return;
             // Nichts auf der Seite ragt seitlich hinaus.
             const std::function<void(QQuickItem *, QRectF)> inside = [&](QQuickItem *i, QRectF area) {
                 if (!i->isVisible() || i->objectName() == QLatin1String("focusRing") || i->objectName() == QLatin1String("cursorRing")) return;

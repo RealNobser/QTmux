@@ -3797,7 +3797,7 @@ ApplicationWindow {
                 report: window.restoreReport
                 hardEnd: window.restoreHardEnd
                 savedAtText: window.restoreSavedAt > 0
-                             ? new Date(window.restoreSavedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+                             ? new Date(window.restoreSavedAt).toLocaleString(Qt.locale(App.language), Locale.ShortFormat) : ""
                 groupOf: function(sid) { return window.groupOfSession(sid) }
                 monoFamily: window.terminalFontFamily
                 closeIcon: window.icon("x")
@@ -4526,7 +4526,7 @@ ApplicationWindow {
         const setup = familyDialog.setup
         const plan = setup.planMove(projectId, familyId)
         if (!plan.ok) { window.notifyToast(plan.error); return }
-        if (plan.affected) {
+        if (plan.affected || plan.blocked.length > 0) {
             const p = window.projectEntry(projectId)
             familyDialog.openMoveTo(projectId, p ? p.familyId : "", p ? p.name : "", familyId)
             return

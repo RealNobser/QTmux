@@ -881,6 +881,19 @@ private slots:
         QCOMPARE(at(0, "instructions").toString(), QStringLiteral("Alle."));
         QVERIFY(at(0, "asJudged").toBool() && at(0, "atMs").toDouble() > 0);
         QVERIFY(at(0, "instructionsChanged").toBool() && !at(1, "instructionsChanged").toBool());
+        {   // Ohne Kopie am Urteil (damals keine, oder das Buch ließ sie fallen) behauptet niemand eine Abweichung.
+            QList<Gate> bare = chain;
+            bare[0].instructions.clear();
+            Rig other(bare, hierarchy::ReleaseRule::HumanOnly);
+            const taskbook::TaskRef r2 = other.inReview();
+            other.apply(kT, r2, Op::Verdict, a);
+            hierarchy::Project q = *other.h().project("P1");
+            q.gates[0].instructions = QStringLiteral("Später.");
+            QVERIFY(other.store.upsertProject(gatehelp::old(q)));
+            const QVariantMap first = other.board.checks("project:P1", r2.number).value("steps").toList().first().toMap();
+            QVERIFY(first.value("asJudged").toBool() && !first.value("instructionsChanged").toBool());
+            QCOMPARE(first.value("instructions").toString(), QString());
+        }
         QCOMPARE(at(0, "finding").toString(), QStringLiteral("42 Fälle"));
         QCOMPARE(at(1, "state").toString(), QStringLiteral("open"));
         QCOMPARE(at(1, "waitsFor").toInt(), 0);

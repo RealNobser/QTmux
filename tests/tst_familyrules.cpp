@@ -1,5 +1,6 @@
 #include "FamilyRules.h"
 
+#include <QElapsedTimer>
 #include <QtTest>
 
 using namespace qtmux;
@@ -66,6 +67,59 @@ private slots:
         QVERIFY(!familyrules::rename(&h, "F0", "Null", &why));
         QCOMPARE(h.family("F9")->name, QStringLiteral("NEUN"));
         QVERIFY(!h.family("F0"));
+    }
+
+    /// Wer einem Schritt den letzten Prüfer nimmt: an der Familie, durch ein anderes Prüfprofil, an mehreren Projekten.
+    void stepsThatLoseTheirLastChecker()
+    {
+        Hierarchy h;
+        QVERIFY(h.upsertFamily({"F", "Fam"}));
+        for (const char *id : {"A", "B"}) {
+            Project p;
+            p.id = p.name = p.shortName = QString::fromLatin1(id);
+            p.familyId = QStringLiteral("F");
+            p.reviewProfiles = {"genau", "anders"};
+            p.gates = {Gate{GateKind::Review, "genau", "r", "Lesen %2", {}}, Gate{GateKind::Test, {}, "t", "Test", {}}};
+            QVERIFY(h.upsertProject(p));
+        }
+        QVERIFY(h.setMembership({"rf", {NodeKind::Family, "F"}, Role::Reviewer, "genau"}));
+        QVERIFY(h.setMembership({"rb", {NodeKind::Project, "B"}, Role::Reviewer, "genau"}));
+        using familyrules::LostStep;
+        using familyrules::stepsLosingCheckers;
+        QCOMPARE(stepsLosingCheckers(h, h), QList<LostStep>());                 // „Test“ hatte nie jemanden
+        Hierarchy other = h;
+        QVERIFY(other.setMembership({"rf", {NodeKind::Family, "F"}, Role::Reviewer, "anders"}));
+        QCOMPARE(stepsLosingCheckers(h, other), (QList<LostStep>{{"A", "Lesen %2"}}));       // B hat einen eigenen
+        other = h;
+        other.clearMembership("rf");
+        other.clearMembership("rb");
+        const auto lost = stepsLosingCheckers(h, other);
+        QCOMPARE(lost, (QList<LostStep>{{"A", "Lesen %2"}, {"B", "Lesen %2"}}));
+        QCOMPARE(familyrules::lostStepsText(other, lost),
+                 QStringLiteral("Diese Prüfschritte haben danach keinen Prüfer mehr: Lesen %2 (A), Lesen %2 (B). Jeder Auftrag bleibt daran stehen."));
+        QCOMPARE(familyrules::lostStepsText(other, {}), QString());
+    }
+
+    /// Läuft bei jeder Wahl im Rollen-Dialog. Ein voller Bestand darf ihn nicht spürbar aufhalten.
+    void losingCheckersIsCheapInALargeSetup()
+    {
+        Hierarchy h;
+        for (int i = 0; i < 200; ++i) {
+            Project p;
+            p.id = p.name = p.shortName = QStringLiteral("P%1").arg(i);
+            for (int g = 0; g < 20; ++g) p.gates << Gate{GateKind::Test, {}, QStringLiteral("g%1").arg(g), QStringLiteral("Schritt %1").arg(g), {}};
+            QVERIFY(h.upsertProject(p));
+            QVERIFY(h.setMembership({QStringLiteral("t%1").arg(i), {NodeKind::Project, p.id}, Role::Tester, {}}));
+        }
+        Hierarchy after = h;
+        after.clearMembership("t7");
+        QElapsedTimer t;
+        t.start();
+        const auto lost = familyrules::stepsLosingCheckers(h, after);
+        const double ms = t.nsecsElapsed() / 1e6;
+        qInfo() << "200 Projekte zu je 20 Schritten:" << ms << "ms";
+        QCOMPARE(lost.size(), 20);
+        QVERIFY2(ms < 500, "hält den Dialog spürbar auf");       // gemessen wenige ms; die Grenze lässt langsamen Rechnern Luft
     }
 
     void moveProject()

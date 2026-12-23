@@ -274,6 +274,7 @@ private slots:
         QVERIFY(writeFile(QStringLiteral("QTmux/App.qml"),
                           "pragma Singleton\nimport QtQuick\nQtObject {\n"
                           "  property bool reduceMotion: true\n"
+                          "  property string language: \"de\"\n"
                           "  function shortcutText(s) { return String(s) }\n"
                           "  function copyToClipboard(t) {}\n"
                           "}\n"));

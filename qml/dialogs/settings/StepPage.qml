@@ -19,8 +19,8 @@ ColumnLayout {
     readonly property int number: draft.rev >= 0 ? draft.numberOf(stepId) : 0
     readonly property int total: draft.rev >= 0 ? draft.liveSteps().length : 0
     readonly property int most: draft.limits.instructions || 2000
+    readonly property bool holdsTyped: host.typedProfile && host.newFor === stepId
     readonly property string stepName: step ? step.name.trim() : ""
-    readonly property bool typedProfile: createBox.typed
     spacing: 12
 
     function focusFirst(select) {
@@ -82,7 +82,7 @@ ColumnLayout {
                 accessibleName: qsTr("Art")
                 model: page.host.kinds
                 currentId: page.step ? page.step.kind : ""
-                onActivated: (id) => { page.host.creating = false; page.draft.setKind(page.stepId, id) }
+                onActivated: (id) => { page.draft.setKind(page.stepId, id); page.host.creating = page.holdsTyped }
             }
         }
     }
@@ -114,8 +114,9 @@ ColumnLayout {
             Connections { target: page; function onWantedChanged() { profileBox.sync() } }
             onActivated: (i) => {
                 const o = options[i]
-                if (o.id !== "+") { page.host.creating = false; page.draft.setStep(page.stepId, "profile", o.id); return }
+                if (o.id !== "+") { page.host.creating = page.holdsTyped; page.draft.setStep(page.stepId, "profile", o.id); return }
                 sync()
+                page.host.newFor = page.stepId
                 page.host.creating = true
                 createBox.begin()
             }

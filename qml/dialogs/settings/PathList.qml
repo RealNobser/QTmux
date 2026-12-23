@@ -214,6 +214,8 @@ Control {
                 readonly property var people: gone ? [] : list.host.checkersOf(entry)
                 readonly property int number: list.draft.rev >= 0 ? list.draft.numberOf(sid) : 0
                 readonly property bool stuck: !gone && list.host.running(people).length === 0
+                // Ein angefangenes „Neues Prüfprofil“, dessen Kasten gerade zu ist.
+                readonly property bool begun: list.host.typedProfile && list.host.newFor === sid && !(list.host.creating && list.host.place === sid)
                 readonly property bool asleep: stuck && people.length > 0
                 readonly property string kindName: kind === "test" ? qsTr("Test") : qsTr("Review")
                 readonly property string who: list.host.shortPeople(kind, people)
@@ -250,17 +252,18 @@ Control {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        WarnSign { visible: stepRow.stuck }
+                        WarnSign { visible: stepRow.stuck || stepRow.begun }
                         Text {
                             objectName: "rowSub"
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: stepRow.gone ? qsTr("entfernt")
+                                : stepRow.begun ? qsTr("neues Prüfprofil angefangen")
                                 : stepRow.asleep ? qsTr("kein Prüfer läuft, hält alles an")
                                 : stepRow.stuck ? qsTr("kein Prüfer, hält alles an")
                                 : stepRow.who + (stepRow.instructions.trim().length === 0 ? " · " + qsTr("ohne Anweisung") : "")
-                            color: stepRow.strong ? Theme.textBright : stepRow.stuck ? Theme.warn : Theme.muted
+                            color: stepRow.strong ? Theme.textBright : stepRow.stuck || stepRow.begun ? Theme.warn : Theme.muted
                             font.pixelSize: 11
                         }
                     }

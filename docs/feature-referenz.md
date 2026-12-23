@@ -1667,7 +1667,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
     Arten und Werte, die Sätze stehen im QML; eine unbekannte Art steht mit einem allgemeinen Satz da.
   - Hat ein Prüfschritt durch die Änderung danach keinen Prüfer (`step-without-checker`), ist das schwer (Owner 2026-12-23):
     Folgenseite und Häkchen, auch ohne offene Aufträge. Dasselbe Häkchen verlangt „Rolle und Zugehörigkeit“, wenn die Sitzung
-    die letzte ist, die über einen Schritt urteilen darf (`RoleOverview::stepsLeftWithoutChecker`).
+    die letzte ist, die über einen Schritt urteilen darf (`RoleOverview::stepsLeftWithoutChecker`), und jeder Wechsel der
+    Familie samt „Familie auflösen“ (`blocked` in den Plänen von `FamilySetup`; Satz: `familyrules::lostStepsText`). Ohne
+    Rückfrage bleibt, was kein Mensch im Dialog tut: eine Sitzung endet, ein Rollensatz wird zurückgenommen, ein Agent per MCP.
   - „Wer heute prüfen kann“ zählt nur laufende Sitzungen (Owner 2026-12-23). Läuft keine, warnen Liste und Seite wie bei einem
     Schritt ohne Prüfer. Das ist reine Anzeige: Urteilen und Speichern richten sich danach, wer darf, nicht, wer läuft.
   - Ändert jemand anderes dieselben Einstellungen, sagt es die Folgenzeile; „Speichern“ lehnt der Kern dann ab, und der
@@ -1680,7 +1682,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
     es erneut aus. Beim Abmelden und bei SIGTERM geht der Entwurf verloren, ohne Rückfrage.
   - Verlorener eigener Text (Prüfanweisung, Beschreibung) bleibt nach „von anderer Stelle geändert“ zum Kopieren stehen, bis der
     Dialog schließt, auch über mehrere solche Fälle (`rescued`). Ist etwas davon noch nicht kopiert oder steht Text im Kasten
-    „Neues Prüfprofil“, fragt der Dialog vor dem Schließen wie bei einem geänderten Entwurf (`unsaved`). Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
+    „Neues Prüfprofil“, fragt der Dialog vor dem Schließen und nennt, was verloren ginge (`unsaved`, `question`). Nach dem Speichern bleibt er für
+    einen nicht kopierten Text offen und sagt es (`saved`). Der angefangene Inhalt des Kastens liegt im Dialog (`newName`,
+    `newAbout`, `newFor`) und übersteht Esc und den Wechsel der Stelle. Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
   - Ohne Prüfer führt „Sitzung zum Tester machen …“ zu „Rolle und Zugehörigkeit“ und zurück (`away`, `resume()`); der
     Entwurf bleibt, die Rolle gilt sofort. Kam der Mensch von dort, fehlt der Knopf. Unter 640 px Breite eine Spalte.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame

@@ -48,7 +48,16 @@ AppDialog {
     // der Dialog schließt, auch über mehrere solche Fälle.
     property ListModel rescued: ListModel {}
     property int uncopied: 0
-    readonly property bool typedProfile: creating && page.item !== null && page.item.typedProfile === true
+    // Was im Kasten „Neues Prüfprofil“ steht und an welchem Schritt. Es überdauert den Wechsel der Stelle und Esc;
+    // fort ist es erst mit „Anlegen“, „Abbrechen“ im Kasten oder dem Schritt selbst.
+    property string newName: ""
+    property string newAbout: ""
+    property string newFor: ""
+    readonly property bool typedProfile: {
+        const s = draft.rev >= 0 && (newName + newAbout).trim().length > 0 ? draft.step(newFor) : null
+        return s !== null && !s.gone && s.kind === "review"
+    }
+    property bool saved: false              // gespeichert, aber wegen eines ungesicherten Textes noch offen
     // Etwas, das mit dem Dialog verloren ginge.
     readonly property bool unsaved: draft.dirty || uncopied > 0 || typedProfile
     property int generation: 0              // zählt neu geladene Entwürfe; die Seiten lesen dann neu
@@ -81,6 +90,8 @@ AppDialog {
         failure = ""
         rescued.clear()
         uncopied = 0
+        saved = false
+        newName = newAbout = newFor = ""
         details = at.length > 0
         place = at.length > 0 ? at : firstPlace()
         path.cursor = place === "@empty" ? "@add" : place
@@ -184,9 +195,8 @@ AppDialog {
 
     // --- ändern -----------------------------------------------------------------------------
     function choose(id) {
-        if (place === id) return
-        creating = false
-        place = id
+        if (place !== id) { creating = false; place = id }
+        if (typedProfile && newFor === id) creating = true       // dort liegt etwas Angefangenes
     }
     function showDetails() { details = true }
     function addStep(kind, wish) {
@@ -218,7 +228,8 @@ AppDialog {
         if (!draft.moveTo(id, number)) return
         say(fill(qsTr("%1 ist jetzt Prüfschritt %2 von %3"), [draft.step(id).name.trim(), draft.numberOf(id), draft.liveSteps().length]))
     }
-    function endCreating() { restFocus(); creating = false; creatingEnded() }
+    function closeCreating() { restFocus(); creating = false; creatingEnded() }
+    function endCreating() { newName = newAbout = ""; closeCreating() }
     function requestRole(uid, role, profile) {
         away = true
         close()
@@ -253,13 +264,18 @@ AppDialog {
     readonly property bool hasChange: outdated || plan.ok === true && line !== "unchanged" && line !== "input-error"
     // Speichern schlösse den Dialog, und das eben getippte Prüfprofil wäre fort.
     readonly property bool canApply: asking || (hasChange && !typedProfile && (!planning || !severe || ack.checked))
+    // Die Rückfrage nennt, was wirklich verloren ginge.
+    readonly property string question: uncopied > 0
+        ? (draft.dirty || typedProfile ? qsTr("Änderungen und nicht kopierten Text verwerfen?") : qsTr("Ihren nicht kopierten Text verwerfen?"))
+        : draft.dirty ? qsTr("Änderungen verwerfen?") : typedProfile ? qsTr("Das angefangene Prüfprofil verwerfen?") : qsTr("Änderungen verwerfen?")
     readonly property string lineText: {
         if (outdated) return qsTr("Inzwischen hat sich an anderer Stelle etwas geändert.")
         if (failure.length > 0) return failure
-        if (typedProfile) return qsTr("Bitte zuerst das neue Prüfprofil anlegen oder abbrechen.")
+        if (typedProfile) return fill(qsTr("Das neue Prüfprofil an „%1“ ist angefangen. Bitte anlegen oder abbrechen."), [draft.step(newFor).name.trim()])
         switch (line) {
         case "problem": return dlg.projectId.length > 0 ? problemText(plan) : ""
-        case "unchanged": return qsTr("Keine Änderungen.")
+        case "unchanged": return saved && uncopied > 0 ? qsTr("Gespeichert. Der Dialog bleibt offen, bis Sie Ihren Text kopiert oder verworfen haben.")
+                                                       : qsTr("Keine Änderungen.")
         case "input-error": return qsTr("Bitte zuerst die markierte Eingabe berichtigen.")
         case "none": return showsFirst ? qsTr("Bitte sehen Sie sich zuerst die Folgen an.") : qsTr("Offene Aufträge sind nicht betroffen.")
         case "tasks": return plan.line.count === 1 ? qsTr("1 offener Auftrag ist betroffen.") : qsTr("%1 offene Aufträge sind betroffen.").arg(plan.line.count)
@@ -294,6 +310,8 @@ AppDialog {
         busy = false
         if (r.ok) {
             if (uncopied === 0) { close(); return }
+            saved = true
+            moved = null
             reload()                        // gespeichert, aber im Kasten steht noch Text, der sonst fort wäre
             return
         }
@@ -351,7 +369,7 @@ AppDialog {
     function back() {
         if (path.dragging) path.cancelDrag()
         else if (asking) stay()
-        else if (creating) endCreating()
+        else if (creating) closeCreating()
         else if (planning) { restFocus(); planning = false; forgetMoved(); replan(); path.forceActiveFocus(Qt.TabFocusReason) }
         else if (!twoColumns && details) { restFocus(); details = false; path.forceActiveFocus(Qt.TabFocusReason) }
         else leave()
@@ -431,14 +449,15 @@ AppDialog {
 
     component MovedBox: NoticeBox {
         objectName: "movedBox"
-        visible: dlg.moved !== null
+        visible: dlg.showsBox
         Layout.fillWidth: true
         level: "warn"
-        title: qsTr("Nicht gespeichert: Inzwischen hat sich etwas geändert.")
+        // Nach dem Speichern steht hier nur noch, was der Kasten hält.
+        title: dlg.moved !== null ? qsTr("Nicht gespeichert: Inzwischen hat sich etwas geändert.") : qsTr("Ihr Text, der nicht übernommen wurde")
         text: dlg.sentences([
-            dlg.moved && dlg.moved.lost.length > 0
-                ? dlg.fill(qsTr("Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1."), [dlg.moved.lost.map(dlg.lostName).join(", ")]) : "",
-            dlg.planning ? qsTr("Unten stehen die Folgen nach neuem Stand.") : ""])
+            dlg.lostNames.length > 0
+                ? dlg.fill(qsTr("Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1."), [dlg.lostNames.join(", ")]) : "",
+            dlg.planning && dlg.moved !== null ? qsTr("Unten stehen die Folgen nach neuem Stand.") : ""])
         Repeater {
             model: dlg.rescued
             delegate: Flow {
@@ -489,6 +508,13 @@ AppDialog {
         const mine = step ? now.instructions : now.description
         return old && (step ? old.instructions : old.description) === mine ? "" : mine
     }
+    readonly property bool showsBox: moved !== null || rescued.count > 0
+    // Der Satz nennt, was der Kasten zeigt: das eben Verlorene und jeden Text darunter, jedes einmal.
+    readonly property var lostNames: {
+        const all = moved ? moved.lost.map(lostName) : []
+        for (let i = 0; i < rescued.count; ++i) all.push(lostName(rescued.get(i)))
+        return all.filter((n, i) => all.indexOf(n) === i)
+    }
     // Der Kasten geht mit der nächsten Eingabe, solange darin kein Text steht.
     function forgetMoved() { if (rescued.count === 0) moved = null }
     function lostName(d) {
@@ -536,6 +562,8 @@ AppDialog {
                     Layout.bottomMargin: 12
                     DialogBody {
                         id: pathBody
+                        spacing: 12
+                        MovedBox { visible: dlg.showsBox && !dlg.twoColumns }      // einspaltig wäre er rechts nicht zu sehen
                         PathList {
                             id: path
                             objectName: "pathList"
@@ -635,7 +663,7 @@ AppDialog {
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
-                    text: dlg.asking ? qsTr("Änderungen verwerfen?")
+                    text: dlg.asking ? dlg.question
                         : dlg.planning && dlg.line !== "problem" ? "" : dlg.lineText
                     color: dlg.asking || dlg.lineLevel === "info" ? Theme.textBright : dlg.lineLevel === "severe" ? Theme.danger : Theme.warn
                     font.pixelSize: 13
@@ -665,7 +693,7 @@ AppDialog {
                     singleHeight: 28
                     width: Math.min(implicitWidth, dlg.width - 42)
                     wrapText: true
-                    text: dlg.asking ? qsTr("Weiter bearbeiten") : dlg.planning ? qsTr("Zurück") : qsTr("Abbrechen")
+                    text: dlg.asking ? qsTr("Weiter bearbeiten") : dlg.planning ? qsTr("Zurück") : dlg.saved && !dlg.draft.dirty ? qsTr("Schließen") : qsTr("Abbrechen")
                     onClicked: dlg.asking || dlg.planning ? dlg.back() : dlg.leave()
                 }
                 UpdateButton {

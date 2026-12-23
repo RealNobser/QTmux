@@ -21,6 +21,7 @@ Button {
     // („Zurück“ neben „Zurückweisen“). `singleHeight` ist die Höhe mit einer Zeile.
     property bool wrapText: false
     property int singleHeight: 32
+    property int textAlign: glyph.length > 0 ? Text.AlignLeft : Text.AlignHCenter
     readonly property bool quiet: role === "Quiet" || role === "InText"
     readonly property bool primary: role === "Primary"
     readonly property bool warning: role === "Warning"
@@ -52,7 +53,7 @@ Button {
             text: b.text
             font: b.font
             color: parent.fg
-            horizontalAlignment: b.glyph.length > 0 ? Text.AlignLeft : Text.AlignHCenter
+            horizontalAlignment: b.textAlign
             verticalAlignment: Text.AlignVCenter
             elide: b.wrapText ? Text.ElideNone : b.textElide
             wrapMode: b.wrapText ? Text.Wrap : Text.NoWrap

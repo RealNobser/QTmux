@@ -29,6 +29,11 @@ AppDialog {
     property var plan: ({ ok: false })
     property string message: ""
     property bool acting: false
+    // „Familie auflösen“ nimmt Prüfschritten womöglich den letzten Prüfer: nur mit Häkchen, für genau diesen Plan.
+    readonly property string blocked: plan.ok === true ? plan.blocked || "" : ""
+    readonly property string ackFor: blocked.length > 0 ? plan.confirm : ""
+    onAckForChanged: ack.checked = false
+    readonly property bool acked: blocked.length === 0 || ack.checked
 
     title: family ? qsTr("Familie auflösen") : qsTr("Projekt löschen")
 
@@ -41,6 +46,7 @@ AppDialog {
         sessionNames = names
         plan = makePlan()
         message = plan.ok ? "" : plan.error
+        ack.checked = false
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -58,7 +64,7 @@ AppDialog {
     }
     shownState: JSON.stringify([family, nodeId, plan.ok === true, plan.confirm || "", plan.text || ""])
     function remove() {
-        if (!plan.ok || acting || settling) return
+        if (!plan.ok || !acked || acting || settling) return
         acting = true
         const r = family ? familySetup.dissolveFamily(nodeId, plan.confirm) : setup.removeProject(nodeId, plan.confirm)
         acting = false
@@ -104,6 +110,23 @@ AppDialog {
                 font.pixelSize: 13
             }
         }
+        DialogBody {
+            objectName: "dissolveBlockedArea"
+            messageArea: true
+            visible: dlg.blocked.length > 0
+            Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
+            spacing: 8
+            Label {
+                objectName: "dissolveBlocked"
+                Layout.fillWidth: true
+                visible: dlg.blocked.length > 0
+                text: dlg.blocked
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: Theme.danger
+                font.pixelSize: 13
+            }
+        }
         // Rollt für sich: Ein langer Grund schiebt die Knöpfe nicht aus dem Dialog.
         DialogBody {
             objectName: "projectDeleteMessages"
@@ -120,6 +143,16 @@ AppDialog {
                 font.pixelSize: 13
             }
         }
+        // Nicht im rollenden Teil: Es sperrt den Knopf darunter und muss darum immer zu sehen sein.
+        DialogCheck {
+            id: ack
+            objectName: "dissolveBlockedCheck"
+            Layout.fillWidth: true
+            visible: dlg.blocked.length > 0
+            checked: false
+            wrap: true
+            text: qsTr("Ich habe die Folgen gelesen")
+        }
         Flow {
             id: buttonRow
             Layout.fillWidth: true
@@ -134,7 +167,7 @@ AppDialog {
                 singleHeight: 28
                 wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                enabled: dlg.plan.ok === true && !dlg.settling
+                enabled: dlg.plan.ok === true && dlg.acked && !dlg.settling
                 onClicked: dlg.remove()
             }
             UpdateButton {

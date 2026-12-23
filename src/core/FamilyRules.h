@@ -88,5 +88,7 @@ struct LostStep {
     bool operator==(const LostStep &) const = default;
 };
 QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after);
+/// Der Satz dazu, jeden Schritt mit seinem Projekt; leer = keiner. Wo er steht, braucht es ein Häkchen.
+QString lostStepsText(const Hierarchy &h, const QList<LostStep> &lost);
 
 }  // namespace qtmux::familyrules

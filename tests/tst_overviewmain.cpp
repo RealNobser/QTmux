@@ -2057,6 +2057,39 @@ private slots:
         // `activeFocusItem` dazu: Die Fokuskette allein sieht auch dann heil aus, wenn keine Taste mehr ankommt.
         if (keysArrive()) QTRY_VERIFY(terminalHasFocus() && m_win->activeFocusItem());
     }
+    // Ziehen und Menü hängen ein Projekt sofort um, wenn nichts daran hängt. Verliert ein Prüfschritt dabei seinen
+    // letzten Prüfer, fragt vorher der Dialog, auch ohne offene Aufträge.
+    void movingAwayTheLastCheckerAsks()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *family = byId(QStringLiteral("familyDialog"));
+        const QString who = sessionOfWindow(0)->uid();
+        QVERIFY(m_store->upsertFamily({"f-alt", "Alt"}));
+        Project p;
+        p.id = p.name = QStringLiteral("umzug");
+        p.familyId = QStringLiteral("f-alt");
+        p.gates = {Gate{GateKind::Test, {}, QStringLiteral("g1"), QStringLiteral("Test"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(family, "close");
+            m_store->clearMembership(who);
+            m_store->removeProject(p.id);
+            m_store->removeFamily(QStringLiteral("f-alt"));
+        });
+        const auto move = [&] { return QMetaObject::invokeMethod(m_win, "moveProjectToFamily", Q_ARG(QVariant, p.id), Q_ARG(QVariant, QString())); };
+        QVERIFY(m_store->setMembership({who, {NodeKind::Family, "f-alt"}, Role::Tester, {}}));
+        QVERIFY(move());
+        QTRY_VERIFY(family->property("opened").toBool());
+        QCOMPARE(m_store->hierarchy().project(p.id)->familyId, QStringLiteral("f-alt"));
+        QMetaObject::invokeMethod(family, "close");
+        QTRY_VERIFY(!family->property("visible").toBool());
+        // Ohne Prüfer gibt es nichts zu verlieren: sofort.
+        m_store->clearMembership(who);
+        QVERIFY(move());
+        QCOMPARE(m_store->hierarchy().project(p.id)->familyId, QString());
+        QVERIFY(!family->property("visible").toBool());
+    }
     // „Beenden und aktualisieren“ (UpdateQuit.cpp) wirft einen Entwurf nicht still weg: Es lehnt ab, und die Rückfrage
     // liegt oben, nicht unter dem Update-Dialog, der sich nach einer Ablehnung wieder zeigt.
     void updateDoesNotDropTheDraft_data()
@@ -2064,6 +2097,40 @@ private slots:
         QTest::addColumn<bool>("away");
         QTest::newRow("offen") << false;
         QTest::newRow("hinter-dem-rollen-dialog") << true;
+    }
+    // Auch allein durch einen nicht kopierten Text oder ein angefangenes Prüfprofil, ohne Änderung am Entwurf.
+    void updateWaitsForTextAlone()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *settings = byId(QStringLiteral("projectSettingsDialog"));
+        const QString id = QStringLiteral("textallein");
+        Project p;
+        p.id = p.name = id;
+        p.gates = {Gate{GateKind::Review, {}, QStringLiteral("g1"), QStringLiteral("Lesen"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(settings, "close");
+            m_store->removeProject(id);
+        });
+        for (const bool typed : {true, false}) {
+            QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+            QTRY_VERIFY(settings->property("opened").toBool());
+            QVariant held;
+            QVERIFY(QMetaObject::invokeMethod(m_win, "draftHoldsUpdate", Q_RETURN_ARG(QVariant, held)));
+            QVERIFY(!held.toBool());
+            if (typed) {
+                settings->setProperty("newFor", QStringLiteral("g1"));
+                settings->setProperty("newName", QStringLiteral("Neu"));
+            } else {
+                settings->setProperty("uncopied", 1);
+            }
+            QVERIFY(!settings->property("draft").value<QObject *>()->property("dirty").toBool());
+            QVERIFY(!qtmux::quitForUpdate(*m_engine));
+            QTRY_VERIFY(settings->property("asking").toBool());
+            QVERIFY(m_win->isVisible() && QMetaObject::invokeMethod(settings, "discard"));
+            QTRY_VERIFY(!settings->property("visible").toBool());
+        }
     }
     void updateDoesNotDropTheDraft()
     {
