@@ -2,7 +2,7 @@
 #
 # Hintergrund: Beim Kompaktieren einer langen Markdown-Datei kann ein Block
 # EINGEFÜGT statt ERSETZT werden. Zurück bleiben zwei gleichnamige Überschriften
-# mit widersprüchlichem Inhalt — im Nachbarprojekt RAFTNG genau so passiert, und
+# mit widersprüchlichem Inhalt — in einem Nachbarprojekt genau so passiert, und
 # beim Lesen fällt es kaum auf, weil beide Fassungen plausibel klingen.
 # Doppelte Überschriften sind das verräterische Zeichen; genau darauf prüfen wir.
 #

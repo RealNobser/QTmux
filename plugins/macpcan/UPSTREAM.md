@@ -9,7 +9,7 @@ Kanonische Quelle ist MacPCAN; dasselbe Einbahnstraßen-Muster wie bei
 
 | | |
 |---|---|
-| Repository | `MacPCAN` (Worker-Checkout `/Users/nobser/Projects/_ClaudeWorkspace/MacPCAN`) |
+| Repository | `MacPCAN` (Hub-Repo; Pfad des Checkouts: siehe lokale Notizen) |
 | Commit | `6a46ffffcc21dc9080da1b660382f0dccca83da0` |
 | Datum | 2026-12-17 |
 | Betreff | `HISTORY und BACKLOG: PCAN-Adapter bei Warning nicht mehr taub (MAC-140)` |

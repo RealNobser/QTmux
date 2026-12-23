@@ -319,7 +319,7 @@ int main(int argc, char *argv[])
     // Auch ein leer gesetztes QTMUX_PROFILE (oder `--profile ""`) zählt als „kein Profil“.
     if (!updateSelfTestDir.isEmpty() && qEnvironmentVariable("QTMUX_PROFILE").trimmed().isEmpty())
         qputenv("QTMUX_PROFILE", "update-selftest");
-    // Stiller Selbst-Screenshot (Vorbild: RAFTNG --screenshot): die App rendert sich
+    // Stiller Selbst-Screenshot: die App rendert sich
     // OFFSCREEN und schreibt die Root-Fenster-Szene per grabWindow() in ein PNG — ohne
     // OS-Compositor und ohne Bildschirmaufnahme-Berechtigung (TCC). Erzwingt zusätzlich den
     // QPainter-Renderpfad (QTMUX_NO_GPU), damit der Grab auch das benutzerdefinierte

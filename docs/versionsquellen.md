@@ -81,7 +81,7 @@ läuft (`add_custom_target` / `add_custom_command`). Vier Dinge, die dabei sonst
    ein `build/`-Verzeichnis im Baum —, und die Markierung verliert genau die Bedeutung, für
    die sie da ist.
 3. **Ohne Git-Umgebung sauber auf `unknown` fallen, nie den Build brechen.** Das trifft
-   Tarball-Auslieferungen und flache CI-Checkouts. (Steht so auch in der Orchestrator-Regel.)
+   Tarball-Auslieferungen und flache CI-Checkouts.
 4. **Ein Wächter-Test**, der die eingebettete Version gegen `PROJECT_VERSION` prüft. Ohne ihn
    merkt niemand, wenn die Ableitung bricht — das ist ja gerade der Fall, der still bleibt.
 

@@ -23,7 +23,7 @@ seinem MacPCAN-Submodul auf).
 
 | | |
 |---|---|
-| Repository | `MacPCAN` (Worker-Checkout `/Users/nobser/Projects/_ClaudeWorkspace/MacPCAN`) |
+| Repository | `MacPCAN` (Hub-Repo; Pfad des Checkouts: siehe lokale Notizen) |
 | Commit | `e53ec8462894a26a833fc795d99afd69d86196ce` |
 | Datum | 2026-10-10 |
 

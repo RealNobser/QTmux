@@ -2,8 +2,8 @@
 """Selbsttest für tools/rc_release_asset.py (QTMUX-136) — ohne Netz.
 
 Ersetzt den HTTP-Transport durch ein GitHub-Imitat und prüft die vier Fälle,
-auf denen die Sicherheit des Tag-Jobs ruht. Fälle übernommen aus EmbyStudio
-`tools/release/rc_selftest.py` (ra_*), ergänzt um den Fremd-Commit-Fall.
+auf denen die Sicherheit des Tag-Jobs ruht. Fälle übernommen aus einem
+Nachbarprojekt, ergänzt um den Fremd-Commit-Fall.
 
     python3 tools/test_rc_release_asset.py      # Exit 0 = alle Fälle grün
 """

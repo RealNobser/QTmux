@@ -34,7 +34,7 @@ struct ProjectCommand {
 /// 🔑 **Was an echter Struktur vorgefunden wurde** (Erhebung 2026-07-31 auf der
 /// Entwicklungsmaschine, statt die Formate zu raten):
 /// - `.claude/commands/<name>.md` — flach, YAML-Frontmatter mit `description:`,
-///   daneben `argument-hint:`/`allowed-tools:` (gesehen in `RAFTNG/.claude/commands`,
+///   daneben `argument-hint:`/`allowed-tools:` (gesehen in `<Projekt>/.claude/commands`,
 ///   `~/.claude/commands` und den offiziellen Plugin-Marketplaces).
 ///   **Ein verschachteltes Beispiel gab es hier nirgends** — die aktuelle Doku
 ///   (code.claude.com/docs/en/slash-commands) nennt fuer `.claude/commands/` nur

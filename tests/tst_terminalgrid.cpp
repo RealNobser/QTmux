@@ -11,7 +11,7 @@ using namespace qtmux;
 /// Item transient die Größe 0×0. Das alte `recomputeGrid()` klemmte Spalten/Zeilen auf
 /// mindestens 1 und rief `Session::resize(1, 1)` — libvterm kürzte dabei jede Zeile auf ihr
 /// erstes Zeichen und schob sie in den Scrollback (Belegartefakt im Scrollback: einzelne `H`
-/// aus `H:\_ClaudeWorkspace>`). Das Pane sah leer aus, obwohl es korrekt zeichnete.
+/// aus `H:\Projekte>`). Das Pane sah leer aus, obwohl es korrekt zeichnete.
 class TestTerminalGrid : public QObject {
     Q_OBJECT
 private slots:

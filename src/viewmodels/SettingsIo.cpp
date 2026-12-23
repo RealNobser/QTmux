@@ -252,7 +252,7 @@ bool SettingsIo::exportToFile(const QUrl &url) {
 // --- Import -----------------------------------------------------------------
 QVariantMap SettingsIo::readFile(const QUrl &url) {
     const QString path = pathOf(url);
-    // Defensiv lesen (Sicherheitsbefund RAFTNG, 2026-08-06): Ein Dateidialog
+    // Defensiv lesen (Sicherheitsbefund, 2026-08-06): Ein Dateidialog
     // lässt auch /dev/zero oder ein FIFO auswählen — ein ungeprüftes readAll()
     // darauf frisst den Speicher bzw. blockiert für immer.
     const auto rd = safefile::read(path, safefile::limits::kSettingsJson);

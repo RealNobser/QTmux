@@ -14,7 +14,7 @@ REM  vom Typ "cmake" (fetchTasks({type:"cmake"})), eine shell-Task findet es
 REM  nicht und faellt auf den internen Build zurueck.
 REM
 REM  Loesung: die Erweiterung auf diesen Wrapper zeigen lassen
-REM      "cmake.cmakePath": "d:\\projects\\_ClaudeWorkspace\\QTmux\\tools\\cmake-vsdev.cmd"
+REM      "cmake.cmakePath": "C:\\Pfad\\zu\\QTmux\\tools\\cmake-vsdev.cmd"
 REM  (gehoert in die BENUTZER-Einstellungen, nicht ins Repo: .vscode/settings.json
 REM  ist plattformuebergreifend und dieser Pfad existiert nur unter Windows.)
 REM  Dann laeuft JEDER cmake-Aufruf der Erweiterung in der VS-2022-Umgebung.

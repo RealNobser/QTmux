@@ -259,7 +259,7 @@ execute_process(COMMAND "${CMAKE_COMMAND}"
 
 # Update-Kern (QTMUX-125) -----------------------------------------------------
 # `third_party/updater/update/` ist eine BYTE-IDENTISCHE Kopie von
-# MacPCANs `src/update/` (Namespace `appupdate`) — QTmux teilt mit MacPCAN/RAFTNG
+# MacPCANs `src/update/` (Namespace `appupdate`) — QTmux teilt mit MacPCAN
 # keine Submodule, also derselbe Vendoring-Weg wie bei libvterm. Herkunft,
 # gepinnter Commit und die Einbahnstraßen-Regel: third_party/updater/UPSTREAM.md,
 # Abgleich per tools/check-updater-sync.sh.

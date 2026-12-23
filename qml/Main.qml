@@ -1182,8 +1182,8 @@ ApplicationWindow {
     // Verzeichnis für die Anzeige kürzen: Home wird zu `~`. VERGLICHEN wird auf einer
     // normalisierten Kopie (QDir::homePath liefert `/`, die Shell meldet unter Windows `\`),
     // ANGEZEIGT wird der Originalpfad — sonst stünde dort `C:/Windows/System32`.
-    // Der Vergleich geht gegen Gleichheit bzw. `home + "/"`, sonst würde `/Users/nrx`
-    // als Home `/Users/nr` gelesen und der Pfad falsch gekürzt.
+    // Der Vergleich geht gegen Gleichheit bzw. `home + "/"`, sonst würde `/Users/annabel`
+    // als Home `/Users/anna` gelesen und der Pfad falsch gekürzt.
     function prettyDir(dir) {
         if (!dir || dir.length === 0) return ""
         const norm = dir.replace(/\\/g, "/")

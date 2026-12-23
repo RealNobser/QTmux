@@ -1,4 +1,4 @@
-// Sicherheitsbefund aus RAFTNG (2026-08-06): Ein QFile::readAll() auf einen
+// Sicherheitsbefund aus einem Nachbarprojekt (2026-08-06): Ein QFile::readAll() auf einen
 // fremdbestimmten Pfad liess den Prozess in zwei Sekunden von 17 MB auf 30,4 GB
 // wachsen — /dev/zero liefert unendlich Nullbytes.
 //
@@ -82,7 +82,7 @@ void TestSafeFileRead::rejectsAMissingFile()
 
 // Der Kern der Sache, als eigener Fall festgehalten: Waere die Groesse das
 // Kriterium, kaeme /dev/zero DURCH — es meldet 0. Wer diese Zusicherung
-// aufweicht, baut den RAFTNG-Fehler nach.
+// aufweicht, baut genau diesen Fehler nach.
 void TestSafeFileRead::sizeAloneWouldNotProtect()
 {
 #ifdef Q_OS_UNIX
