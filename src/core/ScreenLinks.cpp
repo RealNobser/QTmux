@@ -1,9 +1,11 @@
 #include "ScreenLinks.h"
 #include "VtScreen.h"
 
+#include <QDir>
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <optional>
 
 namespace ScreenLinks {
 
@@ -69,6 +71,11 @@ struct Row {
         return c.text.isEmpty() ? QLatin1Char(' ') : c.text.at(0);
     }
     bool blank(int col) const { return ch(col).isSpace(); }
+    // Zelle, deren Zeichen die Spalte belegt: Die rechte Hälfte eines breiten Zeichens gehört
+    // zur Zelle davor.
+    int lead(int col) const {
+        return col > 0 && at(col).text.isEmpty() && at(col - 1).width == 2 ? col - 1 : col;
+    }
     // Erste beschriebene Spalte in [from, to), sonst -1.
     int firstInk(int from, int to) const {
         for (int col = std::max(0, from); col < std::min(to, cols); ++col)
@@ -106,6 +113,11 @@ void appendRow(const VtScreen &sc, int absRow, bool wideCharFollows, Line &out) 
 // So viele Spalten am rechten Rand gelten als „bis an den Rand geschrieben“.
 constexpr int kEdgeColumns = 2;
 
+// Reicht das Wort bis an den Rand? Mit Fortsetzungs-Marke zählt nur die letzte Spalte.
+bool atEdge(const Row &row, int endCol, bool marked) {
+    return endCol >= row.cols - (marked ? 1 : kEdgeColumns);
+}
+
 // Ein Spaltenbereich einer Zeile.
 struct Columns {
     int from = 0;
@@ -130,7 +142,8 @@ bool startsWithScheme(const Row &row, int col) {
 // weitergehen, obwohl es dort nicht nahtlos weiterläuft? So sieht ein Link aus, den das
 // PROGRAMM umbrochen hat (eigener Zeilenumbruch oder Cursor-Positionierung statt Autowrap).
 //
-// 🔑 Ob er wirklich weitergeht, ist am Bildschirm nicht zu entscheiden. An Claude Code
+// 🔑 Ob er wirklich weitergeht, ist am Bildschirm nicht zu entscheiden (für Dateipfade an der
+// Platte, s. pathAcrossRows). An Claude Code
 // gemessen (beide Renderer): Eine hart umbrochene Adresse und eine Adresse, die genau am Rand
 // endet und der ein neues Wort folgt, ergeben dasselbe Bild. Darum wird hier nicht
 // zusammengesetzt, sondern nur festgestellt, dass das Ziel unvollständig sein kann.
@@ -158,10 +171,8 @@ bool startsWithScheme(const Row &row, int col) {
 // Fließtext.
 //
 // `where` nennt die Spalten der nächsten Zeile, in denen die Fortsetzung stünde.
-bool mayContinueBelow(const VtScreen &sc, const Line &line, qsizetype endIdx,
-                      LinkDetector::Span::Kind kind, Columns *where = nullptr) {
-    if (endIdx < 0 || endIdx >= static_cast<qsizetype>(line.map.size())) return false;
-    const CellRef end = line.map[endIdx];
+bool mayContinueBelow(const VtScreen &sc, const CellRef &end, LinkDetector::Span::Kind kind,
+                      Columns *where = nullptr) {
     const int next = end.row + 1;
     if (next >= sc.scrollbackCount() + sc.rows()) return false;
     const bool marked = rowContinues(sc, next);
@@ -177,7 +188,7 @@ bool mayContinueBelow(const VtScreen &sc, const Line &line, qsizetype endIdx,
     if (where) *where = {0, below.cols};
 
     // Rand.
-    if (after >= cur.cols && endCol >= cur.cols - (marked ? 1 : kEdgeColumns))
+    if (after >= cur.cols && atEdge(cur, endCol, marked))
         return canContinueALink(below.ch(belowFirst));
 
     // Zelle: höchstens ein Leerzeichen bis zum Rahmen rechts.
@@ -200,6 +211,167 @@ bool mayContinueBelow(const VtScreen &sc, const Line &line, qsizetype endIdx,
             if (!spacer && (c.text.isEmpty() || c.text.at(0).isSpace())) return false;
         }
         return canContinueALink(below.ch(belowFirst)) && !startsWithScheme(below, belowFirst);
+    }
+    return false;
+}
+
+bool mayContinueBelow(const VtScreen &sc, const Line &line, qsizetype endIdx,
+                      LinkDetector::Span::Kind kind, Columns *where = nullptr) {
+    if (endIdx < 0 || endIdx >= static_cast<qsizetype>(line.map.size())) return false;
+    return mayContinueBelow(sc, line.map[endIdx], kind, where);
+}
+
+// --- Vom Programm umbrochene Pfade -----------------------------------------------------------
+
+// Ein Wort auf EINER Bildschirmzeile, Zeichen für Zeichen mit seiner Spalte.
+struct Piece {
+    int row = 0;
+    int first = 0;            // Spalte des ersten Zeichens
+    int last = 0;             // Spalte des letzten Zeichens (dessen linke Hälfte)
+    QString text;
+    std::vector<int> cols;    // je QChar
+    bool declared = false;    // trägt einen Hyperlink des Programms: Der Text ist nicht das Ziel
+    bool hard = false;        // hängt über einen Umbruch des PROGRAMMS am Stück davor
+
+    // Eine Adresse, auch eine, die mitten im Wort beginnt (`x=https://…`). Bleibt unverändert.
+    bool isAddress() const {
+        return text.contains(QLatin1String("://")) || text.startsWith(QLatin1String("mailto:"));
+    }
+};
+
+std::optional<Piece> pieceAt(const VtScreen &sc, int absRow, int col) {
+    if (absRow < 0 || absRow >= sc.scrollbackCount() + sc.rows()) return {};
+    const Row row(sc, absRow);
+    if (col < 0 || col >= row.cols) return {};
+    const auto inWord = [&row](int c) { return LinkDetector::isPathChar(row.ch(row.lead(c))); };
+    if (!inWord(col)) return {};
+    int c0 = col, c1 = col;
+    while (c0 > 0 && inWord(c0 - 1)) --c0;
+    while (c1 + 1 < row.cols && inWord(c1 + 1)) ++c1;
+    Piece p;
+    p.row = absRow;
+    p.first = c0;
+    p.last = row.lead(c1);
+    for (int c = c0; c <= p.last; ++c) {
+        const Cell cell = row.at(c);
+        p.declared = p.declared || (cell.link && !sc.hyperlink(cell.link).isEmpty());
+        p.text += cell.text;                              // rechte Hälften sind leer
+        p.cols.insert(p.cols.end(), static_cast<std::size_t>(cell.text.size()), c);
+    }
+    return p;
+}
+
+// Senkrechter Balken, mit dem Programme ein Zitat an jeder Zeile markieren.
+bool isBar(QChar c) {
+    const ushort u = c.unicode();
+    return u == 0x2502 || u == 0x2503 || (u >= 0x258C && u <= 0x258F);
+}
+
+struct Next {
+    CellRef start;
+    bool hard = false;
+    bool doubtful = false;    // vielleicht ein neues Wort hinter einem vollständigen Ordner
+};
+
+// Wo stünde die Fortsetzung des Wortes, das an `end` endet? Nahtlos nach einem Umbruch des
+// Terminals, sonst an den Stellen, die `mayContinueBelow` für Pfade kennt.
+std::optional<Next> continuation(const VtScreen &sc, const CellRef &end) {
+    const int next = end.row + 1;
+    if (next >= sc.scrollbackCount() + sc.rows()) return {};
+    const Row cur(sc, end.row), below(sc, next);
+    if (below.cols <= 0) return {};
+    const int endCol = endColumn(cur, end);
+    const bool marked = rowContinues(sc, next);
+    if (marked && LinkDetector::isPathChar(below.ch(0)) && !isBar(below.ch(0))) {
+        const bool gap = below.at(0).width == 2 && endCol == cur.cols - 2 && cur.blank(cur.cols - 1);
+        if (gap || endCol == cur.cols - 1) return Next{{next, 0}, false};
+    }
+    // Zitat-Balken in derselben Spalte beider Zeilen: Die Fortsetzung steht dahinter.
+    const auto behindBar = [&](int first, int to) {
+        if (first < 0 || first >= end.col || !isBar(below.ch(first)) || cur.ch(first) != below.ch(first))
+            return first;
+        return below.firstInk(first + 1, to);
+    };
+    int start = -1;
+    Columns where;
+    if (mayContinueBelow(sc, end, LinkDetector::Span::FilePath, &where)) {
+        start = behindBar(below.firstInk(where.from, where.to), where.to);
+    } else if ((!marked || sc.conPtyHost()) && atEdge(cur, endCol, marked) && cur.lastInk() == end.col) {
+        // `│` beendet einen Link und zählt oben darum nicht als Fortsetzung.
+        const int first = below.firstInk(0, below.cols);
+        const int behind = behindBar(first, below.cols);
+        if (behind != first) start = behind;
+    }
+    if (start < 0 || !LinkDetector::isPathChar(below.ch(start))) return {};
+    // „… im Ordner a/b/“ und darunter ein neues Wort, das es in dem Ordner zufällig gibt: Bleibt
+    // hinter dem Trenner noch Platz, hat das Programm womöglich gar nicht im Wort umbrochen.
+    const QChar tail = cur.ch(end.col);
+    const bool separator = tail == QLatin1Char('/') || tail == QLatin1Char('\\');
+    const bool full = endCol == cur.cols - 1
+        || (endCol == cur.cols - 2 && below.at(start).width == 2);      // passte nicht mehr
+    return Next{{next, start}, true, separator && !full};
+}
+
+// Das Stück, dessen Fortsetzung an `piece` beginnt. `seam` bekommt die Art des Übergangs.
+std::optional<Piece> pieceBefore(const VtScreen &sc, const Piece &piece, Next *seam) {
+    if (piece.row <= 0) return {};
+    const Row row(sc, piece.row), above(sc, piece.row - 1);
+    // In einer Tabelle endet das Stück darüber am Rahmen derselben Zelle, sonst am Zeilenende.
+    int to = piece.last;
+    while (to < row.cols && !isBox(row.ch(to))) ++to;
+    int end = (to < row.cols ? std::min(to, above.cols) : above.cols) - 1;
+    while (end >= 0 && above.blank(end)) --end;
+    if (end < 0) return {};
+    const auto next = continuation(sc, {piece.row - 1, end});
+    if (!next || next->start.row != piece.row || next->start.col != piece.first) return {};
+    *seam = *next;
+    return pieceAt(sc, piece.row - 1, end);
+}
+
+QString joined(const std::vector<Piece> &chain, std::size_t from, std::size_t to) {
+    QString out;
+    for (std::size_t i = from; i < to; ++i) out += chain[i].text;
+    return LinkDetector::withoutTrailingPunctuation(out);
+}
+
+bool startsAbsolute(const QString &path) {
+    return path.startsWith(QLatin1String("~/")) || path.startsWith(QLatin1Char('/'))
+        || path.startsWith(QLatin1Char('\\')) || QDir::isAbsolutePath(path);
+}
+
+// Ein Wort ohne Trenner gilt auch der Texterkennung nicht als Pfad.
+bool looksLikePath(const QString &text) {
+    return text.contains(QLatin1Char('/')) || text.contains(QLatin1Char('\\'))
+        || text.startsWith(QLatin1Char('~'));
+}
+
+// Beginnt darin irgendwo ein Netzpfad, auch erst nach dem Auflösen? Vor jeder Prüfung zu fragen.
+bool holdsNetworkPath(const std::vector<Piece> &chain, const QString &cwd) {
+    for (std::size_t i = 0; i < chain.size(); ++i) {
+        bool network = false;
+        LinkDetector::candidatePath(joined(chain, i, chain.size()), cwd, &network);
+        if (network) return true;
+    }
+    return false;
+}
+
+// Beginnt in der Kette nach einem Umbruch des Programms ein EIGENER Pfad? Dann gehören die Zeilen
+// nicht zusammen, auch wenn es das Zusammengesetzte zufällig gibt (Regeln s. Header).
+bool holdsAnotherPath(const std::vector<Piece> &chain, std::size_t head, const QString &target,
+                      PathProbe &probe) {
+    for (std::size_t i = head + 1; i < chain.size(); ++i) {
+        if (!chain[i].hard) continue;
+        const QString tail = joined(chain, i, chain.size());
+        const bool onlySeparators = std::all_of(tail.cbegin(), tail.cend(), [](QChar c) {
+            return c == QLatin1Char('/') || c == QLatin1Char('\\');
+        });
+        if (onlySeparators || !looksLikePath(tail)) continue;                     // `…/ordner` und darunter `/`
+        const QString own = probe.resolve(tail);
+        if (own.isEmpty()) continue;
+        if (startsAbsolute(tail)) return true;
+        if (QDir::cleanPath(own) != QDir::cleanPath(target)
+            && !probe.resolve(joined(chain, head, i)).isEmpty())
+            return true;
     }
     return false;
 }
@@ -331,6 +503,91 @@ Hit hitAt(const VtScreen &sc, const Line &line, const QList<LinkDetector::Span> 
     return {};
 }
 
+QString PathProbe::resolve(const QString &word) {
+    const auto it = known.constFind(word);
+    if (it != known.constEnd()) return *it;
+    const QString candidate = LinkDetector::candidatePath(word, cwd);
+    if (!candidate.isEmpty()) ++checks;
+    const QString path = LinkDetector::existingPath(candidate);
+    known.insert(word, path);
+    return path;
+}
+
+Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
+    const auto usable = [](const std::optional<Piece> &p) { return p && !p->declared && !p->isAddress(); };
+    const auto under = pieceAt(sc, absRow, col);
+    if (!usable(under)) return {};
+
+    // Die ganze Kette um die Stelle, aufwärts und abwärts. 🔑 Scheitert sie an einer Grenze (Zeilen,
+    // Länge, versteckte Zeichen, Netzpfad), ist KEINE ihrer Zeilen ein zusammengesetzter Link: Ein
+    // Anfang weiter unten ergäbe ein anderes Ziel als das, was dasteht.
+    std::vector<Piece> chain{*under};
+    const auto full = [&chain] { return static_cast<int>(chain.size()) >= kMaxPathRows; };
+    Next seam;
+    while (const auto above = pieceBefore(sc, chain.front(), &seam)) {
+        if (above->isAddress()) return {};                // vielleicht der Rest dieser Adresse
+        if (above->declared) {
+            if (!seam.hard) return {};                    // das Wort beginnt im Hyperlink
+            break;
+        }
+        if (full() || seam.doubtful) return {};
+        chain.front().hard = seam.hard;
+        chain.insert(chain.begin(), *above);
+    }
+    const std::size_t hovered = chain.size() - 1;
+    while (const auto next = continuation(sc, {chain.back().row, chain.back().last})) {
+        auto piece = pieceAt(sc, next->start.row, next->start.col);
+        if (!usable(piece)) {
+            // Nach einem Umbruch des Programms beginnt darunter ein eigener Link. Brach nur das
+            // Terminal um, geht dasselbe Wort dort weiter, und die Kette nennt bloß seinen Anfang.
+            if (!next->hard) return {};
+            break;
+        }
+        if (full() || next->doubtful) return {};
+        piece->hard = next->hard;
+        chain.push_back(*piece);
+    }
+    // Umbrüche nur des Terminals sind Sache von `logicalLine`.
+    if (std::none_of(chain.begin() + 1, chain.end(), [](const Piece &p) { return p.hard; })) return {};
+    const QString whole = joined(chain, 0, chain.size());
+    if (whole.size() > kMaxPathLength || LinkDetector::hasHiddenCharacter(whole)
+        || whole.contains(QLatin1String("://")))
+        return {};
+    // 🔴 Vor jeder Prüfung auf der Platte.
+    if (holdsNetworkPath(chain, probe.cwd)) return {};
+
+    // Von oben nach unten, damit jede Zeile derselben Kette dasselbe Ziel nennt. Ein Anfang weiter
+    // unten kommt nur in Frage, wenn es das Ziel ab weiter oben nicht gibt: Dann standen dort
+    // eigene Wörter, die bis an den Rand reichten.
+    for (std::size_t head = 0; head <= hovered; ++head) {
+        if (head > 0 && !chain[head].hard) continue;                    // Wort beginnt weiter oben
+        if (!looksLikePath(chain[head].text)) continue;
+        if (std::none_of(chain.begin() + static_cast<std::ptrdiff_t>(head) + 1, chain.end(),
+                         [](const Piece &p) { return p.hard; }))
+            continue;
+        const QString path = joined(chain, head, chain.size());
+        const QString target = probe.resolve(path);
+        if (target.isEmpty() || holdsAnotherPath(chain, head, target, probe)) continue;
+
+        Hit hit;
+        hit.target = target;
+        hit.kind = LinkDetector::Span::FilePath;
+        qsizetype left = path.size();                     // ohne die Satzzeichen am Ende
+        bool contains = false;
+        for (std::size_t i = head; i < chain.size() && left > 0; ++i) {
+            const Piece &p = chain[i];
+            const qsizetype used = std::min(left, p.text.size());
+            left -= used;
+            const int last = p.cols[static_cast<std::size_t>(used - 1)];
+            const Segment seg{p.row, p.first, endColumn(Row(sc, p.row), {p.row, last})};
+            contains = contains || (seg.row == absRow && col >= seg.c0 && col <= seg.c1);
+            hit.segments.append(seg);
+        }
+        return contains ? hit : Hit{};
+    }
+    return {};
+}
+
 bool continuesCutLink(const VtScreen &sc, int absRow, int col) {
     if (absRow < 0 || absRow >= sc.scrollbackCount() + sc.rows()) return false;
     // Nur das erste Wort der Zeile (oder ihrer Tabellenzelle) kann die Fortsetzung sein.
@@ -380,6 +637,9 @@ Hit linkAt(const VtScreen &screen, int absRow, int col, const QString &cwd) {
     // der Stelle ist dann nicht das Ziel.
     const Hit declared = hyperlinkAt(screen, absRow, col);
     if (declared.declared) return declared;
+    PathProbe probe;
+    probe.cwd = cwd;
+    if (const Hit path = pathAcrossRows(screen, absRow, col, probe); path.valid()) return path;
     const Line line = logicalLine(screen, absRow);
     return hitAt(screen, line, LinkDetector::detect(line.text, cwd), absRow, col);
 }

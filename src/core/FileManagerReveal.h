@@ -30,8 +30,9 @@ Platform currentPlatform();
 
 // Link-Ziel → absoluter lokaler Pfad, wenn es eine existierende Datei/ein Ordner ist.
 // Nimmt einen Dateipfad (absolut) oder eine file://-URL; alles andere (http, mailto,
-// relative Pfade, Nicht-Existierendes) ergibt einen leeren String.
-QString localPathFor(const QString &target);
+// relative Pfade, Nicht-Existierendes) ergibt einen leeren String. Unter Windows auch jeder Pfad ohne
+// Laufwerk (QTMUX-188): Er hinge am Laufwerk von QTmux. Geprüft wird das vor dem ersten Dateizugriff.
+QString localPathFor(const QString &target, Platform platform = currentPlatform());
 
 // Befehle in Versuchsreihenfolge für einen ABSOLUTEN, existierenden Pfad. macOS/Windows
 // liefern genau einen; Linux zwei: D-Bus `FileManager1.ShowItems` (markiert die Datei)

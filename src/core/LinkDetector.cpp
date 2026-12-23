@@ -51,31 +51,16 @@ bool looksPathish(const QString &tok) {
         || tok.startsWith(QLatin1Char('~'));
 }
 
-QString resolvePath(const QString &tok, const QString &cwd) {
-    QString p = tok;
-    if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
-        p = QDir::homePath() + p.mid(1);
-    // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst
-    // am Arbeitsverzeichnis von QTmux selbst und träfe eine fremde Datei.
-    if (!QDir::isAbsolutePath(p) && cwd.isEmpty()) return {};
-    const QString candidate = QDir::isAbsolutePath(p) ? p : QDir(cwd).filePath(p);
-    // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
-    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher.
-    if (isNetworkPath(p) || isNetworkPath(candidate)) return {};
-    QFileInfo fi(candidate);
-    return fi.exists() ? fi.absoluteFilePath() : QString();
-}
-
 } // namespace
 
 bool isRemoteFileUrl(const QUrl &url) {
     // Geprüft wird, was beim Öffnen ankommt: `toLocalFile` ist dekodiert und macht aus jedem Host
-    // `//host/…`, auch aus `localhost`. Ungültige URLs zählen mit: `fromUserInput` machte aus
-    // `file://%2Fserver/x` beim Klick eine http-URL.
+    // `//host/…`, auch aus `localhost`. Ungültige URLs zählen mit: Bei ihnen verliert `toLocalFile` den
+    // Host und nennt einen lokalen Pfad, den niemand gemeint hat (`file://a%2Fb/x` → `/x`).
     return !url.isValid() || isNetworkPath(url.toLocalFile());
 }
 
-QString declaredTarget(const QString &uri) {
+bool hasHiddenCharacter(const QString &uri) {
     // Leerraum, Steuer- und Formatzeichen gehören in kein Ziel. Sie kämen beim Öffnen als etwas
     // anderes an als das, was die Pille zeigt: Eine Richtungsumkehr (U+202E) dreht die Anzeige,
     // ein Zeichen ohne Breite versteckt sich in ihr. Geprüft wird je Codepunkt, nicht je
@@ -87,16 +72,106 @@ QString declaredTarget(const QString &uri) {
             cp = QChar::surrogateToUcs4(uri.at(i), uri.at(i + 1));
             ++i;
         }
-        if (QChar::isSpace(cp)) return {};
+        if (QChar::isSpace(cp)) return true;
         switch (QChar::category(cp)) {
         case QChar::Other_Control:      // U+0000–001F, U+007F–009F
         case QChar::Other_Format:       // U+00AD, U+200B–200F, U+202A–202E, U+2066–2069, U+FEFF, …
         case QChar::Other_Surrogate:    // einzelne Hälfte, kein gültiges Zeichen
-            return {};
+            return true;
         default:
             break;
         }
     }
+    return false;
+}
+
+bool isPathChar(QChar c) {
+    static const QString stops = QStringLiteral("\"'<>`|");
+    return !c.isSpace() && !stops.contains(c) && !(c.unicode() >= 0x2500 && c.unicode() <= 0x257F);
+}
+
+QString withoutTrailingPunctuation(const QString &word) { return trimTrailing(word); }
+
+namespace {
+
+bool isSeparator(QChar c) { return c == QLatin1Char('/') || c == QLatin1Char('\\'); }
+
+// `C:\` oder `C:/`: Nur so hängt ein Windows-Pfad an nichts als sich selbst.
+bool startsWithDriveRoot(const QString &path) {
+    if (path.size() < 3 || path.at(1) != QLatin1Char(':') || !isSeparator(path.at(2))) return false;
+    const char16_t c = path.at(0).unicode();
+    return (c >= u'A' && c <= u'Z') || (c >= u'a' && c <= u'z');
+}
+
+} // namespace
+
+bool isAbsolutePath(const QString &path, FileManagerReveal::Platform platform) {
+    if (platform == FileManagerReveal::Platform::Windows) return startsWithDriveRoot(path);
+    // Ein führender Doppelpunkt ist für Qt überall eine eingebaute Ressource, also absolut.
+    return path.startsWith(QLatin1Char('/')) || path.startsWith(QLatin1Char(':'));
+}
+
+QString localPathOfUrl(const QUrl &url, FileManagerReveal::Platform platform) {
+    if (!url.isValid() || !url.isLocalFile()) return {};   // ungültig: siehe isRemoteFileUrl
+    QString path = url.toLocalFile();
+    // `/C:/x` → `C:/x`: Das macht Qt nur AUF Windows; die Regel gilt überall gleich.
+    if (platform == FileManagerReveal::Platform::Windows && path.size() > 2
+        && path.at(0) == QLatin1Char('/') && path.at(2) == QLatin1Char(':'))
+        path.remove(0, 1);
+    return isAbsolutePath(path, platform) && !isNetworkPath(path) ? path : QString();
+}
+
+QUrl urlToOpen(const QString &target, Span::Kind kind, FileManagerReveal::Platform platform) {
+    // Wörtlich gelesen, nicht mit `fromUserInput`: Das rät, und aus `mailto:80` oder einer ungültigen
+    // `https:`-Adresse wird dann `http://mailto:80` bzw. `http://https//…`, also ein anderer Rechner, als
+    // der Hinweis nennt.
+    const QUrl url = kind == Span::FilePath ? QUrl::fromLocalFile(target) : QUrl(target);
+    if (!url.isValid() || url.scheme().isEmpty() || !isAllowedScheme(url.scheme())) return {};
+    if (!url.isLocalFile()) return url;
+    // Geöffnet wird der lokale Pfad, nie der fremde URL-Text samt Anfrage und Fragment: Den reichte
+    // Qt unter Windows als Text an die Shell weiter, und deren URL-Normalisierung macht aus
+    // `file:///x/..//server/y` einen Netzpfad, den die Prüfung am lokalen Pfad nicht sieht.
+    const QString path = localPathOfUrl(url, platform);
+    return path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
+}
+
+QString candidatePath(const QString &word, const QString &cwd, bool *network,
+                      FileManagerReveal::Platform platform) {
+    if (network) *network = false;
+    if (!looksPathish(word)) return {};
+    QString p = word;
+    if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
+        p = QDir::homePath() + p.mid(1);
+    const bool windows = platform == FileManagerReveal::Platform::Windows;
+    const bool absolute = isAbsolutePath(p, platform);
+    // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
+    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher. Es steht
+    // eigens in der Prüfung: Vor `/ordner` lässt QDir::filePath es weg, und der Kandidat verriete es nicht.
+    const QString candidate = absolute || cwd.isEmpty() ? p : QDir(cwd).filePath(p);
+    if (isNetworkPath(p) || isNetworkPath(candidate) || (!absolute && isNetworkPath(cwd))) {
+        if (network) *network = true;
+        return {};
+    }
+    if (windows && !absolute) {
+        // `C:ordner`, dazu alles andere mit Doppelpunkt an dieser Stelle: Qt gäbe es ungeprüft an
+        // Windows weiter, und dort gilt das Verzeichnis des Prozesses.
+        if (p.startsWith(QLatin1Char(':')) || (p.size() > 1 && p.at(1) == QLatin1Char(':'))) return {};
+        // Das Arbeitsverzeichnis selbst kann aus einer Meldung ohne Laufwerk stammen (OSC 7).
+        if (!isAbsolutePath(cwd, platform)) return {};
+        if (isSeparator(p.at(0))) return cwd.left(2) + p;
+    }
+    // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst
+    // am Arbeitsverzeichnis von QTmux selbst und träfe eine fremde Datei.
+    return absolute || !cwd.isEmpty() ? candidate : QString();
+}
+
+QString existingPath(const QString &candidate) {
+    const QFileInfo fi(candidate);
+    return !candidate.isEmpty() && fi.exists() ? fi.absoluteFilePath() : QString();
+}
+
+QString declaredTarget(const QString &uri) {
+    if (hasHiddenCharacter(uri)) return {};
     // Nie eine Datei, auch keine lokale: Der sichtbare Text sagt nicht, wohin der Link zeigt.
     if (isDeclaredFileTarget(uri)) return {};
     const QUrl url(uri);
@@ -111,7 +186,6 @@ bool isDeclaredFileTarget(const QString &uri) {
 }
 
 bool isNetworkPath(const QString &path) {
-    const auto isSeparator = [](QChar c) { return c == QLatin1Char('/') || c == QLatin1Char('\\'); };
     if (path.isEmpty() || !isSeparator(path.at(0))) return false;
     // Von der Wurzel aus laufen und Punkt-Segmente auflösen: `QDir::cleanPath` macht aus `/.//server`
     // und `/x/..//server` ein `//server`. Maßgeblich ist also, was an der Wurzel ankommt: ein weiterer
@@ -175,8 +249,7 @@ QList<Span> detect(const QString &line, const QString &cwd) {
         if (overlaps) continue;
 
         QString tok = trimTrailing(m.captured(0));
-        if (tok.isEmpty() || !looksPathish(tok)) continue;
-        const QString abs = resolvePath(tok, cwd);
+        const QString abs = existingPath(candidatePath(tok, cwd));
         if (abs.isEmpty()) continue;
         spans.append({start, static_cast<int>(tok.length()), abs, Span::FilePath});
     }
