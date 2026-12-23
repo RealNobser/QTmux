@@ -132,6 +132,12 @@ constexpr int kMaxPathLength = 1024;
 ///  - Existiert die Fortsetzung für sich als absoluter Pfad, ist sie ein eigener Pfad. Kein
 ///    Treffer. Als relativer Pfad nur dann, wenn auch das Stück darüber für sich existiert und
 ///    beide Lesarten verschiedene Dateien meinen.
+///  - Endet ein Stück auf einen Trenner und bleibt dahinter noch Platz, kann darunter ein neues
+///    Wort stehen. Kein Treffer.
+///  - Überschreitet die Kette eine Grenze (Zeilen, Länge) oder enthält sie ein verstecktes Zeichen
+///    oder einen Netzpfad, trifft KEINE ihrer Zeilen; es rückt kein Anfang weiter unten nach.
+/// Eine Adresse oder ein Hyperlink des Programms darunter beendet die Kette. Was unter einer am
+/// Rand endenden Adresse steht, ist vielleicht deren Rest und nie ein Anfang.
 /// Ohne Treffer gilt, was `hitAt` sagt. Adressen, Hyperlinks des Programms und Netzpfade setzt sie
 /// nie zusammen.
 Hit pathAcrossRows(const qtmux::VtScreen &screen, int absRow, int col, PathProbe &probe);

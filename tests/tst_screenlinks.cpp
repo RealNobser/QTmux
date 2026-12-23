@@ -565,16 +565,31 @@ private slots:
         QVERIFY(everyCellOpens(sc, 1, 2, 8, path, 2));
     }
 
-    void wrappedPathOverThreeRows() {
+    void wrappedPathOverSeveralRows_data() {
+        QTest::addColumn<int>("rows");
+        for (int rows = 2; rows <= ScreenLinks::kMaxPathRows; ++rows)
+            QTest::newRow(qPrintable(QString::number(rows))) << rows;
+    }
+    void wrappedPathOverSeveralRows() {
+        // Die Breite folgt aus der Länge des Pfads, denn wie lang der temporäre Ordner ist, sagt
+        // das System. Die Abschnitte ergeben genau den Pfad: keiner fehlt, keiner ist zu viel.
+        QFETCH(int, rows);
         QTemporaryDir dir;
-        const QString path = root(dir) + QLatin1Char('/') + QString(int(root(dir).size()), QLatin1Char('d')) + QStringLiteral("/ende.txt");
+        const QString path = root(dir) + QLatin1Char('/') + QString(120, QLatin1Char('d')) + QStringLiteral("/ende.txt");
         QVERIFY(make(path));
-        const int cols = int(root(dir).size()) - 5;
+        const int cols = (int(path.size()) + 2 * (rows - 1)) / rows + 4;
         VtScreen sc(10, cols);
-        sc.inputWrite(claudeWrap(path + QStringLiteral(" und weiter"), cols, 2));
-        for (int row = 0; row < 3; ++row)
+        sc.inputWrite(claudeWrap(path + QStringLiteral(" x"), cols, 2));
+        for (int row = 0; row < rows; ++row) {
             QCOMPARE(targetsInRow(sc, row), QStringList{path});
-        QCOMPARE(ScreenLinks::linkAt(sc, 1, 4).segments.size(), 3);
+            const auto hit = ScreenLinks::linkAt(sc, row, 3);
+            QCOMPARE(hit.segments.size(), rows);
+            QString shown;
+            for (const auto &seg : hit.segments)
+                for (int c = seg.c0; c <= seg.c1; ++c) shown += sc.cell(seg.row, c).text;
+            QCOMPARE(shown, path);
+        }
+        QCOMPARE(targetsInRow(sc, rows), QStringList());
     }
 
     void wrappedPathInAQuote() {
@@ -769,6 +784,12 @@ private slots:
         below.inputWrite(url + "\r\033[1Bn1/" + QByteArray(cols - 3, 'b') + "\r\033[1Bbbb");
         QCOMPARE(ScreenLinks::linkAt(below, 0, 3, root(dir)).blocked, Blocked::MaybeCut);
         for (int row = 1; row < 3; ++row) QVERIFY(!ScreenLinks::linkAt(below, row, 1, root(dir)).valid());
+        // Auch nicht, wenn der Rest mit einem Trenner beginnt und wie ein absoluter Pfad aussieht.
+        const QString rest = root(dir) + QStringLiteral("/n2-") + QString(cols, QLatin1Char('b'));
+        QVERIFY(make(rest));
+        VtScreen absolute(6, cols);
+        absolute.inputWrite(claudeWrap(QString::fromLatin1(url) + rest, cols, 0));
+        for (int row = 0; row < 4; ++row) QCOMPARE(targetsInRow(absolute, row), QStringList());
     }
 
     void declaredHyperlinkIsNeverPartOfAPath() {
@@ -790,34 +811,54 @@ private slots:
         QTest::newRow("Schraegstriche") << QByteArray("//server/freigabe/ab") << QByteArray("cd/datei.txt");
         QTest::newRow("erst zusammengesetzt") << QByteArray("/") << QByteArray("/server/freigabe");
         QTest::newRow("erst zusammengesetzt, Punkte") << QByteArray("/x/..") << QByteArray("//server/freigabe");
+        QTest::newRow("Punkte ueber zwei Zeilen") << QByteArray("/x/.") << QByteArray("././/server/freigabe");
         QTest::newRow("Netzpfad darunter") << QByteArray("/tmp") << QByteArray("//server/freigabe");
+        QTest::newRow("erst gegen das Arbeitsverzeichnis") << QByteArray("../..") << QByteArray("//server/freigabe");
+#ifndef Q_OS_WIN
+        // Unter Windows beginnt das Home-Verzeichnis mit einem Laufwerk; `C:/..//x` bleibt lokal.
+        const QByteArray up = QByteArray("/..").repeated(QDir::homePath().count(QLatin1Char('/')));
+        QTest::newRow("erst nach der Tilde") << QByteArray("~" + up) << QByteArray("//server/freigabe");
+#endif
     }
     void wrappedNetworkPathIsNeverProbed() {
         QFETCH(QByteArray, head);
         QFETCH(QByteArray, tail);
-        VtScreen sc(5, int(head.size()) + 2);
-        sc.inputWrite("x " + head + "\r\033[1B" + tail);
-        for (int row = 0; row < 4; ++row)
-            for (int col = 0; col < sc.cols(); ++col) {
+        const int cols = 60;                     // zwei Zeilen: Keine andere Grenze greift
+        VtScreen sc(5, cols);
+        sc.inputWrite(QByteArray(cols - 1 - head.size(), 'x') + ' ' + head + "\r\033[1B" + tail);
+        QCOMPARE(lastInk(sc, 0), cols - 1);
+        QCOMPARE(firstInk(sc, 2), -1);
+        for (int row = 0; row < 2; ++row)
+            for (int col = 0; col < cols; ++col) {
                 ScreenLinks::PathProbe probe;
+                probe.cwd = QStringLiteral("/x/y");
                 QVERIFY(!ScreenLinks::pathAcrossRows(sc, row, col, probe).valid());
-                for (auto it = probe.known.cbegin(); it != probe.known.cend(); ++it)
-                    QVERIFY2(!it.key().contains(QLatin1String("server")), qPrintable(it.key()));
+                QCOMPARE(probe.checks, 0);
+                QVERIFY2(probe.known.isEmpty(), "die Sperre greift erst beim Aufloesen");
             }
     }
 
     void networkWorkingDirectoryIsNeverProbed() {
-        QVERIFY(LinkDetector::existingPath(QStringLiteral("a/b"), QStringLiteral("//server/x")).isEmpty());
-        QVERIFY(LinkDetector::existingPath(QStringLiteral("//server/x"), QString()).isEmpty());
-        QVERIFY(LinkDetector::existingPath(QStringLiteral("wort"), QDir::tempPath()).isEmpty());
+        bool network = false;
+        QVERIFY(LinkDetector::candidatePath(QStringLiteral("a/b"), QStringLiteral("//server/x"), &network).isEmpty());
+        QVERIFY(network);
+        QVERIFY(LinkDetector::candidatePath(QStringLiteral("//server/x"), QString(), &network).isEmpty());
+        QVERIFY(network);
+        QVERIFY(LinkDetector::candidatePath(QStringLiteral("wort"), QDir::tempPath(), &network).isEmpty());
+        QVERIFY(!network);
+        ScreenLinks::PathProbe probe;
+        probe.cwd = QStringLiteral("//server/x");
+        QVERIFY(probe.resolve(QStringLiteral("a/b")).isEmpty());
+        QCOMPARE(probe.checks, 0);
     }
 
     void hiddenCharactersAndOverlongPathsAreRefused() {
         QTemporaryDir dir;
         const QString plain = root(dir) + QStringLiteral("/abcdefghijkl");
-        // U+202E verschluckt schon das Terminal, U+00AD (weiches Trennzeichen) erreicht den Schirm.
-        for (const ushort cp : {ushort(0x202E), ushort(0x00AD)}) {
-            const QString hidden = plain + QChar(cp) + QStringLiteral("gpj.txt");
+        // U+00AD (weiches Trennzeichen) erreicht den Schirm. Zeichen ohne Breite wie U+202E
+        // verschluckt schon das Terminal; an ihnen ließe sich diese Sperre nicht prüfen.
+        {
+            const QString hidden = plain + QChar(0x00AD) + QStringLiteral("gpj.txt");
             QVERIFY(make(hidden));
             QVERIFY(LinkDetector::hasHiddenCharacter(hidden));
             VtScreen sc(5, int(plain.size()));
@@ -850,6 +891,74 @@ private slots:
             QVERIFY(QFileInfo::exists(path));
             QCOMPARE(ScreenLinks::linkAt(sc, 0, 5).valid(), rows == ScreenLinks::kMaxPathRows);
         }
+    }
+
+    void aChainOverALimitIsNoLinkOnAnyRow_data() {
+        QTest::addColumn<QString>("limit");
+        QTest::addColumn<bool>("absolute");
+        for (const char *limit : {"Zeilen", "Laenge", "Zeichen"})
+            for (const bool absolute : {false, true})
+                QTest::addRow("%s, %s", limit, absolute ? "absolut" : "relativ") << QString::fromLatin1(limit) << absolute;
+    }
+    void aChainOverALimitIsNoLinkOnAnyRow() {
+        // Die Zeilen ab der zweiten wären für sich ein vorhandenes Ziel. Gedruckt ist ein anderes,
+        // das an einer Grenze scheitert: Dann öffnet KEINE Zeile etwas Zusammengesetztes.
+        QFETCH(QString, limit);
+        QFETCH(bool, absolute);
+        QTemporaryDir dir;
+        const int rows = limit == QLatin1String("Zeilen") ? ScreenLinks::kMaxPathRows + 1 : 3;
+        const int cols = limit == QLatin1String("Laenge") ? 600 : 60;
+        // Ziel der Zeilen ab der zweiten; `./` füllt auf, ohne das Ziel zu ändern.
+        QString rest = absolute ? root(dir) + QLatin1Char('/') : QStringLiteral("aa/");
+        QVERIFY(make(root(dir) + QStringLiteral("/aa/ende.txt")));
+        if (absolute) rest += QStringLiteral("aa/");
+        const int fill = limit == QLatin1String("Laenge") ? cols + 100 : cols * (rows - 1) - 20;
+        while (rest.size() < fill) rest += QStringLiteral("./");
+        rest += QStringLiteral("ende.txt");
+        QString first(cols, QLatin1Char('v'));
+        first[1] = QLatin1Char('/');
+        if (limit == QLatin1String("Zeichen")) first[5] = QChar(0x00AD);
+        VtScreen sc(10, cols);
+        sc.inputWrite(claudeWrap(first + rest, cols, 0));
+        QVERIFY(firstInk(sc, rows - 1) >= 0);
+        QCOMPARE(firstInk(sc, rows), -1);
+        for (int row = 0; row < rows; ++row)
+            for (int col = 0; col < cols; ++col) {
+                ScreenLinks::PathProbe probe;
+                probe.cwd = root(dir);
+                QVERIFY2(!ScreenLinks::pathAcrossRows(sc, row, col, probe).valid(),
+                         qPrintable(QStringLiteral("Zeile %1 Spalte %2").arg(row).arg(col)));
+                QCOMPARE(probe.checks, 0);
+            }
+        // Gegenprobe: Ohne die erste Zeile ist es ein Link.
+        VtScreen ok(10, cols);
+        ok.inputWrite(claudeWrap(rest, cols, 0));
+        ScreenLinks::PathProbe probe;
+        probe.cwd = root(dir);
+        QVERIFY(ScreenLinks::pathAcrossRows(ok, 1, 1, probe).valid());
+    }
+
+    void gapFolderBeforeTheEdgeAndAWordBelow() {
+        // Bewusste Lücke 4: Der Ordner endet auf `/`, dahinter ist noch eine Spalte frei, darunter
+        // beginnt ein Wort, das es in dem Ordner gibt. Das kann ein neues Wort sein.
+        QTemporaryDir dir;
+        const QString folder = root(dir) + QStringLiteral("/ordner/");
+        QVERIFY(make(folder + QStringLiteral("test")));
+        VtScreen sc(5, int(folder.size()) + 1);
+        sc.inputWrite(folder.toUtf8() + "\r\033[1Btest folgt");
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 3).blocked, Blocked::MaybeCut);
+        // Bis in die letzte Spalte geschrieben: umbrochen, wie Claude Code es hinter einem Trenner tut.
+        VtScreen full(5, int(folder.size()));
+        full.inputWrite(claudeWrap(folder + QStringLiteral("test folgt"), int(folder.size()), 2));
+        for (int row = 0; row < 2; ++row)
+            QCOMPARE(targetsInRow(full, row), QStringList{folder + QStringLiteral("test")});
+        // Mitten im Namen zählt auch die vorletzte Spalte (so bricht Claude Code die Eingabe um).
+        const QString half = folder + QStringLiteral("te");
+        VtScreen name(5, int(half.size()) + 1);
+        name.inputWrite(half.toUtf8() + "\r\033[2C\033[1Bst folgt");
+        for (int row = 0; row < 2; ++row)
+            QCOMPARE(targetsInRow(name, row), QStringList{folder + QStringLiteral("test")});
     }
 
     void probesAreFewAndRemembered() {

@@ -260,6 +260,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   darunter, auch hinter einem Zitat-Balken (`▎`, `│`) in derselben Spalte. Nie dabei: Adressen,
   Zellen mit OSC-8-Ziel, Netzpfade (vor jeder Prüfung abgewiesen, auch wenn einer erst durch das
   Zusammensetzen entstünde), Ziele mit Steuer-, Format- oder Richtungszeichen.
+  Scheitert die Kette an einer Grenze (Zeilen, Länge, verstecktes Zeichen, Netzpfad), ist KEINE
+  ihrer Zeilen ein zusammengesetzter Link: Ein Anfang weiter unten nennte ein anderes Ziel als das
+  gedruckte. Eine Adresse oder ein vom Programm genanntes Ziel DARUNTER beendet die Kette; was
+  unter einer am Rand endenden Adresse steht, gehört vielleicht zu ihr und wird nie
+  zusammengesetzt, auch wenn es wie ein absoluter Pfad beginnt.
   Bewusste Lücken, je mit Test (`gap…` in `tst_screenlinks`); lieber kein Link als der falsche:
   1. **Kette am Rand:** Reicht auch die letzte passende Zeile bis an den Rand und steht darunter
      Text, könnte das Ziel abgeschnitten sein, auch wenn es das Stück gibt.
@@ -268,9 +273,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      das Stück darüber gibt und beide Lesarten verschiedene Dateien meinen.
   3. **Werkzeugausgabe:** Claude Code bricht sie sechs Spalten vor dem Rand um. Gleich lange
      Ordner untereinander (`doc/`, `src/`) sehen genauso aus und sind zwei richtige Links.
+  4. **Ordner vor dem Rand, Wort darunter:** Endet das obere Stück auf einen Trenner und bleibt
+     dahinter noch Platz (vorletzte Spalte, Tabellenzelle), kann darunter ein neues Wort stehen,
+     das es in dem Ordner zufällig gibt. Reicht der Trenner bis in die letzte Spalte, wird
+     zusammengesetzt: So bricht Claude Code um. Endet dort zufällig ein vollständiger Ordner und
+     gibt es das nächste Wort in ihm, nennt der Link Ordner plus Wort; die Pille zeigt es vorher.
   Kosten: im Normalfall eine Prüfung je Zeile unter der Maus, höchstens 15 (gemessen im
   gebauten schlimmsten Fall 9). `PathProbe` merkt sie, solange die Maus auf der logischen Zeile
-  bleibt; ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
+  und das Arbeitsverzeichnis gleich bleibt. Klick und Kontextmenü prüfen frisch, aber gegen das
+  Verzeichnis, für das die Pille gilt: Sie nehmen, was sie nennt, oder nichts. Ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
   **Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151, Owner-Entscheid 2026-11-15).**
   Ein Datei-Link aus dem Text, dessen Ziel das System AUSFÜHREN würde, öffnet erst nach einer
   Rückfrage. Der Pfad stammt aus fremder Ausgabe; ohne sie startete ein Strg-/Cmd-Klick das

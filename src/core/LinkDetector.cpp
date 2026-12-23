@@ -51,21 +51,6 @@ bool looksPathish(const QString &tok) {
         || tok.startsWith(QLatin1Char('~'));
 }
 
-QString resolvePath(const QString &tok, const QString &cwd) {
-    QString p = tok;
-    if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
-        p = QDir::homePath() + p.mid(1);
-    // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst
-    // am Arbeitsverzeichnis von QTmux selbst und träfe eine fremde Datei.
-    if (!QDir::isAbsolutePath(p) && cwd.isEmpty()) return {};
-    const QString candidate = QDir::isAbsolutePath(p) ? p : QDir(cwd).filePath(p);
-    // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
-    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher.
-    if (isNetworkPath(p) || isNetworkPath(candidate)) return {};
-    QFileInfo fi(candidate);
-    return fi.exists() ? fi.absoluteFilePath() : QString();
-}
-
 } // namespace
 
 bool isRemoteFileUrl(const QUrl &url) {
@@ -107,8 +92,28 @@ bool isPathChar(QChar c) {
 
 QString withoutTrailingPunctuation(const QString &word) { return trimTrailing(word); }
 
-QString existingPath(const QString &word, const QString &cwd) {
-    return looksPathish(word) ? resolvePath(word, cwd) : QString();
+QString candidatePath(const QString &word, const QString &cwd, bool *network) {
+    if (network) *network = false;
+    if (!looksPathish(word)) return {};
+    QString p = word;
+    if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
+        p = QDir::homePath() + p.mid(1);
+    const bool absolute = QDir::isAbsolutePath(p);
+    // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
+    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher.
+    const QString candidate = absolute || cwd.isEmpty() ? p : QDir(cwd).filePath(p);
+    if (isNetworkPath(p) || isNetworkPath(candidate)) {
+        if (network) *network = true;
+        return {};
+    }
+    // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst
+    // am Arbeitsverzeichnis von QTmux selbst und träfe eine fremde Datei.
+    return absolute || !cwd.isEmpty() ? candidate : QString();
+}
+
+QString existingPath(const QString &candidate) {
+    const QFileInfo fi(candidate);
+    return !candidate.isEmpty() && fi.exists() ? fi.absoluteFilePath() : QString();
 }
 
 QString declaredTarget(const QString &uri) {
@@ -191,8 +196,7 @@ QList<Span> detect(const QString &line, const QString &cwd) {
         if (overlaps) continue;
 
         QString tok = trimTrailing(m.captured(0));
-        if (tok.isEmpty() || !looksPathish(tok)) continue;
-        const QString abs = resolvePath(tok, cwd);
+        const QString abs = existingPath(candidatePath(tok, cwd));
         if (abs.isEmpty()) continue;
         spans.append({start, static_cast<int>(tok.length()), abs, Span::FilePath});
     }

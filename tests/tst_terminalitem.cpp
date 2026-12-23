@@ -437,6 +437,59 @@ private slots:
         }
     }
 
+    void clickAsksTheDiskAgain() {
+        // Beim Überfahren gemerkt, beim Klick frisch geprüft: Was es nicht mehr gibt, öffnet nicht;
+        // was seither entstanden ist, öffnet.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        const auto put = [&base] {
+            QFile file(base + QStringLiteral("/p/abcdefgh.txt"));
+            return file.open(QIODevice::WriteOnly);
+        };
+        QVERIFY(put());
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QByteArray cwd = base.toUtf8();
+        if (!cwd.startsWith('/')) cwd.prepend('/');
+        f.feed("\033]7;file://" + cwd + "\033\\");
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        const QPointF pos = f.at(3, 1);
+        f.hover(pos);
+        QVERIFY(f.item.hoverLinkTarget().endsWith(QStringLiteral("p/abcdefgh.txt")));
+        QVERIFY(QFile::remove(base + QStringLiteral("/p/abcdefgh.txt")));
+        f.click(pos, Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+        QVERIFY(put());
+        f.click(pos, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+    }
+
+    void changedWorkingDirectoryIsNoticed() {
+        // Dieselbe Zeile unter ruhender Maus, anderes Arbeitsverzeichnis: anderes Ziel.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        const auto cwd = [&base](const char *name) {
+            QByteArray path = (base + QLatin1Char('/')).toUtf8() + name;
+            if (!path.startsWith('/')) path.prepend('/');
+            return QByteArray("\033]7;file://" + path + "\033\\");
+        };
+        for (const char *name : {"eins", "zwei"}) {
+            QVERIFY(QDir(base).mkpath(QLatin1String(name) + QStringLiteral("/p")));
+            QFile file(base + QLatin1Char('/') + QLatin1String(name) + QStringLiteral("/p/abcdefgh.txt"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwd("eins"));
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        f.hover(f.at(3, 1));
+        QVERIFY(f.item.hoverLinkTarget().contains(QStringLiteral("/eins/p/")));
+        f.feed(cwd("zwei"));
+        f.hover(f.at(4, 1));
+        QVERIFY2(f.item.hoverLinkTarget().contains(QStringLiteral("/zwei/p/")), qPrintable(f.item.hoverLinkTarget()));
+    }
+
     void executableFileOpensOnceAfterConfirm() {
         ExecTree tree;
         QVERIFY(tree.ok);

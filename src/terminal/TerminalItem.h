@@ -247,7 +247,11 @@ private:
     /// ergebnis wird je logischer Zeile gemerkt, bis sich deren Text ändert. Damit öffnet
     /// der Klick genau das, was die Pille nennt, auch wenn das Arbeitsverzeichnis gerade
     /// nicht lesbar ist, und das Fahren innerhalb einer Zeile löst keine Syscalls je Pixel aus.
-    ScreenLinks::Hit linkAt(const QPointF &pos);
+    /// Überfahren darf sich merken, was es gibt; Klick und Kontextmenü prüfen frisch.
+    enum class LinkCheck { Remembered, Fresh };
+    ScreenLinks::Hit linkAt(const QPointF &pos, LinkCheck check = LinkCheck::Remembered);
+    /// Verwirft, was zur Zeile unter der Maus gemerkt ist.
+    void forgetLinkCache();
     /// Aktualisiert Unterstreichung und Pille für `pos`.
     void updateHoverLink(const QPointF &pos);
     /// Führt die Geste auf `hit` aus und meldet das Ergebnis über linkNotice.
@@ -338,6 +342,7 @@ private:
     int m_linkCacheFirstRow = -2;
     QString m_linkCacheText;
     QList<LinkDetector::Span> m_linkCacheSpans;
+    bool m_linkCacheCwdStale = false;              // Arbeitsverzeichnis hat seither gewechselt
     ScreenLinks::PathProbe m_linkCacheProbe;       // umbrochene Pfade: was schon geprüft ist
 
     QString m_linkNotice;

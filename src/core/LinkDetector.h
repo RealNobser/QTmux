@@ -63,8 +63,12 @@ QString withoutTrailingPunctuation(const QString &word);
 // Steht ein Zeichen darin, das die Pille nicht oder anders zeigt, als es beim Öffnen ankommt
 // (Leerraum, Steuer- und Formatzeichen, halbe Ersatzzeichen-Folge)?
 bool hasHiddenCharacter(const QString &text);
-// Absoluter Pfad, wenn das Wort wie ein Pfad aussieht und das Ziel existiert, sonst leer. Kostet
-// höchstens EINE Prüfung auf der Platte; Netzpfade werden vorher abgewiesen, nie geprüft.
-QString existingPath(const QString &word, const QString &cwd);
+// Der Pfad, den das Wort meint, aufgelöst gegen Home- und Arbeitsverzeichnis, OHNE Zugriff auf die
+// Platte. Leer, wenn es keiner ist. 🔴 Leer auch bei einem Netzpfad, gleich ob er dasteht oder erst
+// durch das Auflösen entsteht; `network` sagt das dem Aufrufer.
+QString candidatePath(const QString &word, const QString &cwd, bool *network = nullptr);
+// Existiert der Kandidat (nur aus `candidatePath`)? Dann sein absoluter Pfad, sonst leer. Genau
+// EINE Prüfung auf der Platte.
+QString existingPath(const QString &candidate);
 
 } // namespace LinkDetector

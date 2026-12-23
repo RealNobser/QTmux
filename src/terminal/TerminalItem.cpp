@@ -235,14 +235,16 @@ void TerminalItem::setSession(QObject *session) {
     if (m_session && m_session->screen()) {
         disconnect(m_session->screen(), nullptr, this, nullptr);
     }
+    if (m_session) disconnect(m_session, &Session::workingDirectoryChanged, this, nullptr);
     m_session = s;
+    // Ein relativer Pfad meint nach einem Verzeichniswechsel eine andere Datei.
+    if (m_session)
+        connect(m_session, &Session::workingDirectoryChanged, this, [this] { m_linkCacheCwdStale = true; });
 
     // Die Auswahl gehört zum Text der alten Session: Ihre Zeilennummern träfen sonst fremden
     // Inhalt. Dasselbe gilt für den gemerkten Link.
     clearSelection();
-    m_linkCacheFirstRow = -2;
-    m_linkCacheText.clear();
-    m_linkCacheSpans.clear();
+    forgetLinkCache();
     if (!m_hoverSegments.isEmpty() || !m_hoverTarget.isEmpty()) {
         m_hoverSegments.clear();
         m_hoverTarget.clear();
@@ -942,7 +944,15 @@ QString TerminalItem::sessionCwd() const {
     return m_session ? m_session->currentWorkingDirectory() : QString();
 }
 
-ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos) {
+void TerminalItem::forgetLinkCache() {
+    m_linkCacheFirstRow = -2;
+    m_linkCacheText.clear();
+    m_linkCacheSpans.clear();
+    m_linkCacheProbe = {};
+    m_linkCacheCwdStale = false;
+}
+
+ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
     VtScreen *sc = screen();
     if (!sc) return {};
     const QPoint ac = absCellAt(pos);
@@ -950,12 +960,19 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos) {
     const ScreenLinks::Hit declared = ScreenLinks::hyperlinkAt(*sc, ac.y(), ac.x());
     if (declared.declared) return declared;
     const ScreenLinks::Line line = ScreenLinks::logicalLine(*sc, ac.y());
-    if (line.firstRow != m_linkCacheFirstRow || line.text != m_linkCacheText) {
+    const bool known = line.firstRow == m_linkCacheFirstRow && line.text == m_linkCacheText;
+    // Überfahren: Gemerktes gilt, solange Zeile und Arbeitsverzeichnis gleich bleiben. Klick und
+    // Kontextmenü fragen die Platte neu, aber gegen das Verzeichnis, für das die Pille gilt: Der
+    // Klick öffnet, was sie nennt, oder nichts, nie etwas anderes (QTMUX-151).
+    if (!known || check == LinkCheck::Fresh || m_linkCacheCwdStale) {
+        const bool keepCwd = known && check == LinkCheck::Fresh;
+        const QString cwd = keepCwd ? m_linkCacheProbe.cwd : sessionCwd();
+        if (!keepCwd) m_linkCacheCwdStale = false;
         m_linkCacheFirstRow = line.firstRow;
         m_linkCacheText = line.text;
         m_linkCacheProbe = {};
-        m_linkCacheProbe.cwd = sessionCwd();
-        m_linkCacheSpans = LinkDetector::detect(line.text, m_linkCacheProbe.cwd);
+        m_linkCacheProbe.cwd = cwd;
+        m_linkCacheSpans = LinkDetector::detect(line.text, cwd);
     }
     const ScreenLinks::Hit path =
         ScreenLinks::pathAcrossRows(*sc, ac.y(), ac.x(), m_linkCacheProbe);
@@ -1068,7 +1085,7 @@ void TerminalItem::cancelOpenExecutable() {
 }
 
 QString TerminalItem::linkTargetAt(const QPointF &pos) {
-    return linkAt(pos).target;
+    return linkAt(pos, LinkCheck::Fresh).target;
 }
 
 // --- Scrollback-Suche (QTMUX-71) -----------------------------------------------------
@@ -1263,7 +1280,7 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
         const ScreenLinks::Gesture gesture =
             ScreenLinks::gestureFor(event->modifiers(), FileManagerReveal::currentPlatform());
         if (gesture != ScreenLinks::Gesture::None) {
-            const ScreenLinks::Hit hit = linkAt(event->position());
+            const ScreenLinks::Hit hit = linkAt(event->position(), LinkCheck::Fresh);
             if (hit.valid()) {
                 activateLink(gesture, hit);
                 event->accept();

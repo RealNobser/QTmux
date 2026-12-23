@@ -270,6 +270,7 @@ bool isBar(QChar c) {
 struct Next {
     CellRef start;
     bool hard = false;
+    bool doubtful = false;    // vielleicht ein neues Wort hinter einem vollständigen Ordner
 };
 
 // Wo stünde die Fortsetzung des Wortes, das an `end` endet? Nahtlos nach einem Umbruch des
@@ -302,11 +303,17 @@ std::optional<Next> continuation(const VtScreen &sc, const CellRef &end) {
         if (behind != first) start = behind;
     }
     if (start < 0 || !LinkDetector::isPathChar(below.ch(start))) return {};
-    return Next{{next, start}, true};
+    // „… im Ordner a/b/“ und darunter ein neues Wort, das es in dem Ordner zufällig gibt: Bleibt
+    // hinter dem Trenner noch Platz, hat das Programm womöglich gar nicht im Wort umbrochen.
+    const QChar tail = cur.ch(end.col);
+    const bool separator = tail == QLatin1Char('/') || tail == QLatin1Char('\\');
+    const bool full = endCol == cur.cols - 1
+        || (endCol == cur.cols - 2 && below.at(start).width == 2);      // passte nicht mehr
+    return Next{{next, start}, true, separator && !full};
 }
 
-// Das Stück, dessen Fortsetzung an `piece` beginnt. `hard` bekommt die Art des Übergangs.
-std::optional<Piece> pieceBefore(const VtScreen &sc, const Piece &piece, bool *hard) {
+// Das Stück, dessen Fortsetzung an `piece` beginnt. `seam` bekommt die Art des Übergangs.
+std::optional<Piece> pieceBefore(const VtScreen &sc, const Piece &piece, Next *seam) {
     if (piece.row <= 0) return {};
     const Row row(sc, piece.row), above(sc, piece.row - 1);
     // In einer Tabelle endet das Stück darüber am Rahmen derselben Zelle, sonst am Zeilenende.
@@ -317,7 +324,7 @@ std::optional<Piece> pieceBefore(const VtScreen &sc, const Piece &piece, bool *h
     if (end < 0) return {};
     const auto next = continuation(sc, {piece.row - 1, end});
     if (!next || next->start.row != piece.row || next->start.col != piece.first) return {};
-    *hard = next->hard;
+    *seam = *next;
     return pieceAt(sc, piece.row - 1, end);
 }
 
@@ -338,11 +345,13 @@ bool looksLikePath(const QString &text) {
         || text.startsWith(QLatin1Char('~'));
 }
 
-// Beginnt darin nach einem Umbruch des Programms ein Netzpfad? Vor jeder Prüfung zu fragen.
-bool holdsNetworkPath(const std::vector<Piece> &chain, std::size_t head) {
-    for (std::size_t i = head; i < chain.size(); ++i)
-        if ((i == head || chain[i].hard) && LinkDetector::isNetworkPath(joined(chain, i, chain.size())))
-            return true;
+// Beginnt darin irgendwo ein Netzpfad, auch erst nach dem Auflösen? Vor jeder Prüfung zu fragen.
+bool holdsNetworkPath(const std::vector<Piece> &chain, const QString &cwd) {
+    for (std::size_t i = 0; i < chain.size(); ++i) {
+        bool network = false;
+        LinkDetector::candidatePath(joined(chain, i, chain.size()), cwd, &network);
+        if (network) return true;
+    }
     return false;
 }
 
@@ -497,8 +506,9 @@ Hit hitAt(const VtScreen &sc, const Line &line, const QList<LinkDetector::Span> 
 QString PathProbe::resolve(const QString &word) {
     const auto it = known.constFind(word);
     if (it != known.constEnd()) return *it;
-    ++checks;
-    const QString path = LinkDetector::existingPath(word, cwd);
+    const QString candidate = LinkDetector::candidatePath(word, cwd);
+    if (!candidate.isEmpty()) ++checks;
+    const QString path = LinkDetector::existingPath(candidate);
     known.insert(word, path);
     return path;
 }
@@ -508,48 +518,49 @@ Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
     const auto under = pieceAt(sc, absRow, col);
     if (!usable(under)) return {};
 
-    // Die Kette um die Stelle, aufwärts und abwärts.
+    // Die ganze Kette um die Stelle, aufwärts und abwärts. 🔑 Scheitert sie an einer Grenze (Zeilen,
+    // Länge, versteckte Zeichen, Netzpfad), ist KEINE ihrer Zeilen ein zusammengesetzter Link: Ein
+    // Anfang weiter unten ergäbe ein anderes Ziel als das, was dasteht.
     std::vector<Piece> chain{*under};
-    bool belowAddress = false;       // darüber steht eine Adresse, die hier weitergehen könnte
-    bool headIsSoft = false;         // das oberste Stück ist selbst der Rest eines weichen Umbruchs
-    for (;;) {
-        bool hard = false;
-        const auto above = pieceBefore(sc, chain.front(), &hard);
-        if (!above) break;
-        chain.front().hard = hard;
-        headIsSoft = !hard;
-        if (!usable(above)) { belowAddress = above->isAddress(); break; }
-        if (static_cast<int>(chain.size()) >= kMaxPathRows) break;
-        headIsSoft = false;
+    const auto full = [&chain] { return static_cast<int>(chain.size()) >= kMaxPathRows; };
+    Next seam;
+    while (const auto above = pieceBefore(sc, chain.front(), &seam)) {
+        if (above->isAddress()) return {};                // vielleicht der Rest dieser Adresse
+        if (above->declared) {
+            if (!seam.hard) return {};                    // das Wort beginnt im Hyperlink
+            break;
+        }
+        if (full() || seam.doubtful) return {};
+        chain.front().hard = seam.hard;
         chain.insert(chain.begin(), *above);
     }
     const std::size_t hovered = chain.size() - 1;
-    for (int n = 0;; ++n) {
-        const auto next = continuation(sc, {chain.back().row, chain.back().last});
-        if (!next) break;
+    while (const auto next = continuation(sc, {chain.back().row, chain.back().last})) {
         auto piece = pieceAt(sc, next->start.row, next->start.col);
         if (!usable(piece)) break;                        // darunter beginnt ein eigener Link
-        if (n >= kMaxPathRows) return {};                 // zu lang, das Ende ist unbekannt
+        if (full() || next->doubtful) return {};
         piece->hard = next->hard;
         chain.push_back(*piece);
     }
+    // Umbrüche nur des Terminals sind Sache von `logicalLine`.
+    if (std::none_of(chain.begin() + 1, chain.end(), [](const Piece &p) { return p.hard; })) return {};
+    const QString whole = joined(chain, 0, chain.size());
+    if (whole.size() > kMaxPathLength || LinkDetector::hasHiddenCharacter(whole)
+        || whole.contains(QLatin1String("://")))
+        return {};
+    // 🔴 Vor jeder Prüfung auf der Platte.
+    if (holdsNetworkPath(chain, probe.cwd)) return {};
 
-    // Von oben nach unten, damit jede Zeile derselben Kette dasselbe Ziel nennt.
+    // Von oben nach unten, damit jede Zeile derselben Kette dasselbe Ziel nennt. Ein Anfang weiter
+    // unten kommt nur in Frage, wenn es das Ziel ab weiter oben nicht gibt: Dann standen dort
+    // eigene Wörter, die bis an den Rand reichten.
     for (std::size_t head = 0; head <= hovered; ++head) {
-        if (static_cast<int>(chain.size() - head) > kMaxPathRows) continue;
-        if (head > 0 ? !chain[head].hard : headIsSoft) continue;       // Wort beginnt weiter oben
-        const QString &start = chain[head].text;
-        if (!looksLikePath(start)) continue;
-        if (head == 0 && belowAddress && !startsAbsolute(start)) continue;
-        // Umbrüche nur des Terminals sind Sache von `logicalLine`.
+        if (head > 0 && !chain[head].hard) continue;                    // Wort beginnt weiter oben
+        if (!looksLikePath(chain[head].text)) continue;
         if (std::none_of(chain.begin() + static_cast<std::ptrdiff_t>(head) + 1, chain.end(),
                          [](const Piece &p) { return p.hard; }))
             continue;
         const QString path = joined(chain, head, chain.size());
-        // 🔴 Netzpfade vor jeder Prüfung, auch solche, die erst durch das Zusammensetzen entstehen.
-        if (path.size() > kMaxPathLength || holdsNetworkPath(chain, head)
-            || path.contains(QLatin1String("://")) || LinkDetector::hasHiddenCharacter(path))
-            continue;
         const QString target = probe.resolve(path);
         if (target.isEmpty() || holdsAnotherPath(chain, head, target, probe)) continue;
 
