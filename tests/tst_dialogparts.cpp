@@ -246,17 +246,21 @@ private slots:
         QTest::keyClick(m_win, Qt::Key_Tab);
         QTRY_VERIFY(!p->hasActiveFocus());
         for (QQuickItem *f = m_win->activeFocusItem(); f; f = f->parentItem()) QVERIFY(f != p);
+        QTest::keyClick(m_win, Qt::Key_Backtab, Qt::ShiftModifier);   // und von selbst wieder herein
+        QTRY_VERIFY(p->hasActiveFocus());
+        QVERIFY(p->property("visualFocus").toBool());
     }
 
     void clicksChoose()
     {
         clickAt(named(item("sw"), QStringLiteral("kind-review")));
         QTRY_COMPARE(m_win->property("kind").toString(), QStringLiteral("review"));
+        QVERIFY(item("sw")->hasActiveFocus() && !item("sw")->property("visualFocus").toBool());   // Ring nur bei Tastatur
         clickAt(named(item("options"), QStringLiteral("option-agent")));
+        QVERIFY(item("options")->hasActiveFocus() && !item("options")->property("visualFocus").toBool());
         QTRY_COMPARE(m_win->property("wanted").toString(), QStringLiteral("agent"));
         clickAt(named(item("options"), QStringLiteral("option-agent")));   // schon gewählt: keine zweite Meldung
         QCOMPARE(m_win->property("asked").toStringList(), (QStringList{"review", "agent"}));
-        QVERIFY(!item("sw")->property("visualFocus").toBool());   // Ring nur bei Tastatur
     }
 
     void namesAreShownAsTheyAre()

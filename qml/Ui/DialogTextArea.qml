@@ -82,14 +82,13 @@ FocusScope {
                 if (from > 0 && c >= 0xDC00 && c <= 0xDFFF) --from   // kein halbes Zeichen stehen lassen
                 remove(from, end)
             }
-            function leave(e, forward) {
-                const to = nextItemInFocusChain(forward)
-                if (to) to.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+            Keys.priority: Keys.BeforeItem
+            // Umschalt+Tab lässt das Textfeld von selbst durch.
+            Keys.onTabPressed: (e) => {
+                const to = nextItemInFocusChain(true)
+                if (to) to.forceActiveFocus(Qt.TabFocusReason)
                 e.accepted = true
             }
-            Keys.priority: Keys.BeforeItem
-            Keys.onTabPressed: (e) => leave(e, true)
-            Keys.onBacktabPressed: (e) => leave(e, false)
             Keys.onPressed: (e) => {
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) {
                     e.accepted = true
