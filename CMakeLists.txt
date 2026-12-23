@@ -92,6 +92,9 @@ add_library(qtmux_core STATIC
     src/core/GitWorktrees.cpp
     src/core/Hierarchy.h
     src/core/Hierarchy.cpp
+    src/core/PlainText.cpp
+    src/core/FileBackup.cpp
+    src/core/ProjectDraft.cpp
     src/core/ProjectProposal.h
     src/core/ProjectProposal.cpp
     src/core/RoleAccess.h
@@ -511,6 +514,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/SidebarModel.cpp
     src/viewmodels/FamilySetup.h
     src/viewmodels/FamilySetup.cpp
+    src/viewmodels/ProjectSettingsDraft.h
+    src/viewmodels/ProjectSettingsDraft.cpp
     src/viewmodels/ProjectSettingsSetup.h
     src/viewmodels/ProjectSettingsSetup.cpp
     src/viewmodels/RoleRights.h

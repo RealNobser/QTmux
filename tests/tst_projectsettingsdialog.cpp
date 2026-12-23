@@ -7,6 +7,7 @@
 //   3. ein umbenanntes Prüfprofil sein Tor verliert;
 //   4. eine Änderung von außen zwischen Anzeige und Klick überschrieben wird;
 //   5. im niedrigen oder schmalen Fenster die Knöpfe fehlen.
+#include "gate_helpers.h"
 #include "HierarchyStore.h"
 #include "ProjectSettingsSetup.h"
 #include "TaskBookStore.h"
@@ -173,7 +174,7 @@ private slots:
         QVERIFY(r.item("planText")->isVisible() && r.text("planText").contains(QStringLiteral("noch keinen Prüfer")));
         QVERIFY(r.p().gates.isEmpty());   // nur Entwurf
         r.click("settingsApply");
-        QCOMPARE(r.p().gates, (QList<Gate>{Gate{GateKind::Test, {}}, Gate{GateKind::Review, {}}}));
+        QCOMPARE(gatehelp::shape(r.p().gates), (QStringList{"test", "review"}));
         QTRY_VERIFY(!r.dlg->property("visible").toBool());
     }
 
@@ -211,7 +212,7 @@ private slots:
         QMetaObject::invokeMethod(r.item("release"), "activated", Q_ARG(int, 0));
         if (r.item("severeCheck")->isVisible()) r.item("severeCheck")->setProperty("checked", true);
         r.click("settingsApply");
-        QCOMPARE(r.p().gates, (QList<Gate>{Gate{GateKind::Review, QStringLiteral("extern")}, Gate{GateKind::Test, {}}}));
+        QCOMPARE(gatehelp::shape(r.p().gates), (QStringList{"review:extern", "test"}));
         QCOMPARE(r.p().maxSessions, 7);
         QCOMPARE(r.p().release, ReleaseRule::NextHigher);
         // Zurück auf den alten Stand: keine Änderung, nichts zu speichern.
@@ -326,7 +327,7 @@ private slots:
         r.click("settingsApply");
         // Auch das Häkchen gilt erst wieder, wenn man die neuen Folgen lesen konnte.
         QVERIFY(r.dlg->property("settling").toBool() && !r.item("severeCheck")->isEnabled());
-        QCOMPARE(r.p().gates, other.gates);
+        QCOMPARE(gatehelp::shape(r.p().gates), gatehelp::shape(other.gates));
         QCOMPARE(r.p().maxSessions, 0);
         QVERIFY2(r.text("settingsError").contains(QStringLiteral("aus Ihrem Entwurf genommen: Prüfkette und Prüfprofile.")), qPrintable(r.text("settingsError")));
         QTRY_COMPARE(r.count("gateRow"), 2);
@@ -334,7 +335,7 @@ private slots:
         QCOMPARE(r.text("sessionsNow"), QStringLiteral("Heute: 3 Sitzungen"));
         QCOMPARE(r.text("maxSessions"), QStringLiteral("6"));
         r.click("settingsApply");
-        QCOMPARE(r.p().gates, other.gates);
+        QCOMPARE(gatehelp::shape(r.p().gates), gatehelp::shape(other.gates));
         QCOMPARE(r.p().maxSessions, 6);
     }
 

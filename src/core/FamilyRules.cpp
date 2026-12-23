@@ -3,6 +3,8 @@
 #include <QCoreApplication>
 #include <QSet>
 
+#include <algorithm>
+
 namespace qtmux::familyrules {
 
 namespace {
@@ -144,16 +146,27 @@ bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange
             if (hasControl(g.profile))
                 return refuse(why, tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten."));
             g.profile = g.profile.trimmed();
+            if (!g.id.isEmpty()) continue;
+            // Der bisherige Dialog kennt weder Kennung noch Name noch Prüfanweisung. Sie bleiben stehen.
+            for (const hierarchy::Gate &old : now->gates)
+                if (old.kind == g.kind && old.profile == g.profile
+                    && std::none_of(p.gates.cbegin(), p.gates.cend(), [&old](const hierarchy::Gate &x) { return x.id == old.id; })) {
+                    g = old;
+                    break;
+                }
         }
     }
     if (change.gates || change.profiles) {
         QSet<QString> seen;
         for (const hierarchy::Gate &g : std::as_const(p.gates)) {
+            // Ein neuer (ohne Kennung) neben einem gleichen: Dieser Weg kann sie nicht unterscheiden.
+            const bool twin = g.id.isEmpty() && std::count_if(p.gates.cbegin(), p.gates.cend(), [&g](const hierarchy::Gate &x) {
+                                  return x.kind == g.kind && x.profile == g.profile; }) > 1;
             const QString key = hierarchy::gateKey(g);
-            if (seen.contains(key)) return refuse(why, tr("Dasselbe Tor steht zweimal in der Prüfkette."));
+            if (twin || seen.contains(key)) return refuse(why, tr("Derselbe Prüfschritt steht zweimal in der Prüfkette."));
             seen << key;
             if (g.kind == hierarchy::GateKind::Review && !g.profile.isEmpty() && !p.reviewProfiles.contains(g.profile))
-                return refuse(why, tr("Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(g.profile));
+                return refuse(why, tr("Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(g.profile));
         }
     }
     if (change.maxSessions) {
@@ -181,9 +194,9 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
         if (taskbook::isClosed(t.state) || taskbook::isFamilyTask(t) || t.projectId != projectId) continue;
         const taskbook::Task *next = then.find(t.ref);
         if (!next) continue;
-        const QString name = t.label() + QStringLiteral(" „") + t.title + QStringLiteral("“");
+        const TaskName name{t.ref, t.title};
         bool hit = false;
-        const auto note = [&](QStringList &list) { list << name; hit = true; };
+        const auto note = [&](QList<TaskName> &list) { list << name; hit = true; };
         if (next->state != t.state) {
             if (next->state == State::InReview) note(out.backToReview);
             else if (next->state == State::Rework) note(out.backToRework);
@@ -225,11 +238,12 @@ QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierar
     Hierarchy with = h;
     hierarchy::Project trial = *p;
     trial.gates = {gate};
+    if (trial.gates.first().id.isEmpty()) trial.gates.first().id = QStringLiteral("trial");
     if (!with.upsertProject(trial)) return {};
     taskbook::Task t;
     t.ref.node = {hierarchy::NodeKind::Project, projectId};
     t.projectId = projectId;
-    return taskbook::gateJudges(with, t, hierarchy::gateKey(gate));
+    return taskbook::gateJudges(with, t, trial.gates.first().id);
 }
 
 }  // namespace qtmux::familyrules

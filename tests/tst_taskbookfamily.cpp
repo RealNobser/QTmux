@@ -5,6 +5,7 @@
 
 #include "Hierarchy.h"
 #include "TaskBook.h"
+#include "gate_helpers.h"
 
 using namespace qtmux;
 using namespace qtmux::hierarchy;
@@ -93,6 +94,13 @@ class TestTaskBookFamily : public QObject {
         return r.task.ref;
     }
 
+    /// Die Tests nennen einen Schritt über seinen alten Schlüssel (`gate_helpers.h`).
+    static GateState gateState(const Task &t, const QString &key) { return taskbook::gateState(t, gatehelp::id(t.projectId, key)); }
+    static QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
+    {
+        return taskbook::gateJudges(h, t, gatehelp::id(t.projectId, key));
+    }
+
 private slots:
     /// Wer über welches Tor urteilen darf: am Projekt ODER an dessen Familie, mit passendem
     /// Prüfprofil; nie aus einer anderen Familie, nie über ein Projekt ohne Familie.
@@ -125,6 +133,12 @@ private slots:
         const Hierarchy h = fixture();
         Book b;
         const TaskRef ref = inReview(b, h, qPrintable("c" + project), qPrintable("w" + project));
+        // Vor dem Review steht der Test; hier geht es nur darum, wer darf.
+        if (gate != QLatin1String("test")) {
+            OpArgs a;
+            a.gate = QStringLiteral("test");
+            QVERIFY(b.apply(h, Caller::human(), ref, Op::GrantException, a, kT0).ok);
+        }
         const Result r = b.apply(h, Caller::session(judge), ref, Op::Verdict, verdict(gate, A, Verdict::Passed), kT0);
         QCOMPARE(reasonKey(r.reason), reason);
         QCOMPARE(reasonKey(whoMay(h, Caller::session(judge), Op::Verdict, *b.find(ref), gate)), reason);
@@ -160,7 +174,7 @@ private slots:
         for (const Notice &n : sub.notices)
             if (n.kind == QLatin1String("review-requested")) asked << n.toUid;
         asked.sort();
-        QCOMPARE(asked, (QStringList{"r1", "rf", "tf"}));
+        QCOMPARE(asked, (QStringList{"tf"}));
     }
 
     /// Sehen: Prüfer an der Familie sehen die Aufträge der Projekte darin, nicht die einer
@@ -383,7 +397,7 @@ private slots:
             const TaskRef ref = inReview(b, h, c, w);
             for (const Gate &g : gatesOf(h, *b.find(ref))) {
                 const QString k = gateKey(g);
-                const QString judge = gateJudges(h, *b.find(ref), k).value(0);
+                const QString judge = taskbook::gateJudges(h, *b.find(ref), k).value(0);
                 if (judge.isEmpty()) qFatal("Tor %s unbesetzt", qPrintable(k));
                 if (!b.apply(h, Caller::session(judge), ref, Op::Verdict, verdict(k, A, Verdict::Passed), kT0).ok)
                     qFatal("verdict");

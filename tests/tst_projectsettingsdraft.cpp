@@ -1,0 +1,653 @@
+#include <QtTest>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+
+#include "HierarchyStore.h"
+#include "ProjectDraft.h"
+#include "ProjectSettingsDraft.h"
+#include "TaskBookStore.h"
+
+namespace qtmux {
+
+using namespace hierarchy;
+using taskbook::Op;
+using taskbook::OpArgs;
+using taskbook::State;
+using taskbook::TaskRef;
+using taskbook::Verdict;
+
+namespace {
+const QString A = QStringLiteral("aaaaaaa1111");
+
+QVariantMap at(const QVariantList &list, const char *key, const QString &value)
+{
+    for (const QVariant &v : list)
+        if (v.toMap().value(QString::fromLatin1(key)).toString() == value) return v.toMap();
+    return {};
+}
+QStringList column(const QVariantList &list, const char *key)
+{
+    QStringList out;
+    for (const QVariant &v : list) out << v.toMap().value(QString::fromLatin1(key)).toString();
+    return out;
+}
+}  // namespace
+
+/// Entwurf der Projekteinstellungen (QTMUX-187) am echten Aufbau und Auftragsbuch.
+class TestProjectSettingsDraft : public QObject {
+    Q_OBJECT
+
+    /// P1 in F1: „Unit-Tests“ (u), „Lesen“ (s, verlangt intern). t1, r1 am Projekt, rf (intern) an der Familie.
+    struct Rig {
+        QTemporaryDir dir;
+        HierarchyStore store;
+        TaskBookStore book;
+        ProjectSettingsDraft draft;
+        Rig() : store(dir.filePath("h.json"), dir.filePath("a.jsonl")), book(dir.filePath("t.json"))
+        {
+            store.setSaveDelayMs(0);
+            store.load();
+            book.setSaveDelayMs(0);
+            book.setRetryDelayMs(0);
+            book.load();
+            Hierarchy h;
+            h.upsertFamily({"F1", "Werkzeuge"});
+            Project p;
+            p.id = QStringLiteral("P1");
+            p.name = QStringLiteral("Alpha");
+            p.familyId = QStringLiteral("F1");
+            p.reviewProfiles = QStringList{"intern", "extern"};
+            p.gates = {Gate{GateKind::Test, {}, "u", "Unit-Tests", "Alle Tests."}, Gate{GateKind::Review, "intern", "s", "Lesen", {}}};
+            p.release = ReleaseRule::HumanOnly;
+            h.upsertProject(p);
+            const NodeRef P{NodeKind::Project, "P1"}, F{NodeKind::Family, "F1"};
+            h.setMembership({"m1", F, Role::MetaCoordinator, {}});
+            h.setMembership({"rf", F, Role::Reviewer, "intern"});
+            h.setMembership({"c1", P, Role::Coordinator, {}});
+            h.setMembership({"w1", P, Role::Worker, {}});
+            h.setMembership({"t1", P, Role::Tester, {}});
+            h.setMembership({"r1", P, Role::Reviewer, "intern"});
+            store.replace(h);
+            book.followHierarchy(&store);
+            draft.m_storeForTest = &store;
+            draft.m_bookForTest = &book;
+            draft.watch();
+        }
+        const Hierarchy &h() const { return store.hierarchy(); }
+        const Project &p() const { return *h().project("P1"); }
+        QString pid(const char *name) const { return p().profileDetails.value(QString::fromLatin1(name)).id; }
+        QString profileOf(const char *uid) const { return h().membershipOf(QString::fromLatin1(uid))->reviewProfile; }
+        /// Der Entwurf, wie ihn der Dialog aus `load` baut.
+        QVariantMap open() const
+        {
+            const QVariantMap s = draft.load("P1");
+            QVariantList steps, profiles;
+            for (const QVariant &v : s.value("steps").toList()) {
+                const QVariantMap m = v.toMap();
+                steps << QVariantMap{{"id", m["id"]}, {"isNew", false}, {"name", m["name"]}, {"kind", m["kind"]},
+                                     {"profile", m["profile"]}, {"instructions", m["instructions"]}};
+            }
+            for (const QVariant &v : s.value("profiles").toList()) {
+                const QVariantMap m = v.toMap();
+                profiles << QVariantMap{{"id", m["id"]}, {"isNew", false}, {"name", m["name"]}, {"description", m["description"]}};
+            }
+            return {{"base", s["base"]}, {"steps", steps}, {"profiles", profiles}, {"maxSessions", s["maxSessions"]}, {"release", s["release"]}};
+        }
+        QVariantMap plan(const QVariantMap &d) const { return draft.plan("P1", d); }
+        QVariantMap save(const QVariantMap &d, bool ack = false)
+        {
+            return draft.save("P1", d, plan(d).value("confirm").toString(), ack);
+        }
+        void must(const char *who, const TaskRef &r, Op op, const OpArgs &a = {})
+        {
+            const taskbook::Result x = book.apply(h(), roleaccess::Caller::session(QString::fromLatin1(who)), r, op, a);
+            if (!x.ok) qFatal("%s: %s", qPrintable(taskbook::opKey(op)), qPrintable(x.message()));
+        }
+        TaskRef task(State s, const QString &title = QStringLiteral("Titel"))
+        {
+            const TaskRef ref = book.assign(h(), roleaccess::Caller::session("c1"), "w1", title, {}).task.ref;
+            OpArgs a;
+            a.commit = A;
+            must("w1", ref, Op::Start);
+            must("w1", ref, Op::Submit, a);
+            if (s == State::InReview) return ref;
+            a.gate = QStringLiteral("u");
+            a.verdict = Verdict::Passed;
+            must("t1", ref, Op::Verdict, a);
+            a.gate = QStringLiteral("s");
+            a.verdict = s == State::Rework ? Verdict::Flagged : Verdict::Passed;
+            must("r1", ref, Op::Verdict, a);
+            return ref;
+        }
+        State state(const TaskRef &r) const { return book.book().find(r)->state; }
+    };
+    static void edit(QVariantMap *d, const char *list, int i, const char *key, const QVariant &value)
+    {
+        QVariantList l = d->value(QString::fromLatin1(list)).toList();
+        QVariantMap m = l.at(i).toMap();
+        m.insert(QString::fromLatin1(key), value);
+        l[i] = m;
+        d->insert(QString::fromLatin1(list), l);
+    }
+    static void removeAt(QVariantMap *d, const char *list, int i)
+    {
+        QVariantList l = d->value(QString::fromLatin1(list)).toList();
+        l.removeAt(i);
+        d->insert(QString::fromLatin1(list), l);
+    }
+    static void add(QVariantMap *d, const char *list, const QVariantMap &m)
+    {
+        QVariantList l = d->value(QString::fromLatin1(list)).toList();
+        l << m;
+        d->insert(QString::fromLatin1(list), l);
+    }
+    static QVariantMap newStep(const char *id, const char *name, const char *kind = "test", const QString &profile = {})
+    {
+        return {{"id", id}, {"isNew", true}, {"name", QString::fromUtf8(name)}, {"kind", kind}, {"profile", profile}, {"instructions", ""}};
+    }
+    static QStringList kinds(const QVariantMap &plan) { return column(plan.value("consequences").toList(), "kind"); }
+    static QStringList dropped(const QVariantMap &plan) { return column(plan.value("dropped").toList(), "what"); }
+
+private slots:
+    void loadNamesCheckersAndProfiles()
+    {
+        Rig rig;
+        const QVariantMap s = rig.draft.load("P1");
+        QVERIFY(s.value("ok").toBool());
+        const QVariantList steps = s.value("steps").toList();
+        QCOMPARE(column(steps, "name"), (QStringList{"Unit-Tests", "Lesen"}));
+        QCOMPARE(steps.at(0).toMap().value("instructions").toString(), QStringLiteral("Alle Tests."));
+        QCOMPARE(steps.at(1).toMap().value("profile").toString(), rig.pid("intern"));
+        const QVariantList who = steps.at(1).toMap().value("checkers").toList();
+        QCOMPARE(column(who, "uid"), (QStringList{"r1", "rf"}));
+        QCOMPARE(who.at(0).toMap().value("family").toBool(), false);
+        QCOMPARE(who.at(1).toMap().value("family").toBool(), true);
+        QCOMPARE(who.at(1).toMap().value("role").toString(), QStringLiteral("reviewer"));
+        const QVariantMap intern = at(s.value("profiles").toList(), "name", "intern");
+        QCOMPARE(intern.value("requiredBy").toStringList(), QStringList{"s"});
+        QCOMPARE(column(intern.value("reviewers").toList(), "uid"), (QStringList{"r1", "rf"}));
+        QCOMPARE(s.value("sessions").toInt(), 4);
+        QCOMPARE(rig.draft.load("weg").value("error").toString(), QStringLiteral("project-gone"));
+        QCOMPARE(rig.draft.plan("weg", rig.open()).value("error").toString(), QStringLiteral("project-gone"));
+        QCOMPARE(rig.draft.save("weg", rig.open(), "x").value("error").toString(), QStringLiteral("project-gone"));
+    }
+
+    void checkersForNeedsNoValidDraft()
+    {
+        Rig rig;
+        const auto who = [&](const char *kind, const QString &profile) {
+            const QVariantMap r = rig.draft.checkersFor("P1", kind, profile);
+            return r.value("ok").toBool() ? column(r.value("checkers").toList(), "uid") : QStringList{"Fehler"};
+        };
+        QCOMPARE(who("test", {}), QStringList{"t1"});
+        QCOMPARE(who("review", {}), (QStringList{"r1", "rf"}));
+        QCOMPARE(who("review", rig.pid("intern")), (QStringList{"r1", "rf"}));
+        QCOMPARE(who("review", rig.pid("extern")), QStringList{});
+        QCOMPARE(who("review", "neu:1"), QStringList{});              // noch nicht gespeichert
+        QCOMPARE(who("review", "missing:intern"), (QStringList{"r1", "rf"}));
+        QCOMPARE(who("review", "missing:nix"), QStringList{});
+        QCOMPARE(who("lesen", {}), QStringList{"Fehler"});
+    }
+
+    void unchangedAndHarmless()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        QVariantMap r = rig.plan(d);
+        QVERIFY(r.value("ok").toBool());
+        QCOMPARE(r.value("line").toMap().value("kind").toString(), QStringLiteral("unchanged"));
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("none"));
+        edit(&d, "steps", 0, "name", "  Unit-Tests ");                // nur Rand: keine Änderung
+        QCOMPARE(rig.plan(d).value("line").toMap().value("kind").toString(), QStringLiteral("unchanged"));
+        d.insert("maxSessions", 7);
+        r = rig.plan(d);
+        QCOMPARE(r.value("line").toMap().value("kind").toString(), QStringLiteral("none"));
+        QCOMPARE(kinds(r), QStringList{});
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().maxSessions, 7);
+    }
+
+    void everyInputErrorAtOnce()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 0, "name", "lesen");                        // wie der andere, ohne Groß und klein
+        edit(&d, "steps", 1, "instructions", QString(2001, 'x'));
+        add(&d, "steps", newStep("n1", "   "));
+        add(&d, "steps", newStep("n2", "Neu", "review", "gibt-es-nicht"));
+        add(&d, "steps", newStep("n3", "a\u202Eb"));
+        add(&d, "profiles", {{"id", "p1"}, {"isNew", true}, {"name", "INTERN"}, {"description", QString(301, 'd')}});
+        d.insert("maxSessions", -1);
+        const QVariantMap r = rig.plan(d);
+        QVERIFY(r.value("ok").toBool());
+        QCOMPARE(r.value("line").toMap().value("kind").toString(), QStringLiteral("input-error"));
+        QVERIFY(r.value("consequences").toList().isEmpty() && r.value("confirm").toString().isEmpty());
+        QStringList got;
+        for (const QVariant &v : r.value("errors").toList()) {
+            const QVariantMap e = v.toMap();
+            got << QStringLiteral("%1 %2 %3 %4 %5").arg(e["kind"].toString(), e["place"].toString(), e["id"].toString(),
+                                                       e["field"].toString(), e["other"].toString());
+        }
+        QCOMPARE(got, (QStringList{"name-duplicate step u name 2", "name-duplicate step s name 1", "name-empty step n1 name 0",
+                                   "bad-characters step n3 name 0", "text-too-long step s instructions 0",
+                                   "profile-missing step n2 profile 0",
+                                   QStringLiteral("name-duplicate profile %1 name 3").arg(rig.pid("intern")),
+                                   "name-duplicate profile p1 name 1", "text-too-long profile p1 description 0",
+                                   "out-of-range maxSessions   0"}));
+        QCOMPARE(rig.draft.save("P1", d, "x", true).value("error").toString(), QStringLiteral("input-error"));
+    }
+
+    void malformedDraftsAreRefused_data()
+    {
+        QTest::addColumn<QString>("key");
+        QTest::addColumn<QVariant>("value");
+        QTest::newRow("unbekanntes Feld") << "gates" << QVariant(QVariantList{});
+        QTest::newRow("kein base") << "base" << QVariant("");
+        QTest::newRow("base fremd") << "base" << QVariant("{}");
+        QTest::newRow("steps kein Feld") << "steps" << QVariant(3);
+        QTest::newRow("Schritt unvollstaendig") << "steps" << QVariant(QVariantList{QVariantMap{{"id", "u"}}});
+        QTest::newRow("Kennung doppelt") << "steps" << QVariant(QVariantList{newStep("a", "x"), newStep("a", "y")});
+        QTest::newRow("Art unbekannt") << "steps" << QVariant(QVariantList{newStep("a", "x", "lesen")});
+        QTest::newRow("Zahl als Text") << "maxSessions" << QVariant("3");
+        QTest::newRow("Zahl gebrochen") << "maxSessions" << QVariant(1.5);
+        QTest::newRow("Regel unbekannt") << "release" << QVariant("alle");
+    }
+    void malformedDraftsAreRefused()
+    {
+        QFETCH(QString, key);
+        QFETCH(QVariant, value);
+        Rig rig;
+        QVariantMap d = rig.open();
+        d.insert(key, value);
+        QCOMPARE(rig.plan(d).value("error").toString(), QStringLiteral("malformed"));
+    }
+
+    /// Mehreres auf einmal; neue Kennungen vergibt der Kern, die des Dialogs kommt in den Folgen wieder.
+    void severalChangesInOneGo()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 0, "name", "Schnelle Tests");
+        edit(&d, "steps", 0, "instructions", "Neu:\r\n\tNur die schnellen.");
+        add(&d, "profiles", {{"id", "p-neu"}, {"isNew", true}, {"name", " Stil "}, {"description", "Achtet auf Stil."}});
+        add(&d, "steps", newStep("n1", "Stil-Review", "review", "p-neu"));
+        removeAt(&d, "profiles", 1);                                  // extern
+        const QVariantMap r = rig.plan(d);
+        QCOMPARE(kinds(r), (QStringList{"step-without-checker", "profile-removed"}));   // keine offenen Aufträge
+        QCOMPARE(at(r.value("consequences").toList(), "kind", "step-without-checker").value("id").toString(), QStringLiteral("n1"));
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("info"));
+        QCOMPARE(rig.p().gates.size(), 2);                            // nur geplant
+        QVERIFY(rig.save(d).value("ok").toBool());
+        const Project &p = rig.p();
+        QCOMPARE(p.gates.at(0).id, QStringLiteral("u"));
+        QCOMPARE(p.gates.at(0).instructions, QStringLiteral("Neu:\n  Nur die schnellen."));
+        QCOMPARE(p.gates.at(2).profile, QStringLiteral("Stil"));
+        QVERIFY(!p.gates.at(2).id.isEmpty() && p.gates.at(2).id != QLatin1String("n1"));
+        QCOMPARE(p.reviewProfiles, (QStringList{"intern", "Stil"}));
+        QCOMPARE(p.profileDetails.value("Stil").description, QStringLiteral("Achtet auf Stil."));
+        QVERIFY(p.profileDetails.value("Stil").id != QLatin1String("p-neu"));
+    }
+
+    void renamingAProfileTakesStepsAndReviewersAlong()
+    {
+        Rig rig;
+        const TaskRef ref = rig.task(State::Approved);
+        const QString id = rig.pid("intern");
+        QVariantMap d = rig.open();
+        // Zwei tauschen die Namen: Jeder Verweis folgt der Kennung, keiner dem Zwischenstand.
+        edit(&d, "profiles", 0, "name", "extern");
+        edit(&d, "profiles", 1, "name", "intern");
+        QCOMPARE(kinds(rig.plan(d)), QStringList{});                  // nichts verliert seinen Prüfer
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().profileDetails.value("extern").id, id);
+        QCOMPARE(rig.p().gates.at(1).profile, QStringLiteral("extern"));
+        QCOMPARE(rig.profileOf("r1"), QStringLiteral("extern"));
+        QCOMPARE(rig.profileOf("rf"), QStringLiteral("extern"));
+        QCOMPARE(rig.state(ref), State::Approved);
+    }
+
+    void aFamilyReviewerSharedWithAnotherProjectKeepsTheName()
+    {
+        Rig rig;
+        Project other;
+        other.id = QStringLiteral("P2");
+        other.name = QStringLiteral("Beta");
+        other.familyId = QStringLiteral("F1");
+        other.reviewProfiles = QStringList{"intern"};
+        QVERIFY(rig.store.upsertProject(other));
+        rig.store.setMembership({"r2", {NodeKind::Project, "P2"}, Role::Reviewer, "intern"});
+        QVariantMap d = rig.open();
+        edit(&d, "profiles", 0, "name", "sicher");
+        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-left-behind");
+        QCOMPARE(c.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(c.value("sessions").toStringList(), QStringList{"rf"});
+        QCOMPARE(c.value("id").toString(), rig.pid("intern"));
+        QCOMPARE(c.value("name").toString(), QStringLiteral("sicher"));
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.profileOf("r1"), QStringLiteral("sicher"));
+        QCOMPARE(rig.profileOf("rf"), QStringLiteral("intern"));
+        QCOMPARE(rig.profileOf("r2"), QStringLiteral("intern"));      // ein anderes Projekt geht es nichts an
+    }
+
+    void changingTheKindIsANewStep()
+    {
+        Rig rig;
+        const TaskRef ref = rig.task(State::Approved);
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 0, "kind", "review");
+        const QVariantMap r = rig.plan(d);
+        QCOMPARE(kinds(r), (QStringList{"back-to-review", "verdicts-unused"}));
+        QCOMPARE(r.value("line").toMap(), (QVariantMap{{"kind", "tasks"}, {"count", 1}}));   // ein Auftrag, zwei Kästen
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.state(ref), State::InReview);
+        QVERIFY(rig.p().gates.at(0).id != QLatin1String("u"));
+        QCOMPARE(rig.p().gates.at(0).instructions, QStringLiteral("Alle Tests."));
+    }
+
+    // --- Jede Art von Folge ------------------------------------------------------------
+
+    void consequencesOfRemovingEveryStep()
+    {
+        Rig rig;
+        rig.task(State::InReview, QStringLiteral("offen"));
+        rig.task(State::Rework, QStringLiteral("beanstandet"));
+        QVariantMap d = rig.open();
+        d.insert("steps", QVariantList{});
+        d.insert("release", "next-higher");
+        const QVariantMap r = rig.plan(d);
+        QCOMPARE(kinds(r), (QStringList{"chain-emptied", "agent-releases", "approved-now", "flag-dropped", "verdicts-unused",
+                                        "release-changed"}));
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("severe"));
+        QCOMPARE(r.value("line").toMap().value("kind").toString(), QStringLiteral("chain-emptied"));   // die erste schwere
+        const QVariantList now = at(r.value("consequences").toList(), "kind", "approved-now").value("tasks").toList();
+        QCOMPARE(column(now, "title"), (QStringList{"offen", "beanstandet"}));
+        QCOMPARE(column(now, "label"), (QStringList{"A-1", "A-2"}));
+        QCOMPARE(column(now, "node"), (QStringList{"project:P1", "project:P1"}));
+        // Schwer heißt: nicht ohne ausdrückliches Ja.
+        const QVariantMap no = rig.save(d);
+        QCOMPARE(no.value("error").toString(), QStringLiteral("not-acknowledged"));
+        QCOMPARE(no.value("plan").toMap().value("confirm"), r.value("confirm"));
+        QCOMPARE(rig.p().gates.size(), 2);
+        QVERIFY(rig.save(d, true).value("ok").toBool());
+        QVERIFY(rig.p().gates.isEmpty());
+    }
+
+    void consequencesForOpenTasks()
+    {
+        Rig rig;
+        const TaskRef open = rig.task(State::InReview);
+        OpArgs a;
+        a.gate = QStringLiteral("s");
+        a.text = QStringLiteral("eilt");
+        rig.must("w1", open, Op::RequestException, a);
+        QVariantMap d = rig.open();
+        removeAt(&d, "steps", 1);                                     // „Lesen“ mit erbetener Ausnahme
+        edit(&d, "steps", 0, "instructions", "Anders.");
+        add(&d, "steps", newStep("n", "Fremd", "review", rig.pid("extern")));
+        const QVariantMap r = rig.plan(d);
+        QCOMPARE(kinds(r), (QStringList{"unstaffed", "request-dropped", "step-without-checker", "texts-apply-next"}));
+        QCOMPARE(column(r.value("consequences").toList(), "weight"), (QStringList{"confirm", "info", "info", "info"}));
+        QCOMPARE(r.value("line").toMap(), (QVariantMap{{"kind", "tasks"}, {"count", 1}}));
+
+        // Zurück zum Menschen: nur eine Auskunft und die Aufträge, über die jemand anderes entscheidet.
+        d = rig.open();
+        d.insert("release", "next-higher");
+        QVERIFY(rig.save(d, true).value("ok").toBool());
+        d = rig.open();
+        d.insert("release", "human-only");
+        QCOMPARE(kinds(rig.plan(d)), (QStringList{"release-changed", "human-releases"}));
+    }
+
+    void backToReworkIsTold()
+    {
+        Rig rig;
+        // Ein Schritt mit derselben Kennung kehrt zurück (etwa aus einer Sicherung des Aufbaus).
+        const TaskRef ref = rig.task(State::Rework);
+        const Project full = rig.p();
+        Hierarchy before = rig.h();
+        Project less = full;
+        less.gates.removeLast();
+        QVERIFY(before.upsertProject(less));
+        taskbook::Book b = rig.book.book();
+        b.reevaluate(before, 1);
+        QCOMPARE(b.find(ref)->state, State::Approved);
+        const auto c = projectdraft::consequences(before, rig.h(), "P1", projectdraft::fromProject(full), {}, b, 2);
+        QCOMPARE(c.all.first().kind, QStringLiteral("back-to-rework"));
+        QCOMPARE(c.all.first().weight, projectdraft::Weight::Confirm);
+    }
+
+    void aRemovedProfileNamesWhoStillCarriesIt()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 1, "profile", "");
+        const QString id = rig.pid("intern");
+        removeAt(&d, "profiles", 0);
+        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed");
+        QCOMPARE(c.value("name").toString(), QStringLiteral("intern"));
+        QCOMPARE(c.value("id").toString(), id);
+        QCOMPARE(c.value("count").toInt(), 2);
+        QCOMPARE(c.value("sessions").toStringList(), (QStringList{"r1", "rf"}));
+        QVERIFY(rig.save(d).value("ok").toBool());
+        // Danach stehen sie als „nicht geführt“ da.
+        const QVariantMap stray = at(rig.draft.load("P1").value("strayProfiles").toList(), "name", "intern");
+        QCOMPARE(column(stray.value("reviewers").toList(), "uid"), (QStringList{"r1", "rf"}));
+        QVERIFY(stray.value("steps").toStringList().isEmpty());
+    }
+
+    /// Ein Schritt, dessen Prüfprofil schon heute fehlt, hält eine andere Änderung nicht auf.
+    void aProfileMissingBeforeIsNoError()
+    {
+        Rig rig;
+        Project p = rig.p();
+        p.gates[1].profile = QStringLiteral("weg");
+        QVERIFY(rig.store.upsertProject(p));
+        QVariantMap d = rig.open();
+        QCOMPARE(d.value("steps").toList().at(1).toMap().value("profile").toString(), QStringLiteral("missing:weg"));
+        d.insert("maxSessions", 3);
+        QVERIFY(rig.plan(d).value("errors").toList().isEmpty());
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().gates.at(1).profile, QStringLiteral("weg"));
+        // Neu erzeugt der Entwurf es nicht.
+        d = rig.open();
+        edit(&d, "steps", 1, "profile", "missing:anderes");
+        QCOMPARE(column(rig.plan(d).value("errors").toList(), "kind"), QStringList{"profile-missing"});
+        // Prüfprofil entfernt, aber noch verlangt: ebenso.
+        p.gates[1].profile = QStringLiteral("intern");
+        QVERIFY(rig.store.upsertProject(p));
+        d = rig.open();
+        removeAt(&d, "profiles", 0);
+        QCOMPARE(column(rig.plan(d).value("errors").toList(), "kind"), QStringList{"profile-missing"});
+    }
+
+    // --- Von anderer Stelle geändert -----------------------------------------------------
+
+    void whatOthersChangedWins()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        const QString confirm = rig.plan(d).value("confirm").toString();
+        edit(&d, "steps", 0, "name", "Meiner");                       // kollidiert
+        edit(&d, "steps", 0, "instructions", "Meine Anweisung.");     // nicht
+        edit(&d, "profiles", 1, "name", "aussen");                    // Prüfprofil wird anderswo entfernt
+        add(&d, "steps", newStep("n", "Neu"));
+        d.insert("maxSessions", 4);
+        d.insert("release", "next-higher");
+        Project p = rig.p();
+        p.gates[0].name = QStringLiteral("Ihrer");
+        p.gates.insert(1, Gate{GateKind::Test, {}, "x", "Dazwischen", {}});
+        p.reviewProfiles.removeAll(QStringLiteral("extern"));
+        p.maxSessions = 9;
+        QVERIFY(rig.store.upsertProject(p));
+
+        const QVariantMap r = rig.plan(d);
+        QVERIFY(r.value("changedElsewhere").toBool());
+        QCOMPARE(dropped(r), (QStringList{"profile", "step-name", "maxSessions"}));
+        QCOMPARE(at(r.value("dropped").toList(), "what", "step-name").value("id").toString(), QStringLiteral("u"));
+        const QVariantMap next = r.value("draft").toMap();
+        QCOMPARE(column(next.value("steps").toList(), "name"), (QStringList{"Ihrer", "Dazwischen", "Lesen", "Neu"}));
+        QCOMPARE(next.value("steps").toList().at(0).toMap().value("instructions").toString(), QStringLiteral("Meine Anweisung."));
+        QCOMPARE(next.value("maxSessions").toInt(), 9);
+        QCOMPARE(next.value("release").toString(), QStringLiteral("next-higher"));
+
+        // Mit dem alten Entwurf wird nichts gespeichert, auch nicht mit der Bestätigung für den neuen.
+        QCOMPARE(rig.draft.save("P1", d, r.value("confirm").toString(), true).value("error").toString(), QStringLiteral("changed"));
+        QCOMPARE(rig.draft.save("P1", d, confirm, true).value("error").toString(), QStringLiteral("changed"));
+        QCOMPARE(rig.p().gates.size(), 3);
+        // Der neue rechnet sich gleich und lässt sich speichern.
+        const QVariantMap again = rig.plan(next);
+        QVERIFY(!again.value("changedElsewhere").toBool());
+        QCOMPARE(kinds(again), kinds(r));
+        QCOMPARE(again.value("confirm"), r.value("confirm"));
+        QVERIFY(rig.draft.save("P1", next, again.value("confirm").toString(), true).value("ok").toBool());
+        QCOMPARE(rig.p().gates.size(), 4);
+    }
+
+    void orderIsMergedNotLost_data()
+    {
+        QTest::addColumn<QStringList>("mine");      // Reihenfolge im Entwurf, „n“ = neu
+        QTest::addColumn<QStringList>("theirs");    // im Aufbau, „x“ = dort hinzugekommen
+        QTest::addColumn<QStringList>("result");
+        QTest::addColumn<bool>("lost");
+        using L = QStringList;
+        QTest::newRow("nur ich") << L{"b", "a", "c"} << L{"a", "x", "b", "c"} << L{"b", "a", "x", "c"} << false;
+        QTest::newRow("nur andere") << L{"a", "b", "n", "c"} << L{"c", "a", "b"} << L{"c", "a", "b", "n"} << false;
+        QTest::newRow("beide gleich") << L{"b", "a", "c"} << L{"b", "a", "c"} << L{"b", "a", "c"} << false;
+        QTest::newRow("beide verschieden") << L{"b", "a", "c"} << L{"a", "c", "b"} << L{"a", "c", "b"} << true;
+        QTest::newRow("neu am Anfang") << L{"n", "a", "b", "c"} << L{"a", "b", "c", "x"} << L{"n", "a", "b", "c", "x"} << false;
+        QTest::newRow("entfernt") << L{"a", "c"} << L{"c", "b", "a"} << L{"c", "a"} << false;
+    }
+    void orderIsMergedNotLost()
+    {
+        QFETCH(QStringList, mine);
+        QFETCH(QStringList, theirs);
+        QFETCH(QStringList, result);
+        QFETCH(bool, lost);
+        const auto chain = [](const QStringList &ids) {
+            projectdraft::Draft d;
+            for (const QString &id : ids) {
+                projectdraft::Step s;
+                s.id = s.name = id;
+                s.isNew = id == QLatin1String("n");
+                d.steps << s;
+            }
+            return d;
+        };
+        const auto r = projectdraft::rebase(chain({"a", "b", "c"}), chain(mine), chain(theirs));
+        QStringList got;
+        for (const auto &s : r.draft.steps) got << s.id;
+        QCOMPARE(got, result);
+        QCOMPARE(std::any_of(r.dropped.cbegin(), r.dropped.cend(), [](const auto &x) { return x.what == QLatin1String("order"); }), lost);
+    }
+
+    void removalsMeetChanges()
+    {
+        const auto step = [](const char *id, const char *name) {
+            projectdraft::Step s;
+            s.id = QString::fromLatin1(id);
+            s.name = QString::fromUtf8(name);
+            return s;
+        };
+        projectdraft::Draft base, mine, now;
+        base.steps = {step("a", "A"), step("b", "B"), step("c", "C")};
+        mine.steps = {step("a", "A neu")};                            // b und c entfernt, a umbenannt
+        now.steps = {step("b", "B geändert"), step("c", "C")};        // a entfernt, b geändert
+        const auto r = projectdraft::rebase(base, mine, now);
+        QCOMPARE(r.draft.steps.size(), 1);
+        QCOMPARE(r.draft.steps.first().name, QStringLiteral("B geändert"));
+        QStringList what;
+        for (const auto &x : r.dropped) what << x.what + QLatin1Char(' ') + x.id;
+        QCOMPARE(what, (QStringList{"step a", "step-removal b"}));
+    }
+
+    /// Mitgliedschaften und Aufträge gehören nicht zum Entwurf, aber zur Bestätigung.
+    void theConfirmationCoversTheRest()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 0, "kind", "review");
+        const QString first = rig.plan(d).value("confirm").toString();
+        QCOMPARE(rig.plan(d).value("confirm").toString(), first);
+        rig.task(State::Approved);
+        const QString second = rig.plan(d).value("confirm").toString();
+        QVERIFY(second != first);
+        rig.store.clearMembership("t1");
+        const QVariantMap r = rig.plan(d);
+        QVERIFY(!r.value("changedElsewhere").toBool());
+        QVERIFY(r.value("confirm").toString() != second);
+        const QVariantMap no = rig.draft.save("P1", d, second, true);
+        QCOMPARE(no.value("error").toString(), QStringLiteral("changed"));
+        QCOMPARE(no.value("plan").toMap().value("confirm"), r.value("confirm"));
+        QCOMPARE(rig.p().gates.at(0).kind, GateKind::Test);
+    }
+
+    void changesOutsideAreCounted()
+    {
+        Rig rig;
+        QSignalSpy spy(&rig.draft, &ProjectSettingsDraft::changed);
+        const int before = rig.draft.revision();
+        rig.store.setMembership({"t2", {NodeKind::Project, "P1"}, Role::Tester, {}});
+        QVERIFY(spy.size() >= 1 && rig.draft.revision() > before);
+        const int then = rig.draft.revision();
+        rig.task(State::InReview);
+        QVERIFY(rig.draft.revision() > then);
+    }
+
+    void aLockedBookBlocksOnlyWhatConcernsIt()
+    {
+        Rig rig;
+        rig.task(State::InReview);
+        rig.book.setWriterForTest([](const QString &, const QByteArray &, QString *err) { *err = QStringLiteral("voll"); return false; });
+        rig.book.assign(rig.h(), roleaccess::Caller::session("c1"), "w1", "noch einer", {});
+        QVERIFY(!rig.book.acceptsChanges());
+        QVariantMap d = rig.open();
+        d.insert("maxSessions", 5);
+        edit(&d, "steps", 0, "instructions", "Neu.");
+        QVERIFY(rig.plan(d).value("ok").toBool());
+        removeAt(&d, "steps", 1);
+        const QVariantMap r = rig.plan(d);
+        QCOMPARE(r.value("error").toString(), QStringLiteral("book-unavailable"));
+        QVERIFY(!r.value("problem").toString().isEmpty());
+    }
+
+    /// So, wie der Dialog es ruft: Objekte und Zahlen aus JavaScript.
+    void worksFromQml()
+    {
+        Rig rig;
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("setup", &rig.draft);
+        QQmlComponent c(&engine);
+        c.setData(R"(import QtQml
+QtObject {
+    readonly property var s: setup.load("P1")
+    function pick(o, keys) { const r = {}; keys.forEach(k => r[k] = o[k]); return r }
+    function build() {
+        return { base: s.base, maxSessions: 6, release: s.release,
+                 steps: s.steps.map(x => Object.assign(pick(x, ["id", "name", "kind", "profile", "instructions"]), { isNew: false }))
+                          .concat([{ id: "n", isNew: true, name: "Neu", kind: "test", profile: "", instructions: "" }]),
+                 profiles: s.profiles.map(x => Object.assign(pick(x, ["id", "name", "description"]), { isNew: false })) }
+    }
+    function run() {
+        const d = build(), p = setup.plan("P1", d)
+        if (!p.ok) return p.error
+        const r = setup.save("P1", d, p.confirm, true)
+        return r.ok ? "" : r.error
+    }
+})", QUrl());
+        QScopedPointer<QObject> o(c.create());
+        QVERIFY2(o, qPrintable(c.errorString()));
+        QVariant out;
+        QVERIFY(QMetaObject::invokeMethod(o.data(), "run", Q_RETURN_ARG(QVariant, out)));
+        QCOMPARE(out.toString(), QString());
+        QCOMPARE(rig.p().gates.size(), 3);
+        QCOMPARE(rig.p().maxSessions, 6);
+    }
+};
+
+}  // namespace qtmux
+
+QTEST_MAIN(qtmux::TestProjectSettingsDraft)
+#include "tst_projectsettingsdraft.moc"

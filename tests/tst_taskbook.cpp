@@ -4,6 +4,7 @@
 
 #include "Hierarchy.h"
 #include "TaskBook.h"
+#include "gate_helpers.h"
 
 using namespace qtmux;
 using namespace qtmux::hierarchy;
@@ -69,6 +70,12 @@ class TestTaskBook : public QObject {
         h.setMembership(at("t3", P, "P3", Role::Tester));
         h.setMembership(at("w4", P, "P3", Role::Worker));
         return h;
+    }
+    /// Die Tests nennen einen Schritt über seinen alten Schlüssel (`gate_helpers.h`).
+    static GateState gateState(const Task &t, const QString &key) { return taskbook::gateState(t, gatehelp::id(t.projectId, key)); }
+    static QStringList gateJudges(const Hierarchy &h, const Task &t, const QString &key)
+    {
+        return taskbook::gateJudges(h, t, gatehelp::id(t.projectId, key));
     }
     static Caller S(const char *uid) { return Caller::session(QString::fromLatin1(uid)); }
     static Caller human() { return Caller::human(); }
@@ -402,7 +409,7 @@ private slots:
         QStringList asked;
         for (const Notice &n : r.notices) if (n.kind == "review-requested") asked << n.toUid;
         asked.sort();
-        QCOMPARE(asked, (QStringList{"r1", "t1"}));   // r2 hat das falsche Profil
+        QCOMPARE(asked, (QStringList{"t1"}));   // die Reihenfolge gilt: r1 erfährt es, wenn er dran ist
         QCOMPARE(gateState(r.task, "test"), GateState::Open);
 
         r = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 3);
@@ -410,6 +417,9 @@ private slots:
         QCOMPARE(r.task.state, State::InReview);
         QCOMPARE(r.notices.first().toUid, QStringLiteral("c1"));
         QCOMPARE(r.notices.first().kind, QStringLiteral("judged"));
+        asked.clear();
+        for (const Notice &n : r.notices) if (n.kind == "review-requested") asked << n.toUid;
+        QCOMPARE(asked, (QStringList{"r1"}));   // r2 hat das falsche Profil
         r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Passed), kT0 + 4);
         QVERIFY(r.ok);
         QCOMPARE(r.task.state, State::Approved);
@@ -779,7 +789,7 @@ private slots:
         QTest::newRow("leer") << QByteArray("  ") << int(E::Empty);
         QTest::newRow("kein JSON") << QByteArray("{") << int(E::NotJson);
         QTest::newRow("fremd") << QByteArray(R"({"format":"x","version":1})") << int(E::Foreign);
-        QTest::newRow("neuer") << QByteArray(R"({"format":"qtmux-taskbook","version":2})") << int(E::NewerVersion);
+        QTest::newRow("neuer") << QByteArray(R"({"format":"qtmux-taskbook","version":3})") << int(E::NewerVersion);
         QTest::newRow("Fassung kaputt") << QByteArray(R"({"format":"qtmux-taskbook","version":"1"})") << int(E::BadVersion);
         QTest::newRow("Zustand unbekannt")
             << QByteArray(R"({"format":"qtmux-taskbook","version":1,"tasks":[{"node":{"kind":"project","id":"P1"},"number":1,"recipient":"w1","state":"irgendwas"}]})")
@@ -942,6 +952,7 @@ private slots:
         QCOMPARE(b.find(ref)->judgements.size(), 2);
 
         // An der Grenze: lauter Urteile über den gemeldeten Commit (aus der Ablage).
+        const QString testId = gatehelp::id("P1", "test");
         Book fresh;
         QCOMPARE(toState(fresh, h, State::InReview), ref);
         QJsonObject doc = QJsonDocument::fromJson(fresh.toJson()).object();
@@ -949,7 +960,7 @@ private slots:
         QJsonObject task = tasks.at(0).toObject();
         QJsonArray js;
         for (int i = 0; i < taskbook::limits::kMaxJudgements; ++i)
-            js.append(QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A},
+            js.append(QJsonObject{{"gate", testId}, {"verdict", "passed"}, {"commit", A},
                                   {"by", QStringLiteral("p%1").arg(i)}, {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
@@ -961,7 +972,7 @@ private slots:
         QCOMPARE(full.find(ref)->judgements.size(), taskbook::limits::kMaxJudgements);
         // Ersetzen geht auch an der Grenze.
         task.insert("judgements", QJsonArray{});
-        js.replace(0, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", A}, {"by", "t1"},
+        js.replace(0, QJsonObject{{"gate", testId}, {"verdict", "passed"}, {"commit", A}, {"by", "t1"},
                                   {"finding", "alt"}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
@@ -970,7 +981,7 @@ private slots:
         QVERIFY(full.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed, "neu"), kT0).ok);
         QCOMPARE(full.find(ref)->judgements.size(), taskbook::limits::kMaxJudgements);
         // Ein altes Urteil (anderer Commit) macht Platz.
-        js.replace(1, QJsonObject{{"gate", "test"}, {"verdict", "passed"}, {"commit", "0000000"}, {"by", "p1"},
+        js.replace(1, QJsonObject{{"gate", testId}, {"verdict", "passed"}, {"commit", "0000000"}, {"by", "p1"},
                                   {"finding", ""}, {"at", double(kT0)}, {"submission", 1}});
         task.insert("judgements", js);
         tasks.replace(0, task);
@@ -1741,6 +1752,7 @@ private slots:
         QVERIFY(b.apply(h, S("w1"), asked, Op::RequestException, gate("test", "bitte"), kT0).ok);
         Result r;
         while ((r = b.assign(h, S("c1"), "w2", QString(300, 'x'), {}, kT0)).ok) {}
+        while ((r = b.assign(h, S("c1"), "w2", QStringLiteral("x"), {}, kT0)).ok) {}
         QCOMPARE(r.reason, Reason::NodeFull);
         QCOMPARE(b.apply(h, S("t1"), review, Op::Verdict, verdict("test", A, Verdict::Passed, QString(300, 'p')), kT0).reason,
                  Reason::NodeFull);

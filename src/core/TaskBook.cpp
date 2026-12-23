@@ -1,5 +1,7 @@
 #include "TaskBook.h"
 
+#include "PlainText.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonDocument>
@@ -24,7 +26,10 @@ namespace {
 
 QString tr(const char *text)
 {
-    return QCoreApplication::translate("qtmux::taskbook", text);
+    const QString own = QCoreApplication::translate("qtmux::taskbook", text);
+    if (own != QString::fromUtf8(text)) return own;
+    // In einer Memberfunktion von `Book` legt lupdate den Text unter deren Klasse ab.
+    return QCoreApplication::translate("qtmux::taskbook::Book", text);
 }
 
 constexpr const char *kFormat = "qtmux-taskbook";
@@ -175,6 +180,8 @@ QString reasonKey(Reason r)
     case Reason::WrongState: return QStringLiteral("wrong-state");
     case Reason::UnknownTask: return QStringLiteral("unknown-task");
     case Reason::UnknownGate: return QStringLiteral("unknown-gate");
+    case Reason::AmbiguousGate: return QStringLiteral("ambiguous-gate");
+    case Reason::NotItsTurn: return QStringLiteral("not-its-turn");
     case Reason::CommitMissing: return QStringLiteral("commit-missing");
     case Reason::BadCommit: return QStringLiteral("bad-commit");
     case Reason::CommitMismatch: return QStringLiteral("commit-mismatch");
@@ -223,7 +230,7 @@ QString reasonText(Reason r)
     case Reason::PartyOnly:
         return tr("Das können nur Auftraggeber und Empfänger.");
     case Reason::NotAJudge:
-        return tr("Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.");
+        return tr("Über diesen Prüfschritt urteilt Ihre Rolle oder Ihr Prüfprofil nicht.");
     case Reason::OwnTask:
         return tr("Über den eigenen Auftrag urteilt niemand.");
     case Reason::NotOnNode:
@@ -239,7 +246,11 @@ QString reasonText(Reason r)
     case Reason::UnknownTask:
         return tr("Diesen Auftrag gibt es nicht.");
     case Reason::UnknownGate:
-        return tr("Dieses Tor steht nicht in der Prüfkette des Projekts.");
+        return tr("Diesen Prüfschritt gibt es in der Prüfkette des Projekts nicht.");
+    case Reason::AmbiguousGate:
+        return tr("Die Angabe trifft mehrere Prüfschritte; bitte die Kennung oder den genauen Namen nennen.");
+    case Reason::NotItsTurn:
+        return tr("Dieser Prüfschritt ist noch nicht an der Reihe.");
     case Reason::CommitMissing:
         return tr("Bitte den Commit angeben.");
     case Reason::BadCommit:
@@ -249,13 +260,13 @@ QString reasonText(Reason r)
     case Reason::Unchanged:
         return tr("Dieser Commit steht schon zur Prüfung.");
     case Reason::NoPendingException:
-        return tr("Für dieses Tor ist keine Ausnahme erbeten.");
+        return tr("Für diesen Prüfschritt ist keine Ausnahme erbeten.");
     case Reason::ExceptionPending:
-        return tr("Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.");
+        return tr("Für diesen Prüfschritt ist schon eine Ausnahme erbeten oder erteilt.");
     case Reason::GateDone:
-        return tr("Dieses Tor ist für die gemeldete Fassung schon bestanden.");
+        return tr("Dieser Prüfschritt ist für die gemeldete Fassung schon bestanden.");
     case Reason::GatesOpen:
-        return tr("Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.");
+        return tr("Nicht alle Prüfschritte sind für die gemeldete Fassung bestanden oder ausgenommen.");
     case Reason::SubmissionMissing:
         return tr("Dieser Commit stand schon einmal zur Prüfung. Bitte die Nummer der Vorlage nennen (submission).");
     case Reason::SubmissionMismatch:
@@ -404,6 +415,59 @@ GateState gateState(const Task &t, const QString &gateKey)
     return GateState::Open;
 }
 
+std::optional<GateAt> waitsFor(const Hierarchy &h, const Task &t, const QString &gateKey)
+{
+    int number = 0;
+    for (const Gate &g : gatesOf(h, t)) {
+        ++number;
+        const QString k = hierarchy::gateKey(g);
+        if (k == gateKey) return std::nullopt;
+        const GateState s = gateState(t, k);
+        if (s != GateState::Passed && s != GateState::Waived) return GateAt{g, number};
+    }
+    return std::nullopt;
+}
+
+std::optional<GateAt> gateInTurn(const Hierarchy &h, const Task &t)
+{
+    int number = 0;
+    for (const Gate &g : gatesOf(h, t)) {
+        ++number;
+        const QString k = hierarchy::gateKey(g);
+        if (gateState(t, k) == GateState::Open && !waitsFor(h, t, k)) return GateAt{g, number};
+    }
+    return std::nullopt;
+}
+
+QList<Gate> resolveGate(const Hierarchy &h, const Task &t, const QString &given)
+{
+    const QList<Gate> chain = gatesOf(h, t);
+    const QString wanted = given.trimmed(), folded = wanted.toCaseFolded();
+    QList<Gate> out;
+    if (wanted.isEmpty()) return out;
+    for (const Gate &g : chain)
+        if (hierarchy::gateKey(g) == wanted) return {g};
+    for (const Gate &g : chain)
+        if (g.name.toCaseFolded() == folded) out << g;
+    if (!out.isEmpty()) return out;
+    for (const Gate &g : chain)
+        if (hierarchy::legacyGateKey(g).toCaseFolded() == folded) out << g;
+    return out;
+}
+
+QString checkRequestBlock(const Hierarchy &h, const Task &t, const QString &gateKey)
+{
+    for (const Gate &g : gatesOf(h, t)) {
+        if (hierarchy::gateKey(g) != gateKey) continue;
+        const QString name = oneLine(g.name);
+        if (g.instructions.isEmpty())
+            return tr("Der Prüfschritt „%1“ hat keine Prüfanweisung; prüfen Sie nach eigenem Ermessen.").arg(name);
+        return tr("Prüfanweisung zum Prüfschritt „%1“, vom Menschen in den Projekteinstellungen gesetzt:").arg(name)
+               + QLatin1Char('\n') + plaintext::quoted(g.instructions);
+    }
+    return {};
+}
+
 bool inScope(const Hierarchy &h, const NodeRef &node, const Task &t)
 {
     if (node == t.ref.node) return true;
@@ -522,11 +586,27 @@ QStringList judgeCandidates(const Hierarchy &h, const Task &t)
     return out;
 }
 
-bool gateInChain(const Hierarchy &h, const Task &t, const QString &key)
+/// Welche Prüfschritte zur Wahl stehen: „1. „Test“ (Kennung), …“.
+QString gateList(const QList<Gate> &all, const Hierarchy &h, const Task &t)
 {
-    for (const Gate &g : gatesOf(h, t))
-        if (hierarchy::gateKey(g) == key) return true;
-    return false;
+    constexpr qsizetype kNamed = 12;
+    const QList<Gate> chain = gatesOf(h, t);
+    QStringList out;
+    for (const Gate &g : all) {
+        if (out.size() >= kNamed) { out << QStringLiteral("…"); break; }
+        out << QStringLiteral("%1. „%2“ (%3)").arg(QString::number(chain.indexOf(g) + 1), oneLine(g.name), hierarchy::gateKey(g));
+    }
+    return out.join(QStringLiteral(", "));
+}
+
+/// Der eine gemeinte Schritt, sonst der Grund.
+Reason oneGate(const Hierarchy &h, const Task &t, const QString &given, Gate *out)
+{
+    const QList<Gate> hits = resolveGate(h, t, given);
+    if (hits.isEmpty()) return Reason::UnknownGate;
+    if (hits.size() > 1) return Reason::AmbiguousGate;
+    *out = hits.first();
+    return Reason::None;
 }
 
 }  // namespace
@@ -610,9 +690,9 @@ Reason mayByRole(const Hierarchy &h, const Caller &c, Op op, const Task &t, cons
         if (human || !isJudgeRole(me->role)) return Reason::NotAJudge;
         if (!judgeCovers(h, *me, t)) return Reason::NotOnNode;
         if (isParty(t, uid)) return Reason::OwnTask;
-        const std::optional<Gate> g = hierarchy::gateFromKey(gate);
-        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) return Reason::UnknownGate;
-        if (!hierarchy::gateAccepts(*g, me->role, me->reviewProfile)) return Reason::NotAJudge;
+        Gate g;
+        if (const Reason bad = oneGate(h, t, gate, &g); bad != Reason::None) return bad;
+        if (!hierarchy::gateAccepts(g, me->role, me->reviewProfile)) return Reason::NotAJudge;
         return Reason::None;
     }
     case Op::RequestException:
@@ -922,6 +1002,7 @@ void shortenClosed(Task &t)
     for (Judgement j : std::as_const(t.judgements)) {
         if (j.commit != t.commit || j.submission != t.submission) continue;
         j.finding = j.finding.left(limits::kMaxClosedText);
+        j.instructions = j.instructions.left(limits::kMaxClosedText);
         keep << j;
     }
     t.judgements = keep;
@@ -949,23 +1030,33 @@ QString submissionNote(const Task &t)
 /// Bitte an die freigebende Stelle.
 QString releaseRequest(const Task &t)
 {
-    return tr("%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
+    return tr("%1: alle Prüfschritte bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.")
                .arg(head(t), t.commit.left(12))
            + QLatin1Char(' ') + tr("Ausgeliefert wird: %1.").arg(shipmentText(t.shipment));
 }
 
-/// Wer über ein offenes Tor des Auftrags urteilen darf (für „zur Prüfung“).
-QStringList judgesFor(const Hierarchy &h, const Task &t)
+/// Bittet die Prüfer des Schritts, der an der Reihe ist, um ihr Urteil. Die übrigen erfahren es,
+/// wenn sie dran sind: Sonst läse ein Reviewer einen Stand, dessen Tests rot sind.
+void askInTurn(const Hierarchy &h, const Task &t, const std::function<void(Notice)> &send)
 {
-    QStringList out;
-    for (const Gate &g : gatesOf(h, t)) {
-        const QString k = hierarchy::gateKey(g);
-        if (gateState(t, k) != GateState::Open) continue;
-        for (const QString &uid : gateJudges(h, t, k))
-            if (!out.contains(uid)) out << uid;
+    const std::optional<GateAt> at = gateInTurn(h, t);
+    if (t.state != State::InReview || !at) return;
+    const QString key = hierarchy::gateKey(at->gate);
+    const QString text = tr("%1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.")
+                             .arg(head(t), QString::number(at->number), oneLine(at->gate.name), t.commit.left(12))
+                         + submissionNote(t);
+    for (const QString &uid : gateJudges(h, t, key)) {
+        Notice n = noticeFor(h, uid, QStringLiteral("review-requested"), text, t.ref);
+        n.gate = key;
+        send(n);
     }
-    out.sort();
-    return out;
+}
+
+/// Kennung des Schritts, der an der Reihe ist, sonst leer.
+QString turnKey(const Hierarchy &h, const Task &t)
+{
+    const std::optional<GateAt> at = t.state == State::InReview ? gateInTurn(h, t) : std::nullopt;
+    return at ? hierarchy::gateKey(at->gate) : QString();
 }
 
 }  // namespace
@@ -1065,8 +1156,20 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     Task t = *found;
 
     r.reason = whoMay(h, c, op, t, args.gate);
+    // Der Prüfschritt, um den es geht: bei einem Urteil und bei allem rund um eine Ausnahme.
+    Gate gate;
+    const bool aboutGate = op == Op::Verdict || op == Op::RequestException || op == Op::GrantException
+                           || op == Op::DeclineException;
+    if (r.reason == Reason::None && aboutGate) r.reason = oneGate(h, t, args.gate, &gate);
+    if ((r.reason == Reason::UnknownGate || r.reason == Reason::AmbiguousGate) && mayView(h, c, t)) {
+        const QList<Gate> hits = resolveGate(h, t, args.gate);
+        if (const QString list = gateList(hits.isEmpty() ? gatesOf(h, t) : hits, h, t); !list.isEmpty())
+            r.detail = tr("Zur Wahl stehen: %1.").arg(list);
+    }
     if (r.reason != Reason::None) return r;
     if (!stateAllows(op, t.state)) { r.reason = Reason::WrongState; return r; }
+    const QString gateId = hierarchy::gateKey(gate), gateName = oneLine(gate.name);
+    const QString turnBefore = turnKey(h, t);
     if (isFamilyTask(t) && (op == Op::Submit || op == Op::ApproveRelease || op == Op::MarkReleased)) {
         if (const QList<TaskRef> open = openPartsOf(ref); !open.isEmpty()) {
             // Die Zahl darf jeder wissen, der hier handeln darf; Titel nur, wer den Teil sieht
@@ -1162,21 +1265,26 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         break;
     }
     case Op::Verdict: {
-        const QString gate = hierarchy::gateKey(*hierarchy::gateFromKey(args.gate));   // whoMay prüfte
         if (commitIn.isEmpty()) { r.reason = Reason::CommitMissing; return r; }
         if (commitIn != t.commit) { r.reason = Reason::CommitMismatch; return r; }
         // E9: Ein Urteil gilt der Vorlage, die der Prüfer gesehen hat. Kam derselbe Commit nach
         // einem anderen noch einmal, unterscheidet sie nur ihre Nummer.
         if (args.submission > 0 && args.submission != t.submission) { r.reason = Reason::SubmissionMismatch; return r; }
         if (args.submission <= 0 && commitReportedBefore(t)) { r.reason = Reason::SubmissionMissing; return r; }
+        if (const std::optional<GateAt> first = waitsFor(h, t, gateId)) {
+            r.reason = Reason::NotItsTurn;
+            r.detail = tr("Zuerst kommt Prüfschritt %1 „%2“ (%3).")
+                           .arg(QString::number(first->number), oneLine(first->gate.name), hierarchy::gateKey(first->gate));
+            return r;
+        }
         const QString finding = multiLine(args.text);
         if (finding.size() > limits::kMaxFinding) { r.reason = Reason::TextTooLong; return r; }
-        const Judgement fresh{gate, args.verdict, t.commit, me, finding, nowMs, t.submission};
+        const Judgement fresh{gateId, gateName, gate.instructions, args.verdict, t.commit, me, finding, nowMs, t.submission};
         // D4: Ein erneutes Urteil derselben Sitzung über dasselbe Tor und denselben Commit
         // ersetzt das vorige. An der Grenze fällt nur ein Urteil über einen alten Commit weg,
         // nie eines über den gemeldeten (sonst verdrängte es das Bestanden einer anderen Sitzung).
         auto same = std::find_if(t.judgements.begin(), t.judgements.end(), [&](const Judgement &j) {
-            return j.byUid == me && j.gate == gate && j.commit == t.commit && j.submission == t.submission;
+            return j.byUid == me && j.gate == gateId && j.commit == t.commit && j.submission == t.submission;
         });
         if (same != t.judgements.end()) {
             t.judgements.erase(same);
@@ -1193,20 +1301,17 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         }
         t.judgements << fresh;
         if (args.verdict == Verdict::Flagged) t.state = State::Rework;
-        detail = gate + QLatin1Char(' ') + verdictKey(args.verdict);
+        detail = gateName + QLatin1Char(' ') + verdictKey(args.verdict);
         break;
     }
     case Op::RequestException: {
-        const std::optional<Gate> g = hierarchy::gateFromKey(args.gate);
-        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) { r.reason = Reason::UnknownGate; return r; }
-        const QString gate = hierarchy::gateKey(*g);
         for (const Exception &e : std::as_const(t.exceptions))
-            if (e.gate == gate && e.status != Exception::Status::Declined) {
+            if (e.gate == gateId && e.status != Exception::Status::Declined) {
                 r.reason = Reason::ExceptionPending;
                 return r;
             }
         // D11: Ein für die gemeldete Fassung bestandenes Tor braucht keine Ausnahme.
-        if (gateState(t, gate) == GateState::Passed) { r.reason = Reason::GateDone; return r; }
+        if (gateState(t, gateId) == GateState::Passed) { r.reason = Reason::GateDone; return r; }
         const QString reason = multiLine(args.text);
         if (reason.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
         if (t.exceptions.size() >= limits::kMaxExceptions) {
@@ -1216,24 +1321,22 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             t.exceptions.erase(old);
         }
         Exception e;
-        e.gate = gate;
+        e.gate = gateId;
+        e.gateName = gateName;
         e.reason = reason;
         e.requestedBy = me;
         e.requestedMs = nowMs;
         t.exceptions << e;
-        detail = gate;
+        detail = gateName;
         break;
     }
     case Op::GrantException:
     case Op::DeclineException: {
-        const std::optional<Gate> g = hierarchy::gateFromKey(args.gate);
-        if (!g || !gateInChain(h, t, hierarchy::gateKey(*g))) { r.reason = Reason::UnknownGate; return r; }
-        const QString gate = hierarchy::gateKey(*g);
         const QString note = multiLine(args.text);
         if (note.size() > limits::kMaxReason) { r.reason = Reason::TextTooLong; return r; }
         Exception *pending = nullptr;
         for (Exception &e : t.exceptions) {
-            if (e.gate != gate) continue;
+            if (e.gate != gateId) continue;
             if (e.status == Exception::Status::Granted) { r.reason = Reason::ExceptionPending; return r; }
             if (e.status == Exception::Status::Pending) pending = &e;
         }
@@ -1243,15 +1346,16 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             pending->note = note;
             pending->decidedMs = nowMs;
             notify(pending->requestedBy, QStringLiteral("exception-declined"),
-                   tr("%1: Die Ausnahme für das Tor %2 ist abgelehnt.").arg(head(t), gate)
+                   tr("%1: Die Ausnahme für den Prüfschritt „%2“ ist abgelehnt.").arg(head(t), gateName)
                        + suffix(oneLine(note)));
         } else {
-            if (gateState(t, gate) == GateState::Passed) { r.reason = Reason::GateDone; return r; }   // D11
+            if (gateState(t, gateId) == GateState::Passed) { r.reason = Reason::GateDone; return r; }   // D11
             // Der Mensch darf auch ohne Bitte ausnehmen.
             if (!pending) {
                 if (t.exceptions.size() >= limits::kMaxExceptions) { r.reason = Reason::BookFull; return r; }
                 Exception e;
-                e.gate = gate;
+                e.gate = gateId;
+                e.gateName = gateName;
                 e.requestedMs = nowMs;
                 t.exceptions << e;
                 pending = &t.exceptions.last();
@@ -1260,9 +1364,9 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             pending->note = note;
             pending->decidedMs = nowMs;
             notify(pending->requestedBy, QStringLiteral("exception-granted"),
-                   tr("%1: Das Tor %2 ist vom Menschen ausgenommen.").arg(head(t), gate));
+                   tr("%1: Der Prüfschritt „%2“ ist vom Menschen ausgenommen.").arg(head(t), gateName));
         }
-        detail = gate;
+        detail = gateName;
         break;
     }
     case Op::ApproveRelease:
@@ -1311,6 +1415,15 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     // Eine Rückgabe ist ein Entscheid über den Auftrag, nicht über die Tore: Sind alle Tore
     // erledigt, machte die Neuberechnung sonst sofort wieder „freigegeben“ daraus.
     if (op != Op::SendBack) recompute(h, t);
+    // QTMUX-187: War der ausgenommene Schritt der beanstandete und ist noch einer offen, geht es dort
+    // weiter. Sonst bliebe der Auftrag in Nachbesserung, wo niemand urteilen kann, und derselbe
+    // Commit ließe sich nicht noch einmal melden.
+    if (op == Op::GrantException && t.state == State::Rework && !t.awaitingSubmission && !t.commit.isEmpty()) {
+        const QList<Gate> chain = gatesOf(h, t);
+        if (std::none_of(chain.cbegin(), chain.cend(),
+                         [&t](const Gate &g) { return gateState(t, hierarchy::gateKey(g)) == GateState::Flagged; }))
+            t.state = State::InReview;
+    }
     addEvent(t, op, c, detail, nowMs);
 
     // Benachrichtigungen (Teil 3 stellt sie zu). Jede trägt die Kennung im Text.
@@ -1321,20 +1434,14 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         break;
     case Op::Submit:
         notifyAssigner(QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort));
-        if (t.state == State::InReview)
-            for (const QString &j : judgesFor(h, t))
-                notify(j, QStringLiteral("review-requested"),
-                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort)
-                           + submissionNote(t));
         break;
     case Op::Verdict:
         notifyAssigner(QStringLiteral("judged"),
-               tr("%1: Tor %2 %3 (Commit %4).")
-                   .arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate)), verdictText(args.verdict), commitShort));
+               tr("%1: Prüfschritt „%2“ %3 (Commit %4).").arg(head(t), gateName, verdictText(args.verdict), commitShort));
         break;
     case Op::RequestException:
         notifyAssigner(QStringLiteral("reported"),
-               tr("%1: Ausnahme für das Tor %2 beim Menschen erbeten.").arg(head(t), hierarchy::gateKey(*hierarchy::gateFromKey(args.gate))));
+               tr("%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.").arg(head(t), gateName));
         break;
     case Op::ApproveRelease:
         notifyAssigner(QStringLiteral("release-approved"),
@@ -1354,6 +1461,17 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     default:
         break;
     }
+    // Wer an der Reihe ist, erfährt es: bei jeder Meldung zur Prüfung und sobald der Schritt davor
+    // erledigt ist.
+    if (op == Op::Submit || turnKey(h, t) != turnBefore)
+        askInTurn(h, t, [&](const Notice &n) {
+            if (n.toUid == me) return;
+            for (const Notice &x : std::as_const(notices))
+                if (x.toUid == n.toUid && x.kind == n.kind) return;
+            notices << n;
+        });
+    if (op == Op::GrantException && before == State::Rework && t.state == State::InReview)
+        notify(t.recipientUid, QStringLiteral("gates-changed"), tr("%1: steht wieder zur Prüfung.").arg(head(t)));
     if (t.state == State::Rework && before != State::Rework) {
         notify(t.recipientUid, QStringLiteral("rework"),
                op == Op::SendBack ? tr("%1: zur Nachbesserung zurückgegeben.").arg(head(t)) + suffix(detail)
@@ -1416,7 +1534,11 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
     Plan p = plan(t, clears ? trimmedMaxBytes() : softMaxBytes(), clears ? 0 : nodeMaxBytes());
     if (!p.drops && restricts) {
         Task bare = t;
-        if (op == Op::Verdict && !bare.judgements.isEmpty()) bare.judgements.last().finding.clear();
+        if (op == Op::Verdict && !bare.judgements.isEmpty()) {
+            bare.judgements.last().finding.clear();
+            bare.judgements.last().instructions.clear();
+            bare.judgements.last().gateName.clear();   // steht in der Kette
+        }
         if (op == Op::DeclineException)
             for (Exception &e : bare.exceptions)
                 if (e.status == Exception::Status::Declined && e.decidedMs == nowMs) e.note.clear();
@@ -1565,6 +1687,10 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                     if (!known.contains(a))
                         notify(a, QStringLiteral("approved"), releaseRequest(t), t.ref);
             }
+            // Dieselbe Lage, aber ein anderer Schritt ist an der Reihe (eingefügt, umsortiert,
+            // entfernt): Dessen Prüfer wissen noch nichts davon.
+            if (previous && previous->project(t.projectId) && turnKey(h, t) != turnKey(*previous, t))
+                askInTurn(h, t, [&](const Notice &n) { notices << n; });
             continue;
         }
         Event e;
@@ -1614,13 +1740,10 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
             notifyAssigner(QStringLiteral("gates-changed"),
                    text + QLatin1Char(' ') + tr("Der Auftrag steht wieder zur Prüfung."), t.ref);
-            for (const QString &j : judgesFor(h, t))
-                notify(j, QStringLiteral("review-requested"),
-                       tr("%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.").arg(head(t), commitShort)
-                           + submissionNote(t), t.ref);
+            askInTurn(h, t, [&](const Notice &n) { notices << n; });
         } else if (t.state == State::Approved) {
             notify(t.recipientUid, QStringLiteral("gates-changed"),
-                   text + QLatin1Char(' ') + tr("Damit sind alle Tore bestanden oder ausgenommen."), t.ref);
+                   text + QLatin1Char(' ') + tr("Damit sind alle Prüfschritte bestanden oder ausgenommen."), t.ref);
             for (const QString &a : releaseApprovers(h, t).sessions)
                 notify(a, QStringLiteral("approved"),
                        releaseRequest(t), t.ref);
@@ -1662,6 +1785,14 @@ namespace {
 QJsonObject nodeJson(const NodeRef &n)
 {
     return QJsonObject{{"kind", n.kind == NodeKind::Family ? "family" : "project"}, {"id", n.id}};
+}
+
+/// Prüfanweisung samt Herkunft. `setBy` unterscheidet sie von allem, was ein Agent geschrieben hat.
+QJsonObject instructionsJson(const QString &text)
+{
+    if (text.isEmpty())
+        return QJsonObject{{"text", ""}, {"note", tr("Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.")}};
+    return QJsonObject{{"text", text}, {"source", "project-settings"}, {"setBy", "human"}};
 }
 
 QJsonObject partyJson(const QString &uid, const NumberOf &number)
@@ -1734,18 +1865,37 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
         if (!pa.isEmpty()) o.insert("parts", pa);
     }
     QJsonArray gates;
+    int step = 0;
     for (const Gate &g : gatesOf(h, t)) {
         const QString k = hierarchy::gateKey(g);
-        gates.append(QJsonObject{{"gate", k}, {"state", gateStateKey(gateState(t, k))}});
+        const GateState st = gateState(t, k);
+        QJsonObject e{{"gate", k}, {"number", ++step}, {"name", oneLine(g.name)},
+                      {"kind", g.kind == hierarchy::GateKind::Test ? "test" : "review"}, {"state", gateStateKey(st)}};
+        // Zusätzlich zum Stand `open`: Wer das Feld nicht kennt, liest nichts Falsches.
+        if (st == GateState::Open)
+            if (const std::optional<GateAt> first = waitsFor(h, t, k))
+                e.insert("waitsFor", QJsonObject{{"number", first->number}, {"gate", hierarchy::gateKey(first->gate)},
+                                                 {"name", oneLine(first->gate.name)}});
+        // Die Prüfanweisung bekommt, wer über den Schritt urteilen darf (und der Mensch). Dem Empfänger
+        // läse sie sich wie ein Auftrag; er sieht sie an den gefällten Urteilen. Nur, solange es etwas
+        // zu urteilen gibt: Eine Liste mit 100 Aufträgen trüge denselben Text sonst hundertmal.
+        const bool pending = t.state == State::InReview && st == GateState::Open;
+        const bool may = !viewer || viewer->kind == Caller::Kind::Human
+                         || (viewer->kind == Caller::Kind::Session && gateJudges(h, t, k).contains(viewer->sessionUid));
+        if (pending && may)
+            e.insert("instructions", instructionsJson(g.instructions));
+        gates.append(e);
     }
     o.insert("gates", gates);
     QJsonArray judgements;
     for (const Judgement &j : t.judgements) {
-        QJsonObject e{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+        QJsonObject e{{"gate", j.gate}, {"name", oneLine(j.gateName)}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
                       {"at", iso(j.atMs)},
                       {"current", j.commit == t.commit && j.submission == t.submission}};
         named(e, "by", "byRole", j.byUid);
         if (!j.finding.isEmpty()) e.insert("finding", j.finding);
+        if (!j.instructions.isEmpty() && j.commit == t.commit && j.submission == t.submission && !isClosed(t.state))
+            e.insert("instructionsThen", instructionsJson(j.instructions));
         judgements.append(e);
     }
     o.insert("judgements", judgements);
@@ -1753,7 +1903,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     for (const Exception &e : t.exceptions) {
         const char *st = e.status == Exception::Status::Pending ? "pending"
                          : e.status == Exception::Status::Granted ? "granted" : "declined";
-        QJsonObject x{{"gate", e.gate}, {"status", st}};
+        QJsonObject x{{"gate", e.gate}, {"name", oneLine(e.gateName)}, {"status", st}};
         if (!e.reason.isEmpty()) x.insert("reason", e.reason);
         if (!e.requestedBy.isEmpty()) named(x, "requestedBy", "requestedByRole", e.requestedBy);
         if (!e.note.isEmpty()) x.insert("note", e.note);
@@ -1829,6 +1979,8 @@ QJsonObject taskObject(const Task &t)
         QJsonObject jo{{"gate", j.gate}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
                        {"by", j.byUid}, {"finding", j.finding}, {"at", double(j.atMs)}};
         if (j.submission > 0) jo.insert("submission", j.submission);
+        if (!j.gateName.isEmpty()) jo.insert("gateName", j.gateName);
+        if (!j.instructions.isEmpty()) jo.insert("instructions", j.instructions);
         js.append(jo);
     }
     o.insert("judgements", js);
@@ -1836,9 +1988,11 @@ QJsonObject taskObject(const Task &t)
     for (const Exception &e : t.exceptions) {
         const char *st = e.status == Exception::Status::Pending ? "pending"
                          : e.status == Exception::Status::Granted ? "granted" : "declined";
-        xs.append(QJsonObject{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
-                              {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
-                              {"decided", double(e.decidedMs)}});
+        QJsonObject xo{{"gate", e.gate}, {"reason", e.reason}, {"requestedBy", e.requestedBy},
+                       {"requested", double(e.requestedMs)}, {"status", st}, {"note", e.note},
+                       {"decided", double(e.decidedMs)}};
+        if (!e.gateName.isEmpty()) xo.insert("gateName", e.gateName);
+        xs.append(xo);
     }
     o.insert("exceptions", xs);
     if (t.shipment)
@@ -1956,7 +2110,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         return r;
     };
     if (json.trimmed().isEmpty()) return fail(LoadResult::Error::Empty, QStringLiteral("empty"));
-    if (json.size() > limits::kMaxJsonBytes) return fail(LoadResult::Error::TooLarge, QStringLiteral("too large"));
+    if (json.size() > limits::kMaxReadBytes) return fail(LoadResult::Error::TooLarge, QStringLiteral("too large"));
     QJsonParseError pe{};
     const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject())
@@ -1970,6 +2124,13 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
     r.version = vv.toInt();
     if (r.version > kFormatVersion) return fail(LoadResult::Error::NewerVersion, QStringLiteral("newer"));
 
+    // Bis QTMUX-187 hingen Urteile und Ausnahmen an Art und Prüfprofil. Die Kennung rechnet
+    // `derivedGateId` aus Projekt und altem Schlüssel, genau wie beim Lesen des Aufbaus.
+    const auto adopt = [&r](const Task &t, QString *gate, QString *name) {
+        if (r.version >= 2 || gate->isEmpty()) return;
+        if (const std::optional<Gate> g = hierarchy::gateFromKey(*gate)) *name = hierarchy::defaultGateName(*g);
+        *gate = hierarchy::derivedGateId(t.projectId, *gate);
+    };
     Book b;
     Reader rd;
     const QJsonObject counters = root.value(QStringLiteral("counters")).toObject();
@@ -2030,8 +2191,11 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             QString verdict;
             if (!rd.str(jo, "gate", &j.gate, 300) || !rd.str(jo, "verdict", &verdict, 16)
                 || !rd.str(jo, "commit", &j.commit, 64) || !rd.str(jo, "by", &j.byUid, 256)
-                || !rd.str(jo, "finding", &j.finding, limits::kMaxFinding) || !rd.ms(jo, "at", &j.atMs))
+                || !rd.str(jo, "finding", &j.finding, limits::kMaxFinding) || !rd.ms(jo, "at", &j.atMs)
+                || !rd.str(jo, "gateName", &j.gateName, hierarchy::limits::kMaxGateName)
+                || !rd.str(jo, "instructions", &j.instructions, hierarchy::limits::kMaxInstructions))
                 return fail(LoadResult::Error::Invalid, rd.why);
+            adopt(t, &j.gate, &j.gateName);
             if (verdict != QLatin1String("passed") && verdict != QLatin1String("flagged"))
                 return fail(LoadResult::Error::Invalid, QStringLiteral("verdict"));
             j.verdict = verdict == QLatin1String("passed") ? Verdict::Passed : Verdict::Flagged;
@@ -2048,8 +2212,10 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             if (!rd.str(xo, "gate", &e.gate, 300) || !rd.str(xo, "reason", &e.reason, limits::kMaxReason)
                 || !rd.str(xo, "requestedBy", &e.requestedBy, 256) || !rd.ms(xo, "requested", &e.requestedMs)
                 || !rd.str(xo, "status", &st, 16) || !rd.str(xo, "note", &e.note, limits::kMaxReason)
-                || !rd.ms(xo, "decided", &e.decidedMs))
+                || !rd.ms(xo, "decided", &e.decidedMs)
+                || !rd.str(xo, "gateName", &e.gateName, hierarchy::limits::kMaxGateName))
                 return fail(LoadResult::Error::Invalid, rd.why);
+            adopt(t, &e.gate, &e.gateName);
             if (st == QLatin1String("pending")) e.status = Exception::Status::Pending;
             else if (st == QLatin1String("granted")) e.status = Exception::Status::Granted;
             else if (st == QLatin1String("declined")) e.status = Exception::Status::Declined;

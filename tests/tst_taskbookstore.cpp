@@ -118,7 +118,7 @@ private slots:
         QTest::addColumn<QByteArray>("content");
         QTest::addColumn<bool>("directory");
         QTest::newRow("neuere Fassung") << QByteArray(R"({"format":"qtmux-taskbook","version":99,"tasks":[]})") << false;
-        QTest::newRow("zu gross") << QByteArray(int(taskbook::limits::kMaxJsonBytes) + 1, ' ') << false;
+        QTest::newRow("zu gross") << QByteArray(int(taskbook::limits::kMaxReadBytes) + 1, ' ') << false;
         QTest::newRow("Verzeichnis") << QByteArray() << true;
     }
     void refusedFilesAreNeverWritten()
@@ -333,7 +333,7 @@ private slots:
             Hierarchy h = fixture();
             h.removeProject("P1");
             data = h.toJson();
-            if (hierarchyFile == QLatin1String("neuer")) data.replace("\"version\":1", "\"version\":99");
+            if (hierarchyFile == QLatin1String("neuer")) data.replace("\"version\":2", "\"version\":99");
         }
         if (!data.isEmpty()) {
             QFile f(hier);

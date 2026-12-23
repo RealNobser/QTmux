@@ -464,7 +464,7 @@ private slots:
         QTest::newRow("nur-leerraum") << QByteArray(" \n\t") << e(E::Empty);
         QTest::newRow("version-riesig") << j("{'format':'qtmux-hierarchy','version':1e300}") << e(E::NewerVersion);
         QTest::newRow("version-ueber-int") << j("{'format':'qtmux-hierarchy','version':4294967296}") << e(E::NewerVersion);
-        QTest::newRow("version-2") << j("{'format':'qtmux-hierarchy','version':2}") << e(E::NewerVersion);
+        QTest::newRow("version-3") << j("{'format':'qtmux-hierarchy','version':3}") << e(E::NewerVersion);
         QTest::newRow("kaputt") << QByteArray("{\"format\":") << e(E::NotJson);
         QTest::newRow("liste") << QByteArray("[]") << e(E::NotJson);
         QTest::newRow("fremd") << QByteArray("{\"version\":1}") << e(E::Foreign);
@@ -518,7 +518,7 @@ private slots:
         Hierarchy h;
         // Größe
         QByteArray big = j("{'format':'qtmux-hierarchy','version':1,'x':'");
-        big += QByteArray(int(limits::kMaxJsonBytes), 'a');
+        big += QByteArray(int(limits::kMaxReadBytes), 'a');
         big += "\"}";
         QCOMPARE(Hierarchy::fromJson(big, &h).error, LoadResult::Error::TooLarge);
 
@@ -544,7 +544,7 @@ private slots:
         const auto withGates = [](int n) {
             QJsonArray gates;
             for (int i = 0; i < n; ++i)
-                gates.append(QJsonObject{{"kind", "test"}});
+                gates.append(QJsonObject{{"kind", "test"}, {"profile", QString::number(i)}});
             return QJsonDocument(QJsonObject{{"format", "qtmux-hierarchy"}, {"version", 1},
                                              {"projects", QJsonArray{QJsonObject{{"id", "P"}, {"gates", gates}}}}})
                 .toJson();
@@ -573,7 +573,7 @@ private slots:
             QCOMPARE(verdict(e), O::AfterBackup);
         // Am echten Lesen: zu groß und riesige Fassung sind nie überschreibbar.
         Hierarchy h;
-        QByteArray big(int(limits::kMaxJsonBytes) + 1, ' ');
+        QByteArray big(int(limits::kMaxReadBytes) + 1, ' ');
         big[0] = '{';
         QCOMPARE(Hierarchy::fromJson(big, &h).overwrite(), O::Never);
         QCOMPARE(Hierarchy::fromJson(j("{'format':'qtmux-hierarchy','version':1e300}"), &h).overwrite(), O::Never);

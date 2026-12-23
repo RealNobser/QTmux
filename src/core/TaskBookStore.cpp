@@ -1,5 +1,7 @@
 #include "TaskBookStore.h"
 
+#include "FileBackup.h"
+
 #include "HierarchyStore.h"
 
 #include "SafeFileRead.h"
@@ -83,6 +85,7 @@ void TaskBookStore::load()
 {
     taskbook::Book fresh;
     m_dirty = false;
+    m_olderFormat = false;
     m_message.clear();
     m_lastWriteError.clear();
     m_held.clear();
@@ -104,7 +107,7 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, 2 * taskbook::limits::kMaxJsonBytes);
+    const safefile::Result rd = safefile::read(m_path, 2 * taskbook::limits::kMaxReadBytes);
     if (!rd.ok) {
         m_book = fresh;
         m_state = LoadState::Refused;
@@ -142,7 +145,7 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_deliveryProblem));
     }
     taskbook::LoadResult lr;
-    if (bookData.size() > taskbook::limits::kMaxJsonBytes) {
+    if (bookData.size() > taskbook::limits::kMaxReadBytes) {
         lr.error = taskbook::LoadResult::Error::TooLarge;
         lr.message = QStringLiteral("too large");
     } else {
@@ -156,6 +159,8 @@ void TaskBookStore::load()
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_book = b;
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
+        // Wie beim Aufbau: umgestellt mit dem nächsten Schreiben, vorher eine Sicherung.
+        m_olderFormat = lr.ok() && lr.version < taskbook::kFormatVersion && !b.tasks().isEmpty();
         return;
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_book = fresh;
@@ -381,6 +386,7 @@ QByteArray TaskBookStore::encodeDelivery() const
                                                    {"id", n.ref.node.id}}}};
                 if (n.final) o.insert("final", true);
                 if (!n.seat.isEmpty()) o.insert("seat", n.seat);
+                if (!n.gate.isEmpty()) o.insert("gate", n.gate);
                 pending.append(o);
             }
         QStringList tasks = d.lost.keys();
@@ -440,6 +446,7 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
                       node.value(QStringLiteral("id")).toString()};
         n.final = e.value(QStringLiteral("final")).toBool();
         n.seat = e.value(QStringLiteral("seat")).toString().left(512);
+        n.gate = e.value(QStringLiteral("gate")).toString().left(300);
         // Eine Notiz ist EINE Zeile ohne Steuerzeichen; eine andere stammt nicht von QTmux.
         const bool clean = std::none_of(n.text.cbegin(), n.text.cend(), [](QChar c) { return c.category() == QChar::Other_Control || c == QChar(0x2028) || c == QChar(0x2029); });
         if (!uidOk(n.toUid) || n.text.isEmpty() || !clean || n.ref.number <= 0 || !uidOk(n.ref.node.id)
@@ -469,13 +476,15 @@ bool TaskBookStore::saveNow()
     }
     if (!writable()) return false;
     QByteArray data = m_book.toJson();
-    QString err;
+    QString err, backup;
     bool ok = false;
-    if (data.size() > taskbook::limits::kMaxJsonBytes) {
+    if (data.size() > taskbook::limits::kMaxReadBytes) {
         // Nie eine Datei schreiben, die der nächste Start nicht mehr liest (das Buch hält die
         // Grenze selbst ein; das hier ist nur die zweite Sicherung).
         err = tr("Das Auftragsbuch ist größer als die Lesegrenze.");
-    } else if (data = withDelivery(data, delivery); m_writerForTest) {
+    } else if (m_olderFormat && filebackup::makeCopy(m_path, &backup).isEmpty() && !backup.isEmpty()) {
+        err = tr("Die Sicherung „%1“ ließ sich nicht anlegen.").arg(backup);
+    } else if (m_olderFormat = false, data = withDelivery(data, delivery); m_writerForTest) {
         ok = m_writerForTest(m_path, data, &err);
     } else {
         QDir().mkpath(QFileInfo(m_path).absolutePath());

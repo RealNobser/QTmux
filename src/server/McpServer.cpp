@@ -654,9 +654,19 @@ bool McpServer::deliverNoticeNow(Session *s, const QString &uid, const taskbook:
                       : taskbook::endNoticeMayName(hs->hierarchy(), n);   // M4
         if (!named) text = taskbook::neutralEndText();
     }
+    // Die Prüfanweisung kommt erst jetzt dazu: Es zählt die heutige, und nur, solange der Schritt an der
+    // Reihe ist und der Empfänger über ihn urteilen darf.
+    QString block;
+    if (!n.gate.isEmpty())
+        if (const TaskBookStore *ts = taskStore(); const HierarchyStore *hs = ts ? hierarchyStore() : nullptr)
+            if (const taskbook::Task *t = ts->book().find(n.ref);
+                t && !taskbook::waitsFor(hs->hierarchy(), *t, n.gate)
+                && taskbook::gateJudges(hs->hierarchy(), *t, n.gate).contains(uid))
+                block = taskbook::checkRequestBlock(hs->hierarchy(), *t, n.gate);
     if (const int lost = named ? delivery().lost.value(noticeTaskKey(n.ref)).value(uid) : 0; lost > 0)
         text += QLatin1Char(' ')
                 + tr("Davor gingen Meldungen zu diesem Auftrag verloren (%1); den Stand nennt list_tasks.").arg(lost);
+    if (!block.isEmpty()) text += QLatin1Char('\n') + block;
     const SystemDelivery d = deliverFromQtmux(s, text, taskNoticeHint(), m_briefInboxTimeoutMs);
     if (!d.ok && d.detail != QLatin1String("too-long")) return false;
     // E6: Eine zu lange Notiz kommt nie an: gezählt.
@@ -2201,19 +2211,21 @@ QJsonObject McpServer::toolsList(bool modern) const {
                                {"text", strProp("optional: Notiz")}}),
                       QJsonArray{"task"}));
     tools.append(tool("task_verdict",
-                      "Urteil über ein Tor der Prüfkette (test oder review:<profil>), nur für den "
-                      "gemeldeten Commit. Nur Reviewer bzw. Tester des Projekts oder seiner Familie mit "
-                      "passendem Prüfprofil, nie über den eigenen Auftrag.",
-                      withRef({{"gate", strProp("Tor, etwa test oder review:intern")},
+                      "Urteil über einen Prüfschritt der Prüfkette, nur für den gemeldeten Commit. Nur "
+                      "Reviewer bzw. Tester des Projekts oder seiner Familie mit passendem Prüfprofil, "
+                      "nie über den eigenen Auftrag. Die Reihenfolge gilt: Ein Schritt ist erst dran, wenn "
+                      "alle davor bestanden oder ausgenommen sind (sonst not-its-turn). Was zu prüfen "
+                      "ist, steht bei Ihrem Schritt in list_tasks unter instructions.",
+                      withRef({{"gate", strProp("Prüfschritt: Kennung (gate) oder Name aus list_tasks; solange eindeutig, auch test oder review:<profil>")},
                                {"commit", strProp("der Commit, der zur Prüfung steht")},
                                {"submission", intProp("Nummer der Vorlage, die Sie geprüft haben (aus list_tasks bzw. der Nachricht); Pflicht, wenn derselbe Commit schon einmal zur Prüfung stand")},
                                {"verdict", strProp("passed oder flagged")},
                                {"finding", strProp("Befund (bei flagged erwartet)")}}),
                       QJsonArray{"task", "gate", "commit", "verdict"}));
     tools.append(tool("task_request_exception",
-                      "Bittet den Menschen um eine Ausnahme von einem Tor (Auftraggeber oder "
+                      "Bittet den Menschen um eine Ausnahme von einem Prüfschritt (Auftraggeber oder "
                       "Empfänger). Erteilen oder ablehnen kann nur der Mensch in QTmux.",
-                      withRef({{"gate", strProp("Tor, etwa review:intern")},
+                      withRef({{"gate", strProp("Prüfschritt, wie bei task_verdict")},
                                {"reason", strProp("Begründung")}}),
                       QJsonArray{"task", "gate"}));
     tools.append(tool("task_release",
@@ -2229,7 +2241,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
     tools.append(tool("list_tasks",
                       "Die Aufträge, die Sie sehen dürfen (Ihr Projekt bzw. Ihre Familie), neueste "
                       "zuerst; je Auftrag {id, node, state, title, recipient, assigner, commit, "
-                      "gates [{gate, state: open, passed, flagged, waived}], exceptions, release, "
+                      "gates [{gate, number, name, kind, state: open, passed, flagged, waived, waitsFor?, "
+                      "instructions?}], exceptions, release, "
                       "shipment {stated, kind, target, text}, history}. Abgeschlossene nur mit all=true. Antwort {tasks, total, offset, "
                       "next?}: höchstens limit (Vorgabe 25, bis 100) ab offset; next ist der offset "
                       "der nächsten Seite.",

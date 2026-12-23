@@ -55,6 +55,8 @@ struct SettingsChange {
     std::optional<int> maxSessions;                   ///< 0 = keine Höchstzahl
     std::optional<hierarchy::ReleaseRule> release;
 };
+/// Weg des bisherigen Dialogs; der neue geht über `projectdraft`. Ein Schritt ohne Kennung ist der
+/// vorhandene mit derselben Art und demselben Prüfprofil, sonst ein neuer.
 /// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
 /// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
 /// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
@@ -63,17 +65,23 @@ struct SettingsChange {
 bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why = nullptr);
 
 /// Was geänderte Einstellungen für die offenen Aufträge des Projekts bedeuten. Gerechnet mit
-/// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht. Jede Liste
-/// nennt die Aufträge als „A-3 „Titel““.
+/// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht.
+struct TaskName {
+    taskbook::TaskRef ref;
+    QString title;
+    /// „A-3 „Titel““
+    QString text() const { return QStringLiteral("A-%1 „%2“").arg(QString::number(ref.number), title); }
+    bool operator==(const TaskName &) const = default;
+};
 struct SettingsImpact {
-    QStringList backToReview;     ///< waren freigegeben, stehen wieder zur Prüfung
-    QStringList backToRework;     ///< gehen in Nachbesserung: eine frühere Beanstandung gilt wieder
-    QStringList approvedNow;      ///< sind ohne weiteres Urteil freigegeben
-    QStringList flagsDropped;     ///< ein Tor, das beanstandet hat, fällt weg
-    QStringList verdictsUnused;   ///< ein Tor, das bestanden oder ausgenommen war, fällt weg
-    QStringList requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
-    QStringList gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
-    QStringList releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
+    QList<TaskName> backToReview;     ///< waren freigegeben, stehen wieder zur Prüfung
+    QList<TaskName> backToRework;     ///< gehen in Nachbesserung: eine frühere Beanstandung gilt wieder
+    QList<TaskName> approvedNow;      ///< sind ohne weiteres Urteil freigegeben
+    QList<TaskName> flagsDropped;     ///< ein Tor, das beanstandet hat, fällt weg
+    QList<TaskName> verdictsUnused;   ///< ein Tor, das bestanden oder ausgenommen war, fällt weg
+    QList<TaskName> requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
+    QList<TaskName> gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
+    QList<TaskName> releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
     bool chainEmptied = false;    ///< die Prüfkette ist danach leer und war es vorher nicht
     bool agentsRelease = false;   ///< die nächsthöhere Stelle gibt frei, vorher nur der Mensch
     QStringList affected;         ///< Knoten, Nummer, Vorlage und Zustand; für die Bestätigung

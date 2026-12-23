@@ -10,6 +10,7 @@
 #include "HierarchyStore.h"
 #include "RoleBrief.h"
 #include "RoleSet.h"
+#include "TaskBook.h"
 
 // QTMUX-167, Nachbesserung N1: Die Texte der Kern-Einheiten Hierarchie, Ablage und Git-Suche
 // müssen mit der GEBAUTEN englischen Übersetzung englisch herauskommen. Der Katalog allein
@@ -90,6 +91,23 @@ class TestCoreTranslations : public QObject {
         return why;
     }
 
+    // Auftragsbuch: Texte entstehen auch in Memberfunktionen von `Book`; lupdate legt sie unter deren
+    // Klasse ab, gefragt wird mit dem Namensraum.
+    static QString bookMessage()
+    {
+        using namespace taskbook;
+        hierarchy::Hierarchy h;
+        hierarchy::Project p;
+        p.id = QStringLiteral("P");
+        h.upsertProject(p);
+        const hierarchy::NodeRef at{hierarchy::NodeKind::Project, "P"};
+        h.setMembership({QStringLiteral("c"), at, hierarchy::Role::Coordinator, {}});
+        h.setMembership({QStringLiteral("w"), at, hierarchy::Role::Worker, {}});
+        Book b;
+        const TaskRef ref = b.assign(h, Caller::session("c"), "w", "T", {}, 1).task.ref;
+        return b.apply(h, Caller::session("w"), ref, Op::Start, {}, 2).notices.value(0).text;
+    }
+
 private slots:
     void builtCatalogIsThere()
     {
@@ -107,6 +125,7 @@ private slots:
         QVERIFY(gitMessage(d2.path()).startsWith(QStringLiteral("Die Datei „")));
         QVERIFY(briefMessage().startsWith(QStringLiteral("QTmux-Rollenbrief: Sie sind Worker")));
         QCOMPARE(roleSetMessage(), QStringLiteral("Die Vorlage ist kein gültiges JSON."));
+        QCOMPARE(bookMessage(), QStringLiteral("Auftrag A-1 „T“: in Arbeit."));
     }
 
     void withTheBuiltEnglishCatalogTheTextsAreEnglish()
@@ -126,6 +145,8 @@ private slots:
         QVERIFY2(brief.startsWith(QStringLiteral("QTmux role brief: You are Worker in the project “Pe”.")), qPrintable(brief));
         QVERIFY2(brief.contains(QStringLiteral("The position above you is vacant")), qPrintable(brief));
         QCOMPARE(roleSetMessage(), QStringLiteral("The template is not valid JSON."));
+        const QString task = bookMessage();
+        QVERIFY2(task.startsWith(QStringLiteral("Task A-1 “T”: ")) && !task.contains(QStringLiteral("Arbeit")), qPrintable(task));
         QVERIFY(QCoreApplication::removeTranslator(&m_en));
     }
 };

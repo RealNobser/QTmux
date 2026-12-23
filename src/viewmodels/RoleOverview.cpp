@@ -511,6 +511,30 @@ QStringList RoleOverview::reviewProfiles(const QString &nodeKind, const QString 
     return out;
 }
 
+QVariantList RoleOverview::sessionsWithoutRole(const QString &projectId) const
+{
+    const HierarchyStore *st = store();
+    if (!st || !st->hierarchy().project(projectId)) return {};
+    const Hierarchy &h = st->hierarchy();
+    const auto disk = [this](const QString &path) {
+        const auto it = m_canonical.constFind(path);
+        if (it != m_canonical.constEnd()) return *it;
+        ++m_diskLookups;
+        return *m_canonical.insert(path, hierarchy::diskNormalizer(path));
+    };
+    QVariantList here, elsewhere;
+    for (Session *s : liveSessions()) {
+        const auto m = h.membershipOf(s->uid());
+        const bool member = m && m->node == NodeRef{NodeKind::Project, projectId};
+        // Wer anderswo hingehört, gehört dorthin, auch ohne Rolle.
+        if (m && (m->role != Role::None || !member)) continue;
+        const QString dir = s->workingDirectoryIsRemote() ? QString() : s->workingDirectory();
+        const bool inside = member || (!dir.isEmpty() && h.projectForDirectory(dir, disk) == projectId);
+        (inside ? here : elsewhere) << QVariantMap{{QStringLiteral("uid"), s->uid()}, {QStringLiteral("inProject"), inside}};
+    }
+    return here + elsewhere;
+}
+
 QVariantMap RoleOverview::structure() const
 {
     QVariantMap out;
@@ -581,8 +605,7 @@ QVariantMap RoleOverview::structure() const
         bool anyOwn = false;
         for (const hierarchy::Gate &g : p.gates) {
             const bool test = g.kind == hierarchy::GateKind::Test;
-            QString label = test ? tr("Test") : tr("Review");
-            if (!g.profile.isEmpty()) label += QLatin1Char(' ') + g.profile;
+            const QString label = rolebrief::cleanName(g.name);
             auto accepting = [&](const NodeRef &at) {
                 QStringList l;
                 for (const QString &u : h.sessionsOf(at)) {
@@ -651,10 +674,10 @@ QVariantMap RoleOverview::structure() const
                 text = tr("Die Familie des Projekts gibt es nicht.");
                 break;
             case Finding::Kind::DuplicateGate:
-                text = tr("Ein Tor steht zweimal in der Prüfkette: %1").arg(f.detail);
+                text = tr("Zwei Prüfschritte heißen gleich: %1").arg(f.detail);
                 break;
             case Finding::Kind::UnknownGateProfile:
-                text = tr("Tor mit unbekanntem Prüfprofil: %1").arg(f.detail);
+                text = tr("Prüfschritt mit unbekanntem Prüfprofil: %1").arg(f.detail);
                 break;
             default:
                 text = tr("Befund am Aufbau");
@@ -803,7 +826,7 @@ QString RoleOverview::consequences(const QString &uid, const QString &nodeKind, 
     if (i.releaseChanged)
         lines << tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
     if (i.gatesUnstaffed)
-        lines << tr("Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
+        lines << tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
     return lines.join(QLatin1Char('\n'));
 }
 

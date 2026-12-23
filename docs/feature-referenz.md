@@ -1766,6 +1766,41 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
   Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
 
+### Prüfschritte (QTMUX-187)
+
+„Tor“ heißt in allen Texten „Prüfschritt“ (englisch „check“); im Code und in den Feldern von MCP bleibt
+`gate`. Entwurf: [docs/design/projekteinstellungen/](design/projekteinstellungen/README.md).
+
+- **Kennung statt Schlüssel:** Ein Schritt (`hierarchy::Gate`) hat `id`, `name`, `kind`, `profile` und
+  `instructions`. Urteile, Ausnahmen und Bitten hängen an `id`; Umbenennen und Umsortieren lassen sie
+  gelten, ein Wechsel der Art vergibt eine neue. Am Urteil stehen Name und Prüfanweisung von damals.
+- 🔑 **Übernahme ohne Reihenfolge:** Aufbau und Auftragsbuch sind zwei Dateien. Die Kennung eines alten
+  Schritts wird darum aus Projekt und altem Schlüssel BERECHNET (`derivedGateId`); beide kommen
+  unabhängig auf dieselbe, auch wenn QTmux zwischen beiden Schreibvorgängen endet. Umgestellt (Fassung 2)
+  wird mit dem ersten Schreiben, davor eine Sicherung `….bak-<Zeit>`; scheitert sie, wird nicht
+  geschrieben. Wer nur startet und beendet, behält die alten Dateien. Gelesen wird mehr, als geschrieben
+  werden darf (`kMaxReadBytes`), sonst sperrte sich ein volles altes Buch selbst aus.
+- **Reihenfolge an EINER Stelle:** `taskbook::waitsFor`. Urteil (`NotItsTurn`), Auskunft und
+  Benachrichtigung (`gateInTurn`) fragen nur sie. „Wartet auf Schritt n“ ist kein eigener Stand, sondern
+  `open` mit einem Zusatzfeld; Kachel und alte Aufrufer zeigen „offen“.
+- **Ausnahme bei einer Beanstandung:** Ist danach noch ein Schritt offen, geht der Auftrag zurück „zur
+  Prüfung“. In „Nachbesserung“ könnte der nächste Prüfer nicht urteilen, und derselbe Commit ließe sich
+  nicht noch einmal melden.
+- **Text des Menschen an Agenten** (`core/PlainText`): keine Steuer-, Format- und Richtungszeichen, Längen
+  im Kern geprüft (Name 120, Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). In Nachrichten
+  und Rollenbrief steht vor jeder Zeile `> `: Keine davon kann wie eine Meldung von QTmux aussehen. Die
+  Prüfanweisung hängt erst die Zustellung an, damit die heutige hinausgeht.
+- **Entwurf der Projekteinstellungen** (`core/ProjectDraft`, für QML `ProjectSettingsDraft`): `load` gibt
+  `base` mit, `plan` prüft den ganzen Entwurf und liefert Eingabefehler (alle, je mit Stelle) und Folgen
+  als ARTEN UND WERTE; die Sätze stehen in QML. 🔑 Hat sich der Stand seit `base` geändert, gleicht
+  `rebase` je Feld ab: Dieselbe Stelle gewinnt der heutige Stand (`dropped` nennt sie), alles Übrige im
+  Entwurf bleibt, die Reihenfolge eingeschlossen. `save` lehnt dann ab, bis der Mensch den neuen Stand
+  gesehen hat. `ProjectSettingsSetup` ist der Weg des bisherigen Dialogs und fällt mit ihm.
+- **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
+  Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`).
+- **Belege:** `test_checks`, `test_projectsettingsdraft`, dazu Fälle in `test_mcptaskbook`,
+  `test_taskboard`, `test_roleoverview`.
+
 ### Auftragsbuch (QTMUX-169, Stufe 4)
 
 - **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
@@ -1850,7 +1885,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `needsConfirm`: vorher fragen. Bei `severe` verlangt `applyChange` zusätzlich `acknowledged`, das
   ausdrückliche Wort des Aufrufers, dass der Mensch die Folgen bestätigt hat. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
   beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
-  Prüfprofil ist ein neues Tor, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
+  Prüfprofil ist auf DIESEM Weg ein neuer Prüfschritt, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
   wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte
   oder mit Steuerzeichen versehene Namen, unbekannte Felder; dazu Kette und Auslieferungsregel, solange
   das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
