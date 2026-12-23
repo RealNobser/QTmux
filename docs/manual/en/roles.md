@@ -562,11 +562,13 @@ consequences”. Serious means: something counts as approved without being check
 approves releases, or a check is left without a checker.
 
 **Closing without saving:** if you have changed something, QTmux asks “Discard changes?”, also when you click next to the dialog
-or quit QTmux.
+or quit QTmux. A “New review profile” you have started waits at the check until you create or cancel it; until then, “Save” is
+disabled.
 
 **Changed elsewhere:** if the settings change while you are working on them, the line at the bottom says so. Saving then saves
 nothing at first. The dialog shows the new state with the rest of your changes and names what it had to take out of your draft.
 Any text of yours that was dropped can be copied from there. Have a look, then save again.
+The dialog then stays open until you have copied or discarded the text.
 
 ## 11 The overview
 

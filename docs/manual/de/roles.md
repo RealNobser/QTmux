@@ -588,12 +588,13 @@ anhaken. Schwer ist, wenn etwas ungeprüft als freigegeben gilt, eine Beanstandu
 Auslieferung freigibt oder ein Prüfschritt danach keinen Prüfer hat.
 
 **Schließen ohne Speichern:** Haben Sie etwas geändert, fragt QTmux „Änderungen verwerfen?“, auch wenn Sie neben den Dialog
-klicken oder QTmux beenden.
+klicken oder QTmux beenden. Ein angefangenes „Neues Prüfprofil“ wartet am Schritt, bis Sie es anlegen oder abbrechen;
+solange ist „Speichern“ gesperrt.
 
 **Von anderer Stelle geändert:** Ändern sich die Einstellungen, während Sie daran arbeiten, sagt es die Zeile unten. Beim
 Speichern wird dann zuerst nichts gespeichert. Der Dialog zeigt den neuen Stand mit Ihren übrigen Änderungen und nennt, was er aus
 Ihrem Entwurf nehmen musste. Einen Text von Ihnen, der dabei wegfiel, können Sie von dort kopieren. Sehen Sie nach, und
-speichern Sie noch einmal.
+speichern Sie noch einmal. Danach bleibt der Dialog offen, bis Sie den Text kopiert oder verworfen haben.
 
 ## 11 Die Übersicht
 
