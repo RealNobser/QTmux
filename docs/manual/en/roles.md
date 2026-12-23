@@ -162,8 +162,9 @@ nothing changes until you click “Apply”.
 
 ### A review profile for the reviewer
 
-A review profile says what a reviewer looks out for, for example “Security”. It belongs to the project. If it doesn't exist
-yet, the dialog takes you there:
+A review profile is a name, for example “Security”. It belongs to the project and links a reviewer to the reviews that
+require it. The agent learns only this name, from its role brief; what to look out for is something you tell it yourself. If
+the profile doesn't exist yet, the dialog takes you there:
 
 <img src="../images/roles/review-profile-en.png" width="468" alt="The role dialog with the role Reviewer selected and the “Project settings …” button next to the review profile">
 
@@ -192,7 +193,8 @@ The sessions then appear under their project, each with its role:
   with half a role set without knowing it: anything that could not be undone is named in the message.
 - **The names:** as soon as QTmux recognises the agent, the session is named after it. Three sessions with the same agent
   then have the same name, “Claude Code” in the picture. You can tell them apart by role symbol and number, or give them
-  names of their own with “Rename …”.
+  names of their own with “Rename …”. Those apply in the sidebar; the overview and the role dialog keep showing the
+  title of the session.
 
 You change the template under **Settings › “Role set”**: role, agent, model and further options for each row. This applies
 to the next role set; running sessions stay as they are.
@@ -213,6 +215,9 @@ The brief arrives in up to three ways:
 
 For this the agent must be connected to QTmux. To receive the message it also needs an inbox. The
 [MCP documentation](../../MCP.md) (in German) explains how to set up both.
+
+**On Windows** the hook isn't available yet, because it is a shell script. The direct way into a running Claude Code session
+also works only on macOS and Linux. What remains is the inbox that the agent keeps open with the tool `await_message`.
 
 An agent can look things up itself at any time: the tool `whoami` tells it its role, including the brief, and `list_team`
 the others involved.
@@ -281,7 +286,8 @@ user interface.
 | **no role** | as before | as before | as before |
 
 “Controls” means things like entering text, sending keys or closing. Every role controls itself. Only you change projects,
-families and roles; no MCP tool can.
+families and roles; there is no MCP tool for it. QTmux assigns one role by itself: while you enforce permissions, a session
+created by a coordinator becomes a worker in its project.
 
 ### The chain of command
 
@@ -346,10 +352,16 @@ flowchart TD
     C -->|"all gates done"| E["approved"]
     E -->|"release approved"| F["cleared to ship"]
     E -->|"sent back"| D
+    F -->|"sent back"| D
     F -->|"reported as shipped"| G(["shipped"])
 ```
 
-A task can be withdrawn from any open state.
+The picture shows the usual way. In addition:
+
+- If the worker reports a new commit while the task is in review, approved or cleared to ship, the task goes back to “in
+  review”.
+- Without a review chain, the completion report leads straight to “approved”.
+- A task can be withdrawn from any open state.
 
 ### Who reports what?
 
@@ -392,11 +404,15 @@ sequenceDiagram
 ```
 
 A verdict applies to exactly the commit that was reported for review. When a new commit arrives, earlier verdicts and any
-approval already given lapse, and the review starts again.
+approval already given lapse, and the review starts again. An exception you have granted stays: that gate is dropped for the
+whole task, even after a new commit.
+
+The order of the gates only affects how they are shown. All reviewers and testers are told at the same time that something
+is ready for review, and none has to wait for the verdict of another.
 
 ### An example
 
-The project “Weather” has the review chain Test, then Review.
+The project “Weather” has a review chain made up of Test and Review.
 
 1. You ask the session “Lead” (coordinator) to connect the wind gauge. It assigns `A-1` to “Sensors” (worker).
 2. “Sensors” reports the start and later the finished commit. Its tile now shows the ID, the state and a box for each gate:
@@ -441,8 +457,9 @@ Right-click the project's header › **“Project settings …”**, or use “S
 
 <img src="../images/roles/project-settings-en.png" width="508" alt="The “Project settings” dialog with review chain, review profiles, session limit and release rule">
 
-- **Review chain:** add, reorder and remove tests and reviews. If it is empty, QTmux offers “Test and review”. A review can
-  require a review profile.
+- **Review chain:** add and remove gates, and reorder them for display. If it is empty, QTmux offers “Test and review”. A
+  review can require a review profile. Each gate exists only once: at most one test, and several reviews only with
+  different review profiles. Otherwise the change can't be saved.
 - **Review profiles:** the names you give to reviewers and reviews.
 - **Maximum number of sessions:** limits how many sessions the project may have. Empty means no limit.
 - **Who approves a delivery:** only you, or the next level up, which is usually the meta coordinator.
@@ -507,7 +524,8 @@ With View › “Create project …”. The suggestion is still there.
 Drag its card into the family's frame in the overview, or choose “Add to family” in the project's menu.
 
 **Why do all sessions have the same name after a role set?**
-QTmux names a session after the agent it recognises. Use “Rename …” to give the tile a name of its own.
+QTmux names a session after the agent it recognises. Use “Rename …” to give the tile in the sidebar a name
+of its own. The overview and the role dialog keep showing the title of the session; go by the number there.
 
 **Why can an agent do everything despite its role?**
 By default QTmux only records. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)

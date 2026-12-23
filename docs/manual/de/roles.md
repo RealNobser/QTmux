@@ -167,8 +167,9 @@ Nach dem Loslassen öffnet sich der Dialog, und erst „Übernehmen“ ändert e
 
 ### Ein Prüfprofil für den Reviewer
 
-Ein Prüfprofil sagt, worauf ein Reviewer achtet, etwa „Sicherheit“. Es gehört zum Projekt. Fehlt es noch, führt
-der Dialog hin:
+Ein Prüfprofil ist ein Name, etwa „Sicherheit“. Es gehört zum Projekt und verbindet einen Reviewer mit den Reviews, die
+ihn verlangen. Der Agent erfährt nur diesen Namen, über seinen Rollenbrief; worauf er dabei achten soll, sagen Sie ihm
+selbst. Fehlt das Profil noch, führt der Dialog hin:
 
 <img src="../images/roles/review-profile-de.png" width="468" alt="Rollen-Dialog mit gewählter Rolle Reviewer und dem Knopf „Projekteinstellungen …“ neben dem Prüfprofil">
 
@@ -198,7 +199,8 @@ Danach stehen die Sitzungen unter ihrem Projekt, jede mit ihrer Rolle:
   Rollensatz bleibt nicht unbemerkt stehen: Ließ sich etwas nicht zurücknehmen, steht es in der Meldung.
 - **Die Namen:** Sobald QTmux den Agenten erkennt, heißt die Sitzung nach ihm. Drei Sitzungen mit demselben Agenten
   tragen dann denselben Namen, im Bild „Claude Code“. Unterscheiden können Sie sie am Rollenzeichen und an der Nummer,
-  oder Sie geben ihnen über „Umbenennen …“ eigene Namen.
+  oder Sie geben ihren Fenstern über „Umbenennen …“ eigene Namen. Die gelten in der Seitenleiste; Übersicht und
+  Rollen-Dialog zeigen weiter den Titel der Sitzung.
 
 Die Vorlage ändern Sie unter **Einstellungen › „Rollensatz“**: Rolle, Agent, Modell und weitere Optionen je Zeile. Das
 gilt für den nächsten Rollensatz; laufende Sitzungen bleiben, wie sie sind.
@@ -219,6 +221,10 @@ Der Brief kommt auf bis zu drei Wegen:
 
 Voraussetzung ist, dass der Agent mit QTmux verbunden ist. Für die Nachricht braucht er außerdem einen Eingang. Wie Sie
 beides einrichten, steht in der [MCP-Dokumentation](../../MCP.md).
+
+**Unter Windows** gibt es den Hook noch nicht, denn er ist ein Shell-Skript. Auch der direkte Weg in eine laufende
+Claude-Code-Sitzung geht nur unter macOS und Linux. Dort bleibt der Posteingang, den der Agent mit dem Werkzeug
+`await_message` offen hält.
 
 Ein Agent kann jederzeit selbst nachsehen: Das Werkzeug `whoami` nennt ihm seine Rolle samt Brief, `list_team` die
 Beteiligten.
@@ -290,7 +296,8 @@ Oberfläche ändert sich nichts.
 | **ohne Rolle** | wie bisher | wie bisher | wie bisher |
 
 „Steuern“ heißt etwa: Text eingeben, Tasten senden, schließen. Sich selbst steuert jede Rolle. Projekte, Familien und
-Rollen ändern nur Sie; kein MCP-Werkzeug kann das.
+Rollen ändern nur Sie; ein MCP-Werkzeug dafür gibt es nicht. Eine Rolle vergibt QTmux von selbst: Setzen Sie Rechte
+durch, wird eine Sitzung, die ein Coordinator anlegt, Worker in seinem Projekt.
 
 ### Die Befehlskette
 
@@ -356,10 +363,16 @@ flowchart TD
     C -->|"alle Tore erledigt"| E["freigegeben"]
     E -->|"Auslieferung freigegeben"| F["darf ausliefern"]
     E -->|"zurückgewiesen"| D
+    F -->|"zurückgewiesen"| D
     F -->|"als ausgeliefert gemeldet"| G(["ausgeliefert"])
 ```
 
-Zurückziehen lässt sich ein Auftrag aus jedem offenen Zustand.
+Das Bild zeigt den üblichen Weg. Dazu kommt:
+
+- Meldet der Worker einen neuen Commit, während der Auftrag zur Prüfung steht, freigegeben ist oder ausliefern darf, steht
+  er wieder „zur Prüfung“.
+- Ohne Prüfkette führt die Fertigmeldung sofort zu „freigegeben“.
+- Zurückziehen lässt sich ein Auftrag aus jedem offenen Zustand.
 
 ### Wer meldet was?
 
@@ -402,11 +415,15 @@ sequenceDiagram
 ```
 
 Ein Urteil gilt genau für den Commit, der zur Prüfung gemeldet wurde. Kommt ein neuer Commit, verfallen frühere Urteile
-und eine schon erteilte Freigabe, und die Prüfung beginnt neu.
+und eine schon erteilte Freigabe, und die Prüfung beginnt neu. Eine Ausnahme, die Sie erteilt haben, bleibt: Dieses Tor
+entfällt für den ganzen Auftrag, auch nach einem neuen Commit.
+
+Die Reihenfolge der Tore ordnet nur die Anzeige. Alle Prüfer erfahren zugleich, dass etwas zur Prüfung steht, und keiner
+muss auf das Urteil eines anderen warten.
 
 ### Ein Beispiel
 
-Das Projekt „Wetterstation“ hat die Prüfkette Test, dann Review.
+Das Projekt „Wetterstation“ hat eine Prüfkette aus Test und Review.
 
 1. Sie bitten die Sitzung „Leitung“ (Coordinator), den Windmesser anzubinden. Sie vergibt `A-1` an „Sensoren“ (Worker).
 2. „Sensoren“ meldet den Beginn und später den fertigen Commit. An der Kachel stehen jetzt Kennung, Stand und je Tor
@@ -456,8 +473,9 @@ Rechtsklick auf den Kopf des Projekts › **„Projekteinstellungen …“**, od
 
 <img src="../images/roles/project-settings-de.png" width="508" alt="Dialog „Projekteinstellungen“ mit Prüfkette, Prüfprofilen, Höchstzahl und Auslieferungsregel">
 
-- **Prüfkette:** Tests und Reviews hinzufügen, ordnen, entfernen. Ist sie leer, bietet QTmux „Test und Review“ an. Ein Review
-  kann ein Prüfprofil verlangen.
+- **Prüfkette:** Tore hinzufügen, entfernen und für die Anzeige ordnen. Ist sie leer, bietet QTmux „Test und Review“ an.
+  Ein Review kann ein Prüfprofil verlangen. Jedes Tor gibt es nur einmal: höchstens einen Test, und mehrere Reviews nur
+  mit verschiedenen Prüfprofilen. Sonst lässt sich die Änderung nicht speichern.
 - **Prüfprofile:** die Namen, die Sie Reviewern und Reviews geben.
 - **Höchstzahl der Sitzungen:** begrenzt, wie viele Sitzungen das Projekt haben darf. Leer heißt ohne Grenze.
 - **Wer eine Auslieferung freigibt:** nur Sie, oder die nächsthöhere Stelle, also meist der Meta-Coordinator.
@@ -524,7 +542,9 @@ Ziehen Sie seine Karte in der Übersicht in den Rahmen der Familie, oder nehmen 
 hinzufügen“.
 
 **Warum heißen nach einem Rollensatz alle Sitzungen gleich?**
-QTmux benennt eine Sitzung nach dem erkannten Agenten. Mit „Umbenennen …“ geben Sie der Kachel einen eigenen Namen.
+QTmux benennt eine Sitzung nach dem erkannten Agenten. Mit „Umbenennen …“ geben Sie der Kachel in
+der Seitenleiste einen eigenen Namen. Übersicht und Rollen-Dialog zeigen weiter den Titel der Sitzung; dort hilft die
+Nummer.
 
 **Warum darf ein Agent trotz seiner Rolle alles?**
 In der Vorgabe schreibt QTmux nur mit. Schalten Sie „Rechte durchsetzen“ ein. [Abschnitt 8](#mitschreiben-oder-durchsetzen)

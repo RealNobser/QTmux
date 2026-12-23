@@ -48,7 +48,8 @@ Kachel.
 
 Alles andere kann er. Wer Text in ein Terminal schreiben darf, kann dort Befehle ausführen. Schließen
 Sie nur Agenten an, denen Sie das zutrauen. Was einzelne Agenten dürfen, lässt sich mit
-[Rollen](roles.md) begrenzen.
+[Rollen](roles.md) begrenzen, sobald Sie
+[Rechte durchsetzen](roles.md#mitschreiben-oder-durchsetzen). Unter Windows geht das noch nicht.
 
 ## Aus dem Netz erreichbar machen
 

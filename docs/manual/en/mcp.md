@@ -43,7 +43,8 @@ QTmux. **Remove Controller Marker** in the menu of the tile removes the stripe.
 - quit QTmux by closing the last window.
 
 It can do everything else. Whoever may write text into a terminal can run commands there. Only connect
-agents you trust with that. What individual agents may do can be limited with [roles](roles.md).
+agents you trust with that. What individual agents may do can be limited with [roles](roles.md), once you
+[enforce permissions](roles.md#recording-or-enforcing). This isn't possible on Windows yet.
 
 ## Making it reachable over the network
 
