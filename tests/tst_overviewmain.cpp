@@ -44,6 +44,7 @@
 #include "SecondClick.h"
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QImageWriter>
 #include <QJSValue>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -2107,6 +2108,7 @@ private slots:
         const qtmux::hierarchy::Project project{.id = QStringLiteral("mp"), .name = QStringLiteral("Menüprojekt"), .familyId = QStringLiteral("mf")};
         QVERIFY(m_store->upsertProject(project));
         QObject *menu = byId(QStringLiteral("nodeMenu"));
+        QVERIFY(menu);
         const auto tidy = qScopeGuard([&] {
             QMetaObject::invokeMethod(menu, "close");
             m_store->removeProject(QStringLiteral("mp"));
@@ -3996,6 +3998,8 @@ private slots:
         m_store->removeProject(a.id); m_store->removeProject(b.id); m_store->removeFamily(QStringLiteral("fam"));
     }
 
+    void manualPictures();   // Bilder für das Handbuch, s. manualpictures.inc
+
     // Zweite Nachbesserung, R1: Bei offener Übersicht ist in der Palette nur, was ausdrücklich
     // gekennzeichnet ist. Jeder Eintrag, der da ist, wird ausgeführt; kein Terminal merkt etwas.
     void paletteTouchesNoHiddenTerminal()
@@ -4119,6 +4123,8 @@ private slots:
         closeOverview();
     }
 };
+
+#include "manualpictures.inc"
 
 #ifdef Q_OS_WIN
 // Alles, was dieser Test startet (Shells und ihre Pseudo-Konsolen), endet mit ihm, auch wenn er
