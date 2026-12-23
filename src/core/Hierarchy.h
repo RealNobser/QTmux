@@ -70,22 +70,37 @@ struct ProjectDir {
 
 enum class GateKind { Test, Review };
 
-/// Ein Tor der Prüfkette. Bei `Review` nennt `profile` das Prüfprofil; leer = jeder Reviewer
-/// des Knotens. Bei `Test` ist `profile` nur eine Beschriftung (Tester tragen kein Prüfprofil).
+/// Ein Prüfschritt der Prüfkette (im Code „Gate“). Bei `Review` nennt `profile` das Prüfprofil;
+/// leer = jeder Reviewer des Knotens. Bei `Test` ist `profile` ohne Bedeutung (Tester tragen kein
+/// Prüfprofil); bis QTMUX-187 war es dort die Beschriftung, heute ist das der Name.
+///
+/// 🔑 Name und Prüfanweisung setzt nur der Mensch; kein MCP-Werkzeug ändert sie.
 struct Gate {
     GateKind kind = GateKind::Test;
     QString profile;
+    /// Feste Kennung (QTMUX-187). Urteile, Ausnahmen und Bitten im Auftragsbuch hängen an ihr,
+    /// nicht an Art, Name oder Stelle: Umbenennen und Umsortieren lassen sie, wo sie sind. Leer nur
+    /// vor dem Eintragen; `upsertProject` vergibt dann eine neue.
+    QString id;
+    QString name;            ///< 1 bis `kMaxGateName` Zeichen, eine Zeile; leer = Vorgabe beim Eintragen
+    QString instructions;    ///< Prüfanweisung, wörtlich für den Prüfer; darf leer sein
     bool operator==(const Gate &) const = default;
 };
 
-/// Fester Schlüssel eines Tores (QTMUX-169): `test`, `test:<profil>`, `review`,
-/// `review:<profil>`. Urteile im Auftragsbuch hängen an diesem Schlüssel, nicht an der
-/// Stelle in der Kette: Wird die Kette umgestellt, bleibt ein Urteil seinem Tor zugeordnet.
-/// Zwei Tore mit demselben Schlüssel meldet `check()` (`DuplicateGate`); das Auftragsbuch
-/// behandelt sie als EIN Tor.
-QString gateKey(const Gate &g);
-/// Schlüssel → Tor; unbekannt oder leer → `std::nullopt`.
+/// Schlüssel eines Prüfschritts bis QTMUX-187: `test`, `test:<text>`, `review`, `review:<profil>`.
+/// Nur noch für die Übernahme alter Ablagen und als Kurzform in MCP (`taskbook::resolveGate`).
+QString legacyGateKey(const Gate &g);
+/// Schlüssel → Prüfschritt ohne Kennung; unbekannt oder leer → `std::nullopt`.
 std::optional<Gate> gateFromKey(const QString &key);
+/// Kennung eines Schritts aus einer alten Ablage. NUR für die Übernahme (`adoptProject`): Bekäme ein neu
+/// angelegter Schritt sie, lebte ein Urteil über einen längst entfernten wieder auf. Berechnet, nicht ausgewürfelt: Aufbau und
+/// Auftragsbuch sind zwei Dateien und kommen so unabhängig voneinander auf dieselbe, auch wenn QTmux
+/// zwischen dem Schreiben der einen und der anderen endet.
+QString derivedGateId(const QString &projectId, const QString &legacyKey);
+/// Kennung eines eingetragenen Schritts, vor dem Eintragen der alte Schlüssel.
+inline QString gateKey(const Gate &g) { return g.id.isEmpty() ? legacyGateKey(g) : g.id; }
+/// Vorgabename: „Test“, „Review“, „Review {Profil}“, bei einem alten Test mit Beschriftung diese.
+QString defaultGateName(const Gate &g);
 /// Darf eine Sitzung mit dieser Rolle (und diesem Prüfprofil) über das Tor urteilen?
 /// Test-Tor: jeder Tester. Review-Tor: jeder Reviewer, bei gesetztem Prüfprofil nur einer mit
 /// genau diesem Profil. Wo die Sitzung hängt, prüft das Auftragsbuch.
@@ -97,6 +112,13 @@ enum class ReleaseRule {
     HumanOnly     ///< nur der Mensch
 };
 
+/// Was zu einem Prüfprofil über seinen Namen hinaus gehört (QTMUX-187).
+struct ProfileDetail {
+    QString id;              ///< feste Kennung, bleibt beim Umbenennen
+    QString description;     ///< was ein Reviewer damit kann oder darf; steht im Rollenbrief
+    bool operator==(const ProfileDetail &) const = default;
+};
+
 struct Project {
     QString id;                   ///< dauerhafte Kennung, NICHT der Name
     QString name;
@@ -104,7 +126,11 @@ struct Project {
     QString familyId;             ///< leer = ohne Familie (Entscheid 12)
     QList<ProjectDir> dirs;
     QList<Gate> gates;            ///< geordnet, im Modell nicht begrenzt (Entscheid 16)
+    /// Prüfprofile in Reihenfolge, über ihren NAMEN: Darauf verweisen Schritte und Reviewer.
+    /// Umbenannt wird darum in einem Handgriff mit allen Verweisen (`projectdraft::apply`).
     QStringList reviewProfiles;
+    /// Zu jedem Namen in `reviewProfiles` genau ein Eintrag, sobald das Projekt im Bestand steht.
+    QMap<QString, ProfileDetail> profileDetails;
     int maxSessions = 0;          ///< 0 = keine Höchstzahl
     /// Vorgabe für ein NEUES Projekt: nur der Mensch (QTMUX-169). Fehlt das Feld in einer
     /// Ablage, liest `fromJson` weiter `next-higher` (so stand es bis Stufe 2 in jeder Datei,
@@ -112,6 +138,18 @@ struct Project {
     ReleaseRule release = ReleaseRule::HumanOnly;
     bool operator==(const Project &) const = default;
 };
+
+/// Eine Kennung aus einer Ablage: Projekt, Familie, Sitzung, Prüfschritt. Trägt sie verbotene Zeichen, wird
+/// aus ihr eine neue BERECHNET, nicht bereinigt: Bereinigt könnte sie einer anderen gleichen und deren Rechte
+/// erben, oder leer werden, und eine leere Sitzungskennung heißt im Auftragsbuch „der Mensch“. Aufbau und
+/// Auftragsbuch rufen beide diese Stelle; was zusammengehört, bleibt zusammen.
+QString safeId(const QString &stored);
+
+/// Übernimmt ein Projekt aus einer Ablage (`fromJson`): Fehlende Kennungen werden berechnet
+/// (`derivedGateId`), fehlende Namen vergeben. Um verbotene Zeichen kümmert sich `fromJson` danach. Zwei Schritte mit
+/// derselben Kennung werden EINER (der erste); so zählten zwei alte mit demselben Schlüssel schon immer.
+/// Vorgabenamen bekommen bei Gleichstand eine Zahl.
+void adoptProject(Project *p);
 
 enum class NodeKind { Project, Family };
 
@@ -166,7 +204,7 @@ struct Finding {
         SharedDirectory,           ///< dasselbe Verzeichnis in zwei Projekten
         MisplacedRole,             ///< Rolle am falschen Knoten
         UnknownReviewProfile,      ///< Reviewer mit einem Prüfprofil, das sein Projekt nicht kennt
-        DuplicateGate,             ///< zwei Tore mit demselben Schlüssel (`gateKey`) in einer Kette
+        DuplicateGate,             ///< zwei Prüfschritte mit demselben Namen in einer Kette
         UnknownGateProfile         ///< Review-Tor mit einem Prüfprofil, das das Projekt nicht führt
     };
     Kind kind;
@@ -200,6 +238,9 @@ bool pathIsInside(const QString &path, const QString &dir);
 
 namespace limits {
 inline constexpr qint64 kMaxJsonBytes = 4 * 1024 * 1024;
+/// Gelesen wird etwas mehr als geschrieben: Die Übernahme einer alten Ablage fügt Kennungen und
+/// Namen hinzu, und eine volle Datei soll danach nicht unlesbar sein. Wachsen darf sie nicht mehr.
+inline constexpr qint64 kMaxReadBytes = 2 * kMaxJsonBytes;
 inline constexpr int kMaxFamilies = 256;
 inline constexpr int kMaxProjects = 1024;
 inline constexpr int kMaxMembers = 4096;
@@ -210,10 +251,16 @@ inline constexpr int kMaxGatesPerProject = 256;
 inline constexpr int kMaxReviewProfiles = 256;
 inline constexpr int kMaxTextLength = 1024;     ///< Kennung, Name, Kürzel, Prüfprofil
 inline constexpr int kMaxPathLength = 4096;
+inline constexpr int kMaxGateName = 120;
+inline constexpr int kMaxInstructions = 2000;
+/// Zwei bis drei Sätze; sie gehen in jeden Rollenbrief des Reviewers.
+inline constexpr int kMaxProfileDescription = 300;
 }  // namespace limits
 
 /// Fassung der Ablage. Nur erhöhen, wenn eine ältere Fassung die neue falsch läse.
-inline constexpr int kFormatVersion = 1;
+/// 2 (QTMUX-187): Prüfschritte mit Kennung, Name und Prüfanweisung, Prüfprofile mit Kennung und
+/// Beschreibung.
+inline constexpr int kFormatVersion = 2;
 
 class Hierarchy;
 
@@ -232,6 +279,9 @@ struct LoadResult {
     Error error = Error::None;
     QString message;             ///< lesbarer Grund; leer bei Erfolg
     int version = 0;             ///< gelesene Fassung (auch bei NewerVersion)
+    /// Aus so vielen Texten nahm das Lesen Steuer-, Format- oder Richtungszeichen heraus. Dann gehört vor das
+    /// nächste Schreiben eine Sicherung, und der Mensch soll davon erfahren.
+    int cleaned = 0;
     bool ok() const { return error == Error::None; }
 
     /// Darf der Aufrufer die Quelle danach neu schreiben?

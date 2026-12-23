@@ -6,7 +6,6 @@
 #include <QString>
 #include <QStringList>
 
-#include <optional>
 
 /// Regeln für den Aufbau der Familien-Ebene (QTMUX-170, Stufe 5). Gui-frei und rein: Die
 /// Oberfläche ändert damit eine Kopie des Aufbaus und legt sie mit `HierarchyStore::replace` ab.
@@ -48,32 +47,26 @@ struct Impact {
 };
 Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const taskbook::Book &book);
 
-/// Einstellungen eines Projekts, die ein Handgriff ändert; was fehlt, bleibt.
-struct SettingsChange {
-    std::optional<QList<hierarchy::Gate>> gates;      ///< die ganze Prüfkette, geordnet
-    std::optional<QStringList> profiles;              ///< alle Prüfprofile
-    std::optional<int> maxSessions;                   ///< 0 = keine Höchstzahl
-    std::optional<hierarchy::ReleaseRule> release;
-};
-/// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
-/// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
-/// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
-/// Änderung berührt. Ein Test-Tor darf eine Beschriftung tragen („Einheit“, „Ende zu Ende“): Tester
-/// haben kein Prüfprofil, also urteilt über jedes jeder Tester, und zwei sind zwei Tore. Ein alter Befund an der Prüfkette hält eine neue Höchstzahl nicht auf.
-bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why = nullptr);
-
 /// Was geänderte Einstellungen für die offenen Aufträge des Projekts bedeuten. Gerechnet mit
-/// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht. Jede Liste
-/// nennt die Aufträge als „A-3 „Titel““.
+/// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht.
+struct TaskName {
+    taskbook::TaskRef ref;
+    QString title;
+    /// „A-3 „Titel““
+    QString text() const { return QStringLiteral("A-%1 „%2“").arg(QString::number(ref.number), title); }
+    bool operator==(const TaskName &) const = default;
+};
 struct SettingsImpact {
-    QStringList backToReview;     ///< waren freigegeben, stehen wieder zur Prüfung
-    QStringList backToRework;     ///< gehen in Nachbesserung: eine frühere Beanstandung gilt wieder
-    QStringList approvedNow;      ///< sind ohne weiteres Urteil freigegeben
-    QStringList flagsDropped;     ///< ein Tor, das beanstandet hat, fällt weg
-    QStringList verdictsUnused;   ///< ein Tor, das bestanden oder ausgenommen war, fällt weg
-    QStringList requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
-    QStringList gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
-    QStringList releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
+    QList<TaskName> backToReview;     ///< waren freigegeben, stehen wieder zur Prüfung
+    QList<TaskName> backToRework;     ///< gehen in Nachbesserung: eine frühere Beanstandung gilt wieder
+    QList<TaskName> approvedNow;      ///< sind ohne weiteres Urteil freigegeben
+    QList<TaskName> flagsDropped;     ///< ein Tor, das beanstandet hat, fällt weg
+    QList<TaskName> verdictsUnused;   ///< ein Tor, das bestanden oder ausgenommen war, fällt weg
+    QList<TaskName> requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
+    QList<TaskName> gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
+    QList<TaskName> releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
+    /// Namen der Prüfschritte, um die es in der jeweiligen Liste geht (für `backToReview` die danach offenen).
+    QStringList reviewSteps, flagSteps, verdictSteps, requestSteps, unstaffedSteps;
     bool chainEmptied = false;    ///< die Prüfkette ist danach leer und war es vorher nicht
     bool agentsRelease = false;   ///< die nächsthöhere Stelle gibt frei, vorher nur der Mensch
     QStringList affected;         ///< Knoten, Nummer, Vorlage und Zustand; für die Bestätigung
@@ -88,5 +81,12 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
 /// Sitzungen, die über dieses Tor eines Auftrags im Projekt urteilen könnten: am Projekt und an
 /// dessen Familie. Das Tor muss nicht in der Prüfkette stehen.
 QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierarchy::Gate &gate);
+
+/// Prüfschritte, über die vorher jemand urteilen durfte und nachher niemand mehr. Ob eine Sitzung läuft, zählt nicht.
+struct LostStep {
+    QString projectId, step;     ///< `step`: Name des Prüfschritts
+    bool operator==(const LostStep &) const = default;
+};
+QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after);
 
 }  // namespace qtmux::familyrules

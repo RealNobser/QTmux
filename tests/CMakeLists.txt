@@ -630,15 +630,40 @@ if(WIN32)
     set_target_properties(test_rolesettingspage PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
-# QTMUX-170: Dialog „Projekteinstellungen“ aus dem echten Modul am echten ProjectSettingsSetup.
+# QTMUX-187: Dialog „Projekteinstellungen“ aus dem echten Modul am echten Kern (ProjectSettingsDraft).
 qt_add_executable(test_projectsettingsdialog tst_projectsettingsdialog.cpp)
 target_link_libraries(test_projectsettingsdialog PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 target_compile_definitions(test_projectsettingsdialog PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
 add_test(NAME test_projectsettingsdialog COMMAND test_projectsettingsdialog)
 set_tests_properties(test_projectsettingsdialog PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Dasselbe mit breiten Zeichen wie auf dem Windows-Runner ohne Schriften: Eine Knopfreihe, die nicht umbricht,
+# schiebt dort die Seite hinaus.
+add_test(NAME test_projectsettingsdialog_wide COMMAND test_projectsettingsdialog)
+set_tests_properties(test_projectsettingsdialog_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
 if(WIN32)
     set_target_properties(test_projectsettingsdialog PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-187: Bausteine der Dialoge (mehrzeiliges Feld, Auswahlen, Kasten) aus dem echten Modul.
+qt_add_executable(test_dialogparts tst_dialogparts.cpp)
+target_link_libraries(test_dialogparts PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_dialogparts COMMAND test_dialogparts)
+set_tests_properties(test_dialogparts PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_dialogparts PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-187: Entwurf der „Projekteinstellungen“, ohne Fenster.
+qt_add_executable(test_projectdraft tst_projectdraft.cpp)
+target_link_libraries(test_projectdraft PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_projectdraft COMMAND test_projectdraft)
+set_tests_properties(test_projectdraft PROPERTIES TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_projectdraft PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
 # QTMUX-168, P0: keine zyklische Typabhängigkeit unter qml/ (Qt 6.10 lädt das Modul sonst nicht,
@@ -1148,6 +1173,11 @@ qt_add_resources(test_roleui "test_roleui_res"
 )
 add_test(NAME test_roleui COMMAND test_roleui)
 add_test(NAME test_roleui_second COMMAND test_roleui)
+# Die Prüfschritte eines Auftrags in Übersicht und Flyout mit breiten Zeichen (QTMUX-187).
+add_test(NAME test_taskchecks_wide COMMAND test_roleui pendingReviewsShowTheirChecks)
+add_test(NAME test_flyoutchecks_wide COMMAND test_sidebarqml tileRoleTaskProgress)
+set_tests_properties(test_taskchecks_wide test_flyoutchecks_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
 set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=1")
 set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=2")
 if(WIN32)
@@ -1257,6 +1287,18 @@ target_include_directories(test_familysetup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(test_familysetup PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_familysetup COMMAND test_familysetup)
 
+# QTMUX-187: Prüfschritte mit Kennung, Name, Prüfanweisung und Reihenfolge; Übernahme alter Ablagen.
+qt_add_executable(test_checks tst_checks.cpp gate_helpers.h)
+target_link_libraries(test_checks PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_checks COMMAND test_checks)
+
+# Entwurf der Projekteinstellungen: Fehler, Folgen, Abgleich mit einem geänderten Stand.
+qt_add_executable(test_projectsettingsdraft tst_projectsettingsdraft.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsDraft.cpp)
+target_include_directories(test_projectsettingsdraft PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_projectsettingsdraft PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_projectsettingsdraft COMMAND test_projectsettingsdraft)
+
 # QTMUX-170: Einstellungen eines Projekts ändern (Prüfkette, Profile, Höchstzahl, Auslieferung):
 # Vorschau gleich Wirkung, Bestätigung am Stand, Aufruf aus QML.
 qt_add_executable(test_projectsettingssetup tst_projectsettingssetup.cpp
@@ -1275,7 +1317,7 @@ add_test(NAME test_rolerights COMMAND test_rolerights)
 # Konsolenprogramme, sonst zeigt ctest unter Windows nur „Failed“ ohne den Fall (so geschehen mit
 # test_hierarchystore). test_procowner steht schon oben in einer solchen Liste.
 if(WIN32)
-    set_target_properties(test_hierarchystore test_projectsettingssetup test_rolerights test_taskbookstore
+    set_target_properties(test_hierarchystore test_checks test_projectsettingsdraft test_projectsettingssetup test_rolerights test_taskbookstore
                           PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 

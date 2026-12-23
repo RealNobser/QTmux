@@ -73,15 +73,23 @@ public:
 
     /// Was der Mensch vor einer Entscheidung sieht (Dialog „Ausnahme“ bzw. „Auslieferung“), nur für
     /// `exception` und `release` und nur, solange genau dieser Eintrag wartet: der Eintrag aus
-    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `recipient` und `recipientId`
+    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `number` (mit `node` für `checks`), `recipient` und `recipientId`
     /// (Titel und Nummer, -1 = läuft nicht), `branch`, `requestedMs`, `submittedMs`, `judgedMs`
     /// (jüngstes Urteil über diese Vorlage, 0 = keines), `shipment` (was ausgeliefert wird, als Text;
     /// ohne Angabe „nicht angegeben“), `humanRule` (das Projekt sagt „nur der
-    /// Mensch“) und `gates`: je Tor der Kette {gate, name, state, by: [{title, id}], finding}. `by`
-    /// ist, wer geurteilt hat, bei einem offenen Tor, wer urteilen darf. Sonst `{ok: false}`.
+    /// Mensch“) und `gates`: je Prüfschritt {gate, number, name, state, waitsFor, by: [{title, id}],
+    /// finding}. `by` ist, wer geurteilt hat, bei einem offenen Schritt, wer urteilen darf; `waitsFor` die
+    /// Nummer des Schritts, auf den er wartet (0 = keiner). Sonst `{ok: false}`.
     Q_INVOKABLE QVariantMap details(const QString &key) const;
 
-    /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, state}],
+    /// Die Prüfschritte eines Auftrags (QTMUX-187), `node` und `number` wie in `openTasks`: {ok, steps:
+    /// [{number, gate, name, kind, state: "open" | "passed" | "flagged" | "waived", waitsFor, by: [uid],
+    /// atMs, instructions, asJudged, instructionsChanged, noChecker, finding}]}. `by`: wer geurteilt hat, bei einem offenen
+    /// Schritt, wer urteilen darf. `atMs`: Zeit des Urteils bzw. der Ausnahme, 0 = keine. `asJudged`: Die
+    /// Prüfanweisung ist die, die beim Urteil galt, sonst die heutige; `instructionsChanged`: Sie weicht von der heutigen ab.
+    Q_INVOKABLE QVariantMap checks(const QString &node, int number) const;
+
+    /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, name, state, waitsFor}],
     /// gateCount, passed, flagged, waived, open, showCount, more}. Nur Aufträge, die sie nach den
     /// Regeln des Kerns heute führt (`orphansOf`: Empfänger, Knoten und Projekt passen noch). `state` ist der Schlüssel
     /// (assigned … release-approved); `showCount` ist wahr ab fünf Toren (dann zeigt die
@@ -108,6 +116,11 @@ public:
     /// veralteter Schlüssel ändert nichts.
     Q_INVOKABLE QString withdraw(const QString &key, const QString &note = {});
     Q_INVOKABLE QString reportReleased(const QString &key);
+
+    /// Hinweise nach dem Lesen beschädigter Dateien (QTMUX-187): [{key: "structure" | "tasks", text}]. Nichts ist
+    /// gesperrt; der Mensch nimmt sie zur Kenntnis (`dismissCleaned`). Geändert mit `waitingChanged`.
+    Q_INVOKABLE QVariantList cleanedNotices() const;
+    Q_INVOKABLE void dismissCleaned(const QString &key);
 
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);

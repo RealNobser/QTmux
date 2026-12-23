@@ -1,5 +1,7 @@
 #include "HierarchyStore.h"
 
+#include "FileBackup.h"
+
 #include "SafeFileRead.h"
 
 #include <QCoreApplication>
@@ -75,6 +77,8 @@ void HierarchyStore::load()
 {
     m_h = hierarchy::Hierarchy();
     m_dirty = false;
+    m_backupFirst = false;
+    m_cleanedNotice.clear();
     m_message.clear();
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -90,7 +94,7 @@ void HierarchyStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, hierarchy::limits::kMaxJsonBytes);
+    const safefile::Result rd = safefile::read(m_path, hierarchy::limits::kMaxReadBytes);
     if (!rd.ok) {
         // Zu groß oder nicht lesbar: Was nicht gelesen ist, darf nicht überschrieben werden.
         m_state = LoadState::Refused;
@@ -105,6 +109,15 @@ void HierarchyStore::load()
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_h = h;
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
+        // Umgestellt wird mit dem nächsten Schreiben, nicht beim Lesen: Wer nur startet und beendet,
+        // behält die alte Datei. Ohne Projekte gibt es nichts umzustellen.
+        m_backupFirst = lr.ok() && ((lr.version < hierarchy::kFormatVersion && !h.projects().isEmpty()) || lr.cleaned > 0);
+        if (lr.ok() && lr.cleaned > 0) {
+            m_cleanedNotice = tr("Im gespeicherten Aufbau standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt "
+                                 "(betroffene Angaben: %1). Namen, die dadurch gleich hießen, tragen jetzt eine Zahl. Vor dem nächsten "
+                                 "Speichern entsteht eine Sicherung der Datei.").arg(lr.cleaned);
+            qWarning("QTmux: %s", qPrintable(m_cleanedNotice));
+        }
         return;
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_state = LoadState::Unreadable;
@@ -128,6 +141,7 @@ QJsonObject HierarchyStore::status() const
                        {"path", m_path},
                        {"writable", writable()},
                        {"backup", m_backupPath},
+                       {"cleanedNotice", m_cleanedNotice},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
                        {"checkMode", roleaudit::modeKey(m_mode)},
@@ -231,21 +245,24 @@ QJsonObject HierarchyStore::briefStateJson(const QString &sessionUid) const
 bool HierarchyStore::makeBackup()
 {
     if (!m_backupPath.isEmpty()) return true;
-    if (!QFileInfo::exists(m_path)) return true;   // nichts zu sichern
-    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-    QString target = m_path + QStringLiteral(".bak-") + stamp;
-    // Nie eine vorhandene Sicherung überschreiben: QFile::copy lehnt ein vorhandenes Ziel ab,
-    // dann ein Zähler dazu.
-    for (int n = 2; QFileInfo::exists(target) && n < 1000; ++n)
-        target = m_path + QStringLiteral(".bak-") + stamp + QStringLiteral("-%1").arg(n);
-    if (QFileInfo::exists(target) || !QFile::copy(m_path, target)) {
+    QString wanted;
+    const QString target = filebackup::makeCopy(m_path, &wanted);
+    if (target.isEmpty() && wanted.isEmpty()) return true;   // nichts zu sichern
+    if (target.isEmpty()) {
         m_lastWriteError = tr("Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird "
-                              "nicht gespeichert.").arg(target);
+                              "nicht gespeichert.").arg(wanted);
         return false;
     }
     m_backupPath = target;
-    qWarning("QTmux: Sicherung des unlesbaren Aufbaus angelegt: %s", qPrintable(target));
+    qWarning("QTmux: Sicherung des Aufbaus angelegt: %s", qPrintable(target));
     return true;
+}
+
+void HierarchyStore::dismissCleanedNotice()
+{
+    if (m_cleanedNotice.isEmpty()) return;
+    m_cleanedNotice.clear();
+    touch();   // schreibt die bereinigte Fassung (nach der Sicherung); sonst käme der Satz beim nächsten Start wieder
 }
 
 bool HierarchyStore::saveNow()
@@ -277,7 +294,7 @@ bool HierarchyStore::commit(const hierarchy::Hierarchy &h, QString *why)
 bool HierarchyStore::writeOut(const QByteArray &data)
 {
     if (!writable()) return false;
-    if (m_state == LoadState::Unreadable && !makeBackup()) {
+    if ((m_state == LoadState::Unreadable || m_backupFirst) && !makeBackup()) {
         qWarning("QTmux: %s", qPrintable(m_lastWriteError));
         emit saveFailed(m_lastWriteError);
         return false;
@@ -308,6 +325,7 @@ bool HierarchyStore::writeOut(const QByteArray &data)
     }
     m_lastWriteError.clear();
     m_dirty = false;
+    m_backupFirst = false;
     return true;
 }
 

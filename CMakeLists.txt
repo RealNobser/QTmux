@@ -92,6 +92,9 @@ add_library(qtmux_core STATIC
     src/core/GitWorktrees.cpp
     src/core/Hierarchy.h
     src/core/Hierarchy.cpp
+    src/core/PlainText.cpp
+    src/core/FileBackup.cpp
+    src/core/ProjectDraft.cpp
     src/core/ProjectProposal.h
     src/core/ProjectProposal.cpp
     src/core/RoleAccess.h
@@ -408,6 +411,11 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/ProjectHint.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/DialogField.qml
+        qml/Ui/DialogTextArea.qml
+        qml/Ui/KindSwitch.qml
+        qml/Ui/NoticeBox.qml
+        qml/Ui/WarnSign.qml
+        qml/Ui/OptionList.qml
         qml/Ui/DialogCheck.qml
         qml/Ui/DialogBody.qml
         qml/Ui/DialogFocusGuard.qml
@@ -448,6 +456,16 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/RoleMembershipDialog.qml
         qml/dialogs/FamilyDialog.qml
         qml/dialogs/ProjectSettingsDialog.qml
+        qml/dialogs/settings/ProjectDraft.qml
+        qml/dialogs/settings/PathList.qml
+        qml/dialogs/settings/StepPage.qml
+        qml/dialogs/settings/CheckerList.qml
+        qml/dialogs/settings/ProfileCreateBox.qml
+        qml/dialogs/settings/ProfilesPage.qml
+        qml/dialogs/settings/ReleasePage.qml
+        qml/dialogs/settings/LimitPage.qml
+        qml/dialogs/settings/EmptyChainPage.qml
+        qml/dialogs/settings/ConsequencesPage.qml
         qml/dialogs/TaskDecisionDialog.qml
         qml/dialogs/TaskCloseDialog.qml
         qml/dialogs/ProjectDeleteDialog.qml
@@ -457,6 +475,7 @@ qt_add_qml_module(qtmux_app
         qml/overview/ProjectCard.qml
         qml/overview/FamilyFrame.qml
         qml/overview/TaskList.qml
+        qml/overview/TaskChecks.qml
         qml/overview/WaitingPanel.qml
         qml/overview/DashedFrame.qml
         qml/overview/Caret.qml
@@ -506,6 +525,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/SidebarModel.cpp
     src/viewmodels/FamilySetup.h
     src/viewmodels/FamilySetup.cpp
+    src/viewmodels/ProjectSettingsDraft.h
+    src/viewmodels/ProjectSettingsDraft.cpp
     src/viewmodels/ProjectSettingsSetup.h
     src/viewmodels/ProjectSettingsSetup.cpp
     src/viewmodels/RoleRights.h

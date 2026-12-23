@@ -1,5 +1,7 @@
 #include "RoleBrief.h"
 
+#include "PlainText.h"
+
 #include "RoleAccess.h"
 
 #include <QCoreApplication>
@@ -111,6 +113,7 @@ QString dutyOf(Role r)
 struct Shape {
     Role role = Role::None;
     QString reviewProfile;
+    QStringList profileDescriptions;
     NodeRef node;
     QString nodeName, shortName, familyName;
     Facts::Up up = Facts::Up::Human;
@@ -127,6 +130,7 @@ Shape shapeOf(const Hierarchy &h, const QString &uid)
     s.present = true;
     s.role = f.role;
     s.reviewProfile = f.reviewProfile;
+    s.profileDescriptions = f.profileDescriptions;
     s.node = f.node;
     s.nodeName = f.nodeName;
     s.shortName = f.shortName;
@@ -207,6 +211,12 @@ Facts factsImpl(const Hierarchy &h, const QString &sessionUid, const SessionNumb
     f.role = m->role;
     f.node = m->node;
     f.reviewProfile = hierarchy::traits(m->role).usesReviewProfile ? m->reviewProfile : QString();
+    if (!f.reviewProfile.isEmpty())
+        for (const hierarchy::Project &p : h.projects()) {
+            const bool mine = m->node.kind == NodeKind::Project ? p.id == m->node.id : p.familyId == m->node.id;
+            const QString text = mine ? p.profileDetails.value(f.reviewProfile).description : QString();
+            if (!text.isEmpty() && !f.profileDescriptions.contains(text)) f.profileDescriptions << text;
+        }
     f.ownNumber = num(sessionUid);
     if (m->node.kind == NodeKind::Project) {
         if (const hierarchy::Project *p = h.project(m->node.id)) {
@@ -346,6 +356,19 @@ QString renderUncapped(const Facts &f)
 }
 }  // namespace
 
+namespace {
+/// Die Beschreibung des Prüfprofils, abgesetzt und mit Herkunft: Text des Menschen, der keine Zeile
+/// anfangen kann, die wie eine Meldung von QTmux aussieht.
+QString profileBlock(const Facts &f)
+{
+    if (f.profileDescriptions.isEmpty()) return {};
+    QString out = QLatin1Char('\n')
+                  + tr("Beschreibung Ihres Prüfprofils, vom Menschen in den Projekteinstellungen gesetzt (ändert keine Rechte):");
+    for (const QString &d : f.profileDescriptions) out += QLatin1Char('\n') + plaintext::quoted(d);
+    return out.size() > kMaxProfileChars ? out.left(kMaxProfileChars - 1) + QChar(0x2026) : out;
+}
+}  // namespace
+
 QString render(const Facts &fIn)
 {
     if (!fIn.present) return {};
@@ -363,7 +386,7 @@ QString render(const Facts &fIn)
         text = renderUncapped(f);
     }
     if (text.size() > kMaxBriefChars) text = text.left(kMaxBriefChars - 1) + QChar(0x2026);
-    return text;
+    return text + profileBlock(f);
 }
 
 QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number)
@@ -454,7 +477,8 @@ QList<Change> changesBetween(const Hierarchy &before, const Hierarchy &after)
         } else if (!b.present) {
             k |= ChangeKind::Removed;
         } else {
-            if (a.role != b.role || a.reviewProfile != b.reviewProfile) k |= ChangeKind::RoleChanged;
+            if (a.role != b.role || a.reviewProfile != b.reviewProfile
+                || a.profileDescriptions != b.profileDescriptions) k |= ChangeKind::RoleChanged;
             if (a.node != b.node || a.nodeName != b.nodeName || a.shortName != b.shortName)
                 k |= ChangeKind::PlaceChanged;
             if (a.familyName != b.familyName) k |= ChangeKind::FamilyChanged;

@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "VtScreen.h"
 #include "TestSpeaks.h"
 #include <QSettings>
 #include <QTemporaryDir>
@@ -745,6 +746,41 @@ private slots:
         QCOMPARE(rig.view.reviewProfiles("project", "alpha"), (QStringList{QString(), "sicherheit"}));
         QCOMPARE(rig.view.reviewProfiles("family", "fam"), (QStringList{QString(), "sicherheit"}));
         QCOMPARE(rig.view.reviewProfiles("project", "solo"), QStringList{QString()});
+    }
+
+    /// QTMUX-187: wen man zum Prüfer machen könnte.
+    void sessionsWithoutRoleForAProject()
+    {
+        Rig rig;
+        QTemporaryDir work;
+        const QString dir = QFileInfo(work.path()).canonicalFilePath();
+        QVERIFY(QDir(dir).mkpath("alpha/src") && QDir(dir).mkpath("beta"));
+        for (const char *name : {"alpha", "beta"}) {
+            Project p = *rig.store.hierarchy().project(QString::fromLatin1(name));
+            p.dirs = {{dir + QLatin1Char('/') + QString::fromLatin1(name), hierarchy::DirKind::GitRoot}};
+            QVERIFY(rig.store.upsertProject(p));
+        }
+        const auto standsIn = [&](int n, const QString &path) {
+            for (int r = 0; r < rig.sessions.rowCount(); ++r)
+                if (auto *s = static_cast<Session *>(rig.sessions.sessionAt(r)); s->uid() == uid(n))
+                    s->screen()->inputWrite("\033]7;file://" + QByteArray(path.startsWith('/') ? "" : "/") + path.toUtf8() + "\033\\");
+        };
+        const auto got = [&](const char *project) {
+            QStringList out;
+            for (const QVariant &v : rig.view.sessionsWithoutRole(QString::fromLatin1(project)))
+                out << v.toMap().value("uid").toString() + (v.toMap().value("inProject").toBool() ? QStringLiteral("+") : QString());
+            return out;
+        };
+        // 5 und 6 haben keine Zugehörigkeit; 1 bis 4 haben eine Rolle.
+        QCOMPARE(got("alpha"), (QStringList{uid(5), uid(6)}));
+        standsIn(6, dir + QStringLiteral("/alpha/src"));
+        QCOMPARE(got("alpha"), (QStringList{uid(6) + "+", uid(5)}));
+        QCOMPARE(got("beta"), (QStringList{uid(5), uid(6)}));
+        // Zum Projekt gehörig, aber ohne Rolle: gehört hierher und nirgends sonst hin.
+        rig.set(5, NodeKind::Project, "beta", Role::None);
+        QCOMPARE(got("beta"), (QStringList{uid(5) + "+", uid(6)}));
+        QCOMPARE(got("alpha"), QStringList{uid(6) + "+"});
+        QCOMPARE(got("gibt es nicht"), QStringList{});
     }
 };
 

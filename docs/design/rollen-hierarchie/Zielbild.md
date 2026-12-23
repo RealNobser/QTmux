@@ -364,11 +364,27 @@ Alles, was hier nicht steht, bleibt wie gebaut.
 | Neues Projekt (P2) | Beginnt ohne Prüfkette; der Dialog bietet „Test und Review“ mit einem Klick an. |
 | Ein Tor fällt weg, das beanstandet hat | Der Auftrag wird frei, nur nach ausdrücklicher Bestätigung, die ihn nennt. |
 | Familien-Auftrag (K5-4) | Erst fertig, wenn alle Teile ausgeliefert oder zurückgezogen sind; ganz ohne Teile sofort. |
-| Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. |
+| Prüfprofil umbenannt | Gilt als neues Tor; die Urteile gehen nicht mit. (Überholt am 2026-12-23, siehe „Prüfschritte“.) |
 | „Rechte durchsetzen“ (P4) | Schalter in den Einstellungen, wirkt sofort; daneben, was in den letzten Tagen abgelehnt worden wäre. Unter Windows erst, wenn die Zuordnung der Aufrufer dort belegt ist. |
 | Rollensatz für die Familie (K5-8) | Meta-Coordinator mit einem Handgriff; Verzeichnis wählbar, Vorgabe das gemeinsame Elternverzeichnis der Projekte (nie Heimatverzeichnis oder Wurzel). |
 | Was ausgeliefert wird | Wer die Freigabe erbittet, nennt Art und Ziel am Auftrag; der Dialog zeigt sie, ohne Angabe „nicht angegeben“. Eine Änderung nach der Freigabe lässt sie verfallen. |
 | Projekt löschen (P5) | Rückfrage mit den offenen Aufträgen; mit dem Löschen werden sie zurückgezogen, auch Aufträge der Familie an den Coordinator dieses Projekts. |
+
+## Prüfschritte (2026-12-23, QTMUX-187)
+
+Die Prüfkette besteht aus Prüfschritten (vorher „Tore“) mit Name, Art, Prüfprofil und Prüfanweisung.
+Entwurf und Texte: [docs/design/projekteinstellungen/](../projekteinstellungen/README.md).
+
+| Thema | Stand |
+|---|---|
+| Wer prüft einen Test | Jeder Tester jeden Test. **Annahme**, beim Anwender gemeldet. |
+| Reihenfolge | Ein Schritt ist erst an der Reihe, wenn alle davor bestanden oder ausgenommen sind. **Annahme**, beim Anwender gemeldet; an einer Stelle im Kern, ließe sich also mit wenig Umbau zurücknehmen. |
+| Name oder Prüfanweisung geändert, Kette umsortiert | Gefällte Urteile gelten weiter, die Änderung ab dem nächsten Urteil. Ein Wechsel der Art zählt wie ein neuer Schritt. **Annahme**, beim Anwender gemeldet. |
+| Anderes verlangtes Prüfprofil am Schritt | Zählt wie ein neuer Schritt, auch von „jeder Reviewer“ auf eines und zurück: Ein Urteil von vorher sagt nichts darüber, ob der jetzt Verlangte zustimmt. Beim Anwender gemeldet. |
+| Wer die Anweisung am Urteil sieht | Jeder, der den Auftrag sieht, auch der Worker. **Annahme**, beim Anwender gemeldet. |
+| Ausnahme für einen beanstandeten Schritt | Ist noch ein Schritt offen, geht der Auftrag zurück „zur Prüfung“. |
+| Prüfprofil umbenannt | Schritte und Reviewer gehen mit. Ein Reviewer an der Familie behält den alten Namen, solange ein anderes Projekt der Familie ihn auch führt. |
+| Wer die Texte setzt | Nur der Mensch, im Dialog. Sie ändern keine Rechte. |
 
 ## Annahmen der Tranche 5 und der Stufe 4 (ENTSCHIEDEN am 2026-12-21, siehe oben)
 

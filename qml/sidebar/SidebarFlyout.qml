@@ -22,12 +22,15 @@ Popup {
     property string monoFamily: ""
     // QTMUX-167: „Projekt: {Name}“, mit Rolle „Projekt: {Name} · {Rolle}“; leer = keine Zeile.
     property string projectLine: ""
+    // QTMUX-187: Prüfschritte des Auftrags, ohne Aufklapper: Das Flyout schließt, sobald die Maus die Kachel verlässt.
+    property var steps: []
+    property string moreSteps: ""
     // Zeitabhängige Auskünfte; je Takt neu gefragt (Funktionen aus Main.qml über die Kachel).
     property var stateText: function(sid) { return "" }
     property var restorePrediction: function(sid) { return 0 }
     property var restoreReason: function(prediction) { return "" }
 
-    width: 250
+    width: steps.length > 0 ? 320 : 250
     padding: 10
     closePolicy: Popup.NoAutoClose
     background: AppPopupBg {}
@@ -110,6 +113,23 @@ Popup {
             font.pixelSize: 11
             elide: Text.ElideRight
             Layout.fillWidth: true
+        }
+        TaskChecks {
+            objectName: "flyoutChecks"
+            visible: flyout.steps.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            steps: flyout.steps
+            expandable: false
+            subColor: Theme.textDim
+            spacing: 3
+        }
+        Text {
+            textFormat: Text.PlainText
+            visible: text.length > 0
+            text: flyout.moreSteps
+            color: Theme.textDim
+            font.pixelSize: 11
         }
         Text {
             textFormat: Text.PlainText

@@ -2,6 +2,7 @@
 #include "Revision.h"
 
 #include "HierarchyStore.h"
+#include "RoleBrief.h"
 #include "Session.h"
 #include "TaskBookStore.h"
 
@@ -68,12 +69,21 @@ QString finishKey(const Task &t)
 // Ablehnung des Buchs in Worten; leer = gelungen. EINE Stelle für alle Handgriffe.
 QString said(const taskbook::Result &r) { return r.ok ? QString() : r.message(); }
 
-QString gateName(const QString &key)
+// Nummer des Schritts, auf den dieser wartet; 0 = keiner. Der Stand bleibt „offen“: Wer das Feld nicht
+// kennt, zeigt nichts Falsches.
+int waitNumber(const hierarchy::Hierarchy &h, const Task &t, const QString &key, taskbook::GateState st)
 {
-    const std::optional<hierarchy::Gate> g = hierarchy::gateFromKey(key);
-    if (!g) return key;
-    const QString base = g->kind == hierarchy::GateKind::Test ? TaskBoard::tr("Test") : TaskBoard::tr("Review");
-    return g->profile.isEmpty() ? base : base + QLatin1Char(' ') + g->profile;
+    const std::optional<taskbook::GateAt> at =
+        st == taskbook::GateState::Open ? taskbook::waitsFor(h, t, key) : std::nullopt;
+    return at ? at->number : 0;
+}
+
+// Das Urteil, aus dem `gateState` den Stand nimmt: das letzte über diese Vorlage.
+const taskbook::Judgement *currentVerdict(const Task &t, const QString &key)
+{
+    for (auto j = t.judgements.crbegin(); j != t.judgements.crend(); ++j)
+        if (j->gate == key && j->submission == t.submission && j->commit == t.commit) return &*j;
+    return nullptr;
 }
 
 // Führt der Empfänger den Auftrag heute noch? Nach Umhängen, Rollenwechsel oder Löschen des
@@ -231,7 +241,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 if (hidden(key)) continue;
                 QVariantMap m = base(t, QStringLiteral("exception"), key);
                 m.insert("gate", e.gate);
-                m.insert("gateName", gateName(e.gate));
+                m.insert("gateName", taskbook::gateName(h, t, e.gate, e.gateName));
                 m.insert("reason", e.reason);
                 const Session *by = sessionOf(e.requestedBy);
                 m.insert("bySession", by ? by->id() : -1);
@@ -328,6 +338,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     };
     const QVariantMap recipient = person(t->recipientUid);
     out.insert("ok", true);
+    out.insert("number", t->ref.number);
     out.insert("recipient", recipient.value("title"));
     out.insert("recipientId", recipient.value("id"));
     out.insert("branch", t->branch);
@@ -339,6 +350,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     const hierarchy::Project *p = hs->hierarchy().project(t->projectId);
     out.insert("humanRule", p && p->release == hierarchy::ReleaseRule::HumanOnly);
     qint64 judged = 0;
+    int number = 0;
     QVariantList gates;
     for (const hierarchy::Gate &g : taskbook::gatesOf(hs->hierarchy(), *t)) {
         const QString gate = hierarchy::gateKey(g);
@@ -348,17 +360,15 @@ QVariantMap TaskBoard::details(const QString &key) const
         if (st == taskbook::GateState::Open) {
             for (const QString &u : taskbook::gateJudges(hs->hierarchy(), *t, gate)) by << person(u);
         } else if (st != taskbook::GateState::Waived) {
-            // Dasselbe Urteil, aus dem `gateState` den Stand nimmt: das letzte über diese Vorlage.
-            for (auto j = t->judgements.crbegin(); j != t->judgements.crend(); ++j) {
-                if (j->gate != gate || j->submission != t->submission || j->commit != t->commit) continue;
+            if (const taskbook::Judgement *j = currentVerdict(*t, gate)) {
                 by << person(j->byUid);
                 finding = j->finding;
                 judged = std::max(judged, j->atMs);
-                break;
             }
         }
-        gates << QVariantMap{{"gate", gate}, {"name", gateName(gate)}, {"state", taskbook::gateStateKey(st)},
-                             {"by", by}, {"finding", finding}};
+        gates << QVariantMap{{"gate", gate}, {"number", ++number}, {"name", g.name},
+                             {"state", taskbook::gateStateKey(st)},
+                             {"waitsFor", waitNumber(hs->hierarchy(), *t, gate, st)}, {"by", by}, {"finding", finding}};
     }
     out.insert("gates", gates);
     out.insert("judgedMs", double(judged));
@@ -508,6 +518,63 @@ QString TaskBoard::finish(const QString &key, bool withdraw, const QString &note
 QString TaskBoard::withdraw(const QString &key, const QString &note) { return finish(key, true, note); }
 QString TaskBoard::reportReleased(const QString &key) { return finish(key, false, {}); }
 
+QVariantList TaskBoard::cleanedNotices() const
+{
+    QVariantList out;
+    if (const HierarchyStore *hs = hierarchy(); hs && !hs->cleanedNotice().isEmpty())
+        out << QVariantMap{{"key", "structure"}, {"text", hs->cleanedNotice()}};
+    if (const TaskBookStore *ts = book(); ts && !ts->cleanedNotice().isEmpty())
+        out << QVariantMap{{"key", "tasks"}, {"text", ts->cleanedNotice()}};
+    return out;
+}
+
+void TaskBoard::dismissCleaned(const QString &key)
+{
+    if (HierarchyStore *hs = hierarchy(); hs && key == QLatin1String("structure")) hs->dismissCleanedNotice();
+    if (TaskBookStore *ts = book(); ts && key == QLatin1String("tasks")) ts->dismissCleanedNotice();
+}
+
+QVariantMap TaskBoard::checks(const QString &node, int number) const
+{
+    ++m_queries;
+    const HierarchyStore *hs = hierarchy();
+    const TaskBookStore *ts = book();
+    if (!hs || !ts) return {{"ok", false}};
+    const hierarchy::Hierarchy &h = hs->hierarchy();
+    for (const Task &t : ts->book().tasks()) {
+        if (t.ref.number != number || taskbook::nodeKey(t.ref.node) != node) continue;
+        QVariantList steps;
+        for (const hierarchy::Gate &g : taskbook::gatesOf(h, t)) {
+            const QString key = hierarchy::gateKey(g);
+            const taskbook::GateState st = taskbook::gateState(t, key);
+            QStringList by;
+            QString instructions = g.instructions, finding;
+            qint64 at = 0;
+            bool asJudged = false;
+            if (st == taskbook::GateState::Open) {
+                by = taskbook::gateJudges(h, t, key);
+            } else if (st == taskbook::GateState::Waived) {
+                for (const Exception &e : t.exceptions)
+                    if (e.gate == key && e.status == Exception::Status::Granted) at = e.decidedMs;
+            } else if (const taskbook::Judgement *j = currentVerdict(t, key)) {
+                by << j->byUid;
+                at = j->atMs;
+                finding = j->finding;
+                instructions = j->instructions;   // die, nach der geurteilt wurde, auch eine leere
+                asJudged = true;
+            }
+            steps << QVariantMap{{"number", int(steps.size()) + 1}, {"gate", key}, {"name", g.name},
+                                 {"kind", g.kind == hierarchy::GateKind::Test ? "test" : "review"},
+                                 {"state", taskbook::gateStateKey(st)}, {"waitsFor", waitNumber(h, t, key, st)}, {"by", by},
+                                 {"atMs", double(at)}, {"instructions", instructions}, {"asJudged", asJudged},
+                                 {"instructionsChanged", asJudged && instructions != g.instructions},
+                                 {"noChecker", st == taskbook::GateState::Open && by.isEmpty()}, {"finding", finding}};
+        }
+        return {{"ok", true}, {"steps", steps}};
+    }
+    return {{"ok", false}};
+}
+
 QVariantMap TaskBoard::taskInfo(const Task &t) const
 {
     QVariantMap out;
@@ -524,7 +591,8 @@ QVariantMap TaskBoard::taskInfo(const Task &t) const
         case taskbook::GateState::Waived: ++waived; break;
         case taskbook::GateState::Open: ++openGates; break;
         }
-        gates << QVariantMap{{"gate", key}, {"name", gateName(key)}, {"state", taskbook::gateStateKey(st)}};
+        gates << QVariantMap{{"gate", key}, {"name", g.name}, {"state", taskbook::gateStateKey(st)},
+                             {"waitsFor", waitNumber(hs->hierarchy(), t, key, st)}};
     }
     out.insert("taskId", t.label());
     out.insert("title", t.title);

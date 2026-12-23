@@ -32,6 +32,8 @@
 #include <QTranslator>
 #include <QtTest>
 
+#include "UiTestEnv.h"
+#include "gate_helpers.h"
 #include "ColorScheme.h"
 #include "FamilySetup.h"
 #include "HierarchyStore.h"
@@ -231,6 +233,7 @@ private:
 private slots:
     void initTestCase()
     {
+        qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid() && m_settings.isValid());
         QStandardPaths::setTestModeEnabled(true);
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -243,7 +246,7 @@ private slots:
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
-                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
+                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/TaskChecks.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
                               "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
@@ -276,6 +279,7 @@ private slots:
                           "ProjectCard 1.0 ProjectCard.qml\n"
                           "FamilyFrame 1.0 FamilyFrame.qml\n"
                           "TaskList 1.0 TaskList.qml\n"
+                          "TaskChecks 1.0 TaskChecks.qml\n"
                           "WaitingPanel 1.0 WaitingPanel.qml\n"
                           "DashedFrame 1.0 DashedFrame.qml\n"
                           "Caret 1.0 Caret.qml\n"));
@@ -396,7 +400,7 @@ private:
             a.id = "alpha";
             a.name = "Alpha";
             a.reviewProfiles = {"sicherheit"};
-            store.upsertProject(a);
+            store.upsertProject(gatehelp::old(a));
             store.setMembership({uid(1), {qtmux::hierarchy::NodeKind::Project, "alpha"},
                                  qtmux::hierarchy::Role::Coordinator, {}});
             store.setMembership({uid(2), {qtmux::hierarchy::NodeKind::Project, "alpha"},
@@ -578,7 +582,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY(rig.store.setMembership({uid(4), {qtmux::hierarchy::NodeKind::Project, "alpha"},
                                          qtmux::hierarchy::Role::Reviewer, "sicherheit"}));
         if (viaBox) {
@@ -619,7 +623,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));   // Worker in „alpha“
         const auto text = [&](const char *n) { return rig.item(n)->property("text").toString(); };
         const auto seen = [&](const char *n) { return rig.item(n)->isVisible(); };
@@ -644,7 +648,7 @@ private slots:
         // Eine Familie: Ihre Profile sind die ihrer Projekte. Ein einzelnes Ziel gibt es nicht, also kein Knopf.
         QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Fam")}));
         b.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QTRY_COMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie."));
         place("family", "fam");
         QTRY_VERIFY(seen("profileGuide") && !seen("settingsButton"));
@@ -670,7 +674,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY2(openDialog(rig, uid(2) + "|project|beta|reviewer"), qPrintable(m_why));
         rig.dlg->setProperty("reviewProfile", QStringLiteral("leistung"));
         const auto away = [&] {
@@ -689,7 +693,7 @@ private slots:
         // Das gewählte Profil fällt unterwegs weg: die vorhandene Meldung.
         QVERIFY(away());
         b.reviewProfiles = {"ablauf"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY(back());
         QCOMPARE(rig.dlg->property("reviewProfile").toString(), QString());
         QCOMPARE(rig.item("profileNote")->property("text").toString(),
@@ -913,7 +917,7 @@ private slots:
         qtmux::hierarchy::Project p;
         p.id = "fett";
         p.name = "<b>Fett</b>";
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
         QQuickItem *box = rig.item("nodeBox");
         QObject *popup = box->property("popup").value<QObject *>();
@@ -1140,14 +1144,14 @@ private:
         a.reviewProfiles = {"sicherheit"};
         a.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
         a.release = ReleaseRule::NextHigher;
-        QVERIFY(st.upsertProject(a));
+        QVERIFY(st.upsertProject(gatehelp::old(a)));
         Project b;
         b.id = "beta"; b.name = "Beta"; b.shortName = "BE"; b.familyId = "fam";
         b.gates = {{GateKind::Test, {}}};
-        QVERIFY(st.upsertProject(b));
+        QVERIFY(st.upsertProject(gatehelp::old(b)));
         Project g;
         g.id = "gamma"; g.name = "Gamma"; g.maxSessions = 3;
-        QVERIFY(st.upsertProject(g));
+        QVERIFY(st.upsertProject(gatehelp::old(g)));
         auto set = [&](int n, NodeKind k, const QString &id, Role r, const QString &prof = {}) {
             QVERIFY(st.setMembership({uid(n), {k, id}, r, prof}));
         };
@@ -1620,7 +1624,7 @@ private slots:
         rig.store.upsertFamily({"fam", "Werkstatt"});
         Project a;
         a.id = "alpha"; a.name = "Alpha"; a.shortName = "AL"; a.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(a));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(a)));
         QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "alpha"}, Role::Worker, {}}));
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
@@ -2132,7 +2136,7 @@ private:
         using namespace qtmux::hierarchy;
         Project p;
         p.id = "e1"; p.name = "Eins"; p.shortName = "E1"; p.release = rule;
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "e1"}, Role::Coordinator, {}}));
         QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
         book.setSaveDelayMs(0);
@@ -2164,7 +2168,7 @@ private:
         Project e = *rig.store.hierarchy().project("e1");
         e.reviewProfiles = {"sicherheit"};
         e.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
-        rig.store.upsertProject(e);
+        rig.store.upsertProject(gatehelp::old(e));
         rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Tester, {}});
         const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Zweiter", {});
         qtmux::taskbook::OpArgs a;
@@ -2429,6 +2433,7 @@ private slots:
 
     // Was der Dialog zeigt, in beiden Sprachen und Designs: Auftrag, Tore mit Stand und Prüfer,
     // Bittsteller, Begründung. Texte von Programmen bleiben Text.
+    static QString gateItem(const char *legacy) { return QStringLiteral("check-") + gatehelp::id("e1", QString::fromLatin1(legacy)); }
     void decisionShowsWhatIsDecided_data()
     {
         QTest::addColumn<bool>("release");
@@ -2479,15 +2484,27 @@ private slots:
             QVERIFY2(textOf(rig, name).contains(want), qPrintable(QStringLiteral("%1: „%2“ ohne „%3“").arg(QString::fromLatin1(name), textOf(rig, name), want)));
         };
         has("factTaskValue", QStringLiteral("%1 Zweiter · Lauf %4 (#%2) · Eins").replace("%1", label).replace("%2", QString::number(idOf(1))));
-        const auto gate = [&](const char *name) {
-            QQuickItem *g = rig.item(QString::fromLatin1(name));
-            QQuickItem *t = g ? findItem(g, "gateText") : nullptr;
-            return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
+        const auto gate = [&](const QString &name) {
+            QQuickItem *g = rig.item(name);
+            if (!g || !g->isVisible()) return QStringLiteral("(fehlt)");
+            QStringList out;
+            for (const char *n : {"checkName", "checkState", "checkWho"})
+                if (QQuickItem *t = findItem(g, n); t && t->isVisible()) out << t->property("text").toString();
+            return out.join(QStringLiteral(" · "));
         };
-        QCOMPARE(gate("gate-test"), QStringLiteral("Test · Sitzung 3 (#%1) · %2").arg(idOf(2)).arg(english ? "passed" : "bestanden"));
-        QCOMPARE(findItem(rig.item("gate-test"), "gateFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
+        const QString test = gate(gateItem("test")), start = QStringLiteral("Test · %2 · Sitzung 3 (#%1) · ").arg(idOf(2)).arg(english ? "passed" : "bestanden");
+        QVERIFY2(test.startsWith(start) && test.size() > start.size(), qPrintable(test));      // dahinter die Zeit
+        // Die Prüfanweisung klappt auf; ohne eine steht das da.
+        QVERIFY(!findItem(rig.item(gateItem("test")), "checkInstructions")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
+        QTRY_VERIFY(findItem(rig.item(gateItem("test")), "checkInstructions")->isVisible());
+        QCOMPARE(findItem(rig.item(gateItem("test")), "checkInstructions")->property("text").toString(),
+                 english ? QStringLiteral("No instructions, checked at the agent's own discretion.") : QStringLiteral("Ohne Prüfanweisung, nach eigenem Ermessen geprüft."));
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
+        QCOMPARE(findItem(rig.item(gateItem("test")), "checkFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
         if (release) {
-            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
+            const QString by = gate(gateItem("review:sicherheit"));
+            QVERIFY2(by.startsWith(QStringLiteral("Review sicherheit · ") + (english ? "skipped · by you, " : "ausgenommen · von Ihnen, ")), qPrintable(by));
             has("factStateValue", english ? "Branch feature/zwei%2 · commit abcdef012345, reviewed " : "Zweig feature/zwei%2 · Commit abcdef012345, geprüft ");
             QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("Push: <b>main</b> %1"));
             QCOMPARE(rig.item("factShipmentValue")->property("textFormat").toInt(), int(Qt::PlainText));
@@ -2495,8 +2512,9 @@ private slots:
             has("decisionAgree", english ? "I approve exactly this state (abcdef012345)." : "Ich gebe genau diesen Stand frei (abcdef012345).");
             QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
         } else {
-            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
-            has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The review chain of “Eins” stays unchanged.")
+            QCOMPARE(gate(gateItem("review:sicherheit")),
+                     QStringLiteral("Review sicherheit · ") + (english ? "open · no checker in the project" : "offen · kein Prüfer im Projekt"));
+            has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The check chain of “Eins” stays unchanged.")
                                             : QStringLiteral("Gilt nur für %1. Die Prüfkette von „Eins“ bleibt unverändert.")).arg(label));
             has("factRequesterValue", QStringLiteral("Lauf %4 (#%2) · ").replace("%2", QString::number(idOf(1))));
             QCOMPARE(textOf(rig, "decisionReason"), reason);
@@ -2508,7 +2526,7 @@ private slots:
         QTRY_VERIFY(shown(rig, "decisionNote"));
         QTRY_VERIFY(rig.item("decisionSend")->isEnabled());
         QVERIFY(sceneStill(rig.win));
-        has("declineEffect", release ? (english ? "goes back for rework" : "zur Nachbesserung zurück") : (english ? "stays in the review chain" : "bleibt in der Prüfkette"));
+        has("declineEffect", release ? (english ? "goes back for rework" : "zur Nachbesserung zurück") : (english ? "stays in the check chain" : "bleibt in der Prüfkette"));
         shoot(rig.win, QStringLiteral("entscheidung-") + QString::fromLatin1(QTest::currentDataTag()) + QStringLiteral("-ablehnen"));
         const bool texts = !textOf(rig, "decisionSend").contains(QStringLiteral("undefined"));
         QVERIFY(texts);
@@ -2543,7 +2561,7 @@ private slots:
         book.followHierarchy(&rig.store);
         qtmux::hierarchy::Project p = *rig.store.hierarchy().project("e1");
         p.name = QStringLiteral("<b>Eins</b> %1");
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         auto *dlg = rig.root->property("deleting").value<QObject *>();
         QVERIFY(dlg);
@@ -2658,10 +2676,10 @@ private slots:
 
         qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
         e.gates.removeFirst();   // „Test“ fällt aus der Kette
-        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         QTRY_VERIFY(!rig.item("decisionGrant")->isEnabled());
-        QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
-        QTRY_VERIFY(!rig.item("gate-test"));
+        QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QTRY_VERIFY(!rig.item(gateItem("test")));
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
         rig.click("decisionAgree");
         rig.click("decisionGrant");
@@ -2686,13 +2704,13 @@ private slots:
         const bool was = rig.board.blockSignals(true);   // die Meldung kommt nicht an
         Project e = *rig.store.hierarchy().project("e1");
         e.gates = {{GateKind::Test, {}}};
-        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         rig.click("decisionGrant");
         rig.board.blockSignals(was);
         const QString why = qtmux::taskbook::reasonText(qtmux::taskbook::Reason::GatesOpen);
-        QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QCOMPARE(releaseKey(rig), key);
-        QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item("gate-test"));
+        QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item(gateItem("test")));
         QVERIFY(!rig.item("decisionGrant")->isEnabled());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
         rig.click("decisionAgree");
@@ -2738,7 +2756,7 @@ private slots:
         } else {
             qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
             e.name = QStringLiteral("Umbenannt");
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         }
         if (silent) rig.click("closeTaskWithdraw");
         rig.board.blockSignals(was);
@@ -2876,12 +2894,12 @@ private slots:
             Project e = *rig.store.hierarchy().project("e1");
             if (which == QLatin1String("deleting")) {
                 if (refused) QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), QStringLiteral("Zweiter"), {}).ok);
-                else { Project n; n.id = "e2"; n.name = "Zwei"; n.shortName = "E2"; QVERIFY(rig.store.upsertProject(n)); }
+                else { Project n; n.id = "e2"; n.name = "Zwei"; n.shortName = "E2"; QVERIFY(rig.store.upsertProject(gatehelp::old(n))); }
             } else if (shipped && !refused) {
                 QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
             } else if (which == QLatin1String("decision") && !(refused && button != QLatin1String("decisionGrant"))) {
                 e.gates = {{GateKind::Test, {}}};
-                QVERIFY(rig.store.upsertProject(e));
+                QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             } else if (which == QLatin1String("fam")) {
                 if (refused) QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Worker, {}}));
                 else QVERIFY(QMetaObject::invokeMethod(dlg, "choose", Q_ARG(QVariant, QStringLiteral("fam"))));
@@ -2889,7 +2907,7 @@ private slots:
                 dlg->setProperty("consequences", QStringLiteral("Eine Folge, die eben noch nicht dastand."));
             } else {
                 e.name = QStringLiteral("Umbenannt");
-                QVERIFY(rig.store.upsertProject(e));
+                QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             }
         };
         const auto hit = [&] {
@@ -3051,7 +3069,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dlg, "startDecline"));
         QTRY_VERIFY(rig.item("decisionNote")->hasActiveFocus());
         typeText(rig.win, "noch");
-        const auto gates = [&](QList<Gate> g) { Project e = *rig.store.hierarchy().project("e1"); e.gates = g; return rig.store.upsertProject(e); };
+        const auto gates = [&](QList<Gate> g) { Project e = *rig.store.hierarchy().project("e1"); e.gates = g; return rig.store.upsertProject(gatehelp::old(e)); };
         QVERIFY(gates({{GateKind::Test, {}}}));
         QTRY_VERIFY(!dlg->property("message").toString().isEmpty());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionNote"));
@@ -3330,7 +3348,7 @@ private slots:
         QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());
         qtmux::hierarchy::Project n;
         n.id = "e2"; n.name = "Zwei"; n.shortName = "E2";
-        QVERIFY(rig.store.upsertProject(n));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(n)));
         QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
         QVERIFY(sceneStill(rig.win));
         QCOMPARE(span("projectDeleteCancel").right(), right);
@@ -3601,7 +3619,7 @@ private slots:
         h.upsertFamily({QStringLiteral("f1"), QStringLiteral("Familie")});
         Project p = *h.project("e1");
         p.familyId = QStringLiteral("f1");
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership({uid(3), {NodeKind::Family, "f1"}, Role::MetaCoordinator, {}});
         h.setMembership({uid(4), {NodeKind::Project, "e1"}, Role::Worker, {}});
         rig.store.replace(h);
@@ -3767,6 +3785,132 @@ private slots:
 
     // Zweite Nachbesserung, R4: Jede Art, die der Kern liefert, hat Titel, vollständigen Satz und
     // einen Handgriff, der wirkt, auf Deutsch und Englisch.
+    // „Wartende Prüfungen“ (QTMUX-187): Der Auftrag klappt auf und nennt seine Prüfschritte; gezeigt wird die
+    // Prüfanweisung, nach der geurteilt wurde, sonst die heutige. Was offen ist, übersteht eine Änderung am Buch.
+    void pendingReviewsShowTheirChecks()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        using qtmux::taskbook::Op;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        Project e = *rig.store.hierarchy().project("e1");
+        e.gates = {Gate{GateKind::Test, {}, "a", "Einheit %2", "Von damals <b>."}, Gate{GateKind::Test, {}, "b", "Gerät", "Flashen."},
+                   Gate{GateKind::Review, {}, "c", "Lesen", {}}};
+        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Tester, {}}));
+        const auto ref = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Titel %1 %2", {}).task.ref;
+        qtmux::taskbook::OpArgs a;
+        a.commit = QString::fromLatin1(kCommit);
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Start, {}).ok);
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Submit, a).ok);
+        a.gate = QStringLiteral("a");
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(3)), ref, Op::Verdict, a).ok);
+        e = *rig.store.hierarchy().project("e1");
+        e.gates[0].instructions = QStringLiteral("Von heute.");
+        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+
+        const QString name = QStringLiteral("pendingReview-project:e1#%1").arg(ref.number);
+        QTRY_VERIFY2(rig.item(name), qPrintable(name));
+        const auto part = [&](const char *check, const char *what) {
+            QQuickItem *row = findItem(rig.item(name), QString::fromLatin1(check));
+            QQuickItem *t = row ? findItem(row, what) : nullptr;
+            return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
+        };
+        QCOMPARE(part("check-a", "checkName"), QStringLiteral("(fehlt)"));
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(name), "reviewCaret"), "toggled"));
+        QTRY_COMPARE(part("check-a", "checkName"), QStringLiteral("Einheit %2"));
+        QCOMPARE(part("check-a", "checkState"), QStringLiteral("bestanden"));
+        QVERIFY2(part("check-a", "checkWho").startsWith(QStringLiteral("Sitzung 3 (#")), qPrintable(part("check-a", "checkWho")));
+        QCOMPARE(part("check-b", "checkState"), QStringLiteral("offen"));
+        QCOMPARE(part("check-c", "checkState"), QStringLiteral("wartet auf Schritt 2"));
+        QCOMPARE(part("check-c", "checkWho"), QStringLiteral("kein Prüfer im Projekt"));
+        QCOMPARE(findItem(findItem(rig.item(name), "check-c"), "checkSign")->property("text").toString(), QString());
+        for (const char *c : {"check-a", "check-b"}) QVERIFY(QMetaObject::invokeMethod(findItem(findItem(rig.item(name), QString::fromLatin1(c)), "checkToggle"), "clicked"));
+        QTRY_COMPARE(part("check-a", "checkInstructions"), QStringLiteral("Von damals <b>."));
+        // Weicht sie von der heutigen ab, sagt die Zeile es; bei einem offenen Schritt nie.
+        QVERIFY2(part("check-a", "checkToggle").endsWith(QStringLiteral("Prüfanweisung, nach der geurteilt wurde")), qPrintable(part("check-a", "checkToggle")));
+        QVERIFY2(part("check-b", "checkToggle").endsWith(QStringLiteral(" Prüfanweisung")), qPrintable(part("check-b", "checkToggle")));
+        // Nichts ragt aus dem Seitenfeld, auch nicht mit breiten Zeichen.
+        QVERIFY(sceneStill(rig.win));
+        const QRectF panel = rig.item("waitingPanel")->mapRectToScene(QRectF(0, 0, rig.item("waitingPanel")->width(), 1));
+        const std::function<void(QQuickItem *)> inside = [&](QQuickItem *i) {
+            if (!i->isVisible()) return;
+            const QRectF s = i->mapRectToScene(QRectF(0, 0, i->width(), 1));
+            if (i->inherits("QQuickText"))
+                QVERIFY2(s.right() <= panel.right() + 1, qPrintable(i->objectName() + u' ' + i->property("text").toString() + QStringLiteral(" bis %1 von %2").arg(s.right()).arg(panel.right())));
+            for (QQuickItem *c : i->childItems()) inside(c);
+        };
+        inside(rig.item(name));
+        // Ändert sich das Buch anderswo, bleiben die Zeilen dieselben, und mit ihnen der Fokus darauf.
+        QQuickItem *top = rig.item("waitingPanel");
+        while (top && !top->property("boardRev").isValid()) top = top->parentItem();
+        QVERIFY(top);
+        const int rev = top->property("boardRev").toInt();
+        QPointer<QQuickItem> toggle = findItem(findItem(rig.item(name), "check-b"), "checkToggle");
+        toggle->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Anderswo", {}).ok);
+        QTRY_VERIFY(top->property("boardRev").toInt() > rev);
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(toggle && findItem(findItem(rig.item(name), "check-b"), "checkToggle") == toggle);
+        if (rig.win->isActive()) QVERIFY(toggle->hasActiveFocus());
+        QCOMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
+        QCOMPARE(part("check-c", "checkInstructions"), QStringLiteral("(fehlt)"));
+        shoot(rig.win, QStringLiteral("wartende-pruefung-schritte"));
+        a.gate = QStringLiteral("b");
+        a.verdict = qtmux::taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("Bootet nicht");
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(3)), ref, Op::Verdict, a).ok);
+        // Beanstandet geht der Auftrag in die Nachbesserung und verlässt die Liste; neu gemeldet steht er offen da.
+        QTRY_VERIFY(!rig.item(name));
+        a = {};
+        a.commit = QString::fromLatin1(kCommit).replace('a', 'c');
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Submit, a).ok);
+        QTRY_VERIFY(rig.item(name));
+        QTRY_COMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
+        QCOMPARE(part("check-a", "checkInstructions"), QStringLiteral("Von heute."));
+    }
+
+    // Eine beim Lesen bereinigte Datei (QTMUX-187): Titel, Satz des Kerns, „Verstanden“, kein „gesperrt“.
+    void aCleanedFileIsToldAndDismissed()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(2, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+        Project p;
+        p.id = "e1";
+        p.name = p.shortName = "Eins";
+        p.gates = {Gate{GateKind::Test, {}, "u", "Einheit", {}}};
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.saveNow());
+        QFile f(rig.store.filePath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QByteArray data = f.readAll();
+        f.close();
+        QVERIFY(data.contains("Einheit"));
+        data.replace("Einheit", "Ein\\u200bheit");
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        f.close();
+        rig.store.load();
+        QCOMPARE(rig.board.cleanedNotices().size(), 1);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("waiting-cleaned-structure"));
+        QStringList texts;
+        for (QQuickItem *i : rig.item("waiting-cleaned-structure")->findChildren<QQuickItem *>())
+            if (i->inherits("QQuickText") && i->isVisible()) texts << i->property("text").toString();
+        QVERIFY2(texts.contains(QStringLiteral("Datei bereinigt")) && texts.contains(rig.store.cleanedNotice()), qPrintable(texts.join(u'|')));
+        QVERIFY(!texts.contains(QStringLiteral("Später")) && !texts.contains(QStringLiteral("Erneut speichern")));
+        rig.click("dismiss-cleaned-structure");
+        QTRY_VERIFY(!rig.item("waiting-cleaned-structure"));
+        QVERIFY(rig.store.cleanedNotice().isEmpty());
+    }
+
     void everyWaitingKindSpeaksAndActs_data()
     {
         QTest::addColumn<QString>("kind");
@@ -3776,13 +3920,13 @@ private slots:
         QTest::addColumn<bool>("english");
         const struct { const char *kind, *title, *detail, *handle, *titleEn, *detailEn; } rows[] = {
             {"exception", "Ausnahme von der Prüfkette",
-             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Tor „Review sicherheit“. Begründung: kein Prüfer da", "review-",
-             "Exception to the review chain",
-             "“Lauf %4” (#%2) asks for an exception from the gate “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
+             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Prüfschritt „Review sicherheit“. Begründung: kein Prüfer da", "review-",
+             "Exception to the check chain",
+             "“Lauf %4” (#%2) asks for an exception from the check “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
             {"exception-gone", "Ausnahme von der Prüfkette",
-             "In Projekt „Eins“ ist eine Ausnahme vom Tor „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "review-decline",
-             "Exception to the review chain",
-             "An exception from the gate “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
+             "In Projekt „Eins“ ist eine Ausnahme vom Prüfschritt „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "review-decline",
+             "Exception to the check chain",
+             "An exception from the check “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
             {"release", "Auslieferung freigeben", "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Auslieferung geben Sie frei.", "review-",
              "Approve release", "The review in project “Eins” is complete. You approve the release."},
             {"release-vacant", "Auslieferung freigeben",
@@ -3845,7 +3989,7 @@ private slots:
             QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
             Project e; e.id = "e1"; e.name = "Eins"; e.shortName = "E1";
             if (fam) e.familyId = "fam";
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             if (fam) QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
             if (!fileCase)
                 QVERIFY(rig.store.setMembership({uid(1), {fam ? NodeKind::Family : NodeKind::Project, fam ? "fam" : "e1"}, Role::Tester, {}}));
@@ -3861,7 +4005,7 @@ private slots:
             if (next) e.familyId = "fam";
             const bool ask = kind.startsWith(QLatin1String("exception"));
             if (ask) { e.reviewProfiles = {"sicherheit"}; e.gates = {{GateKind::Review, "sicherheit"}}; }
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             if (kind == QLatin1String("release-gone"))
                 QVERIFY(rig.store.setMembership({uid(8), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
             if (ask) {
@@ -4012,7 +4156,7 @@ private slots:
         if (exc) {
             Project e = *rig.store.hierarchy().project("e1");
             e.gates = {{GateKind::Test, {}}};
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             const auto r = book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), "Zweiter", {});
             QVERIFY(r.ok);
             ref = r.task.ref;
@@ -4087,7 +4231,7 @@ private slots:
         // Projekt in die Familie mit Meta-Coordinator #3 (läuft): Er gibt frei, nicht der Mensch.
         Project p = *rig.store.hierarchy().project("e1");
         p.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
         QVERIFY(releaseKey(rig).isEmpty());
         QVERIFY2(openOverview(rig), qPrintable(m_why));
@@ -4282,6 +4426,49 @@ private slots:
         rig.click("applyButton");
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(int(h.membershipOf(uid(2))->role), int(qtmux::hierarchy::Role::None));
+    }
+    // Verliert ein Prüfschritt seinen letzten Prüfer, geht das auch ohne offene Aufträge nicht still: ein Satz und ein
+    // Häkchen, das nur für genau diese Wahl gilt.
+    void takingTheLastCheckerNeedsATick()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig;
+        const auto &h = rig.store.hierarchy();
+        Project a = *h.project("alpha");
+        a.gates = {Gate{GateKind::Test, {}, "g1", "Gerät %2", {}}};
+        QVERIFY(rig.store.upsertProject(a));
+        for (const Membership &m : h.memberships())
+            if (m.role == Role::Tester) rig.store.clearMembership(m.sessionUid);
+        const Membership was{uid(2), {NodeKind::Project, "alpha"}, Role::Tester, {}};
+        QVERIFY(rig.store.setMembership(was));
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QVERIFY(!rig.item("blockedLabel")->isVisible());
+        QQuickItem *tick = rig.item("blockedCheck"), *apply = rig.item("applyButton");
+        const auto role = [&] { const auto m = h.membershipOf(uid(2)); return m ? m->role : Role::None; };
+        rig.click("role-worker");
+        QTRY_VERIFY(rig.item("blockedLabel")->isVisible() && tick->isVisible());
+        QCOMPARE(rig.item("blockedLabel")->property("text").toString(),
+                 QStringLiteral("Der Prüfschritt „Gerät %2“ in „%1“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.").replace(QStringLiteral("%1"), a.name));
+        QVERIFY(dialogsSettled(rig.dlg) && !apply->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "apply"));       // auch nicht über Enter
+        QCOMPARE(int(role()), int(Role::Tester));
+        tick->setProperty("checked", true);
+        QTRY_VERIFY(apply->isEnabled());
+        shoot(rig.win, QStringLiteral("dialog-letzter-pruefer"));
+        // Andere Wahl, gleicher Satz: Das Häkchen beginnt neu.
+        rig.click("role-none");
+        QTRY_VERIFY(!tick->property("checked").toBool() && !apply->isEnabled());
+        // Gibt es einen zweiten Tester, fällt die Frage weg.
+        QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "alpha"}, Role::Tester, {}}));
+        QTRY_VERIFY(!tick->isVisible());
+        rig.store.clearMembership(uid(3));
+        QTRY_VERIFY(tick->isVisible() && !tick->property("checked").toBool());
+        tick->setProperty("checked", true);
+        QVERIFY(dialogsSettled(rig.dlg));
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(int(role()), int(Role::None));
     }
     void dialogFitsANarrowWindow_data()
     {

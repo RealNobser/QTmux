@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
+#include "gate_helpers.h"
 #include "HierarchyStore.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -43,7 +44,7 @@ hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, boo
     p.reviewProfiles = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")};
     if (!extraProfile.isEmpty()) p.reviewProfiles << extraProfile;
     p.release = rule;
-    h.upsertProject(p);
+    h.upsertProject(gatehelp::old(p));
     const NodeRef P{NodeKind::Project, pid};
     if (coordinator) h.setMembership(Membership{kC, P, Role::Coordinator, {}});
     h.setMembership(Membership{kW, P, Role::Worker, {}});
@@ -127,13 +128,13 @@ private slots:
         QVERIFY(changed.size() >= 1);
         const QVariantMap item = rig.only("exception");
         QCOMPARE(item.value("taskId").toString(), QStringLiteral("A-1"));
-        QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a"));
+        QCOMPARE(item.value("gate").toString(), gatehelp::id("P1", "review:a"));
         QCOMPARE(item.value("reason").toString(), QStringLiteral("kein Reviewer"));
         QCOMPARE(item.value("bySession").toInt(), rig.ids.value(kW));
         notices.clear();
         QCOMPARE(rig.board.grant(item.value("key").toString(), QStringLiteral("ok")), QString());
         QVERIFY(rig.only("exception").isEmpty());
-        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a")), taskbook::GateState::Waived);
+        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), gatehelp::id("P1", "review:a")), taskbook::GateState::Waived);
         // Die Benachrichtigung entsteht (zugestellt wird sie vom Server über das Signal).
         QCOMPARE(notices.size(), 1);
         bool toWorker = false;
@@ -235,7 +236,7 @@ private slots:
         auto gates = [&rig](const QList<Gate> &g) {
             hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
             p.gates = g;
-            QVERIFY(rig.store.upsertProject(p));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         };
         auto refused = [&rig, &ref](const QString &gate) {
             OpArgs x;
@@ -254,7 +255,7 @@ private slots:
         gates({Gate{GateKind::Test, {}}});
         a.gate = QStringLiteral("test");
         rig.apply(kW, ref, Op::RequestException, a);
-        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        QCOMPARE(rig.only("exception").value("gate").toString(), gatehelp::id("P1", "test"));
         a.commit = kA;
         rig.apply(kT, ref, Op::Verdict, a);
         QCOMPARE(rig.book.book().find(ref)->state, taskbook::State::Approved);
@@ -263,7 +264,7 @@ private slots:
         // Ein neuer Commit öffnet das Tor wieder, und mit ihm die Bitte.
         a.commit = QStringLiteral("bbbbbbb2222");
         rig.apply(kW, ref, Op::Submit, a);
-        QCOMPARE(rig.only("exception").value("gate").toString(), QStringLiteral("test"));
+        QCOMPARE(rig.only("exception").value("gate").toString(), gatehelp::id("P1", "test"));
         QCOMPARE(rig.board.grant(rig.only("exception").value("key").toString()), QString());
 
         // Bestanden, während ein anderes Tor noch offen ist; und eine Bitte, während der Auftrag nach
@@ -416,7 +417,7 @@ private slots:
         QVERIFY(rig.store.upsertFamily({QStringLiteral("F"), QStringLiteral("Werk")}));
         hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
         p.familyId = QStringLiteral("F");
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({kT, {NodeKind::Family, QStringLiteral("F")}, Role::MetaCoordinator, {}}));
         const taskbook::Result fam = rig.book.assign(rig.h(), Caller::session(kT), kC, QStringLiteral("Ganzes"), {});
         QVERIFY(fam.ok);
@@ -572,11 +573,11 @@ private slots:
         a.gate = QStringLiteral("review:a|b");
         rig.apply(kW, ref, Op::RequestException, a);
         const QVariantMap item = rig.only("exception");
-        QCOMPARE(item.value("gate").toString(), QStringLiteral("review:a|b"));
+        QCOMPARE(item.value("gate").toString(), gatehelp::id(pid, "review:a|b"));
         const QString key = item.value("key").toString();
         QCOMPARE(key.count(QLatin1Char('|')), 6);   // genau sieben Teile
         QCOMPARE(rig.board.grant(key), QString());
-        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), QStringLiteral("review:a|b")),
+        QCOMPARE(taskbook::gateState(*rig.book.book().find(ref), gatehelp::id(pid, "review:a|b")),
                  taskbook::GateState::Waived);
         // Unbesetzte Stelle mit derselben Kennung: drei Teile.
         Rig empty({}, hierarchy::ReleaseRule::HumanOnly, false, pid);
@@ -632,7 +633,7 @@ private slots:
         h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
         hierarchy::Project p = *h.project(QStringLiteral("P1"));
         p.familyId = QStringLiteral("F1");
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership(Membership{QStringLiteral("f0000000-0000-4000-8000-00000000000a"),
                                    NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
         meta.store.replace(h);
@@ -660,7 +661,7 @@ private slots:
         hv.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
         hierarchy::Project pv = *hv.project(QStringLiteral("P1"));
         pv.familyId = QStringLiteral("F1");
-        hv.upsertProject(pv);
+        hv.upsertProject(gatehelp::old(pv));
         vacant.store.replace(hv);
         vacant.inReview();
         QCOMPARE(vacant.only("release").value("why").toString(), QStringLiteral("vacant"));
@@ -765,7 +766,7 @@ private slots:
         hierarchy::Project two;
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
-        h.upsertProject(two);
+        h.upsertProject(gatehelp::old(two));
         if (what == QStringLiteral("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
         else if (what == QLatin1String("andere Rolle")) h.setMembership(Membership{kW, {NodeKind::Project, "P1"}, Role::Reviewer, {QStringLiteral("a")}});
         else if (what == QStringLiteral("ohne Zugehörigkeit")) h.clearMembership(kW);
@@ -840,7 +841,7 @@ private slots:
         hierarchy::Project two;
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
-        QVERIFY(rig.store.upsertProject(two));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(two)));
         QVERIFY(rig.store.setMembership({kT, {NodeKind::Project, two.id}, Role::Worker, {}}));
         const taskbook::Result r = rig.book.assign(rig.h(), Caller::human(), kT, QStringLiteral("Anderer"), {});
         QVERIFY(r.ok);
@@ -848,6 +849,79 @@ private slots:
         QCOMPARE(one.value("taskId").toString(), other.value("taskId").toString());
         QVERIFY(one.value("waitsForYou").toBool() && !one.value("waitsForOthers").toBool());
         QVERIFY(!other.value("waitsForYou").toBool() && !other.value("waitsForOthers").toBool());
+    }
+
+    /// QTMUX-187: die Prüfschritte eines Auftrags für die Oberfläche.
+    void checksOfATask()
+    {
+        const auto step = [](const char *id, const char *name, GateKind kind, const char *profile, const char *text) {
+            return Gate{kind, QString::fromUtf8(profile), QString::fromUtf8(id), QString::fromUtf8(name), QString::fromUtf8(text)};
+        };
+        const QList<Gate> chain{step("u", "Unit-Tests", GateKind::Test, "", "Alle."), step("g", "Am Gerät", GateKind::Test, "", ""),
+                                step("s", "Sicherheit", GateKind::Review, "a", "Lesen.")};
+        Rig rig(chain, hierarchy::ReleaseRule::HumanOnly);
+        const taskbook::TaskRef ref = rig.inReview();
+        OpArgs a;
+        a.gate = QStringLiteral("u");
+        a.commit = kA;
+        a.text = QStringLiteral("42 Fälle");
+        rig.apply(kT, ref, Op::Verdict, a);
+        QVERIFY(!rig.board.checks("project:P1", ref.number).value("steps").toList().at(0).toMap().value("instructionsChanged").toBool());
+        // Danach ändert der Mensch die Anweisung: Am Urteil steht die von damals.
+        hierarchy::Project p = *rig.h().project("P1");
+        p.gates[0].instructions = QStringLiteral("Neue Anweisung.");
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
+        const QVariantMap r = rig.board.checks("project:P1", ref.number);
+        QVERIFY(r.value("ok").toBool());
+        const QVariantList s = r.value("steps").toList();
+        QCOMPARE(s.size(), 3);
+        const auto at = [&s](int i, const char *key) { return s.at(i).toMap().value(QString::fromLatin1(key)); };
+        QCOMPARE(at(0, "state").toString(), QStringLiteral("passed"));
+        QCOMPARE(at(0, "by").toStringList(), QStringList{kT});
+        QCOMPARE(at(0, "instructions").toString(), QStringLiteral("Alle."));
+        QVERIFY(at(0, "asJudged").toBool() && at(0, "atMs").toDouble() > 0);
+        QVERIFY(at(0, "instructionsChanged").toBool() && !at(1, "instructionsChanged").toBool());
+        QCOMPARE(at(0, "finding").toString(), QStringLiteral("42 Fälle"));
+        QCOMPARE(at(1, "state").toString(), QStringLiteral("open"));
+        QCOMPARE(at(1, "waitsFor").toInt(), 0);
+        QCOMPARE(at(1, "by").toStringList(), QStringList{kT});
+        QVERIFY(!at(1, "noChecker").toBool() && !at(1, "asJudged").toBool());
+        QCOMPARE(at(2, "waitsFor").toInt(), 2);
+        QCOMPARE(at(2, "kind").toString(), QStringLiteral("review"));
+        QCOMPARE(at(2, "instructions").toString(), QStringLiteral("Lesen."));
+        QVERIFY(at(2, "noChecker").toBool());      // im Projekt gibt es keinen Reviewer
+        a.gate = QStringLiteral("s");
+        QVERIFY(rig.book.apply(rig.h(), Caller::human(), ref, Op::GrantException, a).ok);
+        const QVariantMap waived = rig.board.checks("project:P1", ref.number).value("steps").toList().at(2).toMap();
+        QCOMPARE(waived.value("state").toString(), QStringLiteral("waived"));
+        QVERIFY(waived.value("atMs").toDouble() > 0 && waived.value("by").toStringList().isEmpty() && !waived.value("noChecker").toBool());
+        QVERIFY(!rig.board.checks("project:P1", 99).value("ok").toBool());
+        // Kachel und Liste kennen den Stand „wartet“ nicht als eigenen Wert.
+        for (const QVariant &g : rig.board.tileFor(rig.ids.value(kW)).value("gates").toList())
+            QVERIFY(QStringList({"open", "passed", "flagged", "waived"}).contains(g.toMap().value("state").toString()));
+    }
+
+    /// Hinweise nach dem Lesen beschädigter Dateien; abhaken schreibt die bereinigte Fassung.
+    void cleanedFilesAreTold()
+    {
+        Rig rig({Gate{GateKind::Test, {}}}, hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY(rig.board.cleanedNotices().isEmpty());
+        const QString path = rig.store.filePath();
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QByteArray data = f.readAll();
+        f.close();
+        data.replace("\"name\":\"Test\"", "\"name\":\"Te\\u200bst\"");
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        f.close();
+        rig.store.load();
+        const QVariantList n = rig.board.cleanedNotices();
+        QCOMPARE(n.size(), 1);
+        QCOMPARE(n.first().toMap().value("key").toString(), QStringLiteral("structure"));
+        QVERIFY(!n.first().toMap().value("text").toString().isEmpty());
+        QSignalSpy changed(&rig.board, &TaskBoard::waitingChanged);
+        rig.board.dismissCleaned(QStringLiteral("structure"));
+        QVERIFY(changed.size() >= 1 && rig.board.cleanedNotices().isEmpty());
     }
 
     void withoutStoresNothing()

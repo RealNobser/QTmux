@@ -75,6 +75,10 @@ public:
 
     void load();
     LoadState loadState() const { return m_state; }
+    /// Nahm das Lesen verbotene Zeichen aus der Datei, der Satz dazu für den Menschen; leer = nein oder
+    /// abgehakt. Vor dem nächsten Schreiben entsteht eine Sicherung.
+    QString cleanedNotice() const { return m_cleanedNotice; }
+    void dismissCleanedNotice();
     /// Darf diese Datei in dieser Laufzeit geschrieben werden?
     /// Zählt jede Änderung in diesem Lauf. Eine Bestätigung des Menschen hängt daran: Sie gilt nur
     /// für den Stand, den er gesehen hat, auch wenn später derselbe Aufbau wiederkehrt.
@@ -186,6 +190,9 @@ private:
     QString m_backupPath;
     QString m_lastWriteError;
     bool m_dirty = false;
+    /// Gelesen aus einer älteren Fassung oder beim Lesen bereinigt: Vor dem ersten Schreiben kommt eine Sicherung.
+    bool m_backupFirst = false;
+    QString m_cleanedNotice;
     int m_saveDelayMs = 2000;
     QTimer *m_saveTimer = nullptr;
     QTimer *m_auditTimer = nullptr;

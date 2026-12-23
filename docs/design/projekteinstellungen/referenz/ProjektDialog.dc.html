@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Projekteinstellungen, klickbar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ps-hell{color-scheme:light;--main:#FDFDFD;--sb:#F2F2F2;--el:#E6E6E8;--hov:#D9D9DB;--sel:#BFD2FB;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--acc:#2F6DF5;--link:#1B1D26;--acct:#FFFFFF;--ok:#078737;--warn:#765B0D;--dan:#BE3432;--r-worker:#2A62D8;--r-rev:#B4520A;--r-test:#0A7A93}
+.ps-dunkel{color-scheme:dark;--main:#1E1F29;--sb:#282933;--el:#32333D;--hov:#3E3F49;--sel:#304069;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--acc:#5B8CFF;--link:#E6E7EE;--acct:#111111;--ok:#46D369;--warn:#F5C451;--dan:#FD6F63;--r-worker:#6E9BFF;--r-rev:#F59A4A;--r-test:#3CCBE6}
+.ps-mut{color:var(--mut)}.ps-l{font-size:12px;line-height:16px;color:var(--mut)}
+.ps-h{font-size:12px;line-height:16px;font-weight:600;color:var(--mut);padding:0 8px 6px}
+.ps-f{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);color:var(--fg);font:inherit;padding:0 8px;width:100%}
+.ps-ta{padding:5px 8px;resize:none;display:block;line-height:18px}
+.ps-b{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--el);color:var(--fg);font:inherit;font-weight:500;padding:0 12px;white-space:nowrap;cursor:pointer;flex:none}
+.ps-b:hover{background:var(--hov)}.ps-b:disabled,.ps-p:disabled{opacity:.45;cursor:default}.ps-p{font-weight:600}
+.ps-link{border:0;background:none;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;padding:2px 4px;cursor:pointer;white-space:nowrap}
+.ps-row{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;box-sizing:border-box;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;text-align:left;padding:0 8px;cursor:pointer;position:relative}
+.ps-row:hover{background:var(--hov)}.ps-on,.ps-on:hover{background:var(--sel)}
+.ps-node{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 8px;position:relative}
+.ps-rail{width:20px;align-self:stretch;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
+.ps-ln{position:absolute;left:9px;top:0;bottom:0;border-left:2px solid var(--mut);opacity:.55}.ps-lnb{top:50%}.ps-lnt{bottom:50%}
+.ps-num{position:relative;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--mut);background:var(--main);color:var(--fg);font-size:11px;line-height:17px;font-weight:700;text-align:center}
+.ps-dot{position:relative;width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--mut);background:var(--sb)}
+.ps-chip{display:inline-flex;align-items:center;gap:6px;height:24px;box-sizing:border-box;border:1px solid var(--bd);border-radius:12px;padding:0 10px;background:var(--sb);white-space:nowrap}
+.ps-pop{position:absolute;z-index:5;background:var(--main);border:1px solid var(--bd);border-radius:8px;padding:4px;box-sizing:border-box}
+.ps-mi{display:flex;gap:8px;width:100%;box-sizing:border-box;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;text-align:left;padding:6px 8px;cursor:pointer}.ps-mi:hover{background:var(--hov)}
+.ps button:focus-visible,.ps input:focus-visible,.ps textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ps-on .ps-sub,.ps-row:hover .ps-sub,.ps-on .ps-mut,.ps-row:hover .ps-mut,.ps-pop .ps-mut{color:var(--fg)!important}
+.ps-pop{background:var(--el)}
+.ps-mi.ps-on{background:var(--sel)}
+.ps *{scrollbar-width:thin;scrollbar-color:var(--mut) transparent}
+</style>
+</helmet>
+<div class="{{rootCls}}" style="width:{{w}}px;height:{{h}}px;box-sizing:border-box;background:var(--el);color:var(--fg);border:1px solid var(--bd);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:18px;position:relative;text-align:left">
+<div style="padding:16px 20px 12px;font-size:15px;line-height:20px;font-weight:700;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.title}}</div>
+
+<sc-if value="{{isEdit}}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;min-height:0;display:flex;border-top:1px solid var(--bd)">
+<div style="width:252px;flex:none;box-sizing:border-box;background:var(--main);border-right:1px solid var(--bd);padding:12px 8px;display:flex;flex-direction:column;overflow-y:auto">
+<div class="ps-h">{{t.flow}}</div>
+<div class="ps-node"><span class="ps-rail"><span class="ps-ln ps-lnb"></span><span class="ps-dot"></span></span><span class="ps-mut">{{t.f_start}}</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+<div style="position:relative">
+<button type="button" class="{{r.cls}}" onClick="{{r.pick}}" aria-label="{{r.sr}}">
+<span class="ps-rail"><span class="ps-ln"></span><span class="ps-num">{{r.n}}</span></span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;opacity:{{r.op}};padding-right:{{r.pad}}px">
+<span style="display:flex;align-items:center;gap:6px;min-width:0"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="{{r.icon}}" style="fill:{{r.color}}"></path></svg><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:{{r.deco}}">{{r.name}}</span></span>
+<span style="display:flex;align-items:center;gap:4px;min-width:0"><sc-if value="{{r.warn}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex:none"><path d="M6 1.2 L11.2 10.6 H0.8 Z M6 4.8 V7.2 M6 8.9 V9" fill="none" style="stroke:var(--warn)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if><span class="ps-sub" style="font-size:11px;line-height:15px;color:{{r.subc}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.sub}}</span></span>
+</span></button>
+<sc-if value="{{r.gone}}" hint-placeholder-val="{{ false }}"><button type="button" class="ps-link" onClick="{{r.undo}}" style="position:absolute;right:6px;top:10px;font-size:12px">{{t.undo}}</button></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noSteps}}" hint-placeholder-val="{{ false }}"><div class="ps-node"><span class="ps-rail"><span class="ps-ln" style="border-left-style:dashed"></span></span><span style="color:var(--warn);font-weight:600">{{t.f_none}}</span></div></sc-if>
+<div style="position:relative">
+<button type="button" class="ps-row" onClick="{{toggleAdd}}" aria-expanded="{{addOpen}}" style="min-height:30px"><span class="ps-rail"><span class="ps-ln"></span><span class="ps-num" style="border-style:dashed">+</span></span><span style="color:var(--link);font-weight:600">{{t.add}}</span></button>
+
+</div>
+<div class="ps-node"><span class="ps-rail"><span class="ps-ln"></span><span class="ps-dot" style="background:var(--ok);border-color:var(--ok)"></span></span><span style="font-weight:600">{{t.f_ok}}</span></div>
+<button type="button" class="{{relCls}}" onClick="{{pickRel}}"><span class="ps-rail"><span class="ps-ln ps-lnt"></span><span class="ps-dot" style="border-radius:2px"></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:600">{{t.w_release}}</span><span class="ps-sub" style="font-size:11px;line-height:15px;color:{{relC}};font-weight:{{relW}}">{{relT}}</span></span></button>
+<div style="border-top:1px solid var(--bd);margin:10px 4px 8px"></div>
+<div class="ps-h">{{t.proj}}</div>
+<button type="button" class="{{profCls}}" onClick="{{pickProf}}" style="padding-left:8px;min-height:28px"><span style="flex:1">{{t.profiles}}</span><span class="ps-mut">{{profN}}</span></button>
+<button type="button" class="{{maxCls}}" onClick="{{pickMax}}" style="padding-left:8px;min-height:28px"><span style="flex:1;white-space:nowrap">{{t.max_s}}</span><span class="ps-sub" style="color:{{maxC}};white-space:nowrap">{{maxT}}</span></button>
+</div>
+
+<div style="flex:1;min-width:0;padding:16px 20px;box-sizing:border-box;overflow-y:auto;background:var(--main);display:flex;flex-direction:column;gap:12px">
+
+<sc-if value="{{pEmpty}}" hint-placeholder-val="{{ false }}">
+<b style="font-size:14px">{{t.e_title}}</b><span>{{t.e_text}}</span>
+<div><button type="button" class="ps-b" onClick="{{suggest}}" style="border-color:var(--acc);font-weight:600">{{t.e_btn}}</button></div>
+<span class="ps-mut">{{t.e_or}}</span>
+</sc-if>
+
+<sc-if value="{{pStep}}" hint-placeholder-val="{{ true }}">
+<b style="font-size:14px">{{stepT}}</b>
+<div style="display:flex;gap:12px;align-items:flex-start">
+<label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.name}}</span><input class="ps-f" type="text" maxlength="120" value="{{cur.name}}" onChange="{{setName}}" style="border-color:{{nameBd}}"><sc-if value="{{nameErr}}" hint-placeholder-val="{{ false }}"><span style="color:var(--dan);font-size:12px">{{nameErr}}</span></sc-if></label>
+<div style="flex:none;display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.kind}}</span><div style="display:flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;height:28px;box-sizing:border-box;background:var(--main)">
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{k.go}}" aria-pressed="{{k.on}}" style="border:0;font:inherit;padding:0 12px;display:flex;align-items:center;gap:6px;cursor:pointer;background:{{k.bg}};color:var(--fg);font-weight:{{k.fw}}"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{k.icon}}" style="fill:{{k.color}}"></path></svg>{{k.t}}</button></sc-for>
+</div></div>
+</div>
+<sc-if value="{{isRev}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px;position:relative"><span class="ps-l">{{t.req}}</span>
+<button type="button" class="ps-f" onClick="{{toggleReq}}" aria-expanded="{{reqOpen}}" style="display:flex;align-items:center;text-align:left;cursor:pointer"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{reqT}}</span><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 L6 8 L10 4" fill="none" style="stroke:var(--mut)" stroke-width="1.6"></path></svg></button>
+<sc-if value="{{reqD}}" hint-placeholder-val="{{ false }}"><span class="ps-mut" style="font-size:12px;line-height:16px">{{reqD}}</span></sc-if>
+<sc-if value="{{reqOpen}}" hint-placeholder-val="{{ false }}"><div class="ps-pop" style="left:0;right:0;top:52px">
+<sc-for list="{{reqItems}}" as="q" hint-placeholder-count="3"><button type="button" class="{{q.cls}}" onClick="{{q.go}}"><span><span style="font-weight:600">{{q.t}}</span><sc-if value="{{q.s}}" hint-placeholder-val="{{ true }}"><br><span class="ps-mut" style="font-size:12px;line-height:16px">{{q.s}}</span></sc-if></span></button></sc-for>
+</div></sc-if>
+<sc-if value="{{newProf}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--acc);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin-top:4px"><b>{{t.p_new}}</b>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.name}}</span><input class="ps-f" type="text" maxlength="120" value="{{np.name}}" onChange="{{npName}}"></label>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.p_desc}}</span><textarea class="ps-f ps-ta" style="height:48px" value="{{np.desc}}" onChange="{{npDesc}}" placeholder="{{t.p_ph}}"></textarea></label>
+<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ps-b" onClick="{{npCancel}}">{{t.cancel}}</button><button type="button" class="ps-b" onClick="{{npOk}}" style="border-color:var(--acc);font-weight:600">{{t.p_create}}</button></div></div></sc-if>
+</div>
+</sc-if>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.instr}}</span><textarea class="ps-f ps-ta" style="height:{{taH}}px" maxlength="2000" value="{{cur.instr}}" onChange="{{setInstr}}"></textarea></label>
+<div style="display:flex;align-items:center;gap:8px;margin-top:-8px;font-size:12px;line-height:16px;min-height:20px"><span style="flex:1;color:{{instrC}}">{{instrT}}</span><sc-if value="{{noInstr}}" hint-placeholder-val="{{ false }}"><button type="button" class="ps-link" onClick="{{useTpl}}" style="font-size:12px">{{t.tpl}}</button></sc-if></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="ps-l">{{t.who}}</span>
+<sc-if value="{{hasWho}}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{who}}" as="p" hint-placeholder-count="2"><span class="ps-chip"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="{{p.icon}}" style="fill:{{p.color}}"></path></svg><span>{{p.t}}</span><sc-if value="{{p.fam}}" hint-placeholder-val="{{ false }}"><span class="ps-mut">{{t.fam}}</span></sc-if></span></sc-for><sc-if value="{{moreT}}" hint-placeholder-val="{{ false }}"><button type="button" class="ps-link" onClick="{{toggleMore}}">{{moreT}}</button></sc-if></div><span class="ps-mut" style="font-size:12px;line-height:16px">{{t.not_own}}</span></sc-if>
+<sc-if value="{{noWho}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--warn);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;position:relative"><span style="display:flex;gap:8px;color:var(--warn);font-weight:600"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M6 1.2 L11.2 10.6 H0.8 Z M6 4.8 V7.2 M6 8.9 V9" fill="none" style="stroke:var(--warn)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>{{noWhoT}}</span></span><div style="padding-left:22px"><button type="button" class="ps-b" onClick="{{toggleMk}}" aria-expanded="{{mkOpen}}">{{mkT}}</button></div>
+<sc-if value="{{mkOpen}}" hint-placeholder-val="{{ false }}"><div class="ps-pop" style="left:32px;bottom:42px;width:330px"><sc-for list="{{mkItems}}" as="m" hint-placeholder-count="2"><button type="button" class="ps-mi" onClick="{{m.go}}"><span style="flex:1">{{m.t}}</span><span class="ps-mut">{{m.s}}</span></button></sc-for><div class="ps-mut" style="border-top:1px solid var(--bd);margin-top:4px;padding:6px 8px 4px;font-size:12px;line-height:16px">{{t.mk_note}}</div></div></sc-if>
+</div></sc-if>
+</div>
+<div style="display:flex;gap:8px;margin-top:auto;padding-top:4px"><button type="button" class="ps-b" onClick="{{up}}" disabled="{{first}}">{{t.up}}</button><button type="button" class="ps-b" onClick="{{down}}" disabled="{{last}}">{{t.down}}</button><span style="flex:1"></span><button type="button" class="ps-b" onClick="{{del}}">{{t.remove}}</button></div>
+</sc-if>
+
+<sc-if value="{{pProf}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:14px">{{t.profiles}}</b><button type="button" class="ps-b" onClick="{{addProf}}">{{t.p_add}}</button></div><span>{{t.p_text}}</span>
+<sc-for list="{{profs}}" as="p" hint-placeholder-count="2">
+<div style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+<sc-if value="{{p.gone}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px"><span style="flex:1;text-decoration:line-through" class="ps-mut">{{p.name}}</span><span class="ps-mut">{{t.removed}}</span><button type="button" class="ps-link" onClick="{{p.undo}}">{{t.undo}}</button></div></sc-if>
+<sc-if value="{{p.live}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;gap:8px;align-items:flex-end"><label style="flex:1;display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.name}}</span><input class="ps-f" type="text" maxlength="120" value="{{p.name}}" onChange="{{p.setName}}"></label><button type="button" class="ps-b" onClick="{{p.del}}">{{t.remove}}</button></div>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.p_desc}}</span><textarea class="ps-f ps-ta" style="height:48px" value="{{p.desc}}" onChange="{{p.setDesc}}" placeholder="{{t.p_ph}}"></textarea></label>
+<sc-if value="{{p.calm}}" hint-placeholder-val="{{ true }}"><div class="ps-mut" style="font-size:12px;line-height:16px;display:flex;flex-wrap:wrap;gap:2px 16px"><span>{{p.used}}</span><span>{{p.worn}}</span></div></sc-if>
+<sc-if value="{{p.ask}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--warn);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:6px"><b style="color:var(--warn)">{{p.need}}</b><span>{{p.need1}} {{p.need2}}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ps-b" onClick="{{p.keep}}">{{t.p_keep}}</button><button type="button" class="ps-b" onClick="{{p.drop}}" style="border-color:var(--warn);color:var(--warn);font-weight:600">{{t.p_drop}}</button></div></div></sc-if>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noProfs}}" hint-placeholder-val="{{ false }}"><span class="ps-mut">{{t.p_none}}</span></sc-if>
+</sc-if>
+
+<sc-if value="{{pMax}}" hint-placeholder-val="{{ false }}">
+<b style="font-size:14px">{{t.max}}</b><span>{{t.x_text}}</span>
+<label style="display:flex;flex-direction:column;gap:4px"><span class="ps-l">{{t.x_field}}</span><input class="ps-f" type="text" inputmode="numeric" value="{{maxV}}" onChange="{{setMax}}" style="width:96px"></label>
+<span class="ps-mut" style="margin-top:-6px;font-size:12px">{{nowT}}</span>
+<sc-if value="{{over}}" hint-placeholder-val="{{ false }}"><span style="color:var(--warn);font-weight:600">{{over}}</span></sc-if>
+</sc-if>
+
+<sc-if value="{{pRel}}" hint-placeholder-val="{{ false }}">
+<b style="font-size:14px">{{t.r_title}}</b><span>{{t.r_text}}</span>
+<sc-for list="{{rels}}" as="r" hint-placeholder-count="2"><label style="display:flex;gap:10px;border:1px solid {{r.bd}};border-radius:8px;padding:10px 12px;cursor:pointer"><input type="radio" name="{{relName}}" checked="{{r.on}}" onChange="{{r.go}}" style="margin:2px 0 0;accent-color:var(--acc)"><span><b>{{r.t}}</b><br><span class="ps-mut">{{r.s}}</span></span></label></sc-for>
+<sc-if value="{{agentRel}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--dan);border-radius:8px;padding:10px 12px;display:flex;gap:8px"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M6 1.2 L11.2 10.6 H0.8 Z M6 4.8 V7.2 M6 8.9 V9" fill="none" style="stroke:var(--dan)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><b style="color:var(--dan)">{{t.r_warn}}</b><br>{{t.r_warn2}}</span></div></sc-if>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isPlan}}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;background:var(--main);border-top:1px solid var(--bd);padding:16px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px">
+<sc-if value="{{moved}}" hint-placeholder-val="{{ false }}"><div style="border:1px solid var(--warn);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><b style="color:var(--warn)">{{t.o_title}}</b><span>{{lostT}} {{t.o_text}}</span></div></sc-if>
+<div><b style="font-size:14px">{{t.c_title}}</b><br><span class="ps-mut">{{t.c_sub}}</span></div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><div style="display:flex;gap:10px;border:1px solid {{g.bd}};border-radius:8px;padding:10px 12px"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:2px"><path d="{{g.icon}}" fill="none" style="stroke:{{g.c}}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div style="display:flex;gap:8px"><span style="flex:1;color:{{g.tc}};font-weight:{{g.fw}}">{{g.t}}</span><sc-if value="{{g.n}}" hint-placeholder-val="{{ true }}"><span style="font-weight:700;color:{{g.tc}}">{{g.n}}</span></sc-if></div><sc-for list="{{g.items}}" as="i" hint-placeholder-count="3"><span style="overflow-wrap:anywhere"><span style="font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px">{{i.id}}</span> {{i.t}}</span></sc-for><sc-if value="{{g.more}}" hint-placeholder-val="{{ false }}"><div><button type="button" class="ps-link" onClick="{{g.open}}">{{g.more}}</button></div></sc-if></div></div></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{addOpen}}" hint-placeholder-val="{{ false }}">
+<div class="ps-pop" style="left:44px;top:{{addY}}px;width:300px">
+<sc-for list="{{addItems}}" as="a" hint-placeholder-count="2">
+<button type="button" class="ps-mi" onClick="{{a.go}}"><svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:4px"><path d="{{a.icon}}" style="fill:{{a.color}}"></path></svg><span><b>{{a.t}}</b><br><span class="ps-mut" style="font-size:12px;line-height:16px">{{a.s}}</span></span></button>
+</sc-for>
+</div>
+</sc-if>
+<div style="flex:none;border-top:1px solid var(--bd);padding:12px 20px 16px;display:flex;align-items:center;gap:8px;min-height:28px">
+<sc-if value="{{stripOn}}" hint-placeholder-val="{{ true }}"><div aria-live="polite" style="flex:1;min-width:0;display:flex;gap:8px;color:{{stripC}};font-weight:{{stripW}}"><sc-if value="{{stripI}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" style="flex:none;margin-top:2px"><path d="{{stripI}}" fill="none" style="stroke:{{stripC}}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if><span>{{stripT}}</span></div></sc-if>
+<sc-if value="{{ackOn}}" hint-placeholder-val="{{ false }}"><label style="flex:1;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" checked="{{ack}}" onChange="{{setAck}}" style="margin:0;accent-color:var(--acc)"><span>{{t.c_ack}}</span></label></sc-if>
+<button type="button" class="ps-b" onClick="{{bL}}" style="outline:{{ringL}};outline-offset:2px">{{bLT}}</button>
+<button type="button" class="ps-b ps-p" onClick="{{bR}}" disabled="{{bRoff}}" style="background:{{bRbg}};border-color:{{bRbd}};color:{{bRc}}">{{bRT}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["hell","dunkel"],"default":"hell"},"lang":{"editor":"enum","options":["de","en"],"default":"de"},"preset":{"editor":"enum","options":["voll","leer","ueblich"],"default":"voll"},"w":{"editor":null},"h":{"editor":null},"$preview":{"width":760,"height":600}}'>
+const TX = {"w_step":["Prüfschritt","Check"],"w_chain":["Prüfkette","Check chain"],"w_instr":["Prüfanweisung","Check instructions"],"w_checker":["Prüfer","Checker"],"w_verdict":["Urteil","Verdict"],"w_profile":["Prüfprofil","Review profile"],"w_release":["Auslieferung","Release"],"test":["Test","Test"],"review":["Review","Review"],"title":["Projekteinstellungen · {p}","Project settings · {p}"],"flow":["Weg eines Auftrags","Path of a task"],"f_start":["Zur Prüfung gemeldet","Reported for checking"],"f_none":["keine Prüfung","no checks"],"add":["Prüfschritt hinzufügen","Add check"],"f_ok":["Freigegeben","Approved"],"rel_you":["Freigabe nur durch Sie","Approved only by you"],"rel_agent":["Freigabe durch einen Agenten","Approved by an agent"],"proj":["Für das ganze Projekt","For the whole project"],"profiles":["Prüfprofile","Review profiles"],"max":["Höchstzahl der Sitzungen","Maximum number of sessions"],"max_s":["Höchstzahl","Session limit"],"max_none":["keine Grenze","no limit"],"max_of":["{a} von {b}","{a} of {b}"],"nobody":["kein Prüfer, hält alles an","no checker, blocks every task"],"noinstr":["ohne Anweisung","no instructions"],"removed":["entfernt","removed"],"undo":["Rückgängig","Undo"],"e_title":["Noch wird nichts geprüft","Nothing is checked yet"],"e_text":["Ohne Prüfschritt gilt jede Arbeit als freigegeben, sobald der Worker sie fertig meldet. Mit Prüfschritten wartet sie, bis andere Agenten sie für gut befunden haben.","Without checks, all work counts as approved as soon as the worker reports it done. With checks, it waits until other agents have passed it."],"e_btn":["Test und Review anlegen","Set up test and review"],"e_or":["Oder fügen Sie links einzelne Prüfschritte hinzu.","Or add single checks on the left."],"m_test":["Prüft, ob es läuft. Das Urteil fällt ein Tester.","Checks that it runs. A tester gives the verdict."],"m_review":["Liest die Änderung und beanstandet. Das Urteil fällt ein Reviewer.","Reads the change and raises issues. A reviewer gives the verdict."],"dup":["{name} {n}","{name} {n}"],"step_n":["Prüfschritt {n} von {m}","Check {n} of {m}"],"name":["Name","Name"],"kind":["Art","Type"],"req":["Wer das Review machen darf","Who may do the review"],"anyrev":["Jeder Reviewer","Any reviewer"],"anyrev2":["Der Schritt verlangt kein Prüfprofil.","The check requires no review profile."],"onlyrev":["Nur Reviewer mit Prüfprofil „{p}“","Only reviewers with the “{p}” profile"],"nodesc":["Noch ohne Beschreibung.","No description yet."],"newprof_m":["Neues Prüfprofil …","New review profile …"],"instr":["Prüfanweisung: was zu tun ist und wann der Schritt bestanden ist","Check instructions: what to do and when the check is passed"],"instr_sent":["Geht wörtlich an den Agenten, der prüft.","Sent word for word to the agent that checks."],"instr_empty":["Ohne Prüfanweisung prüft der Agent nach eigenem Ermessen.","Without instructions, the agent checks at its own discretion."],"tpl":["Vorlage einsetzen","Insert template"],"count":["{a} von 2000 Zeichen","{a} of 2000 characters"],"tpl_test":["Alle Tests im Release-Bau ausführen. Bestanden nur, wenn kein Test fehlschlägt und keiner übersprungen wurde. Zahl der Tests im Befund nennen.","Run all tests in the release build. Passed only if no test fails and none was skipped. State the number of tests in the findings."],"tpl_review":["Nur die Änderung dieses Commits lesen. Beanstanden: fehlende Fehlerbehandlung, ungeprüfte Eingaben von außen, Texte ohne Übersetzung.","Read only the change in this commit. Raise as issues: missing error handling, unchecked external input, texts without translation."],"up":["Nach vorn","Move up"],"down":["Nach hinten","Move down"],"remove":["Entfernen","Remove"],"e_noname":["Bitte einen Namen eingeben.","Please enter a name."],"e_dupname":["Diesen Namen trägt schon Prüfschritt {n}.","Check {n} already has this name."],"e_noprof":["Verlangt das Prüfprofil „{p}“, das es im Projekt nicht gibt.","Requires the “{p}” review profile, which doesn't exist in this project."],"who":["Wer heute prüfen kann","Who can check today"],"fam":["Familie","Family"],"more":["{n} weitere","{n} more"],"less":["Weniger zeigen","Show less"],"not_own":["Wer an einem Auftrag selbst beteiligt ist, prüft ihn nicht.","Nobody checks a task they are involved in."],"n_test":["Niemand im Projekt oder in der Familie ist Tester. Jeder Auftrag bleibt an diesem Schritt stehen.","Nobody in the project or family is a tester. Every task stops at this check."],"n_rev":["Niemand im Projekt oder in der Familie ist Reviewer. Jeder Auftrag bleibt an diesem Schritt stehen.","Nobody in the project or family is a reviewer. Every task stops at this check."],"n_prof":["Kein Reviewer trägt das Prüfprofil „{p}“. Jeder Auftrag bleibt an diesem Schritt stehen.","No reviewer has the “{p}” review profile. Every task stops at this check."],"mk_test":["Sitzung zum Tester machen …","Make a session a tester …"],"mk_rev":["Sitzung zum Reviewer machen …","Make a session a reviewer …"],"mk_note":["Öffnet „Rolle und Zugehörigkeit“ und kommt hierher zurück. Ihr Entwurf bleibt erhalten, die Rolle gilt sofort.","Opens “Role and membership” and returns here. Your draft is kept; the role applies at once."],"mk_none":["Keine Sitzung ohne Rolle. Starten Sie eine neue Sitzung im Projekt.","No session without a role. Start a new session in the project."],"p_text":["Ein Prüfprofil sagt, was ein Reviewer kann oder darf. Ein Review kann es verlangen. Welcher Reviewer es trägt, legen Sie unter „Rolle und Zugehörigkeit“ fest.","A review profile says what a reviewer can or may do. A review can require it. You set which reviewer has it in “Role and membership”."],"p_desc":["Beschreibung (steht im Rollenbrief des Reviewers)","Description (part of the reviewer's role brief)"],"p_ph":["Was kann oder darf ein Reviewer mit diesem Profil?","What can or may a reviewer with this profile do?"],"p_used":["Verlangt von: {x}","Required by: {x}"],"p_unused":["Von keinem Prüfschritt verlangt","Not required by any check"],"p_worn":["Reviewer: {x}","Reviewers: {x}"],"p_unworn":["Noch kein Reviewer","No reviewer yet"],"p_add":["Prüfprofil hinzufügen","Add review profile"],"p_none":["Noch keine Prüfprofile. Ohne Prüfprofil darf jeder Reviewer urteilen.","No review profiles yet. Without one, any reviewer may give the verdict."],"p_new":["Neues Prüfprofil","New review profile"],"p_create":["Anlegen und verlangen","Create and require"],"p_dup":["Dieses Prüfprofil gibt es schon.","This review profile already exists."],"p_need":["„{p}“ wird noch gebraucht.","“{p}” is still in use."],"p_need1":["{x} nimmt danach jeden Reviewer.","{x} will then accept any reviewer."],"p_need2":["Reviewer, die es noch tragen: {n}.","Reviewers who still have it: {n}."],"p_keep":["Behalten","Keep"],"p_drop":["Trotzdem entfernen","Remove anyway"],"p_lost":["{x} trägt das Prüfprofil „{p}“, das es im Projekt nicht gibt.","{x} has the “{p}” review profile, which doesn't exist in this project."],"x_text":["So viele Sitzungen darf der Coordinator in diesem Projekt höchstens laufen lassen.","The coordinator may run at most this many sessions in this project."],"x_field":["Höchstzahl (leer oder 0: keine Grenze)","Maximum (empty or 0: no limit)"],"x_now":["Heute: {n} Sitzungen","Now: {n} sessions"],"x_over":["Das Projekt hat schon {n} Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.","The project already has {n} sessions. None will be closed, but the coordinator won't start new ones."],"r_title":["Wer die Auslieferung freigibt","Who approves a release"],"r_text":["Nach der letzten Prüfung ist die Arbeit freigegeben, aber noch nicht draußen. Push, Tag und Release brauchen eine eigene Freigabe.","After the last check, work is approved but not yet out. Push, tag and release need an approval of their own."],"r_you":["Nur Sie","Only you"],"r_you2":["Jede Auslieferung wartet unter „Wartet auf Sie“ auf Ihre Freigabe.","Every release waits for your approval under “Waiting for you”."],"r_next":["Ein Agent: die nächsthöhere Stelle","An agent: the next level up"],"r_next2":["Der Coordinator gibt für seine Worker frei, der Meta-Coordinator für den Coordinator.","The coordinator approves for its workers, the meta coordinator for the coordinator."],"r_warn":["Dann geht Arbeit hinaus, ohne dass Sie gefragt werden.","Work then goes out without you being asked."],"r_warn2":["Push, Tag und Release lassen sich danach meist nicht zurücknehmen.","Push, tag and release usually can't be undone."],"s_none":["Keine Änderungen.","No changes."],"s_ok":["Offene Aufträge sind nicht betroffen.","Open tasks are not affected."],"s_warn1":["1 offener Auftrag ist betroffen.","1 open task is affected."],"s_warn":["{n} offene Aufträge sind betroffen.","{n} open tasks are affected."],"s_empty":["Schwere Folge: Künftig wird nichts mehr geprüft.","Serious consequence: nothing will be checked anymore."],"s_agent":["Schwere Folge: Ein Agent gibt künftig die Auslieferung frei.","Serious consequence: an agent will approve releases."],"s_free":["Schwere Folge: Aufträge gelten sofort als freigegeben.","Serious consequence: tasks count as approved at once."],"s_bad":["Bitte zuerst die markierte Eingabe berichtigen.","Please correct the marked entry first."],"cancel":["Abbrechen","Cancel"],"save":["Speichern","Save"],"look":["Folgen ansehen …","View consequences …"],"d_q":["Änderungen verwerfen?","Discard changes?"],"d_stay":["Weiter bearbeiten","Keep editing"],"d_drop":["Verwerfen","Discard"],"c_title":["Folgen vor dem Speichern","Consequences before saving"],"c_sub":["Noch ist nichts gespeichert. Das ändert sich, wenn Sie speichern:","Nothing is saved yet. This is what changes when you save:"],"c_empty":["Künftig wird nichts mehr geprüft. Jede Arbeit gilt mit der Fertigmeldung als freigegeben.","Nothing will be checked anymore. All work counts as approved once it is reported done."],"c_agent":["Künftig gibt ein Agent die Auslieferung frei, nicht mehr Sie.","From now on an agent approves releases, no longer you."],"c_free":["Sofort freigegeben, weil ein offener Prüfschritt wegfällt","Approved at once because an open check is dropped"],"c_lose":["Verlieren eine Beanstandung, ohne dass nachgebessert wurde","Lose an issue without any rework"],"c_back":["Gehen zurück zur Prüfung","Go back to checking"],"c_rework":["Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt","Go to rework because an earlier issue applies again"],"c_stuck":["Bleiben an einem Prüfschritt ohne Prüfer stehen","Stop at a check without a checker"],"c_void":["Haben Urteile oder Ausnahmen, die nicht mehr zählen","Have verdicts or exceptions that no longer count"],"c_other":["Über ihre Auslieferung entscheidet jemand anderes","Someone else decides on their release"],"c_exc":["Haben eine erbetene Ausnahme, die sich damit erledigt","Have a requested exception that is no longer needed"],"c_you":["Die Auslieferung geben künftig nur noch Sie frei.","From now on only you approve releases."],"c_nochk":["Für den Prüfschritt „{p}“ gibt es noch keinen Prüfer.","There is no checker for “{p}” yet."],"c_prof":["Das Prüfprofil „{p}“ fällt weg. Reviewer, die es noch tragen: {n}.","The “{p}” review profile is removed. Reviewers who still have it: {n}."],"c_text":["Neue Namen und Prüfanweisungen gelten ab dem nächsten Urteil. Schon gefällte Urteile bleiben gültig.","New names and instructions apply from the next verdict on. Verdicts already given stay valid."],"c_more":["und {n} weitere zeigen","show {n} more"],"c_ack":["Ich habe die Folgen gelesen","I have read the consequences"],"back":["Zurück","Back"],"anyway":["Trotzdem speichern","Save anyway"],"o_title":["Nicht gespeichert: Inzwischen hat sich etwas geändert.","Not saved: something has changed in the meantime."],"o_text":["Unten stehen die Folgen nach neuem Stand.","The consequences below reflect the new state."],"o_lost":["Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: {x}.","Changed elsewhere and therefore dropped from your draft: {x}."],"a_open":["offen","open"],"a_wait":["wartet auf Schritt {n}","waits for check {n}"],"a_pass":["bestanden","passed"],"a_flag":["beanstandet","flagged"],"a_skip":["ausgenommen","skipped"],"a_by":["{who} · {time}","{who} · {time}"],"a_byyou":["von Ihnen, {time}","by you, {time}"],"a_show":["Prüfanweisung","Check instructions"],"a_noinstr":["Ohne Prüfanweisung, nach eigenem Ermessen geprüft.","No instructions, checked at the agent's own discretion."],"a_nobody":["kein Prüfer im Projekt","no checker in the project"],"sr_flow":["Weg eines Auftrags, {n} Prüfschritte","Path of a task, {n} checks"],"sr_step":["Prüfschritt {n} von {m}: {name}, {kind}, Prüfer: {who}","Check {n} of {m}: {name}, {kind}, checkers: {who}"],"sr_none":["Prüfschritt {n} von {m}: {name}, {kind}, kein Prüfer","Check {n} of {m}: {name}, {kind}, no checker"],"sr_up":["{name} nach vorn","Move {name} up"],"sr_down":["{name} nach hinten","Move {name} down"],"sr_rm":["{name} entfernen","Remove {name}"],"sr_undo":["{name} zurückholen","Restore {name}"],"sr_moved":["{name} ist jetzt Prüfschritt {n} von {m}","{name} is now check {n} of {m}"],"sr_plan":["{Folgenzeile}","{consequence line}"],"sr_task":["Prüfschritt {n}: {name}, {Stand}, {Prüfer}","Check {n}: {name}, {state}, {checker}"]};
+const ICON = {test:'M1.5 0.5 L11.5 6 L1.5 11.5 Z', review:'M0.5 1.5 H11.5 L6 11 Z'};
+const COL = {test:'var(--r-test)', review:'var(--r-rev)'};
+const WARN = 'M6 1.2 L11.2 10.6 H0.8 Z M6 4.8 V7.2 M6 8.9 V9', INFO = 'M6 11 A5 5 0 1 1 6 1 A5 5 0 0 1 6 11 M6 5.5 V8.5 M6 3.4 V3.5', OK = 'M2 6.5 L5 9.5 L10.5 2.5';
+const A = (id, t) => ({id, t});
+class Component extends DCLogic {
+  f(k, v) { let s = (TX[k] || [k, k])[this.props.lang === 'en' ? 1 : 0]; for (const n in (v || {})) s = s.split('{' + n + '}').join(v[n]); return s; }
+  seed() {
+    const en = this.props.lang === 'en', p = this.props.preset || 'voll';
+    const steps = en ? [
+      {id:1,kind:'test',name:'Unit tests',prof:0,instr:'Run all tests in the release build. Passed only if none fails and none was skipped. State the number of tests in the findings.'},
+      {id:2,kind:'test',name:'On-device acceptance',prof:0,instr:'Flash the firmware to the test device, do a calibration run, compare the readings with the table in the task.'},
+      {id:3,kind:'review',name:'Code review',prof:0,instr:''},
+      {id:4,kind:'review',name:'Security review',prof:1,instr:'Only the change in this commit. Raise as issues: unchecked external input, secrets in plain text, missing limits.'}
+    ] : [
+      {id:1,kind:'test',name:'Unit-Tests',prof:0,instr:'Alle Tests im Release-Bau fahren. Bestanden nur, wenn keiner rot ist und keiner übersprungen wurde. Zahl der Tests im Befund nennen.'},
+      {id:2,kind:'test',name:'Abnahme am Gerät',prof:0,instr:'Firmware auf das Prüfgerät spielen, Kalibrierlauf fahren, Messwerte gegen die Tabelle im Auftrag halten.'},
+      {id:3,kind:'review',name:'Code-Review',prof:0,instr:''},
+      {id:4,kind:'review',name:'Sicherheits-Review',prof:1,instr:'Nur die Änderung dieses Commits. Beanstanden: ungeprüfte Eingaben von außen, Geheimnisse im Klartext, fehlende Grenzen.'}
+    ];
+    const profs = en ? [{id:1,name:'Security',desc:'Knows the protection rules for external input and for secrets.'},{id:2,name:'Operating environment',desc:''}]
+      : [{id:1,name:'Sicherheit',desc:'Kennt die Schutzregeln für Eingaben von außen und für Geheimnisse.'},{id:2,name:'Betriebsumgebung',desc:''}];
+    const people = [{nr:5,kind:'test',prof:0},{nr:4,kind:'review',prof:2},{nr:9,kind:'review',prof:1,fam:true}];
+    let d = {steps, profs, people, max:'8', rel:'you', sel:'s1', page:'edit', menu:'', ack:false, more:false, open:{}, np:null, ask:0, moved:false, next:10};
+    const S = (o) => { d = {...d, ...o}; };
+    const drop = (id) => steps.map((s) => s.id === id ? {...s, gone:true} : s);
+    if (p === 'leer') S({steps:[], profs:[], people:[], max:'', sel:'empty'});
+    if (p === 'ueblich') S({steps:[{...steps[0], name:'Test'}, {...steps[2], name:'Review', instr:this.f('tpl_review')}], profs:[], people:people.slice(0,2).map((x) => ({...x, prof:0})), max:''});
+    const base = JSON.parse(JSON.stringify(d));
+    if (p === 'klein') S({sel:'s4', rel:'agent'});
+    if (p === 'plus') S({sel:'s4', menu:'add'});
+    if (p === 'neu') S({steps:[...steps, {id:5,kind:'test',name:this.f('test'),prof:0,instr:''}], sel:'s5'});
+    if (p === 'ohneanweisung') S({sel:'s3'});
+    if (p === 'review') S({sel:'s4', menu:'req'});
+    if (p === 'profilneu') S({sel:'s3', np:{name:'Datenschutz', desc:'Kennt die Regeln für personenbezogene Daten in Protokollen und Exporten.'}});
+    const ohneT = people.filter((x) => x.kind !== 'test');
+    if (p === 'niemand') S({sel:'s2', people:ohneT});
+    if (p === 'keinprofil') S({sel:'s4', people:people.slice(0,2)});
+    if (p === 'niemandmenu') S({sel:'s2', menu:'mk', people:ohneT});
+    if (p === 'entfernt') S({steps:drop(2), sel:'s1'});
+    if (p === 'verschoben') S({steps:[steps[0],steps[2],steps[1],steps[3]], sel:'s2'});
+    if (p === 'fehler') S({steps:steps.map((s) => s.id === 2 ? {...s, name:'Unit-Tests'} : s), sel:'s2'});
+    if (p === 'viele' || p === 'vieleauf') S({sel:'s3', more:p === 'vieleauf', people:[...people, ...[12,14,17,21,22,26,31].map((nr) => ({nr, kind:'review', prof:0, fam:nr > 20}))]});
+    if (p === 'profile') S({sel:'prof'});
+    if (p === 'profilweg') S({sel:'prof', ask:1});
+    if (p === 'max') S({sel:'max'});
+    if (p === 'maxzuviel') S({sel:'max', max:'4'});
+    if (p === 'ausl') S({sel:'rel'});
+    if (p === 'auslagent') S({sel:'rel', rel:'agent'});
+    if (p === 'harmlos') S({steps:steps.map((s) => s.id === 3 ? {...s, instr:this.f('tpl_review')} : s), sel:'s3'});
+    if (p === 'verwerfen') S({steps:steps.map((s) => s.id === 3 ? {...s, instr:this.f('tpl_review')} : s), sel:'s3', ask2:true});
+    const more = [A('A-22','Temperaturkurve glätten'),A('A-23','Grenzwerte je Kanal'),A('A-24','Zeitstempel in UTC'),A('A-25','Anzeige der Einheiten'),A('A-26','Kanalnamen aus der Firmware lesen'),A('A-27','Import alter Messreihen'),A('A-28','Warnung bei Sensorbruch'),A('A-29','Sprache der Fehlermeldungen'),A('A-30','Mittelwert über zehn Messungen')];
+    if (p === 'folgen3') S({page:'plan', groups:[['warn','c_back',{},[A('A-19','Anzeige für Messfehler')]],['warn','c_stuck',{},[A('A-21','Kalibrierung Temperaturfühler'),A('A-17','Protokoll-Export')]],['info','c_nochk',{p:'Datenschutz-Review'},[]]]});
+    const big = [['bad','c_agent',{},[]],['bad','c_free',{},[A('A-21','Kalibrierung Temperaturfühler'),...more.slice(0,5)]],['bad','c_lose',{},[A('A-17','Protokoll-Export')]],['warn','c_void',{},[A('A-19','Anzeige für Messfehler'),...more.slice(5)]],['info','c_prof',{p:'Sicherheit',n:1},[]]];
+    if (p === 'folgen12' || p === 'folgen12ja') S({page:'plan', groups:big, ack:p === 'folgen12ja'});
+    if (p === 'geaendert') S({page:'plan', moved:true, groups:[['warn','c_back',{},[A('A-19','Anzeige für Messfehler')]],['info','c_text',{},[]]]});
+    return {d, base};
+  }
+  // Vereinfachte Rechnung für den Prototyp; im Programm rechnet planChange().
+  plan(d, base) {
+    const live = d.steps.filter((s) => !s.gone), old = base.steps, g = [], en = this.props.lang === 'en';
+    const key = (l) => JSON.stringify(l.map((s) => [s.id, s.kind, s.prof]));
+    const o = {a:A('A-21', en ? 'Calibrate temperature sensor' : 'Kalibrierung Temperaturfühler'), b:A('A-19', en ? 'Show measurement errors' : 'Anzeige für Messfehler'), c:A('A-17', en ? 'Export log' : 'Protokoll-Export')};
+    const has = base.steps.length > 0;
+    if (has && !live.length) { g.push(['bad','c_empty',{},[]], ['bad','c_free',{},[o.a]], ['bad','c_lose',{},[o.c]]); }
+    else if (has && live.length && live.every((s) => s.id === 1)) g.push(['bad','c_free',{},[o.a]], ['bad','c_lose',{},[o.c]]);
+    if (d.rel !== base.rel) g.push(d.rel === 'agent' ? ['bad','c_agent',{},[]] : ['info','c_you',{},[]], ...(has ? [['warn','c_other',{},[o.b]]] : []));
+    if (has && live.some((s) => { const b = old.find((x) => x.id === s.id); return !b || b.kind !== s.kind || b.prof !== s.prof; })) g.push(['warn','c_back',{},[o.b]]);
+    live.forEach((s) => { if (!old.find((x) => x.id === s.id) && !this.who(d, s).length) g.push(['info','c_nochk',{p:s.name},[]]); });
+    if (key(live) === key(old) && JSON.stringify(live) !== JSON.stringify(old)) g.push(['info','c_text',{},[]]);
+    d.profs.forEach((q) => { if (q.gone) g.push(['info','c_prof',{p:q.name, n:d.people.filter((x) => x.prof === q.id).length},[]]); });
+    const w = {bad:0, warn:1, info:2};
+    return g.sort((x, y) => w[x[0]] - w[y[0]]);
+  }
+  who(d, s) { return d.people.filter((p) => p.kind === s.kind && (s.kind === 'test' || !s.prof || p.prof === s.prof)); }
+  renderVals() {
+    if (!this.state || !this.state.d) this.state = {...(this.state || {}), ...this.seed()};
+    const {d, base} = this.state, f = (k, v) => this.f(k, v), en = this.props.lang === 'en';
+    const set = (o) => this.setState({d:{...d, menu:'', ...o}});
+    const t = {}; for (const k in TX) t[k] = f(k); t.title = f('title', {p: en ? 'Meter' : 'Messgerät'});
+    const live = d.steps.filter((s) => !s.gone), cur = d.steps.find((s) => 's' + s.id === d.sel && !s.gone) || {id:0,kind:'test',name:'',instr:'',prof:0};
+    const patch = (id, o) => set({steps:d.steps.map((s) => s.id === id ? {...s, ...o} : s)});
+    const pn = (id) => (d.profs.find((q) => q.id === id) || {name:''}).name;
+    const short = (l) => l.slice(0, 3).map((p) => '#' + p.nr).join(', ') + (l.length > 3 ? ' +' + (l.length - 3) : '');
+    const role = (s) => s.kind === 'test' ? 'Tester ' : 'Reviewer ';
+    const rowCls = (on) => 'ps-row' + (on ? ' ps-on' : '');
+    const nm = (kind) => { const b = f(kind); let n = 1, x = b; while (live.some((s) => s.name === x)) x = b + ' ' + (++n); return x; };
+    const add = (kind) => () => set({steps:[...d.steps, {id:d.next, kind, name:nm(kind), prof:0, instr:''}], next:d.next + 1, sel:'s' + d.next});
+    const idx = live.findIndex((s) => s.id === cur.id), W = this.who(d, cur), max = parseInt(d.max || '0') || 0;
+    const move = (by) => () => { const a = [...live]; const [x] = a.splice(idx, 1); a.splice(idx + by, 0, x); set({steps:[...a, ...d.steps.filter((s) => s.gone)]}); };
+    const dupN = live.findIndex((s) => s.id !== cur.id && s.name.trim() === cur.name.trim());
+    const nameErr = !cur.id ? '' : !cur.name.trim() ? f('e_noname') : dupN >= 0 ? f('e_dupname', {n:dupN + 1}) : '';
+    const now = base.steps.length ? 6 : 2;
+    const strip = (o) => JSON.stringify([o.steps.map((s) => [s.id, s.kind, s.name, s.prof, s.instr, !!s.gone]), o.profs.map((q) => [q.id, q.name, q.desc, !!q.gone]), o.max, o.rel]);
+    const dirty = strip(d) !== strip(base) || !!d.groups;
+    const gr = d.groups || this.plan(d, base);
+    const bad = gr.some((g) => g[0] === 'bad'), warnN = new Set(gr.flatMap((g) => g[0] === 'info' ? [] : g[3].map((i) => i.id))).size, need = bad || warnN > 0;
+    const isPlan = d.page === 'plan', C = {bad:'var(--dan)', warn:'var(--warn)', info:'var(--mut)'};
+    const badK = (gr.find((g) => g[0] === 'bad') || [])[1];
+    const sT = d.ask2 ? f('d_q') : nameErr ? f('s_bad') : !dirty ? f('s_none') : bad ? f({c_empty:'s_empty', c_agent:'s_agent'}[badK] || 's_free') : warnN === 1 ? f('s_warn1') : warnN ? f('s_warn', {n:warnN}) : f('s_ok');
+    const sC = d.ask2 ? 'var(--fg)' : nameErr || bad ? 'var(--dan)' : warnN && dirty ? 'var(--warn)' : 'var(--fg)';
+    const off = d.ask2 ? false : isPlan ? bad && !d.ack : !dirty || !!nameErr;
+    const reset = () => this.setState(this.seed());
+    const showW = d.more ? W : W.slice(0, 5);
+    const req = d.profs.find((q) => q.id === cur.prof);
+    const usedBy = (q) => live.filter((s) => s.kind === 'review' && s.prof === q.id).map((s) => '„' + s.name + '“').join(', ').replace(/„/g, en ? '“' : '„').replace(/“(?=,|$)/g, en ? '”' : '“');
+    const pp = (id, o) => set({ask:0, profs:d.profs.map((q) => q.id === id ? {...q, ...o} : q)});
+    const dropP = (id) => () => set({ask:0, profs:d.profs.map((q) => q.id === id ? {...q, gone:true, was:d.steps.filter((s) => s.prof === id).map((s) => s.id)} : q), steps:d.steps.map((s) => s.prof === id ? {...s, prof:0} : s)});
+    return {
+      t, rootCls:'ps ' + (this.props.theme === 'dunkel' ? 'ps-dunkel' : 'ps-hell'), w:this.props.w || 760, h:this.props.h || 600,
+      isEdit:!isPlan, isPlan,
+      rows:d.steps.map((s) => { const w = this.who(d, s), n = live.indexOf(s) + 1, on = d.sel === 's' + s.id;
+        return {n:s.gone ? '' : n, name:s.name || '…', icon:ICON[s.kind], color:COL[s.kind], cls:rowCls(on && !s.gone), gone:!!s.gone, warn:!s.gone && !w.length, pad:s.gone ? 78 : 0, deco:s.gone ? 'line-through' : 'none', op:s.gone ? 0.75 : 1,
+          sub:s.gone ? f('removed') : w.length ? role(s) + short(w) + (s.instr.trim() ? '' : ' · ' + f('noinstr')) : f('nobody'), subc:s.gone || w.length ? 'var(--mut)' : 'var(--warn)',
+          sr:f(w.length ? 'sr_step' : 'sr_none', {n, m:live.length, name:s.name, kind:f(s.kind), who:short(w)}),
+          pick:() => { if (!s.gone) set({sel:'s' + s.id, np:null, more:false}); }, undo:() => patch(s.id, {gone:false})}; }),
+      noSteps:!live.length, addOpen:d.menu === 'add', addY:Math.min(111 + d.steps.length * 42 + (live.length ? 0 : 26) + 30, (this.props.h || 600) - 185), toggleAdd:() => set({menu:d.menu === 'add' ? '' : 'add'}),
+      addItems:['test','review'].map((k) => ({t:f(k), s:f('m_' + k), icon:ICON[k], color:COL[k], go:add(k)})),
+      relCls:rowCls(d.sel === 'rel'), pickRel:() => set({sel:'rel'}), relT:f(d.rel === 'agent' ? 'rel_agent' : 'rel_you'), relC:d.rel === 'agent' ? 'var(--warn)' : 'var(--mut)', relW:d.rel === 'agent' ? 600 : 400,
+      profCls:rowCls(d.sel === 'prof'), pickProf:() => set({sel:'prof'}), profN:d.profs.filter((q) => !q.gone).length,
+      maxCls:rowCls(d.sel === 'max'), pickMax:() => set({sel:'max'}), maxT:max ? f('max_of', {a:now, b:max}) : f('max_none'), maxC:max && now > max ? 'var(--warn)' : 'var(--mut)',
+      pEmpty:d.sel === 'empty', suggest:() => set({steps:[{id:1,kind:'test',name:f('test'),prof:0,instr:''},{id:2,kind:'review',name:f('review'),prof:0,instr:''}], sel:'s1'}),
+      pStep:!!cur.id, cur, stepT:f('step_n', {n:idx + 1, m:live.length}), setName:(e) => patch(cur.id, {name:e.target.value}), nameErr, nameBd:nameErr ? 'var(--dan)' : 'var(--bd)',
+      kinds:['test','review'].map((k) => ({t:f(k), icon:ICON[k], color:COL[k], on:cur.kind === k, bg:cur.kind === k ? 'var(--sel)' : 'transparent', fw:cur.kind === k ? 600 : 400, go:() => patch(cur.id, {kind:k, prof:0})})),
+      isRev:cur.kind === 'review', reqOpen:d.menu === 'req', toggleReq:() => set({menu:d.menu === 'req' ? '' : 'req', np:null}), reqT:req ? f('onlyrev', {p:req.name}) : f('anyrev'), reqD:req ? req.desc || f('nodesc') : '',
+      reqItems:[{t:f('anyrev'), s:f('anyrev2'), id:0}, ...d.profs.filter((q) => !q.gone).map((q) => ({t:f('onlyrev', {p:q.name}), s:q.desc || f('nodesc'), id:q.id})), {t:f('newprof_m'), s:'', id:-1}].map((q) => ({...q, cls:'ps-mi' + (q.id === cur.prof ? ' ps-on' : ''), go:() => q.id < 0 ? set({np:{name:'', desc:''}}) : patch(cur.id, {prof:q.id})})),
+      newProf:!!d.np, np:d.np || {name:'', desc:''}, npName:(e) => set({np:{...d.np, name:e.target.value}}), npDesc:(e) => set({np:{...d.np, desc:e.target.value}}), npCancel:() => set({np:null}),
+      npOk:() => { if (d.np.name.trim()) set({np:null, next:d.next + 1, profs:[...d.profs, {id:d.next, ...d.np}], steps:d.steps.map((s) => s.id === cur.id ? {...s, prof:d.next} : s)}); },
+      taH:cur.kind === 'review' ? 76 : 112, setInstr:(e) => patch(cur.id, {instr:e.target.value}), noInstr:!cur.instr.trim(), instrT:!cur.instr.trim() ? f('instr_empty') : cur.instr.length >= 1800 ? f('count', {a:cur.instr.length}) : f('instr_sent'), instrC:cur.instr.trim() ? 'var(--mut)' : 'var(--warn)', useTpl:() => patch(cur.id, {instr:f('tpl_' + cur.kind)}),
+      hasWho:W.length > 0, noWho:!!cur.id && !W.length, who:showW.map((p) => ({t:role(cur) + '#' + p.nr, fam:!!p.fam, icon:ICON[cur.kind], color:COL[cur.kind]})), moreT:W.length > 5 ? (d.more ? f('less') : f('more', {n:W.length - 5})) : '', toggleMore:() => set({more:!d.more}),
+      noWhoT:cur.kind === 'test' ? f('n_test') : cur.prof ? f('n_prof', {p:pn(cur.prof)}) : f('n_rev'), mkT:f(cur.kind === 'test' ? 'mk_test' : 'mk_rev'), mkOpen:d.menu === 'mk', toggleMk:() => set({menu:d.menu === 'mk' ? '' : 'mk'}),
+      mkItems:[[7, en ? 'Device console' : 'Gerätekonsole'],[8, en ? 'Firmware shell' : 'Firmware-Shell']].map(([nr, n]) => ({t:n + ' (#' + nr + ')', s:en ? 'No role' : 'ohne Rolle', go:() => set({people:[...d.people, {nr, kind:cur.kind, prof:cur.prof}]})})),
+      up:move(-1), down:move(1), first:idx <= 0, last:idx === live.length - 1,
+      del:() => { const r = live.filter((s) => s.id !== cur.id); set({steps:d.steps.map((s) => s.id === cur.id ? {...s, gone:true} : s), sel:r.length ? 's' + r[Math.min(idx, r.length - 1)].id : 'empty'}); },
+      pProf:d.sel === 'prof', noProfs:!d.profs.length, addProf:() => set({next:d.next + 1, profs:[...d.profs, {id:d.next, name:f('p_new'), desc:''}]}),
+      profs:d.profs.map((q) => { const u = usedBy(q), w = d.people.filter((x) => x.prof === q.id), ask = d.ask === q.id; return {...q, gone:!!q.gone, live:!q.gone, ask, calm:!ask, used:u ? f('p_used', {x:u}) : f('p_unused'), worn:w.length ? f('p_worn', {x:short(w)}) : f('p_unworn'),
+        setName:(e) => pp(q.id, {name:e.target.value}), setDesc:(e) => pp(q.id, {desc:e.target.value}), del:u || w.length ? () => set({ask:q.id}) : dropP(q.id), keep:() => set({ask:0}), drop:dropP(q.id), undo:() => set({profs:d.profs.map((x) => x.id === q.id ? {...x, gone:false} : x), steps:d.steps.map((s) => (q.was || []).includes(s.id) ? {...s, prof:q.id} : s)}),
+        need:f('p_need', {p:q.name}), need1:u ? f('p_need1', {x:u}) : '', need2:f('p_need2', {n:w.length})}; }),
+      pMax:d.sel === 'max', maxV:d.max, setMax:(e) => set({max:e.target.value.replace(/\D/g, '').slice(0, 3)}), nowT:f('x_now', {n:now}), over:max && now > max ? f('x_over', {n:now}) : '',
+      pRel:d.sel === 'rel', relName:'rel-' + (this.props.preset || '') + this.props.theme, agentRel:d.rel === 'agent',
+      rels:[['you','r_you'],['agent','r_next']].map(([k, x]) => ({t:f(x), s:f(x + '2'), on:d.rel === k, bd:d.rel === k ? (k === 'agent' ? 'var(--dan)' : 'var(--acc)') : 'var(--bd)', go:() => set({rel:k})})),
+      moved:d.moved, lostT:f('o_lost', {x:f('max')}),
+      groups:gr.map((g, i) => { const open = d.open[i], n = g[3].length; return {t:f(g[1], g[2]), n:n || '', c:C[g[0]], bd:g[0] === 'bad' ? 'var(--dan)' : 'var(--bd)', tc:g[0] === 'info' ? 'var(--fg)' : C[g[0]], fw:g[0] === 'info' ? 400 : 600, icon:g[0] === 'info' ? INFO : WARN, items:open || n <= 4 ? g[3] : g[3].slice(0, 3), more:!open && n > 4 ? f('c_more', {n:n - 3}) : '', open:() => set({open:{...d.open, [i]:true}})}; }),
+      stripOn:!isPlan || !bad, stripT:isPlan ? '' : sT, stripC:sC, stripW:sC === 'var(--fg)' && !d.ask2 ? 400 : 600, stripI:isPlan || d.ask2 || !dirty ? '' : nameErr || need ? WARN : OK,
+      ackOn:isPlan && bad, ack:d.ack, setAck:() => set({ack:!d.ack}),
+      ringL:d.ask2 ? '2px solid var(--acc)' : 'none', bLT:d.ask2 ? f('d_stay') : isPlan ? f('back') : f('cancel'), bL:() => d.ask2 ? set({ask2:false}) : isPlan ? set({page:'edit', groups:null, moved:false, ack:false}) : dirty ? set({ask2:true}) : reset(),
+      bRT:d.ask2 ? f('d_drop') : isPlan ? f(bad ? 'anyway' : 'save') : f(need && dirty ? 'look' : 'save'), bRoff:off, bR:() => { if (d.ask2) reset(); else if (!isPlan && need) set({page:'plan', ack:false}); else this.setState({d:{...d, page:'edit', groups:null, moved:false, steps:live, profs:d.profs.filter((q) => !q.gone), menu:''}, base:{...d, steps:live, profs:d.profs.filter((q) => !q.gone)}}); },
+      bRbg:d.ask2 ? 'var(--el)' : 'var(--acc)', bRbd:d.ask2 ? 'var(--bd)' : 'var(--acc)', bRc:d.ask2 ? 'var(--fg)' : 'var(--acct)'
+    };
+  }
+}
+</script>
+</body>
+</html>

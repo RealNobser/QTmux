@@ -39,7 +39,7 @@ void impactLines(QStringList *lines, const familyrules::Impact &i)
     if (i.releaseChanged)
         *lines << FamilySetup::tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
     if (i.gatesUnstaffed)
-        *lines << FamilySetup::tr("Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
+        *lines << FamilySetup::tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
 }
 
 QString digest(const QStringList &parts)

@@ -643,7 +643,7 @@ const QList<SidebarModel::Wait> &SidebarModel::waits() const
         w.taskId = e.value(QStringLiteral("taskId")).toString();
         // Alle Teile in einem Zug: Ein Platzhalter in einem Profilnamen bleibt Text.
         if (kind == QLatin1String("exception"))
-            w.text = tr("%1: Ausnahme vom Tor „%2“").arg(w.taskId, e.value(QStringLiteral("gateName")).toString());
+            w.text = tr("%1: Ausnahme vom Prüfschritt „%2“").arg(w.taskId, e.value(QStringLiteral("gateName")).toString());
         else if (kind == QLatin1String("release"))
             w.text = tr("%1: Auslieferung freigeben").arg(w.taskId);
         else

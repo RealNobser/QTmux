@@ -109,21 +109,21 @@ Rectangle {
         }
         return qsTr("Stand unbekannt")   // nie der rohe Schlüssel
     }
-    // Zeichen und Wort je Tor: Die Farbe allein unterscheidet nichts.
+    // Zeichen und Wort je Prüfschritt: Die Farbe allein unterscheidet nichts.
     function gateSign(state) {
         return state === "passed" ? "✓" : state === "flagged" ? "✕" : state === "waived" ? "–" : state === "open" ? "" : "?"
     }
-    function gateWord(state) {
+    function gateWord(state, waitsFor) {
         switch (state) {
         case "passed": return qsTr("bestanden")
         case "flagged": return qsTr("beanstandet")
-        case "waived": return qsTr("Ausnahme gewährt")
-        case "open": return qsTr("offen")
+        case "waived": return qsTr("ausgenommen")
+        case "open": return waitsFor > 0 ? qsTr("wartet auf Schritt %1").arg(waitsFor) : qsTr("offen")
         }
         return qsTr("Stand unbekannt")
     }
-    // Was die Kurzform „3 von 5“ sonst verschwiege: beanstandet und Ausnahme, mit demselben Zeichen
-    // wie am einzelnen Tor.
+    // Was die Kurzform „3 von 5“ sonst verschwiege: beanstandet und ausgenommen, mit demselben Zeichen
+    // wie am einzelnen Prüfschritt.
     readonly property bool anyFlagged: hasGate("flagged")
     readonly property string gateRemarks: (anyFlagged ? " " + gateSign("flagged") : "")
                                           + (hasGate("waived") ? " " + gateSign("waived") : "")
@@ -132,16 +132,18 @@ Rectangle {
         for (let i = 0; i < gs.length; ++i) if (gs[i].state === state) return true
         return false
     }
-    // Je Tor eine Zeile. Die Prüfkette ist nicht begrenzt, der Tooltip schon.
+    // Je Prüfschritt eine Zeile. Die Prüfkette ist nicht begrenzt, der Tooltip schon.
     readonly property int gateLines: 12
+    function moreText(n) { return n === 1 ? qsTr("… und 1 weiterer Prüfschritt") : qsTr("… und %1 weitere Prüfschritte").arg(n) }
     readonly property string gatesText: {
         const gs = task && task.gates ? task.gates : []
         let lines = []
         for (let i = 0; i < gs.length && i < gateLines; ++i) {
             const sign = gateSign(gs[i].state)
-            lines.push((sign.length > 0 ? sign : "○") + " " + (gs[i].name || gs[i].gate) + ": " + gateWord(gs[i].state))
+            lines.push((sign.length > 0 ? sign : "○") + " " + (gs[i].name || gs[i].gate) + ": " + gateWord(gs[i].state, gs[i].waitsFor))
         }
-        if (gs.length > gateLines) lines.push(qsTr("… und %1 weitere Tore").arg(gs.length - gateLines))
+        const rest = gs.length - gateLines
+        if (rest > 0) lines.push(moreText(rest))
         return lines.join("\n")
     }
     // Fertig: Haken statt Punkt, fett nur „darf ausliefern“ (Entwurf). Wartet etwas auf den
@@ -149,7 +151,7 @@ Rectangle {
     readonly property bool stageDone: !taskWaits && task !== null && task.waitsForYou !== true
                                       && (task.state === "approved" || task.state === "release-approved")
     readonly property bool stageUrgent: taskWaits || (task !== null && task.state === "rework")
-    // Die Tore gehören zum Auftrag dieser Sitzung; nennt die Zeile einen anderen, fehlen sie.
+    // Die Prüfschritte gehören zum Auftrag dieser Sitzung; nennt die Zeile einen anderen, fehlen sie.
     readonly property bool showGates: taskLine && task !== null && task.state === "in-review"
                                       && (!wait || (waitIsOwn && wait.taskId === task.taskId))
     // Panes dieses Fensters mit anderer Zugehörigkeit oder eigenem Auftrag, je eine Zeile.
@@ -224,7 +226,7 @@ Rectangle {
     AppToolTip {
         objectName: "tileTip"
         textFormat: Text.PlainText   // Titel, Pfad, Branch und Notiz kommen von Programmen
-        // Tore, weitere Sitzungen und Wartendes brauchen je eine Zeile; ohne Aufbau wie immer.
+        // Prüfschritte, weitere Sitzungen und Wartendes brauchen je eine Zeile; ohne Aufbau wie immer.
         maxLines: tile.task || tile.wait || tile.others.length > 0 ? 40 : 4
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
@@ -253,7 +255,7 @@ Rectangle {
                 t += "\n" + tile.task.taskId + " · " + tile.stageOf(tile.task)
                 if (tile.task.title) t += " · " + tile.task.title
                 if (tile.task.gateCount > 0)
-                    t += "\n" + qsTr("Tore: %1 von %2 bestanden").arg(tile.task.passed).arg(tile.task.gateCount)
+                    t += "\n" + qsTr("Prüfschritte: %1 von %2 bestanden").arg(tile.task.passed).arg(tile.task.gateCount)
                          + "\n" + tile.gatesText
             }
             if (tile.wait) t += "\n" + qsTr("Wartet auf Sie:") + "\n" + tile.wait.text
@@ -501,7 +503,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 // Auftrag statt Branch und Verzeichnis (Entwurf, „Zeile 2“): Kennung, Stufe
-                // und bei „zur Prüfung“ die Tore. Der Pfad steht weiter im ToolTip.
+                // und bei „zur Prüfung“ die Prüfschritte. Der Pfad steht weiter im ToolTip.
                 Text {
                     objectName: "taskId"
                     textFormat: Text.PlainText
@@ -766,6 +768,8 @@ Rectangle {
         stateText: function(sid) { return tile.stateText(sid) }
         restorePrediction: function(sid) { return tile.restorePrediction(sid) }
         restoreReason: function(p) { return tile.restoreReason(p) }
+        steps: tile.task && tile.task.gates ? tile.task.gates.slice(0, tile.gateLines) : []
+        moreSteps: tile.task && tile.task.gates && tile.task.gates.length > tile.gateLines ? tile.moreText(tile.task.gates.length - tile.gateLines) : ""
         projectLine: [tile.projectLine, tile.task ? tile.task.taskId + " · " + tile.stageOf(tile.task) : ""]
                          .filter(s => s.length > 0).join("\n")
                      + (tile.others.length > 0

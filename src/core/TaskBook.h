@@ -95,7 +95,9 @@ enum class Reason {
     NotReleaseApprover,    ///< nicht die Stelle, die nach der Auslieferungsregel freigibt
     WrongState,            ///< in diesem Zustand nicht möglich
     UnknownTask,
-    UnknownGate,           ///< das Tor steht nicht in der Prüfkette
+    UnknownGate,           ///< der Prüfschritt steht nicht in der Prüfkette
+    AmbiguousGate,         ///< die Angabe trifft mehrere Prüfschritte (`Result::detail` nennt sie)
+    NotItsTurn,            ///< ein Schritt davor ist noch nicht erledigt (`Result::detail` nennt ihn)
     CommitMissing,
     BadCommit,             ///< kein Commit-Kennzeichen (Hex, 7 bis 64 Zeichen)
     CommitMismatch,        ///< nicht der zur Prüfung gemeldete Commit
@@ -129,7 +131,11 @@ enum class GateState { Open, Passed, Flagged, Waived };
 QString gateStateKey(GateState g);
 
 struct Judgement {
-    QString gate;        ///< `hierarchy::gateKey`
+    QString gate;        ///< Kennung des Prüfschritts (`hierarchy::gateKey`)
+    /// Name und Prüfanweisung des Schritts, wie sie beim Urteil galten (QTMUX-187): Der Mensch kann
+    /// beides später ändern oder den Schritt entfernen. Bei einem abgeschlossenen Auftrag gekürzt.
+    QString gateName;
+    QString instructions;
     Verdict verdict = Verdict::Passed;
     QString commit;
     QString byUid;
@@ -143,7 +149,8 @@ struct Judgement {
 
 struct Exception {
     enum class Status { Pending, Granted, Declined };
-    QString gate;
+    QString gate;            ///< Kennung des Prüfschritts
+    QString gateName;        ///< sein Name, als die Ausnahme erbeten bzw. erteilt wurde
     QString reason;          ///< Begründung des Erbittenden
     QString requestedBy;     ///< Sitzungskennung
     qint64 requestedMs = 0;
@@ -242,6 +249,11 @@ inline bool isFamilyTask(const Task &t) { return t.ref.node.kind == hierarchy::N
 
 namespace limits {
 inline constexpr qint64 kMaxJsonBytes = 8 * 1024 * 1024;
+/// Gelesen (und unverändert wieder geschrieben) wird etwas mehr: Die Übernahme eines Buchs vor
+/// QTMUX-187 fügt Kennungen und Namen hinzu, ein volles soll danach nicht unlesbar sein. Wachsen
+/// darf es über `kMaxJsonBytes` nicht. Die Hälfte dazu, weil lauter Urteile ohne Befund um gut ein
+/// Drittel länger werden.
+inline constexpr qint64 kMaxReadBytes = kMaxJsonBytes + kMaxJsonBytes / 2;
 /// Offene Aufträge: darüber lehnt das Buch eine Vergabe ab (`BookFull`).
 inline constexpr int kMaxOpenTasks = 2000;
 /// D4: Offene Aufträge je Knoten (Projekt bzw. Familie, an dem der Auftrag hängt); darüber
@@ -291,7 +303,8 @@ inline constexpr int kMaxShipmentTarget = 256;
 inline constexpr int kMaxCounters = 4096;
 }  // namespace limits
 
-inline constexpr int kFormatVersion = 1;
+/// 2 (QTMUX-187): Urteile und Ausnahmen hängen an der Kennung des Prüfschritts.
+inline constexpr int kFormatVersion = 2;
 
 /// Ist das ein Commit-Kennzeichen (Hex, 7 bis 64 Zeichen)? Gespeichert wird klein geschrieben.
 bool validCommit(const QString &commit);
@@ -309,6 +322,9 @@ struct Notice {
     /// M4: der Platz (Knoten und Rolle), auf dem der Empfänger beim Ende saß und den Auftrag sah; leer =
     /// er sah ihn nicht. Ist der Auftrag fort, nennt ihn die Notiz nur, wenn er dort noch sitzt.
     QString seat;
+    /// Bei `review-requested`: der Prüfschritt, der an der Reihe ist. Seine Prüfanweisung hängt erst die
+    /// Zustellung an (`checkRequestBlock`), damit die heutige hinausgeht.
+    QString gate;
     bool operator==(const Notice &) const = default;
 };
 
@@ -316,7 +332,7 @@ struct Notice {
 struct OpArgs {
     QString commit;
     QString branch;
-    QString gate;     ///< `hierarchy::gateKey`
+    QString gate;     ///< Prüfschritt, wie `resolveGate` ihn versteht
     Verdict verdict = Verdict::Passed;
     QString text;     ///< Befund, Begründung oder Notiz
     int submission = 0;   ///< nur Urteil: Nummer der geprüften Vorlage (E9), 0 = nicht genannt
@@ -336,7 +352,8 @@ struct Result {
     bool textDropped = false;
     /// J6: Dabei gab der Auftrag außerdem Verlauf oder Urteile ab (`historyDropped`).
     bool traceDropped = false;
-    /// Zusatz zum Grund, soweit der Aufrufer ihn wissen darf (bei `PartsOpen`: Zahl und Titel).
+    /// Zusatz zum Grund, soweit der Aufrufer ihn wissen darf (bei `PartsOpen`: Zahl und Titel; bei
+    /// `UnknownGate` und `AmbiguousGate` die Prüfschritte; bei `NotItsTurn` der, auf den gewartet wird).
     QString detail;
     /// Ablehnung als Satz, mit Zusatz.
     QString message() const { return detail.isEmpty() ? reasonText(reason) : reasonText(reason) + QLatin1Char(' ') + detail; }
@@ -376,8 +393,31 @@ ReleaseApprovers releaseApprovers(const Hierarchy &h, const Task &t);
 /// Die Tore, die für den Auftrag gelten: die Prüfkette seines Projekts, je Schlüssel einmal,
 /// in Reihenfolge. Fehlt das Projekt oder ist es ein Auftrag an der Familie, ist die Kette leer.
 QList<hierarchy::Gate> gatesOf(const Hierarchy &h, const Task &t);
-/// Stand je Tor für den gemeldeten Commit.
+/// Stand je Prüfschritt für den gemeldeten Commit. „Wartet auf Schritt n“ ist kein eigener Stand,
+/// sondern `Open` samt `waitsFor`.
 GateState gateState(const Task &t, const QString &gateKey);
+
+/// 🔑 Die EINE Stelle, an der die Reihenfolge gilt (QTMUX-187, Punkt D): der erste Prüfschritt vor
+/// diesem, der weder bestanden noch ausgenommen ist, samt Platz in der Kette (ab 1). Leer = der
+/// Schritt ist an der Reihe. Urteil, Auskunft und Benachrichtigung fragen nur sie; gälte die
+/// Reihenfolge nicht mehr, gäbe sie immer leer zurück.
+struct GateAt {
+    hierarchy::Gate gate;
+    int number = 0;
+};
+std::optional<GateAt> waitsFor(const Hierarchy &h, const Task &t, const QString &gateKey);
+/// Der Schritt, über den als Nächstes zu urteilen ist: offen und an der Reihe. Leer, wenn alles
+/// erledigt ist oder eine Beanstandung aussteht.
+std::optional<GateAt> gateInTurn(const Hierarchy &h, const Task &t);
+
+/// Welchen Prüfschritt meint die Angabe? In dieser Folge, die erste, die trifft: Kennung · Name (ohne
+/// Groß und klein) · alter Schlüssel (`test`, `review`, `review:<profil>`). Der Name geht vor, sonst
+/// träfe `test` in der Kette „Test“, „Test 2“ immer beide. Mehrere Treffer = mehrdeutig.
+QList<hierarchy::Gate> resolveGate(const Hierarchy &h, const Task &t, const QString &given);
+
+/// Die Prüfanweisung eines Schritts, abgesetzt und mit Herkunft, für den Prüfer. Eine leere ergibt
+/// den Satz, dass er nach eigenem Ermessen prüft. Leer, wenn der Schritt nicht in der Kette steht.
+QString checkRequestBlock(const Hierarchy &h, const Task &t, const QString &gateKey);
 /// Sind alle Tore der Kette für die gemeldete Fassung bestanden oder ausgenommen?
 bool allGatesDone(const Hierarchy &h, const Task &t);
 /// E9: Stand der gemeldete Commit schon in einer früheren Vorlage zur Prüfung? Dann sagt der
@@ -422,6 +462,7 @@ struct LoadResult {
     Error error = Error::None;
     QString message;
     int version = 0;
+    int cleaned = 0;         ///< wie `hierarchy::LoadResult::cleaned`
     bool ok() const { return error == Error::None; }
     /// wie `hierarchy::LoadResult::overwrite`
     hierarchy::LoadResult::Overwrite overwrite() const;
@@ -521,11 +562,20 @@ private:
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
     qint64 m_maxBytesForTest = 0;
+    bool m_namesPending = false;     // aus einem Buch vor QTMUX-187: Namen am Urteil noch nachtragen
     mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet (dann auch m_nodeBytes nicht)
     mutable QMap<QString, qint64> m_nodeBytes;
 };
 
 /// Schlüssel eines Knotens für Zähler und Kennungen: `project:<id>` bzw. `family:<id>`.
 QString nodeKey(const NodeRef &n);
+
+/// Ein gespeicherter Schlüssel, der mit `nodeKey` beginnt, mit ersetzter Kennung, wenn sie beschädigt ist
+/// (`hierarchy::safeId`). `tail`: Zeichen, ab dessen letztem Vorkommen etwas anderes folgt (`#5`, `|worker`).
+QString safeNodeKey(const QString &stored, QChar tail = {});
+
+/// Name eines Prüfschritts für die Anzeige und für Agenten. Gibt es ihn noch, gilt sein heutiger, auch wenn
+/// am Urteil ein anderer steht: Den kann inzwischen ein anderer Schritt tragen. `then` nur für einen entfernten.
+QString gateName(const Hierarchy &h, const Task &t, const QString &gate, const QString &then = {});
 
 }  // namespace qtmux::taskbook

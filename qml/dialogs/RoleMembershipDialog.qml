@@ -73,6 +73,16 @@ AppDialog {
     // R11: Folgen für offene Aufträge, VOR dem Zuordnen genannt. `apply()` fragt noch einmal:
     // Kam inzwischen eine Folge dazu, steht sie erst da, bevor sie eintritt.
     property string consequences: ""
+    // Verliert ein Prüfschritt seinen letzten Prüfer, braucht „Übernehmen“ ein Häkchen. Es gilt für genau diese Wahl
+    // und diesen Satz; jede Änderung daran nimmt es zurück.
+    property string blocked: ""
+    readonly property string ackFor: JSON.stringify([sessionUid, nodeKind, nodeId, role, reviewProfile, blocked])
+    onAckForChanged: ack.checked = false
+    readonly property bool needsAck: blocked.length > 0 && canApply
+    function currentBlocked() {
+        return sessionUid.length > 0 && chosen !== null && chosen.allowed
+               ? overview.stepsLeftWithoutChecker(sessionUid, nodeKind, nodeId, role, role === "reviewer" ? reviewProfile : "") : ""
+    }
     // Aus dem Ziehen einer Kachel mit mehreren Panes: welche Sitzung umgehängt wird, welche bleiben.
     property string windowNote: ""
     function currentConsequences() {
@@ -159,6 +169,7 @@ AppDialog {
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
         consequences = currentConsequences()
+        blocked = currentBlocked()
         if (visible && has) {
             // Nicht mehr zu finden ist immer beendet; „läuft nicht“ nur, wenn sie beim Öffnen lief.
             const s = overview.session(sessionUid)
@@ -233,16 +244,26 @@ AppDialog {
         reviewProfile = s.reviewProfile
         profileNote = ""
         windowNote = ""
+        ack.checked = false
         fitProfile()
         error = ""
         nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
         open()
     }
+    // Aus den Projekteinstellungen: dazu das Prüfprofil, das der Schritt verlangt (leer = keines).
+    function openForCheck(uid, projectId, presetRole, presetProfile) {
+        openFor(uid, "project", projectId, presetRole)
+        if (!visible || presetProfile === "") return
+        reviewProfile = presetProfile
+        fitProfile()
+    }
 
     function apply() {
         if (!canApply || settling) return
         const now = currentConsequences()
-        if (now !== consequences) { consequences = now; return }
+        const stuck = currentBlocked()
+        if (now !== consequences || stuck !== blocked) { consequences = now; blocked = stuck; return }
+        if (needsAck && !ack.checked) return
         const why = overview.assign(sessionUid, nodeKind, nodeId, role,
                                     role === "reviewer" ? reviewProfile : "")
         if (why.length > 0) { error = why; settle(); return }
@@ -258,7 +279,7 @@ AppDialog {
     // dann verlöre das Fenster die Tastatur (siehe ProjectCreateDialog).
     forgetFocus: true
     // Folgen und Sperren zählen als Stand; die eigene Wahl steht im Dialog, wo man sie trifft.
-    shownState: JSON.stringify([sessionUid, loadedState, consequences, sessionEnded, changedOutside, outsideText])
+    shownState: JSON.stringify([sessionUid, loadedState, consequences, blocked, sessionEnded, changedOutside, outsideText])
     ownEnter: true
     buttonArea: buttonRow
     enterWaits: nodeBox.popup.visible || profileBox.popup.visible
@@ -610,7 +631,7 @@ AppDialog {
         DialogBody {
             objectName: "messages"
             messageArea: true
-            visible: (dlg.consequences.length > 0 && dlg.canApply) || dlg.sessionEnded || dlg.changedOutside || dlg.error.length > 0
+            visible: (dlg.consequences.length > 0 && dlg.canApply) || dlg.needsAck || dlg.sessionEnded || dlg.changedOutside || dlg.error.length > 0
             Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 14
             Label {
@@ -621,6 +642,24 @@ AppDialog {
                 textFormat: Text.PlainText
                 color: Theme.warn
                 wrapMode: Text.WordWrap
+            }
+            Label {
+                objectName: "blockedLabel"
+                Layout.fillWidth: true
+                visible: dlg.needsAck
+                text: dlg.blocked
+                textFormat: Text.PlainText
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+            }
+            DialogCheck {
+                id: ack
+                objectName: "blockedCheck"
+                Layout.fillWidth: true
+                visible: dlg.needsAck
+                checked: false
+                wrap: true
+                text: qsTr("Ich habe die Folgen gelesen")
             }
             Label {
                 objectName: "endedLabel"
@@ -687,7 +726,7 @@ AppDialog {
                 singleHeight: 28
                 wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                enabled: dlg.canApply && !dlg.settling
+                enabled: dlg.canApply && !dlg.settling && (!dlg.needsAck || ack.checked)
                 onClicked: dlg.apply()
             }
         }

@@ -34,6 +34,7 @@ listenartige Prefs-Seiten bleiben strukturell wie sie waren.
 | `dialogs/RoleMembershipDialog.qml` | Dialog „Rolle und Zugehörigkeit“, `openFor(uid, art, knoten, rolle)`; fremder Text nur als PlainText |
 | `overview/OverviewView.qml` | Übersicht: Werkzeugleiste, Leinwand, Filter, Einklappen, Zoom, Ziehen (Zustand liegt hier, die Teile fragen über `view`) |
 | `overview/TaskList.qml` | „Offene Aufträge“ eines Knotens (Projektkarte und Familienrahmen), aus `TaskBoard::openTasks` |
+| `overview/TaskChecks.qml` | Prüfschritte eines Auftrags: Seitenfeld, Dialog „Ausnahme/Auslieferung“, Flyout (ohne Aufklapper) |
 | `overview/FamilyFrame.qml` | Familienrahmen mit Meta-Coordinator, „An der Familie“ und den Linien „steuert“ |
 | `overview/ProjectCard.qml` | Projektkarte: Prüfkette, Auslieferung, Befunde, Mitglieder, Aufträge; Ziel beim Ziehen |
 | `overview/OverviewCard.qml` | Sitzungskarte bzw. Chip; Ziehen, Rechtsklick/Menütaste → Dialog, Enter/Klick → Terminal |
@@ -60,8 +61,7 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
   `!settling`, und seine Funktion prüft `settling` ebenfalls.
 - Eigene Eingaben gehören nicht in `shownState`, sonst wirkt das Enter nach dem Tippen nicht. „Von außen“ erkennt
   man an den Daten, nicht am Weg der Meldung: „Rolle und Zugehörigkeit“ vergleicht das Angebot mit dem zuletzt
-  gezeigten (`watchOffer`). „Projekteinstellungen“ hat keinen `shownState` und sperrt beim Neuladen nach einer
-  Ablehnung (der Kern nimmt nur den Schlüssel der gezeigten Folgen an, ein veralteter Stand wird nie gespeichert).
+  gezeigten (`watchOffer`).
 - `buttonArea: buttonRow` setzen: Ändern sich Lage oder Breite eines Knopfs IN der Reihe, beginnt die Sperrzeit.
   Wandert die ganze Reihe mit einem wachsenden Dialog, zählt das nicht (Begründung in `AppDialog.qml`).
 - Während der Sperrzeit lässt `AppDialog` ein eigenes Enter nur zu einem freien Knopf oder einer Liste mit Fokusring
@@ -71,6 +71,20 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 - Ein Knopf, der kommt und geht, steht dort, wo sonst keiner steht, oder bleibt gesperrt stehen.
 - Knopftexte brechen um (`wrapText`), statt gekürzt zu werden: „Zurück…“ stünde sonst neben „Zurück“.
 - Tests warten mit `dialogsSettled` (`tests/DialogSettled.h`), sonst klicken sie auf einen gesperrten Knopf.
+
+## Bausteine für Dialoge (QTMUX-187)
+
+| Datei | Wofür |
+|---|---|
+| `dialogs/ProjectSettingsDialog.qml`, `dialogs/settings/` | „Projekteinstellungen“: Rahmen, Fokus, Speichern im Dialog; je Stelle eine Seite, die ihn als `host` fragt; Stellen, die kein Schritt sind, heißen `@…` (`#…` hielte `test_statuscolors` für eine Farbe) |
+| `Ui/WarnSign.qml` | kleines Warnzeichen neben einer Zeile; die Bedeutung steht immer auch im Text |
+| `Ui/DialogTextArea.qml` | mehrzeiliges Feld: Enter = neue Zeile, ⌘/Strg+Enter meldet `submitted`, Tab verlässt es, Höchstlänge auch beim Einfügen |
+| `Ui/KindSwitch.qml` | wenige kurze Werte mit Rollenzeichen; `Ui/OptionList.qml` dasselbe mit erklärendem Satz |
+| `Ui/NoticeBox.qml` | Kasten in Warn- oder Gefahrenfarbe, nur auf `bgMain` (Farbvertrag) |
+| `Ui/AppComboBox.qml` | `subRole`: zweite Zeile je Eintrag, freiwillig |
+
+🔑 Die Auswahlen sind EINE Station für Tab, darin wählen die Pfeiltasten. Sie und das Feld schreiben ihren Wert
+(`currentId`, `value`) nie selbst, sie melden ihn; `SegmentedControl` nimmt keinen Fokus. Test: `test_dialogparts`.
 
 ## Zähler als Abhängigkeit (QTMUX-83)
 

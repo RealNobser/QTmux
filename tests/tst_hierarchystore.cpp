@@ -158,7 +158,7 @@ private slots:
         QTest::newRow("neuere fassung")
             << QByteArray(R"({"format":"qtmux-hierarchy","version":99,"families":[],"projects":[],"members":[]})")
             << refused;
-        QTest::newRow("zu groß") << QByteArray(limits::kMaxJsonBytes + 1, ' ') << refused;
+        QTest::newRow("zu groß") << QByteArray(limits::kMaxReadBytes + 1, ' ') << refused;
     }
     void loadErrorClasses()
     {
@@ -242,7 +242,7 @@ private slots:
         QTest::addColumn<QByteArray>("content");
         QTest::newRow("neuere fassung")
             << QByteArray(R"({"format":"qtmux-hierarchy","version":99,"families":[],"projects":[],"members":[]})");
-        QTest::newRow("zu groß") << QByteArray(limits::kMaxJsonBytes + 1, ' ');
+        QTest::newRow("zu groß") << QByteArray(limits::kMaxReadBytes + 1, ' ');
     }
     void neverIsNeverWritten()
     {

@@ -35,6 +35,7 @@
 #include "DialogSettled.h"
 #include "TestSpeaks.h"
 #include "UpdateBridge.h"
+#include "UpdateQuit.h"
 #include "Theme.h"
 #include "VtScreen.h"
 #include "Window.h"
@@ -409,7 +410,8 @@ class TestOverviewMain : public QObject {
         while (QQuickItem *n = i->scopedFocusItem()) i = n;
         return i;
     }
-    bool terminalHasFocus() const { return isInside(focusTarget(), child("paneTreeLoader")); }
+    // Die Kette allein sieht auch dann heil aus, wenn im aktiven Fenster gar nichts mehr Tasten bekommt.
+    bool terminalHasFocus() const { return isInside(focusTarget(), child("paneTreeLoader")) && (!m_win->isActive() || m_win->activeFocusItem()); }
     bool overviewHasFocus() const { return isInside(focusTarget(), overviewItem()); }
     // Kommen Tasten und Fokus hier an? Ohne aktives Fenster entfällt die Prüfung dahinter, und die Ausgabe sagt
     // es, je Fall einmal: Ein grüner Fall soll nicht verschweigen, was er ausließ.
@@ -1931,6 +1933,232 @@ private slots:
         QTRY_VERIFY(!role->property("visible").toBool());
         if (keysArrive()) QTRY_VERIFY(home());
     }
+    // Der andere Weg (QTMUX-187): Ein Schritt hat keinen Prüfer; „Sitzung zum Tester machen …“ führt in den
+    // Rollen-Dialog und zurück, auch nach „Abbrechen“ und über dessen Wegweiser. Der Entwurf bleibt.
+    void checkerFromTheSettings()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("pruefer");
+        Project p;
+        p.id = p.name = id;
+        p.reviewProfiles = QStringList{QStringLiteral("genau")};
+        p.gates = {Gate{GateKind::Review, QStringLiteral("genau"), QStringLiteral("g1"), QStringLiteral("Lesen"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            for (QObject *d : {role, settings}) QMetaObject::invokeMethod(d, "close");
+            m_store->clearMembership(who);
+            m_store->removeProject(id);
+        });
+        const auto part = [&](QObject *d, const char *n) { return itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto only = [&](QObject *up, QObject *down) {
+            return QTest::qWaitFor([&] { return up->property("opened").toBool() && !down->property("visible").toBool(); }, 3000)
+                   && dialogsSettled(up) && (!keysArrive() || !terminalHasFocus());
+        };
+        const auto press = [&](QObject *d, const char *n) {
+            QQuickItem *b = part(d, n);
+            return b && b->isVisible() && b->isEnabled() && QMetaObject::invokeMethod(b, "clicked");
+        };
+        const auto toRole = [&] {
+            if (!press(settings, "makeChecker")) return false;
+            QObject *menu = nullptr;
+            for (QObject *o : settings->findChildren<QObject *>(QStringLiteral("makeCheckerMenu"))) if (o->property("visible").toBool()) menu = o;
+            QQuickItem *entry = nullptr;
+            for (int i = 0; menu && i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->property("modelData").toMap().value(QStringLiteral("uid")).toString() == who) entry = it;
+            }
+            return entry && QMetaObject::invokeMethod(entry, "triggered") && only(role, settings);
+        };
+        const auto kept = [&] { return only(settings, role) && part(settings, "stepName") && part(settings, "stepName")->property("text").toString() == QStringLiteral("Anders"); };
+
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QVERIFY(only(settings, role));
+        part(settings, "stepName")->setProperty("text", QStringLiteral("Anders"));
+        QMetaObject::invokeMethod(part(settings, "stepName"), "textEdited");
+
+        QVERIFY(toRole());
+        QCOMPARE(role->property("nodeId").toString(), id);
+        QCOMPARE(role->property("role").toString(), QStringLiteral("reviewer"));
+        QCOMPARE(role->property("reviewProfile").toString(), QStringLiteral("genau"));
+        QVERIFY(press(role, "cancelButton") && kept());
+        QVERIFY(part(settings, "noChecker")->isVisible());
+
+        // Der Wegweiser des Rollen-Dialogs zu den Prüfprofilen lädt nicht neu.
+        QVERIFY(toRole() && press(role, "settingsButton") && only(settings, role));
+        QCOMPARE(settings->property("place").toString(), QStringLiteral("@profiles"));
+        QVERIFY(QMetaObject::invokeMethod(settings, "choose", Q_ARG(QVariant, QStringLiteral("g1"))) && kept());
+
+        QVERIFY(toRole() && press(role, "applyButton") && kept());
+        QCOMPARE(m_store->hierarchy().membershipOf(who)->reviewProfile, QStringLiteral("genau"));
+        QTRY_VERIFY(!part(settings, "noChecker")->isVisible());
+        QVERIFY(dialogsSettled(settings) && press(settings, "settingsApply"));
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QVERIFY(!role->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().project(id)->gates.first().name, QStringLiteral("Anders"));
+        if (keysArrive()) QTRY_VERIFY(terminalHasFocus() && m_win->activeFocusItem());
+    }
+    // Fenster schließen oder QTmux beenden mit ungespeichertem Entwurf (QTMUX-187): Es fragt erst der Dialog, und nur er.
+    void closingAsksForTheDraftFirst()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog")), *quit = byId(QStringLiteral("quitConfirmDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("entwurf");
+        const QVariant asked = m_win->property("confirmQuit");
+        Project p;
+        p.id = p.name = id;
+        p.gates = {Gate{GateKind::Test, {}, QStringLiteral("g1"), QStringLiteral("Test"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            m_win->setProperty("confirmQuit", asked);
+            for (QObject *d : {role, settings, quit}) QMetaObject::invokeMethod(d, "close");
+            m_store->clearMembership(who);
+            m_store->removeProject(id);
+        });
+        const auto part = [&](const char *n) { return itemNamed(settings->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto asksOnlyHere = [&] {
+            return QTest::qWaitFor([&] { return settings->property("asking").toBool(); }) && settings->property("visible").toBool()
+                   && !quit->property("visible").toBool() && m_win->isVisible();
+        };
+        const auto edit = [&] {
+            part("stepName")->setProperty("text", QStringLiteral("Anders"));
+            return QMetaObject::invokeMethod(part("stepName"), "textEdited");
+        };
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QVERIFY(edit());
+        m_win->close();
+        QVERIFY(asksOnlyHere());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsCancel"), "clicked"));      // weiter bearbeiten
+        QVERIFY(QMetaObject::invokeMethod(m_win, "requestQuit"));
+        QVERIFY(asksOnlyHere());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsCancel"), "clicked"));
+        // Wartet der Entwurf hinter dem Rollen-Dialog, kommt er dafür zurück.
+        QVERIFY(QMetaObject::invokeMethod(settings, "requestRole", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("tester")), Q_ARG(QVariant, QString())));
+        QTRY_VERIFY(role->property("opened").toBool() && !settings->property("visible").toBool());
+        m_win->close();
+        QVERIFY(asksOnlyHere());
+        QTRY_VERIFY(!role->property("visible").toBool());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsApply"), "clicked"));       // verwerfen
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().project(id)->gates.first().name, QStringLiteral("Test"));
+        if (keysArrive()) QTRY_VERIFY2(terminalHasFocus() && m_win->activeFocusItem(), "nach dem Verwerfen gehoert die Tastatur wieder dem Terminal");
+        // Ohne Entwurf fragt wie immer nur QTmux.
+        m_win->setProperty("confirmQuit", true);
+        m_win->close();
+        QTRY_VERIFY(quit->property("opened").toBool());
+        QVERIFY(m_win->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(quit, "reject"));
+        QTRY_VERIFY(!quit->property("visible").toBool());
+        // `activeFocusItem` dazu: Die Fokuskette allein sieht auch dann heil aus, wenn keine Taste mehr ankommt.
+        if (keysArrive()) QTRY_VERIFY(terminalHasFocus() && m_win->activeFocusItem());
+    }
+    // „Beenden und aktualisieren“ (UpdateQuit.cpp) wirft einen Entwurf nicht still weg: Es lehnt ab, und die Rückfrage
+    // liegt oben, nicht unter dem Update-Dialog, der sich nach einer Ablehnung wieder zeigt.
+    void updateDoesNotDropTheDraft_data()
+    {
+        QTest::addColumn<bool>("away");
+        QTest::newRow("offen") << false;
+        QTest::newRow("hinter-dem-rollen-dialog") << true;
+    }
+    void updateDoesNotDropTheDraft()
+    {
+        QFETCH(bool, away);
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog")), *update = byId(QStringLiteral("updateDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("update");
+        qtmux::hierarchy::Project p;
+        p.id = p.name = id;
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            for (QObject *d : {update, role, settings}) QMetaObject::invokeMethod(d, "close");
+            m_store->removeProject(id);
+        });
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QTRY_VERIFY(settings->property("opened").toBool() && dialogsSettled(settings));
+        QVERIFY(QMetaObject::invokeMethod(settings, "suggestChain"));
+        if (away) {
+            QVERIFY(QMetaObject::invokeMethod(settings, "requestRole", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("tester")), Q_ARG(QVariant, QString())));
+            QTRY_VERIFY(role->property("opened").toBool());
+        }
+        QVERIFY(!qtmux::quitForUpdate(*m_engine));
+        QVERIFY(QMetaObject::invokeMethod(update, "open"));     // das tut der Ablauf nach einer Ablehnung
+        QTRY_VERIFY(settings->property("asking").toBool() && !update->property("visible").toBool());
+        QVERIFY(settings->property("visible").toBool() && m_win->isVisible());
+        QVERIFY(!m_win->property("quitConfirmed").toBool());
+        QVERIFY(m_store->hierarchy().project(id)->gates.isEmpty());
+        // Danach ist der Weg frei. Bis zum Schließen selbst fährt ihn tst_updatequit.
+        QQuickItem *drop = itemNamed(settings->property("contentItem").value<QQuickItem *>(), QStringLiteral("settingsApply"));
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(drop, "clicked"));
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QVariant held;
+        QVERIFY(QMetaObject::invokeMethod(m_win, "draftHoldsUpdate", Q_RETURN_ARG(QVariant, held)));
+        QVERIFY(!held.toBool());
+    }
+    // Nach dem Weg über den Rollen-Dialog gehört die Tastatur wieder dem Terminal, gleich wie der Dialog endet, auch
+    // wenn die Übersicht eben erst geschlossen wurde.
+    void focusReturnsAfterTheRole_data()
+    {
+        QTest::addColumn<QString>("end");
+        for (const char *e : {"verwerfen", "speichern", "abbrechen", "esc"}) QTest::newRow(e) << QString::fromLatin1(e);
+    }
+    void focusReturnsAfterTheRole()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, end);
+        // Die Übersicht schließt, und im selben Augenblick öffnet der Dialog: Sein Rückweg ist dann die leere Übersicht.
+        openOverview();
+        call("toggleOverview");
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("fokus");
+        qtmux::hierarchy::Project p;
+        p.id = p.name = id;
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            for (QObject *d : {role, settings, role}) QMetaObject::invokeMethod(d, "close");
+            m_store->removeProject(id);
+        });
+        const auto up = [&](QObject *d, QObject *other) {
+            return QTest::qWaitFor([&] { return d->property("opened").toBool() && !other->property("visible").toBool(); }) && dialogsSettled(d);
+        };
+        const auto press = [&](QObject *d, const char *n) {
+            QQuickItem *b = itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n));
+            if (!b || !b->isEnabled()) return false;
+            b->forceActiveFocus(Qt::TabFocusReason);        // mit der Tastatur bedient: Der Knopf hält den Fokus beim Schließen
+            QTest::keyClick(m_win, Qt::Key_Return);
+            return true;
+        };
+        QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, id), Q_ARG(QVariant, QStringLiteral("reviewer"))));
+        QVERIFY(up(role, settings) && press(role, "settingsButton") && up(settings, role));
+        QVERIFY(press(settings, "settingsCancel") && up(role, settings) && press(role, "cancelButton"));
+        QTRY_VERIFY(!role->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QVERIFY(up(settings, role));
+        const bool changes = end == QLatin1String("verwerfen") || end == QLatin1String("speichern");
+        if (changes) QVERIFY(QMetaObject::invokeMethod(settings->property("draft").value<QObject *>(), "setMax", Q_ARG(QVariant, QStringLiteral("5"))));
+        QVERIFY(QMetaObject::invokeMethod(settings, "requestRole", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("tester")), Q_ARG(QVariant, QString())));
+        QVERIFY(up(role, settings) && press(role, "cancelButton") && up(settings, role));
+        if (end == QLatin1String("verwerfen")) {
+            QVERIFY(press(settings, "settingsCancel") && dialogsSettled(settings) && press(settings, "settingsApply"));
+        } else if (end == QLatin1String("speichern")) {
+            QVERIFY(press(settings, "settingsApply"));
+        } else if (end == QLatin1String("abbrechen")) {
+            QVERIFY(press(settings, "settingsCancel"));
+        } else {
+            QTest::keyClick(m_win, Qt::Key_Escape);
+        }
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().project(id)->maxSessions, end == QLatin1String("speichern") ? 5 : 0);
+        QTRY_VERIFY(m_win->activeFocusItem() && terminalHasFocus());
+    }
     // Während die Projekteinstellungen aus dem Rollen-Dialog offen sind, endet die Sitzung oder verschwindet das
     // Projekt: Der Rollen-Dialog kommt zurück, sagt es und lässt nichts übernehmen.
     void theWorldChangesBehindTheSettings_data()
@@ -2444,9 +2672,12 @@ private slots:
         const auto enter = [&](QObject *d, const QString &name, const QString &text) {
             if (!clickOn(d, name)) return false;
             QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
+            QMetaObject::invokeMethod(f, "selectAll");   // ein neues Prüfprofil hat schon einen Namen
             if (keysArrive()) typeText(m_win, text);
             else { f->setProperty("text", text); QMetaObject::invokeMethod(f, "textEdited"); }
-            return QTest::qWaitFor([&] { return f->property("text").toString() == text; });
+            if (QTest::qWaitFor([&] { return f->property("text").toString() == text; })) return true;
+            qWarning().noquote() << name << "enthaelt" << f->property("text").toString() << "Fokus" << m_win->activeFocusItem();
+            return false;
         };
         QObject *settings = byId(QStringLiteral("projectSettingsDialog")), *family = byId(QStringLiteral("familyDialog"));
         const auto memberOf = [&](int row) { return m_store->hierarchy().membershipOf(sessionOfWindow(row)->uid()); };

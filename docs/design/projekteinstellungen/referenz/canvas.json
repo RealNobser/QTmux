@@ -1,0 +1,107 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T15:30:00Z"
+ },
+ "title": "QTmux Projekteinstellungen",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "ProjektDialog.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 760,
+   "h": 600,
+   "title": "Klickbarer Prototyp",
+   "is_interactive": true
+  },
+  "Main.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 1744,
+   "h": 1310,
+   "title": "0 · Leitfaden"
+  },
+  "Dialog.dc.html": {
+   "x": 2704,
+   "y": 0,
+   "w": 1744,
+   "h": 3875,
+   "title": "1 · Der Dialog im Ganzen"
+  },
+  "Pruefschritt.dc.html": {
+   "x": 4528,
+   "y": 0,
+   "w": 1744,
+   "h": 4580,
+   "title": "2 · Ein Prüfschritt"
+  },
+  "Pruefprofile.dc.html": {
+   "x": 0,
+   "y": 4700,
+   "w": 1744,
+   "h": 2465,
+   "title": "3 · Prüfprofile"
+  },
+  "WerPrueft.dc.html": {
+   "x": 1824,
+   "y": 4700,
+   "w": 1744,
+   "h": 3875,
+   "title": "4 · Wer prüft"
+  },
+  "Folgen.dc.html": {
+   "x": 3648,
+   "y": 4700,
+   "w": 1744,
+   "h": 4580,
+   "title": "5 · Folgen vor dem Speichern"
+  },
+  "Auslieferung.dc.html": {
+   "x": 0,
+   "y": 9400,
+   "w": 1744,
+   "h": 3170,
+   "title": "6 · Höchstzahl und Auslieferung"
+  },
+  "Auftrag.dc.html": {
+   "x": 1824,
+   "y": 9400,
+   "w": 1616,
+   "h": 770,
+   "title": "7 · Prüfanweisung am Auftrag"
+  },
+  "Tastatur.dc.html": {
+   "x": 3520,
+   "y": 9400,
+   "w": 1744,
+   "h": 1780,
+   "title": "8 · Tastatur und Vorleseprogramm"
+  },
+  "Texte.dc.html": {
+   "x": 0,
+   "y": 12690,
+   "w": 1440,
+   "h": 5990,
+   "title": "9 · Texte Deutsch und Englisch"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "ProjektDialog.dc.html",
+  "Dialog.dc.html",
+  "Pruefschritt.dc.html",
+  "Pruefprofile.dc.html",
+  "WerPrueft.dc.html",
+  "Folgen.dc.html",
+  "Auslieferung.dc.html",
+  "Auftrag.dc.html",
+  "Tastatur.dc.html",
+  "Texte.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

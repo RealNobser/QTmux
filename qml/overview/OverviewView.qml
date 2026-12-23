@@ -158,9 +158,19 @@ FocusScope {
         const ts = allTasks()
         for (let k = 0; k < ts.length; ++k) {
             if (ts[k].state === "in-review")
-                out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2 von %3 Toren bestanden").arg(ts[k].title).arg(ts[k].passed).arg(ts[k].gateCount) })
+                // Der Titel nicht über `arg`: Ein „%2“ darin nähme die Zahl an sich.
+                out.push({ taskId: ts[k].taskId, node: ts[k].node, number: ts[k].number, text: ts[k].title + " · "
+                           + (ts[k].gateCount === 1 ? qsTr("%1 von 1 Prüfschritt bestanden").arg(ts[k].passed)
+                                                    : qsTr("%1 von %2 Prüfschritten bestanden").arg(ts[k].passed).arg(ts[k].gateCount)) })
         }
         return out
+    }
+    // Prüfschritte eines Auftrags mit Namen statt Kennungen; hängt an Buch und Aufbau.
+    function checksOf(node, number) {
+        boardRev; st
+        const c = board && board.checks ? board.checks(node, number) : null
+        if (!c || !c.ok) return []
+        return c.steps.map(s => Object.assign({}, s, { who: s.by.map(uid => overview.session(uid).label || qsTr("Sitzung läuft nicht")) }))
     }
     readonly property var pendingOthers: {
         boardRev; st
@@ -830,6 +840,7 @@ FocusScope {
         visible: !ovRoot.narrow || ovRoot.panelOpen
         source: ovRoot.board
         pendingReviews: ovRoot.pendingReviews
+        checksOf: function(node, number) { return ovRoot.checksOf(node, number) }
         pendingOthers: ovRoot.pendingOthers
         topLabel: ovRoot.topLabel
         monoFamily: ovRoot.monoFamily

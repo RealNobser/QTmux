@@ -1656,13 +1656,33 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Seite dort mit. 🔑 Die Vorlage liegt als `QByteArray`; Qt schriebe das in JSON als Base64, `exportJson` macht
   Text daraus. 🔑 Wechselt man die Einstellungsseite, übernimmt `selectCategory` vorher das Feld mit Fokus;
   bis dahin ging auf jeder Seite verloren, was man gerade tippte.
-- **Projekteinstellungen** (`qml/dialogs/ProjectSettingsDialog.qml` auf `ProjectSettingsSetup`; Übersicht, Kopf-Menü der
-  Seitenleiste, Palette): Prüfkette, Prüfprofile, Höchstzahl, wer eine Auslieferung freigibt. Der Dialog hält nur
-  den Entwurf und fragt bei jeder Eingabe `planChange`; dessen Text steht über den Knöpfen, bevor gespeichert wird, und
-  eine schwere Folge verlangt ein Häkchen, das bei jeder Änderung des Entwurfs wieder fällt. Lehnt der Kern ab,
-  weil sich der Aufbau geändert hat, lädt der Dialog neu: Was von außen kam, gilt, und er nennt, was er aus dem Entwurf nahm. 🔑 Ein Tor merkt sich sein
-  Prüfprofil über eine Nummer, nicht über den Namen: So geht beim Umbenennen beides in einer Änderung mit, auch
-  wenn zwei Namen beim Tippen kurz gleich lauten.
+- **Projekteinstellungen** (QTMUX-187; `qml/dialogs/ProjectSettingsDialog.qml`, Seiten in `qml/dialogs/settings/`, Kern
+  `ProjectSettingsDraft`; Übersicht, Kopf-Menü der Seitenleiste, Palette). Entwurf: `docs/design/projekteinstellungen/`.
+  Links der Weg eines Auftrags (`PathList`, zugleich die Auswahl), rechts die gewählte Stelle, unten die Folgenzeile.
+  - Der Entwurf liegt in `ProjectDraft`. Entferntes bleibt bis zum Speichern durchgestrichen stehen und kommt mit allem
+    zurück. Nach jeder Eingabe fragt der Dialog `plan`. 🔑 Eine Seite entsteht je Stelle neu, ihre Felder lesen den Entwurf
+    nur dabei; so reißt keine Bindung beim Tippen.
+  - Ist ein offener Auftrag betroffen, heißt der Hauptknopf „Folgen ansehen …“ und zeigt nur die Folgenseite
+    (`ConsequencesPage`); „Speichern“ dort ist die Bestätigung, bei einer schweren Folge erst mit Häkchen. Der Kern liefert
+    Arten und Werte, die Sätze stehen im QML; eine unbekannte Art steht mit einem allgemeinen Satz da.
+  - Hat ein Prüfschritt durch die Änderung danach keinen Prüfer (`step-without-checker`), ist das schwer (Owner 2026-12-23):
+    Folgenseite und Häkchen, auch ohne offene Aufträge. Dasselbe Häkchen verlangt „Rolle und Zugehörigkeit“, wenn die Sitzung
+    die letzte ist, die über einen Schritt urteilen darf (`RoleOverview::stepsLeftWithoutChecker`).
+  - „Wer heute prüfen kann“ zählt nur laufende Sitzungen (Owner 2026-12-23). Läuft keine, warnen Liste und Seite wie bei einem
+    Schritt ohne Prüfer. Das ist reine Anzeige: Urteilen und Speichern richten sich danach, wer darf, nicht, wer läuft.
+  - Ändert jemand anderes dieselben Einstellungen, sagt es die Folgenzeile; „Speichern“ lehnt der Kern dann ab, und der
+    Dialog zeigt, was er aus dem Entwurf nahm. Auf der Folgenseite bleibt stehen, was der Mensch gerade liest.
+  - Esc und „Abbrechen“ gehen eine Stufe zurück; mit Änderungen fragt die Fußzeile „Änderungen verwerfen?“, auch nach einem
+    Klick neben den Dialog. 🔑 `NoAutoClose` meldet den nicht: Er kommt über `Overlay.pressed` ohne Ort, ob die Maus im Dialog
+    steht, sagt ein `HoverHandler`. Schließt jemand das Fenster oder beendet QTmux, fragt zuerst der Dialog
+    (`draftHoldsWindow` in `Main.qml`), auch wenn sein Entwurf hinter dem Rollen-Dialog wartet; ein schon bestätigtes Beenden
+    hält er nicht auf. „Beenden und aktualisieren“ lehnt QTmux dann ab und fragt (`draftHoldsUpdate`); danach löst der Mensch
+    es erneut aus. Beim Abmelden und bei SIGTERM geht der Entwurf verloren, ohne Rückfrage.
+  - Verlorener eigener Text (Prüfanweisung, Beschreibung) bleibt nach „von anderer Stelle geändert“ zum Kopieren stehen, bis der
+    Dialog schließt, auch über mehrere solche Fälle (`rescued`). Ist etwas davon noch nicht kopiert oder steht Text im Kasten
+    „Neues Prüfprofil“, fragt der Dialog vor dem Schließen wie bei einem geänderten Entwurf (`unsaved`). Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
+  - Ohne Prüfer führt „Sitzung zum Tester machen …“ zu „Rolle und Zugehörigkeit“ und zurück (`away`, `resume()`); der
+    Entwurf bleibt, die Rolle gilt sofort. Kam der Mensch von dort, fehlt der Knopf. Unter 640 px Breite eine Spalte.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame
   Elternverzeichnis der Projekte. 🔑 Trägt eine Zeile Zusatzoptionen (`extraArgs` aus dem Kern,
   nicht geraten), zeigt der Plan die ganze Startzeile und oben einen Hinweis: Zusatzoptionen können aus einer importierten Einstellungsdatei stammen und dem Agenten Rückfragen abnehmen.
@@ -1766,6 +1786,69 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
   Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
 
+### Prüfschritte (QTMUX-187)
+
+„Tor“ heißt in allen Texten „Prüfschritt“ (englisch „check“); im Code und in den Feldern von MCP bleibt
+`gate`. Entwurf: [docs/design/projekteinstellungen/](design/projekteinstellungen/README.md).
+
+- **Kennung statt Schlüssel:** Ein Schritt (`hierarchy::Gate`) hat `id`, `name`, `kind`, `profile` und
+  `instructions`. Urteile, Ausnahmen und Bitten hängen an `id`; Umbenennen und Umsortieren lassen sie
+  gelten. Ändert sich, WER urteilen darf (andere Art, anderes verlangtes Prüfprofil, von „jeder Reviewer“
+  auf eines oder zurück), gibt es eine neue; verglichen wird die Kennung des Prüfprofils, ein umbenanntes
+  ist dasselbe. Am Urteil stehen Name und Prüfanweisung von damals; an der Größengrenze des Buchs weicht bei
+  einer Beanstandung zuerst die Anweisung, zuletzt der Name, und ein „bestanden“ mit langer Anweisung wird
+  dort früher abgelehnt als eines ohne.
+- 🔑 **Übernahme ohne Reihenfolge:** Aufbau und Auftragsbuch sind zwei Dateien. Die Kennung eines alten
+  Schritts wird darum aus Projekt und altem Schlüssel BERECHNET (`derivedGateId`); beide kommen
+  unabhängig auf dieselbe, auch wenn QTmux zwischen beiden Schreibvorgängen endet. Umgestellt (Fassung 2)
+  wird mit dem ersten Schreiben, davor eine Sicherung `….bak-<Zeit>`; scheitert sie, wird nicht
+  geschrieben. Wer nur startet und beendet, behält die alten Dateien. Die berechnete Kennung vergibt NUR
+  `adoptProject` beim Lesen; `upsertProject` würfelt, sonst lebte an einem neuen Schritt ein altes Urteil auf. Gelesen wird mehr, als geschrieben
+  werden darf (`kMaxReadBytes`), sonst sperrte sich ein volles altes Buch selbst aus.
+- **Reihenfolge an EINER Stelle:** `taskbook::waitsFor`. Urteil (`NotItsTurn`), Auskunft und
+  Benachrichtigung (`gateInTurn`) fragen nur sie. „Wartet auf Schritt n“ ist kein eigener Stand, sondern
+  `open` mit einem Zusatzfeld; Kachel und alte Aufrufer zeigen „offen“.
+- **Ausnahme bei einer Beanstandung:** Ist danach noch ein Schritt offen, geht der Auftrag zurück „zur
+  Prüfung“. In „Nachbesserung“ könnte der nächste Prüfer nicht urteilen, und derselbe Commit ließe sich
+  nicht noch einmal melden.
+- **Text an Agenten** (`core/PlainText`), zwei Türen statt vieler Ausgaben. Was im Speicher steht, ist
+  sauber, und keine Ausgabe bereinigt noch einmal für sich.
+  - **Eintragen:** Text des MENSCHEN lehnt `validProject` bzw. `validMembership` ab, wenn Steuer-, Format- oder
+    Richtungszeichen darin stehen (dieselbe Regel nennt der Entwurf je Feld), dazu die Längen (Name 120,
+    Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). Text eines AGENTEN (Titel, Befund, Bitte …) wird
+    still bereinigt: Ein Urteil soll nicht an einem Zeichen scheitern.
+  - **Lesen** einer Ablage, die von Hand geändert oder beschädigt sein kann: Sie wird bereinigt, nicht abgelehnt.
+    🔑 Verschiedenes wird dabei nie gleich: Fiele ein Name mit einem anderen zusammen, bekommt der bereinigte
+    eine Zahl („intern 2“), überall, wo er steht; sonst vereinigten sich zwei Kreise von Prüfern still. Eine
+    beschädigte Kennung (Projekt, Familie, Sitzung, Prüfschritt) wird in beiden Dateien zur selben neuen (`safeId`), nie bereinigt:
+    Sie träfe sonst eine fremde oder würde leer, und leer heißt im Auftragsbuch „der Mensch“.
+    Doppelte sucht das Lesen erst danach. `LoadResult::cleaned` zählt,
+    `cleanedNotice()` an beiden Ablagen (für QML `TaskBoard::cleanedNotices`) sagt es dem Menschen, und vor
+    dem nächsten Schreiben entsteht eine Sicherung.
+  - 🔑 **Mensch und Agent bleiben unterscheidbar:** Text des Menschen steht als Zitat mit `> ` vor jeder Zeile
+    unter einem Satz mit seiner Herkunft. Text eines Agenten (Titel, Verweis, Notiz, Ziel) steht in
+    Benachrichtigungen nur in Anführungszeichen und über `agentText`, das Anführungs- und Zitatzeichen darin
+    ersetzt. Die Bitte um Prüfung nennt gar keinen; sie trägt die Kennung.
+  - Die Prüfanweisung hängt erst die Zustellung an, damit die heutige hinausgeht.
+- **Entwurf der Projekteinstellungen** (`core/ProjectDraft`, für QML `ProjectSettingsDraft`): `load` gibt
+  `base` mit, `plan` prüft den ganzen Entwurf und liefert Eingabefehler (alle, je mit Stelle) und Folgen
+  als ARTEN UND WERTE; die Sätze stehen in QML. 🔑 Hat sich der Stand seit `base` geändert, gleicht
+  `rebase` je Feld ab: Dieselbe Stelle gewinnt der heutige Stand (`dropped` nennt sie), alles Übrige im
+  Entwurf bleibt, die Reihenfolge eingeschlossen. `save` lehnt dann ab, bis der Mensch den neuen Stand
+  gesehen hat. Die Folgen rechnet `familyrules::settingsImpact` mit
+  `Book::reevaluate` auf einer Kopie des Buchs, sagen also voraus, was danach wirklich geschieht. Ändert sich nur die
+  Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben ist.
+- **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
+  Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`). Umgekehrt
+  kann der Kreis der Prüfer wachsen, weil jemand den neuen Namen schon trägt. `profile-joined` nennt jeden,
+  der über einen bestehenden Schritt neu urteilen darf; verglichen wird vorher gegen nachher, nicht je
+  Ursache. Verlangt der Schritt etwas anderes als bisher (dann zählt er als neuer), nur bei offenen
+  Aufträgen; `name` ist leer, wenn er danach kein Prüfprofil verlangt.
+- **Name am Urteil:** Gespeichert ist der von damals. Angezeigt und Agenten genannt wird für einen Schritt,
+  den es noch gibt, der heutige (`taskbook::gateName`); den alten kann inzwischen ein anderer Schritt tragen.
+- **Belege:** `test_checks`, `test_projectsettingsdraft`, dazu Fälle in `test_mcptaskbook`,
+  `test_taskboard`, `test_roleoverview`.
+
 ### Auftragsbuch (QTMUX-169, Stufe 4)
 
 - **Kern** (`core/TaskBook`): Aufträge je Projekt bzw. Familie mit Kennung `A-<n>` (Zähler je
@@ -1842,21 +1925,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   verfallen, die Tore gelten weiter. `shipmentText` sagt ohne Angabe „nicht angegeben“; so steht es in
   jeder Auskunft, in der Bitte um Freigabe und in den Dialogen „Auslieferung freigeben“ und „Auftrag
   beenden“. Die Angabe steht in deren Schlüsseln: Ändert sie sich, gilt ein offener Dialog nicht mehr. Regeln und Felder: `docs/MCP.md`.
-- **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
-  und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
-  Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
-  offene Aufträge bedeuten; `applyChange` verlangt dessen `confirm`. 🔑 Die Vorschau rechnet mit
-  `Book::reevaluate` auf einer Kopie des Buchs, sagt also genau das voraus, was danach geschieht.
-  `needsConfirm`: vorher fragen. Bei `severe` verlangt `applyChange` zusätzlich `acknowledged`, das
-  ausdrückliche Wort des Aufrufers, dass der Mensch die Folgen bestätigt hat. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
-  beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
-  Prüfprofil ist ein neues Tor, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
-  wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte
-  oder mit Steuerzeichen versehene Namen, unbekannte Felder; dazu Kette und Auslieferungsregel, solange
-  das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
-  der fertige Vorschlag „Test und Review“ samt der Auskunft, ob es Prüfer dafür gibt. Ändert sich nur
-  die Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben
-  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). **Projekt löschen** (`planRemove`,
+- **Projekt löschen** (`viewmodels/ProjectSettingsSetup`: `planRemove`,
   `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
   an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
   Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate`: Es gilt auf jedem Weg, auf dem ein
@@ -1972,14 +2041,19 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   derselbe Dialog wie an der Auftragsliste).
 - **Dialoge „Auslieferung freigeben“ und „Ausnahme von der Prüfkette“**
   (`qml/dialogs/TaskDecisionDialog.qml`, Daten `TaskBoard::details(key)`): Sie nennen Auftrag, Commit,
-  Tore mit Stand, Prüfer und Befund bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
+  Prüfschritte (`TaskChecks`) mit Stand, Prüfer, Zeit, Befund und aufklappbarer Prüfanweisung bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
   in den übrigen Rollen-Dialogen: Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus
   aus, der Hauptknopf ist bis zum Häkchen gesperrt. „Zurückweisen …“ und „Ablehnen …“ führen zu einem
   zweiten Schritt mit freiwilliger Begründung (kurz gesperrt, damit ein Doppelklick ihn nicht trifft).
   🔑 Entschieden wird, was dasteht: Der Schlüssel trägt Commit und Nummer der Meldung. Wartet genau
   dieser Eintrag nicht mehr, sagt der Dialog es, sperrt sich und behält den alten Stand im Bild. Ändert
-  sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
+  sich nur ein Prüfschritt, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
   Eintrag bleibt im Feld. „Was ausgeliefert wird“ gehört zum Schlüssel wie der Commit.
+- **Prüfschritte am Auftrag** (QTMUX-187, `qml/overview/TaskChecks.qml`, Daten `TaskBoard::checks`): Stand mit Zeichen und Wort,
+  wer und wann, Befund, Prüfanweisung zum Aufklappen (die, nach der geurteilt wurde, sonst die heutige). Unter „Wartende
+  Prüfungen“ klappt je Auftrag die Liste auf; dieselbe steht im Dialog darüber, und ohne Aufklapper im Flyout einer
+  eingeklappten Kachel (dann 320 px breit): Es schließt, sobald die Maus die Kachel verlässt. 🔑 Was offen ist, merkt sich das
+  Seitenfeld, nicht die Zeile; jede Änderung am Auftragsbuch baut die Zeilen neu.
 - **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
   Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
   den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.
@@ -2123,7 +2197,8 @@ fragt synchron `requestQuit`. QTmux schließt dann das Hauptfenster aus C++ mit 
 `quitConfirmed` — die eigene Rückfrage „Beenden?“ entfällt NUR auf diesem Weg (der Zustand
 „Bereit“ nennt schon die Zahl der Sitzungen, der Knopf ist die bewusste Entscheidung). Alles
 andere in `onClosing` (Fenster, Layout, Verlauf sichern, Sitzungen beenden) läuft wie immer;
-lehnt das Fenster ab, meldet `requestQuit` false und es passiert nichts. Die Installation
+lehnt das Fenster ab, meldet `requestQuit` false und es passiert nichts. Ein ungespeicherter Entwurf der Projekteinstellungen
+lehnt vorher ab und zeigt seine Rückfrage. Die Installation
 startet der Ablauf erst in `aboutToQuit`.
 Wächter am **echten** Programm: `test_updatequit` startet `qtmux --selftest-update <ordner>
 --update-base-url file://…/tests/fixtures/update/good --selftest-system-installer` als

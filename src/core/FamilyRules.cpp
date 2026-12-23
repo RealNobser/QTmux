@@ -3,6 +3,8 @@
 #include <QCoreApplication>
 #include <QSet>
 
+#include <algorithm>
+
 namespace qtmux::familyrules {
 
 namespace {
@@ -40,21 +42,6 @@ QSet<QString> unstaffedGates(const Hierarchy &h, const taskbook::Task &t)
             out << key;
     }
     return out;
-}
-
-/// Leer, doppelt oder mit Steuerzeichen? Prüfprofile unterscheiden Groß und Klein (`gateAccepts`),
-/// zwei nur darin verschiedene verwechselt aber der Mensch.
-QString profilesProblem(const QStringList &profiles)
-{
-    QSet<QString> seen;
-    for (const QString &p : profiles) {
-        if (p.trimmed().isEmpty()) return tr("Ein Prüfprofil braucht einen Namen.");
-        if (hasControl(p)) return tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.");
-        const QString k = p.trimmed().toCaseFolded();
-        if (seen.contains(k)) return tr("Das Prüfprofil „%1“ steht zweimal in der Liste.").arg(p.trimmed());
-        seen << k;
-    }
-    return {};
 }
 
 }  // namespace
@@ -128,43 +115,6 @@ Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const task
     return out;
 }
 
-bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why)
-{
-    const hierarchy::Project *now = h->project(projectId);
-    if (!now) return refuse(why, tr("Dieses Projekt gibt es nicht."));
-    hierarchy::Project p = *now;
-    if (change.profiles) {
-        if (const QString bad = profilesProblem(*change.profiles); !bad.isEmpty()) return refuse(why, bad);
-        p.reviewProfiles.clear();
-        for (const QString &name : *change.profiles) p.reviewProfiles << name.trimmed();
-    }
-    if (change.gates) {
-        p.gates = *change.gates;
-        for (hierarchy::Gate &g : p.gates) {
-            if (hasControl(g.profile))
-                return refuse(why, tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten."));
-            g.profile = g.profile.trimmed();
-        }
-    }
-    if (change.gates || change.profiles) {
-        QSet<QString> seen;
-        for (const hierarchy::Gate &g : std::as_const(p.gates)) {
-            const QString key = hierarchy::gateKey(g);
-            if (seen.contains(key)) return refuse(why, tr("Dasselbe Tor steht zweimal in der Prüfkette."));
-            seen << key;
-            if (g.kind == hierarchy::GateKind::Review && !g.profile.isEmpty() && !p.reviewProfiles.contains(g.profile))
-                return refuse(why, tr("Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(g.profile));
-        }
-    }
-    if (change.maxSessions) {
-        if (*change.maxSessions < 0 || *change.maxSessions > hierarchy::limits::kMaxMembers)
-            return refuse(why, tr("Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.").arg(hierarchy::limits::kMaxMembers));
-        p.maxSessions = *change.maxSessions;
-    }
-    if (change.release) p.release = *change.release;
-    return h->upsertProject(p, why);
-}
-
 SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, const QString &projectId,
                               const taskbook::Book &book, qint64 nowMs)
 {
@@ -181,9 +131,13 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
         if (taskbook::isClosed(t.state) || taskbook::isFamilyTask(t) || t.projectId != projectId) continue;
         const taskbook::Task *next = then.find(t.ref);
         if (!next) continue;
-        const QString name = t.label() + QStringLiteral(" „") + t.title + QStringLiteral("“");
+        const TaskName name{t.ref, t.title};
         bool hit = false;
-        const auto note = [&](QStringList &list) { list << name; hit = true; };
+        const auto note = [&](QList<TaskName> &list) { list << name; hit = true; };
+        const auto name1 = [](QStringList &steps, const QString &step) { if (!steps.contains(step)) steps << step; };
+        if (next->state == State::InReview && t.state != State::InReview)
+            for (const hierarchy::Gate &g : taskbook::gatesOf(after, *next))
+                if (taskbook::gateState(*next, hierarchy::gateKey(g)) == GateState::Open) name1(out.reviewSteps, g.name);
         if (next->state != t.state) {
             if (next->state == State::InReview) note(out.backToReview);
             else if (next->state == State::Rework) note(out.backToRework);
@@ -196,15 +150,25 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
             const QString key = hierarchy::gateKey(g);
             if (kept.contains(key)) continue;
             const GateState s = taskbook::gateState(t, key);
-            flagged |= s == GateState::Flagged;
-            done |= s == GateState::Passed || s == GateState::Waived;
-            for (const taskbook::Exception &e : t.exceptions)
-                asked |= e.gate == key && e.status == taskbook::Exception::Status::Pending;
+            const bool wasFlagged = s == GateState::Flagged, wasDone = s == GateState::Passed || s == GateState::Waived;
+            const bool wasAsked = std::any_of(t.exceptions.cbegin(), t.exceptions.cend(), [&key](const taskbook::Exception &e) {
+                return e.gate == key && e.status == taskbook::Exception::Status::Pending;
+            });
+            if (wasFlagged) name1(out.flagSteps, g.name);
+            if (wasDone) name1(out.verdictSteps, g.name);
+            if (wasAsked) name1(out.requestSteps, g.name);
+            flagged |= wasFlagged;
+            done |= wasDone;
+            asked |= wasAsked;
         }
         if (flagged) note(out.flagsDropped);
         if (done) note(out.verdictsUnused);
         if (asked) note(out.requestsDropped);
-        if (!(unstaffedGates(after, t) - unstaffedGates(before, t)).isEmpty()) note(out.gatesUnstaffed);
+        if (const QSet<QString> fresh = unstaffedGates(after, t) - unstaffedGates(before, t); !fresh.isEmpty()) {
+            note(out.gatesUnstaffed);
+            for (const hierarchy::Gate &g : taskbook::gatesOf(after, t))
+                if (fresh.contains(hierarchy::gateKey(g))) name1(out.unstaffedSteps, g.name);
+        }
         // Eine schon erteilte Freigabe bleibt gültig; dann entscheidet niemand mehr.
         if (next->state != State::ReleaseApproved
             && taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions)
@@ -225,11 +189,27 @@ QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierar
     Hierarchy with = h;
     hierarchy::Project trial = *p;
     trial.gates = {gate};
+    if (trial.gates.first().id.isEmpty()) trial.gates.first().id = QStringLiteral("trial");
     if (!with.upsertProject(trial)) return {};
     taskbook::Task t;
     t.ref.node = {hierarchy::NodeKind::Project, projectId};
     t.projectId = projectId;
-    return taskbook::gateJudges(with, t, hierarchy::gateKey(gate));
+    return taskbook::gateJudges(with, t, trial.gates.first().id);
+}
+
+QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after)
+{
+    QList<LostStep> out;
+    for (const hierarchy::Project &p : after.projects()) {
+        const hierarchy::Project *was = before.project(p.id);
+        if (!was) continue;
+        for (const hierarchy::Gate &g : p.gates) {
+            const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const hierarchy::Gate &x) { return x.id == g.id; });
+            if (old != was->gates.cend() && !gateStaff(before, p.id, *old).isEmpty() && gateStaff(after, p.id, g).isEmpty())
+                out << LostStep{p.id, g.name};
+        }
+    }
+    return out;
 }
 
 }  // namespace qtmux::familyrules

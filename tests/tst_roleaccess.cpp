@@ -570,6 +570,40 @@ private slots:
             QVERIFY2(r.contains(actionKey(a)), qPrintable(actionKey(a)));
     }
 
+    /// Heißt etwas Echtes wie ein gedachter Knoten der Auskunft, ändert das keine Antwort.
+    void whoAmIIsNotFooledByProbeNames_data() {
+        QTest::addColumn<QString>("project");
+        QTest::addColumn<QString>("family");
+        QTest::addColumn<QString>("worker");
+        for (const char *prefix : {"probe:", "probe2:"})
+            for (const char *kind : {"-loose", "-foreign", "-sibling", "-family", "1", "7"}) {
+                const QString id = QLatin1String(prefix) + QLatin1String(kind);
+                QTest::newRow(qPrintable("Projekt " + id)) << id << "F" << "w";
+                QTest::newRow(qPrintable("Familie " + id)) << "P" << id << "w";
+                QTest::newRow(qPrintable("Sitzung " + id)) << "P" << "F" << id;
+            }
+    }
+    void whoAmIIsNotFooledByProbeNames() {
+        QFETCH(QString, project);
+        QFETCH(QString, family);
+        QFETCH(QString, worker);
+        const auto rights = [](const QString &pid, const QString &fid, const QString &w, int caller) {
+            Hierarchy h;
+            h.upsertFamily({fid, "Familie"});
+            h.upsertProject(TestRoleAccess::project(pid, fid));
+            // Belegt den ersten Vorsatz; mit `probe2:` ist dann auch der nächste vergeben.
+            h.upsertProject(TestRoleAccess::project("probe:-other", fid));
+            const NodeRef p{NodeKind::Project, pid}, f{NodeKind::Family, fid};
+            h.setMembership({"m", f, Role::MetaCoordinator, {}});
+            h.setMembership({"c", p, Role::Coordinator, {}});
+            h.setMembership({w, p, Role::Worker, {}});
+            const QJsonObject o = whoAmI(h, Caller::session(QStringList{"m", "c", w}.at(caller)));
+            return QJsonDocument(QJsonObject{{"rights", o.value("rights")}, {"superior", o.value("superior").toObject().value("kind")}}).toJson();
+        };
+        for (int caller = 0; caller < 3; ++caller)
+            QCOMPARE(rights(project, family, worker, caller), rights("P", "F", "w", caller));
+    }
+
     void whoAmICoordinatorAndMeta() {
         const Hierarchy h = fixture();
         const QJsonObject c = whoAmI(h, Caller::session("c1")).value("rights").toObject();

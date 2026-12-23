@@ -84,6 +84,10 @@ public:
     Q_INVOKABLE QVariantList nodeChoices() const;
     /// Prüfprofile des Projekts (an einer Familie: die aller Projekte darin).
     Q_INVOKABLE QStringList reviewProfiles(const QString &nodeKind, const QString &nodeId) const;
+    /// Laufende Sitzungen, die im Projekt eine Rolle bekommen könnten (QTMUX-187): [{uid, inProject}],
+    /// zuerst die in einem Verzeichnis des Projekts, dann die übrigen ohne Zugehörigkeit. Nie eine, die
+    /// zu einem anderen Projekt oder einer Familie gehört.
+    Q_INVOKABLE QVariantList sessionsWithoutRole(const QString &projectId) const;
 
     // --- Vorab-Auskunft ---------------------------------------------------------------
     /// Je Rolle (fünf Rollen, dann „none“) {role, name, allowed, reason}: Ist diese Rolle für die
@@ -105,6 +109,11 @@ public:
     /// zurück. Ändert nichts; dieselbe Regel wie beim Wechsel der Familie (`impactBetween`).
     Q_INVOKABLE QString consequences(const QString &uid, const QString &nodeKind, const QString &nodeId,
                                      const QString &role, const QString &reviewProfile = {}) const;
+
+    /// Prüfschritte, die durch diese Zuordnung ihren letzten Prüfer verlieren, als Satz; leer = keiner. Danach bleibt
+    /// jeder Auftrag daran stehen: Der Dialog verlangt dafür ein Häkchen. Ändert nichts.
+    Q_INVOKABLE QString stepsLeftWithoutChecker(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                                const QString &role, const QString &reviewProfile = {}) const;
 
     // --- Ändern (nur der Mensch) ------------------------------------------------------
     /// Zugehörigkeit und Rolle setzen. `nodeKind` „none“ nimmt die Zugehörigkeit weg.

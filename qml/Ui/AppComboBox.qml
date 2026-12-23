@@ -21,9 +21,14 @@ ComboBox {
     rightPadding: indicator.width + 16
     // Reiner Text: Listen zeigen auch Namen aus fremder Hand (Profile, Familien).
     property int textFormat: Text.PlainText
+    // Freiwillig: Feld des Eintrags für eine zweite, erklärende Zeile in der offenen Liste (nur Listen aus
+    // JS-Objekten). Die erste Zeile steht dann halbfett.
+    property string subRole: ""
+    // Auf `bgMain` steht das Feld wie ein Eingabefeld in dessen Farbe.
+    property color fieldColor: Theme.bgElevated
     background: Rectangle {
         radius: 6
-        color: Theme.bgElevated
+        color: cb.fieldColor
         border.color: cb.activeFocus ? Theme.accent : Theme.border
         border.width: 1
     }
@@ -36,27 +41,44 @@ ComboBox {
         id: cbItem
         width: ListView.view ? ListView.view.width : implicitWidth
         highlighted: cb.highlightedIndex === index
-        contentItem: Text {
-            // ⚠️ NICHT über `Array.isArray(cb.model)` verzweigen — gemessen liefert das
-            // **false**, auch wenn das Model ein JS-Array ist: Die `model`-Property reicht
-            // den Wert als QVariant durch, und der ist beim Auslesen kein JS-Array mehr.
-            // Damit lief der Ausdruck immer in den `model[textRole]`-Zweig, den es bei
-            // einem Array-Model gar nicht gibt → `undefined` → LEERE Einträge im Popup,
-            // während das geschlossene Feld (`currentText`) korrekt blieb. Genau so
-            // gemeldet (Sprachauswahl, 2026-08-07): Feld lesbar, Liste leer.
-            // Richtig ist, `modelData` zu FRAGEN statt den Modelltyp zu raten: Es ist bei
-            // Array-Models gesetzt und bei rollenbasierten Models undefined.
-            text: {
-                if (!cb.textRole) return modelData
-                if (modelData !== undefined && modelData !== null
-                    && modelData[cb.textRole] !== undefined) return modelData[cb.textRole]
-                return (typeof model !== "undefined" && model) ? (model[cb.textRole] || "") : ""
+        contentItem: Column {
+            readonly property string text: first.text
+            Text {
+                id: first
+                width: parent.width
+                // ⚠️ NICHT über `Array.isArray(cb.model)` verzweigen — gemessen liefert das
+                // **false**, auch wenn das Model ein JS-Array ist: Die `model`-Property reicht
+                // den Wert als QVariant durch, und der ist beim Auslesen kein JS-Array mehr.
+                // Damit lief der Ausdruck immer in den `model[textRole]`-Zweig, den es bei
+                // einem Array-Model gar nicht gibt → `undefined` → LEERE Einträge im Popup,
+                // während das geschlossene Feld (`currentText`) korrekt blieb. Genau so
+                // gemeldet (Sprachauswahl, 2026-08-07): Feld lesbar, Liste leer.
+                // Richtig ist, `modelData` zu FRAGEN statt den Modelltyp zu raten: Es ist bei
+                // Array-Models gesetzt und bei rollenbasierten Models undefined.
+                text: {
+                    if (!cb.textRole) return modelData
+                    if (modelData !== undefined && modelData !== null
+                        && modelData[cb.textRole] !== undefined) return modelData[cb.textRole]
+                    return (typeof model !== "undefined" && model) ? (model[cb.textRole] || "") : ""
+                }
+                textFormat: cb.textFormat
+                color: Theme.textBright
+                font.pixelSize: 13
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                font.weight: cb.subRole.length > 0 ? Font.DemiBold : Font.Normal
             }
-            textFormat: cb.textFormat
-            color: Theme.textBright
-            font.pixelSize: 13
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            Text {
+                id: second
+                objectName: "comboSub"
+                width: parent.width
+                visible: text.length > 0
+                text: cb.subRole.length > 0 && modelData ? (modelData[cb.subRole] || "") : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.textBright
+                font.pixelSize: 12
+            }
         }
         background: Rectangle {
             radius: 6

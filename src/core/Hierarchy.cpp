@@ -1,5 +1,7 @@
 #include "Hierarchy.h"
 
+#include "PlainText.h"
+
 #include "GitWorktrees.h"
 
 #include <QCoreApplication>
@@ -8,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QHash>
 #include <QSet>
 #include <QUuid>
 
@@ -66,6 +69,13 @@ bool checkId(const QString &v, const char *what, QString *why)
                         .arg(QLatin1String(what)).arg(v.size()).arg(limits::kMaxTextLength));
         return false;
     }
+    // Kennungen stehen in Antworten an Agenten und im Rollenbrief. Beim Lesen ist eine beschädigte hier schon
+    // ersetzt (`safeId`).
+    if (plaintext::hasForbidden(v, false)) {
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.")
+                        .arg(QLatin1String(what)));
+        return false;
+    }
     return true;
 }
 
@@ -95,10 +105,25 @@ bool validFamily(const Family &f, QString *why)
     return checkId(f.id, "id", why) && checkText(f.name, "name", why);
 }
 
-bool validProject(const Project &p, QString *why)
+/// Text des Menschen: Länge und Zeichen (`plaintext::hasForbidden`), für Name, Prüfanweisung, Beschreibung und
+/// die Namen der Prüfprofile. Dieselbe Regel nennt der Entwurf der Einstellungen je Feld (`projectdraft::check`).
+bool checkPlain(const QString &v, const char *what, QString *why, int maxLen, bool multiLine)
+{
+    if (!checkText(v, what, why, maxLen))
+        return false;
+    if (plaintext::hasForbidden(v, multiLine)) {
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.")
+                        .arg(QLatin1String(what)));
+        return false;
+    }
+    return true;
+}
+
+/// Mengen und Längen, noch ohne die Zeichen: So weit prüft auch das Lesen, bevor es bereinigt.
+bool validSizes(const Project &p, QString *why)
 {
     if (!checkId(p.id, "id", why) || !checkText(p.name, "name", why)
-        || !checkText(p.shortName, "shortName", why) || !checkText(p.familyId, "family", why)
+        || !checkText(p.shortName, "shortName", why) || (!p.familyId.isEmpty() && !checkId(p.familyId, "family", why))
         || !checkCount(p.dirs.size(), limits::kMaxDirsPerProject, "dirs", why)
         || !checkCount(p.gates.size(), limits::kMaxGatesPerProject, "gates", why)
         || !checkCount(p.reviewProfiles.size(), limits::kMaxReviewProfiles, "reviewProfiles", why))
@@ -112,11 +137,18 @@ bool validProject(const Project &p, QString *why)
             return false;
     }
     for (const Gate &g : p.gates) {
-        if (!checkText(g.profile, "profile", why))
+        if (!checkText(g.profile, "profile", why) || !checkText(g.id, "gate id", why)
+            || !checkText(g.name, "gate name", why, limits::kMaxGateName)
+            || !checkText(g.instructions, "instructions", why, limits::kMaxInstructions))
             return false;
     }
     for (const QString &rp : p.reviewProfiles) {
         if (!checkText(rp, "reviewProfiles", why))
+            return false;
+    }
+    for (const ProfileDetail &d : p.profileDetails) {
+        if (!checkText(d.id, "profile id", why)
+            || !checkText(d.description, "description", why, limits::kMaxProfileDescription))
             return false;
     }
     if (p.maxSessions < 0 || p.maxSessions > limits::kMaxMembers) {
@@ -127,10 +159,37 @@ bool validProject(const Project &p, QString *why)
     return true;
 }
 
-bool validMembership(const Membership &m, QString *why)
+bool validProject(const Project &p, QString *why)
+{
+    if (!validSizes(p, why))
+        return false;
+    for (const Gate &g : p.gates) {
+        if (!checkPlain(g.name, "gate name", why, limits::kMaxGateName, false)
+            || !checkPlain(g.profile, "profile", why, limits::kMaxTextLength, false)
+            || !checkPlain(g.instructions, "instructions", why, limits::kMaxInstructions, true))
+            return false;
+    }
+    for (const QString &name : p.reviewProfiles) {
+        if (!checkPlain(name, "reviewProfiles", why, limits::kMaxTextLength, false))
+            return false;
+    }
+    for (const ProfileDetail &d : p.profileDetails) {
+        if (!checkPlain(d.description, "description", why, limits::kMaxProfileDescription, true))
+            return false;
+    }
+    return true;
+}
+
+/// Wie `validSizes`: So weit prüft das Lesen, bevor es bereinigt.
+bool membershipSizes(const Membership &m, QString *why)
 {
     return checkId(m.sessionUid, "session", why) && checkId(m.node.id, "nodeId", why)
         && checkText(m.reviewProfile, "reviewProfile", why);
+}
+
+bool validMembership(const Membership &m, QString *why)
+{
+    return membershipSizes(m, why) && checkPlain(m.reviewProfile, "reviewProfile", why, limits::kMaxTextLength, false);
 }
 
 // --- Ablage: Objekte und ihre Größe ---------------------------------------
@@ -147,10 +206,19 @@ QJsonObject projectObject(const Project &p)
         dirs.append(QJsonObject{{"path", d.path}, {"kind", dirKindKey(d.kind)}});
     QJsonArray gates;
     for (const Gate &g : p.gates) {
-        QJsonObject o{{"kind", gateKindKey(g.kind)}};
+        QJsonObject o{{"id", g.id}, {"kind", gateKindKey(g.kind)}, {"name", g.name}};
         if (!g.profile.isEmpty())
             o.insert("profile", g.profile);
+        if (!g.instructions.isEmpty())
+            o.insert("instructions", g.instructions);
         gates.append(o);
+    }
+    QJsonObject details;
+    for (auto it = p.profileDetails.cbegin(); it != p.profileDetails.cend(); ++it) {
+        QJsonObject o{{"id", it->id}};
+        if (!it->description.isEmpty())
+            o.insert("description", it->description);
+        details.insert(it.key(), o);
     }
     QJsonObject o{{"id", p.id},
                   {"name", p.name},
@@ -160,6 +228,8 @@ QJsonObject projectObject(const Project &p)
                   {"reviewProfiles", QJsonArray::fromStringList(p.reviewProfiles)},
                   {"maxSessions", p.maxSessions},
                   {"release", releaseKey(p.release)}};
+    if (!details.isEmpty())
+        o.insert("profileDetails", details);
     if (!p.familyId.isEmpty())
         o.insert("family", p.familyId);
     return o;
@@ -297,11 +367,176 @@ std::optional<Role> roleFromKey(const QString &key)
     return std::nullopt;
 }
 
-QString gateKey(const Gate &g)
+QString legacyGateKey(const Gate &g)
 {
     const QString base = gateKindKey(g.kind);
     return g.profile.isEmpty() ? base : base + QLatin1Char(':') + g.profile;
 }
+
+namespace {
+QString derivedId(const QString &projectId, const QString &what)
+{
+    // Fester Namensraum, nur für diesen Zweck; der Wert darf sich nie ändern.
+    static const QUuid ns(QStringLiteral("{8d6f2c1e-5b0a-4e53-9c2d-3a7f41e0b187}"));
+    return QUuid::createUuidV5(ns, projectId + QChar(0x1f) + what).toString(QUuid::WithoutBraces);
+}
+}  // namespace
+
+QString derivedGateId(const QString &projectId, const QString &legacyKey)
+{
+    return derivedId(projectId, QStringLiteral("gate") + QChar(0x1f) + legacyKey);
+}
+
+QString defaultGateName(const Gate &g)
+{
+    const QString base = g.kind == GateKind::Test ? QStringLiteral("Test") : QStringLiteral("Review");
+    const QString profile = plaintext::oneLine(g.profile, limits::kMaxGateName);
+    if (profile.isEmpty())
+        return base;
+    return g.kind == GateKind::Test ? profile
+                                    : plaintext::oneLine(base + QLatin1Char(' ') + profile, limits::kMaxGateName);
+}
+
+namespace {
+
+/// Jeder Prüfschritt bekommt Kennung und Namen, jedes Prüfprofil eine Kennung. `gateId` und `profileId`
+/// liefern die fehlenden.
+template <typename GateId, typename ProfileId>
+void complete(Project *p, GateId gateId, ProfileId profileId)
+{
+    QSet<QString> ids, names;
+    QList<Gate> gates;
+    for (Gate g : std::as_const(p->gates)) {
+        if (g.id.isEmpty())
+            g.id = gateId(g);
+        if (ids.contains(g.id))
+            continue;
+        ids.insert(g.id);
+        if (!g.name.isEmpty())
+            names.insert(g.name.toCaseFolded());
+        gates.append(g);
+    }
+    for (Gate &g : gates) {
+        if (!g.name.isEmpty())
+            continue;
+        const QString base = defaultGateName(g);
+        QString name = base;
+        for (int n = 2; names.contains(name.toCaseFolded()); ++n) {
+            const QString tail = QStringLiteral(" %1").arg(n);
+            name = plaintext::oneLine(base, limits::kMaxGateName - int(tail.size())) + tail;
+        }
+        names.insert(name.toCaseFolded());
+        g.name = name;
+    }
+    p->gates = gates;
+    QMap<QString, ProfileDetail> details;
+    for (const QString &name : std::as_const(p->reviewProfiles)) {
+        ProfileDetail d = p->profileDetails.value(name);
+        if (d.id.isEmpty())
+            d.id = profileId(name);
+        details.insert(name, d);
+    }
+    p->profileDetails = details;
+}
+
+}  // namespace
+
+void adoptProject(Project *p)
+{
+    complete(p, [p](const Gate &g) { return derivedGateId(p->id, legacyGateKey(g)); },
+             [p](const QString &name) { return derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name); });
+}
+
+QString safeId(const QString &stored)
+{
+    return plaintext::hasForbidden(stored, false) ? derivedId(stored, QStringLiteral("damaged")) : stored;
+}
+
+namespace {
+
+/// Nimmt verbotene Zeichen aus einem gelesenen Aufbau, OHNE Verschiedenes gleich zu machen.
+///
+/// 🔑 Zwei Namen, die sich nur in einem unsichtbaren Zeichen unterscheiden, sähen danach gleich aus. Bei einem
+/// Prüfprofil vereinigte das still zwei Kreise von Prüfern. Darum bekommt der bereinigte dann eine Zahl
+/// („intern 2“); wer unbeschädigt dasteht, behält seinen Namen. Die Zuordnung gilt für den ganzen Aufbau,
+/// weil ein Reviewer an der Familie einen Namen aus mehreren Projekten trägt.
+class Cleaner {
+public:
+    plaintext::Restorer texts;
+
+    /// Kennungen von Knoten und Sitzungen: ersetzt, sobald sie gelesen sind, also VOR jeder Prüfung auf Doppelte.
+    /// Eine zu lange bleibt stehen, die lehnt `checkId` ab.
+    void identity(QString *id)
+    {
+        if (id->size() > limits::kMaxTextLength) return;
+        if (const QString safe = safeId(*id); safe != *id) { *id = safe; ++texts.cleaned; }
+    }
+
+    /// Zuerst alle Namen von Prüfprofilen melden, gleich wo sie stehen.
+    void see(const QString &profile)
+    {
+        if (!m_seen.contains(profile)) m_seen << profile;
+    }
+    void settle()
+    {
+        QSet<QString> taken;
+        for (const QString &raw : std::as_const(m_seen))
+            if (!plaintext::hasForbidden(raw, false)) taken.insert(raw.toCaseFolded());
+        for (const QString &raw : std::as_const(m_seen))
+            if (plaintext::hasForbidden(raw, false)) m_names.insert(raw, available(raw, QStringLiteral("Profil"), limits::kMaxTextLength, &taken));
+    }
+    void profile(QString *name)
+    {
+        const auto it = m_names.constFind(*name);
+        if (it == m_names.cend()) return;
+        *name = *it;
+        ++texts.cleaned;
+    }
+    void project(Project *p)
+    {
+        QSet<QString> steps;
+        for (const Gate &g : std::as_const(p->gates))
+            if (!plaintext::hasForbidden(g.name, false)) steps.insert(g.name.toCaseFolded());
+        for (Gate &g : p->gates) {
+            identity(&g.id);
+            if (plaintext::hasForbidden(g.name, false)) {
+                g.name = available(g.name, defaultGateName(Gate{g.kind, {}}), limits::kMaxGateName, &steps);
+                ++texts.cleaned;
+            }
+            texts.block(&g.instructions);
+            profile(&g.profile);
+        }
+        QMap<QString, ProfileDetail> details;
+        for (QString &name : p->reviewProfiles) {
+            ProfileDetail d = p->profileDetails.value(name);
+            texts.block(&d.description);
+            identity(&d.id);
+            profile(&name);
+            details.insert(name, d);
+        }
+        p->profileDetails = details;
+    }
+
+private:
+    /// Der bereinigte Name, falls schon vergeben mit einer Zahl; `fallback`, wenn nichts übrig bleibt.
+    static QString available(const QString &raw, const QString &fallback, int maxLen, QSet<QString> *taken)
+    {
+        QString base = plaintext::oneLine(raw, maxLen);
+        if (base.isEmpty()) base = fallback;
+        QString name = base;
+        for (int n = 2; taken->contains(name.toCaseFolded()); ++n) {
+            const QString tail = QStringLiteral(" %1").arg(n);
+            name = plaintext::oneLine(base, maxLen - int(tail.size())) + tail;
+        }
+        taken->insert(name.toCaseFolded());
+        return name;
+    }
+
+    QStringList m_seen;
+    QHash<QString, QString> m_names;
+};
+
+}  // namespace
 
 std::optional<Gate> gateFromKey(const QString &key)
 {
@@ -437,8 +672,14 @@ bool Hierarchy::upsertFamily(const Family &f, QString *why)
     return true;
 }
 
-bool Hierarchy::upsertProject(const Project &p, QString *why)
+bool Hierarchy::upsertProject(const Project &given, QString *why)
 {
+    // Erst die Mengen: `complete` soll nicht über eine unbegrenzte Kette laufen.
+    if (!validProject(given, why))
+        return false;
+    Project p = given;
+    // Neu heißt neu: eine zufällige Kennung, nie die berechnete der Übernahme.
+    complete(&p, [](const Gate &) { return newId(); }, [](const QString &) { return newId(); });
     if (!validProject(p, why))
         return false;
     const qint64 size = compactSize(projectObject(p));
@@ -669,12 +910,13 @@ QList<Finding> Hierarchy::check(const PathNormalizer &normalize, const RunningCh
                 && !p.reviewProfiles.contains(m.reviewProfile))
                 out.append({FK::UnknownReviewProfile, node, {uid}, {}, m.reviewProfile});
         }
-        // QTMUX-169: Prüfkette. Ein doppelter Schlüssel je einmal, in Reihenfolge der Kette.
+        // QTMUX-169: Prüfkette. Ein doppelter Name je einmal, in Reihenfolge der Kette (nur aus einer
+        // von Hand bearbeiteten Datei; über den Namen spricht MCP einen Schritt an).
         QSet<QString> seenGates, reportedGates;
         for (const Gate &g : p.gates) {
-            const QString key = gateKey(g);
+            const QString key = g.name.toCaseFolded();
             if (seenGates.contains(key) && !reportedGates.contains(key)) {
-                out.append({FK::DuplicateGate, node, {}, {}, key});
+                out.append({FK::DuplicateGate, node, {}, {}, g.name});
                 reportedGates.insert(key);
             }
             seenGates.insert(key);
@@ -744,12 +986,12 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         r.fail(E::Empty, QCoreApplication::translate("qtmux::hierarchy", "Es gibt keinen gespeicherten Aufbau."));
         return r.result;
     }
-    if (json.size() > limits::kMaxJsonBytes) {
+    if (json.size() > limits::kMaxReadBytes) {
         // Nicht gelesen heißt nicht „darf überschrieben werden“: Eine so große Datei hat diese
         // Fassung nie geschrieben (`upsert*` lehnt es ab), sie stammt also von woanders.
         r.fail(E::TooLarge, QCoreApplication::translate("qtmux::hierarchy", "Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). "
                                "Er wird nicht gelesen und nicht überschrieben.")
-                                .arg(json.size()).arg(limits::kMaxJsonBytes));
+                                .arg(json.size()).arg(limits::kMaxReadBytes));
         return r.result;
     }
     QJsonParseError pe;
@@ -792,6 +1034,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
 
     Hierarchy h;
     QJsonArray arr;
+    Cleaner cleaner;
 
     // Familien
     if (!r.array(root, "families", &arr, limits::kMaxFamilies))
@@ -800,9 +1043,10 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const QJsonValue &v : std::as_const(arr)) {
         QJsonObject o;
         Family f;
-        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id) || !r.text(o, "name", &f.name)
-            || !r.valid(validFamily, f))
+        if (!r.object(v, "families", &o) || !r.text(o, "id", &f.id) || !r.text(o, "name", &f.name))
             return r.result;
+        cleaner.identity(&f.id);
+        if (!r.valid(validFamily, f)) return r.result;
         if (famIds.contains(f.id)) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Familie „%1“ steht doppelt im Aufbau.").arg(f.id));
             return r.result;
@@ -821,6 +1065,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         if (!r.object(v, "projects", &o) || !r.text(o, "id", &p.id) || !r.text(o, "name", &p.name)
             || !r.text(o, "shortName", &p.shortName) || !r.text(o, "family", &p.familyId))
             return r.result;
+        cleaner.identity(&p.id);
+        cleaner.identity(&p.familyId);
 
         QJsonArray sub;
         if (!r.array(o, "dirs", &sub, limits::kMaxDirsPerProject))
@@ -842,7 +1088,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             if (!r.object(gv, "gates", &g)
                 || !r.choice<GateKind>(g, "kind", {{"test", GateKind::Test},
                                                    {"review", GateKind::Review}}, &gate.kind)
-                || !r.text(g, "profile", &gate.profile))
+                || !r.text(g, "profile", &gate.profile) || !r.text(g, "id", &gate.id)
+                || !r.text(g, "name", &gate.name) || !r.text(g, "instructions", &gate.instructions))
                 return r.result;
             p.gates.append(gate);
         }
@@ -854,6 +1101,20 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
                 return r.result;
             }
             p.reviewProfiles.append(pv.toString());
+        }
+        if (const QJsonValue dv = o.value(QLatin1String("profileDetails")); !dv.isUndefined()) {
+            QJsonObject all;
+            if (!r.object(dv, "profileDetails", &all))
+                return r.result;
+            for (auto it = all.constBegin(); it != all.constEnd(); ++it) {
+                QJsonObject d;
+                ProfileDetail detail;
+                if (!r.object(it.value(), "profileDetails", &d) || !r.text(d, "id", &detail.id)
+                    || !r.text(d, "description", &detail.description))
+                    return r.result;
+                if (p.reviewProfiles.contains(it.key()))
+                    p.profileDetails.insert(it.key(), detail);
+            }
         }
         const QJsonValue mv = o.value(QLatin1String("maxSessions"));
         if (!mv.isUndefined() && !mv.isNull()) {
@@ -867,13 +1128,15 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         if (!r.choice<ReleaseRule>(o, "release", {{"next-higher", ReleaseRule::NextHigher},
                                                   {"human-only", ReleaseRule::HumanOnly}},
                                    &p.release)
-            || !r.valid(validProject, p))
+            || !r.valid(validSizes, p))
             return r.result;
         if (projIds.contains(p.id)) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
             return r.result;
         }
         projIds.insert(p.id);
+        // Übernahme einer Ablage vor QTMUX-187 und Schutz vor einer von Hand bearbeiteten.
+        adoptProject(&p);
         h.m_projects.append(p);
     }
 
@@ -888,8 +1151,11 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             || !r.choice<NodeKind>(o, "node", {{"project", NodeKind::Project},
                                                {"family", NodeKind::Family}}, &m.node.kind)
             || !r.text(o, "nodeId", &m.node.id) || !r.text(o, "role", &roleText)
-            || !r.text(o, "reviewProfile", &m.reviewProfile) || !r.valid(validMembership, m))
+            || !r.text(o, "reviewProfile", &m.reviewProfile))
             return r.result;
+        cleaner.identity(&m.sessionUid);
+        cleaner.identity(&m.node.id);
+        if (!r.valid(membershipSizes, m)) return r.result;
         const auto role = roleText.isEmpty() ? std::optional<Role>(Role::None) : roleFromKey(roleText);
         if (!role) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Rolle „%1“ ist unbekannt.").arg(roleText));
@@ -898,12 +1164,24 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         m.role = *role;
         if (h.m_members.contains(m.sessionUid)) {
             // Genau EIN Knoten je Sitzung: Ein doppelter Eintrag ist ein Widerspruch, den die
-            // Ablage nicht still auflöst.
+            // Ablage nicht still auflöst. Das gilt auch, wenn erst eine ersetzte Kennung mit einer anderen
+            // zusammenfällt.
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Die Sitzung „%1“ steht doppelt im Aufbau.").arg(m.sessionUid));
             return r.result;
         }
         h.m_members.insert(m.sessionUid, m);
     }
+
+    // Zuletzt die Zeichen in den Texten, über den ganzen Aufbau, damit kein Verweis an seinem Namen vorbeigeht.
+    for (const Project &p : std::as_const(h.m_projects)) {
+        for (const QString &name : p.reviewProfiles) cleaner.see(name);
+        for (const Gate &g : p.gates) cleaner.see(g.profile);
+    }
+    for (const Membership &m : std::as_const(h.m_members)) cleaner.see(m.reviewProfile);
+    cleaner.settle();
+    for (Project &p : h.m_projects) cleaner.project(&p);
+    for (Membership &m : h.m_members) cleaner.profile(&m.reviewProfile);
+    r.result.cleaned = cleaner.texts.cleaned;
 
     h.m_bytes = -1;
     *out = h;

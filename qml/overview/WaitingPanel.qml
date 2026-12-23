@@ -18,7 +18,7 @@ import QTmux
 // Eintrag aus; die Auftragszeile der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`,
 // waitsForYou).
 //
-// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book, orphan), hat hier einen Titel,
+// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book, orphan), und eine bereinigte Datei, hat hier einen Titel,
 // einen vollständigen Satz und einen Handgriff, der wirkt.
 Rectangle {
     id: wp
@@ -26,6 +26,15 @@ Rectangle {
     /// Wartende Prüfungen und Freigaben anderer: Listen von {taskId, text} (von der Übersicht).
     property var pendingReviews: []
     property var pendingOthers: []
+    /// Prüfschritte zu einem Eintrag aus `pendingReviews` (`node`, `number`), wie `TaskChecks` sie will.
+    property var checksOf: function(node, number) { return [] }
+    // Wie `entries`: nur bei anderem Inhalt neu, sonst wäre der Knopf mit dem Fokus fort. Was aufgeklappt ist,
+    // steht hier und nicht in den Zeilen.
+    readonly property string reviewsText: JSON.stringify(pendingReviews)
+    readonly property var reviews: JSON.parse(reviewsText)
+    property var openTasks: ({})
+    property var openChecks: ({})
+    function flip(map, key) { const m = Object.assign({}, map); m[key] = m[key] !== true; return m }
     /// Wer steht oben, wenn nichts offen ist (Leertext „Keine. {Sitzung} hat nichts offen.“).
     property string topLabel: ""
     property string message: ""
@@ -39,7 +48,10 @@ Rectangle {
     // neu auf, und der Knopf unter der Maus oder mit dem Fokus wäre fort.
     property var entries: []
     function refresh() {
-        const w = source ? source.waiting() : []
+        let w = source ? source.waiting() : []
+        // Bereinigte Dateien (QTMUX-187) stehen oben wie „Meldungen entfallen“: gesperrt ist nichts, nur zur Kenntnis.
+        if (source && source.cleanedNotices)
+            w = source.cleanedNotices().map(n => ({ kind: "cleaned", key: "cleaned-" + n.key, file: n.key, reason: n.text })).concat(w)
         if (JSON.stringify(w) !== JSON.stringify(entries)) entries = w
     }
     onSourceChanged: refresh()
@@ -67,13 +79,14 @@ Rectangle {
 
     // Zur Kenntnis: Es gibt nichts zu entscheiden, der Eintrag geht mit „Verstanden“ für immer
     // („Später“ blendete ihn nur bis zum nächsten Start aus).
-    function isNotice(e) { return e.key === "delivery" }
+    function isNotice(e) { return e.key === "delivery" || e.kind === "cleaned" }
     function kindTitle(e) {
         switch (e.kind) {
         case "exception": return qsTr("Ausnahme von der Prüfkette")
         case "release": return qsTr("Auslieferung freigeben")
         case "vacancy": return qsTr("Stelle unbesetzt")
         case "orphan": return qsTr("Auftrag ohne Projekt")
+        case "cleaned": return qsTr("Datei bereinigt")
         // Zwei Fälle des Auftragsbuchs: gesperrt, oder nur ein Verlust zur Kenntnis (`isNotice`).
         case "book": return isNotice(e) ? qsTr("Meldungen entfallen") : qsTr("Auftragsbuch gesperrt")
         }
@@ -88,9 +101,9 @@ Rectangle {
     function kindDetail(e) {
         switch (e.kind) {
         case "exception":
-            return (e.bySession >= 0 ? fill(qsTr("„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“."),
+            return (e.bySession >= 0 ? fill(qsTr("„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“."),
                                             [e.byTitle, e.bySession, placeOf(e), e.gateName])
-                                     : fill(qsTr("In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr."),
+                                     : fill(qsTr("In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr."),
                                             [placeOf(e), e.gateName]))
                  + ((e.reason || "").length > 0 ? " " + qsTr("Begründung: %1").arg(e.reason) : "")
         case "release":
@@ -102,6 +115,7 @@ Rectangle {
             return e.role === "meta-coordinator" ? qsTr("Die Familie „%1“ hat keinen Meta-Coordinator.").arg(e.familyName)
                                                  : qsTr("Das Projekt „%1“ hat keinen Coordinator.").arg(e.projectName)
         case "orphan": return qsTr("Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.")
+        case "cleaned":
         case "book": return e.reason
         }
         return ""
@@ -298,7 +312,7 @@ Rectangle {
                                 visible: wp.isNotice(modelData)
                                 text: qsTr("Verstanden")
                                 implicitHeight: 26
-                                onClicked: wp.decide(modelData.key, true, "")
+                                onClicked: modelData.kind === "cleaned" ? wp.source.dismissCleaned(modelData.file) : wp.decide(modelData.key, true, "")
                             }
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)
@@ -318,7 +332,7 @@ Rectangle {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
             Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
-                visible: wp.pendingReviews.length === 0
+                visible: wp.reviews.length === 0
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: qsTr("Keine.")
@@ -326,15 +340,47 @@ Rectangle {
                 font.pixelSize: 12
             }
             Repeater {
-                model: wp.pendingReviews
-                delegate: Text {
+                model: wp.reviews
+                delegate: ColumnLayout {
+                    id: review
                     required property var modelData
+                    readonly property string key: modelData.node + "#" + modelData.number
+                    readonly property bool open: wp.openTasks[key] === true
+                    objectName: "pendingReview-" + key
                     Layout.fillWidth: true
-                    text: modelData.taskId + " · " + modelData.text
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: Theme.textBright
-                    font.pixelSize: 12
+                    spacing: 6
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Caret {
+                            objectName: "reviewCaret"
+                            Layout.alignment: Qt.AlignTop
+                            open: review.open
+                            Accessible.name: qsTr("Prüfschritte von %1").arg(review.modelData.taskId)
+                            onToggled: wp.openTasks = wp.flip(wp.openTasks, review.key)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: review.modelData.taskId + " · " + review.modelData.text
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.textBright
+                            font.pixelSize: 12
+                            TapHandler { onTapped: wp.openTasks = wp.flip(wp.openTasks, review.key) }
+                        }
+                    }
+                    TaskChecks {
+                        visible: review.open
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 20
+                        steps: review.open ? wp.checksOf(review.modelData.node, review.modelData.number) : []
+                        opened: wp.openChecks[review.key] || ({})
+                        onToggled: (gate) => {
+                            const m = Object.assign({}, wp.openChecks)
+                            m[review.key] = wp.flip(m[review.key] || {}, gate)
+                            wp.openChecks = m
+                        }
+                    }
                 }
             }
 

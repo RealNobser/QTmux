@@ -524,6 +524,30 @@ QStringList RoleOverview::reviewProfiles(const QString &nodeKind, const QString 
     return out;
 }
 
+QVariantList RoleOverview::sessionsWithoutRole(const QString &projectId) const
+{
+    const HierarchyStore *st = store();
+    if (!st || !st->hierarchy().project(projectId)) return {};
+    const Hierarchy &h = st->hierarchy();
+    const auto disk = [this](const QString &path) {
+        const auto it = m_canonical.constFind(path);
+        if (it != m_canonical.constEnd()) return *it;
+        ++m_diskLookups;
+        return *m_canonical.insert(path, hierarchy::diskNormalizer(path));
+    };
+    QVariantList here, elsewhere;
+    for (Session *s : liveSessions()) {
+        const auto m = h.membershipOf(s->uid());
+        const bool member = m && m->node == NodeRef{NodeKind::Project, projectId};
+        // Wer anderswo hingehört, gehört dorthin, auch ohne Rolle.
+        if (m && (m->role != Role::None || !member)) continue;
+        const QString dir = s->workingDirectoryIsRemote() ? QString() : s->workingDirectory();
+        const bool inside = member || (!dir.isEmpty() && h.projectForDirectory(dir, disk) == projectId);
+        (inside ? here : elsewhere) << QVariantMap{{QStringLiteral("uid"), s->uid()}, {QStringLiteral("inProject"), inside}};
+    }
+    return here + elsewhere;
+}
+
 QVariantMap RoleOverview::structure() const
 {
     QVariantMap out;
@@ -594,8 +618,7 @@ QVariantMap RoleOverview::structure() const
         bool anyOwn = false;
         for (const hierarchy::Gate &g : p.gates) {
             const bool test = g.kind == hierarchy::GateKind::Test;
-            QString label = test ? tr("Test") : tr("Review");
-            if (!g.profile.isEmpty()) label += QLatin1Char(' ') + g.profile;
+            const QString label = g.name;
             auto accepting = [&](const NodeRef &at) {
                 QStringList l;
                 for (const QString &u : h.sessionsOf(at)) {
@@ -664,10 +687,10 @@ QVariantMap RoleOverview::structure() const
                 text = tr("Die Familie des Projekts gibt es nicht.");
                 break;
             case Finding::Kind::DuplicateGate:
-                text = tr("Ein Tor steht zweimal in der Prüfkette: %1").arg(f.detail);
+                text = tr("Zwei Prüfschritte heißen gleich: %1").arg(f.detail);
                 break;
             case Finding::Kind::UnknownGateProfile:
-                text = tr("Tor mit unbekanntem Prüfprofil: %1").arg(f.detail);
+                text = tr("Prüfschritt mit unbekanntem Prüfprofil: %1").arg(f.detail);
                 break;
             default:
                 text = tr("Befund am Aufbau");
@@ -816,8 +839,32 @@ QString RoleOverview::consequences(const QString &uid, const QString &nodeKind, 
     if (i.releaseChanged)
         lines << tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
     if (i.gatesUnstaffed)
-        lines << tr("Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
+        lines << tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
     return lines.join(QLatin1Char('\n'));
+}
+
+QString RoleOverview::stepsLeftWithoutChecker(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                             const QString &role, const QString &reviewProfile) const
+{
+    const HierarchyStore *st = store();
+    const std::optional<Role> r = roleFrom(role);
+    if (!st || !r || uid.isEmpty()) return {};
+    Hierarchy after = st->hierarchy();
+    if (const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId)) {
+        if (!after.setMembership({uid, *node, *r, *r == Role::Reviewer ? reviewProfile : QString()})) return {};
+    } else {
+        after.clearMembership(uid);
+    }
+    const QList<familyrules::LostStep> lost = familyrules::stepsLosingCheckers(st->hierarchy(), after);
+    if (lost.isEmpty()) return {};
+    const auto projectName = [&](const familyrules::LostStep &l) { return after.project(l.projectId)->name; };
+    // Namen vom Menschen: beide in EINEM `arg`, sonst nähme ein „%2“ darin den nächsten Wert an sich.
+    if (lost.size() == 1)
+        return tr("Der Prüfschritt „%1“ in „%2“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.")
+            .arg(lost.first().step, projectName(lost.first()));
+    QStringList names;
+    for (const familyrules::LostStep &l : lost) names << QStringLiteral("%1 (%2)").arg(l.step, projectName(l));
+    return tr("Diese Prüfschritte haben danach keinen Prüfer mehr: %1. Jeder Auftrag bleibt daran stehen.").arg(names.join(QStringLiteral(", ")));
 }
 
 QString RoleOverview::renameProject(const QString &projectId, const QString &name)

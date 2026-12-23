@@ -648,7 +648,24 @@ ApplicationWindow {
     // samt laufender Prozesse ohne Vorwarnung mit. `quitConfirmed` schaltet die
     // Rückfrage für den bestätigten Durchlauf ab (sonst fragte onClosing erneut).
     property bool quitConfirmed: false
+    // Ein ungespeicherter Entwurf der Projekteinstellungen, auch einer, der hinter „Rolle und Zugehörigkeit“ wartet:
+    // zuerst dessen Rückfrage. Ein schon bestätigtes Beenden hält er nicht mehr auf.
+    function draftHoldsWindow() {
+        if (quitConfirmed) return false
+        if (projectSettingsDialog.away && projectSettingsDialog.unsaved) roleDialog.close()   // holt ihn zurück
+        return projectSettingsDialog.holdsWindow()
+    }
+    // „Beenden und aktualisieren“ (UpdateQuit.cpp). Nach der Ablehnung zeigt sich der Update-Dialog von selbst wieder; er
+    // läge über der Rückfrage und macht ihr darum Platz.
+    function draftHoldsUpdate() {
+        if (!draftHoldsWindow()) return false
+        window.raise()
+        window.requestActivate()
+        Qt.callLater(function() { if (projectSettingsDialog.asking) updateDialog.close() })
+        return true
+    }
     function requestQuit() {
+        if (draftHoldsWindow()) return
         if (confirmQuit && !quitConfirmed && sessions.count > 0) {
             quitConfirmDialog.open()
             return
@@ -1960,9 +1977,15 @@ ApplicationWindow {
     // Leere. Dahin fällt sie, wenn verschwindet, was sie zurückbekommen sollte: Ein Dialog schließt, und die
     // Sitzung dahinter ist inzwischen zu Ende. Die Regel hängt am Fenster statt an den Dialogen; so gilt sie
     // für jeden, auch für den nächsten. Ein offener Dialog holt sie sich vorher selbst (DialogFocusGuard).
-    onActiveFocusItemChanged: if (activeFocusItem === contentItem) Qt.callLater(rescueFocus)
+    // Ebenso die leere Hülle der geschlossenen Übersicht: Öffnet ein Dialog im selben Augenblick, merkt er sich
+    // diese als Rückweg, und der wartende Griff nach dem Terminal kommt nicht mehr durch.
+    function focusLost() {      // keine Bindung: Sie wäre im Handler noch die von vorher
+        const f = window.activeFocusItem
+        return f !== null && (f === window.contentItem || (f === overviewLoader && !window.overviewVisible))
+    }
+    onActiveFocusItemChanged: if (focusLost()) Qt.callLater(rescueFocus)
     // Prüfung und Zugriff im selben Augenblick: Was inzwischen den Fokus nahm, behält ihn.
-    function rescueFocus() { if (window.activeFocusItem === window.contentItem) window.focusPaneNow() }
+    function rescueFocus() { if (window.focusLost()) window.focusPaneNow() }
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
     function focusActivePane() { Qt.callLater(function() { window.focusPaneNow() }) }
     function focusPaneNow() {
@@ -2147,6 +2170,7 @@ ApplicationWindow {
     // Beenden-Aktion abzufangen; umgekehrt greift die Rückfrage hier auch für das
     // Fenster-Schließkreuz und Alt+F4.
     onClosing: (close) => {
+        if (window.draftHoldsWindow()) { close.accepted = false; return }
         if (window.confirmQuit && !window.quitConfirmed && sessions.count > 0) {
             close.accepted = false
             quitConfirmDialog.open()
@@ -4431,28 +4455,51 @@ ApplicationWindow {
     // --- Rollen und Übersicht (QTMUX-168, Stufe 3) -------------------------------------
     // Gebündelt an EINER Stelle. Der Aufbau ändert sich nur hierüber und nie über MCP (F10).
     // P6: Gerechnet wird nur, solange Übersicht oder Dialog offen sind.
-    RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
+    RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible || projectSettingsDialog.visible }
     property var roleDialogAfter: null
     RoleMembershipDialog {
         id: roleDialog
         overview: roleOverview
-        projectOffer: function(uid) { return roleSetup.projectOfferFor(uid) }
+        projectOffer: function(uid) { return projectSettingsDialog.away ? ({}) : roleSetup.projectOfferFor(uid) }
         onProjectRequested: (uid, dir) => {
             window.roleDialogAfter = { uid: uid, dir: dir, note: roleDialog.windowNote }
             roleDialog.close()
             projectDialog.startFor(dir)
         }
         onSettingsRequested: (projectId) => {
+            // Kam der Mensch von dort, wartet dort sein Entwurf: zurück statt neu geöffnet.
+            if (projectSettingsDialog.away) {
+                projectSettingsDialog.choose("@profiles")
+                roleDialog.close()
+                return
+            }
             roleDialog.close()
-            window.roleDialogWaits = window.openProjectSettings(projectId)
+            window.roleDialogWaits = window.openProfileSettings(projectId)
             if (!window.roleDialogWaits) roleDialog.resume()   // der Grund steht im Hinweis
         }
     }
     property bool roleDialogWaits: false   // „Projekteinstellungen“ kam aus dem Rollen-Dialog und führt dorthin zurück
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
-    ProjectSettingsDialog { id: projectSettingsDialog; setup: ProjectSettingsSetup {} }
+    ProjectSettingsDialog {
+        id: projectSettingsDialog
+        core: ProjectSettingsDraft {}
+        overview: roleOverview
+        monoFamily: window.terminalFontFamily
+        onRoleRequested: (uid, role, profile) => {
+            roleDialog.openForCheck(uid, projectSettingsDialog.projectId, role, profile)
+            if (!roleDialog.visible) projectSettingsDialog.resume()   // die Sitzung ist inzwischen fort
+        }
+    }
     function openProjectSettings(projectId) {
-        const why = projectSettingsDialog.openFor(projectId)
+        projectSettingsDialog.roleOffered = true
+        return window.settingsShown(projectSettingsDialog.openFor(projectId))
+    }
+    // Aus „Rolle und Zugehörigkeit“: zuerst die Prüfprofile, und kein zweiter Weg dorthin.
+    function openProfileSettings(projectId) {
+        projectSettingsDialog.roleOffered = false
+        return window.settingsShown(projectSettingsDialog.openAt(projectId, "@profiles"))
+    }
+    function settingsShown(why) {
         if (why.length > 0) window.notifyToast(why)
         return why.length === 0
     }
@@ -4527,7 +4574,7 @@ ApplicationWindow {
               run: function(){ window.toggleOverview() } },
         ].concat(roleOverview.nodeChoices().filter(n => n.kind === "project").map(n => (
             { safe: true, title: qsTr("Projekteinstellungen: %1 …").arg(n.label), sub: "", icon: "gear",
-              keywords: "projekt prüfkette prüfprofil höchstzahl auslieferung tor review test",
+              keywords: "projekt prüfkette prüfprofil höchstzahl auslieferung prüfschritt prüfanweisung prüfer review test",
               run: function(){ window.openProjectSettings(n.id) } })),
             familyDialog.setup.families().map(f => (
             { safe: true, title: qsTr("Rollensatz für die Familie: %1 …").arg(f.name), sub: "", icon: "robot",
@@ -4648,11 +4695,16 @@ ApplicationWindow {
     function focusAfterDialog() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     Connections {
         target: roleDialog
-        function onClosed() { window.focusAfterDialog() }
+        function onClosed() {
+            // Aus den Projekteinstellungen geöffnet („Sitzung zum Tester machen …“): dorthin zurück.
+            if (projectSettingsDialog.away) projectSettingsDialog.resume()
+            else window.focusAfterDialog()
+        }
     }
     Connections {
         target: projectSettingsDialog
         function onClosed() {
+            if (projectSettingsDialog.away) return
             if (window.roleDialogWaits) { window.roleDialogWaits = false; roleDialog.resume() }
             else window.focusAfterDialog()
         }

@@ -125,5 +125,5 @@ Dialog {
         padding: 20
         bottomPadding: 6
     }
-    Overlay.modal: Rectangle { color: "#88000000" }
+    Overlay.modal: Rectangle { objectName: "dialogDim"; color: "#88000000" }
 }
