@@ -2490,6 +2490,12 @@ private slots:
             }
             QQuickItem *b = button(text);
             if (!b) return false;
+            for (QQuickItem *c = b->parentItem(); c; c = c->parentItem())   // hinausgerollt: hinrollen wie ein Mensch
+                if (c->clip() && !c->mapRectToScene(QRectF(0, 0, c->width(), c->height())).contains(sceneCenter(b))) {
+                    rollTo(b);
+                    if (!sceneStill(m_win)) return false;
+                    break;
+                }
             const QPoint p = sceneCenter(b);
             if (!QRect({}, m_win->size()).contains(p)) { qWarning().noquote() << text << "liegt außerhalb" << p; return false; }
             QTest::mouseClick(m_win, Qt::LeftButton, {}, p);
