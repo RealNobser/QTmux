@@ -338,6 +338,7 @@ private:
     int m_linkCacheFirstRow = -2;
     QString m_linkCacheText;
     QList<LinkDetector::Span> m_linkCacheSpans;
+    ScreenLinks::PathProbe m_linkCacheProbe;       // umbrochene Pfade: was schon geprüft ist
 
     QString m_linkNotice;
     std::function<bool(const QString &)> m_revealFn;

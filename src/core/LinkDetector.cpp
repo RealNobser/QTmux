@@ -75,7 +75,7 @@ bool isRemoteFileUrl(const QUrl &url) {
     return !url.isValid() || isNetworkPath(url.toLocalFile());
 }
 
-QString declaredTarget(const QString &uri) {
+bool hasHiddenCharacter(const QString &uri) {
     // Leerraum, Steuer- und Formatzeichen gehören in kein Ziel. Sie kämen beim Öffnen als etwas
     // anderes an als das, was die Pille zeigt: Eine Richtungsumkehr (U+202E) dreht die Anzeige,
     // ein Zeichen ohne Breite versteckt sich in ihr. Geprüft wird je Codepunkt, nicht je
@@ -87,16 +87,32 @@ QString declaredTarget(const QString &uri) {
             cp = QChar::surrogateToUcs4(uri.at(i), uri.at(i + 1));
             ++i;
         }
-        if (QChar::isSpace(cp)) return {};
+        if (QChar::isSpace(cp)) return true;
         switch (QChar::category(cp)) {
         case QChar::Other_Control:      // U+0000–001F, U+007F–009F
         case QChar::Other_Format:       // U+00AD, U+200B–200F, U+202A–202E, U+2066–2069, U+FEFF, …
         case QChar::Other_Surrogate:    // einzelne Hälfte, kein gültiges Zeichen
-            return {};
+            return true;
         default:
             break;
         }
     }
+    return false;
+}
+
+bool isPathChar(QChar c) {
+    static const QString stops = QStringLiteral("\"'<>`|");
+    return !c.isSpace() && !stops.contains(c) && !(c.unicode() >= 0x2500 && c.unicode() <= 0x257F);
+}
+
+QString withoutTrailingPunctuation(const QString &word) { return trimTrailing(word); }
+
+QString existingPath(const QString &word, const QString &cwd) {
+    return looksPathish(word) ? resolvePath(word, cwd) : QString();
+}
+
+QString declaredTarget(const QString &uri) {
+    if (hasHiddenCharacter(uri)) return {};
     // Nie eine Datei, auch keine lokale: Der sichtbare Text sagt nicht, wohin der Link zeigt.
     if (isDeclaredFileTarget(uri)) return {};
     const QUrl url(uri);

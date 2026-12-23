@@ -953,8 +953,13 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos) {
     if (line.firstRow != m_linkCacheFirstRow || line.text != m_linkCacheText) {
         m_linkCacheFirstRow = line.firstRow;
         m_linkCacheText = line.text;
-        m_linkCacheSpans = LinkDetector::detect(line.text, sessionCwd());
+        m_linkCacheProbe = {};
+        m_linkCacheProbe.cwd = sessionCwd();
+        m_linkCacheSpans = LinkDetector::detect(line.text, m_linkCacheProbe.cwd);
     }
+    const ScreenLinks::Hit path =
+        ScreenLinks::pathAcrossRows(*sc, ac.y(), ac.x(), m_linkCacheProbe);
+    if (path.valid()) return path;
     return ScreenLinks::hitAt(*sc, line, m_linkCacheSpans, ac.y(), ac.x());
 }
 

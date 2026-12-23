@@ -415,6 +415,28 @@ private slots:
         QVERIFY(m_opened.isEmpty());
     }
 
+    void wrappedPathIsOneLinkAndStillAsks() {
+        // Vom Programm umbrochen (QTMUX-186): Pille und Klick meinen auf beiden Zeilen das ganze
+        // Ziel, und die Rückfrage gilt diesem Ziel, nicht dem Stück auf der Zeile.
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QByteArray path = "p/" + QFileInfo(tree.exe).fileName().toUtf8();
+        for (int row = 0; row < 2; ++row) {
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+            f.feed(tree.cwdSequence());
+            f.feed(QByteArray(55, 'x') + ' ' + path.left(4) + "\r\033[2C\033[1B" + path.mid(4) + "\r\n");
+            const QPointF pos = row == 0 ? f.at(57, 0) : f.at(3, 1);
+            f.hover(pos);
+            QVERIFY2(ExecTree::same(f.item.hoverLinkTarget(), tree.exe), qPrintable(f.item.hoverLinkTarget()));
+            f.click(pos, Qt::ControlModifier);
+            QCOMPARE(asked.count(), 1);
+            QCOMPARE(asked.first().first().toString(), f.item.hoverLinkTarget());
+            QVERIFY(m_opened.isEmpty());
+        }
+    }
+
     void executableFileOpensOnceAfterConfirm() {
         ExecTree tree;
         QVERIFY(tree.ok);

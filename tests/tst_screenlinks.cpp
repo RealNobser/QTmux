@@ -475,6 +475,418 @@ private slots:
         for (int row = 0; row < 3; ++row) QCOMPARE(ScreenLinks::linkAt(sc, row, 1).target, full);
     }
 
+    // --- Vom Programm umbrochene DATEIPFADE (QTMUX-186) ---------------------------------------
+    // Die Platte ist der Beweis: Zusammengesetzt wird nur, was es gibt.
+
+    // Schreibt `text` so, wie Claude Code umbricht: bis in die letzte Spalte, dann `\r`, Cursor
+    // nach rechts auf die Einrückung, eine Zeile tiefer. Keine Fortsetzungs-Marke.
+    static QByteArray claudeWrap(const QString &text, int cols, int indent) {
+        QByteArray out = "\033[1;1H";
+        int col = 0;
+        for (const QChar c : text) {
+            if (col == cols) {
+                out += '\r';                                  // `ESC[0C` ginge eine Spalte weiter
+                if (indent > 0) out += "\033[" + QByteArray::number(indent) + 'C';
+                out += "\033[1B";
+                col = indent;
+            }
+            out += QString(c).toUtf8();
+            ++col;
+        }
+        return out;
+    }
+    static bool make(const QString &path) {
+        if (path.endsWith(QLatin1Char('/'))) return QDir().mkpath(path);
+        QFile f(path);
+        return QDir().mkpath(QFileInfo(path).path()) && f.open(QIODevice::WriteOnly);
+    }
+    // Ein Wurzelordner ohne Verweis im Pfad; auf ihn bezogen rechnen alle Fälle ihre Breite aus.
+    static QString root(const QTemporaryDir &dir) { return QFileInfo(dir.path()).canonicalFilePath(); }
+
+    void wrappedPathOpensTheWholeTarget() {
+        // Der Owner-Befund: Einrückung zwei, Pfad bis an den Rand, Rest an der Einrückung, `/:` am Ende.
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/designanfrage-qtmux-projekteinstellungen-2026-12-23/");
+        QVERIFY(make(path));
+        const QString lead = QStringLiteral("  Sie liegt im Ordner ");
+        const int cols = int(lead.size() + path.size()) - 30;
+        VtScreen sc(10, cols);
+        sc.inputWrite(claudeWrap(lead + path + QLatin1Char(':'), cols, 2));
+        QCOMPARE(lastInk(sc, 0), cols - 1);
+        QVERIFY(!sc.lineContinuation(1));
+        QCOMPARE(firstInk(sc, 1), 2);
+        QVERIFY(everyCellOpens(sc, 0, int(lead.size()), cols - 1, path, 2));
+        QVERIFY(everyCellOpens(sc, 1, 2, 2 + 30 - 1, path, 2));
+        QVERIFY(!ScreenLinks::linkAt(sc, 1, 2 + 30).valid());                  // der Doppelpunkt
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, int(lead.size()) - 1).valid());
+        const auto hit = ScreenLinks::linkAt(sc, 1, 5);
+        QCOMPARE(hit.kind, LinkDetector::Span::FilePath);
+        QVERIFY(!hit.declared);
+        QCOMPARE(hit.segments, (QList<ScreenLinks::Segment>{{0, int(lead.size()), cols - 1}, {1, 2, 31}}));
+    }
+
+    void wrappedPathForms_data() {
+        QTest::addColumn<QString>("lead");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("after");
+        QTest::addColumn<int>("indent");
+        QTest::newRow("Liste") << "- Datei: " << "abcdefghijklmnopqrstuvwxyz.txt" << " liegt da" << 2;
+        QTest::newRow("Leerzeichen am Ende") << "x " << "abcdefghijklmnopqrstuvwxyz.txt" << " " << 0;
+        QTest::newRow("Punkt am Ende") << "  " << "abcdefghijklmnopqrstuvwxyz.txt" << "." << 2;
+        QTest::newRow("Umlaute") << "  " << QString::fromUtf8("gr\xC3\xBC\xC3\x9F" "e-\xC3\xA4\xC3\xB6\xC3\xBC-\xC3\xA4\xC3\xB6\xC3\xBC-noch-laenger.txt") << "" << 2;
+    }
+    void wrappedPathForms() {
+        QFETCH(QString, lead);
+        QFETCH(QString, name);
+        QFETCH(QString, after);
+        QFETCH(int, indent);
+        QTemporaryDir dir;
+        const QString path = root(dir) + QLatin1Char('/') + name;
+        QVERIFY(make(path));
+        const int cols = int(lead.size() + path.size()) - 12;
+        VtScreen sc(10, cols);
+        sc.inputWrite(claudeWrap(lead + path + after, cols, indent));
+        QVERIFY(everyCellOpens(sc, 0, int(lead.size()), cols - 1, path, 2));
+        QVERIFY(everyCellOpens(sc, 1, indent, indent + 11, path, 2));
+        QVERIFY(!ScreenLinks::linkAt(sc, 1, indent + 12).valid());
+    }
+
+    void wrappedPathWithWideCharacters() {
+        // Das breite Zeichen passt nicht mehr in die letzte Spalte, der Rand bleibt eine Spalte leer.
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/a") + QString::fromUtf8(emoji() + emoji()) + QStringLiteral("b.txt");
+        QVERIFY(make(path));
+        const QByteArray upTo = (root(dir) + QStringLiteral("/a")).toUtf8() + emoji();
+        const int used = int(root(dir).size()) + 2 + 2;
+        VtScreen sc(5, used + 1);
+        sc.inputWrite(upTo + "\r\033[2C\033[1B" + emoji() + "b.txt");
+        QVERIFY(sc.cell(0, used).text.trimmed().isEmpty());
+        QVERIFY(everyCellOpens(sc, 0, 0, used - 1, path, 2));               // auch rechte Hälften
+        QVERIFY(everyCellOpens(sc, 1, 2, 8, path, 2));
+    }
+
+    void wrappedPathOverThreeRows() {
+        QTemporaryDir dir;
+        const QString path = root(dir) + QLatin1Char('/') + QString(int(root(dir).size()), QLatin1Char('d')) + QStringLiteral("/ende.txt");
+        QVERIFY(make(path));
+        const int cols = int(root(dir).size()) - 5;
+        VtScreen sc(10, cols);
+        sc.inputWrite(claudeWrap(path + QStringLiteral(" und weiter"), cols, 2));
+        for (int row = 0; row < 3; ++row)
+            QCOMPARE(targetsInRow(sc, row), QStringList{path});
+        QCOMPARE(ScreenLinks::linkAt(sc, 1, 4).segments.size(), 3);
+    }
+
+    void wrappedPathInAQuote() {
+        // Claude Code zeichnet `▎`, andere Programme `│`. Der Balken gehört nicht zum Pfad.
+        for (const QByteArray &bar : {QByteArray("\xE2\x96\x8E"), QByteArray("\xE2\x94\x82")}) {
+            QTemporaryDir dir;
+            const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+            QVERIFY(make(path));
+            const int cols = 2 + int(path.size()) - 10;
+            VtScreen sc(5, cols);
+            sc.inputWrite(bar + ' ' + path.left(path.size() - 10).toUtf8() + "\r\033[1B" + bar + ' '
+                          + path.right(10).toUtf8() + " folgt");
+            QVERIFY(everyCellOpens(sc, 0, 2, cols - 1, path, 2));
+            QVERIFY(everyCellOpens(sc, 1, 2, 11, path, 2));
+            QVERIFY(!ScreenLinks::linkAt(sc, 1, 0).valid());
+        }
+    }
+
+    void wrappedPathInATableCell() {
+        const QByteArray bar = "\xE2\x94\x82";
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int w = int(path.size()) - 10;
+        VtScreen sc(5, w + 30);
+        const auto row = [&](const QByteArray &a, const QByteArray &b, const QByteArray &c) {
+            return bar + ' ' + a.leftJustified(2) + ' ' + bar + ' ' + b.leftJustified(w) + ' ' + bar + ' '
+                 + c.leftJustified(4) + ' ' + bar + "\r\n";
+        };
+        sc.inputWrite(row("ab", path.left(w).toUtf8(), "eins") + row("", path.mid(w).toUtf8(), "zwei"));
+        QVERIFY(everyCellOpens(sc, 0, 7, 7 + w - 1, path, 2));
+        QVERIFY(everyCellOpens(sc, 1, 7, 16, path, 2));
+        QVERIFY(!ScreenLinks::linkAt(sc, 1, 7 + w + 3).valid());            // Nachbarzelle
+    }
+
+    void wrappedPathUnderConPty() {
+        // Die Marke klebt aus einem früheren Überlauf (s. conPtyMarksDoNotVouch) und belegt nichts.
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int cols = int(path.size()) - 10;
+        VtScreen sc(5, cols);
+        sc.setReflow(true);
+        sc.inputWrite("\033[1;1H" + QByteArray(cols + 1, ' '));
+        QVERIFY(sc.lineContinuation(1));
+        sc.inputWrite(claudeWrap(path, cols, 2));
+        QVERIFY(sc.lineContinuation(1));
+        QVERIFY(everyCellOpens(sc, 0, 0, cols - 1, path, 2));
+        QVERIFY(everyCellOpens(sc, 1, 2, 11, path, 2));
+    }
+
+    void wrappedRelativePathNeedsTheWorkingDirectory() {
+        QTemporaryDir dir;
+        QVERIFY(make(root(dir) + QStringLiteral("/unter/ordner/abcdefghijkl.txt")));
+        VtScreen sc(5, 20);
+        sc.inputWrite(claudeWrap(QStringLiteral("unter/ordner/abcdefghijkl.txt"), 20, 2));
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, 3).valid());
+        for (int row = 0; row < 2; ++row) {
+            const auto hit = ScreenLinks::linkAt(sc, row, 3, root(dir));
+            QCOMPARE(hit.target, root(dir) + QStringLiteral("/unter/ordner/abcdefghijkl.txt"));
+        }
+    }
+
+    void wrappedPathAcrossTheScrollbackBorder() {
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int cols = int(path.size()) - 10;
+        VtScreen sc(2, cols);
+        sc.inputWrite(claudeWrap(path, cols, 2) + "\r\nx");
+        QCOMPARE(sc.scrollbackCount(), 1);
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList{path});
+    }
+
+    void aNewWordBelowACompletePathIsNotAttached() {
+        // Der Pfad endet genau am Rand, darunter beginnt ein neues Wort. Das Zusammengesetzte gibt
+        // es nicht, also bleibt es beim Bild von heute: nicht geöffnet, vielleicht abgeschnitten.
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/datei.txt");
+        QVERIFY(make(path));
+        VtScreen sc(5, int(path.size()));
+        sc.inputWrite(claudeWrap(path + QStringLiteral("danach folgt Text"), int(path.size()), 2));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 5).blocked, Blocked::MaybeCut);
+        QVERIFY(ScreenLinks::continuesCutLink(sc, 1, 3));
+    }
+
+    void ofTwoExistingTargetsTheWholeOneWins() {
+        // Stück und Zusammengesetztes gibt es beide. Das Stück allein war schon bisher kein Link
+        // (es endet am Rand); das ganze erklärt, was auf BEIDEN Zeilen steht.
+        QTemporaryDir dir;
+        const QString shortPath = root(dir) + QStringLiteral("/bericht");
+        QVERIFY(make(shortPath));
+        QVERIFY(make(shortPath + QStringLiteral("-neu.txt")));
+        VtScreen sc(5, int(shortPath.size()));
+        sc.inputWrite(claudeWrap(shortPath + QStringLiteral("-neu.txt"), int(shortPath.size()), 2));
+        for (int row = 0; row < 2; ++row)
+            QCOMPARE(targetsInRow(sc, row), QStringList{shortPath + QStringLiteral("-neu.txt")});
+    }
+
+    void gapChainEndingAtTheEdgeIsNoLink() {
+        // Bewusste Lücke 1: Zeile 1+2 gibt es, aber Zeile 2 reicht wieder bis an den Rand und
+        // darunter steht Text. Das Ziel könnte abgeschnitten sein. Darum kein Link.
+        QTemporaryDir dir;
+        const QString base = root(dir) + QLatin1Char('/');
+        const int cols = int(base.size()) + 4;
+        const QString path = base + QString(4 + cols - 2, QLatin1Char('d'));
+        QVERIFY(make(path));
+        VtScreen sc(5, cols);
+        sc.inputWrite(claudeWrap(path + QStringLiteral("danach folgt Text"), cols, 2));
+        QCOMPARE(lastInk(sc, 1), cols - 1);
+        for (int row = 0; row < 3; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        // Gegenprobe: Folgt nichts, ist dasselbe Ziel vollständig.
+        VtScreen ok(5, cols);
+        ok.inputWrite(claudeWrap(path, cols, 2));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(ok, row), QStringList{path});
+    }
+
+    void gapAnotherAbsolutePathBelowIsNotAttached() {
+        // Bewusste Lücke 2: Die Folgezeile ist selbst ein vorhandener Pfad. Dass es auch das
+        // Zusammengesetzte gibt (Spiegel eines Baums), beweist dann nichts.
+#ifdef Q_OS_WIN
+        QSKIP("Ein absoluter Pfad mit Laufwerk kann nicht in einem anderen stehen");
+#endif
+        QTemporaryDir dir;
+        const QString own = root(dir) + QStringLiteral("/quelle/datei.txt");
+        const QString mirror = root(dir) + QStringLiteral("/spiegel");
+        QVERIFY(make(own));
+        QVERIFY(make(mirror + own));
+        VtScreen sc(5, int(mirror.size()));
+        sc.inputWrite(mirror.toUtf8() + "\r\033[1B" + own.toUtf8());
+        QCOMPARE(targetsInRow(sc, 0), QStringList());
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 5).blocked, Blocked::MaybeCut);
+        QCOMPARE(targetsInRow(sc, 1), QStringList{own});                    // der eigene bleibt einer
+        // Gegenprobe: Ohne den eigenen Pfad gehört beides zusammen, auch wenn der Umbruch vor `/` liegt.
+        QVERIFY(QFile::remove(own));
+        for (int row = 0; row < 3; ++row) QCOMPARE(targetsInRow(sc, row), QStringList{mirror + own});
+    }
+
+    void gapAnotherRelativePathBelow() {
+        // Dieselbe Lücke relativ: `doc/` über `src/neu/`, beide im Arbeitsverzeichnis, und
+        // zufällig gibt es auch doc/src/neu.
+        QTemporaryDir dir;
+        const QString cwd = root(dir) + QLatin1Char('/');
+        QVERIFY(make(cwd + QStringLiteral("dokumentation/src/neu/")));
+        QVERIFY(make(cwd + QStringLiteral("src/neu/")));
+        VtScreen sc(5, 14);
+        sc.inputWrite("dokumentation/\r\033[1Bsrc/neu/");
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, 3, root(dir)).valid());
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 3, root(dir)).blocked, Blocked::MaybeCut);
+        QCOMPARE(ScreenLinks::linkAt(sc, 1, 3, root(dir)).target, cwd + QStringLiteral("src/neu/"));
+        // Meinen beide Lesarten dieselbe Datei, ist es ein umbrochener Pfad.
+        const int w = int(cwd.size());
+        VtScreen same(5, w);
+        same.inputWrite(claudeWrap(cwd + QStringLiteral("src/neu/"), w, 0));
+        for (int row = 0; row < 2; ++row)
+            QCOMPARE(ScreenLinks::linkAt(same, row, 3, root(dir)).segments.size(), 2);
+    }
+
+    void gapToolOutputWrappedBeforeTheEdge() {
+        // Bewusste Lücke 3: Werkzeugausgabe bricht Claude Code sechs Spalten vor dem Rand um. Gleich
+        // lange Ordner untereinander sehen genauso aus und sind heute zwei richtige Links.
+        QTemporaryDir dir;
+        const QString cwd = root(dir) + QLatin1Char('/');
+        const QString path = cwd + QStringLiteral("abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int w = int(path.size()) - 10;
+        VtScreen sc(5, w + 6);
+        sc.inputWrite(claudeWrap(path, w, 0));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        QVERIFY(make(cwd + QStringLiteral("doc/src/")));
+        QVERIFY(make(cwd + QStringLiteral("src/")));
+        VtScreen list(5, 40);
+        list.inputWrite("doc/\r\nsrc/\r\n");
+        QCOMPARE(ScreenLinks::linkAt(list, 0, 1, root(dir)).target, cwd + QStringLiteral("doc/"));
+        QCOMPARE(ScreenLinks::linkAt(list, 1, 1, root(dir)).target, cwd + QStringLiteral("src/"));
+    }
+
+    void addressBelowAPathAndPathBelowAnAddress() {
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/datei.txt");
+        QVERIFY(make(path));
+        const int cols = int(path.size());
+        const QByteArray url = "https://example.com/" + QByteArray(cols - 20, 'a');
+        VtScreen above(5, cols);
+        above.inputWrite(path.toUtf8() + "\r\033[1Bhttps://example.com/x");
+        QCOMPARE(ScreenLinks::linkAt(above, 0, 3).blocked, Blocked::MaybeCut);   // wie bisher
+        QCOMPARE(targetsInRow(above, 1), QStringList{QStringLiteral("https://example.com/x")});
+        // Eine Adresse wird nie zusammengesetzt, auch nicht, wenn ihr Rest zufällig ein Pfad ist.
+        QVERIFY(make(root(dir) + QStringLiteral("/n1/") + QString(cols, QLatin1Char('b'))));
+        VtScreen below(5, cols);
+        below.inputWrite(url + "\r\033[1Bn1/" + QByteArray(cols - 3, 'b') + "\r\033[1Bbbb");
+        QCOMPARE(ScreenLinks::linkAt(below, 0, 3, root(dir)).blocked, Blocked::MaybeCut);
+        for (int row = 1; row < 3; ++row) QVERIFY(!ScreenLinks::linkAt(below, row, 1, root(dir)).valid());
+    }
+
+    void declaredHyperlinkIsNeverPartOfAPath() {
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int cols = int(path.size()) - 10;
+        VtScreen sc(5, cols);
+        sc.inputWrite(path.left(cols).toUtf8() + "\r\033[1B\033]8;;https://example.org/ziel\033\\"
+                      + path.mid(cols).toUtf8() + "\033]8;;\033\\");
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, 3).valid());
+        QCOMPARE(ScreenLinks::linkAt(sc, 1, 3).target, QStringLiteral("https://example.org/ziel"));
+    }
+
+    void wrappedNetworkPathIsNeverProbed_data() {
+        QTest::addColumn<QByteArray>("head");
+        QTest::addColumn<QByteArray>("tail");
+        QTest::newRow("UNC") << QByteArray("\\\\server\\freigabe\\ab") << QByteArray("cd\\datei.txt");
+        QTest::newRow("Schraegstriche") << QByteArray("//server/freigabe/ab") << QByteArray("cd/datei.txt");
+        QTest::newRow("erst zusammengesetzt") << QByteArray("/") << QByteArray("/server/freigabe");
+        QTest::newRow("erst zusammengesetzt, Punkte") << QByteArray("/x/..") << QByteArray("//server/freigabe");
+        QTest::newRow("Netzpfad darunter") << QByteArray("/tmp") << QByteArray("//server/freigabe");
+    }
+    void wrappedNetworkPathIsNeverProbed() {
+        QFETCH(QByteArray, head);
+        QFETCH(QByteArray, tail);
+        VtScreen sc(5, int(head.size()) + 2);
+        sc.inputWrite("x " + head + "\r\033[1B" + tail);
+        for (int row = 0; row < 4; ++row)
+            for (int col = 0; col < sc.cols(); ++col) {
+                ScreenLinks::PathProbe probe;
+                QVERIFY(!ScreenLinks::pathAcrossRows(sc, row, col, probe).valid());
+                for (auto it = probe.known.cbegin(); it != probe.known.cend(); ++it)
+                    QVERIFY2(!it.key().contains(QLatin1String("server")), qPrintable(it.key()));
+            }
+    }
+
+    void networkWorkingDirectoryIsNeverProbed() {
+        QVERIFY(LinkDetector::existingPath(QStringLiteral("a/b"), QStringLiteral("//server/x")).isEmpty());
+        QVERIFY(LinkDetector::existingPath(QStringLiteral("//server/x"), QString()).isEmpty());
+        QVERIFY(LinkDetector::existingPath(QStringLiteral("wort"), QDir::tempPath()).isEmpty());
+    }
+
+    void hiddenCharactersAndOverlongPathsAreRefused() {
+        QTemporaryDir dir;
+        const QString plain = root(dir) + QStringLiteral("/abcdefghijkl");
+        // U+202E verschluckt schon das Terminal, U+00AD (weiches Trennzeichen) erreicht den Schirm.
+        for (const ushort cp : {ushort(0x202E), ushort(0x00AD)}) {
+            const QString hidden = plain + QChar(cp) + QStringLiteral("gpj.txt");
+            QVERIFY(make(hidden));
+            QVERIFY(LinkDetector::hasHiddenCharacter(hidden));
+            VtScreen sc(5, int(plain.size()));
+            sc.inputWrite(plain.toUtf8() + "\r\033[1B" + hidden.mid(plain.size()).toUtf8());
+            for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        }
+        // Zu lang: `/./././…` nennt etwas, das es gibt, wird aber gar nicht erst geprüft.
+        const QString longPath = QStringLiteral("/.").repeated(ScreenLinks::kMaxPathLength / 2 + 1);
+        VtScreen wide(5, 800);
+        wide.inputWrite(claudeWrap(longPath, 800, 0));
+        ScreenLinks::PathProbe probe;
+        QVERIFY(!ScreenLinks::pathAcrossRows(wide, 0, 5, probe).valid());
+        QCOMPARE(probe.checks, 0);
+    }
+
+    void pathOverTooManyRowsIsNoLink() {
+        QTemporaryDir dir;
+        const QString base = root(dir) + QLatin1Char('/');
+        for (const int rows : {ScreenLinks::kMaxPathRows, ScreenLinks::kMaxPathRows + 1}) {
+            const int cols = 60;
+            QString path = base + QString(120, QLatin1Char('d'));
+            if (path.size() % cols == 0) path += QLatin1Char('d');       // Umbruch nicht vor `/`
+            path += QLatin1Char('/');
+            path += QString(cols * rows - 4 - path.size(), QLatin1Char('e'));
+            QVERIFY(make(path));
+            VtScreen sc(10, cols);
+            sc.inputWrite(claudeWrap(path, cols, 0));
+            QVERIFY(firstInk(sc, rows - 1) >= 0);
+            QCOMPARE(firstInk(sc, rows), -1);
+            QVERIFY(QFileInfo::exists(path));
+            QCOMPARE(ScreenLinks::linkAt(sc, 0, 5).valid(), rows == ScreenLinks::kMaxPathRows);
+        }
+    }
+
+    void probesAreFewAndRemembered() {
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const int cols = int(path.size()) - 10;
+        VtScreen sc(5, cols);
+        sc.inputWrite(claudeWrap(path + QStringLiteral(" und Text"), cols, 2));
+        ScreenLinks::PathProbe probe;
+        for (int col = 0; col < cols; ++col) ScreenLinks::pathAcrossRows(sc, 0, col, probe);
+        QCOMPARE(probe.checks, 1);                 // eine für die ganze Zeile
+        // Gewöhnlicher Text fragt nie.
+        VtScreen prose(5, 20);
+        prose.inputWrite("ganz normaler Text a\r\nund noch mehr/Text\r\n");
+        ScreenLinks::PathProbe none;
+        for (int row = 0; row < 2; ++row)
+            for (int col = 0; col < 20; ++col) ScreenLinks::pathAcrossRows(prose, row, col, none);
+        QCOMPARE(none.checks, 0);
+        // Schlimmster Fall: fünf volle Zeilen, und jeden Abschnitt der Kette gibt es auch für sich.
+        const QStringList names{QStringLiteral("a/"), QStringLiteral("b/"), QStringLiteral("c/"),
+                                QStringLiteral("d/"), QStringLiteral("e/")};
+        for (int from = 0; from < names.size(); ++from)
+            QVERIFY(make(root(dir) + QLatin1Char('/') + names.mid(from).join(QString())));
+        VtScreen worst(6, 2);
+        worst.inputWrite(claudeWrap(names.join(QString()), 2, 0));
+        int most = 0;
+        for (int row = 0; row < 6; ++row) {
+            ScreenLinks::PathProbe one;
+            one.cwd = root(dir);
+            for (int col = 0; col < 2; ++col) ScreenLinks::pathAcrossRows(worst, row, col, one);
+            most = std::max(most, one.checks);
+        }
+        qInfo() << "schlimmster Fall, Pruefungen je Zeile:" << most;
+        QVERIFY(most <= ScreenLinks::kMaxPathRows * (ScreenLinks::kMaxPathRows + 1) / 2);
+    }
+
     // --- Hyperlinks des Programms (OSC 8) -----------------------------------------------------
     // Mit FORCE_HYPERLINK=1 nennt Claude Code das Ziel selbst, auf jeder Zeile dasselbe.
 

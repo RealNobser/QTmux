@@ -211,7 +211,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Cursor (`\r ESC[2C ESC[1B`), eingerückt, im Zitat mit Balken, in Tabellen mit Rahmen. Eine
   Fortsetzungs-Marke entsteht dabei nicht. 1.9.11 öffnete auf der ersten Zeile das abgeschnittene
   Stück und erkannte die übrigen gar nicht.
-  🔑 **Zusammensetzen geht nicht, gemessen:** Eine hart umbrochene Adresse und eine Adresse, die
+  🔑 **Zusammensetzen geht bei ADRESSEN nicht, gemessen:** Eine hart umbrochene Adresse und eine Adresse, die
   genau am Rand endet und der ein neues Wort folgt, ergeben dasselbe Bild (volle Zeile, keine
   Marke, Folgezeile ab der Einrückung). Auch die Bytes unterscheiden sich nicht. Jede Heuristik
   öffnete bei der zweiten `…adressewort`. Dasselbe gilt für zwei Adressen untereinander im
@@ -251,6 +251,26 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      endet und der Text folgt, öffnet nicht mehr.
      ⚠️ Lücke: Ein Zweizeiler, den ein Programm schmaler als das Fenster umbricht, ist nicht
      erkennbar; dort öffnet die erste Zeile weiter das abgeschnittene Stück.
+  **Vom Programm umbrochene Dateipfade (QTMUX-186, Owner-Befund 2026-12-23).** Für Pfade gibt es
+  einen Beweis, den Adressen nicht haben: die Platte. `ScreenLinks::pathAcrossRows` setzt sie über
+  höchstens `kMaxPathRows` (5) Zeilen und `kMaxPathLength` (1024) Zeichen zusammen und liefert
+  einen Link nur, wenn das GANZE Ziel existiert; Unterstrich, Pille, Klick und Kontextmenü meinen
+  dann auf jeder Zeile dasselbe. Beginn ist ein Wort, das schon auf seiner Zeile einen Trenner hat
+  (oder `~`) und bis an den Rand reicht (Rand- und Zellenform wie oben), Fortsetzung das erste Wort
+  darunter, auch hinter einem Zitat-Balken (`▎`, `│`) in derselben Spalte. Nie dabei: Adressen,
+  Zellen mit OSC-8-Ziel, Netzpfade (vor jeder Prüfung abgewiesen, auch wenn einer erst durch das
+  Zusammensetzen entstünde), Ziele mit Steuer-, Format- oder Richtungszeichen.
+  Bewusste Lücken, je mit Test (`gap…` in `tst_screenlinks`); lieber kein Link als der falsche:
+  1. **Kette am Rand:** Reicht auch die letzte passende Zeile bis an den Rand und steht darunter
+     Text, könnte das Ziel abgeschnitten sein, auch wenn es das Stück gibt.
+  2. **Eigener Pfad darunter:** Gibt es die Fortsetzung für sich als absoluten Pfad, wird nicht
+     zusammengesetzt (`/spiegel` über `/etc/hosts`). Als relativen Pfad nur dann nicht, wenn es auch
+     das Stück darüber gibt und beide Lesarten verschiedene Dateien meinen.
+  3. **Werkzeugausgabe:** Claude Code bricht sie sechs Spalten vor dem Rand um. Gleich lange
+     Ordner untereinander (`doc/`, `src/`) sehen genauso aus und sind zwei richtige Links.
+  Kosten: im Normalfall eine Prüfung je Zeile unter der Maus, höchstens 15 (gemessen im
+  gebauten schlimmsten Fall 9). `PathProbe` merkt sie, solange die Maus auf der logischen Zeile
+  bleibt; ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
   **Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151, Owner-Entscheid 2026-11-15).**
   Ein Datei-Link aus dem Text, dessen Ziel das System AUSFÜHREN würde, öffnet erst nach einer
   Rückfrage. Der Pfad stammt aus fremder Ausgabe; ohne sie startete ein Strg-/Cmd-Klick das

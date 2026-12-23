@@ -53,4 +53,18 @@ bool isDeclaredFileTarget(const QString &uri);
 // (`toLocalFile` macht daraus `//localhost/…`). Ungültige URLs gelten ebenfalls als entfernt.
 bool isRemoteFileUrl(const QUrl &url);
 
+// Die Teile der Pfad-Erkennung, die auch ein über mehrere Zeilen zusammengesetzter Pfad braucht
+// (`ScreenLinks::pathAcrossRows`). Dieselben Regeln wie in `detect`, damit beide nicht auseinanderlaufen.
+
+// Gehört das Zeichen in ein Pfad-Wort? Leerraum, Anführungen, `|` und Rahmenzeichen beenden es.
+bool isPathChar(QChar c);
+// Das Wort ohne die Satzzeichen und überzähligen Klammern am Ende.
+QString withoutTrailingPunctuation(const QString &word);
+// Steht ein Zeichen darin, das die Pille nicht oder anders zeigt, als es beim Öffnen ankommt
+// (Leerraum, Steuer- und Formatzeichen, halbe Ersatzzeichen-Folge)?
+bool hasHiddenCharacter(const QString &text);
+// Absoluter Pfad, wenn das Wort wie ein Pfad aussieht und das Ziel existiert, sonst leer. Kostet
+// höchstens EINE Prüfung auf der Platte; Netzpfade werden vorher abgewiesen, nie geprüft.
+QString existingPath(const QString &word, const QString &cwd);
+
 } // namespace LinkDetector

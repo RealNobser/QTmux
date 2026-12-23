@@ -3,6 +3,7 @@
 #include "FileManagerReveal.h"
 #include "LinkDetector.h"
 
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <Qt>
@@ -22,10 +23,14 @@ class VtScreen;
 ///     Zeilen SELBST umbricht. Weil das Ziel nicht der sichtbare Text ist, öffnet so nie eine
 ///     Datei (`Blocked::RefusedFile`).
 ///  2. **Erkannter Text** (`LinkDetector`), über weiche Umbrüche verbunden. Hart umbrochene
-///     Zeilen werden NICHT zusammengesetzt: Gemessen an Claude Code sieht eine hart umbrochene
+///     ADRESSEN werden NICHT zusammengesetzt: Gemessen an Claude Code sieht eine hart umbrochene
 ///     Adresse genauso aus wie eine Adresse am Zeilenende mit einem neuen Wort darunter. Ein
 ///     Text-Link, der am Rand endet und darunter weitergehen könnte, ist darum kein Link
 ///     (`Blocked::MaybeCut`): lieber keiner als der falsche.
+///
+/// Für DATEIPFADE gibt es, anders als für Adressen, einen Beweis: die Platte. Ein vom Programm
+/// umbrochener Pfad ist ein Link, wenn das über die Zeilen zusammengesetzte Ziel existiert
+/// (`pathAcrossRows`, QTMUX-186); sonst gilt für ihn dasselbe wie für eine Adresse.
 namespace ScreenLinks {
 
 /// Maus-Geste auf einem Link. Auf jedem Host für alle drei Plattformen prüfbar.
@@ -104,7 +109,34 @@ Hit hitAt(const qtmux::VtScreen &screen, const Line &line,
 /// Rückmeldung nach einem Klick daneben; teurer als `hitAt`, darum nicht beim Überfahren.
 bool continuesCutLink(const qtmux::VtScreen &screen, int absRow, int col);
 
-/// Alles zusammen: Hyperlink des Programms, sonst erkannter Text.
+/// Prüfungen auf der Platte für `pathAcrossRows`, je Wort höchstens eine. Der Aufrufer hält das
+/// Objekt, solange die Maus auf derselben Zeile bleibt: Eine Mausbewegung kostet dann nichts.
+struct PathProbe {
+    QString cwd;
+    QHash<QString, QString> known;   // Wort -> absoluter Pfad, leer = gibt es nicht
+    int checks = 0;                  // wie oft gefragt wurde
+
+    QString resolve(const QString &word);
+};
+
+/// Über so viele Bildschirmzeilen darf ein zusammengesetzter Pfad höchstens gehen.
+constexpr int kMaxPathRows = 5;
+/// Und so lang darf er höchstens sein (Zeichen).
+constexpr int kMaxPathLength = 1024;
+
+/// Dateipfad an der Zelle, den das PROGRAMM über mehrere Zeilen umbrochen hat. Die Kette beginnt mit
+/// einem Wort, das einen Pfadtrenner enthält oder mit `~` beginnt und bis an den Rand reicht, und
+/// geht mit dem ersten Wort der jeweils nächsten Zeile weiter, solange auch dieses den Rand
+/// erreicht. Ein Link ist sie nur, wenn ihr GANZES Ziel existiert:
+///  - Existiert nur ein Anfang davon, könnte er abgeschnitten sein. Kein Treffer.
+///  - Existiert die Fortsetzung für sich als absoluter Pfad, ist sie ein eigener Pfad. Kein
+///    Treffer. Als relativer Pfad nur dann, wenn auch das Stück darüber für sich existiert und
+///    beide Lesarten verschiedene Dateien meinen.
+/// Ohne Treffer gilt, was `hitAt` sagt. Adressen, Hyperlinks des Programms und Netzpfade setzt sie
+/// nie zusammen.
+Hit pathAcrossRows(const qtmux::VtScreen &screen, int absRow, int col, PathProbe &probe);
+
+/// Alles zusammen: Hyperlink des Programms, vom Programm umbrochener Pfad, sonst erkannter Text.
 Hit linkAt(const qtmux::VtScreen &screen, int absRow, int col, const QString &cwd = QString());
 
 } // namespace ScreenLinks
