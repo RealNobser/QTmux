@@ -31,6 +31,25 @@ FocusScope {
     property bool familyEnabled: false
     signal familyCreateRequested()
     signal familyRenameRequested(string familyId)
+    signal familyAssignRequested(string familyId)
+    signal familyMenuRequested(string familyId)     // Rechtsklick oder Menütaste am Rahmen
+    signal projectMoveRequested(string projectId, string familyId)   // Karte abgelegt; "" = heraus
+    // Sagt beim Ziehen einer Projektkarte, was das Loslassen bedeutet (`planMove`); ändert nichts.
+    property FamilySetup familySetup: null
+    // Woran ein mit der Tastatur geöffnetes Menü hängt (null = an der Maus). Gilt nur während des Signals.
+    property Item menuAnchor: null
+    function openMenu(kind, id, anchor) {
+        menuAnchor = anchor
+        if (kind === "family") familyMenuRequested(id)
+        else projectMenuRequested(id)
+        menuAnchor = null
+    }
+    // Menütaste oder Umschalt+F10 auf etwas in Karte oder Rahmen; wahr = verbraucht.
+    function menuKey(e, kind, id) {
+        if (e.key !== Qt.Key_Menu && !(e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) return false
+        openMenu(kind, id, Window.activeFocusItem)
+        return true
+    }
     signal projectFamilyRequested(string projectId, string familyId, string projectName)
     property bool settingsEnabled: false
     signal projectSettingsRequested(string projectId)
@@ -245,8 +264,9 @@ FocusScope {
     // --- Ziehen -------------------------------------------------------------------------
     property bool dragging: false
     property bool dragCancelled: false
-    property string dragKind: ""        // "session" | "role"
-    property string dragUid: ""
+    property string dragKind: ""        // "session" | "role" | "project"
+    property string dragUid: ""         // bei "project" dessen Kennung
+    property string dragFamily: ""      // bei "project": die Familie, aus der es kommt
     property string dragRole: ""
     property string dragLabel: ""
     property bool dragForbidden: false
@@ -257,6 +277,11 @@ FocusScope {
         dragUid = uid
         dragRole = role
         dragLabel = label
+        dragFamily = ""
+        if (kind === "project") {
+            const p = allProjects().find(x => x.id === uid)
+            dragFamily = p ? p.familyId || "" : ""
+        }
         dragCancelled = false
         dragForbidden = false
         ghost.x = p.x - ghost.width / 2
@@ -288,6 +313,16 @@ FocusScope {
         dragUid = ""
         dragRole = ""
         dragLabel = ""
+        dragFamily = ""
+    }
+    // Projektkarten gehen nur, wo es etwas zum Hineinschieben gibt.
+    readonly property bool projectsMovable: familyEnabled && familySetup !== null && (st.families || []).length > 0
+    // {allowed, text} für das Ablegen der gezogenen Karte in dieser Familie ("" = heraus).
+    function familyDropCheck(familyId) {
+        const p = familySetup ? familySetup.planMove(dragUid, familyId) : { ok: false, error: "" }
+        if (!p.ok) return { allowed: false, text: qsTr("Nicht möglich: %1").arg(p.error) }
+        return { allowed: true, text: qsTr("Loslassen: %1").arg(p.summary)
+                                      + (p.affected ? " " + qsTr("Vorher sehen Sie, was sich für offene Aufträge ändert.") : "") }
     }
     // Die Maus ging verloren (Fenster verliert den Fokus, Popup, Wegnahme durch das System):
     // wie Esc, und auch der Merker für das Loslassen geht weg.
@@ -712,6 +747,55 @@ FocusScope {
                     }
                 }
 
+                // Ziel, um ein Projekt aus seiner Familie zu nehmen; steht nur da, solange eines gezogen wird,
+                // und über den Projekten ohne Familie, also unter allen Familien: nichts darüber verrutscht.
+                Rectangle {
+                    id: freeZone
+                    objectName: "freeZone"
+                    property string dropText: ""
+                    property bool dropAllowed: false
+                    visible: ovRoot.dragging && ovRoot.dragKind === "project" && ovRoot.dragFamily.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: freeText.implicitHeight + 40
+                    radius: 10
+                    color: "transparent"
+                    DashedFrame {
+                        anchors.fill: parent
+                        radius: 10
+                        lineWidth: freeZone.dropText.length > 0 ? 1.5 : 1
+                        color: freeZone.dropText.length === 0 ? Theme.border : freeZone.dropAllowed ? Theme.accent : Theme.danger
+                    }
+                    Text {
+                        id: freeText
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: 16
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: qsTr("Ohne Familie: hierher ziehen, um das Projekt aus der Familie zu nehmen")
+                        color: freeZone.dropText.length > 0 ? Theme.textBright : Theme.muted
+                        font.pixelSize: 12
+                    }
+                    DropArea {
+                        anchors.fill: parent
+                        keys: ["qtmux-project"]
+                        onEntered: {
+                            const r = ovRoot.familyDropCheck("")
+                            freeZone.dropAllowed = r.allowed
+                            freeZone.dropText = r.text
+                            ovRoot.hover(freeZone, r.allowed, r.text)
+                        }
+                        onExited: { freeZone.dropText = ""; ovRoot.hover(null, false, "") }
+                        onDropped: {
+                            const ok = freeZone.dropAllowed
+                            freeZone.dropText = ""
+                            ovRoot.hover(null, false, "")
+                            if (ok) ovRoot.projectMoveRequested(ovRoot.dragUid, "")
+                        }
+                    }
+                }
+
                 // Projekte ohne Familie (Entscheid 12)
                 GridLayout {
                     visible: (ovRoot.st.projects || []).length > 0
@@ -827,7 +911,7 @@ FocusScope {
         border.width: 1.5
         border.color: ovRoot.dragForbidden ? Theme.danger : Theme.accent
         Drag.active: ovRoot.dragging
-        Drag.keys: [ovRoot.dragKind === "role" ? "qtmux-role" : "qtmux-session"]
+        Drag.keys: ["qtmux-" + ovRoot.dragKind]   // qtmux-session, qtmux-role, qtmux-project
         Drag.hotSpot.x: width / 2
         Drag.hotSpot.y: height / 2
         Text {

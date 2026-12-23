@@ -412,6 +412,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/DialogBody.qml
         qml/Ui/DialogFocusGuard.qml
         qml/Ui/NameMenuItem.qml
+        qml/Ui/ProjectFamilyMenu.qml
         qml/Ui/CommitOnClose.qml
         qml/Ui/IconToolButton.qml
         qml/Ui/ShortcutMenuItem.qml
@@ -456,7 +457,6 @@ qt_add_qml_module(qtmux_app
         qml/overview/ProjectCard.qml
         qml/overview/FamilyFrame.qml
         qml/overview/TaskList.qml
-        qml/overview/ProjectContextMenu.qml
         qml/overview/WaitingPanel.qml
         qml/overview/DashedFrame.qml
         qml/overview/Caret.qml

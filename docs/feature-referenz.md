@@ -1814,11 +1814,20 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (verwaist, andere freigebende Stelle, Tor ohne Prüfer); `moveProject` verlangt dessen Abdruck und
   lehnt ab, wenn sich seither etwas geändert hat, auch nach einem Hin- und Rückwechsel
   (`HierarchyStore::revision`). „Gelungen“ melden `FamilySetup` und `RoleSetup` nur, wenn gespeichert
-  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). Bedienung
-  in der Übersicht: „Familie anlegen …“, „Umbenennen …“ am Kopf der Familie, „Familie …“ an der Karte
-  des Projekts (`qml/dialogs/FamilyDialog.qml`). Der Dialog zeigt den Text von `planMove` und schickt
-  dessen `confirm`; lehnt `moveProject` ab, bleibt er offen, mit Grund und neuen Folgen. Eine Familie
-  entfernen kann die Oberfläche noch nicht. Tests:
+  ist: `HierarchyStore::commit` schreibt zuerst und übernimmt den Stand erst danach (H5, J4). **Wege:**
+  „Familie anlegen …“ (Menü Ansicht, Befehlspalette, Übersicht) · Kontextmenü am Projekt, in Leiste und
+  Übersicht dasselbe (`qml/sidebar/NodeContextMenu.qml`, Untermenü `qml/Ui/ProjectFamilyMenu.qml`) ·
+  am Kopf und Rahmen der Familie „Projekte zuordnen …“, „Umbenennen …“, „Familie auflösen …“ · Projektkarte
+  in den Rahmen ziehen oder heraus auf „Ohne Familie“ (das Ziel steht nur während des Ziehens da).
+  `qml/dialogs/FamilyDialog.qml` hat zwei Ansichten: Name und Projekte zum Ankreuzen (`planFamily`/
+  `applyFamily`, ein Speichervorgang oder keiner) und ein Projekt in eine andere Familie (`planMove`/
+  `moveProject`). Menü und Ziehen laufen durch `window.moveProjectToFamily`: Meldet `planMove`
+  `affected` (offene Aufträge betroffen), fragt der Dialog vorher, sonst geschieht es sofort mit einem
+  Hinweis. **Auflösen** (`planDissolve`/`dissolveFamily`, Rückfrage in `ProjectDeleteDialog.qml`): Projekte
+  bleiben, Sitzungen an der Familie verlieren Rolle und Platz und laufen weiter, offene Aufträge der
+  Familie werden zurückgezogen und stehen einzeln in der Rückfrage. ⚠️ Der Rückzug ist nötig:
+  `Hierarchy::removeFamily` ließe sie offen im Buch stehen, ohne Knoten und nirgends sichtbar. Aufbau und
+  Buch werden nacheinander gespeichert; ein Absturz genau dazwischen hinterließe einen solchen Auftrag. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).
 - **Was ausgeliefert wird** (R3-8, `taskbook::Shipment`, `Op::DescribeShipment`): Art aus fester Liste

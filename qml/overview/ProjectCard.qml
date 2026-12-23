@@ -33,6 +33,9 @@ Rectangle {
     color: "transparent"
     border.width: dropText.length > 0 ? 0 : 1
     border.color: Theme.border
+    opacity: view.dragging && view.dragKind === "project" && view.dragUid === project.id ? 0.45 : 1.0
+    // Von jedem Knopf der Karte aus. Eine Sitzungskarte darin nimmt die Taste vorher für sich.
+    Keys.onPressed: (e) => { if (pc.view.menuKey(e, "project", pc.project.id)) e.accepted = true }
 
     DashedFrame {
         anchors.fill: parent
@@ -41,11 +44,28 @@ Rectangle {
         color: pc.dropAllowed ? Theme.accent : Theme.danger
     }
 
-    // Unter dem Inhalt: Ein Rechtsklick auf eine Sitzungskarte gehört ihr.
+    // Unter dem Inhalt: Was auf einer Sitzungskarte oder einem Knopf geschieht, gehört ihnen. Links
+    // zieht die Karte in eine Familie oder heraus, wie OverviewCard die Sitzung.
     MouseArea {
+        objectName: "projectGrip-" + pc.project.id
         anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        onClicked: pc.view.projectMenuRequested(pc.project.id)
+        acceptedButtons: pc.view.projectsMovable ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
+        cursorShape: pc.view.dragging ? (pc.view.dragForbidden ? Qt.ForbiddenCursor : Qt.ClosedHandCursor)
+                                      : pc.view.projectsMovable ? Qt.OpenHandCursor : Qt.ArrowCursor
+        property point pressAt
+        onPressed: (m) => pressAt = Qt.point(m.x, m.y)
+        onPositionChanged: (m) => {
+            if (!(m.buttons & Qt.LeftButton)) return
+            const p = mapToItem(pc.view, m.x, m.y)
+            if (!pc.view.dragging && !pc.view.dragCancelled
+                && Math.abs(m.x - pressAt.x) + Math.abs(m.y - pressAt.y) > 6)
+                pc.view.beginDrag("project", pc.project.id, "", pc.project.name, p)
+            else if (pc.view.dragging)
+                pc.view.moveDrag(p)
+        }
+        onReleased: if (pc.view.dragging || pc.view.dragCancelled) pc.view.endDrag()
+        onCanceled: pc.view.dragLost()
+        onClicked: (m) => { if (m.button === Qt.RightButton) pc.view.openMenu("project", pc.project.id, null) }
     }
 
     ColumnLayout {
@@ -217,12 +237,11 @@ Rectangle {
                 implicitHeight: 18
                 onClicked: pc.view.projectSettingsRequested(pc.project.id)
             }
-            // Nur wenn es eine Familie gibt: Sonst gäbe es nichts zu wählen.
             UpdateButton {
                 objectName: "projectFamily-" + pc.project.id
-                visible: pc.view.familyEnabled && (pc.view.st.families || []).length > 0
+                visible: pc.view.familyEnabled
                 role: "Quiet"
-                text: qsTr("Familie …")
+                text: pc.project.familyId ? qsTr("Familie wechseln …") : qsTr("Zu Familie hinzufügen …")
                 textElide: Text.ElideRight
                 width: Math.min(Math.ceil(implicitWidth), chainFlow.width)
                 Accessible.name: qsTr("Familie des Projekts „%1“ wählen").arg(pc.project.name)

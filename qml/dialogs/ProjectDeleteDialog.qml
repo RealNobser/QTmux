@@ -4,10 +4,11 @@ import QtQuick.Layouts
 import QTmux
 
 // „Projekt löschen …“ (QTMUX-168/170): die Rückfrage mit den Folgen. Geöffnet aus dem Kontextmenü am
-// Projektkopf der Seitenleiste und an der Projektkarte der Übersicht: `openFor(projectId)`.
+// Projektkopf der Seitenleiste und an der Projektkarte der Übersicht: `openFor(projectId)`. Dieselbe
+// Rückfrage stellt er vor „Familie auflösen …“: `openForFamily(familyId, sessionNames)`.
 //
-// 🔑 Der einzige Weg der Oberfläche, ein Projekt zu löschen. Text und Bestätigung kommen aus
-// `ProjectSettingsSetup::planRemove`; gelöscht wird nur, was dasteht: Ändern sich die Folgen, zeigt
+// 🔑 Der einzige Weg der Oberfläche, ein Projekt zu löschen oder eine Familie aufzulösen. Text und
+// Bestätigung kommen aus `ProjectSettingsSetup::planRemove` und `FamilySetup::planDissolve`; gelöscht wird nur, was dasteht: Ändern sich die Folgen, zeigt
 // der Dialog die neuen, sagt es und löscht nicht. Fokus auf „Abbrechen“, Enter löst nur den Knopf mit
 // Fokus aus.
 AppDialog {
@@ -19,23 +20,33 @@ AppDialog {
     required property ProjectSettingsSetup setup
     forgetFocus: true
     required property var board        // TaskBoard: meldet Änderungen an Aufbau und Aufträgen
-    property string projectId: ""
+    property FamilySetup familySetup: null
+    property bool family: false        // löst eine Familie auf statt ein Projekt zu löschen
+    property string nodeId: ""
+    // Anzeigenamen der Sitzungen, wie beim Öffnen: Titel laufender Programme wechseln ständig, und
+    // jeder Wechsel sperrte sonst den Knopf von neuem.
+    property var sessionNames: ({})
     property var plan: ({ ok: false })
     property string message: ""
     property bool acting: false
 
-    title: qsTr("Projekt löschen")
+    title: family ? qsTr("Familie auflösen") : qsTr("Projekt löschen")
 
-    function openFor(id) {
-        projectId = id
-        plan = setup.planRemove(id)
+    function makePlan() { return family ? familySetup.planDissolve(nodeId, sessionNames) : setup.planRemove(nodeId) }
+    function openFor(id) { start(false, id, {}) }
+    function openForFamily(id, names) { start(true, id, names || {}) }
+    function start(isFamily, id, names) {
+        family = isFamily
+        nodeId = id
+        sessionNames = names
+        plan = makePlan()
         message = plan.ok ? "" : plan.error
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
     // Die Folgen neu lesen. `why` steht nur da, wenn sie sich geändert haben oder etwas scheiterte.
     function reread(why) {
-        const p = setup.planRemove(projectId)
+        const p = makePlan()
         const same = p.ok && plan.ok && p.confirm === plan.confirm
         if (!same || why) restFocus()
         plan = p
@@ -45,11 +56,11 @@ AppDialog {
         settle()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
-    shownState: JSON.stringify([projectId, plan.ok === true, plan.confirm || "", plan.text || ""])
+    shownState: JSON.stringify([family, nodeId, plan.ok === true, plan.confirm || "", plan.text || ""])
     function remove() {
         if (!plan.ok || acting || settling) return
         acting = true
-        const r = setup.removeProject(projectId, plan.confirm)
+        const r = family ? familySetup.dissolveFamily(nodeId, plan.confirm) : setup.removeProject(nodeId, plan.confirm)
         acting = false
         if (r.ok) close()
         else reread(r.error)
@@ -119,7 +130,7 @@ AppDialog {
                 objectName: "projectDeleteConfirm"
                 // Ohne gültigen Plan gesperrt statt fort: Sonst stünde „Schließen“ an seiner Stelle.
                 role: "Warning"
-                text: qsTr("Projekt löschen")
+                text: dlg.title
                 singleHeight: 28
                 wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)

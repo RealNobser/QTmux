@@ -482,7 +482,7 @@ AppDialog {
                     font.pixelSize: 12
                     text: dlg.nodeChoices.some(c => c.kind === "family")
                           ? qsTr("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie.")
-                          : qsTr("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie unter Ansicht › „Übersicht“ mit „Familie anlegen …“ an.")
+                          : qsTr("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie mit Ansicht › „Familie anlegen …“ an.")
                 }
             }
 

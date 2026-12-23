@@ -3124,6 +3124,7 @@ ApplicationWindow {
                             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
                             // QTMUX-167/172: dieselben Wege wie im Menü.
                             { safe: true, title: qsTr("Projekt anlegen …"),          sub: "",             icon: "bookmark",        run: function(){ window.openProjectDialog(true) } },
+                            { safe: true, title: qsTr("Familie anlegen …"),          sub: "",             icon: "bookmark",        keywords: "familie gruppe projekte zuordnen family", run: function(){ window.openFamilyDialog("") } },
                             { safe: true, title: qsTr("Rollensatz anlegen …"),       sub: "",             icon: "robot",           run: function(){ window.openRoleSetDialog() } },
                             { safe: true, title: qsTr("Agenten beim Start wiederherstellen"), sub: "",     icon: "robot",           run: function(){ window.restoreAgents = !window.restoreAgents } },
                             // Seit 2026-08-13 wieder da (Stufe 2b, QTMUX-132): Das Fortsetzen
@@ -3534,6 +3535,12 @@ ApplicationWindow {
                 icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                 onTriggered: window.openProjectDialog(true)
             }
+            ShortcutMenuItem {
+                objectName: "barCreateFamily"
+                text: qsTr("Familie anlegen …")
+                icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
+                onTriggered: window.openFamilyDialog("")
+            }
         }
         ThemedMenu {
             title: qsTr("&Session")
@@ -3690,13 +3697,7 @@ ApplicationWindow {
             proposalJoins: window.firstProposal !== null && (window.firstProposal.joinProjectId || "").length > 0
             onProposalViewRequested: window.openProjectDialog(false)
             onProposalDismissRequested: roleSetup.dismissProposals()
-            onNodeMenuRequested: (kind, id) => {
-                nodeMenu.kind = kind
-                nodeMenu.nodeId = id
-                nodeMenu.collapsed = sidebarModel.isCollapsed(kind, id)
-                nodeMenu.dir = kind === "project" ? sidebarModel.projectDir(id) : ""
-                window.popupSidebarMenu(nodeMenu)
-            }
+            onNodeMenuRequested: (kind, id) => window.openNodeMenu(kind, id, false)
             // Ablegen ändert nichts selbst: Der Dialog öffnet mit dem Ziel vorbelegt.
             onNodeDropRequested: (row, kind, id) => window.moveWindowToNode(row, kind, id)
             onNodeDropRefused: (reason) => window.notifyToast(reason)
@@ -4455,13 +4456,51 @@ ApplicationWindow {
     ProjectDeleteDialog {
         id: projectDeleteDialog
         setup: ProjectSettingsSetup {}
+        familySetup: familyDialog.setup
         board: taskBoard
         onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
     }
-    ProjectContextMenu {
-        id: projectMenu
-        onSettingsRequested: (id) => window.openProjectSettings(id)
-        onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
+    // --- Familien-Ebene: Menüs, Knöpfe und Ziehen enden alle hier.
+    function openFamilyDialog(projectId) { familyDialog.openCreateWith(projectId ? [projectId] : []) }
+    function projectEntry(projectId) { return familyDialog.setup.projects().find(p => p.id === projectId) || null }
+    // Ein Projekt umhängen (familyId "" = herausnehmen). 🔑 Ändert sich für offene Aufträge etwas, sieht
+    // und bestätigt der Mensch das vorher im Dialog; sonst geschieht es sofort, und der Hinweis sagt es.
+    function moveProjectToFamily(projectId, familyId) {
+        const setup = familyDialog.setup
+        const plan = setup.planMove(projectId, familyId)
+        if (!plan.ok) { window.notifyToast(plan.error); return }
+        if (plan.affected) {
+            const p = window.projectEntry(projectId)
+            familyDialog.openMoveTo(projectId, p ? p.familyId : "", p ? p.name : "", familyId)
+            return
+        }
+        const r = setup.moveProject(projectId, familyId, plan.confirm)
+        window.notifyToast(r.ok ? plan.summary : r.error)
+    }
+    // Knopf an der Projektkarte: wählen, solange es etwas zu wählen gibt, sonst gleich eine anlegen.
+    function chooseFamilyOf(projectId, familyId, name) {
+        if (familyDialog.setup.families().length === 0) window.openFamilyDialog(projectId)
+        else familyDialog.openMove(projectId, familyId, name)
+    }
+    function dissolveFamily(familyId) {
+        const f = (roleOverview.structure().families || []).find(x => x.id === familyId)
+        const names = {}
+        for (const s of f ? f.sessions : []) names[s.uid] = s.label
+        projectDeleteDialog.openForFamily(familyId, names)
+    }
+    function openNodeMenu(kind, id, inOverview) {
+        const p = kind === "project" ? window.projectEntry(id) : null
+        nodeMenu.kind = kind
+        nodeMenu.nodeId = id
+        nodeMenu.inOverview = inOverview
+        nodeMenu.collapsed = !inOverview && sidebarModel.isCollapsed(kind, id)
+        nodeMenu.dir = kind === "project" ? sidebarModel.projectDir(id) : ""
+        nodeMenu.families = familyDialog.setup.families()
+        nodeMenu.familyId = p ? p.familyId : ""
+        const anchor = inOverview && overviewLoader.item ? overviewLoader.item.menuAnchor : null
+        if (anchor) nodeMenu.popup(anchor, 0, anchor.height)
+        else if (inOverview) nodeMenu.popup()
+        else window.popupSidebarMenu(nodeMenu)
     }
     function openRoleDialogForCurrent() {
         const s = window.currentSession()
@@ -4573,9 +4612,13 @@ ApplicationWindow {
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
-            onFamilyCreateRequested: familyDialog.openCreate()
+            onFamilyCreateRequested: window.openFamilyDialog("")
             onFamilyRenameRequested: (id) => familyDialog.openRename(id)
-            onProjectFamilyRequested: (id, familyId, name) => familyDialog.openMove(id, familyId, name)
+            onFamilyAssignRequested: (id) => familyDialog.openAssign(id)
+            onFamilyMenuRequested: (id) => window.openNodeMenu("family", id, true)
+            onProjectFamilyRequested: (id, familyId, name) => window.chooseFamilyOf(id, familyId, name)
+            onProjectMoveRequested: (id, familyId) => window.moveProjectToFamily(id, familyId)
+            familySetup: familyDialog.setup
             settingsEnabled: true
             onProjectSettingsRequested: (id) => window.openProjectSettings(id)
             onFamilySetRequested: (id) => window.openFamilySetDialog(id)
@@ -4583,7 +4626,7 @@ ApplicationWindow {
             onCloseRequested: window.toggleOverview()
             onReviewRequested: (key) => decisionDialog.openFor(key)
             onTaskCloseRequested: (node, number) => taskCloseDialog.openFor(node, number)
-            onProjectMenuRequested: (id) => { projectMenu.projectId = id; projectMenu.popup() }
+            onProjectMenuRequested: (id) => window.openNodeMenu("project", id, true)
             onSessionOpenRequested: (sid) => {
                 window.overviewVisible = false
                 window.openSessionById(sid)
@@ -4643,7 +4686,7 @@ ApplicationWindow {
         z: 1000
         visible: opacity > 0
         opacity: 0
-        width: toastText.implicitWidth + 28
+        width: toastText.width + 28
         height: toastText.implicitHeight + 18
         radius: 8
         color: Theme.bgElevated
@@ -4656,6 +4699,8 @@ ApplicationWindow {
             // Toasts nennen Namen von Projekten, Gruppen und Pfaden: nie als Rich Text lesen.
             textFormat: Text.PlainText
             text: toast.text
+            width: Math.min(Math.ceil(implicitWidth), window.width - 60)   // lange Namen: gekürzt statt hinausgelaufen
+            elide: Text.ElideRight
             color: Theme.textBright
             font.pixelSize: 12
         }
@@ -4880,7 +4925,7 @@ ApplicationWindow {
     }
 
     // --- Window-Kontextmenü (QTMUX-83) --------------------------------------
-    // Rechtsklick auf den Kopf eines Projekts oder einer Familie (QTMUX-168).
+    // Rechtsklick auf ein Projekt oder eine Familie, in Seitenleiste und Übersicht (QTMUX-168).
     NodeContextMenu {
         id: nodeMenu
         onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
@@ -4889,6 +4934,11 @@ ApplicationWindow {
         onFamilySetRequested: (id) => window.openFamilySetDialog(id)
         onSettingsRequested: (id) => window.openProjectSettings(id)
         onRemoveRequested: (id) => projectDeleteDialog.openFor(id)
+        onFamilyMoveRequested: (id, familyId) => window.moveProjectToFamily(id, familyId)
+        onFamilyCreateRequested: (id) => window.openFamilyDialog(id)
+        onFamilyAssignRequested: (id) => familyDialog.openAssign(id)
+        onFamilyRenameRequested: (id) => familyDialog.openRename(id)
+        onDissolveRequested: (id) => window.dissolveFamily(id)
     }
 
     // Rechtsklick auf eine Sidebar-Kachel (= Window): qml/sidebar/WindowContextMenu.qml. Die

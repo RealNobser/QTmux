@@ -625,7 +625,7 @@ private slots:
         };
         QVERIFY(!seen("profileGuide") && !seen("settingsButton"));
         QVERIFY(seen("familyHint"));
-        QCOMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie unter Ansicht › „Übersicht“ mit „Familie anlegen …“ an."));
+        QCOMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie mit Ansicht › „Familie anlegen …“ an."));
 
         rig.click("role-reviewer");
         QTRY_VERIFY(seen("profileGuide") && seen("settingsButton"));
@@ -1065,13 +1065,15 @@ private:
             "    onProjectMenuRequested: (id) => projectMenus = projectMenus.concat([id])\n"
             "    onFamilyCreateRequested: f.openCreate()\n"
             "    onFamilyRenameRequested: (id) => f.openRename(id)\n"
-            "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n"
+            "    onFamilyAssignRequested: (id) => f.openAssign(id)\n    familySetup: fs\n"
+            "    onProjectMoveRequested: (id, fam) => moves = moves.concat([id + '>' + fam])\n    onFamilyMenuRequested: (id) => familyMenus = familyMenus.concat([id])\n"
+            "    onProjectFamilyRequested: (id, fam, name) => f.openMove(id, fam, name) }\n  property var moves: []\n  property var familyMenus: []\n"
             "  property var projectMenus: []\n  property alias deleting: pd\n"
-            "  ProjectDeleteDialog { id: pd; board: theBoard; setup: ProjectSettingsSetup {}\n    onClosed: o.forceActiveFocus() }\n"
+            "  ProjectDeleteDialog { id: pd; board: theBoard; setup: ProjectSettingsSetup {}\n    familySetup: fs\n    onClosed: o.forceActiveFocus() }\n"
             "  property alias fam: f\n  property alias decision: t\n  property alias closing: tc\n"
             "  TaskCloseDialog { id: tc; board: theBoard; stageText: (x) => o.stageText(x)\n    onClosed: o.forceActiveFocus() }\n"
             "  TaskDecisionDialog { id: t; board: theBoard\n    onClosed: o.forceActiveFocus() }\n"
-            "  FamilyDialog { id: f; setup: FamilySetup {}\n    onClosed: o.forceActiveFocus() }\n"
+            "  FamilyDialog { id: f; setup: FamilySetup { id: fs }\n    onClosed: o.forceActiveFocus() }\n"
             "  RoleMembershipDialog { id: d; overview: theOverview\n"
             "    onClosed: o.forceActiveFocus() }\n"
             "}\n", &err));
@@ -1158,14 +1160,15 @@ private slots:
         QVERIFY(!rig.item("familyApply")->isEnabled());
         typeText(rig.win, "werkstatt");
         QTRY_VERIFY(rig.item("familyApply")->isEnabled());
-        // Tab in Lesereihenfolge: Feld, „Abbrechen“, Hauptknopf.
+        // Tab in Lesereihenfolge: Feld, Projekte, „Abbrechen“, Hauptknopf.
         QStringList order;
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < 5; ++i) {
             QTest::keyClick(rig.win, Qt::Key_Tab);
             order << rig.win->activeFocusItem()->objectName();
         }
-        QCOMPARE(order, (QStringList{QStringLiteral("familyCancel"), QStringLiteral("familyApply")}));
-        for (int i = 0; i < 2; ++i) QTest::keyClick(rig.win, Qt::Key_Backtab);
+        QCOMPARE(order, (QStringList{QStringLiteral("familyProject-alpha"), QStringLiteral("familyProject-beta"), QStringLiteral("familyProject-gamma"),
+                                     QStringLiteral("familyCancel"), QStringLiteral("familyApply")}));
+        for (int i = 0; i < 5; ++i) QTest::keyClick(rig.win, Qt::Key_Backtab);
         QCOMPARE(rig.win->activeFocusItem()->objectName(), QStringLiteral("familyName"));
         rig.press(Qt::Key_Return);
         QTRY_VERIFY(rig.item("familyError")->isVisible());
@@ -1228,6 +1231,257 @@ private slots:
         rig.click("familyApply");
         QTRY_VERIFY(shut());
         QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());
+    }
+
+    // Projekte im Familien-Dialog ankreuzen (QTMUX-168): Vorwahl aus dem Kontextmenü, die bisherige
+    // Familie steht am Namen, alles in einem Schritt; geht etwas nicht, geschieht nichts davon.
+    void familyDialogPicksProjects()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        const auto reset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.dlg = rig.root->property("fam").value<QObject *>();
+        const auto opened = [&] { return rig.dlg->property("opened").toBool(); };
+        const auto shut = [&] { return !rig.dlg->property("visible").toBool(); };
+        const auto h = [&]() -> const qtmux::hierarchy::Hierarchy & { return rig.store.hierarchy(); };
+        const auto ticked = [&](const char *id) { return rig.item(QStringLiteral("familyProject-") + QLatin1String(id))->property("checked").toBool(); };
+
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreateWith", Q_ARG(QVariant, QVariantList{QStringLiteral("gamma")})));
+        QTRY_VERIFY(opened());
+        QVERIFY(ticked("gamma") && !ticked("alpha") && !ticked("beta"));
+        QVERIFY(!rig.item("familyPlan")->isVisible());   // ein freies Projekt verlässt nichts
+        QCOMPARE(rig.item("familyProject-alpha")->property("text").toString(), QStringLiteral("Alpha (in der Familie „Werkstatt“)"));
+        typeText(rig.win, "Neu");
+        rig.click("familyProject-alpha");
+        QTRY_VERIFY(rig.item("familyPlan")->isVisible());
+        QVERIFY(textOf(rig, "familyPlan").contains(QStringLiteral("Alpha aus „Werkstatt“")));
+        QCOMPARE(h().families().size(), 1);
+        shoot(rig.win, QStringLiteral("familie-ankreuzen"));
+        rig.click("familyCancel");
+        QTRY_VERIFY(shut());
+        QCOMPARE(h().families().size(), 1);
+
+        // Der Fokus bleibt beim Ankreuzen auf dem Häkchen, auch mit der Leertaste.
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreateWith", Q_ARG(QVariant, QVariantList{QStringLiteral("gamma")})));
+        QTRY_VERIFY(opened());
+        typeText(rig.win, "Neu");
+        QTest::keyClick(rig.win, Qt::Key_Tab);
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("familyProject-alpha"));
+        QTest::keyClick(rig.win, Qt::Key_Space);
+        QTRY_VERIFY(rig.item("familyPlan")->isVisible());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("familyProject-alpha"));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(h().families().size(), 2);
+        const QString neu = h().families().last().id;
+        QCOMPARE(h().project("alpha")->familyId, neu);
+        QCOMPARE(h().project("gamma")->familyId, neu);
+        QCOMPARE(h().project("beta")->familyId, QStringLiteral("fam"));
+
+        // „Projekte zuordnen …“ am Rahmen: Die Tastatur steht am ersten Häkchen. Inzwischen verschwindet ein
+        // angekreuztes Projekt: Es wird genannt, nichts ist geschehen, die übrigen Häkchen bleiben.
+        rig.click("assignProjects-fam");
+        QTRY_VERIFY(opened());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("familyProject-alpha"));
+        QVERIFY(ticked("beta") && !ticked("gamma"));
+        QCOMPARE(rig.item("familyProject-beta")->property("text").toString(), QStringLiteral("Beta"));
+        rig.click("familyProject-beta");
+        rig.click("familyProject-gamma");
+        QVERIFY(rig.store.removeProject("gamma"));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.click("familyApply");
+        QTRY_VERIFY(rig.item("familyError")->isVisible());
+        QVERIFY2(textOf(rig, "familyError").contains(QStringLiteral("„Gamma“")), qPrintable(textOf(rig, "familyError")));
+        QVERIFY(opened());
+        QCOMPARE(h().project("beta")->familyId, QStringLiteral("fam"));
+        QTRY_VERIFY(!rig.item("familyProject-gamma"));
+        QVERIFY(!ticked("beta"));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(h().project("beta")->familyId, QString());
+        QVERIFY(h().family("fam"));
+
+        // Ohne ein einziges Projekt sagt der Dialog es und legt die Familie trotzdem an.
+        QVERIFY(rig.store.removeProject("alpha") && rig.store.removeProject("beta"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreate"));
+        QTRY_VERIFY(opened());
+        QVERIFY(textOf(rig, "familyProjectsLabel").contains(QStringLiteral("Noch gibt es kein Projekt")));
+        typeText(rig.win, "Leer");
+        rig.click("familyApply");
+        QTRY_VERIFY(shut());
+        QCOMPARE(h().families().size(), 3);
+    }
+
+    // Projektkarten ziehen (QTMUX-168): in eine Familie, heraus, auf die eigene, daneben und abgebrochen.
+    void projectCardIsDragged_data()
+    {
+        QTest::addColumn<QString>("project");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<QString>("moved");
+        QTest::newRow("hinein") << "gamma" << "family-fam" << "gamma>fam";
+        QTest::newRow("abgebrochen") << "gamma" << "family-fam" << "";
+        QTest::newRow("eigene") << "alpha" << "family-fam" << "";
+        QTest::newRow("daneben") << "gamma" << "project-gamma" << "";
+        QTest::newRow("heraus") << "alpha" << "freeZone" << "alpha>";
+        QTest::newRow("ohne-familie") << "gamma" << "canvas" << "";
+    }
+    void projectCardIsDragged()
+    {
+        QFETCH(QString, project);
+        QFETCH(QString, to);
+        QFETCH(QString, moved);
+        const QString tag = QString::fromLatin1(QTest::currentDataTag());
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        const auto reset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+        if (tag == QLatin1String("ohne-familie")) {
+            for (const char *p : {"alpha", "beta"}) QVERIFY(rig.store.removeProject(QString::fromLatin1(p)));
+            QVERIFY(rig.store.removeFamily("fam"));
+        }
+        QVERIFY2(openOverview(rig, 1280, 1400), qPrintable(m_why));
+        const auto before = rig.store.hierarchy();
+        const auto moves = [&] { return rig.root->property("moves").value<QVariantList>(); };
+        const auto text = [&] { QQuickItem *z = rig.item("freeZone"); return z ? z->property("dropText").toString() : QString(); };
+        QQuickItem *card = rig.item("project-" + project);
+        QVERIFY(card && sceneStill(rig.win));
+        const QPoint a = card->mapToScene(QPointF(card->width() / 2, 6)).toPoint();
+        QTest::mousePress(rig.win, Qt::LeftButton, {}, a);
+        for (int i = 1; i <= 3; ++i) { QTest::mouseMove(rig.win, a + QPoint(0, 4 * i)); QTest::qWait(10); }
+        if (tag == QLatin1String("ohne-familie")) {
+            QVERIFY(!ov(rig)->property("dragging").toBool());
+            QTest::mouseRelease(rig.win, Qt::LeftButton, {}, a + QPoint(0, 12));
+            QCOMPARE(moves().size(), 0);
+            return;
+        }
+        QTRY_VERIFY(ov(rig)->property("dragging").toBool());
+        QCOMPARE(ov(rig)->property("dragKind").toString(), QStringLiteral("project"));
+        QVERIFY(card->opacity() < 0.9);
+        // Das Ziel zum Herausnehmen steht nur da, wenn es etwas herauszunehmen gibt.
+        QCOMPARE(rig.item("freeZone") && rig.item("freeZone")->isVisible(), project == QLatin1String("alpha"));
+        QVERIFY(sceneStill(rig.win));
+        QQuickItem *goal = rig.item(to);
+        QVERIFY(goal);
+        // Beim Rahmen unten, zwischen dessen Rand und den Karten: Der ganze Rahmen nimmt an.
+        const QPointF inside(goal->width() / 2, to == QLatin1String("family-fam") ? goal->height() - 8 : goal->height() / 2);
+        const QPoint z = goal->mapToScene(inside).toPoint(), s = a + QPoint(0, 12);
+        QVERIFY(QRect({}, rig.win->size()).contains(z));
+        for (int i = 1; i <= 10; ++i) { QTest::mouseMove(rig.win, s + (z - s) * i / 10); QTest::qWait(10); }
+        const bool aims = !moved.isEmpty() || tag == QLatin1String("abgebrochen");
+        QTRY_COMPARE(ov(rig)->property("hoverTarget").value<QObject *>() != nullptr, aims);
+        QCOMPARE(ov(rig)->property("dragForbidden").toBool(), false);
+        if (to == QLatin1String("family-fam")) QCOMPARE(goal->property("projectOver").toBool(), aims);
+        if (to == QLatin1String("freeZone")) QVERIFY2(text().startsWith(QStringLiteral("Loslassen: ")) && text().contains(QStringLiteral("Alpha")), qPrintable(text()));
+        shoot(rig.win, QStringLiteral("projekt-ziehen-") + tag);
+        QVERIFY(rig.store.hierarchy() == before);
+        if (tag == QLatin1String("abgebrochen")) QTest::keyClick(rig.win, Qt::Key_Escape);
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, z);
+        QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
+        QVERIFY(sceneStill(rig.win));
+        QCOMPARE(moves(), moved.isEmpty() ? QVariantList() : QVariantList{moved});
+        QVERIFY(ov(rig)->property("hoverTarget").value<QObject *>() == nullptr);
+        QCOMPARE(ov(rig)->property("dragUid").toString() + ov(rig)->property("dragFamily").toString(), QString());
+        QVERIFY(!rig.item("freeZone") || !rig.item("freeZone")->isVisible());
+        QVERIFY(!rig.root->property("closed").toBool());
+
+        // Menü des Rahmens und der Karte: mit der Maus und mit der Menütaste.
+        const auto familyMenus = [&] { return rig.root->property("familyMenus").value<QVariantList>(); };
+        QQuickItem *frame = rig.item("family-fam");
+        QTest::mouseClick(rig.win, Qt::RightButton, {}, frame->mapToScene(QPointF(frame->width() / 2, frame->height() - 8)).toPoint());
+        QTRY_COMPARE(familyMenus(), QVariantList{QStringLiteral("fam")});
+        rig.item("renameFamily-fam")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_Menu);
+        QCOMPARE(familyMenus().size(), 2);
+        rig.item("projectSettings-alpha")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(rig.win, Qt::Key_F10, Qt::ShiftModifier);
+        QCOMPARE(rig.root->property("projectMenus").value<QVariantList>(), QVariantList{QStringLiteral("alpha")});
+        QCOMPARE(familyMenus().size(), 2);
+    }
+
+    // Familie auflösen: dieselbe Rückfrage wie vor dem Löschen eines Projekts. Jeder Auftrag, der
+    // zurückgezogen wird, steht mit Namen da; danach steht kein offener ohne Platz im Buch.
+    void familyIsDissolvedOnlyAfterAsking_data() { projectIsDeletedOnlyAfterAsking_data(); }
+    void familyIsDissolvedOnlyAfterAsking()
+    {
+        QFETCH(bool, english);
+        QFETCH(bool, dark);
+        QTranslator en;
+        const auto remove = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        if (english) {
+            QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+            QCoreApplication::installTranslator(&en);
+        }
+        setDark(dark);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        book.followHierarchy(&rig.store);
+        const auto h = [&]() -> const qtmux::hierarchy::Hierarchy & { return rig.store.hierarchy(); };
+        QVERIFY(rig.store.upsertFamily({"fam", QStringLiteral("<b>Werkstatt</b> %1")}));
+        const auto assign = [&](const QString &title) {
+            QVERIFY(book.assign(h(), qtmux::roleaccess::Caller::session(uid(4)), uid(1), title, {}).ok);
+        };
+        assign(QStringLiteral("Release vorbereiten"));
+        assign(QStringLiteral("Handbuch abstimmen"));
+        QVERIFY(book.assign(h(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), QStringLiteral("Bauen"), {}).ok);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("deleting").value<QObject *>();
+        const auto openIt = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "openForFamily", Q_ARG(QVariant, QStringLiteral("fam")),
+                                              Q_ARG(QVariant, (QVariantMap{{uid(4), QStringLiteral("#4 Leitung")}, {uid(8), QStringLiteral("#8 Prüfstand")}}))));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QVERIFY(sceneStill(rig.win));
+        };
+        openIt();
+        const QString text = textOf(rig, "projectDeleteText");
+        qInfo().noquote() << "RÜCKFRAGE\n" + text;
+        for (const char *part : {"<b>Werkstatt</b> %1", "Alpha", "Beta", "#4 Leitung", "#8 Prüfstand", "Release vorbereiten", "Handbuch abstimmen"})
+            QVERIFY2(text.contains(QString::fromUtf8(part)), part);
+        QCOMPARE(rig.item("projectDeleteText")->property("textFormat").toInt(), int(Qt::PlainText));
+        QCOMPARE(textOf(rig, "projectDeleteConfirm"), english ? QStringLiteral("Dissolve family") : QStringLiteral("Familie auflösen"));
+        QCOMPARE(dlg->property("title").toString(), textOf(rig, "projectDeleteConfirm"));
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+        shoot(rig.win, QStringLiteral("familie-aufloesen-") + QString::fromLatin1(QTest::currentDataTag()));
+        const auto before = h();
+        rig.press(Qt::Key_Return);
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(h() == before);
+        QCOMPARE(book.book().openCount(), 3);
+
+        openIt();
+        assign(QStringLiteral("Nachzügler"));
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("Nachzügler")));
+        QCOMPARE(textOf(rig, "projectDeleteMessage"), english ? QStringLiteral("The consequences have changed. Please review them again.")
+                                                             : QStringLiteral("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal."));
+        QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());   // Sperrzeit nach neuem Inhalt
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(!h().family("fam") && h().project("alpha") && h().project("beta"));
+        QCOMPARE(h().project("alpha")->familyId, QString());
+        QVERIFY(!h().membershipOf(uid(4)) && !h().membershipOf(uid(8)) && h().membershipOf(uid(1)));
+        for (const auto &t : book.book().tasks())
+            QVERIFY2(qtmux::taskbook::isClosed(t.state) || h().hasNode(t.ref.node), qPrintable(t.title));
+        QCOMPARE(book.book().openCount(), 1);
+        QTRY_VERIFY(!rig.item("family-fam") && rig.item("project-alpha"));
+
+        // Danach wieder ein Projekt: Titel und Weg wechseln mit.
+        QVERIFY(QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, QStringLiteral("gamma"))));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(textOf(rig, "projectDeleteConfirm"), english ? QStringLiteral("Delete project") : QStringLiteral("Projekt löschen"));
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!h().project("gamma"));
     }
 
     // Einzahl im Familienkopf: eine Sitzung, ein Projekt (nicht „1 Sitzungen · 1 Projekte“).
@@ -2241,16 +2495,18 @@ private slots:
     {
         const QMetaObject &mo = qtmux::RoleOverview::staticMetaObject;
         for (int i = 0; i < mo.methodCount(); ++i) QVERIFY(!mo.method(i).name().startsWith("remove"));
-        QStringList callers;
+        QStringList callers, dissolvers;
         QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml"), {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             QFile f(it.next());
             QVERIFY(f.open(QIODevice::ReadOnly));
             const QByteArray all = f.readAll();
             QVERIFY2(!all.contains("removeFamily("), qPrintable(f.fileName()));
+            if (all.contains("dissolveFamily(nodeId")) dissolvers << it.fileName();
             if (all.contains("removeProject")) callers << it.fileName();
         }
         QCOMPARE(callers, QStringList{QStringLiteral("ProjectDeleteDialog.qml")});
+        QCOMPARE(dissolvers, callers);
     }
 
     // Ändert sich ein Tor, während der Dialog offen ist, zeigt er den neuen Stand, sagt es und

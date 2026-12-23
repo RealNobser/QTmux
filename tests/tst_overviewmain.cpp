@@ -2170,16 +2170,59 @@ private slots:
         QVERIFY(says(QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie.")));
         QVERIFY(!itemNamed(role->property("contentItem").value<QQuickItem *>(), QStringLiteral("role-meta-coordinator"))->property("modelData").toMap().value("allowed").toBool());
         QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
-        openOverview();
-        QVERIFY(clickOn(nullptr, QStringLiteral("createFamily")) && open(family));
+        // Rechtsklick auf den Kopf: Das Menü liegt offscreen in der Ecke, also in die Mitte damit.
+        QObject *headMenu = byId(QStringLiteral("nodeMenu")), *dissolve = byId(QStringLiteral("projectDeleteDialog"));
+        const auto onHead = [&](const QString &name) {
+            if (!QTest::qWaitFor([&] { return headOf(name) != nullptr; }) || !sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(headOf(name)));
+            if (!open(headMenu)) return false;
+            headMenu->setProperty("x", 300);
+            headMenu->setProperty("y", 200);
+            return true;
+        };
+        QVERIFY(onHead(QStringLiteral("geraet")));
+        shot("n7-menue");
+        QVERIFY(press(QStringLiteral("Zu neuer Familie hinzufügen …")) && open(family));
+        QCOMPARE(family->property("picked").toList(), QVariantList{id});
         QVERIFY(enter(family, QStringLiteral("familyName"), QStringLiteral("Messplatz")));
+        shot("n7-anlegen");
         QVERIFY(clickOn(family, QStringLiteral("familyApply")) && gone(family));
         QTRY_COMPARE(m_store->hierarchy().families().size(), 1);
         const QString messplatz = m_store->hierarchy().families().first().id;
-        QVERIFY(clickOn(nullptr, QStringLiteral("projectFamily-") + id) && open(family));
-        QVERIFY(pick(family, QStringLiteral("familyTarget"), QStringLiteral("Messplatz")));
-        QVERIFY(press(QStringLiteral("Zuordnen")) && gone(family));
-        QTRY_COMPARE(m_store->hierarchy().project(id)->familyId, messplatz);
+        QCOMPARE(m_store->hierarchy().project(id)->familyId, messplatz);
+        QTRY_VERIFY(headOf(QStringLiteral("Messplatz")));
+
+        // Zweites Projekt, per Hand in den Rahmen gezogen.
+        QVERIFY(fromMenuBar(QStringLiteral("Projekt anlegen …")) && open(project));
+        QTRY_COMPARE(shown(), QStringLiteral("auswertung"));
+        QVERIFY(press(QStringLiteral("Projekt anlegen")) && gone(project));
+        QTRY_COMPARE(m_store->hierarchy().projects().size(), 2);
+        QString other;
+        for (const auto &p : m_store->hierarchy().projects()) if (p.id != id) other = p.id;
+        openOverview();
+        QTRY_VERIFY(itemNamed(overviewItem(), QStringLiteral("project-") + other));
+        QVERIFY(sceneStill(m_win));
+        QQuickItem *card = itemNamed(overviewItem(), QStringLiteral("project-") + other), *frame = itemNamed(overviewItem(), QStringLiteral("family-") + messplatz);
+        shot("n7-vor-dem-ziehen");
+        // In der schmalen Fläche stehen die Knöpfe unter dem Namen, nicht statt seiner.
+        QList<QQuickItem *> inFrame;
+        allItems(itemNamed(overviewItem(), QStringLiteral("family-") + messplatz), inFrame);
+        for (QQuickItem *i : inFrame) if (i->property("text").toString() == QLatin1String("MESSPLATZ")) QVERIFY(!i->property("truncated").toBool());
+        // Die Karte liegt unter dem Rahmen: so weit rollen, dass sie ganz zu sehen ist.
+        QQuickItem *canvas = itemNamed(overviewItem(), QStringLiteral("canvas"));
+        const qreal below = card->mapRectToItem(canvas, QRectF(0, 0, card->width(), 60)).bottom() - (canvas->height() - 40);
+        if (below > 0) canvas->setProperty("contentY", canvas->property("contentY").toReal() + below);
+        QVERIFY(sceneStill(m_win));
+        const QPoint from = card->mapToScene(QPointF(card->width() / 2, 6)).toPoint(), to = frame->mapToScene(QPointF(frame->width() / 2, frame->height() - 8)).toPoint();
+        QVERIFY(QRect({}, m_win->size()).contains(from) && QRect({}, m_win->size()).contains(to));
+        QTest::mousePress(m_win, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 12; ++i) { QTest::mouseMove(m_win, from + (to - from) * i / 12); QTest::qWait(10); }
+        QTRY_VERIFY(says(QStringLiteral("Loslassen: Das Projekt „auswertung“ kommt in die Familie „Messplatz“.")));
+        shot("n7-ziehen");
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
+        QTRY_COMPARE(m_store->hierarchy().project(other)->familyId, messplatz);
+        QVERIFY(says(QStringLiteral("Das Projekt „auswertung“ kommt in die Familie „Messplatz“.")));
+        QVERIFY(sceneStill(m_win));
         shot("n7-uebersicht");
         closeOverview();
         QVERIFY(rightClick(0));
@@ -2197,6 +2240,23 @@ private slots:
         QTRY_VERIFY(headOf(QStringLiteral("Messplatz")));
         QVERIFY(sceneStill(m_win));
         shot("n7-danach");
+
+        // Wieder auflösen: erst „Abbrechen“, dann wirklich.
+        for (const bool yes : {false, true}) {
+            QVERIFY(onHead(QStringLiteral("Messplatz")));
+            QVERIFY(press(QStringLiteral("Familie auflösen …")) && open(dissolve));
+            const QString asks = dissolve->property("plan").toMap().value("text").toString();
+            QVERIFY(says(asks));
+            for (const char *part : {"Die Familie „Messplatz“ wird aufgelöst.", "gehören: 2 (", "geraet", "auswertung", "als Meta-Coordinator"})
+                QVERIFY2(asks.contains(QString::fromUtf8(part)), qPrintable(QString::fromUtf8(part) + QStringLiteral(" fehlt in: ") + asks));
+            shot("n7-aufloesen");
+            QVERIFY(press(yes ? QStringLiteral("Familie auflösen") : QStringLiteral("Abbrechen")) && gone(dissolve));
+            QCOMPARE(m_store->hierarchy().families().size(), yes ? 0 : 1);
+        }
+        QTRY_VERIFY(!headOf(QStringLiteral("Messplatz")) && headOf(QStringLiteral("geraet")) && headOf(QStringLiteral("auswertung")));
+        QVERIFY(!memberOf(0) && sessionOfWindow(0));
+        QCOMPARE(m_store->hierarchy().project(id)->familyId + m_store->hierarchy().project(other)->familyId, QString());
+        shot("n7-aufgeloest");
     }
     void groupOfTheSameNameStaysAGroup()
     {
@@ -2297,7 +2357,7 @@ private slots:
         const bool closing = dialog == QLatin1String("close");
         const bool decision = closing || dialog == QLatin1String("decision");
         const bool deleting = dialog == QLatin1String("delete");
-        const char *own = deleting ? "projectId" : dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
+        const char *own = deleting ? "nodeId" : dialog == QLatin1String("role") ? "nodeKind" : closing ? "gone" : decision ? "lapsed" : "familyId";
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
             if (o->inherits("QQuickPopup") && o->property(own).isValid() && o->metaObject()->indexOfProperty(deleting ? "plan" : closing ? "number" : decision ? "declining" : "canApply") >= 0) dlg = o;
@@ -2469,6 +2529,18 @@ private slots:
                 }
                 m_store->removeProject(QStringLiteral("hoch"));
             }
+            // Der Familien-Dialog wächst mit der Zahl der Projekte: Die Liste rollt, die Knöpfe bleiben.
+            if (id == QLatin1String("familyDialog")) {
+                for (int i = 0; i < 30; ++i) QVERIFY(m_store->upsertProject({.id = QStringLiteral("viel%1").arg(i), .name = QStringLiteral("Projekt mit einem langen Namen %1").arg(i)}));
+                QMetaObject::invokeMethod(dlg, "openCreateWith", Q_ARG(QVariant, QVariantList{QStringLiteral("viel3")}));
+                if (!QTest::qWaitFor([&] { return itemNamed(content, QStringLiteral("familyProject-viel29")) != nullptr; }) || !sceneStill(m_win)) bad << id + QStringLiteral(": keine Projekte");
+                for (const char *n : {"familyApply", "familyCancel"}) {
+                    QQuickItem *b = itemNamed(content, QString::fromLatin1(n));
+                    const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+                    if (!b->isVisible() || !QRectF(QPointF(), QSizeF(least)).contains(r)) bad << id + QStringLiteral(": ") + QString::fromLatin1(n) + QStringLiteral(" steht nicht ganz im Bild");
+                }
+                for (int i = 0; i < 30; ++i) m_store->removeProject(QStringLiteral("viel%1").arg(i));
+            }
             if (small && id == QLatin1String("sftpDialog")) {   // höher als der Bildschirm: Die Liste gibt nach
                 auto *list = qobject_cast<QQuickItem *>(byId(QStringLiteral("sftpList")));
                 const qreal end = list->mapRectToScene(QRectF(0, 0, list->width(), list->height())).bottom();
@@ -2484,7 +2556,7 @@ private slots:
         QTest::addColumn<QString>("id");
         for (const QString &id : modalDialogs()) QTest::newRow(qPrintable(id)) << id;
         QTest::newRow("cmdPopup") << QStringLiteral("cmdPopup");
-        for (const char *m : {"typeMenu", "termContextMenu", "windowMenu", "groupMenu", "nodeMenu", "projectMenu", "restoreNotice"})
+        for (const char *m : {"typeMenu", "termContextMenu", "windowMenu", "groupMenu", "nodeMenu", "restoreNotice"})
             QTest::newRow(m) << QString::fromLatin1(m);
     }
     void olderDialogsKeepTheKeyboard()
@@ -2657,18 +2729,6 @@ private slots:
         QVERIFY(trigger(QStringLiteral("family"), f.id, QStringLiteral("Rollensatz anlegen …")));
         QVERIFY(opened(set, "familyId", f.id));
         QVERIFY2(!trigger(QStringLiteral("family"), f.id, QStringLiteral("Projekteinstellungen …")), "Eine Familie hat keine Projekteinstellungen");
-
-        // Rechtsklick auf die Karte der Übersicht: eigenes Menü, derselbe Dialog.
-        QObject *cardMenu = byId(QStringLiteral("projectMenu"));
-        QVERIFY(cardMenu);
-        cardMenu->setProperty("projectId", p.id);
-        QQuickItem *entry = nullptr;
-        for (int i = 0; i < cardMenu->property("count").toInt() && !entry; ++i) {
-            QMetaObject::invokeMethod(cardMenu, "itemAt", Q_RETURN_ARG(QQuickItem *, entry), Q_ARG(int, i));
-            if (entry && entry->objectName() != QLatin1String("projectSettingsEntry")) entry = nullptr;
-        }
-        QVERIFY(entry && QMetaObject::invokeMethod(entry, "triggered"));
-        QVERIFY(opened(settings, "projectId", p.id));
 
         openOverview();
         QQuickItem *button = nullptr;
@@ -2999,6 +3059,124 @@ private slots:
         QCOMPARE(role->property("sessionUid").toString(), uidA);
     }
 
+    // Familie ohne Umweg über die Übersicht (QTMUX-168): Menüleiste, Befehlspalette und die Kontextmenüs;
+    // ein Projekt wechselt sofort, solange kein offener Auftrag betroffen ist, sonst fragt der Dialog vorher.
+    void familyWaysInTheProgram()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *dlg = byId(QStringLiteral("familyDialog")), *del = byId(QStringLiteral("projectDeleteDialog")), *menu = byId(QStringLiteral("nodeMenu"));
+        QVERIFY(dlg && del && menu);
+        const auto h = [&]() -> const Hierarchy & { return m_store->hierarchy(); };
+        const int families = int(h().families().size());
+        for (const char *id : {"fa", "fb"}) QVERIFY(m_store->upsertProject({.id = QString::fromLatin1(id), .name = QString::fromLatin1(id).toUpper()}));
+        const QString lead = sessionOfWindow(0)->uid();
+        QStringList made;
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {dlg, del, menu}) QMetaObject::invokeMethod(d, "close");
+            m_store->clearMembership(lead);
+            for (const char *id : {"fa", "fb"}) m_store->removeProject(QString::fromLatin1(id));
+            for (const QString &f : made) m_store->removeFamily(f);
+        });
+        const auto open = [](QObject *d) { return QTest::qWaitFor([d] { return d->property("opened").toBool(); }); };
+        const auto close = [](QObject *d) { QMetaObject::invokeMethod(d, "close"); return QTest::qWaitFor([d] { return !d->property("visible").toBool(); }); };
+
+        QQuickItem *bar = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) if (o->objectName() == QLatin1String("barCreateFamily")) bar = qobject_cast<QQuickItem *>(o);
+        QVERIFY(bar && bar->property("text").toString() == QStringLiteral("Familie anlegen …"));
+        QVERIFY(QMetaObject::invokeMethod(bar, "triggered") && open(dlg));
+        QCOMPARE(dlg->property("mode").toString(), QStringLiteral("create"));
+        QVERIFY(dlg->property("picked").toList().isEmpty() && close(dlg));
+
+        QObject *input = byId(QStringLiteral("cmdInput")), *palette = byId(QStringLiteral("cmdPopup"));
+        if (m_win->isActive()) {   // im inaktiven Fenster klappt die Palette nicht auf
+            QVERIFY(QMetaObject::invokeMethod(input, "forceActiveFocus"));
+            QTRY_VERIFY(palette->property("opened").toBool());
+            typeText(m_win, QStringLiteral("Familie anlegen"));
+            QTest::keyClick(m_win, Qt::Key_Return);
+            QVERIFY(open(dlg) && close(dlg));
+        }
+
+        // Der Eintrag eines Menüs, so geöffnet, wie Main.qml es tut.
+        const auto choose = [&](const QString &kind, const QString &id, const QString &text) {
+            if (!QMetaObject::invokeMethod(m_win, "openNodeMenu", Q_ARG(QVariant, kind), Q_ARG(QVariant, id), Q_ARG(QVariant, false)) || !open(menu)) return false;
+            QQuickItem *hit = nullptr;
+            const auto look = [&](QObject *m) {
+                for (int i = 0; i < m->property("count").toInt(); ++i) {
+                    QQuickItem *it = nullptr;
+                    QMetaObject::invokeMethod(m, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                    if (it && it->isVisible() && it->isEnabled() && (it->property("text").toString() == text || it->property("label").toString() == text)) hit = it;
+                }
+            };
+            look(menu);
+            for (int i = 0; !hit && i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                auto *below = it && it->isVisible() ? it->property("subMenu").value<QObject *>() : nullptr;
+                if (below && QMetaObject::invokeMethod(below, "open") && open(below)) { look(below); if (hit) break; }
+            }
+            const bool ok = hit && QMetaObject::invokeMethod(hit, "triggered");
+            return close(menu) && ok;
+        };
+        const auto apply = [&](const QString &name) {
+            QQuickItem *box = dlg->property("contentItem").value<QQuickItem *>();
+            if (!name.isEmpty()) itemNamed(box, QStringLiteral("familyName"))->setProperty("text", name);
+            QQuickItem *go = itemNamed(box, QStringLiteral("familyApply"));
+            return QTest::qWaitFor([&] { return go->isEnabled(); }) && QMetaObject::invokeMethod(go, "clicked")
+                && QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); });
+        };
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fa"), QStringLiteral("Zu neuer Familie hinzufügen …")) && open(dlg));
+        QCOMPARE(dlg->property("picked").toList(), QVariantList{QStringLiteral("fa")});
+        QVERIFY(close(dlg));
+        QCOMPARE(int(h().families().size()), families);   // Abbruch ändert nichts
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fa"), QStringLiteral("Zu neuer Familie hinzufügen …")) && open(dlg) && apply(QStringLiteral("Erste")));
+        made << h().families().last().id;
+        QCOMPARE(h().project("fa")->familyId, made[0]);
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fb"), QStringLiteral("Neue Familie …")) && open(dlg) && apply(QStringLiteral("Zweite")));
+        made << h().families().last().id;
+        QCOMPARE(h().project("fb")->familyId, made[1]);
+
+        // Ohne offene Aufträge sofort, mit einem Hinweis.
+        QObject *toast = byId(QStringLiteral("toast"));
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fb"), QStringLiteral("Erste")));
+        QCOMPARE(h().project("fb")->familyId, made[0]);
+        QVERIFY(!dlg->property("visible").toBool());
+        QVERIFY(toast && toast->property("text").toString().contains(QStringLiteral("„FB“")));
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fb"), QStringLiteral("Aus der Familie nehmen")));
+        QCOMPARE(h().project("fb")->familyId, QString());
+
+        // Ein Auftrag der Familie am Coordinator des Projekts bliebe zurück: erst sehen, dann bestätigen.
+        const QString who = sessionOfWindow(1)->uid();
+        QVERIFY(m_store->setMembership({lead, {NodeKind::Family, made[0]}, Role::MetaCoordinator, {}}));
+        QVERIFY(m_store->setMembership({who, {NodeKind::Project, QStringLiteral("fa")}, Role::Coordinator, {}}));
+        const auto free = qScopeGuard([&] { m_store->clearMembership(who); });
+        qtmux::TaskBookStore *book = qtmux::TaskBookStore::instance();
+        QVERIFY(book && book->assign(h(), qtmux::roleaccess::Caller::session(lead), who, QStringLiteral("Bleibt zurück"), {}).ok);
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fa"), QStringLiteral("Zweite")) && open(dlg));
+        QCOMPARE(dlg->property("mode").toString(), QStringLiteral("move"));
+        QCOMPARE(dlg->property("target").toString(), made[1]);
+        QCOMPARE(h().project("fa")->familyId, made[0]);
+        QVERIFY(close(dlg));
+        QCOMPARE(h().project("fa")->familyId, made[0]);
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fa"), QStringLiteral("Zweite")) && open(dlg) && apply({}));
+        QCOMPARE(h().project("fa")->familyId, made[1]);
+
+        // Am Kopf der Familie: umbenennen, Projekte zuordnen, auflösen.
+        QVERIFY(choose(QStringLiteral("family"), made[1], QStringLiteral("Umbenennen …")) && open(dlg) && apply(QStringLiteral("Dritte")));
+        QCOMPARE(h().family(made[1])->name, QStringLiteral("Dritte"));
+        QVERIFY(choose(QStringLiteral("family"), made[1], QStringLiteral("Projekte zuordnen …")) && open(dlg));
+        QCOMPARE(dlg->property("picked").toList(), QVariantList{QStringLiteral("fa")});
+        QVERIFY(close(dlg));
+        QVERIFY(choose(QStringLiteral("family"), made[0], QStringLiteral("Familie auflösen …")) && open(del));
+        const QString text = del->property("plan").toMap().value("text").toString();
+        QVERIFY2(text.contains(QStringLiteral("„Bleibt zurück“")) && text.contains(QStringLiteral("#%1").arg(sessionOfWindow(0)->id())), qPrintable(text));
+        QQuickItem *yes = itemNamed(del->property("contentItem").value<QQuickItem *>(), QStringLiteral("projectDeleteConfirm"));
+        QTRY_VERIFY(yes->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(yes, "clicked"));
+        QTRY_VERIFY(!h().family(made[0]));
+        for (const auto &t : book->book().tasks()) QVERIFY2(qtmux::taskbook::isClosed(t.state) || t.ref.node.id != made[0], qPrintable(t.title));
+    }
+
     // „Projekt löschen …“ an beiden Stellen im echten Fenster: Rechtsklick, Eintrag, Rückfrage; erst deren
     // Knopf löscht. An einer Familie fehlt der Eintrag.
     void projectIsDeletedFromBothMenus()
@@ -3013,7 +3191,7 @@ private slots:
         });
         QObject *dlg = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>())
-            if (o->inherits("QQuickPopup") && o->property("projectId").isValid() && o->metaObject()->indexOfProperty("plan") >= 0
+            if (o->inherits("QQuickPopup") && o->property("nodeId").isValid() && o->metaObject()->indexOfProperty("plan") >= 0
                 && o->metaObject()->indexOfProperty("acting") >= 0) dlg = o;
         QVERIFY(dlg);
         const auto inDialog = [&](const char *name) -> QQuickItem * {
@@ -3035,7 +3213,7 @@ private slots:
             p.name = QStringLiteral("Loeschprobe");
             p.familyId = QStringLiteral("lf");
             QVERIFY(m_store->upsertProject(p));
-            const char *name = overview ? "projectRemoveEntry" : "nodeRemoveEntry";
+            const char *name = "nodeRemoveEntry";
             QPoint at;
             if (overview) {
                 QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
@@ -3077,7 +3255,7 @@ private slots:
                     QVERIFY(m_store->hierarchy().project(p.id));
                 }
                 QTRY_VERIFY(dlg->property("opened").toBool());
-                QCOMPARE(dlg->property("projectId").toString(), p.id);
+                QCOMPARE(dlg->property("nodeId").toString(), p.id);
                 QVERIFY(sceneStill(m_win));
                 QVERIFY(m_store->hierarchy().project(p.id));
                 QTRY_VERIFY(inDialog("projectDeleteConfirm")->isEnabled());

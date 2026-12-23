@@ -110,8 +110,8 @@ private slots:
     void nodeMenuHasNoLooseSeparator_data() {
         QTest::addColumn<QString>("kind");
         QTest::addColumn<int>("entries");
-        QTest::newRow("projekt") << QStringLiteral("project") << 5;
-        QTest::newRow("familie") << QStringLiteral("family") << 3;
+        QTest::newRow("projekt") << QStringLiteral("project") << 6;
+        QTest::newRow("familie") << QStringLiteral("family") << 6;
         QTest::newRow("gruppe") << QStringLiteral("group") << 3;
     }
     void nodeMenuHasNoLooseSeparator() {
@@ -144,12 +144,80 @@ private slots:
         QVERIFY2(!seen.join('|').contains(QLatin1String("-|-")), qPrintable(seen.join('|')));
     }
 
+    // Das Familien-Untermenü am Projekt: keine, eine, mehrere Familien; frei oder schon in einer. Dasselbe
+    // Menü wird für jedes Projekt neu befüllt, also auch hier nacheinander.
+    void nodeMenuOffersTheRightFamilies() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\n"
+                     "ApplicationWindow { width: 400; height: 600; visible: true; property alias menu: m; property var said: []\n"
+                     "  NodeContextMenu { id: m; nodeId: \"x\"; dir: \"/w\"; kind: \"project\"\n"
+                     "    onFamilyMoveRequested: (p, f) => said = said.concat([p + '>' + f])\n"
+                     "    onFamilyCreateRequested: (p) => said = said.concat(['neu ' + p]) } }\n", QUrl(QStringLiteral("file:///nodefamilies.qml")));
+        QScopedPointer<QObject> win(comp.create());
+        QVERIFY2(win, qPrintable(comp.errorString()));
+        auto *menu = win->property("menu").value<QObject *>();
+        const auto entries = [](QObject *m) {
+            QList<QQuickItem *> out;
+            for (int i = 0; i < m->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(m, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->isVisible()) out << it;
+            }
+            return out;
+        };
+        const auto textsOf = [&](QObject *m) {
+            QStringList out;
+            for (QQuickItem *i : entries(m)) {
+                const QString label = i->property("label").toString();
+                out << (i->inherits("QQuickMenuSeparator") ? QStringLiteral("-") : label.isEmpty() ? i->property("text").toString() : label);
+            }
+            return out;
+        };
+        const auto fam = [](const char *id, const char *name) { return QVariantMap{{"id", QString::fromUtf8(id)}, {"name", QString::fromUtf8(name)}}; };
+        struct Case { QVariantList families; QString own; QStringList top; QStringList sub; };
+        const QString add = QStringLiteral("Zu Familie hinzufügen"), move = QStringLiteral("In andere Familie verschieben"),
+                      fresh = QStringLiteral("Neue Familie …"), first = QStringLiteral("Zu neuer Familie hinzufügen …"), leave = QStringLiteral("Aus der Familie nehmen");
+        const QList<Case> cases = {
+            {{}, {}, {first}, {}},
+            {{fam("a", "<b>A</b> & Co")}, {}, {add}, {"<b>A</b> & Co", "-", fresh}},
+            {{fam("a", "A"), fam("b", "B"), fam("c", "C")}, {}, {add}, {"A", "B", "C", "-", fresh}},
+            {{fam("a", "A"), fam("b", "B"), fam("c", "C")}, "b", {move, leave}, {"A", "C", "-", fresh}},
+            {{fam("a", "A")}, "a", {move, leave}, {fresh}},
+            {{}, {}, {first}, {}},
+        };
+        for (const Case &c : cases) {
+            menu->setProperty("families", c.families);
+            menu->setProperty("familyId", c.own);
+            QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QStringList top;
+            for (const QString &t : textsOf(menu)) if (QStringList{add, move, fresh, first, leave}.contains(t)) top << t;
+            QCOMPARE(top, c.top);
+            QObject *subMenu = nullptr;
+            for (QQuickItem *i : entries(menu)) if (auto *m = i->property("subMenu").value<QObject *>()) subMenu = m;
+            QCOMPARE(subMenu != nullptr, !c.sub.isEmpty());
+            if (subMenu) {
+                QVERIFY(QMetaObject::invokeMethod(subMenu, "open"));
+                QTRY_VERIFY(subMenu->property("opened").toBool());
+                QCOMPARE(textsOf(subMenu), c.sub);
+                QQuickItem *hit = entries(subMenu).first();
+                QVERIFY(QMetaObject::invokeMethod(hit, "triggered"));
+                QMetaObject::invokeMethod(subMenu, "close");
+            }
+            QMetaObject::invokeMethod(menu, "close");
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+        QCOMPARE(win->property("said").value<QVariantList>(), (QVariantList{"x>a", "x>a", "x>a", "neu x"}));
+    }
+
     void initTestCase() {
         qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         // Echte Bausteine, die die Leiste benutzt.
-        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml",
+        for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml", "qml/Ui/ProjectFamilyMenu.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);

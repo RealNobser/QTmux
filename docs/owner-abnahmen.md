@@ -213,12 +213,20 @@ noch einmal ein.
   „Speichern“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ und „Reviewer“ sind noch gewählt, und das Feld
   „Prüfprofil“ ist jetzt frei. Darin „Sicherheit“ wählen, „Übernehmen“. (Mit „Abbrechen“ oder Esc in den
   Projekteinstellungen kommen Sie ebenso zurück, dann ohne neues Profil.)
-- **N7, Meta-Coordinator:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:* „Meta-Coordinator“ ist
-  gesperrt, und unter den Rollen steht, dass es dafür eine Familie braucht und wo Sie sie anlegen. „Abbrechen“.
-  Ansicht › „Übersicht“ › „Familie anlegen …“, Name „Messplatz“, „Anlegen“. An der Karte „geraet“ auf „Familie …“,
-  „Messplatz“ wählen, „Zuordnen“. Esc. Noch einmal Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:*
-  Der Satz verweist jetzt auf „Gehört zu“. Dort „Familie Messplatz“ wählen, dann „Meta-Coordinator“, „Übernehmen“.
-  *Erwartet:* Links steht `#1` als Meta-Coordinator unter dem Kopf „Messplatz“, darunter das Projekt „geraet“.
+- **N7, Familie anlegen, füllen und auflösen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:*
+  „Meta-Coordinator“ ist gesperrt, und unter den Rollen steht, dass es dafür eine Familie braucht und wo Sie sie
+  anlegen. „Abbrechen“. In der Seitenleiste Rechtsklick auf den Kopf „geraet“ › „Zu neuer Familie hinzufügen …“.
+  *Erwartet:* Der Dialog „Familie anlegen“, „geraet“ ist schon angehakt. Name „Messplatz“, „Anlegen“. *Erwartet:*
+  Links steht der Kopf „Messplatz“, darunter „geraet“. Ansicht › „Projekt anlegen …“, für „auswertung“ „Projekt
+  anlegen“. Ansicht › „Übersicht“: so weit hinunterrollen, bis die Karte „auswertung“ zu sehen ist, sie an ihrem
+  oberen Rand anfassen und in den Rahmen
+  „Messplatz“ ziehen, **noch nicht loslassen**. *Erwartet:* Der Rahmen ist gestrichelt, unten steht, was das Loslassen
+  bewirkt. Loslassen: Die Karte steht im Rahmen. Esc. Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“, bei „Gehört
+  zu“ „Familie Messplatz“ wählen, dann „Meta-Coordinator“, „Übernehmen“. *Erwartet:* Links steht `#1` als
+  Meta-Coordinator unter dem Kopf „Messplatz“. Rechtsklick auf den Kopf „Messplatz“ › „Familie auflösen …“.
+  *Erwartet:* Eine Rückfrage nennt beide Projekte und `#1` mit der Rolle. „Abbrechen“: nichts hat sich geändert. Noch
+  einmal, „Familie auflösen“. *Erwartet:* Der Kopf „Messplatz“ ist fort, „geraet“ und „auswertung“ sind noch da, und
+  `#1` läuft weiter, ohne Projekt und Rolle.
 
 N1 bis N7 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach. Nicht darin: die native
 Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und die SSH-Verbindung (die misst
@@ -228,9 +236,8 @@ Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und 
 
 1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Der Dialog zeigt gleich
    „auswertung“: noch einmal „Projekt anlegen“. Links entstehen zwei Köpfe, darunter die Fenster; `#1` bleibt oben ohne Projekt.
-2. **Übersicht** öffnen: ⌘⇧H (oder Ansicht › Übersicht). „Familie anlegen …“, Name „Messplatz“, Enter.
-3. An der Karte „geraet“ auf „Familie …“, „Messplatz“ wählen, „Zuordnen“. Ebenso „auswertung“. Beide
-   Karten stehen jetzt im Rahmen der Familie.
+2. Ansicht › „Familie anlegen …“, Name „Messplatz“, „geraet“ und „auswertung“ anhaken, „Anlegen“.
+3. **Übersicht** öffnen: ⌘⇧H (oder Ansicht › Übersicht). Beide Karten stehen im Rahmen der Familie.
 4. Esc. Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › „Coordinator“ › „Übernehmen“. Ebenso `#3`
    als „Worker“, `#4` als „Tester“, `#5` als „Worker“.
 
@@ -263,7 +270,7 @@ Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und 
     Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf (gemessen, rein optisch); mit
     Beschleunigung, also hier, ist es **ungemessen**. Bitte das Ergebnis notieren, so oder so.
 13. **Familie, niedrig:** Im selben niedrigen Fenster in der Übersicht „Umbenennen …“ an der Familie und
-    „Familie …“ an einem Projekt öffnen: Auch dort bleiben die Knöpfe im Bild. Beide mit Esc schließen.
+    „Familie wechseln …“ an einem Projekt öffnen: Auch dort bleiben die Knöpfe im Bild. Beide mit Esc schließen.
 
 Wer noch Zeit hat: dunkles Design und Englisch einstellen und Übersicht samt Dialog noch einmal ansehen;
 QTmux beenden, `starten`: Projekte, Rollen und eingeklappte Köpfe sind wieder da.

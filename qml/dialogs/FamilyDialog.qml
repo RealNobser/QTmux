@@ -3,22 +3,26 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QTmux
 
-// Handgriffe an der Familien-Ebene (QTMUX-168; Regeln in QTMUX-170): Familie anlegen, umbenennen,
-// ein Projekt einer Familie zuordnen oder herausnehmen. Geöffnet aus der Übersicht:
-// `openCreate()`, `openRename(familyId)`, `openMove(projectId, familyId, projectName)`.
+// Handgriffe an der Familien-Ebene (QTMUX-168; Regeln in QTMUX-170). Zwei Ansichten:
+// - Name und Projekte einer Familie zum Ankreuzen: `openCreate()`, `openCreateWith([projectId, …])`
+//   mit Vorwahl;
+//   `openRename(familyId)` und `openAssign(familyId)` öffnen dasselbe und unterscheiden sich nur
+//   darin, wo die Tastatur steht. Übernommen wird alles zusammen oder nichts (`applyFamily`).
+// - Ein Projekt in eine andere Familie: `openMove(projectId, familyId, projectName)`,
+//   mit gewähltem Ziel `openMoveTo(…, ziel)`.
 //
 // 🔑 Was erlaubt ist und was der Wechsel für offene Aufträge heißt, sagt allein `FamilySetup`.
-// Beim Zuordnen steht dessen Text da, BEVOR der Mensch bestätigt, und sein Abdruck (`confirm`)
-// geht mit. Hat sich seither etwas geändert, lehnt `moveProject` ab; der Dialog zeigt dann den
-// Grund und die neuen Folgen und bleibt offen.
+// Dessen Text steht da, BEVOR der Mensch bestätigt, und sein Abdruck (`confirm`) geht mit. Hat sich
+// seither etwas geändert, lehnt die Ablage ab; der Dialog zeigt dann den Grund und die neuen Folgen
+// und bleibt offen.
 AppDialog {
     id: dlg
     width: parent ? Math.min(440, parent.width - 16) : 440
     height: parent ? Math.min(implicitHeight, parent.height - 16) : implicitHeight
 
     required property FamilySetup setup
-    property string mode: "create"      // create | rename | move
-    property string familyId: ""        // rename: diese; move: die bisherige ("" = keine)
+    property string mode: "create"      // create | edit | move
+    property string familyId: ""        // edit: diese; move: die bisherige ("" = keine)
     property string projectId: ""
     property string projectName: ""
     property string error: ""
@@ -26,12 +30,15 @@ AppDialog {
     property var targets: []
     property string target: ""
     property var plan: null
+    // create, edit: alle Projekte aus `projects()` und die angekreuzten (Kennungen).
+    property var projects: []
+    property var picked: []
+    readonly property string planText: plan !== null && plan.ok === true ? plan.text || "" : ""
     readonly property bool moving: mode === "move"
-    readonly property bool canApply: moving ? plan !== null && plan.ok === true
-                                            : nameField.text.trim().length > 0
+    readonly property bool canApply: plan !== null && plan.ok === true && (moving || nameField.text.trim().length > 0)
 
     title: mode === "create" ? qsTr("Familie anlegen")
-         : mode === "rename" ? qsTr("Familie umbenennen")
+         : mode === "edit" ? qsTr("Familie bearbeiten")
          : qsTr("Familie des Projekts")
 
     function start(m) {
@@ -40,30 +47,52 @@ AppDialog {
         plan = null
         open()
     }
-    function openCreate() {
+    function openCreate() { openCreateWith([]) }
+    function openCreateWith(wanted) {
         familyId = ""
         nameField.text = ""
+        loadProjects(p => wanted.indexOf(p.id) >= 0)
         start("create")
+        replan()
         nameField.forceActiveFocus()
     }
-    function openRename(id) {
+    function openEdit(id, atProjects) {
         const f = setup.families().find(x => x.id === id)
         if (!f) return
         familyId = id
         nameField.text = f.name
-        start("rename")
+        loadProjects(p => p.familyId === id)
+        start("edit")
+        replan()
+        const first = projectChecks.itemAt(0)
+        if (atProjects && first) { first.forceActiveFocus(Qt.TabFocusReason); return }
         nameField.forceActiveFocus()
         nameField.selectAll()
     }
-    function openMove(id, currentFamily, name) {
+    function openRename(id) { openEdit(id, false) }
+    function openAssign(id) { openEdit(id, true) }
+    function loadProjects(isPicked) {
+        const list = setup.projects()
+        picked = list.filter(isPicked).map(p => p.id)
+        projects = []      // sonst blieben bei gleicher Liste die Zeilen stehen, mit den Häkchen von vorhin
+        projects = list
+    }
+    function pick(id, on) {
+        picked = picked.filter(x => x !== id).concat(on ? [id] : [])
+        error = ""
+        replan()
+    }
+    function openMove(id, currentFamily, name) { openMoveTo(id, currentFamily, name, currentFamily) }
+    function openMoveTo(id, currentFamily, name, to) {
         projectId = id
         familyId = currentFamily
         projectName = name
-        target = currentFamily
+        target = to
         targets = [{ id: "", label: qsTr("Ohne Familie") }]
             .concat(setup.families().map(f => ({ id: f.id, label: f.name })))
         targetBox.currentIndex = Math.max(0, targets.findIndex(t => t.id === target))
         start("move")
+        replan()
         targetBox.forceActiveFocus()
     }
     function choose(id) {
@@ -73,19 +102,30 @@ AppDialog {
     }
     // Am bisherigen Platz gibt es nichts zu bestätigen.
     function replan() {
-        if (target === familyId) { plan = null; return }
-        const p = setup.planMove(projectId, target)
+        if (moving && target === familyId) { plan = null; return }
+        const p = moving ? setup.planMove(projectId, target) : setup.planFamily(familyId, picked)
         plan = p
-        if (!p.ok) error = p.error
+        if (!p.ok) error = reason(p)
+    }
+    // Der Grund, und bei mehreren Projekten auch, an welchem es liegt.
+    function reason(r) {
+        const p = r.projectId ? projects.find(x => x.id === r.projectId) : undefined
+        return p ? qsTr("Projekt „%1“:").arg(p.name) + " " + r.error : r.error
     }
     function apply() {
         if (!canApply || settling) return
-        const r = mode === "create" ? setup.createFamily(nameField.text)
-                : mode === "rename" ? setup.renameFamily(familyId, nameField.text)
-                : setup.moveProject(projectId, target, plan.confirm)
+        const r = moving ? setup.moveProject(projectId, target, plan.confirm)
+                         : setup.applyFamily(familyId, nameField.text, picked, plan.confirm)
         if (r.ok) { close(); return }
-        if (moving) replan()
-        error = r.error
+        const why = reason(r)
+        // Es ist nichts geschehen. Projekte können inzwischen gekommen oder gegangen sein; die Häkchen bleiben.
+        if (!moving && JSON.stringify(setup.projects()) !== JSON.stringify(projects)) {
+            restFocus()
+            const wanted = picked
+            loadProjects(p => wanted.indexOf(p.id) >= 0)
+        }
+        replan()
+        error = why
         settle()
     }
 
@@ -93,7 +133,8 @@ AppDialog {
     // den Knopf mit Fokusring aus, sonst den Hauptknopf; in einer offenen Liste wählt es.
     standardButtons: Dialog.NoButton
     focusTarget: dlg.moving ? targetBox : nameField
-    shownState: JSON.stringify([mode, familyId, projectId, plan])
+    // Beim Ankreuzen zählt, was dasteht: Nicht jedes Häkchen soll den Knopf für einen Moment sperren.
+    shownState: JSON.stringify([mode, familyId, projectId, moving ? plan : planText])
     ownEnter: true
     buttonArea: buttonRow
     enterWaits: targetBox.popup.visible
@@ -126,13 +167,29 @@ AppDialog {
                     onTextChanged: dlg.error = ""
                 }
                 Label {
-                    visible: dlg.mode === "create"
+                    objectName: "familyProjectsLabel"
                     Layout.fillWidth: true
-                    Layout.topMargin: 4
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 2
                     wrapMode: Text.WordWrap
                     color: Theme.muted
                     font.pixelSize: 12
-                    text: qsTr("Eine Familie fasst Projekte zusammen. Danach ordnen Sie ihr Projekte zu, an der Karte des Projekts über „Familie …“.")
+                    text: dlg.projects.length > 0 ? qsTr("Diese Projekte gehören zur Familie:")
+                                                  : qsTr("Eine Familie fasst Projekte zusammen. Noch gibt es kein Projekt; Sie können später welche zuordnen.")
+                }
+                Repeater {
+                    id: projectChecks
+                    model: dlg.projects
+                    delegate: DialogCheck {
+                        required property var modelData
+                        objectName: "familyProject-" + modelData.id
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 24
+                        // Zu dieser Familie gehört es schon: Das sagt das Häkchen.
+                        text: modelData.familyId === dlg.familyId ? modelData.name : modelData.label
+                        Component.onCompleted: checked = dlg.picked.indexOf(modelData.id) >= 0
+                        onToggled: dlg.pick(modelData.id, checked)
+                    }
                 }
             }
 
@@ -164,11 +221,11 @@ AppDialog {
         DialogBody {
             objectName: "messages"
             messageArea: true
-            visible: dlg.error.length > 0 || (dlg.moving && dlg.plan !== null && dlg.plan.ok === true)
+            visible: dlg.error.length > 0 || dlg.planText.length > 0
             Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 12
             Rectangle {
-                visible: dlg.moving && dlg.plan !== null && dlg.plan.ok === true
+                visible: dlg.planText.length > 0
                 Layout.fillWidth: true
                 implicitHeight: planLabel.implicitHeight + 20
                 radius: 8
@@ -181,7 +238,7 @@ AppDialog {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 10
-                    text: dlg.plan ? dlg.plan.text || "" : ""
+                    text: dlg.planText
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     color: Theme.textBright
@@ -219,7 +276,7 @@ AppDialog {
                 id: applyButton
                 objectName: "familyApply"
                 role: "Primary"
-                text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "rename" ? qsTr("Umbenennen") : qsTr("Zuordnen")
+                text: dlg.mode === "create" ? qsTr("Anlegen") : dlg.mode === "edit" ? qsTr("Übernehmen") : qsTr("Zuordnen")
                 singleHeight: 28
                 wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)

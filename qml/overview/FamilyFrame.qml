@@ -30,7 +30,44 @@ Rectangle {
     radius: 12
     color: "transparent"
     border.color: Theme.border
-    border.width: 1
+    border.width: projectOver ? 0 : 1
+    // Eine Projektkarte schwebt über dem Rahmen und käme beim Loslassen hinein.
+    property bool projectOver: false
+    property bool projectAllowed: false
+    Keys.onPressed: (e) => { if (ff.view.menuKey(e, "family", ff.family.id)) e.accepted = true }
+
+    DashedFrame {
+        anchors.fill: parent
+        visible: ff.projectOver
+        radius: ff.radius
+        color: ff.projectAllowed ? Theme.accent : Theme.danger
+    }
+    // Unter dem Inhalt: Karten und Knöpfe haben ihre eigenen Klicks.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: ff.view.familyEnabled ? Qt.RightButton : Qt.NoButton
+        onClicked: ff.view.openMenu("family", ff.family.id, null)
+    }
+    // Der ganze Rahmen ist das Ziel. Über der eigenen Familie geschieht nichts, und nichts sieht verboten aus.
+    DropArea {
+        objectName: "familyDrop-" + ff.family.id
+        anchors.fill: parent
+        keys: ["qtmux-project"]
+        onEntered: {
+            if (ff.view.dragFamily === ff.family.id) return
+            const r = ff.view.familyDropCheck(ff.family.id)
+            ff.projectAllowed = r.allowed
+            ff.projectOver = true
+            ff.view.hover(ff, r.allowed, r.text)
+        }
+        onExited: { ff.projectOver = false; ff.view.hover(null, false, "") }
+        onDropped: {
+            const ok = ff.projectOver && ff.projectAllowed
+            ff.projectOver = false
+            ff.view.hover(null, false, "")
+            if (ok) ff.view.projectMoveRequested(ff.view.dragUid, ff.family.id)
+        }
+    }
 
     ColumnLayout {
         id: col
@@ -53,12 +90,17 @@ Rectangle {
                 radius: 6
                 color: ff.dropAllowed ? Theme.accent : Theme.danger
             }
-            RowLayout {
+            // Reicht die Breite nicht für Name, Zahlen und Knöpfe, stehen die Knöpfe in einer eigenen
+            // Zeile: Der Name der Familie bleibt lesbar.
+            GridLayout {
                 id: head
+                readonly property bool roomy: width >= knobs.implicitWidth + 340
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                columns: roomy ? 4 : 3
+                columnSpacing: 10
+                rowSpacing: 4
                 Caret {
                     open: !ff.collapsed
                     Accessible.name: ff.collapsed ? qsTr("„%1“ ausklappen").arg(ff.family.name)
@@ -87,31 +129,51 @@ Rectangle {
                     color: Theme.muted
                     font.pixelSize: 12
                 }
-                UpdateButton {
-                    objectName: "familySet-" + ff.family.id
-                    visible: ff.view.settingsEnabled
-                    role: "Quiet"
-                    text: qsTr("Rollensatz …")
-                    textElide: Text.ElideRight
-                    Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
-                    Accessible.name: qsTr("Rollensatz für die Familie „%1“ anlegen").arg(ff.family.name)
-                    font.pixelSize: 12
-                    topPadding: 0; bottomPadding: 0
-                    implicitHeight: 22
-                    onClicked: ff.view.familySetRequested(ff.family.id)
-                }
-                UpdateButton {
-                    objectName: "renameFamily-" + ff.family.id
-                    visible: ff.view.familyEnabled
-                    role: "Quiet"
-                    text: qsTr("Umbenennen …")
-                    textElide: Text.ElideRight
-                    Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
-                    Accessible.name: qsTr("Familie „%1“ umbenennen").arg(ff.family.name)
-                    font.pixelSize: 12
-                    topPadding: 0; bottomPadding: 0
-                    implicitHeight: 22
-                    onClicked: ff.view.familyRenameRequested(ff.family.id)
+                RowLayout {
+                    id: knobs
+                    objectName: "familyKnobs-" + ff.family.id
+                    Layout.columnSpan: head.roomy ? 1 : 3
+                    Layout.alignment: Qt.AlignRight
+                    spacing: 10
+                    UpdateButton {
+                        objectName: "assignProjects-" + ff.family.id
+                        visible: ff.view.familyEnabled
+                        role: "Quiet"
+                        text: qsTr("Projekte zuordnen …")
+                        textElide: Text.ElideRight
+                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
+                        Accessible.name: qsTr("Projekte der Familie „%1“ zuordnen").arg(ff.family.name)
+                        font.pixelSize: 12
+                        topPadding: 0; bottomPadding: 0
+                        implicitHeight: 22
+                        onClicked: ff.view.familyAssignRequested(ff.family.id)
+                    }
+                    UpdateButton {
+                        objectName: "familySet-" + ff.family.id
+                        visible: ff.view.settingsEnabled
+                        role: "Quiet"
+                        text: qsTr("Rollensatz …")
+                        textElide: Text.ElideRight
+                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
+                        Accessible.name: qsTr("Rollensatz für die Familie „%1“ anlegen").arg(ff.family.name)
+                        font.pixelSize: 12
+                        topPadding: 0; bottomPadding: 0
+                        implicitHeight: 22
+                        onClicked: ff.view.familySetRequested(ff.family.id)
+                    }
+                    UpdateButton {
+                        objectName: "renameFamily-" + ff.family.id
+                        visible: ff.view.familyEnabled
+                        role: "Quiet"
+                        text: qsTr("Umbenennen …")
+                        textElide: Text.ElideRight
+                        Layout.preferredWidth: Math.min(Math.ceil(implicitWidth), ff.width * 0.3)
+                        Accessible.name: qsTr("Familie „%1“ umbenennen").arg(ff.family.name)
+                        font.pixelSize: 12
+                        topPadding: 0; bottomPadding: 0
+                        implicitHeight: 22
+                        onClicked: ff.view.familyRenameRequested(ff.family.id)
+                    }
                 }
             }
             DropArea {
