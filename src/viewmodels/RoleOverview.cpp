@@ -454,10 +454,10 @@ QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKi
                           .arg(superiors.join(QStringLiteral(", "))));
         break;
     case Role::Reviewer:
-        out << tr("Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.");
+        out << tr("Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.");
         break;
     case Role::Tester:
-        out << tr("Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.");
+        out << tr("Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.");
         break;
     case Role::None:
         break;

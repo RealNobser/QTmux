@@ -591,6 +591,18 @@ private slots:
         }
     }
 
+    // Der Kasten nennt die Aufgabe und behauptet keine Sperre: QTmux hindert einen Prüfer nicht daran, in
+    // seinem Terminal etwas zu ändern.
+    void judgesAreToldTheirTaskNotALock()
+    {
+        Rig rig;
+        for (const char *role : {"reviewer", "tester"}) {
+            const QString all = rig.view.capabilities(uid(5), "project", "beta", role).join(u'\n');
+            QVERIFY2(all.contains(QStringLiteral("Ändern ist Sache des Workers.")), qPrintable(all));
+            QVERIFY2(!all.contains(QStringLiteral("ändert nichts")), qPrintable(all));
+        }
+    }
+
     void workerReportsToItsCoordinator()
     {
         Rig rig;

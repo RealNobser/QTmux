@@ -7213,13 +7213,13 @@ ame</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="457"/>
-        <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
-        <translation>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</translation>
+        <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
+        <translation>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="460"/>
-        <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
-        <translation>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</translation>
+        <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
+        <translation>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="468"/>

@@ -7188,13 +7188,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="457"/>
-        <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
-        <translation>Reviews against the review profile. Reads sessions and tasks, writes findings and a verdict, and changes nothing.</translation>
+        <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
+        <translation>Reviews against the review profile. Reads sessions and tasks, and writes findings and a verdict. Making changes is the worker&apos;s job.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="460"/>
-        <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</source>
-        <translation>Checks that it runs. Reads sessions and tasks, writes findings and a verdict, and changes nothing.</translation>
+        <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
+        <translation>Checks that it runs. Reads sessions and tasks, and writes findings and a verdict. Making changes is the worker&apos;s job.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="468"/>
