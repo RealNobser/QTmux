@@ -1,9 +1,9 @@
-# Rollen und Hierarchie
+# 10 · Rollen und Hierarchie
 
 *[English version](../en/roles.md)*
 
 Mehrere Agenten an einem Vorhaben brauchen eine Aufteilung: Einer führt, einer setzt um, einer prüft. QTmux
-kennt dafür Projekte, Rollen und ein Auftragsbuch. Dieses Kapitel zeigt, wie Sie beides aufbauen und wie es
+kennt dafür Projekte, Rollen und ein Auftragsbuch. Dieses Kapitel zeigt, wie Sie das aufbauen und wie es
 zusammenspielt.
 
 **Inhalt:** [1 Wozu Rollen?](#1-wozu-rollen) · [2 Die Begriffe](#2-die-begriffe-auf-einer-seite) ·
@@ -538,8 +538,13 @@ beteiligt. Dann braucht es eine andere Sitzung oder eine Ausnahme von Ihnen.
 
 **Geht das mit jedem Agenten?**
 Rollen und Projekte können Sie jeder Sitzung geben. Aufträge und Meldungen setzen voraus, dass der Agent mit dem
-MCP-Server von QTmux verbunden ist.
+MCP-Server von QTmux verbunden ist. Wie das geht, steht unter
+[Fernsteuerung für Agenten (MCP)](mcp.md#einen-agenten-anschließen).
 
 **Wie werde ich alles wieder los?**
 Lösen Sie die Familie auf und löschen Sie die Projekte über das Menü am Projektkopf („Projekt löschen …“). Ihre Sitzungen laufen
 weiter, ohne Rolle.
+
+---
+
+[Inhalt](README.md) · zurück: [Aktuell bleiben](updates.md) · weiter: [Wenn etwas nicht geht](troubleshooting.md)

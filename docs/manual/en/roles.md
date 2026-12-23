@@ -1,4 +1,4 @@
-# Roles and hierarchy
+# 10 · Roles and hierarchy
 
 *[Deutsche Fassung](../de/roles.md)*
 
@@ -521,7 +521,12 @@ another session, or you grant an exception.
 
 **Does this work with every agent?**
 You can give projects and roles to any session. Tasks and reports require the agent to be connected to QTmux's MCP server.
+How to do that is described under [Remote control for agents (MCP)](mcp.md#connecting-an-agent).
 
 **How do I get rid of it all again?**
 Dissolve the family and delete the projects from the menu on the project header (“Delete project …”). Your sessions keep running,
 without a role.
+
+---
+
+[Contents](README.md) · back: [Staying up to date](updates.md) · next: [When something doesn't work](troubleshooting.md)
