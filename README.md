@@ -30,6 +30,14 @@ mit einem Terminal-Kern, der auch als ganz normales Terminal taugt. Inspiriert v
 
 Läuft auf **macOS, Windows und Linux**.
 
+### Handbuch
+
+Das **[Handbuch](docs/manual/de/README.md)** erklärt Installation und Bedienung mit Bildern.
+Schnelleinstieg: [Einstieg](docs/manual/de/getting-started.md) ·
+[Agenten](docs/manual/de/agents.md) · [Wiederherstellung](docs/manual/de/restore.md) ·
+[Rollen und Hierarchie](docs/manual/de/roles.md) ·
+[Wenn etwas nicht geht](docs/manual/de/troubleshooting.md)
+
 ### Was es kann
 
 **Terminal-Kern** — `libvterm` als VT-Parser, eigenes GPU-Rendering über einen
@@ -39,14 +47,25 @@ Scrollrad-Reporting an Anwendungen, stufenloser Zoom.
 
 **Sessions & Layout** — datengetriebene Sidebar mit Status-Ringen, beliebig
 verschachtelte H/V-Split-Panes, Drag-Reorder für Sidebar *und* Panes,
-Command-Palette, Broadcast-Eingabe an alle Sessions, Quake-Modus (globaler Hotkey),
-Sitzungen werden über Neustarts hinweg wiederhergestellt.
+Command-Palette, Broadcast-Eingabe an alle Sessions, Quake-Modus (globaler Hotkey, macOS).
 
-**KI-Agenten im Blick** — Status-Ringe aus OSC 133 (läuft / wartet / Fehler),
-Benachrichtigungen (OSC 9 / 777), Fortschrittsbalken (OSC 9;4), Aufmerksamkeits-Puls bei
-Bell. Agenten in verschiedenen Sessions können sich **gegenseitig benachrichtigen**
+**Exakte Wiederherstellung** *(ab 1.12)* — nach einem Neustart sind Fenster, Panes,
+Verzeichnisse und Verlauf wieder da, auf Wunsch auch die Agenten, **jeder mit seinem eigenen
+Gespräch**, selbst wenn mehrere im selben Ordner arbeiten. Kam einer nicht exakt zurück, sagt
+QTmux es und nennt den Grund ([Handbuch](docs/manual/de/restore.md)).
+
+**KI-Agenten im Blick** — Zustände (arbeitet / wartet / Fehler) aus OSC 133 oder vom Agenten
+selbst gemeldet, Benachrichtigungen (OSC 9 / 777), Fortschrittsbalken (OSC 9;4),
+Aufmerksamkeits-Puls bei Bell, Hinweis auf stehengebliebene Agenten, Warteschlange für die
+nächste Aufgabe. Was Sie gerade tippen, hat Vorrang vor Nachrichten anderer Agenten. Agenten in verschiedenen Sessions können sich **gegenseitig benachrichtigen**
 („fertig", „Frage", „Fehler") — und ein Agent kann QTmux per **MCP fernsteuern**
 (siehe [Agenten steuern](#agenten-steuern-mcp)).
+
+**Rollen und Hierarchie** *(in Entwicklung, in keinem Release enthalten)* — Sitzungen gehören
+zu Projekten, Projekte zu Familien, und jede Sitzung hat eine Rolle wie Coordinator, Worker,
+Reviewer oder Tester. Eine Übersicht zeigt, wer woran arbeitet und was auf Sie wartet; Aufträge
+durchlaufen Prüfungen, bevor etwas ausgeliefert wird
+([Handbuch](docs/manual/de/roles.md)).
 
 **Verbindungen** — SSH und SFTP über die **System-Clients** im PTY (Auth, `known_hosts`
 und Agent-Forwarding funktionieren dadurch einfach), serielle Schnittstellen über
@@ -58,10 +77,11 @@ Secrets-Vault, konfigurierbare Tastenkürzel, importierbare Color-Schemes
 Terminal-Backend beisteuern. Mitgeliefert: **MacPCAN**, das einen CAN-Bus als Terminal
 anbindet (gegen echte PCAN-USB-Hardware verifiziert).
 
-**Bleibt aktuell** — QTmux sucht beim Start (höchstens einmal am Tag, still und
-abschaltbar) sowie auf Wunsch über *Hilfe → Nach Updates suchen …* nach neuen Versionen.
+**Bleibt aktuell** — QTmux sucht bei jedem Start und danach alle sechs Stunden still nach
+neuen Versionen (abschaltbar), auf Wunsch auch über *Hilfe → Nach Updates suchen …*
 Manifest und Paket werden mit **Ed25519** und **SHA-256** geprüft, bevor irgendetwas
-startet; installiert wird **geführt** — QTmux ersetzt sich nie unbemerkt selbst.
+startet. Ein Klick auf „Beenden und aktualisieren“ ersetzt QTmux, wo das System es zulässt;
+ohne diesen Klick wird nie etwas installiert.
 
 Der Update-Server spricht nur TLS 1.3; dafür liegt jedem Paket eine eigene **OpenSSL 3**
 bei (ab 1.11.1). *Hilfe → Über QTmux* zeigt, welche Verschlüsselung Qt tatsächlich geladen hat.
@@ -79,6 +99,9 @@ nur ins App-Paket, alles andere kommt von Qt oder dem System.
 Layout, Agent-Awareness, SSH/Serial, Plugin-System) sind abgeschlossen; aktuelle Version
 **1.12.0** mit Early-Adopter-Installern für **macOS, Windows und Linux**. Siehe [Roadmap](#roadmap).
 
+Der Quelltext hier ist weiter als das letzte Release: **Rollen und Hierarchie** sind im Code, aber
+noch nicht ausgeliefert. Alles übrige unter „Was es kann“ steckt im aktuellen Release.
+
 <a id="agenten-steuern-mcp"></a>
 ### Agenten steuern (MCP)
 
@@ -88,9 +111,10 @@ aus einem Terminal-Manager eine **Arbeitsumgebung für mehrere Agenten** macht: 
 Steuer-Sitzung verteilt Aufgaben an Worker-Sitzungen, liest deren Bildschirme mit und
 schiebt mitten in der Arbeit Präzisierungen nach.
 
-Die 23 Werkzeuge decken ab, was man sonst in der Oberfläche klickt: Sessions auflisten,
-anlegen, gruppieren und schließen, Text senden, Bildschirm samt Historie lesen, Panes
-teilen und belegen, gespeicherte Verbindungsprofile starten, Design umschalten.
+Über 40 Werkzeuge decken ab, was man sonst in der Oberfläche klickt: Sessions auflisten,
+anlegen, gruppieren und schließen, Text senden, Bildschirm samt Historie lesen, Fenster und
+Panes teilen, Verbindungsprofile starten, Design umschalten. Dazu kommen Nachrichten an andere
+Agenten, die deren Eingabezeile nicht berühren.
 
 ```bash
 U=http://127.0.0.1:7345/mcp
@@ -106,7 +130,7 @@ curl -s -X POST $U -d '{"jsonrpc":"2.0","id":2,"method":"tools/call",
 
 **Ereignisse statt Abfragen:** Wer nicht dauernd Bildschirme pollen will, abonniert mit
 `subscribe_events` und wartet per Long-Poll auf `wait_for_events`. Wichtig zu wissen:
-Es kommt nur an, was eine Sitzung **selbst meldet** — QTmux leitet nichts aus
+Es kommt nur an, was eine Sitzung **selbst meldet** — QTmux leitet keine Ereignisse aus
 Bildschirminhalt oder Prozesszustand ab. Ein Claude-Code-Worker wird ereignisfähig, indem
 sein Stop-Hook `qtmux-emit.sh` aufruft. Das Skript und seine Geschwister stecken **im
 Programm**: `qtmux --install-shell-integration` schreibt sie an einen stabilen Ort und nennt
@@ -179,8 +203,10 @@ gesetzten `PATH`. (Die Test-Exes brauchen die Qt-`bin` im `PATH`.)
 
 ### Installer
 
-Alle drei Installer sind hand-gerollt (bewusst kein CPack) und **unsigniert** —
-Early-Adopter-Stand.
+Alle drei Installer sind hand-gerollt (bewusst kein CPack) und **nicht beglaubigt**: das DMG
+trägt eine eigene Signatur ohne Apple-Notarisierung, MSI und AppImage sind unsigniert.
+Early-Adopter-Stand. Für Anwender steht die Installation im
+[Handbuch](docs/manual/de/getting-started.md).
 
 | Plattform | Befehl | Ergebnis |
 |---|---|---|
@@ -212,7 +238,8 @@ Die CI baut das AppImage bei jedem Push; Release-Images hängen als Asset am jew
 
 ### Roadmap
 
-Die Kernphasen (0–5) sind abgeschlossen; Phase 6 (Distribution) ist weit fortgeschritten.
+Die Kernphasen (0–5) und die exakte Wiederherstellung sind abgeschlossen; Phase 6 (Distribution)
+ist weit fortgeschritten, Rollen und Hierarchie sind in Arbeit.
 
 - [x] **Phase 0 — Gerüst** — CMake/Presets, Qt-Quick-Shell; libvterm mitgeliefert
 - [x] **Phase 1 — Terminal-Kern** — libvterm + **eigener, dependency-freier PTY-Layer**
@@ -227,7 +254,12 @@ Die Kernphasen (0–5) sind abgeschlossen; Phase 6 (Distribution) ist weit fortg
 - [x] **Phase 5 — Plugin-System** — SDK + `QPluginLoader`-Host; **MacPCAN** als erstes echtes
   Plugin (CAN-Bus als Terminal-Backend, gegen echte PCAN-USB-Hardware verifiziert)
 - [ ] **Phase 6 — Politur & Distribution** *(in Arbeit)* — Installer für **alle drei Plattformen**
-  (DMG / MSI / AppImage) + CI-Matrix (macOS/Windows/Linux) ✅; **offen:** Signierung/Notarisierung
+  (DMG / MSI / AppImage), CI-Matrix (macOS/Windows/Linux) und Online-Update ✅; **offen:**
+  Notarisierung (macOS) und Signierung (Windows)
+- [x] **Exakte Wiederherstellung** — jeder Agent kommt nach einem Neustart mit seinem Gespräch
+  zurück, mit Bericht und laufendem Speichern (1.12)
+- [ ] **Rollen und Hierarchie** *(in Arbeit)* — Projekte, Familien, Rollen, Rechte, Aufträge und
+  Übersicht sind im Code; **offen:** erstes Release
 
 ---
 
@@ -241,6 +273,14 @@ split panes, plugins).
 
 Runs on **macOS, Windows and Linux**.
 
+### Manual
+
+The **[manual](docs/manual/en/README.md)** explains installation and use with pictures.
+Quick links: [Getting started](docs/manual/en/getting-started.md) ·
+[Agents](docs/manual/en/agents.md) · [Restoring](docs/manual/en/restore.md) ·
+[Roles and hierarchy](docs/manual/en/roles.md) ·
+[When something doesn't work](docs/manual/en/troubleshooting.md)
+
 ### What it does
 
 **Terminal core** — `libvterm` as the VT parser plus custom GPU rendering via a glyph atlas
@@ -250,12 +290,24 @@ applications, smooth zoom.
 
 **Sessions & layout** — data-driven sidebar with status rings, arbitrarily nested H/V split
 panes, drag-reorder for both sidebar *and* panes, command palette, broadcast input to all
-sessions, Quake mode (global hotkey), and sessions restored across restarts.
+sessions, and Quake mode (global hotkey, macOS).
 
-**Agents at a glance** — status rings from OSC 133 (running / waiting / error),
-notifications (OSC 9 / 777), progress bars (OSC 9;4), attention pulse on bell. Agents in
+**Exact restore** *(since 1.12)* — after a restart, windows, panes, directories and history
+are back and, if you like, so are the agents, **each with its own conversation**, even when
+several work in the same folder. If one didn't come back exactly, QTmux says so and gives the
+reason ([manual](docs/manual/en/restore.md)).
+
+**Agents at a glance** — states (working / waiting / error) from OSC 133 or reported by the
+agent itself, notifications (OSC 9 / 777), progress bars (OSC 9;4), attention pulse on bell,
+a notice for stalled agents, a queue for the next task. What you are typing takes precedence
+over messages from other agents. Agents in
 different sessions can **notify each other** ("done", "question", "error") — and an agent
 can **drive QTmux over MCP** (see [Driving agents](#driving-agents-mcp)).
+
+**Roles and hierarchy** *(in development, not part of any release)* — sessions belong to
+projects, projects to families, and every session has a role such as Coordinator, Worker,
+Reviewer or Tester. An overview shows who is working on what and what is waiting for you; tasks
+pass through checks before anything ships ([manual](docs/manual/en/roles.md)).
 
 **Connections** — SSH and SFTP through the **system clients** inside a PTY (so auth,
 `known_hosts` and agent forwarding simply work), serial ports via QtSerialPort, connection
@@ -266,10 +318,11 @@ importable color schemes (iTerm/Xresources/Ghostty).
 terminal backend. Shipped example: **MacPCAN**, which attaches a CAN bus as a terminal
 (verified against real PCAN-USB hardware).
 
-**Stays current** — QTmux checks for new versions at startup (at most once a day,
-silently, and switchable) and on demand via *Help → Check for Updates …*. Manifest and
-package are verified with **Ed25519** and **SHA-256** before anything is launched, and
-installation is **guided** — QTmux never silently replaces itself.
+**Stays current** — QTmux quietly checks for new versions at every startup and every six hours
+after that (can be turned off), and on demand via *Help → Check for Updates …* Manifest and
+package are verified with **Ed25519** and **SHA-256** before anything is launched. One click on
+“Quit and update” replaces QTmux where the system allows it; without that click, nothing is
+ever installed.
 
 The update server speaks TLS 1.3 only; every package therefore ships its own **OpenSSL 3**
 (since 1.11.1). *Help → About QTmux* shows which encryption Qt actually loaded.
@@ -287,6 +340,9 @@ it into the app package only, everything else comes from Qt or the system.
 layout, agent awareness, SSH/serial, plugin system) are complete; the current version is
 **1.12.0** with early-adopter installers for **macOS, Windows and Linux**. See the [Roadmap](#roadmap-1).
 
+The source here is ahead of the latest release: **roles and hierarchy** are in the code but have not
+been released yet. Everything else under “What it does” is in the current release.
+
 <a id="driving-agents-mcp"></a>
 ### Driving agents (MCP)
 
@@ -295,9 +351,10 @@ QTmux embeds an **MCP server** (Model Context Protocol, HTTP/JSON-RPC on
 manager into a **workspace for multiple agents**: one controller session hands out tasks to
 worker sessions, reads their screens, and refines instructions mid-flight.
 
-Its 23 tools cover what you would otherwise click in the UI: list, create, group and
-close sessions, send text, read the screen including history, split and populate panes,
-launch saved connection profiles, switch the theme.
+More than 40 tools cover what you would otherwise click in the UI: list, create, group and
+close sessions, send text, read the screen including history, split windows and panes, launch
+connection profiles, switch the theme. There are also messages to other agents that don't touch
+their input line.
 
 ```bash
 U=http://127.0.0.1:7345/mcp
@@ -313,7 +370,7 @@ curl -s -X POST $U -d '{"jsonrpc":"2.0","id":2,"method":"tools/call",
 
 **Events instead of polling:** rather than polling screens, subscribe via
 `subscribe_events` and wait with the `wait_for_events` long poll. One thing to know: only
-what a session **reports itself** ever arrives — QTmux infers nothing from screen content
+what a session **reports itself** ever arrives — QTmux infers no events from screen content
 or process state. A Claude Code worker becomes event-capable by pointing its Stop hook at
 `qtmux-emit.sh`. That script and its siblings ship **inside the binary**:
 `qtmux --install-shell-integration` writes them to a stable location and prints the ready-made
@@ -385,8 +442,10 @@ executables do need Qt's `bin` on the `PATH`.)
 
 ### Installers
 
-All three installers are hand-rolled (deliberately no CPack) and **unsigned** —
-early-adopter state.
+All three installers are hand-rolled (deliberately no CPack) and **not certified**: the DMG
+carries a self-issued signature without Apple notarization, the MSI and the AppImage are
+unsigned. Early-adopter state. For users, installation is described in the
+[manual](docs/manual/en/getting-started.md).
 
 | Platform | Command | Output |
 |---|---|---|
@@ -417,7 +476,8 @@ CI builds the AppImage on every push; release images are attached as assets to t
 
 ### Roadmap
 
-The core phases (0–5) are complete; phase 6 (distribution) is well advanced.
+The core phases (0–5) and exact restore are complete; phase 6 (distribution) is well advanced,
+and roles and hierarchy are in progress.
 
 - [x] **Phase 0 — Scaffold** — CMake/presets, Qt Quick shell; libvterm vendored
 - [x] **Phase 1 — Terminal core** — libvterm + **custom, dependency-free PTY layer**
@@ -432,4 +492,9 @@ The core phases (0–5) are complete; phase 6 (distribution) is well advanced.
 - [x] **Phase 5 — Plugin system** — SDK + `QPluginLoader` host; **MacPCAN** as the first real
   plugin (CAN bus as a terminal backend, verified against real PCAN-USB hardware)
 - [ ] **Phase 6 — Polish & distribution** *(in progress)* — installers for **all three platforms**
-  (DMG / MSI / AppImage) + CI matrix (macOS/Windows/Linux) ✅; **open:** signing/notarization
+  (DMG / MSI / AppImage), CI matrix (macOS/Windows/Linux) and online update ✅; **open:**
+  notarization (macOS) and signing (Windows)
+- [x] **Exact restore** — after a restart every agent comes back with its own conversation, with a
+  report and continuous saving (1.12)
+- [ ] **Roles and hierarchy** *(in progress)* — projects, families, roles, permissions, tasks and the
+  overview are in the code; **open:** first release
