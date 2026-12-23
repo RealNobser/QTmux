@@ -733,7 +733,7 @@ private slots:
             r.click("settingsApply");
             const int boxes = int(r.shownConsequences().size());
             QVERIFY(boxes > 0);
-        QCOMPARE(r.smallButton(), QString());
+            QCOMPARE(r.smallButton(), QString());
             QCOMPARE(r.item("consequenceMore") != nullptr, n == 5);
             QCOMPARE(r.count("consequenceTask"), boxes * (n == 4 ? 4 : 3));
             if (n == 4) continue;
