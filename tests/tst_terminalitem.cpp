@@ -8,6 +8,7 @@
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QMouseEvent>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -550,6 +551,7 @@ private slots:
             f.click(f.at(sameCell ? 3 : 5, 0), Qt::ControlModifier);
             QCOMPARE(m_opened.size(), sameCell ? 0 : 1);
             if (!sameCell) continue;
+            QCOMPARE(f.item.linkNotice(), QString());     // nicht „Kein Link“: Die Pille zeigt ihn ja
             QVERIFY(f.item.hoverLinkTarget().endsWith(QStringLiteral("/p/neu.txt")));
             f.click(f.at(3, 0), Qt::ControlModifier);
             QCOMPARE(m_opened.size(), 1);
@@ -566,6 +568,36 @@ private slots:
         f.click(f.at(3, 0), Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
         f.item.setSession(nullptr);
+    }
+
+    void linkPrintedUnderARestingMouse() {
+        // Das Programm schreibt weiter, die Maus ruht, ein Überfahren blieb aus. Der erste Klick zeigt
+        // den Link, ohne das Gegenteil zu behaupten, auch nicht aus einem älteren Hinweis. Der
+        // zweite öffnet. Das Kontextmenü zeigt ebenso erst und meldet nie etwas.
+        for (const bool menu : {false, true}) {
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            const QPointF pos = f.at(3, 0);
+            const auto act = [&] {
+                if (!menu) return f.click(pos, Qt::ControlModifier);
+                QMouseEvent ev(QEvent::MouseButtonPress, pos, pos, pos, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(&f.item, &ev);
+            };
+            f.feed("gewoehnlicher Text");
+            f.hover(pos);
+            act();
+            QCOMPARE(f.item.linkNotice().isEmpty(), menu);        // hier stimmt „Kein Link“
+            f.feed("\033[1;1H\033[2Khttps://example.com/x");
+            act();
+            QVERIFY(m_opened.isEmpty());
+            QCOMPARE(f.item.contextLinkTarget(), QString());
+            QCOMPARE(f.item.linkNotice(), QString());
+            QCOMPARE(f.item.hoverLinkTarget(), QStringLiteral("https://example.com/x"));
+            act();
+            QCOMPARE(m_opened.size(), menu ? 0 : 1);
+            QCOMPARE(f.item.contextLinkTarget(), menu ? QStringLiteral("https://example.com/x") : QString());
+        }
     }
 
     void clickWithoutHoverFollowsTheWorkingDirectory() {
@@ -881,6 +913,28 @@ private slots:
         for (int i = 0; i < 5; ++i) f.feed("neu\r\n");
         f.drag(f.at(0, 0), f.at(10, 0));
         QCOMPARE(f.copied(), top);
+    }
+
+    void pillFollowsTheContentUnderARestingMouse() {
+        // Im Fenster schickt Qt je Bild mit Änderungen ein Überfahren an die ruhende Maus nach. Darauf
+        // stützt sich TerminalItem, statt selbst zu messen. Als Letztes: die Grafik gilt je Prozess.
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        QQuickWindow window;
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        window.resize(f.item.size().toSize());
+        f.item.setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        f.feed("gewoehnlicher Text");
+        QTest::mouseMove(&window, f.at(5, 0).toPoint());
+        QTest::mouseMove(&window, f.at(3, 0).toPoint());
+        QCOMPARE(f.item.hoverLinkTarget(), QString());
+        f.feed("\033[1;1H\033[2Khttps://example.com/x");
+        QTRY_COMPARE(f.item.hoverLinkTarget(), QStringLiteral("https://example.com/x"));
+        f.feed("\033[1;1H\033[2Kwieder nur Text");
+        QTRY_COMPARE(f.item.hoverLinkTarget(), QString());
+        f.item.setParentItem(nullptr);
     }
 };
 

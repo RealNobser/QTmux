@@ -1303,9 +1303,12 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
                 // Pille nennt danach das neue Ziel, und erst der nächste Klick meint es.
                 const QString shown = m_hoverTarget;
                 refreshPill(event->position());
-                showLinkNotice(shown.isEmpty()
-                    ? QCoreApplication::translate("TerminalItem", "Kein Link an dieser Stelle")
-                    : QCoreApplication::translate("TerminalItem", "Nicht geöffnet: %1").arg(shown));
+                // War bisher kein Link gezeigt, spricht die Pille für sich, sobald kein älterer
+                // Hinweis sie verdeckt. „Kein Link an dieser Stelle“ wäre hier falsch.
+                if (shown.isEmpty())
+                    showLinkNotice(QString());
+                else
+                    showLinkNotice(QCoreApplication::translate("TerminalItem", "Nicht geöffnet: %1").arg(shown));
                 event->accept();
                 return;
             }

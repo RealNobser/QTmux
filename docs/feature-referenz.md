@@ -291,7 +291,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   (`TerminalItem::contradictsPill`). Sie prüfen frisch, bei sichtbarer Pille gegen das Verzeichnis,
   für das sie gilt. Weicht das Ergebnis ab, öffnet nichts („Nicht geöffnet: …“ mit dem gezeigten
   Ziel), und die Pille wechselt auf das neue; erst der nächste Klick meint es. Lag die Maus schon
-  auf der Zelle und es war KEIN Link gezeigt, gilt dasselbe („Kein Link an dieser Stelle“). Ging dem
+  auf der Zelle und es war KEIN Link gezeigt, gilt dasselbe ohne Hinweis: Die Pille
+  erscheint in dem Augenblick und sagt es selbst. Am sichtbaren Fenster kommt das selten vor, denn
+  Qt schickt in jedem Bild, in dem sich etwas ändert, ein Überfahren an die ruhende Maus nach; die
+  Pille folgt also dem Inhalt (`pillFollowsTheContentUnderARestingMouse`). Ging dem
   Klick kein Überfahren voraus (Fenster gerade erst aktiv, Session gewechselt, Maus zuletzt auf
   einer anderen Zelle ohne Link), gibt es nichts zu widersprechen: Dann gilt das frische Ergebnis
   gegen das heutige Arbeitsverzeichnis.
