@@ -181,12 +181,12 @@ void TestOverviewMain::manualPictures()
         QList<QRgb> colors = seen.keys();
         std::sort(colors.begin(), colors.end(), [&](QRgb a, QRgb b) { return seen.value(a) != seen.value(b) ? seen.value(a) > seen.value(b) : a < b; });
         if (colors.size() > 256) {
-            const auto far = [](QRgb a, QRgb b) {
+            const auto apart = [](QRgb a, QRgb b) {
                 return qAbs(qRed(a) - qRed(b)) + qAbs(qGreen(a) - qGreen(b)) + qAbs(qBlue(a) - qBlue(b)) > 48;
             };
             QList<QRgb> pick, rest;
             for (QRgb c : std::as_const(colors))
-                (pick.size() < 256 && std::all_of(pick.cbegin(), pick.cend(), [&](QRgb p) { return far(c, p); }) ? pick : rest) << c;
+                (pick.size() < 256 && std::all_of(pick.cbegin(), pick.cend(), [&](QRgb p) { return apart(c, p); }) ? pick : rest) << c;
             colors = (pick + rest).first(256);
         }
         const bool ok = w.write(flat.convertToFormat(QImage::Format_Indexed8, colors, Qt::ThresholdDither | Qt::AvoidDither));

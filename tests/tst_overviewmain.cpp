@@ -4124,7 +4124,12 @@ private slots:
     }
 };
 
+#ifdef Q_OS_WIN
+// Der Durchgang braucht /bin/zsh und ein Shell-Skript als Agenten; unter Windows wird er nicht übersetzt.
+void TestOverviewMain::manualPictures() { QSKIP("nur macOS und Linux"); }
+#else
 #include "manualpictures.inc"
+#endif
 
 #ifdef Q_OS_WIN
 // Alles, was dieser Test startet (Shells und ihre Pseudo-Konsolen), endet mit ihm, auch wenn er
