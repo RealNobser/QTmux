@@ -2131,9 +2131,13 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
     // Bis QTMUX-187 hingen Urteile und Ausnahmen an Art und Prüfprofil. Die Kennung rechnet
     // `derivedGateId` aus Projekt und altem Schlüssel, genau wie beim Lesen des Aufbaus.
     plaintext::Restorer texts;
-    const auto adopt = [&r, &texts](const Task &t, QString *gate, QString *name) {
+    // Kennungen von Sitzungen: nie bereinigt, sondern ersetzt (`safeId`). Leer heißt hier „der Mensch“.
+    const auto identity = [&texts](QString *uid) {
+        if (const QString id = hierarchy::safeId(*uid); id != *uid) { *uid = id; ++texts.cleaned; }
+    };
+    const auto adopt = [&r, &texts, &identity](const Task &t, QString *gate, QString *name) {
         if (r.version >= 2 || gate->isEmpty()) {
-            if (const QString id = hierarchy::safeGateId(*gate); id != *gate) { *gate = id; ++texts.cleaned; }   // wie im Aufbau
+            identity(gate);   // die Kennung des Schritts, wie im Aufbau
             texts.line(name);
             return;
         }
@@ -2173,6 +2177,8 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             || !rd.ms(o, "updated", &t.updatedMs))
             return fail(LoadResult::Error::Invalid, rd.why);
         // Von Hand geändert oder beschädigt: Verbotenes fällt hier heraus, nicht an jeder Ausgabe.
+        identity(&t.assignerUid);
+        identity(&t.recipientUid);
         texts.line(&t.title);
         texts.line(&t.pointer);
         texts.line(&t.branch);
@@ -2210,7 +2216,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 return fail(LoadResult::Error::Invalid, rd.why);
             adopt(t, &j.gate, &j.gateName);
             texts.block(&j.finding);
-            texts.line(&j.byUid);
+            identity(&j.byUid);
             texts.block(&j.instructions);
             if (verdict != QLatin1String("passed") && verdict != QLatin1String("flagged"))
                 return fail(LoadResult::Error::Invalid, QStringLiteral("verdict"));
@@ -2233,7 +2239,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 return fail(LoadResult::Error::Invalid, rd.why);
             adopt(t, &e.gate, &e.gateName);
             texts.block(&e.reason);
-            texts.line(&e.requestedBy);
+            identity(&e.requestedBy);
             texts.block(&e.note);
             if (st == QLatin1String("pending")) e.status = Exception::Status::Pending;
             else if (st == QLatin1String("granted")) e.status = Exception::Status::Granted;
@@ -2255,6 +2261,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             if (!rd.str(rv.toObject(), "commit", &a.commit, 64) || !rd.str(rv.toObject(), "by", &a.byUid, 256)
                 || !rd.ms(rv.toObject(), "at", &a.atMs))
                 return fail(LoadResult::Error::Invalid, rd.why);
+            identity(&a.byUid);
             t.release = a;
         } else if (!rv.isUndefined() && !rv.isNull()) {
             return fail(LoadResult::Error::Invalid, QStringLiteral("release"));
@@ -2268,7 +2275,9 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
                 return fail(LoadResult::Error::Invalid, rd.why);
             texts.block(&e.detail);   // Notiz einer Rückgabe: mehrere Zeilen
-            for (QString *raw : {&e.op, &e.state, &e.byUid}) texts.line(raw);
+            texts.line(&e.op);
+            texts.line(&e.state);
+            identity(&e.byUid);
             t.history << e;
         }
         if (const QString rk = o.value(QStringLiteral("recipientRole")).toString(); !rk.isEmpty()) {
@@ -2288,7 +2297,9 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         for (const QJsonValue &v : former) {
             if (!v.isString() || v.toString().isEmpty() || v.toString().size() > 256)
                 return fail(LoadResult::Error::Invalid, QStringLiteral("formerParties"));
-            t.formerParties << v.toString();
+            QString uid = v.toString();
+            identity(&uid);
+            t.formerParties << uid;
         }
         // E8: „Auslieferung freigegeben“ gilt nur mit einer Freigabe über genau den gemeldeten
         // Commit; ein geladenes Buch, das das nicht hergibt, fällt auf „freigegeben“ zurück.

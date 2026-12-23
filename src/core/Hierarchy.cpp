@@ -440,7 +440,7 @@ void adoptProject(Project *p)
              [p](const QString &name) { return derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name); });
 }
 
-QString safeGateId(const QString &stored)
+QString safeId(const QString &stored)
 {
     return plaintext::hasForbidden(stored, false) ? derivedId(stored, QStringLiteral("damaged")) : stored;
 }
@@ -483,7 +483,7 @@ public:
         for (const Gate &g : std::as_const(p->gates))
             if (!plaintext::hasForbidden(g.name, false)) steps.insert(g.name.toCaseFolded());
         for (Gate &g : p->gates) {
-            if (const QString id = safeGateId(g.id); id != g.id) { g.id = id; ++texts.cleaned; }
+            if (const QString id = safeId(g.id); id != g.id) { g.id = id; ++texts.cleaned; }
             if (plaintext::hasForbidden(g.name, false)) {
                 g.name = available(g.name, defaultGateName(Gate{g.kind, {}}), limits::kMaxGateName, &steps);
                 ++texts.cleaned;
@@ -1157,7 +1157,13 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
     for (const Membership &m : std::as_const(h.m_members)) cleaner.see(m.reviewProfile);
     cleaner.settle();
     for (Project &p : h.m_projects) cleaner.project(&p);
-    for (Membership &m : h.m_members) cleaner.profile(&m.reviewProfile);
+    QMap<QString, Membership> members;
+    for (Membership m : std::as_const(h.m_members)) {
+        cleaner.profile(&m.reviewProfile);
+        if (const QString id = safeId(m.sessionUid); id != m.sessionUid) { m.sessionUid = id; ++cleaner.texts.cleaned; }
+        members.insert(m.sessionUid, m);
+    }
+    h.m_members = members;
     r.result.cleaned = cleaner.texts.cleaned;
 
     h.m_bytes = -1;

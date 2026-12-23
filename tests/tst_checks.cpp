@@ -433,6 +433,8 @@ private slots:
 
         QByteArray hj, bj;
         QByteArray before = fine.toJson();
+        // Beteiligte ebenso; sie sind danach andere Sitzungen, darum prüft diese Datei nur die Ausgaben.
+        before.replace("\"assigner\":\"c1\"", output == QLatin1String("list_tasks") ? "\"assigner\":\"c1@\"" : "\"assigner\":\"c1\"");
         before.replace("\"op\":\"start\"", "\"op\":\"st@art\"").replace("\"state\":\"assigned\"", "\"state\":\"assi@gned\"")
             .replace("\"by\":\"c1\"", "\"by\":\"c@1\"");
         QCOMPARE(before.count("st@art") + before.count("assi@gned") + before.count("c@1"), 3);   // nur im Verlauf
@@ -535,6 +537,46 @@ private slots:
         QVERIFY(gates.at(0).id != gates.at(1).id && !gates.at(0).id.isEmpty());
         QCOMPARE(gateState(*b.find(ref), gates.at(0).id), GateState::Passed);
         QCOMPARE(gateState(*b.find(ref), gates.at(1).id), GateState::Open);
+    }
+
+    /// Beteiligte: Eine beschädigte Kennung trifft keine andere Sitzung und wird nie zum Menschen.
+    void damagedPartiesAreNobodyElse()
+    {
+        const QString no = QStringLiteral("@");
+        Hierarchy good = fixture({step("u", "Unit")});
+        for (const char *uid : {"@", "w@1", "t@1"})
+            good.setMembership({QString::fromLatin1(uid), {NodeKind::Project, "P1"}, uid[0] == '@' ? Role::Coordinator : uid[0] == 'w' ? Role::Worker : Role::Tester, {}});
+        good.clearMembership("c1");
+        Book fine;
+        const TaskRef ref = fine.assign(good, S("@"), "w@1", "T", {}, kT0).task.ref;
+        QVERIFY(fine.apply(good, S("w@1"), ref, Op::Start, {}, kT0).ok);
+        OpArgs a;
+        a.commit = A;
+        QVERIFY(fine.apply(good, S("w@1"), ref, Op::Submit, a, kT0).ok);
+        QVERIFY(judge(fine, good, "t@1", ref, "u").ok);
+        QVERIFY(!fine.find(ref)->formerParties.isEmpty() || fine.find(ref)->assignerUid == no);
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        bj.replace("\"formerParties\":[", "\"formerParties\":[\"x@\",");
+        if (!bj.contains("formerParties")) bj.replace("\"historyDropped\"", "\"formerParties\":[\"x@\"],\"historyDropped\"");
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        Hierarchy h;
+        Book b;
+        QVERIFY(Hierarchy::fromJson(hj, &h).ok() && Book::fromJson(bj, &b).ok());
+        const Task &t = *b.find(ref);
+        QVERIFY(!t.assignedByHuman());
+        QVERIFY(t.recipientUid != QLatin1String("w1") && t.judgements.first().byUid != QLatin1String("t1"));
+        for (const Event &e : t.history) QVERIFY(!e.byUid.isEmpty());
+        // Aufbau und Buch meinen weiter dieselben, die heilen Namensvettern haben damit nichts zu tun.
+        QCOMPARE(h.membershipOf(t.recipientUid)->role, Role::Worker);
+        QCOMPARE(h.membershipOf(t.assignerUid)->role, Role::Coordinator);
+        QCOMPARE(h.membershipOf(t.judgements.first().byUid)->role, Role::Tester);
+        QVERIFY(isParty(t, t.recipientUid) && !isParty(t, "w1"));
+        QVERIFY(cleanJson(b.taskJson(h, t)));
+        QVERIFY(!t.formerParties.isEmpty());
+        Book again;
+        QVERIFY(Book::fromJson(b.toJson(), &again).ok());
+        QCOMPARE(again, b);
     }
 
     /// Bereinigt wird nicht still: Es gibt einen Satz für den Menschen und eine Sicherung vor dem Schreiben.

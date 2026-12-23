@@ -139,10 +139,11 @@ struct Project {
     bool operator==(const Project &) const = default;
 };
 
-/// Eine Kennung aus einer Ablage. Trägt sie verbotene Zeichen, wird aus ihr eine neue BERECHNET, nicht
-/// bereinigt: Bereinigt könnte sie leer werden oder einer anderen gleichen. Aufbau und Auftragsbuch rufen
-/// beide diese Stelle; die Urteile bleiben so an ihrem Schritt.
-QString safeGateId(const QString &stored);
+/// Eine Kennung aus einer Ablage, eines Prüfschritts oder einer Sitzung. Trägt sie verbotene Zeichen, wird
+/// aus ihr eine neue BERECHNET, nicht bereinigt: Bereinigt könnte sie einer anderen gleichen und deren Rechte
+/// erben, oder leer werden, und eine leere Sitzungskennung heißt im Auftragsbuch „der Mensch“. Aufbau und
+/// Auftragsbuch rufen beide diese Stelle; was zusammengehört, bleibt zusammen.
+QString safeId(const QString &stored);
 
 /// Übernimmt ein Projekt aus einer Ablage (`fromJson`): Fehlende Kennungen werden berechnet
 /// (`derivedGateId`), fehlende Namen vergeben. Um verbotene Zeichen kümmert sich `fromJson` danach. Zwei Schritte mit

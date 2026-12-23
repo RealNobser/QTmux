@@ -1800,7 +1800,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   - **Lesen** einer Ablage, die von Hand geändert oder beschädigt sein kann: Sie wird bereinigt, nicht abgelehnt.
     🔑 Verschiedenes wird dabei nie gleich: Fiele ein Name mit einem anderen zusammen, bekommt der bereinigte
     eine Zahl („intern 2“), überall, wo er steht; sonst vereinigten sich zwei Kreise von Prüfern still. Eine
-    beschädigte Kennung wird in beiden Dateien zur selben neuen (`safeGateId`). `LoadResult::cleaned` zählt,
+    beschädigte Kennung (Prüfschritt, Sitzung) wird in beiden Dateien zur selben neuen (`safeId`), nie bereinigt:
+    Sie träfe sonst eine fremde oder würde leer, und leer heißt im Auftragsbuch „der Mensch“. `LoadResult::cleaned` zählt,
     `cleanedNotice()` an beiden Ablagen (für QML `TaskBoard::cleanedNotices`) sagt es dem Menschen, und vor
     dem nächsten Schreiben entsteht eine Sicherung.
   - 🔑 **Mensch und Agent bleiben unterscheidbar:** Text des Menschen steht als Zitat mit `> ` vor jeder Zeile
