@@ -645,6 +645,14 @@ private slots:
         r.click("settingsApply");
         QVERIFY(planning());
         QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.mainFree());
+        // Fenster schließen, „Weiter bearbeiten“: dieselbe Seite, das Häkchen beginnt neu.
+        r.item("severeCheck")->setProperty("checked", true);
+        QVariant held;
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "holdsWindow", Q_RETURN_ARG(QVariant, held)));
+        QVERIFY(held.toBool());
+        r.click("settingsCancel");
+        QVERIFY(planning());
+        QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.mainFree());
         // Auch wer die Seite auf einem künftigen Weg zeigt, bringt kein Häkchen mit.
         r.item("severeCheck")->setProperty("checked", true);
         r.dlg->setProperty("planning", false);
@@ -763,6 +771,86 @@ private slots:
         QCOMPARE(r.p().gates.at(0).instructions, QStringLiteral("Andere."));
     }
 
+    // Zwei Mal überholt: Beide eigenen Fassungen bleiben, die jüngere zuerst. Solange eine nicht kopiert ist, schließt
+    // nichts ohne Rückfrage, auch wenn vom Entwurf nichts übrig ist und auch nicht nach dem Speichern.
+    void rescuedTextsStayUntilCopied()
+    {
+        Rig r;
+        LOAD(r, true);
+        const auto overtake = [&](const QString &mine, const QString &theirs) {
+            r.type("stepInstructions", mine);
+            r.change([&](Project &p) { p.gates[0].instructions = theirs; });
+            r.click("settingsApply");
+        };
+        overtake(QStringLiteral("  Meine erste "), QStringLiteral("A"));
+        QCOMPARE(r.count("copyLostText"), 1);
+        overtake(QStringLiteral("Meine zweite"), QStringLiteral("B"));
+        QCOMPARE(r.count("copyLostText"), 2);
+        QVERIFY(!r.dlg->property("draft").value<QObject *>()->property("dirty").toBool());
+        r.click("settingsCancel");
+        QCOMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
+        r.click("settingsCancel");
+        QVERIFY(r.open());
+        r.click("copyLostText");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("Meine zweite"));
+        // Gespeichert wird, aber der Dialog bleibt für den zweiten Text.
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QStringLiteral("6"));
+        r.click("settingsApply");
+        QCOMPARE(r.p().maxSessions, 6);
+        QVERIFY(r.open() && r.count("copyLostText") == 2);
+        QCOMPARE(r.line(), QStringLiteral("Keine Änderungen."));
+        r.click("copyLostText", 1);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("  Meine erste "));      // Zeichen für Zeichen
+        r.click("settingsCancel");
+        QTRY_VERIFY(!r.open());
+        open(r);
+        QCOMPARE(r.count("copyLostText"), 0);
+    }
+
+    // Angeboten wird nur, was der Mensch selbst schrieb: Wer bloß den Namen änderte, hat keinen Text verloren.
+    void onlyOwnTextIsOffered()
+    {
+        for (const bool wrote : {false, true}) {
+            Rig r;
+            LOAD(r, true);
+            r.type("stepName", QStringLiteral("Anders"));
+            if (wrote) r.type("stepInstructions", QStringLiteral("Meine."));
+            r.change([](Project &p) { p.gates.removeFirst(); });
+            r.click("settingsApply");
+            QVERIFY(r.item("movedBox"));
+            QCOMPARE(r.count("copyLostText"), wrote ? 1 : 0);
+        }
+    }
+
+    // Ein angefangenes „Neues Prüfprofil“ geht weder beim Schließen noch beim Speichern still verloren.
+    void aTypedProfileIsNotLost()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QStringLiteral("5"));
+        r.choose(QStringLiteral("Lesen"));
+        QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+        QTRY_VERIFY(r.item("profileCreateBox"));
+        QVERIFY(r.mainFree());                          // noch leer: nichts zu verlieren
+        r.type("newProfileAbout", QStringLiteral("Angefangen"));
+        QCOMPARE(r.line(), QStringLiteral("Bitte zuerst das neue Prüfprofil anlegen oder abbrechen."));
+        QVERIFY(!r.mainFree());
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QString());
+        r.choose(QStringLiteral("Lesen"));
+        QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+        QTRY_VERIFY(r.item("profileCreateBox"));
+        QVERIFY(!r.dlg->property("unsaved").toBool());
+        r.type("newProfileAbout", QStringLiteral("Angefangen"));
+        r.click("settingsCancel");
+        QCOMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
+        r.click("settingsApply");
+        QTRY_VERIFY(!r.open());
+        QCOMPARE(r.p().maxSessions, 0);
+    }
+
     // Gescheitert heißt: Der Grund steht da, nichts gibt Entwarnung, und ein zweiter Versuch geht.
     void failedSavingSaysWhy()
     {
@@ -778,6 +866,9 @@ private slots:
         QVERIFY(!r.item("planHarmless"));
         QCOMPARE(r.count("stepRow"), 3);
         r.store.setWriterForTest(nullptr);
+        // Ein neuer fremder Stand geht dem alten Fehler vor.
+        r.change([](Project &p) { p.maxSessions = 3; });
+        QTRY_COMPARE(r.line(), QStringLiteral("Inzwischen hat sich an anderer Stelle etwas geändert."));
         r.click("settingsApply");
         QVERIFY(r.dlg->property("planning").toBool());
         r.click("settingsApply");

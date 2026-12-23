@@ -20,6 +20,7 @@ ColumnLayout {
     readonly property int total: draft.rev >= 0 ? draft.liveSteps().length : 0
     readonly property int most: draft.limits.instructions || 2000
     readonly property string stepName: step ? step.name.trim() : ""
+    readonly property bool typedProfile: createBox.typed
     spacing: 12
 
     function focusFirst(select) {

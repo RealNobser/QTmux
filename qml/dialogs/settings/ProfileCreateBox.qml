@@ -12,6 +12,7 @@ NoticeBox {
     readonly property string wanted: nameField.text.trim()
     readonly property bool taken: host.draft.rev >= 0
         && host.draft.liveProfiles().some(p => p.name.trim().toLowerCase() === wanted.toLowerCase())
+    readonly property bool typed: wanted.length > 0 || about.text.trim().length > 0
     readonly property bool ready: wanted.length > 0 && !taken
     function begin() {
         nameField.text = ""

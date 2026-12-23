@@ -296,7 +296,9 @@ ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: applicatio
   | `#4` | `ruf task_verdict '{"task":"A-1","gate":"Test","commit":"abcdef0123456789","verdict":"passed","finding":"12 Tests"}'` |
 
   *Erwartet:* ⌘⇧H, rechts unter „Wartende Prüfungen“ steht `A-1`. Der Pfeil davor klappt auf: „Test“ bestanden mit `#4`, Uhrzeit und
-  Befund, „Review“ offen. „Prüfanweisung“ bei „Test“ zeigt die Vorlage.
+  Befund, „Review“ offen. „Prüfanweisung“ bei „Test“ zeigt die Vorlage. Danach die Prüfanweisung von „Test“ in den
+  Projekteinstellungen ändern und speichern. *Erwartet:* Am Auftrag heißt es nun „Prüfanweisung, nach der geurteilt wurde“, und
+  darunter steht die alte.
 - **P4, Folgen vor dem Speichern:** Projekteinstellungen, „Review“ › „Entfernen“. *Erwartet:* Die Zeile bleibt durchgestrichen mit
   „Rückgängig“, unten steht eine schwere Folge, der Knopf heißt „Folgen ansehen …“. Darauf **doppelklicken**. *Erwartet:* Die
   Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“.

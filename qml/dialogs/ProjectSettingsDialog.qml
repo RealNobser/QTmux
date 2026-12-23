@@ -38,11 +38,19 @@ AppDialog {
     property bool planning: false           // Seite „Folgen“
     onPlanningChanged: ack.checked = false  // jeder Weg dorthin beginnt ohne Häkchen
     property bool asking: false             // „Änderungen verwerfen?“
+    onAskingChanged: ack.checked = false    // auch wer von dort auf die Folgenseite zurückkommt
     property bool creating: false           // Kasten „Neues Prüfprofil“
     property bool details: false            // einspaltig: Einzelheiten statt Liste
     property var plan: ({ ok: false, error: "" })
     property string failure: ""             // das letzte Speichern ist gescheitert: der Grund, bis zur nächsten Eingabe
     property var moved: null                // Kasten „Nicht gespeichert“: was der Entwurf verloren hat
+    // Eigene Texte, die jemand anderes überholt hat: {what, name, text, copied}, das Jüngste zuerst. Sie bleiben, bis
+    // der Dialog schließt, auch über mehrere solche Fälle.
+    property ListModel rescued: ListModel {}
+    property int uncopied: 0
+    readonly property bool typedProfile: creating && page.item !== null && page.item.typedProfile === true
+    // Etwas, das mit dem Dialog verloren ginge.
+    readonly property bool unsaved: draft.dirty || uncopied > 0 || typedProfile
     property int generation: 0              // zählt neu geladene Entwürfe; die Seiten lesen dann neu
     property bool busy: false
     signal creatingEnded()
@@ -71,6 +79,8 @@ AppDialog {
         planning = asking = creating = away = false
         moved = null
         failure = ""
+        rescued.clear()
+        uncopied = 0
         details = at.length > 0
         place = at.length > 0 ? at : firstPlace()
         path.cursor = place === "@empty" ? "@add" : place
@@ -238,10 +248,12 @@ AppDialog {
     readonly property bool outdated: plan.ok === true && plan.changedElsewhere === true && !planning
     readonly property bool showsFirst: plan.ok === true && !outdated && (severe || plan.weight === "confirm" || line === "tasks")
     readonly property bool hasChange: outdated || plan.ok === true && line !== "unchanged" && line !== "input-error"
-    readonly property bool canApply: asking || (hasChange && (!planning || !severe || ack.checked))
+    // Speichern schlösse den Dialog, und das eben getippte Prüfprofil wäre fort.
+    readonly property bool canApply: asking || (hasChange && !typedProfile && (!planning || !severe || ack.checked))
     readonly property string lineText: {
-        if (failure.length > 0) return failure
         if (outdated) return qsTr("Inzwischen hat sich an anderer Stelle etwas geändert.")
+        if (failure.length > 0) return failure
+        if (typedProfile) return qsTr("Bitte zuerst das neue Prüfprofil anlegen oder abbrechen.")
         switch (line) {
         case "problem": return dlg.projectId.length > 0 ? problemText(plan) : ""
         case "unchanged": return qsTr("Keine Änderungen.")
@@ -256,7 +268,7 @@ AppDialog {
         return qsTr("Bitte sehen Sie sich zuerst die Folgen an.")
     }
     onLineTextChanged: if (visible) lineSpoken.restart()
-    readonly property string lineLevel: failure.length > 0 ? "severe" : outdated ? "warn" : line === "problem" || line === "input-error" || severe ? "severe" : showsFirst ? "warn" : "info"
+    readonly property string lineLevel: outdated ? "warn" : failure.length > 0 ? "severe" : typedProfile ? "warn" : line === "problem" || line === "input-error" || severe ? "severe" : showsFirst ? "warn" : "info"
 
     function main() {
         if (!canApply || path.menuOpen) return
@@ -276,7 +288,11 @@ AppDialog {
         busy = true
         const r = core.save(projectId, draft.draft(), plan.confirm, ack.checked)
         busy = false
-        if (r.ok) { close(); return }
+        if (r.ok) {
+            if (uncopied === 0) { close(); return }
+            reload()                        // gespeichert, aber im Kasten steht noch Text, der sonst fort wäre
+            return
+        }
         settle()                            // was jetzt dasteht, hat der Mensch noch nicht gesehen
         if (!r.plan) {
             // Nicht gespeichert. Zurück zum Bearbeiten: Auf der Folgenseite stünde sonst eine Liste, die nichts sagt.
@@ -289,7 +305,10 @@ AppDialog {
         }
         if (r.error !== "changed") { replan(); return }
         // Ein verlorener Text ist womöglich lang; er bleibt zum Kopieren da, bis der Dialog schließt.
-        const lost = (r.plan.dropped || []).map(d => ({ what: d.what, name: d.name, text: ownText(d) }))
+        const lost = r.plan.dropped || []
+        const texts = lost.map(d => ({ what: d.what, name: d.name || "", text: ownText(d), copied: false })).filter(d => d.text.trim().length > 0)
+        for (let i = texts.length - 1; i >= 0; --i) rescued.insert(0, texts[i])
+        uncopied += texts.length
         if (r.plan.changedElsewhere) {
             restFocus()
             busy = true
@@ -304,9 +323,22 @@ AppDialog {
         planning = hasChange
         focusBack()
     }
+    // Nach dem Speichern offen geblieben: der gespeicherte Stand, neu gelesen.
+    function reload() {
+        restFocus()
+        busy = true
+        draft.load(core.load(projectId))
+        busy = false
+        planning = creating = false
+        ++generation
+        const s = draft.step(place)
+        if (!place.startsWith("@") ? !s || s.gone : place === "@empty") choose(firstPlace())
+        replan()
+        path.forceActiveFocus(Qt.TabFocusReason)
+    }
     // Das Fenster soll schließen: Gibt es etwas zu verlieren, fragt der Dialog zuerst. Sagt, ob er es tut.
     function holdsWindow() {
-        if (!visible || !draft.dirty) return false
+        if (!visible || !unsaved) return false
         if (!asking) leave()
         return true
     }
@@ -321,15 +353,15 @@ AppDialog {
         else leave()
     }
     function leave() {
-        if (!draft.dirty) { close(); return }
+        if (!unsaved) { close(); return }
         restFocus()
         asking = true
         leftButton.forceActiveFocus(Qt.TabFocusReason)
     }
-    function stay() { restFocus(); asking = false; path.forceActiveFocus(Qt.TabFocusReason) }
+    function stay() { restFocus(); asking = false; focusBack() }
 
     // Ohne Änderung schließen Esc und ein Klick daneben wie überall; sonst entscheidet der Dialog.
-    readonly property bool plainClose: !draft.dirty && !planning && !asking && !creating && !path.dragging && (twoColumns || !details)
+    readonly property bool plainClose: !unsaved && !planning && !asking && !creating && !path.dragging && (twoColumns || !details)
     closePolicy: plainClose ? Popup.CloseOnEscape | Popup.CloseOnPressOutside : Popup.NoAutoClose
     Shortcut {
         objectName: "settingsEscape"
@@ -404,11 +436,14 @@ AppDialog {
                 ? dlg.fill(qsTr("Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1."), [dlg.moved.lost.map(dlg.lostName).join(", ")]) : "",
             dlg.planning ? qsTr("Unten stehen die Folgen nach neuem Stand.") : ""])
         Repeater {
-            model: dlg.moved ? dlg.moved.lost.filter(d => d.text.length > 0) : []
+            model: dlg.rescued
             delegate: Flow {
                 id: lostText
-                required property var modelData
-                property bool copied: false
+                required property int index
+                required property string what
+                required property string name
+                required property string text
+                required property bool copied
                 Layout.fillWidth: true
                 spacing: 8
                 Text {
@@ -417,27 +452,41 @@ AppDialog {
                     height: Math.max(implicitHeight, 24)
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.Wrap
-                    text: dlg.lostName(lostText.modelData)
+                    text: dlg.lostName(lostText)
                     color: Theme.textBright
                     font.pixelSize: 13
                 }
                 UpdateButton {
                     objectName: "copyLostText"
                     singleHeight: 24
+                    width: Math.min(implicitWidth, lostText.width)
+                    wrapText: true
                     text: lostText.copied ? qsTr("Kopiert") : qsTr("Ihren Text kopieren")
-                    Accessible.name: text + ", " + dlg.lostName(lostText.modelData)
-                    onClicked: { App.copyToClipboard(lostText.modelData.text); lostText.copied = true }
+                    Accessible.name: text + ", " + dlg.lostName(lostText)
+                    onClicked: {
+                        App.copyToClipboard(lostText.text)
+                        if (lostText.copied) return
+                        dlg.rescued.setProperty(lostText.index, "copied", true)
+                        --dlg.uncopied
+                    }
                 }
             }
         }
     }
+    // Nur, was der Mensch selbst geschrieben hat: Wer an einem Schritt bloß den Namen änderte, bekäme sonst die
+    // gespeicherte Anweisung als „seinen“ Text. `original` ist der Stand, von dem der Entwurf ausging.
     function ownText(d) {
-        const s = d.what === "step" || d.what === "step-instructions" ? draft.step(d.id) : null
-        const p = d.what === "profile" || d.what === "profile-description" ? draft.profile(d.id) : null
-        return s ? s.instructions.trim() : p ? p.description.trim() : ""
+        const step = d.what === "step" || d.what === "step-instructions"
+        if (!step && d.what !== "profile" && d.what !== "profile-description") return ""
+        const now = step ? draft.step(d.id) : draft.profile(d.id)
+        if (!now) return ""
+        const was = JSON.parse(draft.original)
+        const old = (step ? was.steps : was.profiles).find(x => x.id === d.id)
+        const mine = step ? now.instructions : now.description
+        return old && (step ? old.instructions : old.description) === mine ? "" : mine
     }
-    // Der Kasten geht mit der nächsten Eingabe, solange kein Text darin noch zu holen ist.
-    function forgetMoved() { if (!moved || !moved.lost.some(d => d.text.length > 0)) moved = null }
+    // Der Kasten geht mit der nächsten Eingabe, solange darin kein Text steht.
+    function forgetMoved() { if (rescued.count === 0) moved = null }
     function lostName(d) {
         switch (d.what) {
         case "step": return fill(qsTr("Prüfschritt „%1“"), [d.name])

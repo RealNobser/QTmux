@@ -652,8 +652,17 @@ ApplicationWindow {
     // zuerst dessen Rückfrage. Ein schon bestätigtes Beenden hält er nicht mehr auf.
     function draftHoldsWindow() {
         if (quitConfirmed) return false
-        if (projectSettingsDialog.away && projectSettingsDialog.draft.dirty) roleDialog.close()   // holt ihn zurück
+        if (projectSettingsDialog.away && projectSettingsDialog.unsaved) roleDialog.close()   // holt ihn zurück
         return projectSettingsDialog.holdsWindow()
+    }
+    // „Beenden und aktualisieren“ (UpdateQuit.cpp). Nach der Ablehnung zeigt sich der Update-Dialog von selbst wieder; er
+    // läge über der Rückfrage und macht ihr darum Platz.
+    function draftHoldsUpdate() {
+        if (!draftHoldsWindow()) return false
+        window.raise()
+        window.requestActivate()
+        Qt.callLater(function() { if (projectSettingsDialog.asking) updateDialog.close() })
+        return true
     }
     function requestQuit() {
         if (draftHoldsWindow()) return

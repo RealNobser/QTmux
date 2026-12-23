@@ -373,7 +373,9 @@ Rectangle {
                         visible: review.open
                         Layout.fillWidth: true
                         Layout.leftMargin: 20
-                        steps: review.open ? wp.checksOf(review.modelData.node, review.modelData.number) : []
+                        // Wie `reviewsText`: Eine Änderung anderswo im Buch baut die Zeilen nicht neu, der Fokus bleibt.
+                        readonly property string content: JSON.stringify(review.open ? wp.checksOf(review.modelData.node, review.modelData.number) : [])
+                        steps: JSON.parse(content)
                         opened: wp.openChecks[review.key] || ({})
                         onToggled: (gate) => {
                             const m = Object.assign({}, wp.openChecks)

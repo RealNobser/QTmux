@@ -84,9 +84,9 @@ public:
 
     /// Die Prüfschritte eines Auftrags (QTMUX-187), `node` und `number` wie in `openTasks`: {ok, steps:
     /// [{number, gate, name, kind, state: "open" | "passed" | "flagged" | "waived", waitsFor, by: [uid],
-    /// atMs, instructions, asJudged, noChecker, finding}]}. `by`: wer geurteilt hat, bei einem offenen
+    /// atMs, instructions, asJudged, instructionsChanged, noChecker, finding}]}. `by`: wer geurteilt hat, bei einem offenen
     /// Schritt, wer urteilen darf. `atMs`: Zeit des Urteils bzw. der Ausnahme, 0 = keine. `asJudged`: Die
-    /// Prüfanweisung ist die, die beim Urteil galt, sonst die heutige.
+    /// Prüfanweisung ist die, die beim Urteil galt, sonst die heutige; `instructionsChanged`: Sie weicht von der heutigen ab.
     Q_INVOKABLE QVariantMap checks(const QString &node, int number) const;
 
     /// Kachel der Sitzung `sessionId`: {hasTask, taskId, state, gates: [{gate, name, state, waitsFor}],

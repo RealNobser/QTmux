@@ -1462,6 +1462,20 @@ private slots:
                 read(checks);
                 QCOMPARE(words, (QStringList{QStringLiteral("bestanden"), QStringLiteral("beanstandet"), QStringLiteral("ausgenommen"), QStringLiteral("wartet auf Schritt 2")}));
                 QCOMPARE(toggles, 4);
+                // Nichts ragt hinaus, auch nicht mit breiten Zeichen.
+                QVERIFY(QMetaObject::invokeMethod(fly, "open"));
+                QTRY_VERIFY(fly->property("opened").toBool() && checks->width() > 0);
+                QTest::qWait(50);
+                const std::function<void(QQuickItem *)> inside = [&](QQuickItem *i) {
+                    if (!i->isVisible()) return;
+                    const double right = i->mapRectToItem(checks, QRectF(0, 0, i->width(), 1)).right();
+                    if (i->inherits("QQuickText"))
+                        QVERIFY2(right <= checks->width() + 1, qPrintable(i->property("text").toString() + QStringLiteral(" bis %1 von %2").arg(right).arg(checks->width())));
+                    for (QQuickItem *c : i->childItems()) inside(c);
+                };
+                inside(checks);
+                QVERIFY(QMetaObject::invokeMethod(fly, "close"));
+                QTRY_VERIFY(!fly->property("visible").toBool());
                 QVERIFY(!checks->property("expandable").toBool());
                 QVERIFY(tip->property("text").toString().contains(QStringLiteral("○ Review 3: wartet auf Schritt 2")));
             }

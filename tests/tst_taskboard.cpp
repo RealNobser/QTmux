@@ -879,6 +879,7 @@ private slots:
         QCOMPARE(at(0, "by").toStringList(), QStringList{kT});
         QCOMPARE(at(0, "instructions").toString(), QStringLiteral("Alle."));
         QVERIFY(at(0, "asJudged").toBool() && at(0, "atMs").toDouble() > 0);
+        QVERIFY(at(0, "instructionsChanged").toBool() && !at(1, "instructionsChanged").toBool());
         QCOMPARE(at(0, "finding").toString(), QStringLiteral("42 Fälle"));
         QCOMPARE(at(1, "state").toString(), QStringLiteral("open"));
         QCOMPARE(at(1, "waitsFor").toInt(), 0);

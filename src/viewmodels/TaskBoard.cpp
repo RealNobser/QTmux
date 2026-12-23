@@ -567,6 +567,7 @@ QVariantMap TaskBoard::checks(const QString &node, int number) const
                                  {"kind", g.kind == hierarchy::GateKind::Test ? "test" : "review"},
                                  {"state", taskbook::gateStateKey(st)}, {"waitsFor", waitNumber(h, t, key, st)}, {"by", by},
                                  {"atMs", double(at)}, {"instructions", instructions}, {"asJudged", asJudged},
+                                 {"instructionsChanged", asJudged && instructions != g.instructions},
                                  {"noChecker", st == taskbook::GateState::Open && by.isEmpty()}, {"finding", finding}};
         }
         return {{"ok", true}, {"steps", steps}};

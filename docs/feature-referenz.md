@@ -1671,9 +1671,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
     Klick neben den Dialog. 🔑 `NoAutoClose` meldet den nicht: Er kommt über `Overlay.pressed` ohne Ort, ob die Maus im Dialog
     steht, sagt ein `HoverHandler`. Schließt jemand das Fenster oder beendet QTmux, fragt zuerst der Dialog
     (`draftHoldsWindow` in `Main.qml`), auch wenn sein Entwurf hinter dem Rollen-Dialog wartet; ein schon bestätigtes Beenden
-    hält er nicht auf.
-  - Verlorener Text (Prüfanweisung, Beschreibung) bleibt nach „von anderer Stelle geändert“ zum Kopieren stehen, bis der Dialog
-    schließt. Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
+    hält er nicht auf. „Beenden und aktualisieren“ lehnt QTmux dann ab und fragt (`draftHoldsUpdate`); danach löst der Mensch
+    es erneut aus. Beim Abmelden und bei SIGTERM geht der Entwurf verloren, ohne Rückfrage.
+  - Verlorener eigener Text (Prüfanweisung, Beschreibung) bleibt nach „von anderer Stelle geändert“ zum Kopieren stehen, bis der
+    Dialog schließt, auch über mehrere solche Fälle (`rescued`). Ist etwas davon noch nicht kopiert oder steht Text im Kasten
+    „Neues Prüfprofil“, fragt der Dialog vor dem Schließen wie bei einem geänderten Entwurf (`unsaved`). Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
   - Ohne Prüfer führt „Sitzung zum Tester machen …“ zu „Rolle und Zugehörigkeit“ und zurück (`away`, `resume()`); der
     Entwurf bleibt, die Rolle gilt sofort. Kam der Mensch von dort, fehlt der Knopf. Unter 640 px Breite eine Spalte.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame
@@ -2190,7 +2192,8 @@ fragt synchron `requestQuit`. QTmux schließt dann das Hauptfenster aus C++ mit 
 `quitConfirmed` — die eigene Rückfrage „Beenden?“ entfällt NUR auf diesem Weg (der Zustand
 „Bereit“ nennt schon die Zahl der Sitzungen, der Knopf ist die bewusste Entscheidung). Alles
 andere in `onClosing` (Fenster, Layout, Verlauf sichern, Sitzungen beenden) läuft wie immer;
-lehnt das Fenster ab, meldet `requestQuit` false und es passiert nichts. Die Installation
+lehnt das Fenster ab, meldet `requestQuit` false und es passiert nichts. Ein ungespeicherter Entwurf der Projekteinstellungen
+lehnt vorher ab und zeigt seine Rückfrage. Die Installation
 startet der Ablauf erst in `aboutToQuit`.
 Wächter am **echten** Programm: `test_updatequit` startet `qtmux --selftest-update <ordner>
 --update-base-url file://…/tests/fixtures/update/good --selftest-system-installer` als

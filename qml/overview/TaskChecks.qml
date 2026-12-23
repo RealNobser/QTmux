@@ -8,7 +8,7 @@ import QTmux
 //
 // `steps` wie `TaskBoard.checks`, dazu `who`: fertige Namen in der Sprache der Oberfläche. Was fehlt (das Flyout
 // kennt nur Name und Stand), fällt weg. 🔑 Welche Anweisung offen ist, merkt sich der Aufrufer (`opened`,
-// `toggled`): Jede Änderung am Auftragsbuch baut die Zeilen neu.
+// `toggled`): Jeder neue Wert von `steps` baut die Zeilen neu; darum setzt ihn die Übersicht nur bei anderem Inhalt.
 ColumnLayout {
     id: list
     property var steps: []
@@ -103,6 +103,9 @@ ColumnLayout {
                     Text {
                         objectName: "checkState"
                         textFormat: Text.PlainText
+                        Layout.maximumWidth: Math.max(60, list.width * 0.45)
+                        wrapMode: Text.Wrap
+                        horizontalAlignment: Text.AlignRight
                         text: step.condition
                         color: step.modelData.state === "flagged" ? Theme.danger : list.subColor
                         font.pixelSize: 12
@@ -138,8 +141,14 @@ ColumnLayout {
                     singleHeight: 20
                     topPadding: 0; bottomPadding: 0
                     font.pixelSize: 11
-                    text: (step.open ? "▾ " : "▸ ") + qsTr("Prüfanweisung")
-                    Accessible.name: qsTr("Prüfanweisung") + ", " + step.label
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    wrapText: true
+                    // Hat der Mensch sie seit dem Urteil geändert, steht hier die alte; das muss man sehen.
+                    readonly property string what: step.modelData.instructionsChanged === true ? qsTr("Prüfanweisung, nach der geurteilt wurde")
+                                                                                             : qsTr("Prüfanweisung")
+                    text: (step.open ? "▾ " : "▸ ") + what
+                    Accessible.name: what + ", " + step.label
                     Accessible.checkable: true
                     Accessible.checked: step.open
                     onClicked: list.toggled(step.modelData.gate)

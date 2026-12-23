@@ -12,6 +12,8 @@
 // Die Schwester-Apps verfahren auf demselben Weg genauso. Alles andere im
 // Schließen läuft unverändert.
 //
+// Ausnahme: Liegt ein ungespeicherter Entwurf offen, lehnt QTmux ab und fragt danach (`draftHoldsUpdate`).
+//
 // 🔑 Warum synchron: Der Ablauf verlangt sofort die Antwort, ob die App geht
 // (`Config::requestQuit`). Die eigene Rückfrage von QTmux ist ein QML-Dialog und
 // damit asynchron — sie würde mit der 15-s-Frist des Ablaufs kollidieren.

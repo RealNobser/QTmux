@@ -32,6 +32,7 @@
 #include <QTranslator>
 #include <QtTest>
 
+#include "UiTestEnv.h"
 #include "gate_helpers.h"
 #include "ColorScheme.h"
 #include "FamilySetup.h"
@@ -232,6 +233,7 @@ private:
 private slots:
     void initTestCase()
     {
+        qtmux_test::applyWideFontIfAsked();
         QVERIFY(m_dir.isValid() && m_settings.isValid());
         QStandardPaths::setTestModeEnabled(true);
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -3826,6 +3828,32 @@ private slots:
         QCOMPARE(findItem(findItem(rig.item(name), "check-c"), "checkSign")->property("text").toString(), QString());
         for (const char *c : {"check-a", "check-b"}) QVERIFY(QMetaObject::invokeMethod(findItem(findItem(rig.item(name), QString::fromLatin1(c)), "checkToggle"), "clicked"));
         QTRY_COMPARE(part("check-a", "checkInstructions"), QStringLiteral("Von damals <b>."));
+        // Weicht sie von der heutigen ab, sagt die Zeile es; bei einem offenen Schritt nie.
+        QVERIFY2(part("check-a", "checkToggle").endsWith(QStringLiteral("Prüfanweisung, nach der geurteilt wurde")), qPrintable(part("check-a", "checkToggle")));
+        QVERIFY2(part("check-b", "checkToggle").endsWith(QStringLiteral(" Prüfanweisung")), qPrintable(part("check-b", "checkToggle")));
+        // Nichts ragt aus dem Seitenfeld, auch nicht mit breiten Zeichen.
+        QVERIFY(sceneStill(rig.win));
+        const QRectF panel = rig.item("waitingPanel")->mapRectToScene(QRectF(0, 0, rig.item("waitingPanel")->width(), 1));
+        const std::function<void(QQuickItem *)> inside = [&](QQuickItem *i) {
+            if (!i->isVisible()) return;
+            const QRectF s = i->mapRectToScene(QRectF(0, 0, i->width(), 1));
+            if (i->inherits("QQuickText"))
+                QVERIFY2(s.right() <= panel.right() + 1, qPrintable(i->objectName() + u' ' + i->property("text").toString() + QStringLiteral(" bis %1 von %2").arg(s.right()).arg(panel.right())));
+            for (QQuickItem *c : i->childItems()) inside(c);
+        };
+        inside(rig.item(name));
+        // Ändert sich das Buch anderswo, bleibt der Fokus auf dem aufgeklappten Schritt.
+        if (rig.win->isActive()) {
+            QPointer<QQuickItem> toggle = findItem(findItem(rig.item(name), "check-b"), "checkToggle");
+            toggle->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(toggle && toggle->hasActiveFocus());
+            QSignalSpy changed(&rig.board, SIGNAL(waitingChanged()));
+            QVERIFY(book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Anderswo", {}).ok);
+            QTRY_VERIFY(changed.size() > 0);
+            QTest::qWait(0);
+            QCoreApplication::processEvents();
+            QVERIFY(toggle && toggle->hasActiveFocus());
+        }
         QCOMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
         QCOMPARE(part("check-c", "checkInstructions"), QStringLiteral("(fehlt)"));
         shoot(rig.win, QStringLiteral("wartende-pruefung-schritte"));

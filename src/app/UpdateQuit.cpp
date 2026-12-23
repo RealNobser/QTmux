@@ -19,6 +19,16 @@ bool quitForUpdate(QQmlApplicationEngine &engine)
     // nicht kam.
     qInfo("QTmux: Beenden fuer das Update (confirmQuit=%d).",
           win->property("confirmQuit").toBool() ? 1 : 0);
+    // Ungespeicherte Arbeit (Entwurf der Projekteinstellungen): nicht still wegwerfen. QTmux lehnt ab und fragt
+    // „Änderungen verwerfen?“; danach löst der Mensch das Update erneut aus. Kein Warten, der Ablauf ist sofort frei.
+    if (win->metaObject()->indexOfMethod("draftHoldsUpdate()") >= 0) {
+        QVariant held;
+        QMetaObject::invokeMethod(win, "draftHoldsUpdate", Q_RETURN_ARG(QVariant, held));
+        if (held.toBool()) {
+            qInfo("QTmux: Beenden fuer das Update abgelehnt, ein Entwurf ist nicht gespeichert.");
+            return false;
+        }
+    }
     const QVariant before = win->property("quitConfirmed");
     win->setProperty("quitConfirmed", true);
     // Synchron: Main.qml `onClosing` läuft jetzt — sichert und beendet die
