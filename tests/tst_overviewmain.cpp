@@ -2018,11 +2018,75 @@ private slots:
         QVERIFY(show(longText));
         QCOMPARE(text->property("text").toString(), longText);
         QVERIFY(text->property("lineCount").toInt() > 1 && !text->property("truncated").toBool());
+        const auto lasts = [&] { return qobject_cast<QObject *>(byId(QStringLiteral("hideTimer")))->property("interval").toInt(); };
+        QVERIFY(lasts() > 2600 && lasts() <= 10000);
         auto *box = qobject_cast<QQuickItem *>(toast);
         const QRectF frame = box->mapRectToScene(QRectF(0, 0, box->width(), box->height()));
         QVERIFY(QRectF(QPointF(), QSizeF(m_win->size())).contains(frame));
         QVERIFY(frame.contains(text->mapRectToScene(QRectF(0, 0, text->property("contentWidth").toReal(), text->property("contentHeight").toReal()))));
         if (const QString d = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR"); !d.isEmpty()) m_win->grabWindow().save(d + QStringLiteral("/hinweis-lang.png"));
+        // Was weit darüber hinausgeht, kürzt am Ende: Der Anfang bleibt im Fenster.
+        QVERIFY(show(longText.repeated(30)));
+        QVERIFY(text->property("truncated").toBool());
+        QVERIFY(QRectF(QPointF(), QSizeF(m_win->size())).contains(box->mapRectToScene(QRectF(0, 0, box->width(), box->height()))));
+        QCOMPARE(lasts(), 10000);
+    }
+
+    // Der Fokus fällt nie auf den bloßen Fensterinhalt: „Familie auflösen …“ aus der Seitenleiste, die Sitzung,
+    // in der man zuletzt tippte, endet hinter der Rückfrage. Ebenso ein allgemeiner Dialog.
+    void theKeyboardSurvivesASessionEndingBehindADialog_data()
+    {
+        QTest::addColumn<QString>("id");
+        QTest::newRow("familie-aufloesen") << "projectDeleteDialog";
+        QTest::newRow("auftrag-beenden") << "taskCloseDialog";
+        QTest::newRow("allgemein") << "sshDialog";
+    }
+    void theKeyboardSurvivesASessionEndingBehindADialog()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, id);
+        showWindow(0);
+        QObject *dlg = byId(id), *menu = byId(QStringLiteral("nodeMenu"));
+        const int windows = m_windows->count();
+        QVERIFY(m_store->upsertFamily({QStringLiteral("ende"), QStringLiteral("Endfamilie")}));
+        QVERIFY(m_store->upsertProject({.id = QStringLiteral("ep"), .name = QStringLiteral("Endprojekt"), .familyId = QStringLiteral("ende")}));
+        const auto drop = [&] {
+            if (m_windows->count() == windows) return;
+            QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, m_windows->count() - 1));
+            dropClosedTiles();
+        };
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {dlg, menu}) QMetaObject::invokeMethod(d, "close");
+            drop();
+            m_store->removeProject(QStringLiteral("ep"));
+            m_store->removeFamily(QStringLiteral("ende"));
+        });
+        QVERIFY(addWindow());
+        QTRY_VERIFY(terminalHasFocus());
+        if (id == QLatin1String("projectDeleteDialog")) {
+            QTRY_VERIFY(headOf(QStringLiteral("Endfamilie")));
+            QVERIFY(sceneStill(m_win));
+            QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(headOf(QStringLiteral("Endfamilie"))));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QVERIFY(sceneStill(m_win));
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            QQuickItem *entry = nullptr;
+            for (QQuickItem *i : all) if (i->inherits("QQuickMenuItem") && i->isVisible() && i->property("text").toString() == QStringLiteral("Familie auflösen …")) entry = i;
+            QVERIFY(entry);
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(entry));
+        } else {
+            QVERIFY(QMetaObject::invokeMethod(dlg, "open"));
+        }
+        QTRY_VERIFY(dlg->property("opened").toBool() && !terminalHasFocus());
+        drop();
+        // Erst zur Ruhe kommen lassen: Schlösse er sofort, holte das neue Fenster den Fokus gerade noch selbst.
+        QVERIFY(sceneStill(m_win));
+        QTest::qWait(100);
+        QVERIFY(dlg->property("opened").toBool() && !terminalHasFocus());
+        QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY2(QTest::qWaitFor([&] { return terminalHasFocus(); }, 3000), qPrintable(QDebug::toString(focusTarget())));
     }
 
     // Das Rezept „Nachprüfung“ (N1 bis N7) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in

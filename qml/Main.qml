@@ -1956,6 +1956,12 @@ ApplicationWindow {
         if (t) t.forceActiveFocus()
     }
     readonly property bool paletteOpen: cmdPopup.visible
+    // 🔑 Die Tastatur liegt nie auf dem bloßen Fensterinhalt, sonst gingen Tasten bis zum nächsten Klick ins
+    // Leere. Dahin fällt sie, wenn verschwindet, was sie zurückbekommen sollte: Ein Dialog schließt, und die
+    // Sitzung dahinter ist inzwischen zu Ende. Die Regel hängt am Fenster statt an den Dialogen; so gilt sie
+    // für jeden, auch für den nächsten. Ein offener Dialog holt sie sich vorher selbst (DialogFocusGuard).
+    onActiveFocusItemChanged: if (activeFocusItem === contentItem) Qt.callLater(rescueFocus)
+    function rescueFocus() { if (window.activeFocusItem === window.contentItem) window.focusActivePane() }
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
     function focusActivePane() {
         Qt.callLater(function() {
@@ -4455,14 +4461,14 @@ ApplicationWindow {
         id: taskCloseDialog
         board: taskBoard
         stageText: (t) => overviewLoader.item ? overviewLoader.item.stageText(t) : ""
-        onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+        onClosed: window.focusAfterDialog()
     }
     ProjectDeleteDialog {
         id: projectDeleteDialog
         setup: ProjectSettingsSetup {}
         familySetup: familyDialog.setup
         board: taskBoard
-        onClosed: if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+        onClosed: window.focusAfterDialog()
     }
     // --- Familien-Ebene: Menüs, Knöpfe und Ziehen enden alle hier.
     function openFamilyDialog(projectId) { familyDialog.openCreateWith(projectId ? [projectId] : []) }
@@ -4638,12 +4644,8 @@ ApplicationWindow {
         }
         onLoaded: item.forceActiveFocus()
     }
-    // Der Dialog gibt den Fokus dahin zurück, woher er kam. Endete dort inzwischen die Sitzung, gäbe es die
-    // Stelle nicht mehr, und Tasten gingen bis zum nächsten Klick ins Leere.
-    function focusAfterDialog() {
-        if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
-        else if (window.activeFocusItem === window.contentItem) window.focusActivePane()
-    }
+    // Nach einem Dialog über der Übersicht gehört ihr die Tastatur wieder.
+    function focusAfterDialog() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     Connections {
         target: roleDialog
         function onClosed() { window.focusAfterDialog() }
@@ -4707,13 +4709,16 @@ ApplicationWindow {
             // Toasts nennen Namen von Projekten, Gruppen und Pfaden: nie als Rich Text lesen.
             textFormat: Text.PlainText
             text: toast.text
-            // Ein langer Grund bricht um: Er läuft nicht aus dem Fenster und verliert sein Ende nicht.
+            // Ein langer Grund bricht um: Er läuft nicht aus dem Fenster und verliert sein Ende nicht. Erst was
+            // weit über einen Grund hinausgeht, kürzt am Ende; sonst wüchse der Hinweis oben hinaus.
+            maximumLineCount: 12
+            elide: Text.ElideRight
             width: Math.min(Math.ceil(implicitWidth), window.width - 60)
             wrapMode: Text.Wrap
             color: Theme.textBright
             font.pixelSize: 12
         }
-        Timer { id: hideTimer; interval: Math.max(2600, toast.text.length * 60);   // Zeit zum Lesen
+        Timer { id: hideTimer; interval: Math.min(10000, Math.max(2600, toast.text.length * 60))   // Zeit zum Lesen
                 onTriggered: toast.opacity = 0 }
     }
 
