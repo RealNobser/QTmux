@@ -94,9 +94,6 @@ struct Applied {
     /// Umbenanntes Prüfprofil: Reviewer an der Familie, die den alten Namen behalten, weil ein anderes
     /// Projekt der Familie ihn auch führt. Neuer Name → Sitzungen.
     QList<QPair<QString, QStringList>> leftBehind;
-    /// Umgekehrt: Der neue Name gilt in einem anderen Projekt der Familie schon, und diese Reviewer an der
-    /// Familie tragen ihn. Ein Schritt, der das Prüfprofil verlangt, nimmt danach auch ihr Urteil.
-    QList<QPair<QString, QStringList>> joined;
 };
 /// Trägt einen fehlerfreien Entwurf ein. Eine neue Kennung bekommen neue Schritte und solche, bei denen
 /// sich ändert, WER urteilen darf: andere Art, anderes verlangtes Prüfprofil, von „jeder Reviewer“ auf ein

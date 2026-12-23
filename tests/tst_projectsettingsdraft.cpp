@@ -460,6 +460,72 @@ private slots:
         QCOMPARE(kinds(rig.plan([&] { QVariantMap e = rig.open(); edit(&e, "profiles", 1, "name", "aussen"); return e; }())), QStringList{});
     }
 
+    /// Der Kreis der Prüfer wächst nie still, gleich auf welchem Weg.
+    void aGrowingCircleOfCheckersIsAlwaysTold_data()
+    {
+        QTest::addColumn<bool>("missing");
+        QTest::newRow("Reviewer am Projekt traegt noch den Namen") << false;
+        QTest::newRow("fehlendes Profil, durch Umbenennen gefuellt") << true;
+    }
+    void aGrowingCircleOfCheckersIsAlwaysTold()
+    {
+        QFETCH(bool, missing);
+        Rig rig;
+        rig.store.setMembership({"rx", {NodeKind::Project, "P1"}, Role::Reviewer, "alt"});    // „alt“ führt niemand mehr
+        QVariantMap d;
+        if (missing) {
+            Project p = rig.p();
+            p.gates[1].profile = QStringLiteral("alt");
+            QVERIFY(rig.store.upsertProject(p));
+            d = rig.open();
+            edit(&d, "profiles", 0, "name", "alt");
+            edit(&d, "steps", 1, "profile", rig.pid("intern"));
+        } else {
+            d = rig.open();
+            edit(&d, "profiles", 0, "name", "alt");
+        }
+        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-joined");
+        QCOMPARE(c.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(c.value("sessions").toStringList(), missing ? (QStringList{"r1", "rf"}) : QStringList{"rx"});
+        QCOMPARE(c.value("steps").toStringList(), QStringList{"Lesen"});
+        QCOMPARE(c.value("name").toString(), QStringLiteral("alt"));
+        QCOMPARE(c.value("id").toString(), rig.pid("intern"));
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().gates.at(1).id, QStringLiteral("s"));
+    }
+
+    /// Bestätigt ist, was dastand: Ein anderer Auftrag bei gleicher Zahl macht die Bestätigung ungültig.
+    void theConfirmationCoversWhatIsShown()
+    {
+        Rig rig;
+        const TaskRef one = rig.task(State::InReview, QStringLiteral("eins")), two = rig.task(State::InReview, QStringLiteral("zwei"));
+        OpArgs a;
+        a.commit = A;
+        a.gate = QStringLiteral("u");
+        rig.must("t1", one, Op::Verdict, a);
+        QVariantMap d = rig.open();
+        QVariantList l = d.value("steps").toList();
+        l.prepend(newStep("n", "Zuerst"));
+        d.insert("steps", l);
+        const QVariantMap before = rig.plan(d);
+        rig.must("c1", one, Op::Withdraw);
+        rig.must("t1", two, Op::Verdict, a);
+        const QVariantMap after = rig.plan(d);
+        const auto stays = [](const QVariantMap &p) { return at(p.value("consequences").toList(), "kind", "step-stays-passed"); };
+        QCOMPARE(kinds(before), kinds(after));                        // dieselben Arten, dieselbe Zahl
+        QCOMPARE(stays(before).value("count"), stays(after).value("count"));
+        QCOMPARE(column(stays(after).value("tasks").toList(), "title"), QStringList{"zwei"});
+        QCOMPARE(rig.draft.save("P1", d, before.value("confirm").toString(), true).value("error").toString(), QStringLiteral("changed"));
+        QCOMPARE(rig.p().gates.size(), 2);
+        // Ein Schrittname, anderswo geändert.
+        const QString then = after.value("confirm").toString();
+        Project p = rig.p();
+        p.gates[0].name = QStringLiteral("Umbenannt");
+        QVERIFY(rig.store.upsertProject(p));
+        QCOMPARE(rig.draft.save("P1", d, then, true).value("error").toString(), QStringLiteral("changed"));
+        QCOMPARE(rig.p().gates.size(), 2);
+    }
+
     /// M3: Ein neuer Schritt bekommt nie die Kennung, die die Übernahme für einen alten berechnet hätte.
     void aNewStepNeverRevivesAnOldVerdict()
     {
