@@ -85,7 +85,7 @@ AppDialog {
     function replan() {
         if (busy || projectId.length === 0) return
         plan = core.plan(projectId, draft.draft())
-        ack.checked = false
+        ack.checked = false         // galt den Folgen von eben; jeder Weg dorthin rechnet neu
     }
     Connections {
         target: dlg.draft
@@ -264,7 +264,6 @@ AppDialog {
         creating = false
         restFocus()
         planning = true
-        ack.checked = false
         settle()
         leftButton.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -274,7 +273,6 @@ AppDialog {
         busy = false
         if (r.ok) { close(); return }
         settle()                            // was jetzt dasteht, hat der Mensch noch nicht gesehen
-        ack.checked = false
         if (!r.plan) { plan = r; return }
         if (r.error !== "changed") { replan(); return }
         const lost = r.plan.dropped || []

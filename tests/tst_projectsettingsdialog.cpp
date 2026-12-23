@@ -343,6 +343,7 @@ private slots:
         QVERIFY(r.item("noChecker")->property("title").toString().startsWith(QStringLiteral("Kein Reviewer trägt das Prüfprofil „extern“.")));
         QVERIFY(r.item("makeChecker")->isEnabled());
         // „Neues Prüfprofil …“ wählt nichts, sondern öffnet den Kasten.
+        box->setProperty("currentIndex", 3);            // so steht die Liste nach der Wahl durch den Menschen
         QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 3));
         QTRY_VERIFY(r.item("profileCreateBox"));
         QCOMPARE(box->property("currentIndex").toInt(), 2);
@@ -593,6 +594,7 @@ private slots:
             const int boxes = int(r.shownConsequences().size());
             QVERIFY(boxes > 0);
             QCOMPARE(r.item("consequenceMore") != nullptr, n == 5);
+            QCOMPARE(r.count("consequenceTask"), boxes * (n == 4 ? 4 : 3));
             if (n == 4) continue;
             QCOMPARE(r.text("consequenceMore"), QStringLiteral("und 2 weitere zeigen"));
             const int before = r.count("consequenceTask");
@@ -773,6 +775,12 @@ private slots:
         QTest::keyClick(r.win, Qt::Key_Escape);
         QVERIFY(r.open() && r.line() != QStringLiteral("Änderungen verwerfen?"));
         QCOMPARE(r.count("stepRow"), 3);
+        QTest::keyClick(r.win, Qt::Key_Escape);
+        // Ohne Fokusring auf einem Knopf bearbeitet auch Enter weiter; es verwirft nie.
+        QVERIFY(dialogsSettled(r.dlg));
+        r.dlg->property("contentItem").value<QQuickItem *>()->forceActiveFocus();
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QVERIFY(r.open() && r.line() != QStringLiteral("Änderungen verwerfen?"));
         QTest::keyClick(r.win, Qt::Key_Escape);
         r.click("settingsApply");                       // „Verwerfen“
         QTRY_VERIFY(!r.open());
