@@ -88,9 +88,9 @@ Rectangle {
     function kindDetail(e) {
         switch (e.kind) {
         case "exception":
-            return (e.bySession >= 0 ? fill(qsTr("„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“."),
+            return (e.bySession >= 0 ? fill(qsTr("„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“."),
                                             [e.byTitle, e.bySession, placeOf(e), e.gateName])
-                                     : fill(qsTr("In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr."),
+                                     : fill(qsTr("In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr."),
                                             [placeOf(e), e.gateName]))
                  + ((e.reason || "").length > 0 ? " " + qsTr("Begründung: %1").arg(e.reason) : "")
         case "release":

@@ -11,7 +11,7 @@ ToolTip {
     padding: 8
     // Reiner Text: Viele ToolTips zeigen Titel und Pfade von Programmen; Auszeichnung nutzt keiner.
     property int textFormat: Text.PlainText
-    // Mehrzeilige Auskünfte (eine Zeile je Tor, je Sitzung) setzen den Deckel höher.
+    // Mehrzeilige Auskünfte (eine Zeile je Prüfschritt, je Sitzung) setzen den Deckel höher.
     property int maxLines: 4
     // Nicht über den Bildschirmrand hinaus laufen lassen; lange Pfade brechen um.
     contentItem: Text {

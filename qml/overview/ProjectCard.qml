@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QTmux
 
 // Ein Projekt in der Übersicht (QTMUX-168, Entwurf Tafel 4): Kopf mit Kürzel und Anzahl,
-// Prüfkette als Tore, Auslieferungsregel, Coordinator, „Führt aus“, „Prüft im Projekt“, Befunde
+// Prüfkette mit ihren Prüfschritten, Auslieferungsregel, Coordinator, „Führt aus“, „Prüft im Projekt“, Befunde
 // und offene Aufträge. Eingeklappt eine Zeile mit Zählern je Rolle und Aufträgen.
 // Eine Sitzung darf hierher gezogen werden; die Karte zeigt, was beim Loslassen passiert.
 //

@@ -1416,8 +1416,8 @@ private slots:
             auto *tip = tile->findChild<QObject *>(QStringLiteral("tileTip"));
             QVERIFY(tip);
             const QString text = tip->property("text").toString();
-            for (const char *line : {"Tore: 1 von 5 bestanden", "✓ Review 0: bestanden", "✕ Review 1: beanstandet",
-                                     "– Review 2: Ausnahme gewährt", "○ Review 3: offen", "? Review 4: Stand unbekannt"})
+            for (const char *line : {"Prüfschritte: 1 von 5 bestanden", "✓ Review 0: bestanden", "✕ Review 1: beanstandet",
+                                     "– Review 2: ausgenommen", "○ Review 3: offen", "? Review 4: Stand unbekannt"})
                 QVERIFY2(text.contains(QString::fromUtf8(line)), line);
             QVERIFY(!text.contains(QStringLiteral("x-neu")));
             // Alle Zeilen haben Platz: nichts fällt der Kürzung in der Mitte zum Opfer.
@@ -1432,7 +1432,10 @@ private slots:
             for (int i = 0; i < 15; ++i) gates << gates.first();
             t["gates"] = gates;
             obj->setProperty("task", t);
-            QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 8 weitere Tore")));
+            QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 8 weitere Prüfschritte")));
+            t["gates"] = gates.mid(0, 13);
+            obj->setProperty("task", t);
+            QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 1 weiterer Prüfschritt")));
             t["state"] = QStringLiteral("x-stufe");
             obj->setProperty("task", t);
             QTRY_COMPARE(named(tile, "taskStage")->property("text").toString(), QStringLiteral("· Stand unbekannt"));
@@ -1856,7 +1859,10 @@ private slots:
         row("SidebarTile", "freigegeben", "approved");
         row("SidebarTile", "darf ausliefern", "cleared to ship");
         row("SidebarTile", "Weitere Sitzungen hier:", "Other sessions here:");
-        row("SidebarTile", "Tore: %1 von %2 bestanden", "Gates: %1 of %2 passed");
+        row("SidebarTile", "Prüfschritte: %1 von %2 bestanden", "Checks: %1 of %2 passed");
+        row("SidebarTile", "… und %1 weitere Prüfschritte", "… and %1 more checks");
+        row("SidebarTile", "… und 1 weiterer Prüfschritt", "… and 1 more check");
+        row("SidebarTile", "ausgenommen", "skipped");
         row("SidebarNodeHeader", "%1 wartet", "%1 waiting");
         row("NodeContextMenu", "Ausklappen", "Expand");
         row("NodeContextMenu", "Einklappen", "Collapse");

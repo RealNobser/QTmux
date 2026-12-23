@@ -12,7 +12,7 @@ import QTmux
 //
 // 🔑 Entschieden wird, was dasteht. Der Dialog hält den Stand vom Öffnen (`info`); der Schlüssel
 // nennt Commit, Nummer der Vorlage und was ausgeliefert wird. Wartet genau dieser Eintrag nicht mehr, sagt er das, sperrt
-// die Handgriffe und zeigt nie still den neuen Stand. Ändert sich nur der Stand der Tore, zeigt er
+// die Handgriffe und zeigt nie still den neuen Stand. Ändert sich nur der Stand der Prüfschritte, zeigt er
 // ihn an, nimmt das Häkchen zurück und sagt es.
 //
 // „Später“ schließt nur; der Eintrag bleibt im Seitenfeld (dort räumt „Später“ ihn bis zum nächsten
@@ -48,7 +48,7 @@ AppDialog {
         return s === "passed" ? qsTr("bestanden") : s === "flagged" ? qsTr("beanstandet")
              : s === "waived" ? qsTr("ausgenommen") : qsTr("offen")
     }
-    function stateMark(s) { return s === "passed" ? "✓" : s === "flagged" ? "!" : s === "waived" ? "–" : "○" }
+    function stateMark(s) { return s === "passed" ? "✓" : s === "flagged" ? "✕" : s === "waived" ? "–" : "○" }
     function stateColor(s) { return s === "passed" ? Theme.ok : s === "flagged" ? Theme.danger : s === "waived" ? Theme.warn : Theme.muted }
     function gateText(g) {
         return [g.name].concat(g.by.map(p => person(p.title, p.id))).concat([stateWord(g.state)]).join(" · ")
@@ -71,7 +71,7 @@ AppDialog {
         laterButton.forceActiveFocus(Qt.TabFocusReason)
     }
     // Was eben noch frei war, ist jetzt gesperrt: Häkchen fort, Fokus zurück auf „Später“ bzw.
-    // „Schließen“, im zweiten Schritt auf „Zurück“: Dort stehen die Tore nicht, und wer sie prüfen will,
+    // „Schließen“, im zweiten Schritt auf „Zurück“: Dort stehen die Prüfschritte nicht, und wer sie prüfen will,
     // geht zurück. Ein Feld, in dem der Mensch gerade tippt, behält den Fokus: Sonst löste das nächste
     // Leerzeichen den Knopf aus, zu dem er sprang.
     function tell(why) {
@@ -101,7 +101,7 @@ AppDialog {
         info = d
         tell(gatesChanged)
     }
-    readonly property string gatesChanged: qsTr("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
+    readonly property string gatesChanged: qsTr("Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal.")
     function decide(grant) {
         if (lapsed || settling || (grant && !agree.checked)) return
         acting = true
@@ -109,7 +109,7 @@ AppDialog {
         acting = false
         if (why.length === 0) { close(); return }
         // Wartet der Eintrag noch, gilt er weiter: Der Schlüssel nennt Commit, Vorlage und Auslieferung.
-        // Anders sein können nur die Tore; der Dialog zeigt sie neu und sagt es, das Häkchen ist fort.
+        // Anders sein können nur die Prüfschritte; der Dialog zeigt sie neu und sagt es, das Häkchen ist fort.
         const d = board.details(key)
         if (d.ok) {
             const same = stand(d) === stand(info)
@@ -173,7 +173,7 @@ AppDialog {
             font.pixelSize: 13
         }
     }
-    // Ein Tor mit seinem Stand. Zeichen als Text, nicht als Shape: rollt in jeder Zeichenart mit.
+    // Ein Prüfschritt mit seinem Stand. Zeichen als Text, nicht als Shape: rollt in jeder Zeichenart mit.
     component GateLine: RowLayout {
         id: line
         required property var modelData
@@ -313,7 +313,7 @@ AppDialog {
                     objectName: "factNoGates"
                     visible: dlg.release && !dlg.declining && dlg.gates.length === 0
                     label: qsTr("Urteile")
-                    value: qsTr("Keine. Die Prüfkette hat keine Tore.")
+                    value: qsTr("Keine. Die Prüfkette hat keine Prüfschritte.")
                 }
                 GateRows {
                     objectName: "factSkipped"
@@ -380,7 +380,7 @@ AppDialog {
                     Layout.fillWidth: true
                     Layout.bottomMargin: 6
                     text: dlg.release ? qsTr("Der Auftrag geht zur Nachbesserung zurück. Die Prüfung beginnt danach neu.")
-                                      : qsTr("Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.")
+                                      : qsTr("Der Prüfschritt bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Theme.textBright

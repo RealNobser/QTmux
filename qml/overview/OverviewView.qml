@@ -158,7 +158,10 @@ FocusScope {
         const ts = allTasks()
         for (let k = 0; k < ts.length; ++k) {
             if (ts[k].state === "in-review")
-                out.push({ taskId: ts[k].taskId, text: qsTr("%1 · %2 von %3 Toren bestanden").arg(ts[k].title).arg(ts[k].passed).arg(ts[k].gateCount) })
+                // Der Titel nicht über `arg`: Ein „%2“ darin nähme die Zahl an sich.
+                out.push({ taskId: ts[k].taskId, text: ts[k].title + " · "
+                           + (ts[k].gateCount === 1 ? qsTr("%1 von 1 Prüfschritt bestanden").arg(ts[k].passed)
+                                                    : qsTr("%1 von %2 Prüfschritten bestanden").arg(ts[k].passed).arg(ts[k].gateCount)) })
         }
         return out
     }

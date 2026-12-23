@@ -2495,7 +2495,7 @@ private slots:
             QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
         } else {
             QCOMPARE(gate(gateItem("review:sicherheit")), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
-            has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The review chain of “Eins” stays unchanged.")
+            has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The check chain of “Eins” stays unchanged.")
                                             : QStringLiteral("Gilt nur für %1. Die Prüfkette von „Eins“ bleibt unverändert.")).arg(label));
             has("factRequesterValue", QStringLiteral("Lauf %4 (#%2) · ").replace("%2", QString::number(idOf(1))));
             QCOMPARE(textOf(rig, "decisionReason"), reason);
@@ -2507,7 +2507,7 @@ private slots:
         QTRY_VERIFY(shown(rig, "decisionNote"));
         QTRY_VERIFY(rig.item("decisionSend")->isEnabled());
         QVERIFY(sceneStill(rig.win));
-        has("declineEffect", release ? (english ? "goes back for rework" : "zur Nachbesserung zurück") : (english ? "stays in the review chain" : "bleibt in der Prüfkette"));
+        has("declineEffect", release ? (english ? "goes back for rework" : "zur Nachbesserung zurück") : (english ? "stays in the check chain" : "bleibt in der Prüfkette"));
         shoot(rig.win, QStringLiteral("entscheidung-") + QString::fromLatin1(QTest::currentDataTag()) + QStringLiteral("-ablehnen"));
         const bool texts = !textOf(rig, "decisionSend").contains(QStringLiteral("undefined"));
         QVERIFY(texts);
@@ -2659,7 +2659,7 @@ private slots:
         e.gates.removeFirst();   // „Test“ fällt aus der Kette
         QVERIFY(rig.store.upsertProject(e));
         QTRY_VERIFY(!rig.item("decisionGrant")->isEnabled());
-        QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QTRY_VERIFY(!rig.item(gateItem("test")));
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
         rig.click("decisionAgree");
@@ -2689,7 +2689,7 @@ private slots:
         rig.click("decisionGrant");
         rig.board.blockSignals(was);
         const QString why = qtmux::taskbook::reasonText(qtmux::taskbook::Reason::GatesOpen);
-        QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
+        QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QCOMPARE(releaseKey(rig), key);
         QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item(gateItem("test")));
         QVERIFY(!rig.item("decisionGrant")->isEnabled());
@@ -3775,13 +3775,13 @@ private slots:
         QTest::addColumn<bool>("english");
         const struct { const char *kind, *title, *detail, *handle, *titleEn, *detailEn; } rows[] = {
             {"exception", "Ausnahme von der Prüfkette",
-             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Tor „Review sicherheit“. Begründung: kein Prüfer da", "review-",
-             "Exception to the review chain",
-             "“Lauf %4” (#%2) asks for an exception from the gate “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
+             "„Lauf %4“ (#%2) bittet in Projekt „Eins“ um eine Ausnahme vom Prüfschritt „Review sicherheit“. Begründung: kein Prüfer da", "review-",
+             "Exception to the check chain",
+             "“Lauf %4” (#%2) asks for an exception from the check “Review sicherheit” in project “Eins”. Reason: kein Prüfer da"},
             {"exception-gone", "Ausnahme von der Prüfkette",
-             "In Projekt „Eins“ ist eine Ausnahme vom Tor „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "review-decline",
-             "Exception to the review chain",
-             "An exception from the gate “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
+             "In Projekt „Eins“ ist eine Ausnahme vom Prüfschritt „Review sicherheit“ erbeten. Die Sitzung läuft nicht mehr. Begründung: kein Prüfer da", "review-decline",
+             "Exception to the check chain",
+             "An exception from the check “Review sicherheit” was requested in project “Eins”. The session is no longer running. Reason: kein Prüfer da"},
             {"release", "Auslieferung freigeben", "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Auslieferung geben Sie frei.", "review-",
              "Approve release", "The review in project “Eins” is complete. You approve the release."},
             {"release-vacant", "Auslieferung freigeben",

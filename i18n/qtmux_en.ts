@@ -3817,16 +3817,21 @@ Qt %1</translation>
         <translation>in review · %1 of %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="161"/>
-        <source>%1 · %2 von %3 Toren bestanden</source>
-        <translation>%1 · %2 of %3 gates passed</translation>
+        <location filename="../qml/overview/OverviewView.qml" line="163"/>
+        <source>%1 von 1 Prüfschritt bestanden</source>
+        <translation>%1 of 1 check passed</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/OverviewView.qml" line="164"/>
+        <source>%1 von %2 Prüfschritten bestanden</source>
+        <translation>%1 of %2 checks passed</translation>
     </message>
     <message>
         <source>%1 · %2</source>
         <translation type="vanished">%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="174"/>
+        <location filename="../qml/overview/OverviewView.qml" line="177"/>
         <source>%1 · Freigabe durch %2</source>
         <translation>%1 · approval by %2</translation>
     </message>
@@ -3835,117 +3840,117 @@ Qt %1</translation>
         <translation type="vanished">%1 · approval by you</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="323"/>
+        <location filename="../qml/overview/OverviewView.qml" line="326"/>
         <source>Nicht möglich: %1</source>
         <translation>Not possible: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="324"/>
+        <location filename="../qml/overview/OverviewView.qml" line="327"/>
         <source>Loslassen: %1</source>
         <translation>Drop: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="325"/>
+        <location filename="../qml/overview/OverviewView.qml" line="328"/>
         <source>Vorher sehen Sie, was sich für offene Aufträge ändert.</source>
         <translation>You will first see what changes for open tasks.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="432"/>
+        <location filename="../qml/overview/OverviewView.qml" line="435"/>
         <source>Terminals</source>
         <translation>Terminals</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="438"/>
+        <location filename="../qml/overview/OverviewView.qml" line="441"/>
         <source>Übersicht</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="452"/>
+        <location filename="../qml/overview/OverviewView.qml" line="455"/>
         <source>Wartet auf Sie (%1)</source>
         <translation>Waiting for you (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="452"/>
+        <location filename="../qml/overview/OverviewView.qml" line="455"/>
         <source>Wartet auf Sie</source>
         <translation>Waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="473"/>
+        <location filename="../qml/overview/OverviewView.qml" line="476"/>
         <source>Filtern: Name, Rolle, Kennung …</source>
         <translation>Filter: name, role, ID …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="496"/>
+        <location filename="../qml/overview/OverviewView.qml" line="499"/>
         <source>Verkleinern</source>
         <translation>Zoom out</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="505"/>
+        <location filename="../qml/overview/OverviewView.qml" line="508"/>
         <source>%1 %</source>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="514"/>
+        <location filename="../qml/overview/OverviewView.qml" line="517"/>
         <source>Vergrößern</source>
         <translation>Zoom in</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="520"/>
+        <location filename="../qml/overview/OverviewView.qml" line="523"/>
         <source>Alles ausklappen</source>
         <translation>Expand all</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="520"/>
+        <location filename="../qml/overview/OverviewView.qml" line="523"/>
         <source>Alles einklappen</source>
         <translation>Collapse all</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="583"/>
+        <location filename="../qml/overview/OverviewView.qml" line="586"/>
         <source>Ohne Projekt</source>
         <translation>No project</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="588"/>
+        <location filename="../qml/overview/OverviewView.qml" line="591"/>
         <source>zum Zuordnen in ein Projekt ziehen</source>
         <translation>drag into a project to assign</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="611"/>
+        <location filename="../qml/overview/OverviewView.qml" line="614"/>
         <source>steuert</source>
         <translation>directs</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="641"/>
+        <location filename="../qml/overview/OverviewView.qml" line="644"/>
         <source>Rolle zuweisen</source>
         <translation>Assign role</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="644"/>
+        <location filename="../qml/overview/OverviewView.qml" line="647"/>
         <source>Zeichen auf eine Karte ziehen</source>
         <translation>drag a symbol onto a card</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="690"/>
+        <location filename="../qml/overview/OverviewView.qml" line="693"/>
         <source>Familie anlegen …</source>
         <translation>Create family …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="714"/>
+        <location filename="../qml/overview/OverviewView.qml" line="717"/>
         <source>Noch keine Projekte</source>
         <translation>No projects yet</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="723"/>
+        <location filename="../qml/overview/OverviewView.qml" line="726"/>
         <source>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</source>
         <translation>A project groups sessions that work in the same directories. Then you give them roles here.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="730"/>
+        <location filename="../qml/overview/OverviewView.qml" line="733"/>
         <source>Projekt anlegen …</source>
         <translation>Create project …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="776"/>
+        <location filename="../qml/overview/OverviewView.qml" line="779"/>
         <source>Ohne Familie: hierher ziehen, um das Projekt aus der Familie zu nehmen</source>
         <translation>No family: drag here to remove the project from its family</translation>
     </message>
@@ -4414,7 +4419,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/ProjectCard.qml" line="180"/>
         <source>Prüfkette</source>
-        <translation>Review chain</translation>
+        <translation>Check chain</translation>
     </message>
     <message>
         <location filename="../qml/overview/ProjectCard.qml" line="208"/>
@@ -5649,8 +5654,8 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="120"/>
-        <source>Ausnahme gewährt</source>
-        <translation>exception granted</translation>
+        <source>ausgenommen</source>
+        <translation>skipped</translation>
     </message>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="121"/>
@@ -5658,44 +5663,49 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>open</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="144"/>
-        <source>… und %1 weitere Tore</source>
-        <translation>… and %1 more gates</translation>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="145"/>
+        <source>… und 1 weiterer Prüfschritt</source>
+        <translation>… and 1 more check</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="240"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="145"/>
+        <source>… und %1 weitere Prüfschritte</source>
+        <translation>… and %1 more checks</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="241"/>
         <source>%1 Panes</source>
         <translation>%1 panes</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="245"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="246"/>
         <source>Commit: %1</source>
         <translation>Commit: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="245"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="246"/>
         <source>Branch: %1</source>
         <translation>Branch: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="248"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="249"/>
         <source>Klick auf ⏱ zeigt den Text</source>
         <translation>click ⏱ to see the text</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="251"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="772"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="252"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="773"/>
         <source>Weitere Sitzungen hier:</source>
         <translation>Other sessions here:</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="259"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="773"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="260"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="774"/>
         <source>Wartet auf Sie:</source>
         <translation>Waiting for you:</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="531"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="532"/>
         <source>%1 von %2</source>
         <translation>%1 of %2</translation>
     </message>
@@ -5704,9 +5714,9 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Other sessions here: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="256"/>
-        <source>Tore: %1 von %2 bestanden</source>
-        <translation>Gates: %1 of %2 passed</translation>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="257"/>
+        <source>Prüfschritte: %1 von %2 bestanden</source>
+        <translation>Checks: %1 of %2 passed</translation>
     </message>
 </context>
 <context>
@@ -5842,7 +5852,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="38"/>
         <source>Ausnahme von der Prüfkette</source>
-        <translation>Exception to the review chain</translation>
+        <translation>Exception to the check chain</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="44"/>
@@ -5877,13 +5887,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="104"/>
-        <source>Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
-        <translation>The state of the gates has changed. Please review it again.</translation>
+        <source>Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
+        <translation>The state of the checks has changed. Please review it again.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="268"/>
         <source>Gilt nur für %1. Die Prüfkette von „%2“ bleibt unverändert.</source>
-        <translation>Applies to %1 only. The review chain of “%2” stays unchanged.</translation>
+        <translation>Applies to %1 only. The check chain of “%2” stays unchanged.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="282"/>
@@ -5928,8 +5938,8 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="316"/>
-        <source>Keine. Die Prüfkette hat keine Tore.</source>
-        <translation>None. The review chain has no gates.</translation>
+        <source>Keine. Die Prüfkette hat keine Prüfschritte.</source>
+        <translation>None. The check chain has no checks.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="320"/>
@@ -5988,8 +5998,8 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="383"/>
-        <source>Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</source>
-        <translation>The gate stays in the review chain. The task still needs a verdict for it.</translation>
+        <source>Der Prüfschritt bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</source>
+        <translation>The check stays in the check chain. The task still needs a verdict for it.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="391"/>
@@ -6268,7 +6278,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="73"/>
         <source>Ausnahme von der Prüfkette</source>
-        <translation>Exception to the review chain</translation>
+        <translation>Exception to the check chain</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="74"/>
@@ -6332,13 +6342,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
-        <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</source>
-        <translation>“%1” (#%2) asks for an exception from the gate “%4” in %3.</translation>
+        <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“.</source>
+        <translation>“%1” (#%2) asks for an exception from the check “%4” in %3.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="93"/>
-        <source>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
-        <translation>An exception from the gate “%2” was requested in %1. The session is no longer running.</translation>
+        <source>In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
+        <translation>An exception from the check “%2” was requested in %1. The session is no longer running.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="95"/>

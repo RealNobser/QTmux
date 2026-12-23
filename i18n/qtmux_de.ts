@@ -3836,16 +3836,21 @@ Qt %1</translation>
         <translation>zur Prüfung · %1 von %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="161"/>
-        <source>%1 · %2 von %3 Toren bestanden</source>
-        <translation>%1 · %2 von %3 Toren bestanden</translation>
+        <location filename="../qml/overview/OverviewView.qml" line="163"/>
+        <source>%1 von 1 Prüfschritt bestanden</source>
+        <translation>%1 von 1 Prüfschritt bestanden</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/OverviewView.qml" line="164"/>
+        <source>%1 von %2 Prüfschritten bestanden</source>
+        <translation>%1 von %2 Prüfschritten bestanden</translation>
     </message>
     <message>
         <source>%1 · %2</source>
         <translation type="vanished">%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="174"/>
+        <location filename="../qml/overview/OverviewView.qml" line="177"/>
         <source>%1 · Freigabe durch %2</source>
         <translation>%1 · Freigabe durch %2</translation>
     </message>
@@ -3854,117 +3859,117 @@ Qt %1</translation>
         <translation type="vanished">%1 · Freigabe durch Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="323"/>
+        <location filename="../qml/overview/OverviewView.qml" line="326"/>
         <source>Nicht möglich: %1</source>
         <translation>Nicht möglich: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="324"/>
+        <location filename="../qml/overview/OverviewView.qml" line="327"/>
         <source>Loslassen: %1</source>
         <translation>Loslassen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="325"/>
+        <location filename="../qml/overview/OverviewView.qml" line="328"/>
         <source>Vorher sehen Sie, was sich für offene Aufträge ändert.</source>
         <translation>Vorher sehen Sie, was sich für offene Aufträge ändert.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="432"/>
+        <location filename="../qml/overview/OverviewView.qml" line="435"/>
         <source>Terminals</source>
         <translation>Terminals</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="438"/>
+        <location filename="../qml/overview/OverviewView.qml" line="441"/>
         <source>Übersicht</source>
         <translation>Übersicht</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="452"/>
+        <location filename="../qml/overview/OverviewView.qml" line="455"/>
         <source>Wartet auf Sie (%1)</source>
         <translation>Wartet auf Sie (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="452"/>
+        <location filename="../qml/overview/OverviewView.qml" line="455"/>
         <source>Wartet auf Sie</source>
         <translation>Wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="473"/>
+        <location filename="../qml/overview/OverviewView.qml" line="476"/>
         <source>Filtern: Name, Rolle, Kennung …</source>
         <translation>Filtern: Name, Rolle, Kennung …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="496"/>
+        <location filename="../qml/overview/OverviewView.qml" line="499"/>
         <source>Verkleinern</source>
         <translation>Verkleinern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="505"/>
+        <location filename="../qml/overview/OverviewView.qml" line="508"/>
         <source>%1 %</source>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="514"/>
+        <location filename="../qml/overview/OverviewView.qml" line="517"/>
         <source>Vergrößern</source>
         <translation>Vergrößern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="520"/>
+        <location filename="../qml/overview/OverviewView.qml" line="523"/>
         <source>Alles ausklappen</source>
         <translation>Alles ausklappen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="520"/>
+        <location filename="../qml/overview/OverviewView.qml" line="523"/>
         <source>Alles einklappen</source>
         <translation>Alles einklappen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="583"/>
+        <location filename="../qml/overview/OverviewView.qml" line="586"/>
         <source>Ohne Projekt</source>
         <translation>Ohne Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="588"/>
+        <location filename="../qml/overview/OverviewView.qml" line="591"/>
         <source>zum Zuordnen in ein Projekt ziehen</source>
         <translation>zum Zuordnen in ein Projekt ziehen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="611"/>
+        <location filename="../qml/overview/OverviewView.qml" line="614"/>
         <source>steuert</source>
         <translation>steuert</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="641"/>
+        <location filename="../qml/overview/OverviewView.qml" line="644"/>
         <source>Rolle zuweisen</source>
         <translation>Rolle zuweisen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="644"/>
+        <location filename="../qml/overview/OverviewView.qml" line="647"/>
         <source>Zeichen auf eine Karte ziehen</source>
         <translation>Zeichen auf eine Karte ziehen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="690"/>
+        <location filename="../qml/overview/OverviewView.qml" line="693"/>
         <source>Familie anlegen …</source>
         <translation>Familie anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="714"/>
+        <location filename="../qml/overview/OverviewView.qml" line="717"/>
         <source>Noch keine Projekte</source>
         <translation>Noch keine Projekte</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="723"/>
+        <location filename="../qml/overview/OverviewView.qml" line="726"/>
         <source>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</source>
         <translation>Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="730"/>
+        <location filename="../qml/overview/OverviewView.qml" line="733"/>
         <source>Projekt anlegen …</source>
         <translation>Projekt anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/OverviewView.qml" line="776"/>
+        <location filename="../qml/overview/OverviewView.qml" line="779"/>
         <source>Ohne Familie: hierher ziehen, um das Projekt aus der Familie zu nehmen</source>
         <translation>Ohne Familie: hierher ziehen, um das Projekt aus der Familie zu nehmen</translation>
     </message>
@@ -5674,8 +5679,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="120"/>
-        <source>Ausnahme gewährt</source>
-        <translation>Ausnahme gewährt</translation>
+        <source>ausgenommen</source>
+        <translation>ausgenommen</translation>
     </message>
     <message>
         <location filename="../qml/sidebar/SidebarTile.qml" line="121"/>
@@ -5683,44 +5688,49 @@ ame</translation>
         <translation>offen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="144"/>
-        <source>… und %1 weitere Tore</source>
-        <translation>… und %1 weitere Tore</translation>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="145"/>
+        <source>… und 1 weiterer Prüfschritt</source>
+        <translation>… und 1 weiterer Prüfschritt</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="240"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="145"/>
+        <source>… und %1 weitere Prüfschritte</source>
+        <translation>… und %1 weitere Prüfschritte</translation>
+    </message>
+    <message>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="241"/>
         <source>%1 Panes</source>
         <translation>%1 Panes</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="245"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="246"/>
         <source>Commit: %1</source>
         <translation>Commit: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="245"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="246"/>
         <source>Branch: %1</source>
         <translation>Branch: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="248"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="249"/>
         <source>Klick auf ⏱ zeigt den Text</source>
         <translation>Klick auf ⏱ zeigt den Text</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="251"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="772"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="252"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="773"/>
         <source>Weitere Sitzungen hier:</source>
         <translation>Weitere Sitzungen hier:</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="259"/>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="773"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="260"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="774"/>
         <source>Wartet auf Sie:</source>
         <translation>Wartet auf Sie:</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="531"/>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="532"/>
         <source>%1 von %2</source>
         <translation>%1 von %2</translation>
     </message>
@@ -5729,9 +5739,9 @@ ame</translation>
         <translation type="vanished">Weitere Sitzungen hier: %1</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/SidebarTile.qml" line="256"/>
-        <source>Tore: %1 von %2 bestanden</source>
-        <translation>Tore: %1 von %2 bestanden</translation>
+        <location filename="../qml/sidebar/SidebarTile.qml" line="257"/>
+        <source>Prüfschritte: %1 von %2 bestanden</source>
+        <translation>Prüfschritte: %1 von %2 bestanden</translation>
     </message>
 </context>
 <context>
@@ -5902,8 +5912,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="104"/>
-        <source>Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
-        <translation>Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal.</translation>
+        <source>Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
+        <translation>Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="268"/>
@@ -5953,8 +5963,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="316"/>
-        <source>Keine. Die Prüfkette hat keine Tore.</source>
-        <translation>Keine. Die Prüfkette hat keine Tore.</translation>
+        <source>Keine. Die Prüfkette hat keine Prüfschritte.</source>
+        <translation>Keine. Die Prüfkette hat keine Prüfschritte.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="320"/>
@@ -6013,8 +6023,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="383"/>
-        <source>Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</source>
-        <translation>Das Tor bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</translation>
+        <source>Der Prüfschritt bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</source>
+        <translation>Der Prüfschritt bleibt in der Prüfkette. Der Auftrag braucht weiter ein Urteil dafür.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="391"/>
@@ -6357,13 +6367,13 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
-        <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</source>
-        <translation>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Tor „%4“.</translation>
+        <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“.</source>
+        <translation>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="93"/>
-        <source>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
-        <translation>In %1 ist eine Ausnahme vom Tor „%2“ erbeten. Die Sitzung läuft nicht mehr.</translation>
+        <source>In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
+        <translation>In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
