@@ -29,8 +29,10 @@ for l in de en; do
     done
     printf '#!/bin/sh\nstty -echo 2>/dev/null\nprintf "\\n  Demo agent\\n\\n  > "\nexec cat >/dev/null\n' > "$home/bin/claude"
     chmod +x "$home/bin/claude"
+    # Ein langer Durchgang, der vor jedem Bild das Ende der letzten Meldung abwartet: rund eine Minute,
+    # also mehr als die 60 s, nach denen ein Testfall sonst als Hänger gilt (tests/TestSpeaks.h).
     env -i HOME="$home" ZDOTDIR="$home" TMPDIR="$tmp" PATH="$home/bin:/usr/bin:/bin" LANG=en_US.UTF-8 PROMPT='%1~ %% ' \
-        QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR="${QTMUX_MANUAL_SCALE:-2}" \
+        QTEST_FUNCTION_TIMEOUT=180000 QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR="${QTMUX_MANUAL_SCALE:-2}" \
         QTMUX_MANUAL_SHOT_DIR="$out" QTMUX_MANUAL_LANG=$l \
         "$test_bin" manualPictures
 done

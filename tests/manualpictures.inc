@@ -77,7 +77,7 @@ void TestOverviewMain::manualPictures()
         const auto all = everything();
         for (QQuickItem *i : all)
             if (i->inherits("QQuickAbstractButton") && i->isVisible() && i->isEnabled() && i->height() > 4
-                && texts.contains(i->property("text").toString())) return i;
+                && (texts.contains(i->property("text").toString()) || texts.contains(i->property("label").toString()))) return i;
         for (QQuickItem *i : all)
             if (i->inherits("QQuickText") && i->isVisible() && isInside(i, child("projectHint"))
                 && texts.contains(i->property("text").toString())) return i;
@@ -523,5 +523,118 @@ void TestOverviewMain::manualPictures()
     QVERIFY(dialogShot(QStringLiteral("family-dissolve"), removal));
     QVERIFY(press("Abbrechen") && gone(removal));
     QCOMPARE(tree.families().size(), 1);
+
+    // Was den Aufbau der Bilder verändert, kommt zuletzt und ohne Bild.
+    {
+        // Rollensatz, der scheitert: alles zurück, der Grund steht im Dialog. Die Nahtstelle dafür wirkt nur
+        // mit eigenem Profil. Das Projekt gibt es schon; der Satz ergänzt nur.
+        qputenv("QTMUX_PROFILE", "manual");
+        qputenv("QTMUX_ROLESET_FAIL_AT", "2");
+        const auto plain = qScopeGuard([] { qunsetenv("QTMUX_PROFILE"); qunsetenv("QTMUX_ROLESET_FAIL_AT"); });
+        m_win->resize(1120, 1100);   // alle Kacheln ohne Rollen
+        const int count = m_windows->count(), sessions = m_sessions->count();
+        const auto treeBefore = tree;
+        QVERIFY(onTile(rowOf(writer)) && press("Rollensatz anlegen …") && open(roleSet));
+        QTRY_VERIFY(itemNamed(roleSet->property("contentItem").value<QQuickItem *>(), QStringLiteral("runButton"))->isEnabled());
+        QVERIFY(clickOn(roleSet, QStringLiteral("runButton")));
+        QTRY_VERIFY(says(say("Der Rollensatz wurde zurückgenommen.")));
+        QTRY_COMPARE(m_windows->count(), count);
+        QCOMPARE(m_sessions->count(), sessions);
+        QVERIFY(tree == treeBefore);
+        QVERIFY(press("Abbrechen") && gone(roleSet));
+        dropClosedTiles();
+    }
+    {
+        // Rollenzeichen in der Übersicht auf eine Karte ziehen: erst eines, das nicht geht, dann eines, das geht.
+        m_win->resize(1360, 1400);
+        openOverview();
+        const auto card = [&](const qtmux::Session *s) { return itemNamed(overviewItem(), QStringLiteral("card-") + s->uid()); };
+        const auto carry = [&](const QString &symbol, const qtmux::Session *s, const QString &hint) {
+            if (!QTest::qWaitFor([&] { return card(s) != nullptr; }) || !toastGone() || !sceneStill(m_win)) return false;
+            const QPoint from = sceneCenter(itemNamed(overviewItem(), QStringLiteral("roleChip-") + symbol)), to = sceneCenter(card(s));
+            if (!QRect({}, m_win->size()).contains(to)) { qWarning() << "Karte außerhalb" << to; return false; }
+            QTest::mousePress(m_win, Qt::LeftButton, {}, from);
+            for (int i = 1; i <= 12; ++i) { QTest::mouseMove(m_win, from + (to - from) * i / 12); QTest::qWait(10); }
+            (void)QTest::qWaitFor([&] { return !overviewItem()->property("hoverText").toString().isEmpty(); });
+            const QString text = overviewItem()->property("hoverText").toString();
+            const bool told = text.startsWith(hint) && says(text);
+            if (!told) qWarning().noquote() << "Am Zeiger steht" << text;
+            QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
+            return told;
+        };
+        QVERIFY(carry(QStringLiteral("coordinator"), sensors, say("Nicht möglich: %1", {QString()}).trimmed()));
+        QVERIFY(sceneStill(m_win) && !role->property("visible").toBool());
+        QCOMPARE(memberOf(sensors)->role, Role::Worker);
+        QVERIFY(carry(QStringLiteral("worker"), writer, say("Loslassen: %1", {QString()}).trimmed()) && open(role));
+        QCOMPARE(memberOf(writer)->role, Role::None);   // erst „Übernehmen“ ändert etwas
+        QVERIFY(press("Übernehmen") && gone(role));
+        QCOMPARE(memberOf(writer)->role, Role::Worker);
+        closeOverview();
+        m_win->resize(1120, 1100);
+    }
+    {
+        // Befehlspalette: Projekt anlegen, Übersicht, Familie anlegen.
+        QVERIFY(keysArrive());
+        const auto palette = [&](const char *de) {
+            QObject *pop = byId(QStringLiteral("cmdPopup"));
+            if (!sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(qobject_cast<QQuickItem *>(byId(QStringLiteral("cmdInput")))));
+            if (!open(pop)) return false;
+            const QString name = say(de).remove(QStringLiteral(" …"));
+            for (const QChar c : name) {   // `typeText` kennt nur ASCII, hier steht auch „Ü“
+                QTest::sendKeyEvent(QTest::Click, m_win, Qt::Key(c.toUpper().unicode()), QString(c), Qt::NoModifier);
+            }
+            // Den Treffer anklicken: Zu „Übersicht“ steht „Tastenkürzel-Übersicht“ darüber.
+            QQuickItem *hit = nullptr;
+            const auto look = [&] {
+                QList<QQuickItem *> all;
+                allItems(pop->property("contentItem").value<QQuickItem *>(), all);
+                for (QQuickItem *i : all) if (i->isVisible() && i->property("text").toString() == say(de)) hit = i;
+                return hit != nullptr;
+            };
+            if (!QTest::qWaitFor(look, 3000) || !sceneStill(m_win) || !look()) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(hit));
+            return gone(pop);
+        };
+        QVERIFY(palette("Projekt anlegen …") && open(project));
+        QMetaObject::invokeMethod(project, "close");
+        QVERIFY(gone(project));
+        QVERIFY(palette("Übersicht"));
+        QTRY_VERIFY(overviewOpen());
+        closeOverview();
+        QVERIFY(palette("Familie anlegen …") && open(family));
+        const QString second = own("Archiv", "Archive");
+        QVERIFY(enter(family, QStringLiteral("familyName"), second));
+        QVERIFY(clickOn(family, QStringLiteral("familyApply")) && gone(family));
+        QTRY_COMPARE(tree.families().size(), 2);
+        // Untermenü „In andere Familie verschieben“.
+        QVERIFY(onHead(manual) && press("In andere Familie verschieben") && pressText({second}));
+        QTRY_VERIFY(tree.project(h)->familyId != f);
+        QCOMPARE(tree.family(tree.project(h)->familyId)->name, second);
+        QTRY_VERIFY(!nodeMenu->property("visible").toBool());
+        // Projekt löschen: Die Sitzung läuft weiter, ohne Rolle.
+        QVERIFY(onHead(manual) && press("Projekt löschen …") && open(removal));
+        QVERIFY(clickOn(removal, QStringLiteral("projectDeleteConfirm")) && gone(removal));
+        QTRY_VERIFY(!tree.project(h));
+        QVERIFY(!memberOf(writer) && rowOf(writer) >= 0);
+        // Familie auflösen, wirklich.
+        QVERIFY(onHead(second) && press("Familie auflösen …") && open(removal));
+        QVERIFY(clickOn(removal, QStringLiteral("projectDeleteConfirm")) && gone(removal));
+        QTRY_COMPARE(tree.families().size(), 1);
+    }
+    {
+        // „Rechte durchsetzen“ mit der Maus ein und wieder aus.
+        auto *prefs = qobject_cast<QQuickWindow *>(byId(QStringLiteral("prefs")));
+        QVERIFY(QMetaObject::invokeMethod(prefs, "open", Q_ARG(QVariant, QStringLiteral("rechte")), Q_ARG(QVariant, QString())));
+        QVERIFY(QTest::qWaitForWindowExposed(prefs) && sceneStill(prefs));
+        QQuickItem *sw = nullptr;
+        QTRY_VERIFY((sw = itemNamed(prefs->contentItem(), QStringLiteral("enforceSwitch"))) && sw->isEnabled());
+        for (const auto mode : {qtmux::roleaudit::Mode::Enforce, qtmux::roleaudit::Mode::Log}) {
+            QTest::mouseClick(prefs, Qt::LeftButton, {}, sceneCenter(sw));
+            QTRY_COMPARE(m_store->checkMode(), mode);
+            QCOMPARE(sw->property("checked").toBool(), mode == qtmux::roleaudit::Mode::Enforce);
+        }
+        prefs->close();
+    }
     if (en) QCoreApplication::removeTranslator(&translator);
 }
