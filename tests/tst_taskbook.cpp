@@ -1760,6 +1760,7 @@ private slots:
         QVERIFY(r.ok);
         QVERIFY(r.textDropped);
         QVERIFY(b.find(review)->judgements.last().finding.isEmpty());
+        QCOMPARE(b.find(review)->judgements.last().gateName, QStringLiteral("Test"));   // K5: der Name bleibt, solange er passt
         QCOMPARE(b.find(review)->state, State::Rework);
         r = b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0);
         QVERIFY(r.ok);

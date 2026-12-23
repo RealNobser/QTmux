@@ -465,6 +465,7 @@ private slots:
         } else {   // alles, was die Oberfläche liest
             for (const Gate &g : h.project("P1")->gates) QVERIFY(clean(g.name, false) && !plaintext::hasForbidden(g.instructions + g.profile, true));
             QCOMPARE(h.project("P1")->reviewProfiles, QStringList{"in tern"});
+            QCOMPARE(h.project("P1")->profileDetails.value("in tern").description, QStringLiteral("Kann viel."));
             QCOMPARE(h.membershipOf("r1")->reviewProfile, QStringLiteral("in tern"));
             QCOMPARE(gateJudges(h, t, "s"), QStringList{"r1"});      // Verweis und Name bleiben gleich
             QVERIFY(clean(t.title, false) && clean(t.pointer, false) && clean(t.branch, false));
