@@ -54,7 +54,7 @@ public:
 
     /// Prüft den Entwurf und nennt seine Folgen; ändert nichts. {errors: [{kind, place, id, field, other}],
     /// weight: "none" | "info" | "confirm" | "severe", line: {kind, count}, consequences: [{kind, weight,
-    /// tasks: [{node, number, label, title}], id, name, count, sessions}], changedElsewhere, dropped:
+    /// tasks: [{node, number, label, title}], id, name, count, sessions, steps (Namen)}], changedElsewhere, dropped:
     /// [{what, id, name}], draft, confirm}. Arten der Fehler, Folgen und des Herausgefallenen:
     /// `core/ProjectDraft.h`.
     /// `line.kind`: `unchanged`, `input-error`, `none`, `tasks` (jeder Auftrag einmal) oder die Art der ersten

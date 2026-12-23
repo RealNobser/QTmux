@@ -394,7 +394,7 @@ private:
             a.id = "alpha";
             a.name = "Alpha";
             a.reviewProfiles = {"sicherheit"};
-            store.upsertProject(a);
+            store.upsertProject(gatehelp::old(a));
             store.setMembership({uid(1), {qtmux::hierarchy::NodeKind::Project, "alpha"},
                                  qtmux::hierarchy::Role::Coordinator, {}});
             store.setMembership({uid(2), {qtmux::hierarchy::NodeKind::Project, "alpha"},
@@ -576,7 +576,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY(rig.store.setMembership({uid(4), {qtmux::hierarchy::NodeKind::Project, "alpha"},
                                          qtmux::hierarchy::Role::Reviewer, "sicherheit"}));
         if (viaBox) {
@@ -617,7 +617,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));   // Worker in „alpha“
         const auto text = [&](const char *n) { return rig.item(n)->property("text").toString(); };
         const auto seen = [&](const char *n) { return rig.item(n)->isVisible(); };
@@ -642,7 +642,7 @@ private slots:
         // Eine Familie: Ihre Profile sind die ihrer Projekte. Ein einzelnes Ziel gibt es nicht, also kein Knopf.
         QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Fam")}));
         b.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QTRY_COMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie."));
         place("family", "fam");
         QTRY_VERIFY(seen("profileGuide") && !seen("settingsButton"));
@@ -668,7 +668,7 @@ private slots:
         b.id = "beta";
         b.name = "Beta";
         b.reviewProfiles = {"leistung"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY2(openDialog(rig, uid(2) + "|project|beta|reviewer"), qPrintable(m_why));
         rig.dlg->setProperty("reviewProfile", QStringLiteral("leistung"));
         const auto away = [&] {
@@ -687,7 +687,7 @@ private slots:
         // Das gewählte Profil fällt unterwegs weg: die vorhandene Meldung.
         QVERIFY(away());
         b.reviewProfiles = {"ablauf"};
-        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(b)));
         QVERIFY(back());
         QCOMPARE(rig.dlg->property("reviewProfile").toString(), QString());
         QCOMPARE(rig.item("profileNote")->property("text").toString(),
@@ -911,7 +911,7 @@ private slots:
         qtmux::hierarchy::Project p;
         p.id = "fett";
         p.name = "<b>Fett</b>";
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY2(openDialog(rig, uid(3) + "|||"), qPrintable(m_why));
         QQuickItem *box = rig.item("nodeBox");
         QObject *popup = box->property("popup").value<QObject *>();
@@ -1138,14 +1138,14 @@ private:
         a.reviewProfiles = {"sicherheit"};
         a.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
         a.release = ReleaseRule::NextHigher;
-        QVERIFY(st.upsertProject(a));
+        QVERIFY(st.upsertProject(gatehelp::old(a)));
         Project b;
         b.id = "beta"; b.name = "Beta"; b.shortName = "BE"; b.familyId = "fam";
         b.gates = {{GateKind::Test, {}}};
-        QVERIFY(st.upsertProject(b));
+        QVERIFY(st.upsertProject(gatehelp::old(b)));
         Project g;
         g.id = "gamma"; g.name = "Gamma"; g.maxSessions = 3;
-        QVERIFY(st.upsertProject(g));
+        QVERIFY(st.upsertProject(gatehelp::old(g)));
         auto set = [&](int n, NodeKind k, const QString &id, Role r, const QString &prof = {}) {
             QVERIFY(st.setMembership({uid(n), {k, id}, r, prof}));
         };
@@ -1618,7 +1618,7 @@ private slots:
         rig.store.upsertFamily({"fam", "Werkstatt"});
         Project a;
         a.id = "alpha"; a.name = "Alpha"; a.shortName = "AL"; a.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(a));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(a)));
         QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "alpha"}, Role::Worker, {}}));
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         QCOMPARE(rig.item("familyCount-fam")->property("text").toString(),
@@ -2130,7 +2130,7 @@ private:
         using namespace qtmux::hierarchy;
         Project p;
         p.id = "e1"; p.name = "Eins"; p.shortName = "E1"; p.release = rule;
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Project, "e1"}, Role::Coordinator, {}}));
         QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
         book.setSaveDelayMs(0);
@@ -2162,7 +2162,7 @@ private:
         Project e = *rig.store.hierarchy().project("e1");
         e.reviewProfiles = {"sicherheit"};
         e.gates = {{GateKind::Test, {}}, {GateKind::Review, "sicherheit"}};
-        rig.store.upsertProject(e);
+        rig.store.upsertProject(gatehelp::old(e));
         rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Tester, {}});
         const auto r = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Zweiter", {});
         qtmux::taskbook::OpArgs a;
@@ -2542,7 +2542,7 @@ private slots:
         book.followHierarchy(&rig.store);
         qtmux::hierarchy::Project p = *rig.store.hierarchy().project("e1");
         p.name = QStringLiteral("<b>Eins</b> %1");
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY2(openOverview(rig), qPrintable(m_why));
         auto *dlg = rig.root->property("deleting").value<QObject *>();
         QVERIFY(dlg);
@@ -2657,7 +2657,7 @@ private slots:
 
         qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
         e.gates.removeFirst();   // „Test“ fällt aus der Kette
-        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         QTRY_VERIFY(!rig.item("decisionGrant")->isEnabled());
         QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Prüfschritte hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QTRY_VERIFY(!rig.item(gateItem("test")));
@@ -2685,7 +2685,7 @@ private slots:
         const bool was = rig.board.blockSignals(true);   // die Meldung kommt nicht an
         Project e = *rig.store.hierarchy().project("e1");
         e.gates = {{GateKind::Test, {}}};
-        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         rig.click("decisionGrant");
         rig.board.blockSignals(was);
         const QString why = qtmux::taskbook::reasonText(qtmux::taskbook::Reason::GatesOpen);
@@ -2737,7 +2737,7 @@ private slots:
         } else {
             qtmux::hierarchy::Project e = *rig.store.hierarchy().project("e1");
             e.name = QStringLiteral("Umbenannt");
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
         }
         if (silent) rig.click("closeTaskWithdraw");
         rig.board.blockSignals(was);
@@ -2875,12 +2875,12 @@ private slots:
             Project e = *rig.store.hierarchy().project("e1");
             if (which == QLatin1String("deleting")) {
                 if (refused) QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), QStringLiteral("Zweiter"), {}).ok);
-                else { Project n; n.id = "e2"; n.name = "Zwei"; n.shortName = "E2"; QVERIFY(rig.store.upsertProject(n)); }
+                else { Project n; n.id = "e2"; n.name = "Zwei"; n.shortName = "E2"; QVERIFY(rig.store.upsertProject(gatehelp::old(n))); }
             } else if (shipped && !refused) {
                 QCOMPARE(rig.board.grant(releaseKey(rig)), QString());
             } else if (which == QLatin1String("decision") && !(refused && button != QLatin1String("decisionGrant"))) {
                 e.gates = {{GateKind::Test, {}}};
-                QVERIFY(rig.store.upsertProject(e));
+                QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             } else if (which == QLatin1String("fam")) {
                 if (refused) QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Worker, {}}));
                 else QVERIFY(QMetaObject::invokeMethod(dlg, "choose", Q_ARG(QVariant, QStringLiteral("fam"))));
@@ -2888,7 +2888,7 @@ private slots:
                 dlg->setProperty("consequences", QStringLiteral("Eine Folge, die eben noch nicht dastand."));
             } else {
                 e.name = QStringLiteral("Umbenannt");
-                QVERIFY(rig.store.upsertProject(e));
+                QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             }
         };
         const auto hit = [&] {
@@ -3050,7 +3050,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dlg, "startDecline"));
         QTRY_VERIFY(rig.item("decisionNote")->hasActiveFocus());
         typeText(rig.win, "noch");
-        const auto gates = [&](QList<Gate> g) { Project e = *rig.store.hierarchy().project("e1"); e.gates = g; return rig.store.upsertProject(e); };
+        const auto gates = [&](QList<Gate> g) { Project e = *rig.store.hierarchy().project("e1"); e.gates = g; return rig.store.upsertProject(gatehelp::old(e)); };
         QVERIFY(gates({{GateKind::Test, {}}}));
         QTRY_VERIFY(!dlg->property("message").toString().isEmpty());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionNote"));
@@ -3329,7 +3329,7 @@ private slots:
         QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());
         qtmux::hierarchy::Project n;
         n.id = "e2"; n.name = "Zwei"; n.shortName = "E2";
-        QVERIFY(rig.store.upsertProject(n));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(n)));
         QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
         QVERIFY(sceneStill(rig.win));
         QCOMPARE(span("projectDeleteCancel").right(), right);
@@ -3600,7 +3600,7 @@ private slots:
         h.upsertFamily({QStringLiteral("f1"), QStringLiteral("Familie")});
         Project p = *h.project("e1");
         p.familyId = QStringLiteral("f1");
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership({uid(3), {NodeKind::Family, "f1"}, Role::MetaCoordinator, {}});
         h.setMembership({uid(4), {NodeKind::Project, "e1"}, Role::Worker, {}});
         rig.store.replace(h);
@@ -3844,7 +3844,7 @@ private slots:
             QVERIFY(rig.store.upsertFamily({"fam", "Werkstatt"}));
             Project e; e.id = "e1"; e.name = "Eins"; e.shortName = "E1";
             if (fam) e.familyId = "fam";
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             if (fam) QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Project, "e1"}, Role::Worker, {}}));
             if (!fileCase)
                 QVERIFY(rig.store.setMembership({uid(1), {fam ? NodeKind::Family : NodeKind::Project, fam ? "fam" : "e1"}, Role::Tester, {}}));
@@ -3860,7 +3860,7 @@ private slots:
             if (next) e.familyId = "fam";
             const bool ask = kind.startsWith(QLatin1String("exception"));
             if (ask) { e.reviewProfiles = {"sicherheit"}; e.gates = {{GateKind::Review, "sicherheit"}}; }
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             if (kind == QLatin1String("release-gone"))
                 QVERIFY(rig.store.setMembership({uid(8), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
             if (ask) {
@@ -4011,7 +4011,7 @@ private slots:
         if (exc) {
             Project e = *rig.store.hierarchy().project("e1");
             e.gates = {{GateKind::Test, {}}};
-            QVERIFY(rig.store.upsertProject(e));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(e)));
             const auto r = book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), uid(2), "Zweiter", {});
             QVERIFY(r.ok);
             ref = r.task.ref;
@@ -4086,7 +4086,7 @@ private slots:
         // Projekt in die Familie mit Meta-Coordinator #3 (läuft): Er gibt frei, nicht der Mensch.
         Project p = *rig.store.hierarchy().project("e1");
         p.familyId = "fam";
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
         QVERIFY(releaseKey(rig).isEmpty());
         QVERIFY2(openOverview(rig), qPrintable(m_why));

@@ -605,7 +605,7 @@ QVariantMap RoleOverview::structure() const
         bool anyOwn = false;
         for (const hierarchy::Gate &g : p.gates) {
             const bool test = g.kind == hierarchy::GateKind::Test;
-            const QString label = rolebrief::cleanName(g.name);
+            const QString label = g.name;
             auto accepting = [&](const NodeRef &at) {
                 QStringList l;
                 for (const QString &u : h.sessionsOf(at)) {

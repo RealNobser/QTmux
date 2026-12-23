@@ -80,7 +80,7 @@ struct Gate {
     QString profile;
     /// Feste Kennung (QTMUX-187). Urteile, Ausnahmen und Bitten im Auftragsbuch hängen an ihr,
     /// nicht an Art, Name oder Stelle: Umbenennen und Umsortieren lassen sie, wo sie sind. Leer nur
-    /// vor dem Eintragen; `completeProject` füllt sie.
+    /// vor dem Eintragen; `upsertProject` vergibt dann eine neue.
     QString id;
     QString name;            ///< 1 bis `kMaxGateName` Zeichen, eine Zeile; leer = Vorgabe beim Eintragen
     QString instructions;    ///< Prüfanweisung, wörtlich für den Prüfer; darf leer sein
@@ -92,7 +92,8 @@ struct Gate {
 QString legacyGateKey(const Gate &g);
 /// Schlüssel → Prüfschritt ohne Kennung; unbekannt oder leer → `std::nullopt`.
 std::optional<Gate> gateFromKey(const QString &key);
-/// Kennung eines Schritts aus einer alten Ablage. Berechnet, nicht ausgewürfelt: Aufbau und
+/// Kennung eines Schritts aus einer alten Ablage. NUR für die Übernahme (`adoptProject`): Bekäme ein neu
+/// angelegter Schritt sie, lebte ein Urteil über einen längst entfernten wieder auf. Berechnet, nicht ausgewürfelt: Aufbau und
 /// Auftragsbuch sind zwei Dateien und kommen so unabhängig voneinander auf dieselbe, auch wenn QTmux
 /// zwischen dem Schreiben der einen und der anderen endet.
 QString derivedGateId(const QString &projectId, const QString &legacyKey);
@@ -128,7 +129,7 @@ struct Project {
     /// Prüfprofile in Reihenfolge, über ihren NAMEN: Darauf verweisen Schritte und Reviewer.
     /// Umbenannt wird darum in einem Handgriff mit allen Verweisen (`familyrules::changeSettings`).
     QStringList reviewProfiles;
-    /// Zu jedem Namen in `reviewProfiles` genau ein Eintrag (nach `completeProject`).
+    /// Zu jedem Namen in `reviewProfiles` genau ein Eintrag, sobald das Projekt im Bestand steht.
     QMap<QString, ProfileDetail> profileDetails;
     int maxSessions = 0;          ///< 0 = keine Höchstzahl
     /// Vorgabe für ein NEUES Projekt: nur der Mensch (QTMUX-169). Fehlt das Feld in einer
@@ -138,11 +139,11 @@ struct Project {
     bool operator==(const Project &) const = default;
 };
 
-/// Bringt ein Projekt in die Form, in der es im Bestand steht: Jeder Prüfschritt hat Kennung und
-/// Namen, jedes Prüfprofil eine Kennung. Zwei Schritte mit derselben Kennung werden EINER (der
-/// erste); so zählten zwei alte mit demselben Schlüssel schon immer. Vorgabenamen bekommen bei
-/// Gleichstand eine Zahl. Tut `upsertProject` und `fromJson` von selbst.
-void completeProject(Project *p);
+/// Übernimmt ein Projekt aus einer Ablage (`fromJson`): Fehlende Kennungen werden berechnet
+/// (`derivedGateId`), fehlende Namen vergeben, verbotene Zeichen herausgenommen. Zwei Schritte mit
+/// derselben Kennung werden EINER (der erste); so zählten zwei alte mit demselben Schlüssel schon immer.
+/// Vorgabenamen bekommen bei Gleichstand eine Zahl.
+void adoptProject(Project *p);
 
 enum class NodeKind { Project, Family };
 

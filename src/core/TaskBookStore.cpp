@@ -1,6 +1,7 @@
 #include "TaskBookStore.h"
 
 #include "FileBackup.h"
+#include "PlainText.h"
 
 #include "HierarchyStore.h"
 
@@ -441,6 +442,7 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
         n.toUid = e.value(QStringLiteral("to")).toString();
         n.kind = e.value(QStringLiteral("kind")).toString().left(64);
         n.text = e.value(QStringLiteral("text")).toString();
+        if (!n.text.contains(QLatin1Char('\n'))) n.text = plaintext::restored(n.text, false);
         n.ref.number = e.value(QStringLiteral("number")).toInt();
         n.ref.node = {kind == QLatin1String("family") ? hierarchy::NodeKind::Family : hierarchy::NodeKind::Project,
                       node.value(QStringLiteral("id")).toString()};

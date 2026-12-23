@@ -339,12 +339,140 @@ private slots:
         QVariantMap d = rig.open();
         edit(&d, "steps", 0, "kind", "review");
         const QVariantMap r = rig.plan(d);
-        QCOMPARE(kinds(r), (QStringList{"back-to-review", "verdicts-unused"}));
+        QCOMPARE(kinds(r), (QStringList{"back-to-review", "verdicts-unused", "step-stays-passed"}));
+        const QVariantList cs = r.value("consequences").toList();
+        QCOMPARE(at(cs, "kind", "verdicts-unused").value("steps").toStringList(), QStringList{"Unit-Tests"});
+        QCOMPARE(at(cs, "kind", "back-to-review").value("steps").toStringList(), QStringList{"Unit-Tests"});
         QCOMPARE(r.value("line").toMap(), (QVariantMap{{"kind", "tasks"}, {"count", 1}}));   // ein Auftrag, zwei Kästen
         QVERIFY(rig.save(d).value("ok").toBool());
         QCOMPARE(rig.state(ref), State::InReview);
         QVERIFY(rig.p().gates.at(0).id != QLatin1String("u"));
         QCOMPARE(rig.p().gates.at(0).instructions, QStringLiteral("Alle Tests."));
+    }
+
+    /// H1: Ändert sich, wer das Review machen darf, zählt ein Urteil von vorher nicht mehr.
+    void changingTheRequiredProfileIsANewStep_data()
+    {
+        QTest::addColumn<QString>("from");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<bool>("same");
+        QTest::newRow("anderes Profil") << "intern" << "extern" << false;
+        QTest::newRow("jeder zu Profil") << "" << "intern" << false;
+        QTest::newRow("Profil zu jeder") << "intern" << "" << false;
+        QTest::newRow("dasselbe") << "intern" << "intern" << true;
+    }
+    void changingTheRequiredProfileIsANewStep()
+    {
+        QFETCH(QString, from);
+        QFETCH(QString, to);
+        QFETCH(bool, same);
+        Rig rig;
+        Project p = rig.p();
+        p.gates[1].profile = from;
+        p.release = ReleaseRule::NextHigher;
+        QVERIFY(rig.store.upsertProject(p));
+        const TaskRef ref = rig.task(State::Approved);
+        QVariantMap d = rig.open();
+        edit(&d, "steps", 1, "profile", to.isEmpty() ? QString() : rig.pid(qPrintable(to)));
+        d.insert("maxSessions", 9);
+        const QVariantMap r = rig.plan(d);
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().gates.at(1).id == QLatin1String("s"), same);
+        QCOMPARE(rig.state(ref), same ? State::Approved : State::InReview);
+        QCOMPARE(kinds(r).contains("verdicts-unused") && kinds(r).contains("back-to-review"), !same);
+        if (same) return;
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(at(r.value("consequences").toList(), "kind", "verdicts-unused").value("steps").toStringList(), QStringList{"Lesen"});
+        QCOMPARE(rig.p().gates.at(1).name, QStringLiteral("Lesen"));
+    }
+
+    /// Umbenennen und Wechsel zugleich: Gezählt wird die Kennung des Prüfprofils, nicht der Name.
+    void aSwappedNameDoesNotHideAChangedProfile()
+    {
+        Rig rig;
+        const TaskRef ref = rig.task(State::Approved);
+        QVariantMap d = rig.open();
+        edit(&d, "profiles", 0, "name", "extern");
+        edit(&d, "profiles", 1, "name", "intern");
+        edit(&d, "steps", 1, "profile", rig.pid("extern"));           // heißt danach „intern“ wie vorher
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().gates.at(1).profile, QStringLiteral("intern"));
+        QVERIFY(rig.p().gates.at(1).id != QLatin1String("s"));
+        QCOMPARE(rig.state(ref), State::InReview);
+    }
+
+    void supplyingAMissingProfileKeepsTheStep()
+    {
+        Rig rig;
+        Project p = rig.p();
+        p.gates[1].profile = QStringLiteral("weg");
+        QVERIFY(rig.store.upsertProject(p));
+        QVariantMap d = rig.open();
+        add(&d, "profiles", {{"id", "n"}, {"isNew", true}, {"name", "weg"}, {"description", ""}});
+        edit(&d, "steps", 1, "profile", "n");
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.p().gates.at(1).id, QStringLiteral("s"));
+    }
+
+    /// K1: Ein Schritt vor einem bestandenen: Er bleibt bestanden, und die Folgen sagen es.
+    void aPassedStepBehindAnOpenOneIsNamed()
+    {
+        Rig rig;
+        rig.task(State::Approved, QStringLiteral("fertig"));
+        const TaskRef open = rig.task(State::InReview, QStringLiteral("offen"));
+        OpArgs a;
+        a.commit = A;
+        a.gate = QStringLiteral("u");
+        rig.must("t1", open, Op::Verdict, a);
+        QVariantMap d = rig.open();
+        QVariantList l = d.value("steps").toList();
+        l.prepend(newStep("n", "Zuerst"));
+        d.insert("steps", l);
+        const QVariantMap r = rig.plan(d);
+        QStringList stays;
+        for (const QVariant &v : r.value("consequences").toList())
+            if (const QVariantMap c = v.toMap(); c.value("kind").toString() == QLatin1String("step-stays-passed"))
+                stays << c.value("name").toString() + c.value("count").toString() + c.value("weight").toString() + c.value("id").toString();
+        QCOMPARE(stays, (QStringList{"Unit-Tests2infou", "Lesen1infos"}));
+        QCOMPARE(r.value("line").toMap().value("count").toInt(), 1);  // betroffen ist nur der freigegebene
+    }
+
+    /// K2: Der neue Name gilt in einem anderen Projekt der Familie schon: Dessen Prüfer prüfen hier mit.
+    void renamingIntoAnotherProjectsNameIsTold()
+    {
+        Rig rig;
+        Project other;
+        other.id = QStringLiteral("P2");
+        other.name = QStringLiteral("Beta");
+        other.familyId = QStringLiteral("F1");
+        other.reviewProfiles = QStringList{"sicher"};
+        QVERIFY(rig.store.upsertProject(other));
+        rig.store.setMembership({"fremd", {NodeKind::Family, "F1"}, Role::Reviewer, "sicher"});
+        QVariantMap d = rig.open();
+        edit(&d, "profiles", 0, "name", "sicher");
+        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-joined");
+        QCOMPARE(c.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(c.value("sessions").toStringList(), QStringList{"fremd"});
+        QCOMPARE(c.value("name").toString(), QStringLiteral("sicher"));
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.profileOf("rf"), QStringLiteral("sicher"));
+        // Verlangt es kein Schritt, wird auch niemand zum Prüfer.
+        QCOMPARE(kinds(rig.plan([&] { QVariantMap e = rig.open(); edit(&e, "profiles", 1, "name", "aussen"); return e; }())), QStringList{});
+    }
+
+    /// M3: Ein neuer Schritt bekommt nie die Kennung, die die Übernahme für einen alten berechnet hätte.
+    void aNewStepNeverRevivesAnOldVerdict()
+    {
+        Rig rig;
+        Project p = rig.p();
+        p.gates = {Gate{GateKind::Test, {}}};
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.p().gates.first().id != derivedGateId("P1", "test"));
+        QVariantMap d = rig.open();
+        removeAt(&d, "steps", 0);
+        add(&d, "steps", newStep("n", "Test"));
+        QVERIFY(rig.save(d, true).value("ok").toBool());
+        QVERIFY(rig.p().gates.first().id != derivedGateId("P1", "test"));
     }
 
     // --- Jede Art von Folge ------------------------------------------------------------

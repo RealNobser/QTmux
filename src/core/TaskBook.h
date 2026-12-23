@@ -561,6 +561,7 @@ private:
     QList<Task> m_tasks;
     QMap<QString, int> m_counters;   // "<kind>:<id>" → letzte vergebene Nummer
     qint64 m_maxBytesForTest = 0;
+    bool m_namesPending = false;     // aus einem Buch vor QTMUX-187: Namen am Urteil noch nachtragen
     mutable qint64 m_bytes = -1;     // −1 = noch nicht gerechnet (dann auch m_nodeBytes nicht)
     mutable QMap<QString, qint64> m_nodeBytes;
 };

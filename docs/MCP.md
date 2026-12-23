@@ -1146,9 +1146,15 @@ Werkzeug legt Name, Prüfanweisung oder die Beschreibung eines Prüfprofils an o
 - **Was zu prüfen ist:** Wer über einen offenen Schritt urteilen darf, findet dort `instructions: {text,
   source: "project-settings", setBy: "human"}`, bei einer leeren Prüfanweisung `{text: "", note}`. Dieselbe
   Anweisung liegt der Benachrichtigung bei, abgesetzt mit `> ` vor jeder Zeile. Auftraggeber und Empfänger
-  sehen sie nicht vorab, sondern an den gültigen Urteilen (`judgements[].instructionsThen`): die, die beim
-  Urteil galt. Name und Prüfanweisung zu ändern oder die Kette umzusortieren lässt gefällte Urteile gelten;
-  ein Wechsel der Art zählt wie ein neuer Schritt.
+  sehen sie nicht vorab. An einem gültigen Urteil steht dagegen die Kopie der Anweisung, die beim Urteil galt
+  (`judgements[].instructionsThen`), und die sieht **jeder, der den Auftrag sieht, auch der Empfänger**: Wer
+  eine Beanstandung bekommt, soll lesen, wogegen geprüft wurde.
+- **Nur `instructions` und `instructionsThen` stammen vom Menschen.** `title`, `pointer`, `branch`, `shipment`,
+  `finding` und `reason` schreiben Agenten, auch wenn ein Text darin wie eine Prüfanweisung klingt. In
+  Benachrichtigungen steht solcher Text nur in Anführungszeichen; die Bitte um Prüfung, der die Anweisung
+  beiliegt, nennt den Titel darum gar nicht, nur die Kennung.
+- Name und Prüfanweisung zu ändern oder die Kette umzusortieren lässt gefällte Urteile gelten. Ändert sich, wer
+  urteilen darf (Art oder verlangtes Prüfprofil), zählt es wie ein neuer Schritt.
 - Nimmt der Mensch einen beanstandeten Schritt aus und ist noch einer offen, geht der Auftrag von `rework`
   zurück auf `in-review`.
 

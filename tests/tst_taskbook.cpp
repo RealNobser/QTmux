@@ -51,10 +51,10 @@ class TestTaskBook : public QObject {
     {
         Hierarchy h;
         h.upsertFamily({"F1", "Familie"});
-        h.upsertProject(project("P1", "F1", {Gate{GateKind::Test, {}}, Gate{GateKind::Review, "intern"}},
-                                ReleaseRule::NextHigher));
-        h.upsertProject(project("P2", "F1", {}, ReleaseRule::HumanOnly));
-        h.upsertProject(project("P3", {}, {}, ReleaseRule::NextHigher));
+        h.upsertProject(gatehelp::old(project("P1", "F1", {Gate{GateKind::Test, {}}, Gate{GateKind::Review, "intern"}},
+                                ReleaseRule::NextHigher)));
+        h.upsertProject(gatehelp::old(project("P2", "F1", {}, ReleaseRule::HumanOnly)));
+        h.upsertProject(gatehelp::old(project("P3", {}, {}, ReleaseRule::NextHigher)));
         const auto P = NodeKind::Project;
         h.setMembership(at("m1", NodeKind::Family, "F1", Role::MetaCoordinator));
         h.setMembership(at("c1", P, "P1", Role::Coordinator));
@@ -1147,7 +1147,7 @@ private slots:
         doc.insert("tasks", ts);
         QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &full).ok());
         full.setMaxBytesForTest(full.bytes());
-        h2.upsertProject(with);
+        h2.upsertProject(gatehelp::old(with));
         full.reevaluate(h2, kT0);
         QVERIFY(full.bytes() <= full.maxBytes());
         QCOMPARE(full.find(one)->state, State::Approved);
@@ -1185,7 +1185,7 @@ private slots:
         doc.insert("tasks", ts);
         QVERIFY(Book::fromJson(QJsonDocument(doc).toJson(QJsonDocument::Compact), &b).ok());
         b.setMaxBytesForTest(b.bytes());
-        h.upsertProject(with);
+        h.upsertProject(gatehelp::old(with));
         Book c = b;
         const Result flag = c.apply(h, S("t1"), refs.at(0), Op::Verdict, verdict("test", A, Verdict::Flagged), kT0);
         // Nur in einem so geladenen Buch: Die Handgriffe lassen den Rest für Rücknahmen frei
@@ -1437,7 +1437,7 @@ private slots:
         later = h;
         hierarchy::Project p = *later.project("P1");
         p.familyId.clear();
-        later.upsertProject(p);
+        later.upsertProject(gatehelp::old(p));
         QVERIFY(!endNoticeMayName(later, n));
     }
 
@@ -1452,7 +1452,7 @@ private slots:
         h.setMembership(Membership{"neu", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
         hierarchy::Project p = *h.project("P1");
         p.gates << Gate{GateKind::Review, "extern"};
-        QVERIFY(h.upsertProject(p));
+        QVERIFY(h.upsertProject(gatehelp::old(p)));
         QVERIFY(!isParty(*b.find(ref), "neu"));
         const QList<Notice> ns = b.reevaluate(h, kT0 + 1);
         QVERIFY(std::any_of(ns.cbegin(), ns.cend(), [](const Notice &n) { return n.toUid == QLatin1String("neu"); }));
@@ -1624,7 +1624,7 @@ private slots:
             const QString n = QString::number(i);
             hierarchy::Project p = *h.project("P1");
             p.id = p.name = p.shortName = "V" + n;
-            h.upsertProject(p);
+            h.upsertProject(gatehelp::old(p));
             h.setMembership(Membership{"cv" + n, NodeRef{NodeKind::Project, p.id}, Role::Coordinator, {}});
             h.setMembership(Membership{"wv" + n, NodeRef{NodeKind::Project, p.id}, Role::Worker, {}});
             while (b.assign(h, Caller::session("cv" + n), "wv" + n, QString(300, 'x'), {}, kT0).ok) {}
@@ -1680,7 +1680,7 @@ private slots:
         const TaskRef released = toState(b, h, State::ReleaseApproved);
         hierarchy::Project p = *h.project("P1");
         p.gates << Gate{GateKind::Review, "extern"};
-        h.upsertProject(p);   // ohne Neubeurteilung
+        h.upsertProject(gatehelp::old(p));   // ohne Neubeurteilung
         QCOMPARE(b.apply(h, S("m1"), approved, Op::ApproveRelease, commit(A), kT0).reason, Reason::GatesOpen);
         QCOMPARE(b.apply(h, S("c1"), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
         QCOMPARE(b.apply(h, human(), released, Op::MarkReleased, {}, kT0).reason, Reason::GatesOpen);
@@ -1703,7 +1703,7 @@ private slots:
         // Ein Tor kommt hinzu.
         hierarchy::Project p = *h.project("P1");
         p.gates << Gate{GateKind::Review, "extern"};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         QList<TaskRef> changed;
         QList<Notice> ns = b.reevaluate(h, kT0 + 10, &changed);
         QCOMPARE(changed.size(), 2);
@@ -1727,7 +1727,7 @@ private slots:
 
         // Die Prüfungen fallen weg bis auf den Test: Wo er bestanden ist, ist der Auftrag frei.
         p.gates = {Gate{GateKind::Test, {}}};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         changed.clear();
         ns = b.reevaluate(h, kT0 + 20, &changed);
         QCOMPARE(b.find(approved)->state, State::Approved);
@@ -1760,6 +1760,7 @@ private slots:
         QVERIFY(r.ok);
         QVERIFY(r.textDropped);
         QVERIFY(b.find(review)->judgements.last().finding.isEmpty());
+        QCOMPARE(b.find(review)->judgements.last().gateName, QStringLiteral("Test"));   // K5: der Name bleibt, solange er passt
         QCOMPARE(b.find(review)->state, State::Rework);
         r = b.apply(h, human(), asked, Op::DeclineException, gate("test", QString(300, 'n')), kT0);
         QVERIFY(r.ok);

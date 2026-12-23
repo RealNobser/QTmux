@@ -148,19 +148,18 @@ bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange
             g.profile = g.profile.trimmed();
             if (!g.id.isEmpty()) continue;
             // Der bisherige Dialog kennt weder Kennung noch Name noch Prüfanweisung. Sie bleiben stehen.
-            for (const hierarchy::Gate &old : now->gates)
-                if (old.kind == g.kind && old.profile == g.profile
-                    && std::none_of(p.gates.cbegin(), p.gates.cend(), [&old](const hierarchy::Gate &x) { return x.id == old.id; })) {
-                    g = old;
-                    break;
-                }
+            const auto alike = [&g](const hierarchy::Gate &x) { return x.kind == g.kind && x.profile == g.profile; };
+            const auto n = std::count_if(now->gates.cbegin(), now->gates.cend(), alike);
+            if (n > 1)
+                return refuse(why, tr("Die Prüfkette hat mehrere gleichartige Prüfschritte; über Art und Prüfprofil lässt sich nicht sagen, welcher gemeint ist."));
+            if (n == 1) g = *std::find_if(now->gates.cbegin(), now->gates.cend(), alike);
         }
     }
     if (change.gates || change.profiles) {
         QSet<QString> seen;
         for (const hierarchy::Gate &g : std::as_const(p.gates)) {
             // Ein neuer (ohne Kennung) neben einem gleichen: Dieser Weg kann sie nicht unterscheiden.
-            const bool twin = g.id.isEmpty() && std::count_if(p.gates.cbegin(), p.gates.cend(), [&g](const hierarchy::Gate &x) {
+            const bool twin = change.gates && g.id.isEmpty() && std::count_if(p.gates.cbegin(), p.gates.cend(), [&g](const hierarchy::Gate &x) {
                                   return x.kind == g.kind && x.profile == g.profile; }) > 1;
             const QString key = hierarchy::gateKey(g);
             if (twin || seen.contains(key)) return refuse(why, tr("Derselbe Prüfschritt steht zweimal in der Prüfkette."));
@@ -197,6 +196,10 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
         const TaskName name{t.ref, t.title};
         bool hit = false;
         const auto note = [&](QList<TaskName> &list) { list << name; hit = true; };
+        const auto name1 = [](QStringList &steps, const QString &step) { if (!steps.contains(step)) steps << step; };
+        if (next->state == State::InReview && t.state != State::InReview)
+            for (const hierarchy::Gate &g : taskbook::gatesOf(after, *next))
+                if (taskbook::gateState(*next, hierarchy::gateKey(g)) == GateState::Open) name1(out.reviewSteps, g.name);
         if (next->state != t.state) {
             if (next->state == State::InReview) note(out.backToReview);
             else if (next->state == State::Rework) note(out.backToRework);
@@ -209,15 +212,25 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
             const QString key = hierarchy::gateKey(g);
             if (kept.contains(key)) continue;
             const GateState s = taskbook::gateState(t, key);
-            flagged |= s == GateState::Flagged;
-            done |= s == GateState::Passed || s == GateState::Waived;
-            for (const taskbook::Exception &e : t.exceptions)
-                asked |= e.gate == key && e.status == taskbook::Exception::Status::Pending;
+            const bool wasFlagged = s == GateState::Flagged, wasDone = s == GateState::Passed || s == GateState::Waived;
+            const bool wasAsked = std::any_of(t.exceptions.cbegin(), t.exceptions.cend(), [&key](const taskbook::Exception &e) {
+                return e.gate == key && e.status == taskbook::Exception::Status::Pending;
+            });
+            if (wasFlagged) name1(out.flagSteps, g.name);
+            if (wasDone) name1(out.verdictSteps, g.name);
+            if (wasAsked) name1(out.requestSteps, g.name);
+            flagged |= wasFlagged;
+            done |= wasDone;
+            asked |= wasAsked;
         }
         if (flagged) note(out.flagsDropped);
         if (done) note(out.verdictsUnused);
         if (asked) note(out.requestsDropped);
-        if (!(unstaffedGates(after, t) - unstaffedGates(before, t)).isEmpty()) note(out.gatesUnstaffed);
+        if (const QSet<QString> fresh = unstaffedGates(after, t) - unstaffedGates(before, t); !fresh.isEmpty()) {
+            note(out.gatesUnstaffed);
+            for (const hierarchy::Gate &g : taskbook::gatesOf(after, t))
+                if (fresh.contains(hierarchy::gateKey(g))) name1(out.unstaffedSteps, g.name);
+        }
         // Eine schon erteilte Freigabe bleibt gültig; dann entscheidet niemand mehr.
         if (next->state != State::ReleaseApproved
             && taskbook::releaseApprovers(before, t).sessions != taskbook::releaseApprovers(after, t).sessions)

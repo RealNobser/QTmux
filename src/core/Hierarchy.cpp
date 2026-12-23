@@ -97,7 +97,22 @@ bool validFamily(const Family &f, QString *why)
     return checkId(f.id, "id", why) && checkText(f.name, "name", why);
 }
 
-bool validProject(const Project &p, QString *why)
+/// Text des Menschen: Länge und Zeichen (`plaintext::hasForbidden`), für Name, Prüfanweisung, Beschreibung und
+/// die Namen der Prüfprofile. Dieselbe Regel nennt der Entwurf der Einstellungen je Feld (`projectdraft::check`).
+bool checkPlain(const QString &v, const char *what, QString *why, int maxLen, bool multiLine)
+{
+    if (!checkText(v, what, why, maxLen))
+        return false;
+    if (plaintext::hasForbidden(v, multiLine)) {
+        setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.")
+                        .arg(QLatin1String(what)));
+        return false;
+    }
+    return true;
+}
+
+/// Mengen und Längen, noch ohne die Zeichen: So weit prüft auch das Lesen, bevor es bereinigt.
+bool validSizes(const Project &p, QString *why)
 {
     if (!checkId(p.id, "id", why) || !checkText(p.name, "name", why)
         || !checkText(p.shortName, "shortName", why) || !checkText(p.familyId, "family", why)
@@ -132,6 +147,27 @@ bool validProject(const Project &p, QString *why)
         setWhy(why, QCoreApplication::translate("qtmux::hierarchy", "Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.")
                         .arg(limits::kMaxMembers));
         return false;
+    }
+    return true;
+}
+
+bool validProject(const Project &p, QString *why)
+{
+    if (!validSizes(p, why))
+        return false;
+    for (const Gate &g : p.gates) {
+        if (!checkPlain(g.name, "gate name", why, limits::kMaxGateName, false)
+            || !checkPlain(g.profile, "profile", why, limits::kMaxTextLength, false)
+            || !checkPlain(g.instructions, "instructions", why, limits::kMaxInstructions, true))
+            return false;
+    }
+    for (const QString &name : p.reviewProfiles) {
+        if (!checkPlain(name, "reviewProfiles", why, limits::kMaxTextLength, false))
+            return false;
+    }
+    for (const ProfileDetail &d : p.profileDetails) {
+        if (!checkPlain(d.description, "description", why, limits::kMaxProfileDescription, true))
+            return false;
     }
     return true;
 }
@@ -347,13 +383,18 @@ QString defaultGateName(const Gate &g)
                                     : plaintext::oneLine(base + QLatin1Char(' ') + profile, limits::kMaxGateName);
 }
 
-void completeProject(Project *p)
+namespace {
+
+/// Jeder Prüfschritt bekommt Kennung und Namen, jedes Prüfprofil eine Kennung. `gateId` und `profileId`
+/// liefern die fehlenden.
+template <typename GateId, typename ProfileId>
+void complete(Project *p, GateId gateId, ProfileId profileId)
 {
     QSet<QString> ids, names;
     QList<Gate> gates;
     for (Gate g : std::as_const(p->gates)) {
         if (g.id.isEmpty())
-            g.id = derivedGateId(p->id, legacyGateKey(g));
+            g.id = gateId(g);
         if (ids.contains(g.id))
             continue;
         ids.insert(g.id);
@@ -378,10 +419,40 @@ void completeProject(Project *p)
     for (const QString &name : std::as_const(p->reviewProfiles)) {
         ProfileDetail d = p->profileDetails.value(name);
         if (d.id.isEmpty())
-            d.id = derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name);
+            d.id = profileId(name);
         details.insert(name, d);
     }
     p->profileDetails = details;
+}
+
+}  // namespace
+
+void adoptProject(Project *p)
+{
+    // Erst die Kennungen, aus dem Schlüssel, wie er in der Datei steht: Das Auftragsbuch rechnet sie aus
+    // derselben Zeichenkette. Dann die Zeichen.
+    complete(p, [p](const Gate &g) { return derivedGateId(p->id, legacyGateKey(g)); },
+             [p](const QString &name) { return derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name); });
+    for (Gate &g : p->gates) {
+        g.id = plaintext::restored(g.id, false);
+        g.name = plaintext::restored(g.name, false);
+        g.instructions = plaintext::restored(g.instructions, true);
+        g.profile = plaintext::restored(g.profile, false);
+    }
+    QStringList names;
+    QMap<QString, ProfileDetail> details;
+    for (const QString &raw : std::as_const(p->reviewProfiles)) {
+        const QString name = plaintext::restored(raw, false);
+        if (name.isEmpty() && !raw.isEmpty())
+            continue;
+        ProfileDetail d = p->profileDetails.value(raw);
+        d.description = plaintext::restored(d.description, true);
+        names << name;
+        if (!details.contains(name)) details.insert(name, d);
+    }
+    p->reviewProfiles = names;
+    p->profileDetails = details;
+    complete(p, [](const Gate &) { return Hierarchy::newId(); }, [](const QString &) { return Hierarchy::newId(); });   // Name ganz aus verbotenen Zeichen
 }
 
 std::optional<Gate> gateFromKey(const QString &key)
@@ -520,11 +591,12 @@ bool Hierarchy::upsertFamily(const Family &f, QString *why)
 
 bool Hierarchy::upsertProject(const Project &given, QString *why)
 {
-    // Erst die Mengen: `completeProject` soll nicht über eine unbegrenzte Kette laufen.
+    // Erst die Mengen: `complete` soll nicht über eine unbegrenzte Kette laufen.
     if (!validProject(given, why))
         return false;
     Project p = given;
-    completeProject(&p);
+    // Neu heißt neu: eine zufällige Kennung, nie die berechnete der Übernahme.
+    complete(&p, [](const Gate &) { return newId(); }, [](const QString &) { return newId(); });
     if (!validProject(p, why))
         return false;
     const qint64 size = compactSize(projectObject(p));
@@ -969,7 +1041,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         if (!r.choice<ReleaseRule>(o, "release", {{"next-higher", ReleaseRule::NextHigher},
                                                   {"human-only", ReleaseRule::HumanOnly}},
                                    &p.release)
-            || !r.valid(validProject, p))
+            || !r.valid(validSizes, p))
             return r.result;
         if (projIds.contains(p.id)) {
             r.fail(E::Invalid, QCoreApplication::translate("qtmux::hierarchy", "Das Projekt „%1“ steht doppelt im Aufbau.").arg(p.id));
@@ -977,7 +1049,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         }
         projIds.insert(p.id);
         // Übernahme einer Ablage vor QTMUX-187 und Schutz vor einer von Hand bearbeiteten.
-        completeProject(&p);
+        adoptProject(&p);
         h.m_projects.append(p);
     }
 
@@ -1000,6 +1072,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             return r.result;
         }
         m.role = *role;
+        m.reviewProfile = plaintext::restored(m.reviewProfile, false);   // wie der Name, auf den es verweist
         if (h.m_members.contains(m.sessionUid)) {
             // Genau EIN Knoten je Sitzung: Ein doppelter Eintrag ist ein Widerspruch, den die
             // Ablage nicht still auflöst.

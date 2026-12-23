@@ -4,6 +4,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
+#include "gate_helpers.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "Session.h"
@@ -121,7 +122,7 @@ class TestSidebarModel : public QObject {
             p.name = QString::fromLatin1(name);
             p.familyId = QString::fromLatin1(fam);
             p.shortName = QString::fromLatin1(shortName);
-            QVERIFY(store.upsertProject(p));
+            QVERIFY(store.upsertProject(gatehelp::old(p)));
         }
         void set(int n, NodeKind k, const char *id, Role r)
         {
@@ -328,7 +329,7 @@ private slots:
         r.project("au", "Auswertung", "fam");
         Project ge = *r.store.hierarchy().project(QStringLiteral("ge"));
         ge.gates = {hierarchy::Gate{hierarchy::GateKind::Test, {}}};
-        QVERIFY(r.store.upsertProject(ge));
+        QVERIFY(r.store.upsertProject(gatehelp::old(ge)));
         // Fenster 1: Coordinator (bestimmt den Platz) und Worker. Fenster 2: Worker in „au“, das
         // keinen Coordinator hat.
         Window *w1 = r.addWindow(1);
@@ -443,7 +444,7 @@ private slots:
         for (const char *id : {"a", "b"}) {
             Project p = *r.store.hierarchy().project(QString::fromLatin1(id));
             p.gates = {hierarchy::Gate{hierarchy::GateKind::Test, {}}};
-            QVERIFY(r.store.upsertProject(p));
+            QVERIFY(r.store.upsertProject(gatehelp::old(p)));
         }
         // 1 Meta an fa, 2 Coordinator a, 3 Worker a; 4 Meta an fb, 5 Coordinator b, 6 Worker b.
         for (int n = 1; n <= 6; ++n) r.addWindow(n);
