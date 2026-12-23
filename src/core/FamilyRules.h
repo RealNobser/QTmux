@@ -6,7 +6,6 @@
 #include <QString>
 #include <QStringList>
 
-#include <optional>
 
 /// Regeln für den Aufbau der Familien-Ebene (QTMUX-170, Stufe 5). Gui-frei und rein: Die
 /// Oberfläche ändert damit eine Kopie des Aufbaus und legt sie mit `HierarchyStore::replace` ab.
@@ -47,23 +46,6 @@ struct Impact {
     bool operator==(const Impact &) const = default;
 };
 Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const taskbook::Book &book);
-
-/// Einstellungen eines Projekts, die ein Handgriff ändert; was fehlt, bleibt.
-struct SettingsChange {
-    std::optional<QList<hierarchy::Gate>> gates;      ///< die ganze Prüfkette, geordnet
-    std::optional<QStringList> profiles;              ///< alle Prüfprofile
-    std::optional<int> maxSessions;                   ///< 0 = keine Höchstzahl
-    std::optional<hierarchy::ReleaseRule> release;
-};
-/// Weg des bisherigen Dialogs; der neue geht über `projectdraft`. Ein Schritt ohne Kennung ist der
-/// vorhandene mit derselben Art und demselben Prüfprofil, sonst ein neuer. Gibt es in der Kette mehrere
-/// solche, lehnt sie jede Änderung der Kette ab, statt zu raten.
-/// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
-/// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
-/// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
-/// Änderung berührt. Ein Test-Tor darf eine Beschriftung tragen („Einheit“, „Ende zu Ende“): Tester
-/// haben kein Prüfprofil, also urteilt über jedes jeder Tester, und zwei sind zwei Tore. Ein alter Befund an der Prüfkette hält eine neue Höchstzahl nicht auf.
-bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why = nullptr);
 
 /// Was geänderte Einstellungen für die offenen Aufträge des Projekts bedeuten. Gerechnet mit
 /// `Book::reevaluate` auf einer Kopie des Buchs, also genau das, was danach geschieht.

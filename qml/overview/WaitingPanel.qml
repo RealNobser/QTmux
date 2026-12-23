@@ -18,7 +18,7 @@ import QTmux
 // Eintrag aus; die Auftragszeile der Übersicht behält ihr Kennzeichen (`TaskBoard::tileFor`,
 // waitsForYou).
 //
-// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book, orphan), hat hier einen Titel,
+// R4: Jede Art, die `waiting()` liefert (exception, release, vacancy, book, orphan), und eine bereinigte Datei, hat hier einen Titel,
 // einen vollständigen Satz und einen Handgriff, der wirkt.
 Rectangle {
     id: wp
@@ -39,7 +39,10 @@ Rectangle {
     // neu auf, und der Knopf unter der Maus oder mit dem Fokus wäre fort.
     property var entries: []
     function refresh() {
-        const w = source ? source.waiting() : []
+        let w = source ? source.waiting() : []
+        // Bereinigte Dateien (QTMUX-187) stehen oben wie „Meldungen entfallen“: gesperrt ist nichts, nur zur Kenntnis.
+        if (source && source.cleanedNotices)
+            w = source.cleanedNotices().map(n => ({ kind: "cleaned", key: "cleaned-" + n.key, file: n.key, reason: n.text })).concat(w)
         if (JSON.stringify(w) !== JSON.stringify(entries)) entries = w
     }
     onSourceChanged: refresh()
@@ -67,13 +70,14 @@ Rectangle {
 
     // Zur Kenntnis: Es gibt nichts zu entscheiden, der Eintrag geht mit „Verstanden“ für immer
     // („Später“ blendete ihn nur bis zum nächsten Start aus).
-    function isNotice(e) { return e.key === "delivery" }
+    function isNotice(e) { return e.key === "delivery" || e.kind === "cleaned" }
     function kindTitle(e) {
         switch (e.kind) {
         case "exception": return qsTr("Ausnahme von der Prüfkette")
         case "release": return qsTr("Auslieferung freigeben")
         case "vacancy": return qsTr("Stelle unbesetzt")
         case "orphan": return qsTr("Auftrag ohne Projekt")
+        case "cleaned": return qsTr("Datei bereinigt")
         // Zwei Fälle des Auftragsbuchs: gesperrt, oder nur ein Verlust zur Kenntnis (`isNotice`).
         case "book": return isNotice(e) ? qsTr("Meldungen entfallen") : qsTr("Auftragsbuch gesperrt")
         }
@@ -102,6 +106,7 @@ Rectangle {
             return e.role === "meta-coordinator" ? qsTr("Die Familie „%1“ hat keinen Meta-Coordinator.").arg(e.familyName)
                                                  : qsTr("Das Projekt „%1“ hat keinen Coordinator.").arg(e.projectName)
         case "orphan": return qsTr("Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.")
+        case "cleaned":
         case "book": return e.reason
         }
         return ""
@@ -298,7 +303,7 @@ Rectangle {
                                 visible: wp.isNotice(modelData)
                                 text: qsTr("Verstanden")
                                 implicitHeight: 26
-                                onClicked: wp.decide(modelData.key, true, "")
+                                onClicked: modelData.kind === "cleaned" ? wp.source.dismissCleaned(modelData.file) : wp.decide(modelData.key, true, "")
                             }
                             UpdateButton {
                                 width: Math.min(Math.ceil(implicitWidth), parent.width)

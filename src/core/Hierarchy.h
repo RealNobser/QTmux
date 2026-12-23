@@ -127,7 +127,7 @@ struct Project {
     QList<ProjectDir> dirs;
     QList<Gate> gates;            ///< geordnet, im Modell nicht begrenzt (Entscheid 16)
     /// Prüfprofile in Reihenfolge, über ihren NAMEN: Darauf verweisen Schritte und Reviewer.
-    /// Umbenannt wird darum in einem Handgriff mit allen Verweisen (`familyrules::changeSettings`).
+    /// Umbenannt wird darum in einem Handgriff mit allen Verweisen (`projectdraft::apply`).
     QStringList reviewProfiles;
     /// Zu jedem Namen in `reviewProfiles` genau ein Eintrag, sobald das Projekt im Bestand steht.
     QMap<QString, ProfileDetail> profileDetails;

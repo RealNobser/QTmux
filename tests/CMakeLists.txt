@@ -629,7 +629,7 @@ if(WIN32)
     set_target_properties(test_rolesettingspage PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
-# QTMUX-170: Dialog „Projekteinstellungen“ aus dem echten Modul am echten ProjectSettingsSetup.
+# QTMUX-187: Dialog „Projekteinstellungen“ aus dem echten Modul am echten Kern (ProjectSettingsDraft).
 qt_add_executable(test_projectsettingsdialog tst_projectsettingsdialog.cpp)
 target_link_libraries(test_projectsettingsdialog PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 target_compile_definitions(test_projectsettingsdialog PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")

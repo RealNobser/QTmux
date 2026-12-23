@@ -44,21 +44,6 @@ QSet<QString> unstaffedGates(const Hierarchy &h, const taskbook::Task &t)
     return out;
 }
 
-/// Leer, doppelt oder mit Steuerzeichen? Prüfprofile unterscheiden Groß und Klein (`gateAccepts`),
-/// zwei nur darin verschiedene verwechselt aber der Mensch.
-QString profilesProblem(const QStringList &profiles)
-{
-    QSet<QString> seen;
-    for (const QString &p : profiles) {
-        if (p.trimmed().isEmpty()) return tr("Ein Prüfprofil braucht einen Namen.");
-        if (hasControl(p)) return tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.");
-        const QString k = p.trimmed().toCaseFolded();
-        if (seen.contains(k)) return tr("Das Prüfprofil „%1“ steht zweimal in der Liste.").arg(p.trimmed());
-        seen << k;
-    }
-    return {};
-}
-
 }  // namespace
 
 QString familyByName(const Hierarchy &h, const QString &name)
@@ -128,53 +113,6 @@ Impact impactBetween(const Hierarchy &before, const Hierarchy &after, const task
     }
     out.affected.sort();
     return out;
-}
-
-bool changeSettings(Hierarchy *h, const QString &projectId, const SettingsChange &change, QString *why)
-{
-    const hierarchy::Project *now = h->project(projectId);
-    if (!now) return refuse(why, tr("Dieses Projekt gibt es nicht."));
-    hierarchy::Project p = *now;
-    if (change.profiles) {
-        if (const QString bad = profilesProblem(*change.profiles); !bad.isEmpty()) return refuse(why, bad);
-        p.reviewProfiles.clear();
-        for (const QString &name : *change.profiles) p.reviewProfiles << name.trimmed();
-    }
-    if (change.gates) {
-        p.gates = *change.gates;
-        for (hierarchy::Gate &g : p.gates) {
-            if (hasControl(g.profile))
-                return refuse(why, tr("Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten."));
-            g.profile = g.profile.trimmed();
-            if (!g.id.isEmpty()) continue;
-            // Der bisherige Dialog kennt weder Kennung noch Name noch Prüfanweisung. Sie bleiben stehen.
-            const auto alike = [&g](const hierarchy::Gate &x) { return x.kind == g.kind && x.profile == g.profile; };
-            const auto n = std::count_if(now->gates.cbegin(), now->gates.cend(), alike);
-            if (n > 1)
-                return refuse(why, tr("Die Prüfkette hat mehrere gleichartige Prüfschritte; über Art und Prüfprofil lässt sich nicht sagen, welcher gemeint ist."));
-            if (n == 1) g = *std::find_if(now->gates.cbegin(), now->gates.cend(), alike);
-        }
-    }
-    if (change.gates || change.profiles) {
-        QSet<QString> seen;
-        for (const hierarchy::Gate &g : std::as_const(p.gates)) {
-            // Ein neuer (ohne Kennung) neben einem gleichen: Dieser Weg kann sie nicht unterscheiden.
-            const bool twin = change.gates && g.id.isEmpty() && std::count_if(p.gates.cbegin(), p.gates.cend(), [&g](const hierarchy::Gate &x) {
-                                  return x.kind == g.kind && x.profile == g.profile; }) > 1;
-            const QString key = hierarchy::gateKey(g);
-            if (twin || seen.contains(key)) return refuse(why, tr("Derselbe Prüfschritt steht zweimal in der Prüfkette."));
-            seen << key;
-            if (g.kind == hierarchy::GateKind::Review && !g.profile.isEmpty() && !p.reviewProfiles.contains(g.profile))
-                return refuse(why, tr("Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(g.profile));
-        }
-    }
-    if (change.maxSessions) {
-        if (*change.maxSessions < 0 || *change.maxSessions > hierarchy::limits::kMaxMembers)
-            return refuse(why, tr("Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.").arg(hierarchy::limits::kMaxMembers));
-        p.maxSessions = *change.maxSessions;
-    }
-    if (change.release) p.release = *change.release;
-    return h->upsertProject(p, why);
 }
 
 SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, const QString &projectId,

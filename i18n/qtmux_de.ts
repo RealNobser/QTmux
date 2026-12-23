@@ -5458,17 +5458,17 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation type="vanished">Prüfkette und Prüfprofile</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="407"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="402"/>
         <source>Höchstzahl</source>
         <translation>Höchstzahl</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="408"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="403"/>
         <source>Auslieferung</source>
         <translation>Auslieferung</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="391"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="386"/>
         <source>Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1.</source>
         <translation>Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1.</translation>
     </message>
@@ -5587,7 +5587,7 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="103"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="410"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="405"/>
         <source>„%1“</source>
         <translation>„%1“</translation>
     </message>
@@ -5754,119 +5754,119 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>Schwere Folge: Eine Beanstandung fällt weg, ohne dass nachgebessert wurde.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="388"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="383"/>
         <source>Nicht gespeichert: Inzwischen hat sich etwas geändert.</source>
         <translation>Nicht gespeichert: Inzwischen hat sich etwas geändert.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="392"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="387"/>
         <source>Unten stehen die Folgen nach neuem Stand.</source>
         <translation>Unten stehen die Folgen nach neuem Stand.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="396"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="391"/>
         <source>Prüfschritt „%1“</source>
         <translation>Prüfschritt „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="397"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="392"/>
         <source>Entfernen von „%1“</source>
         <translation>Entfernen von „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="398"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="393"/>
         <source>Name von „%1“</source>
         <translation>Name von „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="399"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="394"/>
         <source>Art von „%1“</source>
         <translation>Art von „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="400"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="395"/>
         <source>Prüfprofil an „%1“</source>
         <translation>Prüfprofil an „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="401"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="396"/>
         <source>Prüfanweisung von „%1“</source>
         <translation>Prüfanweisung von „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="402"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="397"/>
         <source>Reihenfolge</source>
         <translation>Reihenfolge</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="403"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="398"/>
         <source>Prüfprofil „%1“</source>
         <translation>Prüfprofil „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="404"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="399"/>
         <source>Entfernen des Prüfprofils „%1“</source>
         <translation>Entfernen des Prüfprofils „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="405"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="400"/>
         <source>Name des Prüfprofils „%1“</source>
         <translation>Name des Prüfprofils „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="406"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="401"/>
         <source>Beschreibung des Prüfprofils „%1“</source>
         <translation>Beschreibung des Prüfprofils „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="410"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="405"/>
         <source>eine weitere Angabe</source>
         <translation>eine weitere Angabe</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="462"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="566"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="457"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="561"/>
         <source>Zurück</source>
         <translation>Zurück</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="538"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="533"/>
         <source>Änderungen verwerfen?</source>
         <translation>Änderungen verwerfen?</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="555"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="550"/>
         <source>Ich habe die Folgen gelesen</source>
         <translation>Ich habe die Folgen gelesen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="566"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="561"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="566"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="561"/>
         <source>Weiter bearbeiten</source>
         <translation>Weiter bearbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="575"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="570"/>
         <source>Verwerfen</source>
         <translation>Verwerfen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="576"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="571"/>
         <source>Trotzdem speichern</source>
         <translation>Trotzdem speichern</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="576"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="577"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="571"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="572"/>
         <source>Speichern</source>
         <translation>Speichern</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="577"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="572"/>
         <source>Folgen ansehen …</source>
         <translation>Folgen ansehen …</translation>
     </message>
@@ -7258,17 +7258,17 @@ ame</translation>
         <translation type="vanished">Ausnahme von „%1“ ablehnen?</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="73"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="76"/>
         <source>Ausnahme von der Prüfkette</source>
         <translation>Ausnahme von der Prüfkette</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="74"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="77"/>
         <source>Auslieferung freigeben</source>
         <translation>Auslieferung freigeben</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="75"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="78"/>
         <source>Stelle unbesetzt</source>
         <translation>Stelle unbesetzt</translation>
     </message>
@@ -7293,107 +7293,112 @@ ame</translation>
         <translation type="vanished">Coordinator</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="76"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="79"/>
         <source>Auftrag ohne Projekt</source>
         <translation>Auftrag ohne Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="78"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="80"/>
+        <source>Datei bereinigt</source>
+        <translation>Datei bereinigt</translation>
+    </message>
+    <message>
+        <location filename="../qml/overview/WaitingPanel.qml" line="82"/>
         <source>Auftragsbuch gesperrt</source>
         <translation>Auftragsbuch gesperrt</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="78"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="82"/>
         <source>Meldungen entfallen</source>
         <translation>Meldungen entfallen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="80"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="84"/>
         <source>Unbekannter Eintrag</source>
         <translation>Unbekannter Eintrag</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="86"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="90"/>
         <source>Projekt „%1“</source>
         <translation>Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="86"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="90"/>
         <source>Familie „%1“</source>
         <translation>Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="91"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
         <source>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“.</source>
         <translation>„%1“ (#%2) bittet in %3 um eine Ausnahme vom Prüfschritt „%4“.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="93"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="97"/>
         <source>In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr.</source>
         <translation>In %1 ist eine Ausnahme vom Prüfschritt „%2“ erbeten. Die Sitzung läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="95"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
         <source>Begründung: %1</source>
         <translation>Begründung: %1</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="97"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="101"/>
         <source>Die Prüfung in %1 ist abgeschlossen.</source>
         <translation>Die Prüfung in %1 ist abgeschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="98"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="102"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
         <translation>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="103"/>
         <source>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</source>
         <translation>Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="100"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
         <source>Die Auslieferung geben Sie frei.</source>
         <translation>Die Auslieferung geben Sie frei.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="102"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="106"/>
         <source>Die Familie „%1“ hat keinen Meta-Coordinator.</source>
         <translation>Die Familie „%1“ hat keinen Meta-Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="103"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="107"/>
         <source>Das Projekt „%1“ hat keinen Coordinator.</source>
         <translation>Das Projekt „%1“ hat keinen Coordinator.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="104"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="108"/>
         <source>Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.</source>
         <translation>Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="133"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="138"/>
         <source>Wartet auf Sie</source>
         <translation>Wartet auf Sie</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="176"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="181"/>
         <source>Nichts wartet auf Sie.</source>
         <translation>Nichts wartet auf Sie.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="176"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="181"/>
         <source>Keine Aufträge geladen.</source>
         <translation>Keine Aufträge geladen.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="188"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="193"/>
         <source>Auf später gelegt: %1. Kommt mit dem nächsten Start wieder.</source>
         <translation>Auf später gelegt: %1. Kommt mit dem nächsten Start wieder.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="242"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="247"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
@@ -7418,53 +7423,53 @@ ame</translation>
         <translation type="vanished">Ablehnen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="260"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="265"/>
         <source>Prüfen …</source>
         <translation>Prüfen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="269"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="274"/>
         <source>Rolle zuweisen …</source>
         <translation>Rolle zuweisen …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="279"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="284"/>
         <source>Beenden …</source>
         <translation>Beenden …</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="290"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="295"/>
         <source>Erneut speichern</source>
         <translation>Erneut speichern</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="299"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="304"/>
         <source>Verstanden</source>
         <translation>Verstanden</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="309"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="314"/>
         <source>Später</source>
         <translation>Später</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="319"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="324"/>
         <source>Wartende Prüfungen</source>
         <translation>Wartende Prüfungen</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="324"/>
-        <location filename="../qml/overview/WaitingPanel.qml" line="346"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="329"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="351"/>
         <source>Keine.</source>
         <translation>Keine.</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="342"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="347"/>
         <source>Wartende Freigaben anderer</source>
         <translation>Wartende Freigaben anderer</translation>
     </message>
     <message>
-        <location filename="../qml/overview/WaitingPanel.qml" line="346"/>
+        <location filename="../qml/overview/WaitingPanel.qml" line="351"/>
         <source>Keine. %1 hat nichts offen.</source>
         <translation>Keine. %1 hat nichts offen.</translation>
     </message>
@@ -7785,21 +7790,18 @@ ame</translation>
         <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="111"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="34"/>
         <source>%1 und %2 weitere</source>
         <translation>%1 und %2 weitere</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="125"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="178"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="259"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="48"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="128"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="261"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="294"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="50"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="83"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>Dieses Projekt gibt es nicht.</translation>
     </message>
@@ -7812,14 +7814,12 @@ ame</translation>
         <translation type="vanished">Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="151"/>
         <source>Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
-        <translation>Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+        <translation type="vanished">Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="153"/>
         <source>Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</source>
-        <translation>Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</translation>
+        <translation type="vanished">Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</translation>
     </message>
     <message>
         <source>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Toren.</source>
@@ -7834,117 +7834,95 @@ ame</translation>
         <translation type="vanished">Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Tor „Review“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="147"/>
         <source>Zwei Prüfschritte heißen „%1“.</source>
-        <translation>Zwei Prüfschritte heißen „%1“.</translation>
+        <translation type="vanished">Zwei Prüfschritte heißen „%1“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="149"/>
         <source>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
-        <translation>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+        <translation type="vanished">Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="161"/>
         <source>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Prüfschritten.</source>
-        <translation>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Prüfschritten.</translation>
+        <translation type="vanished">Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Prüfschritten.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="162"/>
         <source>Es gibt noch keinen Tester; bis dahin warten Aufträge am Prüfschritt „Test“.</source>
-        <translation>Es gibt noch keinen Tester; bis dahin warten Aufträge am Prüfschritt „Test“.</translation>
+        <translation type="vanished">Es gibt noch keinen Tester; bis dahin warten Aufträge am Prüfschritt „Test“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="163"/>
         <source>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Prüfschritt „Review“.</source>
-        <translation>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Prüfschritt „Review“.</translation>
+        <translation type="vanished">Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Prüfschritt „Review“.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="167"/>
         <source>Test und Review</source>
-        <translation>Test und Review</translation>
+        <translation type="vanished">Test und Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="180"/>
         <source>Diese Änderung versteht QTmux nicht.</source>
-        <translation>Diese Änderung versteht QTmux nicht.</translation>
+        <translation type="vanished">Diese Änderung versteht QTmux nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="186"/>
         <source>Es hat sich nichts geändert.</source>
-        <translation>Es hat sich nichts geändert.</translation>
+        <translation type="vanished">Es hat sich nichts geändert.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="196"/>
         <source>Das Projekt „%1“ bekommt andere Einstellungen.</source>
-        <translation>Das Projekt „%1“ bekommt andere Einstellungen.</translation>
+        <translation type="vanished">Das Projekt „%1“ bekommt andere Einstellungen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="197"/>
         <source>Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</source>
-        <translation>Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</translation>
+        <translation type="vanished">Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="198"/>
         <source>Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</source>
-        <translation>Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</translation>
+        <translation type="vanished">Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="199"/>
         <source>Die Auslieferung geben danach nur noch Sie frei.</source>
-        <translation>Die Auslieferung geben danach nur noch Sie frei.</translation>
+        <translation type="vanished">Die Auslieferung geben danach nur noch Sie frei.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="200"/>
         <source>Gehen zurück zur Prüfung:</source>
-        <translation>Gehen zurück zur Prüfung:</translation>
+        <translation type="vanished">Gehen zurück zur Prüfung:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="201"/>
         <source>Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</source>
-        <translation>Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</translation>
+        <translation type="vanished">Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="202"/>
         <source>Sind sofort freigegeben:</source>
-        <translation>Sind sofort freigegeben:</translation>
+        <translation type="vanished">Sind sofort freigegeben:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
         <source>Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</source>
-        <translation>Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</translation>
+        <translation type="vanished">Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="204"/>
         <source>Haben Urteile oder Ausnahmen, die nicht mehr zählen:</source>
-        <translation>Haben Urteile oder Ausnahmen, die nicht mehr zählen:</translation>
+        <translation type="vanished">Haben Urteile oder Ausnahmen, die nicht mehr zählen:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="205"/>
         <source>Haben eine erbetene Ausnahme, die sich damit erledigt:</source>
-        <translation>Haben eine erbetene Ausnahme, die sich damit erledigt:</translation>
+        <translation type="vanished">Haben eine erbetene Ausnahme, die sich damit erledigt:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="206"/>
         <source>Warten an einem Prüfschritt, für den es keinen Prüfer gibt:</source>
-        <translation>Warten an einem Prüfschritt, für den es keinen Prüfer gibt:</translation>
+        <translation type="vanished">Warten an einem Prüfschritt, für den es keinen Prüfer gibt:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="212"/>
         <source>Für den Prüfschritt „%1“ gibt es noch keinen Prüfer.</source>
-        <translation>Für den Prüfschritt „%1“ gibt es noch keinen Prüfer.</translation>
+        <translation type="vanished">Für den Prüfschritt „%1“ gibt es noch keinen Prüfer.</translation>
     </message>
     <message>
         <source>Warten an einem Tor, für das es keinen Prüfer gibt:</source>
         <translation type="vanished">Warten an einem Tor, für das es keinen Prüfer gibt:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="207"/>
         <source>Über die Auslieferung entscheidet jemand anderes:</source>
-        <translation>Über die Auslieferung entscheidet jemand anderes:</translation>
+        <translation type="vanished">Über die Auslieferung entscheidet jemand anderes:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="208"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="275"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="64"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>Offene Aufträge sind nicht betroffen.</translation>
     </message>
@@ -7953,43 +7931,39 @@ ame</translation>
         <translation type="vanished">Für das Tor „%1“ gibt es noch keinen Prüfer.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="215"/>
         <source>Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</source>
-        <translation>Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</translation>
+        <translation type="vanished">Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="218"/>
         <source>Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</source>
-        <translation>Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</translation>
+        <translation type="vanished">Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="244"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="290"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="79"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="246"/>
         <source>Diese Änderung hat schwere Folgen. Bitte bestätigen Sie sie ausdrücklich.</source>
-        <translation>Diese Änderung hat schwere Folgen. Bitte bestätigen Sie sie ausdrücklich.</translation>
+        <translation type="vanished">Diese Änderung hat schwere Folgen. Bitte bestätigen Sie sie ausdrücklich.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="272"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="61"/>
         <source>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</source>
         <translation>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="273"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="62"/>
         <source>Seine offenen Aufträge werden zurückgezogen:</source>
         <translation>Seine offenen Aufträge werden zurückgezogen:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="274"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="63"/>
         <source>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</source>
         <translation>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="276"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="65"/>
         <source>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</source>
         <translation>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</translation>
     </message>
@@ -8984,51 +8958,46 @@ ame</translation>
 <context>
     <name>qtmux::familyrules</name>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="56"/>
         <source>Das Prüfprofil „%1“ steht zweimal in der Liste.</source>
-        <translation>Das Prüfprofil „%1“ steht zweimal in der Liste.</translation>
+        <translation type="vanished">Das Prüfprofil „%1“ steht zweimal in der Liste.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="83"/>
+        <location filename="../src/core/FamilyRules.cpp" line="68"/>
         <source>Der Name der Familie darf nicht leer sein.</source>
         <translation>Der Name der Familie darf nicht leer sein.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="87"/>
+        <location filename="../src/core/FamilyRules.cpp" line="72"/>
         <source>Eine Familie „%1“ gibt es schon.</source>
         <translation>Eine Familie „%1“ gibt es schon.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="93"/>
+        <location filename="../src/core/FamilyRules.cpp" line="78"/>
         <source>Diese Familie gibt es schon.</source>
         <translation>Diese Familie gibt es schon.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="100"/>
-        <location filename="../src/core/FamilyRules.cpp" line="109"/>
+        <location filename="../src/core/FamilyRules.cpp" line="85"/>
+        <location filename="../src/core/FamilyRules.cpp" line="94"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>Diese Familie gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="108"/>
-        <location filename="../src/core/FamilyRules.cpp" line="136"/>
+        <location filename="../src/core/FamilyRules.cpp" line="93"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>Dieses Projekt gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="154"/>
         <source>Die Prüfkette hat mehrere gleichartige Prüfschritte; über Art und Prüfprofil lässt sich nicht sagen, welcher gemeint ist.</source>
-        <translation>Die Prüfkette hat mehrere gleichartige Prüfschritte; über Art und Prüfprofil lässt sich nicht sagen, welcher gemeint ist.</translation>
+        <translation type="vanished">Die Prüfkette hat mehrere gleichartige Prüfschritte; über Art und Prüfprofil lässt sich nicht sagen, welcher gemeint ist.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="165"/>
         <source>Derselbe Prüfschritt steht zweimal in der Prüfkette.</source>
-        <translation>Derselbe Prüfschritt steht zweimal in der Prüfkette.</translation>
+        <translation type="vanished">Derselbe Prüfschritt steht zweimal in der Prüfkette.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="168"/>
         <source>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
-        <translation>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
+        <translation type="vanished">Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
     </message>
     <message>
         <source>Dasselbe Tor steht zweimal in der Prüfkette.</source>
@@ -9039,25 +9008,21 @@ ame</translation>
         <translation type="vanished">Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="173"/>
         <source>Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</source>
-        <translation>Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</translation>
+        <translation type="vanished">Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="75"/>
+        <location filename="../src/core/FamilyRules.cpp" line="60"/>
         <source>Der Name des Projekts darf nicht leer sein.</source>
         <translation>Der Name des Projekts darf nicht leer sein.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="53"/>
         <source>Ein Prüfprofil braucht einen Namen.</source>
-        <translation>Ein Prüfprofil braucht einen Namen.</translation>
+        <translation type="vanished">Ein Prüfprofil braucht einen Namen.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="54"/>
-        <location filename="../src/core/FamilyRules.cpp" line="77"/>
-        <location filename="../src/core/FamilyRules.cpp" line="84"/>
-        <location filename="../src/core/FamilyRules.cpp" line="147"/>
+        <location filename="../src/core/FamilyRules.cpp" line="62"/>
+        <location filename="../src/core/FamilyRules.cpp" line="69"/>
         <source>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</source>
         <translation>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</translation>
     </message>

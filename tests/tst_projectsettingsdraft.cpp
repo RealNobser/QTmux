@@ -595,6 +595,63 @@ private slots:
         QCOMPARE(kinds(rig.plan(d)), (QStringList{"release-changed", "human-releases"}));
     }
 
+    /// Was die Vorschau sagt, geschieht, und wer dadurch etwas zu tun hat, erfährt es: genau einmal.
+    void whoHasToActIsToldAfterSaving()
+    {
+        Rig rig;
+        QList<taskbook::Notice> notices;
+        connect(&rig.book, &TaskBookStore::noticesRaised, this, [&](const QList<taskbook::Notice> &n) { notices += n; });
+        const auto told = [&](const char *to, const char *kind, const TaskRef &ref) {
+            return std::count_if(notices.cbegin(), notices.cend(), [&](const taskbook::Notice &n) {
+                return n.toUid == QLatin1String(to) && n.kind == QLatin1String(kind) && n.ref == ref;
+            });
+        };
+        const TaskRef approved = rig.task(State::Approved), open = rig.task(State::InReview);
+        QVariantMap d = rig.open();
+        d.insert("release", "next-higher");
+        notices.clear();
+        QVERIFY(rig.save(d, true).value("ok").toBool());
+        QCOMPARE(told("m1", "approved", approved), 1);
+        QCOMPARE(told("m1", "approved", open), 0);
+        QCOMPARE(notices.size(), 1);
+        // Eine andere Änderung danach wiederholt nichts.
+        d = rig.open();
+        d.insert("maxSessions", 9);
+        notices.clear();
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QVERIFY(notices.isEmpty());
+        d = rig.open();
+        add(&d, "steps", newStep("n", "Zweites Lesen", "review", rig.pid("intern")));
+        QVERIFY(rig.save(d).value("ok").toBool());
+        QCOMPARE(rig.state(approved), State::InReview);
+        QCOMPARE(told("rf", "review-requested", approved), 1);
+    }
+
+    /// Lässt sich der Aufbau nicht schreiben, hat sich nichts geändert; danach gilt dieselbe Bestätigung.
+    void doneMeansSaved()
+    {
+        Rig rig;
+        const TaskRef approved = rig.task(State::Approved);
+        QVariantMap d = rig.open();
+        add(&d, "steps", newStep("n", "Zweites Lesen", "review", rig.pid("intern")));
+        const QString confirm = rig.plan(d).value("confirm").toString();
+        const Hierarchy before = rig.h();
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        const QVariantMap r = rig.draft.save("P1", d, confirm);
+        QCOMPARE(r.value("error").toString(), QStringLiteral("write-failed"));
+        QVERIFY(r.value("problem").toString().contains(QStringLiteral("Platte voll")));
+        QCOMPARE(rig.h(), before);
+        QCOMPARE(rig.state(approved), State::Approved);
+        rig.store.setWriterForTest(nullptr);
+        QVERIFY(rig.draft.save("P1", d, confirm).value("ok").toBool());
+        HierarchyStore again(rig.store.filePath());
+        again.load();
+        QCOMPARE(again.hierarchy(), rig.h());
+    }
+
     void backToReworkIsTold()
     {
         Rig rig;

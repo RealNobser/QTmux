@@ -3766,6 +3766,43 @@ private slots:
 
     // Zweite Nachbesserung, R4: Jede Art, die der Kern liefert, hat Titel, vollständigen Satz und
     // einen Handgriff, der wirkt, auf Deutsch und Englisch.
+    // Eine beim Lesen bereinigte Datei (QTMUX-187): Titel, Satz des Kerns, „Verstanden“, kein „gesperrt“.
+    void aCleanedFileIsToldAndDismissed()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(2, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+        Project p;
+        p.id = "e1";
+        p.name = p.shortName = "Eins";
+        p.gates = {Gate{GateKind::Test, {}, "u", "Einheit", {}}};
+        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.saveNow());
+        QFile f(rig.store.filePath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QByteArray data = f.readAll();
+        f.close();
+        QVERIFY(data.contains("Einheit"));
+        data.replace("Einheit", "Ein\\u200bheit");
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        f.close();
+        rig.store.load();
+        QCOMPARE(rig.board.cleanedNotices().size(), 1);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QTRY_VERIFY(rig.item("waiting-cleaned-structure"));
+        QStringList texts;
+        for (QQuickItem *i : rig.item("waiting-cleaned-structure")->findChildren<QQuickItem *>())
+            if (i->inherits("QQuickText") && i->isVisible()) texts << i->property("text").toString();
+        QVERIFY2(texts.contains(QStringLiteral("Datei bereinigt")) && texts.contains(rig.store.cleanedNotice()), qPrintable(texts.join(u'|')));
+        QVERIFY(!texts.contains(QStringLiteral("Später")) && !texts.contains(QStringLiteral("Erneut speichern")));
+        rig.click("dismiss-cleaned-structure");
+        QTRY_VERIFY(!rig.item("waiting-cleaned-structure"));
+        QVERIFY(rig.store.cleanedNotice().isEmpty());
+    }
+
     void everyWaitingKindSpeaksAndActs_data()
     {
         QTest::addColumn<QString>("kind");

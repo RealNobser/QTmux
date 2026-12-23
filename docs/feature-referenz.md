@@ -1823,7 +1823,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   als ARTEN UND WERTE; die Sätze stehen in QML. 🔑 Hat sich der Stand seit `base` geändert, gleicht
   `rebase` je Feld ab: Dieselbe Stelle gewinnt der heutige Stand (`dropped` nennt sie), alles Übrige im
   Entwurf bleibt, die Reihenfolge eingeschlossen. `save` lehnt dann ab, bis der Mensch den neuen Stand
-  gesehen hat. `ProjectSettingsSetup` ist der Weg des bisherigen Dialogs und fällt mit ihm.
+  gesehen hat. Die Folgen rechnet `familyrules::settingsImpact` mit
+  `Book::reevaluate` auf einer Kopie des Buchs, sagen also voraus, was danach wirklich geschieht. Ändert sich nur die
+  Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben ist.
 - **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
   Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`). Umgekehrt
   kann der Kreis der Prüfer wachsen, weil jemand den neuen Namen schon trägt. `profile-joined` nennt jeden,
@@ -1908,21 +1910,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   verfallen, die Tore gelten weiter. `shipmentText` sagt ohne Angabe „nicht angegeben“; so steht es in
   jeder Auskunft, in der Bitte um Freigabe und in den Dialogen „Auslieferung freigeben“ und „Auftrag
   beenden“. Die Angabe steht in deren Schlüsseln: Ändert sie sich, gilt ein offener Dialog nicht mehr. Regeln und Felder: `docs/MCP.md`.
-- **Projekteinstellungen** (`viewmodels/ProjectSettingsSetup`, Regeln in `familyrules::changeSettings`
-  und `settingsImpact`; kein MCP-Werkzeug): `settings` liest Prüfkette, Prüfprofile, Höchstzahl,
-  Auslieferungsregel und Befunde; `planChange` nimmt nur die geänderten Felder und sagt, was sie für
-  offene Aufträge bedeuten; `applyChange` verlangt dessen `confirm`. 🔑 Die Vorschau rechnet mit
-  `Book::reevaluate` auf einer Kopie des Buchs, sagt also genau das voraus, was danach geschieht.
-  `needsConfirm`: vorher fragen. Bei `severe` verlangt `applyChange` zusätzlich `acknowledged`, das
-  ausdrückliche Wort des Aufrufers, dass der Mensch die Folgen bestätigt hat. `severe`: Etwas gilt danach ungeprüft als frei (ein Tor fällt weg, das
-  beanstandet hat; die Kette wird leer), oder Agenten geben die Auslieferung frei. Ein umbenanntes
-  Prüfprofil ist auf DIESEM Weg ein neuer Prüfschritt, die Urteile gehen nicht mit; heißt es wieder wie vorher, zählen sie
-  wieder. Abgelehnt mit Satz: doppeltes Tor, Review-Tor mit unbekanntem Prüfprofil, leere, doppelte
-  oder mit Steuerzeichen versehene Namen, unbekannte Felder; dazu Kette und Auslieferungsregel, solange
-  das Auftragsbuch nichts annimmt. Ein neues Projekt hat keine Tore; `settings().suggestion` ist dann
-  der fertige Vorschlag „Test und Review“ samt der Auskunft, ob es Prüfer dafür gibt. Ändert sich nur
-  die Auslieferungsregel, bekommt die neu zuständige Stelle `approved` zu dem, was schon freigegeben
-  ist (`TaskBookStore` merkt sich den Aufbau der letzten Beurteilung). **Projekt löschen** (`planRemove`,
+- **Projekt löschen** (`viewmodels/ProjectSettingsSetup`: `planRemove`,
   `removeProject`, gleiche Bestätigung am Stand): Die offenen Aufträge des Projekts und die der Familie
   an seinen Coordinator werden zurückgezogen, die Beteiligten bekommen Bescheid; Sitzungen laufen ohne
   Rolle weiter. Das Zurückziehen hängt an `TaskBookStore::reevaluate`: Es gilt auf jedem Weg, auf dem ein
