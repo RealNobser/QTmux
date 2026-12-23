@@ -20,10 +20,10 @@ private slots:
 void TestSftp::parsesListing() {
     const QString out =
         "ls -la\r\n"
-        "drwxr-xr-x    ? nobser   wheel         384 Jun 11 21:24 .\r\n"
+        "drwxr-xr-x    ? demo     wheel         384 Jun 11 21:24 .\r\n"
         "drwxrwxrwt    ? root     wheel        2688 Jun 11 21:24 ..\r\n"
-        "-rw-r--r--    ? nobser   wheel          32 Jun 11 21:24 remote_sample.txt\r\n"
-        "drwxr-xr-x    ? nobser   wheel          64 Jun 11 21:24 subdir\r\n"
+        "-rw-r--r--    ? demo     wheel          32 Jun 11 21:24 remote_sample.txt\r\n"
+        "drwxr-xr-x    ? demo     wheel          64 Jun 11 21:24 subdir\r\n"
         "Couldn't stat remote file: No such file or directory\r\n"
         "sftp> ";
     const QVariantList e = SftpClient::parseListing(out);

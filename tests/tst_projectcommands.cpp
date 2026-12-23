@@ -65,7 +65,7 @@ private slots:
     }
 
     /// Claude Code: `.claude/commands/<name>.md`, Beschreibung aus dem YAML-Frontmatter.
-    /// So sehen die echten Dateien aus (`RAFTNG/.claude/commands/gui-testlauf.md`,
+    /// So sehen die echten Dateien aus (`<Projekt>/.claude/commands/gui-testlauf.md`,
     /// `~/.claude/commands/feierabend.md`, die offiziellen Plugin-Marketplaces).
     void claudeCommandIsFoundWithDescription()
     {

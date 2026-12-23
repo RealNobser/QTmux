@@ -327,7 +327,7 @@ qt_add_executable(test_promptqueue tst_promptqueue.cpp)
 target_link_libraries(test_promptqueue PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_promptqueue COMMAND test_promptqueue)
 
-# Sicherheitsbefund RAFTNG (2026-08-06): readAll() auf einen fremden Pfad liess
+# Sicherheitsbefund (Nachbarprojekt, 2026-08-06): readAll() auf einen fremden Pfad liess
 # den Prozess auf 30,4 GB wachsen. Der Test legt eine echte Gerätedatei und ein
 # echtes FIFO vor — die Regel ohne sie zu pruefen hiesse, genau den Fall
 # auszulassen, um den es geht.

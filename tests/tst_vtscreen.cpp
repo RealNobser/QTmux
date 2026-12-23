@@ -129,14 +129,14 @@ void TestVtScreen::osc7WorkingDirectory() {
     QVERIFY(vt.reportedWorkingDirectory().isEmpty());   // ungemeldet = unbekannt
 
     // Normalfall, BEL-terminiert. Der Host fehlt („file:///…") → lokal.
-    vt.inputWrite("\x1b]7;file:///Users/nobser/Projekte\x07");
-    QCOMPARE(vt.reportedWorkingDirectory(), QStringLiteral("/Users/nobser/Projekte"));
+    vt.inputWrite("\x1b]7;file:///Users/demo/Projekte\x07");
+    QCOMPARE(vt.reportedWorkingDirectory(), QStringLiteral("/Users/demo/Projekte"));
     QVERIFY(vt.reportedWorkingDirectoryIsLocal());
     QVERIFY(vt.reportedWorkingDirectoryHost().isEmpty());
     QCOMPARE(spy.count(), 1);
 
     // Dieselbe Meldung erneut (OSC 7 kommt an JEDER Prompt) → kein weiteres Signal.
-    vt.inputWrite("\x1b]7;file:///Users/nobser/Projekte\x07");
+    vt.inputWrite("\x1b]7;file:///Users/demo/Projekte\x07");
     QCOMPARE(spy.count(), 1);
 
     // ST-terminiert (ESC \) statt BEL — beide Formen sind zulässig.
@@ -151,8 +151,8 @@ void TestVtScreen::osc7WorkingDirectory() {
 
     // Windows: der führende Trenner vor dem Laufwerksbuchstaben gehört zur URL, nicht
     // zum Pfad — sonst entstünde „/C:/Users/…", das kein Werkzeug öffnen kann.
-    vt.inputWrite("\x1b]7;file:///C:/Users/nobser\x07");
-    QCOMPARE(vt.reportedWorkingDirectory(), QStringLiteral("C:/Users/nobser"));
+    vt.inputWrite("\x1b]7;file:///C:/Users/demo\x07");
+    QCOMPARE(vt.reportedWorkingDirectory(), QStringLiteral("C:/Users/demo"));
     // PowerShell kodiert den Doppelpunkt (EscapeDataString) — gleiches Ergebnis.
     vt.inputWrite("\x1b]7;file:///D%3A/Projekte\x07");
     QCOMPARE(vt.reportedWorkingDirectory(), QStringLiteral("D:/Projekte"));
@@ -242,11 +242,11 @@ void TestVtScreen::osc7TakesPrecedenceOverPolling() {
              QStringLiteral("D:/Projekte/QTmux"));
     // Fremder Rechner (SSH/Container): der Pfad existiert hier nicht → gepollter Wert.
     QCOMPARE(effectiveWorkingDirectory(QStringLiteral("/opt/build"), false,
-                                       QStringLiteral("/Users/nobser")),
-             QStringLiteral("/Users/nobser"));
+                                       QStringLiteral("/Users/demo")),
+             QStringLiteral("/Users/demo"));
     // Keine Meldung → unverändertes Verhalten.
-    QCOMPARE(effectiveWorkingDirectory(QString(), true, QStringLiteral("/Users/nobser")),
-             QStringLiteral("/Users/nobser"));
+    QCOMPARE(effectiveWorkingDirectory(QString(), true, QStringLiteral("/Users/demo")),
+             QStringLiteral("/Users/demo"));
 }
 
 // Alternate Screen (DECSET/DECRST 1049) wird verfolgt (QTMUX-104): daran hängt, ob
