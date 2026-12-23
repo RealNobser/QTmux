@@ -222,9 +222,11 @@ Der Brief kommt auf bis zu drei Wegen:
 Voraussetzung ist, dass der Agent mit QTmux verbunden ist. Für die Nachricht braucht er außerdem einen Eingang. Wie Sie
 beides einrichten, steht in der [MCP-Dokumentation](../../MCP.md).
 
-**Unter Windows** gibt es den Hook noch nicht, denn er ist ein Shell-Skript. Auch der direkte Weg in eine laufende
-Claude-Code-Sitzung geht nur unter macOS und Linux. Dort bleibt der Posteingang, den der Agent mit dem Werkzeug
-`await_message` offen hält.
+**Unter Windows** entfällt der zweite Weg: Der Hook ist ein Shell-Skript, und eine Fassung für Windows gibt es noch nicht.
+Den Brief beim Verbinden schickt QTmux auch dort, sofern es den Agenten seiner Sitzung zuordnen kann; wie zuverlässig das
+unter Windows gelingt, ist nicht gemessen. Eine spätere Nachricht erreicht ihn dort unter derselben Bedingung und nur, wenn
+er mit dem Werkzeug `await_message` einen Posteingang offen hält. Der direkte Weg in eine laufende
+Claude-Code-Sitzung geht nur unter macOS und Linux.
 
 Ein Agent kann jederzeit selbst nachsehen: Das Werkzeug `whoami` nennt ihm seine Rolle samt Brief, `list_team` die
 Beteiligten.
@@ -369,10 +371,21 @@ flowchart TD
 
 Das Bild zeigt den üblichen Weg. Dazu kommt:
 
-- Meldet der Worker einen neuen Commit, während der Auftrag zur Prüfung steht, freigegeben ist oder ausliefern darf, steht
-  er wieder „zur Prüfung“.
-- Ohne Prüfkette führt die Fertigmeldung sofort zu „freigegeben“.
-- Zurückziehen lässt sich ein Auftrag aus jedem offenen Zustand.
+- **Neuer Commit:** Meldet ihn der Worker, während der Auftrag zur Prüfung steht, freigegeben ist oder ausliefern darf,
+  steht der Auftrag wieder „zur Prüfung“.
+- **Keine Prüfkette:** Die Fertigmeldung führt sofort zu „freigegeben“.
+- **Andere Angabe, was ausgeliefert wird:** Ein Auftrag, der ausliefern darf, geht zurück auf „freigegeben“.
+- **Ausnahme:** Nehmen Sie das beanstandete Tor aus und sind alle übrigen erledigt, wird aus „Nachbesserung“
+  „freigegeben“. Wurde der Auftrag zurückgewiesen, braucht es zuerst eine neue Meldung.
+- **Geänderte Prüfkette:** Kommt ein Tor dazu, das für diesen Commit nicht erledigt ist, steht ein Auftrag, der freigegeben
+  ist oder ausliefern darf, wieder „zur Prüfung“. Hat das Tor den Commit früher schon beanstandet, geht er in die
+  „Nachbesserung“. Entfällt das beanstandete Tor, gilt dasselbe wie bei einer Ausnahme.
+- **Beginn der Nachbesserung:** Meldet der Worker ihn, steht der Auftrag wieder „in Arbeit“.
+- **Zurückziehen** lässt sich ein Auftrag aus jedem offenen Zustand.
+
+**Wann die Freigabe der Auslieferung verfällt:** wenn ein neuer Commit gemeldet wird, wenn sich ändert, was ausgeliefert
+wird, wenn nach einer geänderten Prüfkette ein Tor nicht erledigt ist und wenn der Auftrag zurückgewiesen wird.
+Auch beim Start von QTmux verfällt sie, falls sie nicht zum gespeicherten Commit passt. Danach muss die Auslieferung neu freigegeben werden.
 
 ### Wer meldet was?
 

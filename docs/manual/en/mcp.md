@@ -44,7 +44,9 @@ QTmux. **Remove Controller Marker** in the menu of the tile removes the stripe.
 
 It can do everything else. Whoever may write text into a terminal can run commands there. Only connect
 agents you trust with that. What individual agents may do can be limited with [roles](roles.md), once you
-[enforce permissions](roles.md#recording-or-enforcing). This isn't possible on Windows yet.
+[enforce permissions](roles.md#recording-or-enforcing). A program that QTmux can't match to a session is not
+affected as long as “Unrecognized programs” is set to “As today” there. Enforcing permissions isn't possible
+on Windows yet.
 
 ## Making it reachable over the network
 

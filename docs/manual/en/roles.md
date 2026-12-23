@@ -192,9 +192,9 @@ The sessions then appear under their project, each with its role:
 - **If something goes wrong,** QTmux undoes everything this role set has created so far and tells you why. You are never left
   with half a role set without knowing it: anything that could not be undone is named in the message.
 - **The names:** as soon as QTmux recognises the agent, the session is named after it. Three sessions with the same agent
-  then have the same name, “Claude Code” in the picture. You can tell them apart by role symbol and number, or give them
-  names of their own with “Rename …”. Those apply in the sidebar; the overview and the role dialog keep showing the
-  title of the session.
+  then have the same name, “Claude Code” in the picture. You can tell them apart by role symbol and number, or give
+  their windows names of their own with “Rename …”. Those apply in the sidebar; the overview and the role
+  dialog keep showing the title of the session.
 
 You change the template under **Settings › “Role set”**: role, agent, model and further options for each row. This applies
 to the next role set; running sessions stay as they are.
@@ -216,8 +216,10 @@ The brief arrives in up to three ways:
 For this the agent must be connected to QTmux. To receive the message it also needs an inbox. The
 [MCP documentation](../../MCP.md) (in German) explains how to set up both.
 
-**On Windows** the hook isn't available yet, because it is a shell script. The direct way into a running Claude Code session
-also works only on macOS and Linux. What remains is the inbox that the agent keeps open with the tool `await_message`.
+**On Windows** the second way isn't available: the hook is a shell script, and there is no version for Windows yet. QTmux
+sends the brief on connecting there too, provided it can match the agent to its session; how reliably that works on Windows
+has not been measured. A later message reaches it there under the same condition, and only if it keeps an inbox open with
+the tool `await_message`. The direct way into a running Claude Code session works only on macOS and Linux.
 
 An agent can look things up itself at any time: the tool `whoami` tells it its role, including the brief, and `list_team`
 the others involved.
@@ -358,10 +360,21 @@ flowchart TD
 
 The picture shows the usual way. In addition:
 
-- If the worker reports a new commit while the task is in review, approved or cleared to ship, the task goes back to “in
-  review”.
-- Without a review chain, the completion report leads straight to “approved”.
-- A task can be withdrawn from any open state.
+- **New commit:** if the worker reports one while the task is in review, approved or cleared to ship, the task goes back to
+  “in review”.
+- **No review chain:** the completion report leads straight to “approved”.
+- **What ships is changed:** a task that is cleared to ship goes back to “approved”.
+- **Exception:** if you grant one for the flagged gate and all other gates are done, “rework” becomes “approved”. If the
+  task was sent back, a new report has to come first.
+- **Changed review chain:** if a gate is added that isn't done for this commit, a task that is approved or cleared to ship
+  goes back to “in review”. If that gate flagged the commit earlier, the task goes to “rework”. If the flagged gate is
+  removed, the same applies as for an exception.
+- **Start of rework:** when the worker reports it, the task is “in progress” again.
+- **Withdrawing** a task is possible from any open state.
+
+**When the approval to release lapses:** when a new commit is reported, when what ships is changed, when a gate is no
+longer done after a change to the review chain, and when the task is sent back. It also lapses when QTmux starts, if it doesn't match the stored
+commit. The release then has to be approved again.
 
 ### Who reports what?
 

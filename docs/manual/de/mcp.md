@@ -49,7 +49,9 @@ Kachel.
 Alles andere kann er. Wer Text in ein Terminal schreiben darf, kann dort Befehle ausführen. Schließen
 Sie nur Agenten an, denen Sie das zutrauen. Was einzelne Agenten dürfen, lässt sich mit
 [Rollen](roles.md) begrenzen, sobald Sie
-[Rechte durchsetzen](roles.md#mitschreiben-oder-durchsetzen). Unter Windows geht das noch nicht.
+[Rechte durchsetzen](roles.md#mitschreiben-oder-durchsetzen). Ein Programm, das QTmux keiner Sitzung
+zuordnen kann, bleibt davon unberührt, solange dort „Nicht erkannte Programme“ auf „Wie heute“ steht. Unter
+Windows lassen sich Rechte noch nicht durchsetzen.
 
 ## Aus dem Netz erreichbar machen
 
