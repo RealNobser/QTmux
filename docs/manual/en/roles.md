@@ -563,7 +563,8 @@ approves releases, or a check is left without a checker.
 
 **Closing without saving:** if you have changed something, QTmux asks “Discard changes?”, also when you click next to the dialog
 or quit QTmux. A “New review profile” you have started waits at the check until you create or cancel it; until then, “Save” is
-disabled.
+disabled. If you start another one at a different check, the dialog first takes you back there. Removing the check or turning it
+into a test discards what you started.
 
 **Changed elsewhere:** if the settings change while you are working on them, the line at the bottom says so. Saving then saves
 nothing at first. The dialog shows the new state with the rest of your changes and names what it had to take out of your draft.

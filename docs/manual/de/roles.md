@@ -589,7 +589,8 @@ Auslieferung freigibt oder ein Prüfschritt danach keinen Prüfer hat.
 
 **Schließen ohne Speichern:** Haben Sie etwas geändert, fragt QTmux „Änderungen verwerfen?“, auch wenn Sie neben den Dialog
 klicken oder QTmux beenden. Ein angefangenes „Neues Prüfprofil“ wartet am Schritt, bis Sie es anlegen oder abbrechen;
-solange ist „Speichern“ gesperrt.
+solange ist „Speichern“ gesperrt. Beginnen Sie eines an einem anderen Schritt, führt der Dialog zuerst dorthin zurück.
+Entfernen Sie den Schritt oder machen ihn zum Test, ist das Angefangene verworfen.
 
 **Von anderer Stelle geändert:** Ändern sich die Einstellungen, während Sie daran arbeiten, sagt es die Zeile unten. Beim
 Speichern wird dann zuerst nichts gespeichert. Der Dialog zeigt den neuen Stand mit Ihren übrigen Änderungen und nennt, was er aus

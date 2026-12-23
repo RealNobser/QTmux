@@ -41,6 +41,7 @@
 #include "Window.h"
 #include "WindowModel.h"
 
+#include "ButtonArea.h"
 #include "SceneStill.h"
 #include "SecondClick.h"
 #include <QClipboard>
@@ -3037,6 +3038,8 @@ private slots:
         shot("p4-neu");
         QVERIFY(choose(2));
         QTRY_VERIFY(part("newProfileName") && part("newProfileName")->property("text").toString() == QStringLiteral("Funk"));
+        const QString bare = buttonWithoutArea(settings->property("contentItem").value<QQuickItem *>());
+        QVERIFY2(bare.isEmpty(), qPrintable(bare));
         QVERIFY(press(QStringLiteral("Anlegen und verlangen")));
         QTRY_COMPARE(line(), QStringLiteral("Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer."));
         shot("p4-kein-pruefer");
