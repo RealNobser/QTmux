@@ -28,7 +28,7 @@ externer KI-Agent die Anwendung fernsteuern kann — inklusive der einzelnen Ses
   kein `Transfer-Encoding` (501), Rumpf höchstens 4 MiB (413).
 - Bindet **standardmäßig an `127.0.0.1`** (nur lokale Prozesse) — dort ist die
   Prozessgrenze die Zugriffskontrolle, und lokale Clients brauchen **kein** Token.
-- An/aus über das Menü **Agent-Steuerung → MCP-Server**. Standard: an, Port 7345.
+- An/aus über das Menü **Agent → MCP-Server stoppen/starten**. Standard: an, Port 7345.
 - Der Vault ist über MCP **nie** erreichbar, und die Zugriffseinstellungen dieses
   Servers lassen sich über MCP **nicht ändern** (nur lesen: `get_server_info`).
 
@@ -107,7 +107,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | `rename_group` | `from`, `to?` | Bestehende **Window-Gruppe** umbenennen (alle Mitglieder) bzw. **auflösen** (leeres `to`) |
 | `move_group` | `name`, `direction` | Ganze **Window-Gruppe** als Block in der Sidebar verschieben (`direction`: `up`/`down`) |
 | `focus_session` | `id` | **Window** aktivieren, in dem die Session als Pane liegt (Window-Modell) |
-| `send_message` | `id`, `text` | **Nachricht an eine andere Session, ohne ihre Eingabezeile** — der Weg für Rückmeldungen und Aufträge zwischen Agenten (s. „Nachrichten zwischen Sessions"). Die Antwort nennt den Weg (`via`: `inbox` oder `queue`) |
+| `send_message` | `id`, `text` | **Nachricht an eine andere Session, ohne ihre Eingabezeile** — der Weg für Rückmeldungen und Aufträge zwischen Agenten (s. „Nachrichten zwischen Sessions"). Die Antwort nennt den Weg (`via`: `task`, `task-buffer`, `inbox` oder `queue`) |
 | `set_agent_inbox` | `kind`, `address`, `version?`, `sessionId?` | Meldet den **Nachrichten-Eingang** der eigenen Sitzung, damit `send_message` sie ohne Eingabezeile erreicht (für Claude Code per Hook, s. u.). Leere `address` löscht |
 | `send_text` | `id`, `text`, `enter?` (Standard true), `enterDelayMs?` (Standard größenabhängig, s. u.), `broadcast?`, `force?` | Text als **Einfügung** in die Session (Bracketed Paste, wenn die App Modus 2004 aktiviert hat); Enter geht **kurz danach** raus (s. u.). Mit `broadcast:true` an **alle** Sessions (`id` entfällt). **Lehnt ab, solange der Mensch dort tippt** (s. „Vorrang") |
 | `send_keys` | `id`, `keys` (string[]), `enterDelayMs?` (Standard 60), `force?` | **Benannte Tasten** im tmux-`send-keys`-Stil: Chords (`C-u`, `M-x`, `C-M-p`), Sondertasten (Enter, Escape, Tab, BTab, Backspace, Space, Pfeile, Home/End, PageUp/PageDown, Delete, Insert, F1–F12, auch `C-Right`), Unerkanntes = Literaltext (s. u.). **Lehnt ab, solange der Mensch dort tippt** |
@@ -1269,8 +1269,8 @@ curl -s -X POST $U -d '{"jsonrpc":"2.0","id":4,"method":"tools/call",
 ## Anbindung an einen MCP-Client
 
 Clients mit „Streamable HTTP"-Transport verbinden sich direkt auf die URL oben.
-Für stdio-basierte MCP-Hosts (z. B. manche Desktop-Clients) lässt sich später ein
-schlanker stdio↔HTTP-Proxy ergänzen.
+Stdio-basierte MCP-Hosts (z. B. manche Desktop-Clients) brauchen einen
+stdio↔HTTP-Proxy; QTmux bringt keinen mit.
 
 ## Implementierung
 

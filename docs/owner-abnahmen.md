@@ -2,7 +2,7 @@
 
 > Ausgelagert aus `CLAUDE.md` am 2026-08-03 (Pflegeregel „context-schonend"): Diese Liste ist
 > **Arbeitsvorrat**, kein dauerhaftes Wissen — sie gehört nicht in jede Session. Die
-> **Mechanik** jedes Tickets steht in der Feature-Referenz der `CLAUDE.md`, hier steht nur,
+> **Mechanik** jedes Tickets steht in der [Feature-Referenz](feature-referenz.md), hier steht nur,
 > **wie man es abnimmt**.
 >
 > **Statuskonvention:** Alle Punkte hier sind umgesetzt und **selbst verifiziert** (Tests,

@@ -15,7 +15,7 @@
 >
 > **Stand:** QTmux 1.8.1 (`3744c38`). Quellen:
 > [qml/dialogs/UpdateDialog.qml](../qml/dialogs/UpdateDialog.qml) ·
-> [src/viewmodels/UpdateViewModel.h](../src/viewmodels/UpdateViewModel.h) ·
+> `src/viewmodels/UpdateViewModel.h` (bis 1.9.15) ·
 > [qml/Ui/AppDialog.qml](../qml/Ui/AppDialog.qml). Die Texte unten sind aus
 > `i18n/qtmux_{de,en}.ts` gezogen, nicht abgeschrieben.
 >

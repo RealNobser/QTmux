@@ -18,8 +18,9 @@ Qt 6 — The Qt Company and contributors
 
 libvterm — Copyright (c) 2008 Paul Evans <leonerd@leonerd.org.uk>
     Vendored under third_party/libvterm/ and built as part of this project.
-    Locally patched: support for the SGR 2 "faint/dim" attribute was added
-    additively (all changes are marked with a "QTMUX:" comment).
+    Locally patched: SGR 2 "faint/dim", emoji presentation, alternate scroll
+    (DECSET 1007), a safeguard when reflowing lines, and hyperlinks (OSC 8).
+    All changes are marked with a "QTMUX:" comment.
     License: MIT — see third_party/libvterm/LICENSE
 
 OpenSSL 3 — Copyright The OpenSSL Project Authors
@@ -32,6 +33,11 @@ OpenSSL 3 — Copyright The OpenSSL Project Authors
     usr/share/doc/openssl/LICENSE.txt).
     License: Apache License 2.0 — https://www.openssl.org/source/license.html
     Sources: https://www.openssl.org/source/
+
+Monocypher 4.0.2 — Copyright (c) 2017-2020 Loup Vaillant
+    Ed25519 signature check of the online update. Vendored, unmodified, under
+    third_party/updater/update/ed25519/.
+    License: BSD-2-Clause OR CC0-1.0 — see the header of each file
 
 Phosphor Icons — Copyright (c) 2023 Phosphor Icons
     Icon set used in the user interface (resources/icons/).

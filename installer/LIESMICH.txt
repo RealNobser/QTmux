@@ -1,7 +1,7 @@
-QTmux — Early-Adopter-Build (Windows x64)
-==========================================
+QTmux für Windows (x64)
+=======================
 
-Signatur:  UNSIGNIERT (Test-/Early-Adopter-Build)
+Signatur:  UNSIGNIERT
 
 Was ist das?
 ------------
@@ -21,7 +21,7 @@ Hinweis zu Windows SmartScreen
 Da der Build NICHT signiert ist, erscheint beim ersten Start bzw. bei der
 Installation evtl. "Der Computer wurde durch Windows geschützt":
    -> "Weitere Informationen" -> "Trotzdem ausführen".
-Das ist bei unsignierten Test-Builds normal.
+Das ist bei unsignierten Programmen normal.
 
 Voraussetzungen
 ---------------
@@ -47,4 +47,5 @@ Weitere Plattformen
 
 Feedback
 --------
-Rückmeldungen, Fehler und Wünsche bitte an das QTmux-Team. Danke fürs Testen!
+Fehler und Wünsche bitte als Issue melden:
+https://github.com/RealNobser/QTmux/issues

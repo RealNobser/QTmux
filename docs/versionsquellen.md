@@ -9,7 +9,7 @@
 
 ## Der Stand: eine Quelle, drei abgeleitete Stellen, fünf manuelle
 
-**Kanonische Quelle:** `project(QTmux VERSION 1.8.0)` in [CMakeLists.txt](../CMakeLists.txt) Zeile 4.
+**Kanonische Quelle:** `project(QTmux VERSION …)` in [CMakeLists.txt](../CMakeLists.txt).
 
 **Automatisch abgeleitet** über `configure_file` → `cmake/Version.h.in` → generiertes
 `qtmux_version.h` (`QTMUX_VERSION_STRING`, `_MAJOR`, `_MINOR`, `_PATCH`):
@@ -31,11 +31,11 @@ gewesen, ohne dass irgendetwas rot geworden wäre.
 
 | Datei | Vorkommen |
 |---|---|
-| [README.md](../README.md) | **8** — Badge, Statuszeile und je drei Installer-Tabellenzeilen, **zweisprachig** (DE + EN) |
-| `installer/build-dmg.sh` | `VERSION="${1:-1.8.0}"` |
-| `installer/build-appimage.sh` | `VERSION="${1:-1.8.0}"` |
+| [README.md](../README.md) | **9** — Badge, dazu je Sprache (DE + EN) die Statuszeile und drei Installer-Tabellenzeilen |
+| `installer/build-dmg.sh` | `VERSION="${1:-<Version>}"` |
+| `installer/build-appimage.sh` | `VERSION="${1:-<Version>}"` |
 | `installer/build-msi.ps1` | ~~`$Version = "1.2.0"`~~ → **Pflichtparameter** (2026-08-06 behoben) |
-| `.github/workflows/ci.yml` | `bash installer/build-appimage.sh 1.8.0` |
+| `.github/workflows/ci.yml` | `bash installer/build-appimage.sh <Version>` |
 | `installer/QTmux.wxs` | nur im **Kommentar** (Beispielaufruf); der echte Wert kommt über `-d Version=` |
 
 ## ✅ Der Befund beim Nachmessen — behoben am 2026-08-06

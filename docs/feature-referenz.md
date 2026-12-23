@@ -94,7 +94,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Alt-Screen (libvterm schiebt Alt-Screen-Zeilen bewusst nicht hinein) — **und** eine Anwendung,
   die im Primary Screen einen festen Sichtbereich an Ort und Stelle neu zeichnet. Dann ist
   `scrollByLines` ein No-op und das Rad wirkt „festgenagelt" (genau der Anwenderbefund). Regel
-  Gui-frei in [src/core/AltScroll.h](src/core/AltScroll.h) (`wheelGoesToApp`, Enum
+  Gui-frei in [src/core/AltScroll.h](../src/core/AltScroll.h) (`wheelGoesToApp`, Enum
   `AltScrollMode`), Einstellung `window/altScrollMode` (Eingabe & Zwischenablage, Palette,
   Suchindex), Tastenfolge je Agent in der `AgentRegistry` (`scrollKeysFor`).
   🔑 **Der teuerste Irrtum dieses Tickets — zwei falsche Schlüsse in Folge, beide von einer
@@ -120,7 +120,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `window.copyActiveSelection()` — bevorzugt das aktive Pane, fällt aber auf das erste Pane
   mit `hasSelection` zurück. `activeHasSelection` (treibt `actCopy.enabled` und damit den
   Cmd+C-Shortcut) berücksichtigt **jedes** Pane, nicht nur das aktive; dazu meldet jedes Pane
-  in [SplitNode.qml](qml/SplitNode.qml) sein `selectionChanged` ans Fenster. 🔑 **Warum:**
+  in [SplitNode.qml](../qml/SplitNode.qml) sein `selectionChanged` ans Fenster. 🔑 **Warum:**
   Der sporadische „Cmd+C kopiert nichts"-Bug entstand, weil der Fokus nach dem Selektieren
   wegwandern kann (anderes Pane, Statusleiste, Flyout, Suchfeld — mit Design 1a/2a mehr
   Fokus-Fänger); `activeTerminal.copy()` fand dann keine Auswahl. `TerminalItem::copy()`
@@ -548,7 +548,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   lebt und korrekt gezeichnet wird. Genau daher die Nicht-Determinismus-Erfahrung: es hängt am
   Inhalt, nicht am Zufall. Belegt per A/B am instrumentierten `Session::resize` (identischer
   Detektor): **ohne** Fix 34 angekommene Resizes, davon 2 auf ≤ 5 Zeilen — **mit** Fix 7, davon 0.
-  Zusätzlich Gui-frei abgesichert: `gridFor()` ([src/core/TerminalGrid.h](src/core/TerminalGrid.h),
+  Zusätzlich Gui-frei abgesichert: `gridFor()` ([src/core/TerminalGrid.h](../src/core/TerminalGrid.h),
   Test `test_terminalgrid`) liefert bei nicht positiver Größe `valid=false` → ohne belastbare
   Größe wird gar nichts abgeleitet (früher wurde auf 1×1 geklemmt; ein 1-Spalten-Reflow kürzt
   jede Zeile auf ihr erstes Zeichen — im Scrollback als einzelne `H` aus `H:\…>` sichtbar).
@@ -561,7 +561,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `IdRole`/`"sessionId"`; im Delegate `required property int sessionId`. Bewusst NICHT der
   Zeilenindex (der wandert beim Umsortieren/Gruppieren).
 - **Fenster darf nicht neben dem Bildschirm starten (2026-07-31):** `window.ensureWindowOnScreen(win)`
-  in [qml/Main.qml](qml/Main.qml), gerufen als **erstes** in `Component.onCompleted` und aus
+  in [qml/Main.qml](../qml/Main.qml), gerufen als **erstes** in `Component.onCompleted` und aus
   `PrefsWindow.open()` (über `host.app`, **vor** `show()`). Prüft, ob das Fensterrechteck
   mindestens 120 × 120 px mit *irgendeinem* Bildschirm überlappt; sonst wird die Größe in den
   Bildschirm eingepasst und das Fenster **zentriert**.
@@ -597,18 +597,18 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   den App-Start; Seiten einzeln über vorgeseedetes `ui.prefsCategory` instanziierbar.
   🔑 **Vollständigkeit prüfen** (Audit 2026-07-29, Stand: lückenlos): Quelle echter
   Nutzer-Einstellungen ist der `Settings`-Block **`window/*`** in
-  [qml/Main.qml](qml/Main.qml) (plus `ui/language`, `ui/themeMode`, `mcp/port` aus C++).
+  [qml/Main.qml](../qml/Main.qml) (plus `ui/language`, `ui/themeMode`, `mcp/port` aus C++).
   Seit 2026-07-30 gibt es dort einen **zweiten** Block **`ui/*`** — der hält bewusst nur
   **Ansichtszustand** (Seitenleiste ein-/ausgeklappt, ihre Breite, Statusleiste sichtbar)
   und gehört wie `windows/*` **nicht** in den Dialog. Wer auditiert, liest beide Blöcke und sortiert
   Zustand aus. Jeden Alias von dort gegen
-  [qml/prefs/](qml/prefs/) greppen — was fehlt, ist entweder eine Lücke oder bewusst
+  [qml/prefs/](../qml/prefs/) greppen — was fehlt, ist entweder eine Lücke oder bewusst
   **Laufzeitzustand** (`newSessionType`, `collapsedGroups`; die gehören NICHT in den Dialog).
-  Alles unter `windows/*` in [WindowModel.cpp](src/viewmodels/WindowModel.cpp) ist ebenfalls
+  Alles unter `windows/*` in [WindowModel.cpp](../src/viewmodels/WindowModel.cpp) ist ebenfalls
   Zustand, keine Einstellung.
   🔑 **Zeilenformat seit Design 1a, Stufe 5:** eine Einstellung = eine `PrefRow` (Titel +
   Beschreibung links, Control rechts) in einer gerahmten `PrefGroup`; ≤ 3 Optionen als
-  `SegmentedControl`, Booleans als `AppSwitch`. Alle vier liegen in [qml/Ui/](qml/Ui/) und
+  `SegmentedControl`, Booleans als `AppSwitch`. Alle vier liegen in [qml/Ui/](../qml/Ui/) und
   sind in `CMakeLists.txt` (`QML_FILES`) eingetragen — **eine neue QML-Datei ohne diesen
   Eintrag existiert zur Laufzeit nicht**. Die freistehenden Erklärtexte unter den früheren
   CheckBoxen sind damit weg; **listenartige** Seiten (Hotkeys/Verbindungen/Vault/
@@ -630,7 +630,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   236-px-Rail nur „Erscheinu…" übrig. Das Badge zeigt darum den Schemanamen **ohne den
   eigenen Präfix** („Dunkel") und ist zusätzlich auf 84 px gedeckelt.
 - **Zurücksetzen / Export / Import (Design 1a, Stufe 6):** `SettingsIo`
-  ([src/viewmodels/SettingsIo.h](src/viewmodels/SettingsIo.h), Context-Property `SettingsIo`)
+  ([src/viewmodels/SettingsIo.h](../src/viewmodels/SettingsIo.h), Context-Property `SettingsIo`)
   plus die zwei Textknöpfe in der Kopfzeile. Export als JSON mit Kopf
   (`format: "qtmux-settings"`), Import erst als **Vorschau** der zu ändernden Schlüssel.
   🔑 **Zentraler Entwurf: eine ALLOWLIST, und Export und Reset arbeiten auf derselben Menge**
@@ -645,7 +645,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `resetAllKeepsWindowLayout`).
   🔑 **Ein QML-`Settings`-Alias liest seinen Schlüssel NUR beim Aufbau.** Entfernt oder
   überschreibt `SettingsIo` einen Schlüssel, zeigt die laufende App weiter den alten Wert.
-  Deshalb `window.applySettingValue(key)` in [qml/Main.qml](qml/Main.qml), von
+  Deshalb `window.applySettingValue(key)` in [qml/Main.qml](../qml/Main.qml), von
   `SettingsIo.changed` je Schlüssel gerufen; die **Standardwerte stehen dort, wo die Property
   deklariert ist** (nicht doppelt in C++). Drei Schlüssel kennen ihren Standard nur in C++
   (System-Sprache, System-Design, `QTMUX_MCP_PORT`) → `App.reloadLanguage()`, `Theme.reload()`,
@@ -668,7 +668,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   in Akzentfarbe und Rahmen statisch statt pulsierend.
 - **Umfang der Wiederherstellung ist eine WAHL (QTMUX-99):** `window/restoreSessionMode` =
   `qtmux::RestoreMode` — 0 gar nicht · 1 ohne Verlauf · 2 alles (**Vorgabe**, bisheriges
-  Verhalten). Regeln Gui-frei in [src/core/RestoreMode.h](src/core/RestoreMode.h), QML fragt
+  Verhalten). Regeln Gui-frei in [src/core/RestoreMode.h](../src/core/RestoreMode.h), QML fragt
   ausschließlich über `windows.restoresLayout/restoresHistory/persistsOnQuit` — so wird ein
   defekter Wert an EINER Stelle normalisiert statt an dreien. Erreichbar in Einstellungen →
   **Allgemein** (Abschnitt „Fenster", direkt beim Beenden-Schalter — das eine steuert das
@@ -705,7 +705,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   sprachunabhängig (DE/EN identisch) und überlebt einen Sprachwechsel zwischen Neustarts.
   Tests: `tst_restorehistory` (`restoredMarkerAppearsAfterHistory`, `…WithoutHistory`,
   `freshSessionHasNoMarker`, `restoredMarkerDoesNotAccumulate`).
-- **Ruhezustand verhindern (QTMUX-89):** `SleepInhibitor` ([src/core/SleepInhibitor.h](src/core/SleepInhibitor.h),
+- **Ruhezustand verhindern (QTMUX-89):** `SleepInhibitor` ([src/core/SleepInhibitor.h](../src/core/SleepInhibitor.h),
   plattform-gekapselt wie `GlobalHotkey`) — macOS `IOPMAssertionCreateWithName`
   (`PreventUserIdleSystemSleep`, IOKit-Framework), Windows `SetThreadExecutionState`
   (⚠️ **pro Thread**: Setzen und Aufheben aus demselben Thread), **Linux noch Stub**
@@ -735,7 +735,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   N min still — evtl. verdeckter Systemdialog?") und löst sich selbst auf, sobald sich der
   Bildschirm wieder bewegt. Anlass 2026-10-07: eine Claude-Session hing **4 h 48 min** in einem
   unsichtbaren TCC-Dialog, Uhr eingefroren, 0 % CPU — QTmux zeigte nur ein altes „question".
-  Kern Gui-frei in [src/core/StallDetector.h](src/core/StallDetector.h) (Zeit injiziert), Test
+  Kern Gui-frei in [src/core/StallDetector.h](../src/core/StallDetector.h) (Zeit injiziert), Test
   `test_stalldetector` (Mutationsprobe: jede der neun Bedingungen einzeln entfernt → rot).
   🔑 **Das Signal ist das EINFRIEREN, nicht die Stille.** Ein lebender Claude Code zählt seine
   Uhr jede Sekunde hoch — **auch während ein Befehl ohne Ausgabe läuft** (gemessen 2026-10-07:
@@ -1158,7 +1158,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Der Versatz ist zusätzlich auf den Inhaltsbereich geklemmt (QTMUX-102, `[-tile.y,
   contentHeight-tile.height-tile.y]`) — sonst zieht man die Kachel aus dem Bild und sieht
   nicht mehr, was man gerade bewegt.
-- **ToolTips (QTMUX-101):** [qml/Ui/AppToolTip.qml](qml/Ui/AppToolTip.qml), Verzögerung 600 ms.
+- **ToolTips (QTMUX-101):** [qml/Ui/AppToolTip.qml](../qml/Ui/AppToolTip.qml), Verzögerung 600 ms.
   Wie bei `ThemedMenu`/`AppPopupBg` gilt: Popups erben die Window-`palette` **nicht** → Farben
   explizit aus `Theme`, sonst dunkle Schrift auf dunklem Grund. In beiden Designs per
   `--screenshot` abgenommen. Die Sidebar-Kachel zeigt darin vollen Titel, `#Session-ID` und
@@ -1170,13 +1170,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   0 unfinished). Bei neuen Plural-Strings also entweder die Zahl erst ab 2 anzeigen und
   eine feste Form nehmen, oder die deutschen Pluralformen direkt mitpflegen.
 - **Seitenleiste in eigenen Dateien (QTMUX-167, Stufe 2, Tranche 4, 2026-12-21):** Die Leiste
-  steht unter `qml/sidebar/`: [Sidebar.qml](qml/sidebar/Sidebar.qml) (Kopfzeile, Liste,
+  steht unter `qml/sidebar/`: [Sidebar.qml](../qml/sidebar/Sidebar.qml) (Kopfzeile, Liste,
   Neu-Knopfzeile; dazu `rowNearestTo` und `groupColor`),
-  [SidebarGroupHeader.qml](qml/sidebar/SidebarGroupHeader.qml),
-  [SidebarTile.qml](qml/sidebar/SidebarTile.qml),
-  [SidebarFlyout.qml](qml/sidebar/SidebarFlyout.qml),
-  [WindowContextMenu.qml](qml/sidebar/WindowContextMenu.qml) und
-  [GroupContextMenu.qml](qml/sidebar/GroupContextMenu.qml). Regel: **Die Dateien zeigen nur
+  [SidebarGroupHeader.qml](../qml/sidebar/SidebarGroupHeader.qml),
+  [SidebarTile.qml](../qml/sidebar/SidebarTile.qml),
+  [SidebarFlyout.qml](../qml/sidebar/SidebarFlyout.qml),
+  [WindowContextMenu.qml](../qml/sidebar/WindowContextMenu.qml) und
+  [GroupContextMenu.qml](../qml/sidebar/GroupContextMenu.qml). Regel: **Die Dateien zeigen nur
   und melden.** Zustand (Breite, eingeklappt, eingeklappte Gruppen, `Settings`), Splitter,
   Dialoge, Toast und jeder Modellaufruf bleiben in `Main.qml`, das die Signale mit dem Code
   von vorher behandelt. Kein Bezeichner aus `Main.qml` steht in `qml/sidebar/`.
@@ -1278,7 +1278,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
 - **Vorrang der Eingabe des Menschen (QTMUX-157):** Ein Agent hängte seine Meldung an
   einen halb getippten Satz des Owners und schickte beides ab (Befund 2026-11-15). Kern
   ist der Merker „der Mensch hat getippt und noch nicht abgeschickt“ als **reine
-  Zustandsfunktion** `nextOwnerDraft` in [OwnerDraft.h](src/core/OwnerDraft.h)
+  Zustandsfunktion** `nextOwnerDraft` in [OwnerDraft.h](../src/core/OwnerDraft.h)
   (`Clean`/`Counted`/`Open`; Regeln und Begründungen dort).
   🔑 **Die Herkunft einer Eingabe kennt nur der Aufrufer.** Tastatur, Mausrad, MCP
   `send_keys`, Einfügen, `send_text` und die Warteschlange mündeten alle in
@@ -1311,8 +1311,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `shell-integration/qtmux-inbox.sh`) — QTmux sucht ihn bewusst nicht im
   Sitzungsregister von Claude Code (`~/.claude/sessions/<pid>.json` trüge ihn; das ist
   eine interne Datei). Regeln und Rahmen Gui-frei in
-  [AgentInbox.h](src/core/AgentInbox.h), das Schreiben in
-  [AgentInboxClient.cpp](src/server/AgentInboxClient.cpp) (`QLocalSocket`, darum nicht in
+  [AgentInbox.h](../src/core/AgentInbox.h), das Schreiben in
+  [AgentInboxClient.cpp](../src/server/AgentInboxClient.cpp) (`QLocalSocket`, darum nicht in
   `qtmux_core`).
   🔑 **Der Rahmen ist nicht dokumentiert** — am 2026-11-15 an 2.1.323 mitgeschnitten
   (eine JSON-Zeile, `type:"user"`, Inhalt in `<cross-session-message from-name="…">`).
@@ -1340,7 +1340,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `writeWithEnter` (QTMUX-31 — ein Eintrag landet typischerweise in genau der TUI, die einen
   Block mit `\r` als Einfügen wertet). Erreichbar über Palette („In die Warteschlange
   einreihen …"), `sessions.queueText()` und MCP **`queue_text`**; Zähler als Abzeichen auf der
-  Kachel. Ein `static_assert` in [Session.cpp](src/core/Session.cpp) nagelt die
+  Kachel. Ein `static_assert` in [Session.cpp](../src/core/Session.cpp) nagelt die
   Zahlen-Spiegelung `ActivityCode` ↔ `Session::Activity` fest — ein Verstoß bricht den
   **Build** (gegengetestet: `Waiting`/`Error` vertauscht → Compile-Fehler).
   ⚠️ **Bekannte Grenze, am laufenden Programm gemessen:** Meldet die Session ihren Zustand
@@ -1423,7 +1423,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
 - 🔑 `TerminalItem::setSession` ruft `recomputeGrid` **bedingungslos** — die Regel „ohne
   belastbare Größe nichts ableiten" liegt seit QTMUX-86 in `gridFor()` (s. o.), also an
   EINER Stelle. Vorher stand sie nur in `setSession`, und `geometryChange` hatte sie nicht
-  (der Kommentar in [TerminalItem.cpp](src/terminal/TerminalItem.cpp) direkt über dem
+  (der Kommentar in [TerminalItem.cpp](../src/terminal/TerminalItem.cpp) direkt über dem
   `recomputeGrid()`-Aufruf in `setSession` hält das fest — Zeilennummern veralten, der
   Anker­satz nicht).
 - **Backend-Ownership:** Backend gehört NUR dem `unique_ptr` (kein `setParent`);
@@ -2313,7 +2313,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 - ⚠️ **`Array.isArray(control.model)` ist im Delegate IMMER `false`** — auch wenn das Model
   ein JS-Array ist (2026-08-07 gemessen, Anwenderbefund). Die `model`-Property reicht den
   Wert als **QVariant** durch; beim Auslesen ist er kein JS-Array mehr. In
-  [AppComboBox.qml](qml/Ui/AppComboBox.qml) verzweigte der Popup-Delegate darüber und lief
+  [AppComboBox.qml](../qml/Ui/AppComboBox.qml) verzweigte der Popup-Delegate darüber und lief
   deshalb **immer** in den `model[textRole]`-Zweig, den es bei einem Array-Model gar nicht
   gibt → `undefined` → **leere Einträge in jeder ComboBox mit `textRole`** (Sprach- und
   Shell-Auswahl). Tückisch: Das **geschlossene Feld blieb korrekt**, weil `currentText`
@@ -2345,7 +2345,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   `vanished`-Eintrag plus einen **unübersetzten** neuen: die englische Übersetzung geht
   verloren. Darum den `<source>` in **beiden** `.ts` mit umbenennen (in `qtmux_de.ts` auch die
   Übersetzung); danach muss lupdate „0 new“ melden und die `.ts` byte-gleich lassen.
-  Wächter `I18n.GermanAddressesWithSie` ([tools/i18n/check_address.py](tools/i18n/check_address.py),
+  Wächter `I18n.GermanAddressesWithSie` ([tools/i18n/check_address.py](../tools/i18n/check_address.py),
   nach der EmbyStudio-Vorlage) prüft den Katalog **und** jedes Prosa-Literal unter `qml/`,
   `src/`, `plugins/` (ohne `vendor/`) — also auch die MCP-Werkzeugbeschreibungen, die nie
   durch lupdate laufen, und einen neuen `qsTr`-Text vor dem nächsten lupdate. Vertrag
@@ -2365,7 +2365,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 - **Editor-Diagnosen (VSCode/qmlls), 2026-08-04:** Ausgangslage waren **über 2000**
   „Probleme" in den QML-Dateien, geblieben sind **2** (beide echt, s. u.). Drei Ursachen,
   jede mit eigener Abhilfe — die Begründungen stehen in den Dateien selbst
-  ([.qmllint.ini](.qmllint.ini), [.vscode/settings.json](.vscode/settings.json)), hier nur
+  ([.qmllint.ini](../.qmllint.ini), [.vscode/settings.json](../.vscode/settings.json)), hier nur
   das, was man ohne Messung nicht wiederfindet:
   1. **Ohne Importpfade kennt qmlls weder `QtQuick` noch das eigene Modul `QTmux`** — jede
      Typreferenz wird zur Fehlermeldung (1092 über 28 Dateien, davon 372 echt). Abhilfe ist
@@ -2399,7 +2399,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   `IdShadowsMember`. Wer den Abbau von `Main.qml` angeht, schaltet `UnqualifiedAccess` für
   diese Arbeit wieder ein. **Die 2 verbliebenen sind echt** und bleiben sichtbar:
   `Member "title"/"needsAttention" not found on type "QObject"` in
-  [SplitNode.qml](qml/SplitNode.qml) — `TerminalItem::session` ist `QObject*` und `Session`
+  [SplitNode.qml](../qml/SplitNode.qml) — `TerminalItem::session` ist `QObject*` und `Session`
   bewusst **kein** registrierter QML-Typ; ein Fix wäre ein Signaturwechsel, keine
   Konfigurationszeile.
 - Popups/Menüs erben die Window-`palette` NICHT → `ThemedMenu`/`AppPopupBg` mit eigener
@@ -2448,13 +2448,13 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   (Qt-Quelltext `Basic/MenuItem.qml`, Z. 48/59) — es gibt keinen Disabled-Zustand zu themen,
   und `palette.disabled.*` an `ThemedMenu` bleibt darum wirkungslos (ausprobiert, am Bild
   widerlegt, wieder entfernt). Lösung: `opacity: enabled ? 1.0 : 0.45` in
-  [qml/Ui/ShortcutMenuItem.qml](qml/Ui/ShortcutMenuItem.qml) — dimmt die ganze Zeile inklusive
+  [qml/Ui/ShortcutMenuItem.qml](../qml/Ui/ShortcutMenuItem.qml) — dimmt die ganze Zeile inklusive
   Kürzel-Label. A/B am Screenshot belegt.
   🔑 **Standardknöpfe brauchen einen ZWEITEN Translator (QTMUX-117, behoben 2026-07-31).**
   Die Beschriftungen von `standardButtons` kommen nicht aus unseren `.ts`, sondern aus Qts
   eigener Übersetzung im Kontext **`QPlatformTheme`** — vorher hieß der Knopf jedes
   `AppDialog` auch auf Deutsch „Cancel" (per UIA belegt: `Buttons: … | OK | Cancel`).
-  `applyLanguage` in [main.cpp](src/app/main.cpp) tauscht deshalb über `swapTranslator`
+  `applyLanguage` in [main.cpp](../src/app/main.cpp) tauscht deshalb über `swapTranslator`
   **zwei** Translator: `qtmux_<lang>` und `qtbase_<lang>`.
   🔑 **Die `.qm` wird EINGEBETTET, nicht mitgeliefert** (CMakeLists, `qt_add_resources` mit
   `BASE ${QT_TRANSLATIONS_DIR}` aus `qmake -query`). Der naheliegende Weg — jedes der drei
@@ -2537,7 +2537,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 - **MacPCAN** (`plugins/macpcan/`, nur APPLE): CAN-Bus als Terminal-Backend, zwei Typen
   (`pcan` = Hardware, `pcan-mock` = Demo, bewusst ohne stillen Fallback). Aufbau, PCBUSB-
   Einbindung über `QTMUX_PCBUSB_DIR`, Terminal-UX, Fallen und v1-Backlog stehen in
-  [plugins/macpcan/README.md](plugins/macpcan/README.md) — dort pflegen, nicht hier.
+  [plugins/macpcan/README.md](../plugins/macpcan/README.md) — dort pflegen, nicht hier.
 
 ### Shells (Windows)
 - `ShellRegistry`: cmd/PowerShell/pwsh + **„Eingabeaufforderung (Clink)"** wenn Clink
@@ -2549,12 +2549,12 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 `src/server/McpServer.{h,cpp}`, HTTP/JSON-RPC, **Vorgabe** `127.0.0.1:7345`; Tool-Referenz in
 `docs/MCP.md`. Kernpunkte:
 - **Zwei Protokollfassungen, eine Weiche je Anfrage (QTMUX-162).** `mcphttp::classify`
-  ([src/server/McpHttp.h](src/server/McpHttp.h)) entscheidet anhand von `_meta` und der
+  ([src/server/McpHttp.h](../src/server/McpHttp.h)) entscheidet anhand von `_meta` und der
   Kopfzeile `MCP-Protocol-Version`; `initialize` wählt immer den alten Weg, und dessen Code
   ist unverändert geblieben (Wächter: `legacyInitializeIsByteIdentical`,
   `legacyToolsListOnlyJustifiedChanges` gegen Referenzdateien vom Stand 1.10.1 in
   `tests/data/mcp/`). Die neue Fassung läuft in `McpServer::handleModern`.
-  🔑 **Tasks liegen Gui-frei in [src/core/TaskStore.h](src/core/TaskStore.h)** (Uhr
+  🔑 **Tasks liegen Gui-frei in [src/core/TaskStore.h](../src/core/TaskStore.h)** (Uhr
   austauschbar, Test `test_taskstore`); der Server entscheidet nur, wann einer endet.
   `await_events` endet **träge**: erst die nächste Abfrage sieht nach, ob Ereignisse
   vorliegen (`advanceTask`) — der Hub braucht dafür keinen weiteren Zuhörer.
@@ -2599,7 +2599,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   (`docs/MCP.md`, `tools/pf/README.md`, Abnahme-Rezept QTMUX-127).
 - **Netzzugang ist eine WAHL, und sie kostet ein Token (QTMUX-127).** Bind-Adresse:
   `QTMUX_MCP_BIND` > Einstellung `mcp/bindAddress` > `127.0.0.1`; Regeln Gui-frei in
-  [src/server/McpAccess.h](src/server/McpAccess.h) (Test `test_mcpaccess`, 13 Fälle),
+  [src/server/McpAccess.h](../src/server/McpAccess.h) (Test `test_mcpaccess`, 13 Fälle),
   bedient über Einstellungen → Agenten & MCP (Schalter „Im Netzwerk erreichbar",
   Adressfeld, Token anzeigen/kopieren/neu erzeugen) und die Palette.
   🔑 **Ungültige Adresse fällt auf Loopback zurück, nie auf `Any`** — ein Tippfehler in
@@ -2616,7 +2616,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   🔑 Vergleich zeitkonstant, leeres erwartetes Token passt **nie**; 401 antwortet **vor**
   dem Ansehen des Rumpfes, dazu ein Deckel von 4 MiB je Request (vorher wuchs der Puffer
   unbegrenzt). `mcp/token` steht bewusst **nicht** in der Export-Allowlist (`SettingsIo`),
-  `mcp/bindAddress` schon. Zweite Schicht auf Netzebene: [tools/pf/](tools/pf/) (macOS).
+  `mcp/bindAddress` schon. Zweite Schicht auf Netzebene: [tools/pf/](../tools/pf/) (macOS).
 - **Controller-Auto-Erkennung** beim `initialize`: TCP-Port → PID → **Prozess-Vorfahren-
   kette** bis zur Session-Shell-PID (macOS gibt Environments fremder Prozesse nicht mehr
   heraus — daher Hierarchie statt `QTMUX_SESSION_ID`-Lesen); Fallback `attach_controller`.

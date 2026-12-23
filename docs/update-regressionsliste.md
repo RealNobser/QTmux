@@ -1,5 +1,10 @@
 # Update-Weg: Fünf-Minuten-Regressionsliste
 
+> ⚠️ **Historisch, Stand 1.9.0.** Seit 1.10.0 sucht QTmux bei jedem Start und danach alle sechs
+> Stunden, der Dialog folgt dem gemeinsamen Ablauf `UpdateFlow`, und `test_updateviewmodel` gibt es
+> nicht mehr. Versionen, Größen und Artefaktnamen unten sind Messwerte vom August 2026. Der heutige
+> Ablauf steht in der [Feature-Referenz](feature-referenz.md), Abschnitt „Online-Update“.
+
 > **Wozu:** QTmux ist das einzige Produkt der Familie, dessen **voller** Update-Zyklus schon
 > am lebenden Objekt lief — damit ist es die Referenz dafür, dass die Kette Ende zu Ende
 > trägt. Diese Liste belegt an einem **1.9.0**-Build, dass Manifest-Abruf, Signaturprüfung,

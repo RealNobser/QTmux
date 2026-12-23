@@ -141,7 +141,7 @@
   Eingabefokus) und **`PrintWindow`** mit `PW_RENDERFULLCONTENT`.
 - **Das EINSTELLUNGSFENSTER fotografieren (macOS):** Es ist ein eigenes `Window` und mit
   `--screenshot` prinzipiell nicht greifbar. Was trägt, ist ein **temporärer** QML-Hook in
-  [qml/Main.qml](qml/Main.qml) — Timer → `prefs.open("<kategorie>")`, zweiter Timer →
+  [qml/Main.qml](../qml/Main.qml) — Timer → `prefs.open("<kategorie>")`, zweiter Timer →
   `prefs.contentItem.children[0].grabToImage(…)` → `Qt.quit()`; der Pfad kommt aus
   `Theme.dark`, also liefern zwei Läufe mit `defaults write com.qtmux.QTmux-<profil>
   ui.themeMode -int 1|2` beide Designs. Danach Hook entfernen und neu bauen.
@@ -181,7 +181,7 @@
   aus. Wer daraus „das Element fehlt" schließt, diagnostiziert sein Messmittel — aufgefallen
   nur, weil der Chevron auch im **ausgeklappten** Zustand fehlte, wo er nachweislich seit
   Wochen funktioniert. **Abhilfe:** `QT_QPA_PLATFORM=cocoa` vor den Aufruf setzen —
-  [main.cpp](src/app/main.cpp) überschreibt eine **bereits gesetzte** Variable nicht, der
+  [main.cpp](../src/app/main.cpp) überschreibt eine **bereits gesetzte** Variable nicht, der
   Flag greift dann am sichtbaren Fenster (derselbe Weg wie bei den README-Bildern). Nur so
   ist eine `MultiEffect`-Änderung abnehmbar.
 - ⚠️ **Detektor-Blindheit (QTMUX-86, teuerste Fehldiagnose):** Um „geht Inhalt verloren?" zu
