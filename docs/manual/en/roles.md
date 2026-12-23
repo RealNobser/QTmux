@@ -1,0 +1,527 @@
+# Roles and hierarchy
+
+*[Deutsche Fassung](../de/roles.md)*
+
+When several agents work on the same thing, the work needs dividing: one leads, one builds, one checks. QTmux has
+projects, roles and a task book for this. This chapter shows how to set them up and how they work together.
+
+**Contents:** [1 Why roles?](#1-why-roles) · [2 The terms](#2-the-terms-on-one-page) ·
+[3 Creating a project](#3-creating-a-project) · [4 Assigning roles](#4-assigning-roles) ·
+[5 Role set](#5-a-role-set-starts-everything-at-once) · [6 Role brief](#6-what-an-agent-learns-about-its-role) ·
+[7 Families](#7-families-several-projects-together) · [8 Who may do what?](#8-who-may-do-what) ·
+[9 Tasks](#9-the-life-of-a-task) · [10 Project settings](#10-project-settings) ·
+[11 Overview](#11-the-overview) · [12 After a restart](#12-after-a-restart) ·
+[13 Questions and answers](#13-questions-and-answers)
+
+> **About the pictures and shortcuts.** The pictures show an invented environment. In them the menu bar sits inside the
+> window; on macOS it is at the top of the screen. Shortcuts are given as “macOS / Windows and Linux”. The pictures and
+> the steps come from QTmux on macOS.
+
+## 1 Why roles?
+
+**Without roles** all sessions are equal. Only you know which agent leads and which one checks, and you carry every
+message between them yourself.
+
+**With roles** each agent knows what it is there for, whom it reports to and who works alongside it. Tasks have a number,
+a state and a review, and QTmux shows you in one place what is waiting for your decision.
+
+Roles are optional. If you don't create a project, everything works as before.
+
+## 2 The terms on one page
+
+| Term | Meaning |
+|---|---|
+| **Session** | A terminal in QTmux, identified by its number (`#5`). It runs a shell or an agent. |
+| **Project** | Sessions working on the same thing, usually in one Git directory. |
+| **Family** | Several projects that belong together. A project belongs to one family at most. |
+| **Role** | What a session is responsible for in its project or family. |
+| **Task** | An entry in the task book, such as `A-1`, with a recipient, a state and verdicts. |
+
+There are five roles. Each has its own symbol and colour, which you see in the sidebar, in the dialog and in the overview.
+
+| Role | Symbol | Colour | Responsibility | Place |
+|---|---|---|---|---|
+| **Meta coordinator** | double chevron pointing up | pink | keeps the projects of a family in step and instructs their coordinators | family |
+| **Coordinator** | diamond | violet | leads a project and assigns tasks | project |
+| **Worker** | square | blue | carries out a task | project |
+| **Reviewer** | triangle pointing down | orange | reviews the result, against a review profile if you want | project or family |
+| **Tester** | triangle pointing right | teal | checks that it works | project or family |
+
+A session with **no role** has no symbol. It can still belong to a project.
+
+```mermaid
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 4, "bottom": 22}}}}%%
+flowchart TD
+    You(["You"])
+    subgraph F["Family Fieldwork"]
+        MC["Meta coordinator"]
+        subgraph P1["Project Weather"]
+            C1["Coordinator"]
+            W1["Worker"]
+            R1["Reviewer"]
+            T1["Tester"]
+        end
+        subgraph P2["Project Kiosk"]
+            C2["Coordinator"]
+            W2["Worker"]
+        end
+    end
+    You --> MC
+    MC --> C1
+    MC --> C2
+    C1 --> W1
+    C1 --- R1
+    C1 --- T1
+    C2 --> W2
+```
+
+An arrow means “instructs”. Reviewers and testers belong to the project, but the coordinator does not control them: their
+judgement is meant to be independent.
+
+This is what it looks like in the sidebar: a session without a project at the top, then the family “Fieldwork” with three
+projects. In each project the coordinator comes first and the others are indented.
+
+<img src="../images/roles/sidebar-roles-en.png" width="1120" alt="Sidebar with the family Fieldwork, three projects and sessions in all five roles">
+
+Click the header of a project or family to collapse or expand it. The number on the right of the header counts the
+sessions below it.
+
+## 3 Creating a project
+
+### The “Project detected” hint
+
+When a session works in a Git directory, QTmux suggests a project. The hint appears at the top of the sidebar:
+
+<img src="../images/roles/project-hint-en.png" width="331" alt="The hint “Project detected: Weather” above the list of sessions">
+
+1. Click **“View …”**.
+2. Check the name, short name, directories and sessions. Untick whatever doesn't belong.
+3. Click **“Create project”**.
+
+<img src="../images/roles/project-create-en.png" width="468" alt="The “Create project” dialog with name, short name, directory and four ticked sessions">
+
+The sessions now appear under the project's header. They don't have a role yet; you assign those in the next section.
+
+If QTmux has found several projects, the dialog says so, for example “Suggestion 1 of 2 · 2 left”, and you move
+between them with “‹” and “›”.
+
+### “Later” and “Don't suggest again”
+
+- **“Later”** removes the hint until the next time QTmux starts. The suggestion itself stays: you can always find it under
+  **View › “Create project …”** and in the command palette (⌘K / Ctrl+K).
+- **“Don't suggest again”** is permanent. The same dialog brings the suggestion back with “Suggest again”.
+- To turn the hint off altogether, go to **Settings › “Role set”** and look for “Detecting projects”.
+
+### If there is no hint
+
+QTmux looks when it starts and when a session is added. A `cd` in a running shell does not trigger a hint. In that case
+open **View › “Create project …”**; if a directory isn't suggested, pick it there with “Other directory …”. Your home
+directory and the root of the file system can't become a project.
+
+### Groups and projects with the same name
+
+Groups exist independently of projects. If both have the same name, the group's header carries the word “Group” and the
+project's header its short name in a box.
+
+If a suggestion has the same name as an existing project, the dialog offers the checkbox “Add to the existing project …
+instead of creating a new one”. When only the name matches, it is not ticked: you decide whether it really is the same
+project.
+
+### Adding a session later
+
+- Drag the session's tile onto the project's header. The “Role and membership” dialog opens with the project already
+  selected.
+- Or open that dialog by right-clicking the tile and choose the project under “Belongs to”. “No project” takes a session
+  out again.
+
+## 4 Assigning roles
+
+Right-click a session's tile and choose **“Role and membership …”**.
+
+<img src="../images/roles/tile-menu-en.png" width="560" alt="A tile's context menu with the entry “Role and membership …”">
+
+In the dialog, choose the place first, then the role, and click **“Apply”**.
+
+<img src="../images/roles/role-dialog-en.png" width="468" alt="The “Role and membership” dialog: project Weather, role Coordinator">
+
+- The box “What a … can do” describes the selected role before you commit to it.
+- Whatever isn't possible at this place is greyed out, with the reason next to it.
+- If there is no project yet, you can create it from this dialog and return here afterwards.
+
+In the overview (⌘⇧H / Ctrl+Shift+H) you can also use the mouse: drag a symbol from the “Assign role” row onto a session's
+card. Before you let go, the pointer shows what will happen, or why it isn't possible. Dropping it opens the dialog, and
+nothing changes until you click “Apply”.
+
+### What belongs where
+
+- **Coordinators and workers** belong to a project.
+- **The meta coordinator** belongs to a family, because it leads several projects at once. Without a family the role is
+  therefore unavailable. [Section 7](#7-families-several-projects-together) shows how to create one.
+- **Reviewers and testers** fit both. In a family they check all of its projects.
+- A project has one coordinator at most, a family one meta coordinator at most.
+
+### A review profile for the reviewer
+
+A review profile says what a reviewer looks out for, for example “Security”. It belongs to the project. If it doesn't exist
+yet, the dialog takes you there:
+
+<img src="../images/roles/review-profile-en.png" width="468" alt="The role dialog with the role Reviewer selected and the “Project settings …” button next to the review profile">
+
+1. Select “Reviewer” and click **“Project settings …”**.
+2. Click **“Add review profile”**, enter the name and click **“Save”**.
+3. You are back in the role dialog. Choose the profile and click **“Apply”**.
+
+## 5 A role set starts everything at once
+
+A role set creates the project for a directory and starts one session per role with its agent. The template contains a
+coordinator, a reviewer and a tester, each with Claude Code and a model. Workers are not included: the coordinator creates
+them when it needs them.
+
+1. Choose **Agent › “Create role set …”**. The same entry is in the context menu of a tile and of a project header.
+2. Check the directory, the name and the list of sessions.
+3. Click **“Create role set”**.
+
+<img src="../images/roles/role-set-en.png" width="468" alt="The “Create role set” dialog with a directory, the new project Kiosk and three sessions">
+
+The sessions then appear under their project, each with its role:
+
+<img src="../images/roles/role-set-done-en.png" width="1120" alt="The main window afterwards: project Kiosk with coordinator, reviewer and tester">
+
+- **If the project already exists,** the role set only adds the missing roles. The dialog says what it skips.
+- **If something goes wrong,** QTmux undoes everything this role set has created so far and tells you why. You are never left
+  with half a role set without knowing it: anything that could not be undone is named in the message.
+- **The names:** as soon as QTmux recognises the agent, the session is named after it. Three sessions with the same agent
+  then have the same name, “Claude Code” in the picture. You can tell them apart by role symbol and number, or give them
+  names of their own with “Rename …”.
+
+You change the template under **Settings › “Role set”**: role, agent, model and further options for each row. This applies
+to the next role set; running sessions stay as they are.
+
+<img src="../images/roles/role-set-template-en.png" width="822" alt="The settings page “Role set” with rows for coordinator, reviewer, tester and meta coordinator">
+
+## 6 What an agent learns about its role
+
+An agent shouldn't have to guess its role. QTmux gives it a **role brief**: its role, the project and family, its duty, its
+review profile, whom it reports to and who else is involved.
+
+The brief arrives in up to three ways:
+
+1. **On connecting** to QTmux's MCP server.
+2. **At the start of a conversation,** if the supplied hook is set up.
+3. **As a message,** when you later change something that concerns the agent. QTmux combines several changes into one message
+   and never types anything into the input line.
+
+For this the agent must be connected to QTmux. To receive the message it also needs an inbox. The
+[MCP documentation](../../MCP.md) (in German) explains how to set up both.
+
+An agent can look things up itself at any time: the tool `whoami` tells it its role, including the brief, and `list_team`
+the others involved.
+
+## 7 Families: several projects together
+
+A family is worthwhile when projects depend on each other and someone should keep track of all of them.
+
+### Creating a family
+
+- Right-click a project's header › **“Add to a new family …”**. This entry appears as long as there is no family yet.
+- Or **View › “Create family …”**, also in the command palette and in the overview.
+
+<img src="../images/roles/project-menu-en.png" width="560" alt="A project's context menu with “Add to a new family …”">
+
+Enter a name, tick the projects and click **“Create”**.
+
+<img src="../images/roles/family-create-en.png" width="468" alt="The “Create family” dialog with the name Fieldwork and two ticked projects">
+
+### Adding, moving and removing projects
+
+**With the mouse:** in the overview, drag the project's card by its top edge into the family's frame. The pointer shows what
+dropping it will do.
+
+<img src="../images/roles/overview-drag-en.png" width="1360" alt="Overview: the project Manual is being dragged into the frame of the family Fieldwork">
+
+**From the project's menu:** “Add to family” or “Move to another family”, and “Remove from family”. **From the family's
+menu:** “Assign projects …” lists all projects for ticking.
+
+If open tasks are affected, QTmux asks first.
+
+### Appointing the meta coordinator
+
+Open “Role and membership …” for the session, choose the **family** under “Belongs to”, then “Meta coordinator”.
+
+<img src="../images/roles/meta-coordinator-en.png" width="468" alt="The role dialog: family Fieldwork, role Meta coordinator">
+
+If you want a new session for this, choose “Create role set …” in the family's menu. It starts only the meta coordinator.
+
+### Dissolving a family
+
+Right-click the family's header › **“Dissolve family …”**.
+
+<img src="../images/roles/family-menu-en.png" width="560" alt="A family's context menu with “Assign projects …”, “Rename …” and “Dissolve family …”">
+
+QTmux first shows what will happen:
+
+<img src="../images/roles/family-dissolve-en.png" width="488" alt="The confirmation “Dissolve family” with the projects and sessions affected">
+
+- The projects remain, with their sessions and roles.
+- No session ends. Sessions that belonged directly to the family, such as the meta coordinator, lose their place and role.
+- The family's open tasks are withdrawn. If there are any, the confirmation lists them.
+
+## 8 Who may do what?
+
+Permissions govern what an **agent may do to other sessions through QTmux's MCP server**. Nothing changes for you in the
+user interface.
+
+| Role | sees and reads | controls | creates sessions |
+|---|---|---|---|
+| **Meta coordinator** | everything in the family | the coordinators of its projects | no |
+| **Coordinator** | its project | workers and sessions with no role in its project | yes, in its project |
+| **Worker** | itself | itself | no |
+| **Reviewer, tester** in a project | the project | itself | no |
+| **Reviewer, tester** in a family | everything in the family | itself | no |
+| **no role** | as before | as before | as before |
+
+“Controls” means things like entering text, sending keys or closing. Every role controls itself. Only you change projects,
+families and roles; no MCP tool can.
+
+### The chain of command
+
+Messages go one level up or down, not sideways between equals.
+
+```mermaid
+flowchart TD
+    You(["You"])
+    MC["Meta coordinator"]
+    C["Coordinator"]
+    W["Worker"]
+    RT["Reviewer and tester"]
+    You <-->|"decisions, questions"| MC
+    MC <-->|"family tasks, reports"| C
+    C <-->|"tasks, reports"| W
+    C <-.->|"messages only"| RT
+```
+
+If a level is missing, the next one takes over: a coordinator without a family reports directly to you. If a project has
+sessions with roles but no coordinator, the overview shows that under “Waiting for you”; the same goes for a family without
+a meta coordinator.
+
+### Recording or enforcing
+
+**By default QTmux doesn't stop anyone.** It only records which calls would have been refused. That lets you see whether
+your setup fits the way your agents work before it has consequences.
+
+<img src="../images/roles/rights-en.png" width="822" alt="The settings page “Role permissions” with “Enforce permissions” switched off">
+
+Under **Settings › “Role permissions”** you choose:
+
+- **“Enforce permissions”:** off means recording only. On means a call that isn't permitted is refused, and the agent is told
+  why. On Windows this can't be turned on yet.
+- **“Unrecognized programs”:** callers that QTmux can't match to a session, for example from the network. “As today” (the
+  default) lets them do everything, “Read only” only allows reading, “Refuse” allows nothing. The choice only applies while
+  permissions are enforced.
+- **“Refused calls”:** the list of those calls. It never contains text or screen contents.
+
+With permissions enforced, a session created by a coordinator automatically becomes a worker in its project. While QTmux is
+only recording, it gets no role.
+
+**What permissions don't do.** They only take effect at QTmux's MCP interface. They don't check what an agent does in its own
+terminal: QTmux won't prevent a `git push`, for example. Nor does QTmux protect the files where it stores the structure and
+the tasks from other programs running under your user account. And as long as “Unrecognized programs” is set to “As today”,
+such callers have no limits. Roles organise the collaboration; they don't protect you against a malicious program.
+
+## 9 The life of a task
+
+The task book records who is to do what, which state was reviewed and who approved the release. Agents keep it using tools of
+the MCP server; you see it in the sidebar and in the overview. The rules in this section always apply, even while
+permissions are only being recorded.
+
+**You start it off in conversation.** Tell the coordinator in its terminal what you want; it assigns the task. The user
+interface has no button for that.
+
+```mermaid
+flowchart TD
+    A["assigned"] --> B["in progress"]
+    B -->|"report with a commit"| C["in review"]
+    C -->|"a gate is flagged"| D["rework"]
+    D -->|"new report"| C
+    C -->|"all gates done"| E["approved"]
+    E -->|"release approved"| F["cleared to ship"]
+    E -->|"sent back"| D
+    F -->|"reported as shipped"| G(["shipped"])
+```
+
+A task can be withdrawn from any open state.
+
+### Who reports what?
+
+| Step | Who |
+|---|---|
+| assign a task | the coordinator within the project, the meta coordinator to the coordinators of its family |
+| report the start and completion | only the recipient. The completion report names the commit. |
+| verdict | a reviewer or tester whose role and review profile match the gate, and never someone who was involved in the task |
+| ask for an exception | recipient or assigner |
+| grant an exception | only you |
+| approve the release | you, or the next level up if the project is set that way |
+| report as shipped, withdraw | the assigner or you |
+
+### The review chain
+
+A **gate** is a check that a task has to pass, such as “Test” or “Review”. All gates together form the project's **review
+chain**. You define it in the [project settings](#10-project-settings). **By default it is empty:** a task is then approved
+as soon as it is reported complete.
+
+```mermaid
+sequenceDiagram
+    participant C as Coordinator
+    participant W as Worker
+    participant T as Tester
+    participant R as Reviewer
+    participant Y as You
+    C->>W: task A-1
+    W->>W: works, creates a commit
+    W->>T: ready for review
+    W->>R: ready for review
+    T-->>W: flagged
+    W->>W: fixes it, new commit
+    W->>T: ready for review again
+    W->>R: ready for review again
+    T->>C: test passed
+    R->>C: review passed
+    Note over Y: appears under “Waiting for you”
+    Y->>C: release approved
+    C->>C: ships it and reports it
+```
+
+A verdict applies to exactly the commit that was reported for review. When a new commit arrives, earlier verdicts and any
+approval already given lapse, and the review starts again.
+
+### An example
+
+The project “Weather” has the review chain Test, then Review.
+
+1. You ask the session “Lead” (coordinator) to connect the wind gauge. It assigns `A-1` to “Sensors” (worker).
+2. “Sensors” reports the start and later the finished commit. Its tile now shows the ID, the state and a box for each gate:
+
+   <img src="../images/roles/tile-task-en.png" width="268" alt="The tile of the session Sensors: A-1, in review, two open gates">
+
+3. “Test runs” (tester) flags a problem. The task goes to “rework”; “Sensors” fixes it and reports a new commit.
+4. Both give the verdict “passed”. The task is approved and waits for you.
+5. In the overview, under “Waiting for you”, click **“Review …”**. The dialog names the reviewed commit, the verdicts and what
+   is to be shipped:
+
+   <img src="../images/roles/task-release-en.png" width="468" alt="The “Approve release” dialog with the reviewed commit and two passed verdicts">
+
+   Tick the box and click **“Approve release”**. “Send back …” returns the task for rework, “Later” leaves it for now.
+6. “Lead” merges the work and reports `A-1` as shipped. That closes the task.
+
+“What ships” is the agent's own statement. QTmux doesn't check whether the agent then does exactly that.
+
+### An exception to the review chain
+
+If a check isn't possible right now, perhaps because a device is missing, the agent can ask for an exception. You decide, for
+this one task; the project's review chain stays as it is.
+
+<img src="../images/roles/task-exception-en.png" width="468" alt="The “Exception to the review chain” dialog with the reason and the buttons Later, Decline and Grant exception">
+
+### Ending a task yourself
+
+Next to each open task in the overview there is **“End …”**. “Report as shipped” closes it as done; this is possible once it
+is cleared to ship. “Withdraw” ends it without a result. Neither can be undone.
+
+<img src="../images/roles/task-close-en.png" width="468" alt="The “End task” dialog with “Report as shipped”, “Cancel” and “Withdraw”">
+
+### Family tasks
+
+What a meta coordinator assigns belongs to the family. The coordinator splits it into tasks of its own project, and those go
+through that project's review chain. The family task itself has no gates. It can only be reported complete once all of its
+parts have been shipped or withdrawn.
+
+## 10 Project settings
+
+Right-click the project's header › **“Project settings …”**, or use “Settings …” on its card in the overview.
+
+<img src="../images/roles/project-settings-en.png" width="508" alt="The “Project settings” dialog with review chain, review profiles, session limit and release rule">
+
+- **Review chain:** add, reorder and remove tests and reviews. If it is empty, QTmux offers “Test and review”. A review can
+  require a review profile.
+- **Review profiles:** the names you give to reviewers and reviews.
+- **Maximum number of sessions:** limits how many sessions the project may have. Empty means no limit.
+- **Who approves a delivery:** only you, or the next level up, which is usually the meta coordinator.
+
+Above the buttons you can read what the change means for open tasks. If the consequences are serious, QTmux requires a tick.
+
+## 11 The overview
+
+**View › “Overview”** or ⌘⇧H / Ctrl+Shift+H shows all families, projects and tasks on one surface. To go back, use “‹
+Terminals”, the same shortcut or Esc.
+
+<img src="../images/roles/overview-en.png" width="1360" alt="Overview with the family Fieldwork, the project Weather, open tasks and the “Waiting for you” panel">
+
+**In the middle** you see the structure:
+
+- **“No project”:** sessions you can drag onto a project card.
+- **“Assign role”:** symbols you drag onto a session's card.
+- **The frame of a family,** with the meta coordinator at the top and its projects below.
+- **The card of a project** with its review chain, release rule, sessions and open tasks.
+
+**On the right** you see what is open:
+
+- **“Waiting for you”:** approvals, exceptions, vacant positions and problems with the task book. These need your decision.
+- **“Pending reviews”:** tasks that are missing a verdict.
+- **“Approvals pending with others”:** releases that a meta coordinator may approve.
+
+In a narrow window there is a “Waiting for you” button with the count at the top instead.
+
+**At the top** you filter by name, role or ID, change the size and collapse everything. Your terminals keep running while the
+overview is open, but their keyboard shortcuts are disabled.
+
+The overview shows the **title** of a session, the sidebar the **name of the window**. If you have renamed a window, the same
+session can therefore have different names in the two places. The number is the same everywhere.
+
+In the dark theme:
+
+<img src="../images/roles/overview-dark-en.png" width="1360" alt="The same overview in the dark theme">
+
+## 12 After a restart
+
+- Families, projects, roles and the task book are kept, and so is which headers are collapsed.
+- Sessions that QTmux restores have their place and role again. Their numbers may be different.
+- Notices from the task book that nobody has collected yet are delivered later.
+- If a session doesn't come back, the overview shows it as “not running” and it keeps its place. It still counts, including
+  towards the maximum number.
+- If you close a session yourself, it no longer belongs to the project.
+
+## 13 Questions and answers
+
+**How do I create a review profile?**
+In the project settings with “Add review profile”. The role dialog takes you there once you have selected “Reviewer”.
+[Section 4](#a-review-profile-for-the-reviewer)
+
+**Why can't I assign a meta coordinator?**
+It belongs to a family. Create one and choose it in the role dialog under “Belongs to”.
+[Section 7](#appointing-the-meta-coordinator)
+
+**I clicked “Later”. How do I get a project after all?**
+With View › “Create project …”. The suggestion is still there.
+
+**How do I put a project into a family?**
+Drag its card into the family's frame in the overview, or choose “Add to family” in the project's menu.
+
+**Why do all sessions have the same name after a role set?**
+QTmux names a session after the agent it recognises. Use “Rename …” to give the tile a name of its own.
+
+**Why can an agent do everything despite its role?**
+By default QTmux only records. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)
+
+**My task was approved immediately, without a review. Why?**
+The project's review chain is empty. Define it in the project settings.
+
+**Why can't my tester give a verdict?**
+Either the gate requires a different role or review profile, or the session was itself involved in the task. You then need
+another session, or you grant an exception.
+
+**Does this work with every agent?**
+You can give projects and roles to any session. Tasks and reports require the agent to be connected to QTmux's MCP server.
+
+**How do I get rid of it all again?**
+Dissolve the family and delete the projects from the menu on the project header (“Delete project …”). Your sessions keep running,
+without a role.
