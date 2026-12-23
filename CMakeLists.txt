@@ -414,6 +414,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/DialogTextArea.qml
         qml/Ui/KindSwitch.qml
         qml/Ui/NoticeBox.qml
+        qml/Ui/WarnSign.qml
         qml/Ui/OptionList.qml
         qml/Ui/DialogCheck.qml
         qml/Ui/DialogBody.qml
@@ -456,6 +457,15 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/FamilyDialog.qml
         qml/dialogs/ProjectSettingsDialog.qml
         qml/dialogs/settings/ProjectDraft.qml
+        qml/dialogs/settings/PathList.qml
+        qml/dialogs/settings/StepPage.qml
+        qml/dialogs/settings/CheckerList.qml
+        qml/dialogs/settings/ProfileCreateBox.qml
+        qml/dialogs/settings/ProfilesPage.qml
+        qml/dialogs/settings/ReleasePage.qml
+        qml/dialogs/settings/LimitPage.qml
+        qml/dialogs/settings/EmptyChainPage.qml
+        qml/dialogs/settings/ConsequencesPage.qml
         qml/dialogs/TaskDecisionDialog.qml
         qml/dialogs/TaskCloseDialog.qml
         qml/dialogs/ProjectDeleteDialog.qml

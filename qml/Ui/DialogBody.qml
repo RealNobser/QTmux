@@ -13,6 +13,9 @@ Item {
     // Fläche für Meldungen: Nichts darin nimmt den Fokus. Darum rollen Bild auf und Bild ab sie von
     // überall im Dialog, und ändert sich ihr Umfang, steht sie wieder am Anfang.
     property bool messageArea: false
+    // Bild auf und Bild ab rollen, auch wenn darin Knöpfe stehen.
+    property bool pages: messageArea
+    function toTop() { flick.contentY = 0 }
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -49,12 +52,12 @@ Item {
     }
     Shortcut {
         sequence: "PgUp"
-        enabled: body.messageArea && body.visible && flick.interactive
+        enabled: body.pages && body.visible && flick.interactive
         onActivated: body.page(-1)
     }
     Shortcut {
         sequence: "PgDown"
-        enabled: body.messageArea && body.visible && flick.interactive
+        enabled: body.pages && body.visible && flick.interactive
         onActivated: body.page(1)
     }
 

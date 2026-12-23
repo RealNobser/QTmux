@@ -209,7 +209,7 @@ noch einmal ein.
 - **N6, Prüfprofil über den Wegweiser:** Das Fenster wieder größer ziehen. Rechtsklick auf `#2` › „Rolle und
   Zugehörigkeit …“ › „Reviewer“. *Erwartet:* Unter „Prüfprofil“ steht „Prüfprofile legen Sie in den
   Projekteinstellungen an.“ und daneben „Projekteinstellungen …“. Den Knopf klicken. *Erwartet:* Statt des
-  Rollen-Dialogs stehen die „Projekteinstellungen: geraet“ da. „Prüfprofil hinzufügen“, „Sicherheit“ eintippen,
+  Rollen-Dialogs stehen die „Projekteinstellungen · geraet“ da, rechts die Prüfprofile. „Prüfprofil hinzufügen“, „Sicherheit“ eintippen,
   „Speichern“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ und „Reviewer“ sind noch gewählt, und das Feld
   „Prüfprofil“ ist jetzt frei. Darin „Sicherheit“ wählen, „Übernehmen“. (Mit „Abbrechen“ oder Esc in den
   Projekteinstellungen kommen Sie ebenso zurück, dann ohne neues Profil.)

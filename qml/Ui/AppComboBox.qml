@@ -24,9 +24,11 @@ ComboBox {
     // Freiwillig: Feld des Eintrags für eine zweite, erklärende Zeile in der offenen Liste (nur Listen aus
     // JS-Objekten). Die erste Zeile steht dann halbfett.
     property string subRole: ""
+    // Auf `bgMain` steht das Feld wie ein Eingabefeld in dessen Farbe.
+    property color fieldColor: Theme.bgElevated
     background: Rectangle {
         radius: 6
-        color: Theme.bgElevated
+        color: cb.fieldColor
         border.color: cb.activeFocus ? Theme.accent : Theme.border
         border.width: 1
     }

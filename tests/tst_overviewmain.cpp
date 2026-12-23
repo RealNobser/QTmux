@@ -1930,6 +1930,74 @@ private slots:
         QTRY_VERIFY(!role->property("visible").toBool());
         if (keysArrive()) QTRY_VERIFY(home());
     }
+    // Der andere Weg (QTMUX-187): Ein Schritt hat keinen Prüfer; „Sitzung zum Tester machen …“ führt in den
+    // Rollen-Dialog und zurück, auch nach „Abbrechen“ und über dessen Wegweiser. Der Entwurf bleibt.
+    void checkerFromTheSettings()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("pruefer");
+        Project p;
+        p.id = p.name = id;
+        p.reviewProfiles = QStringList{QStringLiteral("genau")};
+        p.gates = {Gate{GateKind::Review, QStringLiteral("genau"), QStringLiteral("g1"), QStringLiteral("Lesen"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            for (QObject *d : {role, settings}) QMetaObject::invokeMethod(d, "close");
+            m_store->clearMembership(who);
+            m_store->removeProject(id);
+        });
+        const auto part = [&](QObject *d, const char *n) { return itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto only = [&](QObject *up, QObject *down) {
+            return QTest::qWaitFor([&] { return up->property("opened").toBool() && !down->property("visible").toBool(); }, 3000)
+                   && dialogsSettled(up) && (!keysArrive() || !terminalHasFocus());
+        };
+        const auto press = [&](QObject *d, const char *n) {
+            QQuickItem *b = part(d, n);
+            return b && b->isVisible() && b->isEnabled() && QMetaObject::invokeMethod(b, "clicked");
+        };
+        const auto toRole = [&] {
+            if (!press(settings, "makeChecker")) return false;
+            QObject *menu = nullptr;
+            for (QObject *o : settings->findChildren<QObject *>(QStringLiteral("makeCheckerMenu"))) if (o->property("visible").toBool()) menu = o;
+            QQuickItem *entry = nullptr;
+            for (int i = 0; menu && i < menu->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it && it->property("modelData").toMap().value(QStringLiteral("uid")).toString() == who) entry = it;
+            }
+            return entry && QMetaObject::invokeMethod(entry, "triggered") && only(role, settings);
+        };
+        const auto kept = [&] { return only(settings, role) && part(settings, "stepName") && part(settings, "stepName")->property("text").toString() == QStringLiteral("Anders"); };
+
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QVERIFY(only(settings, role));
+        part(settings, "stepName")->setProperty("text", QStringLiteral("Anders"));
+        QMetaObject::invokeMethod(part(settings, "stepName"), "textEdited");
+
+        QVERIFY(toRole());
+        QCOMPARE(role->property("nodeId").toString(), id);
+        QCOMPARE(role->property("role").toString(), QStringLiteral("reviewer"));
+        QCOMPARE(role->property("reviewProfile").toString(), QStringLiteral("genau"));
+        QVERIFY(press(role, "cancelButton") && kept());
+        QVERIFY(part(settings, "noChecker")->isVisible());
+
+        // Der Wegweiser des Rollen-Dialogs zu den Prüfprofilen lädt nicht neu.
+        QVERIFY(toRole() && press(role, "settingsButton") && only(settings, role));
+        QCOMPARE(settings->property("place").toString(), QStringLiteral("@profiles"));
+        QVERIFY(QMetaObject::invokeMethod(settings, "choose", Q_ARG(QVariant, QStringLiteral("g1"))) && kept());
+
+        QVERIFY(toRole() && press(role, "applyButton") && kept());
+        QCOMPARE(m_store->hierarchy().membershipOf(who)->reviewProfile, QStringLiteral("genau"));
+        QTRY_VERIFY(!part(settings, "noChecker")->isVisible());
+        QVERIFY(dialogsSettled(settings) && press(settings, "settingsApply"));
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QVERIFY(!role->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().project(id)->gates.first().name, QStringLiteral("Anders"));
+        if (keysArrive()) QTRY_VERIFY(terminalHasFocus());
+    }
     // Während die Projekteinstellungen aus dem Rollen-Dialog offen sind, endet die Sitzung oder verschwindet das
     // Projekt: Der Rollen-Dialog kommt zurück, sagt es und lässt nichts übernehmen.
     void theWorldChangesBehindTheSettings_data()
@@ -2415,9 +2483,12 @@ private slots:
         const auto enter = [&](QObject *d, const QString &name, const QString &text) {
             if (!clickOn(d, name)) return false;
             QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
+            QMetaObject::invokeMethod(f, "selectAll");   // ein neues Prüfprofil hat schon einen Namen
             if (keysArrive()) typeText(m_win, text);
             else { f->setProperty("text", text); QMetaObject::invokeMethod(f, "textEdited"); }
-            return QTest::qWaitFor([&] { return f->property("text").toString() == text; });
+            if (QTest::qWaitFor([&] { return f->property("text").toString() == text; })) return true;
+            qWarning().noquote() << name << "enthaelt" << f->property("text").toString() << "Fokus" << m_win->activeFocusItem();
+            return false;
         };
         QObject *settings = byId(QStringLiteral("projectSettingsDialog")), *family = byId(QStringLiteral("familyDialog"));
         const auto memberOf = [&](int row) { return m_store->hierarchy().membershipOf(sessionOfWindow(row)->uid()); };

@@ -11,6 +11,7 @@ Rectangle {
     property string level: "info"
     property string title: ""
     property string text: ""
+    property int count: 0                   // Zahl rechts neben dem Titel; 0 = keine
     default property alias items: column.data
     readonly property color tone: level === "severe" ? Theme.danger : level === "warn" ? Theme.warn
                                 : level === "plain" ? Theme.accent : Theme.muted
@@ -49,30 +50,44 @@ Rectangle {
         y: 10
         width: parent.width - x - 12
         spacing: 8
-        ColumnLayout {
+        RowLayout {
             visible: box.title.length > 0 || box.text.length > 0
             Layout.fillWidth: true
-            spacing: 2
-            Text {
-                objectName: "noticeTitle"
-                textFormat: Text.PlainText
-                visible: box.title.length > 0
+            spacing: 8
+            ColumnLayout {
                 Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: box.title
-                color: box.level === "warn" || box.level === "severe" ? box.tone : Theme.textBright
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
+                spacing: 2
+                Text {
+                    objectName: "noticeTitle"
+                    textFormat: Text.PlainText
+                    visible: box.title.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: box.title
+                    color: box.level === "warn" || box.level === "severe" ? box.tone : Theme.textBright
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    objectName: "noticeText"
+                    textFormat: Text.PlainText
+                    visible: box.text.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: box.text
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
             }
             Text {
-                objectName: "noticeText"
+                objectName: "noticeCount"
                 textFormat: Text.PlainText
-                visible: box.text.length > 0
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: box.text
-                color: Theme.textBright
+                visible: box.count > 0
+                Layout.alignment: Qt.AlignTop
+                text: box.count
+                color: box.level === "warn" || box.level === "severe" ? box.tone : Theme.textBright
                 font.pixelSize: 13
+                font.bold: true
             }
         }
     }

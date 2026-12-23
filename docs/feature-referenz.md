@@ -1656,13 +1656,22 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Seite dort mit. 🔑 Die Vorlage liegt als `QByteArray`; Qt schriebe das in JSON als Base64, `exportJson` macht
   Text daraus. 🔑 Wechselt man die Einstellungsseite, übernimmt `selectCategory` vorher das Feld mit Fokus;
   bis dahin ging auf jeder Seite verloren, was man gerade tippte.
-- **Projekteinstellungen** (`qml/dialogs/ProjectSettingsDialog.qml` auf `ProjectSettingsSetup`; Übersicht, Kopf-Menü der
-  Seitenleiste, Palette): Prüfkette, Prüfprofile, Höchstzahl, wer eine Auslieferung freigibt. Der Dialog hält nur
-  den Entwurf und fragt bei jeder Eingabe `planChange`; dessen Text steht über den Knöpfen, bevor gespeichert wird, und
-  eine schwere Folge verlangt ein Häkchen, das bei jeder Änderung des Entwurfs wieder fällt. Lehnt der Kern ab,
-  weil sich der Aufbau geändert hat, lädt der Dialog neu: Was von außen kam, gilt, und er nennt, was er aus dem Entwurf nahm. 🔑 Ein Tor merkt sich sein
-  Prüfprofil über eine Nummer, nicht über den Namen: So geht beim Umbenennen beides in einer Änderung mit, auch
-  wenn zwei Namen beim Tippen kurz gleich lauten.
+- **Projekteinstellungen** (QTMUX-187; `qml/dialogs/ProjectSettingsDialog.qml`, Seiten in `qml/dialogs/settings/`, Kern
+  `ProjectSettingsDraft`; Übersicht, Kopf-Menü der Seitenleiste, Palette). Entwurf: `docs/design/projekteinstellungen/`.
+  Links der Weg eines Auftrags (`PathList`, zugleich die Auswahl), rechts die gewählte Stelle, unten die Folgenzeile.
+  - Der Entwurf liegt in `ProjectDraft`. Entferntes bleibt bis zum Speichern durchgestrichen stehen und kommt mit allem
+    zurück. Nach jeder Eingabe fragt der Dialog `plan`. 🔑 Eine Seite entsteht je Stelle neu, ihre Felder lesen den Entwurf
+    nur dabei; so reißt keine Bindung beim Tippen.
+  - Ist ein offener Auftrag betroffen, heißt der Hauptknopf „Folgen ansehen …“ und zeigt nur die Folgenseite
+    (`ConsequencesPage`); „Speichern“ dort ist die Bestätigung, bei einer schweren Folge erst mit Häkchen. Der Kern liefert
+    Arten und Werte, die Sätze stehen im QML; eine unbekannte Art steht mit einem allgemeinen Satz da.
+  - Ändert jemand anderes dieselben Einstellungen, sagt es die Folgenzeile; „Speichern“ lehnt der Kern dann ab, und der
+    Dialog zeigt, was er aus dem Entwurf nahm. Auf der Folgenseite bleibt stehen, was der Mensch gerade liest.
+  - Esc und „Abbrechen“ gehen eine Stufe zurück; mit Änderungen fragt die Fußzeile „Änderungen verwerfen?“, auch nach einem
+    Klick neben den Dialog. 🔑 `NoAutoClose` meldet den nicht: Er kommt über `Overlay.pressed` ohne Ort, ob die Maus im Dialog
+    steht, sagt ein `HoverHandler`.
+  - Ohne Prüfer führt „Sitzung zum Tester machen …“ zu „Rolle und Zugehörigkeit“ und zurück (`away`, `resume()`); der
+    Entwurf bleibt, die Rolle gilt sofort. Kam der Mensch von dort, fehlt der Knopf. Unter 640 px Breite eine Spalte.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame
   Elternverzeichnis der Projekte. 🔑 Trägt eine Zeile Zusatzoptionen (`extraArgs` aus dem Kern,
   nicht geraten), zeigt der Plan die ganze Startzeile und oben einen Hinweis: Zusatzoptionen können aus einer importierten Einstellungsdatei stammen und dem Agenten Rückfragen abnehmen.

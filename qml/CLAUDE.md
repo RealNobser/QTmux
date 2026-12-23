@@ -60,8 +60,7 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
   `!settling`, und seine Funktion prüft `settling` ebenfalls.
 - Eigene Eingaben gehören nicht in `shownState`, sonst wirkt das Enter nach dem Tippen nicht. „Von außen“ erkennt
   man an den Daten, nicht am Weg der Meldung: „Rolle und Zugehörigkeit“ vergleicht das Angebot mit dem zuletzt
-  gezeigten (`watchOffer`). „Projekteinstellungen“ hat keinen `shownState` und sperrt beim Neuladen nach einer
-  Ablehnung (der Kern nimmt nur den Schlüssel der gezeigten Folgen an, ein veralteter Stand wird nie gespeichert).
+  gezeigten (`watchOffer`).
 - `buttonArea: buttonRow` setzen: Ändern sich Lage oder Breite eines Knopfs IN der Reihe, beginnt die Sperrzeit.
   Wandert die ganze Reihe mit einem wachsenden Dialog, zählt das nicht (Begründung in `AppDialog.qml`).
 - Während der Sperrzeit lässt `AppDialog` ein eigenes Enter nur zu einem freien Knopf oder einer Liste mit Fokusring
@@ -76,6 +75,8 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 
 | Datei | Wofür |
 |---|---|
+| `dialogs/ProjectSettingsDialog.qml`, `dialogs/settings/` | „Projekteinstellungen“: Rahmen, Fokus, Speichern im Dialog; je Stelle eine Seite, die ihn als `host` fragt; Stellen, die kein Schritt sind, heißen `@…` (`#…` hielte `test_statuscolors` für eine Farbe) |
+| `Ui/WarnSign.qml` | kleines Warnzeichen neben einer Zeile; die Bedeutung steht immer auch im Text |
 | `Ui/DialogTextArea.qml` | mehrzeiliges Feld: Enter = neue Zeile, ⌘/Strg+Enter meldet `submitted`, Tab verlässt es, Höchstlänge auch beim Einfügen |
 | `Ui/KindSwitch.qml` | wenige kurze Werte mit Rollenzeichen; `Ui/OptionList.qml` dasselbe mit erklärendem Satz |
 | `Ui/NoticeBox.qml` | Kasten in Warn- oder Gefahrenfarbe, nur auf `bgMain` (Farbvertrag) |

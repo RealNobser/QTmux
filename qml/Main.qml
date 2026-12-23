@@ -4431,28 +4431,51 @@ ApplicationWindow {
     // --- Rollen und Übersicht (QTMUX-168, Stufe 3) -------------------------------------
     // Gebündelt an EINER Stelle. Der Aufbau ändert sich nur hierüber und nie über MCP (F10).
     // P6: Gerechnet wird nur, solange Übersicht oder Dialog offen sind.
-    RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible }
+    RoleOverview { id: roleOverview; sessions: sessions; active: window.overviewVisible || roleDialog.visible || projectSettingsDialog.visible }
     property var roleDialogAfter: null
     RoleMembershipDialog {
         id: roleDialog
         overview: roleOverview
-        projectOffer: function(uid) { return roleSetup.projectOfferFor(uid) }
+        projectOffer: function(uid) { return projectSettingsDialog.away ? ({}) : roleSetup.projectOfferFor(uid) }
         onProjectRequested: (uid, dir) => {
             window.roleDialogAfter = { uid: uid, dir: dir, note: roleDialog.windowNote }
             roleDialog.close()
             projectDialog.startFor(dir)
         }
         onSettingsRequested: (projectId) => {
+            // Kam der Mensch von dort, wartet dort sein Entwurf: zurück statt neu geöffnet.
+            if (projectSettingsDialog.away) {
+                projectSettingsDialog.choose("@profiles")
+                roleDialog.close()
+                return
+            }
             roleDialog.close()
-            window.roleDialogWaits = window.openProjectSettings(projectId)
+            window.roleDialogWaits = window.openProfileSettings(projectId)
             if (!window.roleDialogWaits) roleDialog.resume()   // der Grund steht im Hinweis
         }
     }
     property bool roleDialogWaits: false   // „Projekteinstellungen“ kam aus dem Rollen-Dialog und führt dorthin zurück
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
-    ProjectSettingsDialog { id: projectSettingsDialog; setup: ProjectSettingsSetup {} }
+    ProjectSettingsDialog {
+        id: projectSettingsDialog
+        core: ProjectSettingsDraft {}
+        overview: roleOverview
+        monoFamily: window.terminalFontFamily
+        onRoleRequested: (uid, role, profile) => {
+            roleDialog.openForCheck(uid, projectSettingsDialog.projectId, role, profile)
+            if (!roleDialog.visible) projectSettingsDialog.resume()   // die Sitzung ist inzwischen fort
+        }
+    }
     function openProjectSettings(projectId) {
-        const why = projectSettingsDialog.openFor(projectId)
+        projectSettingsDialog.roleOffered = true
+        return window.settingsShown(projectSettingsDialog.openFor(projectId))
+    }
+    // Aus „Rolle und Zugehörigkeit“: zuerst die Prüfprofile, und kein zweiter Weg dorthin.
+    function openProfileSettings(projectId) {
+        projectSettingsDialog.roleOffered = false
+        return window.settingsShown(projectSettingsDialog.openAt(projectId, "@profiles"))
+    }
+    function settingsShown(why) {
         if (why.length > 0) window.notifyToast(why)
         return why.length === 0
     }
@@ -4648,11 +4671,16 @@ ApplicationWindow {
     function focusAfterDialog() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
     Connections {
         target: roleDialog
-        function onClosed() { window.focusAfterDialog() }
+        function onClosed() {
+            // Aus den Projekteinstellungen geöffnet („Sitzung zum Tester machen …“): dorthin zurück.
+            if (projectSettingsDialog.away) projectSettingsDialog.resume()
+            else window.focusAfterDialog()
+        }
     }
     Connections {
         target: projectSettingsDialog
         function onClosed() {
+            if (projectSettingsDialog.away) return
             if (window.roleDialogWaits) { window.roleDialogWaits = false; roleDialog.resume() }
             else window.focusAfterDialog()
         }

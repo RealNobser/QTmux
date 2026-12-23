@@ -238,6 +238,13 @@ AppDialog {
         nodeBox.currentIndex = nodeBox.indexFor(nodeKind, nodeId)
         open()
     }
+    // Aus den Projekteinstellungen: dazu das Prüfprofil, das der Schritt verlangt (leer = keines).
+    function openForCheck(uid, projectId, presetRole, presetProfile) {
+        openFor(uid, "project", projectId, presetRole)
+        if (!visible || presetProfile === "") return
+        reviewProfile = presetProfile
+        fitProfile()
+    }
 
     function apply() {
         if (!canApply || settling) return

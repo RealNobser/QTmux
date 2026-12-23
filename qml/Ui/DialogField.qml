@@ -6,6 +6,7 @@ import QTmux
 // `border`, Radius 6, Innenabstand 8, Schrift 13 px; mit Fokus Rand in `accent`.
 TextField {
     id: f
+    property bool faulty: false             // Eingabefehler: Rand in Gefahrenfarbe
     implicitHeight: 28
     leftPadding: 8
     rightPadding: 8
@@ -22,6 +23,6 @@ TextField {
         radius: 6
         color: Theme.bgMain
         border.width: 1
-        border.color: f.activeFocus ? Theme.accent : Theme.border
+        border.color: f.faulty ? Theme.danger : f.activeFocus ? Theme.accent : Theme.border
     }
 }
