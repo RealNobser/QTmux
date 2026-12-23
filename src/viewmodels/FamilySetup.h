@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 #include <qqmlintegration.h>
@@ -13,8 +14,8 @@ namespace qtmux {
 class HierarchyStore;
 class TaskBookStore;
 
-/// Handgriffe des Menschen an der Familien-Ebene (QTMUX-170): Familie anlegen und umbenennen,
-/// ein Projekt einer Familie zuordnen oder herausnehmen. Die Regeln liegen im Kern
+/// Handgriffe des Menschen an der Familien-Ebene (QTMUX-170): Familie anlegen, umbenennen und
+/// auflösen, Projekte zuordnen oder herausnehmen. Die Regeln liegen im Kern
 /// (`core/FamilyRules`), hier kommen Ablage und Auftragsbuch dazu.
 ///
 /// 🔑 Der Wechsel eines Projekts geht in zwei Schritten: `planMove` sagt vorher, was er für offene
@@ -29,14 +30,35 @@ public:
 
     /// [{id, name, projects: Zahl, sessions: Zahl an der Familie selbst}], nach Namen.
     Q_INVOKABLE QVariantList families() const;
+    /// [{id, name, familyId, familyName}], nach Namen; `label` nennt dazu die Familie, wenn es eine hat.
+    Q_INVOKABLE QVariantList projects() const;
     /// {ok, error, familyId}. Namen sind eindeutig (ohne Groß- und Kleinschreibung).
     Q_INVOKABLE QVariantMap createFamily(const QString &name);
     /// {ok, error}
     Q_INVOKABLE QVariantMap renameFamily(const QString &familyId, const QString &name);
 
+    /// Name und Projekte einer Familie in EINEM Schritt. `projectIds` sind alle, die danach zu ihr
+    /// gehören; `familyId` leer = neue Familie. `planFamily` ändert nichts: {ok, error, text, confirm},
+    /// `text` nennt nur, was man den Häkchen nicht ansieht (ein Projekt verlässt eine andere Familie,
+    /// steht danach ohne da, offene Aufträge), und ist sonst leer. Scheitert ein Projekt, nennt
+    /// `projectId` es.
+    Q_INVOKABLE QVariantMap planFamily(const QString &familyId, const QStringList &projectIds) const;
+    /// Alles oder nichts, wenn `confirm` noch stimmt. {ok, error, familyId, projectId}
+    Q_INVOKABLE QVariantMap applyFamily(const QString &familyId, const QString &name, const QStringList &projectIds,
+                                        const QString &confirm);
+
+    /// Familie auflösen: Projekte bleiben ohne Familie, Sitzungen an ihr verlieren Rolle und Platz,
+    /// ihre offenen Aufträge werden zurückgezogen (wie bei „Projekt löschen“, P5). {ok, error, text,
+    /// confirm}. `sessionNames`: Kennung → Anzeigename; er steht im Text, nicht im Abdruck (Titel
+    /// laufender Programme wechseln ständig).
+    Q_INVOKABLE QVariantMap planDissolve(const QString &familyId, const QVariantMap &sessionNames = {}) const;
+    /// {ok, error}
+    Q_INVOKABLE QVariantMap dissolveFamily(const QString &familyId, const QString &confirm);
+
     /// Was der Wechsel bedeutet; ändert nichts. `familyId` leer = aus der Familie nehmen.
     /// {ok, error, project, from, to (Namen, leer = ohne Familie), detached, releaseChanged,
-    /// gatesUnstaffed (Zahlen offener Aufträge), text (fertiger Text für die Rückfrage), confirm}.
+    /// gatesUnstaffed (Zahlen offener Aufträge), affected (ändert sich für sie etwas?), summary (erste Zeile),
+    /// text (fertiger Text für die Rückfrage), confirm}.
     Q_INVOKABLE QVariantMap planMove(const QString &projectId, const QString &familyId) const;
     /// Führt den Wechsel aus, wenn `confirm` aus `planMove` noch stimmt. {ok, error}
     Q_INVOKABLE QVariantMap moveProject(const QString &projectId, const QString &familyId, const QString &confirm);

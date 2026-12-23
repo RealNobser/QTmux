@@ -175,6 +175,156 @@ private slots:
         QVERIFY(!rig.setup.planMove("P0", "F1").value("ok").toBool());
         QVERIFY(!rig.setup.planMove("P1", "F0").value("ok").toBool());
     }
+
+    static QStringList ids(std::initializer_list<const char *> l) { QStringList o; for (const char *c : l) o << QString::fromLatin1(c); return o; }
+    static void addProject(Rig &rig, const char *id, const char *family)
+    {
+        Project p;
+        p.id = p.shortName = QString::fromLatin1(id);
+        p.name = QStringLiteral("Projekt %1").arg(p.id);
+        p.familyId = QString::fromLatin1(family);
+        QVERIFY(rig.store.upsertProject(p));
+    }
+    static QVariantMap apply(Rig &rig, const QString &family, const QString &name, const QStringList &projects)
+    {
+        return rig.setup.applyFamily(family, name, projects, rig.setup.planFamily(family, projects).value("confirm").toString());
+    }
+
+    /// F3: Name und Projekte in einem Schritt, mit null, einem und mehreren Projekten.
+    void familyWithItsProjectsInOneStep()
+    {
+        Rig rig;
+        addProject(rig, "P2", "");
+        addProject(rig, "P3", "");
+        QVariantMap r = apply(rig, {}, "Leer", {});
+        QVERIFY(r.value("ok").toBool());
+        QVERIFY(rig.store.hierarchy().family(r.value("familyId").toString()));
+        r = apply(rig, {}, "Eins", ids({"P2"}));
+        const QString one = r.value("familyId").toString();
+        QCOMPARE(rig.familyOf("P2"), one);
+        // Mehrere, eines davon aus einer anderen Familie: Das steht vorher da.
+        const QVariantMap plan = rig.setup.planFamily({}, ids({"P1", "P2", "P3"}));
+        QCOMPARE(plan.value("text").toString(), QStringLiteral("Projekte, die dafür eine andere Familie verlassen: 2 (Alpha aus „Werkzeuge“, Projekt P2 aus „Eins“)"));
+        QCOMPARE(rig.familyOf("P1"), QStringLiteral("F1"));
+        r = apply(rig, {}, "Alle", ids({"P1", "P2", "P3"}));
+        const QString all = r.value("familyId").toString();
+        for (const char *p : {"P1", "P2", "P3"}) QCOMPARE(rig.familyOf(p), all);
+        // Umbenennen und Häkchen weg im selben Schritt.
+        QVERIFY(rig.setup.planFamily(all, ids({"P3"})).value("text").toString().contains(QStringLiteral("zu keiner Familie gehören: 2 (Alpha, Projekt P2)")));
+        QVERIFY(apply(rig, all, "Rest", ids({"P3"})).value("ok").toBool());
+        QCOMPARE(rig.familyOf("P1"), QString());
+        QCOMPARE(rig.familyOf("P3"), all);
+        QCOMPARE(rig.store.hierarchy().family(all)->name, QStringLiteral("Rest"));
+        // Nichts Bemerkenswertes: kein Text.
+        QCOMPARE(rig.setup.planFamily(all, ids({"P2", "P3"})).value("text").toString(), QString());
+        HierarchyStore again(rig.store.filePath());
+        again.load();
+        QCOMPARE(again.hierarchy(), rig.store.hierarchy());
+    }
+
+    /// F3: Scheitert etwas mittendrin, ist nichts geschehen, und die Antwort nennt das Projekt.
+    void aFailureInTheMiddleChangesNothing()
+    {
+        Rig rig;
+        addProject(rig, "P2", "");
+        const Hierarchy before = rig.store.hierarchy();
+        const auto untouched = [&] { return rig.store.hierarchy() == before; };
+        QVariantMap r = rig.setup.planFamily({}, ids({"P2", "weg"}));
+        QCOMPARE(r.value("projectId").toString(), QStringLiteral("weg"));
+        QVERIFY(!r.value("ok").toBool() && !r.value("error").toString().isEmpty());
+        r = rig.setup.applyFamily({}, "Neu", ids({"P2", "weg"}), "x");
+        QCOMPARE(r.value("projectId").toString(), QStringLiteral("weg"));
+        QVERIFY(untouched());
+        QVERIFY(!apply(rig, {}, "werkzeuge", ids({"P2"})).value("ok").toBool() && untouched());   // Name vergeben
+        QVERIFY(!apply(rig, "F0", "Neu", ids({"P2"})).value("ok").toBool() && untouched());
+        const QString confirm = rig.setup.planFamily({}, ids({"P2"})).value("confirm").toString();
+        QVERIFY(!rig.setup.applyFamily({}, "Neu", ids({"P1"}), confirm).value("ok").toBool() && untouched());   // andere Häkchen
+        QVERIFY(!rig.setup.applyFamily({}, "Neu", ids({"P2"}), {}).value("ok").toBool() && untouched());
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
+        r = rig.setup.applyFamily({}, "Neu", ids({"P2"}), confirm);
+        QVERIFY(r.value("error").toString().contains("Platte voll") && untouched());
+        rig.store.setWriterForTest(nullptr);
+        QVERIFY(rig.setup.applyFamily({}, "Neu", ids({"P2"}), confirm).value("ok").toBool());
+        // Seither hat sich der Aufbau geändert: Die alte Bestätigung gilt nicht mehr.
+        const QString old = rig.setup.planFamily("F2", ids({"P1"})).value("confirm").toString();
+        addProject(rig, "P4", "");
+        QVERIFY(!rig.setup.applyFamily("F2", "andere", ids({"P1"}), old).value("ok").toBool());
+        QCOMPARE(rig.familyOf("P1"), QStringLiteral("F1"));
+    }
+
+    void projectsNameTheirFamily()
+    {
+        Rig rig;
+        addProject(rig, "P2", "");
+        const QVariantList l = rig.setup.projects();
+        QCOMPARE(l.size(), 2);
+        QCOMPARE(l.first().toMap().value("label").toString(), QStringLiteral("Alpha (in der Familie „Werkzeuge“)"));
+        QCOMPARE(l.last().toMap().value("label").toString(), QStringLiteral("Projekt P2"));
+    }
+
+    /// F7: Projekte bleiben, Sitzungen an der Familie verlieren den Platz, offene Aufträge der
+    /// Familie werden zurückgezogen. Danach steht keiner ohne Knoten im Buch, auch nach einem Neustart.
+    void dissolvingLeavesNothingBehind()
+    {
+        Rig rig;
+        rig.book.followHierarchy(&rig.store);
+        const auto &h = [&]() -> const Hierarchy & { return rig.store.hierarchy(); };
+        for (int i = 1; i <= 10; ++i)
+            QVERIFY(rig.book.assign(h(), Caller::session("m1"), "c1", QStringLiteral("Familie %1").arg(i), {}).ok);
+        const auto own = rig.book.assign(h(), Caller::session("c1"), "w1", "Im Projekt", {});
+        QVERIFY(own.ok);
+        const QVariantMap plan = rig.setup.planDissolve("F1", {{"m1", "#4 <b>Meta</b>"}});
+        const QString text = plan.value("text").toString();
+        QVERIFY2(text.contains(QStringLiteral("„Werkzeuge“")) && text.contains(QStringLiteral("gehören: 1 (Alpha)")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("weiterlaufen: 2 (")) && text.contains(QStringLiteral("#4 <b>Meta</b> als Meta-Coordinator")), qPrintable(text));
+        for (int i = 1; i <= 10; ++i) QVERIFY2(text.contains(QStringLiteral("„Familie %1“").arg(i)), qPrintable(text));   // jeder einzeln
+        QVERIFY2(text.contains(QStringLiteral("„Im Projekt“")) && !text.contains(QStringLiteral("verwaist")), qPrintable(text));
+        QCOMPARE(plan.value("familyTasks").toInt(), 10);
+        QCOMPARE(h().families().size(), 2);   // noch nichts geschehen
+        QVERIFY(!rig.setup.dissolveFamily("F1", {}).value("ok").toBool());
+
+        // Ein neuer Titel macht die Bestätigung nicht ungültig, ein neuer Auftrag schon.
+        QCOMPARE(rig.setup.planDissolve("F1", {{"m1", "anders"}}).value("confirm"), plan.value("confirm"));
+        QVERIFY(rig.book.assign(h(), Caller::session("m1"), "c1", "Später", {}).ok);
+        QVERIFY(!rig.setup.dissolveFamily("F1", plan.value("confirm").toString()).value("ok").toBool());
+        QVERIFY(h().family("F1"));
+
+        // Lässt sich der Aufbau nicht speichern, bleibt alles, auch die Aufträge.
+        rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
+        const QString confirm = rig.setup.planDissolve("F1").value("confirm").toString();
+        QVERIFY(!rig.setup.dissolveFamily("F1", confirm).value("ok").toBool());
+        QCOMPARE(rig.book.book().openCount(), 12);
+        rig.store.setWriterForTest(nullptr);
+
+        QVERIFY(rig.setup.dissolveFamily("F1", confirm).value("ok").toBool());
+        QVERIFY(!h().family("F1") && h().family("F2"));
+        QCOMPARE(rig.familyOf("P1"), QString());
+        QVERIFY(!h().membershipOf("m1") && !h().membershipOf("tf") && h().membershipOf("c1"));
+        const auto noneLost = [](const taskbook::Book &b, const Hierarchy &x) {
+            for (const taskbook::Task &t : b.tasks())
+                if (!taskbook::isClosed(t.state) && !x.hasNode(t.ref.node)) return false;
+            return true;
+        };
+        QVERIFY(noneLost(rig.book.book(), h()));
+        QCOMPARE(rig.book.book().openCount(), 1);   // der im Projekt läuft weiter
+        HierarchyStore h2(rig.store.filePath());
+        h2.load();
+        TaskBookStore b2(rig.dir.filePath(QStringLiteral("t.json")));
+        b2.load();
+        QCOMPARE(h2.hierarchy(), h());
+        QVERIFY(noneLost(b2.book(), h2.hierarchy()));
+        QCOMPARE(b2.book().openCount(), 1);
+    }
+
+    void dissolvingAnEmptyFamily()
+    {
+        Rig rig;
+        const QVariantMap plan = rig.setup.planDissolve("F2");
+        QCOMPARE(plan.value("text").toString(), QStringLiteral("Die Familie „andere“ wird aufgelöst. Ihre Projekte bleiben, und keine Sitzung wird beendet.\nOffene Aufträge sind nicht betroffen."));
+        QVERIFY(rig.setup.dissolveFamily("F2", plan.value("confirm").toString()).value("ok").toBool());
+        QVERIFY(!rig.store.hierarchy().family("F2"));
+        QVERIFY(!rig.setup.planDissolve("F2").value("ok").toBool());
+    }
 };
 
 }  // namespace qtmux
