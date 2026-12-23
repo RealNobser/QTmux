@@ -1337,6 +1337,52 @@ private slots:
         QCOMPARE(h().families().size(), 3);
     }
 
+    // Der Name der Familie bleibt lesbar, wenn es eng wird: Erst weichen die Knöpfe in ihre eigene Zeile, dann
+    // kürzen die Zahlen. Auch mit den breiten Zeichen eines Rechners ohne Schriften (Windows-Runner). Der Name
+    // hat seinen eigenen Zeichenabstand; für ihn steht darum ein längerer.
+    void familyHeadKeepsTheName_data()
+    {
+        QTest::addColumn<int>("spacing");
+        QTest::addColumn<int>("width");
+        for (const int s : {0, 6, 12})
+            for (const int w : {480, 720, 1000, 1280}) QTest::addRow("%d-%d", s, w) << s << w;
+    }
+    void familyHeadKeepsTheName()
+    {
+        QFETCH(int, spacing);
+        QFETCH(int, width);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::AbsoluteSpacing, spacing);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        QVERIFY(rig.store.upsertFamily({"fam", QStringLiteral("Messplatz Halle")}));
+        QVERIFY2(openOverview(rig, width, 900), qPrintable(m_why));
+        const auto within = [&](const char *n) {
+            QQuickItem *i = rig.item(QString::fromLatin1(n)), *frame = rig.item("family-fam");
+            const QRectF r = i->mapRectToItem(frame, QRectF(0, 0, i->width(), i->height()));
+            return i->isVisible() && r.left() >= 0 && r.right() <= frame->width() + 0.5;
+        };
+        const auto fits = [&] {
+            for (const char *n : {"familyTitle-fam", "familyCount-fam", "assignProjects-fam", "renameFamily-fam"})
+                if (!within(n)) { qWarning() << n << "ragt hinaus"; return false; }
+            return true;
+        };
+        QVERIFY(sceneStill(rig.win));
+        shoot(rig.win, QStringLiteral("familienkopf-") + QString::fromLatin1(QTest::currentDataTag()));
+        QQuickItem *title = rig.item("familyTitle-fam");
+        QVERIFY2(!title->property("truncated").toBool(), qPrintable(QStringLiteral("%1 von %2").arg(title->width()).arg(title->implicitWidth())));
+        QVERIFY(fits());
+        // Ein Name, der auch allein nicht passt, kürzt und schiebt nichts hinaus.
+        QVERIFY(rig.store.upsertFamily({"fam", QStringLiteral("Messplatz ").repeated(20).trimmed()}));
+        QTRY_VERIFY(rig.item("familyTitle-fam")->property("truncated").toBool());
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(fits());
+    }
+
     // Projektkarten ziehen (QTMUX-168): in eine Familie, heraus, auf die eigene, daneben und abgebrochen.
     void projectCardIsDragged_data()
     {

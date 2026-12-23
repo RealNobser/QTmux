@@ -91,10 +91,11 @@ Rectangle {
                 color: ff.dropAllowed ? Theme.accent : Theme.danger
             }
             // Reicht die Breite nicht für Name, Zahlen und Knöpfe, stehen die Knöpfe in einer eigenen
-            // Zeile: Der Name der Familie bleibt lesbar.
+            // Zeile, und zuerst kürzen die Zahlen: Der Name der Familie bleibt lesbar. Gerechnet wird mit den
+            // wirklichen Breiten, nicht mit denen einer bestimmten Schrift.
             GridLayout {
                 id: head
-                readonly property bool roomy: width >= knobs.implicitWidth + 340
+                readonly property bool roomy: width >= knobs.implicitWidth + familyName.implicitWidth + counts.implicitWidth + 60
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -108,10 +109,13 @@ Rectangle {
                     onToggled: ff.view.toggleCollapsed("family:" + ff.family.id)
                 }
                 Text {
+                    id: familyName
+                    objectName: "familyTitle-" + ff.family.id
                     text: ff.family.name.toUpperCase()
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.maximumWidth: Math.ceil(implicitWidth)
+                    Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), head.width * 0.75)
                     textFormat: Text.PlainText
                     color: Theme.textBright
                     font.pixelSize: 13
@@ -119,6 +123,7 @@ Rectangle {
                     font.letterSpacing: 0.8
                 }
                 Text {
+                    id: counts
                     Layout.fillWidth: true
                     objectName: "familyCount-" + ff.family.id
                     text: qsTr("Familie · %1 · %2")

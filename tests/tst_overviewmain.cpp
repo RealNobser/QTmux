@@ -3950,6 +3950,11 @@ int main(int argc, char **argv)
 #endif
     QTEST_SET_MAIN_SOURCE_PATH
     QGuiApplication app(argc, argv);
+    if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {   // breite Zeichen wie auf einem Rechner ohne Schriften
+        QFont f = QGuiApplication::font();
+        f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
+        QGuiApplication::setFont(f);
+    }
     TestOverviewMain t;
     return QTest::qExec(&t, argc, argv);
 }
