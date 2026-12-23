@@ -1,4 +1,6 @@
 #include <QtTest>
+#include <QDir>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 
 #include "LinkDetector.h"
@@ -18,6 +20,9 @@ private slots:
     void filePathRelativeToCwd();
     void nonexistentPathIgnored();
     void networkPathsAreNeverLinks();
+    void candidatePerPlatform_data();
+    void candidatePerPlatform();
+    void processDirectoryNeverDecides();
     void barewordFileInCwd();
     void multipleSpansOrdered();
 };
@@ -143,6 +148,100 @@ void TestLinkDetector::networkPathsAreNeverLinks() {
     QVERIFY(!isNetworkPath(QStringLiteral("/?x/y")));
     QVERIFY(!isNetworkPath(QStringLiteral("/??x")));
     QVERIFY(!isNetworkPath(QStringLiteral("C:\\x")));
+}
+
+void TestLinkDetector::candidatePerPlatform_data() {
+    using P = FileManagerReveal::Platform;
+    QTest::addColumn<int>("platform");
+    QTest::addColumn<QString>("word");
+    QTest::addColumn<QString>("cwd");
+    QTest::addColumn<QString>("expected");
+    QTest::addColumn<bool>("network");
+    const auto row = [](const char *name, P p, const char *word, const char *cwd, const char *expected, bool network = false) {
+        QTest::newRow(name) << int(p) << QString::fromLatin1(word) << QString::fromLatin1(cwd) << QString::fromLatin1(expected) << network;
+    };
+    // Laufwerk plus Trenner: absolut, gleich was das Arbeitsverzeichnis sagt.
+    row("Windows, Laufwerk", P::Windows, "D:\\a\\b.txt", "", "D:\\a\\b.txt");
+    row("Windows, Laufwerk klein, Schraegstrich", P::Windows, "d:/a/b.txt", "C:/x", "d:/a/b.txt");
+    // Trenner ohne Laufwerk: das Laufwerk der Sitzung, sonst nichts.
+    row("Windows, Trenner", P::Windows, "\\a\\b.txt", "D:/x/y", "D:\\a\\b.txt");
+    row("Windows, Schraegstrich", P::Windows, "/a/b.txt", "d:\\x", "d:/a/b.txt");
+    row("Windows, Trenner ohne cwd", P::Windows, "\\a\\b.txt", "", "");
+    row("Windows, Trenner, cwd ohne Laufwerk", P::Windows, "/a/b.txt", "/c/x", "");
+    row("Windows, Trenner, cwd laufwerk-relativ", P::Windows, "/a/b.txt", "C:x", "");
+    row("Windows, Trenner, cwd Freigabe", P::Windows, "\\a\\b.txt", "\\\\server\\x", "", true);
+    // Laufwerk-relativ: nie, auch nicht mit passendem Arbeitsverzeichnis.
+    row("Windows, laufwerk-relativ", P::Windows, "C:a\\b.txt", "", "");
+    row("Windows, laufwerk-relativ mit cwd", P::Windows, "C:a\\b.txt", "C:/x", "");
+    row("Windows, kein Laufwerksbuchstabe", P::Windows, "1:\\a", "C:/x", "");
+    row("Windows, Ressource", P::Windows, ":/a/b.txt", "C:/x", "");
+    // Relativ wie bisher, gegen ein Arbeitsverzeichnis, das selbst eindeutig ist.
+    row("Windows, relativ", P::Windows, "a/b.txt", "C:/x", "C:/x/a/b.txt");
+    row("Windows, relativ ohne cwd", P::Windows, "a/b.txt", "", "");
+    row("Windows, relativ, cwd ohne Laufwerk", P::Windows, "a/b.txt", "/c/x", "");
+    row("Windows, Netzpfad", P::Windows, "\\\\server\\x", "C:/x", "", true);
+    row("Windows, relativ, cwd Freigabe", P::Windows, "a/b.txt", "//server/x", "", true);
+    // Ohne Laufwerke bleibt alles, wie es war.
+    for (const P p : {P::MacOS, P::Linux}) {
+        const QByteArray os = p == P::MacOS ? "macOS, " : "Linux, ";
+        row((os + "absolut").constData(), p, "/a/b.txt", "", "/a/b.txt");
+        row((os + "absolut mit cwd").constData(), p, "/a/b.txt", "/x", "/a/b.txt");
+        row((os + "relativ").constData(), p, "a/b.txt", "/x", "/x/a/b.txt");
+        row((os + "relativ ohne cwd").constData(), p, "a/b.txt", "", "");
+        row((os + "Netzpfad").constData(), p, "//server/x", "/x", "", true);
+#ifndef Q_OS_WIN
+        // Auf einem Windows-Rechner setzt schon QDir::filePath diese beiden anders zusammen.
+        row((os + "Doppelpunkt im Namen").constData(), p, "C:a/b.txt", "/x", "/x/C:a/b.txt");
+        row((os + "umgekehrter Trenner").constData(), p, "\\a\\b", "/x", "/x/\\a\\b");
+#endif
+    }
+}
+
+void TestLinkDetector::candidatePerPlatform() {
+    QFETCH(int, platform);
+    QFETCH(QString, word);
+    QFETCH(QString, cwd);
+    QFETCH(QString, expected);
+    QFETCH(bool, network);
+    bool saysNetwork = !network;
+    QCOMPARE(candidatePath(word, cwd, &saysNetwork, FileManagerReveal::Platform(platform)), expected);
+    QCOMPARE(saysNetwork, network);
+}
+
+void TestLinkDetector::processDirectoryNeverDecides() {
+    // An der echten Platte: Der Prozess steht in einem Ordner, in dem es das Genannte GIBT. Ein Link
+    // darf daraus nie werden, denn die Sitzung steht woanders oder ihr Verzeichnis ist unbekannt.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString base = QFileInfo(dir.path()).canonicalFilePath();
+    QVERIFY(QDir(base).mkpath(QStringLiteral("prozess/unter")));
+    QVERIFY(QDir(base).mkpath(QStringLiteral("sitzung")));
+    QFile file(base + QStringLiteral("/prozess/unter/x.txt"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    const QString before = QDir::currentPath();
+    const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
+    QVERIFY(QDir::setCurrent(base + QStringLiteral("/prozess")));
+    const QString session = base + QStringLiteral("/sitzung");
+
+    QVERIFY(QFileInfo::exists(QStringLiteral("unter/x.txt")));
+    for (const QString &cwd : {QString(), session}) QVERIFY(detect(QStringLiteral("unter/x.txt"), cwd).isEmpty());
+#ifdef Q_OS_WIN
+    const QString drive = base.left(2);
+    QCOMPARE(drive.at(1), QLatin1Char(':'));
+    const QString driveRelative = drive + QStringLiteral("unter\\x.txt");
+    const QString rootRelative = QDir::toNativeSeparators(file.fileName()).mid(2);
+    // Vorbedingung: Beide Formen findet Windows vom Prozess aus. Sonst bewiese der Rest nichts.
+    QVERIFY(QFileInfo::exists(driveRelative));
+    QVERIFY(QFileInfo::exists(rootRelative));
+    for (const QString &cwd : {QString(), session, base + QStringLiteral("/prozess")})
+        QVERIFY2(detect(driveRelative, cwd).isEmpty(), qPrintable(cwd));
+    QVERIFY(detect(rootRelative, QString()).isEmpty());
+    QVERIFY(detect(rootRelative, QStringLiteral("/c/ordner")).isEmpty());
+    const auto spans = detect(rootRelative, session);
+    QCOMPARE(spans.size(), qsizetype(1));
+    QCOMPARE(QFileInfo(spans.first().target).canonicalFilePath(), QFileInfo(file.fileName()).canonicalFilePath());
+#endif
 }
 
 void TestLinkDetector::barewordFileInCwd() {

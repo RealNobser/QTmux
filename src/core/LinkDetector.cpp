@@ -92,19 +92,44 @@ bool isPathChar(QChar c) {
 
 QString withoutTrailingPunctuation(const QString &word) { return trimTrailing(word); }
 
-QString candidatePath(const QString &word, const QString &cwd, bool *network) {
+namespace {
+
+bool isSeparator(QChar c) { return c == QLatin1Char('/') || c == QLatin1Char('\\'); }
+
+// `C:\` oder `C:/`: Nur so hängt ein Windows-Pfad an nichts als sich selbst.
+bool startsWithDriveRoot(const QString &path) {
+    if (path.size() < 3 || path.at(1) != QLatin1Char(':') || !isSeparator(path.at(2))) return false;
+    const char16_t c = path.at(0).unicode();
+    return (c >= u'A' && c <= u'Z') || (c >= u'a' && c <= u'z');
+}
+
+} // namespace
+
+QString candidatePath(const QString &word, const QString &cwd, bool *network,
+                      FileManagerReveal::Platform platform) {
     if (network) *network = false;
     if (!looksPathish(word)) return {};
     QString p = word;
     if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
         p = QDir::homePath() + p.mid(1);
-    const bool absolute = QDir::isAbsolutePath(p);
+    const bool windows = platform == FileManagerReveal::Platform::Windows;
+    // Ein führender Doppelpunkt ist für Qt überall eine eingebaute Ressource, also absolut.
+    const bool absolute = windows ? startsWithDriveRoot(p)
+                                  : p.startsWith(QLatin1Char('/')) || p.startsWith(QLatin1Char(':'));
     // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
     // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher.
     const QString candidate = absolute || cwd.isEmpty() ? p : QDir(cwd).filePath(p);
-    if (isNetworkPath(p) || isNetworkPath(candidate)) {
+    if (isNetworkPath(p) || isNetworkPath(candidate) || (!absolute && isNetworkPath(cwd))) {
         if (network) *network = true;
         return {};
+    }
+    if (windows && !absolute) {
+        // `C:ordner`, dazu alles andere mit Doppelpunkt an dieser Stelle: Qt gäbe es ungeprüft an
+        // Windows weiter, und dort gilt das Verzeichnis des Prozesses.
+        if (p.startsWith(QLatin1Char(':')) || (p.size() > 1 && p.at(1) == QLatin1Char(':'))) return {};
+        // Das Arbeitsverzeichnis selbst kann aus einer Meldung ohne Laufwerk stammen (OSC 7).
+        if (!startsWithDriveRoot(cwd)) return {};
+        if (isSeparator(p.at(0))) return cwd.left(2) + p;
     }
     // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst
     // am Arbeitsverzeichnis von QTmux selbst und träfe eine fremde Datei.
@@ -132,7 +157,6 @@ bool isDeclaredFileTarget(const QString &uri) {
 }
 
 bool isNetworkPath(const QString &path) {
-    const auto isSeparator = [](QChar c) { return c == QLatin1Char('/') || c == QLatin1Char('\\'); };
     if (path.isEmpty() || !isSeparator(path.at(0))) return false;
     // Von der Wurzel aus laufen und Punkt-Segmente auflösen: `QDir::cleanPath` macht aus `/.//server`
     // und `/x/..//server` ein `//server`. Maßgeblich ist also, was an der Wurzel ankommt: ein weiterer

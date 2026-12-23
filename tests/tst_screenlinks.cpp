@@ -641,6 +641,25 @@ private slots:
         QVERIFY(everyCellOpens(sc, 1, 2, 11, path, 2));
     }
 
+    void wrappedPathWithoutADriveTakesTheOneOfTheSession() {
+        // Zusammengesetzt gilt dieselbe Regel wie auf einer Zeile (QTMUX-188).
+#ifndef Q_OS_WIN
+        QSKIP("Pfade ohne Laufwerk gibt es nur unter Windows; die Regel prueft tst_linkdetector ueberall");
+#endif
+        QTemporaryDir dir;
+        const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
+        QVERIFY(make(path));
+        const QString bare = QDir::toNativeSeparators(path).mid(2);
+        QVERIFY(QFileInfo::exists(bare));
+        const int cols = int(bare.size()) - 10;
+        VtScreen sc(5, cols);
+        sc.inputWrite(claudeWrap(bare, cols, 2));
+        for (int row = 0; row < 2; ++row) {
+            QVERIFY(!ScreenLinks::linkAt(sc, row, 3).valid());
+            QCOMPARE(QFileInfo(ScreenLinks::linkAt(sc, row, 3, root(dir)).target).canonicalFilePath(), path);
+        }
+    }
+
     void wrappedRelativePathNeedsTheWorkingDirectory() {
         QTemporaryDir dir;
         QVERIFY(make(root(dir) + QStringLiteral("/unter/ordner/abcdefghijkl.txt")));

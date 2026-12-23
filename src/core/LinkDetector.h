@@ -4,6 +4,8 @@
 #include <QString>
 #include <QUrl>
 
+#include "FileManagerReveal.h"
+
 // Gui-freie Heuristik: findet in einer Terminal-Zeile anklickbare Ziele — URLs und
 // existierende Dateipfade. Bewusst in qtmux_core (nur Qt6::Core), damit sie ohne GUI
 // testbar ist. OSC-8-Hyperlinks laufen NICHT hierüber (die trägt die Cell direkt); der
@@ -66,7 +68,14 @@ bool hasHiddenCharacter(const QString &text);
 // Der Pfad, den das Wort meint, aufgelöst gegen Home- und Arbeitsverzeichnis, OHNE Zugriff auf die
 // Platte. Leer, wenn es keiner ist. 🔴 Leer auch bei einem Netzpfad, gleich ob er dasteht oder erst
 // durch das Auflösen entsteht; `network` sagt das dem Aufrufer.
-QString candidatePath(const QString &word, const QString &cwd, bool *network = nullptr);
+//
+// Ein Pfad hängt nie am Arbeitsverzeichnis oder Laufwerk von QTmux selbst: Ohne bekanntes `cwd`
+// zählen nur absolute. 🔑 Unter Windows ist das nur „Laufwerk plus Trenner“ (QTMUX-188).
+// `QDir::isAbsolutePath` nennt dort auch zwei Formen absolut, die Windows gegen den laufenden Prozess
+// auflöst: `\ordner\datei` bekommt darum das Laufwerk von `cwd` (ohne eines: leer), und
+// `C:ordner\datei` ist nie ein Pfad.
+QString candidatePath(const QString &word, const QString &cwd, bool *network = nullptr,
+                      FileManagerReveal::Platform platform = FileManagerReveal::currentPlatform());
 // Existiert der Kandidat (nur aus `candidatePath`)? Dann sein absoluter Pfad, sonst leer. Genau
 // EINE Prüfung auf der Platte.
 QString existingPath(const QString &candidate);
