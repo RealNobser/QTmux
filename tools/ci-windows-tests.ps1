@@ -108,6 +108,10 @@ foreach ($name in $names) {
     if (-not $ok -or -not $OutputOnFailure) {
         if (Test-Path $log) { Get-Content -Encoding UTF8 $log } else { Say "NO OUTPUT FILE for $name" }
     }
+    elseif (Test-Path $log) {
+        # Quiet, but never silent about what a passed test did not check.
+        Get-Content -Encoding UTF8 $log | Where-Object { $_ -match '^\d+: (SKIP |Q\w+ .*Ungepr)' }
+    }
     Say "$(if ($ok) { 'PASSED' } else { "FAILED ($($why -join ', '))" }) $name $([Math]::Round($one.Elapsed.TotalSeconds, 1)) s"
 }
 Say "Passed $passed of $($names.Count) in $([int]$clock.Elapsed.TotalSeconds) s"

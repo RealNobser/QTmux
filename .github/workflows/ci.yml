@@ -38,7 +38,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Darum liegt die
     # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 12 + 3 = 55, dazu Einrichten.
-    # Gemessen am 2026-12-22: Bauen dort 14 bis 18, die Testschritte 0,5, 1,3 und 4 Minuten.
+    # Gemessen am 2026-12-23: Bauen dort 21, die Testschritte 0,5, 4 und 8 Minuten; der mittlere ist seither
+    # um test_overviewmain kürzer (gerechnet 2,4).
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -187,6 +188,8 @@ jobs:
       # gekostet (QTMUX-168).
       # test_procowner steht dabei, weil nur dieser Lauf zeigt, dass QTmux unter Windows die Startzeiten
       # der Prozesse liest (realChildFindsItsParent); „Passed“ allein nennt die gelaufenen Fälle nicht.
+      # test_overviewmain läuft nur im vollen Schritt: Er brauchte hier 94 der 237 s (Lauf 51295050602, Grenze
+      # 270) und lief danach ohnehin noch einmal. Was er auslässt, druckt der volle Schritt auch bei Erfolg.
       - name: Rollen-Tests laut (Windows)
         id: role_tests
         if: matrix.host == 'windows'
@@ -195,7 +198,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_(qmltypecycles|themeroles|roleoverview|roleui|roleui_second|overviewmain|overviewmain_inactive|terminalligatures|procowner)$' -LogDir "$env:RUNNER_TEMP/tests-rollen" -TotalSeconds 270
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_(qmltypecycles|themeroles|roleoverview|roleui|roleui_second|overviewmain_inactive|terminalligatures|procowner)$' -LogDir "$env:RUNNER_TEMP/tests-rollen" -TotalSeconds 270
           exit $LASTEXITCODE
 
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
