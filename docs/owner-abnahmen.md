@@ -265,7 +265,7 @@ vorher den Block „Aufräumen“ am Ende ausführen.
 
 **Selbst nachgefahren:** Schritte 1 bis 14 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach.
 Nicht darin: die native Menüleiste und ⌘Q (er löst den Eintrag aus), bei 10 die `ruf`-Zeilen (er meldet direkt ans
-Auftragsbuch) und bei 14 das Ziehen am Fensterrand, die SSH-Verbindung (die misst `everyDialogFitsTheSmallestWindow`)
+Auftragsbuch; die Zeilen und der Vorbereitungsblock sind einzeln in einer eigenen Instanz gefahren) und bei 14 das Ziehen am Fensterrand, die SSH-Verbindung (die misst `everyDialogFitsTheSmallestWindow`)
 und die Rollenzeichen.
 
 **Wer noch Zeit hat**
