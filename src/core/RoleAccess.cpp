@@ -490,9 +490,26 @@ bool mayIdentify(const Hierarchy &h, const Caller &caller, const QString &sender
 
 namespace {
 
-/// Kennungen der gedachten Knoten und Sitzungen. Der Doppelpunkt hält sie von echten fern (`Hierarchy::newId`
-/// ergibt eine UUID); ein Steuerzeichen lehnte der Aufbau ab, und jede Auskunft hieße „nicht bestimmbar“.
-const QString kProbe = QStringLiteral("probe:");
+/// Vorsatz der gedachten Knoten und Sitzungen: einer, mit dem in DIESEM Bestand keine Kennung beginnt. Eine
+/// echte heißt nie so (`Hierarchy::newId` ergibt eine UUID), eine von Hand gebaute Datei aber vielleicht; dann
+/// überschriebe der gedachte Knoten den echten, und die Auskunft gälte für einen anderen Bestand. Ein
+/// Steuerzeichen als Trennung ginge nicht: Der Aufbau lehnt es ab.
+QString freeProbePrefix(const Hierarchy &h)
+{
+    QString prefix = QStringLiteral("probe:");
+    const auto taken = [&prefix](const QString &id) { return id.startsWith(prefix); };
+    const auto inUse = [&] {
+        for (const auto &f : h.families())
+            if (taken(f.id)) return true;
+        for (const Project &p : h.projects())
+            if (taken(p.id) || taken(p.familyId)) return true;
+        for (const Membership &m : h.memberships())
+            if (taken(m.sessionUid) || taken(m.node.id)) return true;
+        return false;
+    };
+    for (int n = 2; inUse(); ++n) prefix = QStringLiteral("probe%1:").arg(n);
+    return prefix;
+}
 
 /// Ein Probeziel: eine gedachte Sitzung `uid` mit Zugehörigkeit in einer eigenen Kopie des
 /// Bestands, in der die nötigen Knoten angelegt sind.
@@ -526,7 +543,7 @@ QString yesNo(bool b) { return b ? QStringLiteral("yes") : QStringLiteral("no");
 /// 🔑 „Ohne Zugehörigkeit“ braucht keine eigene Probe, solange es für jede Rolle wie eine
 /// fremde Familie gilt (entschieden F4); das hält der Test `outsideBehavesLikeForeignForRoles`.
 QList<NodeRef> otherNodeClasses(const Hierarchy &h, const std::optional<Membership> &cm,
-                                Hierarchy *copy, bool *complete)
+                                const QString &probe, Hierarchy *copy, bool *complete)
 {
     QList<NodeRef> out;
     QString familyId;
@@ -550,15 +567,15 @@ QList<NodeRef> otherNodeClasses(const Hierarchy &h, const std::optional<Membersh
         const NodeRef fam{NodeKind::Family, familyId};
         if (!cm || !(cm->node == fam))
             out.append(fam);                                         // die Familie darüber
-        addProject(kProbe + QStringLiteral("-sibling"), familyId);   // Projekt in derselben Familie
+        addProject(probe + QStringLiteral("-sibling"), familyId);   // Projekt in derselben Familie
     }
-    if (copy->upsertFamily({kProbe + QStringLiteral("-family"), QStringLiteral("probe")})) {
-        out.append({NodeKind::Family, kProbe + QStringLiteral("-family")});
-        addProject(kProbe + QStringLiteral("-foreign"), kProbe + QStringLiteral("-family"));
+    if (copy->upsertFamily({probe + QStringLiteral("-family"), QStringLiteral("probe")})) {
+        out.append({NodeKind::Family, probe + QStringLiteral("-family")});
+        addProject(probe + QStringLiteral("-foreign"), probe + QStringLiteral("-family"));
     } else {
         *complete = false;
     }
-    addProject(kProbe + QStringLiteral("-loose"), QString());   // Projekt ohne Familie
+    addProject(probe + QStringLiteral("-loose"), QString());   // Projekt ohne Familie
     return out;
 }
 
@@ -645,7 +662,8 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
     QList<Probe> nodeProbes, otherProbes;
     bool nodeComplete = true, otherComplete = true;
     Hierarchy base = h;
-    const QList<NodeRef> otherNodes = otherNodeClasses(h, cm, &base, &otherComplete);
+    const QString probe = freeProbePrefix(h);
+    const QList<NodeRef> otherNodes = otherNodeClasses(h, cm, probe, &base, &otherComplete);
     {
         int n = 0;
         const auto probeAt = [&](const NodeRef &at, Role role, bool *complete,
@@ -663,7 +681,7 @@ QJsonObject whoAmI(const Hierarchy &h, const Caller &caller)
                 if (occupied)
                     return;
             }
-            Probe p{base, kProbe + QString::number(++n)};
+            Probe p{base, probe + QString::number(++n)};
             if (!p.h.setMembership({p.uid, at, role, QString()})) {
                 *complete = false;              // Bestand an seiner Grenze
                 return;
