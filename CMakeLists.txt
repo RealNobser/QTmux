@@ -452,6 +452,7 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/RoleMembershipDialog.qml
         qml/dialogs/FamilyDialog.qml
         qml/dialogs/ProjectSettingsDialog.qml
+        qml/dialogs/settings/ProjectDraft.qml
         qml/dialogs/TaskDecisionDialog.qml
         qml/dialogs/TaskCloseDialog.qml
         qml/dialogs/ProjectDeleteDialog.qml

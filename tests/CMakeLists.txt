@@ -650,6 +650,16 @@ if(WIN32)
     set_target_properties(test_dialogparts PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-187: Entwurf der „Projekteinstellungen“, ohne Fenster.
+qt_add_executable(test_projectdraft tst_projectdraft.cpp)
+target_link_libraries(test_projectdraft PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_projectdraft COMMAND test_projectdraft)
+set_tests_properties(test_projectdraft PROPERTIES TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_projectdraft PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-168, P0: keine zyklische Typabhängigkeit unter qml/ (Qt 6.10 lädt das Modul sonst nicht,
 # Qt 6.11 lässt es durch). Reiner Quelltext-Prüfer, ohne Gui.
 qt_add_executable(test_qmltypecycles tst_qmltypecycles.cpp)
