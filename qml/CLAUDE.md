@@ -72,6 +72,18 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 - Knopftexte brechen um (`wrapText`), statt gekürzt zu werden: „Zurück…“ stünde sonst neben „Zurück“.
 - Tests warten mit `dialogsSettled` (`tests/DialogSettled.h`), sonst klicken sie auf einen gesperrten Knopf.
 
+## Bausteine für Dialoge (QTMUX-187)
+
+| Datei | Wofür |
+|---|---|
+| `Ui/DialogTextArea.qml` | mehrzeiliges Feld: Enter = neue Zeile, ⌘/Strg+Enter meldet `submitted`, Tab verlässt es, Höchstlänge auch beim Einfügen |
+| `Ui/KindSwitch.qml` | wenige kurze Werte mit Rollenzeichen; `Ui/OptionList.qml` dasselbe mit erklärendem Satz |
+| `Ui/NoticeBox.qml` | Kasten in Warn- oder Gefahrenfarbe, nur auf `bgMain` (Farbvertrag) |
+| `Ui/AppComboBox.qml` | `subRole`: zweite Zeile je Eintrag, freiwillig |
+
+🔑 Die Auswahlen sind EINE Station für Tab, darin wählen die Pfeiltasten. Sie und das Feld schreiben ihren Wert
+(`currentId`, `value`) nie selbst, sie melden ihn; `SegmentedControl` nimmt keinen Fokus. Test: `test_dialogparts`.
+
 ## Zähler als Abhängigkeit (QTMUX-83)
 
 🔑 `(window.xRevision, f())` hält eine Bindung nur wach, solange Qt sie nicht übersetzt. Kann der

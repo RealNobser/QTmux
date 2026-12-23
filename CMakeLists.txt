@@ -408,6 +408,10 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/ProjectHint.qml
         qml/Ui/UpdateButton.qml
         qml/Ui/DialogField.qml
+        qml/Ui/DialogTextArea.qml
+        qml/Ui/KindSwitch.qml
+        qml/Ui/NoticeBox.qml
+        qml/Ui/OptionList.qml
         qml/Ui/DialogCheck.qml
         qml/Ui/DialogBody.qml
         qml/Ui/DialogFocusGuard.qml
