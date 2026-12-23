@@ -804,6 +804,37 @@ private slots:
         QCOMPARE(ScreenLinks::linkAt(sc, 1, 3).target, QStringLiteral("https://example.org/ziel"));
     }
 
+    void wordRunningSoftlyIntoAnotherLinkIsNoPath_data() {
+        QTest::addColumn<QByteArray>("tail");
+        QTest::newRow("Adresse") << QByteArray("x=https://example.com/a");
+        QTest::newRow("Hyperlink") << QByteArray("\033]8;;https://example.org/ziel\033\\-fort\033]8;;\033\\");
+    }
+    void wordRunningSoftlyIntoAnotherLinkIsNoPath() {
+        // Zeile 1 bricht das Programm um, Zeile 2 das Terminal: Das Wort geht in Zeile 3 weiter, dort
+        // aber als Adresse oder mit einem Ziel des Programms. Den Anfang gibt es, gemeint ist er nicht.
+        QFETCH(QByteArray, tail);
+        QTemporaryDir dir;
+        const QString base = root(dir) + QLatin1Char('/');
+        const int cols = int(base.size()) + 4;
+        const QString path = base + QString(4 + cols, QLatin1Char('d'));
+        QVERIFY(make(path));
+        VtScreen sc(6, cols);
+        sc.inputWrite(path.left(cols).toUtf8() + "\r\033[1B" + path.mid(cols).toUtf8() + tail + "\r\n");
+        QVERIFY(!sc.lineContinuation(1));
+        QVERIFY(sc.lineContinuation(2));
+        for (int row = 0; row < 2; ++row) QVERIFY(!targetsInRow(sc, row).contains(path));
+        QCOMPARE(targetsInRow(sc, 0), QStringList());
+        // Gegenprobe: Ohne die Fortsetzung ist derselbe Text der ganze Pfad.
+        VtScreen ok(6, cols);
+        ok.inputWrite(claudeWrap(path, cols, 0));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(ok, row), QStringList{path});
+        // Und beginnt der andere Link auf einer eigenen Zeile des Programms, endet der Pfad davor.
+        VtScreen apart(6, cols);
+        apart.inputWrite(claudeWrap(path, cols, 0) + "\r\033[1B" + tail);
+        QVERIFY(!apart.lineContinuation(2));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(apart, row), QStringList{path});
+    }
+
     void wrappedNetworkPathIsNeverProbed_data() {
         QTest::addColumn<QByteArray>("head");
         QTest::addColumn<QByteArray>("tail");
@@ -930,6 +961,12 @@ private slots:
                          qPrintable(QStringLiteral("Zeile %1 Spalte %2").arg(row).arg(col)));
                 QCOMPARE(probe.checks, 0);
             }
+        // Was am Ende jede Zeile nennt: nichts, denn jede reicht an den Rand oder ist nur ein Rest.
+        for (int row = 0; row < rows; ++row)
+            for (int col = 0; col < cols; ++col) {
+                const auto hit = ScreenLinks::linkAt(sc, row, col, root(dir));
+                QVERIFY2(!hit.valid(), qPrintable(QStringLiteral("Zeile %1 Spalte %2: %3").arg(row).arg(col).arg(hit.target)));
+            }
         // Gegenprobe: Ohne die erste Zeile ist es ein Link.
         VtScreen ok(10, cols);
         ok.inputWrite(claudeWrap(rest, cols, 0));
@@ -959,6 +996,61 @@ private slots:
         name.inputWrite(half.toUtf8() + "\r\033[2C\033[1Bst folgt");
         for (int row = 0; row < 2; ++row)
             QCOMPARE(targetsInRow(name, row), QStringList{folder + QStringLiteral("test")});
+    }
+
+    void folderAtTheEdgeAndAWideCharacterBelow() {
+        // Hinter dem Trenner ist eine Spalte frei, aber das breite Zeichen passte dort nicht mehr:
+        // Der Rand ist voll. Ein schmales an derselben Stelle ist Lücke 4.
+        const QString wide = QString::fromUtf8("\xE4\xB8\xAD");               // zwei Spalten
+        QTemporaryDir dir;
+        const QString folder = root(dir) + QStringLiteral("/ordner/");
+        QVERIFY(make(folder + wide + QLatin1Char('x')));
+        QVERIFY(make(folder + QStringLiteral("yx")));
+        for (const QString &name : {wide + QLatin1Char('x'), QStringLiteral("yx")}) {
+            VtScreen sc(5, int(folder.size()) + 1);
+            sc.inputWrite(folder.toUtf8() + "\r\033[2C\033[1B" + name.toUtf8() + " folgt");
+            const QStringList expected = name.startsWith(wide) ? QStringList{folder + name} : QStringList();
+            for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), expected);
+        }
+    }
+
+    void gapFolderAtTheEdgeOfATableCell() {
+        // Lücke 4 in einer Tabelle: Der Trenner füllt die Zelle bis zum Rand, doch dahinter steht noch
+        // das Leerzeichen vor dem Rahmen. Darunter kann ein neues Wort stehen.
+        const QByteArray bar = "\xE2\x94\x82";
+        QTemporaryDir dir;
+        const QString folder = root(dir) + QStringLiteral("/ordner/");
+        QVERIFY(make(folder + QStringLiteral("test")));
+        const auto cells = [&](const QString &a, const QString &b) {
+            const int w = int(a.size());
+            return bar + ' ' + a.toUtf8() + ' ' + bar + "\r\n" + bar + ' ' + b.toUtf8().leftJustified(w) + ' ' + bar + "\r\n";
+        };
+        VtScreen sc(5, int(folder.size()) + 20);
+        sc.inputWrite(cells(folder, QStringLiteral("test")));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(sc, row), QStringList());
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 5).blocked, Blocked::MaybeCut);
+        // Gegenprobe: Mitten im Namen umbrochen ist es ein Link.
+        VtScreen name(5, int(folder.size()) + 20);
+        name.inputWrite(cells(folder + QStringLiteral("te"), QStringLiteral("st")));
+        for (int row = 0; row < 2; ++row) QCOMPARE(targetsInRow(name, row), QStringList{folder + QStringLiteral("test")});
+    }
+
+    void gapMissingPathAboveAnExistingOne() {
+        // Bewusste Lücke 5: Das Zusammengesetzte gibt es nicht, die untere Zeile für sich schon. Eine
+        // Liste zweier Pfade sieht genauso aus. Die untere öffnet ihren eigenen, die obere nichts.
+        QTemporaryDir dir;
+        const QString cwd = root(dir) + QLatin1Char('/');
+        const QString own = cwd + QStringLiteral("quelle/datei.txt");
+        QVERIFY(make(own));
+        const QString missing = cwd + QStringLiteral("fehlt");
+        VtScreen absolute(5, int(missing.size()));
+        absolute.inputWrite(claudeWrap(missing, int(missing.size()), 0) + "\r\033[1B" + own.toUtf8());
+        QCOMPARE(targetsInRow(absolute, 0), QStringList());
+        QCOMPARE(targetsInRow(absolute, 1), QStringList{own});
+        VtScreen relative(5, 20);
+        relative.inputWrite("fehlt/abcdefghijklmn\r\033[1Bquelle/datei.txt");
+        for (int col = 0; col < 20; ++col) QVERIFY(!ScreenLinks::linkAt(relative, 0, col, root(dir)).valid());
+        QCOMPARE(ScreenLinks::linkAt(relative, 1, 3, root(dir)).target, own);
     }
 
     void probesAreFewAndRemembered() {

@@ -86,6 +86,11 @@ private:
         }
     };
 
+    // So meldet eine Shell ihr Arbeitsverzeichnis (OSC 7).
+    static QByteArray cwdReport(const QString &path) {
+        return "\033]7;" + QUrl::fromLocalFile(path).toEncoded() + "\033\\";
+    }
+
     static Qt::KeyboardModifiers revealMods() {
 #if defined(Q_OS_MACOS)
         return Qt::ControlModifier | Qt::AltModifier;
@@ -463,6 +468,127 @@ private slots:
         QVERIFY(put());
         f.click(pos, Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
+    }
+
+    void clickOpensWhatThePillNamedOrNothing_data() {
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<bool>("opens");
+        QTest::newRow("unveraendert") << "" << true;
+        QTest::newRow("Ziel geloescht") << "loeschen" << false;
+        QTest::newRow("Zeile nennt eine andere Datei") << "p/zwei.txt" << false;
+        QTest::newRow("Zeile nennt eine Adresse") << "https://example.com/x" << false;
+        QTest::newRow("Zeile ohne Link") << "nur gewoehnlicher Text" << false;
+    }
+    void clickOpensWhatThePillNamedOrNothing() {
+        QFETCH(QString, change);
+        QFETCH(bool, opens);
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        for (const char *name : {"eins.txt", "zwei.txt"}) {
+            QFile file(base + QStringLiteral("/p/") + QLatin1String(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwdReport(base));
+        f.feed("p/eins.txt\r\n");
+        const QPointF pos = f.at(3, 0);
+        f.hover(pos);
+        const QString pill = f.item.hoverLinkTarget();
+        QVERIFY(pill.endsWith(QStringLiteral("/p/eins.txt")));
+        if (change == QLatin1String("loeschen")) QVERIFY(QFile::remove(base + QStringLiteral("/p/eins.txt")));
+        else if (!change.isEmpty()) f.feed("\033[1;1H\033[2K" + change.toUtf8());
+
+        // Das Kontextmenü vor dem Klick: Es bietet dasselbe Ziel an oder keins.
+        Fixture *const fp = &f;
+        const auto menu = [fp, &pos] {
+            QMouseEvent ev(QEvent::MouseButtonPress, pos, pos, pos, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(&fp->item, &ev);
+            return fp->item.contextLinkTarget();
+        };
+        if (opens) QCOMPARE(menu(), pill);
+        f.click(pos, Qt::ControlModifier);
+        if (opens) {
+            QCOMPARE(m_opened.size(), 1);
+            QCOMPARE(m_opened.first().toLocalFile(), pill);
+            return;
+        }
+        QVERIFY(m_opened.isEmpty());
+        QVERIFY(!f.item.linkNotice().isEmpty());
+        // Steht dort jetzt ein anderes Ziel, nennt es die Pille, und der nächste Klick meint es.
+        const bool other = change.startsWith(QLatin1String("p/")) || change.startsWith(QLatin1String("https"));
+        if (!other) return;
+        QVERIFY(f.item.linkNotice().contains(pill));
+        QVERIFY(f.item.hoverLinkTarget() != pill);
+        QVERIFY(!f.item.hoverLinkTarget().isEmpty());
+        f.click(pos, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        // Wieder die alte Zeile unter der neuen Pille: Auch das Menü bietet sie nicht an.
+        f.feed("\033[1;1H\033[2Kp/eins.txt");
+        QCOMPARE(menu(), QString());
+        QCOMPARE(menu(), pill);
+    }
+
+    void clickWhereThePillSaidNoLink() {
+        // Die Maus lag schon auf der Zelle, und dort war kein Link. Entsteht das Ziel danach, zeigt es
+        // zuerst die Pille. Eine andere Zelle oder eine andere Session hat noch keine Aussage.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        const auto put = [&base] { return QFile(base + QStringLiteral("/p/neu.txt")).open(QIODevice::WriteOnly); };
+        for (const bool sameCell : {true, false}) {
+            QFile::remove(base + QStringLiteral("/p/neu.txt"));
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            f.feed(cwdReport(base));
+            f.feed("p/neu.txt\r\n");
+            f.hover(f.at(3, 0));
+            QCOMPARE(f.item.hoverLinkTarget(), QString());
+            QVERIFY(put());
+            f.click(f.at(sameCell ? 3 : 5, 0), Qt::ControlModifier);
+            QCOMPARE(m_opened.size(), sameCell ? 0 : 1);
+            if (!sameCell) continue;
+            QVERIFY(f.item.hoverLinkTarget().endsWith(QStringLiteral("/p/neu.txt")));
+            f.click(f.at(3, 0), Qt::ControlModifier);
+            QCOMPARE(m_opened.size(), 1);
+        }
+        m_opened.clear();
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed("gewoehnlicher Text\r\n");
+        f.hover(f.at(3, 0));
+        Session other;
+        other.attachBackend(new FakeBackend, Session::Type::Shell, 60, 10);
+        other.screen()->inputWrite("https://example.com/x\r\n");
+        f.item.setSession(&other);
+        f.click(f.at(3, 0), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        f.item.setSession(nullptr);
+    }
+
+    void clickWithoutHoverFollowsTheWorkingDirectory() {
+        // Ohne Pille gibt es nichts, woran der Klick festhalten müsste: Es zählt das heutige
+        // Verzeichnis, auch wenn dieselbe Zeile schon einmal geprüft wurde.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        for (const char *name : {"eins", "zwei"}) {
+            QVERIFY(QDir(base).mkpath(QLatin1String(name) + QStringLiteral("/p")));
+            QFile file(base + QLatin1Char('/') + QLatin1String(name) + QStringLiteral("/p/abcdefgh.txt"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwdReport(base + QStringLiteral("/eins")));
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        f.click(f.at(3, 1), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        QVERIFY(m_opened.last().path().contains(QStringLiteral("/eins/p/")));
+        f.feed(cwdReport(base + QStringLiteral("/zwei")));
+        f.click(f.at(3, 1), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 2);
+        QVERIFY2(m_opened.last().path().contains(QStringLiteral("/zwei/p/")), qPrintable(m_opened.last().path()));
     }
 
     void changedWorkingDirectoryIsNoticed() {

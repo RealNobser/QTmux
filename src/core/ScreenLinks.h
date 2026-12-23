@@ -136,10 +136,13 @@ constexpr int kMaxPathLength = 1024;
 ///    Wort stehen. Kein Treffer.
 ///  - Überschreitet die Kette eine Grenze (Zeilen, Länge) oder enthält sie ein verstecktes Zeichen
 ///    oder einen Netzpfad, trifft KEINE ihrer Zeilen; es rückt kein Anfang weiter unten nach.
-/// Eine Adresse oder ein Hyperlink des Programms darunter beendet die Kette. Was unter einer am
+/// Eine Adresse oder ein Hyperlink des Programms darunter beendet die Kette; läuft dasselbe Wort nur
+/// über einen Umbruch des Terminals dort hinein, trifft keine ihrer Zeilen. Was unter einer am
 /// Rand endenden Adresse steht, ist vielleicht deren Rest und nie ein Anfang.
-/// Ohne Treffer gilt, was `hitAt` sagt. Adressen, Hyperlinks des Programms und Netzpfade setzt sie
-/// nie zusammen.
+/// Ohne Treffer gilt, was `hitAt` sagt. Gibt es das Zusammengesetzte nicht, wohl aber eine der unteren
+/// Zeilen für sich, öffnet diese darum ihren eigenen Pfad und die obere nichts (bewusste Lücke: eine
+/// Liste und ein umbrochener, nicht vorhandener Pfad ergeben dasselbe Bild).
+/// Adressen, Hyperlinks des Programms und Netzpfade setzt sie nie zusammen.
 Hit pathAcrossRows(const qtmux::VtScreen &screen, int absRow, int col, PathProbe &probe);
 
 /// Alles zusammen: Hyperlink des Programms, vom Programm umbrochener Pfad, sonst erkannter Text.

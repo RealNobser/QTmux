@@ -537,7 +537,12 @@ Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
     const std::size_t hovered = chain.size() - 1;
     while (const auto next = continuation(sc, {chain.back().row, chain.back().last})) {
         auto piece = pieceAt(sc, next->start.row, next->start.col);
-        if (!usable(piece)) break;                        // darunter beginnt ein eigener Link
+        if (!usable(piece)) {
+            // Nach einem Umbruch des Programms beginnt darunter ein eigener Link. Brach nur das
+            // Terminal um, geht dasselbe Wort dort weiter, und die Kette nennt bloß seinen Anfang.
+            if (!next->hard) return {};
+            break;
+        }
         if (full() || next->doubtful) return {};
         piece->hard = next->hard;
         chain.push_back(*piece);

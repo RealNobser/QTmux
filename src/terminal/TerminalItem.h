@@ -254,6 +254,11 @@ private:
     void forgetLinkCache();
     /// Aktualisiert Unterstreichung und Pille für `pos`.
     void updateHoverLink(const QPointF &pos);
+    /// Weicht das frisch geprüfte Ziel von dem ab, was die Pille zuletzt sagte? Dann darf weder
+    /// der Klick es öffnen noch das Kontextmenü es anbieten. Gilt für jede Art von Link.
+    bool contradictsPill(const QString &target, const QPointF &pos) const;
+    /// Stellt die Pille nach einem solchen Widerspruch auf den heutigen Stand der Stelle.
+    void refreshPill(const QPointF &pos);
     /// Führt die Geste auf `hit` aus und meldet das Ergebnis über linkNotice.
     void activateLink(ScreenLinks::Gesture gesture, const ScreenLinks::Hit &hit);
     void showLinkNotice(const QString &text);

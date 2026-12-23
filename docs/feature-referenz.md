@@ -262,7 +262,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Zusammensetzen entstünde), Ziele mit Steuer-, Format- oder Richtungszeichen.
   Scheitert die Kette an einer Grenze (Zeilen, Länge, verstecktes Zeichen, Netzpfad), ist KEINE
   ihrer Zeilen ein zusammengesetzter Link: Ein Anfang weiter unten nennte ein anderes Ziel als das
-  gedruckte. Eine Adresse oder ein vom Programm genanntes Ziel DARUNTER beendet die Kette; was
+  gedruckte. Eine Adresse oder ein vom Programm genanntes Ziel DARUNTER beendet die Kette (läuft
+  dasselbe Wort nur über einen Umbruch des Terminals dort hinein, gibt es keinen Treffer); was
   unter einer am Rand endenden Adresse steht, gehört vielleicht zu ihr und wird nie
   zusammengesetzt, auch wenn es wie ein absoluter Pfad beginnt.
   Bewusste Lücken, je mit Test (`gap…` in `tst_screenlinks`); lieber kein Link als der falsche:
@@ -278,10 +279,22 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      das es in dem Ordner zufällig gibt. Reicht der Trenner bis in die letzte Spalte, wird
      zusammengesetzt: So bricht Claude Code um. Endet dort zufällig ein vollständiger Ordner und
      gibt es das nächste Wort in ihm, nennt der Link Ordner plus Wort; die Pille zeigt es vorher.
+  5. **Nicht vorhandener Pfad, untere Zeile vorhanden:** Gibt es das Zusammengesetzte nicht, wohl
+     aber die untere Zeile für sich als Pfad, öffnet die untere ihren eigenen und die obere nichts.
+     Am Bild ist das von einer Liste zweier Pfade nicht zu unterscheiden; die Pille nennt das Ziel.
   Kosten: im Normalfall eine Prüfung je Zeile unter der Maus, höchstens 15 (gemessen im
-  gebauten schlimmsten Fall 9). `PathProbe` merkt sie, solange die Maus auf der logischen Zeile
-  und das Arbeitsverzeichnis gleich bleibt. Klick und Kontextmenü prüfen frisch, aber gegen das
-  Verzeichnis, für das die Pille gilt: Sie nehmen, was sie nennt, oder nichts. Ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
+  gebauten schlimmsten Fall 9). `PathProbe` merkt sie, solange die Maus auf derselben
+  logischen Zeile bleibt, längstens bis die Session ein neues Arbeitsverzeichnis MELDET
+  (`workingDirectoryChanged`). Zwischen Wechsel und Meldung gilt noch das alte; laufend gefragt wird
+  nicht. Ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
+  **Klick und Kontextmenü nehmen, was die Pille nennt, oder nichts**, bei jeder Art von Link
+  (`TerminalItem::contradictsPill`). Sie prüfen frisch, bei sichtbarer Pille gegen das Verzeichnis,
+  für das sie gilt. Weicht das Ergebnis ab, öffnet nichts („Nicht geöffnet: …“ mit dem gezeigten
+  Ziel), und die Pille wechselt auf das neue; erst der nächste Klick meint es. Lag die Maus schon
+  auf der Zelle und es war KEIN Link gezeigt, gilt dasselbe („Kein Link an dieser Stelle“). Ging dem
+  Klick kein Überfahren voraus (Fenster gerade erst aktiv, Session gewechselt, Maus zuletzt auf
+  einer anderen Zelle ohne Link), gibt es nichts zu widersprechen: Dann gilt das frische Ergebnis
+  gegen das heutige Arbeitsverzeichnis.
   **Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151, Owner-Entscheid 2026-11-15).**
   Ein Datei-Link aus dem Text, dessen Ziel das System AUSFÜHREN würde, öffnet erst nach einer
   Rückfrage. Der Pfad stammt aus fremder Ausgabe; ohne sie startete ein Strg-/Cmd-Klick das

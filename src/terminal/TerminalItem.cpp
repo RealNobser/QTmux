@@ -237,6 +237,7 @@ void TerminalItem::setSession(QObject *session) {
     }
     if (m_session) disconnect(m_session, &Session::workingDirectoryChanged, this, nullptr);
     m_session = s;
+    m_lastHoverPos = QPointF(-1, -1);   // zu dieser Session hat die Pille noch nichts gesagt
     // Ein relativer Pfad meint nach einem Verzeichniswechsel eine andere Datei.
     if (m_session)
         connect(m_session, &Session::workingDirectoryChanged, this, [this] { m_linkCacheCwdStale = true; });
@@ -962,10 +963,11 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
     const ScreenLinks::Line line = ScreenLinks::logicalLine(*sc, ac.y());
     const bool known = line.firstRow == m_linkCacheFirstRow && line.text == m_linkCacheText;
     // Überfahren: Gemerktes gilt, solange Zeile und Arbeitsverzeichnis gleich bleiben. Klick und
-    // Kontextmenü fragen die Platte neu, aber gegen das Verzeichnis, für das die Pille gilt: Der
-    // Klick öffnet, was sie nennt, oder nichts, nie etwas anderes (QTMUX-151).
+    // Kontextmenü fragen die Platte neu. Nennt die Pille etwas, gegen das Verzeichnis, für das sie
+    // gilt; ohne Pille gegen das heutige. Dass nichts anderes geöffnet wird, als sie nennt, sichert
+    // contradictsPill (QTMUX-151, QTMUX-186).
     if (!known || check == LinkCheck::Fresh || m_linkCacheCwdStale) {
-        const bool keepCwd = known && check == LinkCheck::Fresh;
+        const bool keepCwd = known && check == LinkCheck::Fresh && !m_hoverTarget.isEmpty();
         const QString cwd = keepCwd ? m_linkCacheProbe.cwd : sessionCwd();
         if (!keepCwd) m_linkCacheCwdStale = false;
         m_linkCacheFirstRow = line.firstRow;
@@ -991,6 +993,18 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
     setCursor(hit.valid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (targetChanged) emit hoverLinkChanged();
     update();
+}
+
+bool TerminalItem::contradictsPill(const QString &target, const QPointF &pos) const {
+    if (!m_hoverTarget.isEmpty()) return target != m_hoverTarget;
+    // Ohne Pille zählt, ob es dazu eine Aussage gab: Lag die Maus schon auf dieser Zelle, hieß sie
+    // „kein Link“. Sonst ging dem Klick kein Überfahren voraus, und das frische Ergebnis gilt.
+    return m_lastHoverPos.x() >= 0 && absCellAt(m_lastHoverPos) == absCellAt(pos);
+}
+
+void TerminalItem::refreshPill(const QPointF &pos) {
+    m_lastHoverPos = pos;
+    updateHoverLink(pos);
 }
 
 QString TerminalItem::cutLinkNotice() {
@@ -1085,7 +1099,10 @@ void TerminalItem::cancelOpenExecutable() {
 }
 
 QString TerminalItem::linkTargetAt(const QPointF &pos) {
-    return linkAt(pos, LinkCheck::Fresh).target;
+    const QString target = linkAt(pos, LinkCheck::Fresh).target;
+    if (target.isEmpty() || !contradictsPill(target, pos)) return target;
+    refreshPill(pos);
+    return {};
 }
 
 // --- Scrollback-Suche (QTMUX-71) -----------------------------------------------------
@@ -1281,6 +1298,17 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
             ScreenLinks::gestureFor(event->modifiers(), FileManagerReveal::currentPlatform());
         if (gesture != ScreenLinks::Gesture::None) {
             const ScreenLinks::Hit hit = linkAt(event->position(), LinkCheck::Fresh);
+            if (hit.valid() && contradictsPill(hit.target, event->position())) {
+                // Seit dem Überfahren steht oder gilt hier etwas anderes. Geöffnet wird nichts; die
+                // Pille nennt danach das neue Ziel, und erst der nächste Klick meint es.
+                const QString shown = m_hoverTarget;
+                refreshPill(event->position());
+                showLinkNotice(shown.isEmpty()
+                    ? QCoreApplication::translate("TerminalItem", "Kein Link an dieser Stelle")
+                    : QCoreApplication::translate("TerminalItem", "Nicht geöffnet: %1").arg(shown));
+                event->accept();
+                return;
+            }
             if (hit.valid()) {
                 activateLink(gesture, hit);
                 event->accept();
