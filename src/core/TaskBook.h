@@ -462,6 +462,7 @@ struct LoadResult {
     Error error = Error::None;
     QString message;
     int version = 0;
+    int cleaned = 0;         ///< wie `hierarchy::LoadResult::cleaned`
     bool ok() const { return error == Error::None; }
     /// wie `hierarchy::LoadResult::overwrite`
     hierarchy::LoadResult::Overwrite overwrite() const;

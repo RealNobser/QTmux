@@ -139,8 +139,14 @@ struct Project {
     bool operator==(const Project &) const = default;
 };
 
+/// Eine Kennung aus einer Ablage, eines Prüfschritts oder einer Sitzung. Trägt sie verbotene Zeichen, wird
+/// aus ihr eine neue BERECHNET, nicht bereinigt: Bereinigt könnte sie einer anderen gleichen und deren Rechte
+/// erben, oder leer werden, und eine leere Sitzungskennung heißt im Auftragsbuch „der Mensch“. Aufbau und
+/// Auftragsbuch rufen beide diese Stelle; was zusammengehört, bleibt zusammen.
+QString safeId(const QString &stored);
+
 /// Übernimmt ein Projekt aus einer Ablage (`fromJson`): Fehlende Kennungen werden berechnet
-/// (`derivedGateId`), fehlende Namen vergeben, verbotene Zeichen herausgenommen. Zwei Schritte mit
+/// (`derivedGateId`), fehlende Namen vergeben. Um verbotene Zeichen kümmert sich `fromJson` danach. Zwei Schritte mit
 /// derselben Kennung werden EINER (der erste); so zählten zwei alte mit demselben Schlüssel schon immer.
 /// Vorgabenamen bekommen bei Gleichstand eine Zahl.
 void adoptProject(Project *p);
@@ -273,6 +279,9 @@ struct LoadResult {
     Error error = Error::None;
     QString message;             ///< lesbarer Grund; leer bei Erfolg
     int version = 0;             ///< gelesene Fassung (auch bei NewerVersion)
+    /// Aus so vielen Texten nahm das Lesen Steuer-, Format- oder Richtungszeichen heraus. Dann gehört vor das
+    /// nächste Schreiben eine Sicherung, und der Mensch soll davon erfahren.
+    int cleaned = 0;
     bool ok() const { return error == Error::None; }
 
     /// Darf der Aufrufer die Quelle danach neu schreiben?

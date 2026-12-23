@@ -117,6 +117,11 @@ public:
     Q_INVOKABLE QString withdraw(const QString &key, const QString &note = {});
     Q_INVOKABLE QString reportReleased(const QString &key);
 
+    /// Hinweise nach dem Lesen beschädigter Dateien (QTMUX-187): [{key: "structure" | "tasks", text}]. Nichts ist
+    /// gesperrt; der Mensch nimmt sie zur Kenntnis (`dismissCleaned`). Geändert mit `waitingChanged`.
+    Q_INVOKABLE QVariantList cleanedNotices() const;
+    Q_INVOKABLE void dismissCleaned(const QString &key);
+
     /// Test-Nähte.
     void setStoresForTest(HierarchyStore *h, TaskBookStore *t);
     /// Fragen an das Auftragsbuch seit dem Start (`waiting`, `tileFor`).

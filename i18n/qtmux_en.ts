@@ -7691,37 +7691,42 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::HierarchyStore</name>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="91"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="92"/>
         <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. QTmux works without a saved structure and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="100"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="101"/>
         <source>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure was not read: %1 QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="117"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="116"/>
+        <source>Im gespeicherten Aufbau standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Namen, die dadurch gleich hießen, tragen jetzt eine Zahl. Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</source>
+        <translation>The saved structure contained characters that are not allowed; QTmux removed them while reading (entries affected: %1). Names that would have become identical now carry a number. A backup of the file is made before the next save.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="124"/>
         <source>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</source>
         <translation>The saved structure cannot be read (%1). QTmux works without it and makes a backup before writing for the first time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="123"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="130"/>
         <source>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure is not used (%1). QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="244"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="252"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>The backup “%1” could not be created; the structure is not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="306"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="321"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="340"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="355"/>
         <source>Die Einstellung ließ sich nicht speichern.</source>
         <translation>The setting couldn&apos;t be saved.</translation>
     </message>
@@ -8790,7 +8795,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The task has changed. Please review it again.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="604"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="620"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>
@@ -8818,57 +8823,62 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The backup “%1” could not be made; the tasks are not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="106"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="107"/>
         <source>„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. The task book accepts no changes and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="115"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="116"/>
         <source>Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks were not read: %1 The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="169"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="167"/>
+        <source>In den gespeicherten Aufträgen standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</source>
+        <translation>The saved tasks contained characters that are not allowed; QTmux removed them while reading (entries affected: %1). A backup of the file is made before the next save.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="175"/>
         <source>Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt keine Änderungen an, damit kein neues Buch das alte ersetzt.</source>
         <translation>The saved tasks cannot be read (%1). The task book accepts no changes, so that no new book replaces the old one.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="176"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="182"/>
         <source>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks are not used (%1). The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="208"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="214"/>
         <source>Projekt gelöscht</source>
         <translation>Project deleted</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="271"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="277"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>The task book has not been read yet.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="275"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="281"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="486"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="503"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="488"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="505"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen.</source>
         <translation>The backup “%1” could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="506"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="523"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="144"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="145"/>
         <source>Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. Die Aufträge selbst sind vollständig.</source>
         <translation>Notices about tasks that were still to be delivered cannot be read and are dropped. The tasks themselves are complete.</translation>
     </message>
@@ -9074,129 +9084,129 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::hierarchy</name>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="63"/>
+        <location filename="../src/core/Hierarchy.cpp" line="64"/>
         <source>Die Kennung „%1“ ist leer.</source>
         <translation>The identifier “%1” is empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="67"/>
+        <location filename="../src/core/Hierarchy.cpp" line="68"/>
         <source>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>The identifier “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="78"/>
+        <location filename="../src/core/Hierarchy.cpp" line="79"/>
         <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>The field “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="88"/>
+        <location filename="../src/core/Hierarchy.cpp" line="89"/>
         <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
         <translation>Too many entries in “%1” (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="107"/>
+        <location filename="../src/core/Hierarchy.cpp" line="108"/>
         <source>Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.</source>
         <translation>The field “%1” contains control, formatting or direction characters.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="125"/>
+        <location filename="../src/core/Hierarchy.cpp" line="126"/>
         <source>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</source>
         <translation>A directory of the project “%1” has no path.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="147"/>
+        <location filename="../src/core/Hierarchy.cpp" line="148"/>
         <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
         <translation>The maximum number of sessions must be between 0 and %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="560"/>
+        <location filename="../src/core/Hierarchy.cpp" line="627"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>The structure would become too large (%1 bytes, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="903"/>
+        <location filename="../src/core/Hierarchy.cpp" line="970"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>There is no saved structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="909"/>
+        <location filename="../src/core/Hierarchy.cpp" line="976"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure is too large (%1 bytes, %2 allowed). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="917"/>
+        <location filename="../src/core/Hierarchy.cpp" line="984"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>The saved structure is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="922"/>
+        <location filename="../src/core/Hierarchy.cpp" line="989"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>The data is not a structure saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="927"/>
-        <location filename="../src/core/Hierarchy.cpp" line="933"/>
-        <location filename="../src/core/Hierarchy.cpp" line="947"/>
+        <location filename="../src/core/Hierarchy.cpp" line="994"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1000"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1014"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>The version of the saved structure is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="941"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1008"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure comes from a newer QTmux version (format %1, known is %2). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="966"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1033"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>The family “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1013"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1080"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>A review profile is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1036"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1103"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>The maximum number of sessions is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1047"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1114"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>The project “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1071"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1138"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>The role “%1” is unknown.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1079"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1145"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="274"/>
+        <location filename="../src/core/Hierarchy.cpp" line="281"/>
         <source>Feld „%1“ ist kein Text.</source>
         <translation>Field “%1” is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="289"/>
+        <location filename="../src/core/Hierarchy.cpp" line="296"/>
         <source>Feld „%1“ ist keine Liste.</source>
         <translation>Field “%1” is not a list.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="293"/>
+        <location filename="../src/core/Hierarchy.cpp" line="300"/>
         <source>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</source>
         <translation>Field “%1” has too many entries (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="302"/>
+        <location filename="../src/core/Hierarchy.cpp" line="309"/>
         <source>Ein Eintrag in „%1“ ist kein Objekt.</source>
         <translation>An entry in “%1” is not an object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="326"/>
+        <location filename="../src/core/Hierarchy.cpp" line="333"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Field “%1” has the unknown value “%2”.</translation>
     </message>
@@ -10001,7 +10011,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">%1: ready for checking, check %2 “%3”, commit %4. Give your verdict with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1794"/>
+        <location filename="../src/core/TaskBook.cpp" line="1796"/>
         <source>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</source>
         <translation>Without instructions, check at your own discretion.</translation>
     </message>
@@ -10125,18 +10135,18 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The approval has lapsed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1746"/>
+        <location filename="../src/core/TaskBook.cpp" line="1748"/>
         <source>Damit sind alle Prüfschritte bestanden oder ausgenommen.</source>
         <translation>All checks are now passed or skipped.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1753"/>
+        <location filename="../src/core/TaskBook.cpp" line="1755"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>An earlier objection applies again, please rework.</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1476"/>
-        <location filename="../src/core/TaskBook.cpp" line="1750"/>
+        <location filename="../src/core/TaskBook.cpp" line="1752"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
@@ -10171,13 +10181,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>%1: exception for the check “%2” requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1737"/>
+        <location filename="../src/core/TaskBook.cpp" line="1739"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: The project’s check chain was changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1740"/>
         <location filename="../src/core/TaskBook.cpp" line="1742"/>
+        <location filename="../src/core/TaskBook.cpp" line="1744"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>

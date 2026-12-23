@@ -6,11 +6,15 @@
 /// Projekteinstellungen setzt (Name und Prüfanweisung eines Prüfschritts, Beschreibung eines Prüfprofils) und
 /// was Agenten ins Auftragsbuch schreiben. Gui-frei.
 ///
-/// 🔑 Zwei Türen, damit an keiner Ausgabe noch einmal bereinigt werden muss: Beim EINTRAGEN lehnt
-/// `hasForbidden` ab (`hierarchy::validProject`, dieselbe Regel im Entwurf der Einstellungen), beim LESEN
-/// einer Ablage, die von Hand geändert oder beschädigt sein kann, bereinigt `clean` (`Hierarchy::fromJson`,
-/// `taskbook::Book::fromJson`). Abgelehnt wird die Ablage deswegen nicht: Ein Projekt darf an einem Zeichen
-/// nicht unlesbar werden. Was im Speicher steht, ist danach sauber.
+/// 🔑 Zwei Türen, damit an keiner Ausgabe noch einmal bereinigt werden muss:
+///  - Beim EINTRAGEN wird Text des MENSCHEN abgelehnt (`hasForbidden` in `hierarchy::validProject` und
+///    `validMembership`, dieselbe Regel im Entwurf der Einstellungen); er soll sehen, was nicht geht. Text eines
+///    AGENTEN wird still bereinigt (`clean`): Ein Urteil soll nicht an einem Zeichen scheitern.
+///  - Beim LESEN einer Ablage, die von Hand geändert oder beschädigt sein kann, bereinigt `Restorer`
+///    (`Hierarchy::fromJson`, `taskbook::Book::fromJson`). Abgelehnt wird die Ablage deswegen nicht: Ein
+///    Projekt darf an einem Zeichen nicht unlesbar werden. Es bleibt aber nicht still: `LoadResult::cleaned`
+///    zählt, die Ablage sagt es und legt vor dem nächsten Schreiben eine Sicherung an.
+/// Was im Speicher steht, ist danach sauber.
 namespace qtmux::plaintext {
 
 /// Steht etwas darin, das eine Zeile vortäuscht, die Anzeige dreht oder unsichtbar ist: Steuer-,
@@ -29,8 +33,14 @@ QString clean(const QString &text, bool multiLine);
 /// `clean` als eine Zeile, höchstens `maxLen` Zeichen.
 QString oneLine(const QString &text, int maxLen);
 
-/// Für das Lesen einer Ablage: `text` unverändert, wenn nichts Verbotenes darin steht, sonst `clean`.
-QString restored(const QString &text, bool multiLine);
+/// Für das Lesen einer Ablage: lässt Text unverändert, in dem nichts Verbotenes steht, und zählt den Rest.
+struct Restorer {
+    int cleaned = 0;
+    void line(QString *text) { fix(text, false); }
+    void block(QString *text) { fix(text, true); }
+private:
+    void fix(QString *text, bool multiLine);
+};
 
 /// Text eines AGENTEN (Titel, Verweis, Notiz) für eine Meldung, die von QTmux kommt; der Aufrufer setzt ihn
 /// in Anführungszeichen. Eine Zeile, und eigene Anführungs- und Zitatzeichen werden durch ähnliche

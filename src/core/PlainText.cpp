@@ -78,9 +78,11 @@ QString oneLine(const QString &text, int maxLen)
     return t.trimmed();
 }
 
-QString restored(const QString &text, bool multiLine)
+void Restorer::fix(QString *text, bool multiLine)
 {
-    return hasForbidden(text, multiLine) ? clean(text, multiLine) : text;
+    if (!hasForbidden(*text, multiLine)) return;
+    *text = clean(*text, multiLine);
+    ++cleaned;
 }
 
 QString agentText(const QString &text)

@@ -7716,37 +7716,42 @@ ame</translation>
 <context>
     <name>qtmux::HierarchyStore</name>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="91"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="92"/>
         <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</source>
         <translation>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="100"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="101"/>
         <source>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="117"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="116"/>
+        <source>Im gespeicherten Aufbau standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Namen, die dadurch gleich hießen, tragen jetzt eine Zahl. Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</source>
+        <translation>Im gespeicherten Aufbau standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Namen, die dadurch gleich hießen, tragen jetzt eine Zahl. Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/HierarchyStore.cpp" line="124"/>
         <source>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</source>
         <translation>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="123"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="130"/>
         <source>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="244"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="252"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="306"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="321"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>Der Aufbau ließ sich nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="340"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="355"/>
         <source>Die Einstellung ließ sich nicht speichern.</source>
         <translation>Die Einstellung ließ sich nicht speichern.</translation>
     </message>
@@ -8815,7 +8820,7 @@ ame</translation>
         <translation>Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="604"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="620"/>
         <source>läuft nicht</source>
         <translation>läuft nicht</translation>
     </message>
@@ -8843,57 +8848,62 @@ ame</translation>
         <translation type="vanished">Die Sicherung „%1“ ließ sich nicht anlegen; die Aufträge werden nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="106"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="107"/>
         <source>„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an und schreibt diese Datei nicht.</source>
         <translation>„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an und schreibt diese Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="115"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="116"/>
         <source>Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="169"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="167"/>
+        <source>In den gespeicherten Aufträgen standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</source>
+        <translation>In den gespeicherten Aufträgen standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt (betroffene Angaben: %1). Vor dem nächsten Speichern entsteht eine Sicherung der Datei.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="175"/>
         <source>Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt keine Änderungen an, damit kein neues Buch das alte ersetzt.</source>
         <translation>Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt keine Änderungen an, damit kein neues Buch das alte ersetzt.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="176"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="182"/>
         <source>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="208"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="214"/>
         <source>Projekt gelöscht</source>
         <translation>Projekt gelöscht</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="271"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="277"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>Das Auftragsbuch ist noch nicht gelesen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="275"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="281"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="486"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="503"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>Das Auftragsbuch ist größer als die Lesegrenze.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="488"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="505"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen.</source>
         <translation>Die Sicherung „%1“ ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="506"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="523"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>Die Aufträge ließen sich nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="144"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="145"/>
         <source>Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. Die Aufträge selbst sind vollständig.</source>
         <translation>Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. Die Aufträge selbst sind vollständig.</translation>
     </message>
@@ -9099,129 +9109,129 @@ ame</translation>
 <context>
     <name>qtmux::hierarchy</name>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="63"/>
+        <location filename="../src/core/Hierarchy.cpp" line="64"/>
         <source>Die Kennung „%1“ ist leer.</source>
         <translation>Die Kennung „%1“ ist leer.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="67"/>
+        <location filename="../src/core/Hierarchy.cpp" line="68"/>
         <source>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="78"/>
+        <location filename="../src/core/Hierarchy.cpp" line="79"/>
         <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="88"/>
+        <location filename="../src/core/Hierarchy.cpp" line="89"/>
         <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
         <translation>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="107"/>
+        <location filename="../src/core/Hierarchy.cpp" line="108"/>
         <source>Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.</source>
         <translation>Das Feld „%1“ enthält Steuer-, Format- oder Richtungszeichen.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="125"/>
+        <location filename="../src/core/Hierarchy.cpp" line="126"/>
         <source>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</source>
         <translation>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="147"/>
+        <location filename="../src/core/Hierarchy.cpp" line="148"/>
         <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
         <translation>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="560"/>
+        <location filename="../src/core/Hierarchy.cpp" line="627"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="903"/>
+        <location filename="../src/core/Hierarchy.cpp" line="970"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>Es gibt keinen gespeicherten Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="909"/>
+        <location filename="../src/core/Hierarchy.cpp" line="976"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="917"/>
+        <location filename="../src/core/Hierarchy.cpp" line="984"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="922"/>
+        <location filename="../src/core/Hierarchy.cpp" line="989"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>Die Daten sind kein gespeicherter Aufbau von QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="927"/>
-        <location filename="../src/core/Hierarchy.cpp" line="933"/>
-        <location filename="../src/core/Hierarchy.cpp" line="947"/>
+        <location filename="../src/core/Hierarchy.cpp" line="994"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1000"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1014"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>Die Fassung des gespeicherten Aufbaus ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="941"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1008"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="966"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1033"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>Die Familie „%1“ steht doppelt im Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1013"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1080"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>Ein Prüfprofil ist kein Text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1036"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1103"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>Die Höchstzahl an Sitzungen ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1047"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1114"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>Das Projekt „%1“ steht doppelt im Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1071"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1138"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>Die Rolle „%1“ ist unbekannt.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="1079"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1145"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>Die Sitzung „%1“ steht doppelt im Aufbau.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="274"/>
+        <location filename="../src/core/Hierarchy.cpp" line="281"/>
         <source>Feld „%1“ ist kein Text.</source>
         <translation>Feld „%1“ ist kein Text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="289"/>
+        <location filename="../src/core/Hierarchy.cpp" line="296"/>
         <source>Feld „%1“ ist keine Liste.</source>
         <translation>Feld „%1“ ist keine Liste.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="293"/>
+        <location filename="../src/core/Hierarchy.cpp" line="300"/>
         <source>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</source>
         <translation>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="302"/>
+        <location filename="../src/core/Hierarchy.cpp" line="309"/>
         <source>Ein Eintrag in „%1“ ist kein Objekt.</source>
         <translation>Ein Eintrag in „%1“ ist kein Objekt.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="326"/>
+        <location filename="../src/core/Hierarchy.cpp" line="333"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Feld „%1“ hat den unbekannten Wert „%2“.</translation>
     </message>
@@ -10026,7 +10036,7 @@ ame</translation>
         <translation type="vanished">%1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1794"/>
+        <location filename="../src/core/TaskBook.cpp" line="1796"/>
         <source>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</source>
         <translation>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</translation>
     </message>
@@ -10150,18 +10160,18 @@ ame</translation>
         <translation>Die Freigabe ist damit verfallen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1746"/>
+        <location filename="../src/core/TaskBook.cpp" line="1748"/>
         <source>Damit sind alle Prüfschritte bestanden oder ausgenommen.</source>
         <translation>Damit sind alle Prüfschritte bestanden oder ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1753"/>
+        <location filename="../src/core/TaskBook.cpp" line="1755"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1476"/>
-        <location filename="../src/core/TaskBook.cpp" line="1750"/>
+        <location filename="../src/core/TaskBook.cpp" line="1752"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: freigegeben (Commit %2).</translation>
     </message>
@@ -10196,13 +10206,13 @@ ame</translation>
         <translation>%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1737"/>
+        <location filename="../src/core/TaskBook.cpp" line="1739"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: Die Prüfkette des Projekts wurde geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1740"/>
         <location filename="../src/core/TaskBook.cpp" line="1742"/>
+        <location filename="../src/core/TaskBook.cpp" line="1744"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>Der Auftrag steht wieder zur Prüfung.</translation>
     </message>

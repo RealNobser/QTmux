@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QHash>
 #include <QSet>
 #include <QUuid>
 
@@ -172,10 +173,16 @@ bool validProject(const Project &p, QString *why)
     return true;
 }
 
-bool validMembership(const Membership &m, QString *why)
+/// Wie `validSizes`: So weit prüft das Lesen, bevor es bereinigt.
+bool membershipSizes(const Membership &m, QString *why)
 {
     return checkId(m.sessionUid, "session", why) && checkId(m.node.id, "nodeId", why)
         && checkText(m.reviewProfile, "reviewProfile", why);
+}
+
+bool validMembership(const Membership &m, QString *why)
+{
+    return membershipSizes(m, why) && checkPlain(m.reviewProfile, "reviewProfile", why, limits::kMaxTextLength, false);
 }
 
 // --- Ablage: Objekte und ihre Größe ---------------------------------------
@@ -429,31 +436,91 @@ void complete(Project *p, GateId gateId, ProfileId profileId)
 
 void adoptProject(Project *p)
 {
-    // Erst die Kennungen, aus dem Schlüssel, wie er in der Datei steht: Das Auftragsbuch rechnet sie aus
-    // derselben Zeichenkette. Dann die Zeichen.
     complete(p, [p](const Gate &g) { return derivedGateId(p->id, legacyGateKey(g)); },
              [p](const QString &name) { return derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name); });
-    for (Gate &g : p->gates) {
-        g.id = plaintext::restored(g.id, false);
-        g.name = plaintext::restored(g.name, false);
-        g.instructions = plaintext::restored(g.instructions, true);
-        g.profile = plaintext::restored(g.profile, false);
-    }
-    QStringList names;
-    QMap<QString, ProfileDetail> details;
-    for (const QString &raw : std::as_const(p->reviewProfiles)) {
-        const QString name = plaintext::restored(raw, false);
-        if (name.isEmpty() && !raw.isEmpty())
-            continue;
-        ProfileDetail d = p->profileDetails.value(raw);
-        d.description = plaintext::restored(d.description, true);
-        names << name;
-        if (!details.contains(name)) details.insert(name, d);
-    }
-    p->reviewProfiles = names;
-    p->profileDetails = details;
-    complete(p, [](const Gate &) { return Hierarchy::newId(); }, [](const QString &) { return Hierarchy::newId(); });   // Name ganz aus verbotenen Zeichen
 }
+
+QString safeId(const QString &stored)
+{
+    return plaintext::hasForbidden(stored, false) ? derivedId(stored, QStringLiteral("damaged")) : stored;
+}
+
+namespace {
+
+/// Nimmt verbotene Zeichen aus einem gelesenen Aufbau, OHNE Verschiedenes gleich zu machen.
+///
+/// 🔑 Zwei Namen, die sich nur in einem unsichtbaren Zeichen unterscheiden, sähen danach gleich aus. Bei einem
+/// Prüfprofil vereinigte das still zwei Kreise von Prüfern. Darum bekommt der bereinigte dann eine Zahl
+/// („intern 2“); wer unbeschädigt dasteht, behält seinen Namen. Die Zuordnung gilt für den ganzen Aufbau,
+/// weil ein Reviewer an der Familie einen Namen aus mehreren Projekten trägt.
+class Cleaner {
+public:
+    plaintext::Restorer texts;
+
+    /// Zuerst alle Namen von Prüfprofilen melden, gleich wo sie stehen.
+    void see(const QString &profile)
+    {
+        if (!m_seen.contains(profile)) m_seen << profile;
+    }
+    void settle()
+    {
+        QSet<QString> taken;
+        for (const QString &raw : std::as_const(m_seen))
+            if (!plaintext::hasForbidden(raw, false)) taken.insert(raw.toCaseFolded());
+        for (const QString &raw : std::as_const(m_seen))
+            if (plaintext::hasForbidden(raw, false)) m_names.insert(raw, available(raw, QStringLiteral("Profil"), limits::kMaxTextLength, &taken));
+    }
+    void profile(QString *name)
+    {
+        const auto it = m_names.constFind(*name);
+        if (it == m_names.cend()) return;
+        *name = *it;
+        ++texts.cleaned;
+    }
+    void project(Project *p)
+    {
+        QSet<QString> steps;
+        for (const Gate &g : std::as_const(p->gates))
+            if (!plaintext::hasForbidden(g.name, false)) steps.insert(g.name.toCaseFolded());
+        for (Gate &g : p->gates) {
+            if (const QString id = safeId(g.id); id != g.id) { g.id = id; ++texts.cleaned; }
+            if (plaintext::hasForbidden(g.name, false)) {
+                g.name = available(g.name, defaultGateName(Gate{g.kind, {}}), limits::kMaxGateName, &steps);
+                ++texts.cleaned;
+            }
+            texts.block(&g.instructions);
+            profile(&g.profile);
+        }
+        QMap<QString, ProfileDetail> details;
+        for (QString &name : p->reviewProfiles) {
+            ProfileDetail d = p->profileDetails.value(name);
+            texts.block(&d.description);
+            profile(&name);
+            details.insert(name, d);
+        }
+        p->profileDetails = details;
+    }
+
+private:
+    /// Der bereinigte Name, falls schon vergeben mit einer Zahl; `fallback`, wenn nichts übrig bleibt.
+    static QString available(const QString &raw, const QString &fallback, int maxLen, QSet<QString> *taken)
+    {
+        QString base = plaintext::oneLine(raw, maxLen);
+        if (base.isEmpty()) base = fallback;
+        QString name = base;
+        for (int n = 2; taken->contains(name.toCaseFolded()); ++n) {
+            const QString tail = QStringLiteral(" %1").arg(n);
+            name = plaintext::oneLine(base, maxLen - int(tail.size())) + tail;
+        }
+        taken->insert(name.toCaseFolded());
+        return name;
+    }
+
+    QStringList m_seen;
+    QHash<QString, QString> m_names;
+};
+
+}  // namespace
 
 std::optional<Gate> gateFromKey(const QString &key)
 {
@@ -1064,7 +1131,7 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             || !r.choice<NodeKind>(o, "node", {{"project", NodeKind::Project},
                                                {"family", NodeKind::Family}}, &m.node.kind)
             || !r.text(o, "nodeId", &m.node.id) || !r.text(o, "role", &roleText)
-            || !r.text(o, "reviewProfile", &m.reviewProfile) || !r.valid(validMembership, m))
+            || !r.text(o, "reviewProfile", &m.reviewProfile) || !r.valid(membershipSizes, m))
             return r.result;
         const auto role = roleText.isEmpty() ? std::optional<Role>(Role::None) : roleFromKey(roleText);
         if (!role) {
@@ -1072,7 +1139,6 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             return r.result;
         }
         m.role = *role;
-        m.reviewProfile = plaintext::restored(m.reviewProfile, false);   // wie der Name, auf den es verweist
         if (h.m_members.contains(m.sessionUid)) {
             // Genau EIN Knoten je Sitzung: Ein doppelter Eintrag ist ein Widerspruch, den die
             // Ablage nicht still auflöst.
@@ -1081,6 +1147,24 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         }
         h.m_members.insert(m.sessionUid, m);
     }
+
+    // Zuletzt die Zeichen, über den ganzen Aufbau, damit kein Verweis an seinem Namen vorbeigeht.
+    Cleaner cleaner;
+    for (const Project &p : std::as_const(h.m_projects)) {
+        for (const QString &name : p.reviewProfiles) cleaner.see(name);
+        for (const Gate &g : p.gates) cleaner.see(g.profile);
+    }
+    for (const Membership &m : std::as_const(h.m_members)) cleaner.see(m.reviewProfile);
+    cleaner.settle();
+    for (Project &p : h.m_projects) cleaner.project(&p);
+    QMap<QString, Membership> members;
+    for (Membership m : std::as_const(h.m_members)) {
+        cleaner.profile(&m.reviewProfile);
+        if (const QString id = safeId(m.sessionUid); id != m.sessionUid) { m.sessionUid = id; ++cleaner.texts.cleaned; }
+        members.insert(m.sessionUid, m);
+    }
+    h.m_members = members;
+    r.result.cleaned = cleaner.texts.cleaned;
 
     h.m_bytes = -1;
     *out = h;

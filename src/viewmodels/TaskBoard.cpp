@@ -525,6 +525,22 @@ QString TaskBoard::finish(const QString &key, bool withdraw, const QString &note
 QString TaskBoard::withdraw(const QString &key, const QString &note) { return finish(key, true, note); }
 QString TaskBoard::reportReleased(const QString &key) { return finish(key, false, {}); }
 
+QVariantList TaskBoard::cleanedNotices() const
+{
+    QVariantList out;
+    if (const HierarchyStore *hs = hierarchy(); hs && !hs->cleanedNotice().isEmpty())
+        out << QVariantMap{{"key", "structure"}, {"text", hs->cleanedNotice()}};
+    if (const TaskBookStore *ts = book(); ts && !ts->cleanedNotice().isEmpty())
+        out << QVariantMap{{"key", "tasks"}, {"text", ts->cleanedNotice()}};
+    return out;
+}
+
+void TaskBoard::dismissCleaned(const QString &key)
+{
+    if (HierarchyStore *hs = hierarchy(); hs && key == QLatin1String("structure")) hs->dismissCleanedNotice();
+    if (TaskBookStore *ts = book(); ts && key == QLatin1String("tasks")) ts->dismissCleanedNotice();
+}
+
 QVariantMap TaskBoard::checks(const QString &node, int number) const
 {
     ++m_queries;

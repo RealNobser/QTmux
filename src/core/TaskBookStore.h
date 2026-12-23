@@ -64,6 +64,10 @@ public:
 
     void load();
     LoadState loadState() const { return m_state; }
+    /// Nahm das Lesen verbotene Zeichen aus der Datei, der Satz dazu für den Menschen; leer = nein oder
+    /// abgehakt. Vor dem nächsten Schreiben entsteht eine Sicherung.
+    QString cleanedNotice() const { return m_cleanedNotice; }
+    void dismissCleanedNotice();
     /// Darf die Datei geschrieben werden (gelesen oder nicht vorhanden)?
     bool writable() const { return m_state == LoadState::Loaded || m_state == LoadState::Missing; }
     /// D5: Nimmt das Buch Änderungen an? Nur, wenn es geschrieben werden darf und das letzte
@@ -151,8 +155,9 @@ private:
     QString m_message;
     QString m_lastWriteError;
     bool m_dirty = false;
-    /// Gelesen aus einer älteren Fassung: Vor dem ersten Schreiben in der neuen kommt eine Sicherung.
-    bool m_olderFormat = false;
+    /// Gelesen aus einer älteren Fassung oder beim Lesen bereinigt: Vor dem ersten Schreiben kommt eine Sicherung.
+    bool m_backupFirst = false;
+    QString m_cleanedNotice;
     int m_saveDelayMs = 2000;
     int m_retryDelayMs = 5000;
     QTimer *m_saveTimer = nullptr;

@@ -379,6 +379,8 @@ private slots:
         QVERIFY(refused([](Project &p) { p.gates[2].profile = QStringLiteral("a\u0007b"); }));
         QVERIFY(refused([](Project &p) { p.profileDetails["intern"].description = QStringLiteral("a\u2028b"); }));
         QVERIFY(refused([](Project &p) { p.reviewProfiles << QStringLiteral("a\nb"); }));
+        QString why;
+        QVERIFY(!h.setMembership({"r9", {NodeKind::Project, "P1"}, Role::Reviewer, QStringLiteral("a\u200Bb")}, &why) && !why.isEmpty());
         QVERIFY(!refused([](Project &p) { p.gates[0].instructions = QStringLiteral("a\nb 😀"); }));
     }
 
@@ -403,7 +405,7 @@ private slots:
     void damagedFilesNeverReachAnAgent_data()
     {
         QTest::addColumn<QString>("output");
-        for (const char *o : {"brief", "list_tasks", "instructionsThen", "request", "refusal", "notice", "memory"}) QTest::newRow(o) << o;
+        for (const char *o : {"brief", "list_tasks", "instructionsThen", "request", "refusal", "notice", "memory", "history"}) QTest::newRow(o) << o;
     }
     void damagedFilesNeverReachAnAgent()
     {
@@ -430,7 +432,13 @@ private slots:
         QVERIFY(fine.apply(good, S("w1"), ref, Op::RequestException, a, kT0).ok);
 
         QByteArray hj, bj;
-        QVERIFY(damaged(good.toJson(), &hj) && damaged(fine.toJson(), &bj));
+        QByteArray before = fine.toJson();
+        // Beteiligte ebenso; sie sind danach andere Sitzungen, darum prüft diese Datei nur die Ausgaben.
+        before.replace("\"assigner\":\"c1\"", output == QLatin1String("list_tasks") ? "\"assigner\":\"c1@\"" : "\"assigner\":\"c1\"");
+        before.replace("\"op\":\"start\"", "\"op\":\"st@art\"").replace("\"state\":\"assigned\"", "\"state\":\"assi@gned\"")
+            .replace("\"by\":\"c1\"", "\"by\":\"c@1\"");
+        QCOMPARE(before.count("st@art") + before.count("assi@gned") + before.count("c@1"), 3);   // nur im Verlauf
+        QVERIFY(damaged(good.toJson(), &hj) && damaged(before, &bj));
         Hierarchy h;
         Book b;
         QVERIFY(Hierarchy::fromJson(hj, &h).ok());
@@ -462,6 +470,9 @@ private slots:
             const Result r = judge(b, h, "t2", ref, "g");
             QVERIFY(r.ok && !r.notices.isEmpty());
             for (const Notice &n : r.notices) QVERIFY2(clean(n.text, false), qPrintable(n.text));
+        } else if (output == QLatin1String("history")) {
+            for (const QJsonValue &e : b.taskJson(h, t, {}, &w1).value("history").toArray()) QVERIFY(cleanJson(e));
+            QCOMPARE(t.history.at(1).op, QStringLiteral("st art"));
         } else {   // alles, was die Oberfläche liest
             for (const Gate &g : h.project("P1")->gates) QVERIFY(clean(g.name, false) && !plaintext::hasForbidden(g.instructions + g.profile, true));
             QCOMPARE(h.project("P1")->reviewProfiles, QStringList{"in tern"});
@@ -471,6 +482,135 @@ private slots:
             QVERIFY(clean(t.title, false) && clean(t.pointer, false) && clean(t.branch, false));
             QVERIFY(clean(t.judgements.first().finding, true) && clean(t.exceptions.first().reason, true));
         }
+    }
+
+    /// Bereinigen macht Verschiedenes nicht gleich: Wer unbeschädigt dasteht, behält seinen Namen, der andere
+    /// bekommt eine Zahl, überall, wo er steht. Sonst vereinigten sich zwei Kreise von Prüfern still.
+    void cleaningKeepsDifferentThingsApart()
+    {
+        // `@` = unsichtbares Zeichen. „in@tern“ sähe danach aus wie „intern“.
+        Hierarchy good = fixture({step("u", "Unit"), step("v", "Un@it"), step("w", "@"),
+                                  step("s", "Lesen", GateKind::Review, "", "intern"), step("x", "Streng", GateKind::Review, "", "in@tern")});
+        Project p = *good.project("P1");
+        p.reviewProfiles = {"in@tern", "intern", "@"};
+        p.profileDetails = {{"intern", {"p1", "offen"}}, {"in@tern", {"p2", "streng"}}, {"@", {"p3", {}}}};
+        QVERIFY(good.upsertProject(p));
+        good.setMembership({"r2", {NodeKind::Project, "P1"}, Role::Reviewer, "in@tern"});
+        QByteArray j = good.toJson();
+        j.replace("@", "\\u200b");
+        Hierarchy h;
+        const auto r = Hierarchy::fromJson(j, &h);
+        QVERIFY2(r.ok(), qPrintable(r.message));
+        QCOMPARE(r.cleaned, 6);                     // zwei Schrittnamen, ein Verweis, zwei Prüfprofile, ein Reviewer
+        const Project &q = *h.project("P1");
+        QCOMPARE(q.reviewProfiles, (QStringList{"intern 2", "intern", "Profil"}));
+        QCOMPARE(q.profileDetails.value("intern 2").description, QStringLiteral("streng"));
+        QCOMPARE(q.profileDetails.value("intern").id, QStringLiteral("p1"));
+        QStringList names;
+        for (const Gate &g : q.gates) names << g.name;
+        QCOMPARE(names, (QStringList{"Unit", "Unit 2", "Test", "Lesen", "Streng"}));
+        Book b;
+        const TaskRef ref = b.assign(h, S("c1"), "w1", "T", {}, kT0).task.ref;
+        QCOMPARE(gateJudges(h, *b.find(ref), "s"), QStringList{"r1"});
+        QCOMPARE(gateJudges(h, *b.find(ref), "x"), QStringList{"r2"});
+        // Was heil ist, zählt nicht als bereinigt.
+        Hierarchy same;
+        QCOMPARE(Hierarchy::fromJson(h.toJson(), &same).cleaned, 0);
+        QCOMPARE(same, h);
+    }
+
+    /// Eine beschädigte Kennung wird in beiden Dateien zur selben neuen; das Urteil bleibt am Schritt.
+    void damagedIdsKeepTheirVerdicts()
+    {
+        const Hierarchy good = fixture({step("@", "Eins"), step("@@", "Zwei")});
+        Book fine;
+        const TaskRef ref = inReview(fine, good);
+        QVERIFY(judge(fine, good, "t1", ref, "@").ok);
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        Hierarchy h;
+        Book b;
+        QVERIFY(Hierarchy::fromJson(hj, &h).ok() && Book::fromJson(bj, &b).ok());
+        const QList<Gate> gates = h.project("P1")->gates;
+        QCOMPARE(gates.size(), 2);
+        QVERIFY(gates.at(0).id != gates.at(1).id && !gates.at(0).id.isEmpty());
+        QCOMPARE(gateState(*b.find(ref), gates.at(0).id), GateState::Passed);
+        QCOMPARE(gateState(*b.find(ref), gates.at(1).id), GateState::Open);
+    }
+
+    /// Beteiligte: Eine beschädigte Kennung trifft keine andere Sitzung und wird nie zum Menschen.
+    void damagedPartiesAreNobodyElse()
+    {
+        const QString no = QStringLiteral("@");
+        Hierarchy good = fixture({step("u", "Unit")});
+        for (const char *uid : {"@", "w@1", "t@1"})
+            good.setMembership({QString::fromLatin1(uid), {NodeKind::Project, "P1"}, uid[0] == '@' ? Role::Coordinator : uid[0] == 'w' ? Role::Worker : Role::Tester, {}});
+        good.clearMembership("c1");
+        Book fine;
+        const TaskRef ref = fine.assign(good, S("@"), "w@1", "T", {}, kT0).task.ref;
+        QVERIFY(fine.apply(good, S("w@1"), ref, Op::Start, {}, kT0).ok);
+        OpArgs a;
+        a.commit = A;
+        QVERIFY(fine.apply(good, S("w@1"), ref, Op::Submit, a, kT0).ok);
+        QVERIFY(judge(fine, good, "t@1", ref, "u").ok);
+        QVERIFY(!fine.find(ref)->formerParties.isEmpty() || fine.find(ref)->assignerUid == no);
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        bj.replace("\"formerParties\":[", "\"formerParties\":[\"x@\",");
+        if (!bj.contains("formerParties")) bj.replace("\"historyDropped\"", "\"formerParties\":[\"x@\"],\"historyDropped\"");
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        Hierarchy h;
+        Book b;
+        QVERIFY(Hierarchy::fromJson(hj, &h).ok() && Book::fromJson(bj, &b).ok());
+        const Task &t = *b.find(ref);
+        QVERIFY(!t.assignedByHuman());
+        QVERIFY(t.recipientUid != QLatin1String("w1") && t.judgements.first().byUid != QLatin1String("t1"));
+        for (const Event &e : t.history) QVERIFY(!e.byUid.isEmpty());
+        // Aufbau und Buch meinen weiter dieselben, die heilen Namensvettern haben damit nichts zu tun.
+        QCOMPARE(h.membershipOf(t.recipientUid)->role, Role::Worker);
+        QCOMPARE(h.membershipOf(t.assignerUid)->role, Role::Coordinator);
+        QCOMPARE(h.membershipOf(t.judgements.first().byUid)->role, Role::Tester);
+        QVERIFY(isParty(t, t.recipientUid) && !isParty(t, "w1"));
+        QVERIFY(cleanJson(b.taskJson(h, t)));
+        QVERIFY(!t.formerParties.isEmpty());
+        Book again;
+        QVERIFY(Book::fromJson(b.toJson(), &again).ok());
+        QCOMPARE(again, b);
+    }
+
+    /// Bereinigt wird nicht still: Es gibt einen Satz für den Menschen und eine Sicherung vor dem Schreiben.
+    void cleaningIsToldAndBackedUp()
+    {
+        QTemporaryDir d;
+        const QString hp = d.filePath("hierarchy.json"), bp = d.filePath("taskbook.json");
+        const Hierarchy good = fixture({step("u", "Unit@")});
+        Book fine;
+        fine.assign(good, S("c1"), "w1", "Ti@tel", {}, kT0);
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        QVERIFY(write(hp, hj) && write(bp, bj));
+        HierarchyStore hs(hp, {});
+        hs.setSaveDelayMs(0);
+        hs.load();
+        TaskBookStore ts(bp);
+        ts.setSaveDelayMs(0);
+        ts.load();
+        QVERIFY2(hs.cleanedNotice().contains(QStringLiteral("(betroffene Angaben: 1)")), qPrintable(hs.cleanedNotice()));
+        QVERIFY2(ts.cleanedNotice().contains(QStringLiteral("(betroffene Angaben: 1)")), qPrintable(ts.cleanedNotice()));
+        QCOMPARE(read(hp), hj);                       // gelesen heißt nicht geschrieben
+        hs.dismissCleanedNotice();
+        ts.dismissCleanedNotice();
+        QVERIFY(hs.cleanedNotice().isEmpty() && ts.cleanedNotice().isEmpty());
+        const QStringList kept = backups(d);
+        QCOMPARE(kept.size(), 2);
+        QCOMPARE(read(d.filePath(kept.at(0))), hj);
+        QCOMPARE(read(d.filePath(kept.at(1))), bj);
+        // Danach ist die Datei sauber, der nächste Start sagt nichts mehr.
+        HierarchyStore again(hp, {});
+        again.load();
+        QVERIFY(again.loadState() == HierarchyStore::LoadState::Loaded && again.cleanedNotice().isEmpty());
     }
 
     /// K4: Ein Tester, zwei Tests: Die Bitte für den zweiten bekommt er wie jeder andere.
@@ -632,6 +772,9 @@ private slots:
             QCOMPARE(t(5).state, State::InReview);   // der Schritt ist längst fort, das Urteil bleibt lesbar
             QCOMPARE(t(5).judgements.first().gateName, QStringLiteral("Review weg"));
         };
+        check(b, false);
+        // Ein noch leerer Aufbau verbraucht das Nachtragen der Namen nicht.
+        b.reevaluate(Hierarchy{}, kT0);
         check(b, false);
         // Auch die Neubeurteilung nach dem Laden ändert nichts.
         QList<TaskRef> changed;
