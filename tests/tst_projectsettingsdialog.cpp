@@ -1331,7 +1331,9 @@ private slots:
         const QString dir = qEnvironmentVariable("QTMUX_ROLES_SHOT_DIR");
         const QRectF window = QRectF(QPointF(0, 0), size).adjusted(8, 8, -8, -8);
         const auto shoot = [&](const char *what) {
-            QTest::qWait(60);
+            // Layouts rechnen erst vor dem nächsten Bild. Auf einem langsamen Rechner kam es nach 60 ms noch nicht, und ein
+            // eben eingeblendetes Häkchen hatte noch seine einzeilige Breite (Lauf 51459802342). `grabWindow` rechnet sofort.
+            QVERIFY(!r.win->grabWindow().isNull() && sceneStill(r.win) && !r.win->grabWindow().isNull());
             for (const char *n : {"settingsApply", "settingsCancel"}) {
                 QQuickItem *it = r.item(n);
                 QVERIFY2(it && window.contains(it->mapRectToScene(QRectF(0, 0, it->width(), it->height()))), what);
