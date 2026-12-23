@@ -1261,6 +1261,13 @@ qt_add_executable(test_checks tst_checks.cpp gate_helpers.h)
 target_link_libraries(test_checks PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_checks COMMAND test_checks)
 
+# Entwurf der Projekteinstellungen: Fehler, Folgen, Abgleich mit einem geänderten Stand.
+qt_add_executable(test_projectsettingsdraft tst_projectsettingsdraft.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsDraft.cpp)
+target_include_directories(test_projectsettingsdraft PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_projectsettingsdraft PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_projectsettingsdraft COMMAND test_projectsettingsdraft)
+
 # QTMUX-170: Einstellungen eines Projekts ändern (Prüfkette, Profile, Höchstzahl, Auslieferung):
 # Vorschau gleich Wirkung, Bestätigung am Stand, Aufruf aus QML.
 qt_add_executable(test_projectsettingssetup tst_projectsettingssetup.cpp
@@ -1279,7 +1286,7 @@ add_test(NAME test_rolerights COMMAND test_rolerights)
 # Konsolenprogramme, sonst zeigt ctest unter Windows nur „Failed“ ohne den Fall (so geschehen mit
 # test_hierarchystore). test_procowner steht schon oben in einer solchen Liste.
 if(WIN32)
-    set_target_properties(test_hierarchystore test_checks test_projectsettingssetup test_rolerights test_taskbookstore
+    set_target_properties(test_hierarchystore test_checks test_projectsettingsdraft test_projectsettingssetup test_rolerights test_taskbookstore
                           PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
