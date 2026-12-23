@@ -2032,6 +2032,104 @@ private slots:
         QCOMPARE(lasts(), 10000);
     }
 
+    // Die Rettung des Fokus nimmt ihn nur, solange er auf dem bloßen Fensterinhalt liegt. Was ihn in der nächsten
+    // Runde der Ereignisschleife bekommt, behält ihn.
+    void theRescueTakesTheFocusFromNobody()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        QTest::qWait(100);   // ein noch ausstehender Zugriff vom Aufbau käme der Regel zuvor
+        auto *content = m_win->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content);
+        QQuickItem field(content);
+        content->forceActiveFocus();
+        QCOMPARE(m_win->activeFocusItem(), content);
+        // In derselben Runde, gleich nach der Prüfung der Regel: Ein erst später folgender Zugriff nähme ihn weg.
+        QQmlComponent later(qmlEngine(m_win));
+        later.setData("import QtQuick\nQtObject { required property Item to; function go() { Qt.callLater(function() { to.forceActiveFocus() }) } }", {});
+        const std::unique_ptr<QObject> probe(later.createWithInitialProperties({{QStringLiteral("to"), QVariant::fromValue(&field)}}));
+        QVERIFY2(probe, qPrintable(later.errorString()));
+        QVERIFY(QMetaObject::invokeMethod(probe.get(), "go"));
+        QTRY_VERIFY(field.hasActiveFocus());
+        QTest::qWait(100);
+        QVERIFY(field.hasActiveFocus());
+        // Und ohne einen solchen bekommt ihn das Terminal.
+        content->forceActiveFocus();
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
+    // Geht ein Menü nach einem Mausklick wieder auf, ist nichts hervorgehoben; dann darf auch kein Eintrag den Fokus
+    // haben. Leertaste und Enter lösten ihn sonst unsichtbar aus („Aus der Familie nehmen“ wirkt ohne Rückfrage).
+    // 🔑 Gefragt wird das Fenster: `activeFocus` am Eintrag bleibt nach dem Schließen veraltet auf wahr stehen.
+    void aReopenedMenuHasNoHiddenChoice_data()
+    {
+        QTest::addColumn<int>("key");
+        QTest::addColumn<bool>("pointerOnMenu");
+        for (int key : {int(Qt::Key_Space), int(Qt::Key_Return), int(Qt::Key_Enter)})
+            for (bool on : {false, true})
+                QTest::addRow("%s-%s", key == Qt::Key_Space ? "leer" : key == Qt::Key_Return ? "return" : "enter", on ? "zeiger-darueber" : "zeiger-daneben") << key << on;
+    }
+    void aReopenedMenuHasNoHiddenChoice()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(int, key);
+        QFETCH(bool, pointerOnMenu);
+        showWindow(0);
+        QVERIFY(m_store->upsertFamily({QStringLiteral("mf"), QStringLiteral("Menüfamilie")}));
+        const qtmux::hierarchy::Project project{.id = QStringLiteral("mp"), .name = QStringLiteral("Menüprojekt"), .familyId = QStringLiteral("mf")};
+        QVERIFY(m_store->upsertProject(project));
+        QObject *menu = byId(QStringLiteral("nodeMenu"));
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(menu, "close");
+            m_store->removeProject(QStringLiteral("mp"));
+            m_store->removeFamily(QStringLiteral("mf"));
+        });
+        const auto family = [&] { return m_store->hierarchy().project(QStringLiteral("mp"))->familyId; };
+        const auto openMenu = [&] {
+            return QMetaObject::invokeMethod(m_win, "openNodeMenu", Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, QStringLiteral("mp")), Q_ARG(QVariant, false))
+                && QTest::qWaitFor([&] { return menu->property("opened").toBool(); }) && sceneStill(m_win);
+        };
+        const auto entries = [&] {
+            QList<QQuickItem *> all, out;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all) if (i->inherits("QQuickMenuItem") && i->isVisible()) out << i;
+            return out;
+        };
+        QTest::mouseMove(m_win, QPoint(1, 1));
+        QVERIFY(openMenu());
+        QQuickItem *leave = nullptr;
+        for (QQuickItem *i : entries()) if (i->objectName() == QLatin1String("leaveFamilyEntry")) leave = i;
+        QVERIFY(leave);
+        const QPoint at = sceneCenter(leave);
+        QTest::mouseMove(m_win, at);
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(family(), QString());
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // Wieder drin, und das Menü geht unter dem Zeiger oder daneben noch einmal auf.
+        QVERIFY(m_store->upsertProject(project));
+        if (!pointerOnMenu) QTest::mouseMove(m_win, QPoint(m_win->width() - 2, m_win->height() - 2));
+        QVERIFY(sceneStill(m_win));
+        QVERIFY(openMenu());
+        QString hidden;
+        bool visible = false;
+        for (QQuickItem *i : entries()) {
+            if (m_win->activeFocusItem() == i && !i->property("highlighted").toBool()) hidden = i->property("text").toString();
+            if (i->property("highlighted").toBool()) visible = i == leave;
+        }
+        QCOMPARE(visible, pointerOnMenu);   // unter dem Zeiger ist der Eintrag zu sehen, dann gilt ihm die Taste
+        QTest::keyClick(m_win, Qt::Key(key));
+        QTest::qWait(100);
+        QVERIFY2(family() == (visible ? QString() : QStringLiteral("mf")), qPrintable(QStringLiteral("Taste, Fokus ohne Hervorhebung auf: ") + hidden));
+        QCOMPARE(hidden, QString());
+        // Die Tasten gehören trotzdem dem Menü: Pfeil-ab wählt den ersten Eintrag, sichtbar.
+        if (!menu->property("opened").toBool()) QVERIFY(openMenu());
+        QTest::keyClick(m_win, Qt::Key_Down);
+        const auto chosen = [&] { for (QQuickItem *i : entries()) if (m_win->activeFocusItem() == i && i->property("highlighted").toBool()) return true; return false; };
+        QTRY_VERIFY(chosen());
+    }
+
     // Der Fokus fällt nie auf den bloßen Fensterinhalt: „Familie auflösen …“ aus der Seitenleiste, die Sitzung,
     // in der man zuletzt tippte, endet hinter der Rückfrage. Ebenso ein allgemeiner Dialog.
     void theKeyboardSurvivesASessionEndingBehindADialog_data()
@@ -3365,13 +3463,13 @@ private slots:
             itemNamed(cardOf(), QStringLiteral("projectSettings-fb"))->forceActiveFocus(Qt::TabFocusReason);
             QTest::keyClick(m_win, Qt::Key_Menu);
             QVERIFY(open(menu));
-            // Was im innersten offenen Menü hervorgehoben ist. Der Fokus allein sagt es nicht: Nach einem Klick
-            // behält ihn der Eintrag, auch wenn das Menü beim nächsten Öffnen noch nichts ausgewählt hat.
+            // Was im innersten offenen Menü gewählt ist. Gefragt wird das Fenster: Nach einem Klick bleibt
+            // `activeFocus` am Eintrag veraltet auf wahr, auch wenn beim nächsten Öffnen noch nichts gewählt ist.
             const auto current = [&]() -> QString {
                 QString out;
                 QList<QQuickItem *> all;
                 allItems(m_win->contentItem(), all);
-                for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && it->hasActiveFocus() && it->property("highlighted").toBool()) out = it->property("text").toString();
+                for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && m_win->activeFocusItem() == it && it->property("highlighted").toBool()) out = it->property("text").toString();
                 return out;
             };
             const auto walkTo = [&](const QString &text) {

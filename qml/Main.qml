@@ -1961,18 +1961,18 @@ ApplicationWindow {
     // Sitzung dahinter ist inzwischen zu Ende. Die Regel hängt am Fenster statt an den Dialogen; so gilt sie
     // für jeden, auch für den nächsten. Ein offener Dialog holt sie sich vorher selbst (DialogFocusGuard).
     onActiveFocusItemChanged: if (activeFocusItem === contentItem) Qt.callLater(rescueFocus)
-    function rescueFocus() { if (window.activeFocusItem === window.contentItem) window.focusActivePane() }
+    // Prüfung und Zugriff im selben Augenblick: Was inzwischen den Fokus nahm, behält ihn.
+    function rescueFocus() { if (window.activeFocusItem === window.contentItem) window.focusPaneNow() }
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
-    function focusActivePane() {
-        Qt.callLater(function() {
-            // P2: Mit offener Übersicht gehört die Tastatur ihr, nicht dem verdeckten Terminal.
-            if (window.overviewVisible) { window.focusOverview(); return }
-            // Eine offene Befehlspalette behält sie: Entsteht oder endet dabei ein Fenster, tippte der
-            // Mensch sonst mitten im Wort ins Terminal.
-            if (window.paletteOpen) return
-            const t = window.paneItems[window.activePaneId]
-            if (t) { window.activeTerminal = t; t.forceActiveFocus() }
-        })
+    function focusActivePane() { Qt.callLater(function() { window.focusPaneNow() }) }
+    function focusPaneNow() {
+        // P2: Mit offener Übersicht gehört die Tastatur ihr, nicht dem verdeckten Terminal.
+        if (window.overviewVisible) { window.focusOverview(); return }
+        // Eine offene Befehlspalette behält sie: Entsteht oder endet dabei ein Fenster, tippte der
+        // Mensch sonst mitten im Wort ins Terminal.
+        if (window.paletteOpen) return
+        const t = window.paneItems[window.activePaneId]
+        if (t) { window.activeTerminal = t; t.forceActiveFocus() }
     }
 
     // Zeilenindex einer stabilen sessionId (sessions.rowForId ist nicht Q_INVOKABLE).
