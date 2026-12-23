@@ -9,6 +9,7 @@
 #include <QHoverEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -646,6 +647,41 @@ private slots:
         f.feed(cwd("zwei"));
         f.hover(f.at(4, 1));
         QVERIFY2(f.item.hoverLinkTarget().contains(QStringLiteral("/zwei/p/")), qPrintable(f.item.hoverLinkTarget()));
+    }
+
+    /// QTMUX-188: Eine Adresse ohne Laufwerk meint unter Windows keinen Ort. Sie öffnet nicht, fragt nicht
+    /// und wird nicht gezeigt, auch wenn es die Datei auf dem Laufwerk von QTmux gibt.
+    void fileUrlWithoutDrive() {
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QString before = QDir::currentPath();
+        const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
+        QVERIFY(QDir::setCurrent(QFileInfo(tree.exe).absolutePath()));
+        QString path = QDir::fromNativeSeparators(QFileInfo(tree.exe).canonicalFilePath());
+        if (path.at(1) == QLatin1Char(':')) path.remove(0, 2);
+        QVERIFY(QFileInfo::exists(path));
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+        f.feed("file://" + path.toUtf8() + "\r\n");
+        f.click(f.at(3, 0), Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+#ifdef Q_OS_WIN
+        QCOMPARE(asked.count(), 0);
+        QVERIFY(f.item.pendingExecutable().isEmpty());
+        QVERIFY(f.item.linkNotice().contains(path));
+        f.click(f.at(3, 0), Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(f.revealed.isEmpty());
+#else
+        QCOMPARE(asked.count(), 1);
+#endif
+        // Auf jeder Plattform: eine Adresse ganz ohne Pfad. Der Hinweis sagt, dass QTmux ablehnt.
+        Fixture g;
+        QTRY_VERIFY(g.ready());
+        g.feed("file://?x\r\n");
+        g.click(g.at(3, 0), Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+        QCOMPARE(g.item.linkNotice(), QStringLiteral("Dieses Ziel wird nicht geöffnet: file://?x"));
     }
 
     void executableFileOpensOnceAfterConfirm() {

@@ -22,6 +22,8 @@ private slots:
     void networkPathsAreNeverLinks();
     void candidatePerPlatform_data();
     void candidatePerPlatform();
+    void urlToOpenPerPlatform_data();
+    void urlToOpenPerPlatform();
     void processDirectoryNeverDecides();
     void barewordFileInCwd();
     void multipleSpansOrdered();
@@ -170,6 +172,8 @@ void TestLinkDetector::candidatePerPlatform_data() {
     row("Windows, Trenner, cwd ohne Laufwerk", P::Windows, "/a/b.txt", "/c/x", "");
     row("Windows, Trenner, cwd laufwerk-relativ", P::Windows, "/a/b.txt", "C:x", "");
     row("Windows, Trenner, cwd Freigabe", P::Windows, "\\a\\b.txt", "\\\\server\\x", "", true);
+    // Hier lässt QDir::filePath die Freigabe weg; nur die eigene Prüfung des Arbeitsverzeichnisses sieht sie.
+    row("Windows, Schraegstrich, cwd Freigabe", P::Windows, "/a/b.txt", "//server/x", "", true);
     // Laufwerk-relativ: nie, auch nicht mit passendem Arbeitsverzeichnis.
     row("Windows, laufwerk-relativ", P::Windows, "C:a\\b.txt", "", "");
     row("Windows, laufwerk-relativ mit cwd", P::Windows, "C:a\\b.txt", "C:/x", "");
@@ -206,6 +210,57 @@ void TestLinkDetector::candidatePerPlatform() {
     bool saysNetwork = !network;
     QCOMPARE(candidatePath(word, cwd, &saysNetwork, FileManagerReveal::Platform(platform)), expected);
     QCOMPARE(saysNetwork, network);
+}
+
+void TestLinkDetector::urlToOpenPerPlatform_data() {
+    using P = FileManagerReveal::Platform;
+    QTest::addColumn<int>("platform");
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<bool>("isPath");
+    QTest::addColumn<QString>("expected");      // lokaler Pfad bzw. Adresse; leer = nicht öffnen
+    const auto url = [](const char *name, P p, const char *t, const char *expected) {
+        QTest::newRow(name) << int(p) << QString::fromLatin1(t) << false << QString::fromLatin1(expected);
+    };
+    url("Windows, Laufwerk", P::Windows, "file:///C:/a/b.txt", "C:/a/b.txt");
+    url("Windows, Laufwerk kodiert", P::Windows, "file:///d%3A/a%20b.txt", "d:/a b.txt");
+    url("Windows, Fragment entfaellt", P::Windows, "FILE:///C:/a.html?x=1#y", "C:/a.html");
+    url("Windows, ohne Laufwerk", P::Windows, "file:///a/b.txt", "");
+    url("Windows, nur Trenner", P::Windows, "file:///", "");
+    url("Windows, umgekehrter Trenner", P::Windows, "file:///%5Ca%5Cb.txt", "");
+    url("Windows, laufwerk-relativ", P::Windows, "file:///C:a/b.txt", "");
+    url("Windows, nur Laufwerk", P::Windows, "file:///C:", "");
+    url("Windows, kein Laufwerksbuchstabe", P::Windows, "file:///1:/a.txt", "");
+    url("Windows, Laufwerk erst nach Punkten", P::Windows, "file:///x/../C:/a.txt", "");
+    url("Windows, Ressource", P::Windows, "file::/a.txt", "");
+    for (const P p : {P::Windows, P::MacOS, P::Linux}) {
+        const QByteArray os = p == P::Windows ? "Windows, " : p == P::MacOS ? "macOS, " : "Linux, ";
+        url((os + "Rechner").constData(), p, "file://server/share/x.txt", "");
+        url((os + "localhost").constData(), p, "file://localhost/tmp/x", "");
+        url((os + "vier Trenner").constData(), p, "file:////server/share/x.txt", "");
+        url((os + "Rechner kodiert").constData(), p, "file:///%2Fserver/share/x.txt", "");
+        url((os + "Adresse").constData(), p, "https://example.com/a?b#c", "https://example.com/a?b#c");
+        url((os + "Schema nicht freigegeben").constData(), p, "ssh://example.com/a", "");
+    }
+    for (const P p : {P::MacOS, P::Linux}) {
+        const QByteArray os = p == P::MacOS ? "macOS, " : "Linux, ";
+        url((os + "Datei").constData(), p, "file:///a/b.txt", "/a/b.txt");
+        QTest::newRow((os + "Pfad").constData()) << int(p) << QStringLiteral("/a/b#c.txt") << true << QStringLiteral("/a/b#c.txt");
+    }
+    QTest::newRow("Windows, Pfad") << int(P::Windows) << QStringLiteral("C:/a/b#c.txt") << true << QStringLiteral("C:/a/b#c.txt");
+    QTest::newRow("Windows, Pfad ohne Laufwerk") << int(P::Windows) << QStringLiteral("/a/b.txt") << true << QString();
+}
+
+void TestLinkDetector::urlToOpenPerPlatform() {
+    QFETCH(int, platform);
+    QFETCH(QString, target);
+    QFETCH(bool, isPath);
+    QFETCH(QString, expected);
+    const auto p = FileManagerReveal::Platform(platform);
+    const QUrl url = urlToOpen(target, isPath ? Span::FilePath : Span::Url, p);
+    QCOMPARE(url.isLocalFile() ? localPathOfUrl(url, p) : url.toString(), expected);
+    QVERIFY(!url.isLocalFile() || !(url.hasQuery() || url.hasFragment()));
+    if (!isPath && target.startsWith(QLatin1String("file"), Qt::CaseInsensitive))
+        QCOMPARE(localPathOfUrl(QUrl(target), p), expected);
 }
 
 void TestLinkDetector::processDirectoryNeverDecides() {

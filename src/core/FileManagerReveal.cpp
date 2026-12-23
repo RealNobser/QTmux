@@ -19,20 +19,13 @@ Platform currentPlatform() {
 #endif
 }
 
-QString localPathFor(const QString &target) {
-    QString path;
-    if (target.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)) {
-        const QUrl url(target);
-        if (!url.isLocalFile()) return {};
-        path = url.toLocalFile();
-    } else {
-        path = target;
-    }
+QString localPathFor(const QString &target, Platform platform) {
+    const QString path = target.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)
+        ? LinkDetector::localPathOfUrl(QUrl(target), platform) : target;
     // Nur absolute Pfade: ein relativer hinge am Prozess-CWD von QTmux, nicht an dem der
     // Session — der LinkDetector hat Dateipfade ohnehin schon absolut aufgelöst.
-    if (path.isEmpty() || !QDir::isAbsolutePath(path)) return {};
-    // Vor dem ersten Dateizugriff: Diese Funktion läuft schon beim Überfahren (Pille).
-    if (LinkDetector::isNetworkPath(path)) return {};
+    // Beides vor dem ersten Dateizugriff: Diese Funktion läuft schon beim Überfahren (Pille).
+    if (!LinkDetector::isAbsolutePath(path, platform) || LinkDetector::isNetworkPath(path)) return {};
     const QFileInfo fi(path);
     if (!fi.exists()) return {};
     return QDir::cleanPath(fi.absoluteFilePath());
@@ -49,8 +42,7 @@ QList<Command> commands(const QString &absPath, Platform platform) {
     case Platform::Windows: {
         // Laufwerk (`C:/`) oder UNC (`//server`); Trenner per Zeichenkette umsetzen, nicht
         // per toNativeSeparators (das wirkt nur AUF Windows — der Test läuft überall).
-        const bool drive = absPath.size() >= 3 && absPath.at(1) == QLatin1Char(':')
-                           && (absPath.at(2) == QLatin1Char('/') || absPath.at(2) == QLatin1Char('\\'));
+        const bool drive = LinkDetector::isAbsolutePath(absPath, platform);
         const bool unc = absPath.startsWith(QLatin1String("//"))
                          || absPath.startsWith(QLatin1String("\\\\"));
         if (!drive && !unc) return {};

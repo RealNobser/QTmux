@@ -1043,16 +1043,8 @@ void TerminalItem::activateLink(ScreenLinks::Gesture gesture, const ScreenLinks:
         }
         return;
     }
-    QUrl url = (hit.kind == LinkDetector::Span::FilePath)
-        ? QUrl::fromLocalFile(hit.target)
-        : QUrl::fromUserInput(hit.target);
-    // Geöffnet wird der lokale Pfad, nie der fremde URL-Text samt Anfrage und Fragment: Den reichte
-    // Qt unter Windows als Text an die Shell weiter, und deren URL-Normalisierung macht aus
-    // `file:///x/..//server/y` einen Netzpfad, den die Prüfung am lokalen Pfad nicht sieht.
-    if (url.isLocalFile()) url = QUrl::fromLocalFile(url.toLocalFile());
-    // Doppelte Sicherung: nur freigegebene Schemata an den OS-Handler geben.
-    if (url.scheme().isEmpty() || !LinkDetector::isAllowedScheme(url.scheme())
-        || (url.isLocalFile() && LinkDetector::isRemoteFileUrl(url))) {
+    const QUrl url = LinkDetector::urlToOpen(hit.target, hit.kind, FileManagerReveal::currentPlatform());
+    if (url.isEmpty()) {
         showLinkNotice(QCoreApplication::translate(
                            "TerminalItem", "Dieses Ziel wird nicht geöffnet: %1")
                            .arg(hit.target));

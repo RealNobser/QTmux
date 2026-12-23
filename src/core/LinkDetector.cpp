@@ -105,6 +105,33 @@ bool startsWithDriveRoot(const QString &path) {
 
 } // namespace
 
+bool isAbsolutePath(const QString &path, FileManagerReveal::Platform platform) {
+    if (platform == FileManagerReveal::Platform::Windows) return startsWithDriveRoot(path);
+    // Ein führender Doppelpunkt ist für Qt überall eine eingebaute Ressource, also absolut.
+    return path.startsWith(QLatin1Char('/')) || path.startsWith(QLatin1Char(':'));
+}
+
+QString localPathOfUrl(const QUrl &url, FileManagerReveal::Platform platform) {
+    if (!url.isLocalFile()) return {};
+    QString path = url.toLocalFile();
+    // `/C:/x` → `C:/x`: Das macht Qt nur AUF Windows; die Regel gilt überall gleich.
+    if (platform == FileManagerReveal::Platform::Windows && path.size() > 2
+        && path.at(0) == QLatin1Char('/') && path.at(2) == QLatin1Char(':'))
+        path.remove(0, 1);
+    return isAbsolutePath(path, platform) && !isNetworkPath(path) ? path : QString();
+}
+
+QUrl urlToOpen(const QString &target, Span::Kind kind, FileManagerReveal::Platform platform) {
+    const QUrl url = kind == Span::FilePath ? QUrl::fromLocalFile(target) : QUrl::fromUserInput(target);
+    if (!url.isValid() || url.scheme().isEmpty() || !isAllowedScheme(url.scheme())) return {};
+    if (!url.isLocalFile()) return url;
+    // Geöffnet wird der lokale Pfad, nie der fremde URL-Text samt Anfrage und Fragment: Den reichte
+    // Qt unter Windows als Text an die Shell weiter, und deren URL-Normalisierung macht aus
+    // `file:///x/..//server/y` einen Netzpfad, den die Prüfung am lokalen Pfad nicht sieht.
+    const QString path = localPathOfUrl(url, platform);
+    return path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
+}
+
 QString candidatePath(const QString &word, const QString &cwd, bool *network,
                       FileManagerReveal::Platform platform) {
     if (network) *network = false;
@@ -113,11 +140,10 @@ QString candidatePath(const QString &word, const QString &cwd, bool *network,
     if (p.startsWith(QLatin1String("~/")) || p == QLatin1String("~"))
         p = QDir::homePath() + p.mid(1);
     const bool windows = platform == FileManagerReveal::Platform::Windows;
-    // Ein führender Doppelpunkt ist für Qt überall eine eingebaute Ressource, also absolut.
-    const bool absolute = windows ? startsWithDriveRoot(p)
-                                  : p.startsWith(QLatin1Char('/')) || p.startsWith(QLatin1Char(':'));
+    const bool absolute = isAbsolutePath(p, platform);
     // VOR jedem Dateizugriff. Auch das Arbeitsverzeichnis kann ein Netzpfad sein: Der gepollte Wert
-    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher.
+    // folgt der Shell, eine OSC-7-Meldung mit Netzpfad verwirft VtScreen dagegen schon vorher. Es steht
+    // eigens in der Prüfung: Vor `/ordner` lässt QDir::filePath es weg, und der Kandidat verriete es nicht.
     const QString candidate = absolute || cwd.isEmpty() ? p : QDir(cwd).filePath(p);
     if (isNetworkPath(p) || isNetworkPath(candidate) || (!absolute && isNetworkPath(cwd))) {
         if (network) *network = true;
@@ -128,7 +154,7 @@ QString candidatePath(const QString &word, const QString &cwd, bool *network,
         // Windows weiter, und dort gilt das Verzeichnis des Prozesses.
         if (p.startsWith(QLatin1Char(':')) || (p.size() > 1 && p.at(1) == QLatin1Char(':'))) return {};
         // Das Arbeitsverzeichnis selbst kann aus einer Meldung ohne Laufwerk stammen (OSC 7).
-        if (!startsWithDriveRoot(cwd)) return {};
+        if (!isAbsolutePath(cwd, platform)) return {};
         if (isSeparator(p.at(0))) return cwd.left(2) + p;
     }
     // Ohne bekanntes Arbeitsverzeichnis zählen nur absolute Pfade. Ein relativer hinge sonst

@@ -3,6 +3,7 @@
 // Zeichenkettenlogik); `localPathFor` prüft gegen echte Dateien in einem Temp-Ordner.
 #include <QDir>
 #include <QFile>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -23,6 +24,7 @@ private slots:
     void relativeOrEmptyGivesNothing();
     void localPathForFilesAndFolders();
     void localPathForRefusesNetworkPaths();
+    void localPathForNeedsADriveOnWindows();
     void localPathForRejectsNonLocal();
     void leadingDashStaysAPath();
 };
@@ -168,6 +170,36 @@ void TestFileManagerReveal::localPathForFilesAndFolders() {
     QCOMPARE(localPathFor(QString::fromLatin1(QUrl::fromLocalFile(file).toEncoded())), canonFile);
     // Und das Ergebnis ergibt auf dieser Plattform wirklich einen Befehl.
     QVERIFY(!commands(localPathFor(file), currentPlatform()).isEmpty());
+}
+
+void TestFileManagerReveal::localPathForNeedsADriveOnWindows() {
+    // Der Ordner existiert, und der Prozess steht auf seinem Laufwerk: Jede Form ohne Laufwerk fände ihn.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString base = QFileInfo(dir.path()).canonicalFilePath();
+    const QString before = QDir::currentPath();
+    const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
+    QVERIFY(QDir::setCurrent(base));
+    const bool drive = base.size() > 1 && base.at(1) == QLatin1Char(':');
+    const QString rootRelative = drive ? base.mid(2) : base;
+    QVERIFY(QFileInfo::exists(rootRelative));
+    QVERIFY(localPathFor(rootRelative, Platform::Windows).isEmpty());
+    QVERIFY(localPathFor(QStringLiteral("file://") + rootRelative, Platform::Windows).isEmpty());
+#ifdef Q_OS_WIN
+    QFile file(base + QStringLiteral("/x.txt"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    const QString driveRelative = base.left(2) + QStringLiteral("x.txt");
+    QVERIFY(QFileInfo::exists(driveRelative));
+    QVERIFY(localPathFor(driveRelative).isEmpty());
+    QVERIFY(localPathFor(QStringLiteral("file:///") + driveRelative).isEmpty());
+    QVERIFY(!localPathFor(QStringLiteral("file:///") + base + QStringLiteral("/x.txt")).isEmpty());
+#else
+    for (const Platform p : {Platform::MacOS, Platform::Linux}) {
+        QCOMPARE(localPathFor(rootRelative, p), base);
+        QCOMPARE(localPathFor(QStringLiteral("file://") + rootRelative, p), base);
+    }
+#endif
 }
 
 void TestFileManagerReveal::localPathForRejectsNonLocal() {

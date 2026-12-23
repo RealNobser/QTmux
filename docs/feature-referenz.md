@@ -182,14 +182,17 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `QChar`-Stelle kennt ihre Zelle: Vorher verschob jedes Emoji den Treffer um eine Spalte, der
   Anfang des Links war tot und die Unterstreichung stand daneben. Rahmenzeichen (U+2500–257F)
   beenden einen Treffer. Ohne Arbeitsverzeichnis zählen nur absolute Pfade.
-  **Unter Windows heißt absolut nur „Laufwerk plus Trenner“** (QTMUX-188, Textregel in
-  `LinkDetector::candidatePath`, Plattform als Parameter, darum überall prüfbar). `QDir::isAbsolutePath`
+  **Unter Windows heißt absolut nur „Laufwerk plus Trenner“** (QTMUX-188, Textregel an einer Stelle,
+  `LinkDetector::isAbsolutePath`, Plattform als Parameter, darum überall prüfbar). `QDir::isAbsolutePath`
   zählt auch `\ordner\datei` und `C:ordner\datei` dazu, und Windows löst beide gegen Laufwerk und
   Verzeichnis des PROZESSES auf, also gegen die von QTmux. Der Trenner am Anfang bekommt deshalb das
   Laufwerk des Arbeitsverzeichnisses der Sitzung; ist es unbekannt oder ohne Laufwerk (`/c/…` aus einer
   POSIX-Shell), entsteht kein Link. Laufwerk-relativ ist nie einer: Welches Verzeichnis die Shell auf
   dem anderen Laufwerk hat, weiß QTmux nicht. Dasselbe gilt für zusammengesetzte Pfade (QTMUX-186).
-  Grenze: Eine ausgeschriebene Adresse `file:///ordner/datei` ohne Laufwerk geht diesen Weg nicht.
+  Dieselbe Regel gilt für ausgeschriebene `file:`-Adressen (`localPathOfUrl`): Ohne Laufwerk bleibt
+  `file:///ordner/datei` unter Windows als Adresse hervorgehoben, aber nichts fragt dafür die Platte, und
+  beide Gesten sagen, dass sie nichts tun. Das Laufwerk der Sitzung bekommt sie nicht: Eine Adresse meint
+  einen vollständigen Ort, kein Ziel relativ zur Sitzung.
   🔴 **Netzpfade werden nie geprüft oder geöffnet** (`LinkDetector::isNetworkPath`: zwei führende
   Trenner, auch gemischt, auch nach Punkt-Segmenten wie `/.//host` (`QDir::cleanPath` macht daraus
   `//host`), oder das NT-Präfix `\??\`; `isRemoteFileUrl`: prüft `toLocalFile`, also auch jeden Host
