@@ -192,7 +192,9 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Dieselbe Regel gilt für ausgeschriebene `file:`-Adressen (`localPathOfUrl`): Ohne Laufwerk bleibt
   `file:///ordner/datei` unter Windows als Adresse hervorgehoben, aber nichts fragt dafür die Platte, und
   beide Gesten sagen, dass sie nichts tun. Das Laufwerk der Sitzung bekommt sie nicht: Eine Adresse meint
-  einen vollständigen Ort, kein Ziel relativ zur Sitzung.
+  einen vollständigen Ort, kein Ziel relativ zur Sitzung. Die Pille sagt beim Überfahren trotzdem „… zum
+  Öffnen“; erst der Klick lehnt ab. Was ein Klick übergibt, entscheidet `urlToOpen`, und zwar wörtlich:
+  `QUrl::fromUserInput` machte aus `mailto:80` ein `http://mailto:80`.
   🔴 **Netzpfade werden nie geprüft oder geöffnet** (`LinkDetector::isNetworkPath`: zwei führende
   Trenner, auch gemischt, auch nach Punkt-Segmenten wie `/.//host` (`QDir::cleanPath` macht daraus
   `//host`), oder das NT-Präfix `\??\`; `isRemoteFileUrl`: prüft `toLocalFile`, also auch jeden Host

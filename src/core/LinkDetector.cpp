@@ -55,8 +55,8 @@ bool looksPathish(const QString &tok) {
 
 bool isRemoteFileUrl(const QUrl &url) {
     // Geprüft wird, was beim Öffnen ankommt: `toLocalFile` ist dekodiert und macht aus jedem Host
-    // `//host/…`, auch aus `localhost`. Ungültige URLs zählen mit: `fromUserInput` machte aus
-    // `file://%2Fserver/x` beim Klick eine http-URL.
+    // `//host/…`, auch aus `localhost`. Ungültige URLs zählen mit: Bei ihnen verliert `toLocalFile` den
+    // Host und nennt einen lokalen Pfad, den niemand gemeint hat (`file://a%2Fb/x` → `/x`).
     return !url.isValid() || isNetworkPath(url.toLocalFile());
 }
 
@@ -112,7 +112,7 @@ bool isAbsolutePath(const QString &path, FileManagerReveal::Platform platform) {
 }
 
 QString localPathOfUrl(const QUrl &url, FileManagerReveal::Platform platform) {
-    if (!url.isLocalFile()) return {};
+    if (!url.isValid() || !url.isLocalFile()) return {};   // ungültig: siehe isRemoteFileUrl
     QString path = url.toLocalFile();
     // `/C:/x` → `C:/x`: Das macht Qt nur AUF Windows; die Regel gilt überall gleich.
     if (platform == FileManagerReveal::Platform::Windows && path.size() > 2
@@ -122,7 +122,10 @@ QString localPathOfUrl(const QUrl &url, FileManagerReveal::Platform platform) {
 }
 
 QUrl urlToOpen(const QString &target, Span::Kind kind, FileManagerReveal::Platform platform) {
-    const QUrl url = kind == Span::FilePath ? QUrl::fromLocalFile(target) : QUrl::fromUserInput(target);
+    // Wörtlich gelesen, nicht mit `fromUserInput`: Das rät, und aus `mailto:80` oder einer ungültigen
+    // `https:`-Adresse wird dann `http://mailto:80` bzw. `http://https//…`, also ein anderer Rechner, als
+    // der Hinweis nennt.
+    const QUrl url = kind == Span::FilePath ? QUrl::fromLocalFile(target) : QUrl(target);
     if (!url.isValid() || url.scheme().isEmpty() || !isAllowedScheme(url.scheme())) return {};
     if (!url.isLocalFile()) return url;
     // Geöffnet wird der lokale Pfad, nie der fremde URL-Text samt Anfrage und Fragment: Den reichte

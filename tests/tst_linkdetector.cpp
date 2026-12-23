@@ -232,18 +232,36 @@ void TestLinkDetector::urlToOpenPerPlatform_data() {
     url("Windows, kein Laufwerksbuchstabe", P::Windows, "file:///1:/a.txt", "");
     url("Windows, Laufwerk erst nach Punkten", P::Windows, "file:///x/../C:/a.txt", "");
     url("Windows, Ressource", P::Windows, "file::/a.txt", "");
+    url("Windows, Strich statt Doppelpunkt", P::Windows, "file:///C|/x", "");
+    url("Windows, Laufwerk mit umgekehrtem Trenner", P::Windows, "file:///c:\\x", "c:/x");
+    // Bleibt am Laufwerk: Über dessen Wurzel führt kein `..` hinaus.
+    url("Windows, Punkte hinter dem Laufwerk", P::Windows, "file:///C:/x/../..//server/y", "C:/x/../..//server/y");
     for (const P p : {P::Windows, P::MacOS, P::Linux}) {
         const QByteArray os = p == P::Windows ? "Windows, " : p == P::MacOS ? "macOS, " : "Linux, ";
         url((os + "Rechner").constData(), p, "file://server/share/x.txt", "");
         url((os + "localhost").constData(), p, "file://localhost/tmp/x", "");
         url((os + "vier Trenner").constData(), p, "file:////server/share/x.txt", "");
         url((os + "Rechner kodiert").constData(), p, "file:///%2Fserver/share/x.txt", "");
+        url((os + "Laufwerk als Rechner").constData(), p, "file://C:/x", "");
+        url((os + "Netzpfad nach Punkten").constData(), p, "file:///x/..//server/y", "");
+        url((os + "LOCALHOST").constData(), p, "file://LOCALHOST/x", "");
+        url((os + "127.0.0.1").constData(), p, "file://127.0.0.1/x", "");
+        url((os + "Benutzer und Port").constData(), p, "file://user@server:80/x", "");
+        // Ungültig: Qt vergisst den Rechner und nennt den Rest als lokalen Pfad.
+        url((os + "Punkt als Rechner").constData(), p, "file://./x", "");
+        url((os + "Trenner im Rechner").constData(), p, "file://a%2Fb/C:/x", "");
+        // Wörtlich, nichts geraten: Eine Zahl hinter dem Schema ist kein Port.
+        url((os + "mailto mit Zahl").constData(), p, "mailto:80", "mailto:80");
+        url((os + "mailto").constData(), p, "mailto:a@example.com", "mailto:a@example.com");
+        url((os + "Adresse mit Port").constData(), p, "HTTPS://Example.com:8443/a", "https://example.com:8443/a");
+        url((os + "ungueltige Adresse").constData(), p, "https://example.com:99999/a", "");
         url((os + "Adresse").constData(), p, "https://example.com/a?b#c", "https://example.com/a?b#c");
         url((os + "Schema nicht freigegeben").constData(), p, "ssh://example.com/a", "");
     }
     for (const P p : {P::MacOS, P::Linux}) {
         const QByteArray os = p == P::MacOS ? "macOS, " : "Linux, ";
         url((os + "Datei").constData(), p, "file:///a/b.txt", "/a/b.txt");
+        url((os + "Anfrage und Fragment").constData(), p, "file:///a/b.html?x=1#y", "/a/b.html");
         QTest::newRow((os + "Pfad").constData()) << int(p) << QStringLiteral("/a/b#c.txt") << true << QStringLiteral("/a/b#c.txt");
     }
     QTest::newRow("Windows, Pfad") << int(P::Windows) << QStringLiteral("C:/a/b#c.txt") << true << QStringLiteral("C:/a/b#c.txt");
@@ -257,10 +275,19 @@ void TestLinkDetector::urlToOpenPerPlatform() {
     QFETCH(QString, expected);
     const auto p = FileManagerReveal::Platform(platform);
     const QUrl url = urlToOpen(target, isPath ? Span::FilePath : Span::Url, p);
-    QCOMPARE(url.isLocalFile() ? localPathOfUrl(url, p) : url.toString(), expected);
+    // `C:\x` und `C:/x` sind dasselbe; umgesetzt wird es erst auf Windows.
+    const auto same = [p](QString path) {
+        return p == FileManagerReveal::Platform::Windows ? path.replace(QLatin1Char('\\'), QLatin1Char('/')) : path;
+    };
+    QCOMPARE(url.isLocalFile() ? same(localPathOfUrl(url, p)) : url.toString(), expected);
+    // Geöffnet wird, was der Hinweis nennt: dasselbe Schema, derselbe Rechner.
+    if (!isPath && !url.isEmpty()) {
+        QCOMPARE(url.scheme(), target.section(QLatin1Char(':'), 0, 0).toLower());
+        QCOMPARE(url.host(), QUrl(target).host());
+    }
     QVERIFY(!url.isLocalFile() || !(url.hasQuery() || url.hasFragment()));
     if (!isPath && target.startsWith(QLatin1String("file"), Qt::CaseInsensitive))
-        QCOMPARE(localPathOfUrl(QUrl(target), p), expected);
+        QCOMPARE(same(localPathOfUrl(QUrl(target), p)), expected);
 }
 
 void TestLinkDetector::processDirectoryNeverDecides() {
