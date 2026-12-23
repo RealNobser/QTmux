@@ -1791,11 +1791,18 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Ausnahme bei einer Beanstandung:** Ist danach noch ein Schritt offen, geht der Auftrag zurück „zur
   Prüfung“. In „Nachbesserung“ könnte der nächste Prüfer nicht urteilen, und derselbe Commit ließe sich
   nicht noch einmal melden.
-- **Text an Agenten** (`core/PlainText`), zwei Türen statt vieler Ausgaben: Beim EINTRAGEN lehnt
-  `validProject` Steuer-, Format- und Richtungszeichen ab (dieselbe Regel nennt der Entwurf je Feld), dazu die
-  Längen (Name 120, Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). Beim LESEN einer Ablage, die von
-  Hand geändert oder beschädigt sein kann, nimmt `restored` sie heraus; abgelehnt wird die Datei deswegen
-  nicht. Was im Speicher steht, ist sauber, und keine Ausgabe bereinigt noch einmal für sich.
+- **Text an Agenten** (`core/PlainText`), zwei Türen statt vieler Ausgaben. Was im Speicher steht, ist
+  sauber, und keine Ausgabe bereinigt noch einmal für sich.
+  - **Eintragen:** Text des MENSCHEN lehnt `validProject` bzw. `validMembership` ab, wenn Steuer-, Format- oder
+    Richtungszeichen darin stehen (dieselbe Regel nennt der Entwurf je Feld), dazu die Längen (Name 120,
+    Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). Text eines AGENTEN (Titel, Befund, Bitte …) wird
+    still bereinigt: Ein Urteil soll nicht an einem Zeichen scheitern.
+  - **Lesen** einer Ablage, die von Hand geändert oder beschädigt sein kann: Sie wird bereinigt, nicht abgelehnt.
+    🔑 Verschiedenes wird dabei nie gleich: Fiele ein Name mit einem anderen zusammen, bekommt der bereinigte
+    eine Zahl („intern 2“), überall, wo er steht; sonst vereinigten sich zwei Kreise von Prüfern still. Eine
+    beschädigte Kennung wird in beiden Dateien zur selben neuen (`safeGateId`). `LoadResult::cleaned` zählt,
+    `cleanedNotice()` an beiden Ablagen (für QML `TaskBoard::cleanedNotices`) sagt es dem Menschen, und vor
+    dem nächsten Schreiben entsteht eine Sicherung.
   - 🔑 **Mensch und Agent bleiben unterscheidbar:** Text des Menschen steht als Zitat mit `> ` vor jeder Zeile
     unter einem Satz mit seiner Herkunft. Text eines Agenten (Titel, Verweis, Notiz, Ziel) steht in
     Benachrichtigungen nur in Anführungszeichen und über `agentText`, das Anführungs- und Zitatzeichen darin
@@ -1809,8 +1816,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   gesehen hat. `ProjectSettingsSetup` ist der Weg des bisherigen Dialogs und fällt mit ihm.
 - **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
   Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`). Umgekehrt
-  werden Prüfer an der Familie hier zuständig, wenn der neue Name in einem anderen Projekt schon gilt
-  (`profile-joined`).
+  kann der Kreis der Prüfer wachsen, weil jemand den neuen Namen schon trägt. `profile-joined` nennt jeden,
+  der über einen weiter geltenden Schritt neu urteilen darf; verglichen wird vorher gegen nachher, nicht je
+  Ursache.
 - **Belege:** `test_checks`, `test_projectsettingsdraft`, dazu Fälle in `test_mcptaskbook`,
   `test_taskboard`, `test_roleoverview`.
 

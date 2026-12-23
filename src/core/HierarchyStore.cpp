@@ -77,7 +77,8 @@ void HierarchyStore::load()
 {
     m_h = hierarchy::Hierarchy();
     m_dirty = false;
-    m_olderFormat = false;
+    m_backupFirst = false;
+    m_cleanedNotice.clear();
     m_message.clear();
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -110,7 +111,13 @@ void HierarchyStore::load()
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
         // Umgestellt wird mit dem nächsten Schreiben, nicht beim Lesen: Wer nur startet und beendet,
         // behält die alte Datei. Ohne Projekte gibt es nichts umzustellen.
-        m_olderFormat = lr.ok() && lr.version < hierarchy::kFormatVersion && !h.projects().isEmpty();
+        m_backupFirst = lr.ok() && ((lr.version < hierarchy::kFormatVersion && !h.projects().isEmpty()) || lr.cleaned > 0);
+        if (lr.ok() && lr.cleaned > 0) {
+            m_cleanedNotice = tr("Im gespeicherten Aufbau standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt "
+                                 "(betroffene Angaben: %1). Namen, die dadurch gleich hießen, tragen jetzt eine Zahl. Vor dem nächsten "
+                                 "Speichern entsteht eine Sicherung der Datei.").arg(lr.cleaned);
+            qWarning("QTmux: %s", qPrintable(m_cleanedNotice));
+        }
         return;
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_state = LoadState::Unreadable;
@@ -134,6 +141,7 @@ QJsonObject HierarchyStore::status() const
                        {"path", m_path},
                        {"writable", writable()},
                        {"backup", m_backupPath},
+                       {"cleanedNotice", m_cleanedNotice},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
                        {"checkMode", roleaudit::modeKey(m_mode)},
@@ -250,6 +258,13 @@ bool HierarchyStore::makeBackup()
     return true;
 }
 
+void HierarchyStore::dismissCleanedNotice()
+{
+    if (m_cleanedNotice.isEmpty()) return;
+    m_cleanedNotice.clear();
+    touch();   // schreibt die bereinigte Fassung (nach der Sicherung); sonst käme der Satz beim nächsten Start wieder
+}
+
 bool HierarchyStore::saveNow()
 {
     m_saveTimer->stop();
@@ -279,7 +294,7 @@ bool HierarchyStore::commit(const hierarchy::Hierarchy &h, QString *why)
 bool HierarchyStore::writeOut(const QByteArray &data)
 {
     if (!writable()) return false;
-    if ((m_state == LoadState::Unreadable || m_olderFormat) && !makeBackup()) {
+    if ((m_state == LoadState::Unreadable || m_backupFirst) && !makeBackup()) {
         qWarning("QTmux: %s", qPrintable(m_lastWriteError));
         emit saveFailed(m_lastWriteError);
         return false;
@@ -310,7 +325,7 @@ bool HierarchyStore::writeOut(const QByteArray &data)
     }
     m_lastWriteError.clear();
     m_dirty = false;
-    m_olderFormat = false;
+    m_backupFirst = false;
     return true;
 }
 

@@ -86,7 +86,8 @@ void TaskBookStore::load()
 {
     taskbook::Book fresh;
     m_dirty = false;
-    m_olderFormat = false;
+    m_backupFirst = false;
+    m_cleanedNotice.clear();
     m_message.clear();
     m_lastWriteError.clear();
     m_held.clear();
@@ -161,7 +162,12 @@ void TaskBookStore::load()
         m_book = b;
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
         // Wie beim Aufbau: umgestellt mit dem nächsten Schreiben, vorher eine Sicherung.
-        m_olderFormat = lr.ok() && lr.version < taskbook::kFormatVersion && !b.tasks().isEmpty();
+        m_backupFirst = lr.ok() && ((lr.version < taskbook::kFormatVersion && !b.tasks().isEmpty()) || lr.cleaned > 0);
+        if (lr.ok() && lr.cleaned > 0) {
+            m_cleanedNotice = tr("In den gespeicherten Aufträgen standen unzulässige Zeichen; QTmux hat sie beim Lesen entfernt "
+                                 "(betroffene Angaben: %1). Vor dem nächsten Speichern entsteht eine Sicherung der Datei.").arg(lr.cleaned);
+            qWarning("QTmux: %s", qPrintable(m_cleanedNotice));
+        }
         return;
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_book = fresh;
@@ -292,6 +298,7 @@ QJsonObject TaskBookStore::status() const
                        {"acceptsChanges", acceptsChanges()},
                        {"problem", problem()},
                        {"deliveryProblem", m_deliveryProblem},
+                       {"cleanedNotice", m_cleanedNotice},
                        {"lastWriteError", m_lastWriteError},
                        {"dirty", m_dirty},
                        {"open", m_book.openCount()},
@@ -358,6 +365,13 @@ void TaskBookStore::dismissDeliveryProblem()
     if (m_deliveryProblem.isEmpty()) return;
     m_deliveryProblem.clear();
     touch();   // schreibt die Datei ohne den kaputten Teil; sonst käme der Satz beim nächsten Start wieder
+}
+
+void TaskBookStore::dismissCleanedNotice()
+{
+    if (m_cleanedNotice.isEmpty()) return;
+    m_cleanedNotice.clear();
+    touch();   // wie oben
 }
 
 void TaskBookStore::deliveryChanged()
@@ -442,7 +456,10 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
         n.toUid = e.value(QStringLiteral("to")).toString();
         n.kind = e.value(QStringLiteral("kind")).toString().left(64);
         n.text = e.value(QStringLiteral("text")).toString();
-        if (!n.text.contains(QLatin1Char('\n'))) n.text = plaintext::restored(n.text, false);
+        // Unsichtbares fällt weg; ein Steuerzeichen lehnt die Prüfung unten ab.
+        if (plaintext::hasForbidden(n.text, false)
+            && std::none_of(n.text.cbegin(), n.text.cend(), [](QChar c) { return c.category() == QChar::Other_Control; }))
+            n.text = plaintext::clean(n.text, false);
         n.ref.number = e.value(QStringLiteral("number")).toInt();
         n.ref.node = {kind == QLatin1String("family") ? hierarchy::NodeKind::Family : hierarchy::NodeKind::Project,
                       node.value(QStringLiteral("id")).toString()};
@@ -484,9 +501,9 @@ bool TaskBookStore::saveNow()
         // Nie eine Datei schreiben, die der nächste Start nicht mehr liest (das Buch hält die
         // Grenze selbst ein; das hier ist nur die zweite Sicherung).
         err = tr("Das Auftragsbuch ist größer als die Lesegrenze.");
-    } else if (m_olderFormat && filebackup::makeCopy(m_path, &backup).isEmpty() && !backup.isEmpty()) {
+    } else if (m_backupFirst && filebackup::makeCopy(m_path, &backup).isEmpty() && !backup.isEmpty()) {
         err = tr("Die Sicherung „%1“ ließ sich nicht anlegen.").arg(backup);
-    } else if (m_olderFormat = false, data = withDelivery(data, delivery); m_writerForTest) {
+    } else if (m_backupFirst = false, data = withDelivery(data, delivery); m_writerForTest) {
         ok = m_writerForTest(m_path, data, &err);
     } else {
         QDir().mkpath(QFileInfo(m_path).absolutePath());

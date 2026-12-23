@@ -899,6 +899,29 @@ private slots:
             QVERIFY(QStringList({"open", "passed", "flagged", "waived"}).contains(g.toMap().value("state").toString()));
     }
 
+    /// Hinweise nach dem Lesen beschädigter Dateien; abhaken schreibt die bereinigte Fassung.
+    void cleanedFilesAreTold()
+    {
+        Rig rig({Gate{GateKind::Test, {}}}, hierarchy::ReleaseRule::HumanOnly);
+        QVERIFY(rig.board.cleanedNotices().isEmpty());
+        const QString path = rig.store.filePath();
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QByteArray data = f.readAll();
+        f.close();
+        data.replace("\"name\":\"Test\"", "\"name\":\"Te\\u200bst\"");
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        f.close();
+        rig.store.load();
+        const QVariantList n = rig.board.cleanedNotices();
+        QCOMPARE(n.size(), 1);
+        QCOMPARE(n.first().toMap().value("key").toString(), QStringLiteral("structure"));
+        QVERIFY(!n.first().toMap().value("text").toString().isEmpty());
+        QSignalSpy changed(&rig.board, &TaskBoard::waitingChanged);
+        rig.board.dismissCleaned(QStringLiteral("structure"));
+        QVERIFY(changed.size() >= 1 && rig.board.cleanedNotices().isEmpty());
+    }
+
     void withoutStoresNothing()
     {
         TaskBoard b;

@@ -1647,7 +1647,9 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
     };
     // K5: Ein Buch vor QTMUX-187 nennt keine Namen. Steht der Schritt noch in der Kette, heißt er am Urteil
     // wie dort (auch „Test 2“); für einen entfernten bleibt der Vorgabename.
-    if (std::exchange(m_namesPending, false)) {
+    // Erst mit einem Aufbau, der etwas nennt: Ein noch leerer verbrauchte die eine Gelegenheit.
+    if (m_namesPending && !h.projects().isEmpty()) {
+        m_namesPending = false;
         for (Task &t : m_tasks) {
             QHash<QString, QString> names;
             for (const Gate &g : gatesOf(h, t)) names.insert(hierarchy::gateKey(g), g.name);
@@ -2128,10 +2130,11 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
 
     // Bis QTMUX-187 hingen Urteile und Ausnahmen an Art und Prüfprofil. Die Kennung rechnet
     // `derivedGateId` aus Projekt und altem Schlüssel, genau wie beim Lesen des Aufbaus.
-    const auto adopt = [&r](const Task &t, QString *gate, QString *name) {
+    plaintext::Restorer texts;
+    const auto adopt = [&r, &texts](const Task &t, QString *gate, QString *name) {
         if (r.version >= 2 || gate->isEmpty()) {
-            *gate = plaintext::restored(*gate, false);   // wie die Kennung im Aufbau
-            *name = plaintext::restored(*name, false);
+            if (const QString id = hierarchy::safeGateId(*gate); id != *gate) { *gate = id; ++texts.cleaned; }   // wie im Aufbau
+            texts.line(name);
             return;
         }
         if (const std::optional<Gate> g = hierarchy::gateFromKey(*gate)) *name = hierarchy::defaultGateName(*g);
@@ -2170,9 +2173,9 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             || !rd.ms(o, "updated", &t.updatedMs))
             return fail(LoadResult::Error::Invalid, rd.why);
         // Von Hand geändert oder beschädigt: Verbotenes fällt hier heraus, nicht an jeder Ausgabe.
-        t.title = plaintext::restored(t.title, false);
-        t.pointer = plaintext::restored(t.pointer, false);
-        t.branch = plaintext::restored(t.branch, false);
+        texts.line(&t.title);
+        texts.line(&t.pointer);
+        texts.line(&t.branch);
         const std::optional<State> s = stateFromKey(state);
         if (!s || t.recipientUid.isEmpty() || (!t.commit.isEmpty() && !validCommit(t.commit)))
             return fail(LoadResult::Error::Invalid, QStringLiteral("state"));
@@ -2206,8 +2209,9 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(jo, "instructions", &j.instructions, hierarchy::limits::kMaxInstructions))
                 return fail(LoadResult::Error::Invalid, rd.why);
             adopt(t, &j.gate, &j.gateName);
-            j.finding = plaintext::restored(j.finding, true);
-            j.instructions = plaintext::restored(j.instructions, true);
+            texts.block(&j.finding);
+            texts.line(&j.byUid);
+            texts.block(&j.instructions);
             if (verdict != QLatin1String("passed") && verdict != QLatin1String("flagged"))
                 return fail(LoadResult::Error::Invalid, QStringLiteral("verdict"));
             j.verdict = verdict == QLatin1String("passed") ? Verdict::Passed : Verdict::Flagged;
@@ -2228,8 +2232,9 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
                 || !rd.str(xo, "gateName", &e.gateName, hierarchy::limits::kMaxGateName))
                 return fail(LoadResult::Error::Invalid, rd.why);
             adopt(t, &e.gate, &e.gateName);
-            e.reason = plaintext::restored(e.reason, true);
-            e.note = plaintext::restored(e.note, true);
+            texts.block(&e.reason);
+            texts.line(&e.requestedBy);
+            texts.block(&e.note);
             if (st == QLatin1String("pending")) e.status = Exception::Status::Pending;
             else if (st == QLatin1String("granted")) e.status = Exception::Status::Granted;
             else if (st == QLatin1String("declined")) e.status = Exception::Status::Declined;
@@ -2241,7 +2246,8 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             QString target;
             if (!kind || !rd.str(sv.toObject(), "target", &target, limits::kMaxShipmentTarget) || target.isEmpty())
                 return fail(LoadResult::Error::Invalid, QStringLiteral("shipment"));
-            t.shipment = Shipment{*kind, plaintext::restored(target, false)};
+            texts.line(&target);
+            t.shipment = Shipment{*kind, target};
         }
         const QJsonValue rv = o.value(QStringLiteral("release"));
         if (rv.isObject()) {
@@ -2261,7 +2267,8 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             if (!rd.ms(ho, "at", &e.atMs) || !rd.str(ho, "op", &e.op, 64) || !rd.str(ho, "by", &e.byUid, 256)
                 || !rd.str(ho, "state", &e.state, 64) || !rd.str(ho, "detail", &e.detail, limits::kMaxDetail))
                 return fail(LoadResult::Error::Invalid, rd.why);
-            e.detail = plaintext::restored(e.detail, true);   // Notiz einer Rückgabe: mehrere Zeilen
+            texts.block(&e.detail);   // Notiz einer Rückgabe: mehrere Zeilen
+            for (QString *raw : {&e.op, &e.state, &e.byUid}) texts.line(raw);
             t.history << e;
         }
         if (const QString rk = o.value(QStringLiteral("recipientRole")).toString(); !rk.isEmpty()) {
@@ -2319,6 +2326,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         b.m_maxBytesForTest = out->m_maxBytesForTest;
         b.bytes();   // D4: einmal beim Laden, damit die erste Änderung es nicht muss
         b.m_namesPending = r.version < 2;
+        r.cleaned = texts.cleaned;
         *out = std::move(b);
     }
     return r;
