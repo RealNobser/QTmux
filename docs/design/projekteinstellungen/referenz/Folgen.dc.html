@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Folgen vor dem Speichern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ps-hell{color-scheme:light;--main:#FDFDFD;--sb:#F2F2F2;--el:#E6E6E8;--hov:#D9D9DB;--sel:#BFD2FB;--bd:#C7C7C9;--fg:#1B1D26;--mut:#5A5D6A;--acc:#2F6DF5;--link:#1B1D26;--acct:#FFFFFF;--ok:#078737;--warn:#765B0D;--dan:#BE3432;--r-worker:#2A62D8;--r-rev:#B4520A;--r-test:#0A7A93}
+.ps-dunkel{color-scheme:dark;--main:#1E1F29;--sb:#282933;--el:#32333D;--hov:#3E3F49;--sel:#304069;--bd:#4E4F58;--fg:#E6E7EE;--mut:#898C9C;--acc:#5B8CFF;--link:#E6E7EE;--acct:#111111;--ok:#46D369;--warn:#F5C451;--dan:#FD6F63;--r-worker:#6E9BFF;--r-rev:#F59A4A;--r-test:#3CCBE6}
+.ps-mut{color:var(--mut)}.ps-l{font-size:12px;line-height:16px;color:var(--mut)}
+.ps-h{font-size:12px;line-height:16px;font-weight:600;color:var(--mut);padding:0 8px 6px}
+.ps-f{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--main);color:var(--fg);font:inherit;padding:0 8px;width:100%}
+.ps-ta{padding:5px 8px;resize:none;display:block;line-height:18px}
+.ps-b{height:28px;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;background:var(--el);color:var(--fg);font:inherit;font-weight:500;padding:0 12px;white-space:nowrap;cursor:pointer;flex:none}
+.ps-b:hover{background:var(--hov)}.ps-b:disabled,.ps-p:disabled{opacity:.45;cursor:default}.ps-p{font-weight:600}
+.ps-link{border:0;background:none;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;padding:2px 4px;cursor:pointer;white-space:nowrap}
+.ps-row{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;box-sizing:border-box;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;text-align:left;padding:0 8px;cursor:pointer;position:relative}
+.ps-row:hover{background:var(--hov)}.ps-on,.ps-on:hover{background:var(--sel)}
+.ps-node{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 8px;position:relative}
+.ps-rail{width:20px;align-self:stretch;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
+.ps-ln{position:absolute;left:9px;top:0;bottom:0;border-left:2px solid var(--mut);opacity:.55}.ps-lnb{top:50%}.ps-lnt{bottom:50%}
+.ps-num{position:relative;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--mut);background:var(--main);color:var(--fg);font-size:11px;line-height:17px;font-weight:700;text-align:center}
+.ps-dot{position:relative;width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--mut);background:var(--sb)}
+.ps-chip{display:inline-flex;align-items:center;gap:6px;height:24px;box-sizing:border-box;border:1px solid var(--bd);border-radius:12px;padding:0 10px;background:var(--sb);white-space:nowrap}
+.ps-pop{position:absolute;z-index:5;background:var(--main);border:1px solid var(--bd);border-radius:8px;padding:4px;box-sizing:border-box}
+.ps-mi{display:flex;gap:8px;width:100%;box-sizing:border-box;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;text-align:left;padding:6px 8px;cursor:pointer}.ps-mi:hover{background:var(--hov)}
+.ps button:focus-visible,.ps input:focus-visible,.ps textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ps-on .ps-sub,.ps-row:hover .ps-sub,.ps-on .ps-mut,.ps-row:hover .ps-mut,.ps-pop .ps-mut{color:var(--fg)!important}
+.ps-pop{background:var(--el)}
+.ps-mi.ps-on{background:var(--sel)}
+.ps *{scrollbar-width:thin;scrollbar-color:var(--mut) transparent}
+.sp p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+.cap{font-size:13px;line-height:18px;font-weight:700;color:#1B1D26}
+.tb{border-collapse:collapse;width:100%;font-size:13px;line-height:18px}.tb th{text-align:left;font-size:12px;color:#5A5D6A;padding:6px 12px 6px 0;border-bottom:1px solid #C7C7C9}.tb td{vertical-align:top;padding:6px 12px 6px 0;border-bottom:1px solid #E6E6E8}
+</style>
+</helmet>
+<div style="width:1744px;box-sizing:border-box;padding:56px 48px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:600;color:#5A5D6A">Tafel 5</div><h1 style="margin:0;font-size:32px;line-height:40px">Erst die Folgen, dann speichern</h1></div>
+<div class="sp" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;padding:18px 0 12px;border-top:1px solid #DADBDF;border-bottom:1px solid #DADBDF"><div><p><b>Harmlos.</b> Die Fußzeile sagt es, „Speichern“ speichert sofort.</p><p><b>Zu bestätigen.</b> „Folgen ansehen …“ führt auf diese Seite. „Speichern“ dort ist die Bestätigung.</p></div><div><p><b>Schwer.</b> Kästen mit Rand in Gefahrenfarbe stehen oben. „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. Nur zwei Dinge sind schwer: Arbeit gilt ungeprüft als frei, oder ein Agent gibt die Auslieferung frei.</p></div><div><p><b>Viele Aufträge.</b> Bis vier stehen alle da, ab fünf die ersten drei und „und {n} weitere zeigen“. Häkchen und Knöpfe rollen nie mit.</p></div></div>
+<div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Harmlos: nur eine Prüfanweisung ergänzt</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="harmlos" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="harmlos" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Zu bestätigen, drei Aufträge</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen3" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen3" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Schwer, zwölf Aufträge, noch nicht bestätigt</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen12" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen12" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Schwer, bestätigt</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen12ja" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="folgen12ja" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Von anderer Stelle geändert: nicht gespeichert, neu gezeigt</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="geaendert" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="geaendert" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Esc oder „Abbrechen“ mit ungespeicherten Änderungen</div><div style="display:flex;gap:32px;align-items:flex-start"><div class="ps-hell" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="verwerfen" theme="hell" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div><div class="ps-dunkel" style="padding:24px;border-radius:12px;background:var(--sb)"><dc-import name="ProjektDialog" preset="verwerfen" theme="dunkel" lang="de" w="760" h="600" hint-size="760px,600px"></dc-import></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1744,"height":4580}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
