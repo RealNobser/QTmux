@@ -32,6 +32,14 @@ inline bool realFonts()
     return fm.horizontalAdvance(QStringLiteral("iiiiiiii")) < fm.horizontalAdvance(QStringLiteral("WWWWWWWW")) * 0.8;
 }
 
+/// Kommen Tasten und Fokus im Fenster an? Wenn nicht, sagt die Ausgabe, dass die Prüfung dahinter entfällt.
+inline bool keysArrive(QWindow *w)
+{
+    if (w->isActive()) return true;
+    qInfo().noquote() << "Ungeprüft in" << QTest::currentTestFunction() << "– das Fenster ist hier nicht aktiv: Fokus und Tasten.";
+    return false;
+}
+
 }  // namespace qtmux_test
 
 /// Überspringen nur, wo es erwartet ist: unter Windows (und bei nachgestellten breiten Zeichen).

@@ -159,9 +159,10 @@ AppDialog {
         keep("profiles", overview.reviewProfiles(nodeKind, nodeId))
         keep("capabilityLines", has ? overview.capabilities(sessionUid, nodeKind, nodeId, role) : [])
         consequences = currentConsequences()
-        if (visible && openedRunning && has) {
+        if (visible && has) {
+            // Nicht mehr zu finden ist immer beendet; „läuft nicht“ nur, wenn sie beim Öffnen lief.
             const s = overview.session(sessionUid)
-            sessionEnded = !s || !s.uid || !s.running
+            sessionEnded = !s || !s.uid || (openedRunning && !s.running)
         } else {
             sessionEnded = false
         }

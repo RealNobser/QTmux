@@ -853,8 +853,12 @@ ApplicationWindow {
             .map(c => ({ kind: c.kind, id: c.id, label: c.label, allowed: roleOverview.dropCheck(uid, c.kind, c.id, "").allowed === true }))
     }
     // Menü der Seitenleiste: mit der Maus am Zeiger, mit der Tastatur an der Zeile.
-    function popupSidebarMenu(menu) {
-        if (sidebar.menuAnchor) menu.popup(sidebar.menuAnchor, 0, sidebar.menuAnchor.height)
+    function popupSidebarMenu(menu) { window.popupMenu(menu, sidebar.menuAnchor) }
+    // 🔑 Mit `anchor` (Tastatur) hängt das Menü danach an diesem Element. Verschwindet es (Übersicht zu, Kachel
+    // geschlossen), hat das Menü kein Fenster mehr, und `popup()` am Mauszeiger täte ohne die Zeile nichts.
+    function popupMenu(menu, anchor) {
+        if (!menu.parent) menu.parent = window.contentItem
+        if (anchor) menu.popup(anchor, 0, anchor.height)
         else menu.popup()
     }
 
@@ -4497,9 +4501,7 @@ ApplicationWindow {
         nodeMenu.dir = kind === "project" ? sidebarModel.projectDir(id) : ""
         nodeMenu.families = familyDialog.setup.families()
         nodeMenu.familyId = p ? p.familyId : ""
-        const anchor = inOverview && overviewLoader.item ? overviewLoader.item.menuAnchor : null
-        if (anchor) nodeMenu.popup(anchor, 0, anchor.height)
-        else if (inOverview) nodeMenu.popup()
+        if (inOverview) window.popupMenu(nodeMenu, overviewLoader.item ? overviewLoader.item.menuAnchor : null)
         else window.popupSidebarMenu(nodeMenu)
     }
     function openRoleDialogForCurrent() {
@@ -4636,25 +4638,31 @@ ApplicationWindow {
         }
         onLoaded: item.forceActiveFocus()
     }
+    // Der Dialog gibt den Fokus dahin zurück, woher er kam. Endete dort inzwischen die Sitzung, gäbe es die
+    // Stelle nicht mehr, und Tasten gingen bis zum nächsten Klick ins Leere.
+    function focusAfterDialog() {
+        if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+        else if (window.activeFocusItem === window.contentItem) window.focusActivePane()
+    }
     Connections {
         target: roleDialog
-        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+        function onClosed() { window.focusAfterDialog() }
     }
     Connections {
         target: projectSettingsDialog
         function onClosed() {
             if (window.roleDialogWaits) { window.roleDialogWaits = false; roleDialog.resume() }
-            else if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+            else window.focusAfterDialog()
         }
     }
     Connections {
         target: familyDialog
-        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+        function onClosed() { window.focusAfterDialog() }
     }
 
     Connections {
         target: decisionDialog
-        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+        function onClosed() { window.focusAfterDialog() }
     }
 
     // --- Mehrzeilige-Einfügung-Warnung -------------------------------------
@@ -4699,12 +4707,14 @@ ApplicationWindow {
             // Toasts nennen Namen von Projekten, Gruppen und Pfaden: nie als Rich Text lesen.
             textFormat: Text.PlainText
             text: toast.text
-            width: Math.min(Math.ceil(implicitWidth), window.width - 60)   // lange Namen: gekürzt statt hinausgelaufen
-            elide: Text.ElideRight
+            // Ein langer Grund bricht um: Er läuft nicht aus dem Fenster und verliert sein Ende nicht.
+            width: Math.min(Math.ceil(implicitWidth), window.width - 60)
+            wrapMode: Text.Wrap
             color: Theme.textBright
             font.pixelSize: 12
         }
-        Timer { id: hideTimer; interval: 2600; onTriggered: toast.opacity = 0 }
+        Timer { id: hideTimer; interval: Math.max(2600, toast.text.length * 60);   // Zeit zum Lesen
+                onTriggered: toast.opacity = 0 }
     }
 
     // --- Gruppen-Kontextmenüs (QTMUX-42) ------------------------------------

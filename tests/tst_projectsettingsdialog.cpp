@@ -239,7 +239,7 @@ private slots:
         const auto unsaved = [&] { return r.p().release == ReleaseRule::HumanOnly && r.dlg->property("visible").toBool(); };
         QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
         QVERIFY(unsaved());
-        if (r.win->isActive()) {
+        if (qtmux_test::keysArrive(r.win)) {
             r.item("maxSessions")->forceActiveFocus();
             QTest::keyClick(r.win, Qt::Key_Return);
             r.item("severeCheck")->forceActiveFocus(Qt::TabFocusReason);
@@ -298,7 +298,7 @@ private slots:
         QVERIFY(r.dlg->property("canApply").toBool() && !r.canApply());
         QVERIFY(QMetaObject::invokeMethod(r.dlg, "apply"));
         QCOMPARE(r.p().maxSessions, 0);
-        if (r.win->isActive()) {
+        if (qtmux_test::keysArrive(r.win)) {
             r.item("maxSessions")->forceActiveFocus();
             QTest::keyClick(r.win, Qt::Key_Return);
             QCOMPARE(r.p().maxSessions, 0);

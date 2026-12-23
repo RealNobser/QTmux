@@ -666,7 +666,8 @@ endif()
 # Die Regeln zu Fokus und Tasten auch ohne aktives Fenster, auf jeder Plattform. Der Windows-Runner hat
 # das Fenster mal aktiv, mal nicht (Laeufe 50962039113 und 51003198542): Darauf ist kein Verlass.
 add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain
-    overviewRulesHoldWithoutAnActiveWindow sidebarFollowsTheStructure)
+    overviewRulesHoldWithoutAnActiveWindow sidebarFollowsTheStructure profileFromTheRoleDialog
+    theWorldChangesBehindTheSettings groupOfTheSameNameStaysAGroup familyWaysInTheProgram)
 set_tests_properties(test_overviewmain_inactive PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_INACTIVE=1")
 

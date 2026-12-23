@@ -156,6 +156,7 @@ class TestOverviewMain : public QObject {
     qtmux::SessionModel *m_sessions = nullptr;
     qtmux::WindowModel *m_windows = nullptr;
     QString m_shell;             // Programm der Sitzungen, s. testShell()
+    QString m_saidInactive;   // siehe keysArrive()
     bool m_reportedInactive = false;
     QStringList m_qmlWarnings;   // alle Warnungen der Engine seit dem Laden (P9)
 
@@ -409,6 +410,27 @@ class TestOverviewMain : public QObject {
     }
     bool terminalHasFocus() const { return isInside(focusTarget(), child("paneTreeLoader")); }
     bool overviewHasFocus() const { return isInside(focusTarget(), overviewItem()); }
+    // Kommen Tasten und Fokus hier an? Ohne aktives Fenster entfällt die Prüfung dahinter, und die Ausgabe sagt
+    // es, je Fall einmal: Ein grüner Fall soll nicht verschweigen, was er ausließ.
+    bool keysArrive()
+    {
+        if (m_win->isActive()) return true;
+        const QString now = QString::fromLatin1(QTest::currentTestFunction()) + u'(' + QString::fromLatin1(QTest::currentDataTag()) + u')';
+        if (now != m_saidInactive)
+            qInfo().noquote() << "Ungeprüft in" << now << "– das Fenster ist hier nicht aktiv: Fokus und Tasten.";
+        m_saidInactive = now;
+        return false;
+    }
+    // Rollt die Fläche um `it`, bis es oben steht, wie es ein Mensch mit dem Rad tut.
+    void rollTo(QQuickItem *it)
+    {
+        QQuickItem *area = it->parentItem();
+        while (area && !area->inherits("QQuickFlickable")) area = area->parentItem();
+        if (!area) return;
+        const qreal most = qMax<qreal>(0, area->property("contentHeight").toReal() - area->height());
+        area->setProperty("contentY", qBound<qreal>(0, area->property("contentY").toReal() + it->mapToItem(area, QPointF()).y() - 20, most));
+        (void)sceneStill(m_win);
+    }
     // Eine Taste direkt an das Element mit dem Fokus, ohne aktives Fenster.
     void sendKey(Qt::Key key, const QString &text = {}, QQuickItem *to = nullptr)
     {
@@ -443,7 +465,7 @@ class TestOverviewMain : public QObject {
     // Kürzel als Taste, wo das Fenster aktiv ist, sonst über `fire`.
     void shortcut(const QKeySequence &seq)
     {
-        if (m_win->isActive()) QTest::keySequence(m_win, seq);
+        if (keysArrive()) QTest::keySequence(m_win, seq);
         else QVERIFY2(fire(seq), qPrintable(seq.toString()));
     }
 
@@ -661,7 +683,7 @@ private slots:
         showWindow(0);
         QTRY_COMPARE(m_windows->activeRow(), 0);
         QTRY_VERIFY(terminalHasFocus());
-        if (m_win->isActive()) QCOMPARE(focusTarget(), m_win->activeFocusItem());   // die Kette stimmt
+        if (keysArrive()) QCOMPARE(focusTarget(), m_win->activeFocusItem());   // die Kette stimmt
         const int panes = prop("paneCount").toInt();
 
         // Gegenprobe zuerst: Ohne Übersicht wirken Kürzel und Taste.
@@ -1502,7 +1524,7 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         // Nach dem Menü geht es an derselben Zeile weiter.
         // Ein Popup gibt den Fokus nur im aktiven Fenster zurück; sonst tut es hier der Test.
-        if (!m_win->isActive()) nav->forceActiveFocus();
+        if (!keysArrive()) nav->forceActiveFocus();
         QVERIFY(nav->hasFocus());
         QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[2]));
         key(Qt::Key_Return);
@@ -1727,7 +1749,7 @@ private slots:
         QCOMPARE(role->property("nodeId").toString(), m_store->hierarchy().projects().first().id);
         QVERIFY(!part("bareNote")->isVisible() && part("role-worker")->isVisible());
         // Der geklickte Knopf ist jetzt unsichtbar; das Fenster behält die Tastatur trotzdem.
-        QVERIFY(!m_win->isActive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()));
+        QVERIFY(!keysArrive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()));
         QVERIFY(!terminalHasFocus());
         QVERIFY(QMetaObject::invokeMethod(role, "close"));
         QTRY_VERIFY(!role->property("visible").toBool());
@@ -1791,7 +1813,7 @@ private slots:
         const auto part = [&](QObject *d, const char *n) { return itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
         const auto only = [&](QObject *up, QObject *down) {
             return QTest::qWaitFor([&] { return up->property("opened").toBool() && !down->property("visible").toBool(); }, 3000)
-                   && dialogsSettled(up) && !terminalHasFocus();
+                   && dialogsSettled(up) && (!keysArrive() || !terminalHasFocus());
         };
         // Wie ein Mensch: Mit der Tastatur trägt der Knopf den Fokusring, und Enter löst ihn aus. Mit der Maus wird erst
         // hingerollt (das kleinste Fenster zeigt nicht alles) und dann getroffen, was im Bild steht.
@@ -1801,6 +1823,7 @@ private slots:
             b->forceActiveFocus(keys ? Qt::TabFocusReason : Qt::OtherFocusReason);
             QCoreApplication::processEvents();
             if (!sceneStill(m_win)) return false;
+            if (!keysArrive()) rollTo(b);   // sonst rollt der Fokus hin
             for (QQuickItem *p = b->parentItem(); p; p = p->parentItem())
                 if (p->clip() && !p->mapRectToScene(QRectF(0, 0, p->width(), p->height())).contains(sceneCenter(b))) {
                     qWarning() << n << "ist hinausgerollt" << sceneCenter(b);
@@ -1824,7 +1847,7 @@ private slots:
             if (!QTest::qWaitFor([&] { return part(settings, "profileName") != nullptr; })) return false;
             QQuickItem *field = part(settings, "profileName");
             field->forceActiveFocus();
-            if (m_win->isActive()) {
+            if (keysArrive()) {
                 typeText(m_win, name);
             } else {
                 field->setProperty("text", name);
@@ -1863,7 +1886,7 @@ private slots:
         QCOMPARE(m_store->hierarchy().project(chosen.id)->reviewProfiles, QStringList{QStringLiteral("sicherheit")});
         QCOMPARE(role->property("profiles").toStringList(), QStringList({QString(), QStringLiteral("sicherheit")}));
         QVERIFY(part(role, "profileBox")->isEnabled());
-        if (m_win->isActive()) QVERIFY2(part(role, "profileBox")->hasActiveFocus(), "Nach dem Anlegen steht die Tastatur am Prüfprofil");
+        if (keysArrive()) QVERIFY2(part(role, "profileBox")->hasActiveFocus(), "Nach dem Anlegen steht die Tastatur am Prüfprofil");
         QVERIFY(choose(1) && same(QStringLiteral("sicherheit")));
 
         // Das gewählte fällt in den Einstellungen weg.
@@ -1886,7 +1909,7 @@ private slots:
         QCOMPARE(m->node.id, chosen.id);
         QCOMPARE(m->reviewProfile, QStringLiteral("sicherheit"));
         const auto home = [&] { return overview ? overviewHasFocus() : terminalHasFocus(); };
-        if (m_win->isActive()) QTRY_VERIFY(home());
+        if (keysArrive()) QTRY_VERIFY(home());
 
         // Projekteinstellungen auf ihrem eigenen Weg führen nicht hierher.
         QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, chosen.id)));
@@ -1895,7 +1918,7 @@ private slots:
         QTRY_VERIFY(!settings->property("visible").toBool());
         QCoreApplication::processEvents();
         QVERIFY(!role->property("visible").toBool());
-        if (m_win->isActive()) QTRY_VERIFY(home());
+        if (keysArrive()) QTRY_VERIFY(home());
 
         // Das Projekt ist inzwischen fort: ein Hinweis, und der Rollen-Dialog bleibt.
         QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
@@ -1905,8 +1928,103 @@ private slots:
         if (keys) QTest::keyClick(m_win, Qt::Key_Escape);
         else QVERIFY(hit(role, "cancelButton"));
         QTRY_VERIFY(!role->property("visible").toBool());
-        if (m_win->isActive()) QTRY_VERIFY(home());
+        if (keysArrive()) QTRY_VERIFY(home());
     }
+    // Während die Projekteinstellungen aus dem Rollen-Dialog offen sind, endet die Sitzung oder verschwindet das
+    // Projekt: Der Rollen-Dialog kommt zurück, sagt es und lässt nichts übernehmen.
+    void theWorldChangesBehindTheSettings_data()
+    {
+        QTest::addColumn<bool>("session");
+        QTest::newRow("sitzung-endet") << true;
+        QTest::newRow("projekt-fort") << false;
+    }
+    void theWorldChangesBehindTheSettings()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(bool, session);
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
+        const int windows = m_windows->count();
+        qtmux::Session *s = addWindow();
+        QVERIFY(s);
+        const QString who = s->uid(), project = QStringLiteral("wandel");
+        QVERIFY(m_store->upsertProject({.id = project, .name = QStringLiteral("Wandel")}));
+        QVERIFY(m_store->setMembership({who, {NodeKind::Project, project}, Role::Worker, {}}));
+        const auto drop = [&] {
+            if (m_windows->count() == windows) return;
+            QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, m_windows->count() - 1));
+            dropClosedTiles();
+        };
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {settings, role, role}) QMetaObject::invokeMethod(d, "close");
+            drop();
+            m_store->clearMembership(who);
+            m_store->removeProject(project);
+        });
+        const auto press = [&](QObject *d, const char *n) {
+            QQuickItem *b = itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n));
+            if (!b || !b->isVisible() || !b->isEnabled()) return false;
+            b->forceActiveFocus();   // rollt hin
+            if (!sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(b));
+            return true;
+        };
+        const auto only = [&](QObject *up, QObject *down) {
+            return QTest::qWaitFor([&] { return up->property("opened").toBool() && !down->property("visible").toBool(); }, 3000) && dialogsSettled(up);
+        };
+        QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("project")),
+                                          Q_ARG(QVariant, project), Q_ARG(QVariant, QStringLiteral("reviewer"))));
+        QVERIFY(only(role, settings));
+        QVERIFY(itemNamed(role->property("contentItem").value<QQuickItem *>(), QStringLiteral("applyButton"))->isEnabled());
+        QVERIFY(press(role, "settingsButton") && only(settings, role));
+
+        if (session) drop();
+        else QVERIFY(m_store->removeProject(project));
+        QVERIFY(QTest::qWaitFor([&] { return settings->property("opened").toBool(); }) && dialogsSettled(settings));
+        QVERIFY(press(settings, "settingsCancel") && only(role, settings));
+
+        QCOMPARE(role->property("sessionUid").toString(), who);
+        QCOMPARE(role->property("sessionEnded").toBool(), session);
+        const auto part = [&](const char *n) { return itemNamed(role->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        QVERIFY(!part("applyButton")->isEnabled());
+        const QString said = role->property("outsideText").toString();
+        if (session) {
+            QTRY_VERIFY(part("endedLabel")->isVisible());
+            QVERIFY(!part("outsideLabel")->isVisible());
+        } else {
+            QVERIFY(role->property("orphaned").toBool());
+            QTRY_VERIFY(part("outsideLabel")->isVisible());
+            QVERIFY2(said.startsWith(QStringLiteral("Die Zugehörigkeit wurde inzwischen an anderer Stelle geändert. Jetzt gilt: "))
+                         && !said.contains(QStringLiteral("undefined")), qPrintable(said));
+        }
+        QVERIFY(press(role, "cancelButton"));
+        QTRY_VERIFY(!role->property("visible").toBool());
+        if (keysArrive()) QVERIFY2(QTest::qWaitFor([&] { return terminalHasFocus(); }, 3000), qPrintable(QDebug::toString(focusTarget())));
+    }
+
+    // Ein Hinweis verliert sein Ende nicht und läuft nicht aus dem Fenster; ein kurzer bleibt einzeilig.
+    void aLongToastWraps()
+    {
+        QObject *toast = byId(QStringLiteral("toast"));
+        auto *text = qobject_cast<QQuickItem *>(byId(QStringLiteral("toastText")));
+        QVERIFY(toast && text);
+        const QSize was = m_win->size();
+        const auto tidy = qScopeGuard([&] { m_win->resize(was); });
+        m_win->resize(m_win->minimumSize());
+        const auto show = [&](const QString &t) { QMetaObject::invokeMethod(m_win, "notifyToast", Q_ARG(QVariant, t)); return sceneStill(m_win); };
+        QVERIFY(show(QStringLiteral("Kurz.")));
+        QCOMPARE(text->property("lineCount").toInt(), 1);
+        const QString longText = QStringLiteral("Der Aufbau ließ sich nicht speichern: ") + QStringLiteral("kein Platz auf dem Datenträger, ").repeated(8) + QStringLiteral("Ende.");
+        QVERIFY(show(longText));
+        QCOMPARE(text->property("text").toString(), longText);
+        QVERIFY(text->property("lineCount").toInt() > 1 && !text->property("truncated").toBool());
+        auto *box = qobject_cast<QQuickItem *>(toast);
+        const QRectF frame = box->mapRectToScene(QRectF(0, 0, box->width(), box->height()));
+        QVERIFY(QRectF(QPointF(), QSizeF(m_win->size())).contains(frame));
+        QVERIFY(frame.contains(text->mapRectToScene(QRectF(0, 0, text->property("contentWidth").toReal(), text->property("contentHeight").toReal()))));
+        if (const QString d = qEnvironmentVariable("QTMUX_SIDEBAR_SHOT_DIR"); !d.isEmpty()) m_win->grabWindow().save(d + QStringLiteral("/hinweis-lang.png"));
+    }
+
     // Das Rezept „Nachprüfung“ (N1 bis N7) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
     // dieser Reihenfolge. Ein Rezept, das niemand nachgefahren hat, versprach schon einmal einen Menüeintrag, den es
     // nicht gab. Eigener ctest-Lauf (`_recipe`), denn er braucht ein frisches Profil.
@@ -2060,7 +2178,7 @@ private slots:
         QVERIFY(press(QStringLiteral("Neue Gruppe …")));
         QTRY_VERIFY(says(QStringLiteral("Fenster einer Gruppe stehen in der Seitenleiste zusammen")));
         QVERIFY(sceneStill(m_win));
-        if (m_win->isActive()) {
+        if (keysArrive()) {
             typeText(m_win, QStringLiteral("geraet"));
             QTest::keyClick(m_win, Qt::Key_Return);
         } else {
@@ -2135,7 +2253,7 @@ private slots:
         const auto enter = [&](QObject *d, const QString &name, const QString &text) {
             if (!clickOn(d, name)) return false;
             QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
-            if (m_win->isActive()) typeText(m_win, text);
+            if (keysArrive()) typeText(m_win, text);
             else { f->setProperty("text", text); QMetaObject::invokeMethod(f, "textEdited"); }
             return QTest::qWaitFor([&] { return f->property("text").toString() == text; });
         };
@@ -2314,14 +2432,14 @@ private slots:
         QVERIFY(!terminalHasFocus());
         // Das Fenster selbst behält die Tastatur, auch wenn das Namensfeld mit Fokus verschwindet und
         // wiederkommt; sonst hielte sie danach kein Dialog mehr.
-        auto windowKeeps = [&] { return !m_win->isActive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()); };
+        auto windowKeeps = [&] { return !keysArrive() || (m_win->activeFocusItem() && m_win->contentItem()->hasActiveFocus()); };
         QVERIFY(windowKeeps());
         project->setProperty("joinOn", false);
         for (QObject *o : project->findChildren<QObject *>())
             if (o->objectName() == QLatin1String("nameField")) QVERIFY(QMetaObject::invokeMethod(o, "forceActiveFocus"));
         QCOMPARE(focusTarget()->objectName(), QStringLiteral("nameField"));
         project->setProperty("joinOn", true);
-        QCOMPARE(focusTarget()->objectName(), QStringLiteral("joinCheck"));
+        if (keysArrive()) QCOMPARE(focusTarget()->objectName(), QStringLiteral("joinCheck"));   // der Wächter folgt dem aktiven Fenster
         QVERIFY(windowKeeps());
         QVERIFY(dialogsSettled(project));
         QVERIFY(QMetaObject::invokeMethod(project, "createProject"));
@@ -3089,7 +3207,7 @@ private slots:
         QVERIFY(dlg->property("picked").toList().isEmpty() && close(dlg));
 
         QObject *input = byId(QStringLiteral("cmdInput")), *palette = byId(QStringLiteral("cmdPopup"));
-        if (m_win->isActive()) {   // im inaktiven Fenster klappt die Palette nicht auf
+        if (keysArrive()) {   // im inaktiven Fenster klappt die Palette nicht auf
             QVERIFY(QMetaObject::invokeMethod(input, "forceActiveFocus"));
             QTRY_VERIFY(palette->property("opened").toBool());
             typeText(m_win, QStringLiteral("Familie anlegen"));
@@ -3142,6 +3260,70 @@ private slots:
         QCOMPARE(h().project("fb")->familyId, made[0]);
         QVERIFY(!dlg->property("visible").toBool());
         QVERIFY(toast && toast->property("text").toString().contains(QStringLiteral("„FB“")));
+        QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fb"), QStringLiteral("Aus der Familie nehmen")));
+        QCOMPARE(h().project("fb")->familyId, QString());
+
+        // Derselbe Weg mit der Hand: Rechtsklick auf die Projektkarte, das Untermenü der Familien, Klick auf den
+        // Eintrag; und zurück mit den Tasten.
+        openOverview();
+        const auto closeOverview = qScopeGuard([&] { if (overviewOpen()) call("toggleOverview"); });
+        const auto shown = [&](const QString &text) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && it->property("text").toString() == text) return it;
+            return nullptr;
+        };
+        const auto clickEntry = [&](const QString &text) {
+            if (!QTest::qWaitFor([&] { return shown(text) != nullptr; }) || !sceneStill(m_win) || !shown(text)) return false;
+            const QPoint at = sceneCenter(shown(text));
+            if (!QRect({}, m_win->size()).contains(at)) return false;
+            QTest::mouseMove(m_win, at);
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, at);
+            return true;
+        };
+        const auto cardOf = [&] { return itemNamed(overviewItem(), QStringLiteral("project-fb")); };
+        QTRY_VERIFY(cardOf());
+        QVERIFY(sceneStill(m_win));
+        rollTo(cardOf());
+        QTest::mouseClick(m_win, Qt::RightButton, {}, cardOf()->mapToScene(QPointF(cardOf()->width() / 2, 6)).toPoint());
+        QVERIFY(open(menu));
+        menu->setProperty("x", 40);   // offscreen steht der Mauszeiger in der Ecke, das Menü also auch
+        menu->setProperty("y", 40);
+        QVERIFY(clickEntry(QStringLiteral("Zu Familie hinzufügen")));
+        QVERIFY(clickEntry(QStringLiteral("Erste")));
+        QTRY_COMPARE(h().project("fb")->familyId, made[0]);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(toast->property("text").toString().contains(QStringLiteral("„FB“")));
+        if (keysArrive()) {
+            QTRY_VERIFY(cardOf() && sceneStill(m_win));
+            itemNamed(cardOf(), QStringLiteral("projectSettings-fb"))->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(m_win, Qt::Key_Menu);
+            QVERIFY(open(menu));
+            const auto current = [&]() -> QString {   // was im innersten offenen Menü hervorgehoben ist
+                QString out;
+                QList<QQuickItem *> all;
+                allItems(m_win->contentItem(), all);
+                for (QQuickItem *it : all) if (it->inherits("QQuickMenuItem") && it->isVisible() && it->hasActiveFocus()) out = it->property("text").toString();
+                return out;
+            };
+            const auto walkTo = [&](const QString &text) {
+                for (int i = 0; i < 12 && current() != text; ++i) QTest::keyClick(m_win, Qt::Key_Down);
+                return current() == text;
+            };
+            QVERIFY(walkTo(QStringLiteral("In andere Familie verschieben")));
+            QTest::keyClick(m_win, Qt::Key_Right);
+            QTRY_VERIFY(shown(QStringLiteral("Zweite")));
+            QVERIFY(sceneStill(m_win));
+            QVERIFY(walkTo(QStringLiteral("Zweite")));
+            QTest::keyClick(m_win, Qt::Key_Return);
+            QTRY_COMPARE(h().project("fb")->familyId, made[1]);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+        // Mit der Tastatur hing das Menü an der Übersicht. Auch wenn die fort ist, geht es in der Seitenleiste
+        // wieder auf (der nächste Schritt öffnet es dort).
+        call("toggleOverview");
+        QTRY_VERIFY(!overviewOpen() && terminalHasFocus());
+        QVERIFY(sceneStill(m_win));
         QVERIFY(choose(QStringLiteral("project"), QStringLiteral("fb"), QStringLiteral("Aus der Familie nehmen")));
         QCOMPARE(h().project("fb")->familyId, QString());
 

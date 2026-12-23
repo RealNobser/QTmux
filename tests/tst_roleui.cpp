@@ -702,6 +702,26 @@ private slots:
         QVERIFY(!rig.item("applyButton")->isEnabled());
     }
 
+    // Eine Sitzung, die beim Öffnen schon nicht lief und unterwegs ganz verschwand, ist beendet und nicht
+    // „inzwischen geändert“ (dort stand „Jetzt gilt: undefined.“).
+    void dialogResumesWithoutItsSession()
+    {
+        setDark(false);
+        DialogRig rig(4);
+        const QString gone = QStringLiteral("laeuft-nicht");
+        QVERIFY(rig.store.setMembership({gone, {qtmux::hierarchy::NodeKind::Project, "alpha"}, qtmux::hierarchy::Role::Worker, {}}));
+        QVERIFY2(openDialog(rig, gone + "|project|alpha|tester"), qPrintable(m_why));
+        QVERIFY(!rig.dlg->property("sessionEnded").toBool());   // sie läuft nicht, ist aber noch da
+        QMetaObject::invokeMethod(rig.dlg, "close");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QVERIFY(rig.store.clearMembership(gone));
+        QMetaObject::invokeMethod(rig.dlg, "resume");
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(rig.dlg->property("sessionEnded").toBool() && !rig.dlg->property("changedOutside").toBool());
+        QTRY_VERIFY(rig.item("endedLabel")->isVisible());
+        QVERIFY(!rig.item("outsideLabel")->isVisible() && !rig.item("applyButton")->isEnabled());
+    }
+
     // Kleinstes Hauptfenster (720 × 620): Mit beiden Wegweisern bleiben die Knöpfe ganz im Bild, kein Text
     // läuft hinaus, und der Weg ist mit der Tastatur in Sicht zu holen. Auch mit den breiten Kästen eines
     // Rechners ohne Schriften, in beiden Sprachen.
@@ -1324,6 +1344,9 @@ private slots:
         QTest::addColumn<QString>("to");
         QTest::addColumn<QString>("moved");
         QTest::newRow("hinein") << "gamma" << "family-fam" << "gamma>fam";
+        QTest::newRow("ueber-karte") << "gamma" << "family-fam" << "gamma>fam";
+        QTest::newRow("ueber-kopf") << "gamma" << "family-fam" << "gamma>fam";
+        QTest::newRow("maus-verloren") << "gamma" << "family-fam" << "";
         QTest::newRow("abgebrochen") << "gamma" << "family-fam" << "";
         QTest::newRow("eigene") << "alpha" << "family-fam" << "";
         QTest::newRow("daneben") << "gamma" << "project-gamma" << "";
@@ -1370,10 +1393,14 @@ private slots:
         QVERIFY(goal);
         // Beim Rahmen unten, zwischen dessen Rand und den Karten: Der ganze Rahmen nimmt an.
         const QPointF inside(goal->width() / 2, to == QLatin1String("family-fam") ? goal->height() - 8 : goal->height() / 2);
-        const QPoint z = goal->mapToScene(inside).toPoint(), s = a + QPoint(0, 12);
+        QPoint z = goal->mapToScene(inside).toPoint();
+        const QPoint s = a + QPoint(0, 12);
+        // Über einer Karte darin und über dem Kopf gilt dasselbe: Deren eigene Ziele sind für Sitzungen da.
+        if (tag == QLatin1String("ueber-karte")) z = rig.item("card-" + uid(2))->mapToScene(QPointF(20, 10)).toPoint();
+        if (tag == QLatin1String("ueber-kopf")) z = rig.item("renameFamily-fam")->mapToScene(QPointF(4, 4)).toPoint();
         QVERIFY(QRect({}, rig.win->size()).contains(z));
         for (int i = 1; i <= 10; ++i) { QTest::mouseMove(rig.win, s + (z - s) * i / 10); QTest::qWait(10); }
-        const bool aims = !moved.isEmpty() || tag == QLatin1String("abgebrochen");
+        const bool aims = !moved.isEmpty() || tag == QLatin1String("abgebrochen") || tag == QLatin1String("maus-verloren");
         QTRY_COMPARE(ov(rig)->property("hoverTarget").value<QObject *>() != nullptr, aims);
         QCOMPARE(ov(rig)->property("dragForbidden").toBool(), false);
         if (to == QLatin1String("family-fam")) QCOMPARE(goal->property("projectOver").toBool(), aims);
@@ -1381,6 +1408,13 @@ private slots:
         shoot(rig.win, QStringLiteral("projekt-ziehen-") + tag);
         QVERIFY(rig.store.hierarchy() == before);
         if (tag == QLatin1String("abgebrochen")) QTest::keyClick(rig.win, Qt::Key_Escape);
+        if (tag == QLatin1String("maus-verloren")) {   // das System nimmt sie weg, ein Loslassen kommt nie an
+            QQuickItem *grip = rig.item("projectGrip-gamma");
+            QVERIFY(grip && rig.win->mouseGrabberItem() == grip);
+            grip->ungrabMouse();
+            QVERIFY(!ov(rig)->property("dragging").toBool());
+            QVERIFY(ov(rig)->property("hoverTarget").value<QObject *>() == nullptr && !goal->property("projectOver").toBool());
+        }
         QTest::mouseRelease(rig.win, Qt::LeftButton, {}, z);
         QTRY_VERIFY(!ov(rig)->property("dragging").toBool());
         QVERIFY(sceneStill(rig.win));
@@ -1402,6 +1436,51 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_F10, Qt::ShiftModifier);
         QCOMPARE(rig.root->property("projectMenus").value<QVariantList>(), QVariantList{QStringLiteral("alpha")});
         QCOMPARE(familyMenus().size(), 2);
+    }
+
+    // Das Auftragsbuch lässt sich mitten im Auflösen nicht schreiben: Der Dialog bleibt offen und nennt, was
+    // offen und was schon zurückgezogen ist. Sobald es wieder geht, führt derselbe Dialog es zu Ende.
+    void failedDissolvingIsTold()
+    {
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.setRetryDelayMs(0);
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto unset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        book.followHierarchy(&rig.store);
+        for (const char *t : {"Handbuch", "Werbung"})
+            QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(4)), uid(1), QString::fromLatin1(t), {}).ok);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        auto *dlg = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(dlg, "openForFamily", Q_ARG(QVariant, QStringLiteral("fam")), Q_ARG(QVariant, QVariantMap())));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QVERIFY(dialogsSettled(rig.root.data()));
+        book.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(rig.item("projectDeleteMessage")->isVisible());
+        const QString said = textOf(rig, "projectDeleteMessage");
+        qInfo().noquote() << "MELDUNG" << said;
+        QVERIFY2(said.contains(QStringLiteral("Noch offen: A-2 „Werbung“. Schon zurückgezogen: A-1 „Handbuch“.")), qPrintable(said));
+        QCOMPARE(said.count(QStringLiteral("Platte voll")), 1);
+        QVERIFY(rig.store.hierarchy().family("fam") && dlg->property("opened").toBool());
+        QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());
+        QCOMPARE(rig.win->activeFocusItem(), rig.item("projectDeleteCancel"));
+        shoot(rig.win, QStringLiteral("familie-aufloesen-gescheitert"));
+        book.setWriterForTest(nullptr);
+        QVERIFY(book.saveNow());
+        QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("„Werbung“")));
+        QVERIFY(!textOf(rig, "projectDeleteText").contains(QStringLiteral("„Handbuch“")));
+        QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!dlg->property("visible").toBool());
+        QVERIFY(!rig.store.hierarchy().family("fam"));
+        QCOMPARE(book.book().openCount(), 0);
     }
 
     // Familie auflösen: dieselbe Rückfrage wie vor dem Löschen eines Projekts. Jeder Auftrag, der
