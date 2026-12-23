@@ -652,15 +652,6 @@ AppDialog {
                 color: Theme.danger
                 wrapMode: Text.WordWrap
             }
-            DialogCheck {
-                id: ack
-                objectName: "blockedCheck"
-                Layout.fillWidth: true
-                visible: dlg.needsAck
-                checked: false
-                wrap: true
-                text: qsTr("Ich habe die Folgen gelesen")
-            }
             Label {
                 objectName: "endedLabel"
                 Layout.fillWidth: true
@@ -690,6 +681,16 @@ AppDialog {
             }
         }
 
+        // Nicht im rollenden Teil: Es sperrt den Knopf darunter und muss darum immer zu sehen sein.
+        DialogCheck {
+            id: ack
+            objectName: "blockedCheck"
+            Layout.fillWidth: true
+            visible: dlg.needsAck
+            checked: false
+            wrap: true
+            text: qsTr("Ich habe die Folgen gelesen")
+        }
         // Rechts angeschlagen, Hauptknopf zuletzt; passt die Reihe nicht, bricht sie um.
         Flow {
             id: buttonRow

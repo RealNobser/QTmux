@@ -28,7 +28,7 @@ ColumnLayout {
         return qsTr("Stand unbekannt")
     }
     function whoLine(s) {
-        const at = s.atMs > 0 ? new Date(s.atMs).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+        const at = s.atMs > 0 ? new Date(s.atMs).toLocaleString(Qt.locale(App.language), Locale.ShortFormat) : ""
         if (s.state === "waived") return at.length > 0 ? qsTr("von Ihnen, %1").arg(at) : ""
         if (s.noChecker === true) return qsTr("kein Prüfer im Projekt")
         return [(s.who || []).join(", "), at].filter(t => t.length > 0).join(" · ")
@@ -144,6 +144,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     wrapText: true
+                    textAlign: Text.AlignLeft
                     // Hat der Mensch sie seit dem Urteil geändert, steht hier die alte; das muss man sehen.
                     readonly property string what: step.modelData.instructionsChanged === true ? qsTr("Prüfanweisung, nach der geurteilt wurde")
                                                                                              : qsTr("Prüfanweisung")
@@ -160,6 +161,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: (step.modelData.instructions || "").trim().length > 0 ? step.modelData.instructions
+                          // Beurteilt und leer: Ob es damals keine gab oder das Buch die Kopie fallen ließ, weiß niemand mehr.
+                          : step.modelData.asJudged === true ? qsTr("Zu diesem Urteil ist keine Prüfanweisung gespeichert.")
                           : qsTr("Ohne Prüfanweisung, nach eigenem Ermessen geprüft.")
                     color: Theme.textBright
                     font.pixelSize: 12

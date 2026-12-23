@@ -176,6 +176,37 @@ private slots:
         QVERIFY(!rig.setup.planMove("P1", "F0").value("ok").toBool());
     }
 
+    /// N13: Verliert ein Prüfschritt durch den Wechsel seinen letzten Prüfer, sagt es jeder Plan, auch ohne offene
+    /// Aufträge. Hat er danach noch einen oder hatte er keinen, sagt keiner etwas.
+    void everyPlanNamesStepsThatLoseTheirChecker()
+    {
+        Rig rig;
+        Project p = *rig.store.hierarchy().project("P1");
+        p.gates = {Gate{GateKind::Test, {}, "g1", "Gerät %2", {}}, Gate{GateKind::Review, {}, "g2", "Lesen", {}}};   // „Lesen“ hat nie jemanden
+        QVERIFY(rig.store.upsertProject(p));
+        const QString one = QStringLiteral("Der Prüfschritt „Gerät %2“ in „Alpha“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.");
+        const auto said = [](const QVariantMap &plan) { return plan.value("ok").toBool() ? plan.value("blocked").toString() : QStringLiteral("abgelehnt"); };
+        QCOMPARE(said(rig.setup.planMove("P1", "F2")), one);
+        QCOMPARE(said(rig.setup.planMove("P1", {})), one);
+        QCOMPARE(said(rig.setup.planFamily("F1", {})), one);
+        QCOMPARE(said(rig.setup.planFamily("F2", ids({"P1"}))), one);
+        QCOMPARE(said(rig.setup.planDissolve("F1")), one);
+        QVERIFY(!rig.setup.planMove("P1", "F2").value("affected").toBool());
+        // Zwei Projekte: beide genannt.
+        p.id = p.shortName = QStringLiteral("P2");
+        p.name = QStringLiteral("Beta");
+        QVERIFY(rig.store.upsertProject(p));
+        QCOMPARE(said(rig.setup.planDissolve("F1")),
+                 QStringLiteral("Diese Prüfschritte haben danach keinen Prüfer mehr: Gerät %2 (Alpha), Gerät %2 (Beta). Jeder Auftrag bleibt daran stehen."));
+        QCOMPARE(said(rig.setup.planFamily("F1", ids({"P1"}))), QString(one).replace(QStringLiteral("Alpha"), QStringLiteral("Beta")));
+        // Die neue Familie bringt einen Tester mit, oder das Projekt hat einen eigenen.
+        QVERIFY(rig.store.setMembership({"t2", {NodeKind::Family, "F2"}, Role::Tester, {}}));
+        QCOMPARE(said(rig.setup.planMove("P1", "F2")), QString());
+        QCOMPARE(said(rig.setup.planMove("P1", {})), one);
+        QVERIFY(rig.store.setMembership({"t1", {NodeKind::Project, "P1"}, Role::Tester, {}}));
+        QCOMPARE(said(rig.setup.planMove("P1", {})), QString());
+    }
+
     static QStringList ids(std::initializer_list<const char *> l) { QStringList o; for (const char *c : l) o << QString::fromLatin1(c); return o; }
     static void addProject(Rig &rig, const char *id, const char *family)
     {

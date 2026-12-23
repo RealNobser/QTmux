@@ -34,6 +34,11 @@ AppDialog {
     property var projects: []
     property var picked: []
     readonly property string planText: plan !== null && plan.ok === true ? plan.text || "" : ""
+    // Prüfschritte, die ihren letzten Prüfer verlieren: nur mit Häkchen, und das gilt für genau diesen Plan.
+    readonly property string blocked: plan !== null && plan.ok === true ? plan.blocked || "" : ""
+    readonly property string ackFor: blocked.length > 0 ? plan.confirm : ""
+    onAckForChanged: ack.checked = false
+    readonly property bool acked: blocked.length === 0 || ack.checked
     readonly property bool moving: mode === "move"
     readonly property bool canApply: plan !== null && plan.ok === true && (moving || nameField.text.trim().length > 0)
 
@@ -45,6 +50,7 @@ AppDialog {
         mode = m
         error = ""
         plan = null
+        ack.checked = false
         open()
     }
     function openCreate() { openCreateWith([]) }
@@ -113,7 +119,7 @@ AppDialog {
         return p ? qsTr("Projekt „%1“:").arg(p.name) + " " + r.error : r.error
     }
     function apply() {
-        if (!canApply || settling) return
+        if (!canApply || !acked || settling) return
         const r = moving ? setup.moveProject(projectId, target, plan.confirm)
                          : setup.applyFamily(familyId, nameField.text, picked, plan.confirm)
         if (r.ok) { close(); return }
@@ -134,7 +140,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     focusTarget: dlg.moving ? targetBox : nameField
     // Beim Ankreuzen zählt, was dasteht: Nicht jedes Häkchen soll den Knopf für einen Moment sperren.
-    shownState: JSON.stringify([mode, familyId, projectId, moving ? plan : planText])
+    shownState: JSON.stringify([mode, familyId, projectId, moving ? plan : planText, blocked])
     ownEnter: true
     buttonArea: buttonRow
     enterWaits: targetBox.popup.visible
@@ -221,7 +227,7 @@ AppDialog {
         DialogBody {
             objectName: "messages"
             messageArea: true
-            visible: dlg.error.length > 0 || dlg.planText.length > 0
+            visible: dlg.error.length > 0 || dlg.planText.length > 0 || dlg.blocked.length > 0
             Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 12
             Rectangle {
@@ -246,6 +252,16 @@ AppDialog {
                 }
             }
             Label {
+                objectName: "familyBlocked"
+                Layout.fillWidth: true
+                visible: dlg.blocked.length > 0
+                text: dlg.blocked
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: Theme.danger
+                font.pixelSize: 13
+            }
+            Label {
                 objectName: "familyError"
                 Layout.fillWidth: true
                 visible: dlg.error.length > 0
@@ -256,6 +272,16 @@ AppDialog {
             }
         }
 
+        // Nicht im rollenden Teil: Es sperrt den Knopf darunter und muss darum immer zu sehen sein.
+        DialogCheck {
+            id: ack
+            objectName: "familyBlockedCheck"
+            Layout.fillWidth: true
+            visible: dlg.blocked.length > 0
+            checked: false
+            wrap: true
+            text: qsTr("Ich habe die Folgen gelesen")
+        }
         // Rechts angeschlagen, Hauptknopf zuletzt, auch für Tab; passt die Reihe nicht, bricht sie um.
         Flow {
             id: buttonRow
@@ -280,7 +306,7 @@ AppDialog {
                 singleHeight: 28
                 wrapText: true
                 width: Math.min(implicitWidth, dlg.availableWidth)
-                enabled: dlg.canApply && !dlg.settling
+                enabled: dlg.canApply && dlg.acked && !dlg.settling
                 onClicked: dlg.apply()
             }
         }

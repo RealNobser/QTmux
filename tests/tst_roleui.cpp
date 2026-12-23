@@ -1260,6 +1260,77 @@ private slots:
         QCOMPARE(rig.store.hierarchy().project("gamma")->familyId, QString());
     }
 
+    // N13: Verliert ein Prüfschritt durch den Wechsel oder das Auflösen der Familie seinen letzten Prüfer, braucht es das
+    // Häkchen; es gilt nur für den Plan, der dasteht.
+    void familyChangesThatTakeTheLastCheckerNeedATick()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        qtmux::TaskBookStore::setInstance(&book);
+        const auto reset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        const auto &h = rig.store.hierarchy();
+        QStringList testers;
+        for (const Membership &m : h.memberships()) if (m.role == Role::Tester) testers << m.sessionUid;
+        for (const QString &t : testers) rig.store.clearMembership(t);
+        for (const char *id : {"alpha", "beta", "gamma"}) {
+            Project p = *h.project(QString::fromLatin1(id));
+            p.gates = p.id == QLatin1String("alpha") ? QList<Gate>{Gate{GateKind::Test, {}, "g1", "Gerät", {}}} : QList<Gate>{};
+            QVERIFY(rig.store.upsertProject(p));
+        }
+        QVERIFY(rig.store.setMembership({uid(9), {NodeKind::Family, "fam"}, Role::Tester, {}}));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        const auto check = [&](const char *tick, const char *apply) {
+            QQuickItem *t = rig.item(tick), *a = rig.item(apply);
+            return t && t->isVisible() && !t->property("checked").toBool() && dialogsSettled(rig.dlg) && !a->isEnabled();
+        };
+        rig.dlg = rig.root->property("fam").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openMoveTo", Q_ARG(QVariant, "alpha"), Q_ARG(QVariant, "fam"), Q_ARG(QVariant, "Alpha"), Q_ARG(QVariant, "")));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(check("familyBlockedCheck", "familyApply"));
+        QVERIFY(textOf(rig, "familyBlocked").contains(QStringLiteral("„Gerät“ in „Alpha“")));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "apply"));       // auch nicht über Enter
+        QCOMPARE(h.project("alpha")->familyId, QStringLiteral("fam"));
+        rig.item("familyBlockedCheck")->setProperty("checked", true);
+        QTRY_VERIFY(rig.item("familyApply")->isEnabled());
+        shoot(rig.win, QStringLiteral("familie-letzter-pruefer"));
+        // Inzwischen änderte sich der Aufbau: abgelehnt, und das Häkchen beginnt neu.
+        Project g = *h.project("gamma");
+        g.maxSessions = 3;
+        QVERIFY(rig.store.upsertProject(g));
+        rig.click("familyApply");
+        QVERIFY(check("familyBlockedCheck", "familyApply"));
+        QCOMPARE(h.project("alpha")->familyId, QStringLiteral("fam"));
+        rig.click("familyCancel");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+
+        // Häkchen am Projekt weg, in „Familie bearbeiten“.
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openAssign", Q_ARG(QVariant, "fam")));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(!rig.item("familyBlockedCheck")->isVisible());
+        rig.click("familyProject-alpha");
+        QTRY_VERIFY(check("familyBlockedCheck", "familyApply"));
+        rig.click("familyCancel");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+
+        rig.dlg = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openForFamily", Q_ARG(QVariant, "fam"), Q_ARG(QVariant, QVariantMap())));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QVERIFY(check("dissolveBlockedCheck", "projectDeleteConfirm"));
+        shoot(rig.win, QStringLiteral("familie-aufloesen-letzter-pruefer"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "remove"));
+        QVERIFY(h.family("fam"));
+        rig.item("dissolveBlockedCheck")->setProperty("checked", true);
+        QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
+        rig.click("projectDeleteConfirm");
+        QTRY_VERIFY(!h.family("fam"));
+    }
+
     // Projekte im Familien-Dialog ankreuzen (QTMUX-168): Vorwahl aus dem Kontextmenü, die bisherige
     // Familie steht am Namen, alles in einem Schritt; geht etwas nicht, geschieht nichts davon.
     void familyDialogPicksProjects()
@@ -1300,6 +1371,7 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Space);
         QTRY_VERIFY(rig.item("familyPlan")->isVisible());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("familyProject-alpha"));
+        rig.item("familyBlockedCheck")->setProperty("checked", true);     // Alpha verliert den Tester der Familie
         QVERIFY(dialogsSettled(rig.root.data()));
         rig.click("familyApply");
         QTRY_VERIFY(shut());
@@ -1320,6 +1392,7 @@ private slots:
         rig.click("familyProject-gamma");
         QVERIFY(rig.store.removeProject("gamma"));
         QVERIFY(dialogsSettled(rig.root.data()));
+        rig.item("familyBlockedCheck")->setProperty("checked", true);     // Beta verliert den Tester der Familie
         rig.click("familyApply");
         QTRY_VERIFY(rig.item("familyError")->isVisible());
         QVERIFY2(textOf(rig, "familyError").contains(QStringLiteral("„Gamma“")), qPrintable(textOf(rig, "familyError")));
@@ -1328,6 +1401,7 @@ private slots:
         QTRY_VERIFY(!rig.item("familyProject-gamma"));
         QVERIFY(!ticked("beta"));
         QVERIFY(dialogsSettled(rig.root.data()));
+        rig.item("familyBlockedCheck")->setProperty("checked", true);     // neuer Plan, neues Häkchen
         rig.click("familyApply");
         QTRY_VERIFY(shut());
         QCOMPARE(h().project("beta")->familyId, QString());
@@ -1515,6 +1589,7 @@ private slots:
         QTRY_VERIFY(dlg->property("opened").toBool());
         QVERIFY(dialogsSettled(rig.root.data()));
         book.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
+        rig.item("dissolveBlockedCheck")->setProperty("checked", true);     // die Familie stellt den einzigen Tester
         rig.click("projectDeleteConfirm");
         QTRY_VERIFY(rig.item("projectDeleteMessage")->isVisible());
         const QString said = textOf(rig, "projectDeleteMessage");
@@ -1528,6 +1603,7 @@ private slots:
         book.setWriterForTest(nullptr);
         QVERIFY(book.saveNow());
         QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("„Werbung“")));
+        rig.item("dissolveBlockedCheck")->setProperty("checked", true);     // andere Folgen, neues Häkchen
         QVERIFY(!textOf(rig, "projectDeleteText").contains(QStringLiteral("„Handbuch“")));
         QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
         rig.click("projectDeleteConfirm");
@@ -1598,6 +1674,7 @@ private slots:
         QCOMPARE(textOf(rig, "projectDeleteMessage"), english ? QStringLiteral("The consequences have changed. Please review them again.")
                                                              : QStringLiteral("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal."));
         QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());   // Sperrzeit nach neuem Inhalt
+        rig.item("dissolveBlockedCheck")->setProperty("checked", true);
         rig.click("projectDeleteConfirm");
         QTRY_VERIFY(!dlg->property("visible").toBool());
         QVERIFY(!h().family("fam") && h().project("alpha") && h().project("beta"));
@@ -2499,7 +2576,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
         QTRY_VERIFY(findItem(rig.item(gateItem("test")), "checkInstructions")->isVisible());
         QCOMPARE(findItem(rig.item(gateItem("test")), "checkInstructions")->property("text").toString(),
-                 english ? QStringLiteral("No instructions, checked at the agent's own discretion.") : QStringLiteral("Ohne Prüfanweisung, nach eigenem Ermessen geprüft."));
+                 english ? QStringLiteral("No instructions are stored for this verdict.") : QStringLiteral("Zu diesem Urteil ist keine Prüfanweisung gespeichert."));
         QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
         QCOMPARE(findItem(rig.item(gateItem("test")), "checkFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
         if (release) {
@@ -3792,6 +3869,10 @@ private slots:
         using namespace qtmux::hierarchy;
         using qtmux::roleaccess::Caller;
         using qtmux::taskbook::Op;
+        // Uhrzeiten folgen der Sprache der App (hier Deutsch), nicht der des Rechners.
+        const QLocale before;
+        const auto restore = qScopeGuard([&] { QLocale::setDefault(before); });
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
         setDark(false);
         DialogRig rig(3, false);
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
@@ -3825,6 +3906,7 @@ private slots:
         QTRY_COMPARE(part("check-a", "checkName"), QStringLiteral("Einheit %2"));
         QCOMPARE(part("check-a", "checkState"), QStringLiteral("bestanden"));
         QVERIFY2(part("check-a", "checkWho").startsWith(QStringLiteral("Sitzung 3 (#")), qPrintable(part("check-a", "checkWho")));
+        QVERIFY2(QRegularExpression(QStringLiteral("\\d\\d\\.\\d\\d\\.\\d\\d,? \\d\\d:\\d\\d$")).match(part("check-a", "checkWho")).hasMatch(), qPrintable(part("check-a", "checkWho")));
         QCOMPARE(part("check-b", "checkState"), QStringLiteral("offen"));
         QCOMPARE(part("check-c", "checkState"), QStringLiteral("wartet auf Schritt 2"));
         QCOMPARE(part("check-c", "checkWho"), QStringLiteral("kein Prüfer im Projekt"));
@@ -3834,6 +3916,7 @@ private slots:
         // Weicht sie von der heutigen ab, sagt die Zeile es; bei einem offenen Schritt nie.
         QVERIFY2(part("check-a", "checkToggle").endsWith(QStringLiteral("Prüfanweisung, nach der geurteilt wurde")), qPrintable(part("check-a", "checkToggle")));
         QVERIFY2(part("check-b", "checkToggle").endsWith(QStringLiteral(" Prüfanweisung")), qPrintable(part("check-b", "checkToggle")));
+        QCOMPARE(findItem(findItem(rig.item(name), "check-a"), "checkToggle")->property("textAlign").toInt(), int(Qt::AlignLeft));     // auch umgebrochen
         // Nichts ragt aus dem Seitenfeld, auch nicht mit breiten Zeichen.
         QVERIFY(sceneStill(rig.win));
         const QRectF panel = rig.item("waitingPanel")->mapRectToScene(QRectF(0, 0, rig.item("waitingPanel")->width(), 1));
@@ -4469,6 +4552,57 @@ private slots:
         rig.click("applyButton");
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(int(role()), int(Role::None));
+    }
+    // Sperrt ein fehlendes Häkchen den Hauptknopf, ist es ohne Rollen zu sehen: kleinstes Fenster, auch mit breiten Zeichen.
+    void theTickIsNeverOutOfSight_data()
+    {
+        QTest::addColumn<int>("extra");
+        QTest::newRow("normal") << 0;
+        QTest::newRow("breit") << 6;
+    }
+    void theTickIsNeverOutOfSight()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(int, extra);
+        setDark(false);
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); qtmux::HierarchyStore::setInstance(nullptr); qtmux::TaskBookStore::setInstance(nullptr); });
+        QFont wide = before;
+        if (extra > 0) wide.setLetterSpacing(QFont::AbsoluteSpacing, extra);
+        QGuiApplication::setFont(wide);
+        DialogRig rig(9, false);
+        buildFull(rig);
+        qtmux::HierarchyStore::setInstance(&rig.store);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        qtmux::TaskBookStore::setInstance(&book);
+        for (int i = 0; i < 6; ++i) QVERIFY(book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(4)), uid(1), QStringLiteral("Auftrag %1 mit einem längeren Titel").arg(i), {}).ok);
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        rig.win->resize(720, 620);
+        const auto shown = [&](const char *dialog, const char *tick, const char *apply) {
+            rig.dlg = rig.root->property(dialog).value<QObject *>();
+            if (!QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); }) || !sceneStill(rig.win)) return QStringLiteral("nicht offen");
+            shoot(rig.win, QStringLiteral("haekchen-%1-%2").arg(QString::fromLatin1(dialog), QString::fromLatin1(QTest::currentDataTag())));
+            QQuickItem *t = rig.item(tick), *a = rig.item(apply);
+            if (!t || !t->isVisible() || a->isEnabled()) return QStringLiteral("Häkchen fehlt");
+            const QRectF r = t->mapRectToScene(QRectF(0, 0, t->width(), t->height())), k = a->mapRectToScene(QRectF(0, 0, a->width(), a->height()));
+            if (r.height() < 14 || !QRectF(0, 0, 720, 620).contains(r) || !QRectF(0, 0, 720, 620).contains(k) || r.bottom() > k.top())
+                return QStringLiteral("Häkchen %1..%2, Knopf %3..%4").arg(r.top()).arg(r.bottom()).arg(k.top()).arg(k.bottom());
+            for (QQuickItem *p = t->parentItem(); p; p = p->parentItem())
+                if (p->clip() && !p->mapRectToScene(QRectF(0, 0, p->width(), p->height())).adjusted(-1, -1, 1, 1).contains(r)) return QStringLiteral("abgeschnitten");
+            QMetaObject::invokeMethod(rig.dlg, "close");
+            return QTest::qWaitFor([&] { return !rig.dlg->property("visible").toBool(); }) ? QString() : QStringLiteral("schließt nicht");
+        };
+        QObject *d = rig.root->property("dlg").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(d, "openFor", Q_ARG(QVariant, uid(8)), Q_ARG(QVariant, "none"), Q_ARG(QVariant, ""), Q_ARG(QVariant, "none")));
+        QCOMPARE(shown("dlg", "blockedCheck", "applyButton"), QString());
+        d = rig.root->property("fam").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(d, "openMoveTo", Q_ARG(QVariant, "alpha"), Q_ARG(QVariant, "fam"), Q_ARG(QVariant, "Alpha"), Q_ARG(QVariant, "")));
+        QCOMPARE(shown("fam", "familyBlockedCheck", "familyApply"), QString());
+        d = rig.root->property("deleting").value<QObject *>();
+        QVERIFY(QMetaObject::invokeMethod(d, "openForFamily", Q_ARG(QVariant, "fam"), Q_ARG(QVariant, QVariantMap())));
+        QCOMPARE(shown("deleting", "dissolveBlockedCheck", "projectDeleteConfirm"), QString());
     }
     void dialogFitsANarrowWindow_data()
     {

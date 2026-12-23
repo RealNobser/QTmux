@@ -1,6 +1,9 @@
 #include "FamilyRules.h"
 
+#include "RoleBrief.h"
+
 #include <QCoreApplication>
+#include <QHash>
 #include <QSet>
 
 #include <algorithm>
@@ -200,16 +203,51 @@ QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierar
 QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after)
 {
     QList<LostStep> out;
+    // 🔑 Nicht über `gateStaff`: Das kopiert je Schritt den ganzen Aufbau (für Schritte, die es noch nicht gibt). Bei
+    // 200 Projekten zu je 20 Schritten stand der Dialog damit 25 s. Diese Schritte stehen alle im Aufbau.
+    const auto staffed = [](const Hierarchy &h, const QString &projectId, const hierarchy::Gate &g) {
+        taskbook::Task t;       // an dem noch niemand Partei ist, wie in `gateStaff`
+        t.ref.node = {hierarchy::NodeKind::Project, projectId};
+        t.projectId = projectId;
+        return !taskbook::gateJudges(h, t, hierarchy::gateKey(g)).isEmpty();
+    };
+    // Nur Projekte, an denen sich etwas geändert hat: Familie, Prüfkette oder eine Zugehörigkeit dort bzw. an der Familie.
+    QList<hierarchy::NodeRef> touched;
+    const auto compare = [&touched](const Hierarchy &a, const Hierarchy &b) {
+        QHash<QString, hierarchy::Membership> there;
+        for (const hierarchy::Membership &m : b.memberships()) there.insert(m.sessionUid, m);
+        for (const hierarchy::Membership &m : a.memberships())
+            if (const auto o = there.constFind(m.sessionUid); (o == there.cend() || !(*o == m)) && !touched.contains(m.node)) touched << m.node;
+    };
+    compare(before, after);
+    compare(after, before);
     for (const hierarchy::Project &p : after.projects()) {
         const hierarchy::Project *was = before.project(p.id);
         if (!was) continue;
+        if (was->familyId == p.familyId && was->gates == p.gates && !touched.contains(hierarchy::NodeRef{hierarchy::NodeKind::Project, p.id})
+            && (p.familyId.isEmpty() || !touched.contains(hierarchy::NodeRef{hierarchy::NodeKind::Family, p.familyId})))
+            continue;
         for (const hierarchy::Gate &g : p.gates) {
             const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const hierarchy::Gate &x) { return x.id == g.id; });
-            if (old != was->gates.cend() && !gateStaff(before, p.id, *old).isEmpty() && gateStaff(after, p.id, g).isEmpty())
+            if (old != was->gates.cend() && staffed(before, p.id, *old) && !staffed(after, p.id, g))
                 out << LostStep{p.id, g.name};
         }
     }
     return out;
+}
+
+QString lostStepsText(const Hierarchy &h, const QList<LostStep> &lost)
+{
+    if (lost.isEmpty()) return {};
+    const auto step = [](const LostStep &l) { return rolebrief::cleanName(l.step); };
+    const auto project = [&h](const LostStep &l) { const hierarchy::Project *p = h.project(l.projectId); return p ? rolebrief::cleanName(p->name) : QString(); };
+    // Namen vom Menschen: beide in EINEM `arg`, sonst nähme ein „%2“ darin den nächsten Wert an sich.
+    if (lost.size() == 1)
+        return tr("Der Prüfschritt „%1“ in „%2“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.")
+            .arg(step(lost.first()), project(lost.first()));
+    QStringList names;
+    for (const LostStep &l : lost) names << QStringLiteral("%1 (%2)").arg(step(l), project(l));
+    return tr("Diese Prüfschritte haben danach keinen Prüfer mehr: %1. Jeder Auftrag bleibt daran stehen.").arg(names.join(QStringLiteral(", ")));
 }
 
 }  // namespace qtmux::familyrules

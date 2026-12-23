@@ -4526,7 +4526,7 @@ ApplicationWindow {
         const setup = familyDialog.setup
         const plan = setup.planMove(projectId, familyId)
         if (!plan.ok) { window.notifyToast(plan.error); return }
-        if (plan.affected) {
+        if (plan.affected || plan.blocked.length > 0) {
             const p = window.projectEntry(projectId)
             familyDialog.openMoveTo(projectId, p ? p.familyId : "", p ? p.name : "", familyId)
             return

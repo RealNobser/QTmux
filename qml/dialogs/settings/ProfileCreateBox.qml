@@ -9,18 +9,16 @@ NoticeBox {
     signal created(string id)
     level: "plain"
     title: qsTr("Neues Prüfprofil")
-    readonly property string wanted: nameField.text.trim()
+    readonly property string wanted: host.newName.trim()
     readonly property bool taken: host.draft.rev >= 0
         && host.draft.liveProfiles().some(p => p.name.trim().toLowerCase() === wanted.toLowerCase())
-    readonly property bool typed: wanted.length > 0 || about.text.trim().length > 0
     readonly property bool ready: wanted.length > 0 && !taken
     function begin() {
-        nameField.text = ""
-        about.text = ""
+        nameField.text = host.newName
         nameField.forceActiveFocus(Qt.TabFocusReason)
     }
     function create() {
-        if (ready) created(host.draft.addProfile(wanted, about.text))
+        if (ready) created(host.draft.addProfile(wanted, host.newAbout))
     }
 
     ColumnLayout {
@@ -34,6 +32,8 @@ NoticeBox {
             maximumLength: box.host.draft.limits.name || 120
             faulty: box.taken
             Accessible.name: qsTr("Name")
+            Component.onCompleted: text = box.host.newName
+            onTextEdited: box.host.newName = text
         }
         Text {
             objectName: "newProfileError"
@@ -58,16 +58,14 @@ NoticeBox {
             font.pixelSize: 12
         }
         DialogTextArea {
-            id: about
-            property string text: ""
             objectName: "newProfileAbout"
             Layout.fillWidth: true
             Layout.preferredHeight: 48
             maximumLength: box.host.draft.limits.description || 500
             placeholderText: qsTr("Was kann oder darf ein Reviewer mit diesem Profil?")
             accessibleName: qsTr("Beschreibung (steht im Rollenbrief des Reviewers)")
-            value: text
-            onEdited: (t) => text = t
+            value: box.host.newAbout
+            onEdited: (t) => box.host.newAbout = t
             onSubmitted: box.create()
         }
     }
@@ -75,10 +73,13 @@ NoticeBox {
     Flow {
         id: actions
         Layout.alignment: Qt.AlignRight
-        Layout.maximumWidth: implicitWidth
+        // Aus den Knöpfen gerechnet, nie aus `implicitWidth` der Reihe: Das richtet sich nach den Knöpfen und die nach der
+        // Reihe, und beide hielten sich auf 0 px.
+        Layout.maximumWidth: Math.ceil(cancelButton.implicitWidth + spacing + createButton.implicitWidth)
         Layout.fillWidth: true
         spacing: 8
         UpdateButton {
+            id: cancelButton
             objectName: "newProfileCancel"
             singleHeight: 28
             width: Math.min(implicitWidth, actions.width)
@@ -87,6 +88,7 @@ NoticeBox {
             onClicked: box.host.endCreating()
         }
         UpdateButton {
+            id: createButton
             objectName: "newProfileCreate"
             singleHeight: 28
             width: Math.min(implicitWidth, actions.width)

@@ -332,7 +332,8 @@ FocusScope {
         const p = familySetup ? familySetup.planMove(dragUid, familyId) : { ok: false, error: "" }
         if (!p.ok) return { allowed: false, text: qsTr("Nicht möglich: %1").arg(p.error) }
         return { allowed: true, text: qsTr("Loslassen: %1").arg(p.summary)
-                                      + (p.affected ? " " + qsTr("Vorher sehen Sie, was sich für offene Aufträge ändert.") : "") }
+                                      + (p.affected ? " " + qsTr("Vorher sehen Sie, was sich für offene Aufträge ändert.")
+                                         : p.blocked.length > 0 ? " " + qsTr("Vorher sehen Sie die Folgen.") : "") }
     }
     // Die Maus ging verloren (Fenster verliert den Fokus, Popup, Wegnahme durch das System):
     // wie Esc, und auch der Merker für das Loslassen geht weg.

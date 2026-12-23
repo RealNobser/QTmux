@@ -42,6 +42,12 @@ void impactLines(QStringList *lines, const familyrules::Impact &i)
         *lines << FamilySetup::tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
 }
 
+/// Prüfschritte, die ihren letzten Prüfer verlieren: Der Dialog verlangt dafür ein Häkchen.
+QString blockedBy(const hierarchy::Hierarchy &now, const hierarchy::Hierarchy &after)
+{
+    return familyrules::lostStepsText(after, familyrules::stepsLosingCheckers(now, after));
+}
+
 QString digest(const QStringList &parts)
 {
     return QString::fromLatin1(QCryptographicHash::hash(parts.join(QChar(0x1f)).toUtf8(), QCryptographicHash::Sha256).toHex().left(32));
@@ -178,11 +184,11 @@ QVariantMap FamilySetup::planMove(const QString &projectId, const QString &famil
     if (!i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
     // Der Abdruck deckt alles, was der Text sagt, welche Aufträge gemeint sind und den Stand des
     // Aufbaus: Nach einem Hin- und Rückwechsel gilt eine alte Bestätigung nicht wieder (H5).
-    const QString text = lines.join(QLatin1Char('\n'));
+    const QString text = lines.join(QLatin1Char('\n')), blocked = blockedBy(now, after);
     return QVariantMap{{"ok", true}, {"error", QString()}, {"project", shown(p.name)}, {"from", from}, {"to", to},
                        {"detached", i.detached}, {"releaseChanged", i.releaseChanged},
-                       {"gatesUnstaffed", i.gatesUnstaffed}, {"affected", i.any()}, {"summary", summary}, {"text", text},
-                       {"confirm", digest({projectId, p.familyId, familyId, text, i.affected.join(QLatin1Char(',')),
+                       {"gatesUnstaffed", i.gatesUnstaffed}, {"affected", i.any()}, {"summary", summary}, {"text", text}, {"blocked", blocked},
+                       {"confirm", digest({projectId, p.familyId, familyId, text, blocked, i.affected.join(QLatin1Char(',')),
                                            QString::number(st->revision())})}};
 }
 
@@ -244,8 +250,9 @@ QVariantMap FamilySetup::planFamily(const QString &familyId, const QStringList &
     line(&lines, tr("Projekte, die danach zu keiner Familie gehören:"), freed);
     impactLines(&lines, i);
     const QString text = lines.join(QLatin1Char('\n'));
-    print << text << i.affected.join(QLatin1Char(','));
-    return QVariantMap{{"ok", true}, {"error", QString()}, {"text", text}, {"confirm", digest(print)}};
+    const QString blocked = blockedBy(now, after);
+    print << text << blocked << i.affected.join(QLatin1Char(','));
+    return QVariantMap{{"ok", true}, {"error", QString()}, {"text", text}, {"blocked", blocked}, {"confirm", digest(print)}};
 }
 
 QVariantMap FamilySetup::applyFamily(const QString &familyId, const QString &name, const QStringList &projectIds,
@@ -313,7 +320,9 @@ QVariantMap FamilySetup::planDissolve(const QString &familyId, const QVariantMap
     line(&lines, tr("Offene Aufträge in den Projekten, für die sich etwas ändert:"), others);
     impactLines(&lines, i);
     if (tasks.isEmpty() && !i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
-    return QVariantMap{{"ok", true}, {"error", QString()}, {"text", lines.join(QLatin1Char('\n'))},
+    const QString blocked = blockedBy(now, after);
+    print << blocked;
+    return QVariantMap{{"ok", true}, {"error", QString()}, {"text", lines.join(QLatin1Char('\n'))}, {"blocked", blocked},
                        {"projects", int(projects.size())}, {"sessions", int(sessions.size())},
                        {"familyTasks", int(tasks.size())}, {"confirm", digest(print)}};
 }

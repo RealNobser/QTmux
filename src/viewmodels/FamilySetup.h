@@ -28,6 +28,9 @@ class FamilySetup : public QObject {
 public:
     explicit FamilySetup(QObject *parent = nullptr);
 
+    // 🔑 Jeder Plan (`planMove`, `planFamily`, `planDissolve`) trägt `blocked`: der Satz über Prüfschritte, die danach
+    // keinen Prüfer mehr haben, sonst leer. Die Oberfläche verlangt dafür ein Häkchen; `confirm` deckt ihn mit ab.
+
     /// [{id, name, projects: Zahl, sessions: Zahl an der Familie selbst}], nach Namen.
     Q_INVOKABLE QVariantList families() const;
     /// [{id, name, familyId, familyName}], nach Namen; `label` nennt dazu die Familie, wenn es eine hat.
