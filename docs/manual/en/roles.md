@@ -162,14 +162,15 @@ nothing changes until you click “Apply”.
 
 ### A review profile for the reviewer
 
-A review profile is a name, for example “Security”. It belongs to the project and links a reviewer to the reviews that
-require it. The agent learns only this name, from its role brief; what to look out for is something you tell it yourself. If
-the profile doesn't exist yet, the dialog takes you there:
+A review profile is a label, for example “Security”. It belongs to the project and says what a reviewer can or may do. A
+review can require it; then only reviewers who have it give the verdict. The reviewer learns its name and description from
+the role brief. What to do in a particular review is written in the [check instructions](#the-check-instructions) instead.
+If the profile doesn't exist yet, the dialog takes you there:
 
 <img src="../images/roles/review-profile-en.png" width="468" alt="The role dialog with the role Reviewer selected and the “Project settings …” button next to the review profile">
 
 1. Select “Reviewer” and click **“Project settings …”**.
-2. Click **“Add review profile”**, enter the name and click **“Save”**.
+2. Click **“Add review profile”**, enter a name and a description, and click **“Save”**.
 3. You are back in the role dialog. Choose the profile and click **“Apply”**.
 
 ## 5 A role set starts everything at once
@@ -349,9 +350,9 @@ interface has no button for that.
 flowchart TD
     A["assigned"] --> B["in progress"]
     B -->|"report with a commit"| C["in review"]
-    C -->|"a gate is flagged"| D["rework"]
+    C -->|"a check raises an issue"| D["rework"]
     D -->|"new report"| C
-    C -->|"all gates done"| E["approved"]
+    C -->|"all checks done"| E["approved"]
     E -->|"release approved"| F["cleared to ship"]
     E -->|"sent back"| D
     F -->|"sent back"| D
@@ -362,18 +363,17 @@ The picture shows the usual way. In addition:
 
 - **New commit:** if the worker reports one while the task is in review, approved or cleared to ship, the task goes back to
   “in review”.
-- **No review chain:** the completion report leads straight to “approved”.
+- **No checks:** the completion report leads straight to “approved”.
 - **What ships is changed:** a task that is cleared to ship goes back to “approved”.
-- **Exception:** if you grant one for the flagged gate and all other gates are done, “rework” becomes “approved”. If the
-  task was sent back, a new report has to come first.
-- **Changed review chain:** if a gate is added that isn't done for this commit, a task that is approved or cleared to ship
-  goes back to “in review”. If that gate flagged the commit earlier, the task goes to “rework”. If the flagged gate is
-  removed, the same applies as for an exception.
+- **Exception:** if you grant one for the check that raised the issue, “rework” becomes “approved” when all other checks are
+  done, otherwise “in review” again. If the task was sent back, a new report has to come first.
+- **Changed check chain:** if a check is added, a task that is approved or cleared to ship goes back to “in review”. If the
+  check that raised the issue is removed, the same applies as for an exception.
 - **Start of rework:** when the worker reports it, the task is “in progress” again.
 - **Withdrawing** a task is possible from any open state.
 
-**When the approval to release lapses:** when a new commit is reported, when what ships is changed, when a gate is no
-longer done after a change to the review chain, and when the task is sent back. It also lapses when QTmux starts, if it doesn't match the stored
+**When the approval to release lapses:** when a new commit is reported, when what ships is changed, when a check is no
+longer done after a change to the check chain, and when the task is sent back. It also lapses when QTmux starts, if it doesn't match the stored
 commit. The release then has to be approved again.
 
 ### Who reports what?
@@ -382,17 +382,25 @@ commit. The release then has to be approved again.
 |---|---|
 | assign a task | the coordinator within the project, the meta coordinator to the coordinators of its family |
 | report the start and completion | only the recipient. The completion report names the commit. |
-| verdict | a reviewer or tester whose role and review profile match the gate, and never someone who was involved in the task |
+| verdict | a tester or reviewer whose role and review profile match the check, once it is that check's turn, and never someone who was involved in the task |
 | ask for an exception | recipient or assigner |
 | grant an exception | only you |
 | approve the release | you, or the next level up if the project is set that way |
 | report as shipped, withdraw | the assigner or you |
 
-### The review chain
+### The check chain
 
-A **gate** is a check that a task has to pass, such as “Test” or “Review”. All gates together form the project's **review
-chain**. You define it in the [project settings](#10-project-settings). **By default it is empty:** a task is then approved
-as soon as it is reported complete.
+A **check** is something a task has to pass. There are two types:
+
+- **Test:** checks that it runs. A tester gives the verdict.
+- **Review:** reads the change and raises issues. A reviewer gives the verdict; if you like, only one with a certain review
+  profile.
+
+All checks together form the project's **check chain**. You define it in the [project settings](#10-project-settings). **By
+default it is empty:** a task is then approved as soon as it is reported complete.
+
+**The order counts.** The second check only starts once the first has been passed or skipped. Until then QTmux accepts no
+verdict on it, and its checkers don't hear about the task yet.
 
 ```mermaid
 sequenceDiagram
@@ -403,37 +411,51 @@ sequenceDiagram
     participant Y as You
     C->>W: task A-1
     W->>W: works, creates a commit
-    W->>T: ready for review
-    W->>R: ready for review
-    T-->>W: flagged
+    W->>T: ready to be checked, check 1 “Test”
+    T-->>W: raises an issue
     W->>W: fixes it, new commit
-    W->>T: ready for review again
-    W->>R: ready for review again
-    T->>C: test passed
+    W->>T: ready to be checked again
+    T->>R: test passed, check 2 “Review” is next
     R->>C: review passed
     Note over Y: appears under “Waiting for you”
     Y->>C: release approved
     C->>C: ships it and reports it
 ```
 
-A verdict applies to exactly the commit that was reported for review. When a new commit arrives, earlier verdicts and any
-approval already given lapse, and the review starts again. An exception you have granted stays: that gate is dropped for the
-whole task, even after a new commit.
+**What the checker receives.** When it is a check's turn, QTmux asks everyone who may judge it for a verdict. The message names
+the task, the check and the commit, followed by your [check instructions](#the-check-instructions) word for word. If you
+haven't written any, the agent checks at its own discretion, and the message says so. One verdict is enough; if several are given, the latest counts.
 
-The order of the gates only affects how they are shown. All reviewers and testers are told at the same time that something
-is ready for review, and none has to wait for the verdict of another.
+A verdict applies to exactly the commit that was reported. When a new commit arrives, earlier verdicts and any approval
+already given lapse, and checking starts again at the first check. An exception you have granted stays: that check is skipped
+for the whole task, even after a new commit.
+
+### The checks of a task
+
+To see how far a task has got, look under **“Pending reviews”** in the [overview](#11-the-overview). The arrow in front of the
+task expands its checks:
+
+<img src="../images/roles/task-checks-en.png" width="291" alt="Task A-1 with its checks expanded: Test passed, with checker, time and check instructions; Review open">
+
+- **The state:** “open”, “passed”, “flagged”, “skipped” or “waits for check …”.
+- **Below it,** a verdict shows who gave it, when, and what they wrote. An open check shows who may judge it.
+- **“Check instructions”** expands the text the check is based on. If you changed it after the verdict, the line reads
+  **“Instructions the verdict was based on”** and shows the earlier text. You can always see what the work was checked against.
+
+The same list appears in the dialogs where you approve a release or decide on an exception, and, with the sidebar collapsed,
+next to a tile while the mouse is over it.
 
 ### An example
 
-The project “Weather” has a review chain made up of Test and Review.
+The project “Weather” has two checks: a test and then a review.
 
 1. You ask the session “Lead” (coordinator) to connect the wind gauge. It assigns `A-1` to “Sensors” (worker).
-2. “Sensors” reports the start and later the finished commit. Its tile now shows the ID, the state and a box for each gate:
+2. “Sensors” reports the start and later the finished commit. Its tile now shows the ID, the state and a box for each check:
 
-   <img src="../images/roles/tile-task-en.png" width="268" alt="The tile of the session Sensors: A-1, in review, two open gates">
+   <img src="../images/roles/tile-task-en.png" width="268" alt="The tile of the session Sensors: A-1, in review, two open checks">
 
-3. “Test runs” (tester) flags a problem. The task goes to “rework”; “Sensors” fixes it and reports a new commit.
-4. Both give the verdict “passed”. The task is approved and waits for you.
+3. “Test runs” (tester) raises an issue. The task goes to “rework”; “Sensors” fixes it and reports a new commit.
+4. “Test runs” gives the verdict “passed”, then “Review” (reviewer) does too. The task is approved and waits for you.
 5. In the overview, under “Waiting for you”, click **“Review …”**. The dialog names the reviewed commit, the verdicts and what
    is to be shipped:
 
@@ -444,12 +466,12 @@ The project “Weather” has a review chain made up of Test and Review.
 
 “What ships” is the agent's own statement. QTmux doesn't check whether the agent then does exactly that.
 
-### An exception to the review chain
+### An exception to the check chain
 
 If a check isn't possible right now, perhaps because a device is missing, the agent can ask for an exception. You decide, for
-this one task; the project's review chain stays as it is.
+this one task; the project's check chain stays as it is.
 
-<img src="../images/roles/task-exception-en.png" width="468" alt="The “Exception to the review chain” dialog with the reason and the buttons Later, Decline and Grant exception">
+<img src="../images/roles/task-exception-en.png" width="468" alt="The “Exception to the check chain” dialog with the reason and the buttons Later, Decline and Grant exception">
 
 ### Ending a task yourself
 
@@ -461,23 +483,88 @@ is cleared to ship. “Withdraw” ends it without a result. Neither can be undo
 ### Family tasks
 
 What a meta coordinator assigns belongs to the family. The coordinator splits it into tasks of its own project, and those go
-through that project's review chain. The family task itself has no gates. It can only be reported complete once all of its
+through that project's check chain. The family task itself has no checks. It can only be reported complete once all of its
 parts have been shipped or withdrawn.
 
 ## 10 Project settings
 
 Right-click the project's header › **“Project settings …”**, or use “Settings …” on its card in the overview.
 
-<img src="../images/roles/project-settings-en.png" width="508" alt="The “Project settings” dialog with review chain, review profiles, session limit and release rule">
+<img src="../images/roles/project-settings-en.png" width="788" alt="The “Project settings” dialog: the path of a task on the left, the check “Test” with its instructions on the right">
 
-- **Review chain:** add and remove gates, and reorder them for display. If it is empty, QTmux offers “Test and review”. A
-  review can require a review profile. Each gate exists only once: at most one test, and several reviews only with
-  different review profiles. Otherwise the change can't be saved.
-- **Review profiles:** the names you give to reviewers and reviews.
-- **Maximum number of sessions:** limits how many sessions the project may have. Empty means no limit.
-- **Who approves a delivery:** only you, or the next level up, which is usually the meta coordinator.
+**On the left is the path of a task,** from top to bottom: reported for checking, the checks, approved, release. Below it is what
+applies to the whole project. **On the right** you edit what is selected on the left. **At the bottom** you can always read
+whether your change affects open tasks. Nothing applies until you save.
 
-Above the buttons you can read what the change means for open tasks. If the consequences are serious, QTmux requires a tick.
+### Adding checks
+
+A new project checks nothing. **“Set up test and review”** creates the two usual checks. Add single ones on the left with
+**“Add check”**, including several of the same type.
+
+- **Name:** what the check is called on the task and in messages to the agents. Each name can occur only once in the chain.
+- **Type:** test or review.
+- **Who may do the review** (reviews only): any reviewer, or only reviewers with a certain review profile. “New review profile
+  …” in this list creates one on the spot.
+- **“Move up” and “Move down”** change the order; you can also drag a check on the left.
+- **“Remove”** only strikes the row out. Until you save, “Undo” brings the check back with everything you entered.
+
+<img src="../images/roles/check-review-en.png" width="788" alt="The check “Review”, which requires a reviewer with the “Security” profile">
+
+### The check instructions
+
+Write down what the checker should do and when the check is passed. **The text goes word for word to the agent that checks.** The
+more precise the criterion, the more useful the verdict: “Passed only if no test fails” says more than “test thoroughly”.
+“Insert template” fills an empty field with a starting point for you to adapt. There is room for 2000 characters.
+
+Only you set check instructions; no agent can change them through QTmux. Changed instructions apply from the next verdict.
+Verdicts already given stay valid, also when you rename or move a check. If you change who may judge it, that is, the type or the
+required review profile, it counts as a new check and open tasks have to pass it again.
+
+### Who can check today
+
+Each check lists the sessions that may judge it: the testers or reviewers of the project and its family. **Only running sessions
+count.** If there are none, the dialog warns you, because every task then stops at this check.
+
+- **If nobody has the role,** use “Make a session a tester …” or “Make a session a reviewer …”. You choose a session without a
+  role, the role dialog opens, and afterwards you are back. Your draft is kept; the role applies at once.
+- **If the checker isn't running,** start it again, or give the role to a running session.
+- **If you take the role away from the last checker of a check,** the role dialog says so and requires a tick.
+
+Nobody checks a task they are involved in. For a single task there may therefore be fewer.
+
+### Review profiles
+
+<img src="../images/roles/check-profiles-en.png" width="788" alt="The “Review profiles” page with the profile “Security” and its description">
+
+A review profile has a name and a description. The description is part of the role brief of every reviewer who has it. Below it
+you see which check requires it and who has it. You set who has it in the [role dialog](#a-review-profile-for-the-reviewer).
+If it is still in use, QTmux asks before removing it.
+
+The difference in one sentence: the review profile says **who** may check, the check instructions say **what** to check.
+
+### Session limit and release
+
+- **Session limit:** the coordinator may run at most this many sessions in this project. Empty or 0 means no limit.
+- **Release:** by default only you approve it. You can leave that to the next level up: the coordinator for its workers, the meta
+  coordinator for the coordinator. **Work then goes out without you being asked.**
+
+### Consequences before saving
+
+If a change affects open tasks, the button reads **“View consequences …”**. It saves nothing; it shows which task changes and
+how:
+
+<img src="../images/roles/project-consequences-en.png" width="788" alt="The “Consequences before saving” page: A-1 would be approved at once, below it the checkbox “I have read the consequences”">
+
+“Back” returns you to the draft. If a consequence is serious, “Save anyway” stays disabled until you tick “I have read the
+consequences”. Serious means: something counts as approved without being checked, an issue is dropped without rework, an agent
+approves releases, or a check is left without a checker.
+
+**Closing without saving:** if you have changed something, QTmux asks “Discard changes?”, also when you click next to the dialog
+or quit QTmux.
+
+**Changed elsewhere:** if the settings change while you are working on them, the line at the bottom says so. Saving then saves
+nothing at first. The dialog shows the new state with the rest of your changes and names what it had to take out of your draft.
+Any text of yours that was dropped can be copied from there. Have a look, then save again.
 
 ## 11 The overview
 
@@ -491,12 +578,13 @@ Terminals”, the same shortcut or Esc.
 - **“No project”:** sessions you can drag onto a project card.
 - **“Assign role”:** symbols you drag onto a session's card.
 - **The frame of a family,** with the meta coordinator at the top and its projects below.
-- **The card of a project** with its review chain, release rule, sessions and open tasks.
+- **The card of a project** with its check chain, release rule, sessions and open tasks.
 
 **On the right** you see what is open:
 
 - **“Waiting for you”:** approvals, exceptions, vacant positions and problems with the task book. These need your decision.
-- **“Pending reviews”:** tasks that are missing a verdict.
+- **“Pending reviews”:** tasks that are missing a verdict. The arrow in front shows their
+  [checks](#the-checks-of-a-task).
 - **“Approvals pending with others”:** releases that a meta coordinator may approve.
 
 In a narrow window there is a “Waiting for you” button with the count at the top instead.
@@ -543,12 +631,17 @@ of its own. The overview and the role dialog keep showing the title of the sessi
 **Why can an agent do everything despite its role?**
 By default QTmux only records. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)
 
-**My task was approved immediately, without a review. Why?**
-The project's review chain is empty. Define it in the project settings.
+**My task was approved immediately, without any check. Why?**
+The project's check chain is empty. Define it in the project settings.
 
 **Why can't my tester give a verdict?**
-Either the gate requires a different role or review profile, or the session was itself involved in the task. You then need
-another session, or you grant an exception.
+There are three possible reasons. An earlier check isn't done yet; then the tester's turn comes later. Or the check is a
+review, which only a reviewer can judge. Or the session was itself involved in the task; then you need another session, or
+you grant an exception.
+
+**A task is stuck “in review”. Why?**
+Expand it in the overview under “Pending reviews”. The first check marked “open” is the one whose turn it is; below it you see
+who may judge it, or “no checker in the project”. [Section 10](#who-can-check-today)
 
 **Does this work with every agent?**
 You can give projects and roles to any session. Tasks and reports require the agent to be connected to QTmux's MCP server.

@@ -167,14 +167,16 @@ Nach dem Loslassen öffnet sich der Dialog, und erst „Übernehmen“ ändert e
 
 ### Ein Prüfprofil für den Reviewer
 
-Ein Prüfprofil ist ein Name, etwa „Sicherheit“. Es gehört zum Projekt und verbindet einen Reviewer mit den Reviews, die
-ihn verlangen. Der Agent erfährt nur diesen Namen, über seinen Rollenbrief; worauf er dabei achten soll, sagen Sie ihm
-selbst. Fehlt das Profil noch, führt der Dialog hin:
+Ein Prüfprofil ist ein Etikett, etwa „Sicherheit“. Es gehört zum Projekt und sagt, was ein Reviewer kann oder darf. Ein
+Review kann es verlangen; dann urteilt nur, wer es trägt. Der Reviewer erfährt Namen und Beschreibung über seinen
+Rollenbrief. Was er bei einem Review zu tun hat, steht dagegen in der [Prüfanweisung](#die-prüfanweisung) des
+Prüfschritts. Fehlt das Profil noch, führt der Dialog hin:
 
 <img src="../images/roles/review-profile-de.png" width="468" alt="Rollen-Dialog mit gewählter Rolle Reviewer und dem Knopf „Projekteinstellungen …“ neben dem Prüfprofil">
 
 1. Wählen Sie „Reviewer“ und klicken Sie auf **„Projekteinstellungen …“**.
-2. Klicken Sie dort auf **„Prüfprofil hinzufügen“**, tragen Sie den Namen ein und klicken Sie auf **„Speichern“**.
+2. Klicken Sie dort auf **„Prüfprofil hinzufügen“**, tragen Sie Namen und Beschreibung ein und klicken Sie auf
+   **„Speichern“**.
 3. Sie sind zurück im Rollen-Dialog. Wählen Sie das Profil und klicken Sie auf **„Übernehmen“**.
 
 ## 5 Ein Rollensatz startet alles auf einmal
@@ -360,9 +362,9 @@ Auftrag. Einen Knopf dafür hat die Oberfläche nicht.
 flowchart TD
     A["beauftragt"] --> B["in Arbeit"]
     B -->|"Meldung mit Commit"| C["zur Prüfung"]
-    C -->|"ein Tor beanstandet"| D["Nachbesserung"]
+    C -->|"ein Prüfschritt beanstandet"| D["Nachbesserung"]
     D -->|"neue Meldung"| C
-    C -->|"alle Tore erledigt"| E["freigegeben"]
+    C -->|"alle Prüfschritte erledigt"| E["freigegeben"]
     E -->|"Auslieferung freigegeben"| F["darf ausliefern"]
     E -->|"zurückgewiesen"| D
     F -->|"zurückgewiesen"| D
@@ -375,16 +377,15 @@ Das Bild zeigt den üblichen Weg. Dazu kommt:
   steht der Auftrag wieder „zur Prüfung“.
 - **Keine Prüfkette:** Die Fertigmeldung führt sofort zu „freigegeben“.
 - **Andere Angabe, was ausgeliefert wird:** Ein Auftrag, der ausliefern darf, geht zurück auf „freigegeben“.
-- **Ausnahme:** Nehmen Sie das beanstandete Tor aus und sind alle übrigen erledigt, wird aus „Nachbesserung“
-  „freigegeben“. Wurde der Auftrag zurückgewiesen, braucht es zuerst eine neue Meldung.
-- **Geänderte Prüfkette:** Kommt ein Tor dazu, das für diesen Commit nicht erledigt ist, steht ein Auftrag, der freigegeben
-  ist oder ausliefern darf, wieder „zur Prüfung“. Hat das Tor den Commit früher schon beanstandet, geht er in die
-  „Nachbesserung“. Entfällt das beanstandete Tor, gilt dasselbe wie bei einer Ausnahme.
+- **Ausnahme:** Nehmen Sie den beanstandeten Prüfschritt aus, wird aus „Nachbesserung“ „freigegeben“, wenn alle übrigen
+  erledigt sind, sonst wieder „zur Prüfung“. Wurde der Auftrag zurückgewiesen, braucht es zuerst eine neue Meldung.
+- **Geänderte Prüfkette:** Kommt ein Prüfschritt dazu, steht ein Auftrag, der freigegeben ist oder ausliefern darf, wieder
+  „zur Prüfung“. Entfällt der beanstandete Prüfschritt, gilt dasselbe wie bei einer Ausnahme.
 - **Beginn der Nachbesserung:** Meldet der Worker ihn, steht der Auftrag wieder „in Arbeit“.
 - **Zurückziehen** lässt sich ein Auftrag aus jedem offenen Zustand.
 
 **Wann die Freigabe der Auslieferung verfällt:** wenn ein neuer Commit gemeldet wird, wenn sich ändert, was ausgeliefert
-wird, wenn nach einer geänderten Prüfkette ein Tor nicht erledigt ist und wenn der Auftrag zurückgewiesen wird.
+wird, wenn nach einer geänderten Prüfkette ein Prüfschritt nicht erledigt ist und wenn der Auftrag zurückgewiesen wird.
 Auch beim Start von QTmux verfällt sie, falls sie nicht zum gespeicherten Commit passt. Danach muss die Auslieferung neu freigegeben werden.
 
 ### Wer meldet was?
@@ -393,7 +394,7 @@ Auch beim Start von QTmux verfällt sie, falls sie nicht zum gespeicherten Commi
 |---|---|
 | Auftrag vergeben | Coordinator im Projekt, Meta-Coordinator an die Coordinators seiner Familie |
 | Beginn und Fertigmeldung | nur der Empfänger. Die Fertigmeldung nennt den Commit. |
-| Urteil | ein Reviewer oder Tester, dessen Rolle und Prüfprofil zum Tor passen, und nie jemand, der an dem Auftrag beteiligt war |
+| Urteil | ein Tester oder Reviewer, dessen Rolle und Prüfprofil zum Prüfschritt passen, sobald der Schritt an der Reihe ist, und nie jemand, der an dem Auftrag beteiligt war |
 | Ausnahme erbitten | Empfänger oder Auftraggeber |
 | Ausnahme erteilen | nur Sie |
 | Auslieferung freigeben | Sie, oder die nächsthöhere Stelle, wenn das Projekt so eingestellt ist |
@@ -401,9 +402,18 @@ Auch beim Start von QTmux verfällt sie, falls sie nicht zum gespeicherten Commi
 
 ### Die Prüfkette
 
-Ein **Tor** ist eine Prüfung, die ein Auftrag bestehen muss, etwa „Test“ oder „Review“. Alle Tore zusammen sind die
-**Prüfkette** des Projekts. Sie legen sie in den [Projekteinstellungen](#10-projekteinstellungen) fest. **In der Vorgabe
-ist sie leer:** Dann ist ein Auftrag mit der Fertigmeldung sofort freigegeben.
+Ein **Prüfschritt** ist eine Prüfung, die ein Auftrag bestehen muss. Es gibt zwei Arten:
+
+- **Test:** prüft, ob es läuft. Das Urteil fällt ein Tester.
+- **Review:** liest die Änderung und beanstandet. Das Urteil fällt ein Reviewer, auf Wunsch nur einer mit einem bestimmten
+  Prüfprofil.
+
+Alle Prüfschritte zusammen sind die **Prüfkette** des Projekts. Sie legen sie in den
+[Projekteinstellungen](#10-projekteinstellungen) fest. **In der Vorgabe ist sie leer:** Dann ist ein Auftrag mit der
+Fertigmeldung sofort freigegeben.
+
+**Die Reihenfolge gilt.** Der zweite Schritt beginnt erst, wenn der erste bestanden oder ausgenommen ist. Vorher nimmt QTmux
+kein Urteil dazu an, und seine Prüfer hören noch nichts von dem Auftrag.
 
 ```mermaid
 sequenceDiagram
@@ -414,39 +424,55 @@ sequenceDiagram
     participant S as Sie
     C->>W: Auftrag A-1
     W->>W: arbeitet, erstellt einen Commit
-    W->>T: zur Prüfung
-    W->>R: zur Prüfung
+    W->>T: zur Prüfung, Schritt 1 „Test“
     T-->>W: beanstandet
     W->>W: bessert nach, neuer Commit
     W->>T: wieder zur Prüfung
-    W->>R: wieder zur Prüfung
-    T->>C: Test bestanden
+    T->>R: Test bestanden, Schritt 2 „Review“ ist dran
     R->>C: Review bestanden
     Note over S: steht unter „Wartet auf Sie“
     S->>C: Auslieferung freigegeben
     C->>C: liefert aus und meldet es
 ```
 
-Ein Urteil gilt genau für den Commit, der zur Prüfung gemeldet wurde. Kommt ein neuer Commit, verfallen frühere Urteile
-und eine schon erteilte Freigabe, und die Prüfung beginnt neu. Eine Ausnahme, die Sie erteilt haben, bleibt: Dieses Tor
-entfällt für den ganzen Auftrag, auch nach einem neuen Commit.
+**Was der Prüfer bekommt.** Ist ein Schritt an der Reihe, bittet QTmux jeden, der darüber urteilen darf, um sein Urteil. Die
+Nachricht nennt den Auftrag, den Prüfschritt und den Commit, und darunter steht Ihre
+[Prüfanweisung](#die-prüfanweisung) im Wortlaut. Haben Sie keine geschrieben, prüft der Agent nach eigenem Ermessen, und
+auch das sagt ihm die Nachricht. Ein Urteil genügt; urteilen mehrere, zählt das jüngste.
 
-Die Reihenfolge der Tore ordnet nur die Anzeige. Alle Prüfer erfahren zugleich, dass etwas zur Prüfung steht, und keiner
-muss auf das Urteil eines anderen warten.
+Ein Urteil gilt genau für den Commit, der zur Prüfung gemeldet wurde. Kommt ein neuer Commit, verfallen frühere Urteile
+und eine schon erteilte Freigabe, und die Prüfung beginnt wieder beim ersten Schritt. Eine Ausnahme, die Sie erteilt haben,
+bleibt: Dieser Prüfschritt entfällt für den ganzen Auftrag, auch nach einem neuen Commit.
+
+### Die Prüfschritte am Auftrag
+
+Wie weit ein Auftrag ist, sehen Sie in der [Übersicht](#11-die-übersicht) unter **„Wartende Prüfungen“**. Der Pfeil vor dem
+Auftrag klappt seine Prüfschritte auf:
+
+<img src="../images/roles/task-checks-de.png" width="291" alt="Auftrag A-1 mit aufgeklappten Prüfschritten: Test bestanden mit Prüfer, Uhrzeit und Prüfanweisung, Review offen">
+
+- **Der Stand:** „offen“, „bestanden“, „beanstandet“, „ausgenommen“ oder „wartet auf Schritt …“.
+- **Darunter** steht bei einem Urteil, wer es wann gefällt hat und was er dazu schrieb. Bei einem offenen Schritt steht, wer
+  urteilen darf.
+- **„Prüfanweisung“** klappt den Text auf, nach dem geprüft wird. Haben Sie ihn nach dem Urteil geändert, heißt die Zeile
+  **„Prüfanweisung, nach der geurteilt wurde“** und zeigt den Text von damals. So sehen Sie immer, wogegen geprüft wurde.
+
+Dieselbe Liste steht in den Dialogen, in denen Sie eine Auslieferung freigeben oder über eine Ausnahme entscheiden, und bei
+eingeklappter Seitenleiste neben der Kachel, solange die Maus darauf steht.
 
 ### Ein Beispiel
 
-Das Projekt „Wetterstation“ hat eine Prüfkette aus Test und Review.
+Das Projekt „Wetterstation“ hat zwei Prüfschritte: einen Test und danach ein Review.
 
 1. Sie bitten die Sitzung „Leitung“ (Coordinator), den Windmesser anzubinden. Sie vergibt `A-1` an „Sensoren“ (Worker).
-2. „Sensoren“ meldet den Beginn und später den fertigen Commit. An der Kachel stehen jetzt Kennung, Stand und je Tor
-   ein Kästchen:
+2. „Sensoren“ meldet den Beginn und später den fertigen Commit. An der Kachel stehen jetzt Kennung, Stand und je
+   Prüfschritt ein Kästchen:
 
-   <img src="../images/roles/tile-task-de.png" width="268" alt="Kachel der Sitzung Sensoren: A-1, zur Prüfung, zwei offene Tore">
+   <img src="../images/roles/tile-task-de.png" width="268" alt="Kachel der Sitzung Sensoren: A-1, zur Prüfung, zwei offene Prüfschritte">
 
 3. „Messlauf“ (Tester) beanstandet etwas. Der Auftrag geht auf „Nachbesserung“, „Sensoren“ behebt es und meldet einen
    neuen Commit.
-4. Beide Prüfer urteilen „bestanden“. Der Auftrag ist freigegeben und wartet auf Sie.
+4. „Messlauf“ urteilt „bestanden“, danach „Durchsicht“ (Reviewer) ebenso. Der Auftrag ist freigegeben und wartet auf Sie.
 5. In der Übersicht klicken Sie unter „Wartet auf Sie“ auf **„Prüfen …“**. Der Dialog nennt den geprüften Commit, die
    Urteile und was ausgeliefert werden soll:
 
@@ -476,7 +502,7 @@ machen.
 ### Aufträge der Familie
 
 Was ein Meta-Coordinator vergibt, gehört der Familie. Der Coordinator teilt es in seinem Projekt in eigene Aufträge auf,
-und die laufen durch dessen Prüfkette. Der Familien-Auftrag selbst hat keine Tore. Er lässt sich erst fertig melden, wenn
+und die laufen durch dessen Prüfkette. Der Familien-Auftrag selbst hat keine Prüfschritte. Er lässt sich erst fertig melden, wenn
 alle seine Teile ausgeliefert oder zurückgezogen sind.
 
 ## 10 Projekteinstellungen
@@ -484,16 +510,88 @@ alle seine Teile ausgeliefert oder zurückgezogen sind.
 Rechtsklick auf den Kopf des Projekts › **„Projekteinstellungen …“**, oder „Einstellungen …“ an der Karte in der
 Übersicht.
 
-<img src="../images/roles/project-settings-de.png" width="508" alt="Dialog „Projekteinstellungen“ mit Prüfkette, Prüfprofilen, Höchstzahl und Auslieferungsregel">
+<img src="../images/roles/project-settings-de.png" width="788" alt="Dialog „Projekteinstellungen“: links der Weg eines Auftrags, rechts der Prüfschritt „Test“ mit seiner Prüfanweisung">
 
-- **Prüfkette:** Tore hinzufügen, entfernen und für die Anzeige ordnen. Ist sie leer, bietet QTmux „Test und Review“ an.
-  Ein Review kann ein Prüfprofil verlangen. Jedes Tor gibt es nur einmal: höchstens einen Test, und mehrere Reviews nur
-  mit verschiedenen Prüfprofilen. Sonst lässt sich die Änderung nicht speichern.
-- **Prüfprofile:** die Namen, die Sie Reviewern und Reviews geben.
-- **Höchstzahl der Sitzungen:** begrenzt, wie viele Sitzungen das Projekt haben darf. Leer heißt ohne Grenze.
-- **Wer eine Auslieferung freigibt:** nur Sie, oder die nächsthöhere Stelle, also meist der Meta-Coordinator.
+**Links steht der Weg eines Auftrags,** von oben nach unten: zur Prüfung gemeldet, die Prüfschritte, freigegeben,
+Auslieferung. Darunter steht, was für das ganze Projekt gilt. **Rechts** bearbeiten Sie, was links gewählt ist. **Unten** steht
+immer, ob Ihre Änderung offene Aufträge betrifft. Es gilt erst, wenn Sie speichern.
 
-Über den Knöpfen steht, was die Änderung für offene Aufträge bedeutet. Bei schweren Folgen verlangt QTmux ein Häkchen.
+### Prüfschritte anlegen
+
+Ein neues Projekt prüft nichts. **„Test und Review anlegen“** legt die beiden üblichen Schritte an. Einzelne fügen Sie links
+mit **„Prüfschritt hinzufügen“** dazu, auch mehrere derselben Art.
+
+- **Name:** So heißt der Schritt am Auftrag und in den Nachrichten an die Agenten. Jeder Name kommt in der Kette nur einmal
+  vor.
+- **Art:** Test oder Review.
+- **Wer das Review machen darf** (nur beim Review): jeder Reviewer, oder nur Reviewer mit einem bestimmten Prüfprofil. „Neues
+  Prüfprofil …“ in dieser Auswahl legt gleich eines an.
+- **„Nach vorn“ und „Nach hinten“** ändern die Reihenfolge; Sie können einen Schritt links auch ziehen.
+- **„Entfernen“** streicht die Zeile nur durch. Bis Sie speichern, holt „Rückgängig“ den Schritt mit allen Angaben zurück.
+
+<img src="../images/roles/check-review-de.png" width="788" alt="Prüfschritt „Review“, der einen Reviewer mit dem Prüfprofil „Sicherheit“ verlangt">
+
+### Die Prüfanweisung
+
+Hier schreiben Sie, was der Prüfer tun soll und wann der Schritt bestanden ist. **Der Text geht wörtlich an den Agenten, der
+prüft.** Je genauer das Kriterium, desto brauchbarer das Urteil: „Bestanden nur, wenn kein Test fehlschlägt“ sagt mehr als
+„gründlich testen“. „Vorlage einsetzen“ füllt ein leeres Feld mit einem Anfang, den Sie anpassen. Platz ist für 2000 Zeichen.
+
+Nur Sie setzen Prüfanweisungen; kein Agent kann sie über QTmux ändern. Eine geänderte Anweisung gilt ab dem nächsten Urteil.
+Schon gefällte Urteile bleiben gültig, ebenso, wenn Sie einen Schritt umbenennen oder verschieben. Ändern Sie dagegen, wer
+urteilen darf, also die Art oder das verlangte Prüfprofil, zählt der Schritt als neu und wird bei offenen Aufträgen
+noch einmal geprüft.
+
+### Wer heute prüfen kann
+
+An jedem Prüfschritt stehen die Sitzungen, die darüber urteilen dürfen: die Tester oder Reviewer des Projekts und seiner
+Familie. **Es zählen nur laufende Sitzungen.** Ist keine da, warnt der Dialog, denn dann bleibt jeder Auftrag an diesem Schritt
+stehen.
+
+- **Trägt niemand die Rolle,** hilft „Sitzung zum Tester machen …“ oder „Sitzung zum Reviewer machen …“. Sie wählen eine
+  Sitzung ohne Rolle, der Rollen-Dialog öffnet sich, und danach sind Sie zurück. Ihr Entwurf bleibt erhalten; die Rolle gilt
+  sofort.
+- **Läuft der Prüfer nicht,** starten Sie ihn wieder, oder geben Sie einer laufenden Sitzung die Rolle.
+- **Nehmen Sie im Rollen-Dialog dem letzten Prüfer eines Schritts die Rolle,** sagt er das und verlangt ein Häkchen.
+
+Wer an einem Auftrag selbst beteiligt ist, prüft ihn nicht. Bei einem einzelnen Auftrag können es deshalb weniger sein.
+
+### Prüfprofile
+
+<img src="../images/roles/check-profiles-de.png" width="788" alt="Seite „Prüfprofile“ mit dem Prüfprofil „Sicherheit“ und seiner Beschreibung">
+
+Ein Prüfprofil hat einen Namen und eine Beschreibung. Die Beschreibung steht im Rollenbrief jedes Reviewers, der es trägt.
+Darunter sehen Sie, welcher Prüfschritt es verlangt und wer es trägt. Wer es trägt, legen Sie im
+[Rollen-Dialog](#ein-prüfprofil-für-den-reviewer) fest. Wird es noch gebraucht, fragt QTmux vor dem Entfernen nach.
+
+Der Unterschied in einem Satz: Das Prüfprofil sagt, **wer** prüfen darf, die Prüfanweisung, **was** zu prüfen ist.
+
+### Höchstzahl und Auslieferung
+
+- **Höchstzahl:** So viele Sitzungen darf der Coordinator in diesem Projekt höchstens laufen lassen. Leer oder 0 heißt ohne
+  Grenze.
+- **Auslieferung:** In der Vorgabe geben nur Sie sie frei. Sie können das der nächsthöheren Stelle überlassen: dem
+  Coordinator für seine Worker, dem Meta-Coordinator für den Coordinator. **Dann geht Arbeit hinaus, ohne dass Sie gefragt
+  werden.**
+
+### Folgen vor dem Speichern
+
+Betrifft eine Änderung offene Aufträge, heißt der Knopf **„Folgen ansehen …“**. Er speichert nichts, sondern zeigt, welcher
+Auftrag sich wie ändert:
+
+<img src="../images/roles/project-consequences-de.png" width="788" alt="Seite „Folgen vor dem Speichern“: A-1 wäre sofort freigegeben, darunter das Häkchen „Ich habe die Folgen gelesen“">
+
+„Zurück“ führt zum Entwurf. Bei einer schweren Folge ist „Trotzdem speichern“ gesperrt, bis Sie „Ich habe die Folgen gelesen“
+anhaken. Schwer ist, wenn etwas ungeprüft als freigegeben gilt, eine Beanstandung ohne Nachbesserung wegfällt, ein Agent die
+Auslieferung freigibt oder ein Prüfschritt danach keinen Prüfer hat.
+
+**Schließen ohne Speichern:** Haben Sie etwas geändert, fragt QTmux „Änderungen verwerfen?“, auch wenn Sie neben den Dialog
+klicken oder QTmux beenden.
+
+**Von anderer Stelle geändert:** Ändern sich die Einstellungen, während Sie daran arbeiten, sagt es die Zeile unten. Beim
+Speichern wird dann zuerst nichts gespeichert. Der Dialog zeigt den neuen Stand mit Ihren übrigen Änderungen und nennt, was er aus
+Ihrem Entwurf nehmen musste. Einen Text von Ihnen, der dabei wegfiel, können Sie von dort kopieren. Sehen Sie nach, und
+speichern Sie noch einmal.
 
 ## 11 Die Übersicht
 
@@ -513,7 +611,8 @@ geht es mit „‹ Terminals“, demselben Kürzel oder Esc.
 
 - **„Wartet auf Sie“:** Freigaben, Ausnahmen, unbesetzte Stellen und Störungen des Auftragsbuchs. Hier ist Ihre
   Entscheidung gefragt.
-- **„Wartende Prüfungen“:** Aufträge, bei denen ein Urteil fehlt.
+- **„Wartende Prüfungen“:** Aufträge, bei denen ein Urteil fehlt. Der Pfeil davor zeigt ihre
+  [Prüfschritte](#die-prüfschritte-am-auftrag).
 - **„Wartende Freigaben anderer“:** Auslieferungen, die ein Meta-Coordinator freigeben darf.
 
 In einem schmalen Fenster steht dafür oben ein Knopf „Wartet auf Sie“ mit der Anzahl.
@@ -566,8 +665,13 @@ In der Vorgabe schreibt QTmux nur mit. Schalten Sie „Rechte durchsetzen“ ein
 Die Prüfkette des Projekts ist leer. Legen Sie sie in den Projekteinstellungen fest.
 
 **Warum kann mein Tester nicht urteilen?**
-Entweder verlangt das Tor eine andere Rolle oder ein anderes Prüfprofil, oder die Sitzung war selbst an dem Auftrag
-beteiligt. Dann braucht es eine andere Sitzung oder eine Ausnahme von Ihnen.
+Drei Gründe kommen in Frage. Ein früherer Prüfschritt ist noch nicht erledigt; dann ist der Tester später an der Reihe.
+Oder der Schritt ist ein Review, das nur ein Reviewer beurteilt. Oder die Sitzung war selbst an dem Auftrag beteiligt; dann
+braucht es eine andere Sitzung oder eine Ausnahme von Ihnen.
+
+**Ein Auftrag bleibt „zur Prüfung“ stehen. Woran liegt das?**
+Klappen Sie ihn in der Übersicht unter „Wartende Prüfungen“ auf. Der erste Prüfschritt mit „offen“ ist an der Reihe;
+darunter steht, wer ihn beurteilen darf, oder „kein Prüfer im Projekt“. [Abschnitt 10](#wer-heute-prüfen-kann)
 
 **Geht das mit jedem Agenten?**
 Rollen und Projekte können Sie jeder Sitzung geben. Aufträge und Meldungen setzen voraus, dass der Agent mit dem

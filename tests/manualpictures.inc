@@ -137,6 +137,7 @@ void TestOverviewMain::manualPictures()
     const auto enter = [&](QObject *d, const QString &name, const QString &text) {
         if (!clickOn(d, name)) return false;
         QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
+        if (auto *inner = f->property("field").value<QQuickItem *>()) f = inner;   // DialogTextArea
         QMetaObject::invokeMethod(f, "selectAll");
         typeText(m_win, text);
         return QTest::qWaitFor([&] { return f->property("text").toString() == text; });
@@ -296,18 +297,33 @@ void TestOverviewMain::manualPictures()
     QVERIFY(dialogShot(QStringLiteral("review-profile"), role));
     QVERIFY(press("Projekteinstellungen …") && open(settings) && gone(role));
     QVERIFY(press("Prüfprofil hinzufügen") && enter(settings, QStringLiteral("profileName"), profile));
+    QVERIFY(enter(settings, QStringLiteral("profileAbout"), own("Sucht nach Eingaben, denen das Programm zu schnell traut.", "Looks for input the program trusts too readily.")));
+    QVERIFY(dialogShot(QStringLiteral("check-profiles"), settings));
     QVERIFY(press("Speichern") && gone(settings) && open(role));
     QVERIFY(pick(role, QStringLiteral("profileBox"), profile));
     QVERIFY(press("Übernehmen") && gone(role));
     QCOMPARE(memberOf(checks)->reviewProfile, profile);
     QVERIFY(onTile(rowOf(trials)) && press("Rolle und Zugehörigkeit …") && open(role));
     QVERIFY(clickOn(role, QStringLiteral("role-tester")) && press("Übernehmen") && gone(role));
-    // Prüfkette: Test, dann Review.
+    // Prüfkette: Test mit Prüfanweisung, dann ein Review, das ein Prüfprofil verlangt.
+    const auto stepRow = [&](int n) -> QQuickItem * {
+        for (QQuickItem *i : everything())
+            if (i->objectName() == QLatin1String("stepRow") && i->isVisible() && n-- == 0) return i;
+        return nullptr;
+    };
+    const auto chooseStep = [&](int n) {
+        if (!QTest::qWaitFor([&] { return stepRow(n) != nullptr; }) || !sceneStill(m_win)) return false;
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(stepRow(n)));
+        return QTest::qWaitFor([&] { return says(say("Prüfschritt %1 von %2", {QString::number(n + 1), QStringLiteral("2")})); });
+    };
     QVERIFY(onHead(weather) && press("Projekteinstellungen …") && open(settings));
-    QVERIFY(clickOn(settings, QStringLiteral("suggestChain")));
+    QVERIFY(clickOn(settings, QStringLiteral("suggestChain")) && press("Vorlage einsetzen"));
+    QVERIFY(chooseStep(1));
+    QVERIFY(pick(settings, QStringLiteral("stepProfile"), say("Nur Reviewer mit Prüfprofil „%1“", {profile})));
+    QVERIFY(press("Vorlage einsetzen"));
+    QVERIFY(dialogShot(QStringLiteral("check-review"), settings));
+    QVERIFY(chooseStep(0));
     QVERIFY(dialogShot(QStringLiteral("project-settings"), settings));
-    if (itemNamed(settings->property("contentItem").value<QQuickItem *>(), QStringLiteral("severeCheck"))->isVisible())
-        QVERIFY(clickOn(settings, QStringLiteral("severeCheck")));
     QVERIFY(press("Speichern") && gone(settings));
     QCOMPARE(m_store->hierarchy().project(w)->gates.size(), 2);
 
@@ -404,7 +420,38 @@ void TestOverviewMain::manualPictures()
     QVERIFY(m_tasks->apply(tree, by(trials), t1.task.ref, Op::Verdict, verdict("4e1f09c2b7", "test", qtmux::taskbook::Verdict::Flagged, own("Bei Windstille steht -1 statt 0.", "Calm wind shows -1 instead of 0."))).ok);
     QCOMPARE(m_tasks->book().find(t1.task.ref)->state, qtmux::taskbook::State::Rework);
     QVERIFY(m_tasks->apply(tree, by(sensors), t1.task.ref, Op::Submit, commit("9ab3d5107e")).ok);
-    QVERIFY(m_tasks->apply(tree, by(trials), t1.task.ref, Op::Verdict, verdict("9ab3d5107e", "test", qtmux::taskbook::Verdict::Passed)).ok);
+    QVERIFY(m_tasks->apply(tree, by(trials), t1.task.ref, Op::Verdict, verdict("9ab3d5107e", "test", qtmux::taskbook::Verdict::Passed, own("Alle 48 Tests bestanden.", "All 48 tests passed."))).ok);
+    // Der Mensch ändert die Prüfanweisung; das Urteil zeigt weiter die, nach der geurteilt wurde.
+    QVERIFY(onHead(weather) && press("Projekteinstellungen …") && open(settings));
+    QVERIFY(enter(settings, QStringLiteral("stepInstructions"), own("Alle Tests und eine Messung bei Windstille.", "All tests and one measurement in calm wind.")));
+    QVERIFY(press("Speichern") && gone(settings));
+    m_win->resize(1360, 900);
+    openOverview();
+    {
+        const QString key = QStringLiteral("project:") + w + QLatin1Char('#') + QString::number(t1.task.ref.number);
+        const auto row = [&] { return itemNamed(overviewItem(), QStringLiteral("pendingReview-") + key); };
+        QTRY_VERIFY(row() && row()->isVisible());
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(itemNamed(row(), QStringLiteral("reviewCaret"))));
+        QTRY_VERIFY(itemNamed(row(), QStringLiteral("checkToggle")));
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(itemNamed(row(), QStringLiteral("checkToggle"))));
+        QTRY_VERIFY(says(say("Prüfanweisung, nach der geurteilt wurde")));
+        QVERIFY(sceneStill(m_win));
+        QVERIFY(shot(QStringLiteral("task-checks"), areaOf(row(), 12)));
+    }
+    closeOverview();
+    // Folgen: Ohne das Review gälte A-1 sofort als freigegeben. Zurück, Rückgängig, nichts geändert.
+    QVERIFY(onHead(weather) && press("Projekteinstellungen …") && open(settings) && chooseStep(1));
+    QVERIFY(clickOn(settings, QStringLiteral("stepRemove")));
+    QVERIFY(press("Folgen ansehen …"));
+    QTRY_VERIFY(says(say("Folgen vor dem Speichern")));
+    QVERIFY(!byId(QStringLiteral("projectSettingsDialog"))->property("canApply").toBool());
+    QVERIFY(dialogShot(QStringLiteral("project-consequences"), settings));
+    QVERIFY(press("Zurück") && press("Rückgängig"));
+    QTRY_VERIFY(says(say("Keine Änderungen.")));
+    QVERIFY(press("Abbrechen") && gone(settings));
+    m_win->resize(1120, 760);
     QVERIFY(m_tasks->apply(tree, by(checks), t1.task.ref, Op::Verdict, verdict("9ab3d5107e", "review", qtmux::taskbook::Verdict::Passed)).ok);
     QCOMPARE(m_tasks->book().find(t1.task.ref)->state, qtmux::taskbook::State::Approved);
     const auto t2 = m_tasks->assign(tree, by(lead), sensors->uid(), own("Regenmenge je Stunde", "Rainfall per hour"), {});
