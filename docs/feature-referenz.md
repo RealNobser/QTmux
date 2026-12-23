@@ -1813,8 +1813,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   - **Lesen** einer Ablage, die von Hand geändert oder beschädigt sein kann: Sie wird bereinigt, nicht abgelehnt.
     🔑 Verschiedenes wird dabei nie gleich: Fiele ein Name mit einem anderen zusammen, bekommt der bereinigte
     eine Zahl („intern 2“), überall, wo er steht; sonst vereinigten sich zwei Kreise von Prüfern still. Eine
-    beschädigte Kennung (Prüfschritt, Sitzung) wird in beiden Dateien zur selben neuen (`safeId`), nie bereinigt:
-    Sie träfe sonst eine fremde oder würde leer, und leer heißt im Auftragsbuch „der Mensch“. `LoadResult::cleaned` zählt,
+    beschädigte Kennung (Projekt, Familie, Sitzung, Prüfschritt) wird in beiden Dateien zur selben neuen (`safeId`), nie bereinigt:
+    Sie träfe sonst eine fremde oder würde leer, und leer heißt im Auftragsbuch „der Mensch“.
+    Doppelte sucht das Lesen erst danach. `LoadResult::cleaned` zählt,
     `cleanedNotice()` an beiden Ablagen (für QML `TaskBoard::cleanedNotices`) sagt es dem Menschen, und vor
     dem nächsten Schreiben entsteht eine Sicherung.
   - 🔑 **Mensch und Agent bleiben unterscheidbar:** Text des Menschen steht als Zitat mit `> ` vor jeder Zeile
@@ -1833,8 +1834,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
   Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`). Umgekehrt
   kann der Kreis der Prüfer wachsen, weil jemand den neuen Namen schon trägt. `profile-joined` nennt jeden,
-  der über einen weiter geltenden Schritt neu urteilen darf; verglichen wird vorher gegen nachher, nicht je
-  Ursache.
+  der über einen bestehenden Schritt neu urteilen darf; verglichen wird vorher gegen nachher, nicht je
+  Ursache. Verlangt der Schritt etwas anderes als bisher (dann zählt er als neuer), nur bei offenen
+  Aufträgen; `name` ist leer, wenn er danach kein Prüfprofil verlangt.
+- **Name am Urteil:** Gespeichert ist der von damals. Angezeigt und Agenten genannt wird für einen Schritt,
+  den es noch gibt, der heutige (`taskbook::gateName`); den alten kann inzwischen ein anderer Schritt tragen.
 - **Belege:** `test_checks`, `test_projectsettingsdraft`, dazu Fälle in `test_mcptaskbook`,
   `test_taskboard`, `test_roleoverview`.
 

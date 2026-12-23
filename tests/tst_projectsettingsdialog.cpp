@@ -700,6 +700,10 @@ private slots:
         }
         QCOMPARE(sentence({{"kind", "step-stays-passed"}, {"name", "%2"}, {"count", 1}}),
                  QStringLiteral("„%2“ ist bei 1 Auftrag schon bestanden oder ausgenommen und wird nicht wiederholt."));
+        QCOMPARE(sentence({{"kind", "profile-joined"}, {"name", "genau"}, {"sessions", QStringList{"r1"}}, {"steps", QStringList{"%1 A", "B"}}}),
+                 QStringLiteral("Auch diese Prüfer dürfen danach über „%1 A“, „B“ urteilen, weil sie das Prüfprofil „genau“ tragen: Lauf %2 r1 #4."));
+        QCOMPARE(sentence({{"kind", "profile-joined"}, {"name", ""}, {"sessions", QStringList{"r1"}}, {"steps", QStringList{"A"}}}),
+                 QStringLiteral("Auch diese Sitzungen dürfen danach über „A“ urteilen: Lauf %2 r1 #4."));
         QCOMPARE(sentence({{"kind", "verdicts-unused"}, {"steps", QStringList{"A", "B"}}}),
                  QStringLiteral("Haben Urteile oder Ausnahmen zu „A“, „B“, die nicht mehr zählen"));
     }

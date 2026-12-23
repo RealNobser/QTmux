@@ -453,7 +453,7 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
         const QJsonObject node = e.value(QStringLiteral("node")).toObject();
         const QString kind = node.value(QStringLiteral("kind")).toString();
         taskbook::Notice n;
-        n.toUid = e.value(QStringLiteral("to")).toString();
+        n.toUid = hierarchy::safeId(e.value(QStringLiteral("to")).toString());
         n.kind = e.value(QStringLiteral("kind")).toString().left(64);
         n.text = e.value(QStringLiteral("text")).toString();
         // Unsichtbares fällt weg; ein Steuerzeichen lehnt die Prüfung unten ab.
@@ -462,10 +462,10 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
             n.text = plaintext::clean(n.text, false);
         n.ref.number = e.value(QStringLiteral("number")).toInt();
         n.ref.node = {kind == QLatin1String("family") ? hierarchy::NodeKind::Family : hierarchy::NodeKind::Project,
-                      node.value(QStringLiteral("id")).toString()};
+                      hierarchy::safeId(node.value(QStringLiteral("id")).toString())};   // wie im Buch
         n.final = e.value(QStringLiteral("final")).toBool();
-        n.seat = e.value(QStringLiteral("seat")).toString().left(512);
-        n.gate = e.value(QStringLiteral("gate")).toString().left(300);
+        n.seat = taskbook::safeNodeKey(e.value(QStringLiteral("seat")).toString().left(512), QLatin1Char('|'));
+        n.gate = hierarchy::safeId(e.value(QStringLiteral("gate")).toString().left(300));
         // Eine Notiz ist EINE Zeile ohne Steuerzeichen; eine andere stammt nicht von QTmux.
         const bool clean = std::none_of(n.text.cbegin(), n.text.cend(), [](QChar c) { return c.category() == QChar::Other_Control || c == QChar(0x2028) || c == QChar(0x2029); });
         if (!uidOk(n.toUid) || n.text.isEmpty() || !clean || n.ref.number <= 0 || !uidOk(n.ref.node.id)
@@ -476,7 +476,8 @@ bool TaskBookStore::decodeDelivery(const QJsonValue &v)
     }
     for (const QJsonValue &x : o.value(QStringLiteral("lost")).toArray()) {
         const QJsonObject e = x.toObject();
-        const QString task = e.value(QStringLiteral("task")).toString(), uid = e.value(QStringLiteral("to")).toString();
+        const QString task = taskbook::safeNodeKey(e.value(QStringLiteral("task")).toString(), QLatin1Char('#'));
+        const QString uid = hierarchy::safeId(e.value(QStringLiteral("to")).toString());
         const int count = e.value(QStringLiteral("count")).toInt();
         if (task.isEmpty() || task.size() > 512 || !uidOk(uid) || count <= 0) continue;
         if (!m_delivery.lost.contains(task) && m_delivery.lost.size() >= Delivery::kMaxTasks) continue;

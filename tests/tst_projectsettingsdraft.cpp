@@ -339,7 +339,7 @@ private slots:
         QVariantMap d = rig.open();
         edit(&d, "steps", 0, "kind", "review");
         const QVariantMap r = rig.plan(d);
-        QCOMPARE(kinds(r), (QStringList{"back-to-review", "verdicts-unused", "step-stays-passed"}));
+        QCOMPARE(kinds(r), (QStringList{"back-to-review", "verdicts-unused", "profile-joined", "step-stays-passed"}));
         const QVariantList cs = r.value("consequences").toList();
         QCOMPARE(at(cs, "kind", "verdicts-unused").value("steps").toStringList(), QStringList{"Unit-Tests"});
         QCOMPARE(at(cs, "kind", "back-to-review").value("steps").toStringList(), QStringList{"Unit-Tests"});
@@ -384,6 +384,42 @@ private slots:
         QCOMPARE(r.value("weight").toString(), QStringLiteral("confirm"));
         QCOMPARE(at(r.value("consequences").toList(), "kind", "verdicts-unused").value("steps").toStringList(), QStringList{"Lesen"});
         QCOMPARE(rig.p().gates.at(1).name, QStringLiteral("Lesen"));
+    }
+
+    /// Verlangt ein Schritt danach ein anderes oder kein Prüfprofil, dürfen andere über ihn urteilen. Auch das
+    /// wird gesagt, sobald es einen offenen Auftrag gibt, ob dort schon geurteilt ist oder nicht.
+    void anotherRequiredProfileTellsWhoJoins_data()
+    {
+        QTest::addColumn<bool>("judged");
+        QTest::addColumn<bool>("any");
+        QTest::newRow("noch kein Urteil, anderes Profil") << false << false;
+        QTest::newRow("noch kein Urteil, kein Profil") << false << true;
+        QTest::newRow("schon ein Urteil, anderes Profil") << true << false;
+        QTest::newRow("schon ein Urteil, kein Profil") << true << true;
+    }
+    void anotherRequiredProfileTellsWhoJoins()
+    {
+        QFETCH(bool, judged);
+        QFETCH(bool, any);
+        Rig rig;
+        rig.store.setMembership({"rx", {NodeKind::Project, "P1"}, Role::Reviewer, "extern"});
+        const auto draft = [&] {
+            QVariantMap d = rig.open();
+            edit(&d, "steps", 1, "profile", any ? QString() : rig.pid("extern"));
+            return d;
+        };
+        QCOMPARE(kinds(rig.plan(draft())), QStringList{});              // ohne offenen Auftrag trifft es nichts
+        rig.task(judged ? State::Approved : State::InReview);
+        const QVariantMap r = rig.plan(draft());
+        const QVariantMap c = at(r.value("consequences").toList(), "kind", "profile-joined");
+        QCOMPARE(c.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(c.value("sessions").toStringList(), QStringList{"rx"});
+        QCOMPARE(c.value("steps").toStringList(), QStringList{"Lesen"});
+        QCOMPARE(c.value("name").toString(), any ? QString() : QStringLiteral("extern"));
+        QCOMPARE(c.value("id").toString(), any ? QString() : rig.pid("extern"));
+        QCOMPARE(kinds(r).contains("verdicts-unused"), judged);
+        QCOMPARE(kinds(r).contains("back-to-review"), judged);
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("confirm"));
     }
 
     /// Umbenennen und Wechsel zugleich: Gezählt wird die Kennung des Prüfprofils, nicht der Name.

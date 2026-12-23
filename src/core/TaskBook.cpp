@@ -336,6 +336,21 @@ QString nodeKey(const NodeRef &n)
     return (n.kind == NodeKind::Family ? QStringLiteral("family:") : QStringLiteral("project:")) + n.id;
 }
 
+QString safeNodeKey(const QString &stored, QChar tail)
+{
+    const qsizetype from = stored.indexOf(QLatin1Char(':')) + 1;
+    const qsizetype to = tail.isNull() ? stored.size() : stored.lastIndexOf(tail);
+    if (from <= 0 || to < from) return stored;
+    return stored.left(from) + hierarchy::safeId(stored.mid(from, to - from)) + stored.mid(to);
+}
+
+QString gateName(const Hierarchy &h, const Task &t, const QString &gate, const QString &then)
+{
+    for (const Gate &g : gatesOf(h, t))
+        if (hierarchy::gateKey(g) == gate) return g.name;
+    return then;
+}
+
 bool validCommit(const QString &commit)
 {
     if (commit.size() < 7 || commit.size() > 64) return false;
@@ -1651,10 +1666,8 @@ QList<Notice> Book::reevaluate(const Hierarchy &h, qint64 nowMs, QList<TaskRef> 
     if (m_namesPending && !h.projects().isEmpty()) {
         m_namesPending = false;
         for (Task &t : m_tasks) {
-            QHash<QString, QString> names;
-            for (const Gate &g : gatesOf(h, t)) names.insert(hierarchy::gateKey(g), g.name);
-            for (Judgement &j : t.judgements) j.gateName = names.value(j.gate, j.gateName);
-            for (Exception &e : t.exceptions) e.gateName = names.value(e.gate, e.gateName);
+            for (Judgement &j : t.judgements) j.gateName = gateName(h, t, j.gate, j.gateName);
+            for (Exception &e : t.exceptions) e.gateName = gateName(h, t, e.gate, e.gateName);
         }
         m_bytes = -1;
     }
@@ -1891,7 +1904,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     o.insert("gates", gates);
     QJsonArray judgements;
     for (const Judgement &j : t.judgements) {
-        QJsonObject e{{"gate", j.gate}, {"name", j.gateName}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
+        QJsonObject e{{"gate", j.gate}, {"name", gateName(h, t, j.gate, j.gateName)}, {"verdict", verdictKey(j.verdict)}, {"commit", j.commit},
                       {"at", iso(j.atMs)},
                       {"current", j.commit == t.commit && j.submission == t.submission}};
         named(e, "by", "byRole", j.byUid);
@@ -1907,7 +1920,7 @@ QJsonObject Book::taskJson(const Hierarchy &h, const Task &t, const NumberOf &nu
     for (const Exception &e : t.exceptions) {
         const char *st = e.status == Exception::Status::Pending ? "pending"
                          : e.status == Exception::Status::Granted ? "granted" : "declined";
-        QJsonObject x{{"gate", e.gate}, {"name", e.gateName}, {"status", st}};
+        QJsonObject x{{"gate", e.gate}, {"name", gateName(h, t, e.gate, e.gateName)}, {"status", st}};
         if (!e.reason.isEmpty()) x.insert("reason", e.reason);
         if (!e.requestedBy.isEmpty()) named(x, "requestedBy", "requestedByRole", e.requestedBy);
         if (!e.note.isEmpty()) x.insert("note", e.note);
@@ -2071,6 +2084,7 @@ namespace {
 
 struct Reader {
     QString why;
+    int cleaned = 0;         ///< ersetzte Kennungen von Knoten
     bool str(const QJsonObject &o, const char *key, QString *out, int max)
     {
         const QJsonValue v = o.value(QLatin1String(key));
@@ -2098,7 +2112,8 @@ struct Reader {
             why = QStringLiteral("node");
             return false;
         }
-        *out = NodeRef{kind == QLatin1String("family") ? NodeKind::Family : NodeKind::Project, id};
+        *out = NodeRef{kind == QLatin1String("family") ? NodeKind::Family : NodeKind::Project, hierarchy::safeId(id)};
+        cleaned += out->id != id;
         return true;
     }
 };
@@ -2151,7 +2166,10 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
     for (auto it = counters.constBegin(); it != counters.constEnd(); ++it) {
         if (!it.value().isDouble() || it.value().toInt() < 0 || it.key().size() > 300)
             return fail(LoadResult::Error::Invalid, QStringLiteral("counters"));
-        b.m_counters.insert(it.key(), it.value().toInt());
+        // Fallen zwei zusammen, gilt der höhere Stand: Eine Nummer wird nie zweimal vergeben.
+        const QString key = safeNodeKey(it.key());
+        texts.cleaned += key != it.key();
+        b.m_counters.insert(key, std::max(b.m_counters.value(key, 0), it.value().toInt()));
     }
     const QJsonArray tasks = root.value(QStringLiteral("tasks")).toArray();
     if (tasks.size() > limits::kMaxOpenTasks + limits::kMaxClosedTasks)
@@ -2177,6 +2195,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
             || !rd.ms(o, "updated", &t.updatedMs))
             return fail(LoadResult::Error::Invalid, rd.why);
         // Von Hand geändert oder beschädigt: Verbotenes fällt hier heraus, nicht an jeder Ausgabe.
+        identity(&t.projectId);
         identity(&t.assignerUid);
         identity(&t.recipientUid);
         texts.line(&t.title);
@@ -2337,7 +2356,7 @@ LoadResult Book::fromJson(const QByteArray &json, Book *out)
         b.m_maxBytesForTest = out->m_maxBytesForTest;
         b.bytes();   // D4: einmal beim Laden, damit die erste Änderung es nicht muss
         b.m_namesPending = r.version < 2;
-        r.cleaned = texts.cleaned;
+        r.cleaned = texts.cleaned + rd.cleaned;
         *out = std::move(b);
     }
     return r;

@@ -28,6 +28,8 @@ ColumnLayout {
         case "profile-left-behind":
             return host.fill(qsTr("Diese Prüfer der Familie behalten das alte Prüfprofil statt „%1“, weil ein anderes Projekt es auch führt: %2."), [c.name, host.people(c.sessions)])
         case "profile-joined":
+            // Ohne Namen: Der Schritt verlangt danach kein Prüfprofil mehr, oder er ist ein Test geworden.
+            if (!c.name) return host.fill(qsTr("Auch diese Sitzungen dürfen danach über %1 urteilen: %2."), [steps, host.people(c.sessions)])
             return host.fill(qsTr("Auch diese Prüfer dürfen danach über %1 urteilen, weil sie das Prüfprofil „%2“ tragen: %3."), [steps, c.name, host.people(c.sessions)])
         case "request-dropped": return qsTr("Haben eine erbetene Ausnahme, die sich damit erledigt")
         case "step-stays-passed":

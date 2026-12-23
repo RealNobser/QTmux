@@ -579,6 +579,124 @@ private slots:
         QCOMPARE(again, b);
     }
 
+    /// Heißt ein Schritt nach dem Bereinigen anders als an seinen Urteilen, nennt der Auftrag den heutigen
+    /// Namen: Den gespeicherten trägt sonst ein anderer Schritt.
+    void aVerdictCarriesTheNameOfItsStep()
+    {
+        const Hierarchy good = fixture({step("a", "Test"), step("b", "Test@")});
+        Book fine;
+        const TaskRef ref = inReview(fine, good);
+        QVERIFY(judge(fine, good, "t1", ref, "a").ok && judge(fine, good, "t1", ref, "b").ok);
+        fine.assign(good, S("c1"), "w1", "T2", {}, kT0);
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        Hierarchy h;
+        Book b;
+        QVERIFY(Hierarchy::fromJson(hj, &h).ok() && Book::fromJson(bj, &b).ok());
+        const QString now = h.project("P1")->gates.at(1).name;
+        QCOMPARE(now, QStringLiteral("Test 2"));
+        QCOMPARE(b.find(ref)->judgements.at(1).gateName.trimmed(), QStringLiteral("Test"));   // die Falle: heißt wie Schritt 1
+        const auto names = [&](const Hierarchy &x, const char *list) {
+            QStringList out;
+            for (const QJsonValue &v : b.taskJson(x, *b.find(ref)).value(QLatin1String(list)).toArray()) out << v.toObject().value("name").toString().trimmed();
+            return out;
+        };
+        QCOMPARE(names(h, "judgements"), (QStringList{"Test", now}));
+        // Gibt es den Schritt nicht mehr, bleibt der von damals.
+        Hierarchy less = h;
+        setGates(&less, {step("a", "Anders")});
+        QCOMPARE(names(less, "judgements"), (QStringList{"Anders", "Test"}));
+    }
+    void anExceptionCarriesTheNameOfItsStep()
+    {
+        Hierarchy h = fixture({step("a", "Test"), step("b", "Zweiter")});
+        Book b;
+        const TaskRef ref = inReview(b, h);
+        OpArgs a;
+        a.gate = QStringLiteral("a");
+        a.commit = A;
+        a.text = QStringLiteral("Grund");
+        QVERIFY(b.apply(h, S("w1"), ref, Op::RequestException, a, kT0).ok);
+        setGates(&h, {step("a", "Neu"), step("b", "Test")});
+        QCOMPARE(b.taskJson(h, *b.find(ref)).value("exceptions").toArray().first().toObject().value("name").toString(), QStringLiteral("Neu"));
+    }
+
+    /// Projekt und Familie: ersetzt wie Sitzungen, in beiden Dateien gleich, samt Zählern und Zuzustellendem.
+    void damagedNodeIdsStayTogether()
+    {
+        Hierarchy good;
+        QVERIFY(good.upsertFamily({"F@1", "Familie"}));
+        Project p;
+        p.id = QStringLiteral("P@1");
+        p.name = QStringLiteral("Alpha");
+        p.familyId = QStringLiteral("F@1");
+        p.gates = {step("u", "Unit")};
+        QVERIFY(good.upsertProject(p));
+        good.setMembership({"m1", {NodeKind::Family, "F@1"}, Role::MetaCoordinator, {}});
+        good.setMembership({"c1", {NodeKind::Project, "P@1"}, Role::Coordinator, {}});
+        good.setMembership({"w1", {NodeKind::Project, "P@1"}, Role::Worker, {}});
+        good.setMembership({"t1", {NodeKind::Project, "P@1"}, Role::Tester, {}});
+        Book fine;
+        const TaskRef ref = fine.assign(good, S("c1"), "w1", "T", {}, kT0).task.ref;
+        QVERIFY(fine.assign(good, S("c1"), "w1", "T2", {}, kT0).ok);
+        QTemporaryDir d;
+        const QString path = d.filePath("taskbook.json");
+        QByteArray hj = good.toJson(), bj = fine.toJson();
+        QVERIFY(bj.contains("\"project:P@1\":2"));
+        bj.replace("\"project:P@1\":2", "\"project:P@1\":8");     // höher, als die Aufträge selbst hergeben
+        QVERIFY(bj.endsWith('}'));
+        bj.chop(1);
+        bj += R"(,"delivery":{"version":1,"pending":[{"to":"w@1","kind":"assigned","text":"A-1","number":1,)"
+              R"("node":{"kind":"project","id":"P@1"},"seat":"project:P@1|worker"}],"lost":[{"task":"project:P@1#1","to":"w1","count":2}]}})";
+        hj.replace("@", "\\u200b");
+        bj.replace("@", "\\u200b");
+        QVERIFY(write(path, bj));
+        Hierarchy h;
+        const auto r = Hierarchy::fromJson(hj, &h);
+        QVERIFY2(r.ok() && r.cleaned >= 7, qPrintable(r.message));
+        const QString pid = h.projects().first().id, fid = h.families().first().id;
+        QVERIFY(cleanJson(QJsonArray{pid, fid}) && pid != QLatin1String("P1") && pid != fid);
+        QCOMPARE(h.projects().first().familyId, fid);
+        QCOMPARE(h.membershipOf("w1")->node, (NodeRef{NodeKind::Project, pid}));
+        QCOMPARE(h.membershipOf("m1")->node, (NodeRef{NodeKind::Family, fid}));
+        TaskBookStore ts(path);
+        ts.load();
+        QVERIFY(ts.loadState() == TaskBookStore::LoadState::Loaded && !ts.cleanedNotice().isEmpty());
+        Book b = ts.book();
+        const TaskRef now{{NodeKind::Project, pid}, ref.number};
+        QVERIFY(b.find(now));
+        QVERIFY(cleanJson(b.taskJson(h, *b.find(now))));
+        QVERIFY(b.apply(h, S("w1"), now, Op::Start, {}, kT0).ok);
+        QCOMPARE(b.assign(h, S("c1"), "w1", "T3", {}, kT0).task.ref.number, 9);      // der Zähler ging mit
+        QCOMPARE(ts.delivery().pending.size(), 1);
+        const Notice n = ts.delivery().pending.cbegin()->first();
+        QCOMPARE(n.ref, now);
+        QCOMPARE(n.seat, QStringLiteral("project:%1|worker").arg(pid));
+        QVERIFY(cleanJson(QJsonArray{n.toUid}) && n.toUid != QLatin1String("w1"));
+        QVERIFY(ts.delivery().lost.contains(QStringLiteral("project:%1#1").arg(pid)));
+        // Eintragen lässt sich so eine Kennung nicht.
+        QString why;
+        QVERIFY(!h.upsertFamily({QStringLiteral("F\u200B"), "x"}, &why) && !why.isEmpty());
+        p.id = QStringLiteral("P\u200B");
+        QVERIFY(!h.upsertProject(p, &why));
+    }
+
+    /// Fällt eine ersetzte Kennung mit einer anderen zusammen, ist das ein doppelter Eintrag, kein stilles
+    /// Verschmelzen.
+    void aReplacedIdThatMeetsAnotherIsADuplicate()
+    {
+        Hierarchy h = fixture({step("u", "Unit")});
+        h.setMembership({"D@", {NodeKind::Project, "P1"}, Role::Worker, {}});
+        h.setMembership({safeId(QStringLiteral("D\u200B")), {NodeKind::Project, "P1"}, Role::Tester, {}});
+        QByteArray j = h.toJson();
+        Hierarchy out;
+        QVERIFY(Hierarchy::fromJson(j, &out).ok());
+        j.replace("D@", "D\\u200b");
+        const auto r = Hierarchy::fromJson(j, &out);
+        QVERIFY(!r.ok() && r.message.contains(QStringLiteral("doppelt")));
+    }
+
     /// Bereinigt wird nicht still: Es gibt einen Satz für den Menschen und eine Sicherung vor dem Schreiben.
     void cleaningIsToldAndBackedUp()
     {
