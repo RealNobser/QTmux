@@ -298,7 +298,6 @@ QVariantMap ProjectSettingsDraft::planned(const QString &projectId, const QVaria
                                  {"label", QStringLiteral("A-%1").arg(t.ref.number)}, {"title", t.title}};
         consequences << QVariantMap{{"kind", x.kind}, {"weight", projectdraft::weightKey(x.weight)}, {"tasks", tasks},
                                     {"id", x.id}, {"name", x.name}, {"count", x.count}, {"sessions", x.sessions}, {"steps", x.steps}};
-        print << x.kind << QString::number(x.count) << x.sessions.join(QLatin1Char(','));
     }
     const projectdraft::Weight weight = c.weight();
     answer.insert("weight", projectdraft::weightKey(weight));
@@ -306,8 +305,9 @@ QVariantMap ProjectSettingsDraft::planned(const QString &projectId, const QVaria
     if (weight == projectdraft::Weight::Severe) line(c.all.first().kind, c.all.first().count);
     else if (c.tasks > 0) line(QStringLiteral("tasks"), c.tasks);
     else line(QStringLiteral("none"));
-    // Der Abdruck deckt Entwurf, Folgen, betroffene Aufträge samt Zustand und den Stand des Aufbaus:
-    // Eine alte Bestätigung gilt nie für einen anderen Stand.
+    // Der Abdruck deckt den Entwurf, die Folgen als Ganzes, wie die Folgenseite sie zeigt, die betroffenen
+    // Aufträge samt Zustand und den Stand des Aufbaus: Eine alte Bestätigung gilt nie für einen anderen Stand.
+    print << QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(consequences)).toJson(QJsonDocument::Compact));
     answer.insert("confirm", QString::fromLatin1(QCryptographicHash::hash(print.join(QChar(0x1f)).toUtf8(),
                                                                            QCryptographicHash::Sha256).toHex().left(32)));
     if (out) *out = PlannedDraft{after, weight == projectdraft::Weight::Severe};

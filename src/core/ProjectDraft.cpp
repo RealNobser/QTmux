@@ -2,6 +2,7 @@
 
 #include "PlainText.h"
 
+#include <QMap>
 #include <QSet>
 
 #include <algorithm>
@@ -308,15 +309,9 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
 
     // Reviewer, die ein umbenanntes Prüfprofil tragen, gehen mit.
     if (!renamed.isEmpty()) {
-        QHash<QString, QStringList> behind, joined;
-        const QStringList newNames = renamed.values();
+        QHash<QString, QStringList> behind;
         for (Membership m : h->memberships()) {
-            if (m.role != Role::Reviewer) continue;
-            if (!renamed.contains(m.reviewProfile)) {
-                if (!was.familyId.isEmpty() && m.node == NodeRef{NodeKind::Family, was.familyId} && newNames.contains(m.reviewProfile))
-                    joined[m.reviewProfile] << m.sessionUid;
-                continue;
-            }
+            if (m.role != Role::Reviewer || !renamed.contains(m.reviewProfile)) continue;
             const QString to = renamed.value(m.reviewProfile);
             if (m.node == NodeRef{NodeKind::Family, was.familyId} && !was.familyId.isEmpty()) {
                 // Er prüft für alle Projekte der Familie und trägt nur EINEN Namen.
@@ -333,12 +328,6 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
         }
         for (const Profile &x : d.profiles)
             if (behind.contains(x.name)) out.leftBehind << qMakePair(x.name, behind.value(x.name));
-        for (const Profile &x : d.profiles) {
-            const bool required = std::any_of(p.gates.cbegin(), p.gates.cend(), [&x](const Gate &g) {
-                return g.kind == GateKind::Review && g.profile == x.name;
-            });
-            if (required && joined.contains(x.name)) out.joined << qMakePair(x.name, joined.value(x.name));
-        }
     }
     *h = next;
     if (applied) *applied = out;
@@ -400,7 +389,7 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
     tasks("unstaffed", Weight::Confirm, i.gatesUnstaffed, i.unstaffedSteps);
     tasks("verdicts-unused", Weight::Confirm, i.verdictsUnused, i.verdictSteps);
     tasks("release-changed", Weight::Confirm, i.releaseChanged);
-    const auto sessionsOf = [&](const QString &kind, const QString &name, const QStringList &sessions) {
+    const auto sessionsOf = [&](const QString &kind, const QString &name, const QStringList &sessions, const QStringList &steps = {}) {
         Consequence c;
         c.kind = kind;
         c.weight = Weight::Confirm;
@@ -409,10 +398,28 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
             if (p.name == name) c.id = p.id;
         c.sessions = sessions;
         c.count = int(sessions.size());
+        c.steps = steps;
         out.all << c;
     };
     for (const auto &[name, sessions] : applied.leftBehind) sessionsOf(QStringLiteral("profile-left-behind"), name, sessions);
-    for (const auto &[name, sessions] : applied.joined) sessionsOf(QStringLiteral("profile-joined"), name, sessions);
+    // 🔑 Wächst der Kreis der Prüfer eines Schritts, dessen Urteile weiter gelten, sagt es diese Folge, gleich
+    // auf welchem Weg: Verglichen wird, wer vorher durfte und wer nachher darf, nicht, was der Entwurf tat.
+    // (Etwa: Ein Prüfprofil bekommt einen Namen, den ein Reviewer noch von einem entfernten trägt.)
+    struct Joined { QStringList sessions, steps; };
+    QMap<QString, Joined> joined;       // Name des Prüfprofils
+    for (const Gate &g : will->gates) {
+        const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const Gate &x) { return x.id == g.id; });
+        if (old == was->gates.cend()) continue;           // neu: Dort fragt niemand nach vorher
+        const QStringList before1 = familyrules::gateStaff(before, projectId, *old);
+        for (const QString &uid : familyrules::gateStaff(after, projectId, g)) {
+            if (before1.contains(uid)) continue;
+            Joined &j = joined[g.profile];
+            if (!j.sessions.contains(uid)) j.sessions << uid;
+            if (!j.steps.contains(g.name)) j.steps << g.name;
+        }
+    }
+    for (auto it = joined.cbegin(); it != joined.cend(); ++it)
+        sessionsOf(QStringLiteral("profile-joined"), it.key(), it->sessions, it->steps);
     tasks("request-dropped", Weight::Info, i.requestsDropped, i.requestSteps);
     // K1: Ein Schritt steht jetzt hinter einem offenen, ist aber schon bestanden oder ausgenommen.
     for (const Gate &g : will->gates) {
