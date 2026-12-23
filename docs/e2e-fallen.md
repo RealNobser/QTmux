@@ -57,8 +57,7 @@
   vergleichen, bei einer Änderung Offset und die 70 Bytes davor ausgeben. Das Endbild allein
   zeigt nur, dass Marken da sind, nicht welche Bytes sie gesetzt haben.
 - 🔑 **Eine Gegenprobe, die nur die gewünschte Richtung misst, beweist nichts — prüfe BEIDES:
-  ist das Neue da UND ist das Alte weg?** (2026-08-07, an einem Prefs-Text erlebt; RAFTNG hat
-  die Regel danach übernommen.) Der neue Text allein belegt nicht, dass die alte Stelle
+  ist das Neue da UND ist das Alte weg?** (2026-08-07, an einem Prefs-Text erlebt.) Der neue Text allein belegt nicht, dass die alte Stelle
   verschwunden ist — eine **zweite, unbemerkte Fundstelle** sieht dann aus wie ein Erfolg.
   Bei uns steht dieselbe Regel schon für Versions-Bumps („neue Nummer **und** 0 Reste der
   alten"), sie gilt aber allgemein: für Umbenennungen, Allowlists, Konstanten, jede Migration.
@@ -305,7 +304,7 @@
   Neustart. 🔑 Und `detect` prüft den **ersten** Token — `cd /tmp && opencode` erkennt nichts.
 - **Doku-Wächter `test_doc_duplicates`** (QTMUX-34): findet doppelte Überschriften, wie
   sie beim Kompaktieren entstehen (Block eingefügt statt ersetzt → zwei gleichnamige
-  Abschnitte mit widersprüchlichem Inhalt; in RAFTNG genau so passiert). Verglichen wird
+  Abschnitte mit widersprüchlichem Inhalt; in einem Nachbarprojekt genau so passiert). Verglichen wird
   der Überschriften-**Pfad**, damit das zweisprachige README keinen Fehlalarm auslöst.
   `file(STRINGS)` braucht dort **`ENCODING UTF-8`** — sonst verschluckt CMake bei Zeilen
   mit Emoji den Zeilenanfang, die `##`-Marke geht verloren und der Pfad verrutscht.

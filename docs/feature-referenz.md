@@ -865,7 +865,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `--session {id}` (opencode); **einen Picker hat nur Claude Code** (`--resume` ohne Wert).
   🔑 **Warum eine Wahl:** `--continue` heißt wörtlich „jüngste Unterhaltung **im Verzeichnis**".
   Wer einen Agenten je Verzeichnis fährt, ist damit exakt bedient; wer mehrere im selben Ordner
-  laufen lässt (hier der Normalfall — 5 Panes in RAFTNG, 3 in QTmux), bekäme in **allen**
+  laufen lässt (hier der Normalfall — etwa 5 Panes in einem Ordner, 3 in einem anderen), bekäme in **allen**
   dieselbe. E2E-belegt: Modus 1 → beide Panes `--continue`; Modus 3 → `--session
   unterhaltung-EINS` bzw. `-ZWEI`.
   🔑 **Die ID kann QTmux nicht selbst ermitteln — vier Wege gemessen, alle tot:** MCP-Server
@@ -1123,10 +1123,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   verwerfen, auf die niemand verweist), Ausführbar-Bit nur für `.sh`, Idempotenz, und dass eine
   veränderte Datei wieder auf die mitgelieferte Fassung zurückgesetzt wird.
   **Am Artefakt abgenommen, alle drei Pakete** (2026-07-31): DMG gemountet und die App daraus
-  gestartet · portables ZIP auf rtzbld01 entpackt · AppImage aus dem CI-Lauf `30641780941` auf
-  rtzsvr02 — je 11/11 Dateien. Dazu E2E: das **installierte** `qtmux-emit.sh` stellte einer
+  gestartet · portables ZIP auf dem Windows-Bau-Rechner entpackt · AppImage aus dem CI-Lauf `30641780941` auf
+  dem Linux-Bau-Server — je 11/11 Dateien. Dazu E2E: das **installierte** `qtmux-emit.sh` stellte einer
   isolierten Instanz ein Ereignis zu (`seq 1`, `sourceSessionId 2`).
-  🔑 Das AppImage lässt sich auf rtzsvr02 **nur im Container** starten (`libOpenGL.so.0` fehlt
+  🔑 Das AppImage lässt sich dort **nur im Container** starten (`libOpenGL.so.0` fehlt
   auf dem aufgeräumten Host) — die Meldung sieht nach einem kaputten Paket aus, ist aber die
   Umgebung. Mit `sudo /opt/docker/buildenv/buildenv.sh` + `APPIMAGE_EXTRACT_AND_RUN=1` läuft es.
 - **AgentEventHub** (Gui-frei, Ringpuffer 256, monotone `seq`): Inter-Agenten-Ereignisse
@@ -1230,7 +1230,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `prettyDir` kürzt Home zu `~` und **vergleicht** auf einer normalisierten Kopie
   (`QDir::homePath()` liefert `/`, die Shell unter Windows `\`), **zeigt** aber den
   Originalpfad — sonst stünde dort `C:/Windows/System32`. Der Home-Vergleich geht gegen
-  Gleichheit bzw. `home + "/"`, sonst würde `/Users/nrx` als Home `/Users/nr` gelesen.
+  Gleichheit bzw. `home + "/"`, sonst würde `/Users/annabel` als Home `/Users/anna` gelesen.
   ⚠️ Bei **PowerShell**-Sessions **ohne** gesourcte Shell-Integration steht hier dauerhaft das
   Startverzeichnis — nicht die Anzeige ist schuld, sondern `Set-Location` (Begründung im
   ConPTY-Abschnitt). Mit der Integration meldet die Shell ihr Verzeichnis per OSC 7 (QTMUX-108)
@@ -1757,7 +1757,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   verloren. Darum den `<source>` in **beiden** `.ts` mit umbenennen (in `qtmux_de.ts` auch die
   Übersetzung); danach muss lupdate „0 new“ melden und die `.ts` byte-gleich lassen.
   Wächter `I18n.GermanAddressesWithSie` ([tools/i18n/check_address.py](tools/i18n/check_address.py),
-  nach der EmbyStudio-Vorlage) prüft den Katalog **und** jedes Prosa-Literal unter `qml/`,
+  nach einer Vorlage aus der Produktfamilie) prüft den Katalog **und** jedes Prosa-Literal unter `qml/`,
   `src/`, `plugins/` (ohne `vendor/`) — also auch die MCP-Werkzeugbeschreibungen, die nie
   durch lupdate laufen, und einen neuen `qsTr`-Text vor dem nächsten lupdate. Vertrag
   `I18N-GUARD OK` 0 / `FAIL` 1 / `ERROR` 3, Selbstprüfung + Mindestmengen, je Klasse eine
@@ -1875,14 +1875,14 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   Ressource liegt sie überall unter `:/i18n/`. Fehlt sie in einer Qt-Installation, gibt es
   eine CMake-**Warnung** und `test_i18n` wird gar nicht erst angelegt — ein roter Test wäre
   hier ein Umgebungsproblem, keine Regression. Gegengeprüft: die aqt-Installationen auf
-  rtzbld01 (Windows) und im `qtcache` (Linux) führen `qtbase_de.qm` beide.
+  dem Windows-Bau-Rechner und im `qtcache` (Linux) führen `qtbase_de.qm` beide.
   🔑 Messfalle: In einer `.qm` stehen die Texte **UTF-16BE**, ein ASCII-`grep -a` auf das
   Binary findet sie also prinzipiell nicht. Ressourcen*namen* legt Qt dagegen unkomprimiert
   als UTF-16BE ab — `"qtbase_de".encode("utf-16-be")` im Binary zählen ist damit der
   belastbare A/B-Beleg für die Einbettung (vorher 0, nachher 1).
 - App-Icon: `resources/appicon/` (SVG → icns/ico/png via `generate.sh` + Qt-`svgrender`-
   Mini-Tool, da kein rsvg/inkscape auf den Maschinen). Seit 2026-09-28 **randlos** in der
-  Familiensprache (Squircle `rx 229` auf 1024 wie MacPCAN/RAFTNG/EmbyStudio, Motiv-bbox
+  Familiensprache (Squircle `rx 229` auf 1024 wie MacPCAN, Motiv-bbox
   ≈ 76 %); vorher belegte die Kachel nur 82 % der Leinwand und wirkte auf Windows/Linux/
   macOS ≤ 15 echt ~20 % kleiner als die Geschwister.
   ⚠️ **Der `svgrender` (QtSvg) wertet `clip-path` nicht aus** — per Clip begrenzte
@@ -1895,7 +1895,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   (1) die EXE-Ressource (`qtmux.rc` → `IDI_ICON1`, daraus auch Taskleiste/Fenster über Qts
   Klassen-Icon) — CMake/Ninja verfolgt die `.ico` hinter der `ICON`-Anweisung **nicht**
   (`ninja -t deps`: `#deps 0`), ein inkrementeller Build bettete ein geändertes Icon nie ein
-  (1.9.4/1.9.5 gingen von rtzbld01 mit dem alten raus); darum `OBJECT_DEPENDS` am `.rc`.
+  (1.9.4/1.9.5 gingen vom Bau-Rechner mit dem alten raus); darum `OBJECT_DEPENDS` am `.rc`.
   (2) das MSI-`<Icon>` für Startmenü-Verknüpfung und „Apps & Features" — Windows Installer
   legt es als `%WINDIR%\Installer\{ProductCode}\<Id>` ab, die Endung der Id entscheidet über
   die Deutung. Stand bis 1.9.5 dort die EXE unter `qtmux.ico` (Magic `MZ`), scheiterten
@@ -1904,7 +1904,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   die echte `.ico`. Messgerät: Magic der Cache-Datei bzw. Stream `Icon.qtmux.ico` im MSI,
   und das größte `RT_ICON` der EXE gegen die Repo-`.ico`.
   (3) **Die Startmenü-Verknüpfung trägt seit QTMUX-143 KEIN `Icon=` mehr** — das MSI-Icon
-  oben gilt nur noch für ARP. Grund (2026-10-10 auf rtzbld01 gemessen, 1.9.6 → 1.9.7): ein
+  oben gilt nur noch für ARP. Grund (2026-10-10 auf dem Bau-Rechner gemessen, 1.9.6 → 1.9.7): ein
   Tabellen-Icon liegt im `{ProductCode}`-Ordner, den jedes Update löscht; die an die
   Taskleiste **angeheftete** Kopie der Verknüpfung behält den toten Pfad → weißes Blatt nach
   jedem Update. Ohne `Icon=` schreibt Windows Installer `IconLocation ,0`, und die Shell nimmt

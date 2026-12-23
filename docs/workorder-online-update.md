@@ -4,13 +4,12 @@
 > Ablauf der Familie das hier beschriebene ViewModel (Feature-Referenz, Abschnitt
 > „Online-Update“).
 
-> Auftraggeber: Orchestrator-Session (QTmux #23, `_ClaudeWorkspace`), 2026-08-02.
-> Masterplan: `/Users/nobser/Projects/_ClaudeWorkspace/online-update-masterplan.md` (maßgeblich bei Widersprüchen).
+> Auftrag vom 2026-08-02.
 > Jira: **QTMUX-125** existiert (aktualisieren, nicht neu anlegen), dual. Autarke Auftragsgrundlage.
 
 ## Rolle im Epic
 
-QTmux ist reiner Desktop-Update-Konsument. Es teilt KEINEN Code über Submodule mit MacPCAN/RAFTNG → der Update-Core wird **byte-identisch vendiert** (libvterm-Muster). Kein CAN, keine Firmware.
+QTmux ist reiner Desktop-Update-Konsument. Es teilt KEINEN Code über Submodule mit dem Hub → der Update-Core wird **byte-identisch vendiert** (libvterm-Muster). Kein CAN, keine Firmware.
 
 ## Arbeitspakete (E im Masterplan)
 
@@ -50,7 +49,7 @@ wird.
 Vertrag). Dialog und Persistenz gehören deshalb in die App, das **Netzwerkverhalten** in die
 Lib.
 
-🔑 **QTmux-Besonderheit gegenüber RAFTNG (dort Submodul): wir erben über VENDORING.** Beim
+🔑 **QTmux-Besonderheit gegenüber den anderen Apps (dort Submodul): wir erben über VENDORING.** Beim
 Nachziehen gilt deshalb zusätzlich — `third_party/updater/` bleibt **byte-identisch** zur
 MacPCAN-Quelle (nie lokal editieren, Einbahnstraße s. o.), **`tools/check-updater-sync.sh`
 muss danach wieder grün sein**, und der gepinnte MacPCAN-Commit in
@@ -161,7 +160,7 @@ Drift, die der Wächter sichtbar machen soll.)
 
 ## Infrastruktur-Fakten
 
-- Update-Basis-URL: **`https://nobser.de/updates/qtmux/manifest.json`** (statisch, T-Online). Assets liegen zusätzlich auf GitHub Releases (`RealNobser/QTmux`) — Manifest kann auf beides zeigen (Owner-Entscheidung bei Umsetzung; Default T-Online-Webspace).
+- Update-Basis-URL: **`https://nobser.de/updates/qtmux/manifest.json`** (statisch). Assets liegen zusätzlich auf GitHub Releases (`RealNobser/QTmux`) — Manifest kann auf beides zeigen (Owner-Entscheidung bei Umsetzung; Default der Webspace).
 - Owner-Entscheidungen: Download + geführte Installation (kein Silent-Self-Replace); Check beim Start max. 1×/Tag + manuell, abschaltbar; Downgrade zulassen mit Warnung.
 - QTmux-Installer existieren alle (`installer/build-dmg.sh`, `build-msi.ps1`, `build-appimage.sh`) → alle drei OS-Keys von Anfang an belegbar.
 - Diese Session (QTmux-Worker) ODER die Orchestrator-Session setzt E um — vor Beginn `list_sessions`/Arbeitsverzeichnis prüfen, um Doppelarbeit zu vermeiden.
