@@ -582,6 +582,37 @@ private slots:
         QCOMPARE(r.chain().size(), 0);
     }
 
+    // Jeder Weg auf die Folgenseite beginnt ohne Häkchen, auch der über den Klick daneben. Der wirkt dort wie Esc:
+    // zurück zum Bearbeiten, noch keine Rückfrage.
+    void everyWayToTheConsequencesStartsUnticked()
+    {
+        Rig r;
+        LOAD(r, true);
+        const auto beside = [&] { QTest::mouseMove(r.win, QPoint(10, 10)); QTest::mouseClick(r.win, Qt::LeftButton, Qt::NoModifier, QPoint(10, 10)); };
+        const auto planning = [&] { return r.dlg->property("planning").toBool(); };
+        r.choose(QStringLiteral("releaseRow"));
+        QMetaObject::invokeMethod(r.item("release"), "activated", Q_ARG(QString, "next-higher"));
+        r.click("settingsApply");
+        QVERIFY(planning());
+        r.item("severeCheck")->setProperty("checked", true);
+        QVERIFY(r.mainFree());
+        beside();
+        QTRY_VERIFY(!planning());
+        QVERIFY(r.line() != QStringLiteral("Änderungen verwerfen?"));
+        beside();
+        QTRY_COMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
+        r.click("settingsCancel");                      // „Weiter bearbeiten“
+        r.click("settingsApply");
+        QVERIFY(planning());
+        QVERIFY(!r.item("severeCheck")->property("checked").toBool() && !r.mainFree());
+        // Auch wer die Seite auf einem künftigen Weg zeigt, bringt kein Häkchen mit.
+        r.item("severeCheck")->setProperty("checked", true);
+        r.dlg->setProperty("planning", false);
+        r.dlg->setProperty("planning", true);
+        QVERIFY(!r.item("severeCheck")->property("checked").toBool());
+        QCOMPARE(r.p().release, ReleaseRule::HumanOnly);
+    }
+
     void manyTasksFoldAfterThree()
     {
         for (const int n : {4, 5}) {

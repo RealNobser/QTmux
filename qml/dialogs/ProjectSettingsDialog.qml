@@ -35,6 +35,7 @@ AppDialog {
     property ProjectDraft draft: ProjectDraft {}
     property string place: "@empty"         // Kennung eines Schritts, @empty, @release, @profiles, @max
     property bool planning: false           // Seite „Folgen“
+    onPlanningChanged: ack.checked = false  // jeder Weg dorthin beginnt ohne Häkchen
     property bool asking: false             // „Änderungen verwerfen?“
     property bool creating: false           // Kasten „Neues Prüfprofil“
     property bool details: false            // einspaltig: Einzelheiten statt Liste
@@ -85,7 +86,7 @@ AppDialog {
     function replan() {
         if (busy || projectId.length === 0) return
         plan = core.plan(projectId, draft.draft())
-        ack.checked = false         // galt den Folgen von eben; jeder Weg dorthin rechnet neu
+        ack.checked = false         // galt den Folgen von eben
     }
     Connections {
         target: dlg.draft
@@ -328,7 +329,7 @@ AppDialog {
             if (over.hovered || dlg.asking) return
             const own = over.parent
             if (path.Overlay.overlay.children.some(c => c.visible && c !== own && c.objectName !== "dialogDim")) return
-            Qt.callLater(() => { if (dlg.visible && !dlg.asking) { dlg.planning = false; dlg.leave() } })
+            Qt.callLater(() => { if (dlg.visible && !dlg.asking) dlg.back() })
         }
     }
     onOpened: path.forceActiveFocus(Qt.OtherFocusReason)
