@@ -217,6 +217,7 @@ AppDialog {
         const inList = path.activeFocus
         if (!inList) restFocus()
         path.cursor = id
+        dropTyped(id)
         draft.removeStep(id)
         const left = draft.liveSteps()
         choose(left.length > 0 ? left[Math.min(at, left.length) - 1].sid : "@empty")
@@ -229,6 +230,25 @@ AppDialog {
         say(fill(qsTr("%1 ist jetzt Prüfschritt %2 von %3"), [draft.step(id).name.trim(), draft.numberOf(id), draft.liveSteps().length]))
     }
     function closeCreating() { restFocus(); creating = false; creatingEnded() }
+    // Mit dem Schritt bzw. dem Wechsel auf Test ist auch das dort Angefangene verworfen.
+    function dropTyped(id) {
+        if (newFor !== id) return
+        newName = newAbout = newFor = ""
+        creating = false
+    }
+    // Es gibt immer nur ein Angefangenes, und es gehört zu seinem Schritt: Wer an einem anderen beginnt, landet dort;
+    // die Folgenzeile sagt, warum.
+    function beginCreating(id) {
+        if (typedProfile && newFor !== id) {
+            restFocus()
+            choose(newFor)
+            Qt.callLater(focusIn, "newProfileName")
+            return false
+        }
+        newFor = id
+        creating = true
+        return true
+    }
     function endCreating() { newName = newAbout = ""; closeCreating() }
     function requestRole(uid, role, profile) {
         away = true
@@ -271,7 +291,7 @@ AppDialog {
     readonly property string lineText: {
         if (outdated) return qsTr("Inzwischen hat sich an anderer Stelle etwas geändert.")
         if (failure.length > 0) return failure
-        if (typedProfile) return fill(qsTr("Das neue Prüfprofil an „%1“ ist angefangen. Bitte anlegen oder abbrechen."), [draft.step(newFor).name.trim()])
+        if (typedProfile) return fill(qsTr("Das neue Prüfprofil an „%1“ ist angefangen. Bitte anlegen oder abbrechen."), [draft.step(newFor).name.trim() || qsTr("Prüfschritt %1").arg(draft.numberOf(newFor))])
         switch (line) {
         case "problem": return dlg.projectId.length > 0 ? problemText(plan) : ""
         case "unchanged": return saved && uncopied > 0 ? qsTr("Gespeichert. Der Dialog bleibt offen, bis Sie Ihren Text kopiert oder verworfen haben.")

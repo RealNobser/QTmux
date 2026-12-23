@@ -5498,17 +5498,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">review chain and review profiles</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="533"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="553"/>
         <source>Höchstzahl</source>
         <translation>Session limit</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="534"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="554"/>
         <source>Auslieferung</source>
         <translation>Release</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="459"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="479"/>
         <source>Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1.</source>
         <translation>Changed elsewhere and therefore dropped from your draft: %1.</translation>
     </message>
@@ -5627,7 +5627,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="128"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="536"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="556"/>
         <source>„%1“</source>
         <translation>“%1”</translation>
     </message>
@@ -5738,27 +5738,27 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>The project settings are not available right now.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="229"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="230"/>
         <source>%1 ist jetzt Prüfschritt %2 von %3</source>
         <translation>%1 is now check %2 of %3</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="269"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="289"/>
         <source>Änderungen und nicht kopierten Text verwerfen?</source>
         <translation>Discard changes and text you haven&apos;t copied?</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="269"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="289"/>
         <source>Ihren nicht kopierten Text verwerfen?</source>
         <translation>Discard the text you haven&apos;t copied?</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="270"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="290"/>
         <source>Das angefangene Prüfprofil verwerfen?</source>
         <translation>Discard the review profile you started?</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="272"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="292"/>
         <source>Inzwischen hat sich an anderer Stelle etwas geändert.</source>
         <translation>Something has been changed elsewhere in the meantime.</translation>
     </message>
@@ -5767,205 +5767,210 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">Please create the new review profile first, or cancel it.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="278"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="298"/>
         <source>Keine Änderungen.</source>
         <translation>No changes.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="279"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="299"/>
         <source>Bitte zuerst die markierte Eingabe berichtigen.</source>
         <translation>Please correct the marked entry first.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="280"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="288"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="300"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="308"/>
         <source>Bitte sehen Sie sich zuerst die Folgen an.</source>
         <translation>Please view the consequences first.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="280"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="300"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>Open tasks are not affected.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="281"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="301"/>
         <source>1 offener Auftrag ist betroffen.</source>
         <translation>1 open task is affected.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="281"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="301"/>
         <source>%1 offene Aufträge sind betroffen.</source>
         <translation>%1 open tasks are affected.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="282"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="302"/>
         <source>Schwere Folge: Künftig wird nichts mehr geprüft.</source>
         <translation>Serious consequence: nothing will be checked anymore.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="283"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="303"/>
         <source>Schwere Folge: Ein Agent gibt künftig die Auslieferung frei.</source>
         <translation>Serious consequence: an agent will approve releases.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="284"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="304"/>
         <source>Schwere Folge: Aufträge gelten sofort als freigegeben.</source>
         <translation>Serious consequence: tasks count as approved at once.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="285"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="305"/>
         <source>Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.</source>
         <translation>Serious consequence: at least one check will have no checker.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="286"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="306"/>
         <source>Schwere Folge: Eine Beanstandung fällt weg, ohne dass nachgebessert wurde.</source>
         <translation>Serious consequence: an issue is dropped without any rework.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="456"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="476"/>
         <source>Nicht gespeichert: Inzwischen hat sich etwas geändert.</source>
         <translation>Not saved: something has changed in the meantime.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="456"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="476"/>
         <source>Ihr Text, der nicht übernommen wurde</source>
         <translation>Your text that wasn&apos;t kept</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="460"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="480"/>
         <source>Unten stehen die Folgen nach neuem Stand.</source>
         <translation>The consequences below reflect the new state.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="487"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="507"/>
         <source>Kopiert</source>
         <translation>Copied</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="487"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="507"/>
         <source>Ihren Text kopieren</source>
         <translation>Copy your text</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="522"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="542"/>
         <source>Prüfschritt „%1“</source>
         <translation>Check “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="523"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="543"/>
         <source>Entfernen von „%1“</source>
         <translation>Removal of “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="524"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="544"/>
         <source>Name von „%1“</source>
         <translation>Name of “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="525"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="545"/>
         <source>Art von „%1“</source>
         <translation>Type of “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="526"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="546"/>
         <source>Prüfprofil an „%1“</source>
         <translation>Review profile at “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="527"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="547"/>
         <source>Prüfanweisung von „%1“</source>
         <translation>Instructions of “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="528"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="548"/>
         <source>Reihenfolge</source>
         <translation>Order</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="529"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="549"/>
         <source>Prüfprofil „%1“</source>
         <translation>Review profile “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="530"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="550"/>
         <source>Entfernen des Prüfprofils „%1“</source>
         <translation>Removal of review profile “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="531"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="551"/>
         <source>Name des Prüfprofils „%1“</source>
         <translation>Name of review profile “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="532"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="552"/>
         <source>Beschreibung des Prüfprofils „%1“</source>
         <translation>Description of review profile “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="536"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="556"/>
         <source>eine weitere Angabe</source>
         <translation>another entry</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="590"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="696"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="610"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="716"/>
         <source>Zurück</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="270"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="290"/>
         <source>Änderungen verwerfen?</source>
         <translation>Discard changes?</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="274"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="294"/>
         <source>Das neue Prüfprofil an „%1“ ist angefangen. Bitte anlegen oder abbrechen.</source>
-        <translation>The new review profile at “%1” isn&apos;t finished. Please create it or cancel.</translation>
+        <translation>You started a new review profile at “%1”. Please create it or cancel.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="277"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="294"/>
+        <source>Prüfschritt %1</source>
+        <translation>Check %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="297"/>
         <source>Gespeichert. Der Dialog bleibt offen, bis Sie Ihren Text kopiert oder verworfen haben.</source>
         <translation>Saved. This dialog stays open until you&apos;ve copied or discarded your text.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="683"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="703"/>
         <source>Ich habe die Folgen gelesen</source>
         <translation>I have read the consequences</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="696"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="716"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="696"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="716"/>
         <source>Weiter bearbeiten</source>
         <translation>Keep editing</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="696"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="716"/>
         <source>Schließen</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="707"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="727"/>
         <source>Verwerfen</source>
         <translation>Discard</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="708"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="728"/>
         <source>Trotzdem speichern</source>
         <translation>Save anyway</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="708"/>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="709"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="728"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="729"/>
         <source>Speichern</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="709"/>
+        <location filename="../qml/dialogs/ProjectSettingsDialog.qml" line="729"/>
         <source>Folgen ansehen …</source>
         <translation>View consequences …</translation>
     </message>
@@ -6781,73 +6786,73 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Who may do the review</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="132"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="130"/>
         <source>Verlangt das Prüfprofil „%1“, das es im Projekt nicht gibt.</source>
         <translation>Requires the “%1” review profile, which doesn&apos;t exist in this project.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="163"/>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="173"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="161"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="171"/>
         <source>Prüfanweisung: was zu tun ist und wann der Schritt bestanden ist</source>
         <translation>Check instructions: what to do and when the check is passed</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="200"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="198"/>
         <source>Ohne Prüfanweisung prüft der Agent nach eigenem Ermessen.</source>
         <translation>Without instructions, the agent checks at its own discretion.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="201"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="199"/>
         <source>Geht wörtlich an den Agenten, der prüft.</source>
         <translation>Sent word for word to the agent that checks.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="209"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="207"/>
         <source>%1 von %2 Zeichen</source>
         <translation>%1 of %2 characters</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="220"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="218"/>
         <source>Vorlage einsetzen</source>
         <translation>Insert template</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="224"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="222"/>
         <source>Nur die Änderung dieses Commits lesen. Beanstanden: fehlende Fehlerbehandlung, ungeprüfte Eingaben von außen, Texte ohne Übersetzung.</source>
         <translation>Read only the change in this commit. Raise as issues: missing error handling, unchecked external input, texts without translation.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="225"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="223"/>
         <source>Alle Tests im Release-Bau ausführen. Bestanden nur, wenn kein Test fehlschlägt und keiner übersprungen wurde. Zahl der Tests im Befund nennen.</source>
         <translation>Run all tests in the release build. Passed only if no test fails and none was skipped. State the number of tests in the findings.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="256"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="254"/>
         <source>Nach vorn</source>
         <translation>Move up</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="257"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="255"/>
         <source>%1 nach vorn</source>
         <translation>Move %1 up</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="265"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="263"/>
         <source>Nach hinten</source>
         <translation>Move down</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="266"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="264"/>
         <source>%1 nach hinten</source>
         <translation>Move %1 down</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="279"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="277"/>
         <source>Entfernen</source>
         <translation>Remove</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/settings/StepPage.qml" line="280"/>
+        <location filename="../qml/dialogs/settings/StepPage.qml" line="278"/>
         <source>%1 entfernen</source>
         <translation>Remove %1</translation>
     </message>
