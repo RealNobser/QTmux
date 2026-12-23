@@ -1,0 +1,77 @@
+# 6 · Verbindungen
+
+Verbindungen laufen in denselben Fenstern und Panes wie eine lokale Shell.
+
+## SSH
+
+**Datei › Neu › Neue SSH-Verbindung …** (⇧⌘S / Strg+Umschalt+S)
+
+![SSH-Verbindung](../images/connections/ssh-de.png)
+
+QTmux benutzt das `ssh` Ihres Systems. Ihre `~/.ssh/config`, Ihre Schlüssel, der SSH-Agent und die Liste
+bekannter Rechner gelten also wie gewohnt. Nach Passwort oder Passphrase fragt `ssh` im Terminal.
+
+## Seriell
+
+**Datei › Neu › Neue serielle Verbindung …** (⇧⌘R / Strg+Umschalt+R) verbindet mit einem seriellen
+Anschluss, etwa einem Router oder einem Entwicklungsboard. Wählen Sie Port und Baudrate.
+
+![Serielle Verbindung](../images/connections/serial-de.png)
+
+## Profile
+
+Verbindungen, die Sie öfter brauchen, speichern Sie als Profil: **Datei › Verbindungen verwalten …**
+(⇧⌘M / Strg+Umschalt+M), dann **Neu …**. Ein Profil kann auch eine lokale Shell in einem bestimmten
+Verzeichnis sein.
+
+![Gespeicherte Profile](../images/connections/profiles-de.png)
+
+![Ein Profil bearbeiten](../images/connections/profile-de.png)
+
+- **Passwort (Vault)** trägt ein Passwort aus dem Secrets-Vault von selbst ein. Der Vault muss dafür
+  entsperrt sein. QTmux sendet das Passwort je Verbindung genau einmal, damit ein falsches Ihr Konto
+  nicht sperrt.
+- **Befehle nach Verbindung** schickt QTmux ab, sobald die Shell bereit ist, eine Zeile nach der
+  anderen.
+
+Verbinden können Sie auch über die Befehlspalette: Tippen Sie „Verbinden“ und den Namen.
+
+Nach einem Neustart baut QTmux SSH-Verbindungen neu auf. Passwort und Startbefehle gibt es dabei nicht
+von selbst ein.
+
+## Dateien übertragen (SFTP)
+
+SSH-Profile haben zusätzlich den Knopf **SFTP**.
+
+![Der SFTP-Browser](../images/connections/sftp-de.png)
+
+Ein Doppelklick öffnet einen Ordner, ↑ führt eine Ebene höher. **Herunterladen** speichert die
+ausgewählte Datei auf Ihrem Rechner, **Hochladen …** schickt eine Datei in den angezeigten Ordner. Es
+geht immer um einzelne Dateien, nicht um ganze Ordner.
+
+> Bei einem Rechner, den Sie noch nie besucht haben, übernimmt der SFTP-Browser dessen Schlüssel ohne
+> Rückfrage. Wollen Sie ihn vergleichen, verbinden Sie sich zuerst einmal per SSH.
+
+## Der Secrets-Vault
+
+Der Vault speichert Passwörter, Passphrasen und Tokens verschlüsselt: **Datei › Secrets-Vault …**
+
+![Der Secrets-Vault](../images/connections/vault-de.png)
+
+Beim ersten Mal legen Sie ein Master-Passwort fest.
+
+> **Das Master-Passwort lässt sich nicht wiederherstellen.** Vergessen Sie es, sind die gespeicherten
+> Geheimnisse verloren.
+
+Der Vault bleibt offen, bis Sie auf **Sperren** klicken oder QTmux beenden. Die Statusleiste zeigt
+„Vault offen“ oder „Vault zu“. Agenten kommen über die [Fernsteuerung](mcp.md) nie an seinen Inhalt.
+
+## Weitere Verbindungsarten
+
+Erweiterungen können eigene Verbindungsarten mitbringen. Für macOS gibt es eine für CAN-Bus-Adapter
+(PCAN-USB). Welche geladen sind, steht unter **Einstellungen › Erweiterungen**; sie erscheinen dann im
+Menü **Datei › Neu**.
+
+---
+
+[Inhalt](README.md) · zurück: [Wiederherstellung](restore.md) · weiter: [Einstellungen](settings.md)
