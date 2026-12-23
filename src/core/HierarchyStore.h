@@ -186,6 +186,8 @@ private:
     QString m_backupPath;
     QString m_lastWriteError;
     bool m_dirty = false;
+    /// Gelesen aus einer älteren Fassung: Vor dem ersten Schreiben in der neuen kommt eine Sicherung.
+    bool m_olderFormat = false;
     int m_saveDelayMs = 2000;
     QTimer *m_saveTimer = nullptr;
     QTimer *m_auditTimer = nullptr;

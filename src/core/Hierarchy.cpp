@@ -1,5 +1,7 @@
 #include "Hierarchy.h"
 
+#include "PlainText.h"
+
 #include "GitWorktrees.h"
 
 #include <QCoreApplication>
@@ -112,11 +114,18 @@ bool validProject(const Project &p, QString *why)
             return false;
     }
     for (const Gate &g : p.gates) {
-        if (!checkText(g.profile, "profile", why))
+        if (!checkText(g.profile, "profile", why) || !checkText(g.id, "gate id", why)
+            || !checkText(g.name, "gate name", why, limits::kMaxGateName)
+            || !checkText(g.instructions, "instructions", why, limits::kMaxInstructions))
             return false;
     }
     for (const QString &rp : p.reviewProfiles) {
         if (!checkText(rp, "reviewProfiles", why))
+            return false;
+    }
+    for (const ProfileDetail &d : p.profileDetails) {
+        if (!checkText(d.id, "profile id", why)
+            || !checkText(d.description, "description", why, limits::kMaxProfileDescription))
             return false;
     }
     if (p.maxSessions < 0 || p.maxSessions > limits::kMaxMembers) {
@@ -147,10 +156,19 @@ QJsonObject projectObject(const Project &p)
         dirs.append(QJsonObject{{"path", d.path}, {"kind", dirKindKey(d.kind)}});
     QJsonArray gates;
     for (const Gate &g : p.gates) {
-        QJsonObject o{{"kind", gateKindKey(g.kind)}};
+        QJsonObject o{{"id", g.id}, {"kind", gateKindKey(g.kind)}, {"name", g.name}};
         if (!g.profile.isEmpty())
             o.insert("profile", g.profile);
+        if (!g.instructions.isEmpty())
+            o.insert("instructions", g.instructions);
         gates.append(o);
+    }
+    QJsonObject details;
+    for (auto it = p.profileDetails.cbegin(); it != p.profileDetails.cend(); ++it) {
+        QJsonObject o{{"id", it->id}};
+        if (!it->description.isEmpty())
+            o.insert("description", it->description);
+        details.insert(it.key(), o);
     }
     QJsonObject o{{"id", p.id},
                   {"name", p.name},
@@ -160,6 +178,8 @@ QJsonObject projectObject(const Project &p)
                   {"reviewProfiles", QJsonArray::fromStringList(p.reviewProfiles)},
                   {"maxSessions", p.maxSessions},
                   {"release", releaseKey(p.release)}};
+    if (!details.isEmpty())
+        o.insert("profileDetails", details);
     if (!p.familyId.isEmpty())
         o.insert("family", p.familyId);
     return o;
@@ -297,10 +317,71 @@ std::optional<Role> roleFromKey(const QString &key)
     return std::nullopt;
 }
 
-QString gateKey(const Gate &g)
+QString legacyGateKey(const Gate &g)
 {
     const QString base = gateKindKey(g.kind);
     return g.profile.isEmpty() ? base : base + QLatin1Char(':') + g.profile;
+}
+
+namespace {
+QString derivedId(const QString &projectId, const QString &what)
+{
+    // Fester Namensraum, nur für diesen Zweck; der Wert darf sich nie ändern.
+    static const QUuid ns(QStringLiteral("{8d6f2c1e-5b0a-4e53-9c2d-3a7f41e0b187}"));
+    return QUuid::createUuidV5(ns, projectId + QChar(0x1f) + what).toString(QUuid::WithoutBraces);
+}
+}  // namespace
+
+QString derivedGateId(const QString &projectId, const QString &legacyKey)
+{
+    return derivedId(projectId, QStringLiteral("gate") + QChar(0x1f) + legacyKey);
+}
+
+QString defaultGateName(const Gate &g)
+{
+    const QString base = g.kind == GateKind::Test ? QStringLiteral("Test") : QStringLiteral("Review");
+    const QString profile = plaintext::oneLine(g.profile, limits::kMaxGateName);
+    if (profile.isEmpty())
+        return base;
+    return g.kind == GateKind::Test ? profile
+                                    : plaintext::oneLine(base + QLatin1Char(' ') + profile, limits::kMaxGateName);
+}
+
+void completeProject(Project *p)
+{
+    QSet<QString> ids, names;
+    QList<Gate> gates;
+    for (Gate g : std::as_const(p->gates)) {
+        if (g.id.isEmpty())
+            g.id = derivedGateId(p->id, legacyGateKey(g));
+        if (ids.contains(g.id))
+            continue;
+        ids.insert(g.id);
+        if (!g.name.isEmpty())
+            names.insert(g.name.toCaseFolded());
+        gates.append(g);
+    }
+    for (Gate &g : gates) {
+        if (!g.name.isEmpty())
+            continue;
+        const QString base = defaultGateName(g);
+        QString name = base;
+        for (int n = 2; names.contains(name.toCaseFolded()); ++n) {
+            const QString tail = QStringLiteral(" %1").arg(n);
+            name = plaintext::oneLine(base, limits::kMaxGateName - int(tail.size())) + tail;
+        }
+        names.insert(name.toCaseFolded());
+        g.name = name;
+    }
+    p->gates = gates;
+    QMap<QString, ProfileDetail> details;
+    for (const QString &name : std::as_const(p->reviewProfiles)) {
+        ProfileDetail d = p->profileDetails.value(name);
+        if (d.id.isEmpty())
+            d.id = derivedId(p->id, QStringLiteral("profile") + QChar(0x1f) + name);
+        details.insert(name, d);
+    }
+    p->profileDetails = details;
 }
 
 std::optional<Gate> gateFromKey(const QString &key)
@@ -437,8 +518,13 @@ bool Hierarchy::upsertFamily(const Family &f, QString *why)
     return true;
 }
 
-bool Hierarchy::upsertProject(const Project &p, QString *why)
+bool Hierarchy::upsertProject(const Project &given, QString *why)
 {
+    // Erst die Mengen: `completeProject` soll nicht über eine unbegrenzte Kette laufen.
+    if (!validProject(given, why))
+        return false;
+    Project p = given;
+    completeProject(&p);
     if (!validProject(p, why))
         return false;
     const qint64 size = compactSize(projectObject(p));
@@ -669,12 +755,13 @@ QList<Finding> Hierarchy::check(const PathNormalizer &normalize, const RunningCh
                 && !p.reviewProfiles.contains(m.reviewProfile))
                 out.append({FK::UnknownReviewProfile, node, {uid}, {}, m.reviewProfile});
         }
-        // QTMUX-169: Prüfkette. Ein doppelter Schlüssel je einmal, in Reihenfolge der Kette.
+        // QTMUX-169: Prüfkette. Ein doppelter Name je einmal, in Reihenfolge der Kette (nur aus einer
+        // von Hand bearbeiteten Datei; über den Namen spricht MCP einen Schritt an).
         QSet<QString> seenGates, reportedGates;
         for (const Gate &g : p.gates) {
-            const QString key = gateKey(g);
+            const QString key = g.name.toCaseFolded();
             if (seenGates.contains(key) && !reportedGates.contains(key)) {
-                out.append({FK::DuplicateGate, node, {}, {}, key});
+                out.append({FK::DuplicateGate, node, {}, {}, g.name});
                 reportedGates.insert(key);
             }
             seenGates.insert(key);
@@ -744,12 +831,12 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
         r.fail(E::Empty, QCoreApplication::translate("qtmux::hierarchy", "Es gibt keinen gespeicherten Aufbau."));
         return r.result;
     }
-    if (json.size() > limits::kMaxJsonBytes) {
+    if (json.size() > limits::kMaxReadBytes) {
         // Nicht gelesen heißt nicht „darf überschrieben werden“: Eine so große Datei hat diese
         // Fassung nie geschrieben (`upsert*` lehnt es ab), sie stammt also von woanders.
         r.fail(E::TooLarge, QCoreApplication::translate("qtmux::hierarchy", "Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). "
                                "Er wird nicht gelesen und nicht überschrieben.")
-                                .arg(json.size()).arg(limits::kMaxJsonBytes));
+                                .arg(json.size()).arg(limits::kMaxReadBytes));
         return r.result;
     }
     QJsonParseError pe;
@@ -842,7 +929,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             if (!r.object(gv, "gates", &g)
                 || !r.choice<GateKind>(g, "kind", {{"test", GateKind::Test},
                                                    {"review", GateKind::Review}}, &gate.kind)
-                || !r.text(g, "profile", &gate.profile))
+                || !r.text(g, "profile", &gate.profile) || !r.text(g, "id", &gate.id)
+                || !r.text(g, "name", &gate.name) || !r.text(g, "instructions", &gate.instructions))
                 return r.result;
             p.gates.append(gate);
         }
@@ -854,6 +942,20 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
                 return r.result;
             }
             p.reviewProfiles.append(pv.toString());
+        }
+        if (const QJsonValue dv = o.value(QLatin1String("profileDetails")); !dv.isUndefined()) {
+            QJsonObject all;
+            if (!r.object(dv, "profileDetails", &all))
+                return r.result;
+            for (auto it = all.constBegin(); it != all.constEnd(); ++it) {
+                QJsonObject d;
+                ProfileDetail detail;
+                if (!r.object(it.value(), "profileDetails", &d) || !r.text(d, "id", &detail.id)
+                    || !r.text(d, "description", &detail.description))
+                    return r.result;
+                if (p.reviewProfiles.contains(it.key()))
+                    p.profileDetails.insert(it.key(), detail);
+            }
         }
         const QJsonValue mv = o.value(QLatin1String("maxSessions"));
         if (!mv.isUndefined() && !mv.isNull()) {
@@ -874,6 +976,8 @@ LoadResult Hierarchy::fromJson(const QByteArray &json, Hierarchy *out)
             return r.result;
         }
         projIds.insert(p.id);
+        // Übernahme einer Ablage vor QTMUX-187 und Schutz vor einer von Hand bearbeiteten.
+        completeProject(&p);
         h.m_projects.append(p);
     }
 

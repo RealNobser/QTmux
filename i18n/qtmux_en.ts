@@ -6597,7 +6597,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="228"/>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="276"/>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="350"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="351"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>This family does not exist.</translation>
     </message>
@@ -6623,22 +6623,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>%1 as %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="353"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="355"/>
         <source>Die Familie ist nicht aufgelöst.</source>
         <translation>The family has not been dissolved.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="354"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="356"/>
         <source>Noch offen: %1.</source>
         <translation>Still open: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="355"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="357"/>
         <source>Schon zurückgezogen: %1.</source>
         <translation>Already withdrawn: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="356"/>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="358"/>
         <source>Zurückgezogen, aber noch nicht gespeichert: %1.</source>
         <translation>Withdrawn, but not saved yet: %1.</translation>
     </message>
@@ -6646,6 +6646,11 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <location filename="../src/viewmodels/FamilySetup.cpp" line="51"/>
         <source>%1 „%2“</source>
         <translation>%1 “%2”</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/FamilySetup.cpp" line="42"/>
+        <source>Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.</source>
+        <translation>Open tasks with a check that has no checker afterwards: %1.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="65"/>
@@ -6697,9 +6702,8 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Open tasks whose release someone else decides afterwards: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/FamilySetup.cpp" line="42"/>
         <source>Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.</source>
-        <translation>Open tasks with a gate that has no reviewer afterwards: %1.</translation>
+        <translation type="vanished">Open tasks with a gate that has no reviewer afterwards: %1.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/FamilySetup.cpp" line="178"/>
@@ -6720,37 +6724,37 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::HierarchyStore</name>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="88"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="91"/>
         <source>„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. QTmux works without a saved structure and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="97"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="100"/>
         <source>Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure was not read: %1 QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="111"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="117"/>
         <source>Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn und legt vor dem ersten Schreiben eine Sicherung an.</source>
         <translation>The saved structure cannot be read (%1). QTmux works without it and makes a backup before writing for the first time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="117"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="123"/>
         <source>Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die Datei in dieser Laufzeit nicht.</source>
         <translation>The saved structure is not used (%1). QTmux does not write the file while it is running this time.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="242"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="244"/>
         <source>Die Sicherung „%1“ ließ sich nicht anlegen; der Aufbau wird nicht gespeichert.</source>
         <translation>The backup “%1” could not be created; the structure is not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="304"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="306"/>
         <source>Der Aufbau ließ sich nicht speichern: %1</source>
         <translation>The structure could not be saved: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/HierarchyStore.cpp" line="337"/>
+        <location filename="../src/core/HierarchyStore.cpp" line="340"/>
         <source>Die Einstellung ließ sich nicht speichern.</source>
         <translation>The setting couldn&apos;t be saved.</translation>
     </message>
@@ -6758,17 +6762,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::McpServer</name>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1222"/>
+        <location filename="../src/server/McpServer.cpp" line="1232"/>
         <source>Port %1 auf %2 ließ sich nicht öffnen: %3</source>
         <translation>Could not open port %1 on %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="1227"/>
+        <location filename="../src/server/McpServer.cpp" line="1237"/>
         <source>Erreichbar auf %1:%2 — Anfragen brauchen einen Authorization: Bearer &lt;token&gt;-Kopf.</source>
         <translation>Reachable at %1:%2 — requests need an Authorization: Bearer &lt;token&gt; header.</translation>
     </message>
     <message>
-        <location filename="../src/server/McpServer.cpp" line="659"/>
+        <location filename="../src/server/McpServer.cpp" line="668"/>
         <source>Davor gingen Meldungen zu diesem Auftrag verloren (%1); den Stand nennt list_tasks.</source>
         <translation>Earlier messages about this task were lost (%1); list_tasks shows its state.</translation>
     </message>
@@ -6776,193 +6780,219 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::ProjectSettingsSetup</name>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="39"/>
         <source>Test</source>
-        <translation>Test</translation>
+        <translation type="vanished">Test</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="39"/>
         <source>Review</source>
-        <translation>Review</translation>
+        <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="105"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="111"/>
         <source>%1 und %2 weitere</source>
         <translation>%1 and %2 more</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="119"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="173"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="254"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="125"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="178"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="259"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>The structure isn&apos;t available.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="122"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="256"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="289"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="128"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="261"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="294"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="142"/>
         <source>Das Tor „%1“ steht zweimal in der Prüfkette; es zählt einmal.</source>
-        <translation>The gate “%1” appears twice in the review chain; it counts once.</translation>
+        <translation type="vanished">The gate “%1” appears twice in the review chain; it counts once.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="144"/>
         <source>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
-        <translation>A gate requires the review profile “%1”, which isn&apos;t in the list.</translation>
+        <translation type="vanished">A gate requires the review profile “%1”, which isn&apos;t in the list.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="146"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="151"/>
         <source>Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
         <translation>A reviewer has the review profile “%1”, which isn&apos;t in the list.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="148"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="153"/>
         <source>Das Projekt hat mehr Sitzungen als erlaubt: %1 von höchstens %2.</source>
         <translation>The project has more sessions than allowed: %1 of at most %2.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="156"/>
         <source>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Toren.</source>
-        <translation>There is no tester and no reviewer yet; until then, tasks wait at both gates.</translation>
+        <translation type="vanished">There is no tester and no reviewer yet; until then, tasks wait at both gates.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="157"/>
         <source>Es gibt noch keinen Tester; bis dahin warten Aufträge am Tor „Test“.</source>
-        <translation>There is no tester yet; until then, tasks wait at the “Test” gate.</translation>
+        <translation type="vanished">There is no tester yet; until then, tasks wait at the “Test” gate.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="158"/>
         <source>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Tor „Review“.</source>
-        <translation>There is no reviewer yet; until then, tasks wait at the “Review” gate.</translation>
+        <translation type="vanished">There is no reviewer yet; until then, tasks wait at the “Review” gate.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="147"/>
+        <source>Zwei Prüfschritte heißen „%1“.</source>
+        <translation>Two checks are called “%1”.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="149"/>
+        <source>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
+        <translation>A check requires the review profile “%1”, which isn&apos;t in the list.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="161"/>
+        <source>Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Prüfschritten.</source>
+        <translation>There is no tester and no reviewer yet; until then, tasks wait at both checks.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="162"/>
+        <source>Es gibt noch keinen Tester; bis dahin warten Aufträge am Prüfschritt „Test“.</source>
+        <translation>There is no tester yet; until then, tasks wait at the “Test” check.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="163"/>
+        <source>Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Prüfschritt „Review“.</source>
+        <translation>There is no reviewer yet; until then, tasks wait at the “Review” check.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="167"/>
         <source>Test und Review</source>
         <translation>Test and review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="175"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="180"/>
         <source>Diese Änderung versteht QTmux nicht.</source>
         <translation>QTmux doesn&apos;t understand this change.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="181"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="186"/>
         <source>Es hat sich nichts geändert.</source>
         <translation>Nothing has changed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="191"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="196"/>
         <source>Das Projekt „%1“ bekommt andere Einstellungen.</source>
         <translation>The settings of the project “%1” will change.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="192"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="197"/>
         <source>Die Prüfkette ist danach leer: Aufträge sind dann mit der Fertigmeldung freigegeben.</source>
-        <translation>The review chain will be empty: tasks are then approved as soon as they are reported as done.</translation>
+        <translation>The check chain will be empty: tasks are then approved as soon as they are reported as done.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="193"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="198"/>
         <source>Die Auslieferung gibt danach die nächsthöhere Stelle frei, also auch ein Agent.</source>
         <translation>The next higher position will approve releases, so an agent can do it too.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="194"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="199"/>
         <source>Die Auslieferung geben danach nur noch Sie frei.</source>
         <translation>Only you will approve releases.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="195"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="200"/>
         <source>Gehen zurück zur Prüfung:</source>
         <translation>Go back to review:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="196"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="201"/>
         <source>Gehen in die Nachbesserung, weil eine frühere Beanstandung wieder gilt:</source>
         <translation>Go to rework because an earlier objection applies again:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="197"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="202"/>
         <source>Sind sofort freigegeben:</source>
         <translation>Are approved immediately:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="198"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
         <source>Verlieren eine Beanstandung, ohne dass nachgebessert wurde:</source>
         <translation>Lose an objection although nothing was reworked:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="199"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="204"/>
         <source>Haben Urteile oder Ausnahmen, die nicht mehr zählen:</source>
         <translation>Have verdicts or exceptions that no longer count:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="200"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="205"/>
         <source>Haben eine erbetene Ausnahme, die sich damit erledigt:</source>
         <translation>Have a requested exception that is no longer needed:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="201"/>
-        <source>Warten an einem Tor, für das es keinen Prüfer gibt:</source>
-        <translation>Wait at a gate that nobody can judge:</translation>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="206"/>
+        <source>Warten an einem Prüfschritt, für den es keinen Prüfer gibt:</source>
+        <translation>Wait at a check without a checker:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="202"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="212"/>
+        <source>Für den Prüfschritt „%1“ gibt es noch keinen Prüfer.</source>
+        <translation>There is no checker for “%1” yet.</translation>
+    </message>
+    <message>
+        <source>Warten an einem Tor, für das es keinen Prüfer gibt:</source>
+        <translation type="vanished">Wait at a gate that nobody can judge:</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="207"/>
         <source>Über die Auslieferung entscheidet jemand anderes:</source>
         <translation>Someone else decides about the release:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="203"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="270"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="208"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="275"/>
         <source>Offene Aufträge sind nicht betroffen.</source>
         <translation>Open tasks aren&apos;t affected.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="207"/>
         <source>Für das Tor „%1“ gibt es noch keinen Prüfer.</source>
-        <translation>Nobody can judge the gate “%1” yet.</translation>
+        <translation type="vanished">Nobody can judge the gate “%1” yet.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="210"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="215"/>
         <source>Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.</source>
         <translation>The review profile “%1” is removed; reviewers who still have it: %2.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="213"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="218"/>
         <source>Das Projekt hat schon %1 Sitzungen. Geschlossen wird keine, neue legt der Coordinator nicht an.</source>
         <translation>The project already has %1 sessions. None is closed, but the coordinator won&apos;t create new ones.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="239"/>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="285"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="244"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="290"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte die Folgen noch einmal ansehen.</source>
         <translation>Something has changed since this was shown. Please look at the consequences again.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="241"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="246"/>
         <source>Diese Änderung hat schwere Folgen. Bitte bestätigen Sie sie ausdrücklich.</source>
         <translation>This change has serious consequences. Please confirm it explicitly.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="267"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="272"/>
         <source>Das Projekt „%1“ wird gelöscht. Verzeichnisse und Dateien bleiben.</source>
         <translation>The project “%1” will be deleted. Directories and files stay.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="268"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="273"/>
         <source>Seine offenen Aufträge werden zurückgezogen:</source>
         <translation>Its open tasks are withdrawn:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="269"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="274"/>
         <source>Auch Aufträge der Familie an seinen Coordinator werden zurückgezogen:</source>
         <translation>Tasks the family gave to its coordinator are withdrawn too:</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="271"/>
+        <location filename="../src/viewmodels/ProjectSettingsSetup.cpp" line="276"/>
         <source>Sitzungen, die Projekt und Rolle verlieren, aber weiterlaufen: %1.</source>
         <translation>Sessions that lose their project and role but keep running: %1.</translation>
     </message>
@@ -7012,7 +7042,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="267"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="559"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="583"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>
@@ -7090,14 +7120,14 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="334"/>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="357"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="752"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="768"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="775"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="791"/>
         <source>Der Aufbau ist nicht geladen.</source>
         <translation>The structure isn&apos;t loaded.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="368"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="765"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="788"/>
         <source>Unbekannte Rolle.</source>
         <translation>Unknown role.</translation>
     </message>
@@ -7257,135 +7287,145 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Family %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="584"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="677"/>
+        <source>Zwei Prüfschritte heißen gleich: %1</source>
+        <translation>Two checks have the same name: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="680"/>
+        <source>Prüfschritt mit unbekanntem Prüfprofil: %1</source>
+        <translation>Check with an unknown review profile: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="829"/>
+        <source>Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.</source>
+        <translation>Open tasks with a check that has no checker afterwards: %1.</translation>
+    </message>
+    <message>
         <source>Test</source>
-        <translation>Test</translation>
+        <translation type="vanished">Test</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="584"/>
         <source>Review</source>
-        <translation>Review</translation>
+        <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="605"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="628"/>
         <source>Kein eigener Prüfer. %1 kommt von der Familie (%2).</source>
         <translation>No reviewer of its own. %1 comes from the family (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="616"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="639"/>
         <source>Auslieferung: nur durch Sie</source>
         <translation>Release: only by you</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="622"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="645"/>
         <source>Auslieferung: Freigabe durch Sie</source>
         <translation>Release: approved by you</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="623"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="646"/>
         <source>Auslieferung: Freigabe durch %1</source>
         <translation>Release: approved by %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="634"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="657"/>
         <source>Mehrere Coordinators: %1</source>
         <translation>Several coordinators: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="638"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="661"/>
         <source>Mehr Sitzungen als erlaubt: %1 von höchstens %2</source>
         <translation>More sessions than allowed: %1 of at most %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="642"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="665"/>
         <source>Verzeichnis auch in einem anderen Projekt: %1</source>
         <translation>Directory also in another project: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="645"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="715"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="668"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="738"/>
         <source>Rolle am falschen Platz: %1</source>
         <translation>Role in the wrong place: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="648"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="718"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="671"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="741"/>
         <source>Unbekanntes Prüfprofil: %1</source>
         <translation>Unknown review profile: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="651"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="674"/>
         <source>Die Familie des Projekts gibt es nicht.</source>
         <translation>The project&apos;s family doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="654"/>
         <source>Ein Tor steht zweimal in der Prüfkette: %1</source>
-        <translation>A gate appears twice in the review chain: %1</translation>
+        <translation type="vanished">A gate appears twice in the review chain: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="657"/>
         <source>Tor mit unbekanntem Prüfprofil: %1</source>
-        <translation>Gate with an unknown review profile: %1</translation>
+        <translation type="vanished">Gate with an unknown review profile: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="660"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="721"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="683"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="744"/>
         <source>Befund am Aufbau</source>
         <translation>Finding in the structure</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="711"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="734"/>
         <source>Mehrere Meta-Coordinatoren: %1</source>
         <translation>Several meta-coordinators: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="754"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="777"/>
         <source>Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).</source>
         <translation>The structure can&apos;t be saved in this session (%1).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="756"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="779"/>
         <source>Die Änderung wurde nicht angenommen.</source>
         <translation>The change wasn&apos;t accepted.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="763"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="786"/>
         <source>Keine Sitzung gewählt.</source>
         <translation>No session selected.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="773"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="796"/>
         <source>Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.</source>
         <translation>This session is no longer running. Nothing was changed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="802"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="825"/>
         <source>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</source>
         <translation>Open tasks that stay behind and count as orphaned: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="804"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="827"/>
         <source>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</source>
         <translation>Open tasks whose release someone else decides afterwards: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="806"/>
         <source>Offene Aufträge mit einem Tor, für das es danach keinen Prüfer gibt: %1.</source>
-        <translation>Open tasks with a gate that has no reviewer afterwards: %1.</translation>
+        <translation type="vanished">Open tasks with a gate that has no reviewer afterwards: %1.</translation>
     </message>
     <message>
         <source>Der Name darf nicht leer sein.</source>
         <translation type="vanished">The name can&apos;t be empty.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="815"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="829"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="838"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="852"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project doesn&apos;t exist.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="826"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="849"/>
         <source>Das Kürzel hat ein bis vier Zeichen.</source>
         <translation>The short name has one to four characters.</translation>
     </message>
@@ -7731,9 +7771,13 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Only %1 is moved. Unchanged in the same window: %2.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="646"/>
         <source>%1: Ausnahme vom Tor „%2“</source>
-        <translation>%1: exception from gate “%2”</translation>
+        <translation type="vanished">%1: exception from gate “%2”</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="646"/>
+        <source>%1: Ausnahme vom Prüfschritt „%2“</source>
+        <translation>%1: exception from the check “%2”</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/SidebarModel.cpp" line="648"/>
@@ -7754,34 +7798,32 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::TaskBoard</name>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="384"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="401"/>
         <source>Eine unbesetzte Stelle besetzen Sie über die Rollen, nicht hier.</source>
         <translation>You fill a vacant position through the roles, not here.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="374"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="397"/>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="410"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="391"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="414"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="427"/>
         <source>Dieser Eintrag wartet nicht mehr auf Sie.</source>
         <translation>This item is no longer waiting for you.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="75"/>
         <source>Test</source>
-        <translation>Test</translation>
+        <translation type="vanished">Test</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="75"/>
         <source>Review</source>
-        <translation>Review</translation>
+        <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="499"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="516"/>
         <source>Der Auftrag hat sich geändert. Bitte prüfen Sie ihn noch einmal.</source>
         <translation>The task has changed. Please review it again.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/TaskBoard.cpp" line="546"/>
+        <location filename="../src/viewmodels/TaskBoard.cpp" line="604"/>
         <source>läuft nicht</source>
         <translation>not running</translation>
     </message>
@@ -7809,52 +7851,57 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The backup “%1” could not be made; the tasks are not saved.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="102"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="105"/>
         <source>„%1“ ist keine reguläre Datei. Das Auftragsbuch nimmt keine Änderungen an und schreibt diese Datei nicht.</source>
         <translation>“%1” is not a regular file. The task book accepts no changes and does not write this file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="111"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="114"/>
         <source>Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks were not read: %1 The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="163"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="168"/>
         <source>Die gespeicherten Aufträge sind nicht lesbar (%1). Das Auftragsbuch nimmt keine Änderungen an, damit kein neues Buch das alte ersetzt.</source>
         <translation>The saved tasks cannot be read (%1). The task book accepts no changes, so that no new book replaces the old one.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="170"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="175"/>
         <source>Die gespeicherten Aufträge werden nicht verwendet (%1). Das Auftragsbuch nimmt keine Änderungen an und schreibt die Datei nicht.</source>
         <translation>The saved tasks are not used (%1). The task book accepts no changes and does not write the file.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="202"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="207"/>
         <source>Projekt gelöscht</source>
         <translation>Project deleted</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="265"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="270"/>
         <source>Das Auftragsbuch ist noch nicht gelesen.</source>
         <translation>The task book has not been read yet.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="269"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="274"/>
         <source>Bis das Speichern wieder gelingt, nimmt das Auftragsbuch keine Änderungen an.</source>
         <translation>Until saving succeeds again, the task book accepts no changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="477"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="484"/>
         <source>Das Auftragsbuch ist größer als die Lesegrenze.</source>
         <translation>The task book is larger than the read limit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="495"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="486"/>
+        <source>Die Sicherung „%1“ ließ sich nicht anlegen.</source>
+        <translation>The backup “%1” could not be created.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBookStore.cpp" line="504"/>
         <source>Die Aufträge ließen sich nicht speichern: %1</source>
         <translation>The tasks could not be saved: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBookStore.cpp" line="140"/>
+        <location filename="../src/core/TaskBookStore.cpp" line="143"/>
         <source>Meldungen zu Aufträgen, die noch zuzustellen waren, sind nicht lesbar und entfallen. Die Aufträge selbst sind vollständig.</source>
         <translation>Notices about tasks that were still to be delivered cannot be read and are dropped. The tasks themselves are complete.</translation>
     </message>
@@ -7935,67 +7982,75 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::familyrules</name>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="54"/>
+        <location filename="../src/core/FamilyRules.cpp" line="56"/>
         <source>Das Prüfprofil „%1“ steht zweimal in der Liste.</source>
         <translation>The review profile “%1” is in the list twice.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="81"/>
+        <location filename="../src/core/FamilyRules.cpp" line="83"/>
         <source>Der Name der Familie darf nicht leer sein.</source>
         <translation>The family name must not be empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="85"/>
+        <location filename="../src/core/FamilyRules.cpp" line="87"/>
         <source>Eine Familie „%1“ gibt es schon.</source>
         <translation>A family “%1” already exists.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="91"/>
+        <location filename="../src/core/FamilyRules.cpp" line="93"/>
         <source>Diese Familie gibt es schon.</source>
         <translation>This family already exists.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="98"/>
-        <location filename="../src/core/FamilyRules.cpp" line="107"/>
+        <location filename="../src/core/FamilyRules.cpp" line="100"/>
+        <location filename="../src/core/FamilyRules.cpp" line="109"/>
         <source>Diese Familie gibt es nicht.</source>
         <translation>This family does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="106"/>
-        <location filename="../src/core/FamilyRules.cpp" line="134"/>
+        <location filename="../src/core/FamilyRules.cpp" line="108"/>
+        <location filename="../src/core/FamilyRules.cpp" line="136"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>This project does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="153"/>
+        <location filename="../src/core/FamilyRules.cpp" line="166"/>
+        <source>Derselbe Prüfschritt steht zweimal in der Prüfkette.</source>
+        <translation>The same check appears twice in the check chain.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/FamilyRules.cpp" line="169"/>
+        <source>Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
+        <translation>A check requires the review profile “%1”, which isn&apos;t in the list.</translation>
+    </message>
+    <message>
         <source>Dasselbe Tor steht zweimal in der Prüfkette.</source>
-        <translation>The same gate appears twice in the review chain.</translation>
+        <translation type="vanished">The same gate appears twice in the review chain.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="156"/>
         <source>Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.</source>
-        <translation>A gate requires the review profile “%1”, which isn&apos;t in the list.</translation>
+        <translation type="vanished">A gate requires the review profile “%1”, which isn&apos;t in the list.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="161"/>
+        <location filename="../src/core/FamilyRules.cpp" line="174"/>
         <source>Die Höchstzahl der Sitzungen liegt zwischen 0 (keine) und %1.</source>
         <translation>The session limit is between 0 (none) and %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="73"/>
+        <location filename="../src/core/FamilyRules.cpp" line="75"/>
         <source>Der Name des Projekts darf nicht leer sein.</source>
         <translation>The project name must not be empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="51"/>
+        <location filename="../src/core/FamilyRules.cpp" line="53"/>
         <source>Ein Prüfprofil braucht einen Namen.</source>
         <translation>A review profile needs a name.</translation>
     </message>
     <message>
-        <location filename="../src/core/FamilyRules.cpp" line="52"/>
-        <location filename="../src/core/FamilyRules.cpp" line="75"/>
-        <location filename="../src/core/FamilyRules.cpp" line="82"/>
-        <location filename="../src/core/FamilyRules.cpp" line="145"/>
+        <location filename="../src/core/FamilyRules.cpp" line="54"/>
+        <location filename="../src/core/FamilyRules.cpp" line="77"/>
+        <location filename="../src/core/FamilyRules.cpp" line="84"/>
+        <location filename="../src/core/FamilyRules.cpp" line="147"/>
         <source>Ein Name darf keine Zeilenumbrüche und keine Steuerzeichen enthalten.</source>
         <translation>A name must not contain line breaks or control characters.</translation>
     </message>
@@ -8047,124 +8102,124 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::hierarchy</name>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="61"/>
+        <location filename="../src/core/Hierarchy.cpp" line="63"/>
         <source>Die Kennung „%1“ ist leer.</source>
         <translation>The identifier “%1” is empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="65"/>
+        <location filename="../src/core/Hierarchy.cpp" line="67"/>
         <source>Die Kennung „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>The identifier “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="76"/>
+        <location filename="../src/core/Hierarchy.cpp" line="78"/>
         <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>The field “%1” is too long (%2 characters, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="86"/>
+        <location filename="../src/core/Hierarchy.cpp" line="88"/>
         <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
         <translation>Too many entries in “%1” (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="108"/>
+        <location filename="../src/core/Hierarchy.cpp" line="110"/>
         <source>Ein Verzeichnis des Projekts „%1“ hat keinen Pfad.</source>
         <translation>A directory of the project “%1” has no path.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="123"/>
+        <location filename="../src/core/Hierarchy.cpp" line="132"/>
         <source>Die Höchstzahl an Sitzungen muss zwischen 0 und %1 liegen.</source>
         <translation>The maximum number of sessions must be between 0 and %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="408"/>
+        <location filename="../src/core/Hierarchy.cpp" line="489"/>
         <source>Der Aufbau würde zu groß (%1 Bytes, erlaubt sind %2).</source>
         <translation>The structure would become too large (%1 bytes, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="744"/>
+        <location filename="../src/core/Hierarchy.cpp" line="831"/>
         <source>Es gibt keinen gespeicherten Aufbau.</source>
         <translation>There is no saved structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="750"/>
+        <location filename="../src/core/Hierarchy.cpp" line="837"/>
         <source>Der gespeicherte Aufbau ist zu groß (%1 Bytes, erlaubt sind %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure is too large (%1 bytes, %2 allowed). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="758"/>
+        <location filename="../src/core/Hierarchy.cpp" line="845"/>
         <source>Der gespeicherte Aufbau ist kein lesbares JSON-Objekt.</source>
         <translation>The saved structure is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="763"/>
+        <location filename="../src/core/Hierarchy.cpp" line="850"/>
         <source>Die Daten sind kein gespeicherter Aufbau von QTmux.</source>
         <translation>The data is not a structure saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="768"/>
-        <location filename="../src/core/Hierarchy.cpp" line="774"/>
-        <location filename="../src/core/Hierarchy.cpp" line="788"/>
+        <location filename="../src/core/Hierarchy.cpp" line="855"/>
+        <location filename="../src/core/Hierarchy.cpp" line="861"/>
+        <location filename="../src/core/Hierarchy.cpp" line="875"/>
         <source>Die Fassung des gespeicherten Aufbaus ist ungültig.</source>
         <translation>The version of the saved structure is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="782"/>
+        <location filename="../src/core/Hierarchy.cpp" line="869"/>
         <source>Der gespeicherte Aufbau stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2). Er wird nicht gelesen und nicht überschrieben.</source>
         <translation>The saved structure comes from a newer QTmux version (format %1, known is %2). It is neither read nor overwritten.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="807"/>
+        <location filename="../src/core/Hierarchy.cpp" line="894"/>
         <source>Die Familie „%1“ steht doppelt im Aufbau.</source>
         <translation>The family “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="853"/>
+        <location filename="../src/core/Hierarchy.cpp" line="941"/>
         <source>Ein Prüfprofil ist kein Text.</source>
         <translation>A review profile is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="862"/>
+        <location filename="../src/core/Hierarchy.cpp" line="964"/>
         <source>Die Höchstzahl an Sitzungen ist ungültig.</source>
         <translation>The maximum number of sessions is invalid.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="873"/>
+        <location filename="../src/core/Hierarchy.cpp" line="975"/>
         <source>Das Projekt „%1“ steht doppelt im Aufbau.</source>
         <translation>The project “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="895"/>
+        <location filename="../src/core/Hierarchy.cpp" line="999"/>
         <source>Die Rolle „%1“ ist unbekannt.</source>
         <translation>The role “%1” is unknown.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="902"/>
+        <location filename="../src/core/Hierarchy.cpp" line="1006"/>
         <source>Die Sitzung „%1“ steht doppelt im Aufbau.</source>
         <translation>The session “%1” appears twice in the structure.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="218"/>
+        <location filename="../src/core/Hierarchy.cpp" line="238"/>
         <source>Feld „%1“ ist kein Text.</source>
         <translation>Field “%1” is not text.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="233"/>
+        <location filename="../src/core/Hierarchy.cpp" line="253"/>
         <source>Feld „%1“ ist keine Liste.</source>
         <translation>Field “%1” is not a list.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="237"/>
+        <location filename="../src/core/Hierarchy.cpp" line="257"/>
         <source>Feld „%1“ hat zu viele Einträge (%2, erlaubt sind %3).</source>
         <translation>Field “%1” has too many entries (%2, %3 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="246"/>
+        <location filename="../src/core/Hierarchy.cpp" line="266"/>
         <source>Ein Eintrag in „%1“ ist kein Objekt.</source>
         <translation>An entry in “%1” is not an object.</translation>
     </message>
     <message>
-        <location filename="../src/core/Hierarchy.cpp" line="270"/>
+        <location filename="../src/core/Hierarchy.cpp" line="290"/>
         <source>Feld „%1“ hat den unbekannten Wert „%2“.</source>
         <translation>Field “%1” has the unknown value “%2”.</translation>
     </message>
@@ -8172,12 +8227,12 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::rolebrief</name>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="73"/>
+        <location filename="../src/core/RoleBrief.cpp" line="75"/>
         <source>(läuft gerade nicht)</source>
         <translation>(not running right now)</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="92"/>
+        <location filename="../src/core/RoleBrief.cpp" line="94"/>
         <source>Sie halten die Projekte der Familie auf gleichem Stand und weisen nur deren Coordinators an.</source>
         <translation>You keep the family&apos;s projects in step and instruct only their coordinators.</translation>
     </message>
@@ -8186,217 +8241,222 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">You lead the project and distribute the work among its sessions.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="98"/>
+        <location filename="../src/core/RoleBrief.cpp" line="100"/>
         <source>Sie setzen um, was Ihnen aufgetragen wird, und melden Ergebnis und Fragen nach oben.</source>
         <translation>You carry out what you are asked to do and report results and questions upwards.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="101"/>
+        <location filename="../src/core/RoleBrief.cpp" line="103"/>
         <source>Sie prüfen und melden Befunde nach oben; ändern muss der Worker.</source>
         <translation>You review and report findings upwards; the worker makes the changes.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="103"/>
+        <location filename="../src/core/RoleBrief.cpp" line="105"/>
         <source>Sie prüfen, ob es läuft, und melden Befunde nach oben.</source>
         <translation>You test whether it works and report findings upwards.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="161"/>
+        <location filename="../src/core/RoleBrief.cpp" line="165"/>
         <source>Meta-Coordinator</source>
         <translation>Meta-Coordinator</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="162"/>
+        <location filename="../src/core/RoleBrief.cpp" line="166"/>
         <source>Coordinator</source>
         <translation>Coordinator</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="163"/>
+        <location filename="../src/core/RoleBrief.cpp" line="167"/>
         <source>Worker</source>
         <translation>Worker</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="164"/>
+        <location filename="../src/core/RoleBrief.cpp" line="168"/>
         <source>Reviewer</source>
         <translation>Reviewer</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="165"/>
+        <location filename="../src/core/RoleBrief.cpp" line="169"/>
         <source>Tester</source>
         <translation>Tester</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="166"/>
+        <location filename="../src/core/RoleBrief.cpp" line="170"/>
         <source>ohne Rolle</source>
         <translation>no role</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="288"/>
+        <location filename="../src/core/RoleBrief.cpp" line="298"/>
         <source>QTmux-Rollenbrief: Sie sind %1. Den Knoten Ihrer Zugehörigkeit kennt QTmux nicht; bis der Mensch das klärt, entscheidet er.</source>
         <translation>QTmux role brief: You are %1. QTmux does not know the node of your membership; until the human clears this up, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="292"/>
+        <location filename="../src/core/RoleBrief.cpp" line="302"/>
         <source>QTmux-Rollenbrief: Sie sind %1 der Familie „%2“.</source>
         <translation>QTmux role brief: You are %1 of the family “%2”.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="295"/>
+        <location filename="../src/core/RoleBrief.cpp" line="305"/>
         <source>im Projekt „%1“</source>
         <translation>in the project “%1”</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="296"/>
+        <location filename="../src/core/RoleBrief.cpp" line="306"/>
         <source>im Projekt „%1“ (%2)</source>
         <translation>in the project “%1” (%2)</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="297"/>
+        <location filename="../src/core/RoleBrief.cpp" line="307"/>
         <source>, Familie „%1“</source>
         <translation>, family “%1”</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="298"/>
+        <location filename="../src/core/RoleBrief.cpp" line="308"/>
         <source>QTmux-Rollenbrief: Sie sind %1 %2.</source>
         <translation>QTmux role brief: You are %1 %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="300"/>
+        <location filename="../src/core/RoleBrief.cpp" line="310"/>
         <source>Ihre Sitzungsnummer: #%1.</source>
         <translation>Your session number: #%1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="303"/>
+        <location filename="../src/core/RoleBrief.cpp" line="313"/>
         <source>Prüfprofil: %1.</source>
         <translation>Review profile: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="309"/>
+        <location filename="../src/core/RoleBrief.cpp" line="319"/>
         <source>Sie melden an: %1 (die Stelle ist mehrfach besetzt; melden Sie an jede).</source>
         <translation>You report to: %1 (the position is held more than once; report to each).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="310"/>
+        <location filename="../src/core/RoleBrief.cpp" line="320"/>
         <source>Sie melden an: %1.</source>
         <translation>You report to: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="314"/>
+        <location filename="../src/core/RoleBrief.cpp" line="324"/>
         <source>Über Ihnen steht kein Agent: Sie melden an den Menschen.</source>
         <translation>No agent stands above you: you report to the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="317"/>
+        <location filename="../src/core/RoleBrief.cpp" line="327"/>
         <source>Die Stelle über Ihnen ist unbesetzt; bis sie besetzt ist, entscheidet der Mensch.</source>
         <translation>The position above you is vacant; until it is filled, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="321"/>
+        <location filename="../src/core/RoleBrief.cpp" line="331"/>
         <source>Ihre Zugehörigkeit ist unvollständig; bis der Mensch sie klärt, entscheidet er.</source>
         <translation>Your membership is incomplete; until the human clears it up, the human decides.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="327"/>
+        <location filename="../src/core/RoleBrief.cpp" line="337"/>
         <source>Weitere Beteiligte: keine.</source>
         <translation>Other participants: none.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="329"/>
+        <location filename="../src/core/RoleBrief.cpp" line="339"/>
         <source>Weitere Beteiligte: %1 und %2 weitere.</source>
         <translation>Other participants: %1 and %2 more.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="331"/>
+        <location filename="../src/core/RoleBrief.cpp" line="341"/>
         <source>Weitere Beteiligte: %1.</source>
         <translation>Other participants: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="336"/>
+        <location filename="../src/core/RoleBrief.cpp" line="346"/>
         <source>Melden Sie einen Auftrag mit task_report zur Prüfung, nennen Sie mit shipment auch, was ausgeliefert werden soll (Art und Ziel).</source>
         <translation>When you report a task for review with task_report, use shipment to say what is to be released (kind and target).</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="339"/>
+        <location filename="../src/core/RoleBrief.cpp" line="349"/>
         <source>Geben Sie eine Auslieferung mit task_release frei, nennen Sie commit und shipment genau so, wie der Auftrag sie trägt.</source>
         <translation>When you approve a release with task_release, name commit and shipment exactly as the task states them.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="341"/>
+        <location filename="../src/core/RoleBrief.cpp" line="351"/>
         <source>Melden Sie mit dem QTmux-MCP-Werkzeug send_message (id = Sitzungsnummer), nicht über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami und list_team.</source>
         <translation>Report with the QTmux MCP tool send_message (id = session number), not through the input line of another session. whoami and list_team give the current state.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="344"/>
+        <location filename="../src/core/RoleBrief.cpp" line="354"/>
         <source>Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.</source>
         <translation>This brief is context; what is allowed is decided by QTmux at its interface.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="413"/>
+        <location filename="../src/core/RoleBrief.cpp" line="366"/>
+        <source>Beschreibung Ihres Prüfprofils, vom Menschen in den Projekteinstellungen gesetzt (ändert keine Rechte):</source>
+        <translation>Description of your review profile, set by the human in the project settings (does not change any rights):</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleBrief.cpp" line="436"/>
         <source>QTmux: Ihr Projekt gehört zu keiner Familie mehr.</source>
         <translation>QTmux: Your project no longer belongs to a family.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="414"/>
+        <location filename="../src/core/RoleBrief.cpp" line="437"/>
         <source>QTmux: Die Familie Ihres Projekts ist jetzt „%1“.</source>
         <translation>QTmux: The family of your project is now “%1”.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="429"/>
+        <location filename="../src/core/RoleBrief.cpp" line="452"/>
         <source>neu: %1</source>
         <translation>new: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="430"/>
+        <location filename="../src/core/RoleBrief.cpp" line="453"/>
         <source>nicht mehr dabei: %1</source>
         <translation>no longer part: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="431"/>
+        <location filename="../src/core/RoleBrief.cpp" line="454"/>
         <source>andere Rolle: %1</source>
         <translation>other role: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="432"/>
+        <location filename="../src/core/RoleBrief.cpp" line="455"/>
         <source>und %1 weitere</source>
         <translation>and %1 more</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="433"/>
+        <location filename="../src/core/RoleBrief.cpp" line="456"/>
         <source>QTmux: Ihr Team hat sich geändert (%1). Einzelheiten nennt list_team.</source>
         <translation>QTmux: Your team has changed (%1). list_team gives the details.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="474"/>
+        <location filename="../src/core/RoleBrief.cpp" line="498"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1, „%2“). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: You no longer have a role (before: %1, “%2”). You work like a session without a role again.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="477"/>
+        <location filename="../src/core/RoleBrief.cpp" line="501"/>
         <source>QTmux: Sie haben keine Rolle mehr (vorher %1). Sie arbeiten wieder wie eine Sitzung ohne Rolle.</source>
         <translation>QTmux: You no longer have a role (before: %1). You work like a session without a role again.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="485"/>
+        <location filename="../src/core/RoleBrief.cpp" line="509"/>
         <source>QTmux: Sie haben eine Rolle bekommen.</source>
         <translation>QTmux: You have been given a role.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="487"/>
+        <location filename="../src/core/RoleBrief.cpp" line="511"/>
         <source>QTmux: Ihre Rolle hat sich geändert.</source>
         <translation>QTmux: Your role has changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="489"/>
+        <location filename="../src/core/RoleBrief.cpp" line="513"/>
         <source>QTmux: Die Stelle, an die Sie melden, hat sich geändert.</source>
         <translation>QTmux: The position you report to has changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="491"/>
+        <location filename="../src/core/RoleBrief.cpp" line="515"/>
         <source>QTmux: Ihr Team hat sich geändert.</source>
         <translation>QTmux: Your team has changed.</translation>
     </message>
     <message>
-        <location filename="../src/core/RoleBrief.cpp" line="95"/>
+        <location filename="../src/core/RoleBrief.cpp" line="97"/>
         <source>Sie führen das Projekt und verteilen die Arbeit an seine Worker; mit Reviewern und Testern sprechen Sie über das Auftragsbuch und Nachrichten.</source>
         <translation>You lead the project and distribute the work among its workers; with reviewers and testers you talk through the task book and messages.</translation>
     </message>
@@ -8656,257 +8716,315 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::taskbook</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="74"/>
+        <location filename="../src/core/TaskBook.cpp" line="79"/>
         <source>bestanden</source>
         <translation>passed</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="74"/>
+        <location filename="../src/core/TaskBook.cpp" line="79"/>
         <source>beanstandet</source>
         <translation>flagged</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="85"/>
+        <location filename="../src/core/TaskBook.cpp" line="90"/>
         <source>Auftrag %1 „%2“</source>
         <translation>Task %1 “%2”</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="207"/>
+        <location filename="../src/core/TaskBook.cpp" line="214"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.</source>
         <translation>QTmux does not recognise the caller; only recognised sessions handle tasks.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="209"/>
+        <location filename="../src/core/TaskBook.cpp" line="216"/>
         <source>QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er lesen, aber nichts ändern.</source>
         <translation>QTmux does not recognise the caller as a session; the caller only names one. It can read the task book but change nothing.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="212"/>
+        <location filename="../src/core/TaskBook.cpp" line="219"/>
         <source>Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.</source>
         <translation>This session has no role; sessions without a role handle no tasks.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="214"/>
+        <location filename="../src/core/TaskBook.cpp" line="221"/>
         <source>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</source>
         <translation>Only the coordinator assigns tasks (the meta-coordinator assigns to coordinators).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="216"/>
+        <location filename="../src/core/TaskBook.cpp" line="223"/>
         <source>An diese Sitzung dürfen Sie keinen Auftrag vergeben.</source>
         <translation>You may not assign a task to this session.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="218"/>
+        <location filename="../src/core/TaskBook.cpp" line="225"/>
         <source>Einen Auftrag an sich selbst vergibt niemand.</source>
         <translation>Nobody assigns a task to themselves.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="220"/>
+        <location filename="../src/core/TaskBook.cpp" line="227"/>
         <source>Das meldet nur die Sitzung, die den Auftrag hat.</source>
         <translation>Only the session that holds the task reports this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="222"/>
+        <location filename="../src/core/TaskBook.cpp" line="229"/>
         <source>Das meldet nur der Auftraggeber oder der Mensch.</source>
         <translation>Only the assigner or the human reports this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="224"/>
+        <location filename="../src/core/TaskBook.cpp" line="231"/>
         <source>Das können nur Auftraggeber und Empfänger.</source>
         <translation>Only the assigner and the recipient can do this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="226"/>
         <source>Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</source>
-        <translation>Your role or review profile does not judge this gate.</translation>
+        <translation type="vanished">Your role or review profile does not judge this gate.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="228"/>
+        <location filename="../src/core/TaskBook.cpp" line="235"/>
         <source>Über den eigenen Auftrag urteilt niemand.</source>
         <translation>Nobody judges their own task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="230"/>
+        <location filename="../src/core/TaskBook.cpp" line="237"/>
         <source>Sie gehören nicht zum Projekt dieses Auftrags.</source>
         <translation>You do not belong to the project of this task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="232"/>
+        <location filename="../src/core/TaskBook.cpp" line="239"/>
         <source>Das entscheidet nur der Mensch.</source>
         <translation>Only the human decides this.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="234"/>
+        <location filename="../src/core/TaskBook.cpp" line="241"/>
         <source>In diesem Projekt gibt nur der Mensch die Auslieferung frei.</source>
         <translation>In this project only the human approves the release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="236"/>
+        <location filename="../src/core/TaskBook.cpp" line="243"/>
         <source>Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.</source>
         <translation>The next higher position approves the release, not you.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="238"/>
+        <location filename="../src/core/TaskBook.cpp" line="245"/>
         <source>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</source>
         <translation>The task does not allow this in its current state.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="240"/>
+        <location filename="../src/core/TaskBook.cpp" line="247"/>
         <source>Diesen Auftrag gibt es nicht.</source>
         <translation>This task does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="242"/>
         <source>Dieses Tor steht nicht in der Prüfkette des Projekts.</source>
-        <translation>This gate is not in the project&apos;s review chain.</translation>
+        <translation type="vanished">This gate is not in the project&apos;s review chain.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="244"/>
+        <location filename="../src/core/TaskBook.cpp" line="255"/>
         <source>Bitte den Commit angeben.</source>
         <translation>Please give the commit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="246"/>
+        <location filename="../src/core/TaskBook.cpp" line="257"/>
         <source>Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).</source>
         <translation>This is not a commit id (7 to 64 hex characters).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="248"/>
+        <location filename="../src/core/TaskBook.cpp" line="259"/>
         <source>Das ist nicht der Commit, der zur Prüfung steht.</source>
         <translation>This is not the commit under review.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="250"/>
+        <location filename="../src/core/TaskBook.cpp" line="261"/>
         <source>Dieser Commit steht schon zur Prüfung.</source>
         <translation>This commit is already under review.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="252"/>
         <source>Für dieses Tor ist keine Ausnahme erbeten.</source>
-        <translation>No exception has been requested for this gate.</translation>
+        <translation type="vanished">No exception has been requested for this gate.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="254"/>
         <source>Für dieses Tor ist schon eine Ausnahme erbeten oder erteilt.</source>
-        <translation>An exception for this gate has already been requested or granted.</translation>
+        <translation type="vanished">An exception for this gate has already been requested or granted.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="256"/>
         <source>Dieses Tor ist für die gemeldete Fassung schon bestanden.</source>
-        <translation>This gate has already passed for the submitted version.</translation>
+        <translation type="vanished">This gate has already passed for the submitted version.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="258"/>
         <source>Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.</source>
-        <translation>Not all gates are passed or waived for the reported version.</translation>
+        <translation type="vanished">Not all gates are passed or waived for the reported version.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="260"/>
+        <location filename="../src/core/TaskBook.cpp" line="233"/>
+        <source>Über diesen Prüfschritt urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</source>
+        <translation>Your role or review profile does not judge this check.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="249"/>
+        <source>Diesen Prüfschritt gibt es in der Prüfkette des Projekts nicht.</source>
+        <translation>This check does not exist in the project&apos;s check chain.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="251"/>
+        <source>Die Angabe trifft mehrere Prüfschritte; bitte die Kennung oder den genauen Namen nennen.</source>
+        <translation>This matches several checks; please give the id or the exact name.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="253"/>
+        <source>Dieser Prüfschritt ist noch nicht an der Reihe.</source>
+        <translation>It is not this check&apos;s turn yet.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="263"/>
+        <source>Für diesen Prüfschritt ist keine Ausnahme erbeten.</source>
+        <translation>No exception has been requested for this check.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="265"/>
+        <source>Für diesen Prüfschritt ist schon eine Ausnahme erbeten oder erteilt.</source>
+        <translation>An exception for this check has already been requested or granted.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="267"/>
+        <source>Dieser Prüfschritt ist für die gemeldete Fassung schon bestanden.</source>
+        <translation>This check has already passed for the submitted version.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="269"/>
+        <source>Nicht alle Prüfschritte sind für die gemeldete Fassung bestanden oder ausgenommen.</source>
+        <translation>Not all checks are passed or skipped for the reported version.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="271"/>
         <source>Dieser Commit stand schon einmal zur Prüfung. Bitte die Nummer der Vorlage nennen (submission).</source>
         <translation>This commit has been up for review before. Please give the number of the submission (submission).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="262"/>
+        <location filename="../src/core/TaskBook.cpp" line="273"/>
         <source>Das Urteil gilt einer anderen Vorlage als der, die jetzt zur Prüfung steht.</source>
         <translation>The verdict is about a different submission than the one now up for review.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="264"/>
+        <location filename="../src/core/TaskBook.cpp" line="275"/>
         <source>Der Text ist zu lang.</source>
         <translation>The text is too long.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="266"/>
+        <location filename="../src/core/TaskBook.cpp" line="277"/>
         <source>Bitte einen Titel angeben.</source>
         <translation>Please give a title.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="268"/>
+        <location filename="../src/core/TaskBook.cpp" line="279"/>
         <source>Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.</source>
         <translation>The task book is full; please wait for tasks to close or withdraw some.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="270"/>
+        <location filename="../src/core/TaskBook.cpp" line="281"/>
         <source>Das Auftragsbuch lässt sich nicht speichern und nimmt darum keine Änderungen an. Den Grund nennt QTmux unter „Wartet auf Sie“.</source>
         <translation>The task book cannot be saved and therefore accepts no changes. QTmux shows the reason under “Waiting for you”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="273"/>
+        <location filename="../src/core/TaskBook.cpp" line="284"/>
         <source>Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte abgeschlossene abwarten oder welche zurückziehen.</source>
         <translation>This project (or family) has the maximum number of open tasks; please wait for some to close or withdraw some.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="276"/>
+        <location filename="../src/core/TaskBook.cpp" line="287"/>
         <source>Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.</source>
         <translation>This id matches several tasks; please give the node.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="278"/>
+        <location filename="../src/core/TaskBook.cpp" line="289"/>
         <source>„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.</source>
         <translation>“Part of” names only an open family task that you received yourself.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="280"/>
+        <location filename="../src/core/TaskBook.cpp" line="291"/>
         <source>Bitte Art (merge, push, tag, release oder publish) und Ziel der Auslieferung angeben.</source>
         <translation>Please state the kind (merge, push, tag, release or publish) and the target of the release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="282"/>
+        <location filename="../src/core/TaskBook.cpp" line="293"/>
         <source>Bitte mit der Freigabe nennen, was ausgeliefert wird, genau wie es am Auftrag steht.</source>
         <translation>Please name with the approval what will be released, exactly as stated on the task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="284"/>
+        <location filename="../src/core/TaskBook.cpp" line="295"/>
         <source>Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.</source>
         <translation>This task is only done once all of its parts are released or withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="317"/>
+        <location filename="../src/core/TaskBook.cpp" line="328"/>
         <source>Zusammenführen</source>
         <translation>Merge</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="318"/>
+        <location filename="../src/core/TaskBook.cpp" line="329"/>
         <source>Push</source>
         <translation>Push</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="319"/>
+        <location filename="../src/core/TaskBook.cpp" line="330"/>
         <source>Tag</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="320"/>
+        <location filename="../src/core/TaskBook.cpp" line="331"/>
         <source>Release</source>
         <translation>Release</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="321"/>
+        <location filename="../src/core/TaskBook.cpp" line="332"/>
         <source>Veröffentlichen</source>
         <translation>Publish</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="328"/>
+        <location filename="../src/core/TaskBook.cpp" line="339"/>
         <source>nicht angegeben</source>
         <translation>not stated</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="946"/>
+        <location filename="../src/core/TaskBook.cpp" line="464"/>
+        <source>Der Prüfschritt „%1“ hat keine Prüfanweisung; prüfen Sie nach eigenem Ermessen.</source>
+        <translation>The check “%1” has no instructions; check at your own discretion.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="465"/>
+        <source>Prüfanweisung zum Prüfschritt „%1“, vom Menschen in den Projekteinstellungen gesetzt:</source>
+        <translation>Instructions for the check “%1”, set by the human in the project settings:</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1027"/>
         <source>Vorlage %1 (submission).</source>
         <translation>Submission %1 (submission).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="952"/>
-        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
-        <translation>%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
+        <location filename="../src/core/TaskBook.cpp" line="1033"/>
+        <source>%1: alle Prüfschritte bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
+        <translation>%1: all checks passed or skipped (commit %2). Approve the release with task_release.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="954"/>
+        <location filename="../src/core/TaskBook.cpp" line="1045"/>
+        <source>%1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</source>
+        <translation>%1: ready for checking, check %2 “%3”, commit %4. Give your verdict with task_verdict.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1794"/>
+        <source>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</source>
+        <translation>Without instructions, check at your own discretion.</translation>
+    </message>
+    <message>
+        <source>%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
+        <translation type="vanished">%1: all gates passed or waived (commit %2). Approve the release with task_release.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1035"/>
         <source>Ausgeliefert wird: %1.</source>
         <translation>To be released: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="447"/>
+        <location filename="../src/core/TaskBook.cpp" line="511"/>
         <source>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</source>
         <translation>A task you were involved in has ended.</translation>
     </message>
@@ -8914,130 +9032,163 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1052"/>
+        <location filename="../src/core/TaskBook.cpp" line="1143"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: You have been assigned a task.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1053"/>
+        <location filename="../src/core/TaskBook.cpp" line="1144"/>
         <source>Verweis: %1</source>
         <translation>Pointer: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1080"/>
+        <location filename="../src/core/TaskBook.cpp" line="1167"/>
+        <source>Zur Wahl stehen: %1.</source>
+        <translation>Available: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1183"/>
         <source>Offene Teile: %1.</source>
         <translation>Open parts: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1081"/>
+        <location filename="../src/core/TaskBook.cpp" line="1184"/>
         <source>Offene Teile: %1 (%2).</source>
         <translation>Open parts: %1 (%2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1246"/>
         <source>%1: Die Ausnahme für das Tor %2 ist abgelehnt.</source>
-        <translation>%1: The exception for gate %2 is declined.</translation>
+        <translation type="vanished">%1: The exception for gate %2 is declined.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1263"/>
         <source>%1: Das Tor %2 ist vom Menschen ausgenommen.</source>
-        <translation>%1: The human has waived gate %2.</translation>
+        <translation type="vanished">%1: The human has waived gate %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1320"/>
+        <location filename="../src/core/TaskBook.cpp" line="1433"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in progress.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1323"/>
+        <location filename="../src/core/TaskBook.cpp" line="1436"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: in review, commit %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1327"/>
-        <location filename="../src/core/TaskBook.cpp" line="1619"/>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
-        <translation>%1: is in review, commit %2. Judge with task_verdict.</translation>
+        <translation type="vanished">%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1332"/>
         <source>%1: Tor %2 %3 (Commit %4).</source>
-        <translation>%1: gate %2 %3 (commit %4).</translation>
+        <translation type="vanished">%1: gate %2 %3 (commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1337"/>
         <source>%1: Ausnahme für das Tor %2 beim Menschen erbeten.</source>
-        <translation>%1: exception for gate %2 requested from the human.</translation>
+        <translation type="vanished">%1: exception for gate %2 requested from the human.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1341"/>
+        <location filename="../src/core/TaskBook.cpp" line="1448"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: release approved (commit %2). The assigner reports “released”.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1343"/>
+        <location filename="../src/core/TaskBook.cpp" line="1450"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: release approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1347"/>
-        <location filename="../src/core/TaskBook.cpp" line="1348"/>
+        <location filename="../src/core/TaskBook.cpp" line="1454"/>
+        <location filename="../src/core/TaskBook.cpp" line="1455"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: released.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1351"/>
-        <location filename="../src/core/TaskBook.cpp" line="1352"/>
+        <location filename="../src/core/TaskBook.cpp" line="1458"/>
+        <location filename="../src/core/TaskBook.cpp" line="1459"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: withdrawn.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1359"/>
-        <location filename="../src/core/TaskBook.cpp" line="1362"/>
+        <location filename="../src/core/TaskBook.cpp" line="1474"/>
+        <source>%1: steht wieder zur Prüfung.</source>
+        <translation>%1: is up for checking again.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1477"/>
+        <location filename="../src/core/TaskBook.cpp" line="1480"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: sent back for rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1360"/>
+        <location filename="../src/core/TaskBook.cpp" line="1478"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: flagged, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1365"/>
+        <location filename="../src/core/TaskBook.cpp" line="1483"/>
         <source>%1: Ausgeliefert wird jetzt: %2.</source>
         <translation>%1: To be released now: %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1366"/>
+        <location filename="../src/core/TaskBook.cpp" line="1484"/>
         <source>Die Freigabe ist damit verfallen.</source>
         <translation>The approval has lapsed.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1630"/>
+        <location filename="../src/core/TaskBook.cpp" line="1746"/>
+        <source>Damit sind alle Prüfschritte bestanden oder ausgenommen.</source>
+        <translation>All checks are now passed or skipped.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1753"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>An earlier objection applies again, please rework.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1375"/>
-        <location filename="../src/core/TaskBook.cpp" line="1627"/>
+        <location filename="../src/core/TaskBook.cpp" line="1493"/>
+        <location filename="../src/core/TaskBook.cpp" line="1750"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: approved (commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1611"/>
-        <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
-        <translation>%1: The project’s gate chain was changed.</translation>
+        <location filename="../src/core/TaskBook.cpp" line="1276"/>
+        <source>Zuerst kommt Prüfschritt %1 „%2“ (%3).</source>
+        <translation>First comes check %1 “%2” (%3).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1614"/>
-        <location filename="../src/core/TaskBook.cpp" line="1616"/>
+        <location filename="../src/core/TaskBook.cpp" line="1349"/>
+        <source>%1: Die Ausnahme für den Prüfschritt „%2“ ist abgelehnt.</source>
+        <translation>%1: The exception for the check “%2” is declined.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1367"/>
+        <source>%1: Der Prüfschritt „%2“ ist vom Menschen ausgenommen.</source>
+        <translation>%1: The human has skipped the check “%2”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1440"/>
+        <source>%1: Prüfschritt „%2“ %3 (Commit %4).</source>
+        <translation>%1: check “%2” %3 (commit %4).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1444"/>
+        <source>%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.</source>
+        <translation>%1: exception for the check “%2” requested from the human.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1737"/>
+        <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
+        <translation>%1: The project’s check chain was changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1740"/>
+        <location filename="../src/core/TaskBook.cpp" line="1742"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>The task is up for review again.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1623"/>
         <source>Damit sind alle Tore bestanden oder ausgenommen.</source>
-        <translation>All gates are now passed or waived.</translation>
+        <translation type="vanished">All gates are now passed or waived.</translation>
     </message>
 </context>
 <context>

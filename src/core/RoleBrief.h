@@ -44,6 +44,8 @@ using SessionNumber = std::function<int(const QString &sessionUid)>;
 inline constexpr int kMaxOthers = 12;
 /// Richtwert für die Länge (Zeichen) bei voll besetzter Liste. Ein Test hält ihn fest.
 inline constexpr int kMaxBriefChars = 1200;
+/// Dazu höchstens so viel für die Beschreibung des Prüfprofils. Sie verdrängt keinen Beteiligten.
+inline constexpr int kMaxProfileChars = 500;
 
 /// Eine genannte Sitzung.
 struct Party {
@@ -66,6 +68,9 @@ struct Facts {
     QString shortName;            ///< Kürzel des Projekts
     QString familyName;           ///< Familie des Projekts (leer = ohne Familie)
     QString reviewProfile;
+    /// Beschreibung des Prüfprofils (QTMUX-187), vom Menschen in den Projekteinstellungen gesetzt. Eine
+    /// je Wortlaut: An der Familie kann dasselbe Prüfprofil in mehreren Projekten beschrieben sein.
+    QStringList profileDescriptions;
     int ownNumber = -1;
 
     /// Wohin die Kette führt.

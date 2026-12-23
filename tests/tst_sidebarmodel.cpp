@@ -366,7 +366,7 @@ private slots:
         QCOMPARE(wait(w1).value(QStringLiteral("count")).toInt(), 1);
         QCOMPARE(wait(w1).value(QStringLiteral("sid")).toInt(), s2);
         QCOMPARE(wait(w1).value(QStringLiteral("text")).toString(),
-                 QStringLiteral("#%1 %2: Ausnahme vom Tor „Test“").arg(s2).arg(t.task.label()));
+                 QStringLiteral("#%1 %2: Ausnahme vom Prüfschritt „Test“").arg(s2).arg(t.task.label()));
         QCOMPARE(head("project", "ge", "count"), 1);
         QCOMPARE(head("project", "ge", "loose"), 0);
         QCOMPARE(head("family", "fam", "count"), 2);

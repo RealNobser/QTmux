@@ -78,6 +78,7 @@ private slots:
         QVERIFY(h.upsertProject(p));
         Hierarchy back;
         QVERIFY(Hierarchy::fromJson(h.toJson(), &back).ok());
+        completeProject(&p);   // Kennungen und Namen, wie sie im Bestand stehen
         QCOMPARE(*back.project("P"), p);
         // Die Kette ist im Modell nicht auf vier begrenzt (Entscheid 16).
         QCOMPARE(back.project("P")->gates.size(), 5);
@@ -133,13 +134,15 @@ private slots:
         Hierarchy h;
         Project p = project("P");
         p.reviewProfiles = {"intern"};
-        p.gates = {{GateKind::Review, "intern"}, {GateKind::Test, {}}, {GateKind::Review, "intern"},
-                   {GateKind::Review, "geheim"}, {GateKind::Review, "intern"}};
+        // Zwei alte mit demselben Schlüssel werden ein Schritt; doppelt heißen sie nur, wenn es so dasteht.
+        p.gates = {{GateKind::Review, "intern", "a", "Lesen"}, {GateKind::Test, {}}, {GateKind::Review, "intern", "b", "LESEN"},
+                   {GateKind::Review, "geheim"}, {GateKind::Review, "geheim"}, {GateKind::Review, "intern", "c", "Lesen"}};
         QVERIFY(h.upsertProject(p));
         const QList<Finding> f = h.check(lexicalNormalizer);
         QCOMPARE(kinds(f), (QList<Finding::Kind>{Finding::Kind::DuplicateGate,
                                                  Finding::Kind::UnknownGateProfile}));
-        QCOMPARE(f[0].detail, QStringLiteral("review:intern"));   // einmal, nicht zweimal
+        QCOMPARE(h.project("P")->gates.size(), 5);
+        QCOMPARE(f[0].detail, QStringLiteral("LESEN"));   // einmal, nicht zweimal
         QCOMPARE(f[1].detail, QStringLiteral("geheim"));
         QCOMPARE(f[0].node, (NodeRef{NodeKind::Project, "P"}));
 

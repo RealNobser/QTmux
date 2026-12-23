@@ -32,6 +32,7 @@
 #include <QTranslator>
 #include <QtTest>
 
+#include "gate_helpers.h"
 #include "ColorScheme.h"
 #include "FamilySetup.h"
 #include "HierarchyStore.h"
@@ -2426,6 +2427,7 @@ private slots:
 
     // Was der Dialog zeigt, in beiden Sprachen und Designs: Auftrag, Tore mit Stand und Prüfer,
     // Bittsteller, Begründung. Texte von Programmen bleiben Text.
+    static QString gateItem(const char *legacy) { return QStringLiteral("gate-") + gatehelp::id("e1", QString::fromLatin1(legacy)); }
     void decisionShowsWhatIsDecided_data()
     {
         QTest::addColumn<bool>("release");
@@ -2476,15 +2478,15 @@ private slots:
             QVERIFY2(textOf(rig, name).contains(want), qPrintable(QStringLiteral("%1: „%2“ ohne „%3“").arg(QString::fromLatin1(name), textOf(rig, name), want)));
         };
         has("factTaskValue", QStringLiteral("%1 Zweiter · Lauf %4 (#%2) · Eins").replace("%1", label).replace("%2", QString::number(idOf(1))));
-        const auto gate = [&](const char *name) {
-            QQuickItem *g = rig.item(QString::fromLatin1(name));
+        const auto gate = [&](const QString &name) {
+            QQuickItem *g = rig.item(name);
             QQuickItem *t = g ? findItem(g, "gateText") : nullptr;
             return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
         };
-        QCOMPARE(gate("gate-test"), QStringLiteral("Test · Sitzung 3 (#%1) · %2").arg(idOf(2)).arg(english ? "passed" : "bestanden"));
-        QCOMPARE(findItem(rig.item("gate-test"), "gateFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
+        QCOMPARE(gate(gateItem("test")), QStringLiteral("Test · Sitzung 3 (#%1) · %2").arg(idOf(2)).arg(english ? "passed" : "bestanden"));
+        QCOMPARE(findItem(rig.item(gateItem("test")), "gateFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
         if (release) {
-            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
+            QCOMPARE(gate(gateItem("review:sicherheit")), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
             has("factStateValue", english ? "Branch feature/zwei%2 · commit abcdef012345, reviewed " : "Zweig feature/zwei%2 · Commit abcdef012345, geprüft ");
             QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("Push: <b>main</b> %1"));
             QCOMPARE(rig.item("factShipmentValue")->property("textFormat").toInt(), int(Qt::PlainText));
@@ -2492,7 +2494,7 @@ private slots:
             has("decisionAgree", english ? "I approve exactly this state (abcdef012345)." : "Ich gebe genau diesen Stand frei (abcdef012345).");
             QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
         } else {
-            QCOMPARE(gate("gate-review:sicherheit"), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
+            QCOMPARE(gate(gateItem("review:sicherheit")), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
             has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The review chain of “Eins” stays unchanged.")
                                             : QStringLiteral("Gilt nur für %1. Die Prüfkette von „Eins“ bleibt unverändert.")).arg(label));
             has("factRequesterValue", QStringLiteral("Lauf %4 (#%2) · ").replace("%2", QString::number(idOf(1))));
@@ -2658,7 +2660,7 @@ private slots:
         QVERIFY(rig.store.upsertProject(e));
         QTRY_VERIFY(!rig.item("decisionGrant")->isEnabled());
         QCOMPARE(textOf(rig, "decisionMessage"), QStringLiteral("Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
-        QTRY_VERIFY(!rig.item("gate-test"));
+        QTRY_VERIFY(!rig.item(gateItem("test")));
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
         rig.click("decisionAgree");
         rig.click("decisionGrant");
@@ -2689,7 +2691,7 @@ private slots:
         const QString why = qtmux::taskbook::reasonText(qtmux::taskbook::Reason::GatesOpen);
         QTRY_COMPARE(textOf(rig, "decisionMessage"), why + QStringLiteral(" Der Stand der Tore hat sich geändert. Bitte prüfen Sie ihn noch einmal."));
         QCOMPARE(releaseKey(rig), key);
-        QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item("gate-test"));
+        QTRY_VERIFY(shown(rig, "decisionGrant") && shown(rig, "decisionDecline") && rig.item(gateItem("test")));
         QVERIFY(!rig.item("decisionGrant")->isEnabled());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("decisionLater"));
         rig.click("decisionAgree");

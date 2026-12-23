@@ -92,6 +92,8 @@ add_library(qtmux_core STATIC
     src/core/GitWorktrees.cpp
     src/core/Hierarchy.h
     src/core/Hierarchy.cpp
+    src/core/PlainText.cpp
+    src/core/FileBackup.cpp
     src/core/ProjectProposal.h
     src/core/ProjectProposal.cpp
     src/core/RoleAccess.h

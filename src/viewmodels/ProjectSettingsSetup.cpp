@@ -36,8 +36,7 @@ QString shown(const QString &name) { return rolebrief::cleanName(name); }
 
 QString gateLabel(const Gate &g)
 {
-    const QString base = g.kind == GateKind::Test ? ProjectSettingsSetup::tr("Test") : ProjectSettingsSetup::tr("Review");
-    return g.profile.isEmpty() ? base : base + QLatin1Char(' ') + shown(g.profile);
+    return shown(g.name.isEmpty() ? hierarchy::defaultGateName(g) : g.name);
 }
 
 /// Sitzungen am Projekt und an dessen Familie mit dieser Rolle; `profile` nur bei Reviewern.
@@ -95,6 +94,13 @@ bool parse(const QVariantMap &in, familyrules::SettingsChange *out)
 }
 
 /// „<Satz>: <Zahl> (A-1 „x“, A-2 „y“ und 3 weitere)“; nichts bei einer leeren Liste.
+void line(QStringList *lines, const QString &sentence, const QStringList &tasks);
+void line(QStringList *lines, const QString &sentence, const QList<familyrules::TaskName> &tasks)
+{
+    QStringList names;
+    for (const familyrules::TaskName &t : tasks) names << t.text();
+    line(lines, sentence, names);
+}
 void line(QStringList *lines, const QString &sentence, const QStringList &tasks)
 {
     constexpr qsizetype kNamed = 8;
@@ -138,10 +144,9 @@ QVariantMap ProjectSettingsSetup::settings(const QString &projectId) const
         if (f.node != node) continue;
         using FK = hierarchy::Finding::Kind;
         if (f.kind == FK::DuplicateGate) {
-            const std::optional<Gate> g = hierarchy::gateFromKey(f.detail);
-            findings << tr("Das Tor „%1“ steht zweimal in der Prüfkette; es zählt einmal.").arg(g ? gateLabel(*g) : shown(f.detail));
+            findings << tr("Zwei Prüfschritte heißen „%1“.").arg(shown(f.detail));
         } else if (f.kind == FK::UnknownGateProfile) {
-            findings << tr("Ein Tor verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(shown(f.detail));
+            findings << tr("Ein Prüfschritt verlangt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(shown(f.detail));
         } else if (f.kind == FK::UnknownReviewProfile) {
             findings << tr("Ein Prüfer trägt das Prüfprofil „%1“, das nicht in der Liste steht.").arg(shown(f.detail));
         } else if (f.kind == FK::TooManySessions) {
@@ -153,9 +158,9 @@ QVariantMap ProjectSettingsSetup::settings(const QString &projectId) const
     QVariantMap suggestion;
     if (p->gates.isEmpty()) {
         const int testers = count(h, *p, Role::Tester), reviewers = count(h, *p, Role::Reviewer);
-        const QString hint = !testers && !reviewers ? tr("Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Toren.")
-                             : !testers             ? tr("Es gibt noch keinen Tester; bis dahin warten Aufträge am Tor „Test“.")
-                             : !reviewers           ? tr("Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Tor „Review“.")
+        const QString hint = !testers && !reviewers ? tr("Es gibt noch keinen Tester und keinen Reviewer; bis dahin warten Aufträge an beiden Prüfschritten.")
+                             : !testers             ? tr("Es gibt noch keinen Tester; bis dahin warten Aufträge am Prüfschritt „Test“.")
+                             : !reviewers           ? tr("Es gibt noch keinen Reviewer; bis dahin warten Aufträge am Prüfschritt „Review“.")
                                                     : QString();
         const QVariantList chain{QVariantMap{{"kind", "test"}, {"profile", QString()}},
                                  QVariantMap{{"kind", "review"}, {"profile", QString()}}};
@@ -198,13 +203,13 @@ QVariantMap ProjectSettingsSetup::planChange(const QString &projectId, const QVa
     line(&lines, tr("Verlieren eine Beanstandung, ohne dass nachgebessert wurde:"), i.flagsDropped);
     line(&lines, tr("Haben Urteile oder Ausnahmen, die nicht mehr zählen:"), i.verdictsUnused);
     line(&lines, tr("Haben eine erbetene Ausnahme, die sich damit erledigt:"), i.requestsDropped);
-    line(&lines, tr("Warten an einem Tor, für das es keinen Prüfer gibt:"), i.gatesUnstaffed);
+    line(&lines, tr("Warten an einem Prüfschritt, für den es keinen Prüfer gibt:"), i.gatesUnstaffed);
     line(&lines, tr("Über die Auslieferung entscheidet jemand anderes:"), i.releaseChanged);
     if (i.affected.isEmpty()) lines << tr("Offene Aufträge sind nicht betroffen.");
     if (was.gates != will.gates)
         for (const Gate &g : will.gates)
             if (familyrules::gateStaff(after, projectId, g).isEmpty())
-                lines << tr("Für das Tor „%1“ gibt es noch keinen Prüfer.").arg(gateLabel(g));
+                lines << tr("Für den Prüfschritt „%1“ gibt es noch keinen Prüfer.").arg(gateLabel(g));
     for (const QString &name : was.reviewProfiles)
         if (const int n = will.reviewProfiles.contains(name) ? 0 : count(after, will, Role::Reviewer, name))
             lines << tr("Das Prüfprofil „%1“ fällt weg, Reviewer tragen es noch: %2.").arg(shown(name), QString::number(n));

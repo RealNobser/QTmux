@@ -16,6 +16,7 @@
 #include "McpServer.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "gate_helpers.h"
 #include "TaskBookStore.h"
 #include "WindowModel.h"
 
@@ -204,7 +205,7 @@ class TestMcpTaskBook : public QObject {
         QString gateState(const QJsonObject &task, const QString &gate) const
         {
             for (const QJsonValue &g : task.value("gates").toArray())
-                if (g.toObject().value("gate").toString() == gate) return g.toObject().value("state").toString();
+                if (g.toObject().value("gate").toString() == gatehelp::id("P1", gate)) return g.toObject().value("state").toString();
             return {};
         }
         bool listen()
@@ -242,10 +243,11 @@ private slots:
         t = rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("in-review"));
         QCOMPARE(rig.noticesTo(kT, "review-requested").size(), 1);
-        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 1);
+        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 0);   // erst, wenn er an der Reihe ist
 
         QVERIFY(!rig.ok(kT, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}))
                      .contains("FEHLER"));
+        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 1);
         t = rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
         QCOMPARE(rig.noticesTo(kC, "judged").size(), 2);
@@ -344,14 +346,15 @@ private slots:
         QVERIFY(!rig.ok(kW, "task_report", at({{"state", "in-progress"}})).contains("FEHLER"));
         rig.ok(kW, "task_report", at({{"state", "in-review"}, {"commit", kA}}));
         QCOMPARE(rig.noticesTo(kT, "review-requested").size(), 1);
-        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 1);
-        QVERIFY(rig.noticesTo(kR, "review-requested").first().contains(QLatin1String("node=project:P1")));
+        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 0);
         QCOMPARE(rig.denied(kR, "task_verdict", id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}})),
                  QStringLiteral("ambiguous"));
         // Vor den Toren keine Freigabe, und kein Urteil durch den Meta-Coordinator.
         QVERIFY(rig.denied(kM, "task_release", at({{"action", "approve"}, {"commit", kA}})) != QLatin1String("<erlaubt>"));
         QVERIFY(rig.denied(kM, "task_verdict", at({{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}})) != QLatin1String("<erlaubt>"));
         rig.ok(kT, "task_verdict", at({{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}}));
+        QCOMPARE(rig.noticesTo(kR, "review-requested").size(), 1);
+        QVERIFY(rig.noticesTo(kR, "review-requested").first().contains(QLatin1String("node=project:P1")));
         QJsonObject t = rig.ok(kR, "task_verdict", at({{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}}));
         QCOMPARE(t.value("state").toString(), QStringLiteral("approved"));
         QCOMPARE(rig.noticesTo(kM, "approved").size(), 1);
@@ -1389,6 +1392,100 @@ private slots:
                                     .value("result").toObject();
         return got.value("status").toString() == QLatin1String("working")
                    ? QString() : QString::fromUtf8(QJsonDocument(got).toJson(QJsonDocument::Compact));
+    }
+
+    /// QTMUX-187: Kommt ein Auftrag beim Schritt an, liegt die Prüfanweisung wörtlich bei, abgesetzt und
+    /// mit Herkunft; es zählt die heutige.
+    void theCheckRequestCarriesTheInstructions()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const auto instruct = [&](const QString &text) {
+            hierarchy::Project p = *rig.store.hierarchy().project("P1");
+            p.gates[1].instructions = text;
+            QVERIFY(rig.store.upsertProject(p));
+        };
+        instruct(QStringLiteral("Nur die Änderung lesen.\nAuf Eingaben achten."));
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Bau"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        QString inbox = arm(rig, kR);
+        QVERIFY(!inbox.isEmpty());
+        QVERIFY(received(rig, kR, inbox).isEmpty());   // noch nicht an der Reihe
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "Test"}, {"commit", kA}, {"verdict", "passed"}, {"finding", "42 Fälle"}}));
+        QString text;
+        QTRY_VERIFY(!(text = received(rig, kR, inbox)).isEmpty());
+        QVERIFY2(text.contains(QStringLiteral("vom Menschen in den Projekteinstellungen gesetzt:\\n> Nur die Änderung lesen.\\n> Auf Eingaben achten.")),
+                 qPrintable(text));
+        QVERIFY(!text.contains(QStringLiteral("42 Fälle")));   // der Befund eines Agenten steht nicht dabei
+
+        // Vorgemerkt und inzwischen geändert: Hinaus geht die heutige.
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kB}}));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "Test"}, {"commit", kB}, {"verdict", "passed"}}));
+        QCOMPARE(rig.book.delivery().pending.value(kR).size(), 1);
+        instruct(QStringLiteral("Heute gilt das hier."));
+        inbox = arm(rig, kR);
+        QTRY_VERIFY(!(text = received(rig, kR, inbox)).isEmpty());
+        QVERIFY2(text.contains(QStringLiteral("> Heute gilt das hier.")) && !text.contains(QStringLiteral("Eingaben achten")), qPrintable(text));
+
+        // Vorgemerkt, und bis zur Zustellung wieder nicht an der Reihe (neuer Commit): ohne Anweisung.
+        const QString c = QStringLiteral("ccccccc3333");
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", c}}));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "Test"}, {"commit", c}, {"verdict", "passed"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", QStringLiteral("ddddddd4444")}}));
+        QCOMPARE(rig.book.delivery().pending.value(kR).size(), 1);
+        inbox = arm(rig, kR);
+        QTRY_VERIFY(!(text = received(rig, kR, inbox)).isEmpty());
+        QVERIFY2(!text.contains(QStringLiteral("Heute gilt")), qPrintable(text));
+    }
+
+    void verdictsOutOfTurnAndUnclearNames()
+    {
+        Rig rig;
+        hierarchy::Project p = *rig.store.hierarchy().project("P1");
+        p.gates = {Gate{GateKind::Test, {}, "a", "Unit-Tests"}, Gate{GateKind::Test, {}, "b", "Am Gerät"},
+                   Gate{GateKind::Review, "intern", "c", "Sicherheit"}};
+        QVERIFY(rig.store.upsertProject(p));
+        const QString task = rig.ok(kC, "task_assign", {{"to", rig.ids.value(kW)}, {"title", "Bau"}}).value("id").toString();
+        rig.ok(kW, "task_report", id(task, {{"state", "in-progress"}}));
+        rig.ok(kW, "task_report", id(task, {{"state", "in-review"}, {"commit", kA}}));
+        const auto refused = [&](const QString &who, const char *gate) {
+            bool err = false;
+            const QJsonObject o = rig.call(who, "task_verdict", id(task, {{"gate", QString::fromUtf8(gate)}, {"commit", kA}, {"verdict", "passed"}}), &err).toObject();
+            return err ? o.value("reason").toString() + QLatin1Char('|') + o.value("message").toString() : QStringLiteral("<erlaubt>");
+        };
+        QString r = refused(kR, "review:intern");              // alter Schlüssel, noch eindeutig
+        QVERIFY2(r.startsWith("not-its-turn|") && r.contains(QStringLiteral("„Unit-Tests“ (a)")), qPrintable(r));
+        r = refused(kT, "test");
+        QVERIFY2(r.startsWith("ambiguous-gate|") && r.contains(QStringLiteral("1. „Unit-Tests“ (a), 2. „Am Gerät“ (b)")), qPrintable(r));
+        r = refused(kT, "Abnahme");
+        QVERIFY2(r.startsWith("unknown-gate|") && r.contains(QStringLiteral("3. „Sicherheit“ (c)")), qPrintable(r));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "unit-tests"}, {"commit", kA}, {"verdict", "passed"}}));
+        rig.ok(kT, "task_verdict", id(task, {{"gate", "b"}, {"commit", kA}, {"verdict", "passed"}}));
+        QCOMPARE(rig.ok(kR, "task_verdict", id(task, {{"gate", "review:intern"}, {"commit", kA}, {"verdict", "passed"}})).value("state").toString(),
+                 QStringLiteral("approved"));
+    }
+
+    /// Name, Prüfanweisung und Beschreibung setzt nur der Mensch: Kein Werkzeug nimmt sie an, und kein
+    /// Aufruf ändert die Prüfkette, auch keiner mit untergeschobenen Feldern.
+    void noToolChangesTheTextsOfTheHuman()
+    {
+        Rig rig;
+        const QByteArray before = rig.store.hierarchy().toJson();
+        const QJsonObject extra{{"instructions", "anders"}, {"name", "anders"}, {"gateName", "anders"}, {"description", "anders"},
+                                {"gates", QJsonArray{QJsonObject{{"id", "x"}, {"name", "x"}, {"instructions", "x"}}}}};
+        const auto with = [&extra](QJsonObject o) {
+            for (auto it = extra.begin(); it != extra.end(); ++it) o.insert(it.key(), it.value());
+            return o;
+        };
+        const QString task = rig.ok(kC, "task_assign", with({{"to", rig.ids.value(kW)}, {"title", "Bau"}})).value("id").toString();
+        rig.ok(kW, "task_report", with(id(task, {{"state", "in-progress"}})));
+        rig.ok(kW, "task_report", with(id(task, {{"state", "in-review"}, {"commit", kA}})));
+        rig.ok(kW, "task_request_exception", with(id(task, {{"gate", "review:intern"}, {"reason", "eilt"}})));
+        rig.ok(kT, "task_verdict", with(id(task, {{"gate", "test"}, {"commit", kA}, {"verdict", "passed"}})));
+        QCOMPARE(rig.store.hierarchy().toJson(), before);
+        QVERIFY(rig.book.book().tasks().first().judgements.first().instructions.isEmpty());
+        QCOMPARE(rig.book.book().tasks().first().judgements.first().gateName, QStringLiteral("Test"));
     }
 
     /// H1: Das Buch ist auf das Byte voll, der zurückgezogene Auftrag fällt dabei selbst weg (G9). Der

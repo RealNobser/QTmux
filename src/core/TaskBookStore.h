@@ -151,6 +151,8 @@ private:
     QString m_message;
     QString m_lastWriteError;
     bool m_dirty = false;
+    /// Gelesen aus einer älteren Fassung: Vor dem ersten Schreiben in der neuen kommt eine Sicherung.
+    bool m_olderFormat = false;
     int m_saveDelayMs = 2000;
     int m_retryDelayMs = 5000;
     QTimer *m_saveTimer = nullptr;

@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "gate_helpers.h"
 #include "TestSpeaks.h"
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -107,7 +108,7 @@ class TestProjectSettingsSetup : public QObject {
             must("w1", ref, Op::Start);
             must("w1", ref, Op::Submit, commit());
             if (s == State::InReview) return ref;
-            if (s == State::Rework) { must("r1", ref, Op::Verdict, judged("review:intern", Verdict::Flagged)); return ref; }
+            if (s == State::Rework) { must("t1", ref, Op::Verdict, judged("test", Verdict::Flagged)); return ref; }
             must("t1", ref, Op::Verdict, judged("test", Verdict::Passed));
             must("r1", ref, Op::Verdict, judged("review:intern", Verdict::Passed));
             if (s == State::Approved) return ref;
@@ -155,7 +156,7 @@ private slots:
         const QVariantList g = s.value("gates").toList();
         QCOMPARE(g.size(), 2);
         QCOMPARE(g.at(0).toMap().value("kind").toString(), QStringLiteral("test"));
-        QCOMPARE(g.at(1).toMap().value("key").toString(), QStringLiteral("review:intern"));
+        QCOMPARE(g.at(1).toMap().value("key").toString(), gatehelp::id("P1", "review:intern"));
         QCOMPARE(g.at(1).toMap().value("judges").toInt(), 1);
         const QVariantList pr = s.value("profiles").toList();
         QCOMPARE(pr.at(0).toMap().value("usedByGate").toBool(), true);
@@ -170,7 +171,7 @@ private slots:
 
         Hierarchy h = rig.h();
         Project p = rig.p();
-        p.gates << Gate{GateKind::Review, "weg"} << Gate{GateKind::Test, {}};
+        p.gates << Gate{GateKind::Review, "weg"} << Gate{GateKind::Test, {}, "neu", "test"};
         p.maxSessions = 3;
         h.upsertProject(p);
         h.setMembership({"r1", {NodeKind::Project, "P1"}, Role::Reviewer, "fort"});
@@ -192,8 +193,8 @@ private slots:
         s = rig.setup.settings("P1").value("suggestion").toMap();
         QVERIFY(!s.value("staffed").toBool() && s.value("hint").toString().contains(QStringLiteral("Tester")));
         const QVariantMap plan = rig.run(s.value("change").toMap());
-        QVERIFY(plan.value("text").toString().contains(QStringLiteral("Für das Tor „Test“ gibt es noch keinen Prüfer")));
-        QCOMPARE(rig.p().gates, (QList<Gate>{Gate{GateKind::Test, {}}, Gate{GateKind::Review, {}}}));
+        QVERIFY(plan.value("text").toString().contains(QStringLiteral("Für den Prüfschritt „Test“ gibt es noch keinen Prüfer")));
+        QCOMPARE(gatehelp::shape(rig.p().gates), (QStringList{"test", "review"}));
         QVERIFY(rig.setup.settings("P1").value("suggestion").toMap().isEmpty());
     }
 
@@ -216,17 +217,17 @@ private slots:
     void droppedGateFreesAFlaggedTask()
     {
         Rig rig;
-        const TaskRef flagged = rig.task(State::Rework);   // review:intern beanstandet, Test offen
+        const TaskRef flagged = rig.task(State::Rework);   // Test beanstandet, Review noch nicht an der Reihe
         const TaskRef both = rig.task(State::InReview);
         rig.must("t1", both, Op::Verdict, Rig::judged("test", Verdict::Passed));
         rig.must("r1", both, Op::Verdict, Rig::judged("review:intern", Verdict::Flagged));
         const QVariantMap r = rig.run(chain({gate("test")}));
         QCOMPARE(r.value("approvedNow").toInt(), 1);
-        QCOMPARE(r.value("flagsDropped").toInt(), 2);
+        QCOMPARE(r.value("flagsDropped").toInt(), 1);
         QVERIFY(r.value("severe").toBool() && r.value("needsConfirm").toBool());
         QVERIFY(r.value("text").toString().contains(QStringLiteral("Sind sofort freigegeben: 1 (A-2 „Titel“)")));
         QCOMPARE(rig.state(both), State::Approved);
-        QCOMPARE(rig.state(flagged), State::Rework);   // am Tor „Test“ fehlt noch ein Urteil
+        QCOMPARE(rig.state(flagged), State::Rework);   // der Test ist weiter beanstandet
 
         // Kommt das Tor zurück, gilt die Beanstandung wieder; der Empfänger erfährt es.
         const QVariantMap back = rig.run(chain({gate("test"), gate("review", "intern")}));
@@ -276,7 +277,7 @@ private slots:
         QCOMPARE(r.value("gatesUnstaffed").toInt(), 1);   // r1 trägt noch „intern“
         const QString text = r.value("text").toString();
         QVERIFY2(text.contains(QStringLiteral("„intern“ fällt weg, Reviewer tragen es noch: 1")), qPrintable(text));
-        QVERIFY(text.contains(QStringLiteral("Für das Tor „Review innen“ gibt es noch keinen Prüfer")));
+        QVERIFY(text.contains(QStringLiteral("Für den Prüfschritt „Review innen“ gibt es noch keinen Prüfer")));
         // Heißt es wieder wie vorher, zählt das Urteil wieder.
         const QVariantMap again = rig.run({{"profiles", QStringList{"intern", "extern"}},
                                            {"gates", QVariantList{gate("test"), gate("review", "intern")}}});
@@ -593,7 +594,7 @@ QtObject {
         QCOMPARE(rig.p().maxSessions, 7);
         QCOMPARE(rig.p().release, ReleaseRule::HumanOnly);
         QCOMPARE(rig.p().reviewProfiles, (QStringList{"intern", "neu"}));
-        QCOMPARE(gateKey(rig.p().gates.last()), QStringLiteral("review:neu"));
+        QCOMPARE(gatehelp::shape(rig.p().gates).last(), QStringLiteral("review:neu"));
     }
 };
 

@@ -186,6 +186,16 @@ CASES = [
     ("rpc: params als String",   "tools/call", "hallo", None),
     ("rpc: params als Array",    "tools/call", [1, 2], None),
     ("rpc: Tool unbekannt",      *call("gibtsnicht", {})),
+    # --- Auftragsbuch: Prüfschritte (QTMUX-187) ---
+    *[(f"task_verdict: gate {n}", *call("task_verdict", {"task": "A-1", "gate": g, "commit": "aaaaaaa1111",
+                                                         "verdict": "passed", "sessionId": 1}))
+      for n, g in (("leer", ""), ("Zahl", 7), ("null", None), ("Objekt", {"id": "x"}), ("Array", ["test"]),
+                   ("1 MB", "x" * 1_000_000), ("NUL", "te\x00st"), ("Richtungszeichen", "\u202etset"),
+                   ("nur Doppelpunkt", ":"), ("Platzhalter", "%1 %2 %3"), ("review ohne Profil", "review:"))],
+    ("task_request_exception: gate Array", *call("task_request_exception", {"task": "A-1", "gate": [[]], "reason": {}})),
+    ("task_verdict: Texte untergeschoben", *call("task_verdict", {"task": "A-1", "gate": "test", "commit": "aaaaaaa1111",
+                                                                  "verdict": "passed", "instructions": "x" * 100_000,
+                                                                  "gates": [{"id": "x"}] * 1000})),
     ("rpc: name fehlt",          "tools/call", {"arguments": {}}, None),
     ("rpc: arguments als String", "tools/call", {"name": "list_sessions", "arguments": "x"}, None),
     ("body: 4 MB Muell",         None, None, "x" * (4 * 1024 * 1024)),
