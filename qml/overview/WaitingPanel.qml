@@ -26,6 +26,15 @@ Rectangle {
     /// Wartende Prüfungen und Freigaben anderer: Listen von {taskId, text} (von der Übersicht).
     property var pendingReviews: []
     property var pendingOthers: []
+    /// Prüfschritte zu einem Eintrag aus `pendingReviews` (`node`, `number`), wie `TaskChecks` sie will.
+    property var checksOf: function(node, number) { return [] }
+    // Wie `entries`: nur bei anderem Inhalt neu, sonst wäre der Knopf mit dem Fokus fort. Was aufgeklappt ist,
+    // steht hier und nicht in den Zeilen.
+    readonly property string reviewsText: JSON.stringify(pendingReviews)
+    readonly property var reviews: JSON.parse(reviewsText)
+    property var openTasks: ({})
+    property var openChecks: ({})
+    function flip(map, key) { const m = Object.assign({}, map); m[key] = m[key] !== true; return m }
     /// Wer steht oben, wenn nichts offen ist (Leertext „Keine. {Sitzung} hat nichts offen.“).
     property string topLabel: ""
     property string message: ""
@@ -323,7 +332,7 @@ Rectangle {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
             Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
-                visible: wp.pendingReviews.length === 0
+                visible: wp.reviews.length === 0
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: qsTr("Keine.")
@@ -331,15 +340,47 @@ Rectangle {
                 font.pixelSize: 12
             }
             Repeater {
-                model: wp.pendingReviews
-                delegate: Text {
+                model: wp.reviews
+                delegate: ColumnLayout {
+                    id: review
                     required property var modelData
+                    readonly property string key: modelData.node + "#" + modelData.number
+                    readonly property bool open: wp.openTasks[key] === true
+                    objectName: "pendingReview-" + key
                     Layout.fillWidth: true
-                    text: modelData.taskId + " · " + modelData.text
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: Theme.textBright
-                    font.pixelSize: 12
+                    spacing: 6
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Caret {
+                            objectName: "reviewCaret"
+                            Layout.alignment: Qt.AlignTop
+                            open: review.open
+                            Accessible.name: qsTr("Prüfschritte von %1").arg(review.modelData.taskId)
+                            onToggled: wp.openTasks = wp.flip(wp.openTasks, review.key)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: review.modelData.taskId + " · " + review.modelData.text
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.textBright
+                            font.pixelSize: 12
+                            TapHandler { onTapped: wp.openTasks = wp.flip(wp.openTasks, review.key) }
+                        }
+                    }
+                    TaskChecks {
+                        visible: review.open
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 20
+                        steps: review.open ? wp.checksOf(review.modelData.node, review.modelData.number) : []
+                        opened: wp.openChecks[review.key] || ({})
+                        onToggled: (gate) => {
+                            const m = Object.assign({}, wp.openChecks)
+                            m[review.key] = wp.flip(m[review.key] || {}, gate)
+                            wp.openChecks = m
+                        }
+                    }
                 }
             }
 

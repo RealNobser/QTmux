@@ -113,12 +113,12 @@ Rectangle {
     function gateSign(state) {
         return state === "passed" ? "✓" : state === "flagged" ? "✕" : state === "waived" ? "–" : state === "open" ? "" : "?"
     }
-    function gateWord(state) {
+    function gateWord(state, waitsFor) {
         switch (state) {
         case "passed": return qsTr("bestanden")
         case "flagged": return qsTr("beanstandet")
         case "waived": return qsTr("ausgenommen")
-        case "open": return qsTr("offen")
+        case "open": return waitsFor > 0 ? qsTr("wartet auf Schritt %1").arg(waitsFor) : qsTr("offen")
         }
         return qsTr("Stand unbekannt")
     }
@@ -134,15 +134,16 @@ Rectangle {
     }
     // Je Prüfschritt eine Zeile. Die Prüfkette ist nicht begrenzt, der Tooltip schon.
     readonly property int gateLines: 12
+    function moreText(n) { return n === 1 ? qsTr("… und 1 weiterer Prüfschritt") : qsTr("… und %1 weitere Prüfschritte").arg(n) }
     readonly property string gatesText: {
         const gs = task && task.gates ? task.gates : []
         let lines = []
         for (let i = 0; i < gs.length && i < gateLines; ++i) {
             const sign = gateSign(gs[i].state)
-            lines.push((sign.length > 0 ? sign : "○") + " " + (gs[i].name || gs[i].gate) + ": " + gateWord(gs[i].state))
+            lines.push((sign.length > 0 ? sign : "○") + " " + (gs[i].name || gs[i].gate) + ": " + gateWord(gs[i].state, gs[i].waitsFor))
         }
         const rest = gs.length - gateLines
-        if (rest > 0) lines.push(rest === 1 ? qsTr("… und 1 weiterer Prüfschritt") : qsTr("… und %1 weitere Prüfschritte").arg(rest))
+        if (rest > 0) lines.push(moreText(rest))
         return lines.join("\n")
     }
     // Fertig: Haken statt Punkt, fett nur „darf ausliefern“ (Entwurf). Wartet etwas auf den
@@ -767,6 +768,8 @@ Rectangle {
         stateText: function(sid) { return tile.stateText(sid) }
         restorePrediction: function(sid) { return tile.restorePrediction(sid) }
         restoreReason: function(p) { return tile.restoreReason(p) }
+        steps: tile.task && tile.task.gates ? tile.task.gates.slice(0, tile.gateLines) : []
+        moreSteps: tile.task && tile.task.gates && tile.task.gates.length > tile.gateLines ? tile.moreText(tile.task.gates.length - tile.gateLines) : ""
         projectLine: [tile.projectLine, tile.task ? tile.task.taskId + " · " + tile.stageOf(tile.task) : ""]
                          .filter(s => s.length > 0).join("\n")
                      + (tile.others.length > 0

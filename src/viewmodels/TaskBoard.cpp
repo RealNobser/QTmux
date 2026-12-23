@@ -346,6 +346,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     };
     const QVariantMap recipient = person(t->recipientUid);
     out.insert("ok", true);
+    out.insert("number", t->ref.number);
     out.insert("recipient", recipient.value("title"));
     out.insert("recipientId", recipient.value("id"));
     out.insert("branch", t->branch);

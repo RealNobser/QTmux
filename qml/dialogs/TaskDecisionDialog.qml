@@ -44,15 +44,16 @@ AppDialog {
     function person(title, id) { return id >= 0 ? title + " (#" + id + ")" : qsTr("Sitzung läuft nicht") }
     function when(ms) { return new Date(ms).toLocaleString(Qt.locale(), Locale.ShortFormat) }
     readonly property string place: info.projectName || info.familyName || ""
-    function stateWord(s) {
-        return s === "passed" ? qsTr("bestanden") : s === "flagged" ? qsTr("beanstandet")
-             : s === "waived" ? qsTr("ausgenommen") : qsTr("offen")
+    // Dieselben Prüfschritte ausführlich: mit Zeiten und Prüfanweisung, die Namen aus `gates`.
+    readonly property var steps: {
+        const c = info.ok === true ? board.checks(info.node, info.number) : { ok: false }
+        if (!c.ok) return []
+        return c.steps.map(s => {
+            const g = gates.find(x => x.gate === s.gate)
+            return Object.assign({}, s, { who: g ? g.by.map(p => person(p.title, p.id)) : [] })
+        })
     }
-    function stateMark(s) { return s === "passed" ? "✓" : s === "flagged" ? "✕" : s === "waived" ? "–" : "○" }
-    function stateColor(s) { return s === "passed" ? Theme.ok : s === "flagged" ? Theme.danger : s === "waived" ? Theme.warn : Theme.muted }
-    function gateText(g) {
-        return [g.name].concat(g.by.map(p => person(p.title, p.id))).concat([stateWord(g.state)]).join(" · ")
-    }
+    property var openChecks: ({})
     // Woran der Mensch seine Entscheidung festmacht; ein neuer Titel einer Sitzung gehört nicht dazu.
     function stand(d) { return JSON.stringify([d.commit, d.gates.map(g => [g.gate, g.state])]) }
 
@@ -65,6 +66,7 @@ AppDialog {
         declining = false
         lapsed = false
         message = ""
+        openChecks = ({})
         agree.checked = false
         note.text = ""
         open()
@@ -173,48 +175,6 @@ AppDialog {
             font.pixelSize: 13
         }
     }
-    // Ein Prüfschritt mit seinem Stand. Zeichen als Text, nicht als Shape: rollt in jeder Zeichenart mit.
-    component GateLine: RowLayout {
-        id: line
-        required property var modelData
-        objectName: "gate-" + modelData.gate
-        Layout.fillWidth: true
-        spacing: 6
-        Text {
-            Layout.preferredWidth: 12
-            Layout.alignment: Qt.AlignTop
-            text: dlg.stateMark(line.modelData.state)
-            textFormat: Text.PlainText
-            color: dlg.stateColor(line.modelData.state)
-            font.pixelSize: 13
-            font.bold: true
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            Text {
-                objectName: "gateText"
-                Layout.fillWidth: true
-                text: dlg.gateText(line.modelData)
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Theme.textBright
-                font.pixelSize: 13
-            }
-            Text {
-                objectName: "gateFinding"
-                visible: text.length > 0
-                Layout.fillWidth: true
-                text: line.modelData.finding
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                color: Theme.muted
-                font.pixelSize: 12
-            }
-        }
-    }
     component GateRows: RowLayout {
         id: rows
         property string label: ""
@@ -231,10 +191,16 @@ AppDialog {
             color: Theme.muted
             font.pixelSize: 12
         }
-        ColumnLayout {
+        TaskChecks {
             Layout.fillWidth: true
-            spacing: 4
-            Repeater { model: rows.list; delegate: GateLine {} }
+            steps: rows.list
+            subColor: Theme.textBright      // `muted` trägt auf `bgElevated` nicht
+            opened: dlg.openChecks
+            onToggled: (gate) => {
+                const m = Object.assign({}, dlg.openChecks)
+                m[gate] = m[gate] !== true
+                dlg.openChecks = m
+            }
         }
     }
 
@@ -307,7 +273,7 @@ AppDialog {
                     objectName: "factVerdicts"
                     visible: dlg.release && !dlg.declining && list.length > 0
                     label: qsTr("Urteile")
-                    list: dlg.release ? dlg.gates : []
+                    list: dlg.release ? dlg.steps : []
                 }
                 Fact {
                     objectName: "factNoGates"
@@ -318,13 +284,13 @@ AppDialog {
                 GateRows {
                     objectName: "factSkipped"
                     label: qsTr("Entfällt")
-                    list: dlg.release ? [] : dlg.gates.filter(g => g.gate === dlg.info.gate)
+                    list: dlg.release ? [] : dlg.steps.filter(g => g.gate === dlg.info.gate)
                 }
                 GateRows {
                     objectName: "factKept"
                     visible: !dlg.declining && list.length > 0
                     label: qsTr("Bleibt")
-                    list: dlg.release ? [] : dlg.gates.filter(g => g.gate !== dlg.info.gate)
+                    list: dlg.release ? [] : dlg.steps.filter(g => g.gate !== dlg.info.gate)
                 }
                 Fact {
                     objectName: "factRequester"

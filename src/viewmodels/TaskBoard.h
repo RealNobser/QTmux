@@ -73,7 +73,7 @@ public:
 
     /// Was der Mensch vor einer Entscheidung sieht (Dialog „Ausnahme“ bzw. „Auslieferung“), nur für
     /// `exception` und `release` und nur, solange genau dieser Eintrag wartet: der Eintrag aus
-    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `recipient` und `recipientId`
+    /// `waiting()` (auch ein mit „Später“ ausgeblendeter), dazu `ok`, `number` (mit `node` für `checks`), `recipient` und `recipientId`
     /// (Titel und Nummer, -1 = läuft nicht), `branch`, `requestedMs`, `submittedMs`, `judgedMs`
     /// (jüngstes Urteil über diese Vorlage, 0 = keines), `shipment` (was ausgeliefert wird, als Text;
     /// ohne Angabe „nicht angegeben“), `humanRule` (das Projekt sagt „nur der

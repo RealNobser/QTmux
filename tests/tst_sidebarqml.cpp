@@ -219,7 +219,7 @@ private slots:
         // Echte Bausteine, die die Leiste benutzt.
         for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml", "qml/Ui/ProjectFamilyMenu.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml"})
+                              "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml", "qml/Ui/UpdateButton.qml", "qml/overview/TaskChecks.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
         // rot), weitere werden mitgeladen.
@@ -243,6 +243,10 @@ private slots:
         for (const QString &e : expected)
             QVERIFY2(found.contains(e), qPrintable(QStringLiteral("fehlt: qml/sidebar/") + e));
 
+        // Das echte Zeichen fragt den Kontext „Updates“ der App; im Flyout hat kein Knopf eines.
+        QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"),
+                          "import QtQuick\nItem { property string name; property color color; property int size: 14 }\n"));
+        m_types << QStringLiteral("UpdateIcon");
         QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nsingleton App 1.0 App.qml\n";
         for (const QString &t : std::as_const(m_types))
             qmldir += t.toUtf8() + " 1.0 " + t.toUtf8() + ".qml\n";
@@ -1433,6 +1437,34 @@ private slots:
             t["gates"] = gates;
             obj->setProperty("task", t);
             QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 8 weitere Prüfschritte")));
+            // Das Flyout zeigt dieselben Prüfschritte, ohne Aufklapper, und ist dafür breiter.
+            {
+                QVariantList waits = gates.mid(0, 4);
+                QVariantMap w = waits.at(3).toMap();
+                w["waitsFor"] = 2;
+                waits[3] = w;
+                t["gates"] = waits;
+                obj->setProperty("task", t);
+                auto *checks = tile->findChild<QQuickItem *>(QStringLiteral("flyoutChecks"));
+                QVERIFY(checks);
+                QObject *fly = checks;
+                while (fly && !fly->inherits("QQuickPopup")) fly = fly->parent();
+                QVERIFY(fly);
+                QCOMPARE(fly->property("width").toInt(), 320);
+                QStringList words;
+                int toggles = 0;
+                const std::function<void(QQuickItem *)> read = [&](QQuickItem *i) {
+                    if (i->objectName() == QLatin1String("checkState")) words << i->property("text").toString();
+                    // Im geschlossenen Flyout ist nichts sichtbar; darum die Bedingung, nicht `visible`.
+                    if (i->objectName() == QLatin1String("checkToggle")) ++toggles;
+                    for (QQuickItem *c : i->childItems()) read(c);
+                };
+                read(checks);
+                QCOMPARE(words, (QStringList{QStringLiteral("bestanden"), QStringLiteral("beanstandet"), QStringLiteral("ausgenommen"), QStringLiteral("wartet auf Schritt 2")}));
+                QCOMPARE(toggles, 4);
+                QVERIFY(!checks->property("expandable").toBool());
+                QVERIFY(tip->property("text").toString().contains(QStringLiteral("○ Review 3: wartet auf Schritt 2")));
+            }
             t["gates"] = gates.mid(0, 13);
             obj->setProperty("task", t);
             QTRY_VERIFY(tip->property("text").toString().contains(QStringLiteral("… und 1 weiterer Prüfschritt")));

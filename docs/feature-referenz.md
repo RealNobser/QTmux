@@ -2026,14 +2026,19 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   derselbe Dialog wie an der Auftragsliste).
 - **Dialoge „Auslieferung freigeben“ und „Ausnahme von der Prüfkette“**
   (`qml/dialogs/TaskDecisionDialog.qml`, Daten `TaskBoard::details(key)`): Sie nennen Auftrag, Commit,
-  Tore mit Stand, Prüfer und Befund bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
+  Prüfschritte (`TaskChecks`) mit Stand, Prüfer, Zeit, Befund und aufklappbarer Prüfanweisung bzw. Bittsteller und Begründung. **Kein Standardknopf**, anders als
   in den übrigen Rollen-Dialogen: Der Fokus startet auf „Später“, Enter löst nur den Knopf mit Fokus
   aus, der Hauptknopf ist bis zum Häkchen gesperrt. „Zurückweisen …“ und „Ablehnen …“ führen zu einem
   zweiten Schritt mit freiwilliger Begründung (kurz gesperrt, damit ein Doppelklick ihn nicht trifft).
   🔑 Entschieden wird, was dasteht: Der Schlüssel trägt Commit und Nummer der Meldung. Wartet genau
   dieser Eintrag nicht mehr, sagt der Dialog es, sperrt sich und behält den alten Stand im Bild. Ändert
-  sich nur ein Tor, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
+  sich nur ein Prüfschritt, zeigt er es und verlangt das Häkchen neu. „Später“ im Dialog schließt nur, der
   Eintrag bleibt im Feld. „Was ausgeliefert wird“ gehört zum Schlüssel wie der Commit.
+- **Prüfschritte am Auftrag** (QTMUX-187, `qml/overview/TaskChecks.qml`, Daten `TaskBoard::checks`): Stand mit Zeichen und Wort,
+  wer und wann, Befund, Prüfanweisung zum Aufklappen (die, nach der geurteilt wurde, sonst die heutige). Unter „Wartende
+  Prüfungen“ klappt je Auftrag die Liste auf; dieselbe steht im Dialog darüber, und ohne Aufklapper im Flyout einer
+  eingeklappten Kachel (dann 320 px breit): Es schließt, sobald die Maus die Kachel verlässt. 🔑 Was offen ist, merkt sich das
+  Seitenfeld, nicht die Zeile; jede Änderung am Auftragsbuch baut die Zeilen neu.
 - **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
   Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
   den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.

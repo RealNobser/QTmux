@@ -244,7 +244,7 @@ private slots:
                               "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
                               "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
-                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/FamilyFrame.qml",
+                              "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/TaskChecks.qml", "qml/overview/FamilyFrame.qml",
                               "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
                               "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
@@ -274,6 +274,7 @@ private slots:
                           "ProjectCard 1.0 ProjectCard.qml\n"
                           "FamilyFrame 1.0 FamilyFrame.qml\n"
                           "TaskList 1.0 TaskList.qml\n"
+                          "TaskChecks 1.0 TaskChecks.qml\n"
                           "WaitingPanel 1.0 WaitingPanel.qml\n"
                           "DashedFrame 1.0 DashedFrame.qml\n"
                           "Caret 1.0 Caret.qml\n"));
@@ -2427,7 +2428,7 @@ private slots:
 
     // Was der Dialog zeigt, in beiden Sprachen und Designs: Auftrag, Tore mit Stand und Prüfer,
     // Bittsteller, Begründung. Texte von Programmen bleiben Text.
-    static QString gateItem(const char *legacy) { return QStringLiteral("gate-") + gatehelp::id("e1", QString::fromLatin1(legacy)); }
+    static QString gateItem(const char *legacy) { return QStringLiteral("check-") + gatehelp::id("e1", QString::fromLatin1(legacy)); }
     void decisionShowsWhatIsDecided_data()
     {
         QTest::addColumn<bool>("release");
@@ -2480,13 +2481,25 @@ private slots:
         has("factTaskValue", QStringLiteral("%1 Zweiter · Lauf %4 (#%2) · Eins").replace("%1", label).replace("%2", QString::number(idOf(1))));
         const auto gate = [&](const QString &name) {
             QQuickItem *g = rig.item(name);
-            QQuickItem *t = g ? findItem(g, "gateText") : nullptr;
-            return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
+            if (!g || !g->isVisible()) return QStringLiteral("(fehlt)");
+            QStringList out;
+            for (const char *n : {"checkName", "checkState", "checkWho"})
+                if (QQuickItem *t = findItem(g, n); t && t->isVisible()) out << t->property("text").toString();
+            return out.join(QStringLiteral(" · "));
         };
-        QCOMPARE(gate(gateItem("test")), QStringLiteral("Test · Sitzung 3 (#%1) · %2").arg(idOf(2)).arg(english ? "passed" : "bestanden"));
-        QCOMPARE(findItem(rig.item(gateItem("test")), "gateFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
+        const QString test = gate(gateItem("test")), start = QStringLiteral("Test · %2 · Sitzung 3 (#%1) · ").arg(idOf(2)).arg(english ? "passed" : "bestanden");
+        QVERIFY2(test.startsWith(start) && test.size() > start.size(), qPrintable(test));      // dahinter die Zeit
+        // Die Prüfanweisung klappt auf; ohne eine steht das da.
+        QVERIFY(!findItem(rig.item(gateItem("test")), "checkInstructions")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
+        QTRY_VERIFY(findItem(rig.item(gateItem("test")), "checkInstructions")->isVisible());
+        QCOMPARE(findItem(rig.item(gateItem("test")), "checkInstructions")->property("text").toString(),
+                 english ? QStringLiteral("No instructions, checked at the agent's own discretion.") : QStringLiteral("Ohne Prüfanweisung, nach eigenem Ermessen geprüft."));
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(gateItem("test")), "checkToggle"), "clicked"));
+        QCOMPARE(findItem(rig.item(gateItem("test")), "checkFinding")->property("text").toString(), QStringLiteral("42 Fälle, keiner rot"));
         if (release) {
-            QCOMPARE(gate(gateItem("review:sicherheit")), QStringLiteral("Review sicherheit · ") + (english ? "exempted" : "ausgenommen"));
+            const QString by = gate(gateItem("review:sicherheit"));
+            QVERIFY2(by.startsWith(QStringLiteral("Review sicherheit · ") + (english ? "skipped · by you, " : "ausgenommen · von Ihnen, ")), qPrintable(by));
             has("factStateValue", english ? "Branch feature/zwei%2 · commit abcdef012345, reviewed " : "Zweig feature/zwei%2 · Commit abcdef012345, geprüft ");
             QCOMPARE(textOf(rig, "factShipmentValue"), QStringLiteral("Push: <b>main</b> %1"));
             QCOMPARE(rig.item("factShipmentValue")->property("textFormat").toInt(), int(Qt::PlainText));
@@ -2494,7 +2507,8 @@ private slots:
             has("decisionAgree", english ? "I approve exactly this state (abcdef012345)." : "Ich gebe genau diesen Stand frei (abcdef012345).");
             QVERIFY(!shown(rig, "decisionWarning") && !shown(rig, "decisionReason") && !shown(rig, "factRequester"));
         } else {
-            QCOMPARE(gate(gateItem("review:sicherheit")), QStringLiteral("Review sicherheit · ") + (english ? "open" : "offen"));
+            QCOMPARE(gate(gateItem("review:sicherheit")),
+                     QStringLiteral("Review sicherheit · ") + (english ? "open · no checker in the project" : "offen · kein Prüfer im Projekt"));
             has("decisionWarning", (english ? QStringLiteral("Applies to %1 only. The check chain of “Eins” stays unchanged.")
                                             : QStringLiteral("Gilt nur für %1. Die Prüfkette von „Eins“ bleibt unverändert.")).arg(label));
             has("factRequesterValue", QStringLiteral("Lauf %4 (#%2) · ").replace("%2", QString::number(idOf(1))));
@@ -3766,6 +3780,69 @@ private slots:
 
     // Zweite Nachbesserung, R4: Jede Art, die der Kern liefert, hat Titel, vollständigen Satz und
     // einen Handgriff, der wirkt, auf Deutsch und Englisch.
+    // „Wartende Prüfungen“ (QTMUX-187): Der Auftrag klappt auf und nennt seine Prüfschritte; gezeigt wird die
+    // Prüfanweisung, nach der geurteilt wurde, sonst die heutige. Was offen ist, übersteht eine Änderung am Buch.
+    void pendingReviewsShowTheirChecks()
+    {
+        using namespace qtmux::hierarchy;
+        using qtmux::roleaccess::Caller;
+        using qtmux::taskbook::Op;
+        setDark(false);
+        DialogRig rig(3, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildRelease(rig, book, ReleaseRule::HumanOnly);
+        Project e = *rig.store.hierarchy().project("e1");
+        e.gates = {Gate{GateKind::Test, {}, "a", "Einheit %2", "Von damals <b>."}, Gate{GateKind::Test, {}, "b", "Gerät", "Flashen."},
+                   Gate{GateKind::Review, {}, "c", "Lesen", {}}};
+        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "e1"}, Role::Tester, {}}));
+        const auto ref = book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Titel %1 %2", {}).task.ref;
+        qtmux::taskbook::OpArgs a;
+        a.commit = QString::fromLatin1(kCommit);
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Start, {}).ok);
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Submit, a).ok);
+        a.gate = QStringLiteral("a");
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(3)), ref, Op::Verdict, a).ok);
+        e = *rig.store.hierarchy().project("e1");
+        e.gates[0].instructions = QStringLiteral("Von heute.");
+        QVERIFY(rig.store.upsertProject(e));
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+
+        const QString name = QStringLiteral("pendingReview-project:e1#%1").arg(ref.number);
+        QTRY_VERIFY2(rig.item(name), qPrintable(name));
+        const auto part = [&](const char *check, const char *what) {
+            QQuickItem *row = findItem(rig.item(name), QString::fromLatin1(check));
+            QQuickItem *t = row ? findItem(row, what) : nullptr;
+            return t && t->isVisible() ? t->property("text").toString() : QStringLiteral("(fehlt)");
+        };
+        QCOMPARE(part("check-a", "checkName"), QStringLiteral("(fehlt)"));
+        QVERIFY(QMetaObject::invokeMethod(findItem(rig.item(name), "reviewCaret"), "toggled"));
+        QTRY_COMPARE(part("check-a", "checkName"), QStringLiteral("Einheit %2"));
+        QCOMPARE(part("check-a", "checkState"), QStringLiteral("bestanden"));
+        QVERIFY2(part("check-a", "checkWho").startsWith(QStringLiteral("Sitzung 3 (#")), qPrintable(part("check-a", "checkWho")));
+        QCOMPARE(part("check-b", "checkState"), QStringLiteral("offen"));
+        QCOMPARE(part("check-c", "checkState"), QStringLiteral("wartet auf Schritt 2"));
+        QCOMPARE(part("check-c", "checkWho"), QStringLiteral("kein Prüfer im Projekt"));
+        QCOMPARE(findItem(findItem(rig.item(name), "check-c"), "checkSign")->property("text").toString(), QString());
+        for (const char *c : {"check-a", "check-b"}) QVERIFY(QMetaObject::invokeMethod(findItem(findItem(rig.item(name), QString::fromLatin1(c)), "checkToggle"), "clicked"));
+        QTRY_COMPARE(part("check-a", "checkInstructions"), QStringLiteral("Von damals <b>."));
+        QCOMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
+        QCOMPARE(part("check-c", "checkInstructions"), QStringLiteral("(fehlt)"));
+        shoot(rig.win, QStringLiteral("wartende-pruefung-schritte"));
+        a.gate = QStringLiteral("b");
+        a.verdict = qtmux::taskbook::Verdict::Flagged;
+        a.text = QStringLiteral("Bootet nicht");
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(3)), ref, Op::Verdict, a).ok);
+        // Beanstandet geht der Auftrag in die Nachbesserung und verlässt die Liste; neu gemeldet steht er offen da.
+        QTRY_VERIFY(!rig.item(name));
+        a = {};
+        a.commit = QString::fromLatin1(kCommit).replace('a', 'c');
+        QVERIFY(book.apply(rig.store.hierarchy(), Caller::session(uid(2)), ref, Op::Submit, a).ok);
+        QTRY_VERIFY(rig.item(name));
+        QTRY_COMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
+        QCOMPARE(part("check-a", "checkInstructions"), QStringLiteral("Von heute."));
+    }
+
     // Eine beim Lesen bereinigte Datei (QTMUX-187): Titel, Satz des Kerns, „Verstanden“, kein „gesperrt“.
     void aCleanedFileIsToldAndDismissed()
     {

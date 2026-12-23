@@ -272,6 +272,45 @@ Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und 
 13. **Familie, niedrig:** Im selben niedrigen Fenster in der Übersicht „Umbenennen …“ an der Familie und
     „Familie wechseln …“ an einem Projekt öffnen: Auch dort bleiben die Knöpfe im Bild. Beide mit Esc schließen.
 
+**Projekteinstellungen mit Prüfschritten (QTMUX-187, 8 min)**, nach dem „Aufbau“ oben:
+
+- **P1, vom leeren Projekt zur Kette:** Rechtsklick auf den Kopf „geraet“ › „Projekteinstellungen …“. *Erwartet:* links der Weg
+  eines Auftrags, rechts „Noch wird nichts geprüft“. „Test und Review anlegen“. *Erwartet:* Schritt 1 „Test“ nennt „Tester #4“,
+  Schritt 2 „Review“ warnt „kein Prüfer, hält alles an“. Rechts bei „Test“ „Vorlage einsetzen“.
+- **P2, Prüfer besorgen:** Links „Review“, rechts „Sitzung zum Reviewer machen …“ › `#1`. *Erwartet:* „Rolle und
+  Zugehörigkeit“ mit „geraet“ und „Reviewer“ vorbelegt. „Übernehmen“. *Erwartet:* Die Projekteinstellungen sind zurück, die Vorlage
+  von eben steht noch da, und „Wer heute prüfen kann“ nennt `#1`. „Speichern“.
+- **P3, ein Auftrag durchläuft die Kette:** Den Block in `#2`, `#3` und `#4` einfügen, danach die Zeilen je Fenster:
+
+```bash
+ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
+  http://127.0.0.1:7352/mcp | cut -c1-300; echo; }
+```
+
+  | Fenster | Zeile |
+  |---|---|
+  | `#2` | `ruf task_assign '{"to":3,"title":"Messwerte glätten"}'` |
+  | `#3` | `ruf task_report '{"task":"A-1","state":"in-progress"}'` |
+  | `#3` | `ruf task_report '{"task":"A-1","state":"in-review","commit":"abcdef0123456789"}'` |
+  | `#4` | `ruf task_verdict '{"task":"A-1","gate":"Test","commit":"abcdef0123456789","verdict":"passed","finding":"12 Tests"}'` |
+
+  *Erwartet:* ⌘⇧H, rechts unter „Wartende Prüfungen“ steht `A-1`. Der Pfeil davor klappt auf: „Test“ bestanden mit `#4`, Uhrzeit und
+  Befund, „Review“ offen. „Prüfanweisung“ bei „Test“ zeigt die Vorlage.
+- **P4, Folgen vor dem Speichern:** Projekteinstellungen, „Review“ › „Entfernen“. *Erwartet:* Die Zeile bleibt durchgestrichen mit
+  „Rückgängig“, unten steht eine schwere Folge, der Knopf heißt „Folgen ansehen …“. Darauf **doppelklicken**. *Erwartet:* Die
+  Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“.
+  *Erwartet:* „Keine Änderungen.“
+- **P5, nichts geht still verloren:** Bei „Test“ den Namen ändern, dann neben den Dialog klicken. *Erwartet:* Unten „Änderungen
+  verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter, Esc fragt wieder, „Verwerfen“ schließt.
+- **P6, nur mit Tasten:** Projekteinstellungen öffnen. ↓ und ↑ wählen links, Alt+↓ verschiebt, Entf entfernt, Enter auf der
+  durchgestrichenen Zeile holt sie zurück. Tab geht nach rechts. In der Prüfanweisung macht Enter eine neue Zeile. Mit der Maus einen
+  Schritt links nach unten ziehen, Esc beim Ziehen bricht ab.
+- **P7, klein:** Das Fenster so klein ziehen, wie es geht: beide Spalten, alle Knöpfe im Bild. **Darauf achten,** ob beim Rollen
+  lose Rollenzeichen neben dem Dialog erscheinen (erwartet: nein).
+- **P8, Vorleseprogramm (freiwillig):** VoiceOver mit ⌘F5. In der Liste links liest es „Prüfschritt 1 von 2: Test, Test, Prüfer: …“.
+  Nur am Code geprüft, noch nie gehört.
+
 Wer noch Zeit hat: dunkles Design und Englisch einstellen und Übersicht samt Dialog noch einmal ansehen;
 QTmux beenden, `starten`: Projekte, Rollen und eingeklappte Köpfe sind wieder da.
 
