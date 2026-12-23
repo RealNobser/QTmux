@@ -1,0 +1,71 @@
+# 6 · Connections
+
+Connections run in the same windows and panes as a local shell.
+
+## SSH
+
+**File › New › New SSH Connection …** (⇧⌘S / Ctrl+Shift+S)
+
+![SSH connection](../images/connections/ssh-en.png)
+
+QTmux uses the `ssh` of your system. So your `~/.ssh/config`, your keys, the SSH agent and the list of known
+hosts apply as usual. `ssh` asks for a password or passphrase in the terminal.
+
+## Serial
+
+**File › New › New Serial Connection …** (⇧⌘R / Ctrl+Shift+R) connects to a serial port, for example of a
+router or a development board. Choose the port and the baud rate.
+
+![Serial connection](../images/connections/serial-en.png)
+
+## Profiles
+
+Save connections you need often as a profile: **File › Manage Connections …** (⇧⌘M / Ctrl+Shift+M), then
+**New …**. A profile can also be a local shell in a certain directory.
+
+![Saved profiles](../images/connections/profiles-en.png)
+
+![Editing a profile](../images/connections/profile-en.png)
+
+- **Password (vault)** fills in a password from the Secrets Vault by itself. The vault has to be unlocked
+  for that. QTmux sends the password exactly once per connection, so a wrong one doesn't lock your account.
+- **Commands after connect** are sent as soon as the shell is ready, one line after the other.
+
+You can also connect from the command palette: type “Connect” and the name.
+
+After a restart, QTmux sets up SSH connections again. It doesn't enter the password or the commands by
+itself in that case.
+
+## Transferring files (SFTP)
+
+SSH profiles also have an **SFTP** button.
+
+![The SFTP browser](../images/connections/sftp-en.png)
+
+Double-click opens a folder, ↑ goes up one level. **Download** saves the selected file on your computer,
+**Upload …** sends a file to the folder shown. It always handles single files, not whole folders.
+
+> When you connect to a computer for the very first time, the SFTP browser accepts its key without asking.
+> If you want to compare it, connect once by SSH first.
+
+## The Secrets Vault
+
+The vault stores passwords, passphrases and tokens in encrypted form: **File › Secrets Vault …**
+
+![The Secrets Vault](../images/connections/vault-en.png)
+
+The first time, you set a master password.
+
+> **The master password can't be recovered.** If you forget it, the stored secrets are lost.
+
+The vault stays open until you click **Lock** or quit QTmux. The status bar shows “Vault unlocked” or “Vault
+locked”. Agents never get at its contents through [remote control](mcp.md).
+
+## Other kinds of connections
+
+Extensions can bring their own kinds of connections. For macOS there is one for CAN bus adapters (PCAN-USB).
+Which ones are loaded is shown under **Settings › Extensions**; they then appear in the menu **File › New**.
+
+---
+
+[Contents](README.md) · back: [Restoring](restore.md) · next: [Settings](settings.md)
