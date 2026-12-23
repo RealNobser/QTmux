@@ -1749,7 +1749,165 @@ private slots:
         QTRY_VERIFY(!view->property("frozen").toBool());
         QVERIFY(QMetaObject::invokeMethod(m_win, "toggleOverview"));
     }
-    // Das Rezept „Nachprüfung“ (N1 bis N5) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
+    // Vom Rollen-Dialog in die Projekteinstellungen und zurück, im kleinsten Fenster: abgebrochen, Profil angelegt,
+    // Profil entfernt, übernommen. Einmal mit der Maus, einmal nur mit Tasten, mit und ohne Übersicht dahinter.
+    void profileFromTheRoleDialog_data()
+    {
+        QTest::addColumn<bool>("keys");
+        QTest::addColumn<bool>("overview");
+        QTest::newRow("maus") << false << false;
+        QTest::newRow("tasten") << true << false;
+        QTest::newRow("maus-uebersicht") << false << true;
+        QTest::newRow("tasten-uebersicht") << true << true;
+    }
+    void profileFromTheRoleDialog()
+    {
+        QFETCH(bool, keys);
+        QFETCH(bool, overview);
+        if (keys) NEEDS_ACTIVE_WINDOW();
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
+        QVERIFY(role && settings);
+        const QString who = sessionOfWindow(0)->uid();
+        qtmux::hierarchy::Project stored, chosen;
+        stored.id = stored.name = QStringLiteral("gespeichert");
+        chosen.id = chosen.name = QStringLiteral("gewaehlt");
+        QVERIFY(m_store->upsertProject(stored) && m_store->upsertProject(chosen));
+        const qtmux::hierarchy::Membership member{who, {qtmux::hierarchy::NodeKind::Project, stored.id}, qtmux::hierarchy::Role::Worker, {}};
+        QVERIFY(m_store->setMembership(member));
+        const QSize was = m_win->size();
+        const auto tidy = qScopeGuard([&] {
+            for (QObject *d : {settings, role}) QMetaObject::invokeMethod(d, "close");
+            QMetaObject::invokeMethod(role, "close");
+            if (overviewOpen()) call("toggleOverview");
+            m_store->clearMembership(who);
+            m_store->removeProject(stored.id);
+            m_store->removeProject(chosen.id);
+            m_win->resize(was);
+        });
+        m_win->resize(m_win->minimumSize());
+        if (overview) openOverview();
+
+        const auto part = [&](QObject *d, const char *n) { return itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto only = [&](QObject *up, QObject *down) {
+            return QTest::qWaitFor([&] { return up->property("opened").toBool() && !down->property("visible").toBool(); }, 3000)
+                   && dialogsSettled(up) && !terminalHasFocus();
+        };
+        // Wie ein Mensch: Mit der Tastatur trägt der Knopf den Fokusring, und Enter löst ihn aus. Mit der Maus wird erst
+        // hingerollt (das kleinste Fenster zeigt nicht alles) und dann getroffen, was im Bild steht.
+        const auto hit = [&](QObject *d, const char *n) {
+            QQuickItem *b = part(d, n);
+            if (!b || !b->isVisible() || !b->isEnabled()) { qWarning() << n << "ist nicht da oder nicht frei"; return false; }
+            b->forceActiveFocus(keys ? Qt::TabFocusReason : Qt::OtherFocusReason);
+            QCoreApplication::processEvents();
+            if (!sceneStill(m_win)) return false;
+            for (QQuickItem *p = b->parentItem(); p; p = p->parentItem())
+                if (p->clip() && !p->mapRectToScene(QRectF(0, 0, p->width(), p->height())).contains(sceneCenter(b))) {
+                    qWarning() << n << "ist hinausgerollt" << sceneCenter(b);
+                    return false;
+                }
+            if (keys) QTest::keyClick(m_win, Qt::Key_Return);
+            else QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(b));
+            return true;
+        };
+        const auto same = [&](const QString &profile) {
+            return role->property("sessionUid").toString() == who && role->property("nodeId").toString() == chosen.id
+                   && role->property("role").toString() == QLatin1String("reviewer") && role->property("reviewProfile").toString() == profile;
+        };
+        const auto untouched = [&] {
+            const auto m = m_store->hierarchy().membershipOf(who);
+            return m && m->node.id == stored.id && m->role == qtmux::hierarchy::Role::Worker;
+        };
+        // Profil anlegen und speichern; mit Tasten ist das Speichern ein Enter aus dem Feld.
+        const auto create = [&](const QString &name) {
+            if (!hit(settings, "addProfile")) return false;
+            if (!QTest::qWaitFor([&] { return part(settings, "profileName") != nullptr; })) return false;
+            QQuickItem *field = part(settings, "profileName");
+            field->forceActiveFocus();
+            if (m_win->isActive()) {
+                typeText(m_win, name);
+            } else {
+                field->setProperty("text", name);
+                QMetaObject::invokeMethod(field, "textEdited");
+            }
+            if (!QTest::qWaitFor([&] { return settings->property("canApply").toBool(); }) || !dialogsSettled(settings)) return false;
+            if (!keys) return hit(settings, "settingsApply");
+            QTest::keyClick(m_win, Qt::Key_Return);
+            return true;
+        };
+        const auto choose = [&](int index) {
+            QQuickItem *box = part(role, "profileBox");
+            box->setProperty("currentIndex", index);
+            return QMetaObject::invokeMethod(box, "activated", Q_ARG(int, index));
+        };
+
+        QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("project")),
+                                          Q_ARG(QVariant, chosen.id), Q_ARG(QVariant, QStringLiteral("reviewer"))));
+        QVERIFY(only(role, settings));
+        QVERIFY(!part(role, "profileBox")->isEnabled());   // der Fall des Owners: nur „ohne Prüfprofil“
+
+        // Hin und abgebrochen. Esc schließt nur das Oberste.
+        QVERIFY(hit(role, "settingsButton"));
+        QVERIFY(only(settings, role));
+        QCOMPARE(settings->property("projectId").toString(), chosen.id);
+        if (keys) QTest::keyClick(m_win, Qt::Key_Escape);
+        else QVERIFY(hit(settings, "settingsCancel"));
+        QVERIFY(only(role, settings));
+        QVERIFY(same(QString()) && untouched());
+
+        // Hin, Profil angelegt, zurück, wählbar.
+        QVERIFY(hit(role, "settingsButton") && only(settings, role));
+        QVERIFY(create(QStringLiteral("sicherheit")));
+        QVERIFY(only(role, settings));
+        QVERIFY(same(QString()) && untouched());
+        QCOMPARE(m_store->hierarchy().project(chosen.id)->reviewProfiles, QStringList{QStringLiteral("sicherheit")});
+        QCOMPARE(role->property("profiles").toStringList(), QStringList({QString(), QStringLiteral("sicherheit")}));
+        QVERIFY(part(role, "profileBox")->isEnabled());
+        if (m_win->isActive()) QVERIFY2(part(role, "profileBox")->hasActiveFocus(), "Nach dem Anlegen steht die Tastatur am Prüfprofil");
+        QVERIFY(choose(1) && same(QStringLiteral("sicherheit")));
+
+        // Das gewählte fällt in den Einstellungen weg.
+        QVERIFY(hit(role, "settingsButton") && only(settings, role));
+        QVERIFY(hit(settings, "profileRemove"));
+        QTRY_VERIFY(settings->property("canApply").toBool());
+        QVERIFY(dialogsSettled(settings) && hit(settings, "settingsApply"));
+        QVERIFY(only(role, settings));
+        QVERIFY(same(QString()) && untouched());
+        QCOMPARE(part(role, "profileNote")->property("text").toString(),
+                 QStringLiteral("Das Prüfprofil „sicherheit“ gibt es hier nicht. Es ist auf „ohne Prüfprofil“ zurückgesetzt."));
+
+        // Noch einmal anlegen, wählen, übernehmen.
+        QVERIFY(hit(role, "settingsButton") && only(settings, role));
+        QVERIFY(create(QStringLiteral("sicherheit")) && only(role, settings) && choose(1));
+        QVERIFY(dialogsSettled(role) && hit(role, "applyButton"));
+        QTRY_VERIFY(!role->property("visible").toBool());
+        const auto m = m_store->hierarchy().membershipOf(who);
+        QVERIFY(m);
+        QCOMPARE(m->node.id, chosen.id);
+        QCOMPARE(m->reviewProfile, QStringLiteral("sicherheit"));
+        const auto home = [&] { return overview ? overviewHasFocus() : terminalHasFocus(); };
+        if (m_win->isActive()) QTRY_VERIFY(home());
+
+        // Projekteinstellungen auf ihrem eigenen Weg führen nicht hierher.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, chosen.id)));
+        QVERIFY(only(settings, role));
+        QVERIFY(QMetaObject::invokeMethod(settings, "close"));
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QCoreApplication::processEvents();
+        QVERIFY(!role->property("visible").toBool());
+        if (m_win->isActive()) QTRY_VERIFY(home());
+
+        // Das Projekt ist inzwischen fort: ein Hinweis, und der Rollen-Dialog bleibt.
+        QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
+        QVERIFY(only(role, settings));
+        QVERIFY(QMetaObject::invokeMethod(role, "settingsRequested", Q_ARG(QString, QStringLiteral("gibt-es-nicht"))));
+        QVERIFY(only(role, settings));
+        if (keys) QTest::keyClick(m_win, Qt::Key_Escape);
+        else QVERIFY(hit(role, "cancelButton"));
+        QTRY_VERIFY(!role->property("visible").toBool());
+        if (m_win->isActive()) QTRY_VERIFY(home());
+    }
+    // Das Rezept „Nachprüfung“ (N1 bis N7) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
     // dieser Reihenfolge. Ein Rezept, das niemand nachgefahren hat, versprach schon einmal einen Menüeintrag, den es
     // nicht gab. Eigener ctest-Lauf (`_recipe`), denn er braucht ein frisches Profil.
     void ownerRecipe()
@@ -1940,6 +2098,105 @@ private slots:
         QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
         QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));   // `press` verlangt ihn im Fenster
         QCOMPARE(m_store->hierarchy().projects().size(), 1);
+
+        // Klick auf ein Teil mit Namen (Rollenzeile, Feld), das ganz im Bild steht.
+        const auto clickOn = [&](QObject *d, const QString &name) {
+            const auto find = [&] { return itemNamed(d ? d->property("contentItem").value<QQuickItem *>() : m_win->contentItem(), name); };
+            if (!QTest::qWaitFor([&] { QQuickItem *i = find(); return i && i->isVisible() && i->isEnabled(); }, 3000) || !sceneStill(m_win)) {
+                qWarning().noquote() << "Nicht zu sehen oder gesperrt:" << name;
+                return false;
+            }
+            QQuickItem *i = find();
+            const QPoint at = sceneCenter(i);
+            for (QQuickItem *c = i->parentItem(); c; c = c->parentItem())
+                if (c->clip() && !c->mapRectToScene(QRectF(0, 0, c->width(), c->height())).contains(at)) { qWarning().noquote() << name << "ist hinausgerollt"; return false; }
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, at);
+            return true;
+        };
+        // Eintrag einer Auswahlliste, mit der Maus aufgeklappt und gewählt.
+        const auto pick = [&](QObject *d, const QString &name, const QString &text) {
+            if (!clickOn(d, name)) return false;
+            QQuickItem *b = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
+            auto *pop = b->property("popup").value<QObject *>();
+            if (!open(pop)) return false;
+            auto *view = pop->property("contentItem").value<QQuickItem *>();
+            for (int i = 0; i < b->property("count").toInt(); ++i) {
+                QString label;
+                QMetaObject::invokeMethod(b, "textAt", Q_RETURN_ARG(QString, label), Q_ARG(int, i));
+                if (label != text) continue;
+                QQuickItem *row = nullptr;
+                if (!QTest::qWaitFor([&] { return QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, row), Q_ARG(int, i)) && row; }) || !sceneStill(m_win)) return false;
+                QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(row));
+                return QTest::qWaitFor([&] { return b->property("displayText").toString() == text; });
+            }
+            qWarning().noquote() << name << "hat keinen Eintrag" << text;
+            return false;
+        };
+        const auto enter = [&](QObject *d, const QString &name, const QString &text) {
+            if (!clickOn(d, name)) return false;
+            QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
+            if (m_win->isActive()) typeText(m_win, text);
+            else { f->setProperty("text", text); QMetaObject::invokeMethod(f, "textEdited"); }
+            return QTest::qWaitFor([&] { return f->property("text").toString() == text; });
+        };
+        QObject *settings = byId(QStringLiteral("projectSettingsDialog")), *family = byId(QStringLiteral("familyDialog"));
+        const auto memberOf = [&](int row) { return m_store->hierarchy().membershipOf(sessionOfWindow(row)->uid()); };
+
+        // N6
+        m_win->resize(1100, 760);
+        QVERIFY(rightClick(1));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(says(QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie.")));
+        QVERIFY(clickOn(role, QStringLiteral("role-reviewer")));
+        QTRY_VERIFY(says(QStringLiteral("Prüfprofile legen Sie in den Projekteinstellungen an.")));
+        shot("n6-wegweiser");
+        QVERIFY(press(QStringLiteral("Projekteinstellungen …")) && open(settings) && gone(role));
+        QVERIFY(press(QStringLiteral("Prüfprofil hinzufügen")));
+        QVERIFY(enter(settings, QStringLiteral("profileName"), QStringLiteral("Sicherheit")));
+        shot("n6-einstellungen");
+        QVERIFY(press(QStringLiteral("Speichern")) && gone(settings) && open(role));
+        QCOMPARE(role->property("nodeId").toString(), id);
+        QCOMPARE(role->property("role").toString(), QStringLiteral("reviewer"));
+        QVERIFY(pick(role, QStringLiteral("profileBox"), QStringLiteral("Sicherheit")));
+        shot("n6-zurueck");
+        QVERIFY(press(QStringLiteral("Übernehmen")) && gone(role));
+        QVERIFY(memberOf(1));
+        QCOMPARE(int(memberOf(1)->role), int(qtmux::hierarchy::Role::Reviewer));
+        QCOMPARE(memberOf(1)->reviewProfile, QStringLiteral("Sicherheit"));
+
+        // N7
+        QVERIFY(rightClick(0));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(says(QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie.")));
+        QVERIFY(!itemNamed(role->property("contentItem").value<QQuickItem *>(), QStringLiteral("role-meta-coordinator"))->property("modelData").toMap().value("allowed").toBool());
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
+        openOverview();
+        QVERIFY(clickOn(nullptr, QStringLiteral("createFamily")) && open(family));
+        QVERIFY(enter(family, QStringLiteral("familyName"), QStringLiteral("Messplatz")));
+        QVERIFY(clickOn(family, QStringLiteral("familyApply")) && gone(family));
+        QTRY_COMPARE(m_store->hierarchy().families().size(), 1);
+        const QString messplatz = m_store->hierarchy().families().first().id;
+        QVERIFY(clickOn(nullptr, QStringLiteral("projectFamily-") + id) && open(family));
+        QVERIFY(pick(family, QStringLiteral("familyTarget"), QStringLiteral("Messplatz")));
+        QVERIFY(press(QStringLiteral("Zuordnen")) && gone(family));
+        QTRY_COMPARE(m_store->hierarchy().project(id)->familyId, messplatz);
+        shot("n7-uebersicht");
+        closeOverview();
+        QVERIFY(rightClick(0));
+        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(says(QStringLiteral("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie.")));
+        shot("n7-wegweiser");
+        QVERIFY(pick(role, QStringLiteral("nodeBox"), QStringLiteral("Familie Messplatz")));
+        QTRY_VERIFY(!says(QStringLiteral("Meta-Coordinator: Wählen Sie")));
+        QVERIFY(clickOn(role, QStringLiteral("role-meta-coordinator")));
+        shot("n7-familie");
+        QVERIFY(press(QStringLiteral("Übernehmen")) && gone(role));
+        QVERIFY(memberOf(0));
+        QCOMPARE(memberOf(0)->node.id, messplatz);
+        QCOMPARE(int(memberOf(0)->role), int(qtmux::hierarchy::Role::MetaCoordinator));
+        QTRY_VERIFY(headOf(QStringLiteral("Messplatz")));
+        QVERIFY(sceneStill(m_win));
+        shot("n7-danach");
     }
     void groupOfTheSameNameStaysAGroup()
     {
@@ -2198,6 +2455,20 @@ private slots:
             const bool rolls = row && at.contains(row->mapRectToScene(QRectF(0, 0, row->width(), row->height())));
             if (!QRectF(QPointF(), QSizeF(least)).contains(at) || (wants > at.height() + 1 && !rolls))
                 bad << size + QStringLiteral(" (braucht %1)").arg(wants);
+            // Mit den Wegweisern (Reviewer in einem Projekt) ist der Rollen-Dialog am höchsten.
+            if (id == QLatin1String("roleDialog")) {
+                const QString who = sessionOfWindow(0)->uid();
+                QVERIFY(m_store->upsertProject({.id = QStringLiteral("hoch"), .name = QStringLiteral("Hoch")}));
+                QMetaObject::invokeMethod(dlg, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, QStringLiteral("hoch")), Q_ARG(QVariant, QStringLiteral("reviewer")));
+                QQuickItem *guide = itemNamed(content, QStringLiteral("settingsButton"));
+                if (!QTest::qWaitFor([&] { return guide && guide->isVisible(); }) || !sceneStill(m_win)) bad << id + QStringLiteral(": kein Wegweiser");
+                for (const char *n : {"applyButton", "cancelButton"}) {
+                    QQuickItem *b = itemNamed(content, QString::fromLatin1(n));
+                    const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+                    if (!b->isVisible() || !QRectF(QPointF(), QSizeF(least)).contains(r)) bad << id + QStringLiteral(": ") + QString::fromLatin1(n) + QStringLiteral(" steht nicht ganz im Bild");
+                }
+                m_store->removeProject(QStringLiteral("hoch"));
+            }
             if (small && id == QLatin1String("sftpDialog")) {   // höher als der Bildschirm: Die Liste gibt nach
                 auto *list = qobject_cast<QQuickItem *>(byId(QStringLiteral("sftpList")));
                 const qreal end = list->mapRectToScene(QRectF(0, 0, list->width(), list->height())).bottom();

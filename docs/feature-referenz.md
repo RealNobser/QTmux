@@ -1926,6 +1926,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Regel wie beim Wechsel der Familie: Ein Auftrag gehört zu Knoten UND Rolle); ändert sich die
   Antwort, während er offen ist, zeigt der erste Klick sie nur. Ändert jemand anderes die
   Zugehörigkeit oder endet die Sitzung, sperrt er sich mit einem Satz („Neu laden“).
+  **Wegweiser:** Beim Reviewer steht unter dem Prüfprofil, wo Profile herkommen. An einem Projekt führt
+  „Projekteinstellungen …“ zum GEWÄHLTEN Projekt; der Rollen-Dialog schließt so lange und kommt mit `resume()` auf
+  demselben Stand zurück (nicht mit `openFor`, das eine fremde Änderung von unterwegs still übernähme). An einer
+  Familie gelten die Profile aller ihrer Projekte; dort steht nur der Satz, kein Knopf. An einem Projekt sagt eine
+  Zeile unter den Rollen, wie man zum Meta-Coordinator kommt: Familie wählen oder, gibt es keine, anlegen.
 - **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
   über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
   sind; nach dem Schließen bekommt das aktive Pane den Fokus zurück. Gemessen (E2E mit echten

@@ -30,6 +30,25 @@ AppDialog {
     property var offer: ({})
     signal projectRequested(string uid, string dir)
 
+    // Weg zu den Prüfprofilen und zurück: Der Aufrufer schließt hier, zeigt die Einstellungen des unter
+    // „Gehört zu“ GEWÄHLTEN Projekts und ruft danach `resume()`. Übernommen ist unterwegs nichts.
+    signal settingsRequested(string projectId)
+    property bool leftByKeyboard: false
+    property Item returnTo: null   // wo die Tastatur nach der Rückkehr steht
+    function requestSettings() {
+        leftByKeyboard = settingsButton.visualFocus
+        settingsRequested(nodeId)
+    }
+    // Derselbe Stand wie beim Verlassen: Platz, Rolle, Profil und auch `loadedState`. So fällt eine Änderung,
+    // die unterwegs jemand anderes machte, auf wie bei offenem Dialog; `openFor` nähme sie still hin. Die
+    // Listen rechnet `recompute` beim Zeigen neu, ein weggefallenes Profil meldet `fitProfile`.
+    function resume() {
+        error = ""
+        open()
+        returnTo = profileBox.enabled ? profileBox : settingsButton.visible && settingsButton.enabled ? settingsButton : nodeBox
+        returnTo.forceActiveFocus(leftByKeyboard ? Qt.TabFocusReason : Qt.OtherFocusReason)
+    }
+
     property string sessionUid: ""
     property string sessionLabel: ""
     property string nodeKind: "none"
@@ -64,6 +83,10 @@ AppDialog {
     property bool orphaned: false
     // Es gibt weder Projekt noch Familie: Eine Rolle lässt sich nicht vergeben, der Dialog zeigt den Weg dahin.
     readonly property bool bare: !nodeChoices.some(c => c.kind === "project" || c.kind === "family")
+
+    // Wegweiser nur an einem Platz, den es gibt.
+    readonly property bool atProject: nodeKind === "project" && !orphaned
+    readonly property bool atFamily: nodeKind === "family" && !orphaned
 
     // Nachbesserung P7: Die Listen des Dialogs (Rollen, Knoten, Profile, Rechte) werden nur
     // ersetzt, wenn sich ihr Inhalt ändert, jede für sich. Neu gefragt wird bei jeder Wahl im
@@ -245,6 +268,7 @@ AppDialog {
     onEnterPressed: {
         if (cancelButton.visualFocus) dlg.close()
         else if (reloadButton.visualFocus) dlg.openFor(dlg.sessionUid)
+        else if (settingsButton.visualFocus) dlg.requestSettings()
         else if (dlg.bare && !bareCreate.visible) dlg.close()
         else if (dlg.bare) { if (bareCreate.enabled) bareCreate.clicked() }
         else dlg.apply()
@@ -278,7 +302,10 @@ AppDialog {
 
         // Inhalt rollt, die Knopfzeile darunter bleibt stehen.
         DialogBody {
+            id: content
             objectName: "body"
+            // Die Meldung zum weggefallenen Profil kommt erst nach dem Fokus ins Bild und schöbe ihn hinaus.
+            onImplicitHeightChanged: if (dlg.returnTo && dlg.returnTo.activeFocus) Qt.callLater(content.reveal, dlg.returnTo)
             Layout.minimumHeight: Math.min(implicitHeight, parts.tight ? 16 : 28)
             spacing: 14
 
@@ -442,6 +469,21 @@ AppDialog {
                         }
                     }
                 }
+                // An einem Projekt ist der Meta-Coordinator immer gesperrt („nur an einer Familie“). Ist an einer
+                // Familie die Stelle schon besetzt, sagt es der Grund in der Zeile selbst.
+                Label {
+                    objectName: "familyHint"
+                    visible: dlg.atProject
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                    color: Theme.muted
+                    font.pixelSize: 12
+                    text: dlg.nodeChoices.some(c => c.kind === "family")
+                          ? qsTr("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie.")
+                          : qsTr("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie unter Ansicht › „Übersicht“ mit „Familie anlegen …“ an.")
+                }
             }
 
             ColumnLayout {
@@ -470,6 +512,40 @@ AppDialog {
                     color: Theme.warn
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
+                }
+                // Woher die Profile kommen. Am Projekt führt der Knopf hin; an einer Familie gelten die Profile
+                // aller ihrer Projekte (`RoleOverview::reviewProfiles`), da gibt es kein einzelnes Ziel.
+                GridLayout {
+                    objectName: "profileGuide"
+                    visible: dlg.role === "reviewer" && (dlg.atProject || dlg.atFamily)
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    // Gegen die Breite des Dialogs: Die eigene wüchse mit einem zu breiten Knopf mit.
+                    columns: settingsButton.visible && dlg.availableWidth >= settingsButton.implicitWidth + columnSpacing + 160 ? 2 : 1
+                    columnSpacing: 10
+                    rowSpacing: 6
+                    Label {
+                        objectName: "profileHint"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
+                        color: Theme.muted
+                        font.pixelSize: 12
+                        text: dlg.atFamily
+                              ? qsTr("Zur Wahl stehen die Prüfprofile aller Projekte dieser Familie. Sie legen sie am einzelnen Projekt an: Rechtsklick auf das Projekt › „Projekteinstellungen …“.")
+                              : qsTr("Prüfprofile legen Sie in den Projekteinstellungen an.")
+                    }
+                    UpdateButton {
+                        id: settingsButton
+                        objectName: "settingsButton"
+                        visible: dlg.atProject
+                        enabled: !dlg.sessionEnded
+                        Layout.maximumWidth: dlg.availableWidth
+                        singleHeight: 28
+                        wrapText: true
+                        text: qsTr("Projekteinstellungen …")
+                        onClicked: dlg.requestSettings()
+                    }
                 }
             }
 

@@ -607,6 +607,172 @@ private slots:
         QCOMPARE(mem->reviewProfile, QString());
     }
 
+    // Der Dialog sagt, woher ein Prüfprofil und woher eine Familie kommen, und nur dort, wo es hilft.
+    void dialogShowsTheWayToProfilesAndFamilies()
+    {
+        setDark(false);
+        DialogRig rig(4);
+        qtmux::hierarchy::Project b;
+        b.id = "beta";
+        b.name = "Beta";
+        b.reviewProfiles = {"leistung"};
+        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));   // Worker in „alpha“
+        const auto text = [&](const char *n) { return rig.item(n)->property("text").toString(); };
+        const auto seen = [&](const char *n) { return rig.item(n)->isVisible(); };
+        const auto place = [&](const char *kind, const char *id) {
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "placeAt", Q_ARG(QVariant, QString::fromLatin1(kind)), Q_ARG(QVariant, QString::fromLatin1(id))));
+        };
+        QVERIFY(!seen("profileGuide") && !seen("settingsButton"));
+        QVERIFY(seen("familyHint"));
+        QCOMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie. Sie legen sie unter Ansicht › „Übersicht“ mit „Familie anlegen …“ an."));
+
+        rig.click("role-reviewer");
+        QTRY_VERIFY(seen("profileGuide") && seen("settingsButton"));
+        QCOMPARE(text("profileHint"), QStringLiteral("Prüfprofile legen Sie in den Projekteinstellungen an."));
+        // Zum GEWÄHLTEN Projekt, nicht zum gespeicherten.
+        place("project", "beta");
+        QSignalSpy asked(rig.dlg, SIGNAL(settingsRequested(QString)));
+        QVERIFY(asked.isValid());
+        rig.click("settingsButton");
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().first().toString(), QStringLiteral("beta"));
+
+        // Eine Familie: Ihre Profile sind die ihrer Projekte. Ein einzelnes Ziel gibt es nicht, also kein Knopf.
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Fam")}));
+        b.familyId = "fam";
+        QVERIFY(rig.store.upsertProject(b));
+        QTRY_COMPARE(text("familyHint"), QStringLiteral("Meta-Coordinator: Wählen Sie dafür oben unter „Gehört zu“ eine Familie."));
+        place("family", "fam");
+        QTRY_VERIFY(seen("profileGuide") && !seen("settingsButton"));
+        QVERIFY(!seen("familyHint"));
+        QVERIFY(text("profileHint").startsWith(QStringLiteral("Zur Wahl stehen die Prüfprofile aller Projekte dieser Familie.")));
+        QCOMPARE(rig.dlg->property("profiles").toStringList(), QStringList({QString(), QStringLiteral("leistung")}));
+
+        // Ohne Projekt und an einem Platz, den es nicht mehr gibt, führt kein Weg weiter.
+        place("none", "");
+        QTRY_VERIFY(!seen("familyHint") && !seen("profileGuide"));
+        place("project", "fort");
+        rig.dlg->setProperty("role", QStringLiteral("reviewer"));
+        QTRY_VERIFY(seen("orphanNote"));
+        QVERIFY(!seen("familyHint") && !seen("profileGuide"));
+    }
+
+    // Zurück aus den Projekteinstellungen (`resume`): derselbe Stand, aber mit dem, was unterwegs geschah.
+    void dialogResumesWhereItWasLeft()
+    {
+        setDark(false);
+        DialogRig rig(4);
+        qtmux::hierarchy::Project b;
+        b.id = "beta";
+        b.name = "Beta";
+        b.reviewProfiles = {"leistung"};
+        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY2(openDialog(rig, uid(2) + "|project|beta|reviewer"), qPrintable(m_why));
+        rig.dlg->setProperty("reviewProfile", QStringLiteral("leistung"));
+        const auto away = [&] {
+            QMetaObject::invokeMethod(rig.dlg, "close");
+            return QTest::qWaitFor([&] { return !rig.dlg->property("visible").toBool(); });
+        };
+        const auto back = [&] {
+            QMetaObject::invokeMethod(rig.dlg, "resume");
+            return QTest::qWaitFor([&] { return rig.dlg->property("opened").toBool(); });
+        };
+        QVERIFY(away() && back());
+        for (const auto &[name, want] : {std::pair{"nodeId", "beta"}, {"role", "reviewer"}, {"reviewProfile", "leistung"}, {"profileNote", ""}})
+            QCOMPARE(rig.dlg->property(name).toString(), QString::fromLatin1(want));
+        QCOMPARE(rig.dlg->property("changedOutside").toBool(), false);
+
+        // Das gewählte Profil fällt unterwegs weg: die vorhandene Meldung.
+        QVERIFY(away());
+        b.reviewProfiles = {"ablauf"};
+        QVERIFY(rig.store.upsertProject(b));
+        QVERIFY(back());
+        QCOMPARE(rig.dlg->property("reviewProfile").toString(), QString());
+        QCOMPARE(rig.item("profileNote")->property("text").toString(),
+                 QStringLiteral("Das Prüfprofil „leistung“ gibt es hier nicht. Es ist auf „ohne Prüfprofil“ zurückgesetzt."));
+        QTRY_VERIFY(rig.item("profileNote")->isVisible());
+        QCOMPARE(rig.dlg->property("profiles").toStringList(), QStringList({QString(), QStringLiteral("ablauf")}));
+
+        // Jemand anderes ändert unterwegs die Rolle: gesperrt mit Satz, nicht still überschrieben.
+        QVERIFY(away());
+        QVERIFY(rig.store.setMembership({uid(2), {qtmux::hierarchy::NodeKind::Project, "alpha"}, qtmux::hierarchy::Role::Tester, {}}));
+        QVERIFY(back());
+        QVERIFY(rig.dlg->property("changedOutside").toBool());
+        QVERIFY(!rig.item("applyButton")->isEnabled());
+    }
+
+    // Kleinstes Hauptfenster (720 × 620): Mit beiden Wegweisern bleiben die Knöpfe ganz im Bild, kein Text
+    // läuft hinaus, und der Weg ist mit der Tastatur in Sicht zu holen. Auch mit den breiten Kästen eines
+    // Rechners ohne Schriften, in beiden Sprachen.
+    void dialogGuidesFitTheSmallestWindow_data()
+    {
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<int>("spacing");
+        QTest::addColumn<bool>("family");
+        QTest::addColumn<QSize>("size");
+        for (const bool en : {false, true})
+            for (const int s : {0, 11, 18})
+                for (const bool f : {false, true})
+                    for (const QSize &z : {QSize(720, 620), QSize(320, 560)})
+                        QTest::addRow("%s-%d-%s-%d", en ? "en" : "de", s, f ? "familie" : "projekt", z.width()) << en << s << f << z;
+    }
+    void dialogGuidesFitTheSmallestWindow()
+    {
+        QFETCH(bool, english);
+        QFETCH(int, spacing);
+        QFETCH(bool, family);
+        QFETCH(QSize, size);
+        setDark(false);
+        QTranslator en;
+        if (english) QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)) && QCoreApplication::installTranslator(&en));
+        const QFont before = QGuiApplication::font();
+        const auto restore = qScopeGuard([&] { QGuiApplication::setFont(before); if (english) QCoreApplication::removeTranslator(&en); });
+        QFont wide = before;
+        wide.setLetterSpacing(QFont::AbsoluteSpacing, spacing);
+        QGuiApplication::setFont(wide);
+        DialogRig rig;
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Fam")}));
+        if (!family) QVERIFY(rig.store.removeFamily(QStringLiteral("fam")));   // der längere Satz
+        QVERIFY2(openDialog(rig, uid(3) + (family ? "|family|fam|reviewer" : "|project|alpha|reviewer")), qPrintable(m_why));
+        rig.win->resize(size);
+        QTRY_COMPARE(rig.win->size(), size);
+        QVERIFY(sceneStill(rig.win));
+        shoot(rig.win, QStringLiteral("wegweiser-") + QString::fromLatin1(QTest::currentDataTag()));
+        QStringList texts{QStringLiteral("profileHint")}, inside{QStringLiteral("profileHint")};
+        if (!family) { texts << QStringLiteral("familyHint"); inside << QStringLiteral("familyHint") << QStringLiteral("settingsButton"); }
+        if (english) QVERIFY2(rig.item("profileHint")->property("text").toString().contains(QStringLiteral("review profiles"), Qt::CaseInsensitive),
+                              qPrintable(rig.item("profileHint")->property("text").toString()));
+        for (const char *n : {"applyButton", "cancelButton"}) {
+            QQuickItem *b = rig.item(n);
+            const QRectF r = b->mapRectToScene(QRectF(0, 0, b->width(), b->height()));
+            QVERIFY2(b->isVisible() && r.top() >= 0 && r.bottom() <= size.height() - 8 && r.left() >= 8 && r.right() <= size.width() - 8,
+                     qPrintable(QStringLiteral("%1: %2 bis %3").arg(QString::fromLatin1(n)).arg(r.top()).arg(r.bottom())));
+        }
+        QQuickItem *body = rig.item("body");
+        for (const QString &n : inside) {
+            QQuickItem *it = rig.item(n);
+            QVERIFY2(it && it->isVisible(), qPrintable(n));
+            const QRectF r = it->mapRectToItem(body, QRectF(0, 0, it->width(), it->height()));
+            QVERIFY2(r.left() >= -0.5 && r.right() <= body->width() + 0.5, qPrintable(QStringLiteral("%1: %2 bis %3 von %4").arg(n).arg(r.left()).arg(r.right()).arg(body->width())));
+        }
+        for (const QString &n : texts) {
+            QQuickItem *it = rig.item(n);
+            QVERIFY2(!it->property("truncated").toBool() && it->property("contentHeight").toReal() <= it->height() + 0.5, qPrintable(n));
+        }
+        if (family) return;
+        QQuickItem *b = rig.item("settingsButton");
+        auto *label = b->property("contentItem").value<QQuickItem *>();
+        QVERIFY2(label->implicitHeight() <= b->height() + 0.5, "Der Knopftext läuft über");
+        b->forceActiveFocus(Qt::TabFocusReason);
+        const auto seen = [&] {
+            const qreal y = b->mapToItem(body, QPointF(0, 0)).y();
+            return y >= -0.5 && y + b->height() <= body->height() + 0.5;
+        };
+        if (rig.win->isActive()) QTRY_VERIFY(seen());
+        else qInfo("Das Fenster ist nicht aktiv; dass der Fokus hinrollt, ist hier nicht geprüft.");
+    }
+
     // Nachbesserung P5: Endet die Sitzung, während der Dialog offen ist, sperrt er sich mit
     // einem Satz; Übernehmen und Enter ändern nichts.
     void dialogLocksWhenTheSessionEnds()

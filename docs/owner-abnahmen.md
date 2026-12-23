@@ -206,7 +206,21 @@ noch einmal ein.
   einem kleineren Bildschirm früher: das Fenster ist nie größer als die freie Fläche). Rechtsklick auf `#2` › „Rolle
   und Zugehörigkeit …“ und Datei › Neu › die SSH-Verbindung: Die Knöpfe sind jeweils ganz zu sehen.
 
-N1 bis N5 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach. Nicht darin: die native
+- **N6, Prüfprofil über den Wegweiser:** Das Fenster wieder größer ziehen. Rechtsklick auf `#2` › „Rolle und
+  Zugehörigkeit …“ › „Reviewer“. *Erwartet:* Unter „Prüfprofil“ steht „Prüfprofile legen Sie in den
+  Projekteinstellungen an.“ und daneben „Projekteinstellungen …“. Den Knopf klicken. *Erwartet:* Statt des
+  Rollen-Dialogs stehen die „Projekteinstellungen: geraet“ da. „Prüfprofil hinzufügen“, „Sicherheit“ eintippen,
+  „Speichern“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ und „Reviewer“ sind noch gewählt, und das Feld
+  „Prüfprofil“ ist jetzt frei. Darin „Sicherheit“ wählen, „Übernehmen“. (Mit „Abbrechen“ oder Esc in den
+  Projekteinstellungen kommen Sie ebenso zurück, dann ohne neues Profil.)
+- **N7, Meta-Coordinator:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:* „Meta-Coordinator“ ist
+  gesperrt, und unter den Rollen steht, dass es dafür eine Familie braucht und wo Sie sie anlegen. „Abbrechen“.
+  Ansicht › „Übersicht“ › „Familie anlegen …“, Name „Messplatz“, „Anlegen“. An der Karte „geraet“ auf „Familie …“,
+  „Messplatz“ wählen, „Zuordnen“. Esc. Noch einmal Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:*
+  Der Satz verweist jetzt auf „Gehört zu“. Dort „Familie Messplatz“ wählen, dann „Meta-Coordinator“, „Übernehmen“.
+  *Erwartet:* Links steht `#1` als Meta-Coordinator unter dem Kopf „Messplatz“, darunter das Projekt „geraet“.
+
+N1 bis N7 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach. Nicht darin: die native
 Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und die SSH-Verbindung (die misst
 `everyDialogFitsTheSmallestWindow`).
 

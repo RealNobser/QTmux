@@ -4431,12 +4431,19 @@ ApplicationWindow {
             roleDialog.close()
             projectDialog.startFor(dir)
         }
+        onSettingsRequested: (projectId) => {
+            roleDialog.close()
+            window.roleDialogWaits = window.openProjectSettings(projectId)
+            if (!window.roleDialogWaits) roleDialog.resume()   // der Grund steht im Hinweis
+        }
     }
+    property bool roleDialogWaits: false   // „Projekteinstellungen“ kam aus dem Rollen-Dialog und führt dorthin zurück
     FamilyDialog { id: familyDialog; setup: FamilySetup {} }
     ProjectSettingsDialog { id: projectSettingsDialog; setup: ProjectSettingsSetup {} }
     function openProjectSettings(projectId) {
         const why = projectSettingsDialog.openFor(projectId)
         if (why.length > 0) window.notifyToast(why)
+        return why.length === 0
     }
     TaskDecisionDialog { id: decisionDialog; board: taskBoard }
     TaskCloseDialog {
@@ -4592,7 +4599,10 @@ ApplicationWindow {
     }
     Connections {
         target: projectSettingsDialog
-        function onClosed() { if (overviewLoader.item) overviewLoader.item.forceActiveFocus() }
+        function onClosed() {
+            if (window.roleDialogWaits) { window.roleDialogWaits = false; roleDialog.resume() }
+            else if (overviewLoader.item) overviewLoader.item.forceActiveFocus()
+        }
     }
     Connections {
         target: familyDialog
