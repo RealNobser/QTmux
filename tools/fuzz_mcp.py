@@ -5,8 +5,8 @@ Frage: bringt ein illegaler Aufruf den Prozess um? Jede Anfrage wird geschickt,
 danach wird geprüft, ob der Prozess noch lebt — so steht am Ende nicht "es hat
 nicht geknallt", sondern WELCHER Aufruf ihn umgebracht hätte.
 
-Übernommen aus RAFTNG/tools/fuzz_rest_api.py (dort fand derselbe Ansatz am
-2026-08-06 einen echten Killer: {"path": "/dev/zero"} liess RAFTNG in zwei
+Übernommen aus einem Nachbarprojekt (dort fand derselbe Ansatz am
+2026-08-06 einen echten Killer: {"path": "/dev/zero"} liess die App in zwei
 Sekunden auf 30,4 GB RSS wachsen und beendete den Prozess ohne Crashreport).
 Hier auf JSON-RPC/MCP umgebaut.
 

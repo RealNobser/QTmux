@@ -33,7 +33,7 @@ OUT="$REPO/dist/QTmux-$VERSION-x86_64.AppImage"
 #   1. MacPCAN tools/updates/mirror-buildtools.sh --fetch-upstream <YYYY-MM-DD>
 #   2. ein AppImage mit dem neuen Satz bauen und wirklich starten
 #   3. LD_PIN + beide Checksummen ZUERST in MacPCAN anheben, dann 1:1 hierher
-#      und nach RAFTNG spiegeln (gleiche Mechanik, gleiche Werte)
+#      und in die uebrigen Apps spiegeln (gleiche Mechanik, gleiche Werte)
 # Alte Pin-Ordner bleiben auf dem Mirror liegen — ältere Releases bauen weiter.
 LD_PIN="2026-08-10"
 LD_SHA256="421ca71d5c69ea97c6309276232990d43df1dcece0edfaa26bbf926ff96ed12e"

@@ -39,8 +39,8 @@ $repo = Split-Path $PSScriptRoot -Parent
 
 # --- Werkzeug-Pfade automatisch bestimmen -------------------------------------
 # Damit laeuft das Skript OHNE Parameter auf jeder korrekt eingerichteten Maschine;
-# frueher waren carhack-Pfade fest verdrahtet und jeder Build-Server-Wechsel brach es
-# (carhack -> RTZBLD01, 2026-07-30). Explizit uebergebene Werte haben Vorrang.
+# frueher waren die Pfade eines Bau-Rechners fest verdrahtet und jeder Wechsel des
+# Rechners brach es (2026-07-30). Explizit uebergebene Werte haben Vorrang.
 if (-not $QtDir) {
     if ($env:QTMUX_QT_PREFIX) {
         # Dieselbe Env-Var wie das windows-Preset (CMAKE_PREFIX_PATH); erster Eintrag,
