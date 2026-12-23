@@ -1512,7 +1512,7 @@ private slots:
         QTRY_VERIFY(rig.item("projectDeleteMessage")->isVisible());
         const QString said = textOf(rig, "projectDeleteMessage");
         qInfo().noquote() << "MELDUNG" << said;
-        QVERIFY2(said.contains(QStringLiteral("Noch offen: A-2 „Werbung“. Schon zurückgezogen: A-1 „Handbuch“.")), qPrintable(said));
+        QVERIFY2(said.contains(QStringLiteral("Noch offen: A-2 „Werbung“. Zurückgezogen, aber noch nicht gespeichert: A-1 „Handbuch“.")), qPrintable(said));
         QCOMPARE(said.count(QStringLiteral("Platte voll")), 1);
         QVERIFY(rig.store.hierarchy().family("fam") && dlg->property("opened").toBool());
         QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());

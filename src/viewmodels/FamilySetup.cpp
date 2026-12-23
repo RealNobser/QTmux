@@ -61,7 +61,8 @@ QList<taskbook::Task> openTasksOf(const taskbook::Book &b, const QString &family
 taskbook::OpArgs withdrawArgs()
 {
     taskbook::OpArgs a;
-    a.text = FamilySetup::tr("Familie aufgelöst");
+    // Steht dauerhaft am Auftrag, auch wenn die Familie danach doch stehen bleibt: Es sagt nur, was wahr ist.
+    a.text = FamilySetup::tr("Beim Auflösen der Familie");
     return a;
 }
 
@@ -328,26 +329,31 @@ QVariantMap FamilySetup::dissolveFamily(const QString &familyId, const QString &
     // Aufträge sind zurückgezogen, zu sehen und zu wiederholen. Umgekehrt blieben sie offen an einer
     // Familie, die es nicht mehr gibt, und niemand sähe sie.
     const QList<taskbook::Task> open = openTasksOf(ts->book(), familyId);
-    QStringList withdrawn, left;
+    QStringList stored, unsaved, left;
+    const auto settle = [&] { if (!ts->dirty()) { stored += unsaved; unsaved.clear(); } };
     QString reason;
     for (const taskbook::Task &t : open) {
+        // Nach dem ersten Fehlschlag nichts mehr anfassen. Reine Absicherung: Die Rückfrage hat jeden Rückzug
+        // vorher durchgespielt, und ein Buch, das nicht schreibt, lehnt die übrigen ohnehin ab.
         if (!left.isEmpty()) { left << taskName(t); continue; }
         const taskbook::Result r = ts->apply(st->hierarchy(), roleaccess::Caller::human(), t.ref, taskbook::Op::Withdraw, withdrawArgs());
-        if (r.ok) { withdrawn << taskName(t); continue; }
+        if (r.ok) { unsaved << taskName(t); settle(); continue; }
         left << taskName(t);
         reason = ts->acceptsChanges() ? r.message() : ts->problem();
     }
     bool written = left.isEmpty();
     // Nur schreiben, was sich geändert hat; ein leeres Buch braucht keine Datei.
-    if (written && !open.isEmpty() && !ts->saveNow()) { written = false; reason = ts->problem(); }
+    if (!open.isEmpty() && !ts->saveNow()) { written = false; reason = ts->problem(); }
+    settle();
     if (written) {
         hierarchy::Hierarchy h = st->hierarchy();
-        if (!h.removeFamily(familyId)) return failed(tr("Diese Familie gibt es nicht."));
-        if (st->commit(h, &reason)) return done();
+        if (!h.removeFamily(familyId)) reason = tr("Diese Familie gibt es nicht.");
+        else if (st->commit(h, &reason)) return done();
     }
     QStringList said{tr("Die Familie ist nicht aufgelöst.")};
     if (!left.isEmpty()) said << tr("Noch offen: %1.").arg(left.join(QStringLiteral(", ")));
-    if (!withdrawn.isEmpty()) said << tr("Schon zurückgezogen: %1.").arg(withdrawn.join(QStringLiteral(", ")));
+    if (!stored.isEmpty()) said << tr("Schon zurückgezogen: %1.").arg(stored.join(QStringLiteral(", ")));
+    if (!unsaved.isEmpty()) said << tr("Zurückgezogen, aber noch nicht gespeichert: %1.").arg(unsaved.join(QStringLiteral(", ")));
     said << reason;
     return failed(said.join(QLatin1Char(' ')));
 }

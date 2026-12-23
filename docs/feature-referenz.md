@@ -1674,6 +1674,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
   nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
   Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
+- **Fokus nach einem Dialog** (`rescueFocus` in `qml/Main.qml`): Endet hinter einem offenen Dialog die Sitzung,
+  die den Fokus zurückbekäme, fiele er auf den bloßen Fensterinhalt, und Tasten gingen ins Leere. Die Regel
+  hängt am Hauptfenster (`onActiveFocusItemChanged`), gilt also für jeden Dialog darin, auch für neue.
 - **Fokus** (`qml/Ui/DialogFocusGuard.qml`; jeder `AppDialog` trägt ihn, dazu Update- und Proxy-Dialog, alle Menüs
   im Fenster und die Liste des Wiederherstellungs-Hinweises): Fenster, die entstehen oder
   verschwinden, während ein Dialog offen ist (Rollensatz und Rücknahme, ein Agent per MCP), legen
@@ -1829,7 +1832,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   `Hierarchy::removeFamily` ließe sie offen im Buch stehen, ohne Knoten und nirgends sichtbar. 🔑 Erst
   das Buch, dann der Aufbau: Bricht es dazwischen ab, steht die Familie noch da, ihre Aufträge sind
   zurückgezogen, und der Handgriff lässt sich wiederholen. Scheitert ein Schritt, bleibt der Dialog offen
-  und nennt, was offen und was schon zurückgezogen ist. Ohne gelesenes und beschreibbares Buch gibt es
+  und nennt, was offen, was schon zurückgezogen und was davon noch nicht gespeichert ist. Ohne gelesenes und beschreibbares Buch gibt es
   keine Rückfrage, auch wenn es leer aussieht. Tests:
   `test_taskbookfamily`, `test_familyrules`, `test_familysetup`, `test_mcptaskbook` (`familyWay`,
   `unrelatedFamilyChangesNothing`).

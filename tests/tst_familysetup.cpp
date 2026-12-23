@@ -309,6 +309,8 @@ private slots:
             *why = QStringLiteral("Platte voll");
             return false;
         });
+        QStringList told;
+        connect(&rig.book, &TaskBookStore::noticesRaised, this, [&](const QList<taskbook::Notice> &l) { for (const auto &n : l) told << n.text; });
         QVariantMap said = rig.setup.dissolveFamily("F1", rig.setup.planDissolve("F1").value("confirm").toString());
         QVERIFY(restarted);
         QVERIFY(!said.value("ok").toBool() && h().family("F1") && h().membershipOf("m1"));
@@ -316,6 +318,11 @@ private slots:
         QVERIFY2(why.startsWith(QStringLiteral("Die Familie ist nicht aufgelöst. Schon zurückgezogen: ")) && why.contains(QStringLiteral("„Familie 10“"))
                      && why.contains(QStringLiteral("Platte voll")) && !why.contains(QStringLiteral("Noch offen")), qPrintable(why));
         QCOMPARE(rig.book.book().openCount(), 1);
+        // Die Familie steht noch: Was am Auftrag und in den Nachrichten steht, behauptet nichts anderes.
+        for (const taskbook::Task &t : rig.book.book().tasks())
+            if (t.state == taskbook::State::Withdrawn) QCOMPARE(t.history.last().detail, QStringLiteral("Beim Auflösen der Familie"));
+        QVERIFY(!told.isEmpty());
+        for (const QString &n : std::as_const(told)) QVERIFY2(!n.contains(QStringLiteral("aufgelöst")), qPrintable(n));
         rig.store.setWriterForTest(nullptr);
 
         QVERIFY(rig.setup.dissolveFamily("F1", rig.setup.planDissolve("F1").value("confirm").toString()).value("ok").toBool());
@@ -344,17 +351,19 @@ private slots:
     {
         QTest::addColumn<int>("delay");
         QTest::addColumn<int>("good");
-        QTest::addColumn<QString>("withdrawn");
+        QTest::addColumn<QString>("stored");
+        QTest::addColumn<QString>("unsaved");
         QTest::addColumn<QString>("open");
-        QTest::newRow("beim ersten") << 0 << 0 << "„Eins“" << "„Zwei“ „Drei“";
-        QTest::newRow("mittendrin") << 0 << 2 << "„Eins“ „Zwei“" << "„Drei“";
-        QTest::newRow("am Ende") << 60000 << 0 << "„Eins“ „Zwei“ „Drei“" << "";
+        QTest::newRow("beim ersten") << 0 << 0 << "" << "„Eins“" << "„Zwei“ „Drei“";
+        QTest::newRow("mittendrin") << 0 << 2 << "„Eins“" << "„Zwei“" << "„Drei“";
+        QTest::newRow("am Ende") << 60000 << 0 << "" << "„Eins“ „Zwei“ „Drei“" << "";
     }
     void dissolvingStopsWhenTheBookIsNotWritten()
     {
         QFETCH(int, delay);
         QFETCH(int, good);
-        QFETCH(QString, withdrawn);
+        QFETCH(QString, stored);
+        QFETCH(QString, unsaved);
         QFETCH(QString, open);
         Rig rig;
         rig.book.followHierarchy(&rig.store);
@@ -378,11 +387,15 @@ private slots:
         QVERIFY(!r.value("ok").toBool());
         QVERIFY(rig.store.hierarchy() == before);
         QVERIFY2(said.startsWith(QStringLiteral("Die Familie ist nicht aufgelöst.")) && said.contains(QStringLiteral("Platte voll")), qPrintable(said));
-        const QString done = said.section(QStringLiteral("Schon zurückgezogen: "), 1);
-        const QString left = said.section(QStringLiteral("Schon zurückgezogen: "), 0, 0).section(QStringLiteral("Noch offen: "), 1);
-        for (const QString &n : withdrawn.split(u' ', Qt::SkipEmptyParts)) QVERIFY2(done.contains(n) && !left.contains(n), qPrintable(n + said));
-        for (const QString &n : open.split(u' ', Qt::SkipEmptyParts)) QVERIFY2(left.contains(n) && !done.contains(n), qPrintable(n + said));
-        QVERIFY2(!open.isEmpty() || !said.contains(QStringLiteral("Noch offen")), qPrintable(said));
+        // Jeder Name steht genau hinter seinem Satz; ohne Namen fehlt der Satz.
+        const QStringList heads{QStringLiteral("Noch offen: "), QStringLiteral("Schon zurückgezogen: "), QStringLiteral("Zurückgezogen, aber noch nicht gespeichert: ")};
+        const QStringList want{open, stored, unsaved};
+        for (int k = 0; k < 3; ++k) {
+            const QString part = said.section(heads[k], 1).section(QStringLiteral(". "), 0, 0);
+            QVERIFY2(said.contains(heads[k]) == !want[k].isEmpty(), qPrintable(said));
+            QCOMPARE(part.count(u'„'), want[k].count(u'„'));
+            for (const QString &n : want[k].split(u' ', Qt::SkipEmptyParts)) QVERIFY2(part.contains(n), qPrintable(n + said));
+        }
         // Bis das Buch wieder annimmt, gibt es auch keine Rückfrage; danach geht es zu Ende.
         QCOMPARE(rig.setup.planDissolve("F1").value("error").toString(), rig.book.problem());
         rig.book.setWriterForTest(nullptr);
@@ -418,9 +431,11 @@ private slots:
         QVERIFY(rig.store.hierarchy().family("F2"));
     }
 
-    // Was zurückgezogen wird, zählt in keiner der Zahlen darunter mit, auch nicht, wenn sein Platz schon
-    // vorher leer war. Gezählt wird nur, was offen bleibt.
-    void theNumbersLeaveOutWhatIsWithdrawn()
+    // Wächter, kein Beleg für einen behobenen Fehler: Was zurückgezogen wird, zählt in keiner Zahl darunter mit,
+    // auch nicht, wenn sein Platz schon vorher leer war. Ein Auftrag am Projekt, der durch das Auflösen neu
+    // verwaist, lässt sich nicht bauen: Er hängt nur an Sitzungen seines Projekts, und die bleiben. Rot wird
+    // der Fall, sobald die Folgen wieder am Buch von vorher gezählt werden.
+    void withdrawnTasksAreInNoNumber()
     {
         Rig rig;
         Hierarchy h = rig.store.hierarchy();
