@@ -30,8 +30,8 @@ betroffene Sessions neu starten.
 | Ticket | Was | Abnahme |
 |---|---|---|
 | **167** | Seitenleiste in eigenen Dateien (Stufe 2, Tranche 4; noch nicht ausgeliefert) — **für den Anwender soll sich nichts ändern** | Frisch gebaute Testinstanz (`QTMUX_PROFILE=<name> QTMUX_MCP_PORT=<frei>`), drei bis fünf Fenster, zwei davon in einer Gruppe, eines mit Split. Je in Hell und Dunkel, einmal auf Englisch: **(1)** Klick auf eine Kachel wechselt das Fenster; Hover zeigt den ToolTip mit Titel, `#Nummer`, Pfad, Branch; × schließt (mit der gewohnten Rückfrage beim letzten Fenster). **(2)** Rechtsklick auf eine Kachel: alle Einträge wie bisher; „Gruppe → Alpha/Beta“, „Aus Gruppe entfernen“, „Neue Gruppe …“, „Umbenennen …“, „Automatischer Name“, „Pfad kopieren“ (Toast „Pfad kopiert: …“), „Arbeitsverzeichnis öffnen“. **(3)** Kachel ziehen, auch die letzte ganz nach oben und die erste ganz nach unten: sie bleibt im Bild (Klemme) und landet an der Stelle des Loslassens. **(4)** Gruppenkopf: Klick klappt ein und aus, Rechtsklick zeigt „nach oben/unten, umbenennen, auflösen“, Ziehen verschiebt die ganze Gruppe. **(5)** Chevron oben rechts klappt die Leiste ein und aus (ToolTip mit Kürzel), ebenso Kürzel, Menü „Ansicht“ und Splitter; während in den Einstellungen ein Kürzel aufgenommen wird, reagiert der Chevron nicht. **(6)** Eingeklappt: Icon, Nummer, Statuspunkt; Hover zeigt nach etwa ⅓ s das Flyout rechts neben der Kachel mit Zustand „seit N s“ (zählt weiter), Gruppe und Wiederherstellungs-Zeile; Aufmerksamkeit pulsiert (Rahmen und Punkt). **(7)** „+ Typ“ öffnet eine neue Session, der Pfeil daneben die Typauswahl. **(8)** Ein Fenster mit wartender Nachricht: ⏱-Abzeichen, Klick zeigt die Warteschlange. Maßstab ist jeweils das Verhalten der installierten App (1.12.0). Selbst verifiziert: Bildvergleich 0 Pixel in 8 Zuständen, 16 Gesten und 10 Menüeinträge per Sonde gleich zur Referenz, `test_sidebarqml`. |
-| **168** | Übersicht und Dialog „Rolle und Zugehörigkeit“ (Stufe 3, Teil A; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen, Übersicht, Seitenleiste“ unten (10 min).** Einzelheiten: Eigene Testinstanz (`QTMUX_PROFILE=<name>`) mit zwei, drei Shell-Sitzungen und einem Aufbau mit Familie und zwei Projekten. **(a) Öffnen und zurück:** In einem Terminal etwas ausgeben und zurückscrollen, dann ⌘⇧H (Windows/Linux Strg+Umschalt+H), Ansicht ▸ Übersicht oder Befehlspalette „Übersicht“. Esc bzw. „Terminals“: Das Terminal steht wie vorher (Scrollposition, Fokus, Cursor), Tippen geht sofort hinein. **(b) Ziehen:** eine Karte aus „Ohne Projekt“ auf ein Projekt; unter dem Mauszeiger steht „Loslassen: in „…“ aufnehmen, Rolle wählen …“, Loslassen öffnet den Dialog vorbelegt, erst „Übernehmen“ schreibt. Ein Rollenzeichen auf eine Karte ohne Projekt: roter Satz „Nicht möglich: …“, Loslassen ändert nichts. Esc während des Ziehens bricht ab. **(c) Ohne Maus:** Tab auf eine Karte, Menütaste oder Umschalt+F10 öffnet den Dialog, Enter öffnet das Terminal. **(d) Ansehen:** Filter (Name, Rolle, #Nummer), „Alles einklappen“, Zoom 50 % und 150 %, beide Designs, Deutsch und Englisch, ein schmales Fenster (unter 720 px Fläche wird das Seitenfeld zum Knopf „Wartet auf Sie“; nichts darf abgeschnitten sein). **Selbst belegt:** E2E mit echten Ereignissen in einer Testinstanz (hell/dunkel × DE/EN; Fokus, Bildschirmtext und Terminalbild vor und nach gleich; `whoami` zeigt die Rolle), ohne geöffnete Übersicht pixelgleich zum Stand davor. **Nicht belegt:** Windows und Linux am echten Fenster, echte Agenten statt Shells, Trackpad-Gesten beim Ziehen. |
-| **168** | Seitenleiste mit Aufbau (Stufe 3, Teil B; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen, Übersicht, Seitenleiste“ unten (10 min).** Einzelheiten: Dieselbe Testinstanz mit einer Familie, zwei Projekten und einem Fenster ohne Projekt. **(a) Ordnung:** ohne Projekt oben, darunter Familie und Projekte mit Zähler; der Coordinator steht oben, die übrigen eingerückt, jede Kachel mit Zeichen und Farbe der Rolle. **(b) Einklappen:** Klick auf einen Kopf; ein Fenster darin über Strg+Ziffer oder die Übersicht öffnen: Nur dieses Projekt klappt auf. Nach einem Neustart ist der Zustand noch da. **(c) Ziehen:** eine Kachel auf ein anderes Projekt: Der Satz steht fest am unteren Rand, Loslassen öffnet den Dialog vorbelegt; auf ein volles Projekt: roter Satz, nichts ändert sich. Innerhalb eines Projekts umsortieren wie gewohnt. **(d) Danach tippen:** Nach jedem Handgriff geht die Tastatur sofort wieder ins Terminal. **(e) Ohne Maus:** Befehlspalette „Seitenleiste mit der Tastatur bedienen“, Pfeile, ←/→ an einem Kopf, Menütaste, Esc zurück ins Terminal; Kontextmenü ▸ „Verschieben nach“ öffnet denselben Dialog wie das Ziehen; ein Projekt ohne Fenster hat einen Kopf und nimmt eine Kachel an. **(f) Ohne Aufbau** (frisches Profil) sieht die Leiste aus wie immer. **Selbst belegt:** ohne Aufbau 0 abweichende Pixel in acht Zuständen, Handgriffe mit Mausereignissen am echten Hauptfenster (`test_overviewmain`). **Nicht belegt:** Windows und Linux am echten Fenster, Trackpad. |
+| **168** | Übersicht und Dialog „Rolle und Zugehörigkeit“ (Stufe 3, Teil A; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen und Projekteinstellungen in fünfzehn Minuten“ unten.** Einzelheiten: Eigene Testinstanz (`QTMUX_PROFILE=<name>`) mit zwei, drei Shell-Sitzungen und einem Aufbau mit Familie und zwei Projekten. **(a) Öffnen und zurück:** In einem Terminal etwas ausgeben und zurückscrollen, dann ⌘⇧H (Windows/Linux Strg+Umschalt+H), Ansicht ▸ Übersicht oder Befehlspalette „Übersicht“. Esc bzw. „Terminals“: Das Terminal steht wie vorher (Scrollposition, Fokus, Cursor), Tippen geht sofort hinein. **(b) Ziehen:** eine Karte aus „Ohne Projekt“ auf ein Projekt; unter dem Mauszeiger steht „Loslassen: in „…“ aufnehmen, Rolle wählen …“, Loslassen öffnet den Dialog vorbelegt, erst „Übernehmen“ schreibt. Ein Rollenzeichen auf eine Karte ohne Projekt: roter Satz „Nicht möglich: …“, Loslassen ändert nichts. Esc während des Ziehens bricht ab. **(c) Ohne Maus:** Tab auf eine Karte, Menütaste oder Umschalt+F10 öffnet den Dialog, Enter öffnet das Terminal. **(d) Ansehen:** Filter (Name, Rolle, #Nummer), „Alles einklappen“, Zoom 50 % und 150 %, beide Designs, Deutsch und Englisch, ein schmales Fenster (unter 720 px Fläche wird das Seitenfeld zum Knopf „Wartet auf Sie“; nichts darf abgeschnitten sein). **Selbst belegt:** E2E mit echten Ereignissen in einer Testinstanz (hell/dunkel × DE/EN; Fokus, Bildschirmtext und Terminalbild vor und nach gleich; `whoami` zeigt die Rolle), ohne geöffnete Übersicht pixelgleich zum Stand davor. **Nicht belegt:** Windows und Linux am echten Fenster, echte Agenten statt Shells, Trackpad-Gesten beim Ziehen. |
+| **168** | Seitenleiste mit Aufbau (Stufe 3, Teil B; noch nicht ausgeliefert) | **Einstieg samt fertigem Beispiel: Abschnitt „Rollen und Projekteinstellungen in fünfzehn Minuten“ unten.** Einzelheiten: Dieselbe Testinstanz mit einer Familie, zwei Projekten und einem Fenster ohne Projekt. **(a) Ordnung:** ohne Projekt oben, darunter Familie und Projekte mit Zähler; der Coordinator steht oben, die übrigen eingerückt, jede Kachel mit Zeichen und Farbe der Rolle. **(b) Einklappen:** Klick auf einen Kopf; ein Fenster darin über Strg+Ziffer oder die Übersicht öffnen: Nur dieses Projekt klappt auf. Nach einem Neustart ist der Zustand noch da. **(c) Ziehen:** eine Kachel auf ein anderes Projekt: Der Satz steht fest am unteren Rand, Loslassen öffnet den Dialog vorbelegt; auf ein volles Projekt: roter Satz, nichts ändert sich. Innerhalb eines Projekts umsortieren wie gewohnt. **(d) Danach tippen:** Nach jedem Handgriff geht die Tastatur sofort wieder ins Terminal. **(e) Ohne Maus:** Befehlspalette „Seitenleiste mit der Tastatur bedienen“, Pfeile, ←/→ an einem Kopf, Menütaste, Esc zurück ins Terminal; Kontextmenü ▸ „Verschieben nach“ öffnet denselben Dialog wie das Ziehen; ein Projekt ohne Fenster hat einen Kopf und nimmt eine Kachel an. **(f) Ohne Aufbau** (frisches Profil) sieht die Leiste aus wie immer. **Selbst belegt:** ohne Aufbau 0 abweichende Pixel in acht Zuständen, Handgriffe mit Mausereignissen am echten Hauptfenster (`test_overviewmain`). **Nicht belegt:** Windows und Linux am echten Fenster, Trackpad. |
 | **167** | „Projekt anlegen“ (Stufe 2, Tranche 6; noch nicht ausgeliefert) | Abschnitt „Rollen-Dialoge“ unten, Teil A (etwa 5 min) |
 | **172** | „Rollensatz anlegen“ (wie oben) | derselbe Abschnitt, Teil B (etwa 5 min) |
 | **157** | Vorrang der Eingabe des Menschen · Nachrichten ohne Eingabezeile (ab 1.9.14) | **(a) Vorrang:** In einer Agenten-Session einen halben Satz tippen, NICHT abschicken. Ein Worker schickt dieser Session `queue_text` (oder `send_message`, solange kein Eingang gemeldet ist). Erwartet: Ihr Entwurf bleibt unverändert, an der Kachel steht „✉ Von #… — Nachricht wartet“, Klick auf ⏱ zeigt den Text. Enter drücken → Ihr Satz geht allein hinaus, die Nachricht folgt danach. Gegenprobe: derselbe Worker mit `send_text` bekommt eine Ablehnung. **(b) Ohne Eingabezeile:** In `~/.claude/settings.json` den SessionStart-Hook `qtmux-inbox.sh` eintragen (docs/MCP.md), eine Claude-Sitzung neu starten; `list_sessions` zeigt bei ihr `agentInbox: claude-code`. Wieder einen halben Satz tippen, ein Worker schickt `send_message`. Erwartet: Im Verlauf erscheint „› Message from @QTmux-…“, der Entwurf steht, die Antwort des Worker-Aufrufs nennt `via: inbox`. **(c) Probe nach jedem Claude-Code-Update:** Schritt (b) wiederholen — kommt die Zeile nicht mehr, hat sich das Format des Sockets geändert (Antwort trägt dann meist ein `note` zur Fassung). **(d) Dauer-Merker:** In einem Auswahldialog eine Ziffer drücken; steht danach an der Kachel eine wartende Nachricht, Rechtsklick → „Eingabe freigeben (Zeile ist leer)“. Version: Fenstertitel bzw. `get_server_info`, Build-ID siehe Bericht |
@@ -144,11 +144,11 @@ rm -rf "$HOME/Library/Application Support/QTmux/QTmux-abnahme" "$T"
 - ein **scheiternder Rollensatz**: nur mit der Testhilfe belegt. Wer ihn sehen will, startet mit
   `QTMUX_ROLESET_FAIL_AT=2 starten` und legt einen Satz für `notizen` an.
 
-## Rollen, Übersicht, Seitenleiste (QTMUX-168): Durchklick in zehn Minuten unter macOS
+## Rollen und Projekteinstellungen in fünfzehn Minuten (QTMUX-168, QTMUX-187), macOS
 
-Ein kleines Beispiel: eine Familie „Messplatz“ mit zwei Projekten „geraet“ und „auswertung“, sechs
-Fenster, vier Rollen. Vorwissen ist nicht nötig. Rolle heißt: Was darf und soll eine Sitzung im
-Projekt? Die Einzelheiten zu jedem Punkt stehen in den beiden Zeilen **168** der Tabelle oben.
+Ein durchgehendes Beispiel: zwei Projekte „geraet“ und „auswertung“, sechs Fenster, eine Familie, eine Prüfkette
+und ein Auftrag, der sie durchläuft. Vorwissen ist nicht nötig. Rolle heißt: Was darf und soll eine Sitzung im
+Projekt? Einzelheiten stehen in den beiden Zeilen **168** der Tabelle oben. Die Schritte bauen aufeinander auf.
 
 **Vorbereitung (1 min).** In einem Terminal einfügen, `APP` auf den Bau setzen. Alles spielt in einem
 Wegwerf-Ordner und einem eigenen Profil; die installierte App bleibt unberührt. `claude` ist darin eine
@@ -159,6 +159,11 @@ APP=<Pfad zum Bau>/qtmux.app
 T=$(mktemp -d "$HOME/qtmux-rollen.XXXX"); mkdir -p "$T/bin" "$T/zdot"
 printf '#!/bin/sh\necho "Attrappe, kein echter Agent"\nexec sleep 3600\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
 printf 'export PATH="%s/bin:$PATH"\n' "$T" > "$T/zdot/.zshrc"
+cat >> "$T/zdot/.zshrc" <<'ENDE'
+ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
+  http://127.0.0.1:7352/mcp | cut -c1-300; echo; }
+ENDE
 for P in geraet auswertung; do
   git init -q -b main "$T/$P"
   git -C "$T/$P" -c user.name=Test -c user.email=test@example.org commit -q --allow-empty -m start
@@ -171,151 +176,110 @@ starten; sleep 6; for P in geraet geraet geraet auswertung auswertung; do fenste
 ```
 
 Links stehen jetzt sechs Fenster: `#1` ohne Projekt, `#2` bis `#4` in „geraet“, `#5` und `#6` in
-„auswertung“. Wer später nur noch `starten` eingibt, bekommt denselben Stand wieder.
+„auswertung“. Wer später nur noch `starten` eingibt, bekommt denselben Stand wieder. Gab es das Profil schon,
+vorher den Block „Aufräumen“ am Ende ausführen.
 
-**Nachprüfung der Befunde aus dem ersten Durchklick (4 min).** Zuerst, solange noch kein Projekt da ist.
-Wer danach das Zehn-Minuten-Rezept durchgeht, räumt vorher auf (Block am Ende) und fügt die Vorbereitung
-noch einmal ein.
+**Projekte (3 min)**
 
-- **N1, durch alle Vorschläge:** Über der Liste „Ansehen …“. *Erwartet:* „geraet“, „Vorschlag 1 von 2 · noch 2 offen“. „Später“.
-  *Erwartet:* Der Dialog bleibt offen, oben steht „„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.“,
-  darunter „auswertung“, „Vorschlag 2 von 2 · noch 1 offen“. Noch einmal „Später“ (die Knöpfe sind nach jedem Wechsel eine halbe
-  Sekunde gesperrt). *Erwartet:* Der Dialog schließt, der Hinweis ist fort. Dann Ansicht › „Projekt anlegen …“:
-  wieder „Vorschlag 1 von 2 · noch 2 offen“, mit „‹“ und „›“ erreichen Sie beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
-  *So wird gezählt:* Ein Vorschlag behält seine Nummer, solange es ihn gibt. Verschwindet ein noch offener (seine
-  Sitzungen sind beendet, die Gruppe heißt anders), rücken die übrigen auf. „noch k offen“ sagt, wie viele noch auf
-  Sie warten. Was schon vor dem Öffnen zurückgestellt war, zählt nicht mit und heißt beim Blättern „Schon
-  zurückgestellt“ (sind es alle, zählen sie wieder).
-- **N2, erstes Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“. *Erwartet:* Den
-  Eintrag gibt es, obwohl noch kein Projekt da ist; der Dialog sagt „Noch gibt es kein Projekt. …“. Darunter „Projekt
-  aus „geraet“ anlegen …“. *Erwartet:* „Projekt anlegen“ öffnet sich nur für dieses Verzeichnis, ohne Blättern, mit
-  „Abbrechen“ statt „Später“. „Projekt anlegen“. *Erwartet:* Der Rollen-Dialog kommt zurück, „geraet“ ist gewählt.
-  „Abbrechen“. Links steht der Kopf „geraet“ mit `#2` bis `#4`.
-- **N3, Projekt im Rollen-Dialog wählen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“ › unter „Gehört zu“
-  von „Kein Projekt“ auf „geraet“. *Erwartet:* Dort steht „geraet“, und „Übernehmen“ ist frei. „Abbrechen“.
-- **N4, Gruppe gegen Projekt:** Rechtsklick auf `#1` › „Neue Gruppe …“, Name „geraet“, Enter. *Erwartet:* Es
-  öffnet sich **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“, einer mit dem Kürzel
-  im Kästchen. Kurz darauf steht oben „Passt zu Projekt: geraet“; das ist neu, denn `#1` stand bisher in keinem
-  Vorschlag. „auswertung“ meldet sich **nicht** wieder. „Ansehen …“. *Erwartet:* Das Häkchen „Zum vorhandenen
-  Projekt „geraet“ hinzufügen, statt ein neues anzulegen“ ist **nicht** gesetzt, darunter steht „Nur der Name passt;
-  …“. Häkchen setzen, „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites Projekt gibt es nicht,
-  der Hinweis ist fort.
-- **N5, Mindestgröße:** Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 620 ist Schluss (auf
-  einem kleineren Bildschirm früher: das Fenster ist nie größer als die freie Fläche). Rechtsklick auf `#2` › „Rolle
-  und Zugehörigkeit …“ und Datei › Neu › die SSH-Verbindung: Die Knöpfe sind jeweils ganz zu sehen.
+1. **Durch alle Vorschläge:** Über der Liste „Ansehen …“. *Erwartet:* „geraet“, „Vorschlag 1 von 2 · noch 2 offen“.
+   „Später“. *Erwartet:* Der Dialog bleibt offen, oben steht „„geraet“ ist zurückgestellt. Hier steht der nächste
+   Vorschlag.“, darunter „auswertung“, „Vorschlag 2 von 2 · noch 1 offen“. Noch einmal „Später“ (die Knöpfe sind nach
+   jedem Wechsel eine halbe Sekunde gesperrt). *Erwartet:* Der Dialog schließt, der Hinweis ist fort. Dann Ansicht ›
+   „Projekt anlegen …“: Mit „‹“ und „›“ erreichen Sie wieder beide. „×“ oben rechts schließt, ohne etwas zu entscheiden.
+2. **Erstes Projekt aus dem Rollen-Dialog:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“. *Erwartet:* „Noch gibt
+   es kein Projekt. …“. „Projekt aus „geraet“ anlegen …“. *Erwartet:* Der Dialog gilt nur diesem Verzeichnis, ohne
+   Blättern, mit „Abbrechen“ statt „Später“. „Projekt anlegen“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ ist
+   gewählt. „Abbrechen“. Links steht der Kopf „geraet“ mit `#2` bis `#4`.
+3. **Projekt im Rollen-Dialog wählen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“ › „Gehört zu“ von „Kein
+   Projekt“ auf „geraet“. *Erwartet:* Dort steht „geraet“, „Übernehmen“ ist frei. „Abbrechen“.
+4. **Gruppe gegen Projekt:** Rechtsklick auf `#1` › „Neue Gruppe …“, Name „geraet“, Enter. *Erwartet:* Es öffnet sich
+   **kein** Dialog. Links stehen zwei Köpfe „geraet“: einer mit dem Wort „Gruppe“, einer mit dem Kürzel im Kästchen.
+   Kurz darauf steht oben „Passt zu Projekt: geraet“. „Ansehen …“. *Erwartet:* Das Häkchen „Zum vorhandenen Projekt
+   „geraet“ hinzufügen, statt ein neues anzulegen“ ist **nicht** gesetzt, darunter steht „Nur der Name passt; …“.
+   Häkchen setzen, „Hinzufügen“. *Erwartet:* `#1` steht im Projekt „geraet“, ein zweites „geraet“ gibt es nicht.
 
-- **N6, Prüfprofil über den Wegweiser:** Das Fenster wieder größer ziehen. Rechtsklick auf `#2` › „Rolle und
-  Zugehörigkeit …“ › „Reviewer“. *Erwartet:* Unter „Prüfprofil“ steht „Prüfprofile legen Sie in den
-  Projekteinstellungen an.“ und daneben „Projekteinstellungen …“. Den Knopf klicken. *Erwartet:* Statt des
-  Rollen-Dialogs stehen die „Projekteinstellungen · geraet“ da, rechts die Prüfprofile. „Prüfprofil hinzufügen“, „Sicherheit“ eintippen,
-  „Speichern“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ und „Reviewer“ sind noch gewählt, und das Feld
-  „Prüfprofil“ ist jetzt frei. Darin „Sicherheit“ wählen, „Übernehmen“. (Mit „Abbrechen“ oder Esc in den
-  Projekteinstellungen kommen Sie ebenso zurück, dann ohne neues Profil.)
-- **N7, Familie anlegen, füllen und auflösen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:*
-  „Meta-Coordinator“ ist gesperrt, und unter den Rollen steht, dass es dafür eine Familie braucht und wo Sie sie
-  anlegen. „Abbrechen“. In der Seitenleiste Rechtsklick auf den Kopf „geraet“ › „Zu neuer Familie hinzufügen …“.
-  *Erwartet:* Der Dialog „Familie anlegen“, „geraet“ ist schon angehakt. Name „Messplatz“, „Anlegen“. *Erwartet:*
-  Links steht der Kopf „Messplatz“, darunter „geraet“. Ansicht › „Projekt anlegen …“, für „auswertung“ „Projekt
-  anlegen“. Ansicht › „Übersicht“: so weit hinunterrollen, bis die Karte „auswertung“ zu sehen ist, sie an ihrem
-  oberen Rand anfassen und in den Rahmen
-  „Messplatz“ ziehen, **noch nicht loslassen**. *Erwartet:* Der Rahmen ist gestrichelt, unten steht, was das Loslassen
-  bewirkt. Loslassen: Die Karte steht im Rahmen. Esc. Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“, bei „Gehört
-  zu“ „Familie Messplatz“ wählen, dann „Meta-Coordinator“, „Übernehmen“. *Erwartet:* Links steht `#1` als
-  Meta-Coordinator unter dem Kopf „Messplatz“. Rechtsklick auf den Kopf „Messplatz“ › „Familie auflösen …“.
-  *Erwartet:* Eine Rückfrage nennt beide Projekte und `#1` mit der Rolle. „Abbrechen“: nichts hat sich geändert. Noch
-  einmal, „Familie auflösen“. *Erwartet:* Der Kopf „Messplatz“ ist fort, „geraet“ und „auswertung“ sind noch da, und
-  `#1` läuft weiter, ohne Projekt und Rolle.
+**Rollen und Familie (4 min)**
 
-N1 bis N7 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach. Nicht darin: die native
-Menüleiste (er löst den Eintrag aus) und bei N5 das Ziehen am Fensterrand und die SSH-Verbindung (die misst
-`everyDialogFitsTheSmallestWindow`).
+5. **Prüfprofil über den Wegweiser:** Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › „Reviewer“. *Erwartet:* Unter
+   „Prüfprofil“ steht „Prüfprofile legen Sie in den Projekteinstellungen an.“ „Projekteinstellungen …“. *Erwartet:*
+   Statt des Rollen-Dialogs stehen die „Projekteinstellungen · geraet“ da, rechts die Prüfprofile. „Prüfprofil
+   hinzufügen“, „Sicherheit“ eintippen, „Speichern“. *Erwartet:* Der Rollen-Dialog ist zurück, „geraet“ und „Reviewer“
+   sind noch gewählt. Bei „Prüfprofil“ „Sicherheit“ wählen, „Übernehmen“.
+6. **Familie anlegen, füllen, auflösen:** Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“. *Erwartet:*
+   „Meta-Coordinator“ ist gesperrt, darunter steht, dass es dafür eine Familie braucht. „Abbrechen“. Rechtsklick auf den
+   Kopf „geraet“ › „Zu neuer Familie hinzufügen …“. *Erwartet:* „geraet“ ist schon angehakt. Name „Messplatz“,
+   „Anlegen“. Ansicht › „Projekt anlegen …“, für „auswertung“ „Projekt anlegen“. ⌘⇧H öffnet die Übersicht: bis zur Karte
+   „auswertung“ hinunterrollen, sie am oberen Rand anfassen und in den Rahmen „Messplatz“ ziehen, **noch nicht
+   loslassen**. *Erwartet:* Der Rahmen ist gestrichelt, am Zeiger steht, was das Loslassen bewirkt. Loslassen: Die Karte
+   steht im Rahmen. Esc. Rechtsklick auf `#1` › „Rolle und Zugehörigkeit …“, bei „Gehört zu“ „Familie Messplatz“, dann
+   „Meta-Coordinator“, „Übernehmen“. *Erwartet:* `#1` steht unter dem Kopf „Messplatz“. Rechtsklick auf diesen Kopf ›
+   „Familie auflösen …“. *Erwartet:* Die Rückfrage nennt beide Projekte und `#1` mit der Rolle. „Abbrechen“: nichts hat
+   sich geändert. Noch einmal, „Familie auflösen“. *Erwartet:* Der Kopf „Messplatz“ ist fort, beide Projekte sind noch
+   da, `#1` läuft weiter, ohne Projekt und Rolle.
+7. **Rollen für den Auftrag:** `#1` › „Rolle und Zugehörigkeit …“ › „geraet“, „Coordinator“, „Übernehmen“. Ebenso `#3`
+   als „Worker“. *Erwartet:* `#1` steht in „geraet“ oben, `#2` und `#3` eingerückt darunter, jeder mit eigenem Zeichen
+   und eigener Farbe. `#4` bleibt noch ohne Rolle.
 
-**Aufbau (3 min)**
+**Projekteinstellungen und Prüfkette (6 min)**
 
-1. Über der Liste steht „Projekt erkannt: geraet“. „Ansehen …“ › „Projekt anlegen“. Der Dialog zeigt gleich
-   „auswertung“: noch einmal „Projekt anlegen“. Links entstehen zwei Köpfe, darunter die Fenster; `#1` bleibt oben ohne Projekt.
-2. Ansicht › „Familie anlegen …“, Name „Messplatz“, „geraet“ und „auswertung“ anhaken, „Anlegen“.
-3. **Übersicht** öffnen: ⌘⇧H (oder Ansicht › Übersicht). Beide Karten stehen im Rahmen der Familie.
-4. Esc. Rechtsklick auf `#2` › „Rolle und Zugehörigkeit …“ › „Coordinator“ › „Übernehmen“. Ebenso `#3`
-   als „Worker“, `#4` als „Tester“, `#5` als „Worker“.
+8. **Vom leeren Projekt zur Kette:** Rechtsklick auf den Kopf „geraet“ › „Projekteinstellungen …“. *Erwartet:* links der
+   Weg eines Auftrags, rechts „Noch wird nichts geprüft“. „Test und Review anlegen“. *Erwartet:* Schritt 1 „Test“ warnt
+   „kein Prüfer, hält alles an“, Schritt 2 „Review“ nennt „Reviewer #2“. Rechts bei „Test“ „Vorlage einsetzen“.
+9. **Prüfer besorgen:** Rechts „Sitzung zum Tester machen …“ › `#4`. *Erwartet:* Der Rollen-Dialog mit „geraet“ und
+   „Tester“ vorbelegt. „Übernehmen“. *Erwartet:* Die Projekteinstellungen sind zurück, die Vorlage steht noch da, und die
+   Warnung ist fort. „Speichern“.
+10. **Ein Auftrag durchläuft die Kette:** Diese Zeilen je in das genannte Fenster:
 
-**Seitenleiste (2 min)**
+    | Fenster | Zeile |
+    |---|---|
+    | `#1` | `ruf task_assign '{"to":3,"title":"Messwerte"}'` |
+    | `#3` | `ruf task_report '{"task":"A-1","state":"in-progress"}'` |
+    | `#3` | `ruf task_report '{"task":"A-1","state":"in-review","commit":"abcdef0123456789"}'` |
+    | `#4` | `ruf task_verdict '{"task":"A-1","gate":"Test","commit":"abcdef0123456789","verdict":"passed","finding":"12 Tests"}'` |
 
-5. Der Coordinator steht in „geraet“ oben, Worker und Tester darunter, jeder mit eigenem Zeichen und
-   eigener Farbe. Klick auf einen Kopf klappt ihn ein und wieder aus.
-6. `#1` auf „geraet“ ziehen, **noch nicht loslassen**: Unten in der Leiste steht, was geschieht. Esc
-   bricht ab, nichts hat sich geändert. Noch einmal ziehen und loslassen: Der Dialog geht mit „geraet“
-   vorbelegt auf. „Abbrechen“: `#1` ist weiter ohne Projekt.
+    ⌘⇧H, rechts unter „Wartende Prüfungen“ den Pfeil vor `A-1` anklicken. *Erwartet:* „Test“ bestanden mit `#4`, Uhrzeit
+    und „12 Tests“, „Review“ offen; „Prüfanweisung“ bei „Test“ zeigt die Vorlage. Esc. In den Projekteinstellungen die
+    Prüfanweisung von „Test“ ändern, „Speichern“. In der Übersicht `A-1` wieder aufklappen.
+    *Erwartet:* Bei „Test“ heißt es nun „Prüfanweisung, nach der geurteilt wurde“, und darunter steht die alte.
+11. **Folgen vor dem Speichern:** Projekteinstellungen, links „Review“, rechts „Entfernen“. *Erwartet:* Die Zeile bleibt
+    durchgestrichen mit „Rückgängig“, unten steht „Schwere Folge: Aufträge gelten sofort als freigegeben.“ „Folgen
+    ansehen …“ **doppelklicken**. *Erwartet:* Die Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“
+    ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“. *Erwartet:* „Keine Änderungen.“ Dann „Prüfschritt
+    hinzufügen“ › „Review“, rechts bei „Wer das Review machen darf“ „Neues Prüfprofil …“, „Funk“, „Anlegen und
+    verlangen“. *Erwartet:* „Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.“ „Abbrechen“,
+    „Verwerfen“.
+12. **Nichts geht still verloren:** Projekteinstellungen, bei „Test“ den Namen ändern, dann neben den Dialog klicken.
+    *Erwartet:* Unten „Änderungen verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe
+    Rückfrage, QTmux läuft weiter. „Verwerfen“ schließt den Dialog.
+13. **Nur mit Tasten:** Projekteinstellungen. ↓ und ↑ wählen links, Alt+↓ und Alt+↑ verschieben, Entf entfernt, Enter auf
+    der durchgestrichenen Zeile holt sie zurück. Mit der Maus „Test“ nach unten ziehen: Esc beim Ziehen bricht nur das
+    Ziehen ab, Loslassen verschiebt. „Abbrechen“, „Verwerfen“.
 
-**Übersicht (2 min)**
+**Kleines Fenster (1 min)**
 
-7. ⌘⇧H. Rechts unter „Wartet auf Sie“ steht: Das Projekt „auswertung“ hat keinen Coordinator. (In einem
-   schmalen Fenster steht dort stattdessen ein Knopf „Wartet auf Sie (1)“.)
-8. Aus „Rolle zuweisen“ das Zeichen „Coordinator“ auf die Karte von `#3` ziehen: roter Satz „Nicht
-   möglich: „geraet“ hat schon einen Coordinator (#2).“ Loslassen ändert nichts.
-9. Dasselbe Zeichen auf die Karte von `#6` ziehen, loslassen, „Übernehmen“: Der Hinweis rechts ist weg.
-10. Im Filter „Tester“ tippen, wieder leeren; „Alles einklappen“; Zoom kleiner und größer. Esc: Das
-    Terminal steht wie vorher, und was man tippt, steht sofort darin.
-
-**Dialoge im Grenzfall (2 min)**
-
-11. **Tasten:** Rechtsklick auf `#3` › „Rolle und Zugehörigkeit …“. Bei **offenem** Dialog in der
-    Menüleiste Datei › Neue Session, dann `abc` tippen. Esc: In keinem Terminal steht `abc`.
-12. **P19, Rollenzeichen im niedrigen Fenster:** Das QTmux-Fenster so niedrig ziehen, wie es geht (620 hoch), dann
-    den Dialog für `#3` öffnen und seinen Inhalt mit dem Mausrad langsam ganz nach unten und nach oben
-    rollen. „Abbrechen“ und „Übernehmen“ bleiben immer im Bild. **Darauf achten:** Erscheinen links neben
-    diesen Knöpfen oder über dem Titel lose Rollenzeichen (Raute, Quadrat, Dreieck, Doppelwinkel)?
-    Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf (gemessen, rein optisch); mit
+14. Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 620 ist Schluss (auf einem kleineren Bildschirm
+    früher). Projekteinstellungen: beide Spalten, alle Knöpfe im Bild. Ebenso `#3` › „Rolle und Zugehörigkeit …“ und
+    Datei › Neu › die SSH-Verbindung. **Darauf achten:** Erscheinen beim Rollen lose Rollenzeichen (Raute, Quadrat,
+    Dreieck) neben den Knöpfen oder über dem Titel? Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf; mit
     Beschleunigung, also hier, ist es **ungemessen**. Bitte das Ergebnis notieren, so oder so.
-13. **Familie, niedrig:** Im selben niedrigen Fenster in der Übersicht „Umbenennen …“ an der Familie und
-    „Familie wechseln …“ an einem Projekt öffnen: Auch dort bleiben die Knöpfe im Bild. Beide mit Esc schließen.
 
-**Projekteinstellungen mit Prüfschritten (QTMUX-187, 8 min)**, nach dem „Aufbau“ oben:
+**Selbst nachgefahren:** Schritte 1 bis 14 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach.
+Nicht darin: die native Menüleiste und ⌘Q (er löst den Eintrag aus), bei 10 die `ruf`-Zeilen (er meldet direkt ans
+Auftragsbuch) und bei 14 das Ziehen am Fensterrand, die SSH-Verbindung (die misst `everyDialogFitsTheSmallestWindow`)
+und die Rollenzeichen.
 
-- **P1, vom leeren Projekt zur Kette:** Rechtsklick auf den Kopf „geraet“ › „Projekteinstellungen …“. *Erwartet:* links der Weg
-  eines Auftrags, rechts „Noch wird nichts geprüft“. „Test und Review anlegen“. *Erwartet:* Schritt 1 „Test“ nennt „Tester #4“,
-  Schritt 2 „Review“ warnt „kein Prüfer, hält alles an“. Rechts bei „Test“ „Vorlage einsetzen“.
-- **P2, Prüfer besorgen:** Links „Review“, rechts „Sitzung zum Reviewer machen …“ › `#1`. *Erwartet:* „Rolle und
-  Zugehörigkeit“ mit „geraet“ und „Reviewer“ vorbelegt. „Übernehmen“. *Erwartet:* Die Projekteinstellungen sind zurück, die Vorlage
-  von eben steht noch da, und „Wer heute prüfen kann“ nennt `#1`. „Speichern“.
-- **P3, ein Auftrag durchläuft die Kette:** Den Block in `#2`, `#3` und `#4` einfügen, danach die Zeilen je Fenster:
+**Wer noch Zeit hat**
 
-```bash
-ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
-  http://127.0.0.1:7352/mcp | cut -c1-300; echo; }
-```
-
-  | Fenster | Zeile |
-  |---|---|
-  | `#2` | `ruf task_assign '{"to":3,"title":"Messwerte glätten"}'` |
-  | `#3` | `ruf task_report '{"task":"A-1","state":"in-progress"}'` |
-  | `#3` | `ruf task_report '{"task":"A-1","state":"in-review","commit":"abcdef0123456789"}'` |
-  | `#4` | `ruf task_verdict '{"task":"A-1","gate":"Test","commit":"abcdef0123456789","verdict":"passed","finding":"12 Tests"}'` |
-
-  *Erwartet:* ⌘⇧H, rechts unter „Wartende Prüfungen“ steht `A-1`. Der Pfeil davor klappt auf: „Test“ bestanden mit `#4`, Uhrzeit und
-  Befund, „Review“ offen. „Prüfanweisung“ bei „Test“ zeigt die Vorlage. Danach die Prüfanweisung von „Test“ in den
-  Projekteinstellungen ändern und speichern. *Erwartet:* Am Auftrag heißt es nun „Prüfanweisung, nach der geurteilt wurde“, und
-  darunter steht die alte.
-- **P4, Folgen vor dem Speichern:** Projekteinstellungen, „Review“ › „Entfernen“. *Erwartet:* Die Zeile bleibt durchgestrichen mit
-  „Rückgängig“, unten steht eine schwere Folge, der Knopf heißt „Folgen ansehen …“. Darauf **doppelklicken**. *Erwartet:* Die
-  Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“.
-  *Erwartet:* „Keine Änderungen.“
-  Dann „Prüfschritt hinzufügen“ › „Review“, rechts ein neues Prüfprofil verlangen lassen. *Erwartet:* „Schwere Folge: Mindestens ein
-  Prüfschritt hat danach keinen Prüfer.“, auch hier erst Folgenseite und Häkchen. „Zurück“, den Schritt wieder entfernen.
-- **P5, nichts geht still verloren:** Bei „Test“ den Namen ändern, dann neben den Dialog klicken. *Erwartet:* Unten „Änderungen
-  verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe Rückfrage, QTmux läuft weiter. „Verwerfen“
-  schließt den Dialog, ein zweites ⌘Q fragt wie immer nach dem Beenden („Abbrechen“).
-- **P6, nur mit Tasten:** Projekteinstellungen öffnen. ↓ und ↑ wählen links, Alt+↓ verschiebt, Entf entfernt, Enter auf der
-  durchgestrichenen Zeile holt sie zurück. Tab geht nach rechts. In der Prüfanweisung macht Enter eine neue Zeile. Mit der Maus einen
-  Schritt links nach unten ziehen, Esc beim Ziehen bricht ab.
-- **P7, klein:** Das Fenster so klein ziehen, wie es geht: beide Spalten, alle Knöpfe im Bild. **Darauf achten,** ob beim Rollen
-  lose Rollenzeichen neben dem Dialog erscheinen (erwartet: nein).
-- **P8, Vorleseprogramm (freiwillig):** VoiceOver mit ⌘F5. In der Liste links liest es „Prüfschritt 1 von 2: Test, Test, Prüfer: …“.
-  Nur am Code geprüft, noch nie gehört.
-
-Wer noch Zeit hat: dunkles Design und Englisch einstellen und Übersicht samt Dialog noch einmal ansehen;
-QTmux beenden, `starten`: Projekte, Rollen und eingeklappte Köpfe sind wieder da.
+- **Ziehen in der Seitenleiste:** `#5` auf „geraet“ ziehen, **noch nicht loslassen**: Unten in der Leiste steht, was
+  geschieht. Esc bricht ab. Noch einmal ziehen und loslassen: Der Dialog geht mit „geraet“ vorbelegt auf. „Abbrechen“.
+- **Übersicht:** Aus „Rolle zuweisen“ das Zeichen „Coordinator“ auf die Karte von `#3` ziehen: „Nicht möglich: …“,
+  Loslassen ändert nichts. Filter „Tester“, „Alles einklappen“, Zoom kleiner und größer.
+- **Tasten hinter dem Dialog:** Rechtsklick auf `#3` › „Rolle und Zugehörigkeit …“. Bei **offenem** Dialog in der
+  Menüleiste Datei › Neue Session, dann `abc` tippen. Esc: In keinem Terminal steht `abc`.
+- **Vorleseprogramm:** VoiceOver mit ⌘F5. In den Projekteinstellungen liest es links „Prüfschritt 1 von 2: Test, Test,
+  Prüfer: …“. Nur am Code geprüft, noch nie gehört.
+- Dunkles Design und Englisch einstellen und Übersicht samt Dialogen noch einmal ansehen. QTmux beenden, `starten`:
+  Projekte, Rollen und eingeklappte Köpfe sind wieder da.
 
 **Aufräumen** (QTmux vorher beenden):
 

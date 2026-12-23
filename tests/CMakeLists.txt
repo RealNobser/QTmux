@@ -703,7 +703,7 @@ set_tests_properties(test_overviewmain_smallscreen PROPERTIES TIMEOUT 120
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=small-screen.json;QTMUX_TEST_SMALL_SCREEN=1")
 
-# Das Rezept N1 bis N5 aus docs/owner-abnahmen.md, mit der Maus nachgefahren, auf frischem Profil.
+# Das Rezept „Rollen und Projekteinstellungen“ aus docs/owner-abnahmen.md, mit der Maus nachgefahren, auf frischem Profil.
 add_test(NAME test_overviewmain_recipe COMMAND test_overviewmain ownerRecipe)
 set_tests_properties(test_overviewmain_recipe PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1")

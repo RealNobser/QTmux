@@ -2444,7 +2444,7 @@ private slots:
         QVERIFY2(QTest::qWaitFor([&] { return terminalHasFocus(); }, 3000), qPrintable(QDebug::toString(focusTarget())));
     }
 
-    // Das Rezept „Nachprüfung“ (N1 bis N7) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
+    // Das Rezept „Rollen und Projekteinstellungen“ (Schritte 1 bis 14) aus docs/owner-abnahmen.md, Schritt für Schritt mit der Maus und in
     // dieser Reihenfolge. Ein Rezept, das niemand nachgefahren hat, versprach schon einmal einen Menüeintrag, den es
     // nicht gab. Eigener ctest-Lauf (`_recipe`), denn er braucht ein frisches Profil.
     void ownerRecipe()
@@ -2529,7 +2529,7 @@ private slots:
         setup->refreshProposals();
         QTRY_VERIFY(hint());
 
-        // N1
+        // Schritt 1
         QVERIFY(press(QStringLiteral("Ansehen …")) && open(project));
         QCOMPARE(shown(), QStringLiteral("geraet"));
         QVERIFY(says(QStringLiteral("Vorschlag 1 von 2 · noch 2 offen")));
@@ -2551,7 +2551,7 @@ private slots:
         QVERIFY(!hint());
         QCOMPARE(m_store->hierarchy().projects().size(), 0);
 
-        // N2
+        // Schritt 2
         QVERIFY(rightClick(1));
         QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
         QVERIFY(says(QStringLiteral("Noch gibt es kein Projekt.")));
@@ -2571,7 +2571,7 @@ private slots:
             QCOMPARE(m.has_value(), folderOf(sessionOfWindow(i)).endsWith(QStringLiteral("/geraet")));
         }
 
-        // N3
+        // Schritt 3
         QVERIFY(rightClick(0));
         QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
         QList<QQuickItem *> parts;
@@ -2592,7 +2592,7 @@ private slots:
         QTRY_VERIFY(button(QStringLiteral("Übernehmen")));
         QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
 
-        // N4
+        // Schritt 4
         QVERIFY(rightClick(0));
         QVERIFY(press(QStringLiteral("Neue Gruppe …")));
         QTRY_VERIFY(says(QStringLiteral("Fenster einer Gruppe stehen in der Seitenleiste zusammen")));
@@ -2626,15 +2626,6 @@ private slots:
         QTRY_VERIFY(m_store->hierarchy().membershipOf(sessionOfWindow(0)->uid()).has_value());
         QTRY_VERIFY(!hint());
         shot("n4-danach");
-
-        // N5
-        m_win->resize(m_win->minimumSize());
-        QVERIFY(m_win->minimumWidth() <= 720 && m_win->minimumHeight() <= 620);
-        QVERIFY(sceneStill(m_win));
-        QVERIFY(rightClick(1));
-        QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
-        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));   // `press` verlangt ihn im Fenster
-        QCOMPARE(m_store->hierarchy().projects().size(), 1);
 
         // Klick auf ein Teil mit Namen (Rollenzeile, Feld), das ganz im Bild steht.
         const auto clickOn = [&](QObject *d, const QString &name) {
@@ -2682,7 +2673,7 @@ private slots:
         QObject *settings = byId(QStringLiteral("projectSettingsDialog")), *family = byId(QStringLiteral("familyDialog"));
         const auto memberOf = [&](int row) { return m_store->hierarchy().membershipOf(sessionOfWindow(row)->uid()); };
 
-        // N6
+        // Schritt 5
         m_win->resize(1100, 760);
         QVERIFY(rightClick(1));
         QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
@@ -2704,7 +2695,7 @@ private slots:
         QCOMPARE(int(memberOf(1)->role), int(qtmux::hierarchy::Role::Reviewer));
         QCOMPARE(memberOf(1)->reviewProfile, QStringLiteral("Sicherheit"));
 
-        // N7
+        // Schritt 6
         QVERIFY(rightClick(0));
         QVERIFY(press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
         QVERIFY(says(QStringLiteral("Meta-Coordinator: Dafür braucht es eine Familie.")));
@@ -2797,6 +2788,252 @@ private slots:
         QVERIFY(!memberOf(0) && sessionOfWindow(0));
         QCOMPARE(m_store->hierarchy().project(id)->familyId + m_store->hierarchy().project(other)->familyId, QString());
         shot("n7-aufgeloest");
+
+        // Schritt 7, Rollen für den Auftrag: #1 Coordinator in „geraet“, #3 Worker. #2 ist schon Reviewer, #4 noch nichts.
+        QVERIFY(rightClick(0) && press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        // Das erste Fenster dieser Tests ist geteilt: Der Dialog sagt, welche seiner Sitzungen er meint.
+        qtmux::Session *lead = nullptr;
+        for (int r = 0; r < m_sessions->count(); ++r) {
+            auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
+            if (s && s->uid() == role->property("sessionUid").toString()) lead = s;
+        }
+        QVERIFY(lead);
+        QVERIFY(pick(role, QStringLiteral("nodeBox"), QStringLiteral("geraet")) && clickOn(role, QStringLiteral("role-coordinator")));
+        QVERIFY(press(QStringLiteral("Übernehmen")) && gone(role));
+        const auto rowOf = [&](const qtmux::Session *s) {
+            for (int i = 0; i < m_windows->count(); ++i) if (sessionOfWindow(i) == s) return i;
+            return -1;
+        };
+        qtmux::Session *worker = nullptr, *tester = nullptr;
+        for (int i = 1; i < m_windows->count(); ++i) {
+            const auto m = memberOf(i);
+            if (m && m->node.id == id && m->role == qtmux::hierarchy::Role::None) (worker ? tester : worker) = sessionOfWindow(i);
+        }
+        QVERIFY(worker && tester);
+        QVERIFY(rightClick(rowOf(worker)) && press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(clickOn(role, QStringLiteral("role-worker")) && press(QStringLiteral("Übernehmen")) && gone(role));
+        QCOMPARE(int(m_store->hierarchy().membershipOf(lead->uid())->role), int(qtmux::hierarchy::Role::Coordinator));
+        QCOMPARE(int(m_store->hierarchy().membershipOf(worker->uid())->role), int(qtmux::hierarchy::Role::Worker));
+
+        const auto toSettings = [&] {
+            return onHead(QStringLiteral("geraet")) && press(QStringLiteral("Projekteinstellungen …")) && open(settings) && dialogsSettled(settings);
+        };
+        const auto part = [&](const char *n) { return itemNamed(settings->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto stepRow = [&](int n) -> QQuickItem * {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all) if (i->objectName() == QLatin1String("stepRow") && i->isVisible() && n-- == 0) return i;
+            return nullptr;
+        };
+        const auto choose = [&](int n) {
+            if (!QTest::qWaitFor([&] { return stepRow(n) != nullptr; }) || !sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(stepRow(n)));
+            return QTest::qWaitFor([&] { return says(QStringLiteral("Prüfschritt %1 von").arg(n + 1)); });
+        };
+        const auto line = [&] { return settings->property("lineText").toString(); };
+        const auto gates = [&] { return m_store->hierarchy().project(id)->gates; };
+
+        // Schritt 8
+        QVERIFY(toSettings());
+        QVERIFY(says(QStringLiteral("Noch wird nichts geprüft")));
+        QVERIFY(press(QStringLiteral("Test und Review anlegen")));
+        QTRY_VERIFY(says(QStringLiteral("kein Prüfer, hält alles an")));
+        QVERIFY(says(QStringLiteral("Reviewer #")));
+        QVERIFY(press(QStringLiteral("Vorlage einsetzen")));
+        const QString before = QStringLiteral("Alle Tests im Release-Bau ausführen.");
+        QTRY_VERIFY(says(before));
+        shot("p1-kette");
+
+        // Schritt 9
+        QVERIFY(press(QStringLiteral("Sitzung zum Tester machen …")));
+        QTRY_VERIFY(says(QStringLiteral("Ihr Entwurf bleibt erhalten, die Rolle gilt sofort.")));
+        QVERIFY(sceneStill(m_win));
+        QQuickItem *who = nullptr;
+        {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all)
+                if (i->objectName() == QLatin1String("makeCheckerItem") && i->isVisible()
+                    && i->property("modelData").toMap().value(QStringLiteral("uid")).toString() == tester->uid()) who = i;
+        }
+        QVERIFY(who);
+        shot("p2-menue");
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(who));
+        QVERIFY(open(role) && gone(settings));
+        QCOMPARE(role->property("role").toString(), QStringLiteral("tester"));
+        QCOMPARE(role->property("nodeId").toString(), id);
+        QVERIFY(press(QStringLiteral("Übernehmen")) && gone(role) && open(settings));
+        QVERIFY(says(before));
+        QTRY_VERIFY(!says(QStringLiteral("kein Prüfer, hält alles an")));
+        shot("p2-zurueck");
+        QVERIFY(press(QStringLiteral("Speichern")) && gone(settings));
+        QCOMPARE(gates().size(), 2);
+
+        // Schritt 10: was die Agenten melden. Hier direkt ans Buch; im Rezept ruft jedes Fenster den MCP-Server auf
+        // (die Shell dieser Tests kennt nur `cd`).
+        using qtmux::taskbook::Op;
+        const auto task = [&]() -> const qtmux::taskbook::Task * {
+            for (const auto &t : m_tasks->book().tasks()) if (t.projectId == id) return &t;
+            return nullptr;
+        };
+        const auto by = [](const qtmux::Session *s) { return qtmux::roleaccess::Caller::session(s->uid()); };
+        const auto &tree = m_store->hierarchy();
+        const auto made = m_tasks->assign(tree, by(lead), worker->uid(), QStringLiteral("Messwerte"), {});
+        QVERIFY2(made.ok, qPrintable(made.message()));
+        const auto begun = m_tasks->apply(tree, by(worker), made.task.ref, Op::Start, {});
+        QVERIFY2(begun.ok, qPrintable(begun.message()));
+        qtmux::taskbook::OpArgs args;
+        args.commit = QStringLiteral("abcdef0123456789");
+        QVERIFY(m_tasks->apply(tree, by(worker), made.task.ref, Op::Submit, args).ok);
+        args.gate = QStringLiteral("Test");
+        args.verdict = qtmux::taskbook::Verdict::Passed;
+        args.text = QStringLiteral("12 Tests");
+        QVERIFY(m_tasks->apply(tree, by(tester), made.task.ref, Op::Verdict, args).ok);
+        const QString key = QStringLiteral("pendingReview-project:") + id + QLatin1Char('#') + QString::number(task()->ref.number);
+        const auto lookAt = [&](const QString &wanted) {   // Auftrag und Prüfanweisung von „Test“ aufklappen
+            openOverview();
+            const auto row = [&] { return itemNamed(overviewItem(), key); };
+            if (!QTest::qWaitFor([&] { return row() && row()->isVisible(); })) return false;
+            for (const char *n : {"reviewCaret", "checkToggle"}) {
+                if (!QTest::qWaitFor([&] { return itemNamed(row(), QString::fromLatin1(n)) != nullptr; }) || !sceneStill(m_win)) return false;
+                if (says(wanted)) break;
+                QQuickItem *toggle = itemNamed(row(), QString::fromLatin1(n));
+                if (qstrcmp(n, "reviewCaret") != 0 || !toggle->property("open").toBool()) QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(toggle));
+            }
+            return QTest::qWaitFor([&] { return says(wanted); });
+        };
+        QVERIFY(lookAt(before));
+        QVERIFY(says(QStringLiteral("12 Tests")) && says(QStringLiteral("bestanden")));
+        shot("p3-auftrag");
+        closeOverview();
+        QVERIFY(toSettings());
+        QQuickItem *text = part("stepInstructions");
+        QVERIFY(text && text->property("field").value<QQuickItem *>());
+        text = text->property("field").value<QQuickItem *>();
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(text));
+        QMetaObject::invokeMethod(text, "selectAll");
+        if (keysArrive()) typeText(m_win, QStringLiteral("Nur die Messwerte."));
+        else text->setProperty("text", QStringLiteral("Nur die Messwerte."));
+        QTRY_VERIFY(settings->property("canApply").toBool());
+        QVERIFY(press(QStringLiteral("Speichern")) && gone(settings));
+        QCOMPARE(gates().first().instructions, QStringLiteral("Nur die Messwerte."));
+        QVERIFY(lookAt(before));
+        QVERIFY(says(QStringLiteral("Prüfanweisung, nach der geurteilt wurde")));
+        shot("p3-geurteilt");
+        closeOverview();
+
+        // Schritt 11
+        QVERIFY(toSettings() && choose(1));
+        QVERIFY(press(QStringLiteral("Entfernen")));
+        QTRY_COMPARE(line(), QStringLiteral("Schwere Folge: Aufträge gelten sofort als freigegeben."));
+        QVERIFY(button(QStringLiteral("Rückgängig")) && button(QStringLiteral("Folgen ansehen …")) && sceneStill(m_win));
+        QTest::mouseDClick(m_win, Qt::LeftButton, {}, sceneCenter(button(QStringLiteral("Folgen ansehen …"))));
+        QTRY_VERIFY(says(QStringLiteral("Folgen vor dem Speichern")));
+        QVERIFY(dialogsSettled(settings));
+        QVERIFY(says(QStringLiteral("A-1")) && !button(QStringLiteral("Trotzdem speichern")) && says(QStringLiteral("Trotzdem speichern")));
+        QCOMPARE(gates().size(), 2);
+        shot("p4-folgen");
+        QVERIFY(press(QStringLiteral("Zurück")) && press(QStringLiteral("Rückgängig")));
+        QTRY_COMPARE(line(), QStringLiteral("Keine Änderungen."));
+        QVERIFY(clickOn(settings, QStringLiteral("addStep")));
+        QTRY_VERIFY(says(QStringLiteral("Liest die Änderung und beanstandet.")));
+        QVERIFY(sceneStill(m_win));
+        {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            QQuickItem *add = nullptr;
+            for (QQuickItem *i : all) if (i->objectName() == QLatin1String("addReview") && i->isVisible()) add = i;
+            QVERIFY(add);
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(add));
+        }
+        QTRY_VERIFY(says(QStringLiteral("Prüfschritt 3 von 3")));
+        {   // „Neues Prüfprofil …“ bleibt nicht gewählt, darum nicht über `pick`
+            QVERIFY(clickOn(settings, QStringLiteral("stepProfile")));
+            QQuickItem *b = part("stepProfile"), *last = nullptr;
+            auto *pop = b->property("popup").value<QObject *>();
+            QVERIFY(open(pop));
+            auto *view = pop->property("contentItem").value<QQuickItem *>();
+            QTRY_VERIFY(QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, last), Q_ARG(int, b->property("count").toInt() - 1)) && last);
+            QVERIFY(sceneStill(m_win));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(last));
+        }
+        QVERIFY(enter(settings, QStringLiteral("newProfileName"), QStringLiteral("Funk")));
+        shot("p4-neu");
+        QVERIFY(press(QStringLiteral("Anlegen und verlangen")));
+        QTRY_COMPARE(line(), QStringLiteral("Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer."));
+        shot("p4-kein-pruefer");
+        QVERIFY(press(QStringLiteral("Folgen ansehen …")));
+        QTRY_VERIFY(says(QStringLiteral("hat danach keinen Prüfer. Jeder Auftrag bleibt daran stehen.")));
+        QVERIFY(dialogsSettled(settings) && !button(QStringLiteral("Trotzdem speichern")));
+        QVERIFY(press(QStringLiteral("Zurück")) && press(QStringLiteral("Abbrechen")));
+        QTRY_VERIFY(says(QStringLiteral("Änderungen verwerfen?")));
+        QVERIFY(dialogsSettled(settings) && press(QStringLiteral("Verwerfen")) && gone(settings));
+        QCOMPARE(gates().size(), 2);
+
+        // Schritt 12
+        QVERIFY(toSettings() && enter(settings, QStringLiteral("stepName"), QStringLiteral("Probe")));
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseMove(m_win, QPoint(m_win->width() / 2, m_win->height() - 6));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, QPoint(m_win->width() / 2, m_win->height() - 6));
+        QTRY_VERIFY(settings->property("asking").toBool());
+        QVERIFY(says(QStringLiteral("Änderungen verwerfen?")));
+        shot("p5-verwerfen");
+        QVERIFY(dialogsSettled(settings));
+        if (keysArrive()) QTest::keyClick(m_win, Qt::Key_Escape);
+        else QVERIFY(press(QStringLiteral("Weiter bearbeiten")));
+        QTRY_VERIFY(!settings->property("asking").toBool() && settings->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(m_win, "requestQuit"));
+        QTRY_VERIFY(settings->property("asking").toBool());
+        QVERIFY(!byId(QStringLiteral("quitConfirmDialog"))->property("visible").toBool());
+        QVERIFY(dialogsSettled(settings) && press(QStringLiteral("Verwerfen")) && gone(settings));
+        QCOMPARE(gates().first().name, QStringLiteral("Test"));
+
+        // Schritt 13
+        QVERIFY(toSettings());
+        const auto rowIs = [&](int n, const char *name) { QQuickItem *i = stepRow(n) ? itemNamed(stepRow(n), QStringLiteral("rowName")) : nullptr; return i && i->property("text").toString() == QLatin1String(name); };
+        if (keysArrive()) {
+            QTest::keyClick(m_win, Qt::Key_Down);
+            QTRY_VERIFY(says(QStringLiteral("Prüfschritt 2 von 2")));
+            QTest::keyClick(m_win, Qt::Key_Up);
+            QTRY_VERIFY(says(QStringLiteral("Prüfschritt 1 von 2")));
+            QTest::keyClick(m_win, Qt::Key_Down, Qt::AltModifier);
+            QTRY_VERIFY(rowIs(1, "Test"));
+            QTest::keyClick(m_win, Qt::Key_Up, Qt::AltModifier);
+            QTRY_VERIFY(rowIs(0, "Test"));
+            QTest::keyClick(m_win, Qt::Key_Delete);
+            QTRY_VERIFY(button(QStringLiteral("Rückgängig")));
+            QTest::keyClick(m_win, Qt::Key_Return);
+            QTRY_VERIFY(!button(QStringLiteral("Rückgängig")));
+            QCOMPARE(line(), QStringLiteral("Keine Änderungen."));
+        }
+        // Ziehen: Esc bricht ab, Loslassen verschiebt.
+        for (const bool stop : {true, false}) {
+            if (stop && !keysArrive()) continue;
+            QVERIFY(sceneStill(m_win));
+            const QPoint from = sceneCenter(stepRow(0)), at = sceneCenter(stepRow(1)) + QPoint(0, 14);
+            QTest::mousePress(m_win, Qt::LeftButton, {}, from);
+            for (int i = 1; i <= 12; ++i) { QTest::mouseMove(m_win, from + (at - from) * i / 12); QTest::qWait(10); }
+            QTRY_VERIFY(part("pathList")->property("dragging").toBool());
+            if (stop) QTest::keyClick(m_win, Qt::Key_Escape);
+            QTest::mouseRelease(m_win, Qt::LeftButton, {}, at);
+            QTRY_VERIFY(rowIs(stop ? 0 : 1, "Test"));
+            QVERIFY(settings->property("visible").toBool());
+        }
+        QVERIFY(press(QStringLiteral("Abbrechen")));
+        QTRY_VERIFY(settings->property("asking").toBool());
+        QVERIFY(dialogsSettled(settings) && press(QStringLiteral("Verwerfen")) && gone(settings));
+
+        // Schritt 14
+        m_win->resize(m_win->minimumSize());
+        QVERIFY(m_win->minimumWidth() <= 720 && m_win->minimumHeight() <= 620);
+        QVERIFY(toSettings());
+        QVERIFY(settings->property("twoColumns").toBool());
+        for (const char *n : {"settingsCancel", "settingsApply"})
+            QVERIFY(QRectF({}, QSizeF(m_win->size())).contains(part(n)->mapRectToScene(QRectF(0, 0, part(n)->width(), part(n)->height()))));
+        shot("p7-klein");
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(settings));
+        QVERIFY(rightClick(rowOf(worker)) && press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));   // `press` verlangt ihn im Fenster
     }
     void groupOfTheSameNameStaysAGroup()
     {
