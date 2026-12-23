@@ -200,7 +200,7 @@ void tst_settingsio::exportNeverContainsSecrets() {
     s.beginWriteArray(QStringLiteral("profiles"), 1);
     s.setArrayIndex(0);
     s.setValue(QStringLiteral("name"), QStringLiteral("Buildserver"));
-    s.setValue(QStringLiteral("host"), QStringLiteral("rtzbld01"));
+    s.setValue(QStringLiteral("host"), QStringLiteral("build01.example"));
     s.setValue(QStringLiteral("passwordSecret"), QStringLiteral("prod-ssh"));
     s.endArray();
     s.sync();

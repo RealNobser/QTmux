@@ -9,7 +9,7 @@
 
 > **Wozu:** Der QTmux-Update-Dialog wird das Vorbild für alle drei Desktop-Apps
 > (Owner, 2026-08-07). Übertragen wird das **Design**, nicht der Code: QTmux ist Qt Quick,
-> RAFTNG und MacPCAN sind Widgets; der geteilte Widgets-Dialog entsteht danach im Hub.
+> die beiden anderen sind Widgets; der geteilte Widgets-Dialog entsteht danach im Hub.
 > Dieses Dokument beschreibt den Dialog vollständig genug, dass ihn jemand nachbauen kann,
 > der QTmux nie gesehen hat.
 >
@@ -43,7 +43,7 @@ Abschnitt 9; sie ist die wichtigste Einzelentscheidung des Entwurfs.
 | **Stiller Start-Check** | 3 s nach Programmstart, höchstens 1×/Tag | öffnet den Dialog **nur**, wenn es etwas zu holen gibt |
 
 🔑 **Es gibt keine Statuszeile für den stillen Fund.** Der Fund öffnet den Dialog direkt
-(`onUpdateFound() { updateDialog.open() }`). Wer aus RAFTNG kommt, erwartet hier eine
+(`onUpdateFound() { updateDialog.open() }`). Wer aus einer der anderen Apps kommt, erwartet hier eine
 Statuszeile — das ist deren Mechanik, nicht unsere. Beim Nachbau ist das eine bewusste
 Wahl, keine Auslassung: siehe 9.2.
 

@@ -2,13 +2,12 @@
 """rc_release_asset.py — hängt das CI-gebaute AppImage an das GitHub-Release
 des Tags (CI-Seite von QTMUX-136).
 
-Herkunft: 1:1 aus EmbyStudio `tools/release/rc_release_asset.py` (EMB-34,
-Commits 3fea49e/67cb27d), angepasst sind nur dieser Text, der User-Agent und der
+Herkunft: 1:1 aus einem Nachbarprojekt, angepasst sind nur dieser Text, der User-Agent und der
 Draft-Text. Logik und Exit-Codes sind unverändert — Fehler dort UND hier beheben.
 
 Warum ein Release-Asset und kein Actions-Artefakt: Die Artefakt-Speicherquota ist
 ACCOUNT-weit (alle Repos von RealNobser teilen sie). Am 2026-09-28 war sie voll;
-EmbyStudios 0.0.4-Tag-Lauf scheiterte dreimal allein am Upload-Schritt, frei wurde
+der Tag-Lauf eines anderen Repos scheiterte dreimal allein am Upload-Schritt, frei wurde
 sie u. a. durch Löschen alter QTmux-AppImage-Artefakte. Release-Assets zählen
 nicht gegen diese Quota.
 

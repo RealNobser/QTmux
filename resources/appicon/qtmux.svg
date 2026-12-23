@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Familiensprache (MacPCAN/RAFTNG/EmbyStudio): randloses Squircle rx 229 auf
+  <!-- Familiensprache (wie MacPCAN): randloses Squircle rx 229 auf
        1024, vertikaler Verlauf, topshine/bottomshade, dünne Glanzkante oben.
        Kein eingebauter Rand — die Kachelgröße normalisiert das System bzw.
        sie ist auf Windows/Linux die volle Leinwand. -->
@@ -36,7 +36,7 @@
   <!-- Prompt-Chevron + Cursor im Zentrum -->
   <path d="M 364 392 L 540 512 L 364 632" fill="none" stroke="#eef1f8" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="598" y="588" width="148" height="58" rx="16" fill="url(#cur)"/>
-  <!-- dünne Glanzkante oben (wie MacPCAN/RAFTNG) -->
+  <!-- dünne Glanzkante oben (wie MacPCAN) -->
   <path d="M 229 8 Q 8 8 8 229" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
   <path d="M 795 8 Q 1016 8 1016 229" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
 </svg>

@@ -2,7 +2,7 @@
 
 // qtmux::safefile — defensives Lesen einer Datei, deren Pfad NICHT von uns stammt.
 //
-// Anlass: Sicherheitsbefund aus RAFTNG (2026-08-06). Dort ließ ein legaler
+// Anlass: Sicherheitsbefund aus einem Nachbarprojekt (2026-08-06). Dort ließ ein legaler
 // HTTP-Aufruf mit `{"path": "/dev/zero"}` den Prozess in zwei Sekunden von 17 MB
 // auf 30,4 GB wachsen — keine Parser-Lücke, sondern ein `QFile::readAll()` auf
 // einen vom Aufrufer benannten Pfad, ohne zu prüfen, ob es überhaupt eine

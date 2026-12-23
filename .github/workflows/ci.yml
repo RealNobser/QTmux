@@ -185,7 +185,7 @@ jobs:
       # Lauf: er ist der Wächter für build-appimage.sh und den linuxdeploy-Pin.
       # Bis 2026-09-28 stand hier ein upload-artifact-Schritt (Tag-/Dispatch-Läufe,
       # retention 7 Tage); die Artefakt-Quota ist aber ACCOUNT-weit und war an
-      # dem Tag voll (EmbyStudios 0.0.4-Tag-Lauf scheiterte dreimal allein am
+      # dem Tag voll (der Tag-Lauf eines anderen Repos scheiterte dreimal allein am
       # Upload). Release-Images reisen seither als Release-Asset (Job unten).
 
       # Selbsttest des Upload-Skripts (Verweigerungsfälle: veröffentlichtes
@@ -202,7 +202,7 @@ jobs:
   # sind auf allen drei Plattformen grün, bevor etwas hochgeht), packt und hängt
   # das Image an das Release des Tags: fehlt es, entsteht ein DRAFT; ein schon
   # veröffentlichtes Release wird verweigert, ebenso ein Tag auf fremdem Commit
-  # (tools/rc_release_asset.py, Vorlage EmbyStudio EMB-34). Nur GITHUB_TOKEN,
+  # (tools/rc_release_asset.py). Nur GITHUB_TOKEN,
   # kein PAT. Release-Assets zählen nicht zur Artefakt-Quota.
   # Eine AppImage-Abnahme (Start/Build-ID im Image) hat die QTmux-CI bewusst
   # NICHT — die Build-ID misst das Release-Rezept am heruntergeladenen Asset.
