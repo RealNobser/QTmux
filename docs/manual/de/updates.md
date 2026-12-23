@@ -17,8 +17,9 @@ flowchart LR
   E --> F["QTmux startet neu"]
 ```
 
-1. **Ansehen.** Ein Klick auf den Hinweis zeigt, was neu ist. „Diese Version überspringen“ blendet sie
-   dauerhaft aus, „Später“ nur für jetzt.
+1. **Ansehen.** Ein Klick auf den Hinweis zeigt, was neu ist. „Später“ schließt den Dialog. Nach „Diese
+   Version überspringen“ meldet die stille Suche diese Version nicht mehr; suchen Sie von Hand, sehen
+   Sie sie weiterhin.
 
    ![Update verfügbar](../images/updates/available-de.png)
 

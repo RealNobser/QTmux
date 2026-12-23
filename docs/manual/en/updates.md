@@ -17,8 +17,8 @@ flowchart LR
   E --> F["QTmux restarts"]
 ```
 
-1. **View.** Click the notice to see what is new. “Skip this version” hides it for good, “Later” only for
-   now.
+1. **View.** Click the notice to see what is new. “Later” closes the dialog. After “Skip this version”, the
+   quiet check no longer announces that version; you still see it when you check by hand.
 
    ![Update available](../images/updates/available-en.png)
 

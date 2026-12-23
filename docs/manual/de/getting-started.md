@@ -8,7 +8,7 @@ Die Pakete liegen auf der [Release-Seite](https://github.com/RealNobser/QTmux/re
 |---|---|---|
 | macOS | `QTmux-<Version>-macos.dmg` | macOS 13 oder neuer, Apple Silicon |
 | Windows | `QTmux-<Version>-win64.msi` oder `…-win64-portable.zip` | 64 Bit (x86) |
-| Linux | `QTmux-<Version>-x86_64.AppImage` | 64 Bit (x86), ein System etwa ab dem Stand von Ubuntu 24.04 |
+| Linux | `QTmux-<Version>-x86_64.AppImage` | 64 Bit (x86), glibc 2.38 oder neuer, also etwa ab Ubuntu 24.04 |
 
 QTmux ist auf keinem der Systeme bei Apple oder Microsoft beglaubigt. Beim ersten Start fragt das
 System deshalb nach. Laden Sie QTmux nur von der Release-Seite.
