@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QCoreApplication>
 #include <QFile>
+#include <QRegularExpression>
 #include <QTranslator>
 
 // QTMUX-117: Die Beschriftungen der Standardknoepfe ("OK", "Cancel", "Save", …) kommen
@@ -21,6 +22,7 @@ private slots:
     void withoutTranslatorLabelsStayEnglish();
     void standardButtonsAreTranslated();
     void unknownLanguageLeavesSourceText();
+    void theEnglishCatalogueHasOneSpellingPerRole();
 };
 
 // Die .qm muss im Ressourcensystem liegen — sonst nuetzt der beste Translator nichts.
@@ -66,6 +68,23 @@ void TestI18n::unknownLanguageLeavesSourceText() {
     QVERIFY(!tr.load(QStringLiteral("qtbase_xx"), QStringLiteral(":/i18n")));
     QCOMPARE(QCoreApplication::translate("QPlatformTheme", "Cancel"),
              QStringLiteral("Cancel"));
+}
+
+// Eine Rolle heißt überall gleich: „Meta coordinator“, nie mit Bindestrich (QTMUX-168).
+void TestI18n::theEnglishCatalogueHasOneSpellingPerRole() {
+    QFile f(QStringLiteral(QTMUX_EN_TS));
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QString ts = QString::fromUtf8(f.readAll());
+    static const QRegularExpression re(QStringLiteral("<translation[^>]*>([^<]*)</translation>"));
+    QStringList wrong;
+    int right = 0;
+    for (auto it = re.globalMatch(ts); it.hasNext();) {
+        const QString t = it.next().captured(1);
+        if (t.contains(QLatin1String("meta-coordinator"), Qt::CaseInsensitive)) wrong << t;
+        else if (t.contains(QLatin1String("meta coordinator"), Qt::CaseInsensitive)) ++right;
+    }
+    QCOMPARE(wrong, QStringList());
+    QVERIFY2(right > 10, qPrintable(QString::number(right)));   // Der Ausdruck trifft den Katalog wirklich.
 }
 
 QTEST_MAIN(TestI18n)

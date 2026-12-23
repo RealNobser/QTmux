@@ -424,6 +424,7 @@ add_test(NAME test_agentstartline COMMAND test_agentstartline)
 if(_qtmux_qtbase_qm)
     qt_add_executable(test_i18n tst_i18n.cpp)
     target_link_libraries(test_i18n PRIVATE Qt6::Test)
+    target_compile_definitions(test_i18n PRIVATE QTMUX_EN_TS="${CMAKE_SOURCE_DIR}/i18n/qtmux_en.ts")
     qt_add_resources(test_i18n "test_qt_translations"
         PREFIX "/i18n"
         BASE "${QT_TRANSLATIONS_DIR}"

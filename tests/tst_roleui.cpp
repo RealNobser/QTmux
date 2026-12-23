@@ -3784,14 +3784,14 @@ private slots:
              "Approve release", "The review in project “Eins” is complete. You approve the release."},
             {"release-vacant", "Auslieferung freigeben",
              "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.", "review-decline",
-             "Approve release", "The review in project “Eins” is complete. The family has no meta-coordinator, so you approve the release."},
+             "Approve release", "The review in project “Eins” is complete. The family has no meta coordinator, so you approve the release."},
             {"release-gone", "Auslieferung freigeben",
              "Die Prüfung in Projekt „Eins“ ist abgeschlossen. Wer die Auslieferung freigeben darf, läuft nicht. Darum liegt es bei Ihnen.", "review-",
              "Approve release", "The review in project “Eins” is complete. Whoever may approve the release isn't running, so it is up to you."},
             {"vacancy", "Stelle unbesetzt", "Das Projekt „Eins“ hat keinen Coordinator.", "assign-",
              "Position vacant", "The project “Eins” has no coordinator."},
             {"vacancy-family", "Stelle unbesetzt", "Die Familie „Werkstatt“ hat keinen Meta-Coordinator.", "assign-",
-             "Position vacant", "The family “Werkstatt” has no meta-coordinator."},
+             "Position vacant", "The family “Werkstatt” has no meta coordinator."},
             {"orphan", "Auftrag ohne Projekt",
              "Das Projekt dieses Auftrags fehlt, und QTmux konnte ihn nicht selbst zurückziehen. Das können Sie tun.", "end-",
              "Task without a project", "This task's project is missing, and QTmux could not withdraw the task on its own. You can."},
@@ -3961,7 +3961,7 @@ private slots:
             const QString shownText = texts.join(QLatin1Char('\n'));
             QVERIFY2(texts.size() > 5 && !raw.match(QString(shownText).remove(QStringLiteral("Lauf %4"))).hasMatch(), qPrintable(shownText));
             if (kind == QLatin1String("release-vacant"))
-                QVERIFY2(shownText.contains(english ? "no meta-coordinator" : "keinen Meta-Coordinator"), qPrintable(shownText));
+                QVERIFY2(shownText.contains(english ? "no meta coordinator" : "keinen Meta-Coordinator"), qPrintable(shownText));
             rig.click(grant ? "decisionAgree" : "decisionDecline");
             rig.click(grant ? "decisionGrant" : "decisionSend");
             QTRY_VERIFY(entryOf().isEmpty());

@@ -5964,7 +5964,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="363"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
-        <translation>The family has no meta-coordinator, so you approve the release.</translation>
+        <translation>The family has no meta coordinator, so you approve the release.</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/TaskDecisionDialog.qml" line="364"/>
@@ -6353,7 +6353,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="98"/>
         <source>Die Familie hat keinen Meta-Coordinator, darum geben Sie die Auslieferung frei.</source>
-        <translation>The family has no meta-coordinator, so you approve the release.</translation>
+        <translation>The family has no meta coordinator, so you approve the release.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="99"/>
@@ -6368,7 +6368,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="102"/>
         <source>Die Familie „%1“ hat keinen Meta-Coordinator.</source>
-        <translation>The family “%1” has no meta-coordinator.</translation>
+        <translation>The family “%1” has no meta coordinator.</translation>
     </message>
     <message>
         <location filename="../qml/overview/WaitingPanel.qml" line="103"/>
@@ -7337,7 +7337,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="711"/>
         <source>Mehrere Meta-Coordinatoren: %1</source>
-        <translation>Several meta-coordinators: %1</translation>
+        <translation>Several meta coordinators: %1</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleOverview.cpp" line="754"/>
@@ -8203,7 +8203,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/core/RoleBrief.cpp" line="161"/>
         <source>Meta-Coordinator</source>
-        <translation>Meta-Coordinator</translation>
+        <translation>Meta coordinator</translation>
     </message>
     <message>
         <location filename="../src/core/RoleBrief.cpp" line="162"/>
@@ -8555,7 +8555,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/core/RoleSet.cpp" line="166"/>
         <source>Die Zeile für die Familie ist immer der Meta-Coordinator.</source>
-        <translation>The row for the family is always the meta-coordinator.</translation>
+        <translation>The row for the family is always the meta coordinator.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleSet.cpp" line="212"/>
@@ -8565,7 +8565,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/core/RoleSet.cpp" line="214"/>
         <source>Die Familie hat schon einen Meta-Coordinator.</source>
-        <translation>The family already has a meta-coordinator.</translation>
+        <translation>The family already has a meta coordinator.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleSet.cpp" line="215"/>
@@ -8585,7 +8585,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/core/RoleSet.cpp" line="220"/>
         <source>Sie haben das Heimatverzeichnis oder die Wurzel gewählt; der Meta-Coordinator arbeitet dann dort.</source>
-        <translation>You chose the home directory or the root; the meta-coordinator will work there.</translation>
+        <translation>You chose the home directory or the root; the meta coordinator will work there.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleSet.cpp" line="221"/>
@@ -8688,7 +8688,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     <message>
         <location filename="../src/core/TaskBook.cpp" line="214"/>
         <source>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</source>
-        <translation>Only the coordinator assigns tasks (the meta-coordinator assigns to coordinators).</translation>
+        <translation>Only the coordinator assigns tasks (the meta coordinator assigns to coordinators).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="216"/>
