@@ -68,7 +68,7 @@ ColumnLayout {
     Text {
         objectName: "planHarmless"
         textFormat: Text.PlainText
-        visible: page.list.length === 0
+        visible: page.list.length === 0 && page.host.line === "none"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: qsTr("Offene Aufträge sind nicht betroffen.")

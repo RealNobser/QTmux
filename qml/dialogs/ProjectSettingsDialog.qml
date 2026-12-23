@@ -20,6 +20,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     padding: 1                  // die Flächen reichen bis an den Rand des Dialogs, nicht darüber
     focusTarget: path
+    forgetFocus: true           // sonst steht das Fenster nach dem Weg über den Rollen-Dialog ohne Fokus da (gemessen)
 
     required property ProjectSettingsDraft core
     property var overview: null             // RoleOverview: Titel und Nummern der Sitzungen
@@ -40,6 +41,7 @@ AppDialog {
     property bool creating: false           // Kasten „Neues Prüfprofil“
     property bool details: false            // einspaltig: Einzelheiten statt Liste
     property var plan: ({ ok: false, error: "" })
+    property string failure: ""             // das letzte Speichern ist gescheitert: der Grund, bis zur nächsten Eingabe
     property var moved: null                // Kasten „Nicht gespeichert“: was der Entwurf verloren hat
     property int generation: 0              // zählt neu geladene Entwürfe; die Seiten lesen dann neu
     property bool busy: false
@@ -68,6 +70,7 @@ AppDialog {
         busy = false
         planning = asking = creating = away = false
         moved = null
+        failure = ""
         details = at.length > 0
         place = at.length > 0 ? at : firstPlace()
         path.cursor = place === "@empty" ? "@add" : place
@@ -90,7 +93,7 @@ AppDialog {
     }
     Connections {
         target: dlg.draft
-        function onChanged() { if (!dlg.busy) { dlg.moved = null; dlg.replan() } }
+        function onChanged() { if (!dlg.busy) { dlg.forgetMoved(); dlg.failure = ""; dlg.replan() } }
     }
     Connections {
         target: dlg.core
@@ -105,7 +108,7 @@ AppDialog {
     function person(uid) {
         const s = overview && overview.revision >= 0 ? overview.session(uid) : null
         return s && s.uid ? { uid: uid, title: s.title, id: s.id, label: s.id >= 0 ? s.title + " #" + s.id : s.title }
-                          : { uid: uid, title: uid, id: -1, label: uid }
+                          : { uid: uid, title: qsTr("Sitzung läuft nicht"), id: -1, label: qsTr("Sitzung läuft nicht") }
     }
     // Sitzungen, die nicht laufen, haben keine Nummer; sie stehen als Zahl am Ende.
     function listed(persons, most, name) {
@@ -237,6 +240,7 @@ AppDialog {
     readonly property bool hasChange: outdated || plan.ok === true && line !== "unchanged" && line !== "input-error"
     readonly property bool canApply: asking || (hasChange && (!planning || !severe || ack.checked))
     readonly property string lineText: {
+        if (failure.length > 0) return failure
         if (outdated) return qsTr("Inzwischen hat sich an anderer Stelle etwas geändert.")
         switch (line) {
         case "problem": return dlg.projectId.length > 0 ? problemText(plan) : ""
@@ -252,7 +256,7 @@ AppDialog {
         return qsTr("Bitte sehen Sie sich zuerst die Folgen an.")
     }
     onLineTextChanged: if (visible) lineSpoken.restart()
-    readonly property string lineLevel: outdated ? "warn" : line === "problem" || line === "input-error" || severe ? "severe" : showsFirst ? "warn" : "info"
+    readonly property string lineLevel: failure.length > 0 ? "severe" : outdated ? "warn" : line === "problem" || line === "input-error" || severe ? "severe" : showsFirst ? "warn" : "info"
 
     function main() {
         if (!canApply || path.menuOpen) return
@@ -274,9 +278,18 @@ AppDialog {
         busy = false
         if (r.ok) { close(); return }
         settle()                            // was jetzt dasteht, hat der Mensch noch nicht gesehen
-        if (!r.plan) { plan = r; return }
+        if (!r.plan) {
+            // Nicht gespeichert. Zurück zum Bearbeiten: Auf der Folgenseite stünde sonst eine Liste, die nichts sagt.
+            restFocus()
+            replan()
+            planning = false
+            failure = plan.ok === true ? problemText(r) : ""       // sonst nennt schon `plan` den Grund
+            path.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
         if (r.error !== "changed") { replan(); return }
-        const lost = r.plan.dropped || []
+        // Ein verlorener Text ist womöglich lang; er bleibt zum Kopieren da, bis der Dialog schließt.
+        const lost = (r.plan.dropped || []).map(d => ({ what: d.what, name: d.name, text: ownText(d) }))
         if (r.plan.changedElsewhere) {
             restFocus()
             busy = true
@@ -291,13 +304,19 @@ AppDialog {
         planning = hasChange
         focusBack()
     }
+    // Das Fenster soll schließen: Gibt es etwas zu verlieren, fragt der Dialog zuerst. Sagt, ob er es tut.
+    function holdsWindow() {
+        if (!visible || !draft.dirty) return false
+        if (!asking) leave()
+        return true
+    }
     function discard() { asking = false; planning = false; close() }
     // Esc und der linke Knopf: immer eine Stufe zurück.
     function back() {
         if (path.dragging) path.cancelDrag()
         else if (asking) stay()
         else if (creating) endCreating()
-        else if (planning) { restFocus(); planning = false; moved = null; replan(); path.forceActiveFocus(Qt.TabFocusReason) }
+        else if (planning) { restFocus(); planning = false; forgetMoved(); replan(); path.forceActiveFocus(Qt.TabFocusReason) }
         else if (!twoColumns && details) { restFocus(); details = false; path.forceActiveFocus(Qt.TabFocusReason) }
         else leave()
     }
@@ -384,7 +403,41 @@ AppDialog {
             dlg.moved && dlg.moved.lost.length > 0
                 ? dlg.fill(qsTr("Von anderer Stelle geändert und darum aus Ihrem Entwurf genommen: %1."), [dlg.moved.lost.map(dlg.lostName).join(", ")]) : "",
             dlg.planning ? qsTr("Unten stehen die Folgen nach neuem Stand.") : ""])
+        Repeater {
+            model: dlg.moved ? dlg.moved.lost.filter(d => d.text.length > 0) : []
+            delegate: Flow {
+                id: lostText
+                required property var modelData
+                property bool copied: false
+                Layout.fillWidth: true
+                spacing: 8
+                Text {
+                    textFormat: Text.PlainText
+                    width: Math.min(implicitWidth, lostText.width)
+                    height: Math.max(implicitHeight, 24)
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.Wrap
+                    text: dlg.lostName(lostText.modelData)
+                    color: Theme.textBright
+                    font.pixelSize: 13
+                }
+                UpdateButton {
+                    objectName: "copyLostText"
+                    singleHeight: 24
+                    text: lostText.copied ? qsTr("Kopiert") : qsTr("Ihren Text kopieren")
+                    Accessible.name: text + ", " + dlg.lostName(lostText.modelData)
+                    onClicked: { App.copyToClipboard(lostText.modelData.text); lostText.copied = true }
+                }
+            }
+        }
     }
+    function ownText(d) {
+        const s = d.what === "step" || d.what === "step-instructions" ? draft.step(d.id) : null
+        const p = d.what === "profile" || d.what === "profile-description" ? draft.profile(d.id) : null
+        return s ? s.instructions.trim() : p ? p.description.trim() : ""
+    }
+    // Der Kasten geht mit der nächsten Eingabe, solange kein Text darin noch zu holen ist.
+    function forgetMoved() { if (!moved || !moved.lost.some(d => d.text.length > 0)) moved = null }
     function lostName(d) {
         switch (d.what) {
         case "step": return fill(qsTr("Prüfschritt „%1“"), [d.name])

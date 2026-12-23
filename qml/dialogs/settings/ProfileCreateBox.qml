@@ -70,19 +70,26 @@ NoticeBox {
             onSubmitted: box.create()
         }
     }
-    RowLayout {
+    // Bricht um statt zu drücken: Eine Knopfreihe, die nicht schmaler werden kann, schöbe den ganzen Kasten hinaus.
+    Flow {
+        id: actions
+        Layout.alignment: Qt.AlignRight
+        Layout.maximumWidth: implicitWidth
         Layout.fillWidth: true
         spacing: 8
-        Item { Layout.fillWidth: true }
         UpdateButton {
             objectName: "newProfileCancel"
             singleHeight: 28
+            width: Math.min(implicitWidth, actions.width)
+            wrapText: true
             text: qsTr("Abbrechen")
             onClicked: box.host.endCreating()
         }
         UpdateButton {
             objectName: "newProfileCreate"
             singleHeight: 28
+            width: Math.min(implicitWidth, actions.width)
+            wrapText: true
             role: "Primary"
             enabled: box.ready
             text: qsTr("Anlegen und verlangen")

@@ -1669,7 +1669,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
     Dialog zeigt, was er aus dem Entwurf nahm. Auf der Folgenseite bleibt stehen, was der Mensch gerade liest.
   - Esc und „Abbrechen“ gehen eine Stufe zurück; mit Änderungen fragt die Fußzeile „Änderungen verwerfen?“, auch nach einem
     Klick neben den Dialog. 🔑 `NoAutoClose` meldet den nicht: Er kommt über `Overlay.pressed` ohne Ort, ob die Maus im Dialog
-    steht, sagt ein `HoverHandler`.
+    steht, sagt ein `HoverHandler`. Schließt jemand das Fenster oder beendet QTmux, fragt zuerst der Dialog
+    (`draftHoldsWindow` in `Main.qml`), auch wenn sein Entwurf hinter dem Rollen-Dialog wartet; ein schon bestätigtes Beenden
+    hält er nicht auf.
+  - Verlorener Text (Prüfanweisung, Beschreibung) bleibt nach „von anderer Stelle geändert“ zum Kopieren stehen, bis der Dialog
+    schließt. Scheitert das Speichern, steht der Grund in der Folgenzeile, und der Entwurf bleibt.
   - Ohne Prüfer führt „Sitzung zum Tester machen …“ zu „Rolle und Zugehörigkeit“ und zurück (`away`, `resume()`); der
     Entwurf bleibt, die Rolle gilt sofort. Kam der Mensch von dort, fehlt der Knopf. Unter 640 px Breite eine Spalte.
 - **Rollensatz für eine Familie:** derselbe Dialog mit `startFamily(id)`: nur der Meta-Coordinator, Vorgabe das gemeinsame

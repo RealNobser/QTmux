@@ -1996,7 +1996,64 @@ private slots:
         QTRY_VERIFY(!settings->property("visible").toBool());
         QVERIFY(!role->property("visible").toBool());
         QCOMPARE(m_store->hierarchy().project(id)->gates.first().name, QStringLiteral("Anders"));
-        if (keysArrive()) QTRY_VERIFY(terminalHasFocus());
+        if (keysArrive()) QTRY_VERIFY(terminalHasFocus() && m_win->activeFocusItem());
+    }
+    // Fenster schließen oder QTmux beenden mit ungespeichertem Entwurf (QTMUX-187): Es fragt erst der Dialog, und nur er.
+    void closingAsksForTheDraftFirst()
+    {
+        using namespace qtmux::hierarchy;
+        showWindow(0);
+        QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog")), *quit = byId(QStringLiteral("quitConfirmDialog"));
+        const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("entwurf");
+        const QVariant asked = m_win->property("confirmQuit");
+        Project p;
+        p.id = p.name = id;
+        p.gates = {Gate{GateKind::Test, {}, QStringLiteral("g1"), QStringLiteral("Test"), {}}};
+        QVERIFY(m_store->upsertProject(p));
+        const auto tidy = qScopeGuard([&] {
+            settings->setProperty("away", false);
+            m_win->setProperty("confirmQuit", asked);
+            for (QObject *d : {role, settings, quit}) QMetaObject::invokeMethod(d, "close");
+            m_store->clearMembership(who);
+            m_store->removeProject(id);
+        });
+        const auto part = [&](const char *n) { return itemNamed(settings->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n)); };
+        const auto asksOnlyHere = [&] {
+            return QTest::qWaitFor([&] { return settings->property("asking").toBool(); }) && settings->property("visible").toBool()
+                   && !quit->property("visible").toBool() && m_win->isVisible();
+        };
+        const auto edit = [&] {
+            part("stepName")->setProperty("text", QStringLiteral("Anders"));
+            return QMetaObject::invokeMethod(part("stepName"), "textEdited");
+        };
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QVERIFY(edit());
+        m_win->close();
+        QVERIFY(asksOnlyHere());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsCancel"), "clicked"));      // weiter bearbeiten
+        QVERIFY(QMetaObject::invokeMethod(m_win, "requestQuit"));
+        QVERIFY(asksOnlyHere());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsCancel"), "clicked"));
+        // Wartet der Entwurf hinter dem Rollen-Dialog, kommt er dafür zurück.
+        QVERIFY(QMetaObject::invokeMethod(settings, "requestRole", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("tester")), Q_ARG(QVariant, QString())));
+        QTRY_VERIFY(role->property("opened").toBool() && !settings->property("visible").toBool());
+        m_win->close();
+        QVERIFY(asksOnlyHere());
+        QTRY_VERIFY(!role->property("visible").toBool());
+        QVERIFY(dialogsSettled(settings) && QMetaObject::invokeMethod(part("settingsApply"), "clicked"));       // verwerfen
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QCOMPARE(m_store->hierarchy().project(id)->gates.first().name, QStringLiteral("Test"));
+        if (keysArrive()) QTRY_VERIFY2(terminalHasFocus() && m_win->activeFocusItem(), "nach dem Verwerfen gehoert die Tastatur wieder dem Terminal");
+        // Ohne Entwurf fragt wie immer nur QTmux.
+        m_win->setProperty("confirmQuit", true);
+        m_win->close();
+        QTRY_VERIFY(quit->property("opened").toBool());
+        QVERIFY(m_win->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(quit, "reject"));
+        QTRY_VERIFY(!quit->property("visible").toBool());
+        // `activeFocusItem` dazu: Die Fokuskette allein sieht auch dann heil aus, wenn keine Taste mehr ankommt.
+        if (keysArrive()) QTRY_VERIFY(terminalHasFocus() && m_win->activeFocusItem());
     }
     // Während die Projekteinstellungen aus dem Rollen-Dialog offen sind, endet die Sitzung oder verschwindet das
     // Projekt: Der Rollen-Dialog kommt zurück, sagt es und lässt nichts übernehmen.

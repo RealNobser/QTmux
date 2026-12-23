@@ -20,6 +20,8 @@ Die Quelltexte liegen in [`referenz/`](referenz/). Verbindlich sind Maße, Abst�
 
 Der Prototyp rechnet die Folgen nur vereinfacht vor. Maßgeblich bleibt `ProjectSettingsSetup::planChange`. Die Auftragsnummern und die zusätzlichen Auftragsnamen auf den Tafeln sind erfunden.
 
+> **Vermerk nach dem Bau:** `ProjectSettingsSetup::planChange` gibt es nicht mehr. Maßgeblich ist `ProjectSettingsDraft::plan`.
+
 Nur als Text festgelegt und nicht gezeichnet sind: Zähler der Prüfanweisung, doppelter Name eines Prüfprofils, fehlendes Prüfprofil an Schritt oder Reviewer, Menü ohne passende Sitzung, „kein Prüfer im Projekt“ am Auftrag und die einspaltige Fassung unter 640 px.
 
 ## Grundregel

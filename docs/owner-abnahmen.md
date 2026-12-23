@@ -302,7 +302,8 @@ ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: applicatio
   Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“.
   *Erwartet:* „Keine Änderungen.“
 - **P5, nichts geht still verloren:** Bei „Test“ den Namen ändern, dann neben den Dialog klicken. *Erwartet:* Unten „Änderungen
-  verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter, Esc fragt wieder, „Verwerfen“ schließt.
+  verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe Rückfrage, QTmux läuft weiter. „Verwerfen“
+  schließt den Dialog, ein zweites ⌘Q fragt wie immer nach dem Beenden („Abbrechen“).
 - **P6, nur mit Tasten:** Projekteinstellungen öffnen. ↓ und ↑ wählen links, Alt+↓ verschiebt, Entf entfernt, Enter auf der
   durchgestrichenen Zeile holt sie zurück. Tab geht nach rechts. In der Prüfanweisung macht Enter eine neue Zeile. Mit der Maus einen
   Schritt links nach unten ziehen, Esc beim Ziehen bricht ab.

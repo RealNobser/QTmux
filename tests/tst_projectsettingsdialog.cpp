@@ -16,6 +16,8 @@
 #include "UiTestEnv.h"
 #include "UpdateBridge.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -25,6 +27,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QTranslator>
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -215,6 +218,7 @@ class TestProjectSettingsDialog : public QObject {
                         readonly property var ids: ({ c1: 1, w1: 2, t1: 3, r1: 4, rf: 9, x7: 7, x8: 8 })
                         function session(uid) {
                             const n = ids[uid]
+                            if (uid.startsWith("fort")) return ({})     // kennt die Übersicht gar nicht
                             return n === undefined ? { uid: uid, id: -1, title: "Sitzung läuft nicht" } : { uid: uid, id: n, title: "Lauf %2 " + uid }
                         }
                         function sessionsWithoutRole(p) { return [{ uid: "x7", inProject: true }, { uid: "x8", inProject: false }] }
@@ -228,6 +232,16 @@ class TestProjectSettingsDialog : public QObject {
         QTRY_COMPARE(r.win->size(), size);
         r.dlg = r.win->property("dlg").value<QObject *>();
         open(r);
+    }
+    /// Danach ist geschehen, was ein Ereignis eben für „gleich“ vorgemerkt hat (`Qt.callLater`, 0-ms-Zeitgeber),
+    /// auch was das wieder vormerkt: Diese Zeitgeber kommen hinter allem, was schon in der Schleife steht.
+    static void afterwards()
+    {
+        for (int i = 0; i < 5; ++i) {
+            bool over = false;
+            QTimer::singleShot(0, qApp, [&over] { over = true; });
+            QTRY_VERIFY(over);
+        }
     }
     static void open(Rig &r)
     {
@@ -485,6 +499,32 @@ private slots:
         QVERIFY(r.item("noChecker") && !r.item("makeChecker"));
     }
 
+    // Eine Kennung steht nie an der Oberfläche, auch nicht, wenn die Übersicht eine Sitzung nicht kennt.
+    void noRawIdOfACheckerIsShown()
+    {
+        for (const bool family : {false, true}) {
+            Rig r;
+            LOAD(r, true);
+            Hierarchy h = r.h();
+            for (const char *uid : {"r1", "rf"}) h.clearMembership(QString::fromLatin1(uid));
+            const NodeRef at = family ? NodeRef{NodeKind::Family, "F1"} : NodeRef{NodeKind::Project, "P1"};
+            h.setMembership({QStringLiteral("fort-4711"), at, Role::Reviewer, "intern"});
+            r.store.replace(h);
+            QTRY_COMPARE(r.text("rowSub", 1), QStringLiteral("Reviewer 1 läuft nicht · ohne Anweisung"));
+            r.choose(QStringLiteral("Lesen"));
+            QCOMPARE(r.count("checkerChip"), 1);
+            QCOMPARE(r.item("checkerChip")->property("label").toString(), QStringLiteral("Sitzung läuft nicht"));
+            r.choose(QStringLiteral("profilesRow"));
+            QStringList all;
+            const std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
+                all << i->property("text").toString();
+                for (QQuickItem *c : i->childItems()) walk(c);
+            };
+            walk(r.dlg->property("contentItem").value<QQuickItem *>());
+            QVERIFY2(all.filter(QStringLiteral("4711")).isEmpty(), qPrintable(all.filter(QStringLiteral("4711")).join(u'|')));
+        }
+    }
+
     void limitAndRelease()
     {
         Rig r;
@@ -686,6 +726,96 @@ private slots:
         QCOMPARE(r.chain().first(), QStringLiteral("Andere Tests"));
     }
 
+    // Der eigene Text, den jemand anderes überholt hat, lässt sich holen, auch nach „Zurück“ und weiterem Tippen.
+    void lostTextCanBeCopied()
+    {
+        Rig r;
+        LOAD(r, true);
+        const QString mine = QStringLiteral("Meine <b>lange</b> Anweisung,\nzweite Zeile %1.");
+        r.type("stepInstructions", mine);
+        r.choose(QStringLiteral("profilesRow"));
+        r.type("profileAbout", QStringLiteral("Meine Beschreibung"));
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QStringLiteral("6"));
+        r.change([](Project &p) {
+            p.gates[0].instructions = QStringLiteral("Andere.");
+            p.profileDetails[QStringLiteral("intern")].description = QStringLiteral("Andere Beschreibung");
+        });
+        r.click("settingsApply");
+        QVERIFY(r.dlg->property("planning").toBool());
+        QCOMPARE(r.count("copyLostText"), 2);
+        QGuiApplication::clipboard()->clear();
+        r.click("copyLostText", 1);                     // der Kern nennt die Prüfprofile zuerst
+        QCOMPARE(QGuiApplication::clipboard()->text(), mine);
+        QCOMPARE(r.text("copyLostText", 1), QStringLiteral("Kopiert"));
+        r.click("settingsCancel");
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QStringLiteral("7"));
+        QCOMPARE(r.count("copyLostText"), 2);
+        r.click("copyLostText");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("Meine Beschreibung"));
+        r.click("settingsApply");
+        QCOMPARE(r.p().maxSessions, 7);
+        QCOMPARE(r.p().gates.at(0).instructions, QStringLiteral("Andere."));
+    }
+
+    // Gescheitert heißt: Der Grund steht da, nichts gibt Entwarnung, und ein zweiter Versuch geht.
+    void failedSavingSaysWhy()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.task(State::Approved, QStringLiteral("T"));
+        QMetaObject::invokeMethod(r.dlg, "addStep", Q_ARG(QVariant, "review"), Q_ARG(QVariant, "Review"));
+        r.click("settingsApply");
+        r.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) { if (why) *why = QStringLiteral("Platte voll"); return false; });
+        r.click("settingsApply");
+        QVERIFY(r.open() && !r.dlg->property("planning").toBool());
+        QVERIFY2(r.line().contains(QStringLiteral("Platte voll")), qPrintable(r.line()));
+        QVERIFY(!r.item("planHarmless"));
+        QCOMPARE(r.count("stepRow"), 3);
+        r.store.setWriterForTest(nullptr);
+        r.click("settingsApply");
+        QVERIFY(r.dlg->property("planning").toBool());
+        r.click("settingsApply");
+        QCOMPARE(r.chain().size(), 3);
+        QTRY_VERIFY(!r.open());
+
+        // Das Projekt verschwindet, während die Folgen dastehen.
+        open(r);
+        r.click("stepRemove");
+        r.click("settingsApply");
+        QVERIFY(r.dlg->property("planning").toBool());
+        if (r.item("severeCheck")) r.item("severeCheck")->setProperty("checked", true);
+        Hierarchy h = r.h();
+        h.removeProject(QStringLiteral("P1"));
+        r.store.replace(h);
+        r.click("settingsApply");
+        QCOMPARE(r.line(), QStringLiteral("Dieses Projekt gibt es nicht mehr."));
+        QVERIFY(!r.item("planHarmless") && !r.mainFree());
+    }
+
+    // Während der Sperrzeit speichert auch Enter aus einem Feld nicht, obwohl die Änderung harmlos ist.
+    void nothingIsSavedWhileLocked()
+    {
+        Rig r;
+        LOAD(r, true);
+        NEEDS_ACTIVE_WINDOW(r.win);
+        r.choose(QStringLiteral("maxRow"));
+        r.type("maxSessions", QStringLiteral("5"));
+        QVERIFY(r.mainFree());
+        r.item("maxSessions")->forceActiveFocus(Qt::TabFocusReason);
+        QObject *lock = r.dlg->property("settleLock").value<QObject *>();
+        lock->setProperty("interval", 60000);
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "settle"));
+        QVERIFY(!r.item("settingsApply")->isEnabled());
+        QTest::keyClick(r.win, Qt::Key_Return);
+        QVERIFY(QMetaObject::invokeMethod(r.dlg, "main"));
+        QCOMPARE(r.p().maxSessions, 0);
+        QVERIFY(dialogsSettled(r.dlg));
+        QTest::keyClick(r.win, Qt::Key_Return);         // Positivkontrolle
+        QTRY_COMPARE(r.p().maxSessions, 5);
+    }
+
     void nothingLeftOfTheDraftShowsTheEditor()
     {
         Rig r;
@@ -836,7 +966,7 @@ private slots:
                 QRectF(0, 0, r.dlg->property("width").toReal(), r.dlg->property("height").toReal()));
             for (const QPointF &p : {box.topLeft() + QPointF(30, 20), box.center(), box.bottomLeft() + QPointF(30, -10)}) {
                 press(p.toPoint());
-                QTest::qWait(20);
+                afterwards();
                 QVERIFY(r.open() && r.line() != QStringLiteral("Änderungen verwerfen?"));
             }
             // Ein Druck auf einen Knopf, danach einer in ein Feld.
@@ -846,7 +976,7 @@ private slots:
                 for (int round = 0; round < 2; ++round)
                     for (const char *name : {"addProfile", "profileName"}) {
                         press(at(name));
-                        QTest::qWait(20);
+                        afterwards();
                         QVERIFY2(r.line() != QStringLiteral("Änderungen verwerfen?"), name);
                     }
             }
@@ -855,7 +985,7 @@ private slots:
             QTRY_COMPARE(r.line(), QStringLiteral("Änderungen verwerfen?"));
             QVERIFY(r.open());
             press(QPoint(10, 10));
-            QTest::qWait(30);
+            afterwards();
             QVERIFY(r.open());
         }
     }
@@ -880,9 +1010,10 @@ private slots:
             const auto press = [&](bool repeat) { qt_handleKeyEvent(r.win, QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"), repeat); };
             press(false);
             for (int i = 0; i < 5; ++i) press(true);
-            QTest::qWait(50);
+            QVERIFY(dialogsSettled(r.dlg));        // die Sperrzeit ist vorbei, die Taste noch unten
             for (int i = 0; i < 5; ++i) press(true);
             QTest::keyRelease(r.win, Qt::Key_Return);
+            afterwards();
             QCOMPARE(written.size(), moved ? 0 : 1);
             QCOMPARE(r.p().maxSessions, moved ? 0 : 7);
             QCOMPARE(r.open(), moved);

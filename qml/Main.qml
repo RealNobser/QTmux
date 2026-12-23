@@ -648,7 +648,15 @@ ApplicationWindow {
     // samt laufender Prozesse ohne Vorwarnung mit. `quitConfirmed` schaltet die
     // Rückfrage für den bestätigten Durchlauf ab (sonst fragte onClosing erneut).
     property bool quitConfirmed: false
+    // Ein ungespeicherter Entwurf der Projekteinstellungen, auch einer, der hinter „Rolle und Zugehörigkeit“ wartet:
+    // zuerst dessen Rückfrage. Ein schon bestätigtes Beenden hält er nicht mehr auf.
+    function draftHoldsWindow() {
+        if (quitConfirmed) return false
+        if (projectSettingsDialog.away && projectSettingsDialog.draft.dirty) roleDialog.close()   // holt ihn zurück
+        return projectSettingsDialog.holdsWindow()
+    }
     function requestQuit() {
+        if (draftHoldsWindow()) return
         if (confirmQuit && !quitConfirmed && sessions.count > 0) {
             quitConfirmDialog.open()
             return
@@ -2147,6 +2155,7 @@ ApplicationWindow {
     // Beenden-Aktion abzufangen; umgekehrt greift die Rückfrage hier auch für das
     // Fenster-Schließkreuz und Alt+F4.
     onClosing: (close) => {
+        if (window.draftHoldsWindow()) { close.accepted = false; return }
         if (window.confirmQuit && !window.quitConfirmed && sessions.count > 0) {
             close.accepted = false
             quitConfirmDialog.open()
@@ -4550,7 +4559,7 @@ ApplicationWindow {
               run: function(){ window.toggleOverview() } },
         ].concat(roleOverview.nodeChoices().filter(n => n.kind === "project").map(n => (
             { safe: true, title: qsTr("Projekteinstellungen: %1 …").arg(n.label), sub: "", icon: "gear",
-              keywords: "projekt prüfkette prüfprofil höchstzahl auslieferung tor review test",
+              keywords: "projekt prüfkette prüfprofil höchstzahl auslieferung prüfschritt prüfanweisung prüfer review test",
               run: function(){ window.openProjectSettings(n.id) } })),
             familyDialog.setup.families().map(f => (
             { safe: true, title: qsTr("Rollensatz für die Familie: %1 …").arg(f.name), sub: "", icon: "robot",

@@ -636,6 +636,11 @@ target_compile_definitions(test_projectsettingsdialog PRIVATE QTMUX_EN_QM="${CMA
 add_test(NAME test_projectsettingsdialog COMMAND test_projectsettingsdialog)
 set_tests_properties(test_projectsettingsdialog PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Dasselbe mit breiten Zeichen wie auf dem Windows-Runner ohne Schriften: Eine Knopfreihe, die nicht umbricht,
+# schiebt dort die Seite hinaus.
+add_test(NAME test_projectsettingsdialog_wide COMMAND test_projectsettingsdialog)
+set_tests_properties(test_projectsettingsdialog_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
 if(WIN32)
     set_target_properties(test_projectsettingsdialog PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
