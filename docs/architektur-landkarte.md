@@ -4,6 +4,8 @@
 > Vorschlag machst. Die Analyse war **nicht beauftragt** — sie ist Befund, kein Auftrag.
 > Ausgelagert am 2026-08-07 aus der `CLAUDE.md` (dort stand sie in jeder Session im Kontext,
 > gebraucht wird sie nur bei Umbauten).
+>
+> Stand der Zahlen: 2026-08-01, soweit kein anderes Datum dabeisteht.
 
 ## Befund
 
@@ -22,7 +24,7 @@ Layout-Serialisierer.
    4.524 Zeilen. Die Inline-Dialoge stehen noch aus.
 2. Layout-Baum und Persistenz als **testbare C++-Klasse** in `core`.
 3. Damit entfällt die QML-Brücke — **13 der 39 MCP-Tools brauchen heute die geladene UI**,
-   weshalb der `McpServer` keinen einzigen Test hat. **25 Tools wären schon jetzt testbar.**
+   weshalb der `McpServer` damals keinen einzigen Test hatte (heute prüfen ihn `tests/tst_mcp*.cpp`).
 
 ## Kleinere Punkte
 

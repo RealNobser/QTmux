@@ -10,8 +10,6 @@
 > über den Jira-Status geführt; ein Befund bei der Abnahme öffnet das Ticket wieder oder
 > erzeugt ein Folgeticket.
 
-**Stand 2026-08-10: 29 Tickets offen.**
-
 ## Vorbedingungen für jede Abnahme
 
 ⚠️ Abnahmen brauchen eine **frisch gebaute** Instanz. Solange die Produktivinstanz aus einem

@@ -12,7 +12,6 @@
     - Qt 6.x msvc2022_64 inkl. SerialPort-Add-on.
     - WiX CLI als dotnet-Tool, FREIE Version (v4 oder v5 — v6/v7 verlangen die
       OSMF-Fee):  dotnet tool install --global wix --version 5.0.2
-                  wix extension add -g WixToolset.UI.wixext/5.0.2   (optional)
 
   Aufruf (aus der Repo-Wurzel, in einer Dev-Shell / vcvars):
     powershell -ExecutionPolicy Bypass -File installer\build-msi.ps1 -Version 1.12.0

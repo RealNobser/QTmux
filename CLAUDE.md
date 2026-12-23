@@ -660,7 +660,7 @@ Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, p
   bewusst leer, weil die CLIs hier nicht installiert sind (ein ungeprüftes Flag sähe für den
   Anwender wie ein QTmux-Fehler aus).
 - **Architektur-Landkarte** (Vollanalyse 2026-08-01, nicht beauftragt): C++ sauber, die
-  Schulden sitzen in `qml/Main.qml` (~4.700 LOC). Befund und Abbaupfad stehen in
+  Schulden sitzen in `qml/Main.qml`. Befund und Abbaupfad stehen in
   [docs/architektur-landkarte.md](docs/architektur-landkarte.md) — **vor** jedem
   strukturellen Umbau dort lesen.
 
@@ -762,7 +762,7 @@ und **„Online-Update (QTMUX-125)"** (Seiten-IDs in `CLAUDE.local.md`). Die
 **Benutzerdoku** trägt seit 2026-08-03 zusätzlich den Abschnitt „Aktuell bleiben
 (Online-Update)" — beide Systeme gepflegt.
 
-### Owner-Abnahmen offen — **29 Tickets**, je umgesetzt + selbst verifiziert
+### Owner-Abnahmen offen, je umgesetzt + selbst verifiziert
 
 **Die Liste samt Abnahme-Rezept je Ticket steht in
 [docs/owner-abnahmen.md](docs/owner-abnahmen.md)** — sie ist Arbeitsvorrat und gehört
@@ -855,7 +855,6 @@ Nachschlagewerk braucht man aber nur beim Anfassen des jeweiligen Themas.
 | Datei | Wann sie zu lesen ist |
 |---|---|
 | **[docs/feature-referenz.md](docs/feature-referenz.md)** | **Bevor du an einem Feature arbeitest.** Mechanik und Begründungen zu: Rendering/Glyph-Atlas · Terminal-Verhalten (Maus, Tasten, Scrollback, Links, OSC) · PTY-Layer · Sessions & UI (Persistenz, Gruppen, Palette, Prefs, Agenten-Wiederherstellung, Warteschlange) · Online-Update inkl. Proxy · QML-/Theming-Lektionen · macOS-Spezifika · Vault/Profile · Plugins · MCP-Server. |
-| **[docs/update-dialog-spec.md](docs/update-dialog-spec.md)** | **Bevor du den Update-Dialog anfasst.** Er ist seit 2026-08-07 die **Vorlage für alle drei Desktop-Apps** (Owner); der geteilte Widgets-Dialog entsteht danach im Hub. Die Spec beschreibt Zustände, Layout, alle Texte in DE/EN, Verhalten und die Gründe. Wer den Dialog ändert, ändert die Vorlage — Spec mitziehen. |
 | **[docs/e2e-fallen.md](docs/e2e-fallen.md)** | **Bevor du irgendetwas misst**, das über `ctest` hinausgeht — MCP-E2E, `--screenshot`, GUI-Automatisierung, Messung an einer laufenden Instanz. Enthält die Fälle, in denen das **Messmittel** log (falsch-positive Gegentests, Detektor-Blindheit, Screenshot-Eigenheiten je Plattform). |
 
 ⚠️ **Die Auslagerung ist keine Erlaubnis, sie zu überspringen.** Wer eine Änderung an einem

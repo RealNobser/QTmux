@@ -20,10 +20,10 @@ Job **`linux-release`** — nur Tag-Pushes `v*`, `needs: build`, **`contents: wr
 dort** (Workflow-Standard `contents: read`; `permissions` kennt keine Ausdrücke, darum ein
 eigener Job), Fork-Riegel, nur `GITHUB_TOKEN`. Er prüft Tag = `v<CMakeLists-Version>`,
 baut Release ohne Tests, packt und hängt das Image per
-[tools/rc_release_asset.py](tools/rc_release_asset.py) an das Release des Tags: fehlt es,
+[tools/rc_release_asset.py](../tools/rc_release_asset.py) an das Release des Tags: fehlt es,
 entsteht ein **Draft**; ein **veröffentlichtes** Release und ein Tag auf **fremdem Commit**
 werden verweigert, danach Rücklesen (Größe + sha256-Digest). Selbsttest ohne Netz
-[tools/test_rc_release_asset.py](tools/test_rc_release_asset.py) läuft im Linux-Matrix-Job
+[tools/test_rc_release_asset.py](../tools/test_rc_release_asset.py) läuft im Linux-Matrix-Job
 (Mutationsprobe: beide Verweigerungen aus → rot). Eine AppImage-**Abnahme** in der CI hat
 QTmux nicht (anders als EmbyStudio) — die Build-ID misst das Release-Rezept am
 heruntergeladenen Asset. Probe: Wegwerf-Tag `appimage-probe-1` (Lauf `36484293842`,

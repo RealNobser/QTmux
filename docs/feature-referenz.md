@@ -2236,8 +2236,6 @@ trägt keine Quarantäne (QTMUX-146) · er ersetzt den Zielnamen, statt hineinzu
 Produktbindung, Seriennummer und Größengrenze (QTMUX-159) · die Ein-Versuch-Regel beim
 Proxy-Passwort (QTMUX-129).
 
-**Regressionsliste:** [docs/update-regressionsliste.md](update-regressionsliste.md).
-
 **Nächste Version veröffentlichen — das Rezept:**
 1. Bump an den Stellen aus den Konventionen; `qtmux_version.h` danach **gegenlesen**.
 2. Alle drei Plattformen bauen + testen, committen, pushen, CI abwarten.

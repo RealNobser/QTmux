@@ -20,7 +20,7 @@ Instanz als Linker-Sperre und der Qt-Pfad des `windows`-Presets):
 >   Debug; im Skript **gequotet**, damit ein Anzeigename („Windows (MSVC)") sauber als
 >   `No such preset` scheitert statt die Batch-Zeile zu zerlegen.
 > - **Build-Knopf/Palette** ruft cmake selbst → braucht den Wrapper
->   [tools/cmake-vsdev.cmd](tools/cmake-vsdev.cmd), eingetragen als `"cmake.cmakePath"` in den
+>   [tools/cmake-vsdev.cmd](cmake-vsdev.cmd), eingetragen als `"cmake.cmakePath"` in den
 >   **Benutzer**-Einstellungen (nicht ins Repo: `.vscode/settings.json` gilt auch für
 >   macOS/Linux). `configureOnOpen`/`configureOnEdit`/`automaticReconfigure` bleiben trotzdem
 >   **aus** — `automaticReconfigure` feuert beim **Preset-Wechsel**.
@@ -42,7 +42,7 @@ Instanz als Linker-Sperre und der Qt-Pfad des `windows`-Presets):
 
 ## Vendoring-Wächter
 
-- 🔑 **Vendoring-Wächter [tools/check-updater-sync.sh](tools/check-updater-sync.sh)** —
+- 🔑 **Vendoring-Wächter [tools/check-updater-sync.sh](check-updater-sync.sh)** —
   prüft **vier** Kontrakte (seit 2026-08-12 Updater-Kern `third_party/updater/update/`,
   CAN-Plugin-Auswahl `plugins/macpcan/vendor/`, msiexec-Smoke `installer/…smoke…`; seit
   2026-10-07 die macOS-Signatur `installer/macos/sign-bundle.sh`) jeweils

@@ -103,7 +103,7 @@ Ergänzung zur Liste der Versions-Bump-Stellen in der Wurzel-`CLAUDE.md` (Abschn
   `ValidatePattern`): Ein Pflichtparameter kann nicht veralten. Kein Aufrufer bricht daran —
   `build-release.ps1` liest die Version aus `CMakeLists.txt` und reicht sie durch.
   📋 Vollständige Analyse als **Vorlage für die anderen fünf Repos**:
-  [docs/versionsquellen.md](docs/versionsquellen.md) — dort auch die Kernfalle für die
+  [docs/versionsquellen.md](../docs/versionsquellen.md) — dort auch die Kernfalle für die
   workspace-weite Build-ID `<version>+<hash>[-dirty]`: `configure_file` friert den Hash zur
   **Configure**-Zeit ein (ein Commit löst kein Re-Configure aus), er muss zur **Build**-Zeit
   entstehen. Und: Die Build-ID ist eine **Anzeige**, nie eine Vergleichsgröße — in

@@ -9,7 +9,7 @@
   ausgeführt, `identity` unverändert an `ssh -i` durchgereicht. Gehärtet sind die vier
   Stellen, die einen fremden Pfad wirklich öffnen: `SettingsIo`-Import, Farbschema-Import,
   die beiden Scrollback-Dumps und der Vergleich in `ShellIntegration`.
-  📋 Nachprüfen mit [tools/fuzz_mcp.py](tools/fuzz_mcp.py) — 51 Fälle, prüft **nach jeder
+  📋 Nachprüfen mit [tools/fuzz_mcp.py](../../tools/fuzz_mcp.py) — 51 Fälle, prüft **nach jeder
   Anfrage**, ob der Prozess noch lebt (sonst meldet so ein Lauf nur „es hat nicht geknallt",
   statt zu sagen, welcher Aufruf getötet hätte). ⚠️ Nur gegen eine **eigene** Instanz auf
   eigenem Port — QTmux hält Terminal-Sessions.

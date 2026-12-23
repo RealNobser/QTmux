@@ -12,7 +12,7 @@
   Eintrag zu dem aus `qtbase_de` (dort korrekt „Abbrechen") — also eine latente Regression
   von QTMUX-117. Unsichtbar blieb sie nur, weil Qt die Translator in **umgekehrter
   Installationsreihenfolge** befragt und `qtbase` zuletzt installiert wird: Ein Vertauschen
-  der zwei `swapTranslator`-Zeilen in [main.cpp](src/app/main.cpp) hätte QTMUX-117 still
+  der zwei `swapTranslator`-Zeilen in [main.cpp](../src/app/main.cpp) hätte QTMUX-117 still
   zurückgedreht. **Merke:** Ein Test, der Fremdtexte abfragt, wird sonst zur
   Übersetzungsquelle. Kontrollgröße nach der Eingrenzung: **kein `QPlatformTheme`-Kontext**
   in den `.ts` (eine absolute Quelltext-Zahl veraltet mit jedem Feature und taugt nicht als
