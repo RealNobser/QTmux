@@ -48,7 +48,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             spacing: 4
-            Text { textFormat: Text.PlainText; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
             DialogField {
                 id: nameField
                 objectName: "stepName"
@@ -92,7 +92,7 @@ ColumnLayout {
         visible: page.review
         Layout.fillWidth: true
         spacing: 4
-        Text { textFormat: Text.PlainText; text: qsTr("Wer das Review machen darf"); color: Theme.muted; font.pixelSize: 12 }
+        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wer das Review machen darf"); color: Theme.muted; font.pixelSize: 12 }
         AppComboBox {
             id: profileBox
             objectName: "stepProfile"
@@ -185,9 +185,12 @@ ColumnLayout {
             color: Theme.danger
             font.pixelSize: 12
         }
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 8
+            // Bleibt neben „Vorlage einsetzen“ kaum Platz für den Satz, steht der Knopf darunter.
+            columns: template.visible && page.width < template.implicitWidth + 180 ? 1 : 3
+            columnSpacing: 8
+            rowSpacing: 4
             Text {
                 objectName: "instructionsHint"
                 textFormat: Text.PlainText
@@ -207,6 +210,7 @@ ColumnLayout {
                 font.pixelSize: 12
             }
             UpdateButton {
+                id: template
                 objectName: "useTemplate"
                 visible: page.blank
                 role: "InText"

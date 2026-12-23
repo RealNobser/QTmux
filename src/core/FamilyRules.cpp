@@ -197,4 +197,19 @@ QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierar
     return taskbook::gateJudges(with, t, trial.gates.first().id);
 }
 
+QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after)
+{
+    QList<LostStep> out;
+    for (const hierarchy::Project &p : after.projects()) {
+        const hierarchy::Project *was = before.project(p.id);
+        if (!was) continue;
+        for (const hierarchy::Gate &g : p.gates) {
+            const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const hierarchy::Gate &x) { return x.id == g.id; });
+            if (old != was->gates.cend() && !gateStaff(before, p.id, *old).isEmpty() && gateStaff(after, p.id, g).isEmpty())
+                out << LostStep{p.id, g.name};
+        }
+    }
+    return out;
+}
+
 }  // namespace qtmux::familyrules

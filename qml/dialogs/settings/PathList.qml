@@ -213,7 +213,8 @@ Control {
                 readonly property var entry: ({ sid: sid, gone: gone, kind: kind, profile: profile })
                 readonly property var people: gone ? [] : list.host.checkersOf(entry)
                 readonly property int number: list.draft.rev >= 0 ? list.draft.numberOf(sid) : 0
-                readonly property bool stuck: !gone && people.length === 0
+                readonly property bool stuck: !gone && list.host.running(people).length === 0
+                readonly property bool asleep: stuck && people.length > 0
                 readonly property string kindName: kind === "test" ? qsTr("Test") : qsTr("Review")
                 readonly property string who: list.host.shortPeople(kind, people)
                 readonly property string label: name.trim().length > 0 ? name.trim() : "…"
@@ -222,6 +223,7 @@ Control {
                 opacity: list.dragged === sid ? 0.85 : 1
                 transform: Translate { y: list.dragged === stepRow.sid ? list.dragBy : 0 }
                 spoken: gone ? label + ", " + qsTr("entfernt")
+                      : asleep ? list.host.fill(qsTr("Prüfschritt %1 von %2: %3, %4, kein Prüfer läuft"), [number, list.live.length, label, kindName])
                       : stuck ? list.host.fill(qsTr("Prüfschritt %1 von %2: %3, %4, kein Prüfer"), [number, list.live.length, label, kindName])
                               : list.host.fill(qsTr("Prüfschritt %1 von %2: %3, %4, Prüfer: %5"), [number, list.live.length, label, kindName, who])
                 Rail { mark: "number"; label: stepRow.gone ? "" : stepRow.number }
@@ -255,6 +257,7 @@ Control {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: stepRow.gone ? qsTr("entfernt")
+                                : stepRow.asleep ? qsTr("kein Prüfer läuft, hält alles an")
                                 : stepRow.stuck ? qsTr("kein Prüfer, hält alles an")
                                 : stepRow.who + (stepRow.instructions.trim().length === 0 ? " · " + qsTr("ohne Anweisung") : "")
                             color: stepRow.strong ? Theme.textBright : stepRow.stuck ? Theme.warn : Theme.muted

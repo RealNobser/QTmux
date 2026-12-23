@@ -20,7 +20,7 @@ AppDialog {
     standardButtons: Dialog.NoButton
     padding: 1                  // die Flächen reichen bis an den Rand des Dialogs, nicht darüber
     focusTarget: path
-    forgetFocus: true           // sonst steht das Fenster nach dem Weg über den Rollen-Dialog ohne Fokus da (gemessen)
+    forgetFocus: true           // sonst bleibt das Fenster ohne Fokus, wenn „Verwerfen“ nach dem Rollen-Dialog schließt (gemessen)
 
     required property ProjectSettingsDraft core
     property var overview: null             // RoleOverview: Titel und Nummern der Sitzungen
@@ -132,8 +132,11 @@ AppDialog {
     function checkersOf(step) {
         if (!step || step.gone || now.ok !== true) return []
         const r = core.checkersFor(projectId, step.kind, draft.profileOf(step))
-        return (r.checkers || []).map(c => Object.assign({ role: c.role, family: c.family === true }, person(c.uid)))
+        const all = (r.checkers || []).map(c => Object.assign({ role: c.role, family: c.family === true }, person(c.uid)))
+        return running(all).concat(all.filter(p => p.id < 0))
     }
+    // Nur wer läuft, prüft heute. Wer nicht läuft, darf es, sobald er läuft; bis dahin gilt der Schritt als unbesetzt.
+    function running(persons) { return persons.filter(p => p.id >= 0) }
     function shortPeople(kind, list) {
         return (kind === "test" ? qsTr("Tester") : qsTr("Reviewer")) + " " + listed(list, 3, p => "#" + p.id)
     }
@@ -263,6 +266,7 @@ AppDialog {
         case "chain-emptied": return qsTr("Schwere Folge: Künftig wird nichts mehr geprüft.")
         case "agent-releases": return qsTr("Schwere Folge: Ein Agent gibt künftig die Auslieferung frei.")
         case "approved-now": return qsTr("Schwere Folge: Aufträge gelten sofort als freigegeben.")
+        case "step-without-checker": return qsTr("Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.")
         case "flag-dropped": return qsTr("Schwere Folge: Eine Beanstandung fällt weg, ohne dass nachgebessert wurde.")
         }
         return qsTr("Bitte sehen Sie sich zuerst die Folgen an.")
@@ -659,12 +663,16 @@ AppDialog {
                     id: leftButton
                     objectName: "settingsCancel"
                     singleHeight: 28
+                    width: Math.min(implicitWidth, dlg.width - 42)
+                    wrapText: true
                     text: dlg.asking ? qsTr("Weiter bearbeiten") : dlg.planning ? qsTr("Zurück") : qsTr("Abbrechen")
                     onClicked: dlg.asking || dlg.planning ? dlg.back() : dlg.leave()
                 }
                 UpdateButton {
                     objectName: "settingsApply"
                     singleHeight: 28
+                    width: Math.min(implicitWidth, dlg.width - 42)
+                    wrapText: true
                     role: dlg.asking ? "Secondary" : "Primary"
                     // „Folgen ansehen …“ zeigt nur etwas und ist darum nie gesperrt.
                     enabled: dlg.canApply && (!dlg.settling || (!dlg.asking && !dlg.planning && dlg.showsFirst))

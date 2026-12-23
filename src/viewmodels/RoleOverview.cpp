@@ -830,6 +830,30 @@ QString RoleOverview::consequences(const QString &uid, const QString &nodeKind, 
     return lines.join(QLatin1Char('\n'));
 }
 
+QString RoleOverview::stepsLeftWithoutChecker(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                             const QString &role, const QString &reviewProfile) const
+{
+    const HierarchyStore *st = store();
+    const std::optional<Role> r = roleFrom(role);
+    if (!st || !r || uid.isEmpty()) return {};
+    Hierarchy after = st->hierarchy();
+    if (const std::optional<NodeRef> node = nodeFrom(nodeKind, nodeId)) {
+        if (!after.setMembership({uid, *node, *r, *r == Role::Reviewer ? reviewProfile : QString()})) return {};
+    } else {
+        after.clearMembership(uid);
+    }
+    const QList<familyrules::LostStep> lost = familyrules::stepsLosingCheckers(st->hierarchy(), after);
+    if (lost.isEmpty()) return {};
+    const auto projectName = [&](const familyrules::LostStep &l) { return after.project(l.projectId)->name; };
+    // Namen vom Menschen: beide in EINEM `arg`, sonst nähme ein „%2“ darin den nächsten Wert an sich.
+    if (lost.size() == 1)
+        return tr("Der Prüfschritt „%1“ in „%2“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.")
+            .arg(lost.first().step, projectName(lost.first()));
+    QStringList names;
+    for (const familyrules::LostStep &l : lost) names << QStringLiteral("%1 (%2)").arg(l.step, projectName(l));
+    return tr("Diese Prüfschritte haben danach keinen Prüfer mehr: %1. Jeder Auftrag bleibt daran stehen.").arg(names.join(QStringLiteral(", ")));
+}
+
 QString RoleOverview::renameProject(const QString &projectId, const QString &name)
 {
     const QString n = name.trimmed();

@@ -12,7 +12,8 @@ ColumnLayout {
     required property var step          // der Schritt aus dem Entwurf
     readonly property bool review: step !== null && step.kind === "review"
     readonly property string wanted: host.draft.rev >= 0 ? host.draft.profileOf(step) : ""
-    readonly property var people: host.checkersOf(step)
+    readonly property var people: host.checkersOf(step)       // wer läuft, steht vorn
+    readonly property bool nobody: host.running(people).length === 0
     readonly property bool noProfileYet: review && wanted.startsWith("new-")
     property bool all: false
     property var choices: []
@@ -20,11 +21,14 @@ ColumnLayout {
 
     Text {
         textFormat: Text.PlainText
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         text: qsTr("Wer heute prüfen kann")
         color: Theme.muted
         font.pixelSize: 12
     }
     Flow {
+        id: chips
         visible: list.people.length > 0
         Layout.fillWidth: true
         spacing: 6
@@ -35,6 +39,8 @@ ColumnLayout {
                 objectName: "checkerChip"
                 required property var modelData
                 readonly property string label: modelData.label
+                // Alles neben dem Namen, samt Abständen.
+                readonly property real rest: 16 + (number.visible ? number.implicitWidth + 6 : 0) + (family.visible ? family.implicitWidth + 6 : 0)
                 width: inner.implicitWidth + 20
                 height: 24
                 radius: 12
@@ -51,14 +57,15 @@ ColumnLayout {
                     Text {
                         textFormat: Text.PlainText
                         // Die Nummer steht immer ganz da, der Name kürzt.
-                        width: Math.min(implicitWidth, 200)
+                        width: Math.max(0, Math.min(implicitWidth, 200, chips.width - 20 - chip.rest))
                         elide: Text.ElideRight
                         text: chip.modelData.title
-                        color: Theme.textBright
+                        color: chip.modelData.id >= 0 ? Theme.textBright : Theme.muted
                         font.pixelSize: 13
                         Accessible.ignored: true
                     }
                     Text {
+                        id: number
                         textFormat: Text.PlainText
                         visible: text.length > 0
                         text: chip.modelData.id >= 0 ? "#" + chip.modelData.id : ""
@@ -67,6 +74,7 @@ ColumnLayout {
                         Accessible.ignored: true
                     }
                     Text {
+                        id: family
                         textFormat: Text.PlainText
                         visible: chip.modelData.family
                         text: qsTr("Familie")
@@ -98,10 +106,13 @@ ColumnLayout {
     }
     NoticeBox {
         objectName: "noChecker"
-        visible: list.people.length === 0
+        visible: list.nobody
         Layout.fillWidth: true
         level: "warn"
-        title: !list.review ? qsTr("Niemand im Projekt oder in der Familie ist Tester. Jeder Auftrag bleibt an diesem Schritt stehen.")
+        text: list.people.length > 0 ? qsTr("Starten Sie eine dieser Sitzungen wieder, oder geben Sie einer laufenden die Rolle.") : ""
+        title: list.people.length === 1 ? qsTr("Der einzige Prüfer dieses Schritts läuft nicht. Bis er läuft, bleibt jeder Auftrag hier stehen.")
+             : list.people.length > 1 ? qsTr("Keiner der %1 Prüfer dieses Schritts läuft. Bis einer läuft, bleibt jeder Auftrag hier stehen.").arg(list.people.length)
+             : !list.review ? qsTr("Niemand im Projekt oder in der Familie ist Tester. Jeder Auftrag bleibt an diesem Schritt stehen.")
              : list.wanted.length > 0 ? list.host.fill(qsTr("Kein Reviewer trägt das Prüfprofil „%1“. Jeder Auftrag bleibt an diesem Schritt stehen."), [list.host.profileLabel(list.wanted)])
              : qsTr("Niemand im Projekt oder in der Familie ist Reviewer. Jeder Auftrag bleibt an diesem Schritt stehen.")
         UpdateButton {

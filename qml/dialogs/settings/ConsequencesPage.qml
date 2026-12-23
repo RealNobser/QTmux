@@ -36,7 +36,7 @@ ColumnLayout {
             return c.count === 1 ? host.fill(qsTr("„%1“ ist bei 1 Auftrag schon bestanden oder ausgenommen und wird nicht wiederholt."), [c.name])
                                  : host.fill(qsTr("„%1“ ist bei %2 Aufträgen schon bestanden oder ausgenommen und wird nicht wiederholt."), [c.name, c.count])
         case "human-releases": return qsTr("Die Auslieferung geben künftig nur noch Sie frei.")
-        case "step-without-checker": return host.fill(qsTr("Für den Prüfschritt „%1“ gibt es noch keinen Prüfer."), [c.name])
+        case "step-without-checker": return host.fill(qsTr("Der Prüfschritt „%1“ hat danach keinen Prüfer. Jeder Auftrag bleibt daran stehen."), [c.name])
         case "profile-removed":
             return c.count === 0 ? host.fill(qsTr("Das Prüfprofil „%1“ fällt weg."), [c.name])
                                  : host.fill(qsTr("Das Prüfprofil „%1“ fällt weg. Reviewer, die es noch tragen: %2."), [c.name, c.count])
@@ -128,6 +128,9 @@ ColumnLayout {
                     visible: !box.open && box.tasks.length > 4
                     role: "InText"
                     singleHeight: 24
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    wrapText: true
                     text: qsTr("und %1 weitere zeigen").arg(box.tasks.length - 3)
                     onClicked: { page.host.focusBack(); box.open = true }
                 }

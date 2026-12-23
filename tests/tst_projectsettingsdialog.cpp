@@ -279,8 +279,13 @@ private slots:
         QCOMPARE(r.text("stepTitle"), QStringLiteral("Prüfschritt 1 von 2"));
         QVERIFY(r.p().gates.isEmpty());                 // nur Entwurf
         QCOMPARE(r.text("rowSub", 1), QStringLiteral("kein Prüfer, hält alles an"));
-        QCOMPARE(r.line(), QStringLiteral("Offene Aufträge sind nicht betroffen."));
-        QCOMPARE(r.main(), QStringLiteral("Speichern"));
+        // „Review“ hat hier keinen Prüfer: nicht ohne Folgenseite und Häkchen.
+        QCOMPARE(r.line(), QStringLiteral("Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer."));
+        QCOMPARE(r.main(), QStringLiteral("Folgen ansehen …"));
+        r.click("settingsApply");
+        QVERIFY(r.shownConsequences().contains(QStringLiteral("step-without-checker")) && !r.mainFree());
+        r.item("severeCheck")->setProperty("checked", true);
+        QVERIFY(r.p().gates.isEmpty());
         r.click("settingsApply");
         QCOMPARE(r.chain(), (QStringList{"Test", "Review"}));
         QTRY_VERIFY(!r.open());
@@ -383,6 +388,9 @@ private slots:
         r.click("profileRemove");
         r.click("profileDrop");
         QTRY_VERIFY(r.item("profileUndo"));
+        r.click("settingsApply");                       // „Lesen“ hat danach keinen Prüfer: erst die Folgenseite
+        QVERIFY(r.shownConsequences().contains(QStringLiteral("step-without-checker")));
+        r.item("severeCheck")->setProperty("checked", true);
         r.click("settingsApply");
         QCOMPARE(r.p().reviewProfiles, (QStringList{"extern", "Sicherheit"}));
         QCOMPARE(r.p().gates.at(1).profile, QStringLiteral("Sicherheit"));
@@ -456,6 +464,38 @@ private slots:
         QCOMPARE(r.text("moreCheckers"), QStringLiteral("Weniger zeigen"));
     }
 
+    // Wer nicht läuft, steht da, zählt aber nicht: Läuft keiner, gilt der Schritt als unbesetzt wie einer ohne Prüfer.
+    void checkersThatDoNotRunDoNotCount()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.choose(QStringLiteral("Lesen"));
+        const auto staff = [&](const QStringList &uids) {
+            Hierarchy h = r.h();
+            for (const char *uid : {"r1", "rf", "weg1", "weg2"}) h.clearMembership(QString::fromLatin1(uid));
+            for (const QString &uid : uids) h.setMembership({uid, {NodeKind::Project, "P1"}, Role::Reviewer, "intern"});
+            r.store.replace(h);
+        };
+        const auto notice = [&] { QQuickItem *n = r.item("noChecker"); return n ? n->property("title").toString() : QString(); };
+        staff({"weg1", "weg2"});
+        QTRY_COMPARE(notice(), QStringLiteral("Keiner der 2 Prüfer dieses Schritts läuft. Bis einer läuft, bleibt jeder Auftrag hier stehen."));
+        QCOMPARE(r.count("checkerChip"), 2);
+        QVERIFY(r.item("makeChecker"));
+        QCOMPARE(r.text("rowSub", 1), QStringLiteral("kein Prüfer läuft, hält alles an"));
+        staff({"weg1"});
+        QTRY_COMPARE(notice(), QStringLiteral("Der einzige Prüfer dieses Schritts läuft nicht. Bis er läuft, bleibt jeder Auftrag hier stehen."));
+        // Einer läuft: besetzt, und er steht vorn.
+        staff({"weg1", "r1"});
+        QTRY_VERIFY(!r.item("noChecker"));
+        QCOMPARE(r.item("checkerChip")->property("label").toString(), QStringLiteral("Lauf %2 r1 #4"));
+        QCOMPARE(r.text("rowSub", 1), QStringLiteral("Reviewer #4, 1 läuft nicht · ohne Anweisung"));
+        // Es geht nur um die Anzeige: Speichern hält das nicht auf, solange jemand urteilen darf.
+        staff({"weg1"});
+        QTRY_VERIFY(r.item("noChecker"));
+        r.type("stepName", QStringLiteral("Umbenannt"));
+        QCOMPARE(r.main(), QStringLiteral("Speichern"));
+    }
+
     // Kein Prüfer: der Weg zu „Rolle und Zugehörigkeit“ und zurück, der Entwurf bleibt; die Rolle gilt sofort.
     void theWayToTheRoleAndBack()
     {
@@ -510,7 +550,7 @@ private slots:
             const NodeRef at = family ? NodeRef{NodeKind::Family, "F1"} : NodeRef{NodeKind::Project, "P1"};
             h.setMembership({QStringLiteral("fort-4711"), at, Role::Reviewer, "intern"});
             r.store.replace(h);
-            QTRY_COMPARE(r.text("rowSub", 1), QStringLiteral("Reviewer 1 läuft nicht · ohne Anweisung"));
+            QTRY_COMPARE(r.text("rowSub", 1), QStringLiteral("kein Prüfer läuft, hält alles an"));
             r.choose(QStringLiteral("Lesen"));
             QCOMPARE(r.count("checkerChip"), 1);
             QCOMPARE(r.item("checkerChip")->property("label").toString(), QStringLiteral("Sitzung läuft nicht"));

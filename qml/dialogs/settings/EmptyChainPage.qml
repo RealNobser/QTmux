@@ -31,6 +31,9 @@ ColumnLayout {
         role: "Primary"
         singleHeight: 28
         enabled: !page.host.settling
+        Layout.fillWidth: true
+        Layout.maximumWidth: Math.ceil(implicitWidth)
+        wrapText: true
         text: qsTr("Test und Review anlegen")
         onClicked: page.host.suggestChain()
     }

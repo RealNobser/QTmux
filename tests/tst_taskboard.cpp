@@ -866,6 +866,7 @@ private slots:
         a.commit = kA;
         a.text = QStringLiteral("42 Fälle");
         rig.apply(kT, ref, Op::Verdict, a);
+        QVERIFY(!rig.board.checks("project:P1", ref.number).value("steps").toList().at(0).toMap().value("instructionsChanged").toBool());
         // Danach ändert der Mensch die Anweisung: Am Urteil steht die von damals.
         hierarchy::Project p = *rig.h().project("P1");
         p.gates[0].instructions = QStringLiteral("Neue Anweisung.");

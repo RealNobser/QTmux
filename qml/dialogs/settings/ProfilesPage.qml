@@ -36,6 +36,9 @@ ColumnLayout {
             id: addButton
             objectName: "addProfile"
             singleHeight: 28
+            Layout.fillWidth: true
+            Layout.maximumWidth: Math.ceil(implicitWidth)
+            wrapText: true
             text: qsTr("Prüfprofil hinzufügen")
             onClicked: {
                 const id = page.draft.addProfile(page.draft.freeName(page.draft.profiles, qsTr("Neues Prüfprofil")), "")
@@ -129,7 +132,7 @@ ColumnLayout {
                     visible: !row.gone
                     Layout.fillWidth: true
                     spacing: 4
-                    Text { textFormat: Text.PlainText; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -242,6 +245,7 @@ ColumnLayout {
                             ? qsTr("%1 nimmt danach jeden Reviewer.") : qsTr("%1 nehmen danach jeden Reviewer."), [page.host.quoted(row.required)]),
                         row.reviewers.length === 0 ? "" : qsTr("Reviewer, die es noch tragen: %1.").arg(row.reviewers.length)])
                     Flow {
+                        id: choice
                         Layout.fillWidth: true
                         spacing: 8
                         UpdateButton {
@@ -256,6 +260,8 @@ ColumnLayout {
                             role: "Warning"
                             singleHeight: 28
                             enabled: !page.host.settling
+                            width: Math.min(implicitWidth, choice.width)
+                            wrapText: true
                             text: qsTr("Trotzdem entfernen")
                             onClicked: page.drop(row.sid)
                         }

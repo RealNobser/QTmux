@@ -1665,6 +1665,11 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   - Ist ein offener Auftrag betroffen, heißt der Hauptknopf „Folgen ansehen …“ und zeigt nur die Folgenseite
     (`ConsequencesPage`); „Speichern“ dort ist die Bestätigung, bei einer schweren Folge erst mit Häkchen. Der Kern liefert
     Arten und Werte, die Sätze stehen im QML; eine unbekannte Art steht mit einem allgemeinen Satz da.
+  - Hat ein Prüfschritt durch die Änderung danach keinen Prüfer (`step-without-checker`), ist das schwer (Owner 2026-12-23):
+    Folgenseite und Häkchen, auch ohne offene Aufträge. Dasselbe Häkchen verlangt „Rolle und Zugehörigkeit“, wenn die Sitzung
+    die letzte ist, die über einen Schritt urteilen darf (`RoleOverview::stepsLeftWithoutChecker`).
+  - „Wer heute prüfen kann“ zählt nur laufende Sitzungen (Owner 2026-12-23). Läuft keine, warnen Liste und Seite wie bei einem
+    Schritt ohne Prüfer. Das ist reine Anzeige: Urteilen und Speichern richten sich danach, wer darf, nicht, wer läuft.
   - Ändert jemand anderes dieselben Einstellungen, sagt es die Folgenzeile; „Speichern“ lehnt der Kern dann ab, und der
     Dialog zeigt, was er aus dem Entwurf nahm. Auf der Folgenseite bleibt stehen, was der Mensch gerade liest.
   - Esc und „Abbrechen“ gehen eine Stufe zurück; mit Änderungen fragt die Fußzeile „Änderungen verwerfen?“, auch nach einem

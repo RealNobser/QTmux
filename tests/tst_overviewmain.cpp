@@ -2100,8 +2100,8 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(m_win, "draftHoldsUpdate", Q_RETURN_ARG(QVariant, held)));
         QVERIFY(!held.toBool());
     }
-    // Nach dem Weg über den Rollen-Dialog gehört die Tastatur wieder dem Terminal, gleich wie der Dialog endet. Vorher
-    // einmal der andere Weg hin und zurück: Erst danach fiel der Fehler auf.
+    // Nach dem Weg über den Rollen-Dialog gehört die Tastatur wieder dem Terminal, gleich wie der Dialog endet, auch
+    // wenn die Übersicht eben erst geschlossen wurde.
     void focusReturnsAfterTheRole_data()
     {
         QTest::addColumn<QString>("end");
@@ -2111,7 +2111,9 @@ private slots:
     {
         NEEDS_ACTIVE_WINDOW();
         QFETCH(QString, end);
-        showWindow(0);
+        // Die Übersicht schließt, und im selben Augenblick öffnet der Dialog: Sein Rückweg ist dann die leere Übersicht.
+        openOverview();
+        call("toggleOverview");
         QObject *role = byId(QStringLiteral("roleDialog")), *settings = byId(QStringLiteral("projectSettingsDialog"));
         const QString who = sessionOfWindow(0)->uid(), id = QStringLiteral("fokus");
         qtmux::hierarchy::Project p;
@@ -2127,7 +2129,10 @@ private slots:
         };
         const auto press = [&](QObject *d, const char *n) {
             QQuickItem *b = itemNamed(d->property("contentItem").value<QQuickItem *>(), QString::fromLatin1(n));
-            return b && b->isEnabled() && QMetaObject::invokeMethod(b, "clicked");
+            if (!b || !b->isEnabled()) return false;
+            b->forceActiveFocus(Qt::TabFocusReason);        // mit der Tastatur bedient: Der Knopf hält den Fokus beim Schließen
+            QTest::keyClick(m_win, Qt::Key_Return);
+            return true;
         };
         QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("project")), Q_ARG(QVariant, id), Q_ARG(QVariant, QStringLiteral("reviewer"))));
         QVERIFY(up(role, settings) && press(role, "settingsButton") && up(settings, role));
@@ -2137,7 +2142,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(m_win, "openProjectSettings", Q_ARG(QVariant, id)));
         QVERIFY(up(settings, role));
         const bool changes = end == QLatin1String("verwerfen") || end == QLatin1String("speichern");
-        if (changes) QVERIFY(QMetaObject::invokeMethod(settings, "suggestChain"));
+        if (changes) QVERIFY(QMetaObject::invokeMethod(settings->property("draft").value<QObject *>(), "setMax", Q_ARG(QVariant, QStringLiteral("5"))));
         QVERIFY(QMetaObject::invokeMethod(settings, "requestRole", Q_ARG(QVariant, who), Q_ARG(QVariant, QStringLiteral("tester")), Q_ARG(QVariant, QString())));
         QVERIFY(up(role, settings) && press(role, "cancelButton") && up(settings, role));
         if (end == QLatin1String("verwerfen")) {
@@ -2150,7 +2155,7 @@ private slots:
             QTest::keyClick(m_win, Qt::Key_Escape);
         }
         QTRY_VERIFY(!settings->property("visible").toBool());
-        QCOMPARE(m_store->hierarchy().project(id)->gates.size(), end == QLatin1String("speichern") ? 2 : 0);
+        QCOMPARE(m_store->hierarchy().project(id)->maxSessions, end == QLatin1String("speichern") ? 5 : 0);
         QTRY_VERIFY(m_win->activeFocusItem() && terminalHasFocus());
     }
     // Während die Projekteinstellungen aus dem Rollen-Dialog offen sind, endet die Sitzung oder verschwindet das

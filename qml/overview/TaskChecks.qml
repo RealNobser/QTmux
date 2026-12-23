@@ -8,7 +8,7 @@ import QTmux
 //
 // `steps` wie `TaskBoard.checks`, dazu `who`: fertige Namen in der Sprache der Oberfläche. Was fehlt (das Flyout
 // kennt nur Name und Stand), fällt weg. 🔑 Welche Anweisung offen ist, merkt sich der Aufrufer (`opened`,
-// `toggled`): Jeder neue Wert von `steps` baut die Zeilen neu; darum setzt ihn die Übersicht nur bei anderem Inhalt.
+// `toggled`): Ändert sich ein Schritt, entstehen die Zeilen neu. Bei gleichem Inhalt bleiben sie (gemessen).
 ColumnLayout {
     id: list
     property var steps: []

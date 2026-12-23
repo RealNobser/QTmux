@@ -278,9 +278,9 @@ private slots:
         const QVariantMap r = rig.plan(d);
         QCOMPARE(kinds(r), (QStringList{"step-without-checker", "profile-removed"}));   // keine offenen Aufträge
         QCOMPARE(at(r.value("consequences").toList(), "kind", "step-without-checker").value("id").toString(), QStringLiteral("n1"));
-        QCOMPARE(r.value("weight").toString(), QStringLiteral("info"));
+        QCOMPARE(r.value("weight").toString(), QStringLiteral("severe"));
         QCOMPARE(rig.p().gates.size(), 2);                            // nur geplant
-        QVERIFY(rig.save(d).value("ok").toBool());
+        QVERIFY(rig.save(d, true).value("ok").toBool());
         const Project &p = rig.p();
         QCOMPARE(p.gates.at(0).id, QStringLiteral("u"));
         QCOMPARE(p.gates.at(0).instructions, QStringLiteral("Neu:\n  Nur die schnellen."));
@@ -376,12 +376,13 @@ private slots:
         edit(&d, "steps", 1, "profile", to.isEmpty() ? QString() : rig.pid(qPrintable(to)));
         d.insert("maxSessions", 9);
         const QVariantMap r = rig.plan(d);
-        QVERIFY(rig.save(d).value("ok").toBool());
+        const bool alone = to == QLatin1String("extern");             // trägt niemand
+        QVERIFY(rig.save(d, alone).value("ok").toBool());
         QCOMPARE(rig.p().gates.at(1).id == QLatin1String("s"), same);
         QCOMPARE(rig.state(ref), same ? State::Approved : State::InReview);
         QCOMPARE(kinds(r).contains("verdicts-unused") && kinds(r).contains("back-to-review"), !same);
         if (same) return;
-        QCOMPARE(r.value("weight").toString(), QStringLiteral("confirm"));
+        QCOMPARE(r.value("weight").toString(), alone ? QStringLiteral("severe") : QStringLiteral("confirm"));
         QCOMPARE(at(r.value("consequences").toList(), "kind", "verdicts-unused").value("steps").toStringList(), QStringList{"Lesen"});
         QCOMPARE(rig.p().gates.at(1).name, QStringLiteral("Lesen"));
     }
@@ -431,7 +432,7 @@ private slots:
         edit(&d, "profiles", 0, "name", "extern");
         edit(&d, "profiles", 1, "name", "intern");
         edit(&d, "steps", 1, "profile", rig.pid("extern"));           // heißt danach „intern“ wie vorher
-        QVERIFY(rig.save(d).value("ok").toBool());
+        QVERIFY(rig.save(d, true).value("ok").toBool());
         QCOMPARE(rig.p().gates.at(1).profile, QStringLiteral("intern"));
         QVERIFY(rig.p().gates.at(1).id != QLatin1String("s"));
         QCOMPARE(rig.state(ref), State::InReview);
@@ -618,9 +619,9 @@ private slots:
         edit(&d, "steps", 0, "instructions", "Anders.");
         add(&d, "steps", newStep("n", "Fremd", "review", rig.pid("extern")));
         const QVariantMap r = rig.plan(d);
-        QCOMPARE(kinds(r), (QStringList{"unstaffed", "request-dropped", "step-without-checker", "texts-apply-next"}));
-        QCOMPARE(column(r.value("consequences").toList(), "weight"), (QStringList{"confirm", "info", "info", "info"}));
-        QCOMPARE(r.value("line").toMap(), (QVariantMap{{"kind", "tasks"}, {"count", 1}}));
+        QCOMPARE(kinds(r), (QStringList{"step-without-checker", "unstaffed", "request-dropped", "texts-apply-next"}));
+        QCOMPARE(column(r.value("consequences").toList(), "weight"), (QStringList{"severe", "confirm", "info", "info"}));
+        QCOMPARE(r.value("line").toMap(), (QVariantMap{{"kind", "step-without-checker"}, {"count", 0}}));
 
         // Zurück zum Menschen: nur eine Auskunft und die Aufträge, über die jemand anderes entscheidet.
         d = rig.open();
@@ -629,6 +630,27 @@ private slots:
         d = rig.open();
         d.insert("release", "human-only");
         QCOMPARE(kinds(rig.plan(d)), (QStringList{"release-changed", "human-releases"}));
+    }
+
+    /// Hat ein Prüfschritt danach keinen Prüfer mehr, ist das schwer, auch ohne offene Aufträge und gleich, wodurch.
+    /// Wer ohnehin keinen hatte, hält eine andere Änderung nicht auf.
+    void aStepWithoutCheckerIsSevere()
+    {
+        for (const char *cause : {"neu", "anderes Prüfprofil"}) {
+            Rig rig;
+            QVariantMap d = rig.open();
+            if (QLatin1String(cause) == QLatin1String("neu")) add(&d, "steps", newStep("n", "Fremd", "review", rig.pid("extern")));
+            else edit(&d, "steps", 1, "profile", rig.pid("extern"));
+            const QVariantMap r = rig.plan(d);
+            QCOMPARE(kinds(r).first(), QStringLiteral("step-without-checker"));
+            QCOMPARE(r.value("weight").toString(), QStringLiteral("severe"));
+            QCOMPARE(rig.save(d).value("error").toString(), QStringLiteral("not-acknowledged"));
+            QVERIFY2(rig.save(d, true).value("ok").toBool(), cause);
+            d = rig.open();
+            d.insert("maxSessions", 7);
+            QCOMPARE(rig.plan(d).value("weight").toString(), QStringLiteral("none"));
+            QVERIFY2(rig.save(d).value("ok").toBool(), cause);
+        }
     }
 
     /// Was die Vorschau sagt, geschieht, und wer dadurch etwas zu tun hat, erfährt es: genau einmal.

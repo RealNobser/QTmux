@@ -110,6 +110,11 @@ public:
     Q_INVOKABLE QString consequences(const QString &uid, const QString &nodeKind, const QString &nodeId,
                                      const QString &role, const QString &reviewProfile = {}) const;
 
+    /// Prüfschritte, die durch diese Zuordnung ihren letzten Prüfer verlieren, als Satz; leer = keiner. Danach bleibt
+    /// jeder Auftrag daran stehen: Der Dialog verlangt dafür ein Häkchen. Ändert nichts.
+    Q_INVOKABLE QString stepsLeftWithoutChecker(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                                const QString &role, const QString &reviewProfile = {}) const;
+
     // --- Ändern (nur der Mensch) ------------------------------------------------------
     /// Zugehörigkeit und Rolle setzen. `nodeKind` „none“ nimmt die Zugehörigkeit weg.
     /// Leerer Rückgabewert = ausgeführt, sonst der Grund (nichts geändert).

@@ -3842,18 +3842,18 @@ private slots:
             for (QQuickItem *c : i->childItems()) inside(c);
         };
         inside(rig.item(name));
-        // Ändert sich das Buch anderswo, bleibt der Fokus auf dem aufgeklappten Schritt.
-        if (rig.win->isActive()) {
-            QPointer<QQuickItem> toggle = findItem(findItem(rig.item(name), "check-b"), "checkToggle");
-            toggle->forceActiveFocus(Qt::TabFocusReason);
-            QTRY_VERIFY(toggle && toggle->hasActiveFocus());
-            QSignalSpy changed(&rig.board, SIGNAL(waitingChanged()));
-            QVERIFY(book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Anderswo", {}).ok);
-            QTRY_VERIFY(changed.size() > 0);
-            QTest::qWait(0);
-            QCoreApplication::processEvents();
-            QVERIFY(toggle && toggle->hasActiveFocus());
-        }
+        // Ändert sich das Buch anderswo, bleiben die Zeilen dieselben, und mit ihnen der Fokus darauf.
+        QQuickItem *top = rig.item("waitingPanel");
+        while (top && !top->property("boardRev").isValid()) top = top->parentItem();
+        QVERIFY(top);
+        const int rev = top->property("boardRev").toInt();
+        QPointer<QQuickItem> toggle = findItem(findItem(rig.item(name), "check-b"), "checkToggle");
+        toggle->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(book.assign(rig.store.hierarchy(), Caller::session(uid(1)), uid(2), "Anderswo", {}).ok);
+        QTRY_VERIFY(top->property("boardRev").toInt() > rev);
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(toggle && findItem(findItem(rig.item(name), "check-b"), "checkToggle") == toggle);
+        if (rig.win->isActive()) QVERIFY(toggle->hasActiveFocus());
         QCOMPARE(part("check-b", "checkInstructions"), QStringLiteral("Flashen."));
         QCOMPARE(part("check-c", "checkInstructions"), QStringLiteral("(fehlt)"));
         shoot(rig.win, QStringLiteral("wartende-pruefung-schritte"));
@@ -4423,6 +4423,49 @@ private slots:
         rig.click("applyButton");
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         QCOMPARE(int(h.membershipOf(uid(2))->role), int(qtmux::hierarchy::Role::None));
+    }
+    // Verliert ein Prüfschritt seinen letzten Prüfer, geht das auch ohne offene Aufträge nicht still: ein Satz und ein
+    // Häkchen, das nur für genau diese Wahl gilt.
+    void takingTheLastCheckerNeedsATick()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig;
+        const auto &h = rig.store.hierarchy();
+        Project a = *h.project("alpha");
+        a.gates = {Gate{GateKind::Test, {}, "g1", "Gerät %2", {}}};
+        QVERIFY(rig.store.upsertProject(a));
+        for (const Membership &m : h.memberships())
+            if (m.role == Role::Tester) rig.store.clearMembership(m.sessionUid);
+        const Membership was{uid(2), {NodeKind::Project, "alpha"}, Role::Tester, {}};
+        QVERIFY(rig.store.setMembership(was));
+        QVERIFY2(openDialog(rig, uid(2) + "|||"), qPrintable(m_why));
+        QVERIFY(!rig.item("blockedLabel")->isVisible());
+        QQuickItem *tick = rig.item("blockedCheck"), *apply = rig.item("applyButton");
+        const auto role = [&] { const auto m = h.membershipOf(uid(2)); return m ? m->role : Role::None; };
+        rig.click("role-worker");
+        QTRY_VERIFY(rig.item("blockedLabel")->isVisible() && tick->isVisible());
+        QCOMPARE(rig.item("blockedLabel")->property("text").toString(),
+                 QStringLiteral("Der Prüfschritt „Gerät %2“ in „%1“ hat danach keinen Prüfer mehr. Jeder Auftrag bleibt daran stehen.").replace(QStringLiteral("%1"), a.name));
+        QVERIFY(dialogsSettled(rig.dlg) && !apply->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "apply"));       // auch nicht über Enter
+        QCOMPARE(int(role()), int(Role::Tester));
+        tick->setProperty("checked", true);
+        QTRY_VERIFY(apply->isEnabled());
+        shoot(rig.win, QStringLiteral("dialog-letzter-pruefer"));
+        // Andere Wahl, gleicher Satz: Das Häkchen beginnt neu.
+        rig.click("role-none");
+        QTRY_VERIFY(!tick->property("checked").toBool() && !apply->isEnabled());
+        // Gibt es einen zweiten Tester, fällt die Frage weg.
+        QVERIFY(rig.store.setMembership({uid(3), {NodeKind::Project, "alpha"}, Role::Tester, {}}));
+        QTRY_VERIFY(!tick->isVisible());
+        rig.store.clearMembership(uid(3));
+        QTRY_VERIFY(tick->isVisible() && !tick->property("checked").toBool());
+        tick->setProperty("checked", true);
+        QVERIFY(dialogsSettled(rig.dlg));
+        rig.click("applyButton");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        QCOMPARE(int(role()), int(Role::None));
     }
     void dialogFitsANarrowWindow_data()
     {

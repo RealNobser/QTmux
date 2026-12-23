@@ -105,10 +105,10 @@ enum class Weight { None, Info, Confirm, Severe };
 QString weightKey(Weight w);
 
 struct Consequence {
-    /// Schwer: chain-emptied, agent-releases, approved-now, flag-dropped. Zu bestätigen:
+    /// Schwer: chain-emptied, agent-releases, approved-now, flag-dropped, step-without-checker. Zu bestätigen:
     /// back-to-review, back-to-rework, unstaffed, verdicts-unused, release-changed,
     /// profile-left-behind, profile-joined. Auskunft: request-dropped, step-stays-passed, human-releases,
-    /// step-without-checker, profile-removed, texts-apply-next.
+    /// profile-removed, texts-apply-next.
     QString kind;
     Weight weight = Weight::Info;
     QList<familyrules::TaskName> tasks;

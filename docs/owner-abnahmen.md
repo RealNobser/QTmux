@@ -303,6 +303,8 @@ ruf() { curl -s -m 10 -H 'Content-Type: application/json' -H 'Accept: applicatio
   „Rückgängig“, unten steht eine schwere Folge, der Knopf heißt „Folgen ansehen …“. Darauf **doppelklicken**. *Erwartet:* Die
   Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“ ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“.
   *Erwartet:* „Keine Änderungen.“
+  Dann „Prüfschritt hinzufügen“ › „Review“, rechts ein neues Prüfprofil verlangen lassen. *Erwartet:* „Schwere Folge: Mindestens ein
+  Prüfschritt hat danach keinen Prüfer.“, auch hier erst Folgenseite und Häkchen. „Zurück“, den Schritt wieder entfernen.
 - **P5, nichts geht still verloren:** Bei „Test“ den Namen ändern, dann neben den Dialog klicken. *Erwartet:* Unten „Änderungen
   verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe Rückfrage, QTmux läuft weiter. „Verwerfen“
   schließt den Dialog, ein zweites ⌘Q fragt wie immer nach dem Beenden („Abbrechen“).

@@ -26,7 +26,7 @@ NoticeBox {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
-        Text { textFormat: Text.PlainText; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
+        Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Name"); color: Theme.muted; font.pixelSize: 12 }
         DialogField {
             id: nameField
             objectName: "newProfileName"

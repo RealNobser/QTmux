@@ -1977,9 +1977,15 @@ ApplicationWindow {
     // Leere. Dahin fällt sie, wenn verschwindet, was sie zurückbekommen sollte: Ein Dialog schließt, und die
     // Sitzung dahinter ist inzwischen zu Ende. Die Regel hängt am Fenster statt an den Dialogen; so gilt sie
     // für jeden, auch für den nächsten. Ein offener Dialog holt sie sich vorher selbst (DialogFocusGuard).
-    onActiveFocusItemChanged: if (activeFocusItem === contentItem) Qt.callLater(rescueFocus)
+    // Ebenso die leere Hülle der geschlossenen Übersicht: Öffnet ein Dialog im selben Augenblick, merkt er sich
+    // diese als Rückweg, und der wartende Griff nach dem Terminal kommt nicht mehr durch.
+    function focusLost() {      // keine Bindung: Sie wäre im Handler noch die von vorher
+        const f = window.activeFocusItem
+        return f !== null && (f === window.contentItem || (f === overviewLoader && !window.overviewVisible))
+    }
+    onActiveFocusItemChanged: if (focusLost()) Qt.callLater(rescueFocus)
     // Prüfung und Zugriff im selben Augenblick: Was inzwischen den Fokus nahm, behält ihn.
-    function rescueFocus() { if (window.activeFocusItem === window.contentItem) window.focusPaneNow() }
+    function rescueFocus() { if (window.focusLost()) window.focusPaneNow() }
     // Fokus (nach Item-Erzeugung) auf das aktive Pane legen.
     function focusActivePane() { Qt.callLater(function() { window.focusPaneNow() }) }
     function focusPaneNow() {

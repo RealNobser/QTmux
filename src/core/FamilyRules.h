@@ -82,4 +82,11 @@ SettingsImpact settingsImpact(const Hierarchy &before, const Hierarchy &after, c
 /// dessen Familie. Das Tor muss nicht in der Prüfkette stehen.
 QStringList gateStaff(const Hierarchy &h, const QString &projectId, const hierarchy::Gate &gate);
 
+/// Prüfschritte, über die vorher jemand urteilen durfte und nachher niemand mehr. Ob eine Sitzung läuft, zählt nicht.
+struct LostStep {
+    QString projectId, step;     ///< `step`: Name des Prüfschritts
+    bool operator==(const LostStep &) const = default;
+};
+QList<LostStep> stepsLosingCheckers(const Hierarchy &before, const Hierarchy &after);
+
 }  // namespace qtmux::familyrules

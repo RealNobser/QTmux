@@ -384,6 +384,18 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
     if (i.agentsRelease) plain("agent-releases", Weight::Severe);
     tasks("approved-now", Weight::Severe, i.approvedNow);
     tasks("flag-dropped", Weight::Severe, i.flagsDropped, i.flagSteps);
+    for (const Gate &g : will->gates) {
+        if (!familyrules::gateStaff(after, projectId, g).isEmpty()) continue;
+        // Nur, was die Änderung mit sich bringt: Ein Schritt, der heute schon keinen hat, ist keine Folge.
+        const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const Gate &x) { return x.id == g.id; });
+        if (old != was->gates.cend() && familyrules::gateStaff(before, projectId, *old).isEmpty()) continue;
+        Consequence c;
+        c.kind = QStringLiteral("step-without-checker");
+        c.weight = Weight::Severe;      // danach bleibt jeder Auftrag daran stehen, auch jeder künftige
+        c.id = applied.stepOf.value(g.id);
+        c.name = g.name;
+        out.all << c;
+    }
     tasks("back-to-review", Weight::Confirm, i.backToReview, i.reviewSteps);
     tasks("back-to-rework", Weight::Confirm, i.backToRework);
     tasks("unstaffed", Weight::Confirm, i.gatesUnstaffed, i.unstaffedSteps);
@@ -443,17 +455,6 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         out.all.last().name = g.name;
     }
     if (was->release != will->release && !i.agentsRelease) plain("human-releases", Weight::Info);
-    for (const Gate &g : will->gates) {
-        if (!familyrules::gateStaff(after, projectId, g).isEmpty()) continue;
-        // Nur, was die Änderung mit sich bringt: Ein Schritt, der heute schon keinen hat, ist keine Folge.
-        const auto old = std::find_if(was->gates.cbegin(), was->gates.cend(), [&g](const Gate &x) { return x.id == g.id; });
-        if (old != was->gates.cend() && familyrules::gateStaff(before, projectId, *old).isEmpty()) continue;
-        Consequence c;
-        c.kind = QStringLiteral("step-without-checker");
-        c.id = applied.stepOf.value(g.id);
-        c.name = g.name;
-        out.all << c;
-    }
     const Draft now = fromProject(*was);
     for (const Profile &p : now.profiles) {
         if (byId(d.profiles, p.id)) continue;

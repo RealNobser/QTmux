@@ -13,14 +13,16 @@
 /// Der Windows-Runner der CI hat keine Schriftfamilie (jedes Zeichen ein Kasten von 12 × 12), und
 /// ein Fenster kann dort inaktiv bleiben. Fälle, die echte Schriftmaße oder ein aktives Fenster
 /// brauchen, überspringen dort mit Satz, statt falsch rot zu werden oder still zu bestehen.
-/// `QTMUX_TEST_WIDE_FONT=1` stellt die breiten Zeichen auf jeder Plattform nach.
+/// `QTMUX_TEST_WIDE_FONT=1` stellt die breiten Zeichen auf jeder Plattform nach. Auf dem Rechner ohne Schriften kommt die
+/// Sperrung zu den Kästen dazu; das stellt eine größere Zahl nach: Sie ist die Sperrung in Pixeln, `=12` trifft es etwa.
 namespace qtmux_test {
 
 inline void applyWideFontIfAsked()
 {
     if (!qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return;
     QFont f = QGuiApplication::font();
-    f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
+    const int px = qEnvironmentVariableIntValue("QTMUX_TEST_WIDE_FONT");
+    f.setLetterSpacing(QFont::AbsoluteSpacing, px > 1 ? px : 6);
     QGuiApplication::setFont(f);
 }
 
