@@ -46,6 +46,7 @@
 #include "TaskBookStore.h"
 #include "Theme.h"
 #include "SceneStill.h"
+#include "ButtonArea.h"
 #include "DialogSettled.h"
 #include "SecondClick.h"
 #include "TestSpeaks.h"
@@ -421,6 +422,14 @@ private:
             QTRY_VERIFY2(it->width() > 0 && it->height() > 0, qPrintable(name));
             QVERIFY2(dialogsSettled(root.data()), qPrintable(name + QStringLiteral(": der Dialog bleibt gesperrt")));
             CLICK(win, it);
+        }
+        // Ein Häkchen setzen, mit der Maus. Fehlt es, ist der Fall rot, statt dass das ganze Programm abstürzt.
+        void tick(const char *name)
+        {
+            QTRY_VERIFY2(item(name) && item(name)->isVisible() && !item(name)->property("checked").toBool(), name);
+            click(QString::fromLatin1(name));
+            if (QTest::currentTestFailed()) return;
+            QTRY_VERIFY2(item(name)->property("checked").toBool(), name);
         }
         // Eine Taste, wie ein Mensch sie drückt: nachdem er gesehen hat, was dasteht.
         void press(Qt::Key key)
@@ -1296,9 +1305,10 @@ private slots:
         QVERIFY(textOf(rig, "familyBlocked").contains(QStringLiteral("„Gerät“ in „Alpha“")));
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "apply"));       // auch nicht über Enter
         QCOMPARE(h.project("alpha")->familyId, QStringLiteral("fam"));
-        rig.item("familyBlockedCheck")->setProperty("checked", true);
+        rig.tick("familyBlockedCheck"); if (QTest::currentTestFailed()) return;
         QTRY_VERIFY(rig.item("familyApply")->isEnabled());
         shoot(rig.win, QStringLiteral("familie-letzter-pruefer"));
+        QCOMPARE(buttonWithoutArea(rig.dlg->property("contentItem").value<QQuickItem *>()), QString());
         // Inzwischen änderte sich der Aufbau: abgelehnt, und das Häkchen beginnt neu.
         Project g = *h.project("gamma");
         g.maxSessions = 3;
@@ -1323,9 +1333,10 @@ private slots:
         QTRY_VERIFY(rig.dlg->property("opened").toBool());
         QVERIFY(check("dissolveBlockedCheck", "projectDeleteConfirm"));
         shoot(rig.win, QStringLiteral("familie-aufloesen-letzter-pruefer"));
+        QCOMPARE(buttonWithoutArea(rig.dlg->property("contentItem").value<QQuickItem *>()), QString());
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "remove"));
         QVERIFY(h.family("fam"));
-        rig.item("dissolveBlockedCheck")->setProperty("checked", true);
+        rig.tick("dissolveBlockedCheck"); if (QTest::currentTestFailed()) return;
         QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
         rig.click("projectDeleteConfirm");
         QTRY_VERIFY(!h.family("fam"));
@@ -1371,7 +1382,7 @@ private slots:
         QTest::keyClick(rig.win, Qt::Key_Space);
         QTRY_VERIFY(rig.item("familyPlan")->isVisible());
         QCOMPARE(rig.win->activeFocusItem(), rig.item("familyProject-alpha"));
-        rig.item("familyBlockedCheck")->setProperty("checked", true);     // Alpha verliert den Tester der Familie
+        rig.tick("familyBlockedCheck"); if (QTest::currentTestFailed()) return;     // Alpha verliert den Tester der Familie
         QVERIFY(dialogsSettled(rig.root.data()));
         rig.click("familyApply");
         QTRY_VERIFY(shut());
@@ -1392,7 +1403,7 @@ private slots:
         rig.click("familyProject-gamma");
         QVERIFY(rig.store.removeProject("gamma"));
         QVERIFY(dialogsSettled(rig.root.data()));
-        rig.item("familyBlockedCheck")->setProperty("checked", true);     // Beta verliert den Tester der Familie
+        rig.tick("familyBlockedCheck"); if (QTest::currentTestFailed()) return;     // Beta verliert den Tester der Familie
         rig.click("familyApply");
         QTRY_VERIFY(rig.item("familyError")->isVisible());
         QVERIFY2(textOf(rig, "familyError").contains(QStringLiteral("„Gamma“")), qPrintable(textOf(rig, "familyError")));
@@ -1401,7 +1412,7 @@ private slots:
         QTRY_VERIFY(!rig.item("familyProject-gamma"));
         QVERIFY(!ticked("beta"));
         QVERIFY(dialogsSettled(rig.root.data()));
-        rig.item("familyBlockedCheck")->setProperty("checked", true);     // neuer Plan, neues Häkchen
+        rig.tick("familyBlockedCheck"); if (QTest::currentTestFailed()) return;     // neuer Plan, neues Häkchen
         rig.click("familyApply");
         QTRY_VERIFY(shut());
         QCOMPARE(h().project("beta")->familyId, QString());
@@ -1589,7 +1600,7 @@ private slots:
         QTRY_VERIFY(dlg->property("opened").toBool());
         QVERIFY(dialogsSettled(rig.root.data()));
         book.setWriterForTest([](const QString &, const QByteArray &, QString *why) { *why = QStringLiteral("Platte voll"); return false; });
-        rig.item("dissolveBlockedCheck")->setProperty("checked", true);     // die Familie stellt den einzigen Tester
+        rig.tick("dissolveBlockedCheck"); if (QTest::currentTestFailed()) return;     // die Familie stellt den einzigen Tester
         rig.click("projectDeleteConfirm");
         QTRY_VERIFY(rig.item("projectDeleteMessage")->isVisible());
         const QString said = textOf(rig, "projectDeleteMessage");
@@ -1603,7 +1614,7 @@ private slots:
         book.setWriterForTest(nullptr);
         QVERIFY(book.saveNow());
         QTRY_VERIFY(textOf(rig, "projectDeleteText").contains(QStringLiteral("„Werbung“")));
-        rig.item("dissolveBlockedCheck")->setProperty("checked", true);     // andere Folgen, neues Häkchen
+        rig.tick("dissolveBlockedCheck"); if (QTest::currentTestFailed()) return;     // andere Folgen, neues Häkchen
         QVERIFY(!textOf(rig, "projectDeleteText").contains(QStringLiteral("„Handbuch“")));
         QTRY_VERIFY(rig.item("projectDeleteConfirm")->isEnabled());
         rig.click("projectDeleteConfirm");
@@ -1674,7 +1685,7 @@ private slots:
         QCOMPARE(textOf(rig, "projectDeleteMessage"), english ? QStringLiteral("The consequences have changed. Please review them again.")
                                                              : QStringLiteral("Die Folgen haben sich geändert. Bitte prüfen Sie sie noch einmal."));
         QVERIFY(!rig.item("projectDeleteConfirm")->isEnabled());   // Sperrzeit nach neuem Inhalt
-        rig.item("dissolveBlockedCheck")->setProperty("checked", true);
+        rig.tick("dissolveBlockedCheck"); if (QTest::currentTestFailed()) return;
         rig.click("projectDeleteConfirm");
         QTRY_VERIFY(!dlg->property("visible").toBool());
         QVERIFY(!h().family("fam") && h().project("alpha") && h().project("beta"));

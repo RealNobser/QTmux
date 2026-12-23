@@ -8,6 +8,7 @@
 //   3. eine Änderung von außen überschrieben wird oder ungesagt bleibt;
 //   4. Entferntes nicht mit allem zurückkommt, oder ein Entwurf still verloren geht;
 //   5. im kleinen Fenster Knöpfe oder Seiten nicht erreichbar sind.
+#include "ButtonArea.h"
 #include "DialogSettled.h"
 #include "HierarchyStore.h"
 #include "ProjectSettingsDraft.h"
@@ -168,6 +169,8 @@ class TestProjectSettingsDialog : public QObject {
         QString main() const { return text("settingsApply"); }
         QString line() const { return text("consequenceLine"); }
         bool mainFree() const { QQuickItem *b = item("settingsApply"); return dialogsSettled(dlg) && b && b->isEnabled(); }
+        /// Leer, wenn jeder Knopf eine Fläche hat.
+        QString smallButton() const { sceneStill(win); return buttonWithoutArea(dlg->property("contentItem").value<QQuickItem *>()); }
         bool open() const { return dlg->property("visible").toBool(); }
         QStringList shownConsequences() const
         {
@@ -400,6 +403,7 @@ private slots:
         QCOMPARE(r.text("profileWorn"), QStringLiteral("Reviewer: Lauf %2 r1 #4, Lauf %2 rf #9"));
         r.click("profileRemove");
         QCOMPARE(r.item("profileStillUsed")->property("text").toString(), QStringLiteral("Reviewer, die es noch tragen: 2."));
+        QCOMPARE(r.smallButton(), QString());
         r.click("profileKeep");
         QVERIFY(!r.item("profileStillUsed"));
         r.click("profileRemove");
@@ -729,6 +733,7 @@ private slots:
             r.click("settingsApply");
             const int boxes = int(r.shownConsequences().size());
             QVERIFY(boxes > 0);
+        QCOMPARE(r.smallButton(), QString());
             QCOMPARE(r.item("consequenceMore") != nullptr, n == 5);
             QCOMPARE(r.count("consequenceTask"), boxes * (n == 4 ? 4 : 3));
             if (n == 4) continue;
@@ -843,6 +848,7 @@ private slots:
         QCOMPARE(r.count("copyLostText"), 1);
         overtake(QStringLiteral("Meine zweite"), QStringLiteral("B"));
         QCOMPARE(r.count("copyLostText"), 2);
+        QCOMPARE(r.smallButton(), QString());
         QVERIFY(!r.dlg->property("draft").value<QObject *>()->property("dirty").toBool());
         // Am Entwurf ist nichts mehr offen; gefragt wird nach dem, was wirklich verloren ginge.
         r.click("settingsCancel");
@@ -945,6 +951,15 @@ private slots:
         QVERIFY(!r.item("profileCreateBox"));
         r.choose(QStringLiteral("Lesen"));
         QVERIFY(kept());
+        // Es gehört zu seinem Schritt: Wer an einem anderen Review beginnt, landet dort.
+        QMetaObject::invokeMethod(r.dlg, "addStep", Q_ARG(QVariant, "review"), Q_ARG(QVariant, "Zweites"));
+        QTRY_COMPARE(r.text("stepTitle"), QStringLiteral("Prüfschritt 3 von 3"));
+        QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+        QTRY_COMPARE(r.text("stepTitle"), QStringLiteral("Prüfschritt 2 von 3"));
+        QVERIFY(kept());
+        r.choose(QStringLiteral("Zweites"));
+        r.click("stepRemove");
+        r.choose(QStringLiteral("Lesen"));
         // Fenster schließen hält es ebenso auf wie ein geänderter Entwurf.
         QVariant holds;
         QVERIFY(QMetaObject::invokeMethod(r.dlg, "holdsWindow", Q_RETURN_ARG(QVariant, holds)));
@@ -957,6 +972,45 @@ private slots:
         QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
         QTRY_VERIFY(r.item("profileCreateBox"));
         QCOMPARE(r.text("newProfileName"), QString());
+    }
+
+    // Mit dem Wechsel auf Test und mit dem Entfernen des Schritts ist das dort Angefangene verworfen, ganz.
+    void aTypedProfileGoesWithItsStep()
+    {
+        for (const bool removed : {false, true}) {
+            Rig r;
+            LOAD(r, true);
+            r.choose(QStringLiteral("Lesen"));
+            QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+            QTRY_VERIFY(r.item("profileCreateBox"));
+            r.type("newProfileName", QStringLiteral("Neu"));
+            r.type("newProfileAbout", QStringLiteral("Text"));
+            if (removed) r.click("stepRemove");
+            else QMetaObject::invokeMethod(r.item("stepKind"), "activated", Q_ARG(QString, QStringLiteral("test")));
+            QVERIFY(!r.dlg->property("typedProfile").toBool());
+            QCOMPARE(r.dlg->property("newName").toString() + r.dlg->property("newAbout").toString(), QString());
+            if (removed) r.click("stepUndo");
+            else QMetaObject::invokeMethod(r.item("stepKind"), "activated", Q_ARG(QString, QStringLiteral("review")));
+            r.choose(QStringLiteral("Lesen"));
+            QVERIFY(!r.item("profileCreateBox"));
+            QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+            QTRY_VERIFY(r.item("profileCreateBox"));
+            QCOMPARE(r.text("newProfileName"), QString());
+        }
+    }
+
+    // Die Folgenzeile nennt einen Schritt ohne Namen nach seiner Nummer.
+    void aStepWithoutNameIsCalledByItsNumber()
+    {
+        Rig r;
+        LOAD(r, true);
+        r.choose(QStringLiteral("Lesen"));
+        QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+        QTRY_VERIFY(r.item("profileCreateBox"));
+        r.type("newProfileName", QStringLiteral("Neu"));
+        // Der fehlende Name ist für sich eine Fehleingabe; hier zählt nur der Satz.
+        r.type("stepName", QStringLiteral(" "));
+        QCOMPARE(r.line(), QStringLiteral("Das neue Prüfprofil an „Prüfschritt 2“ ist angefangen. Bitte anlegen oder abbrechen."));
     }
 
     // Gescheitert heißt: Der Grund steht da, nichts gibt Entwarnung, und ein zweiter Versuch geht.
@@ -1282,17 +1336,8 @@ private slots:
                 QQuickItem *it = r.item(n);
                 QVERIFY2(it && window.contains(it->mapRectToScene(QRectF(0, 0, it->width(), it->height()))), what);
             }
-            // 🔑 Ein Knopf ohne Fläche fällt der Prüfung darunter nicht auf (0 px ragt nie hinaus): So fehlten beide
-            // Knöpfe im Kasten „Neues Prüfprofil“, und jeder Test, der `clicked` selbst auslöst, blieb grün.
-            const std::function<void(QQuickItem *)> clickable = [&](QQuickItem *i) {
-                if (!i->isVisible()) return;
-                if (i->inherits("QQuickAbstractButton") && i->isEnabled())
-                    QVERIFY2(i->width() >= 14 && i->height() >= 14, qPrintable(QStringLiteral("%1: Knopf „%2“ (%3) ist %4 × %5").arg(QString::fromLatin1(what),
-                             i->property("text").toString(), i->objectName()).arg(i->width()).arg(i->height())));
-                for (QQuickItem *c : i->childItems()) clickable(c);
-            };
-            clickable(r.dlg->property("contentItem").value<QQuickItem *>());
-            if (QTest::currentTestFailed()) return;
+            const QString bad = buttonWithoutArea(r.dlg->property("contentItem").value<QQuickItem *>());
+            QVERIFY2(bad.isEmpty(), qPrintable(QString::fromLatin1(what) + u' ' + bad));
             // Nichts auf der Seite ragt seitlich hinaus.
             const std::function<void(QQuickItem *, QRectF)> inside = [&](QQuickItem *i, QRectF area) {
                 if (!i->isVisible() || i->objectName() == QLatin1String("focusRing") || i->objectName() == QLatin1String("cursorRing")) return;

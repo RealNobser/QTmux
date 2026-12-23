@@ -82,7 +82,7 @@ ColumnLayout {
                 accessibleName: qsTr("Art")
                 model: page.host.kinds
                 currentId: page.step ? page.step.kind : ""
-                onActivated: (id) => { page.draft.setKind(page.stepId, id); page.host.creating = page.holdsTyped }
+                onActivated: (id) => { if (id === "test") page.host.dropTyped(page.stepId); page.draft.setKind(page.stepId, id); page.host.creating = page.holdsTyped }
             }
         }
     }
@@ -116,9 +116,7 @@ ColumnLayout {
                 const o = options[i]
                 if (o.id !== "+") { page.host.creating = page.holdsTyped; page.draft.setStep(page.stepId, "profile", o.id); return }
                 sync()
-                page.host.newFor = page.stepId
-                page.host.creating = true
-                createBox.begin()
+                if (page.host.beginCreating(page.stepId)) createBox.begin()
             }
         }
         Text {
