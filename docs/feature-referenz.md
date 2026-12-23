@@ -1773,12 +1773,17 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 
 - **Kennung statt Schlüssel:** Ein Schritt (`hierarchy::Gate`) hat `id`, `name`, `kind`, `profile` und
   `instructions`. Urteile, Ausnahmen und Bitten hängen an `id`; Umbenennen und Umsortieren lassen sie
-  gelten, ein Wechsel der Art vergibt eine neue. Am Urteil stehen Name und Prüfanweisung von damals.
+  gelten. Ändert sich, WER urteilen darf (andere Art, anderes verlangtes Prüfprofil, von „jeder Reviewer“
+  auf eines oder zurück), gibt es eine neue; verglichen wird die Kennung des Prüfprofils, ein umbenanntes
+  ist dasselbe. Am Urteil stehen Name und Prüfanweisung von damals; an der Größengrenze des Buchs weicht bei
+  einer Beanstandung zuerst die Anweisung, zuletzt der Name, und ein „bestanden“ mit langer Anweisung wird
+  dort früher abgelehnt als eines ohne.
 - 🔑 **Übernahme ohne Reihenfolge:** Aufbau und Auftragsbuch sind zwei Dateien. Die Kennung eines alten
   Schritts wird darum aus Projekt und altem Schlüssel BERECHNET (`derivedGateId`); beide kommen
   unabhängig auf dieselbe, auch wenn QTmux zwischen beiden Schreibvorgängen endet. Umgestellt (Fassung 2)
   wird mit dem ersten Schreiben, davor eine Sicherung `….bak-<Zeit>`; scheitert sie, wird nicht
-  geschrieben. Wer nur startet und beendet, behält die alten Dateien. Gelesen wird mehr, als geschrieben
+  geschrieben. Wer nur startet und beendet, behält die alten Dateien. Die berechnete Kennung vergibt NUR
+  `adoptProject` beim Lesen; `upsertProject` würfelt, sonst lebte an einem neuen Schritt ein altes Urteil auf. Gelesen wird mehr, als geschrieben
   werden darf (`kMaxReadBytes`), sonst sperrte sich ein volles altes Buch selbst aus.
 - **Reihenfolge an EINER Stelle:** `taskbook::waitsFor`. Urteil (`NotItsTurn`), Auskunft und
   Benachrichtigung (`gateInTurn`) fragen nur sie. „Wartet auf Schritt n“ ist kein eigener Stand, sondern
@@ -1786,10 +1791,16 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Ausnahme bei einer Beanstandung:** Ist danach noch ein Schritt offen, geht der Auftrag zurück „zur
   Prüfung“. In „Nachbesserung“ könnte der nächste Prüfer nicht urteilen, und derselbe Commit ließe sich
   nicht noch einmal melden.
-- **Text des Menschen an Agenten** (`core/PlainText`): keine Steuer-, Format- und Richtungszeichen, Längen
-  im Kern geprüft (Name 120, Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). In Nachrichten
-  und Rollenbrief steht vor jeder Zeile `> `: Keine davon kann wie eine Meldung von QTmux aussehen. Die
-  Prüfanweisung hängt erst die Zustellung an, damit die heutige hinausgeht.
+- **Text an Agenten** (`core/PlainText`), zwei Türen statt vieler Ausgaben: Beim EINTRAGEN lehnt
+  `validProject` Steuer-, Format- und Richtungszeichen ab (dieselbe Regel nennt der Entwurf je Feld), dazu die
+  Längen (Name 120, Prüfanweisung 2000, Beschreibung eines Prüfprofils 300). Beim LESEN einer Ablage, die von
+  Hand geändert oder beschädigt sein kann, nimmt `restored` sie heraus; abgelehnt wird die Datei deswegen
+  nicht. Was im Speicher steht, ist sauber, und keine Ausgabe bereinigt noch einmal für sich.
+  - 🔑 **Mensch und Agent bleiben unterscheidbar:** Text des Menschen steht als Zitat mit `> ` vor jeder Zeile
+    unter einem Satz mit seiner Herkunft. Text eines Agenten (Titel, Verweis, Notiz, Ziel) steht in
+    Benachrichtigungen nur in Anführungszeichen und über `agentText`, das Anführungs- und Zitatzeichen darin
+    ersetzt. Die Bitte um Prüfung nennt gar keinen; sie trägt die Kennung.
+  - Die Prüfanweisung hängt erst die Zustellung an, damit die heutige hinausgeht.
 - **Entwurf der Projekteinstellungen** (`core/ProjectDraft`, für QML `ProjectSettingsDraft`): `load` gibt
   `base` mit, `plan` prüft den ganzen Entwurf und liefert Eingabefehler (alle, je mit Stelle) und Folgen
   als ARTEN UND WERTE; die Sätze stehen in QML. 🔑 Hat sich der Stand seit `base` geändert, gleicht
@@ -1797,7 +1808,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Entwurf bleibt, die Reihenfolge eingeschlossen. `save` lehnt dann ab, bis der Mensch den neuen Stand
   gesehen hat. `ProjectSettingsSetup` ist der Weg des bisherigen Dialogs und fällt mit ihm.
 - **Prüfprofil umbenennen** nimmt Schritte und Reviewer mit. Ausnahme: ein Reviewer an der Familie, dessen
-  Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`).
+  Name auch ein anderes Projekt der Familie führt; er trägt nur einen (`profile-left-behind`). Umgekehrt
+  werden Prüfer an der Familie hier zuständig, wenn der neue Name in einem anderen Projekt schon gilt
+  (`profile-joined`).
 - **Belege:** `test_checks`, `test_projectsettingsdraft`, dazu Fälle in `test_mcptaskbook`,
   `test_taskboard`, `test_roleoverview`.
 

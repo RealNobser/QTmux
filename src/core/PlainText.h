@@ -2,8 +2,15 @@
 
 #include <QString>
 
-/// Reiner Text, den ein Mensch eingibt und der an Agenten geht (QTMUX-187): Name und Prüfanweisung
-/// eines Prüfschritts, Beschreibung eines Prüfprofils. Gui-frei.
+/// Reiner Text, der an Agenten und an die Oberfläche geht (QTMUX-187): was der Mensch in den
+/// Projekteinstellungen setzt (Name und Prüfanweisung eines Prüfschritts, Beschreibung eines Prüfprofils) und
+/// was Agenten ins Auftragsbuch schreiben. Gui-frei.
+///
+/// 🔑 Zwei Türen, damit an keiner Ausgabe noch einmal bereinigt werden muss: Beim EINTRAGEN lehnt
+/// `hasForbidden` ab (`hierarchy::validProject`, dieselbe Regel im Entwurf der Einstellungen), beim LESEN
+/// einer Ablage, die von Hand geändert oder beschädigt sein kann, bereinigt `clean` (`Hierarchy::fromJson`,
+/// `taskbook::Book::fromJson`). Abgelehnt wird die Ablage deswegen nicht: Ein Projekt darf an einem Zeichen
+/// nicht unlesbar werden. Was im Speicher steht, ist danach sauber.
 namespace qtmux::plaintext {
 
 /// Steht etwas darin, das eine Zeile vortäuscht, die Anzeige dreht oder unsichtbar ist: Steuer-,
@@ -15,11 +22,22 @@ bool hasForbidden(const QString &text, bool multiLine);
 /// wird zu zwei Leerzeichen, Leerraum am Rand fällt weg.
 QString tidy(const QString &text);
 
-/// Eine Zeile ohne verbotene Zeichen (sie werden zu Leerzeichen), höchstens `maxLen` Zeichen. Für
-/// Text, der aus einer von Hand bearbeiteten Datei stammen kann.
+/// Nimmt verbotene Zeichen heraus: Unsichtbares (Format, halbe Ersatzzeichen-Folge) fällt weg, Steuer-
+/// und Trennzeichen werden ein Leerzeichen. Ohne `multiLine` entsteht EINE Zeile ohne doppelte Leerzeichen.
+QString clean(const QString &text, bool multiLine);
+
+/// `clean` als eine Zeile, höchstens `maxLen` Zeichen.
 QString oneLine(const QString &text, int maxLen);
 
-/// Setzt fremden Text als Zitat ab: jede Zeile mit `> ` davor, verbotene Zeichen als Leerzeichen.
+/// Für das Lesen einer Ablage: `text` unverändert, wenn nichts Verbotenes darin steht, sonst `clean`.
+QString restored(const QString &text, bool multiLine);
+
+/// Text eines AGENTEN (Titel, Verweis, Notiz) für eine Meldung, die von QTmux kommt; der Aufrufer setzt ihn
+/// in Anführungszeichen. Eine Zeile, und eigene Anführungs- und Zitatzeichen werden durch ähnliche
+/// ersetzt: Er kann das Zitat nicht schließen und nicht wie eine Prüfanweisung (`quoted`) aussehen.
+QString agentText(const QString &text);
+
+/// Setzt Text des MENSCHEN als Zitat ab: jede Zeile mit `> ` davor, nach `clean`.
 /// So kann keine Zeile daraus wie eine eigene Meldung von QTmux aussehen.
 QString quoted(const QString &text);
 

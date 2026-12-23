@@ -287,9 +287,15 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
         const Step *old = s.isNew ? nullptr : byId(now.steps, s.id);
         Gate g;
         g.kind = s.kind;
-        // Ein Wechsel der Art zählt wie ein neuer Schritt: Ein Urteil eines Testers ist keines eines
-        // Reviewers.
-        g.id = old && old->kind == s.kind ? s.id : Hierarchy::newId();
+        // Ändert sich, wer urteilen darf, zählt es wie ein neuer Schritt: Ein Urteil eines Testers ist keines
+        // eines Reviewers, und eines ohne das verlangte Prüfprofil ist keines mit ihm. Verglichen wird die
+        // KENNUNG des Prüfprofils, ein umbenanntes ist dasselbe. Legt der Mensch ein bisher fehlendes unter
+        // seinem Namen an, bleibt es auch dabei: Verlangt war es schon.
+        const auto sameProfile = [&] {
+            return old->profile == s.profile
+                   || (old->profile.startsWith(kMissing) && old->profile.mid(kMissing.size()) == profileName(d, s.profile));
+        };
+        g.id = old && old->kind == s.kind && sameProfile() ? s.id : Hierarchy::newId();
         g.name = s.name;
         g.instructions = s.instructions;
         if (s.kind == GateKind::Review)
@@ -302,9 +308,15 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
 
     // Reviewer, die ein umbenanntes Prüfprofil tragen, gehen mit.
     if (!renamed.isEmpty()) {
-        QHash<QString, QStringList> behind;
+        QHash<QString, QStringList> behind, joined;
+        const QStringList newNames = renamed.values();
         for (Membership m : h->memberships()) {
-            if (m.role != Role::Reviewer || !renamed.contains(m.reviewProfile)) continue;
+            if (m.role != Role::Reviewer) continue;
+            if (!renamed.contains(m.reviewProfile)) {
+                if (!was.familyId.isEmpty() && m.node == NodeRef{NodeKind::Family, was.familyId} && newNames.contains(m.reviewProfile))
+                    joined[m.reviewProfile] << m.sessionUid;
+                continue;
+            }
             const QString to = renamed.value(m.reviewProfile);
             if (m.node == NodeRef{NodeKind::Family, was.familyId} && !was.familyId.isEmpty()) {
                 // Er prüft für alle Projekte der Familie und trägt nur EINEN Namen.
@@ -321,6 +333,12 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
         }
         for (const Profile &x : d.profiles)
             if (behind.contains(x.name)) out.leftBehind << qMakePair(x.name, behind.value(x.name));
+        for (const Profile &x : d.profiles) {
+            const bool required = std::any_of(p.gates.cbegin(), p.gates.cend(), [&x](const Gate &g) {
+                return g.kind == GateKind::Review && g.profile == x.name;
+            });
+            if (required && joined.contains(x.name)) out.joined << qMakePair(x.name, joined.value(x.name));
+        }
     }
     *h = next;
     if (applied) *applied = out;
@@ -355,12 +373,13 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
     const familyrules::SettingsImpact i = familyrules::settingsImpact(before, after, projectId, book, nowMs);
     out.affected = i.affected;
     out.tasks = int(i.affected.size());
-    const auto tasks = [&out](const char *kind, Weight w, const QList<familyrules::TaskName> &list) {
+    const auto tasks = [&out](const char *kind, Weight w, const QList<familyrules::TaskName> &list, const QStringList &steps = {}) {
         if (list.isEmpty()) return;
         Consequence c;
         c.kind = QString::fromLatin1(kind);
         c.weight = w;
         c.tasks = list;
+        c.steps = steps;
         c.count = int(list.size());
         out.all << c;
     };
@@ -375,15 +394,15 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
     if (i.chainEmptied) plain("chain-emptied", Weight::Severe);
     if (i.agentsRelease) plain("agent-releases", Weight::Severe);
     tasks("approved-now", Weight::Severe, i.approvedNow);
-    tasks("flag-dropped", Weight::Severe, i.flagsDropped);
-    tasks("back-to-review", Weight::Confirm, i.backToReview);
+    tasks("flag-dropped", Weight::Severe, i.flagsDropped, i.flagSteps);
+    tasks("back-to-review", Weight::Confirm, i.backToReview, i.reviewSteps);
     tasks("back-to-rework", Weight::Confirm, i.backToRework);
-    tasks("unstaffed", Weight::Confirm, i.gatesUnstaffed);
-    tasks("verdicts-unused", Weight::Confirm, i.verdictsUnused);
+    tasks("unstaffed", Weight::Confirm, i.gatesUnstaffed, i.unstaffedSteps);
+    tasks("verdicts-unused", Weight::Confirm, i.verdictsUnused, i.verdictSteps);
     tasks("release-changed", Weight::Confirm, i.releaseChanged);
-    for (const auto &[name, sessions] : applied.leftBehind) {
+    const auto sessionsOf = [&](const QString &kind, const QString &name, const QStringList &sessions) {
         Consequence c;
-        c.kind = QStringLiteral("profile-left-behind");
+        c.kind = kind;
         c.weight = Weight::Confirm;
         c.name = name;
         for (const Profile &p : d.profiles)
@@ -391,8 +410,25 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         c.sessions = sessions;
         c.count = int(sessions.size());
         out.all << c;
+    };
+    for (const auto &[name, sessions] : applied.leftBehind) sessionsOf(QStringLiteral("profile-left-behind"), name, sessions);
+    for (const auto &[name, sessions] : applied.joined) sessionsOf(QStringLiteral("profile-joined"), name, sessions);
+    tasks("request-dropped", Weight::Info, i.requestsDropped, i.requestSteps);
+    // K1: Ein Schritt steht jetzt hinter einem offenen, ist aber schon bestanden oder ausgenommen.
+    for (const Gate &g : will->gates) {
+        QList<familyrules::TaskName> list;
+        for (const taskbook::Task &t : book.tasks()) {
+            if (taskbook::isClosed(t.state) || taskbook::isFamilyTask(t) || t.projectId != projectId) continue;
+            const taskbook::GateState st = taskbook::gateState(t, g.id);
+            if ((st == taskbook::GateState::Passed || st == taskbook::GateState::Waived)
+                && taskbook::waitsFor(after, t, g.id) && !taskbook::waitsFor(before, t, g.id))
+                list << familyrules::TaskName{t.ref, t.title};
+        }
+        if (list.isEmpty()) continue;
+        tasks("step-stays-passed", Weight::Info, list, {g.name});
+        out.all.last().id = applied.stepOf.value(g.id);
+        out.all.last().name = g.name;
     }
-    tasks("request-dropped", Weight::Info, i.requestsDropped);
     if (was->release != will->release && !i.agentsRelease) plain("human-releases", Weight::Info);
     for (const Gate &g : will->gates) {
         if (!familyrules::gateStaff(after, projectId, g).isEmpty()) continue;

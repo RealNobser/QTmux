@@ -55,11 +55,11 @@ class TestTaskBookFamily : public QObject {
         h.upsertFamily({"F1", "Familie Eins"});
         h.upsertFamily({"F2", "Familie Zwei"});
         h.upsertFamily({"F3", "Familie Drei"});
-        h.upsertProject(project("P1", "F1", {test(), intern()}, ReleaseRule::NextHigher));
-        h.upsertProject(project("P2", "F1", {test()}, ReleaseRule::HumanOnly));
-        h.upsertProject(project("P3", {}, {test()}, ReleaseRule::NextHigher));
-        h.upsertProject(project("P4", "F2", {test(), intern()}, ReleaseRule::NextHigher));
-        h.upsertProject(project("P5", "F3", {}, ReleaseRule::NextHigher));
+        h.upsertProject(gatehelp::old(project("P1", "F1", {test(), intern()}, ReleaseRule::NextHigher)));
+        h.upsertProject(gatehelp::old(project("P2", "F1", {test()}, ReleaseRule::HumanOnly)));
+        h.upsertProject(gatehelp::old(project("P3", {}, {test()}, ReleaseRule::NextHigher)));
+        h.upsertProject(gatehelp::old(project("P4", "F2", {test(), intern()}, ReleaseRule::NextHigher)));
+        h.upsertProject(gatehelp::old(project("P5", "F3", {}, ReleaseRule::NextHigher)));
         const auto P = NodeKind::Project, F = NodeKind::Family;
         for (const Membership &m :
              {at("m1", F, "F1", Role::MetaCoordinator), at("rf", F, "F1", Role::Reviewer, "intern"),
@@ -359,7 +359,7 @@ private slots:
         } else {
             Project p = *h.project("P1");
             p.familyId = change == QLatin1String("andere Familie") ? QStringLiteral("F2") : QString();
-            h.upsertProject(p);
+            h.upsertProject(gatehelp::old(p));
         }
         b.reevaluate(h, kT0 + 1);
         QVERIFY(orphansOf(h, *b.find(fam)).any());
@@ -452,7 +452,7 @@ private slots:
         QVERIFY(!orphansOf(h, *b.find(fam)).any());
         Project moved = *h.project("P1");
         moved.familyId = QStringLiteral("F2");
-        h.upsertProject(moved);
+        h.upsertProject(gatehelp::old(moved));
         const Orphans o = orphansOf(h, *b.find(fam));
         QVERIFY(o.family);
         QVERIFY(!o.project && !o.node && !o.assigner);
@@ -473,7 +473,7 @@ private slots:
         QVERIFY(b.apply(h, S("m1"), fam, Op::Withdraw, {}, kT0).ok);
         // Projekt verlässt die Familie ganz: ein Projekt-Auftrag hat dann niemanden darüber.
         moved.familyId.clear();
-        h.upsertProject(moved);
+        h.upsertProject(gatehelp::old(moved));
         QCOMPARE(gateJudges(h, *b.find(p1), "test"), QStringList{});
         QCOMPARE(releaseApprovers(h, *b.find(p1)).sessions, QStringList{});
     }

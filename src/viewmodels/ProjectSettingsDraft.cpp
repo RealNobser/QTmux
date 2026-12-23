@@ -297,7 +297,7 @@ QVariantMap ProjectSettingsDraft::planned(const QString &projectId, const QVaria
             tasks << QVariantMap{{"node", taskbook::nodeKey(t.ref.node)}, {"number", t.ref.number},
                                  {"label", QStringLiteral("A-%1").arg(t.ref.number)}, {"title", t.title}};
         consequences << QVariantMap{{"kind", x.kind}, {"weight", projectdraft::weightKey(x.weight)}, {"tasks", tasks},
-                                    {"id", x.id}, {"name", x.name}, {"count", x.count}, {"sessions", x.sessions}};
+                                    {"id", x.id}, {"name", x.name}, {"count", x.count}, {"sessions", x.sessions}, {"steps", x.steps}};
         print << x.kind << QString::number(x.count) << x.sessions.join(QLatin1Char(','));
     }
     const projectdraft::Weight weight = c.weight();

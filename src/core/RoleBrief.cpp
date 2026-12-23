@@ -310,7 +310,7 @@ QString renderUncapped(const Facts &f)
     if (f.ownNumber > 0) lines << tr("Ihre Sitzungsnummer: #%1.").arg(f.ownNumber);
     const QString duty = dutyOf(f.role);
     if (!duty.isEmpty()) lines << duty;
-    if (!f.reviewProfile.isEmpty()) lines << tr("Prüfprofil: %1.").arg(cleanName(f.reviewProfile));
+    if (!f.reviewProfile.isEmpty()) lines << tr("Prüfprofil: %1.").arg(f.reviewProfile);
 
     // Nach oben.
     switch (f.up) {

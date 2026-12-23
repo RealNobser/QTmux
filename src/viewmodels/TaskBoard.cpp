@@ -73,8 +73,8 @@ QString said(const taskbook::Result &r) { return r.ok ? QString() : r.message();
 QString gateName(const hierarchy::Hierarchy &h, const Task &t, const QString &key, const QString &then = {})
 {
     for (const hierarchy::Gate &g : taskbook::gatesOf(h, t))
-        if (hierarchy::gateKey(g) == key) return rolebrief::cleanName(g.name);
-    return rolebrief::cleanName(then);
+        if (hierarchy::gateKey(g) == key) return g.name;
+    return then;
 }
 
 // Nummer des Schritts, auf den dieser wartet; 0 = keiner. Der Stand bleibt „offen“: Wer das Feld nicht
@@ -373,7 +373,7 @@ QVariantMap TaskBoard::details(const QString &key) const
                 judged = std::max(judged, j->atMs);
             }
         }
-        gates << QVariantMap{{"gate", gate}, {"number", ++number}, {"name", rolebrief::cleanName(g.name)},
+        gates << QVariantMap{{"gate", gate}, {"number", ++number}, {"name", g.name},
                              {"state", taskbook::gateStateKey(st)},
                              {"waitsFor", waitNumber(hs->hierarchy(), *t, gate, st)}, {"by", by}, {"finding", finding}};
     }
@@ -554,7 +554,7 @@ QVariantMap TaskBoard::checks(const QString &node, int number) const
                 instructions = j->instructions;   // die, nach der geurteilt wurde, auch eine leere
                 asJudged = true;
             }
-            steps << QVariantMap{{"number", int(steps.size()) + 1}, {"gate", key}, {"name", rolebrief::cleanName(g.name)},
+            steps << QVariantMap{{"number", int(steps.size()) + 1}, {"gate", key}, {"name", g.name},
                                  {"kind", g.kind == hierarchy::GateKind::Test ? "test" : "review"},
                                  {"state", taskbook::gateStateKey(st)}, {"waitsFor", waitNumber(h, t, key, st)}, {"by", by},
                                  {"atMs", double(at)}, {"instructions", instructions}, {"asJudged", asJudged},
@@ -581,7 +581,7 @@ QVariantMap TaskBoard::taskInfo(const Task &t) const
         case taskbook::GateState::Waived: ++waived; break;
         case taskbook::GateState::Open: ++openGates; break;
         }
-        gates << QVariantMap{{"gate", key}, {"name", rolebrief::cleanName(g.name)}, {"state", taskbook::gateStateKey(st)},
+        gates << QVariantMap{{"gate", key}, {"name", g.name}, {"state", taskbook::gateStateKey(st)},
                              {"waitsFor", waitNumber(hs->hierarchy(), t, key, st)}};
     }
     out.insert("taskId", t.label());

@@ -44,7 +44,7 @@ hierarchy::Hierarchy bestand(QList<Gate> gates, hierarchy::ReleaseRule rule, boo
     p.reviewProfiles = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")};
     if (!extraProfile.isEmpty()) p.reviewProfiles << extraProfile;
     p.release = rule;
-    h.upsertProject(p);
+    h.upsertProject(gatehelp::old(p));
     const NodeRef P{NodeKind::Project, pid};
     if (coordinator) h.setMembership(Membership{kC, P, Role::Coordinator, {}});
     h.setMembership(Membership{kW, P, Role::Worker, {}});
@@ -236,7 +236,7 @@ private slots:
         auto gates = [&rig](const QList<Gate> &g) {
             hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
             p.gates = g;
-            QVERIFY(rig.store.upsertProject(p));
+            QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         };
         auto refused = [&rig, &ref](const QString &gate) {
             OpArgs x;
@@ -417,7 +417,7 @@ private slots:
         QVERIFY(rig.store.upsertFamily({QStringLiteral("F"), QStringLiteral("Werk")}));
         hierarchy::Project p = *rig.h().project(QStringLiteral("P1"));
         p.familyId = QStringLiteral("F");
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         QVERIFY(rig.store.setMembership({kT, {NodeKind::Family, QStringLiteral("F")}, Role::MetaCoordinator, {}}));
         const taskbook::Result fam = rig.book.assign(rig.h(), Caller::session(kT), kC, QStringLiteral("Ganzes"), {});
         QVERIFY(fam.ok);
@@ -633,7 +633,7 @@ private slots:
         h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
         hierarchy::Project p = *h.project(QStringLiteral("P1"));
         p.familyId = QStringLiteral("F1");
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership(Membership{QStringLiteral("f0000000-0000-4000-8000-00000000000a"),
                                    NodeRef{NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
         meta.store.replace(h);
@@ -661,7 +661,7 @@ private slots:
         hv.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
         hierarchy::Project pv = *hv.project(QStringLiteral("P1"));
         pv.familyId = QStringLiteral("F1");
-        hv.upsertProject(pv);
+        hv.upsertProject(gatehelp::old(pv));
         vacant.store.replace(hv);
         vacant.inReview();
         QCOMPARE(vacant.only("release").value("why").toString(), QStringLiteral("vacant"));
@@ -766,7 +766,7 @@ private slots:
         hierarchy::Project two;
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
-        h.upsertProject(two);
+        h.upsertProject(gatehelp::old(two));
         if (what == QStringLiteral("umgehängt")) h.setMembership(Membership{kW, {NodeKind::Project, two.id}, Role::Worker, {}});
         else if (what == QLatin1String("andere Rolle")) h.setMembership(Membership{kW, {NodeKind::Project, "P1"}, Role::Reviewer, {QStringLiteral("a")}});
         else if (what == QStringLiteral("ohne Zugehörigkeit")) h.clearMembership(kW);
@@ -841,7 +841,7 @@ private slots:
         hierarchy::Project two;
         two.id = QStringLiteral("P2");
         two.name = QStringLiteral("Zwei");
-        QVERIFY(rig.store.upsertProject(two));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(two)));
         QVERIFY(rig.store.setMembership({kT, {NodeKind::Project, two.id}, Role::Worker, {}}));
         const taskbook::Result r = rig.book.assign(rig.h(), Caller::human(), kT, QStringLiteral("Anderer"), {});
         QVERIFY(r.ok);
@@ -869,7 +869,7 @@ private slots:
         // Danach ändert der Mensch die Anweisung: Am Urteil steht die von damals.
         hierarchy::Project p = *rig.h().project("P1");
         p.gates[0].instructions = QStringLiteral("Neue Anweisung.");
-        QVERIFY(rig.store.upsertProject(p));
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
         const QVariantMap r = rig.board.checks("project:P1", ref.number);
         QVERIFY(r.value("ok").toBool());
         const QVariantList s = r.value("steps").toList();

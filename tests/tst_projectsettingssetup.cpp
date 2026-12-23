@@ -63,7 +63,7 @@ class TestProjectSettingsSetup : public QObject {
             p.reviewProfiles = QStringList{"intern", "extern"};
             p.gates = {Gate{GateKind::Test, {}}, Gate{GateKind::Review, "intern"}};
             p.release = release;
-            h.upsertProject(p);
+            h.upsertProject(gatehelp::old(p));
             h.setMembership({"m1", {NodeKind::Family, "F1"}, Role::MetaCoordinator, {}});
             h.setMembership({"rf", {NodeKind::Family, "F1"}, Role::Reviewer, "extern"});
             h.setMembership({"c1", {NodeKind::Project, "P1"}, Role::Coordinator, {}});
@@ -173,7 +173,7 @@ private slots:
         Project p = rig.p();
         p.gates << Gate{GateKind::Review, "weg"} << Gate{GateKind::Test, {}, "neu", "test"};
         p.maxSessions = 3;
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership({"r1", {NodeKind::Project, "P1"}, Role::Reviewer, "fort"});
         rig.store.replace(h);
         QCOMPARE(rig.setup.settings("P1").value("findings").toStringList().size(), 4);
@@ -229,11 +229,11 @@ private slots:
         QCOMPARE(rig.state(both), State::Approved);
         QCOMPARE(rig.state(flagged), State::Rework);   // der Test ist weiter beanstandet
 
-        // Kommt das Tor zurück, gilt die Beanstandung wieder; der Empfänger erfährt es.
+        // Kommt ein solcher Schritt wieder, ist es ein neuer: Das alte Urteil lebt nicht auf.
         const QVariantMap back = rig.run(chain({gate("test"), gate("review", "intern")}));
-        QCOMPARE(back.value("backToRework").toInt(), 1);
-        QCOMPARE(rig.state(both), State::Rework);
-        QVERIFY(rig.told("w1", "rework", both) && rig.told("c1", "gates-changed", both));
+        QCOMPARE(back.value("backToReview").toInt(), 1);
+        QCOMPARE(rig.state(both), State::InReview);
+        QVERIFY(rig.told("r1", "review-requested", both) && rig.told("c1", "gates-changed", both));
     }
 
     /// Fällt das Tor weg, zu dem eine Ausnahme erbeten ist, sagt es die Rückfrage.
@@ -278,11 +278,26 @@ private slots:
         const QString text = r.value("text").toString();
         QVERIFY2(text.contains(QStringLiteral("„intern“ fällt weg, Reviewer tragen es noch: 1")), qPrintable(text));
         QVERIFY(text.contains(QStringLiteral("Für den Prüfschritt „Review innen“ gibt es noch keinen Prüfer")));
-        // Heißt es wieder wie vorher, zählt das Urteil wieder.
+        // Heißt es wieder wie vorher, ist es wieder ein neuer Schritt; das alte Urteil zählt nicht.
         const QVariantMap again = rig.run({{"profiles", QStringList{"intern", "extern"}},
                                            {"gates", QVariantList{gate("test"), gate("review", "intern")}}});
-        QCOMPARE(again.value("approvedNow").toInt(), 1);
-        QCOMPARE(rig.state(approved), State::Approved);
+        QCOMPARE(again.value("approvedNow").toInt(), 0);
+        QCOMPARE(rig.state(approved), State::InReview);
+    }
+
+    /// M3: Mehrere gleichartige Schritte kann dieser Weg nicht unterscheiden; er lehnt ab, statt den
+    /// falschen zu treffen. Was die Kette nicht berührt, geht weiter.
+    void alikeStepsAreRefusedNotGuessed()
+    {
+        Rig rig;
+        Project p = rig.p();
+        p.gates = {Gate{GateKind::Test, {}, "u", "Unit"}, Gate{GateKind::Test, {}, "g", "Gerät"}, Gate{GateKind::Review, "intern", "s", "Lesen"}};
+        QVERIFY(rig.store.upsertProject(p));
+        const QVariantMap r = rig.plan(chain({gate("test"), gate("review", "intern")}));
+        QVERIFY(!r.value("ok").toBool());
+        QVERIFY2(r.value("error").toString().contains(QStringLiteral("mehrere gleichartige")), qPrintable(r.value("error").toString()));
+        rig.run({{"maxSessions", 5}});
+        QCOMPARE(rig.p().gates, p.gates);
     }
 
     void orderAndLimitNeedNoConfirmation()
@@ -379,7 +394,7 @@ private slots:
         Hierarchy h = rig.h();
         Project p = rig.p();
         p.gates << Gate{GateKind::Review, "weg"};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         rig.store.replace(h);
         QVERIFY(rig.plan({{"maxSessions", 9}}).value("ok").toBool());
         QVERIFY(!rig.plan({{"profiles", QStringList{"intern"}}}).value("ok").toBool());
@@ -506,7 +521,7 @@ private slots:
         Hierarchy h = rig.h();   // ein zweites Projekt bleibt unberührt
         Project other = rig.p();
         other.id = other.name = other.shortName = QStringLiteral("P2");
-        h.upsertProject(other);
+        h.upsertProject(gatehelp::old(other));
         h.setMembership({"c2", {NodeKind::Project, "P2"}, Role::Coordinator, {}});
         h.setMembership({"w2", {NodeKind::Project, "P2"}, Role::Worker, {}});
         rig.store.replace(h);

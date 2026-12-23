@@ -78,8 +78,10 @@ private slots:
         QVERIFY(h.upsertProject(p));
         Hierarchy back;
         QVERIFY(Hierarchy::fromJson(h.toJson(), &back).ok());
-        completeProject(&p);   // Kennungen und Namen, wie sie im Bestand stehen
-        QCOMPARE(*back.project("P"), p);
+        const Project full = *h.project("P");   // samt Kennungen und Namen
+        QCOMPARE(*back.project("P"), full);
+        QCOMPARE(full.reviewProfiles, p.reviewProfiles);
+        QCOMPARE(full.maxSessions, 7);
         // Die Kette ist im Modell nicht auf vier begrenzt (Entscheid 16).
         QCOMPARE(back.project("P")->gates.size(), 5);
     }
@@ -137,6 +139,7 @@ private slots:
         // Zwei alte mit demselben Schlüssel werden ein Schritt; doppelt heißen sie nur, wenn es so dasteht.
         p.gates = {{GateKind::Review, "intern", "a", "Lesen"}, {GateKind::Test, {}}, {GateKind::Review, "intern", "b", "LESEN"},
                    {GateKind::Review, "geheim"}, {GateKind::Review, "geheim"}, {GateKind::Review, "intern", "c", "Lesen"}};
+        adoptProject(&p);   // wie aus einer alten Datei
         QVERIFY(h.upsertProject(p));
         const QList<Finding> f = h.check(lexicalNormalizer);
         QCOMPARE(kinds(f), (QList<Finding::Kind>{Finding::Kind::DuplicateGate,

@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "gate_helpers.h"
 #include "TestSpeaks.h"
 
 #include <QDir>
@@ -27,7 +28,7 @@ class TestTaskBookStore : public QObject {
         p.id = QStringLiteral("P1");
         p.name = QStringLiteral("Eins");
         p.shortName = QStringLiteral("E");
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership(Membership{"c1", NodeRef{NodeKind::Project, "P1"}, Role::Coordinator, {}});
         h.setMembership(Membership{"w1", NodeRef{NodeKind::Project, "P1"}, Role::Worker, {}});
         return h;
@@ -232,7 +233,7 @@ private slots:
         Hierarchy h = fixture();
         Project p = *h.project("P1");
         p.gates = {Gate{GateKind::Test, {}}};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
         hs.replace(h);
         TaskBookStore st(d.filePath(TaskBookStore::fileName()));
@@ -248,14 +249,14 @@ private slots:
         QSignalSpy notices(&st, &TaskBookStore::noticesRaised);
         // Das einzige Tor fällt weg: frei.
         p.gates.clear();
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         hs.replace(h);
         QCOMPARE(st.book().find(ref)->state, taskbook::State::Approved);
         QVERIFY(!st.dirty());
         QCOMPARE(notices.size(), 1);
         // Und zurück: wieder zur Prüfung.
         p.gates = {Gate{GateKind::Test, {}}};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         hs.replace(h);
         QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);
         // Die Datei trägt den neuen Stand.
@@ -275,7 +276,7 @@ private slots:
         Hierarchy h = fixture();
         Project p = *h.project("P1");
         p.gates = {Gate{GateKind::Test, {}}};
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         h.setMembership(Membership{"t1", NodeRef{NodeKind::Project, "P1"}, Role::Tester, {}});
         hs.replace(h);
         TaskBookStore st(d.filePath(TaskBookStore::fileName()));
@@ -296,7 +297,7 @@ private slots:
         QVERIFY(st.apply(hs.hierarchy(), Caller::session("w1"), ref, taskbook::Op::Submit, a).ok);
         QVERIFY(!st.acceptsChanges());
         p.gates.clear();
-        h.upsertProject(p);
+        h.upsertProject(gatehelp::old(p));
         hs.replace(h);
         QCOMPARE(st.book().find(ref)->state, taskbook::State::InReview);   // noch nicht
         fail = false;

@@ -56,7 +56,8 @@ struct SettingsChange {
     std::optional<hierarchy::ReleaseRule> release;
 };
 /// Weg des bisherigen Dialogs; der neue geht über `projectdraft`. Ein Schritt ohne Kennung ist der
-/// vorhandene mit derselben Art und demselben Prüfprofil, sonst ein neuer.
+/// vorhandene mit derselben Art und demselben Prüfprofil, sonst ein neuer. Gibt es in der Kette mehrere
+/// solche, lehnt sie jede Änderung der Kette ab, statt zu raten.
 /// Ändert die Einstellungen. Bei `false` ist `*h` unverändert und `*why` nennt den Grund: doppeltes
 /// Tor, Review-Tor mit einem Prüfprofil, das nicht in der Liste steht, leerer, doppelter oder mit
 /// Steuerzeichen versehener Name, Höchstzahl außerhalb der Grenzen. Geprüft wird nur, was die
@@ -82,6 +83,8 @@ struct SettingsImpact {
     QList<TaskName> requestsDropped;  ///< ein Tor, zu dem eine Ausnahme erbeten ist, fällt weg
     QList<TaskName> gatesUnstaffed;   ///< warten an einem Tor, das neu ist oder neu keinen Prüfer hat
     QList<TaskName> releaseChanged;   ///< über die Auslieferung entscheidet jemand anderes
+    /// Namen der Prüfschritte, um die es in der jeweiligen Liste geht (für `backToReview` die danach offenen).
+    QStringList reviewSteps, flagSteps, verdictSteps, requestSteps, unstaffedSteps;
     bool chainEmptied = false;    ///< die Prüfkette ist danach leer und war es vorher nicht
     bool agentsRelease = false;   ///< die nächsthöhere Stelle gibt frei, vorher nur der Mensch
     QStringList affected;         ///< Knoten, Nummer, Vorlage und Zustand; für die Bestätigung

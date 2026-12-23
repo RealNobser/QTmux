@@ -6,9 +6,15 @@
 #include <QString>
 #include <QStringList>
 
-/// Prüfschritte in Tests kurz benennen (QTMUX-187). Ein Schritt, der ohne Kennung eingetragen wird,
-/// bekommt sie aus Projekt und altem Schlüssel; über den nennen ihn die Tests.
+/// Prüfschritte in Tests kurz benennen (QTMUX-187): Ein Projekt geht wie aus einer alten Ablage in den
+/// Aufbau (`old`); seine Schritte tragen dann die aus dem alten Schlüssel berechnete Kennung (`id`).
 namespace gatehelp {
+
+inline qtmux::hierarchy::Project old(qtmux::hierarchy::Project p)
+{
+    qtmux::hierarchy::adoptProject(&p);
+    return p;
+}
 
 /// Kennung des Schritts, der im Projekt als `test`, `review:intern` … eingetragen wurde.
 inline QString id(const QString &projectId, const QString &legacyKey)

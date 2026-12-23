@@ -222,7 +222,7 @@ QVariantMap ProjectSettingsSetup::planChange(const QString &projectId, const QVa
     const QString text = lines.join(QLatin1Char('\n'));
     QStringList print{projectId, text, i.affected.join(QLatin1Char(',')), QString::number(st->revision()),
                       QString::number(will.maxSessions), releaseKey(will.release)};
-    for (const Gate &g : will.gates) print << hierarchy::gateKey(g);
+    for (const Gate &g : will.gates) print << hierarchy::legacyGateKey(g) << g.name;   // die Kennung eines neuen ist jedes Mal eine andere
     print << QStringLiteral("profiles") << will.reviewProfiles;
     return QVariantMap{{"ok", true}, {"error", QString()}, {"project", shown(will.name)},
                        {"backToReview", int(i.backToReview.size())}, {"backToRework", int(i.backToRework.size())},

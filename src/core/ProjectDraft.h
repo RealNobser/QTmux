@@ -94,9 +94,13 @@ struct Applied {
     /// Umbenanntes Prüfprofil: Reviewer an der Familie, die den alten Namen behalten, weil ein anderes
     /// Projekt der Familie ihn auch führt. Neuer Name → Sitzungen.
     QList<QPair<QString, QStringList>> leftBehind;
+    /// Umgekehrt: Der neue Name gilt in einem anderen Projekt der Familie schon, und diese Reviewer an der
+    /// Familie tragen ihn. Ein Schritt, der das Prüfprofil verlangt, nimmt danach auch ihr Urteil.
+    QList<QPair<QString, QStringList>> joined;
 };
-/// Trägt einen fehlerfreien Entwurf ein. Neue Schritte und Schritte mit anderer Art bekommen eine neue
-/// Kennung; ein umbenanntes Prüfprofil nimmt Schritte und Reviewer mit. Bei `false` ist `*h`
+/// Trägt einen fehlerfreien Entwurf ein. Eine neue Kennung bekommen neue Schritte und solche, bei denen
+/// sich ändert, WER urteilen darf: andere Art, anderes verlangtes Prüfprofil, von „jeder Reviewer“ auf ein
+/// Prüfprofil oder zurück. Ein Urteil von vorher sagt darüber nichts. Ein umbenanntes Prüfprofil nimmt Schritte und Reviewer mit. Bei `false` ist `*h`
 /// unverändert.
 bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *applied = nullptr, QString *why = nullptr);
 
@@ -106,8 +110,8 @@ QString weightKey(Weight w);
 struct Consequence {
     /// Schwer: chain-emptied, agent-releases, approved-now, flag-dropped. Zu bestätigen:
     /// back-to-review, back-to-rework, unstaffed, verdicts-unused, release-changed,
-    /// profile-left-behind. Auskunft: request-dropped, human-releases, step-without-checker,
-    /// profile-removed, texts-apply-next.
+    /// profile-left-behind, profile-joined. Auskunft: request-dropped, step-stays-passed, human-releases,
+    /// step-without-checker, profile-removed, texts-apply-next.
     QString kind;
     Weight weight = Weight::Info;
     QList<familyrules::TaskName> tasks;
@@ -115,6 +119,7 @@ struct Consequence {
     QString name;
     int count = 0;           ///< Zahl der Aufträge bzw. Sitzungen
     QStringList sessions;    ///< Sitzungskennungen, wo es um Sitzungen geht
+    QStringList steps;       ///< Namen der Prüfschritte, um die es bei den Aufträgen geht
 };
 struct Consequences {
     QList<Consequence> all;  ///< in fester Reihenfolge, die schwerste zuerst
