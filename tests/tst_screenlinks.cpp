@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QDir>
 #include <QFile>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 
 #include "ScreenLinks.h"
@@ -650,6 +651,11 @@ private slots:
         const QString path = root(dir) + QStringLiteral("/abcdefghijklmnopqrstuvwxyz.txt");
         QVERIFY(make(path));
         const QString bare = QDir::toNativeSeparators(path).mid(2);
+        // Der Prozess muss auf dem Laufwerk des Ordners stehen (auf dem CI-Windows baut er auf einem
+        // anderen): Nur dann fände Windows die Datei auch ohne Laufwerk, und „kein Link“ beweist etwas.
+        const QString before = QDir::currentPath();
+        const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
+        QVERIFY(QDir::setCurrent(root(dir)));
         QVERIFY(QFileInfo::exists(bare));
         const int cols = int(bare.size()) - 10;
         VtScreen sc(5, cols);
