@@ -93,6 +93,20 @@ private:
         return "\033]7;" + QUrl::fromLocalFile(path).toEncoded() + "\033\\";
     }
 
+    // Eine lokale Datei, die es nicht geben muss. Unter Windows mit Laufwerk: Ohne eines meint die
+    // Adresse dort keinen Ort und öffnet nicht (QTMUX-188, s. fileUrlWithoutDrive).
+    static QString someLocalFile() {
+#ifdef Q_OS_WIN
+        return QStringLiteral("C:/tmp/x.txt");
+#else
+        return QStringLiteral("/tmp/x.txt");
+#endif
+    }
+    static QByteArray someFileUrl() {
+        const QByteArray path = someLocalFile().toUtf8();
+        return (path.startsWith('/') ? "file://" : "file:///") + path;
+    }
+
     static Qt::KeyboardModifiers revealMods() {
 #if defined(Q_OS_MACOS)
         return Qt::ControlModifier | Qt::AltModifier;
@@ -249,12 +263,12 @@ private slots:
         // Anfrage und Fragment gingen sonst als Text an die Shell, an der Pfad-Prüfung vorbei.
         Fixture f;
         QTRY_VERIFY(f.ready());
-        f.feed("file:///tmp/x.txt?a=1#b\r\n");
+        f.feed(someFileUrl() + "?a=1#b\r\n");
         f.click(f.at(3, 0), Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
         QVERIFY(!m_opened.first().hasQuery());
         QVERIFY(!m_opened.first().hasFragment());
-        QCOMPARE(m_opened.first().toLocalFile(), QStringLiteral("/tmp/x.txt"));
+        QCOMPARE(m_opened.first().toLocalFile(), someLocalFile());
     }
 
     void emojiBeforeALinkAtTheItem() {
@@ -334,14 +348,14 @@ private slots:
         // Klick öffnet nichts, weder die Datei noch die Adresse, und die Pille sagt, warum.
         Fixture f;
         QTRY_VERIFY(f.ready());
-        f.feed("\033]8;;file:///tmp/x.txt\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
+        f.feed("\033]8;;" + someFileUrl() + "\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
         f.hover(f.at(5, 0));
         QCOMPARE(f.item.hoverLinkTarget(), QString());
         f.click(f.at(5, 0), Qt::ControlModifier);
         QVERIFY(m_opened.isEmpty());
         const QString fileNotice = f.item.linkNotice();
         QVERIFY2(fileNotice.contains(QStringLiteral("Datei")), qPrintable(fileNotice));
-        QVERIFY2(fileNotice.contains(QStringLiteral("file:///tmp/x.txt")), qPrintable(fileNotice));
+        QVERIFY2(fileNotice.contains(QString::fromLatin1(someFileUrl())), qPrintable(fileNotice));
         QVERIFY(!f.item.hasSelection());                               // der Klick ist verbraucht
         // Ein anderes abgelehntes Ziel meldet etwas anderes: Der Grund ist nicht derselbe.
         f.feed("\033]8;;javascript:alert(1)\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
@@ -350,10 +364,10 @@ private slots:
         QVERIFY(f.item.linkNotice() != fileNotice);
         QVERIFY(f.item.linkNotice().contains(QStringLiteral("javascript:alert(1)")));
         // Gegenprobe: Steht dieselbe Angabe sichtbar im Text, öffnet sie wie bisher.
-        f.feed("file:///tmp/x.txt\r\n");
+        f.feed(someFileUrl() + "\r\n");
         f.click(f.at(5, 2), Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
-        QCOMPARE(m_opened.first().toLocalFile(), QStringLiteral("/tmp/x.txt"));
+        QCOMPARE(m_opened.first().toLocalFile(), someLocalFile());
     }
 
     // --- Links: Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151) ---------------------
