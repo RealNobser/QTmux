@@ -154,6 +154,7 @@ class TestOverviewMain : public QObject {
     std::unique_ptr<qtmux::SettingsIo> m_settingsIo;
     std::unique_ptr<qtmux::GlobalHotkey> m_quake;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
+    QTranslator m_qtTexts;
     std::unique_ptr<QWindow> m_decoy;
     QQuickWindow *m_win = nullptr;
     qtmux::SessionModel *m_sessions = nullptr;
@@ -510,6 +511,10 @@ private slots:
         m_tasks->load();
 
         m_engine = std::make_unique<QQmlApplicationEngine>();
+        // Standardknöpfe beschriftet Qt. Die Engine lädt dafür nur die Sprache des Rechners; die App lädt danach
+        // wie hier die eigene (main.cpp, applyLanguage). Ohne das hieße „Abbrechen“ auf einem englischen „Cancel“.
+        QVERIFY(m_qtTexts.load(QStringLiteral("qtbase_de"), QStringLiteral(":/i18n")));
+        QVERIFY(QCoreApplication::installTranslator(&m_qtTexts));
         QQmlContext *ctx = m_engine->rootContext();
         ctx->setContextProperty(QStringLiteral("ColorSchemes"), qtmux::ColorSchemeRegistry::instance());
         ctx->setContextProperty(QStringLiteral("Profiles"), qtmux::ConnectionProfileRegistry::instance());
@@ -4885,6 +4890,8 @@ int main(int argc, char **argv)
         f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
         QGuiApplication::setFont(f);
     }
+    // Die Sprache des Rechners nachstellen, auf dem die CI läuft.
+    if (const QString l = qEnvironmentVariable("QTMUX_TEST_SYSTEM_LOCALE"); !l.isEmpty()) QLocale::setDefault(QLocale(l));
     TestOverviewMain t;
     return QTest::qExec(&t, argc, argv);
 }

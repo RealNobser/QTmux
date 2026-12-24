@@ -707,10 +707,11 @@ set_tests_properties(test_overviewmain_smallscreen PROPERTIES TIMEOUT 120
 add_test(NAME test_overviewmain_recipe COMMAND test_overviewmain ownerRecipe)
 set_tests_properties(test_overviewmain_recipe PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1")
-# Und mit breiten Zeichen: Der Windows-Runner hat keine Schriften (rot im Lauf 51284541737).
+# Und mit breiten Zeichen auf einem englischen Rechner: Der Windows-Runner hat keine Schriften (rot im Lauf
+# 51284541737), und die Standardknöpfe hießen dort „Cancel“ (rot im Lauf 51469194660).
 add_test(NAME test_overviewmain_recipe_wide COMMAND test_overviewmain ownerRecipe)
 set_tests_properties(test_overviewmain_recipe_wide PROPERTIES TIMEOUT 120
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1")
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1;QTMUX_TEST_SYSTEM_LOCALE=en_US")
 
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
