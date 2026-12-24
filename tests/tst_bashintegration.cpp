@@ -4,6 +4,7 @@
 //
 // Die fremden Werkzeuge hier sind Nachbildungen ihres Mechanismus, nicht die Werkzeuge selbst.
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QFileInfo>
 #include <QProcess>
 #include <QRegularExpression>
