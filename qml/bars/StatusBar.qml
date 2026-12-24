@@ -1,15 +1,14 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import QTmux
 
-// Statusleiste unten (Design 1a, Teil B).
-// Zweck: Zustände, die vorher nur in Menüs standen, dauerhaft ablesbar machen —
-// und per Klick umschaltbar. Damit können die entsprechenden Menü-Umschalter in
-// Stufe 4 verschwinden, ohne dass Funktion verloren geht.
-//
+// Statusleiste unten (Design 1a, Teil B; Fassung für das kleine Fenster QTMUX-204).
 // Die Leiste zeigt nur und meldet: Zustand, Menüs, Dialoge und Modellaufrufe bleiben in Main.qml, das sie in
-// EINEM Block verdrahtet (QTMUX-204, wie qml/sidebar/Sidebar.qml).
+// EINEM Block verdrahtet (wie qml/sidebar/Sidebar.qml).
+//
+// Welche Anzeige in welcher Form dasteht, sagt der Plan (`StatusBarPlan`, Regeln in core/BarPlan.h). Regel des
+// Entwurfs (docs/design/kleines-fenster/README.md): Das Wort geht, das Zeichen bleibt; was ruht, weicht zuerst ins
+// Mehr-Menü. Den Rest bekommt die aktive Sitzung.
 Rectangle {
     id: bar
 
@@ -18,11 +17,14 @@ Rectangle {
     // Aktive Sitzung; activeSid < 0 = keine. Der Laufzustand ist der ungünstigste ihres Fensters.
     property int activeSid: -1
     property string activeTitle
-    property string activeDir           // gekürzt, wie es dasteht
+    property string activePath          // ganzer Pfad: Tooltip und Mehr-Menü
+    property string activeDir           // derselbe, das Heimverzeichnis als „~“
     property int activeRunState: 0
     property bool activeAttention: false
+    property var activeStateText: function() { return "" }   // Zustand in Worten, hängt an der Uhr
     property string gridText            // „Spalten×Zeilen“; leer = keine Größe bekannt
     property int sessionCount: 0
+    property int decisionCount: 0       // „Wartet auf Sie“
     property int waitingCount: 0
     property int errorCount: 0
     property int stalledCount: 0
@@ -35,13 +37,15 @@ Rectangle {
     property bool broadcastOn: false
     property bool locked: false         // Übersicht offen: nichts, was auf ein verdecktes Terminal wirkt
     property string schemeName
-    // Schon verdrahtet, noch nicht gezeigt (Entwurf docs/design/kleines-fenster/README.md):
-    property string activePath          // ganzer Pfad für Tooltip und Mehr-Menü
-    property var activeStateText: function() { return "" }   // Zustand in Worten, hängt an der Uhr
-    property int decisionCount: 0       // „Wartet auf Sie“
+    // Misst einen Text: (Text, Form) → Breite; Form „full“, „short“, „icon“ oder „dir“ (Verzeichnis). Austauschbar, damit ein Test nicht von Schriften abhängt.
+    property var textWidth: function(text, form) { return bar.measured(text, form !== "dir") }
 
     // --- Handlungen (Main.qml entscheidet) -------------------------------------------------
     signal sessionRequested()           // Tastatur ins Terminal
+    signal overviewRequested()
+    signal nextWaitingRequested()       // zur nächsten solchen Sitzung
+    signal nextErrorRequested()
+    signal nextStalledRequested()
     signal restoreReportRequested()
     signal mcpToggleRequested()
     signal mcpSettingsRequested()
@@ -49,144 +53,278 @@ Rectangle {
     signal broadcastToggleRequested()
     signal themeToggleRequested()
     signal appearanceRequested()
-    signal overviewRequested()          // schon verdrahtet, löst noch niemand aus
+
+    // Reihenfolge von links nach rechts, wie `barplan::Field`.
+    readonly property var keys: ["sessions", "ownerWaits", "waiting", "errors", "stalled", "inexact", "summary",
+                                 "grid", "mcp", "vault", "broadcast", "design"]
+    readonly property string mcpState: !bar.mcpListening ? "off" : bar.mcpNetworkAccess ? "lan" : "local"
+    readonly property int messageCount: bar.decisionCount + bar.waitingCount + bar.errorCount + bar.stalledCount
+                                        + bar.notExactCount
+    readonly property color sessionDot: {
+        const st = bar.activeRunState
+        return bar.activeAttention ? Theme.accent
+             : st === 1 ? Theme.ok : st === 2 ? Theme.warn
+             : st === 3 ? Theme.danger : st === 4 ? Theme.muted : Theme.textDim
+    }
+    readonly property alias plan: rule.plan
+    readonly property alias step: rule.step
+    readonly property alias menu: moreMenu
 
     height: visible ? 26 : 0
     color: Theme.bgSidebar
+    Accessible.role: Accessible.ToolBar
+    Accessible.name: qsTr("Statusleiste")
 
+    // --- Was in einem Feld steht -----------------------------------------------------------
+    // EINE Quelle für Anzeige und Messung.
+    function fieldText(key, form) {
+        const word = form === "full"
+        switch (key) {
+        case "sessions":   return bar.sessionCount === 1 ? qsTr("1 Session") : qsTr("%1 Sessions").arg(bar.sessionCount)
+        case "ownerWaits": return word ? qsTr("Wartet auf Sie: %1").arg(bar.decisionCount) : String(bar.decisionCount)
+        case "waiting":    return word ? qsTr("%1 wartet").arg(bar.waitingCount) : String(bar.waitingCount)
+        case "errors":     return word ? qsTr("%1 Fehler").arg(bar.errorCount) : String(bar.errorCount)
+        case "stalled":    return word ? qsTr("%1 steht still").arg(bar.stalledCount) : String(bar.stalledCount)
+        case "inexact":    return word ? qsTr("%1 nicht exakt").arg(bar.notExactCount) : String(bar.notExactCount)
+        case "summary":    return String(bar.messageCount)
+        case "grid":       return bar.gridText
+        case "mcp":        return !bar.mcpListening ? qsTr("MCP aus")
+                                : !bar.mcpNetworkAccess ? qsTr("MCP :%1").arg(bar.mcpPort)
+                                : word ? qsTr("MCP LAN :%1").arg(bar.mcpPort) : qsTr("LAN")
+        case "vault":      return !word ? "" : bar.vaultUnlocked ? qsTr("Vault offen") : qsTr("Vault zu")
+        case "broadcast":  return !word ? "" : qsTr("Broadcast")
+        case "design":     return (Theme.dark ? qsTr("Dunkel") : qsTr("Hell")) + (word ? " · " + bar.schemeName : "")
+        }
+        return ""
+    }
+    // Zeichen trägt nur, was wichtig ist, und dann in jeder Form.
+    // (Hier stehen nur Namen von Zeichen in Anführungszeichen: test_icons liest sie.)
+    function fieldIcon(key) {
+        const names = {
+            ownerWaits: "bell-bold", waiting: "chat-circle-bold", errors: "x-circle-bold", stalled: "pause-circle-bold",
+            inexact: "restore-inexact", summary: "warning-bold",
+            mcp: bar.mcpListening && bar.mcpNetworkAccess ? "broadcast-bold" : undefined,
+            vault: bar.vaultUnlocked ? "lock-open-bold" : undefined,
+            broadcast: bar.broadcastOn ? "broadcast-input-bold" : undefined
+        }
+        return names[key] || ''
+    }
+    function fieldTone(key) {
+        return key === "errors" || (key === "summary" && bar.errorCount > 0) ? Theme.danger
+             : key === "vault" || key === "broadcast" ? Theme.accent : Theme.warn
+    }
+    // Vorgelesen, in jeder Form gleich; der Tooltip beginnt damit.
+    function fieldName(key) {
+        const n = key === "sessions" ? bar.sessionCount : key === "ownerWaits" ? bar.decisionCount
+                : key === "waiting" ? bar.waitingCount : key === "errors" ? bar.errorCount
+                : key === "stalled" ? bar.stalledCount : key === "inexact" ? bar.notExactCount : bar.messageCount
+        switch (key) {
+        case "sessions":   return n === 1 ? qsTr("1 Sitzung insgesamt") : qsTr("%1 Sitzungen insgesamt").arg(n)
+        case "ownerWaits": return n === 1 ? qsTr("1 Entscheidung wartet auf Sie") : qsTr("%1 Entscheidungen warten auf Sie").arg(n)
+        case "waiting":    return n === 1 ? qsTr("1 Sitzung wartet auf Eingabe") : qsTr("%1 Sitzungen warten auf Eingabe").arg(n)
+        case "errors":     return n === 1 ? qsTr("1 Sitzung meldet einen Fehler") : qsTr("%1 Sitzungen melden einen Fehler").arg(n)
+        case "stalled":    return n === 1 ? qsTr("1 Sitzung steht still") : qsTr("%1 Sitzungen stehen still").arg(n)
+        case "inexact":    return n === 1 ? qsTr("1 Agent ist nicht mit seinem Gespräch zurück")
+                                          : qsTr("%1 Agenten sind nicht mit ihrem Gespräch zurück").arg(n)
+        case "summary":    return qsTr("%1 Meldungen").arg(n)
+        case "grid": {
+            const size = bar.gridText.split("×")
+            return size.length === 2 ? qsTr("Terminal %1 Spalten, %2 Zeilen, UTF-8").arg(size[0]).arg(size[1]) : ""
+        }
+        case "mcp":        return bar.mcpState === "off" ? qsTr("MCP-Server aus")
+                                : bar.mcpState === "lan" ? qsTr("MCP-Server aus dem Netz erreichbar, Port %1").arg(bar.mcpPort)
+                                                         : qsTr("MCP-Server an, nur dieser Rechner, Port %1").arg(bar.mcpPort)
+        case "vault":      return bar.vaultUnlocked ? qsTr("Vault offen") : qsTr("Vault zu")
+        case "broadcast":  return bar.broadcastOn ? qsTr("Broadcast an, Eingabe geht an alle Sitzungen") : qsTr("Broadcast aus")
+        case "design":     return qsTr("Design %1, Farbschema %2").arg(Theme.dark ? qsTr("Dunkel") : qsTr("Hell")).arg(bar.schemeName)
+        }
+        return ""
+    }
+    function fieldHint(key) {
+        switch (key) {
+        case "ownerWaits": return qsTr("Klick: Übersicht öffnen")
+        case "waiting": case "errors": case "stalled": return qsTr("Klick: zur nächsten wechseln")
+        case "inexact":    return qsTr("Klick: Liste zeigen")
+        case "summary":    return qsTr("Klick: alle zeigen")
+        case "mcp": {
+            const click = qsTr("Klick: ein- oder ausschalten · Rechtsklick: Einstellungen")
+            return bar.mcpState !== "lan" ? click
+                 : qsTr("Anfragen an %1:%2 brauchen ein Token.").arg(bar.mcpAddress).arg(bar.mcpPort) + "\n" + click
+        }
+        case "vault":      return qsTr("Klick: Vault verwalten")
+        case "broadcast":  return qsTr("Klick: ein- oder ausschalten")
+        case "design":     return qsTr("Klick: Design umschalten · Rechtsklick: Erscheinungsbild")
+        }
+        return ""
+    }
+    // Der Klick auf eine Anzeige und auf ihre Zeile im Mehr-Menü.
+    function act(key) {
+        switch (key) {
+        case "session":    bar.sessionRequested(); break
+        case "ownerWaits": bar.overviewRequested(); break
+        case "waiting":    bar.nextWaitingRequested(); break
+        case "errors":     bar.nextErrorRequested(); break
+        case "stalled":    bar.nextStalledRequested(); break
+        case "inexact":    bar.restoreReportRequested(); break
+        case "summary":    moreMenu.toggle(false); break
+        case "mcp":        bar.mcpToggleRequested(); break
+        case "vault":      bar.vaultRequested(); break
+        case "broadcast":  if (!bar.locked) bar.broadcastToggleRequested(); break
+        case "design":     bar.themeToggleRequested(); break
+        case "scheme":     bar.appearanceRequested(); break
+        }
+    }
+    function actRight(key) {
+        if (key === "mcp") bar.mcpSettingsRequested()
+        else if (key === "vault") bar.vaultRequested()
+        else if (key === "design") bar.appearanceRequested()
+    }
+
+    // --- Messen und Umschalten -------------------------------------------------------------
+    // Alles, wovon Texte und Zustand abhängen, in EINEM Wert; der Titel gehört bewusst nicht dazu.
+    // 🔑 Gemessen wird im Handler, nicht in dieser Bindung: Dort hinge sie an `metrics`, das die
+    // Messung selbst ändert, eine Schleife.
+    readonly property var facts: {
+        const texts = {}
+        for (const key of bar.keys)
+            for (const form of ["full", "short", "icon"]) texts[key + "." + form] = bar.fieldText(key, form)
+        return {
+            state: { sessions: bar.sessionCount, ownerWaits: bar.decisionCount, waiting: bar.waitingCount,
+                     errors: bar.errorCount, stalled: bar.stalledCount, inexact: bar.notExactCount,
+                     grid: bar.gridText.length > 0, mcp: bar.mcpState, vaultOpen: bar.vaultUnlocked,
+                     broadcast: bar.broadcastOn },
+            texts: texts, font: bar.monoFamily, measure: bar.textWidth
+        }
+    }
+    property real charWidth: 0          // Breite eines Zeichens, für das gekürzte Verzeichnis
+    onFactsChanged: bar.measure()
+    Component.onCompleted: bar.measure()
+    function measure() {
+        const f = bar.facts
+        if (!f) return
+        const widths = {}
+        for (const key of bar.keys) {
+            const w = {}
+            for (const form of ["full", "short", "icon"]) w[form] = f.measure(f.texts[key + "." + form], form)
+            widths[key] = w
+        }
+        bar.charWidth = f.measure("0", "full")
+        const input = f.state
+        input.widths = widths
+        rule.input = input
+        bar.fitDir()
+    }
+    // Gemerkt je Text; eine andere Schrift beginnt von vorn.
+    property var _known: ({})
+    property string _knownFont
+    function measured(text, keep) {
+        if (bar._knownFont !== bar.monoFamily) { bar._known = {}; bar._knownFont = bar.monoFamily }
+        if (bar._known[text] !== undefined) return bar._known[text]
+        metrics.font.family = bar.monoFamily
+        metrics.text = text
+        const w = metrics.advanceWidth
+        if (keep) bar._known[text] = w      // Verzeichnisse nicht: Es werden immer neue
+        return w
+    }
+    // Das Verzeichnis, von vorn gekürzt, bis es GEMESSEN passt: Gekürzt wird nach Zeichen, und ein Emoji oder ein
+    // chinesisches Zeichen ist breiter als die anderen.
+    property string shownDir
+    function fitDir() {
+        const room = sessionField.dirRoom
+        let chars = bar.charWidth > 0 ? Math.floor(room / bar.charWidth) : 0
+        let text = rule.shortenPath(bar.activeDir, chars)
+        while (text.length > 0) {
+            const w = bar.textWidth(text, "dir")
+            if (w <= room) break
+            chars = Math.min(chars - 1, Math.floor(chars * room / w))
+            text = rule.shortenPath(bar.activeDir, chars)
+        }
+        bar.shownDir = text
+    }
+    onActiveDirChanged: bar.fitDir()
+    TextMetrics { id: metrics; font.pixelSize: 11 }
+    StatusBarPlan { id: rule; available: bar.visible ? bar.width : 0 }
+
+    // --- Darstellung -----------------------------------------------------------------------
     Rectangle {   // Oberkante
         anchors.top: parent.top
         width: parent.width; height: 1
         color: Theme.border
     }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 6
+    StatusField {
+        id: sessionField
+        objectName: "sfSession"
+        key: "session"
+        x: 6
+        // Punkt, Abstand und Rand kosten 26; vor dem Verzeichnis stehen noch einmal 12.
+        readonly property real room: Math.max(0, (bar.plan.sessionWidth || 0) - 26)
+        readonly property real dirRoom: Math.max(0, room - Math.min(labelWidth, room) - 12)
+        onDirRoomChanged: bar.fitDir()
+        fontFamily: bar.monoFamily
+        important: true
+        hasDot: true
+        dotColor: bar.sessionDot
+        label: bar.activeSid < 0 ? qsTr("keine Session") : "#" + bar.activeSid + "  " + bar.activeTitle
+        detail: bar.activeSid < 0 ? "" : bar.shownDir
+        maxLabelWidth: Math.max(1, room)
+        maxDetailWidth: dirRoom + 8
+        // Der Zustand nennt eine Dauer: neu gefragt, sobald jemand hinsieht.
+        name: bar.activeSid < 0 ? qsTr("keine Session")
+            : qsTr("Aktive Sitzung %1, %2, %3, Verzeichnis %4").arg("#" + bar.activeSid).arg(bar.activeTitle)
+                  .arg(bar.activeStateText(sessionField.hovered || sessionField.activeFocus)).arg(bar.activePath)
+        tip: (bar.activeSid < 0 ? qsTr("keine Session")
+                                : bar.activeTitle + "  #" + bar.activeSid + (bar.activePath.length > 0 ? "\n" + bar.activePath : ""))
+             + "\n" + qsTr("Klick: Tastatur ins Terminal")
+        onClicked: bar.act(key)
+    }
+
+    Row {
+        anchors.right: parent.right
         anchors.rightMargin: 6
         spacing: 2
-
-        // 1) Aktive Session: Statuspunkt, #id, Titel, Arbeitsverzeichnis.
-        StatusField {
-            fontFamily: bar.monoFamily
-            dotColor: {
-                const st = bar.activeRunState
-                return bar.activeAttention ? Theme.accent
-                     : st === 1 ? Theme.ok : st === 2 ? Theme.warn
-                     : st === 3 ? Theme.danger : st === 4 ? Theme.muted : Theme.textDim
+        Repeater {
+            model: bar.keys
+            delegate: StatusField {
+                required property string modelData
+                readonly property var planned: bar.plan.fields ? bar.plan.fields[modelData] : null
+                key: modelData
+                objectName: "sf" + modelData.charAt(0).toUpperCase() + modelData.substring(1)
+                visible: planned ? planned.inBar : false
+                width: planned ? planned.width : 0
+                fontFamily: bar.monoFamily
+                label: planned ? bar.fieldText(key, planned.form) : ""
+                iconName: bar.fieldIcon(key)
+                iconColor: bar.fieldTone(key)
+                important: iconName.length > 0
+                name: bar.fieldName(key)
+                tip: bar.fieldHint(key).length > 0 ? name + "\n" + bar.fieldHint(key) : name
+                clickable: key !== "sessions" && key !== "grid" && !(key === "broadcast" && bar.locked)
+                opacity: key === "broadcast" && bar.locked ? 0.5 : 1.0
+                toggles: key === "mcp" || key === "broadcast"
+                on: key === "mcp" ? bar.mcpListening : bar.broadcastOn
+                onClicked: bar.act(key)
+                onRightClicked: bar.actRight(key)
             }
-            label: {
-                if (bar.activeSid < 0) return qsTr("keine Session")
-                const t = "#" + bar.activeSid + "  " + bar.activeTitle
-                return bar.activeDir.length > 0 ? t + "  " + bar.activeDir : t
+        }
+        StatusField {
+            id: moreField
+            objectName: "sfMore"
+            key: "more"
+            width: 28
+            iconName: "dots-three-bold"
+            iconSize: 14
+            iconColor: hovered || moreMenu.visible || activeFocus ? Theme.textBright : Theme.muted
+            name: qsTr("Alle Anzeigen")
+            tip: moreMenu.visible ? "" : name
+            Accessible.role: Accessible.ButtonMenu
+            onClicked: moreMenu.toggle(false)
+
+            StatusMenu {
+                id: moreMenu
+                host: bar
+                more: moreField
             }
-            labelColor: Theme.textBright
-            tip: qsTr("Klick: Fokus ins aktive Pane")
-            // Einziges Feld mit unbegrenzt langem Inhalt (Titel + Arbeitsverzeichnis) —
-            // deshalb hier der Deckel. Der ToolTip zeigt weiterhin alles.
-            maxLabelWidth: 440
-            onClicked: bar.sessionRequested()
-        }
-
-        // 2) Zusammenfassung — Zähler nur, wenn sie etwas zu sagen haben.
-        StatusField {
-            fontFamily: bar.monoFamily
-            clickable: false
-            label: {
-                let t = qsTr("%1 Sessions").arg(bar.sessionCount)
-                if (bar.waitingCount > 0) t += " · " + qsTr("%1 wartet").arg(bar.waitingCount)
-                if (bar.errorCount > 0)   t += " · " + qsTr("%1 Fehler").arg(bar.errorCount)
-                if (bar.stalledCount > 0) t += " · " + qsTr("%1 steht still").arg(bar.stalledCount)
-                return t
-            }
-            tip: qsTr("Sessions insgesamt, wartend, mit Fehler, stillstehend")
-        }
-
-        // 2b) Wiederherstellungsbericht (QTMUX-166): Agenten, die nicht exakt zurück
-        //     sind — solange dieser Agent läuft; mit seinem Ende oder Neustart fällt
-        //     der Eintrag weg. Steht unabhängig von der Hinweiszeile (Entscheid 10);
-        //     ein Klick holt sie mit offener Liste zurück.
-        StatusField {
-            fontFamily: bar.monoFamily
-            visible: bar.notExactCount > 0
-            label: qsTr("%1 nicht exakt").arg(bar.notExactCount)
-            labelColor: Theme.warn
-            tip: qsTr("Agenten, die nach dem Start nicht mit ihrem Gespräch zurück sind. Klick zeigt die Liste.")
-            onClicked: bar.restoreReportRequested()
-        }
-
-        // 3) Rastergröße des aktiven Panes (QTMUX-120). Verschwindet, wenn keine
-        //    Session da ist — eine Größe ohne Terminal wäre eine Erfindung.
-        StatusField {
-            fontFamily: bar.monoFamily
-            clickable: false
-            visible: label.length > 0
-            label: bar.gridText
-            tip: qsTr("Rastergröße des aktiven Panes: Spalten × Zeilen")
-        }
-
-        // 4) Kodierung
-        StatusField {
-            fontFamily: bar.monoFamily
-            clickable: false
-            label: "UTF-8"
-            tip: qsTr("Kodierung des Terminals")
-        }
-
-        Item { Layout.fillWidth: true }   // ab hier rechtsbündig
-
-        // 5) MCP-Server
-        StatusField {
-            fontFamily: bar.monoFamily
-            // Ein im Netz erreichbarer Server MUSS im Normalbild sichtbar sein
-            // (QTMUX-127) — sonst merkt niemand, dass die Fernsteuerung offensteht.
-            label: !bar.mcpListening ? qsTr("MCP aus")
-                 : bar.mcpNetworkAccess ? qsTr("MCP LAN :%1").arg(bar.mcpPort)
-                                     : qsTr("MCP :%1").arg(bar.mcpPort)
-            // Amber wie „wartet" in Feld 2. Als TEXT muss warn hier >= 4,5:1 auf
-            // bgSidebar UND sidebarHover halten (Vertrag in Theme.h, QTMUX-142).
-            labelColor: !bar.mcpListening ? Theme.textDim
-                      : bar.mcpNetworkAccess ? Theme.warn : Theme.accent
-            tip: !bar.mcpListening
-                 ? qsTr("Klick: MCP-Server starten · Rechtsklick: Einstellungen")
-                 : (bar.mcpNetworkAccess
-                    ? qsTr("Erreichbar auf %1:%2 — Anfragen brauchen ein Token.\n"
-                         + "Klick: MCP-Server stoppen · Rechtsklick: Einstellungen")
-                      .arg(bar.mcpAddress).arg(bar.mcpPort)
-                    : qsTr("Klick: MCP-Server stoppen · Rechtsklick: Einstellungen"))
-            onClicked: bar.mcpToggleRequested()
-            onRightClicked: bar.mcpSettingsRequested()
-        }
-
-        // 6) Vault
-        StatusField {
-            fontFamily: bar.monoFamily
-            label: bar.vaultUnlocked ? qsTr("Vault offen") : qsTr("Vault zu")
-            labelColor: bar.vaultUnlocked ? Theme.accent : Theme.textDim
-            tip: qsTr("Klick: Vault verwalten")
-            onClicked: bar.vaultRequested()
-            onRightClicked: bar.vaultRequested()
-        }
-
-        // 7) Broadcast-Eingabe
-        StatusField {
-            fontFamily: bar.monoFamily
-            objectName: "sfBroadcast"
-            label: qsTr("Broadcast")
-            clickable: !bar.locked
-            opacity: clickable ? 1.0 : 0.5
-            labelColor: bar.broadcastOn ? Theme.accent : Theme.textDim
-            tip: qsTr("Klick: Eingabe an alle Sessions umschalten")
-            onClicked: bar.broadcastToggleRequested()
-        }
-
-        // 8) Design + Farbschema
-        StatusField {
-            fontFamily: bar.monoFamily
-            label: (Theme.dark ? qsTr("Dunkel") : qsTr("Hell")) + " · " + bar.schemeName
-            tip: qsTr("Klick: Design umschalten · Rechtsklick: Erscheinungsbild")
-            onClicked: bar.themeToggleRequested()
-            onRightClicked: bar.appearanceRequested()
         }
     }
 }

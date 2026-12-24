@@ -393,6 +393,7 @@ set(QT_QML_GENERATE_QMLLS_INI_NO_CMAKE_CALLS ON)
 set(QTMUX_STATUSBAR_QML
     qml/bars/StatusBar.qml
     qml/bars/StatusField.qml
+    qml/bars/StatusMenu.qml
 )
 
 # Kopfleiste

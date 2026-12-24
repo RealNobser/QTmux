@@ -2656,6 +2656,16 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+8"; enabled: !prefs.capturing; onActivated: if (windows.count > 7) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(7)) } }
     Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(8)) } }
 
+    // Klick auf „wartet“, „Fehler“, „steht still“ (QTMUX-204): die nächste solche Sitzung hinter der aktiven,
+    // in der Reihenfolge der Seitenleiste, mit Umlauf. Ist die aktive die einzige, geschieht nichts, außer dass
+    // eine offene Übersicht den Blick auf sie freigibt.
+    function openNextSessionWith(alert) {
+        const sid = sidebarModel.nextSessionWith(alert, statusBar.activeSid)
+        if (sid < 0 || (sid === statusBar.activeSid && !window.overviewVisible)) return
+        window.leaveOverview()
+        window.openSessionById(sid)
+    }
+
     // --- Statusleiste und Kopfleiste (qml/bars/) ------------------------------
     // Je Leiste EIN Block mit allem, was hinein- und herausgeht.
     footer: StatusBar {
@@ -2689,6 +2699,9 @@ ApplicationWindow {
         schemeName: ColorSchemes.current
         onSessionRequested: window.focusActivePane()
         onOverviewRequested: window.overviewVisible = true
+        onNextWaitingRequested: window.openNextSessionWith(SessionModel.WaitingAlert)
+        onNextErrorRequested: window.openNextSessionWith(SessionModel.ErrorAlert)
+        onNextStalledRequested: window.openNextSessionWith(SessionModel.StalledAlert)
         onRestoreReportRequested: window.showRestoreReport()
         onMcpToggleRequested: mcp.listening ? mcp.stop() : mcp.start()
         onMcpSettingsRequested: prefs.open("agenten")

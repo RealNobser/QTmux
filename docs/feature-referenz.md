@@ -1274,7 +1274,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Kante. Eingeklappt weicht daher der **Schriftzug** („QTmux" → unsichtbar) und der Chevron
   rückt mittig; die Spitze zeigt, was der Klick tut (`rotation: 90` = links = einklappen,
   `-90` = rechts = ausklappen). Statusleiste als
-  `footer` mit Inline-Komponente `StatusField`; die Aggregat-Zähler liegen in
+  `footer` (`qml/bars/StatusBar.qml`, Felder `StatusField.qml`); die Aggregat-Zähler liegen in
   `SessionModel` (`waitingCount`/`errorCount` + `countersChanged`, Test
   `tst_sessiongroups::statusBarCounters`) — **nicht** in `WindowModel`, das kennt keine
   Sessions.
@@ -1297,6 +1297,16 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `sfRow.implicitWidth`, also aus der Textbreite. QML löst das mit **0** auf → die ganze
   Statusleiste war leer. Richtig ist eine **eigene** Property (`maxLabelWidth`, 0 = unbegrenzt),
   die nur das eine lange Feld setzt.
+  **Kleines Fenster: Statusleiste (QTMUX-204).** Welche Anzeige in welcher Form dasteht, entscheidet allein
+  `core/BarPlan.h` (Stufen, Reserve für die Sitzung, 24 Punkte Spielraum beim Zurückkehren); `StatusBar.qml` gibt dem
+  Plan über `StatusBarPlan` (`viewmodels/SmallWindow.h`) Zustand und Textbreiten und setzt die Feldbreiten, die er nennt.
+  `fieldText(key, form)` ist die eine Quelle für Anzeige und Messung.
+  🔑 Gemessen wird im Handler `onFactsChanged`, nicht in einer Bindung: Diese hinge an der `TextMetrics`, die die Messung
+  selbst ändert (Schleife). Der Titel gehört nicht zu `facts`, darum verschiebt er keine Anzeige und löst keine Messung aus.
+  Zustand und Breiten gehen in EINEM Wert an den Plan, sonst rechnete er dazwischen mit fremden Breiten. Ein Test setzt
+  `textWidth` auf eine feste Breite je Zeichen und prüft die Form, nie Punkte. Das Mehr-Menü (`StatusMenu.qml`) zeigt
+  ALLE Anzeigen; eine Zeile handelt erst nach dem Schließen, weil der Fokus-Wächter des offenen Menüs die Tastatur sonst
+  zurückholt. Klick auf „wartet“, „Fehler“, „steht still“: `openNextSessionWith` in `Main.qml`.
   🔑 **Drei QML-Fallen, jede einzeln erlebt:** (1) `Behavior on Layout.preferredWidth` ist
   **ungültig** — auf einer *attached property* erlaubt QML kein `Behavior`; es braucht eine
   eigene Property (hier `animWidth`). (2) Der **Inhalt eines `Popup` entsteht mit dem

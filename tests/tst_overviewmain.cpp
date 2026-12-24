@@ -174,6 +174,14 @@ class TestOverviewMain : public QObject {
     {
         return m_win->findChild<QQuickItem *>(QString::fromLatin1(objectName));
     }
+    // Ein Feld der Statusleiste. Die meisten baut ein Repeater, `findChild` sieht sie nicht.
+    QQuickItem *barField(const char *objectName) const
+    {
+        QList<QQuickItem *> all;
+        allItems(qobject_cast<QQuickItem *>(qmlContext(m_win)->objectForName(QStringLiteral("statusBar"))), all);
+        for (QQuickItem *i : std::as_const(all)) if (i->objectName() == QLatin1String(objectName)) return i;
+        return nullptr;
+    }
     QQuickItem *overviewItem() const
     {
         QQuickItem *loader = child("overviewLoader");
@@ -4342,7 +4350,7 @@ private slots:
         }
         const char *names[] = {"tbCloseSession", "tbSplitH", "tbSplitV", "tbBroadcast", "sfBroadcast"};
         for (const char *n : names) {
-            QQuickItem *btn = child(n);
+            QQuickItem *btn = qstrcmp(n, "sfBroadcast") == 0 ? barField(n) : child(n);
             QVERIFY2(btn, n);
             if (qstrcmp(n, "sfBroadcast") == 0) QVERIFY(!btn->property("clickable").toBool());
             else QVERIFY2(!btn->isEnabled(), n);
@@ -4674,14 +4682,14 @@ private slots:
         QTRY_VERIFY(terminalHasFocus());
         const auto label = [](QQuickItem *i) { return i->property("label").toString(); };
         QList<QQuickItem *> all, fields;
-        allItems(child("sfBroadcast")->parentItem(), all);
+        allItems(qobject_cast<QQuickItem *>(byId(QStringLiteral("statusBar"))), all);
         for (QQuickItem *i : std::as_const(all))
-            if (i->property("clickable").isValid() && i->isVisible()) fields << i;
+            if (i->property("clickable").isValid() && i->isVisible() && i->objectName() != QLatin1String("sfMore")) fields << i;
         QStringList names;
         for (QQuickItem *f : std::as_const(fields)) names << label(f);
-        QVERIFY2(fields.size() >= 8, qPrintable(names.join(u'|')));   // Bericht und Raster kommen und gehen
+        QVERIFY2(fields.size() >= 6, qPrintable(names.join(u'|')));   // Bericht und Raster kommen und gehen
         for (QQuickItem *f : std::as_const(fields)) {
-            if (label(f).startsWith(QLatin1String("Vault"))) continue;   // öffnet das Einstellungsfenster
+            if (f->property("key").toString() == QLatin1String("vault")) continue;   // öffnet das Einstellungsfenster
             for (int twice = 0; twice < 2; ++twice) {   // Schalter stehen danach wieder wie vorher
                 QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(f));
                 QVERIFY2(terminalHasFocus(), qPrintable(label(f)));
@@ -4708,6 +4716,49 @@ private slots:
     }
 
     // Jede Meldung der beiden Leisten tut in Main.qml das Ihre (QTMUX-204). Schalter kommen zweimal.
+    // Klick auf „wartet“ (QTMUX-204): zur nächsten solchen Sitzung, mit Umlauf, und die Tastatur bleibt im Terminal.
+    void clicksGoToTheNextSuchSession()
+    {
+        const int before = m_windows->count();
+        const QList<qtmux::Session *> s{nullptr, addWindow(), addWindow()};
+        QObject *foot = byId(QStringLiteral("statusBar"));
+        const auto active = [&] { return foot->property("activeSid").toInt(); };
+        const auto click = [&](const char *field) {
+            QQuickItem *f = barField(field);
+            if (!f || !f->isVisible() || !sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(f));
+            return true;
+        };
+        for (const auto &[state, field] : std::initializer_list<std::pair<const char *, const char *>>{{"waiting", "sfWaiting"}, {"error", "sfErrors"}}) {
+            showWindow(0);
+            QTRY_COMPARE(m_windows->activeRow(), 0);
+            for (int i : {1, 2}) s.at(i)->requestActivity(QString::fromLatin1(state));
+            QTRY_VERIFY2(barField(field)->isVisible(), field);
+            for (int i : {1, 2, 1}) {                                  // der dritte Klick beginnt von vorn
+                QVERIFY(click(field));
+                QTRY_COMPARE(active(), s.at(i)->id());
+                QTRY_VERIFY(terminalHasFocus());
+            }
+            s.at(2)->requestActivity(QStringLiteral("idle"));
+            QVERIFY(click(field));                                      // nur noch die aktive: nichts geschieht
+            afterEcho();
+            QCOMPARE(active(), s.at(1)->id());
+            QVERIFY(terminalHasFocus());
+            openOverview();
+            QVERIFY(click(field));                                      // die Übersicht gibt den Blick auf sie frei
+            QTRY_VERIFY(!overviewOpen());
+            QTRY_VERIFY(terminalHasFocus());
+            s.at(1)->requestActivity(QStringLiteral("idle"));
+            QTRY_VERIFY2(!barField(field)->isVisible(), field);
+        }
+        while (m_windows->count() > before) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+        showWindow(0);
+    }
+
     void barsAreWired()
     {
         QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar")), *prefs = byId(QStringLiteral("prefs")),
