@@ -62,9 +62,10 @@ Item {
             if (item.rightClicked) item.rightClicked()
             return true
         case Qt.Key_Tab: case Qt.Key_Backtab:
+            station._pressed = null     // auch wenn die Tastatur dabei stehen bleibt oder erst später geht
             station.tabbed(e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier))
             return true
-        case Qt.Key_Escape: station.quit(); return true
+        case Qt.Key_Escape: station._pressed = null; station.quit(); return true
         }
         return false
     }

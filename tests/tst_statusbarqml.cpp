@@ -560,6 +560,16 @@ private slots:
             BarTestEnv::release(b.win, Qt::Key_Return);     // das Enter, mit dem man sie über die Suche betritt
             QCOMPARE(told.take(), QStringList{});
         }
+        // Esc und Tab vergessen sie auch, wenn die Tastatur dabei stehen bleibt (hier holt sie niemand ab).
+        for (const Qt::Key away : {Qt::Key_Escape, Qt::Key_Tab}) {
+            const QString stop = focusName(b);
+            BarTestEnv::press(b.win, Qt::Key_Return);
+            QTest::keyClick(b.win, away);
+            QCOMPARE(focusName(b), stop);
+            told.take();
+            BarTestEnv::release(b.win, Qt::Key_Return);
+            QCOMPARE(told.take(), QStringList{});
+        }
         // Ohne Esc und Tab fort, etwa weil ein Dialog die Tastatur nahm: Auch das Betreten vergisst die Taste.
         BarTestEnv::press(b.win, Qt::Key_Return);
         terminal->forceActiveFocus();
@@ -625,21 +635,28 @@ private slots:
         auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
         QVERIFY(b.bar);
         if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
-        QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true));
-        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
-        settle(b);
-        QQuickItem *r = row(b, QStringLiteral("broadcast"));
-        QVERIFY(r);
-        r->setProperty("hoverEnabled", true);       // unter macOS offscreen sonst aus
-        const QPoint at = r->mapToScene(QPointF(r->width() / 2, r->height() / 2)).toPoint();
-        QTest::mouseMove(b.win, at - QPoint(3, 0));
-        QTest::mouseMove(b.win, at);
-        QTRY_COMPARE(focusName(b), QStringLiteral("row_broadcast"));
+        for (int round = 0; round < 3; ++round) {               // auch wieder geöffnet, auf derselben Zeile
+            QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, round == 0));
+            QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+            settle(b);
+            QQuickItem *r = row(b, QStringLiteral("broadcast"));
+            QVERIFY(r);
+            r->setProperty("hoverEnabled", true);               // unter macOS offscreen sonst aus
+            const QPoint at = r->mapToScene(QPointF(r->width() / 2, r->height() / 2)).toPoint();
+            QTest::mouseMove(b.win, at - QPoint(3, 0));
+            QTest::mouseMove(b.win, at);
+            QTRY_COMPARE(focusName(b), QStringLiteral("row_broadcast"));
+            if (round == 2) break;
+            QTest::mouseMove(b.win, QPoint(2, 2));
+            QTest::keyClick(b.win, Qt::Key_Escape);
+            QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
+            QCOMPARE(menuOf(b)->property("currentIndex").toInt(), -1);     // Qt setzt ihn zurück; darauf baut BarMenu._row
+        }
         b.bar->setProperty("locked", true);
         QTRY_COMPARE(focusName(b), QStringLiteral("row_design"));
         QTest::mouseMove(b.win, QPoint(2, 2));
         QTest::keyClick(b.win, Qt::Key_Escape);
-        QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+        QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
     }
 
     // Wird eine Zeile gesperrt oder verschwindet sie, während die Tastatur darauf steht, geht es an der nächsten weiter.

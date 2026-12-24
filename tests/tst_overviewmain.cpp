@@ -5228,7 +5228,8 @@ private slots:
         spin();
     }
     // Weicht ein Halt, während ein Dialog oder Menü offen ist, bleibt die Tastatur dort, ohne Umweg. Ist er zu, steht sie
-    // an einem sichtbaren Ort (QTMUX-204).
+    // an einem sichtbaren Ort (QTMUX-204). ⚠️ `way == {}` ist der einzige Beleg, dass bei offenem Dialog kein Halt als
+    // gehalten gilt (`BarStation.held`): Der Fall muss unter macOS oder Linux als bestanden im Log stehen, nicht als SKIP.
     void aStopGivesWayBehindADialog_data()
     {
         QTest::addColumn<QString>("station");
