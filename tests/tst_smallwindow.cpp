@@ -221,6 +221,11 @@ private slots:
         QVERIFY(!s->collapsed());
         s->dragged(720, 200);
         QCOMPARE(s->width(), 200);
+        s->start(860, 240, false);                  // im Band, offen seit breit
+        s->dragStarted();
+        for (const int to : {230, 160, 100}) s->dragged(860, to);
+        s->dragEnded();
+        QVERIFY(s->userCollapsed() && s->width() == 240);
         s->start(1100, 300, true);
         QVERIFY(s->userCollapsed() && s->width() == 300);
     }

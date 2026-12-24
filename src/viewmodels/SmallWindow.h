@@ -8,6 +8,8 @@
 #include <QVariantMap>
 #include <qqmlintegration.h>
 
+#include <optional>
+
 #include "AnnounceThrottle.h"
 #include "SidebarAuto.h"
 
@@ -108,12 +110,16 @@ public:
     Q_INVOKABLE void start(int windowWidth, int savedWidth, bool savedCollapsed);
     Q_INVOKABLE void resized(int windowWidth);
     Q_INVOKABLE void toggle(int windowWidth);
+    /// Ein Zug am Rand: `dragStarted`, je Bewegung `dragged`, `dragEnded`. Gerechnet wird vom Stand beim Beginn.
+    Q_INVOKABLE void dragStarted() { m_dragFrom = m_state; }
     Q_INVOKABLE void dragged(int windowWidth, int newWidth);
+    Q_INVOKABLE void dragEnded() { m_dragFrom.reset(); }
 signals:
     void changed();
 private:
     void set(const SidebarAuto &s);
     SidebarAuto m_state;
+    std::optional<SidebarAuto> m_dragFrom;
 };
 
 /// Ansagen für das Vorleseprogramm (core/AnnounceThrottle.h), mit Uhr und Nachholen. `values` sind

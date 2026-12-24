@@ -18,11 +18,14 @@ namespace qtmux {
 /// Leiste beim nächsten Punkt Verkleinerung wieder zu. Folge für diesen Streifen: Wer eine Leiste
 /// zuklappt, die seit dem breiten Fenster offen ist, hat sie in jeder Breite zu (seine Wahl); wer sie
 /// dort erst geöffnet hat und wieder zuklappt, bekommt sie im breiten Fenster zurück.
+/// Zuziehen am Rand bedeutet dasselbe wie der Klick. Gerechnet wird ein Zug darum immer vom Stand bei seinem BEGINN aus:
+/// Was er unterwegs streifte, zählt nicht, weder für die Merker noch für die gespeicherte Breite.
 /// Fensterbreiten <= 0 (noch nicht gelegt) gelten nirgends als schmal.
 struct SidebarAuto {
     static constexpr int kCollapseRoom = 600;   ///< darunter klappt sie ein
     static constexpr int kExpandRoom = 640;     ///< ab hier klappt sie wieder aus
     static constexpr int kSplitter = 5;
+    static constexpr int kSnapWidth = 140;      ///< darunter gezogen: zu
     static constexpr int kMinWidth = 180;
     static constexpr int kMaxWidth = 420;
     static constexpr int kDefaultWidth = 240;
@@ -79,9 +82,11 @@ struct SidebarAuto {
         return s;
     }
 
-    /// Der Mensch zieht die Leiste auf eine neue Breite; das gilt wie ausklappen.
+    /// Der Mensch zieht am Rand; `*this` ist der Stand beim Beginn des Zugs, `newWidth` die Breite bis zum Zeiger. Unter
+    /// `kSnapWidth` klappt sie zu wie beim Klick, sonst gilt der Zug wie ausklappen.
     SidebarAuto dragged(int windowWidth, int newWidth) const
     {
+        if (newWidth < kSnapWidth) return collapsed() ? *this : toggled(windowWidth);
         SidebarAuto s = *this;
         s.width = qBound(kMinWidth, newWidth, kMaxWidth);
         s.userCollapsed = false;

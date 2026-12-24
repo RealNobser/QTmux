@@ -208,7 +208,7 @@ void SidebarAutoState::resized(int windowWidth) { set(m_state.resized(windowWidt
 void SidebarAutoState::toggle(int windowWidth) { set(m_state.toggled(windowWidth)); }
 void SidebarAutoState::dragged(int windowWidth, int newWidth)
 {
-    set(m_state.dragged(windowWidth, newWidth));
+    set(m_dragFrom.value_or(m_state).dragged(windowWidth, newWidth));
 }
 
 RiseAnnouncer::RiseAnnouncer(QObject *parent) : QObject(parent)

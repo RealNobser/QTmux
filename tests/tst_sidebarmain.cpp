@@ -18,9 +18,12 @@
 #include "SessionModel.h"
 #include "SettingsIo.h"
 #include "TaskBookStore.h"
+#include "TerminalGrid.h"
+#include "TestShell.h"
 #include "Theme.h"
 #include "UpdateBridge.h"
 
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QQmlApplicationEngine>
@@ -35,10 +38,9 @@
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QThread>
 #include <QtQml/QQmlExtensionPlugin>
 
-#include <cstdio>
+#include <functional>
 #include <memory>
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
@@ -129,27 +131,56 @@ class TestSidebarMain : public QObject {
         QVERIFY(QMetaObject::invokeMethod(toggleAction(), "trigger"));
         settle();
     }
-    void drag(int toX)
+    /// Zug am Rand über die angegebenen Stellen, losgelassen an der letzten.
+    void drag(std::initializer_list<int> stops)
     {
         const int y = int(splitter()->mapToScene(QPointF(0, 300)).y());
-        const int from = shown() + 2;
-        QTest::mousePress(m_win, Qt::LeftButton, {}, QPoint(from, y));
-        for (int step = 1; step <= 10; ++step) {
-            QTest::mouseMove(m_win, QPoint(from + (toX + 2 - from) * step / 10, y));
-            QTest::qWait(10);
+        int at = shown() + 2;
+        QTest::mousePress(m_win, Qt::LeftButton, {}, QPoint(at, y));
+        for (const int stop : stops) {
+            const int from = at;
+            at = stop + 2;
+            for (int step = 1; step <= 10; ++step) {
+                QTest::mouseMove(m_win, QPoint(from + (at - from) * step / 10, y));
+                QTest::qWait(10);
+            }
         }
-        QTest::mouseRelease(m_win, Qt::LeftButton, {}, QPoint(toX + 2, y));
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, QPoint(at, y));
         settle();
     }
-    /// Gespeichert ist nur die Wahl des Menschen. `Settings` schreibt verzögert.
+    /// Gespeichert ist nur die Wahl des Menschen. `Settings` schreibt verzögert, aber alles Ausstehende eines Blocks
+    /// zusammen: Steht die danach geänderte Statusleiste in der Datei, steht auch alles davor darin.
     void savedIs(int width, bool collapsed)
     {
         const auto saved = [](const char *key) { QSettings s; s.sync(); return s.value(QString::fromLatin1(key)); };
-        QTRY_COMPARE(saved("ui/sidebarWidth").toInt(), width);
-        QTRY_COMPARE(saved("ui/sidebarCollapsed").toBool(), collapsed);
+        const bool marker = !m_win->property("statusBarVisible").toBool();
+        m_win->setProperty("statusBarVisible", marker);
+        QTRY_VERIFY(saved("ui/statusBarVisible").isValid() && saved("ui/statusBarVisible").toBool() == marker);
+        QCOMPARE(saved("ui/sidebarWidth").toInt(), width);
+        QCOMPARE(saved("ui/sidebarCollapsed").toBool(), collapsed);
+        settle();
     }
-    /// Ein wahrer Satz gleich nach der Handlung könnte der alte Stand sein: erst dem Schreiben Zeit geben.
-    void savedStays(int width, bool collapsed) { QTest::qWait(600); savedIs(width, collapsed); }
+    QQuickItem *terminal() const
+    {
+        QList<QQuickItem *> stack{m_win->contentItem()};
+        while (!stack.isEmpty()) {
+            QQuickItem *i = stack.takeLast();
+            if (i->isVisible() && i->inherits("qtmux::TerminalItem")) return i;
+            stack << i->childItems();
+        }
+        return nullptr;
+    }
+    /// Spalten, die in das sichtbare Terminal passen.
+    int fitting() const
+    {
+        const QQuickItem *t = terminal();
+        return t ? qtmux::gridFor(t->width(), t->height(), t->property("cellWidth").toReal(), t->property("cellHeight").toReal()).cols : -1;
+    }
+
+    std::function<void()> m_onFrame;
+
+public slots:
+    void frame() { if (m_onFrame) m_onFrame(); }
 
 private slots:
     void initTestCase()
@@ -217,7 +248,7 @@ private slots:
             QCOMPARE(toggleAction()->property("checked").toBool(), sidebar == kOpen);
             QVERIFY(!userCollapsed());
         }
-        savedStays(kOpen, false);
+        savedIs(kOpen, false);
     }
 
     // Zeilen 3 und 4.
@@ -227,14 +258,14 @@ private slots:
         click();
         QCOMPARE(shown(), kOpen);
         for (const int width : {740, 720, 860, 730}) { resizeTo(width); QCOMPARE(shown(), kOpen); }
-        savedStays(kOpen, false);
+        savedIs(kOpen, false);
         resizeTo(900);                      // einmal breit: Die Regel gilt neu
         resizeTo(720);
         QCOMPARE(shown(), kIcon);
         click();
         click();                            // dort geöffnet und wieder geschlossen
         QCOMPARE(shown(), kIcon);
-        savedStays(kOpen, false);
+        savedIs(kOpen, false);
         resizeTo(1100);
         QCOMPARE(shown(), kOpen);
     }
@@ -246,7 +277,7 @@ private slots:
         QCOMPARE(shown(), kIcon);
         savedIs(kOpen, true);
         for (const int width : {720, 1100, 1300}) { resizeTo(width); QCOMPARE(shown(), kIcon); }
-        savedStays(kOpen, true);
+        savedIs(kOpen, true);
         click();
         QCOMPARE(shown(), kOpen);
         savedIs(kOpen, false);
@@ -256,22 +287,57 @@ private slots:
     void draggedInANarrowWindow()
     {
         resizeTo(720);
-        drag(100);
+        drag({100});
         QCOMPARE(shown(), kIcon);
-        savedStays(kOpen, false);
-        drag(200);
+        savedIs(kOpen, false);
+        drag({200});
         QCOMPARE(shown(), 200);
         savedIs(200, false);
         resizeTo(730);
         QCOMPARE(shown(), 200);
-        drag(60);                           // im schmalen Fenster geöffnet und wieder zugezogen
+        drag({60});                           // im schmalen Fenster geöffnet und wieder zugezogen
         QCOMPARE(shown(), kIcon);
         QVERIFY(!userCollapsed());
         resizeTo(1100);
-        QVERIFY(shown() >= 180);
-        drag(60);                           // im breiten: die Wahl des Menschen
+        QCOMPARE(shown(), 200);             // mit der alten Breite, nicht mit der kleinsten
+        drag({60});                         // im breiten: die Wahl des Menschen
         QCOMPARE(shown(), kIcon);
-        QVERIFY(userCollapsed());
+        savedIs(200, true);
+        click();
+        QCOMPARE(shown(), 200);
+        drag({60, 260, 100});               // ein Zug hin und her: Es zählt nur, wo er endet
+        QCOMPARE(shown(), kIcon);
+        savedIs(200, true);
+    }
+
+    // Zwischen den Schwellen zugemacht, seit dem breiten Fenster offen: Zuziehen bedeutet dasselbe wie der Klick.
+    void closedBetweenTheThresholds_data()
+    {
+        QTest::addColumn<bool>("byDragging");
+        QTest::newRow("Klick") << false;
+        QTest::newRow("am Rand") << true;
+    }
+    void closedBetweenTheThresholds()
+    {
+        QFETCH(bool, byDragging);
+        resizeTo(860);
+        if (byDragging) drag({60}); else click();
+        QCOMPARE(shown(), kIcon);
+        resizeTo(1100);
+        QCOMPARE(shown(), kIcon);
+        savedIs(kOpen, true);
+    }
+
+    // Von außen gesetzt: ohne Animation, und gespeichert wird die Breite, die gilt.
+    void setFromOutside()
+    {
+        QQuickItem *bar = splitter()->parentItem()->childItems().first();
+        QSignalSpy widths(bar, SIGNAL(animWidthChanged()));
+        m_win->setProperty("sidebarWidth", 420);
+        QCOMPARE(widths.count(), 1);
+        m_win->setProperty("sidebarWidth", 1000);
+        QCOMPARE(m_win->property("sidebarWidth").toInt(), 420);
+        savedIs(420, false);
     }
 
     // Zeile 7.
@@ -282,6 +348,7 @@ private slots:
         QTest::addColumn<int>("sidebar");
         QTest::newRow("schmal") << 720 << false << kIcon;
         QTest::newRow("breit") << 1100 << false << 300;
+        QTest::newRow("im Band") << 930 << false << 300;
         QTest::newRow("schmal, von Hand zu") << 720 << true << kIcon;
         QTest::newRow("breit, von Hand zu") << 1100 << true << kIcon;
     }
@@ -293,7 +360,7 @@ private slots:
         startWith(window, 300, collapsed);
         QCOMPARE(m_win->width(), window);
         QCOMPARE(shown(), sidebar);
-        savedStays(300, collapsed);
+        savedIs(300, collapsed);
         resizeTo(1100);
         QCOMPARE(shown(), collapsed ? kIcon : 300);
     }
@@ -303,8 +370,9 @@ private slots:
     {
         QTest::addColumn<int>("from");
         QTest::addColumn<int>("to");        // 0 = Klick statt neuer Breite
-        QTest::newRow("klappt von selbst ein") << 845 << 844;
-        QTest::newRow("klappt von selbst aus") << 884 << 885;
+        // Immer 30 Punkte und mehr: Käme die Leiste später als das Fenster, wären es zwei Größen.
+        QTest::newRow("klappt von selbst ein") << 860 << 830;
+        QTest::newRow("klappt von selbst aus") << 870 << 900;
         QTest::newRow("grosser Sprung") << 1100 << 720;
         QTest::newRow("von Hand") << 1100 << 0;
     }
@@ -312,17 +380,28 @@ private slots:
     {
         QFETCH(int, from);
         QFETCH(int, to);
-        if (from == 884) resizeTo(720);
+        if (from == 870) resizeTo(720);
         resizeTo(from);
-        QTest::qWait(150);                  // die Größe des Anfangs ist angekommen
-        const int before = shown();
+        QTRY_COMPARE(session()->cols(), fitting());     // die Größe des Anfangs ist angekommen
+        const int before = shown(), colsBefore = session()->cols();
         QSignalSpy sizes(session(), &Session::sizeChanged);
+        // Längste Pause zwischen zwei Bildern der Animation. Ab 60 ms hält das Terminal sie für das Ende.
+        QQuickItem *bar = splitter()->parentItem()->childItems().first();
+        QElapsedTimer since;
+        qint64 longest = 0;
+        since.start();
+        const auto watch = connect(bar, SIGNAL(animWidthChanged()), this, SLOT(frame()));
+        m_onFrame = [&] { longest = qMax(longest, since.restart()); };
+        const auto stop = qScopeGuard([&] { disconnect(watch); m_onFrame = nullptr; });
         if (to) resizeTo(to); else click();
-        QTest::qWait(400);                  // eine zweite Größe käme nach der Entprellung
+        QTRY_COMPARE(session()->cols(), fitting());
+        QVERIFY(session()->cols() != colsBefore);
+        QTest::qWait(400);                              // Zeit für eine zweite Größe
+        QCOMPARE(session()->cols(), fitting());
+        QCOMPARE(terminal()->mapToScene(QPointF(0, 0)).x() >= shown() + kSplitter, true);
+        if (!to && longest >= 50) qInfo() << "Bilder zu langsam für die Zählung:" << longest << "ms, Größen" << sizes.count();
+        else QCOMPARE(sizes.count(), 1);
         QVERIFY(shown() != before);
-        QCOMPARE(sizes.count(), 1);
-        // Das Terminal füllt, was die Leiste übrig lässt.
-        QCOMPARE(qRound(splitter()->x() + splitter()->width()), shown() + kSplitter);
     }
 
     // Von selbst springt die Leiste: Schon im selben Augenblick steht die neue Breite, ohne Zwischenbild.
@@ -397,16 +476,37 @@ private slots:
         QVERIFY2(tip().startsWith(QStringLiteral("Seitenleiste ausklappen (")) && tip().endsWith(QLatin1Char(')')), qPrintable(tip()));
     }
 
-    // Wer im Terminal tippt, tippt dort weiter.
-    void theFocusStaysInTheTerminal()
+    // Die Tastatur ist nach dem Klappen von selbst im Terminal, wo sie auch vorher war. In der Leiste haben sie die Pfeiltasten,
+    // unter Windows und Linux auch ein geklickter Knopf; hier bekommt ihn ein Element auf jedem System von Hand.
+    void theKeysEndUpInTheTerminal_data()
     {
+        QTest::addColumn<QString>("where");
+        QTest::newRow("Terminal") << QString();
+        QTest::newRow("Pfeiltasten") << QStringLiteral("sidebarNavigator");
+        QTest::newRow("Hinweis Projekt erkannt") << QStringLiteral("hintName");      // eingeklappt nicht zu sehen
+    }
+    void theKeysEndUpInTheTerminal()
+    {
+        QFETCH(QString, where);
+        QQuickItem *bar = splitter()->parentItem()->childItems().first();
         m_win->requestActivate();
         if (!QTest::qWaitFor([&] { return m_win->isActive(); }, 5000))
             QSKIP("Das Fenster ist hier nicht aktiv; ohne aktives Fenster kennt Qt Quick kein Fokuselement.");
         QVERIFY(QMetaObject::invokeMethod(m_win, "focusActivePane"));
-        QQuickItem *focus = m_win->activeFocusItem();
-        QVERIFY(focus && focus->inherits("qtmux::TerminalItem"));
-        for (const int width : {720, 1100}) { resizeTo(width); QCOMPARE(m_win->activeFocusItem(), focus); }
+        QTRY_COMPARE(m_win->activeFocusItem(), terminal());
+        if (!where.isEmpty()) {
+            if (where == QStringLiteral("hintName")) bar->setProperty("proposalName", QStringLiteral("messgeraet"));
+            settle();
+            if (where == QStringLiteral("sidebarNavigator")) QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
+            else item(where.toLatin1().constData())->forceActiveFocus();
+            QTRY_COMPARE(m_win->activeFocusItem(), item(where.toLatin1().constData()));
+            QVERIFY(m_win->activeFocusItem()->isVisible());
+        }
+        resizeTo(720);
+        QCOMPARE(shown(), kIcon);
+        QTRY_COMPARE(m_win->activeFocusItem(), terminal());
+        resizeTo(1100);
+        QCOMPARE(m_win->activeFocusItem(), terminal());
     }
 
     // Bilder für den Beleg, nur auf Wunsch.
@@ -434,16 +534,12 @@ private slots:
     }
 };
 
-/// Die „Shell“: dieses Programm mit `--test-shell`. Sie tut nichts und endet spätestens nach drei Minuten von selbst.
-/// Sie hält keine Ausgabe offen: Unter Windows wäre es die Pipe von ctest.
 int main(int argc, char **argv)
 {
-    if (argc > 1 && qstrcmp(argv[1], "--test-shell") == 0) {
-        std::fclose(stdout);
-        std::fclose(stderr);
-        QThread::sleep(170);
-        return 0;
-    }
+    if (argc > 1 && qstrcmp(argv[1], "--test-shell") == 0) return testShell();
+#ifdef Q_OS_WIN
+    endChildrenWithThisProcess();
+#endif
     QTEST_SET_MAIN_SOURCE_PATH
     QGuiApplication app(argc, argv);
     TestSidebarMain t;
