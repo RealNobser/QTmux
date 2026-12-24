@@ -616,8 +616,11 @@ ApplicationWindow {
         sidebarCollapsed = sidebarAuto.userCollapsed
     }
     // `focus`, nicht `activeFocus`: Es gilt auch, während das Fenster nicht aktiv ist.
+    // ⚠️ Eine Liste ist ein eigener Fokusbereich: Was in ihr zuletzt die Tastatur hatte, behält `focus`, auch wenn sie längst
+    // im Suchfeld oder in einem Dialog ist. Ob die Tastatur in der Liste steht, sagt nur das `focus` der Liste selbst.
     function focusIn(item) {
         if (item.focus) return true
+        if (item instanceof ListView) return false
         for (let i = 0; i < item.children.length; ++i) if (focusIn(item.children[i])) return true
         return false
     }

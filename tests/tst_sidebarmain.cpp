@@ -26,6 +26,7 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlError>
@@ -166,6 +167,16 @@ class TestSidebarMain : public QObject {
         while (!stack.isEmpty()) {
             QQuickItem *i = stack.takeLast();
             if (i->isVisible() && i->inherits("qtmux::TerminalItem")) return i;
+            stack << i->childItems();
+        }
+        return nullptr;
+    }
+    QQuickItem *tile() const
+    {
+        QList<QQuickItem *> stack{splitter()->parentItem()};
+        while (!stack.isEmpty()) {
+            QQuickItem *i = stack.takeLast();
+            if (i->isVisible() && i->property("windowId").isValid() && i->property("compact").isValid()) return i;
             stack << i->childItems();
         }
         return nullptr;
@@ -422,14 +433,8 @@ private slots:
     void flyoutAndOverview()
     {
         resizeTo(720);
-        QQuickItem *tile = nullptr;
-        QList<QQuickItem *> stack{splitter()->parentItem()};
-        while (!tile && !stack.isEmpty()) {
-            QQuickItem *i = stack.takeLast();
-            if (i->isVisible() && i->property("windowId").isValid() && i->property("compact").toBool()) tile = i;
-            stack << i->childItems();
-        }
-        QVERIFY(tile);
+        QQuickItem *tile = this->tile();
+        QVERIFY(tile && tile->property("compact").toBool());
         QObject *flyout = nullptr;
         for (QObject *o : tile->findChildren<QObject *>()) if (o->property("prettyDir").isValid()) flyout = o;
         QVERIFY(flyout);
@@ -483,6 +488,7 @@ private slots:
         QTest::addColumn<QString>("where");
         QTest::newRow("Terminal") << QString();
         QTest::newRow("Pfeiltasten") << QStringLiteral("sidebarNavigator");
+        QTest::newRow("Kachel") << QStringLiteral("Kachel");
         QTest::newRow("Hinweis Projekt erkannt") << QStringLiteral("hintName");      // eingeklappt nicht zu sehen
     }
     void theKeysEndUpInTheTerminal()
@@ -498,8 +504,8 @@ private slots:
             if (where == QStringLiteral("hintName")) bar->setProperty("proposalName", QStringLiteral("messgeraet"));
             settle();
             if (where == QStringLiteral("sidebarNavigator")) QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
-            else item(where.toLatin1().constData())->forceActiveFocus();
-            QTRY_COMPARE(m_win->activeFocusItem(), item(where.toLatin1().constData()));
+            else (where == QStringLiteral("Kachel") ? tile() : item(where.toLatin1().constData()))->forceActiveFocus();
+            QTRY_COMPARE(m_win->activeFocusItem(), where == QStringLiteral("Kachel") ? tile() : item(where.toLatin1().constData()));
             QVERIFY(m_win->activeFocusItem()->isVisible());
         }
         resizeTo(720);
@@ -507,6 +513,52 @@ private slots:
         QTRY_COMPARE(m_win->activeFocusItem(), terminal());
         resizeTo(1100);
         QCOMPARE(m_win->activeFocusItem(), terminal());
+    }
+
+    // Wer gerade im Suchfeld oder in einem Dialog tippt, tippt dort weiter, auch wenn vorher eine Kachel die Tastatur hatte.
+    void typingElsewhereGoesOn_data()
+    {
+        QTest::addColumn<bool>("dialog");
+        QTest::addColumn<bool>("listShut");
+        QTest::newRow("Suchfeld") << false << false;
+        QTest::newRow("Suchfeld, Trefferliste zu") << false << true;
+        QTest::newRow("Dialog") << true << false;
+    }
+    void typingElsewhereGoesOn()
+    {
+        QFETCH(bool, dialog);
+        QFETCH(bool, listShut);
+        m_win->requestActivate();
+        if (!QTest::qWaitFor([&] { return m_win->isActive(); }, 5000))
+            QSKIP("Das Fenster ist hier nicht aktiv; ohne aktives Fenster kennt Qt Quick kein Fokuselement.");
+        tile()->forceActiveFocus();
+        QTRY_COMPARE(m_win->activeFocusItem(), tile());
+        if (dialog) {
+            QQuickItem *ssh = item("tbSsh");
+            QVERIFY(ssh && ssh->isVisible());
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, ssh->mapToScene(QPointF(ssh->width() / 2, ssh->height() / 2)).toPoint());
+        } else {
+            item("cmdInput")->forceActiveFocus();
+        }
+        QTRY_VERIFY(m_win->activeFocusItem() && m_win->activeFocusItem()->property("cursorPosition").isValid());
+        QPointer<QQuickItem> field = m_win->activeFocusItem();
+        const auto leave = qScopeGuard([&] { QTest::keyClick(m_win, Qt::Key_Escape); });
+        const QString before = field->property("text").toString();
+        QTest::keyClick(m_win, Qt::Key_A);
+        QCOMPARE(field->property("text").toString(), before + QLatin1Char('a'));
+        if (listShut) QVERIFY(QMetaObject::invokeMethod(m_win->findChild<QObject *>(QStringLiteral("cmdPopup")), "close"));
+        QTest::qWait(50);
+        QCOMPARE(m_win->activeFocusItem(), field.data());
+        // Kein einziger Wechsel: Ein Dialog holt sich die Tastatur zwar zurück, aber sie war kurz fort.
+        QSignalSpy moves(m_win, &QQuickWindow::activeFocusItemChanged);
+        resizeTo(720);
+        QCOMPARE(shown(), kIcon);
+        QTest::qWait(100);                  // focusActivePane wirkt erst im nächsten Durchlauf
+        QCOMPARE(m_win->activeFocusItem(), field.data());
+        QCOMPARE(moves.count(), 0);
+        QTest::keyClick(m_win, Qt::Key_B);
+        QCOMPARE(field->property("text").toString(), before + QStringLiteral("ab"));
+        QVERIFY(!session()->ownerTyping());
     }
 
     // Bilder für den Beleg, nur auf Wunsch.
