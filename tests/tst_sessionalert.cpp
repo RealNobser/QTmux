@@ -124,14 +124,16 @@ private slots:
         QVERIFY(!a.has(SessionAlert::None));
     }
 
-    // Je Zeile der Regel: gezeigter Zustand, Aufmerksamkeit, trägt ihn eine andere als die Sitzung vor dem Menschen.
+    // Die ganze Tabelle: jeder Zustand allein und zusammen, gefordert oder nicht, vor dem Menschen oder nicht.
     void whatPulses()
     {
-        for (const SessionAlert a : {SessionAlert::None, SessionAlert::Stalled, SessionAlert::Waiting, SessionAlert::Error})
-            for (const bool elsewhere : {false, true}) {
-                QVERIFY(alertPulses(a, true, elsewhere));       // gefordert: immer
-                QCOMPARE(alertPulses(a, false, elsewhere), elsewhere && (a == SessionAlert::Stalled || a == SessionAlert::Waiting));
+        for (int bits = 0; bits < 8; ++bits) {
+            const SessionAlerts a{bool(bits & 1), bool(bits & 2), bool(bits & 4)};      // steht still, wartet, Fehler
+            for (const bool inFront : {false, true}) {
+                QVERIFY(alertPulses(a, true, inFront));         // gefordert: immer
+                QVERIFY2(alertPulses(a, false, inFront) == (!inFront && (bits & 3) != 0), qPrintable(QString::number(bits)));
             }
+        }
     }
 
     // Dieselbe Regel an einem Fenster mit zwei Teilfenstern.
@@ -147,12 +149,22 @@ private slots:
         QVERIFY(!pulses(a));                 // der Mensch hat sie vor sich
         r.report(b, "waiting");
         QVERIFY(pulses(a) && pulses(b));     // die andere wartet auch
-        r.report(b, "error");                // gezeigt wird der Fehler, der steht
-        QVERIFY(!pulses(-1) && !pulses(a));
+        r.report(b, "error");                // gezeigt wird der Fehler, der steht; a wartet noch
+        QVERIFY(pulses(-1) && pulses(b));
+        QVERIFY(!pulses(a));
         r.report(a, "idle");
+        QVERIFY(!pulses(-1));                // ein Fehler allein
         r.report(b, "idle");
-        r.stall(b);                          // fordert selbst Aufmerksamkeit
+        // Vorn „wartet“, daneben „steht still“: Gezeigt wird das Dringlichere, gepulst wegen des anderen, auch ohne dass
+        // es Aufmerksamkeit fordert.
+        r.stall(b);
+        r.sessions.sessionById(b)->setActive(true);
+        QVERIFY(r.sessions.sessionById(b)->stalled() && !r.sessions.sessionById(b)->needsAttention());
+        r.report(a, "waiting");
+        QCOMPARE(r.sessions.alertFor(both, a).value(QStringLiteral("alert")).toInt(), int(SessionModel::WaitingAlert));
         QVERIFY(pulses(a));
+        r.report(a, "idle");
+        QVERIFY(!pulses(b));                 // vor dem Menschen
     }
 
     void nextWrapsAround()

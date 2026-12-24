@@ -598,10 +598,14 @@ ApplicationWindow {
         sidebarSudden = false
     }
     // Alles, was klappen kann, geht hier durch: Die Tastatur bleibt nie auf etwas, das mit dem Klappen verschwindet.
+    // Ein Menü der Leiste schließt; mit der Tastatur geöffnet gäbe es sie der Leiste zurück, darum danach noch einmal gefragt.
     function foldSidebar(change) {
-        const keysInBar = !sidebarAuto.collapsed && focusIn(sidebar)
+        const wasOpen = !sidebarAuto.collapsed, keysInBar = wasOpen && focusIn(sidebar)
         change()
-        if (keysInBar && sidebarAuto.collapsed) focusActivePane()
+        if (sidebarAuto.collapsed === !wasOpen) return
+        const hadMenu = sidebar.openMenu && sidebar.openMenu.visible
+        sidebar.closeOpenMenu()
+        if (sidebarAuto.collapsed && (keysInBar || (hadMenu && focusIn(sidebar)))) focusActivePane()
     }
     SidebarAutoState { id: sidebarAuto; onChanged: window.keepSidebarChoice() }
     property bool sidebarSudden: false
@@ -910,7 +914,7 @@ ApplicationWindow {
             .map(c => ({ kind: c.kind, id: c.id, label: c.label, allowed: roleOverview.dropCheck(uid, c.kind, c.id, "").allowed === true }))
     }
     // Menü der Seitenleiste: mit der Maus am Zeiger, mit der Tastatur an der Zeile.
-    function popupSidebarMenu(menu) { window.popupMenu(menu, sidebar.menuAnchor) }
+    function popupSidebarMenu(menu) { sidebar.openMenu = menu; window.popupMenu(menu, sidebar.menuAnchor) }
     // 🔑 Mit `anchor` (Tastatur) hängt das Menü danach an diesem Element. Verschwindet es (Übersicht zu, Kachel
     // geschlossen), hat das Menü kein Fenster mehr, und `popup()` am Mauszeiger täte ohne die Zeile nichts.
     function popupMenu(menu, anchor) {
@@ -3236,7 +3240,7 @@ ApplicationWindow {
             // Der Chevron schaltet über die Aktion (sie trägt `enabled: !prefs.capturing`).
             onToggleRequested: actToggleSidebar.trigger()
             onNewSessionRequested: window.openNewSession(window.newSessionType)
-            onTypeMenuRequested: (anchor) => typeMenu.popup(anchor, 0, anchor.height)
+            onTypeMenuRequested: (anchor) => { sidebar.openMenu = typeMenu; typeMenu.popup(anchor, 0, anchor.height) }
             onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
             onGroupMenuRequested: (name) => { groupMenu.groupName = name; window.popupSidebarMenu(groupMenu) }
             onNavigationLeft: window.focusActivePane()

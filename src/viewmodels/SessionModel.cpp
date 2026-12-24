@@ -117,16 +117,14 @@ QVariantMap SessionModel::alertFor(const QList<int> &sessionIds, int frontSid) c
         stalled += a.stalled;
         if (a.worst() > worst) { worst = a.worst(); sid = id; }
     }
-    bool attention = false, elsewhere = false;
-    for (int id : sessionIds) {
+    const bool pulses = std::any_of(sessionIds.cbegin(), sessionIds.cend(), [&](int id) {
         const Session *s = sessionById(id);
-        attention |= s && s->needsAttention();
-        elsewhere |= id != frontSid && alertsOf(s).has(worst);
-    }
+        return s && alertPulses(alertsOf(s), s->needsAttention(), id == frontSid);
+    });
     return {{QStringLiteral("alert"), int(worst)}, {QStringLiteral("sid"), sid},
             {QStringLiteral("errors"), errors}, {QStringLiteral("waiting"), waiting},
             {QStringLiteral("stalled"), stalled},
-            {QStringLiteral("pulses"), alertPulses(worst, attention, elsewhere)}};
+            {QStringLiteral("pulses"), pulses}};
 }
 
 int SessionModel::rowCount(const QModelIndex &parent) const {

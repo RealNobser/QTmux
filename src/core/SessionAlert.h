@@ -33,12 +33,13 @@ struct SessionAlerts {
     }
 };
 
-/// Pulst das Zeichen an der Kachel? „wartet“ und „steht still“ immer, außer es betrifft nur die Sitzung, die der
-/// Mensch gerade vor sich hat (`elsewhere` = eine andere trägt den gezeigten Zustand); „Fehler“ nur, solange jemand
-/// Aufmerksamkeit fordert: Er bleibt an einer Shell bis zum nächsten Befehl stehen, sie pulste sonst dauernd.
-inline bool alertPulses(SessionAlert shown, bool attention, bool elsewhere)
+/// Pulst die Kachel wegen dieser Sitzung? „wartet“ und „steht still“ immer, außer der Mensch hat sie gerade vor sich;
+/// „Fehler“ nur, solange sie Aufmerksamkeit fordert: Er bleibt an einer Shell bis zum nächsten Befehl stehen, sie
+/// pulste sonst dauernd. Eine Kachel pulst, sobald das für EINE ihrer Sitzungen gilt, auch wenn sie den
+/// dringlicheren Zustand einer anderen zeigt. „Vor sich“ heißt: das Teilfenster, in dem man arbeitet, nicht das daneben.
+inline bool alertPulses(const SessionAlerts &a, bool attention, bool inFront)
 {
-    return attention || (elsewhere && (shown == SessionAlert::Waiting || shown == SessionAlert::Stalled));
+    return attention || (!inFront && (a.waiting || a.stalled));
 }
 
 struct SessionAlertEntry {

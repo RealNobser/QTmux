@@ -226,6 +226,23 @@ private slots:
         for (const int to : {230, 160, 100}) s->dragged(860, to);
         s->dragEnded();
         QVERIFY(s->userCollapsed() && s->width() == 240);
+        // Was während des Zugs sonst geschieht (Kürzel, neue Fensterbreite), überschreibt seine nächste Bewegung: Stand, Wahl
+        // und gespeicherte Breite sind danach wie nach dem Zug allein.
+        for (const int end : {100, 300}) {
+            const auto after = [&](bool disturbed) {
+                s->start(1100, 240, false);
+                s->dragStarted();
+                s->dragged(1100, 200);
+                if (disturbed) { s->toggle(1100); if (!s->collapsed()) qWarning("Kürzel ohne Wirkung"); s->resized(700); s->resized(1100); }
+                s->dragged(1100, end);
+                s->dragEnded();
+                return QList<int>{s->collapsed(), s->width(), s->userCollapsed(), s->autoCollapsed()};
+            };
+            QTest::failOnWarning(QRegularExpression(QStringLiteral("Kürzel ohne")));
+            const QList<int> alone = after(false);
+            QCOMPARE(after(true), alone);
+            QCOMPARE(alone, (end < 140 ? QList<int>{1, 240, 1, 0} : QList<int>{0, 300, 0, 0}));
+        }
         s->start(1100, 300, true);
         QVERIFY(s->userCollapsed() && s->width() == 300);
     }

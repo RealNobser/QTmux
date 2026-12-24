@@ -23,6 +23,7 @@ Item {
     // × am Band: Diese Vorschläge meldet es bis zum nächsten Start nicht mehr. Im Dialog stehen
     // sie weiter.
     signal dismissRequested()
+    signal menuOpened(var menu)
 
     implicitHeight: compact ? 36 : 24
     Layout.fillWidth: true
@@ -127,7 +128,7 @@ Item {
     TapHandler {
         enabled: hint.compact
         acceptedButtons: Qt.RightButton
-        onTapped: hintMenu.popup()
+        onTapped: { hint.menuOpened(hintMenu); hintMenu.popup() }
     }
     ThemedMenu {
         id: hintMenu

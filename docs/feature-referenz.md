@@ -1336,8 +1336,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   drei Stellen (Kachel, eingeklappt, Flyout): „Fehler“, „wartet“, „steht still“ als Zeichen der Statusleiste, sonst der Punkt.
   Welcher gilt, sagt allein `SessionModel::alertFor` über alle Panes. 🔑 Das Zeichen geht dem blauen Punkt vor.
   Ob es pulst, sagt `alertPulses` (core/SessionAlert.h): „wartet“ und „steht still“ immer, außer an der Sitzung, die der Mensch
-  vor sich hat (`window.frontSid`), „Fehler“ nur, solange jemand Aufmerksamkeit fordert; er bleibt an einer Shell bis zum
-  nächsten Befehl stehen, sie pulste sonst dauernd.
+  vor sich hat (`window.frontSid`: das Teilfenster, in dem er arbeitet, nicht das daneben), „Fehler“ nur, solange jemand
+  Aufmerksamkeit fordert; er bleibt an einer Shell bis zum nächsten Befehl stehen, sie pulste sonst dauernd. Es genügt EINE
+  solche Sitzung im Fenster, auch wenn die Kachel den dringlicheren Zustand einer anderen zeigt.
+  Klappt die Leiste, schließt `foldSidebar` das Menü, das zuletzt aus ihr geöffnet wurde (`Sidebar.openMenu`): Wer dort
+  ein neues Menü öffnet, trägt es ein.
   Unter 210 Punkten ZIELBREITE der Leiste (`Sidebar.narrow`, `SidebarTile.barWidth`; an der animierten Breite flackerte es) weichen Pane-Zahl, Verzeichnis
   neben dem Branch und das × ohne Zeiger; der Projektkopf zeigt Glocke und Zahl. Alles steht weiter im ToolTip bzw. Flyout.
   Der vorgelesene Name (`spokenName`) ist in jeder Breite gleich. Das Broadcast-Band ist `BroadcastBand.qml`.

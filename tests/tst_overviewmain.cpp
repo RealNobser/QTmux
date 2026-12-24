@@ -42,6 +42,7 @@
 #include "Window.h"
 #include "WindowModel.h"
 
+#include "BarWarnings.h"
 #include "ButtonArea.h"
 #include "SceneStill.h"
 #include "SecondClick.h"
@@ -472,6 +473,7 @@ class TestOverviewMain : public QObject {
 private slots:
     void initTestCase()
     {
+        failOnBarWarnings();
         QVERIFY(m_dir.isValid());
         const QString d = m_dir.path();
         m_shell = QLatin1Char('"') + QCoreApplication::applicationFilePath() + QStringLiteral("\" --test-shell");
@@ -584,6 +586,7 @@ private slots:
     {
         QVERIFY2(m_win->isVisible() && m_windows->count() >= 1 && m_sessions->count() >= 1,
                  qPrintable(QStringLiteral("Ohne Fenster oder Sitzung sagt der Fall nichts. ") + sessionReport()));
+        failOnBarWarnings();
         closeOverview();
         releaseDrafts();
         focusMainWindow();
@@ -5241,6 +5244,45 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n)));
         QTRY_COMPARE(m_windows->count(), n);
         dropClosedTiles();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, row)));
+        QTRY_COMPARE(m_windows->count(), row);
+        dropClosedTiles();
+        showWindow(0);
+    }
+
+    // „Vor sich“ hat der Mensch das Teilfenster, in dem er arbeitet, nicht das daneben: Wartet das andere, pulst die Kachel auch
+    // des Fensters, das er ansieht (QTMUX-204).
+    void theOtherPanePulses()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        const auto clock = pauseStallClock();
+        const int row = m_windows->count();
+        qtmux::Session *left = addWindow();
+        QVERIFY(left);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(activeLeaves().size(), 2);
+        const auto panes = activeLeaves();
+        qtmux::Session *right = m_sessions->sessionById(panes.last().second);
+        QVERIFY(right && right != left);
+        QQuickItem *tile = tileOf(m_windows->windows().at(row)->id());
+        QVERIFY(tile);
+        const auto work = [&](int pane) {
+            QVERIFY(QMetaObject::invokeMethod(m_win, "setActivePaneById", Q_ARG(QVariant, panes.at(pane).first), Q_ARG(QVariant, QVariant())));
+            QTRY_COMPARE(prop("frontSid").toInt(), panes.at(pane).second);
+        };
+        right->requestActivity(QStringLiteral("waiting"));
+        for (const bool zoomed : {false, true}) {
+            work(0);
+            if (zoomed) call("toggleZoom");
+            QCOMPARE(prop("zoomedPane").toInt() >= 0, zoomed);
+            QTRY_VERIFY(tile->property("pulses").toBool());
+            if (zoomed) call("toggleZoom");
+            work(1);
+            if (zoomed) call("toggleZoom");
+            QTRY_VERIFY(!tile->property("pulses").toBool());
+            QCOMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::WaitingAlert));
+            if (zoomed) call("toggleZoom");
+        }
         QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, row)));
         QTRY_COMPARE(m_windows->count(), row);
         dropClosedTiles();
