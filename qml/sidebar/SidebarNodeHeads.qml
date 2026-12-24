@@ -9,6 +9,7 @@ Column {
     id: col
     property var heads: []
     property bool compact: false
+    property bool narrow: false
     property string dropKey: ""
     property bool dropAllowed: false
     property string navKey: ""
@@ -46,6 +47,7 @@ Column {
             width: col.width
             head: col.heads[index] || ({})
             compact: col.compact
+            narrow: col.narrow
             dropKey: col.dropKey
             dropAllowed: col.dropAllowed
             navKey: col.navKey

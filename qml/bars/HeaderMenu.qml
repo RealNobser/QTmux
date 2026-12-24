@@ -37,7 +37,8 @@ ThemedMenu {
         root._chosen = ""
         if (root.byKeyboard && root.more.visible) root.more.forceActiveFocus(Qt.TabFocusReason)
         else root.host.leaveRequested()
-        if (key.length > 0) root.host.act(key)
+        // Erst nach dem Zurückgeben, das selbst einen Durchlauf wartet: Der Dialog bekommt die Tastatur als Letzter.
+        if (key.length > 0) Qt.callLater(root.host.act, key)
     }
     // Wird das Fenster breit, ist nichts mehr darin.
     Connections {
@@ -64,7 +65,7 @@ ThemedMenu {
         topPadding: 0
         bottomPadding: 0
         opacity: enabled ? 1.0 : 0.45
-        Accessible.name: value.length > 0 ? label + ", " + value : label
+        Accessible.name: root.host.buttonSpoken(key)
         onTriggered: root._chosen = row.key
         background: Rectangle { radius: 6; color: row.highlighted ? Theme.sidebarHover : "transparent" }
         contentItem: Item {

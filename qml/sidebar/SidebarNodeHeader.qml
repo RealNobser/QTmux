@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import QTmux
 
@@ -10,6 +11,7 @@ Item {
     id: nh
     property var head: ({})
     property bool compact: false
+    property bool narrow: false         // Leiste unter 210: Glocke und Zahl statt „1 wartet“
     // Was darunter auf den Menschen wartet (SidebarModel.waiting): {count, loose, attention, text}.
     property var familyWait: ({})
     property var projectWait: ({})
@@ -143,19 +145,34 @@ Item {
             Rectangle {
                 objectName: "nodeWaiting"
                 visible: hr.showWaiting
-                implicitWidth: waitText.implicitWidth + 10
+                implicitWidth: waitRow.implicitWidth + 10
                 implicitHeight: 16
                 radius: 8
                 color: "transparent"
                 border.color: Theme.warn
-                Text {
-                    id: waitText
+                Row {
+                    id: waitRow
                     anchors.centerIn: parent
-                    text: qsTr("%1 wartet").arg(hr.waiting)
-                    textFormat: Text.PlainText
-                    color: Theme.warn
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
+                    spacing: 3
+                    IconImage {
+                        objectName: "nodeWaitingBell"
+                        visible: nh.narrow
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 10; height: 10
+                        source: "qrc:/icons/bell-bold.svg"
+                        sourceSize.width: 10
+                        sourceSize.height: 10
+                        color: Theme.warn
+                    }
+                    Text {
+                        width: Math.min(implicitWidth, nh.width * 0.4)      // nur mit sehr breiten Zeichen erreicht
+                        elide: Text.ElideRight
+                        text: nh.narrow ? hr.waiting : qsTr("%1 wartet").arg(hr.waiting)
+                        textFormat: Text.PlainText
+                        color: Theme.warn
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
                 }
             }
             Text {
@@ -166,7 +183,7 @@ Item {
                 font.pixelSize: 11
             }
         }
-        // Schmale Leiste: Kürzel, rechts „!“, wenn etwas wartet, links „●“, wenn sich eine meldet.
+        // Schmale Leiste: Kürzel, rechts die Glocke, wenn etwas wartet, links „●“, wenn sich eine meldet.
         Text {
             id: kz
             visible: nh.compact
@@ -187,14 +204,14 @@ Item {
             anchors.rightMargin: 2
             anchors.verticalCenter: kz.verticalCenter
         }
-        Text {
+        IconImage {
             objectName: "nodeWaitingMark"
             visible: nh.compact && hr.showWaiting
-            text: "!"
-            textFormat: Text.PlainText
+            width: 10; height: 10
+            source: "qrc:/icons/bell-bold.svg"
+            sourceSize.width: 10
+            sourceSize.height: 10
             color: Theme.warn
-            font.pixelSize: 11
-            font.bold: true
             anchors.left: kz.right
             anchors.leftMargin: 3
             anchors.verticalCenter: kz.verticalCenter

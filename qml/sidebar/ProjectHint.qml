@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QTmux
@@ -15,12 +16,15 @@ Item {
     property string name: ""
     // Der Vorschlag passt zu einem Projekt, das es schon gibt; `name` ist dann dessen Name.
     property bool joins: false
+    // Eingeklappte Leiste: ein Knopf 40 × 36 mit Zeichen; den Satz tragen ToolTip und vorgelesener Name.
+    property bool compact: false
+    readonly property string sentence: (hint.joins ? qsTr("Passt zu Projekt: %1") : qsTr("Projekt erkannt: %1")).arg(hint.name)
     signal viewRequested()
     // × am Band: Diese Vorschläge meldet es bis zum nächsten Start nicht mehr. Im Dialog stehen
     // sie weiter.
     signal dismissRequested()
 
-    implicitHeight: 24
+    implicitHeight: compact ? 36 : 24
     Layout.fillWidth: true
 
     // Gestrichelter Rand mit QtQuick.Shapes (Entscheid 20 zum Entwurf). Die Linie liegt auf
@@ -29,7 +33,7 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: Theme.border
+            strokeColor: hint.compact ? Theme.muted : Theme.border
             strokeWidth: 1
             strokeStyle: ShapePath.DashLine
             dashPattern: [3, 2]
@@ -42,7 +46,18 @@ Item {
         }
     }
 
+    IconImage {
+        objectName: "hintIcon"
+        visible: hint.compact
+        anchors.centerIn: parent
+        width: 18; height: 18
+        source: "qrc:/icons/folder-plus.svg"
+        sourceSize.width: 18
+        sourceSize.height: 18
+        color: Theme.textBright
+    }
     RowLayout {
+        visible: !hint.compact
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
@@ -52,7 +67,7 @@ Item {
             textFormat: Text.PlainText
             objectName: "hintName"
             Layout.fillWidth: true
-            text: (hint.joins ? qsTr("Passt zu Projekt: %1") : qsTr("Projekt erkannt: %1")).arg(hint.name)
+            text: hint.sentence
             color: Theme.textBright
             font.pixelSize: 11
             elide: Text.ElideRight
@@ -62,6 +77,8 @@ Item {
             textFormat: Text.PlainText
             objectName: "hintView"
             text: qsTr("Ansehen …")
+            Layout.maximumWidth: hint.width * 0.6      // nur mit sehr breiten Zeichen erreicht
+            elide: Text.ElideRight
             color: Theme.textBright
             font.pixelSize: 11
             font.weight: Font.DemiBold
@@ -97,9 +114,13 @@ Item {
     AppToolTip {
         objectName: "hintTip"
         textFormat: Text.PlainText
-        visible: hintHover.hovered && !closeHover.hovered && hintName.truncated
-        text: hintName.text
+        visible: hintHover.hovered && !closeHover.hovered && (hint.compact || hintName.truncated)
+        text: hint.compact ? hint.spokenName : hint.sentence
     }
+    readonly property string spokenName: qsTr("%1. Klick: ansehen").arg(hint.sentence)
+    Accessible.role: Accessible.Button
+    Accessible.name: spokenName
+    Accessible.onPressAction: hint.viewRequested()
     HoverHandler { id: hintHover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: hint.viewRequested() }
 }

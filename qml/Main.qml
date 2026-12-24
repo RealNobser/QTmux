@@ -1230,6 +1230,9 @@ ApplicationWindow {
             paneN: w ? w.sessionIds().length : 0,
             runState: window.windowRunState(w),
             attention: window.windowAttention(w),
+            // Fehler, wartet, steht still über alle Panes (QTMUX-204). Der Zähler davor bindet: Er meldet sich bei
+            // jeder Änderung, auch wenn die Summe gleich bleibt.
+            alerts: w && sessions.waitingCount >= 0 ? sessions.alertFor(w.sessionIds()) : ({}),
             controller: window.windowController(w),
             activeSid: activeSid,
             typingSid: window.windowOwnerTypingSid(w),
@@ -3273,19 +3276,10 @@ ApplicationWindow {
             spacing: 0
 
             // Warn-Banner, solange die Eingabe an alle Sessions geht.
-            Rectangle {
+            BroadcastBand {
                 visible: window.broadcastInput
                 Layout.fillWidth: true
-                implicitHeight: 26
-                color: Theme.accent
-                Text {
-                    anchors.centerIn: parent
-                    text: qsTr("⟫ Eingabe geht an ALLE Sessions — Strg/Cmd+Umschalt+B zum Beenden")
-                    color: Theme.accentText
-                    font.pixelSize: 12
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
+                shortcutText: window.paletteKeys("actBroadcast")
             }
 
             // Wiederherstellungsbericht (QTMUX-166): Hinweiszeile über der Terminalfläche.

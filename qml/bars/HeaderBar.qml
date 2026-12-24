@@ -134,6 +134,13 @@ ToolBar {
              : key === "broadcast" ? (bar.broadcastOn ? qsTr("an") : "")
              : key === "mcp" ? (bar.mcpState === "lan" ? qsTr("LAN") : bar.mcpState === "local" ? qsTr("an") : "") : ""
     }
+    // Vorgelesen auch, dass etwas aus ist.
+    function buttonSpoken(key) {
+        const state = bar.buttonState(key)
+        const off = key === "vault" ? qsTr("zu") : key === "broadcast" || key === "mcp" ? qsTr("aus") : ""
+        const words = state.length > 0 ? state : off
+        return words.length > 0 ? bar.buttonName(key) + ", " + words : bar.buttonName(key)
+    }
     function act(key) {
         if (!bar.buttonEnabled(key)) return
         switch (key) {
@@ -301,12 +308,17 @@ ToolBar {
             icon.source: bar.iconSrc("dots-three-bold")
             tip: moreMenu.visible ? "" : fullName
             readonly property string fullName: dot === "none" ? qsTr("Weitere Knöpfe")
-                : qsTr("Weitere Knöpfe, darin aktiv: %1").arg(inside.map(k => bar.buttonName(k)).join(", "))
+                : qsTr("Weitere Knöpfe, darin aktiv: %1").arg(inside.map(k => bar.buttonName(k).replace(/ …$/, "")).join(", "))
             Accessible.role: Accessible.ButtonMenu
-            Accessible.name: fullName
-            onClicked: moreMenu.toggle(moreBtn.activeFocus)   // Leertaste; ein Mausklick gibt ihm keinen Fokus
+            Accessible.name: moreMenu.visible ? qsTr("%1, offen").arg(fullName) : qsTr("%1, zu").arg(fullName)
+            onClicked: moreMenu.toggle(false)
             Keys.onReturnPressed: moreMenu.toggle(true)
             Keys.onEnterPressed: moreMenu.toggle(true)
+            Keys.onSpacePressed: moreMenu.toggle(true)
+            Keys.onEscapePressed: bar.leaveRequested()
+            // Verschwindet er mit dem Fokus, weil das Fenster breit wird, gehört die Tastatur dem Terminal.
+            // (Qt lässt den Fokus sonst auf dem unsichtbaren Knopf liegen.)
+            onVisibleChanged: if (!visible && activeFocus) bar.leaveRequested()
             Rectangle {
                 objectName: "moreDot"
                 visible: moreBtn.dot !== "none"
@@ -334,7 +346,8 @@ ToolBar {
             // 🔑 Dasselbe Feld in jeder Stufe: an seinem Platz in der Reihe oder, wenn dort nur der Knopf steht,
             // offen über den Nachbarn. Es liegt darum neben der Reihe, nicht in ihr.
             visible: !bar.searchAsButton || cmdInput.activeFocus
-            width: bar.searchAsButton ? Math.min(340, area.width - 16) : bar.plan.searchWidth || 340
+            width: bar.searchAsButton ? Math.min(340, area.width - 16)
+                                      : Math.min(bar.plan.searchWidth || 340, searchSlot.width)   // nie über die Nachbarn
             height: 28
             x: Math.max(8, Math.min(area.width - width - 8, buttons.x + searchSlot.x + (searchSlot.width - width) / 2))
             y: (area.height - height) / 2
@@ -342,6 +355,15 @@ ToolBar {
             color: Theme.bgMain
             border.color: cmdInput.activeFocus ? Theme.accent : Theme.border
             border.width: 1
+            // Die ganze Fläche nimmt die Maus an: Aufgeklappt liegt das Feld über Knöpfen, die sonst Klick und
+            // Überfahren neben dem Text bekämen.
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.AllButtons
+                cursorShape: Qt.IBeamCursor
+                onPressed: cmdInput.forceActiveFocus()
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -395,7 +417,7 @@ ToolBar {
                     Keys.onUpPressed: cmdList.decrementCurrentIndex()
                     Keys.onReturnPressed: cmdPopup.runCurrent()
                     Keys.onEnterPressed: cmdPopup.runCurrent()
-                    Keys.onEscapePressed: { cmdPopup.close(); bar.leaveRequested() }
+                    Keys.onEscapePressed: if (cmdPopup.visible) cmdPopup.close(); else bar.leaveRequested()
                 }
 
                 // Tastenkürzel-Hinweis.
@@ -415,13 +437,16 @@ ToolBar {
                 parent: cmdBar
                 y: cmdBar.height + 4
                 x: 0
-                width: 420
+                width: Math.min(420, bar.width - 8)
                 margins: 4             // ragt im schmalen Fenster nicht hinaus
                 padding: 4
                 focus: false           // Textfeld behält den Fokus
                 // Ein Klick daneben schließt sie, bevor er wirkt; ein neues Fenster aus der
                 // Werkzeugleiste bekommt so weiter die Tastatur.
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                // 🔑 Ohne Liste behält das Feld die Tastatur nie: Ein Klick auf einen Knopf der Leiste nähme sie ihm nicht
+                // (`keepsFocus`), und das nächste Enter träfe eine Liste, die niemand sieht.
+                onClosed: if (cmdInput.activeFocus) bar.leaveRequested()
                 background: AppPopupBg {}
 
                 property var allCommands: []
@@ -465,16 +490,16 @@ ToolBar {
                 // Markierten Befehl ausführen: erst Feld leeren + schließen, dann
                 // via Qt.callLater ausführen (damit Folge-Dialoge nicht verdeckt werden).
                 function runCurrent() {
+                    if (!visible) { openFor(); return }     // nie etwas ausführen, das niemand sieht
                     if (cmdList.currentIndex < 0 || cmdList.currentIndex >= filtered.length) return
                     var cmd = filtered[cmdList.currentIndex]
                     // Stammt die Liste noch aus der Zeit vor der Übersicht, gilt sie nicht.
                     if (bar.overviewOpen && !cmd.forOverview) { openFor(); return }
                     // In dieser Reihenfolge: Bei geschlossener Liste öffnet jede Textänderung sie neu.
                     cmdInput.text = ""
-                    close()
-                    // Fokus zurück ins Terminal → Feld-Status ist sauber „unfokussiert",
+                    // Gibt den Fokus ins Terminal zurück (onClosed) → Feld-Status ist sauber „unfokussiert",
                     // sodass das nächste Cmd+K / der nächste Klick zuverlässig öffnet.
-                    bar.leaveRequested()
+                    close()
                     Qt.callLater(cmd.run)
                 }
 

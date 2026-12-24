@@ -121,12 +121,14 @@ target_compile_definitions(test_sidebarqml PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
     QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
 add_dependencies(test_sidebarqml release_translations)
-target_link_libraries(test_sidebarqml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+target_link_libraries(test_sidebarqml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 # Echte Symbole: Ohne sie misst kein Test, wie breit sie im Menü werden.
 qt_add_resources(test_sidebarqml "test_sidebarqml_icons"
     PREFIX "/icons" BASE "${CMAKE_SOURCE_DIR}/resources/icons"
-    FILES "${CMAKE_SOURCE_DIR}/resources/icons/bookmark.svg" "${CMAKE_SOURCE_DIR}/resources/icons/robot.svg")
+    FILES ${QTMUX_ICON_FILES})
 add_test(NAME test_sidebarqml COMMAND test_sidebarqml)
+add_test(NAME test_sidebarqml_wide COMMAND test_sidebarqml nothingLeavesTheSidebar widthDecidesWhatStands)
+set_tests_properties(test_sidebarqml_wide PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=12")
 set_tests_properties(test_sidebarqml PROPERTIES TIMEOUT 120)
 if(WIN32)
     # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).

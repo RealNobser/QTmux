@@ -76,6 +76,31 @@ Rectangle {
     readonly property int paneN: info.paneN
     readonly property int aggState: info.runState
     readonly property bool attention: info.attention
+    // Dringlichster Meldezustand über alle Panes (SessionModel::alertFor, QTMUX-204); 0 = keiner.
+    readonly property var alerts: info.alerts || ({})
+    readonly property int alert: alerts.alert || 0
+    // Jeder zutreffende Zustand in Worten; bei mehreren Panes, wie viele Sitzungen es sind.
+    readonly property string alertText: {
+        const lines = [], one = tile.paneN <= 1
+        const e = alerts.errors || 0, w = alerts.waiting || 0, s = alerts.stalled || 0
+        if (e > 0) lines.push(one ? qsTr("Fehler") : e === 1 ? qsTr("1 Sitzung meldet einen Fehler") : qsTr("%1 Sitzungen melden einen Fehler").arg(e))
+        if (w > 0) lines.push(one ? qsTr("wartet auf Eingabe") : w === 1 ? qsTr("1 Sitzung wartet auf Eingabe") : qsTr("%1 Sitzungen warten auf Eingabe").arg(w))
+        if (s > 0) lines.push(one ? qsTr("steht still") : s === 1 ? qsTr("1 Sitzung steht still") : qsTr("%1 Sitzungen stehen still").arg(s))
+        return lines.join("\n")
+    }
+    // Vorgelesen, in jeder Breite gleich: Nummer, Name, Zustand, Projekt und Rolle, was auf den Menschen wartet.
+    readonly property string spokenName: {
+        const state = alertText.length > 0 ? alertText.replace(/\n/g, ", ")
+                    : attention ? qsTr("braucht Aufmerksamkeit")
+                    : aggState === 4 ? qsTr("beendet") : aggState === 0 ? qsTr("startet") : qsTr("läuft")
+        const parts = [(activeSid >= 0 ? "#" + activeSid + " " : "") + dispTitle, state]
+        if (projectLine.length > 0) parts.push(projectLine)
+        if (wait) parts.push(wait.count > 1 ? qsTr("wartet auf Sie (%1)").arg(wait.count) : qsTr("wartet auf Sie"))
+        return parts.join(", ")
+    }
+    Accessible.role: Accessible.Button
+    Accessible.name: spokenName
+    Accessible.onPressAction: tile.activateRequested()
     readonly property bool controller: info.controller
     readonly property int activeSid: info.activeSid
     readonly property string projectLine: info.projectLine || ""
@@ -176,10 +201,10 @@ Rectangle {
     // Im Projekt trägt dieselbe Spalte den Rollenstreifen; wer unter dem Coordinator steht,
     // rückt an der Führungslinie weiter ein.
     readonly property real treeIndent: place.nested === true && !compact ? 12 : 0
-    // Im Aufbau kosten Einzug, Rollenstreifen und Kennzeichen Platz: In der schmalsten Leiste
-    // (180 px) bliebe vom Namen nichts. Dann entfallen die Pane-Zahl und das „×“ ohne Zeiger
-    // darauf; ohne Aufbau ist alles wie immer.
-    readonly property bool tight: place.inHierarchy === true && !compact && width < 200
+    // Unter 210 Punkten Leiste (nicht Kachel) bekommt der Name den Platz von Pane-Zahl und „×“ (das nur noch unter
+    // dem Zeiger steht), und Zeile 2 nennt nur den Branch, ohne ihn das Verzeichnis. Alles steht weiter im ToolTip.
+    property real barWidth: width + 24
+    readonly property bool tight: !compact && barWidth < 210
     readonly property real groupIndent: group.length > 0 ? 12 : inHierarchy ? (compact ? 6 : 10) + treeIndent : 0
 
     width: ListView.view.width
@@ -227,7 +252,7 @@ Rectangle {
         objectName: "tileTip"
         textFormat: Text.PlainText   // Titel, Pfad, Branch und Notiz kommen von Programmen
         // Prüfschritte, weitere Sitzungen und Wartendes brauchen je eine Zeile; ohne Aufbau wie immer.
-        maxLines: tile.task || tile.wait || tile.others.length > 0 ? 40 : 4
+        maxLines: tile.task || tile.wait || tile.others.length > 0 ? 40 : tile.alert > 0 ? 7 : 4
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
         visible: hover.hovered && !dragH.active && text.length > 0
@@ -240,6 +265,7 @@ Rectangle {
             // und die Pluralformen der Quellsprache bleiben beim
             // automatischen Finalisieren leer (numerusform ohne Inhalt).
             if (tile.paneN > 1) t += "  (" + qsTr("%1 Panes").arg(tile.paneN) + ")"
+            if (tile.alertText.length > 0) t += "\n" + tile.alertText
             if (dir.length > 0) t += "\n" + dir
             // Branch ungekürzt (QTMUX-58) — auf der Kachel ist er auf die
             // halbe Zeile gedeckelt, hier steht er vollständig.
@@ -380,29 +406,19 @@ Rectangle {
         // Aggregierter Status-Ring: Aufmerksamkeit (blau, pulsierend) hat
         // Vorrang, sonst der dringlichste Pane-Zustand
         // (0=Start 1=Läuft 2=WartetEingabe 3=Fehler 4=Zu).
-        Rectangle {
-            id: statusRing
+        SidebarStateSign {
+            objectName: "tileState"
             // In einem Layout ist die Größe fremdverwaltet: `width`/`height`
             // hier zu setzen ist laut Qt undefiniertes Verhalten (der Punkt
             // kann beim nächsten Neuaufbau auf 0 zusammenfallen). Die
             // implicit-Werte sind das, woraus das Layout die Größe ableitet.
-            implicitWidth: 10; implicitHeight: 10; radius: 5
+            // 10 wie der Punkt; das Zeichen (12) ragt je 1 darüber hinaus, der Name rückt nicht.
+            implicitWidth: 10; implicitHeight: 10
             // Mit Rolle rückt der Punkt nach oben, darunter steht das Rollenzeichen.
             Layout.bottomMargin: tile.role.length > 0 ? 18 : 0
-            color: tile.attention ? Theme.accent
-                 : tile.aggState === 1 ? Theme.ok
-                 : tile.aggState === 2 ? Theme.warn
-                 : tile.aggState === 3 ? Theme.danger
-                 : tile.aggState === 4 ? Theme.muted
-                 : Theme.textDim
-            SequentialAnimation on opacity {
-                running: tile.attention && !App.reduceMotion
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
-                NumberAnimation { to: 0.3; duration: 600 }
-                NumberAnimation { to: 1.0; duration: 600 }
-                onStopped: statusRing.opacity = 1.0
-            }
+            alert: tile.alert
+            attention: tile.attention
+            aggState: tile.aggState
         }
         ColumnLayout {
             spacing: 1
@@ -422,7 +438,8 @@ Rectangle {
                 // Pane-Zahl (nur bei Splits) als kleines Badge.
                 Text {
                     textFormat: Text.PlainText
-                    visible: tile.paneN > 1 && !tile.tight
+                    // Neben der Warteschlange bliebe dem Namen im Aufbau kaum Platz: Dann weicht sie schon unter 240.
+                    visible: tile.paneN > 1 && !tile.tight && !(tile.queuedN > 0 && tile.barWidth < 240)
                     text: "▦ " + tile.paneN
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -567,12 +584,15 @@ Rectangle {
                     text: (tile.dispDetached ? "➟ " : "⎇ ") + tile.dispBranch
                     color: Theme.textDim
                     font.pixelSize: 10
+                    objectName: "tileBranch"
                     elide: Text.ElideRight
-                    Layout.maximumWidth: parent.width * 0.5
+                    Layout.maximumWidth: tile.tight ? parent.width : parent.width * 0.5
                 }
                 Text {
+                    objectName: "tileDir"
                     textFormat: Text.PlainText
                     visible: tile.dispDir.length > 0 && tile.queueNote.length === 0 && !tile.taskLine
+                             && !(tile.tight && tile.dispBranch.length > 0)
                     text: tile.info.prettyDir
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -584,6 +604,7 @@ Rectangle {
 
         // Schließen-Button (×) — schließt das ganze Window (alle Panes).
         Rectangle {
+            objectName: "tileClose"
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
             radius: 4
@@ -707,32 +728,20 @@ Rectangle {
             font.family: tile.monoFamily
             color: tile.selected ? Theme.textBright : Theme.textDim
         }
-        // Statuspunkt oben rechts; Rand in Kachelfarbe, damit er auch
+        // Zustand oben rechts; der Punkt mit Rand in Kachelfarbe, damit er auch
         // auf der ausgewählten Kachel abgesetzt bleibt.
-        Rectangle {
-            id: compactDot
-            width: 8; height: 8; radius: 4
+        SidebarStateSign {
+            objectName: "compactState"
+            width: tile.alert > 0 ? 12 : 8; height: width
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.rightMargin: 2
             anchors.topMargin: 2
-            color: tile.attention ? Theme.accent
-                 : tile.aggState === 1 ? Theme.ok
-                 : tile.aggState === 2 ? Theme.warn
-                 : tile.aggState === 3 ? Theme.danger
-                 : tile.aggState === 4 ? Theme.muted
-                 : Theme.textDim
-            border.width: 1.5
-            border.color: tile.selected ? Theme.sidebarSelected : Theme.bgSidebar
-            SequentialAnimation on opacity {
-                running: tile.attention && !App.reduceMotion
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
-                NumberAnimation { to: 0.3; duration: 600 }
-                NumberAnimation { to: 1.0; duration: 600 }
-                // Ziel beim Namen: Eine Animation hat kein `parent` (QTMUX-174).
-                onStopped: compactDot.opacity = 1.0
-            }
+            dotSize: 8
+            dotRim: tile.selected ? Theme.sidebarSelected : Theme.bgSidebar
+            alert: tile.alert
+            attention: tile.attention
+            aggState: tile.aggState
         }
     }
 
@@ -760,6 +769,9 @@ Rectangle {
         prettyDir: tile.info.prettyDir
         attention: tile.attention
         aggState: tile.aggState
+        alert: tile.alert
+        // Ein Pane: Seinen Zustand nennt schon die Zeile darunter, mit Dauer.
+        alertText: tile.paneN > 1 ? tile.alertText : ""
         activeSid: tile.activeSid
         paneN: tile.paneN
         group: tile.group
