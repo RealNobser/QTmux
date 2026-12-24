@@ -152,23 +152,28 @@ ThemedMenu {
         id: groupHeading
         objectName: "groupHeading"
         enabled: false
+        // 🔑 Die Höhe kommt fertig aus der Spalte. Fragte ein Ausdruck hier `implicitHeight` des umbrechenden
+        // Textes ab, bräche der beim Fragen um, meldete die neue Höhe mitten in der Rechnung, und der
+        // Ausdruck hinge an sich selbst (Binding loop).
+        topPadding: 0; bottomPadding: 0
         implicitWidth: root.groupLock.length > 0 ? 260 : headingText.implicitWidth   // der Grund bricht um
-        height: root.groupLock.length > 0 ? 26 + lockText.implicitHeight + 6 : 26
+        implicitHeight: implicitContentHeight
         Accessible.name: root.groupLock.length > 0 ? headingText.text + ". " + root.groupLock : headingText.text
-        contentItem: Item {
+        contentItem: Column {
             Text {
                 id: headingText
                 textFormat: Text.PlainText
                 text: qsTr("Gruppe"); color: Theme.textDim
                 font.pixelSize: 10; font.bold: true
-                height: 26 - groupHeading.topPadding - groupHeading.bottomPadding
+                height: 26
                 verticalAlignment: Text.AlignVCenter; leftPadding: 8
             }
             Text {
                 id: lockText
                 objectName: "groupLockText"
                 visible: root.groupLock.length > 0
-                anchors { left: parent.left; right: parent.right; top: headingText.bottom }
+                width: 260 - groupHeading.leftPadding - groupHeading.rightPadding
+                bottomPadding: 6
                 textFormat: Text.PlainText      // trägt den Namen des Projekts
                 text: root.groupLock
                 color: Theme.textDim

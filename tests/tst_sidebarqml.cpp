@@ -354,11 +354,12 @@ private slots:
         QVERIFY(line && line->isVisible());
         QCOMPARE(line->property("text").toString(), why);
         QVERIFY(line->property("lineCount").toInt() >= 2);
-        QVERIFY(line->mapToItem(head, QPointF(0, line->height())).y() <= head->height());
+        // Die Spalte setzt ihre Höhe im nächsten Bild.
+        QTRY_VERIFY(head->height() > 26 && line->mapToItem(head, QPointF(0, line->height())).y() <= head->height());
         QVERIFY(line->property("contentWidth").toReal() <= line->width());
         menu->setProperty("groupLock", QString());
         QVERIFY(open());
-        QCOMPARE(head->height(), 26.0);
+        QTRY_COMPARE(head->height(), 26.0);
     }
 
     // Main.qml setzt `groupList` vor jedem Öffnen, also lange nach dem Erzeugen des Menüs. Die Gruppen

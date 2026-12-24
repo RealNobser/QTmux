@@ -8446,27 +8446,27 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>Move to</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="162"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="166"/>
         <source>Gruppe</source>
         <translation>Group</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="207"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="212"/>
         <source>Neue Gruppe …</source>
         <translation>New group …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="213"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="218"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Remove from group</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="220"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="225"/>
         <source>Fenster schließen</source>
         <translation>Close Window</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="228"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="233"/>
         <source>Controller-Markierung entfernen</source>
         <translation>Remove Controller Marker</translation>
     </message>
