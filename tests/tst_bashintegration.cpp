@@ -117,7 +117,7 @@ private slots:
     }
 
     /// Was sich nicht als einfacher Eintrag lesen lässt, meldet vor bash 4.4 am Prompt weiter einen Start. Gewollt: Lieber gilt die
-    /// Shell fälschlich als beschäftigt, als dass ein laufender Befehl als Wartezeit gilt. 
+    /// Shell fälschlich als beschäftigt, als dass ein laufender Befehl als Wartezeit gilt.
     void aTangledEntryCountsAsACommand()
     {
         const QString o = order(run("PROMPT_COMMAND='if [ -n \"$HOME\" ]; then history -a; fi; true && test 1 -lt 2'\nsource \"$QTMUX_FILE\"\n", "echo eins\n\nexit\n"));
