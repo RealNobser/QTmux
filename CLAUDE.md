@@ -385,15 +385,15 @@ Standardweg für visuelle Abnahmen. ⚠️ Er setzt `QTMUX_NO_GPU=1` und fotogra
 **QPainter-Fallback**: Fehler im Glyph-Atlas (QTMUX-97) sind darauf **prinzipiell unsichtbar**.
 Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fallen, nicht hier.
 
-## Arbeitsstand & Wiedereinstieg (2026-12-21)
+## Arbeitsstand & Wiedereinstieg (2026-12-24)
 
 > Die EINE Stelle für den aktuellen Stand (Pflegeregeln 2–4 oben). Verlauf steht in
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
 > [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
 
-**Ausgeliefert: v1.12.0** (2026-12-20, QTMUX-166): exakte Wiederherstellung der Agenten nach
-einem Neustart, Wiederherstellungsbericht, laufendes Speichern, Umstiegs-Skript. Davor v1.11.1
-(OpenSSL 3 im Paket für TLS 1.3, QTMUX-163) und v1.11.0 (MCP-Tasks, QTMUX-162).
+**Version im Baum: 1.13.0** (Rollen, Übersicht, Auftragsbuch, kleines Fenster, Handbuch;
+QTMUX-167…170, 172, 187, 204). Ob sie schon ausgeliefert ist, sagen die Befehle unten. **Ausgeliefert: v1.12.1**
+(2026-12-24, Grenzen des Terminal-Kerns), davor v1.12.0 (exakte Wiederherstellung der Agenten, QTMUX-166).
 Artefakte mit Größen und SHA256, CI-Läufe, Abnahme am Live-Manifest und die Release-Kette bis
 v1.9.0 stehen in [docs/HISTORY.md](docs/HISTORY.md). Den Stand nicht von hier ablesen, sondern
 messen (die Windows-Session pusht ebenfalls):
@@ -410,7 +410,7 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (`main`, 2026-12-24):** **93** auf macOS, CI-Linux **86**, CI-Windows **87** (ohne
+**Teststände (2026-12-24):** 1.13.0 **148** auf macOS; 1.12.1 **93** auf macOS, CI-Linux **86**, CI-Windows **87** (ohne
 `test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
 lokal nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
@@ -507,14 +507,12 @@ nicht bedient).
 Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausgeliefert mit 1.12.0
 (Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh`, Leitfaden
 [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md)).
-**Stufe 2 (QTMUX-167, QTMUX-172) läuft seit dem Owner-Wort vom 2026-12-20.** Drei Tranchen
-liegen auf `main`, ohne Release und ohne Oberfläche: Datenmodell und Projektvorschlag aus Git ·
-Rechte-Regel und Zuordnung der MCP-Werkzeuge · Ablage je Profil, Zugehörigkeit je `Session::uid`,
-`whoami`, `list_team` und die Beurteilung im Protokollmodus (`roles/checkMode`; ohne Bestand
-kein Aufwand, kein Aufruf ändert sich). Entscheide (F1 bis F24, offen nur F1): Zielbild.
-**Stufen 2 bis 5 liegen im Kern auf dem Zweig `rollen-kern`** (2026-12-22, dazu Rollenbrief, Rollensatz,
-Auftragsbuch, Durchsetzen, Familien-Ebene); Oberfläche, Release und die Annahmen im Zielbild (Owner-Fragen)
-sind offen. Steckbrief (Name, Farbe) auf Owner-Wort nach Stufe 2 verschoben. **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
+**Stufen 2 bis 5 (QTMUX-167…170, QTMUX-172) sind Inhalt von 1.13.0**, samt Oberfläche: Datenmodell und
+Projektvorschlag, Rechte-Regel (`roles/checkMode`; Vorgabe mitschreiben, Durchsetzen schaltet der Mensch ein, unter
+Windows noch nicht möglich), Rollenbrief, Rollensatz, Auftragsbuch, Familien-Ebene. Ohne Projekt ändert sich kein
+Aufruf. Entscheide (F1 bis F24, offen nur F1) und Annahmen: Zielbild. Mit echtem Claude Code ist der Weg nur unter
+macOS gemessen. Steckbrief (Name, Farbe) auf Owner-Wort verschoben.
+**Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
 verbindet es sich mit dem MCP-Server der Produktivinstanz.
 
