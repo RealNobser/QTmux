@@ -68,6 +68,22 @@ betroffene Sessions neu starten.
 | **155** | **Kopieren aus Claude Code unter Windows** (ab 1.9.12) | **Claude Code, klassische Darstellung:** eine Eingabe tippen, die über zwei oder mehr Zeilen geht, absenden. Die Eingabe (mit grauem Hintergrund) samt der Zeile darunter mit der Maus markieren, kopieren, in einen Editor einfügen. **Erfolg:** je Bildschirmzeile eine Zeile, keine Leerzeichen-Läufe mittendrin. Vorher stand alles in einer Zeile. **Gegenprobe Shell:** in cmd `echo` gefolgt von einer Zeichenkette, die länger ist als das Fenster; Befehlszeile und Ausgabe markieren und einfügen: je EINE Zeile, wie bisher. **Erwartete Grenze:** Die Trennlinie über der Eingabe und das `❯` darunter kleben beim Kopieren weiter aneinander, ebenso in PowerShell `Write-Host ('-' * $Host.UI.RawUI.WindowSize.Width)` und der Prompt danach. Das ist am Bildschirm nicht von einer überlangen Zeile zu unterscheiden |
 | **128** | **Mausrad in Agenten-Oberflächen** | Der eigentliche Anwenderfall: einen **erkannten** Agenten (`codex` als **erster** Befehl der Zeile — `cd x; codex` wird nicht erkannt, dann bleibt das Rad zu Recht tot) arbeiten lassen, bis der Bildschirm voll ist, und **auf ruhigem Bild** eine Rastung vor und wieder zurück drehen: es muss scrollen und **exakt** zum Ausgangsbild zurückkehren. Dann Einstellungen → Eingabe & Zwischenablage → Maus auf **„Immer"** und in `less`/`man` gegenprüfen (in `vim` bewegt es dort den Cursor — bekannt und so dokumentiert). ✅ Die **Optik** der Prefs-Zeile ist in beiden Designs bereits bildlich abgenommen (2026-08-05); offen ist allein das Verhalten am lebenden Agenten |
 
+## Erster Einsatz an einem echten Projekt (QTMUX-167…172)
+
+1. **Projekt anlegen:** Ansicht › „Projekt anlegen …“, den Vorschlag für das Git-Verzeichnis übernehmen. Laufende Sitzungen
+   bleiben, wie sie sind.
+2. **Rollen:** je Sitzung Rechtsklick auf die Kachel › „Rolle und Zugehörigkeit …“. Oder Agent › „Rollensatz anlegen …“, das
+   startet neue Sitzungen für Coordinator, Reviewer und Tester.
+3. **Mitschreiben:** nichts einstellen. Sobald ein Projekt besteht, vermerkt QTmux Aufrufe, die gegen die Rollen verstoßen, und
+   lässt sie durch. „Rechte durchsetzen“ bleibt aus.
+4. **Nach einem Arbeitstag lesen:** Einstellungen › „Rechte der Rollen“ › „Abgelehnte Aufrufe“, oder `role-audit.jsonl` im
+   Profilordner (unter macOS `~/Library/Application Support/QTmux/QTmux/`). Ein Eintrag steht spätestens nach zehn Sekunden dort.
+5. **Durchsetzen** erst, wenn in der Liste nichts mehr steht, was gewollt war.
+6. **Zurück:** den Schalter ausschalten; dann am Projektkopf „Projekt löschen …“. Sitzungen laufen ohne Rolle weiter, offene
+   Aufträge nennt die Rückfrage vorher.
+7. **Einen gelungenen Rollensatz** nimmt kein Knopf zurück (von selbst geschieht das nur, wenn das Anlegen scheitert): seine
+   Sitzungen schließen, dann das Projekt löschen.
+
 ## Rollen-Dialoge (QTMUX-167, QTMUX-172): Durchklick unter macOS
 
 **Vorbereitung.** In einem Terminal einfügen, `APP` auf den Bau setzen. Alles spielt in einem
