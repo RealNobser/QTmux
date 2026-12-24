@@ -181,7 +181,7 @@ Rectangle {
         dropText = r.text || ""
     }
     property bool compact: false
-    readonly property bool narrow: !compact && width < 210     // Entwurf „Kleines Fenster“
+    readonly property bool narrow: !compact && targetWidth < 210     // Zielbreite, sonst flackerte es beim Ausklappen
     property real targetWidth: 240
     property int sessionsRevision: 0
     property int windowsRevision: 0
@@ -472,7 +472,7 @@ Rectangle {
                 place: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.place(tile.index) : ({})
                 groupCollapsed: sidebar.isGroupCollapsed(tile.group)
                 compact: sidebar.compact
-                barWidth: sidebar.width
+                barWidth: sidebar.targetWidth
                 groupColor: sidebar.groupColor(tile.group)
                 monoFamily: sidebar.monoFamily
                 stateText: function(sid) { return sidebar.stateText(sid) }

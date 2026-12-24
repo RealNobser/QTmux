@@ -71,7 +71,11 @@ ToolBar {
     readonly property string mcpState: !bar.mcpListening ? "off" : bar.mcpNetworkAccess ? "lan" : "local"
     readonly property color mcpColor: bar.mcpState === "lan" ? Theme.warn : Theme.accent
     function shows(key) { return bar.plan.shows ? bar.plan.shows[key] : true }
+    // Auch dann als Knopf, wenn neben den Knöpfen weniger Platz ist, als der Plan ausrechnete: lieber ein Knopf als
+    // ein Feld ohne Platz. Der Kern meldet den Unterschied im Debug-Bau (`checkRoom`).
     readonly property bool searchAsButton: bar.plan.searchAsButton === true
+                                           || (buttons.width > 0 && searchSlot.width < Math.min(130, bar.plan.searchWidth || 0))
+    Timer { id: roomCheck; interval: 200; onTriggered: rule.checkRoom(searchSlot.width) }
     // Alles, wovon Breiten abhängen, in EINEM Wert; gemessen wird im Handler, nicht in dieser Bindung (Schleife,
     // siehe StatusBar.qml).
     readonly property var facts: ({
@@ -252,6 +256,7 @@ ToolBar {
         // Platz des Suchfelds: alles, was übrig ist, das Feld steht in der Mitte.
         Item {
             id: searchSlot
+            onWidthChanged: roomCheck.restart()       // erst, wenn die Reihe steht
             Layout.fillWidth: true
             Layout.fillHeight: true
             BarButton {
@@ -417,6 +422,7 @@ ToolBar {
                     Keys.onUpPressed: cmdList.decrementCurrentIndex()
                     Keys.onReturnPressed: cmdPopup.runCurrent()
                     Keys.onEnterPressed: cmdPopup.runCurrent()
+                    // Schließt die Liste; onClosed gibt die Tastatur zurück. Ohne Liste (selten: das Fenster war weg) direkt.
                     Keys.onEscapePressed: if (cmdPopup.visible) cmdPopup.close(); else bar.leaveRequested()
                 }
 
@@ -498,8 +504,11 @@ ToolBar {
                     // In dieser Reihenfolge: Bei geschlossener Liste öffnet jede Textänderung sie neu.
                     cmdInput.text = ""
                     // Gibt den Fokus ins Terminal zurück (onClosed) → Feld-Status ist sauber „unfokussiert",
-                    // sodass das nächste Cmd+K / der nächste Klick zuverlässig öffnet.
+                    // sodass das nächste Cmd+K / der nächste Klick zuverlässig öffnet. In einem inaktiven Fenster hat
+                    // das Feld ihn nicht, dann hier.
+                    const had = cmdInput.activeFocus
                     close()
+                    if (!had) bar.leaveRequested()
                     Qt.callLater(cmd.run)
                 }
 

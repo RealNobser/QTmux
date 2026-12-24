@@ -86,6 +86,9 @@ class HeaderBarPlan : public BarPlanBase {
     QML_ELEMENT
 public:
     using BarPlanBase::BarPlanBase;
+    /// Hat das Suchfeld den Platz, den der Plan ihm gab? Wenn nicht, stimmt ein Maß nicht; im Debug-Bau
+    /// steht das als Warnung im Log.
+    Q_INVOKABLE void checkRoom(qreal room) const;
 protected:
     QVariantMap compute(int previousStep) const override;
 };

@@ -5,8 +5,8 @@ import QTmux
 // Zustand eines Fensters an seiner Kachel (QTMUX-204): „Fehler“, „wartet“ und „steht still“ tragen dasselbe Zeichen
 // wie in der Statusleiste, alles andere ist ein farbiger Punkt. Welcher Zustand gilt, sagt der Kern
 // (`SessionModel::alertFor`: Fehler vor wartet vor steht still).
-// 🔑 Das Zeichen geht auch dem blauen Punkt („fordert Aufmerksamkeit“) vor; gepulst wird wie bisher nur, solange
-// jemand Aufmerksamkeit fordert, sonst pulste jede Shell, deren letzter Befehl scheiterte.
+// 🔑 Das Zeichen geht auch dem blauen Punkt („fordert Aufmerksamkeit“) vor. Ob es pulst, sagt ebenfalls der Kern
+// (`alertPulses` in core/SessionAlert.h).
 Item {
     id: sign
     property int alert: 0               // SessionModel.Alert: 0 nichts, 1 steht still, 2 wartet, 3 Fehler
@@ -14,7 +14,7 @@ Item {
     property int aggState: 0            // 0 Start, 1 läuft, 2 wartet, 3 Fehler, 4 zu
     property real dotSize: 10
     property color dotRim: "transparent"
-    property bool pulses: true
+    property bool pulses: false
     readonly property string iconName: sign.alert === 3 ? "x-circle-bold" : sign.alert === 2 ? "chat-circle-bold"
                                      : sign.alert === 1 ? "pause-circle-bold" : ''
 
@@ -43,7 +43,8 @@ Item {
         color: sign.alert === 3 ? Theme.danger : Theme.warn
     }
     SequentialAnimation on opacity {
-        running: sign.pulses && sign.attention && !App.reduceMotion
+        // Nur, was zu sehen ist: Jede Kachel hat zwei davon, breit und eingeklappt.
+        running: sign.pulses && sign.visible && !App.reduceMotion
         loops: Animation.Infinite
         alwaysRunToEnd: true
         NumberAnimation { to: 0.3; duration: 600 }

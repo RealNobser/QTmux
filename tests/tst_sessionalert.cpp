@@ -124,6 +124,37 @@ private slots:
         QVERIFY(!a.has(SessionAlert::None));
     }
 
+    // Je Zeile der Regel: gezeigter Zustand, Aufmerksamkeit, trägt ihn eine andere als die Sitzung vor dem Menschen.
+    void whatPulses()
+    {
+        for (const SessionAlert a : {SessionAlert::None, SessionAlert::Stalled, SessionAlert::Waiting, SessionAlert::Error})
+            for (const bool elsewhere : {false, true}) {
+                QVERIFY(alertPulses(a, true, elsewhere));       // gefordert: immer
+                QCOMPARE(alertPulses(a, false, elsewhere), elsewhere && (a == SessionAlert::Stalled || a == SessionAlert::Waiting));
+            }
+    }
+
+    // Dieselbe Regel an einem Fenster mit zwei Teilfenstern.
+    void theSessionInFrontDoesNotPulse()
+    {
+        Rig r;
+        const int a = r.add(1), b = r.add(2);
+        const QList<int> both{a, b};
+        const auto pulses = [&](int front) { return r.sessions.alertFor(both, front).value(QStringLiteral("pulses")).toBool(); };
+        QVERIFY(!pulses(-1));
+        r.report(a, "waiting");
+        QVERIFY(pulses(-1) && pulses(b));
+        QVERIFY(!pulses(a));                 // der Mensch hat sie vor sich
+        r.report(b, "waiting");
+        QVERIFY(pulses(a) && pulses(b));     // die andere wartet auch
+        r.report(b, "error");                // gezeigt wird der Fehler, der steht
+        QVERIFY(!pulses(-1) && !pulses(a));
+        r.report(a, "idle");
+        r.report(b, "idle");
+        r.stall(b);                          // fordert selbst Aufmerksamkeit
+        QVERIFY(pulses(a));
+    }
+
     void nextWrapsAround()
     {
         const SessionAlerts none, wait{false, true, false}, err{false, false, true};

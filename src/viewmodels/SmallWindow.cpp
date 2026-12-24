@@ -177,6 +177,16 @@ QVariantMap HeaderBarPlan::compute(int previousStep) const
             {QStringLiteral("hintWidth"), p.hintWidth}};
 }
 
+void HeaderBarPlan::checkRoom(qreal room) const
+{
+#ifdef QT_DEBUG
+    const qreal planned = plan().value(QStringLiteral("searchWidth")).toReal();
+    if (planned - room > 1) qWarning("HeaderBar: Suchfeld %.0f geplant, Platz %.0f", planned, room);
+#else
+    Q_UNUSED(room)
+#endif
+}
+
 void SidebarAutoState::set(const SidebarAuto &s)
 {
     if (s == m_state) return;

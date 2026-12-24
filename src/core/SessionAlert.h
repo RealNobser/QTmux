@@ -33,6 +33,14 @@ struct SessionAlerts {
     }
 };
 
+/// Pulst das Zeichen an der Kachel? „wartet“ und „steht still“ immer, außer es betrifft nur die Sitzung, die der
+/// Mensch gerade vor sich hat (`elsewhere` = eine andere trägt den gezeigten Zustand); „Fehler“ nur, solange jemand
+/// Aufmerksamkeit fordert: Er bleibt an einer Shell bis zum nächsten Befehl stehen, sie pulste sonst dauernd.
+inline bool alertPulses(SessionAlert shown, bool attention, bool elsewhere)
+{
+    return attention || (elsewhere && (shown == SessionAlert::Waiting || shown == SessionAlert::Stalled));
+}
+
 struct SessionAlertEntry {
     int sid = -1;
     SessionAlerts alerts;

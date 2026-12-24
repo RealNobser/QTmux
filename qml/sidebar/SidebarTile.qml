@@ -79,6 +79,7 @@ Rectangle {
     // Dringlichster Meldezustand über alle Panes (SessionModel::alertFor, QTMUX-204); 0 = keiner.
     readonly property var alerts: info.alerts || ({})
     readonly property int alert: alerts.alert || 0
+    readonly property bool pulses: alerts.pulses !== undefined ? alerts.pulses : attention
     // Jeder zutreffende Zustand in Worten; bei mehreren Panes, wie viele Sitzungen es sind.
     readonly property string alertText: {
         const lines = [], one = tile.paneN <= 1
@@ -203,8 +204,11 @@ Rectangle {
     readonly property real treeIndent: place.nested === true && !compact ? 12 : 0
     // Unter 210 Punkten Leiste (nicht Kachel) bekommt der Name den Platz von Pane-Zahl und „×“ (das nur noch unter
     // dem Zeiger steht), und Zeile 2 nennt nur den Branch, ohne ihn das Verzeichnis. Alles steht weiter im ToolTip.
+    // Gemeint ist die Zielbreite: An der animierten schaltete die Kachel beim Aus- und Einklappen hin und zurück.
     property real barWidth: width + 24
     readonly property bool tight: !compact && barWidth < 210
+    // Neben dem Abzeichen der Warteschlange bliebe dem Namen kaum Platz: Dann weichen Pane-Zahl und „+n“ schon früher.
+    readonly property bool queueCrowds: queuedN > 0 && barWidth < (inHierarchy ? 300 : 240)
     readonly property real groupIndent: group.length > 0 ? 12 : inHierarchy ? (compact ? 6 : 10) + treeIndent : 0
 
     width: ListView.view.width
@@ -252,7 +256,8 @@ Rectangle {
         objectName: "tileTip"
         textFormat: Text.PlainText   // Titel, Pfad, Branch und Notiz kommen von Programmen
         // Prüfschritte, weitere Sitzungen und Wartendes brauchen je eine Zeile; ohne Aufbau wie immer.
-        maxLines: tile.task || tile.wait || tile.others.length > 0 ? 40 : tile.alert > 0 ? 7 : 4
+        // Ebenso, wenn die Kachel etwas weglässt, das nur noch hier steht, oder Zustände dazukommen.
+        maxLines: tile.task || tile.wait || tile.others.length > 0 || tile.tight || tile.alert > 0 ? 40 : 4
         // Eingeklappt übernimmt das Flyout (D3) — sonst stehen beide
         // übereinander (am Bild gesehen, 2026-07-30).
         visible: hover.hovered && !dragH.active && text.length > 0
@@ -418,6 +423,7 @@ Rectangle {
             Layout.bottomMargin: tile.role.length > 0 ? 18 : 0
             alert: tile.alert
             attention: tile.attention
+            pulses: tile.pulses
             aggState: tile.aggState
         }
         ColumnLayout {
@@ -438,8 +444,7 @@ Rectangle {
                 // Pane-Zahl (nur bei Splits) als kleines Badge.
                 Text {
                     textFormat: Text.PlainText
-                    // Neben der Warteschlange bliebe dem Namen im Aufbau kaum Platz: Dann weicht sie schon unter 240.
-                    visible: tile.paneN > 1 && !tile.tight && !(tile.queuedN > 0 && tile.barWidth < 240)
+                    visible: tile.paneN > 1 && !tile.tight && !tile.queueCrowds
                     text: "▦ " + tile.paneN
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -449,7 +454,7 @@ Rectangle {
                 Text {
                     objectName: "otherNodes"
                     textFormat: Text.PlainText
-                    visible: tile.others.length > 0
+                    visible: tile.others.length > 0 && !tile.queueCrowds
                     text: "+" + tile.others.length
                     color: Theme.textDim
                     font.pixelSize: 10
@@ -741,6 +746,7 @@ Rectangle {
             dotRim: tile.selected ? Theme.sidebarSelected : Theme.bgSidebar
             alert: tile.alert
             attention: tile.attention
+            pulses: tile.pulses
             aggState: tile.aggState
         }
     }

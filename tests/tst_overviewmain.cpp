@@ -1057,6 +1057,24 @@ private slots:
         QVERIFY(!hint());
         setup->setSuggestMode(QStringLiteral("start"));
         QTRY_VERIFY(hint());
+        // Eingeklappt ist es ein Knopf; der Dialog bekommt die Tastatur und gibt sie dem Terminal zurück (QTMUX-204).
+        if (keysArrive()) {
+            showWindow(0);
+            QTRY_VERIFY(terminalHasFocus());
+            const QVariant collapsed = prop("sidebarCollapsed");
+            m_win->setProperty("sidebarCollapsed", true);
+            QTRY_COMPARE(child("projectHint")->height(), 36.0);
+            QVERIFY(sceneStill(m_win));
+            QObject *dlg = byId(QStringLiteral("projectDialog"));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(child("projectHint")));
+            QTRY_VERIFY(dlg->property("opened").toBool());
+            QTRY_VERIFY(!terminalHasFocus());
+            QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+            QTRY_VERIFY(terminalHasFocus());
+            m_win->setProperty("sidebarCollapsed", collapsed);
+            QTRY_COMPARE(child("projectHint")->height(), 24.0);
+        }
+        QVERIFY(sceneStill(m_win));
         m_win->grabWindow();                       // das Band hat jetzt seine Lage
         QQuickItem *close = child("hintClose");
         QVERIFY(close);
@@ -4514,7 +4532,7 @@ private slots:
         QVERIFY(side);
 
         // Beide Leisten bekommen dieselben Eingänge wie die der App und liegen über ihr.
-        auto draw = [&](bool old, bool compact) {
+        auto draw = [&](bool old, bool compact, int wide = 240) {
             QQmlComponent c(m_engine.get());
             if (old) c.loadUrl(QUrl::fromLocalFile(dir.filePath(QStringLiteral("AltSidebar.qml"))));
             else c.setData("import QTmux\nSidebar {}\n", QUrl::fromLocalFile(dir.filePath(QStringLiteral("neu.qml"))));
@@ -4524,14 +4542,14 @@ private slots:
                                   "groupSize", "stateText", "restorePrediction", "restoreReason"})
                 in.insert(QString::fromLatin1(k), side->property(k));
             in.insert(QStringLiteral("compact"), compact);
-            in.insert(QStringLiteral("targetWidth"), compact ? 52 : 240);
+            in.insert(QStringLiteral("targetWidth"), compact ? 52 : wide);
             if (!old) in.insert(QStringLiteral("orderModel"), side->property("orderModel"));
             std::unique_ptr<QObject> o(c.createWithInitialProperties(in));
             auto *item = qobject_cast<QQuickItem *>(o.get());
             if (!item) { qWarning() << c.errorString(); return QImage(); }
             item->setParentItem(m_win->contentItem());
             item->setZ(1000);
-            item->setSize(QSizeF(compact ? 52 : 240, m_win->height()));
+            item->setSize(QSizeF(compact ? 52 : wide, m_win->height()));
             if (!sceneStill(m_win)) { qWarning() << "Szene kommt nicht zur Ruhe"; return QImage(); }
             int tiles = 0;       // jede Kachel steht im Bild
             QList<QQuickItem *> all;
@@ -4594,6 +4612,24 @@ private slots:
                                         .arg(grown.width()).arg(grown.height()).arg(compact)));
                 QVERIFY2(draw(false, compact) == now, "nach dem Ende bleibt ein Rest");
             }
+        // Wo die neue Fassung abweicht, und nur dort (QTMUX-204): mit einem Zustand das Zeichen an der Stelle des Punkts,
+        // unter 210 Punkten der Text der Kacheln, nie Zeichenspalte oder Rahmen links.
+        const auto changed = [&](const QImage &a, const QImage &b) {
+            QRect r;
+            for (int y = 0; y < a.height(); ++y) for (int x = 0; x < a.width(); ++x) if (a.pixel(x, y) != b.pixel(x, y)) r |= QRect(x, y, 1, 1);
+            return r;
+        };
+        const int dpr = qRound(m_win->devicePixelRatio());
+        for (const bool compact : {false, true}) {
+            sessionOfWindow(start + 2)->screen()->inputWrite(QByteArray("\x1b]133;D;1\x07"));
+            QTRY_COMPARE(sessionOfWindow(start + 2)->activity(), qtmux::Session::Activity::Error);
+            const QRect sign = changed(draw(true, compact), draw(false, compact));
+            QVERIFY2(!sign.isEmpty() && sign.width() <= 13 * dpr && sign.height() <= 13 * dpr,
+                     qPrintable(QStringLiteral("%1,%2 %3x%4").arg(sign.x()).arg(sign.y()).arg(sign.width()).arg(sign.height())));
+            sessionOfWindow(start + 2)->requestActivity(QStringLiteral("idle"));
+        }
+        const QRect narrow = changed(draw(true, false, 200), draw(false, false, 200));
+        QVERIFY2(!narrow.isEmpty() && narrow.left() >= 40 * dpr, qPrintable(QStringLiteral("%1 %2").arg(narrow.left()).arg(narrow.width())));
         while (m_windows->count() > start) {
             const int n = m_windows->count();
             QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
@@ -4937,8 +4973,49 @@ private slots:
         QCOMPARE(byId(QStringLiteral("statusBar"))->property("errorCount").toInt(), 1);
         s->requestActivity(QStringLiteral("waiting"));
         QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::WaitingAlert));
+        // Gepulst wird, weil der Mensch ein anderes Fenster vor sich hat.
+        showWindow(0);
+        if (keysArrive()) {
+            QTRY_VERIFY(tile->property("pulses").toBool());
+            showWindow(1);
+            QTRY_VERIFY(!tile->property("pulses").toBool());
+            openOverview();
+            QTRY_VERIFY(tile->property("pulses").toBool());
+            closeOverview();
+        }
+        // Gleiche Summe, anderer Zustand; und ein Teilfenster, das dazukommt.
+        s->requestActivity(QStringLiteral("error"));
+        QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::ErrorAlert));
         s->requestActivity(QStringLiteral("idle"));
         QTRY_COMPARE(tile->property("alert").toInt(), 0);
+        showWindow(1);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(m_windows->windows().at(1)->sessionIds().size(), 2);
+        qtmux::Session *second = m_sessions->sessionById(m_windows->windows().at(1)->sessionIds().last());
+        // „steht still“ über die Regel des Kerns: Der Agent zeigt „arbeitet“, sein Bildschirm steht.
+        second->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"));
+        second->setStallThresholdMs(1000);
+        second->setStallMaxGapMs(0);
+        second->screen()->inputWrite(QByteArray("\x1b[2J\x1b[HArbeit (9s, esc to interrupt)"));
+        second->sampleStall(0);
+        second->sampleStall(2000);
+        QVERIFY(second->stalled());
+        QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::StalledAlert));
+        call("closePane");
+        QTRY_COMPARE(m_windows->windows().at(1)->sessionIds().size(), 1);
+        QTRY_COMPARE(tile->property("alert").toInt(), 0);
+        // Eine Verbindung, die nicht zustande kommt, ist ein Fehler, ohne dass sich jemand meldet.
+        const int n = m_windows->count();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openWindowWithSession",
+                                          Q_ARG(QVariant, m_sessions->createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600)),
+                                          Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, false)));
+        QTRY_COMPARE(m_windows->count(), n + 1);
+        QTRY_VERIFY(tileOf(m_windows->windows().at(n)->id()));
+        QTRY_COMPARE(tileOf(m_windows->windows().at(n)->id())->property("alert").toInt(), int(qtmux::SessionModel::ErrorAlert));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n)));
+        QTRY_COMPARE(m_windows->count(), n);
+        dropClosedTiles();
+        showWindow(0);
     }
 
     // Bei offener Übersicht sind auch im schmalen Fenster Mehr-Knopf und Suchfeld zu betreten; Esc führt zurück (QTMUX-204).

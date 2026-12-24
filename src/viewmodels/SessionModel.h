@@ -86,9 +86,10 @@ public:
     static SessionAlerts alertsOf(const Session *s);
     /// Zustand eines Fensters über alle seine Teilfenster: {alert (der dringlichste, `Alert`),
     /// sid (die erste Sitzung, die ihn trägt, -1 = keine), errors, waiting, stalled (Zahl der
-    /// Sitzungen)}. Unbekannte Nummern zählen nicht. QML bindet mit einem der Zähler, sie melden
-    /// sich über `countersChanged` bei JEDER Änderung, auch wenn die Summe gleich bleibt.
-    Q_INVOKABLE QVariantMap alertFor(const QList<int> &sessionIds) const;
+    /// Sitzungen), pulses (Regel `alertPulses`)}. `frontSid` ist die Sitzung, die der Mensch gerade vor
+    /// sich hat, -1 = keine. Unbekannte Nummern zählen nicht. Jede Änderung meldet das Modell als
+    /// `dataChanged` bzw. `countChanged`; daran hängt die Bindung der Kachel (`sessionsRevision`).
+    Q_INVOKABLE QVariantMap alertFor(const QList<int> &sessionIds, int frontSid = -1) const;
 
     /// Erzeugt eine lokale Shell-Session und gibt die Zeile zurück.
     /// `workingDir` leer = Home; `program` leer = plattformübliche Standard-Shell.

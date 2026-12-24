@@ -1207,6 +1207,9 @@ ApplicationWindow {
     // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
     // aufgerufenen Funktionen vertragen w === null (ein gelöschtes Window liest QML als null)
     // und werfen nicht; ein Wurf hier leerte sonst alle Felder auf einmal.
+    // Die Sitzung, die der Mensch gerade vor sich hat; -1 = keine (anderes Programm vorn, Übersicht darüber).
+    readonly property int frontSid: window.active && !window.overviewVisible && window.sessionsRevision >= 0
+                                    && window.windowsRevision >= 0 ? window.windowActiveSessionId(window.activeWindowObj()) : -1
     function describeWindow(w) {
         // Im Aufbau spricht die Kachel für die Sitzung, die ihren Platz bestimmt, sonst wie immer
         // für das aktive Pane. Welche das ist, was sie tut und was die übrigen Panes haben, sagt
@@ -1230,9 +1233,8 @@ ApplicationWindow {
             paneN: w ? w.sessionIds().length : 0,
             runState: window.windowRunState(w),
             attention: window.windowAttention(w),
-            // Fehler, wartet, steht still über alle Panes (QTMUX-204). Der Zähler davor bindet: Er meldet sich bei
-            // jeder Änderung, auch wenn die Summe gleich bleibt.
-            alerts: w && sessions.waitingCount >= 0 ? sessions.alertFor(w.sessionIds()) : ({}),
+            // Fehler, wartet, steht still über alle Panes (QTMUX-204).
+            alerts: w ? sessions.alertFor(w.sessionIds(), window.frontSid) : ({}),
             controller: window.windowController(w),
             activeSid: activeSid,
             typingSid: window.windowOwnerTypingSid(w),

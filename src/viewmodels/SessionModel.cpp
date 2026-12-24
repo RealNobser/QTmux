@@ -107,7 +107,7 @@ int SessionModel::waitingCount() const { return countAlert(m_sessions, SessionAl
 int SessionModel::errorCount() const { return countAlert(m_sessions, SessionAlert::Error); }
 int SessionModel::stalledCount() const { return countAlert(m_sessions, SessionAlert::Stalled); }
 
-QVariantMap SessionModel::alertFor(const QList<int> &sessionIds) const {
+QVariantMap SessionModel::alertFor(const QList<int> &sessionIds, int frontSid) const {
     SessionAlert worst = SessionAlert::None;
     int sid = -1, errors = 0, waiting = 0, stalled = 0;
     for (int id : sessionIds) {
@@ -117,9 +117,16 @@ QVariantMap SessionModel::alertFor(const QList<int> &sessionIds) const {
         stalled += a.stalled;
         if (a.worst() > worst) { worst = a.worst(); sid = id; }
     }
+    bool attention = false, elsewhere = false;
+    for (int id : sessionIds) {
+        const Session *s = sessionById(id);
+        attention |= s && s->needsAttention();
+        elsewhere |= id != frontSid && alertsOf(s).has(worst);
+    }
     return {{QStringLiteral("alert"), int(worst)}, {QStringLiteral("sid"), sid},
             {QStringLiteral("errors"), errors}, {QStringLiteral("waiting"), waiting},
-            {QStringLiteral("stalled"), stalled}};
+            {QStringLiteral("stalled"), stalled},
+            {QStringLiteral("pulses"), alertPulses(worst, attention, elsewhere)}};
 }
 
 int SessionModel::rowCount(const QModelIndex &parent) const {
