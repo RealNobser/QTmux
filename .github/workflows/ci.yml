@@ -175,7 +175,9 @@ jobs:
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
         if: matrix.host != 'windows'
-        timeout-minutes: 15
+        # Budget: gemessen am 2026-12-24 auf dem macOS-Runner 905 s für 147 Tests, alle bestanden, und bei 15 Minuten
+        # abgebrochen (Lauf 51513299225). 25 Minuten lassen gut die Hälfte Luft. Einen Hänger beendet die Frist des Tests.
+        timeout-minutes: 25
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
