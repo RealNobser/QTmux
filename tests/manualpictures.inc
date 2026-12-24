@@ -215,7 +215,7 @@ void TestOverviewMain::manualPictures()
         return sceneStill(m_win) && shot(name, areaOf(d->property("background").value<QQuickItem *>(), 14));
     };
     const auto sidebarShot = [&](const QString &name, qreal height) {
-        return shot(name, QRectF(0, 0, prop("sidebarWidth").toReal() + 1, height));
+        return shot(name, QRectF(0, 0, prop("sidebarEffectiveWidth").toReal() + 1, height));
     };
 
     // --- Vorbereitung: erfundene Sitzungen in einem erfundenen Heimatverzeichnis --------------

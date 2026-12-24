@@ -111,11 +111,29 @@ private slots:
         QCOMPARE(s.width, 200);
         QVERIFY(!s.resized(700).collapsed());
         QVERIFY(s.resized(845).resized(804).collapsed());   // 200 + 5 + 640, dann unter 600
-        QCOMPARE(wide().dragged(1100, 10).width, SidebarAuto::kMinWidth);
+        QCOMPARE(wide().dragged(1100, SidebarAuto::kSnapWidth).width, SidebarAuto::kMinWidth);
         QCOMPARE(wide().dragged(1100, 900).width, SidebarAuto::kMaxWidth);
         // Zieht der Mensch sie im breiten Fenster so weit auf, dass es eng wird, klappt sie ihm
         // nicht unter der Hand zu.
         QVERIFY(!wide().dragged(900, 400).resized(899).collapsed());
+    }
+
+    // Zuziehen am Rand ist dasselbe wie der Klick, überall und auch nach einem Umweg über andere Breiten: Die Zwischenwerte
+    // rechnen vom selben Anfang. Die gespeicherte Breite bleibt.
+    void draggedShutIsAClick()
+    {
+        const QList<std::pair<int, SidebarAuto>> starts{
+            {1100, wide()}, {860, wide().resized(860)}, {860, wide().resized(844).resized(860).toggled(860)}, {720, wide().resized(720).toggled(720)}};
+        for (const auto &[window, from] : starts) {
+            QVERIFY(!from.collapsed());
+            const SidebarAuto shut = from.dragged(window, SidebarAuto::kSnapWidth - 1);
+            QVERIFY(shut.collapsed());
+            QCOMPARE(shut.width, 240);
+            QVERIFY2(shut == from.toggled(window), qPrintable(QString::number(window)));
+        }
+        QVERIFY(wide().resized(860).dragged(860, 0).resized(1100).collapsed());         // offen seit breit: seine Wahl
+        const SidebarAuto closed = wide().resized(720);                                 // schon zu: Es ändert sich nichts
+        QVERIFY(closed.dragged(720, 100) == closed);
     }
 
     // Zeile 7: Neustart im schmalen Fenster.

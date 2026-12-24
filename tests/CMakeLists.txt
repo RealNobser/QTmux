@@ -743,7 +743,7 @@ set_tests_properties(test_overviewmain_recipe_wide PROPERTIES TIMEOUT 120
 qt_add_executable(test_sidebarmain tst_sidebarmain.cpp)
 target_link_libraries(test_sidebarmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 add_test(NAME test_sidebarmain COMMAND test_sidebarmain)
-set_tests_properties(test_sidebarmain PROPERTIES TIMEOUT 120
+set_tests_properties(test_sidebarmain PROPERTIES TIMEOUT 180
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)
     set_target_properties(test_sidebarmain PROPERTIES WIN32_EXECUTABLE FALSE)

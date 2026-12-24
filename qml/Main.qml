@@ -585,30 +585,41 @@ ApplicationWindow {
     // (QTMUX-204, Regel in src/core/SidebarAuto.h).
     // ⚠️ `sidebarWidth` und `sidebarCollapsed` sind die WAHL DES MENSCHEN und das Einzige, was gespeichert wird. Was zu
     // sehen ist, steht in `sidebarAuto.collapsed`; Anzeige und Beschriftungen lesen nur das.
-    readonly property int sidebarSnapWidth: 140   // darunter rastet es ein
     readonly property int sidebarIconWidth: 52
     property int sidebarWidth: 240
     property bool sidebarCollapsed: false
-    // Andere Werte als die der Regel kommen aus den Einstellungen (Programmstart) oder von außen: Damit beginnt sie neu.
+    // Von außen gesetzt (nicht von der Regel selbst): Damit beginnt sie neu.
     onSidebarWidthChanged: if (sidebarWidth !== sidebarAuto.width) startSidebar()
     onSidebarCollapsedChanged: if (sidebarCollapsed !== sidebarAuto.userCollapsed) startSidebar()
-    onWidthChanged: sidebarByItself(() => sidebarAuto.resized(window.width))
-    SidebarAutoState {
-        id: sidebarAuto
-        onChanged: {
-            window.sidebarWidth = width
-            window.sidebarCollapsed = userCollapsed
-        }
-    }
     // Was von selbst klappt, springt: Mit der Animation bekäme ein laufendes Programm mehrere Größen nacheinander.
-    property bool sidebarSudden: false
-    function sidebarByItself(step) {
-        window.sidebarSudden = true
-        step()
-        window.sidebarSudden = false
+    onWidthChanged: if (sidebarReady) {
+        const wasOpen = !sidebarAuto.collapsed, keysInBar = wasOpen && focusIn(sidebar)
+        sidebarSudden = true
+        sidebarAuto.resized(width)
+        sidebarSudden = false
+        // Die Tastatur bleibt nie auf etwas, das mit dem Klappen verschwindet.
+        if (keysInBar && sidebarAuto.collapsed) focusActivePane()
     }
+    SidebarAutoState { id: sidebarAuto; onChanged: window.keepSidebarChoice() }
+    property bool sidebarSudden: false
+    // Die Regel beginnt einmal, wenn Einstellungen UND Fensterbreite stehen (Component.onCompleted).
+    property bool sidebarReady: false
     function startSidebar() {
-        sidebarAuto.start(window.width, window.sidebarWidth, window.sidebarCollapsed)
+        if (!sidebarReady) return
+        sidebarSudden = true
+        sidebarAuto.start(width, sidebarWidth, sidebarCollapsed)
+        sidebarSudden = false
+        keepSidebarChoice()     // auch wenn sich an der Regel nichts änderte: Gespeichert wird die begrenzte Breite
+    }
+    function keepSidebarChoice() {
+        sidebarWidth = sidebarAuto.width
+        sidebarCollapsed = sidebarAuto.userCollapsed
+    }
+    // `focus`, nicht `activeFocus`: Es gilt auch, während das Fenster nicht aktiv ist.
+    function focusIn(item) {
+        if (item.focus) return true
+        for (let i = 0; i < item.children.length; ++i) if (focusIn(item.children[i])) return true
+        return false
     }
     function toggleSidebar() { sidebarAuto.toggle(window.width) }
     // Statusleiste (Design 1a, Teil B) — Vorgabe an, Umschalter in „Ansicht".
@@ -1188,17 +1199,6 @@ ApplicationWindow {
         if (sec < 60)   return qsTr("seit %1 s").arg(sec)
         if (sec < 3600) return qsTr("seit %1 min").arg(Math.floor(sec / 60))
         return qsTr("seit %1 h").arg(Math.floor(sec / 3600))
-    }
-    // Ziehen am Splitter (Design 2a): Unter `sidebarSnapWidth` rastet die Leiste in die
-    // Icon-Breite ein, darüber klappt sie wieder auf. Zwischenwerte werden bewusst NICHT
-    // gehalten — die gespeicherte Breite bleibt immer in [min, max], damit ein
-    // Aufklappen nie in einer unbrauchbar schmalen Liste endet.
-    function applySidebarDrag(raw) {
-        if (raw < window.sidebarSnapWidth) {
-            if (!sidebarAuto.collapsed) window.toggleSidebar()
-            return
-        }
-        sidebarAuto.dragged(window.width, Math.round(raw))
     }
     // Verzeichnis für die Anzeige kürzen: Home wird zu `~`. VERGLICHEN wird auf einer
     // normalisierten Kopie (QDir::homePath liefert `/`, die Shell meldet unter Windows `\`),
@@ -2147,6 +2147,8 @@ ApplicationWindow {
         // am Fenstersystem vorbei, das nur das Ziehen begrenzt.
         window.width = Math.max(window.width, window.minimumWidth)
         window.height = Math.max(window.height, window.minimumHeight)
+        window.sidebarReady = true
+        window.startSidebar()
         // ZUERST: sonst restauriert der Rest in ein unsichtbares Fenster hinein.
         if (window.ensureWindowOnScreen(window))
             console.log("QTmux: Fensterposition lag außerhalb aller Bildschirme — zurückgeholt.")
@@ -3270,9 +3272,13 @@ ApplicationWindow {
                 target: null
                 xAxis.enabled: true
                 yAxis.enabled: false
-                onActiveChanged: if (active) sidebarSplitter.startWidth = window.sidebarEffectiveWidth
+                onActiveChanged: {
+                    if (!active) { sidebarAuto.dragEnded(); return }
+                    sidebarSplitter.startWidth = window.sidebarEffectiveWidth
+                    sidebarAuto.dragStarted()
+                }
                 onActiveTranslationChanged: if (active)
-                    window.applySidebarDrag(sidebarSplitter.startWidth + activeTranslation.x)
+                    sidebarAuto.dragged(window.width, Math.round(sidebarSplitter.startWidth + activeTranslation.x))
             }
             TapHandler { onDoubleTapped: actToggleSidebar.trigger() }
         }
