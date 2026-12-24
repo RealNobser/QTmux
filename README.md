@@ -63,7 +63,7 @@ verschiedenen Sessions können sich **gegenseitig benachrichtigen** („fertig�
 „Fehler“) — und ein Agent kann QTmux per **MCP fernsteuern**
 (siehe [Agenten steuern](#agenten-steuern-mcp)).
 
-**Rollen und Hierarchie** *(noch in keinem Release)* — Sitzungen gehören zu Projekten, Projekte
+**Rollen und Hierarchie** *(ab 1.13.0)* — Sitzungen gehören zu Projekten, Projekte
 zu Familien, und jede Sitzung hat eine Rolle wie Coordinator, Worker, Reviewer oder Tester. Eine
 Übersicht zeigt, wer woran arbeitet und was auf Sie wartet; Aufträge durchlaufen Prüfungen, bevor
 etwas ausgeliefert wird ([Handbuch](docs/manual/de/roles.md)).
@@ -94,7 +94,6 @@ von Qt oder dem System.
 
 Aktuelles Release: **1.12.1** für **macOS** (ab 13, Apple Silicon), **Windows** (x64) und **Linux**
 (x86_64), zu laden auf der [Release-Seite](https://github.com/RealNobser/QTmux/releases).
-Der Quelltext hier ist weiter: **Rollen und Hierarchie** sind im Code, aber noch in keinem Release.
 
 Wer unter macOS noch 1.11.0 oder älter nutzt, installiert das aktuelle DMG einmal von Hand: Diese
 Fassungen erreichen den Update-Server nicht mehr.
@@ -287,7 +286,7 @@ over messages from other agents. Agents in different sessions can **notify each 
 "question", "error") — and an agent can **drive QTmux over MCP**
 (see [Driving agents](#driving-agents-mcp)).
 
-**Roles and hierarchy** *(not in any release yet)* — sessions belong to projects, projects to
+**Roles and hierarchy** *(from 1.13.0 on)* — sessions belong to projects, projects to
 families, and every session has a role such as Coordinator, Worker, Reviewer or Tester. An overview
 shows who is working on what and what is waiting for you; tasks pass through checks before anything
 ships ([manual](docs/manual/en/roles.md)).
@@ -316,7 +315,6 @@ else comes from Qt or the system.
 
 Current release: **1.12.1** for **macOS** (13 or later, Apple silicon), **Windows** (x64) and
 **Linux** (x86_64), available on the [release page](https://github.com/RealNobser/QTmux/releases).
-The source here is ahead of it: **roles and hierarchy** are in the code but not in any release yet.
 
 If you still run 1.11.0 or older on macOS, install the current DMG once by hand: those versions can
 no longer reach the update server.

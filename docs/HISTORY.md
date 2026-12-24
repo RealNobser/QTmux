@@ -5,6 +5,16 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.13.0 (Rollen)
+
+**Inhalt:** Rollen und Hierarchie, Stufen 2 bis 5 (QTMUX-167 bis QTMUX-170, QTMUX-172, QTMUX-187): Projekte und Familien, fünf
+Rollen, Übersicht, Projekteinstellungen mit Prüfschritten und Prüfprofilen, Auftragsbuch mit sechs MCP-Werkzeugen, Rollensatz und
+Rollenbrief. Die Rechte der Rollen werden in der Vorgabe nur mitgeschrieben; durchgesetzt werden sie erst, wenn der Mensch es
+einschaltet. Dazu das kleine Fenster: Leisten mit Platzregeln und Tastaturbedienung, eine Seitenleiste, die von selbst einklappt,
+und eine Mindestgröße (QTMUX-204). Neu ist auch das Handbuch auf Deutsch und Englisch.
+Enthält alles aus 1.12.1. Den Rollenbrief beim Gesprächsbeginn liefert `qtmux-agent-session.sh`; wer die Skripte schon
+herausgeschrieben hat, holt die neue Fassung mit `qtmux --install-shell-integration`.
+
 ## Release v1.12.1 (Wartung)
 
 **Inhalt:** Der Terminal-Kern (`third_party/libvterm`, lokale Patches) hält seine Grenzen selbst ein: Parameter, Spalten, Zeilen,

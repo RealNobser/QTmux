@@ -34,9 +34,8 @@ in einem [eigenen Kapitel](roles.md).
 
 ## Für welche Version gilt das?
 
-Das Handbuch beschreibt den Entwicklungsstand nach Version 1.12.0. **Rollen und Hierarchie** sind in
-1.12.0 noch **nicht** enthalten. Dort fehlen deshalb auch die Menüpunkte „Übersicht“,
-„Projekt anlegen …“, „Familie anlegen …“, „Rollensatz anlegen …“ und „Rolle und Zugehörigkeit …“, die
+Das Handbuch beschreibt Version 1.13.0. In älteren Versionen fehlen **Rollen und Hierarchie** und mit ihnen die Menüpunkte
+„Übersicht“, „Projekt anlegen …“, „Familie anlegen …“, „Rollensatz anlegen …“ und „Rolle und Zugehörigkeit …“, die
 Einstellungsseiten „Rollensatz“ und „Rechte der Rollen“ und der Hinweis „Projekt erkannt“.
 
 ## Hinweise zu den Bildern

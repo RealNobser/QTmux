@@ -34,8 +34,8 @@ it; without projects, QTmux behaves as described in the other chapters. Everythi
 
 ## Which version does this cover?
 
-This manual describes the development state after version 1.12.0. **Roles and hierarchy** are **not** part
-of 1.12.0 yet. So 1.12.0 also lacks the menu items “Overview”, “Create project …”, “Create family …”,
+This manual describes version 1.13.0. Older versions do not have **roles and hierarchy**, so they
+also lack the menu items “Overview”, “Create project …”, “Create family …”,
 “Create role set …” and “Role and membership …”, the settings pages “Role set” and “Role permissions”,
 and the “Project detected” hint.
 
