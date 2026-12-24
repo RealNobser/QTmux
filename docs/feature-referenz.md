@@ -725,8 +725,9 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
   fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
   Typ (Text oder Liste) gehören dem Anwender: Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
-  🔴 Der Trap schreibt ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` ist das schon die Datei
-  des Anwenders. Bis 1.12.1 standen dort unsere Steuerzeichen (gemessen an 3.2). Er meldet einmal je Prompt.
+  🔴 Alle Meldungen gehen ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` und nach `exec > datei`
+  ist das die Datei des Anwenders. Bis 1.12.1 standen dort unsere Steuerzeichen (gemessen an 3.2). Der Trap meldet einmal je
+  Prompt.
   Einen Start melden vor 4.4 auch: Einträge mit Verzweigung, Pipeline oder Umleitung, eine mit `bind -x` gebundene Taste, mit
   `set -T` die Vervollständigung mit Tab. Keinen melden vor 4.4: ein getippter Befehl, der wörtlich einem Eintrag gleicht, eine
   getippte Unter-Shell `( … )` und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Keinen melden ab

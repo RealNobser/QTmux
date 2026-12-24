@@ -191,6 +191,18 @@ private slots:
         QCOMPARE(o, QStringLiteral("D;0 A C D;0 A C "));
     }
 
+    /// Dasselbe, wenn der Anwender die ganze Shell umleitet: In der Datei steht nur, was die Befehle ausgeben.
+    void aRedirectedShellStaysClean()
+    {
+        const QString file = m_dir.filePath(QStringLiteral("alles"));
+        QFile::remove(file);
+        const QString o = order(run("OUT='" + file.toUtf8() + "'\nsource \"$QTMUX_FILE\"\n", "exec > \"$OUT\"\necho eins\nfor x in a b; do echo $x; done\nexit\n"));
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.read(4096), QByteArray("eins\na\nb\n"));
+        QCOMPARE(o, QStringLiteral("D;0 A C D;0 A C D;0 A C D;0 A C "));
+    }
+
     /// Ein leeres Stück in PROMPT_COMMAND trifft keinen Befehl, auch wenn die Shell FUNCNAME nicht mehr kennt.
     void anEmptyPieceHidesNothing()
     {

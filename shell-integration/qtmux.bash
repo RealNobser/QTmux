@@ -28,21 +28,27 @@ _qtmux_urlencode() (
     done
 )
 
+# Meldungen gehen ans Terminal, nie an die Standardausgabe: In `for …; done > datei` und nach `exec > datei` ist das die Datei des
+# Anwenders. Ohne Terminal keine Meldung.
+_qtmux_tell() {
+    { printf "$@" > /dev/tty; } 2> /dev/null
+}
+
 # OSC 7: die Shell meldet ihr Arbeitsverzeichnis selbst (QTMUX-108). Der einzige Weg,
 # der auch über ssh und in Containern stimmt — dort kennt QTmux den Ort sonst nicht.
 _qtmux_cwd() {
-    printf '\e]7;file://%s%s\a' \
+    _qtmux_tell '\e]7;file://%s%s\a' \
         "${HOSTNAME:-$(hostname 2>/dev/null)}" "$(_qtmux_urlencode "$PWD")"
 }
 
 _qtmux_prompt() {
     local exit=$?
-    printf '\e]133;D;%s\a' "$exit"   # vorheriger Befehl beendet (mit Exit-Code)
-    printf '\e]133;A\a'              # neue Prompt beginnt
-    _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
-    _qtmux_ps0                       # hat jemand PS0 neu gesetzt?
-    _qtmux_armed=1                   # der nächste Befehl des Menschen meldet einen Start
-    return "$exit"                   # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
+    _qtmux_tell '\e]133;D;%s\a' "$exit"  # vorheriger Befehl beendet (mit Exit-Code)
+    _qtmux_tell '\e]133;A\a'              # neue Prompt beginnt
+    _qtmux_cwd                            # Arbeitsverzeichnis melden (OSC 7)
+    _qtmux_ps0                            # hat jemand PS0 neu gesetzt?
+    _qtmux_armed=1                        # der nächste Befehl des Menschen meldet einen Start
+    return "$exit"                        # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
 
 # Befehlsstart ab bash 4.4: PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Unser Stück
@@ -81,9 +87,7 @@ _qtmux_preexec() {
         case "$_qtmux_own" in *"$nl$outer$nl"* | *"$nl$outer "*) return 0 ;; esac
     fi
     _qtmux_armed=
-    # Ans Terminal, nie an die Standardausgabe: In `for …; done > datei` ist das schon die Datei des Anwenders. Ohne Terminal keine
-    # Meldung.
-    { printf '\e]133;C\a' > /dev/tty; } 2> /dev/null
+    _qtmux_tell '\e]133;C\a'
     return 0
 }
 
