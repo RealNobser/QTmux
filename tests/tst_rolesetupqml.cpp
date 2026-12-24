@@ -876,9 +876,10 @@ private slots:
                  "onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)",
                  "onProposalViewRequested: window.openProjectDialog(false)",
                  "proposalName: window.firstProposalName",
-                 // Ein Name, eine Quelle: Kachel und Dialog rechnen beide mit windowTitle.
+                 // Ein Name, eine Quelle: `SessionModel::displayName`; dass die Kachel ihn zeigt, misst
+                 // test_overviewmain (projectWindowHasNoGroupAndOneName).
                  "nameOf: function(id, title) { return window.sessionNameOf(id, title) }",
-                 "const name = window.windowTitle(w)", "title: window.windowTitle(w),",
+                 "return sessions.displayNameOf(sid) || title",
                  "onAccepted: projectDialog.useDirectory(App.localPathOf(selectedFolder))",
                  "onAccepted: roleSetDialog.setDirectory(App.localPathOf(selectedFolder))",
                  "roleSetFolderDialog.currentFolder = App.folderUrl(roleSetDialog.dir)"})

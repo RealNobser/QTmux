@@ -199,6 +199,124 @@ private slots:
         QCOMPARE(resets.size(), 0);
     }
 
+    // Ein Fenster im Projekt oder an der Familie kommt in keine Gruppe, und der Grund nennt beide.
+    // Was schon gespeichert ist, bleibt und gilt wieder, sobald das Fenster heraus ist.
+    void noGroupInsideTheStructure()
+    {
+        Rig r;
+        r.family("fam", "Werkstatt");
+        r.project("p", "Kiosk", "fam");
+        Window *w1 = r.addWindow(1, QStringLiteral("Alt"));
+        Window *w2 = r.addWindow(2);
+        Window *w3 = r.addWindow(3);
+        const auto put = [&](Window *w, const char *g) { return r.windows.setWindowGroup(r.windows.rowForId(w->id()), QString::fromUtf8(g)); };
+        QVERIFY(r.model.groupLock(w1).isEmpty());
+        r.set(1, NodeKind::Project, "p", Role::Worker);
+        r.set(2, NodeKind::Family, "fam", Role::MetaCoordinator);
+        QSignalSpy groups(&r.windows, &WindowModel::groupsChanged);
+        const QString project = put(w1, "Neu"), family = put(w2, "Neu");
+        QVERIFY2(project.contains(QStringLiteral("Kiosk")), qPrintable(project));
+        QVERIFY2(family.contains(QStringLiteral("Werkstatt")), qPrintable(family));
+        QCOMPARE(project, r.model.groupLock(w1));
+        QCOMPARE(w1->group(), QStringLiteral("Alt"));
+        QVERIFY(w2->group().isEmpty());
+        QCOMPARE(groups.count(), 0);
+        QVERIFY(put(w3, "Neu").isEmpty());          // ohne Zugehörigkeit wie immer
+        QCOMPARE(w3->group(), QStringLiteral("Neu"));
+        r.unset(1);
+        QCOMPARE(r.at(r.model.rowForSource(r.windows.rowForId(w1->id())), WindowModel::GroupRole).toString(), QStringLiteral("Alt"));
+        QVERIFY(put(w1, "Neu").isEmpty());
+        // Heraus geht immer, auch im Projekt.
+        r.set(1, NodeKind::Project, "p", Role::Worker);
+        QVERIFY(put(w1, "").isEmpty());
+        QVERIFY(w1->group().isEmpty());
+    }
+
+    // Ein Profil von früher: Die Fenster eines Rollensatzes liegen noch in der Gruppe mit dem Kürzel. Beim
+    // Laden (derselbe Weg wie in Main.qml) lehnt die Sperre nichts ab und hängt nichts um; die Gruppe
+    // ruht, solange das Fenster im Projekt steht, und wird mit ihm wieder gespeichert.
+    void oldGroupsSurviveLoading()
+    {
+        Rig r;
+        r.project("p", "Kiosk", "", "KI");
+        for (int n : {1, 2, 3}) r.set(n, NodeKind::Project, "p", n == 1 ? Role::Coordinator : Role::Worker);
+        const QStringList stored{"KI", "KI", "KI", "KI"};   // das vierte steht in keinem Projekt
+        QList<Window *> made;
+        for (int n = 1; n <= 4; ++n) {
+            const int s = r.addSession(n);
+            const int row = r.windows.createWindowWithId(500 + n, QStringLiteral("w%1").arg(n), stored.at(n - 1));
+            made << static_cast<Window *>(r.windows.windowAt(row));
+            made.last()->setLayoutJson(onePane(70 + n, s));
+        }
+        r.windows.normalizeGroups();
+        QCOMPARE(r.sourceTitles(), (QStringList{"w1", "w2", "w3", "w4"}));
+        for (Window *w : std::as_const(made)) QCOMPARE(w->group(), QStringLiteral("KI"));   // was gespeichert wird
+        // Zu sehen ist sie nur am Fenster ohne Projekt; die drei anderen stehen unter dem Projekt.
+        QCOMPARE(r.model.groupSize(QStringLiteral("KI")), 1);
+        for (int i = 0; i < 3; ++i) {
+            const int row = r.model.rowForSource(i);
+            QVERIFY(r.at(row, WindowModel::GroupRole).toString().isEmpty());
+            QCOMPARE(r.at(row, SidebarModel::ProjectIdRole).toString(), QStringLiteral("p"));
+        }
+        r.unset(2);
+        QCOMPARE(r.model.groupSize(QStringLiteral("KI")), 2);
+    }
+
+    // Umsortieren übernimmt die Gruppe der Nachbarn, aber nie die ruhende eines Fensters im Projekt.
+    void draggingIgnoresRestingGroups()
+    {
+        Rig r;
+        r.project("p", "Kiosk");
+        Window *w1 = r.addWindow(1, QStringLiteral("Ruht"));
+        Window *w2 = r.addWindow(2);
+        Window *w3 = r.addWindow(3);
+        r.set(1, NodeKind::Project, "p", Role::Worker);
+        QCOMPARE(r.sourceTitles(), (QStringList{"w1", "w2", "w3"}));
+        r.windows.moveWindow(2, 1);                 // w3 direkt hinter das Fenster im Projekt
+        QCOMPARE(r.sourceTitles(), (QStringList{"w1", "w3", "w2"}));
+        QVERIFY(w3->group().isEmpty() && w2->group().isEmpty());
+        r.windows.moveWindow(0, 2);                 // und das im Projekt behält seine
+        QCOMPARE(w1->group(), QStringLiteral("Ruht"));
+    }
+
+    // Der eine Name einer Sitzung ist der ihres Fensters; mehrere im selben Fenster bleiben erkennbar.
+    void displayNameIsTheWindowName()
+    {
+        Rig r;
+        Window *w = r.addWindow(1);
+        Session *s1 = r.sessions.sessionById(r.sid.value(1));
+        s1->setTitle(QStringLiteral("Claude Code"));
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("Claude Code"));   // noch in keinem Fenster
+        s1->setWindowId(w->id());
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("w1"));
+        s1->setTitle(QStringLiteral("◐ Baut"));
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("◐ w1"));
+        QSignalSpy told(&r.sessions, &SessionModel::displayNamesChanged);
+        w->setName(QString());
+        QVERIFY(told.count() > 0);
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("◐ Baut"));
+
+        const int id2 = r.addSession(2);
+        Session *s2 = r.sessions.sessionById(id2);
+        s2->setTitle(QStringLiteral("make"));
+        s1->setTitle(QStringLiteral("Claude Code"));
+        w->setLayoutJson(QStringLiteral(R"({"children":[{"paneId":61,"sessionId":%1},{"paneId":62,"sessionId":%2}]})").arg(s1->id()).arg(id2));
+        s2->setWindowId(w->id());
+        w->setActivePaneId(61);
+        w->setName(QStringLiteral("Build"));
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("Build · Claude Code"));
+        QCOMPARE(r.sessions.displayName(s2), QStringLiteral("Build · make"));
+        w->setName(QString());
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("Claude Code"));
+        QCOMPARE(r.sessions.displayName(s2), QStringLiteral("Claude Code · make"));
+        // Im Aufbau spricht die Sitzung mit dem Platz, wie bei der Kachel.
+        r.project("p", "Kiosk");
+        r.set(2, NodeKind::Project, "p", Role::Worker);
+        QCOMPARE(r.sessions.displayName(s2), QStringLiteral("make"));
+        QCOMPARE(r.sessions.displayName(s1), QStringLiteral("make · Claude Code"));
+        QCOMPARE(r.sessions.displayNameOf(-5), QString());
+    }
+
     // Reihenfolge, Abschnitt, Einzug, Rolle als Tabelle.
     void orderWithStructure()
     {

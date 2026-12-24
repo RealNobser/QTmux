@@ -53,11 +53,11 @@ Template defaultTemplate()
     // ihre Worker startet; die einzige Stelle im Code mit Modellnamen.
     Template t;
     t.entries = QList<Slot>{
-        Slot{Role::Coordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}},
+        Slot{Role::Coordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-6"), {}},
         Slot{Role::Reviewer, QStringLiteral("claude"), QStringLiteral("claude-fable-5-2"), {}},
-        Slot{Role::Tester, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}},
+        Slot{Role::Tester, QStringLiteral("claude"), QStringLiteral("claude-opus-5-6"), {}},
     };
-    t.family = Slot{Role::MetaCoordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-5"), {}};
+    t.family = Slot{Role::MetaCoordinator, QStringLiteral("claude"), QStringLiteral("claude-opus-5-6"), {}};
     return t;
 }
 

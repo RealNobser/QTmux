@@ -245,7 +245,7 @@ QVariantList TaskBoard::waitingItems(bool withLater) const
                 m.insert("reason", e.reason);
                 const Session *by = sessionOf(e.requestedBy);
                 m.insert("bySession", by ? by->id() : -1);
-                m.insert("byTitle", by ? by->title() : QString());
+                m.insert("byTitle", by ? m_sessions->displayName(by) : QString());
                 m.insert("sid", ownerSid(t, by));
                 out << m;
             }
@@ -334,7 +334,7 @@ QVariantMap TaskBoard::details(const QString &key) const
     if (!t || !hs) return {{"ok", false}};
     auto person = [this](const QString &uid) {
         const Session *s = sessionOf(uid);
-        return QVariantMap{{"title", s ? s->title() : QString()}, {"id", s ? s->id() : -1}};
+        return QVariantMap{{"title", s ? m_sessions->displayName(s) : QString()}, {"id", s ? s->id() : -1}};
     };
     const QVariantMap recipient = person(t->recipientUid);
     out.insert("ok", true);

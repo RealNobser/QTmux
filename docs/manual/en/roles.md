@@ -123,6 +123,10 @@ directory and the root of the file system can't become a project.
 Groups exist independently of projects. If both have the same name, the group's header carries the word “Group” and the
 project's header its short name in a box.
 
+A window that belongs to a project or a family can't be put into a group as well. The menu entries are then disabled, with
+the reason next to them. If it was already in a group before, QTmux remembers that: take it out of the project and it is
+back there.
+
 If a suggestion has the same name as an existing project, the dialog offers the checkbox “Add to the existing project …
 instead of creating a new one”. When only the name matches, it is not ticked: you decide whether it really is the same
 project.
@@ -192,10 +196,8 @@ The sessions then appear under their project, each with its role:
 - **If the project already exists,** the role set only adds the missing roles. The dialog says what it skips.
 - **If something goes wrong,** QTmux undoes everything this role set has created so far and tells you why. You are never left
   with half a role set without knowing it: anything that could not be undone is named in the message.
-- **The names:** as soon as QTmux recognises the agent, the session is named after it. Three sessions with the same agent
-  then have the same name, “Claude Code” in the picture. You can tell them apart by role symbol and number, or give
-  their windows names of their own with “Rename …”. Those apply in the sidebar; the overview and the role
-  dialog keep showing the title of the session.
+- **The names:** each window is named after the project's short name and the role, “KI Coordinator” in the picture. The name
+  stays until you change it with “Rename …”, and it applies everywhere: sidebar, overview and role dialog.
 
 You change the template under **Settings › “Role set”**: role, agent, model and further options for each row. This applies
 to the next role set; running sessions stay as they are.
@@ -597,8 +599,8 @@ In a narrow window there is a “Waiting for you” button with the count at the
 **At the top** you filter by name, role or ID, change the size and collapse everything. Your terminals keep running while the
 overview is open, but their keyboard shortcuts are disabled.
 
-The overview shows the **title** of a session, the sidebar the **name of the window**. If you have renamed a window, the same
-session can therefore have different names in the two places. The number is the same everywhere.
+A session has the same name in the overview as in the sidebar, that of its window. If several sessions run in one window, the
+title of the individual one follows, for example “Lead · zsh”. The number is the same everywhere.
 
 In the dark theme:
 
@@ -629,9 +631,9 @@ With View › “Create project …”. The suggestion is still there.
 **How do I put a project into a family?**
 Drag its card into the family's frame in the overview, or choose “Add to family” in the project's menu.
 
-**Why do all sessions have the same name after a role set?**
-QTmux names a session after the agent it recognises. Use “Rename …” to give the tile in the sidebar a name
-of its own. The overview and the role dialog keep showing the title of the session; go by the number there.
+**Why can't I put a window into a group?**
+Because it belongs to a project or a family. The reason is in the menu below “Group”.
+[Groups and projects](#groups-and-projects-with-the-same-name)
 
 **Why can an agent do everything despite its role?**
 By default QTmux only records. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)

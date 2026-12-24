@@ -21,6 +21,7 @@
 #include "PromptQueue.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "SidebarModel.h"
 #include "Window.h"
 #include "WindowModel.h"
 
@@ -532,6 +533,37 @@ private slots:
         QVERIFY(isRoleDenied(rig.as(kC, "set_window_group", {{"windowId", knownWin}, {"group", "fremd"}})));
         QVERIFY(!isRoleDenied(rig.as(kC, "set_window_group", {{"windowId", knownWin}, {"group", "ganz-neu"}})));
         QVERIFY(rig.sessions.sessionById(hidden));
+    }
+
+    /// Ein Fenster im Projekt kommt auch über MCP in keine Gruppe: Fehler mit demselben Satz wie in der
+    /// Oberfläche. Herausnehmen geht.
+    void noGroupForAWindowInAProject()
+    {
+        Rig rig(roleaudit::Mode::Log);
+        SidebarModel bar;
+        bar.setPersistForTest(false);
+        bar.setStoreForTest(&rig.store);
+        bar.setSessions(&rig.sessions);
+        bar.setWindows(&rig.windows);
+        QVERIFY(rig.listen());
+        const auto window = [&](const QString &uid) {
+            Window *win = qobject_cast<Window *>(rig.windows.windowAt(rig.windows.createWindow()));
+            const int sid = rig.ids.value(uid);
+            rig.sessions.sessionById(sid)->setWindowId(win->id());
+            win->setLayoutJson(QStringLiteral(R"({"paneId":%1,"sessionId":%2})").arg(100 + sid).arg(sid));
+            return win;
+        };
+        Window *in = window(kW), *out = window(kU);
+        const QString why = bar.groupLock(in);
+        QVERIFY(!why.isEmpty() && bar.groupLock(out).isEmpty());
+        QCOMPARE(rig.as({}, "set_window_group", {{"windowId", in->id()}, {"group", "Neu"}}), qMakePair(true, why));
+        QCOMPARE(rig.as({}, "set_session_group", {{"id", rig.ids.value(kW)}, {"group", "Neu"}}), qMakePair(true, why));
+        QVERIFY(in->group().isEmpty());
+        in->setGroup(QStringLiteral("Alt"));
+        QCOMPARE(rig.as({}, "set_window_group", {{"windowId", in->id()}, {"group", ""}}), qMakePair(false, QStringLiteral("ok")));
+        QVERIFY(in->group().isEmpty());
+        QCOMPARE(rig.as({}, "set_window_group", {{"windowId", out->id()}, {"group", "Neu"}}), qMakePair(false, QStringLiteral("ok")));
+        QCOMPARE(out->group(), QStringLiteral("Neu"));
     }
 
     /// F11: Was ein Coordinator anlegt, gehört zu seinem Projekt als Worker; die Höchstzahl gilt.

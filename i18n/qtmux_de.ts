@@ -2163,90 +2163,90 @@ ame</translation>
     <name>Main</name>
     <message>
         <location filename="../qml/Main.qml" line="855"/>
-        <location filename="../qml/Main.qml" line="2355"/>
-        <location filename="../qml/Main.qml" line="2832"/>
+        <location filename="../qml/Main.qml" line="2362"/>
+        <location filename="../qml/Main.qml" line="2839"/>
         <source>Neue Session</source>
         <translation>Neue Session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="857"/>
-        <location filename="../qml/Main.qml" line="2374"/>
-        <location filename="../qml/Main.qml" line="2839"/>
+        <location filename="../qml/Main.qml" line="2381"/>
+        <location filename="../qml/Main.qml" line="2846"/>
         <source>Session schließen</source>
         <translation>Session schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2383"/>
+        <location filename="../qml/Main.qml" line="2390"/>
         <source>Helles Design</source>
         <translation>Helles Design</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2383"/>
+        <location filename="../qml/Main.qml" line="2390"/>
         <source>Dunkles Design</source>
         <translation>Dunkles Design</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="883"/>
-        <location filename="../qml/Main.qml" line="2390"/>
-        <location filename="../qml/Main.qml" line="2936"/>
+        <location filename="../qml/Main.qml" line="2397"/>
+        <location filename="../qml/Main.qml" line="2943"/>
         <source>Beenden</source>
         <translation>Beenden</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2398"/>
-        <location filename="../qml/Main.qml" line="2860"/>
+        <location filename="../qml/Main.qml" line="2405"/>
+        <location filename="../qml/Main.qml" line="2867"/>
         <source>Einstellungen …</source>
         <translation>Einstellungen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2409"/>
-        <location filename="../qml/Main.qml" line="2843"/>
+        <location filename="../qml/Main.qml" line="2416"/>
+        <location filename="../qml/Main.qml" line="2850"/>
         <source>Schrift vergrößern</source>
         <translation>Schrift vergrößern</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2416"/>
-        <location filename="../qml/Main.qml" line="2844"/>
+        <location filename="../qml/Main.qml" line="2423"/>
+        <location filename="../qml/Main.qml" line="2851"/>
         <source>Schrift verkleinern</source>
         <translation>Schrift verkleinern</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="874"/>
-        <location filename="../qml/Main.qml" line="2423"/>
-        <location filename="../qml/Main.qml" line="2845"/>
+        <location filename="../qml/Main.qml" line="2430"/>
+        <location filename="../qml/Main.qml" line="2852"/>
         <source>Schriftgröße zurücksetzen</source>
         <translation>Schriftgröße zurücksetzen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="868"/>
-        <location filename="../qml/Main.qml" line="2472"/>
-        <location filename="../qml/Main.qml" line="2848"/>
+        <location filename="../qml/Main.qml" line="2479"/>
+        <location filename="../qml/Main.qml" line="2855"/>
         <source>Eingabe an alle Sessions</source>
         <translation>Eingabe an alle Sessions</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="864"/>
-        <location filename="../qml/Main.qml" line="2509"/>
-        <location filename="../qml/Main.qml" line="2840"/>
+        <location filename="../qml/Main.qml" line="2516"/>
+        <location filename="../qml/Main.qml" line="2847"/>
         <source>Nebeneinander teilen</source>
         <translation>Nebeneinander teilen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="865"/>
-        <location filename="../qml/Main.qml" line="2516"/>
-        <location filename="../qml/Main.qml" line="2841"/>
+        <location filename="../qml/Main.qml" line="2523"/>
+        <location filename="../qml/Main.qml" line="2848"/>
         <source>Untereinander teilen</source>
         <translation>Untereinander teilen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="858"/>
-        <location filename="../qml/Main.qml" line="2523"/>
-        <location filename="../qml/Main.qml" line="2842"/>
+        <location filename="../qml/Main.qml" line="2530"/>
+        <location filename="../qml/Main.qml" line="2849"/>
         <source>Pane schließen</source>
         <translation>Pane schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2553"/>
+        <location filename="../qml/Main.qml" line="2560"/>
         <source>Befehlspalette …</source>
         <translation>Befehlspalette …</translation>
     </message>
@@ -2263,37 +2263,37 @@ ame</translation>
         <translation type="vanished">Eingabe an alle Sessions (Broadcast)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2972"/>
+        <location filename="../qml/Main.qml" line="2979"/>
         <source>Verbinden: %1</source>
         <translation>Verbinden: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2882"/>
+        <location filename="../qml/Main.qml" line="2889"/>
         <source>Auswahl automatisch kopieren</source>
         <translation>Auswahl automatisch kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2883"/>
+        <location filename="../qml/Main.qml" line="2890"/>
         <source>Rechtsklick fügt ein</source>
         <translation>Rechtsklick fügt ein</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2885"/>
+        <location filename="../qml/Main.qml" line="2892"/>
         <source>Vor mehrzeiligem Einfügen warnen</source>
         <translation>Vor mehrzeiligem Einfügen warnen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2919"/>
+        <location filename="../qml/Main.qml" line="2926"/>
         <source>Design: Wie System</source>
         <translation>Design: Wie System</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2920"/>
+        <location filename="../qml/Main.qml" line="2927"/>
         <source>Design: Hell</source>
         <translation>Design: Hell</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2921"/>
+        <location filename="../qml/Main.qml" line="2928"/>
         <source>Design: Dunkel</source>
         <translation>Design: Dunkel</translation>
     </message>
@@ -2322,110 +2322,110 @@ ame</translation>
         <translation type="vanished">Löschen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3506"/>
+        <location filename="../qml/Main.qml" line="3524"/>
         <source>Verbindungsprofil</source>
         <translation>Verbindungsprofil</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3566"/>
-        <location filename="../qml/Main.qml" line="3870"/>
+        <location filename="../qml/Main.qml" line="3584"/>
+        <location filename="../qml/Main.qml" line="3888"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3567"/>
+        <location filename="../qml/Main.qml" line="3585"/>
         <source>z. B. Prod-Server</source>
         <translation>z. B. Prod-Server</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3568"/>
+        <location filename="../qml/Main.qml" line="3586"/>
         <source>Typ</source>
         <translation>Typ</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3591"/>
+        <location filename="../qml/Main.qml" line="3609"/>
         <source>Passwort (Vault)</source>
         <translation>Passwort (Vault)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3601"/>
+        <location filename="../qml/Main.qml" line="3619"/>
         <source>(keines)</source>
         <translation>(keines)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3616"/>
+        <location filename="../qml/Main.qml" line="3634"/>
         <source>Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.</source>
         <translation>Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3629"/>
+        <location filename="../qml/Main.qml" line="3647"/>
         <source>Programm</source>
         <translation>Programm</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3630"/>
+        <location filename="../qml/Main.qml" line="3648"/>
         <source>leer = Standard-Shell</source>
         <translation>leer = Standard-Shell</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3631"/>
+        <location filename="../qml/Main.qml" line="3649"/>
         <source>Arbeitsverzeichnis</source>
         <translation>Arbeitsverzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3632"/>
+        <location filename="../qml/Main.qml" line="3650"/>
         <source>leer = Home</source>
         <translation>leer = Home</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3663"/>
+        <location filename="../qml/Main.qml" line="3681"/>
         <source>Befehle nach Verbindung (eine pro Zeile)</source>
         <translation>Befehle nach Verbindung (eine pro Zeile)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3682"/>
+        <location filename="../qml/Main.qml" line="3700"/>
         <source>z. B. cd ~/projekt
 source .venv/bin/activate</source>
         <translation>z. B. cd ~/projekt
 source .venv/bin/activate</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3688"/>
+        <location filename="../qml/Main.qml" line="3706"/>
         <source>Werden gesendet, sobald die Shell bereit ist (Shell-Integration: am ersten Prompt, sonst kurz nach Verbindungsaufbau). Geeignet für key-/agent-authentifizierte Verbindungen.</source>
         <translation>Werden gesendet, sobald die Shell bereit ist (Shell-Integration: am ersten Prompt, sonst kurz nach Verbindungsaufbau). Geeignet für key-/agent-authentifizierte Verbindungen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3706"/>
+        <location filename="../qml/Main.qml" line="3724"/>
         <source>Zielordner für den Download</source>
         <translation>Zielordner für den Download</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3711"/>
+        <location filename="../qml/Main.qml" line="3729"/>
         <source>Datei zum Hochladen</source>
         <translation>Datei zum Hochladen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3719"/>
+        <location filename="../qml/Main.qml" line="3737"/>
         <source>SFTP – %1</source>
         <translation>SFTP – %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3734"/>
+        <location filename="../qml/Main.qml" line="3752"/>
         <source>Übergeordnetes Verzeichnis</source>
         <translation>Übergeordnetes Verzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3754"/>
+        <location filename="../qml/Main.qml" line="3772"/>
         <source>Aktualisieren</source>
         <translation>Aktualisieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3825"/>
+        <location filename="../qml/Main.qml" line="3843"/>
         <source>Herunterladen</source>
         <translation>Herunterladen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3836"/>
+        <location filename="../qml/Main.qml" line="3854"/>
         <source>Hochladen …</source>
         <translation>Hochladen …</translation>
     </message>
@@ -2501,49 +2501,49 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="856"/>
-        <location filename="../qml/Main.qml" line="2363"/>
-        <location filename="../qml/Main.qml" line="2831"/>
+        <location filename="../qml/Main.qml" line="2370"/>
+        <location filename="../qml/Main.qml" line="2838"/>
         <source>Neues Fenster</source>
         <translation>Neues Fenster</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="859"/>
-        <location filename="../qml/Main.qml" line="2530"/>
-        <location filename="../qml/Main.qml" line="2875"/>
+        <location filename="../qml/Main.qml" line="2537"/>
+        <location filename="../qml/Main.qml" line="2882"/>
         <source>Nächstes Pane</source>
         <translation>Nächstes Pane</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="860"/>
-        <location filename="../qml/Main.qml" line="2537"/>
-        <location filename="../qml/Main.qml" line="2876"/>
+        <location filename="../qml/Main.qml" line="2544"/>
+        <location filename="../qml/Main.qml" line="2883"/>
         <source>Vorheriges Pane</source>
         <translation>Vorheriges Pane</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="861"/>
-        <location filename="../qml/Main.qml" line="2544"/>
-        <location filename="../qml/Main.qml" line="2877"/>
+        <location filename="../qml/Main.qml" line="2551"/>
+        <location filename="../qml/Main.qml" line="2884"/>
         <source>Pane zoomen</source>
         <translation>Pane zoomen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="862"/>
-        <location filename="../qml/Main.qml" line="2561"/>
-        <location filename="../qml/Main.qml" line="2873"/>
+        <location filename="../qml/Main.qml" line="2568"/>
+        <location filename="../qml/Main.qml" line="2880"/>
         <source>Nächste Session</source>
         <translation>Nächste Session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="863"/>
-        <location filename="../qml/Main.qml" line="2568"/>
-        <location filename="../qml/Main.qml" line="2874"/>
+        <location filename="../qml/Main.qml" line="2575"/>
+        <location filename="../qml/Main.qml" line="2881"/>
         <source>Vorige Session</source>
         <translation>Vorige Session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="867"/>
-        <location filename="../qml/Main.qml" line="2872"/>
+        <location filename="../qml/Main.qml" line="2879"/>
         <source>Suchen (Scrollback)</source>
         <translation>Suchen (Scrollback)</translation>
     </message>
@@ -2564,36 +2564,36 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="875"/>
-        <location filename="../qml/Main.qml" line="2456"/>
-        <location filename="../qml/Main.qml" line="2846"/>
+        <location filename="../qml/Main.qml" line="2463"/>
+        <location filename="../qml/Main.qml" line="2853"/>
         <source>Bildschirm leeren</source>
         <translation>Bildschirm leeren</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="876"/>
-        <location filename="../qml/Main.qml" line="2464"/>
-        <location filename="../qml/Main.qml" line="2847"/>
+        <location filename="../qml/Main.qml" line="2471"/>
+        <location filename="../qml/Main.qml" line="2854"/>
         <source>Terminal-Eingabe zurücksetzen</source>
         <translation>Terminal-Eingabe zurücksetzen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="878"/>
-        <location filename="../qml/Main.qml" line="4153"/>
-        <location filename="../qml/Main.qml" line="4220"/>
+        <location filename="../qml/Main.qml" line="4171"/>
+        <location filename="../qml/Main.qml" line="4238"/>
         <source>Übersicht</source>
         <translation>Übersicht</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="879"/>
-        <location filename="../qml/Main.qml" line="2810"/>
-        <location filename="../qml/Main.qml" line="2901"/>
+        <location filename="../qml/Main.qml" line="2817"/>
+        <location filename="../qml/Main.qml" line="2908"/>
         <source>Kopfleiste mit der Tastatur bedienen</source>
         <translation>Kopfleiste mit der Tastatur bedienen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="880"/>
-        <location filename="../qml/Main.qml" line="2817"/>
-        <location filename="../qml/Main.qml" line="2904"/>
+        <location filename="../qml/Main.qml" line="2824"/>
+        <location filename="../qml/Main.qml" line="2911"/>
         <source>Statusleiste mit der Tastatur bedienen</source>
         <translation>Statusleiste mit der Tastatur bedienen</translation>
     </message>
@@ -2604,7 +2604,7 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1099"/>
-        <location filename="../qml/Main.qml" line="4144"/>
+        <location filename="../qml/Main.qml" line="4162"/>
         <source>Keine aktive Session.</source>
         <translation>Keine aktive Session.</translation>
     </message>
@@ -2654,48 +2654,48 @@ source .venv/bin/activate</translation>
         <translation>seit %1 h</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1713"/>
+        <location filename="../qml/Main.qml" line="1720"/>
         <source>Nichts zu berichten: Alle Agenten sind exakt zurück.</source>
         <translation>Nichts zu berichten: Alle Agenten sind exakt zurück.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1762"/>
+        <location filename="../qml/Main.qml" line="1769"/>
         <source>Der Agent meldet seine Kennung nicht. Nach einem Neustart beginnt ein neues Gespräch.</source>
         <translation>Der Agent meldet seine Kennung nicht. Nach einem Neustart beginnt ein neues Gespräch.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1763"/>
+        <location filename="../qml/Main.qml" line="1770"/>
         <source>Einstellung „Jüngste im Verzeichnis“: Nach einem Neustart läuft das jüngste Gespräch dieses Ordners.</source>
         <translation>Einstellung „Jüngste im Verzeichnis“: Nach einem Neustart läuft das jüngste Gespräch dieses Ordners.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1764"/>
+        <location filename="../qml/Main.qml" line="1771"/>
         <source>Einstellung „Auswahl beim Start“: Nach einem Neustart wählen Sie das Gespräch selbst.</source>
         <translation>Einstellung „Auswahl beim Start“: Nach einem Neustart wählen Sie das Gespräch selbst.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1765"/>
+        <location filename="../qml/Main.qml" line="1772"/>
         <source>Der Agent kann ein Gespräch nicht gezielt fortsetzen. Nach einem Neustart beginnt ein neues.</source>
         <translation>Der Agent kann ein Gespräch nicht gezielt fortsetzen. Nach einem Neustart beginnt ein neues.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2368"/>
+        <location filename="../qml/Main.qml" line="2375"/>
         <source>Kein freier MCP-Port für eine neue Instanz gefunden.</source>
         <translation>Kein freier MCP-Port für eine neue Instanz gefunden.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2369"/>
+        <location filename="../qml/Main.qml" line="2376"/>
         <source>Neues Fenster gestartet (MCP-Port %1).</source>
         <translation>Neues Fenster gestartet (MCP-Port %1).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2433"/>
+        <location filename="../qml/Main.qml" line="2440"/>
         <source>Seitenleiste</source>
         <translation>Seitenleiste</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2446"/>
-        <location filename="../qml/Main.qml" line="2857"/>
+        <location filename="../qml/Main.qml" line="2453"/>
+        <location filename="../qml/Main.qml" line="2864"/>
         <source>Statusleiste anzeigen</source>
         <translation>Statusleiste anzeigen</translation>
     </message>
@@ -2704,8 +2704,8 @@ source .venv/bin/activate</translation>
         <translation type="vanished">Suchen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2544"/>
-        <location filename="../qml/Main.qml" line="2877"/>
+        <location filename="../qml/Main.qml" line="2551"/>
+        <location filename="../qml/Main.qml" line="2884"/>
         <source>Pane-Zoom aufheben</source>
         <translation>Pane-Zoom aufheben</translation>
     </message>
@@ -2714,52 +2714,52 @@ source .venv/bin/activate</translation>
         <translation type="vanished">MCP-Server stoppen (127.0.0.1:%1)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2606"/>
+        <location filename="../qml/Main.qml" line="2613"/>
         <source>MCP-Server starten</source>
         <translation>MCP-Server starten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2617"/>
-        <location filename="../qml/Main.qml" line="2933"/>
+        <location filename="../qml/Main.qml" line="2624"/>
+        <location filename="../qml/Main.qml" line="2940"/>
         <source>Nach Updates suchen …</source>
         <translation>Nach Updates suchen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2633"/>
-        <location filename="../qml/Main.qml" line="2927"/>
+        <location filename="../qml/Main.qml" line="2640"/>
+        <location filename="../qml/Main.qml" line="2934"/>
         <source>Alles auswählen</source>
         <translation>Alles auswählen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2651"/>
-        <location filename="../qml/Main.qml" line="2930"/>
+        <location filename="../qml/Main.qml" line="2658"/>
+        <location filename="../qml/Main.qml" line="2937"/>
         <source>Agent-Ereignisse …</source>
         <translation>Agent-Ereignisse …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2657"/>
+        <location filename="../qml/Main.qml" line="2664"/>
         <source>Agenten-Einstellungen …</source>
         <translation>Agenten-Einstellungen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2666"/>
-        <location filename="../qml/Main.qml" line="2931"/>
+        <location filename="../qml/Main.qml" line="2673"/>
+        <location filename="../qml/Main.qml" line="2938"/>
         <source>Dokumentation</source>
         <translation>Dokumentation</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2672"/>
-        <location filename="../qml/Main.qml" line="2932"/>
+        <location filename="../qml/Main.qml" line="2679"/>
+        <location filename="../qml/Main.qml" line="2939"/>
         <source>Tastenkürzel-Übersicht</source>
         <translation>Tastenkürzel-Übersicht</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2679"/>
+        <location filename="../qml/Main.qml" line="2686"/>
         <source>Minimieren</source>
         <translation>Minimieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2686"/>
+        <location filename="../qml/Main.qml" line="2693"/>
         <source>Zoomen</source>
         <translation>Zoomen</translation>
     </message>
@@ -2812,7 +2812,7 @@ source .venv/bin/activate</translation>
         <translation type="vanished">Klick: MCP-Server starten · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2605"/>
+        <location filename="../qml/Main.qml" line="2612"/>
         <source>MCP-Server stoppen (%1:%2)</source>
         <translation>MCP-Server stoppen (%1:%2)</translation>
     </message>
@@ -2867,134 +2867,134 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Klick: Design umschalten · Rechtsklick: Erscheinungsbild</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2833"/>
+        <location filename="../qml/Main.qml" line="2840"/>
         <source>In die Warteschlange einreihen …</source>
         <translation>In die Warteschlange einreihen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2852"/>
+        <location filename="../qml/Main.qml" line="2859"/>
         <source>Seitenleiste ausklappen</source>
         <translation>Seitenleiste ausklappen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2853"/>
+        <location filename="../qml/Main.qml" line="2860"/>
         <source>Seitenleiste einklappen</source>
         <translation>Seitenleiste einklappen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2856"/>
+        <location filename="../qml/Main.qml" line="2863"/>
         <source>Statusleiste ausblenden</source>
         <translation>Statusleiste ausblenden</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2866"/>
+        <location filename="../qml/Main.qml" line="2873"/>
         <source>MCP-Netzzugang: eingeschaltet (%1) …</source>
         <translation>MCP-Netzzugang: eingeschaltet (%1) …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2867"/>
+        <location filename="../qml/Main.qml" line="2874"/>
         <source>MCP im Netzwerk erreichbar machen …</source>
         <translation>MCP im Netzwerk erreichbar machen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2878"/>
+        <location filename="../qml/Main.qml" line="2885"/>
         <source>Ligaturen umschalten</source>
         <translation>Ligaturen umschalten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2879"/>
+        <location filename="../qml/Main.qml" line="2886"/>
         <source>GPU-Rendering umschalten</source>
         <translation>GPU-Rendering umschalten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2880"/>
+        <location filename="../qml/Main.qml" line="2887"/>
         <source>Hyperlinks der Programme nicht mehr ankündigen</source>
         <translation>Hyperlinks der Programme nicht mehr ankündigen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2880"/>
+        <location filename="../qml/Main.qml" line="2887"/>
         <source>Programmen melden, dass QTmux Hyperlinks versteht</source>
         <translation>Programmen melden, dass QTmux Hyperlinks versteht</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2884"/>
+        <location filename="../qml/Main.qml" line="2891"/>
         <source>Programme dürfen die Zwischenablage füllen</source>
         <translation>Programme dürfen die Zwischenablage füllen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2886"/>
+        <location filename="../qml/Main.qml" line="2893"/>
         <source>Mausrad in Vollbild-Anwendungen: nur auf Anforderung</source>
         <translation>Mausrad in Vollbild-Anwendungen: nur auf Anforderung</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2887"/>
+        <location filename="../qml/Main.qml" line="2894"/>
         <source>Mausrad in Vollbild-Anwendungen: immer</source>
         <translation>Mausrad in Vollbild-Anwendungen: immer</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2889"/>
+        <location filename="../qml/Main.qml" line="2896"/>
         <source>Sessions wiederherstellen: gar nicht</source>
         <translation>Sessions wiederherstellen: gar nicht</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2890"/>
+        <location filename="../qml/Main.qml" line="2897"/>
         <source>Sessions wiederherstellen: ohne Verlauf</source>
         <translation>Sessions wiederherstellen: ohne Verlauf</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2891"/>
+        <location filename="../qml/Main.qml" line="2898"/>
         <source>Sessions wiederherstellen: alles</source>
         <translation>Sessions wiederherstellen: alles</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2892"/>
+        <location filename="../qml/Main.qml" line="2899"/>
         <source>Ruhezustand wieder zulassen</source>
         <translation>Ruhezustand wieder zulassen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2892"/>
+        <location filename="../qml/Main.qml" line="2899"/>
         <source>Ruhezustand verhindern, solange Agenten arbeiten</source>
         <translation>Ruhezustand verhindern, solange Agenten arbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2895"/>
+        <location filename="../qml/Main.qml" line="2902"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Arbeitsverzeichnis öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2896"/>
+        <location filename="../qml/Main.qml" line="2903"/>
         <source>Pfad kopieren</source>
         <translation>Pfad kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2898"/>
+        <location filename="../qml/Main.qml" line="2905"/>
         <source>Diese Session hat kein Arbeitsverzeichnis.</source>
         <translation>Diese Session hat kein Arbeitsverzeichnis.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2899"/>
-        <location filename="../qml/Main.qml" line="4608"/>
+        <location filename="../qml/Main.qml" line="2906"/>
+        <location filename="../qml/Main.qml" line="4626"/>
         <source>Pfad kopiert: %1</source>
         <translation>Pfad kopiert: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2903"/>
+        <location filename="../qml/Main.qml" line="2910"/>
         <source>Seitenleiste mit der Tastatur bedienen</source>
         <translation>Seitenleiste mit der Tastatur bedienen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2907"/>
+        <location filename="../qml/Main.qml" line="2914"/>
         <source>Wiederherstellungsbericht zeigen</source>
         <translation>Wiederherstellungsbericht zeigen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2910"/>
-        <location filename="../qml/Main.qml" line="3157"/>
+        <location filename="../qml/Main.qml" line="2917"/>
+        <location filename="../qml/Main.qml" line="3164"/>
         <source>Familie anlegen …</source>
         <translation>Familie anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2912"/>
+        <location filename="../qml/Main.qml" line="2919"/>
         <source>Agenten beim Start wiederherstellen</source>
         <translation>Agenten beim Start wiederherstellen</translation>
     </message>
@@ -3003,22 +3003,22 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Agenten-Unterhaltung fortsetzen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2922"/>
+        <location filename="../qml/Main.qml" line="2929"/>
         <source>Sprache: Deutsch</source>
         <translation>Sprache: Deutsch</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2923"/>
+        <location filename="../qml/Main.qml" line="2930"/>
         <source>Sprache: English</source>
         <translation>Sprache: English</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2940"/>
+        <location filename="../qml/Main.qml" line="2947"/>
         <source>Quake-Modus umschalten</source>
         <translation>Quake-Modus umschalten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2946"/>
+        <location filename="../qml/Main.qml" line="2953"/>
         <source>Neue Plugin-Session</source>
         <translation>Neue Plugin-Session</translation>
     </message>
@@ -3039,27 +3039,27 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Session aus Gruppe nehmen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3001"/>
+        <location filename="../qml/Main.qml" line="3008"/>
         <source>Gruppe umbenennen: %1 …</source>
         <translation>Gruppe umbenennen: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3004"/>
+        <location filename="../qml/Main.qml" line="3011"/>
         <source>Gruppe auflösen: %1</source>
         <translation>Gruppe auflösen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3068"/>
+        <location filename="../qml/Main.qml" line="3075"/>
         <source>&amp;Datei</source>
         <translation>&amp;Datei</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3101"/>
+        <location filename="../qml/Main.qml" line="3108"/>
         <source>&amp;Bearbeiten</source>
         <translation>&amp;Bearbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3115"/>
+        <location filename="../qml/Main.qml" line="3122"/>
         <source>&amp;Ansicht</source>
         <translation>&amp;Ansicht</translation>
     </message>
@@ -3068,7 +3068,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">&amp;Sprache</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3218"/>
+        <location filename="../qml/Main.qml" line="3235"/>
         <source>A&amp;gent</source>
         <translation>A&amp;gent</translation>
     </message>
@@ -3077,7 +3077,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Agent-S&amp;teuerung</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3248"/>
+        <location filename="../qml/Main.qml" line="3265"/>
         <source>&amp;Hilfe</source>
         <translation>&amp;Hilfe</translation>
     </message>
@@ -3154,143 +3154,143 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Sperren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3858"/>
+        <location filename="../qml/Main.qml" line="3876"/>
         <source>Geheimnis</source>
         <translation>Geheimnis</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3871"/>
+        <location filename="../qml/Main.qml" line="3889"/>
         <source>z. B. ssh/prod</source>
         <translation>z. B. ssh/prod</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3872"/>
+        <location filename="../qml/Main.qml" line="3890"/>
         <source>Wert</source>
         <translation>Wert</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3873"/>
+        <location filename="../qml/Main.qml" line="3891"/>
         <source>Passwort / Token / Passphrase</source>
         <translation>Passwort / Token / Passphrase</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3875"/>
+        <location filename="../qml/Main.qml" line="3893"/>
         <source>Wert anzeigen</source>
         <translation>Wert anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3883"/>
+        <location filename="../qml/Main.qml" line="3901"/>
         <source>Master-Passwort ändern</source>
         <translation>Master-Passwort ändern</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3890"/>
+        <location filename="../qml/Main.qml" line="3908"/>
         <source>Aktuelles Master-Passwort</source>
         <translation>Aktuelles Master-Passwort</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3891"/>
+        <location filename="../qml/Main.qml" line="3909"/>
         <source>Neues Master-Passwort</source>
         <translation>Neues Master-Passwort</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3892"/>
+        <location filename="../qml/Main.qml" line="3910"/>
         <source>Neues Passwort bestätigen</source>
         <translation>Neues Passwort bestätigen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3895"/>
+        <location filename="../qml/Main.qml" line="3913"/>
         <source>Ändern</source>
         <translation>Ändern</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3898"/>
+        <location filename="../qml/Main.qml" line="3916"/>
         <source>Bitte ein neues Passwort eingeben.</source>
         <translation>Bitte ein neues Passwort eingeben.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3899"/>
+        <location filename="../qml/Main.qml" line="3917"/>
         <source>Die neuen Passwörter stimmen nicht überein.</source>
         <translation>Die neuen Passwörter stimmen nicht überein.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3900"/>
+        <location filename="../qml/Main.qml" line="3918"/>
         <source>Das aktuelle Master-Passwort ist falsch.</source>
         <translation>Das aktuelle Master-Passwort ist falsch.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3923"/>
+        <location filename="../qml/Main.qml" line="3941"/>
         <source>QTmux — plattformübergreifender Multi-KI-Agenten-Terminal.
 Version %1</source>
         <translation>QTmux — plattformübergreifender Multi-KI-Agenten-Terminal.
 Version %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3959"/>
+        <location filename="../qml/Main.qml" line="3977"/>
         <source>Farbschema importieren</source>
         <translation>Farbschema importieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3960"/>
+        <location filename="../qml/Main.qml" line="3978"/>
         <source>Farbschemata (*.itermcolors *.Xresources *.conf *.txt)</source>
         <translation>Farbschemata (*.itermcolors *.Xresources *.conf *.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3961"/>
+        <location filename="../qml/Main.qml" line="3979"/>
         <source>Alle Dateien (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3970"/>
+        <location filename="../qml/Main.qml" line="3988"/>
         <source>Import fehlgeschlagen</source>
         <translation>Import fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3976"/>
+        <location filename="../qml/Main.qml" line="3994"/>
         <source>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</source>
         <translation>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3988"/>
+        <location filename="../qml/Main.qml" line="4006"/>
         <source>Zum Projekt „%1“ hinzugefügt.</source>
         <translation>Zum Projekt „%1“ hinzugefügt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4016"/>
+        <location filename="../qml/Main.qml" line="4034"/>
         <source>Die neue Sitzung der Familie „%1“ ist schon wieder geschlossen.</source>
         <translation>Die neue Sitzung der Familie „%1“ ist schon wieder geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4017"/>
+        <location filename="../qml/Main.qml" line="4035"/>
         <source>Meta-Coordinator der Familie „%1“ angelegt.</source>
         <translation>Meta-Coordinator der Familie „%1“ angelegt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4158"/>
+        <location filename="../qml/Main.qml" line="4176"/>
         <source>Projekteinstellungen: %1 …</source>
         <translation>Projekteinstellungen: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4162"/>
+        <location filename="../qml/Main.qml" line="4180"/>
         <source>Rollensatz für die Familie: %1 …</source>
         <translation>Rollensatz für die Familie: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4309"/>
+        <location filename="../qml/Main.qml" line="4327"/>
         <source>Mehrzeilig einfügen?</source>
         <translation>Mehrzeilig einfügen?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4318"/>
+        <location filename="../qml/Main.qml" line="4336"/>
         <source>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</source>
         <translation>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3001"/>
-        <location filename="../qml/Main.qml" line="3004"/>
-        <location filename="../qml/Main.qml" line="3007"/>
-        <location filename="../qml/Main.qml" line="3010"/>
-        <location filename="../qml/Main.qml" line="3174"/>
+        <location filename="../qml/Main.qml" line="3008"/>
+        <location filename="../qml/Main.qml" line="3011"/>
+        <location filename="../qml/Main.qml" line="3014"/>
+        <location filename="../qml/Main.qml" line="3017"/>
+        <location filename="../qml/Main.qml" line="3181"/>
         <source>Gruppe</source>
         <translation>Gruppe</translation>
     </message>
@@ -3299,12 +3299,12 @@ Version %1</translation>
         <translation type="vanished">%1 Panes</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3198"/>
+        <location filename="../qml/Main.qml" line="3214"/>
         <source>Neue Gruppe …</source>
         <translation>Neue Gruppe …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2934"/>
+        <location filename="../qml/Main.qml" line="2941"/>
         <source>Beim Start automatisch nach Updates suchen</source>
         <translation>Beim Start automatisch nach Updates suchen</translation>
     </message>
@@ -3313,32 +3313,32 @@ Version %1</translation>
         <translation type="vanished">MCP-Server: an (%1:%2)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3073"/>
+        <location filename="../qml/Main.qml" line="3080"/>
         <source>Neu</source>
         <translation>Neu</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3117"/>
+        <location filename="../qml/Main.qml" line="3124"/>
         <source>Teilen</source>
         <translation>Teilen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3133"/>
+        <location filename="../qml/Main.qml" line="3140"/>
         <source>Zoom</source>
         <translation>Zoom</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3163"/>
+        <location filename="../qml/Main.qml" line="3170"/>
         <source>&amp;Session</source>
         <translation>&amp;Session</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3203"/>
+        <location filename="../qml/Main.qml" line="3220"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Aus Gruppe entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3243"/>
+        <location filename="../qml/Main.qml" line="3260"/>
         <source>&amp;Fenster</source>
         <translation>&amp;Fenster</translation>
     </message>
@@ -3367,13 +3367,13 @@ Version %1</translation>
         <translation type="vanished">Nicht exakt wiederherstellbar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4150"/>
+        <location filename="../qml/Main.qml" line="4168"/>
         <source>Rolle und Zugehörigkeit …</source>
         <translation>Rolle und Zugehörigkeit …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2374"/>
-        <location filename="../qml/Main.qml" line="4153"/>
+        <location filename="../qml/Main.qml" line="2381"/>
+        <location filename="../qml/Main.qml" line="4171"/>
         <source>Übersicht schließen</source>
         <translation>Übersicht schließen</translation>
     </message>
@@ -3398,72 +3398,72 @@ Version %1</translation>
         <translation type="vanished">Gruppe auflösen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4377"/>
+        <location filename="../qml/Main.qml" line="4395"/>
         <source>In die Warteschlange einreihen</source>
         <translation>In die Warteschlange einreihen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4396"/>
+        <location filename="../qml/Main.qml" line="4414"/>
         <source>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</source>
         <translation>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4401"/>
+        <location filename="../qml/Main.qml" line="4419"/>
         <source>z. B. Danach bitte die Tests laufen lassen</source>
         <translation>z. B. Danach bitte die Tests laufen lassen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4418"/>
+        <location filename="../qml/Main.qml" line="4436"/>
         <source>Wartende Nachrichten</source>
         <translation>Wartende Nachrichten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4448"/>
+        <location filename="../qml/Main.qml" line="4466"/>
         <source>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</source>
         <translation>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4449"/>
+        <location filename="../qml/Main.qml" line="4467"/>
         <source>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</source>
         <translation>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4454"/>
+        <location filename="../qml/Main.qml" line="4472"/>
         <source>Es wartet nichts mehr.</source>
         <translation>Es wartet nichts mehr.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4483"/>
+        <location filename="../qml/Main.qml" line="4501"/>
         <source>Von %1</source>
         <translation>Von %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4483"/>
+        <location filename="../qml/Main.qml" line="4501"/>
         <source>Absender unbekannt</source>
         <translation>Absender unbekannt</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4489"/>
+        <location filename="../qml/Main.qml" line="4507"/>
         <source>Entfernen</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4519"/>
+        <location filename="../qml/Main.qml" line="4537"/>
         <source>Meine Eingabezeile ist leer — jetzt zustellen</source>
         <translation>Meine Eingabezeile ist leer — jetzt zustellen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4535"/>
+        <location filename="../qml/Main.qml" line="4553"/>
         <source>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</source>
         <translation>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4545"/>
+        <location filename="../qml/Main.qml" line="4563"/>
         <source>Gruppe umbenennen</source>
         <translation>Gruppe umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4545"/>
+        <location filename="../qml/Main.qml" line="4563"/>
         <source>Neue Gruppe</source>
         <translation>Neue Gruppe</translation>
     </message>
@@ -3472,12 +3472,12 @@ Version %1</translation>
         <translation type="vanished">Sitzungen einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4570"/>
+        <location filename="../qml/Main.qml" line="4588"/>
         <source>z. B. Release 1.5</source>
         <translation>z. B. Release 1.5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4669"/>
+        <location filename="../qml/Main.qml" line="4687"/>
         <source>QTmux beenden?</source>
         <translation>QTmux beenden?</translation>
     </message>
@@ -3502,7 +3502,7 @@ Version %1</translation>
         <translation type="vanished">%1 Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4711"/>
+        <location filename="../qml/Main.qml" line="4729"/>
         <source>… und %1 weitere</source>
         <translation>… und %1 weitere</translation>
     </message>
@@ -3515,7 +3515,7 @@ Version %1</translation>
         <translation type="vanished">GPU-Glyph-Atlas (schneller; aus = QPainter-Fallback)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2888"/>
+        <location filename="../qml/Main.qml" line="2895"/>
         <source>Vor dem Beenden nachfragen</source>
         <translation>Vor dem Beenden nachfragen</translation>
     </message>
@@ -3590,14 +3590,14 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="881"/>
-        <location filename="../qml/Main.qml" line="2957"/>
+        <location filename="../qml/Main.qml" line="2964"/>
         <source>Einstellungen</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="454"/>
-        <location filename="../qml/Main.qml" line="2946"/>
-        <location filename="../qml/Main.qml" line="3081"/>
+        <location filename="../qml/Main.qml" line="2953"/>
+        <location filename="../qml/Main.qml" line="3088"/>
         <source>%1 (Plugin)</source>
         <translation>%1 (Plugin)</translation>
     </message>
@@ -3607,8 +3607,8 @@ Version %1</translation>
         <translation>Befehlspalette</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2597"/>
-        <location filename="../qml/Main.qml" line="2838"/>
+        <location filename="../qml/Main.qml" line="2604"/>
+        <location filename="../qml/Main.qml" line="2845"/>
         <source>Secrets-Vault …</source>
         <translation>Secrets-Vault …</translation>
     </message>
@@ -3621,12 +3621,12 @@ Version %1</translation>
         <translation type="vanished">Gruppe: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4565"/>
+        <location filename="../qml/Main.qml" line="4583"/>
         <source>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</source>
         <translation>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2641"/>
+        <location filename="../qml/Main.qml" line="2648"/>
         <source>Umbenennen …</source>
         <translation>Umbenennen …</translation>
     </message>
@@ -3647,27 +3647,27 @@ Version %1</translation>
         <translation type="vanished">Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4636"/>
+        <location filename="../qml/Main.qml" line="4654"/>
         <source>Fenster umbenennen</source>
         <translation>Fenster umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4651"/>
+        <location filename="../qml/Main.qml" line="4669"/>
         <source>Leer lassen = automatischer Name (Titel des aktiven Panes).</source>
         <translation>Leer lassen = automatischer Name (Titel des aktiven Panes).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4656"/>
+        <location filename="../qml/Main.qml" line="4674"/>
         <source>z. B. Build, Server, Logs</source>
         <translation>z. B. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4681"/>
+        <location filename="../qml/Main.qml" line="4699"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4684"/>
+        <location filename="../qml/Main.qml" line="4702"/>
         <source>Offene Sitzungen:</source>
         <translation>Offene Sitzungen:</translation>
     </message>
@@ -3733,7 +3733,7 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1061"/>
-        <location filename="../qml/Main.qml" line="3018"/>
+        <location filename="../qml/Main.qml" line="3025"/>
         <source>Fenster</source>
         <translation>Fenster</translation>
     </message>
@@ -3787,13 +3787,13 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="877"/>
-        <location filename="../qml/Main.qml" line="2849"/>
+        <location filename="../qml/Main.qml" line="2856"/>
         <source>Design umschalten</source>
         <translation>Design umschalten</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="873"/>
-        <location filename="../qml/Main.qml" line="2861"/>
+        <location filename="../qml/Main.qml" line="2868"/>
         <source>MCP-Server umschalten</source>
         <translation>MCP-Server umschalten</translation>
     </message>
@@ -3802,7 +3802,7 @@ Version %1</translation>
         <translation type="vanished">Session %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3018"/>
+        <location filename="../qml/Main.qml" line="3025"/>
         <source>Wechseln zu: %1</source>
         <translation>Wechseln zu: %1</translation>
     </message>
@@ -3819,50 +3819,50 @@ Version %1</translation>
         <translation type="vanished">Keine Treffer</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2583"/>
-        <location filename="../qml/Main.qml" line="2836"/>
+        <location filename="../qml/Main.qml" line="2590"/>
+        <location filename="../qml/Main.qml" line="2843"/>
         <source>Neue serielle Verbindung …</source>
         <translation>Neue serielle Verbindung …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3461"/>
+        <location filename="../qml/Main.qml" line="3479"/>
         <source>Serielle Verbindung</source>
         <translation>Serielle Verbindung</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3442"/>
-        <location filename="../qml/Main.qml" line="3478"/>
-        <location filename="../qml/Main.qml" line="3587"/>
-        <location filename="../qml/Main.qml" line="3642"/>
+        <location filename="../qml/Main.qml" line="3460"/>
+        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3605"/>
+        <location filename="../qml/Main.qml" line="3660"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3484"/>
-        <location filename="../qml/Main.qml" line="3644"/>
+        <location filename="../qml/Main.qml" line="3502"/>
+        <location filename="../qml/Main.qml" line="3662"/>
         <source>Baudrate</source>
         <translation>Baudrate</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3494"/>
+        <location filename="../qml/Main.qml" line="3512"/>
         <source>Keine seriellen Ports gefunden.</source>
         <translation>Keine seriellen Ports gefunden.</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="784"/>
-        <location filename="../qml/Main.qml" line="3572"/>
+        <location filename="../qml/Main.qml" line="3590"/>
         <source>Shell</source>
         <translation>Shell</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="784"/>
-        <location filename="../qml/Main.qml" line="3572"/>
+        <location filename="../qml/Main.qml" line="3590"/>
         <source>SSH</source>
         <translation>SSH</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="784"/>
-        <location filename="../qml/Main.qml" line="3572"/>
+        <location filename="../qml/Main.qml" line="3590"/>
         <source>Seriell</source>
         <translation>Seriell</translation>
     </message>
@@ -3877,89 +3877,89 @@ Version %1</translation>
         <translation>Seriell …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2501"/>
+        <location filename="../qml/Main.qml" line="2508"/>
         <source>Im Terminal suchen …</source>
         <translation>Im Terminal suchen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2576"/>
-        <location filename="../qml/Main.qml" line="2835"/>
+        <location filename="../qml/Main.qml" line="2583"/>
+        <location filename="../qml/Main.qml" line="2842"/>
         <source>Neue SSH-Verbindung …</source>
         <translation>Neue SSH-Verbindung …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2590"/>
-        <location filename="../qml/Main.qml" line="2837"/>
+        <location filename="../qml/Main.qml" line="2597"/>
+        <location filename="../qml/Main.qml" line="2844"/>
         <source>Verbindungen verwalten …</source>
         <translation>Verbindungen verwalten …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2915"/>
+        <location filename="../qml/Main.qml" line="2922"/>
         <source>Unterhaltung fortsetzen: gar nicht</source>
         <translation>Unterhaltung fortsetzen: gar nicht</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2916"/>
+        <location filename="../qml/Main.qml" line="2923"/>
         <source>Unterhaltung fortsetzen: jüngste im Verzeichnis</source>
         <translation>Unterhaltung fortsetzen: jüngste im Verzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2917"/>
+        <location filename="../qml/Main.qml" line="2924"/>
         <source>Unterhaltung fortsetzen: Auswahl beim Start</source>
         <translation>Unterhaltung fortsetzen: Auswahl beim Start</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2918"/>
+        <location filename="../qml/Main.qml" line="2925"/>
         <source>Unterhaltung fortsetzen: gemeldete Sitzung</source>
         <translation>Unterhaltung fortsetzen: gemeldete Sitzung</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2929"/>
+        <location filename="../qml/Main.qml" line="2936"/>
         <source>Fenster umbenennen …</source>
         <translation>Fenster umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2956"/>
+        <location filename="../qml/Main.qml" line="2963"/>
         <source>Standard-Shell: %1</source>
         <translation>Standard-Shell: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2965"/>
+        <location filename="../qml/Main.qml" line="2972"/>
         <source>Einstellungen: %1 …</source>
         <translation>Einstellungen: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2979"/>
+        <location filename="../qml/Main.qml" line="2986"/>
         <source>SFTP: %1</source>
         <translation>SFTP: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2989"/>
+        <location filename="../qml/Main.qml" line="2996"/>
         <source>Aktives Fenster</source>
         <translation>Aktives Fenster</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2990"/>
+        <location filename="../qml/Main.qml" line="2997"/>
         <source>Fenster gruppieren …</source>
         <translation>Fenster gruppieren …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2994"/>
+        <location filename="../qml/Main.qml" line="3001"/>
         <source>Fenster zu Gruppe: %1</source>
         <translation>Fenster zu Gruppe: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2998"/>
+        <location filename="../qml/Main.qml" line="3005"/>
         <source>Fenster aus Gruppe nehmen</source>
         <translation>Fenster aus Gruppe nehmen</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3007"/>
+        <location filename="../qml/Main.qml" line="3014"/>
         <source>Gruppe nach oben: %1</source>
         <translation>Gruppe nach oben: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3010"/>
+        <location filename="../qml/Main.qml" line="3017"/>
         <source>Gruppe nach unten: %1</source>
         <translation>Gruppe nach unten: %1</translation>
     </message>
@@ -4000,31 +4000,31 @@ Version %1</translation>
         <translation type="vanished">⟫ Eingabe geht an ALLE Sessions — Strg/Cmd+Umschalt+B zum Beenden</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3411"/>
+        <location filename="../qml/Main.qml" line="3429"/>
         <source>SSH-Verbindung</source>
         <translation>SSH-Verbindung</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3438"/>
-        <location filename="../qml/Main.qml" line="3583"/>
+        <location filename="../qml/Main.qml" line="3456"/>
+        <location filename="../qml/Main.qml" line="3601"/>
         <source>Host</source>
         <translation>Host</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3440"/>
-        <location filename="../qml/Main.qml" line="3585"/>
+        <location filename="../qml/Main.qml" line="3458"/>
+        <location filename="../qml/Main.qml" line="3603"/>
         <source>Benutzer</source>
         <translation>Benutzer</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3444"/>
-        <location filename="../qml/Main.qml" line="3589"/>
+        <location filename="../qml/Main.qml" line="3462"/>
+        <location filename="../qml/Main.qml" line="3607"/>
         <source>Identity-Datei</source>
         <translation>Identity-Datei</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3448"/>
-        <location filename="../qml/Main.qml" line="3655"/>
+        <location filename="../qml/Main.qml" line="3466"/>
+        <location filename="../qml/Main.qml" line="3673"/>
         <source>Passwort/Schlüssel werden im Terminal abgefragt (System-ssh).</source>
         <translation>Passwort/Schlüssel werden im Terminal abgefragt (System-ssh).</translation>
     </message>
@@ -4057,14 +4057,14 @@ Version %1</translation>
         <translation type="vanished">Bearbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2484"/>
-        <location filename="../qml/Main.qml" line="2870"/>
+        <location filename="../qml/Main.qml" line="2491"/>
+        <location filename="../qml/Main.qml" line="2877"/>
         <source>Kopieren</source>
         <translation>Kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2492"/>
-        <location filename="../qml/Main.qml" line="2871"/>
+        <location filename="../qml/Main.qml" line="2499"/>
+        <location filename="../qml/Main.qml" line="2878"/>
         <source>Einfügen</source>
         <translation>Einfügen</translation>
     </message>
@@ -4081,7 +4081,7 @@ Version %1</translation>
         <translation type="vanished">Agent</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3220"/>
+        <location filename="../qml/Main.qml" line="3237"/>
         <source>Neue Agent-Session …</source>
         <translation>Neue Agent-Session …</translation>
     </message>
@@ -4091,9 +4091,9 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="882"/>
-        <location filename="../qml/Main.qml" line="2623"/>
-        <location filename="../qml/Main.qml" line="2935"/>
-        <location filename="../qml/Main.qml" line="3911"/>
+        <location filename="../qml/Main.qml" line="2630"/>
+        <location filename="../qml/Main.qml" line="2942"/>
+        <location filename="../qml/Main.qml" line="3929"/>
         <source>Über QTmux</source>
         <translation>Über QTmux</translation>
     </message>
@@ -4127,44 +4127,44 @@ Qt %1</translation>
         <translation>Projekt: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2909"/>
-        <location filename="../qml/Main.qml" line="3151"/>
+        <location filename="../qml/Main.qml" line="2916"/>
+        <location filename="../qml/Main.qml" line="3158"/>
         <source>Projekt anlegen …</source>
         <translation>Projekt anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2911"/>
-        <location filename="../qml/Main.qml" line="3227"/>
+        <location filename="../qml/Main.qml" line="2918"/>
+        <location filename="../qml/Main.qml" line="3244"/>
         <source>Rollensatz anlegen …</source>
         <translation>Rollensatz anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3987"/>
+        <location filename="../qml/Main.qml" line="4005"/>
         <source>Projekt „%1“ angelegt.</source>
         <translation>Projekt „%1“ angelegt.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4003"/>
+        <location filename="../qml/Main.qml" line="4021"/>
         <source>Verzeichnis für das Projekt</source>
         <translation>Verzeichnis für das Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4022"/>
+        <location filename="../qml/Main.qml" line="4040"/>
         <source>Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.</source>
         <translation>Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4027"/>
+        <location filename="../qml/Main.qml" line="4045"/>
         <source>Verzeichnis für den Rollensatz</source>
         <translation>Verzeichnis für den Rollensatz</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4020"/>
+        <location filename="../qml/Main.qml" line="4038"/>
         <source>Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.</source>
         <translation>Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4021"/>
+        <location filename="../qml/Main.qml" line="4039"/>
         <source>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</source>
         <translation>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</translation>
     </message>
@@ -8426,72 +8426,72 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>WindowContextMenu</name>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="70"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="73"/>
         <source>Wartende Nachrichten …</source>
         <translation>Wartende Nachrichten …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="78"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="81"/>
         <source>Eingabe freigeben (Zeile ist leer)</source>
         <translation>Eingabe freigeben (Zeile ist leer)</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="85"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="88"/>
         <source>Umbenennen …</source>
         <translation>Umbenennen …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="90"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="93"/>
         <source>Automatischer Name</source>
         <translation>Automatischer Name</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="101"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="104"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Arbeitsverzeichnis öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="107"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="110"/>
         <source>Pfad kopieren</source>
         <translation>Pfad kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="113"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="116"/>
         <source>Rollensatz anlegen …</source>
         <translation>Rollensatz anlegen …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="119"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="122"/>
         <source>Rolle und Zugehörigkeit …</source>
         <translation>Rolle und Zugehörigkeit …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="128"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="131"/>
         <source>Verschieben nach</source>
         <translation>Verschieben nach</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="154"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="162"/>
         <source>Gruppe</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="184"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="207"/>
         <source>Neue Gruppe …</source>
         <translation>Neue Gruppe …</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="189"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="213"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Aus Gruppe entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="196"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="220"/>
         <source>Fenster schließen</source>
         <translation>Fenster schließen</translation>
     </message>
     <message>
-        <location filename="../qml/sidebar/WindowContextMenu.qml" line="204"/>
+        <location filename="../qml/sidebar/WindowContextMenu.qml" line="228"/>
         <source>Controller-Markierung entfernen</source>
         <translation>Controller-Markierung entfernen</translation>
     </message>
@@ -8920,13 +8920,13 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>qtmux::RoleOverview</name>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="198"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="196"/>
         <source>%1 (#%2)</source>
         <translation>%1 (#%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="199"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="229"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="197"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="227"/>
         <source>Sitzung läuft nicht</source>
         <translation>Sitzung läuft nicht</translation>
     </message>
@@ -8956,193 +8956,193 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Tester</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="206"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="204"/>
         <source>ohne Rolle</source>
         <translation>ohne Rolle</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="268"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="596"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="266"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="594"/>
         <source>läuft nicht</source>
         <translation>läuft nicht</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="272"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="270"/>
         <source>Nicht möglich: „%1“ hat schon einen Coordinator (%2).</source>
         <translation>Nicht möglich: „%1“ hat schon einen Coordinator (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="273"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="271"/>
         <source>Projekt hat schon einen (%1)</source>
         <translation>Projekt hat schon einen (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="275"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="273"/>
         <source>Nicht möglich: „%1“ hat schon einen Meta-Coordinator (%2).</source>
         <translation>Nicht möglich: „%1“ hat schon einen Meta-Coordinator (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="276"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="274"/>
         <source>Familie hat schon einen (%1)</source>
         <translation>Familie hat schon einen (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="282"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="280"/>
         <source>Nicht möglich: Ein %1 gehört an eine Familie.</source>
         <translation>Nicht möglich: Ein %1 gehört an eine Familie.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="283"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="281"/>
         <source>Nicht möglich: Ein %1 gehört an ein Projekt.</source>
         <translation>Nicht möglich: Ein %1 gehört an ein Projekt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="284"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="282"/>
         <source>nur an einer Familie</source>
         <translation>nur an einer Familie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="284"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="282"/>
         <source>nur an einem Projekt</source>
         <translation>nur an einem Projekt</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="289"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="287"/>
         <source>Nicht möglich: „%1“ hat schon %2 Sitzungen, mehr erlaubt das Projekt nicht.</source>
         <translation>Nicht möglich: „%1“ hat schon %2 Sitzungen, mehr erlaubt das Projekt nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="290"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="288"/>
         <source>Höchstzahl erreicht (%1)</source>
         <translation>Höchstzahl erreicht (%1)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="293"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="291"/>
         <source>Prüfprofil „%1“ gibt es in „%2“ nicht</source>
         <translation>Prüfprofil „%1“ gibt es in „%2“ nicht</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="295"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="306"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="293"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="304"/>
         <source>Diesen Knoten gibt es nicht.</source>
         <translation>Diesen Knoten gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="297"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="295"/>
         <source>Der Aufbau hätte danach einen Befund.</source>
         <translation>Der Aufbau hätte danach einen Befund.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="305"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="303"/>
         <source>nur mit Projekt oder Familie</source>
         <translation>nur mit Projekt oder Familie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="335"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="358"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="788"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="804"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="333"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="356"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="786"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="802"/>
         <source>Der Aufbau ist nicht geladen.</source>
         <translation>Der Aufbau ist nicht geladen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="369"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="801"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="367"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="799"/>
         <source>Unbekannte Rolle.</source>
         <translation>Unbekannte Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="374"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="372"/>
         <source>Nicht möglich: Die Sitzung gehört zu keinem Projekt.</source>
         <translation>Nicht möglich: Die Sitzung gehört zu keinem Projekt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="390"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="388"/>
         <source>Loslassen: in „%1“ aufnehmen, andere Rolle wählen …</source>
         <translation>Loslassen: in „%1“ aufnehmen, andere Rolle wählen …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="395"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="393"/>
         <source>Loslassen: aus dem Projekt nehmen …</source>
         <translation>Loslassen: aus dem Projekt nehmen …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="397"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="395"/>
         <source>Loslassen: in „%1“ als %2 aufnehmen …</source>
         <translation>Loslassen: in „%1“ als %2 aufnehmen …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="399"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="397"/>
         <source>Loslassen: Rolle %1 wählen …</source>
         <translation>Loslassen: Rolle %1 wählen …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="401"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="399"/>
         <source>Loslassen: in „%1“ aufnehmen, Rolle wählen …</source>
         <translation>Loslassen: in „%1“ aufnehmen, Rolle wählen …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="409"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="407"/>
         <source>Eine Sitzung wie bisher.</source>
         <translation>Eine Sitzung wie bisher.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="420"/>
         <source>die Sitzungen der Familie</source>
         <translation>die Sitzungen der Familie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="420"/>
         <source>die Sitzungen des Projekts</source>
         <translation>die Sitzungen des Projekts</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="423"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="421"/>
         <source>einen Teil der Sitzungen der Familie</source>
         <translation>einen Teil der Sitzungen der Familie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="424"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="422"/>
         <source>einen Teil der Sitzungen des Projekts</source>
         <translation>einen Teil der Sitzungen des Projekts</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="425"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="423"/>
         <source>die Sitzungen der Projekte darin</source>
         <translation>die Sitzungen der Projekte darin</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="425"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="423"/>
         <source>weitere Sitzungen</source>
         <translation>weitere Sitzungen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="445"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="443"/>
         <source>Hält die Projekte der Familie auf gleichem Stand. Sieht und liest alles in der Familie, weist nur Coordinators an und gibt Auslieferungen frei.</source>
         <translation>Hält die Projekte der Familie auf gleichem Stand. Sieht und liest alles in der Familie, weist nur Coordinators an und gibt Auslieferungen frei.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="448"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="446"/>
         <source>Führt das Projekt. Erschafft, startet, stoppt und löscht Sitzungen des Projekts und vergibt Aufträge.</source>
         <translation>Führt das Projekt. Erschafft, startet, stoppt und löscht Sitzungen des Projekts und vergibt Aufträge.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="452"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="450"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Sie. Erschafft, startet und stoppt keine Sitzungen.</source>
         <translation>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an Sie. Erschafft, startet und stoppt keine Sitzungen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="453"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="451"/>
         <source>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an %1. Erschafft, startet und stoppt keine Sitzungen.</source>
         <translation>Setzt einen Auftrag um und steuert nur sich selbst. Meldet an %1. Erschafft, startet und stoppt keine Sitzungen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="457"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="455"/>
         <source>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
         <translation>Prüft gegen das Prüfprofil. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="460"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="458"/>
         <source>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</source>
         <translation>Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil. Ändern ist Sache des Workers.</translation>
     </message>
@@ -9155,82 +9155,82 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Prüft, ob es läuft. Liest Sitzungen und Aufträge, schreibt Befunde und ein Urteil und ändert nichts.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="468"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="466"/>
         <source>sich selbst</source>
         <translation>sich selbst</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="474"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="472"/>
         <source>die Coordinators der Projekte darin</source>
         <translation>die Coordinators der Projekte darin</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="478"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="476"/>
         <source>Sieht und liest: %1</source>
         <translation>Sieht und liest: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="480"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="478"/>
         <source>Steuert: nichts</source>
         <translation>Steuert: nichts</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="480"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="478"/>
         <source>Steuert: %1</source>
         <translation>Steuert: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="482"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="480"/>
         <source>Erschafft Sitzungen: ja, an diesem Platz</source>
         <translation>Erschafft Sitzungen: ja, an diesem Platz</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="483"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="481"/>
         <source>Erschafft Sitzungen: nein</source>
         <translation>Erschafft Sitzungen: nein</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="484"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="482"/>
         <source>Meldet an: Sie</source>
         <translation>Meldet an: Sie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="484"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="482"/>
         <source>Meldet an: %1</source>
         <translation>Meldet an: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="486"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="484"/>
         <source>Aufbau und Fokus ändern nur Sie.</source>
         <translation>Aufbau und Fokus ändern nur Sie.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="494"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="492"/>
         <source>Kein Projekt</source>
         <translation>Kein Projekt</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="501"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="499"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="505"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="503"/>
         <source>Familie %1</source>
         <translation>Familie %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="690"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="688"/>
         <source>Zwei Prüfschritte heißen gleich: %1</source>
         <translation>Zwei Prüfschritte heißen gleich: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="693"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="691"/>
         <source>Prüfschritt mit unbekanntem Prüfprofil: %1</source>
         <translation>Prüfschritt mit unbekanntem Prüfprofil: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="842"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="840"/>
         <source>Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.</source>
         <translation>Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.</translation>
     </message>
@@ -9251,54 +9251,54 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Review</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="641"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="639"/>
         <source>Kein eigener Prüfer. %1 kommt von der Familie (%2).</source>
         <translation>Kein eigener Prüfer. %1 kommt von der Familie (%2).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="652"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="650"/>
         <source>Auslieferung: nur durch Sie</source>
         <translation>Auslieferung: nur durch Sie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="658"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="656"/>
         <source>Auslieferung: Freigabe durch Sie</source>
         <translation>Auslieferung: Freigabe durch Sie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="659"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="657"/>
         <source>Auslieferung: Freigabe durch %1</source>
         <translation>Auslieferung: Freigabe durch %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="670"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="668"/>
         <source>Mehrere Coordinators: %1</source>
         <translation>Mehrere Coordinators: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="674"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="672"/>
         <source>Mehr Sitzungen als erlaubt: %1 von höchstens %2</source>
         <translation>Mehr Sitzungen als erlaubt: %1 von höchstens %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="678"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="676"/>
         <source>Verzeichnis auch in einem anderen Projekt: %1</source>
         <translation>Verzeichnis auch in einem anderen Projekt: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="681"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="751"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="679"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="749"/>
         <source>Rolle am falschen Platz: %1</source>
         <translation>Rolle am falschen Platz: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="684"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="754"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="682"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="752"/>
         <source>Unbekanntes Prüfprofil: %1</source>
         <translation>Unbekanntes Prüfprofil: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="687"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="685"/>
         <source>Die Familie des Projekts gibt es nicht.</source>
         <translation>Die Familie des Projekts gibt es nicht.</translation>
     </message>
@@ -9311,43 +9311,43 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Tor mit unbekanntem Prüfprofil: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="696"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="757"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="694"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="755"/>
         <source>Befund am Aufbau</source>
         <translation>Befund am Aufbau</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="747"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="745"/>
         <source>Mehrere Meta-Coordinatoren: %1</source>
         <translation>Mehrere Meta-Coordinatoren: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="790"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="788"/>
         <source>Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).</source>
         <translation>Der Aufbau lässt sich in dieser Sitzung nicht speichern (%1).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="792"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="790"/>
         <source>Die Änderung wurde nicht angenommen.</source>
         <translation>Die Änderung wurde nicht angenommen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="799"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="797"/>
         <source>Keine Sitzung gewählt.</source>
         <translation>Keine Sitzung gewählt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="809"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="807"/>
         <source>Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.</source>
         <translation>Diese Sitzung läuft nicht mehr. Es wurde nichts geändert.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="838"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="836"/>
         <source>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</source>
         <translation>Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="840"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="838"/>
         <source>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</source>
         <translation>Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.</translation>
     </message>
@@ -9360,13 +9360,13 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Der Name darf nicht leer sein.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="866"/>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="880"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="864"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="878"/>
         <source>Dieses Projekt gibt es nicht.</source>
         <translation>Dieses Projekt gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleOverview.cpp" line="877"/>
+        <location filename="../src/viewmodels/RoleOverview.cpp" line="875"/>
         <source>Das Kürzel hat ein bis vier Zeichen.</source>
         <translation>Das Kürzel hat ein bis vier Zeichen.</translation>
     </message>
@@ -9431,7 +9431,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="284"/>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="351"/>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="603"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="646"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="644"/>
         <source>Der Aufbau ist nicht verfügbar.</source>
         <translation>Der Aufbau ist nicht verfügbar.</translation>
     </message>
@@ -9467,13 +9467,13 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="606"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="650"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="648"/>
         <source>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</source>
         <translation>Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="607"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="651"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="649"/>
         <source>Der Rollensatz lässt sich so nicht anlegen.</source>
         <translation>Der Rollensatz lässt sich so nicht anlegen.</translation>
     </message>
@@ -9483,52 +9483,52 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Das Projekt gibt es schon. Der Rollensatz ändert seine Familie nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="749"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="746"/>
         <source>Eine Sitzung ließ sich nicht anlegen.</source>
         <translation>Eine Sitzung ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="680"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="677"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="864"/>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="866"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="868"/>
         <source>Sitzung „%1“</source>
         <translation>Sitzung „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="898"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="896"/>
         <source>Projekt „%1“</source>
         <translation>Projekt „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="905"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="903"/>
         <source>Familie „%1“</source>
         <translation>Familie „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="792"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="788"/>
         <source>Eine Sitzung bekam kein Fenster.</source>
         <translation>Eine Sitzung bekam kein Fenster.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="717"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="912"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="714"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="910"/>
         <source>Der Rollensatz wurde zurückgenommen.</source>
         <translation>Der Rollensatz wurde zurückgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="913"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="911"/>
         <source>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</source>
         <translation>Der Rollensatz wurde nur zum Teil zurückgenommen. Es bleiben: %1.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="918"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="916"/>
         <source>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</source>
         <translation>Die Rücknahme ließ sich nicht speichern; nach einem Neustart kann der alte Stand wieder da sein.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="290"/>
         <location filename="../src/viewmodels/RoleSetup.cpp" line="610"/>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="652"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="650"/>
         <source>Dieses Verzeichnis gibt es nicht.</source>
         <translation>Dieses Verzeichnis gibt es nicht.</translation>
     </message>
@@ -9558,7 +9558,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Die ausgewählte Sitzung „%1“ läuft nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="755"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="751"/>
         <source>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</source>
         <translation>Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.</translation>
     </message>
@@ -9576,7 +9576,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Die Vorlage ließ sich nicht speichern.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/RoleSetup.cpp" line="919"/>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="917"/>
         <source>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</source>
         <translation>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</translation>
     </message>
@@ -9702,12 +9702,12 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>qtmux::SidebarModel</name>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="497"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="533"/>
         <source>„%1“ (#%2)</source>
         <translation>„%1“ (#%2)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="506"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="542"/>
         <source>Umgehängt wird nur %1. Unverändert bleiben im selben Fenster: %2.</source>
         <translation>Umgehängt wird nur %1. Unverändert bleiben im selben Fenster: %2.</translation>
     </message>
@@ -9716,22 +9716,32 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">%1: Ausnahme vom Tor „%2“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="658"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="132"/>
+        <source>Dieses Fenster gehört zum Projekt „%1“ und kann deshalb in keine Gruppe.</source>
+        <translation>Dieses Fenster gehört zum Projekt „%1“ und kann deshalb in keine Gruppe.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="134"/>
+        <source>Dieses Fenster gehört zur Familie „%1“ und kann deshalb in keine Gruppe.</source>
+        <translation>Dieses Fenster gehört zur Familie „%1“ und kann deshalb in keine Gruppe.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="694"/>
         <source>%1: Ausnahme vom Prüfschritt „%2“</source>
         <translation>%1: Ausnahme vom Prüfschritt „%2“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="660"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="696"/>
         <source>%1: Auslieferung freigeben</source>
         <translation>%1: Auslieferung freigeben</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="663"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="699"/>
         <source>Meta-Coordinator fehlt</source>
         <translation>Meta-Coordinator fehlt</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SidebarModel.cpp" line="663"/>
+        <location filename="../src/viewmodels/SidebarModel.cpp" line="699"/>
         <source>Coordinator fehlt</source>
         <translation>Coordinator fehlt</translation>
     </message>

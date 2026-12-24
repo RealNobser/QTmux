@@ -290,8 +290,13 @@ void WindowModel::moveGroupToRow(const QString &name, int targetRow) {
 void WindowModel::moveWindow(int from, int to) {
     if (!moveRowInternal(from, to)) return;
     // Gruppe der neuen Nachbarschaft übernehmen (zusammenhängende Section-Blöcke).
-    const QString neighbour = to > 0 ? m_windows.at(to - 1)->group()
-                            : (count() > 1 ? m_windows.at(1)->group() : QString());
+    if (!groupLock(m_windows.at(to)).isEmpty()) return;
+    const Window *next = nullptr;
+    for (int i = to - 1; i >= 0 && !next; --i)
+        if (groupLock(m_windows.at(i)).isEmpty()) next = m_windows.at(i);
+    for (int i = to + 1; i < count() && !next; ++i)
+        if (groupLock(m_windows.at(i)).isEmpty()) next = m_windows.at(i);
+    const QString neighbour = next ? next->group() : QString();
     if (m_windows.at(to)->group() != neighbour) {
         m_windows.at(to)->setGroup(neighbour);
         emitRowChanged(m_windows.at(to), {GroupRole});
@@ -317,14 +322,17 @@ int WindowModel::regroupRow(int row) {
     return moveRowInternal(row, to) ? to : row;
 }
 
-void WindowModel::setWindowGroup(int row, const QString &name) {
-    if (row < 0 || row >= count()) return;
+QString WindowModel::setWindowGroup(int row, const QString &name) {
+    if (row < 0 || row >= count()) return {};
     Window *w = m_windows.at(row);
-    if (w->group() == name.trimmed()) return;
+    if (!name.trimmed().isEmpty())
+        if (const QString why = groupLock(w); !why.isEmpty()) return why;
+    if (w->group() == name.trimmed()) return {};
     w->setGroup(name);                             // Window::setGroup kuerzt den Namen
     const int newRow = regroupRow(row);            // erst umsortieren, dann am Zielindex melden
     emitRowChanged(m_windows.at(newRow), {GroupRole});
     emit groupsChanged();
+    return {};
 }
 
 bool WindowModel::normalizeGroups() {

@@ -7,6 +7,8 @@
 #include <QVariantMap>
 #include <qqmlintegration.h>
 
+#include <functional>
+
 QT_FORWARD_DECLARE_CLASS(QSettings)
 
 namespace qtmux {
@@ -88,8 +90,14 @@ public:
     // beim Quit (das `group`-Feld je Window wird mitgeschrieben) — daher hier KEIN
     // eigenes saveState wie bei SessionModel.
     /// Ordnet ein Window (Zeile) einer Gruppe zu (leer = ohne Gruppe) und rückt es ans
-    /// Ende seines Gruppenblocks.
-    Q_INVOKABLE void setWindowGroup(int row, const QString &name);
+    /// Ende seines Gruppenblocks. Leerer Rückgabewert = ausgeführt, sonst der Grund, aus dem das
+    /// Fenster in keine Gruppe kann (nichts geändert); aus einer Gruppe nehmen geht immer.
+    Q_INVOKABLE QString setWindowGroup(int row, const QString &name);
+    /// Warum dieses Fenster in keine Gruppe kann; leer = es kann.
+    QString groupLock(const Window *w) const { return m_groupLock && w ? m_groupLock(w) : QString(); }
+    /// Die Regel dazu (QTMUX-168): Sie kennt den Aufbau und kommt von `SidebarModel`. Eine schon
+    /// gespeicherte Gruppe berührt sie nicht.
+    void setGroupLock(std::function<QString(const Window *)> rule) { m_groupLock = std::move(rule); }
     /// Alle vergebenen Gruppennamen in Sidebar-Reihenfolge (ohne Leereintrag).
     Q_INVOKABLE QStringList groups() const;
     /// Zahl der Windows in einer Gruppe (für die Kopfzeile).
@@ -101,7 +109,8 @@ public:
     /// Verschiebt die Gruppe als Block vor/nach die Sektion, in der `targetRow` liegt.
     Q_INVOKABLE void moveGroupToRow(const QString &name, int targetRow);
     /// Verschiebt ein Window von `from` nach `to` (Drag-Reorder) und übernimmt die Gruppe
-    /// der neuen Nachbarschaft.
+    /// der neuen Nachbarschaft. Fenster im Aufbau behalten ihre Gruppe und zählen nicht als
+    /// Nachbarn: Ihre gespeicherte Gruppe sieht dort niemand.
     Q_INVOKABLE void moveWindow(int from, int to);
 
     /// Einmalige Migration (QTMUX-83): das alte flache `sessions`-Array (Vor-B1) in das
@@ -189,6 +198,7 @@ private:
     bool moveBlock(int first, int last, int dest);
 
     QList<Window *> m_windows;
+    std::function<QString(const Window *)> m_groupLock;
     int m_activeRow = -1;
     QByteArray m_lastWritten;   // Abdruck des zuletzt geschriebenen Stands (writeWindowsIfChanged)
     bool m_hasWritten = false;

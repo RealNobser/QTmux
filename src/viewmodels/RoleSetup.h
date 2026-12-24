@@ -187,8 +187,8 @@ private:
     /// Legt die Sitzungen des Plans am Knoten an. `h` ist der Aufbau mit allem, was der Lauf dafür
     /// schon angelegt hat (Projekt, Familie), noch nicht gespeichert.
     QVariantMap runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, const hierarchy::NodeRef &node,
-                        bool projectCreated, const QString &createdFamilyId, const QString &group);
-    void watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
+                        bool projectCreated, const QString &createdFamilyId);
+    void watchPlacement(const QList<int> &ids, const QStringList &uids,
                         const hierarchy::NodeRef &node, bool projectCreated, const QString &createdFamilyId,
                         const QVariantList &sessions);
     QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const hierarchy::NodeRef &node,

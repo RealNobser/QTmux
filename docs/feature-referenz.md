@@ -1715,7 +1715,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Modell und Zusatzoptionen gequotet über `AgentRegistry::shellWord`, sobald eine Shell sie
   deuten könnte), Fenster über `sessionCreated` wie jede neue Sitzung. Das Window entsteht
   erst nach der Rückkehr (QML); das Ergebnis sagt `placement: pending`, `roleSetPlaced` meldet
-  danach, ob alle ein Window bekamen (und setzt dessen Gruppe), oder nach 10 s, wer keines
+  danach, ob alle ein Window bekamen (und gibt ihm den Rollennamen, solange es keinen hat; der Titel der Sitzung folgt dem Agenten), oder nach 10 s, wer keines
   hat. Dann nimmt der Kern den Lauf zurück (Z3, Annahme, Owner-Frage im Zielbild): Er
   schließt die Sitzungen dieses Laufs und entfernt ihre Zugehörigkeiten und das Projekt, wenn
   der Lauf es angelegt hat und niemand sonst darin steht (sonst `projectKept`), ebenso eine von ihm
@@ -2249,9 +2249,15 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   nennt sie je Zeile. Aufmerksamkeit, Laufzustand und Warteschlange gelten weiter für alle Panes.
   Ohne Platz im Aufbau spricht wie immer das aktive Pane. Reihenfolge: ohne Projekt wie bisher mit Gruppen · je Familie ihre eigenen Sitzungen, dann
   ihre Projekte · Projekte ohne Familie. Im Projekt steht der Coordinator oben, die übrigen
-  eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. Familien und
+  eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. 🔑 Hinein kommt ein Fenster
+  im Projekt oder an einer Familie auf keinem Weg (`SidebarModel::groupLock` als Regel in
+  `WindowModel::setWindowGroup`, die den Grund zurückgibt: Menüs gesperrt mit Satz, Palette als Toast,
+  MCP als Fehler); heraus geht immer, und beim Umsortieren vererbt eine ruhende Gruppe sich nicht. Familien und
   Projekte ohne Fenster haben einen Kopf an ihrem Platz (`heads`, hinter der letzten Kachel
   `trailingHeads`), sonst wären sie kein Ziel; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
+- **Ein Name je Sitzung** (`SessionModel::displayName`, Regel aus `SidebarModel::nameOf`): der ihres Fensters
+  wie an der Kachel, bei mehreren Panes „Fenster · Titel“. Übersicht, Rollen-Dialog, Projektdialog und
+  „Wartet auf Sie“ lesen ihn dort; MCP nennt weiter `title` und den Fensternamen getrennt.
 - **Köpfe** (`SidebarNodeHeader.qml`): Zähler, Einklappen (Einstellung `sidebar/collapsedNodes`),
   „wartet“ (nächster Punkt). Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der Reihenfolge

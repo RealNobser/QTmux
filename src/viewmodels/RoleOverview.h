@@ -144,8 +144,9 @@ private:
     void bump();
     void flush();
     void connectStore();
-    /// Hat sich in den Zeilen [first, last] ein angezeigter Titel geändert? Merkt sich den neuen.
-    bool titlesChanged(int first, int last);
+    /// Hat sich ein angezeigter Name geändert? Merkt sich den neuen. Immer alle: Mit dem Titel einer
+    /// Sitzung ändert sich auch der Name der übrigen in ihrem Fenster.
+    bool namesChanged();
     QList<Session *> liveSessions() const;
     Session *live(const QString &uid) const;
     QVariantMap sessionEntry(const QString &uid, const hierarchy::Membership *m) const;
@@ -168,7 +169,7 @@ private:
     bool m_active = true;
     bool m_dirty = false;     // Änderung aufgelaufen, noch nicht gezählt
     bool m_pending = false;   // 0-ms-Timer gestellt
-    QHash<QString, QString> m_titles;   // uid → zuletzt gezeigter Titel
+    QHash<QString, QString> m_names;   // uid → zuletzt gezeigter Name
     // Nachbesserung P6: aufgelöste Verzeichnisse (Symlinks) für die Befunde des Aufbaus. Gefüllt
     // beim ersten Bedarf, geleert, wenn sich der Aufbau ändert: Eine Neuberechnung wegen eines
     // Titels oder Lauf-Zustands greift so nicht auf die Platte zu.

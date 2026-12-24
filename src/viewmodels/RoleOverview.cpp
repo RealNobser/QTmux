@@ -122,17 +122,14 @@ void RoleOverview::setActive(bool on)
     if (on && m_dirty) flush();
 }
 
-bool RoleOverview::titlesChanged(int first, int last)
+bool RoleOverview::namesChanged()
 {
-    if (!m_sessions) return false;
     bool any = false;
-    for (int r = first; r <= last; ++r) {
-        auto *s = qobject_cast<Session *>(m_sessions->sessionAt(r));
-        if (!s) continue;
-        const QString t = s->title();
-        auto it = m_titles.find(s->uid());
-        if (it == m_titles.end()) { m_titles.insert(s->uid(), t); any = true; continue; }
-        if (*it != t) { *it = t; any = true; }
+    for (const Session *s : liveSessions()) {
+        const QString n = m_sessions->displayName(s);
+        auto it = m_names.find(s->uid());
+        if (it == m_names.end()) { m_names.insert(s->uid(), n); any = true; continue; }
+        if (*it != n) { *it = n; any = true; }
     }
     return any;
 }
@@ -144,27 +141,28 @@ void RoleOverview::setSessions(SessionModel *m)
     m_sessions = m;
     if (m) {
         connect(m, &QAbstractItemModel::rowsInserted, this,
-                [this](const QModelIndex &, int first, int last) {
-                    titlesChanged(first, last);   // Titel der neuen Zeilen merken
+                [this] {
+                    namesChanged();   // die neuen merken
                     bump();
                 });
         connect(m, &QAbstractItemModel::rowsRemoved, this, &RoleOverview::bump);
         connect(m, &QAbstractItemModel::modelReset, this, [this] {
-            m_titles.clear();
-            if (m_sessions) titlesChanged(0, m_sessions->rowCount() - 1);
+            m_names.clear();
+            namesChanged();
             bump();
         });
         connect(m, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &tl, const QModelIndex &br, const QList<int> &roles) {
-                    // Nur der Titel geht in die Übersicht ein (die Nummer ändert sich nie).
+                [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                    // Nur der Name geht in die Übersicht ein (die Nummer ändert sich nie).
                     // SessionModel meldet TitleRole bei JEDEM Zustandswechsel mit; gezählt wird
-                    // darum nur ein wirklich anderer Titel.
+                    // darum nur ein wirklich anderer Name.
                     if (!roles.isEmpty() && !roles.contains(SessionModel::TitleRole)) return;
-                    if (titlesChanged(tl.row(), br.row())) bump();
+                    if (namesChanged()) bump();
                 });
+        connect(m, &SessionModel::displayNamesChanged, this, [this] { if (namesChanged()) bump(); });
     }
-    m_titles.clear();
-    if (m) titlesChanged(0, m->rowCount() - 1);
+    m_names.clear();
+    namesChanged();
     connectStore();
     emit sessionsChanged();
     bump();
@@ -195,7 +193,7 @@ Session *RoleOverview::live(const QString &uid) const
 
 QString RoleOverview::labelOf(const QString &uid) const
 {
-    if (Session *s = live(uid)) return tr("%1 (#%2)").arg(s->title()).arg(s->id());
+    if (Session *s = live(uid)) return tr("%1 (#%2)").arg(m_sessions->displayName(s), QString::number(s->id()));
     return tr("Sitzung läuft nicht");
 }
 
@@ -226,7 +224,7 @@ QVariantMap RoleOverview::sessionEntry(const QString &uid, const Membership *m) 
     return QVariantMap{
         {QStringLiteral("uid"), uid},
         {QStringLiteral("id"), s ? s->id() : -1},
-        {QStringLiteral("title"), s ? s->title() : tr("Sitzung läuft nicht")},
+        {QStringLiteral("title"), s ? m_sessions->displayName(s) : tr("Sitzung läuft nicht")},
         {QStringLiteral("label"), labelOf(uid)},
         {QStringLiteral("role"), role},
         {QStringLiteral("roleName"), roleName(role)},

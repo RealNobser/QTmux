@@ -1029,6 +1029,11 @@ QString SessionModel::activityMark(const QString &title) const {
     return activitymark::leading(title);
 }
 
+QString SessionModel::displayName(const Session *s) const {
+    if (!s) return {};
+    return m_nameRule ? m_nameRule(s) : s->title();
+}
+
 QString SessionModel::titleWithName(const QString &name, const QString &sessionTitle) const {
     return activitymark::withName(name, sessionTitle);
 }

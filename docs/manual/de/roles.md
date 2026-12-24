@@ -128,6 +128,10 @@ Sie dort über „Anderes Verzeichnis …“ an. Ihr Heimatverzeichnis und die W
 Gruppen gibt es unabhängig von Projekten. Tragen beide denselben Namen, steht am Kopf der Gruppe das Wort „Gruppe“ und
 am Kopf des Projekts sein Kürzel im Kästchen.
 
+Ein Fenster, das zu einem Projekt oder einer Familie gehört, kann nicht zusätzlich in eine Gruppe. Die Einträge im Menü
+sind dann gesperrt, der Grund steht dabei. War es vorher schon in einer Gruppe, merkt QTmux sich das: Nehmen Sie es aus
+dem Projekt, steht es wieder dort.
+
 Heißt ein Vorschlag wie ein vorhandenes Projekt, bietet der Dialog das Häkchen „Zum vorhandenen Projekt … hinzufügen,
 statt ein neues anzulegen“. Passt nur der Name, ist es nicht gesetzt: Entscheiden Sie, ob wirklich dasselbe Projekt
 gemeint ist.
@@ -199,10 +203,8 @@ Danach stehen die Sitzungen unter ihrem Projekt, jede mit ihrer Rolle:
 - **Gibt es das Projekt schon,** ergänzt der Rollensatz nur die fehlenden Rollen. Der Dialog nennt, was er überspringt.
 - **Geht etwas schief,** nimmt QTmux alles zurück, was dieser Rollensatz schon angelegt hat, und nennt den Grund. Ein halber
   Rollensatz bleibt nicht unbemerkt stehen: Ließ sich etwas nicht zurücknehmen, steht es in der Meldung.
-- **Die Namen:** Sobald QTmux den Agenten erkennt, heißt die Sitzung nach ihm. Drei Sitzungen mit demselben Agenten
-  tragen dann denselben Namen, im Bild „Claude Code“. Unterscheiden können Sie sie am Rollenzeichen und an der Nummer,
-  oder Sie geben ihren Fenstern über „Umbenennen …“ eigene Namen. Die gelten in der Seitenleiste; Übersicht und
-  Rollen-Dialog zeigen weiter den Titel der Sitzung.
+- **Die Namen:** Jedes Fenster heißt nach Projektkürzel und Rolle, im Bild „KI Coordinator“. Der Name bleibt, bis Sie ihn
+  über „Umbenennen …“ ändern, und gilt überall: in der Seitenleiste, in der Übersicht und im Rollen-Dialog.
 
 Die Vorlage ändern Sie unter **Einstellungen › „Rollensatz“**: Rolle, Agent, Modell und weitere Optionen je Zeile. Das
 gilt für den nächsten Rollensatz; laufende Sitzungen bleiben, wie sie sind.
@@ -624,8 +626,8 @@ In einem schmalen Fenster steht dafür oben ein Knopf „Wartet auf Sie“ mit d
 **Oben** filtern Sie nach Name, Rolle oder Kennung, ändern die Größe und klappen alles ein. Solange die Übersicht offen
 ist, laufen Ihre Terminals weiter, ihre Tastenkürzel sind aber gesperrt.
 
-Die Übersicht nennt den **Titel** einer Sitzung, die Seitenleiste den **Namen des Fensters**. Haben Sie ein Fenster
-umbenannt, kann dieselbe Sitzung deshalb an beiden Stellen verschieden heißen. Die Nummer ist überall gleich.
+Eine Sitzung heißt in der Übersicht wie in der Seitenleiste, nach ihrem Fenster. Laufen in einem Fenster mehrere
+Sitzungen, steht der Titel der einzelnen dahinter, zum Beispiel „Leitung · zsh“. Die Nummer ist überall gleich.
 
 Im dunklen Design:
 
@@ -657,10 +659,9 @@ Mit Ansicht › „Projekt anlegen …“. Dort steht der Vorschlag weiter.
 Ziehen Sie seine Karte in der Übersicht in den Rahmen der Familie, oder nehmen Sie im Menü des Projekts „Zu Familie
 hinzufügen“.
 
-**Warum heißen nach einem Rollensatz alle Sitzungen gleich?**
-QTmux benennt eine Sitzung nach dem erkannten Agenten. Mit „Umbenennen …“ geben Sie der Kachel in
-der Seitenleiste einen eigenen Namen. Übersicht und Rollen-Dialog zeigen weiter den Titel der Sitzung; dort hilft die
-Nummer.
+**Warum kann ich ein Fenster in keine Gruppe legen?**
+Weil es zu einem Projekt oder einer Familie gehört. Der Grund steht im Menü unter „Gruppe“.
+[Gruppen und Projekte](#gruppen-und-projekte-mit-gleichem-namen)
 
 **Warum darf ein Agent trotz seiner Rolle alles?**
 In der Vorgabe schreibt QTmux nur mit. Schalten Sie „Rechte durchsetzen“ ein. [Abschnitt 8](#mitschreiben-oder-durchsetzen)
