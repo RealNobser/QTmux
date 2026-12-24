@@ -144,12 +144,25 @@ private slots:
         QCOMPARE(out.count(QStringLiteral("\033]133;C\007[neu]")), 2);
     }
 
-    /// Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt, kommt ab bash 4.4 nie ein Start. Bekannte Grenze, hier festgehalten und
-    /// nicht gewünscht.
-    void aToolThatSetsPs0EveryTimeHidesTheStart()
+    /// Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt, meldet ab bash 4.4 vom dritten Prompt an der Trap den Start, und dabei
+    /// bleibt es. Nur nicht, wenn der Anwender selbst einen DEBUG-Trap hat: Seiner gilt, und es kommt nie einer (Grenze).
+    void aToolThatSetsPs0EveryTime_data()
     {
-        const QString o = order(run("w() { PS0='[neu]'; }\nPROMPT_COMMAND=w\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n"));
-        QCOMPARE(o, m_version >= 404 ? QStringLiteral("D;0 A eins D;0 A ") : QStringLiteral("D;0 A C eins D;0 A C "));
+        QTest::addColumn<QByteArray>("entry");
+        QTest::addColumn<bool>("trap");
+        QTest::newRow("ohne Trap") << QByteArray("PROMPT_COMMAND=w\n") << false;
+        QTest::newRow("Liste") << QByteArray("PROMPT_COMMAND=(w ' history -a ')\n") << false;
+        QTest::newRow("mit eigenem Trap") << QByteArray("trap 't=1' DEBUG\nPROMPT_COMMAND=w\n") << true;
+    }
+    void aToolThatSetsPs0EveryTime()
+    {
+        QFETCH(QByteArray, entry);
+        QFETCH(bool, trap);
+        const QString out = run("w() { PS0='[neu]'; }\n" + entry + "source \"$QTMUX_FILE\"\n", "echo eins\necho eins\necho eins\n\necho eins\ntrap -p DEBUG\nexit\n");
+        const QString late = trap ? QString() : QStringLiteral("C "), early = m_version >= 404 ? QString() : late;
+        QCOMPARE(order(out), QStringLiteral("D;0 A %1eins D;0 A %1eins D;0 A %2eins D;0 A D;0 A %2eins D;0 A %2D;0 A %2").arg(early, late));
+        QCOMPARE(out.contains(QStringLiteral("'t=1' DEBUG")), trap);
+        QCOMPARE(out.contains(QStringLiteral("_qtmux_preexec' DEBUG")), !trap);
     }
 
     /// Was ein Befehl in eine Datei schreibt, ist genau seine Ausgabe. Der Trap der alten bash läuft in zusammengesetzten Befehlen erst

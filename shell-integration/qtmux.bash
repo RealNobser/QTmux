@@ -53,15 +53,20 @@ _qtmux_prompt() {
 
 # Befehlsstart ab bash 4.4: PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Unser Stück
 # steht vorne, dahinter bleibt, was der Anwender hat.
+# Setzt ein Werkzeug hinter uns PS0 bei jedem Prompt neu, ist unser Stück jedes Mal wieder fort. Beim zweiten Mal in Folge kommt
+# darum der Trap der alten bash dazu und bleibt. Hat der Anwender selbst einen DEBUG-Trap, stellt bash ihn wieder her, sobald
+# diese Funktion endet: Seiner gilt, und es kommt weiter kein Start.
 _qtmux_ps0() {
     ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)) || return 0
     case "${PS0-}" in
-        *'133;C'*) ;;
-        *) PS0='\e]133;C\a'"${PS0-}" ;;
+        *'133;C'*) _qtmux_healed=0; return 0 ;;
     esac
+    PS0='\e]133;C\a'"${PS0-}"
+    _qtmux_healed=$((_qtmux_healed + 1))
+    if ((_qtmux_healed == 2)); then trap _qtmux_preexec DEBUG; fi
 }
 
-# Befehlsstart davor (macOS: 3.2). Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
+# Befehlsstart davor (macOS: 3.2), und wo PS0 nicht hält. Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
 # er den, hielte QTmux die wartende Shell für beschäftigt. Er vergleicht darum mit den Stücken von PROMPT_COMMAND zwischen
 # Semikolon und Zeilenumbruch, als Text; ausgewertet wird davon nichts.
 # Im Zweifel wird gemeldet: Fälschlich beschäftigt ist lästig, aber einer fälschlich wartenden Shell schickt die Warteschlange Text
@@ -72,13 +77,15 @@ _qtmux_ps0() {
 #   - Hat der Anwender schon einen DEBUG-Trap, stellt bash ihn nach dem Lesen dieser Datei wieder her, und es kommt nie eine
 #     Meldung. Ebenso nicht für eine getippte Unter-Shell `( … )`.
 _qtmux_preexec() {
-    local nl=$'\n' piece
+    local nl=$'\n' entry piece
     [ -n "$_qtmux_armed" ] || return 0      # eine Meldung je Prompt genügt
     ((BASH_SUBSHELL == 0)) || return 0      # $(…) im Prompt ist kein Befehl, und abschalten könnte die Unter-Shell hier nichts
-    if [ "${PROMPT_COMMAND-}" != "$_qtmux_seen" ]; then
-        _qtmux_seen=${PROMPT_COMMAND-}
+    if [ "${PROMPT_COMMAND[*]-}" != "$_qtmux_seen" ]; then
+        _qtmux_seen=${PROMPT_COMMAND[*]-}
         _qtmux_own=$nl
-        while IFS=$' \t' read -r piece; do _qtmux_own+=$piece$nl; done <<< "${_qtmux_seen//;/$nl}"
+        for entry in ${PROMPT_COMMAND[@]+"${PROMPT_COMMAND[@]}"}; do
+            while IFS=$' \t' read -r piece; do _qtmux_own+=$piece$nl; done <<< "${entry//;/$nl}"
+        done
     fi
     case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac
     # Mit `set -T` oder extdebug läuft der Trap auch in Funktionen: nicht für eine, die PROMPT_COMMAND aufrief.
@@ -100,10 +107,11 @@ case $- in
             *_qtmux_prompt*) ;;
             *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
         esac
+        _qtmux_seen= _qtmux_own= _qtmux_armed= _qtmux_healed=0
         if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
             _qtmux_ps0
+            _qtmux_healed=0
         else
-            _qtmux_seen= _qtmux_own= _qtmux_armed=
             trap _qtmux_preexec DEBUG
         fi
         ;;
