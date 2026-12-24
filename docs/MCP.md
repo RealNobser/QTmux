@@ -1245,7 +1245,7 @@ Auftragsbuch also nur lesen.
 **Benachrichtigungen** tragen die Kennung und gehen über den Weg von `send_message`
 (Posteingangs-Task, sonst der gemeldete Sitzungs-Socket), nie in eine Eingabezeile, und als eine
 Zeile (nur bei der Bitte um Prüfung steht die Prüfanweisung darunter): an den Empfänger bei Vergabe, Nachbesserung und Freigabe, an den Auftraggeber bei
-jeder Meldung und jedem Urteil, an beide Seiten beim Ende (zurückgezogen, ausgeliefert; außer an den, der es auslöst),
+jeder Meldung und jedem Urteil (kommt damit ein Prüfschritt an die Reihe, nennt sie die Prüfer, denen QTmux selbst schreibt), an beide Seiten beim Ende (zurückgezogen, ausgeliefert; außer an den, der es auslöst),
 an die Prüfer des Schritts, der an der Reihe ist, an die freigebende Stelle
 bei `approved`, an Empfänger, Auftraggeber und Prüfer bei `gates-changed` (der Mensch hat die
 Prüfkette geändert, D6). Lässt sich eine Benachrichtigung nicht zustellen (Empfänger läuft nicht, kein

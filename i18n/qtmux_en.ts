@@ -11049,6 +11049,10 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>%1: in review, commit %2.</translation>
     </message>
     <message>
+        <source>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</source>
+        <translation>QTmux itself writes to the reviewers of check %1 “%2”: %3. Please do not write to them about it again.</translation>
+    </message>
+    <message>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation type="vanished">%1: is in review, commit %2. Judge with task_verdict.</translation>
     </message>

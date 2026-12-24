@@ -11074,6 +11074,10 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>%1: zur Prüfung, Commit %2.</translation>
     </message>
     <message>
+        <source>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</source>
+        <translation>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</translation>
+    </message>
+    <message>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
         <translation type="vanished">%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</translation>
     </message>
