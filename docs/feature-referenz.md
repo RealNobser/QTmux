@@ -1306,7 +1306,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   🔑 `IconToolButton.keepsFocus`: Unter Windows und Linux nimmt ein Knopf beim Klick den Fokus, dem Terminal also die
   Tastatur; in der Leiste nicht. In den Einstellungen bleibt die Vorgabe von Qt, dort muss Tab wirken.
   🔑 Ausgeblendete Zeilen eines Menüs brauchen `activeFocusOnTab: false`, sonst bleiben die Pfeiltasten auf ihnen stehen.
-  Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz.
+  🔑 Ohne offene Liste behält das Suchfeld die Tastatur nie (`cmdPopup.onClosed`), und `runCurrent` führt aus einer
+  geschlossenen nichts aus: Sonst träfe Enter nach einem Klick auf die Leiste einen Befehl, den niemand sieht.
+  Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz; die Prozentzahl
+  kommt aus diesem Satz, weil nur er gedrosselt ist.
   **Kleines Fenster: Kachel und Seitenleiste (QTMUX-204).** Den Zustand an der Kachel zeichnet `SidebarStateSign.qml` an allen
   drei Stellen (Kachel, eingeklappt, Flyout): „Fehler“, „wartet“, „steht still“ als Zeichen der Statusleiste, sonst der Punkt.
   Welcher gilt, sagt allein `SessionModel::alertFor` über alle Panes; `describeWindow` liest davor einen Zähler, damit die
