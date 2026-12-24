@@ -8,6 +8,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QTemporaryDir>
+#include <QUrl>
 
 #include <cstdio>
 #ifndef Q_OS_WIN
@@ -254,9 +255,23 @@ private slots:
     /// Funktionen des Anwenders mit den Namen eingebauter Befehle laufen durch uns nicht.
     void functionsOfTheUserStayUnused()
     {
-        const QString o = order(run("printf() { echo FREMD; }\ntrap() { echo FREMD; }\nread() { echo FREMD; }\nPROMPT_COMMAND='history -a'\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n"),
-                                QStringLiteral("eins|FREMD"));
-        QCOMPARE(o, QStringLiteral("D;0 A C eins D;0 A C "));
+        const QString folder = m_dir.filePath(QStringLiteral("ein Ordner mit ä"));
+        QVERIFY(QDir().mkpath(folder));
+        const QString out = run("cd '" + folder.toUtf8() + "'\nprintf() { echo FREMD; }\ntrap() { echo FREMD; }\nread() { echo FREMD; }\nPROMPT_COMMAND='history -a'\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n");
+        QCOMPARE(order(out, QStringLiteral("eins|FREMD")), QStringLiteral("D;0 A C eins D;0 A C "));
+        // Auch das Verzeichnis (OSC 7): Seine Kodierung läuft in einer Unter-Shell mit eigenem printf.
+        const QString path = QString::fromLatin1(QUrl::toPercentEncoding(folder, "/:"));
+        QVERIFY2(QRegularExpression(QStringLiteral("\033\\]7;file://[^/\007]*%1\007").arg(QRegularExpression::escape(path))).match(out).hasMatch(), qPrintable(path + QLatin1Char('\n') + out));
+    }
+
+    /// Vor bash 5.1 läuft von einer Liste nur der erste Eintrag. Tippt der Mensch einen Befehl, der einem anderen gleicht, meldet er
+    /// darum einen Start. Und ein IFS, das der Anwender festgesetzt hat, stört nicht.
+    void onlyWhatRunsIsCompared()
+    {
+        const QString out = run("PROMPT_COMMAND=('history -a' 'echo eins')\nsource \"$QTMUX_FILE\"\nreadonly IFS\n", "echo eins\nexit\n");
+        const QString own = m_version >= 501 ? QStringLiteral("eins ") : QString();      // hier läuft auch der zweite, nach A
+        QCOMPARE(order(out), QStringLiteral("D;0 A %1C eins D;0 A %1C ").arg(own));
+        QVERIFY2(!out.contains(QStringLiteral("readonly variable")), qPrintable(out));
     }
 
     /// Ein leeres Stück in PROMPT_COMMAND trifft keinen Befehl, auch wenn die Shell FUNCNAME nicht mehr kennt.

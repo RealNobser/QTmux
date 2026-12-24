@@ -30,7 +30,7 @@ _qtmux_urlencode() (
 
 # Meldungen gehen ans Terminal, nie an die Standardausgabe: In `for …; done > datei` und nach `exec > datei` ist das die Datei des
 # Anwenders. Ohne steuerndes Terminal (etwa `ssh host bash -i` ohne `-t`) keine Meldung und kein Fehler: Mit `set -e` endete die Shell
-# sonst am Prompt. `builtin`, damit nie eine gleichnamige Funktion des Anwenders läuft.
+# sonst am Prompt. `builtin` bei printf und trap, damit dort keine gleichnamige Funktion des Anwenders läuft.
 _qtmux_tell() {
     { builtin printf "$@" > /dev/tty; } 2> /dev/null || return 0
 }
@@ -49,7 +49,7 @@ _qtmux_prompt() {
     _qtmux_cwd                            # Arbeitsverzeichnis melden (OSC 7)
     _qtmux_ps0                            # hat jemand PS0 neu gesetzt?
     _qtmux_armed=1                        # der nächste Befehl des Menschen meldet einen Start
-    case $- in *e*) return 0 ;; esac      # mit `set -e` beendete ein Code ungleich 0 hier die Shell
+    case $- in *e*) return 0 ;; esac      # mit `set -e` beendete ein anderer Code hier die Shell; was dahinter steht, sieht dann 0
     return "$exit"                        # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
 
@@ -79,21 +79,18 @@ _qtmux_ps0() {
 #     sie laufen, gilt die Shell als wartend.
 _qtmux_preexec() {
     local nl=$'\n' blank=$' \t' entry piece
-    local IFS=$nl                           # so trennt "${PROMPT_COMMAND[*]}" die Einträge einer Liste
     [ -n "$_qtmux_armed" ] || return 0      # eine Meldung je Prompt genügt
     ((BASH_SUBSHELL == 0)) || return 0      # $(…) im Prompt ist kein Befehl, und abschalten könnte die Unter-Shell hier nichts
-    if [ "${PROMPT_COMMAND[*]-}" != "$_qtmux_seen" ]; then
-        _qtmux_seen=${PROMPT_COMMAND[*]-}
+    if [ "${PROMPT_COMMAND-}" != "$_qtmux_seen" ]; then     # von einer Liste nur der erste Eintrag, mehr führt diese bash nicht aus
+        _qtmux_seen=${PROMPT_COMMAND-}
         _qtmux_own=$nl
-        for entry in ${PROMPT_COMMAND[@]+"${PROMPT_COMMAND[@]}"}; do
-            entry=${entry//;/$nl}$nl
-            while [ -n "$entry" ]; do
-                piece=${entry%%"$nl"*}
-                entry=${entry#*"$nl"}
-                piece=${piece#"${piece%%[!$blank]*}"}       # Leerraum vorne und hinten weg
-                piece=${piece%"${piece##*[!$blank]}"}
-                _qtmux_own+=$piece$nl
-            done
+        entry=${_qtmux_seen//;/$nl}$nl
+        while [ -n "$entry" ]; do
+            piece=${entry%%"$nl"*}
+            entry=${entry#*"$nl"}
+            piece=${piece#"${piece%%[!$blank]*}"}       # Leerraum vorne und hinten weg
+            piece=${piece%"${piece##*[!$blank]}"}
+            _qtmux_own+=$piece$nl
         done
     fi
     case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac

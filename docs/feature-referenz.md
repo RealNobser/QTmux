@@ -724,7 +724,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Zeile. Davor (macOS: 3.2) vergleicht der DEBUG-Trap mit den einfachen Einträgen in `PROMPT_COMMAND`, als Text; bei
   verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
   fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
-  Typ (Text oder Liste) gehören dem Anwender: Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
+  Typ (Text oder Liste) gehören dem Anwender, und was dort hinter uns steht, sieht den Code des Befehls (mit `set -e` immer 0): Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
   🔴 Alle Meldungen gehen ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` und nach `exec > datei`
   ist das die Datei des Anwenders. Ohne diese Korrektur standen dort unsere Steuerzeichen (gemessen
   an 3.2). Ohne steuerndes Terminal (`ssh host bash -i` ohne `-t`) gibt es keine Meldung. Der Trap meldet einmal je
