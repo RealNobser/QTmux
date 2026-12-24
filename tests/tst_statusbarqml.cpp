@@ -559,6 +559,13 @@ private slots:
             BarTestEnv::release(b.win, Qt::Key_Return);     // das Enter, mit dem man sie über die Suche betritt
             QCOMPARE(told.take(), QStringList{});
         }
+        // Ohne Esc und Tab fort, etwa weil ein Dialog die Tastatur nahm: Auch das Betreten vergisst die Taste.
+        BarTestEnv::press(b.win, Qt::Key_Return);
+        terminal->forceActiveFocus();
+        QVERIFY(enter(b));
+        told.take();
+        BarTestEnv::release(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{});
         for (const Qt::KeyboardModifier m : {Qt::ControlModifier, Qt::AltModifier, Qt::MetaModifier})
             for (const Qt::Key k : {Qt::Key_Space, Qt::Key_Return}) {
                 BarTestEnv::press(b.win, k, m);
@@ -578,8 +585,9 @@ private slots:
             BarTestEnv::release(b.win, k, Qt::ControlModifier);
             BarTestEnv::press(b.win, k);
             QTest::keyClick(b.win, Qt::Key_Left);
-            BarTestEnv::release(b.win, k);
             QTest::keyClick(b.win, Qt::Key_Right);
+            QCOMPARE(focusName(b), QStringLiteral("mcpGear"));
+            BarTestEnv::release(b.win, k);                  // dazwischen woanders gewesen
             QVERIFY2(menuOf(b)->property("opened").toBool(), qPrintable(QString::number(k)));
         }
         QCOMPARE(told.take(), QStringList{});
