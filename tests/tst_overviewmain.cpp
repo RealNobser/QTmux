@@ -5237,11 +5237,15 @@ private slots:
 
         // Tab kommt als Zeichen beim Programm an und verlässt das Terminal nicht.
         qtmux::Session *shell = m_sessions->sessionById(activePaneSid());
+        // Auf einer frischen Zeile: Die Marken aus afterEcho früherer Fälle reichen in einem schmalen Terminal bis an
+        // den Rand, und dort bräche der Text um (CI-Lauf 51605290799, Windows).
+        shell->write("\r");
+        QTRY_VERIFY2(shell->screen()->screenText().trimmed().endsWith(QStringLiteral("bereit>")), qPrintable(shell->screen()->screenText()));
         typeText(m_win, QStringLiteral("q"));
         QTest::keyClick(m_win, Qt::Key_Tab);
         QVERIFY(terminalHasFocus());
         typeText(m_win, QStringLiteral("j"));
-        QTRY_VERIFY2(QRegularExpression(QStringLiteral("q {1,8}j")).match(shell->screen()->screenText()).hasMatch(),
+        QTRY_VERIFY2(QRegularExpression(QStringLiteral("bereit> q {1,8}j")).match(shell->screen()->screenText()).hasMatch(),
                      qPrintable(shell->screen()->screenText()));
         releaseDrafts();
 
