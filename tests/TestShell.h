@@ -6,7 +6,23 @@
 
 #include <cstdio>
 #ifdef Q_OS_WIN
+// Die Windows-Köpfe belegen gewöhnliche Namen als Makro (`small` ist dort `char`): sparsam einbinden, den Rest zurücknehmen.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <qt_windows.h>
+#undef small
+#undef interface
+#undef near
+#undef far
+// Spätere Windows-Köpfe schreiben NEAR und FAR, und die verwiesen auf die eben zurückgenommenen.
+#undef NEAR
+#undef FAR
+#define NEAR
+#define FAR
 #endif
 
 // Die „Shell“ der Sitzungen: dieses Programm selbst mit `--test-shell`. Sie schreibt sofort
