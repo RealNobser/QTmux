@@ -1307,6 +1307,16 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `textWidth` auf eine feste Breite je Zeichen und prüft die Form, nie Punkte. Das Mehr-Menü (`StatusMenu.qml`) zeigt
   ALLE Anzeigen; eine Zeile handelt erst nach dem Schließen, weil der Fokus-Wächter des offenen Menüs die Tastatur sonst
   zurückholt. Klick auf „wartet“, „Fehler“, „steht still“: `openNextSessionWith` in `Main.qml`.
+  **Kleines Fenster: Kopfleiste (QTMUX-204).** Welcher Knopf dasteht und welcher ins Mehr-Menü (`HeaderMenu.qml`) weicht,
+  entscheidet `headerPlan` in `core/BarPlan.h`, angebunden über `HeaderBarPlan`; `HeaderBar.qml` misst nur die Texte des
+  Update-Hinweises und „LAN“. Name, Kürzel, Zustand, Sperre und Handlung eines Knopfs stehen einmal in der Leiste
+  (`buttonName`, `buttonShortcut`, `buttonState`, `buttonEnabled`, `act`), Leiste und Menü nehmen sie dort.
+  🔑 Das Suchfeld ist in jeder Stufe dasselbe Objekt und liegt NEBEN der Knopfreihe: Wird es zum Knopf, klappt es über den
+  Nachbarn auf, solange es die Tastatur hat.
+  🔑 `IconToolButton.keepsFocus`: Unter Windows und Linux nimmt ein Knopf beim Klick den Fokus, dem Terminal also die
+  Tastatur; in der Leiste nicht. In den Einstellungen bleibt die Vorgabe von Qt, dort muss Tab wirken.
+  🔑 Ausgeblendete Zeilen eines Menüs brauchen `activeFocusOnTab: false`, sonst bleiben die Pfeiltasten auf ihnen stehen.
+  Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz.
   🔑 **Drei QML-Fallen, jede einzeln erlebt:** (1) `Behavior on Layout.preferredWidth` ist
   **ungültig** — auf einer *attached property* erlaubt QML kein `Behavior`; es braucht eine
   eigene Property (hier `animWidth`). (2) Der **Inhalt eines `Popup` entsteht mit dem

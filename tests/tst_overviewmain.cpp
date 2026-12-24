@@ -4873,7 +4873,7 @@ private slots:
         QVERIFY(!prop("restoreNoticeShown").toBool());
         QVERIFY(say(foot, "restoreReportRequested"));
         QVERIFY(prop("restoreNoticeShown").toBool());
-        QTRY_VERIFY(!terminalHasFocus());   // die Liste ist offen und hat die Tastatur; Esc schließt sie
+        QTRY_VERIFY(focusTarget()->inherits("QQuickPopupItem"));   // die Liste ist offen und hat die Tastatur; Esc schließt sie
         sendKey(Qt::Key_Escape);
         QTRY_VERIFY(terminalHasFocus());
 
@@ -4919,6 +4919,102 @@ private slots:
         }
     }
 
+    // Bildreihe der Kopfleiste für die Abnahme, nur mit QTMUX_HEADER_SHOT_DIR: vier Breiten, beide Sprachen, beide
+    // Designs, je ruhig und voll, dazu Mehr-Menü und aufgeklapptes Suchfeld.
+    void headerPictures()
+    {
+        const QString dir = qEnvironmentVariable("QTMUX_HEADER_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("nur mit QTMUX_HEADER_SHOT_DIR");
+        QVERIFY(QDir().mkpath(dir));
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QObject *head = byId(QStringLiteral("headerBar"));
+        QObject *menu = head->property("menu").value<QObject *>();
+        QQuickItem *hint = nullptr;
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *i : std::as_const(all)) if (i->property("shortText").isValid()) hint = i;
+        QVERIFY(hint);
+        m_win->setMinimumSize(QSize(400, 400));   // schmaler als sonst erlaubt: so klein ist nur ein kleiner Bildschirm
+        for (const bool full : {false, true})
+            for (const bool english : {false, true})
+                for (const bool dark : {false, true}) {
+                    app->setProperty("language", english ? QStringLiteral("en") : QStringLiteral("de"));
+                    QCoreApplication::removeTranslator(&en);
+                    if (english) QCoreApplication::installTranslator(&en);
+                    m_engine->retranslate();
+                    theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+                    head->setProperty("vaultUnlocked", full);
+                    head->setProperty("mcpListening", true);
+                    head->setProperty("mcpNetworkAccess", full);
+                    head->setProperty("statusBarShown", !full);
+                    m_win->setProperty("broadcastInput", full);
+                    hint->setProperty("h", !full ? QVariantMap{} : QVariantMap{{QStringLiteral("visible"), true}, {QStringLiteral("kind"), QStringLiteral("Available")},
+                        {QStringLiteral("text"), english ? QStringLiteral("Update 1.12.1 available") : QStringLiteral("Update 1.12.1 verfügbar")},
+                        {QStringLiteral("dismissable"), true}, {QStringLiteral("iconName"), QStringLiteral("arrow-circle-up")},
+                        {QStringLiteral("iconRole"), QStringLiteral("accent")}, {QStringLiteral("surfaceRole"), QStringLiteral("accentTint")}});
+                    for (const int width : {440, 640, 720, 1100, 1400}) {
+                        m_win->resize(width, 620);
+                        const auto shoot = [&](const char *what) {
+                            QVERIFY(sceneStill(m_win));
+                            const QImage img = m_win->grabWindow();
+                            QVERIFY(img.copy(0, 0, img.width(), int(460 * img.devicePixelRatio())).save(QStringLiteral("%1/%2-%3-%4-%5%6.png").arg(dir, QLatin1String(full ? "voll" : "ruhig"))
+                                .arg(width).arg(QLatin1String(english ? "en" : "de"), QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(what))));
+                        };
+                        shoot("");
+                        if (width > 720) continue;
+                        QVERIFY(QMetaObject::invokeMethod(menu, "toggle", Q_ARG(QVariant, false)));
+                        QTRY_VERIFY(menu->property("opened").toBool());
+                        shoot("-menue");
+                        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+                        QTRY_VERIFY(!menu->property("visible").toBool());
+                        QVERIFY(QMetaObject::invokeMethod(head, "openPalette"));
+                        QTRY_VERIFY(prop("paletteOpen").toBool());
+                        shoot("-suche");
+                        sendKey(Qt::Key_Escape);
+                        QTRY_VERIFY(!prop("paletteOpen").toBool());
+                    }
+                }
+    }
+
+    // Bei offener Übersicht sind auch im schmalen Fenster Mehr-Knopf und Suchfeld zu betreten; Esc führt zurück (QTMUX-204).
+    void narrowHeaderWithTheOverview()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        const QSize was = m_win->size();
+        QObject *head = byId(QStringLiteral("headerBar"));
+        QQuickItem *hint = nullptr, *more = child("tbMore"), *knob = child("tbSearch"), *input = child("cmdInput");
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *i : std::as_const(all)) if (i->property("shortText").isValid()) hint = i;
+        QVERIFY(hint && more && knob && input);
+        const auto back = qScopeGuard([&] { hint->setProperty("h", QVariantMap{}); m_win->resize(was); });
+        hint->setProperty("h", QVariantMap{{QStringLiteral("visible"), true}, {QStringLiteral("kind"), QStringLiteral("Available")},
+                                           {QStringLiteral("text"), QStringLiteral("Update 1.12.1 verfügbar")}, {QStringLiteral("dismissable"), true}});
+        m_win->resize(720, 620);
+        QTRY_VERIFY(more->isVisible());
+        openOverview();
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();   // was den Fokus noch vormerkte
+        more->forceActiveFocus();
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        QCOMPARE(m_win->activeFocusItem(), more);
+        QTest::keyClick(m_win, Qt::Key_Return);
+        QObject *menu = head->property("menu").value<QObject *>();
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_COMPARE(m_win->activeFocusItem(), more);
+        QVERIFY(QMetaObject::invokeMethod(head, "openPalette"));
+        QTRY_VERIFY(prop("paletteOpen").toBool());
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        QVERIFY(isInside(m_win->activeFocusItem(), input));
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(overviewHasFocus() && !prop("paletteOpen").toBool());
+        QVERIFY(overviewOpen());
+        closeOverview();
+    }
+
     // Bilder der Kopf- und der Statusleiste für den Vergleich zweier Stände, nur mit QTMUX_BAR_SHOT_DIR.
     void barPictures()
     {
@@ -4933,8 +5029,10 @@ private slots:
         for (QQuickItem *i : std::as_const(all))
             if (QLatin1String(i->metaObject()->className()).startsWith(QLatin1String("UpdateHint"))) hint = i;
         QVERIFY(hint);
-        hint->setProperty("implicitWidth", 180);   // nur der Platz; den echten Hinweis zeigt das Bildziel
-        hint->setProperty("opacity", 1);
+        // Angaben, wie der Ablauf sie macht; die Kopfleiste rechnet damit.
+        const QVariantMap news{{QStringLiteral("visible"), true}, {QStringLiteral("kind"), QStringLiteral("Available")}, {QStringLiteral("dismissable"), true},
+                               {QStringLiteral("text"), QStringLiteral("Update 1.12.1 verfügbar")}, {QStringLiteral("iconName"), QStringLiteral("arrow-circle-up")},
+                               {QStringLiteral("iconRole"), QStringLiteral("accent")}, {QStringLiteral("surfaceRole"), QStringLiteral("accentTint")}};
         auto *mcp = byId(QStringLiteral("mcp"));
         QMetaObject::invokeMethod(mcp, "stop");
         // Der Tresor liegt neben den Einstellungen des Programms, nicht im Temp-Ordner: danach wieder weg.
@@ -4960,7 +5058,7 @@ private slots:
                             m_win->resize(width, 720);
                             theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
                             m_win->setProperty("sidebarCollapsed", collapsed);
-                            hint->setProperty("visible", update);
+                            hint->setProperty("h", update ? news : QVariantMap{});
                             QTest::qWait(150);   // die neue Größe erreicht die Sitzung nach 60 ms
                             QVERIFY(sceneStill(m_win));
                             const QImage img = m_win->grabWindow();
@@ -5156,6 +5254,10 @@ int main(int argc, char **argv)
                 || m.name().endsWith("_data") || frame.contains(m.name())) continue;
             if ((i >= cut) == (part == 2)) args << QString::fromLatin1(m.name());
         }
+    }
+    if (args.contains(QLatin1String("--list-part"))) {       // für CheckTestParts.cmake
+        for (const QString &name : args.mid(app.arguments().size())) printf("%s()\n", qPrintable(name));
+        return 0;
     }
     return QTest::qExec(&t, args);
 }

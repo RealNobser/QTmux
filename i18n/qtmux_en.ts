@@ -1913,99 +1913,167 @@
 <context>
     <name>HeaderBar</name>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="88"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="206"/>
         <source>Neue Session: %1</source>
         <translation>New session: %1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="95"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="214"/>
         <source>Session-Typ wählen</source>
         <translation>Select session type</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="103"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="106"/>
         <source>Neue SSH-Verbindung …</source>
         <translation>New SSH Connection …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="108"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="80"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="135"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="278"/>
+        <source>LAN</source>
+        <translation>LAN</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="107"/>
         <source>Neue serielle Verbindung …</source>
         <translation>New Serial Connection …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="113"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="108"/>
         <source>Verbindungen verwalten …</source>
         <translation>Manage Connections …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="119"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="109"/>
         <source>Secrets-Vault …</source>
         <translation>Secrets Vault …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="128"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="110"/>
         <source>Session schließen</source>
         <translation>Close Session</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="138"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="111"/>
         <source>Nebeneinander teilen</source>
         <translation>Split side by side</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="145"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="112"/>
         <source>Untereinander teilen</source>
         <translation>Split top and bottom</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="157"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="113"/>
+        <source>Eingabe an alle Sessions</source>
+        <translation>Send input to all sessions</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="114"/>
+        <source>MCP-Server</source>
+        <translation>MCP server</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="115"/>
+        <source>Design umschalten</source>
+        <translation>Toggle theme</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="133"/>
+        <source>offen</source>
+        <translation>unlocked</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="134"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="135"/>
+        <source>an</source>
+        <translation>on</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="176"/>
+        <source>Kopfleiste</source>
+        <translation>Toolbar</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="241"/>
         <source>Broadcast-Eingabe: an (an alle Sessions)</source>
         <translation>Broadcast input: on (to all sessions)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="158"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="242"/>
         <source>Eingabe an alle Sessions (Broadcast)</source>
         <translation>Send input to all sessions (broadcast)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="213"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="256"/>
+        <source>Befehl suchen … (%1)</source>
+        <translation>Search command … (%1)</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="257"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="378"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="379"/>
         <source>Befehl suchen …</source>
         <translation>Search command …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="394"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="303"/>
+        <source>Weitere Knöpfe</source>
+        <translation>More buttons</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="304"/>
+        <source>Weitere Knöpfe, darin aktiv: %1</source>
+        <translation>More buttons, active inside: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="378"/>
+        <source>Suchen …</source>
+        <translation>Search …</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="562"/>
         <source>Keine Treffer</source>
         <translation>No matches</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="406"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="267"/>
         <source>Helles Design</source>
         <translation>Light Theme</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="406"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="267"/>
         <source>Dunkles Design</source>
         <translation>Dark Theme</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="412"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="275"/>
         <source>MCP-Server: an (%1:%2)</source>
         <translation>MCP server: on (%1:%2)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="413"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="276"/>
         <source>MCP-Server: aus</source>
         <translation>MCP Server: off</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="418"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="289"/>
         <source>Einstellungen …</source>
         <translation>Settings …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="423"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="116"/>
         <source>Über QTmux</source>
         <translation>About QTmux</translation>
+    </message>
+</context>
+<context>
+    <name>HeaderMenu</name>
+    <message>
+        <location filename="../qml/bars/HeaderMenu.qml" line="15"/>
+        <source>Weitere Knöpfe</source>
+        <translation>More buttons</translation>
     </message>
 </context>
 <context>
@@ -2047,14 +2115,14 @@
     <message>
         <location filename="../qml/Main.qml" line="811"/>
         <location filename="../qml/Main.qml" line="2311"/>
-        <location filename="../qml/Main.qml" line="2751"/>
+        <location filename="../qml/Main.qml" line="2752"/>
         <source>Neue Session</source>
         <translation>New Session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="813"/>
         <location filename="../qml/Main.qml" line="2330"/>
-        <location filename="../qml/Main.qml" line="2758"/>
+        <location filename="../qml/Main.qml" line="2759"/>
         <source>Session schließen</source>
         <translation>Close Session</translation>
     </message>
@@ -2071,60 +2139,60 @@
     <message>
         <location filename="../qml/Main.qml" line="837"/>
         <location filename="../qml/Main.qml" line="2346"/>
-        <location filename="../qml/Main.qml" line="2851"/>
+        <location filename="../qml/Main.qml" line="2852"/>
         <source>Beenden</source>
         <translation>Quit</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2354"/>
-        <location filename="../qml/Main.qml" line="2779"/>
+        <location filename="../qml/Main.qml" line="2780"/>
         <source>Einstellungen …</source>
         <translation>Settings …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2365"/>
-        <location filename="../qml/Main.qml" line="2762"/>
+        <location filename="../qml/Main.qml" line="2763"/>
         <source>Schrift vergrößern</source>
         <translation>Increase font size</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2372"/>
-        <location filename="../qml/Main.qml" line="2763"/>
+        <location filename="../qml/Main.qml" line="2764"/>
         <source>Schrift verkleinern</source>
         <translation>Decrease font size</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="830"/>
         <location filename="../qml/Main.qml" line="2379"/>
-        <location filename="../qml/Main.qml" line="2764"/>
+        <location filename="../qml/Main.qml" line="2765"/>
         <source>Schriftgröße zurücksetzen</source>
         <translation>Reset font size</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="824"/>
         <location filename="../qml/Main.qml" line="2428"/>
-        <location filename="../qml/Main.qml" line="2767"/>
+        <location filename="../qml/Main.qml" line="2768"/>
         <source>Eingabe an alle Sessions</source>
         <translation>Send input to all sessions</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="820"/>
         <location filename="../qml/Main.qml" line="2465"/>
-        <location filename="../qml/Main.qml" line="2759"/>
+        <location filename="../qml/Main.qml" line="2760"/>
         <source>Nebeneinander teilen</source>
         <translation>Split side by side</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="821"/>
         <location filename="../qml/Main.qml" line="2472"/>
-        <location filename="../qml/Main.qml" line="2760"/>
+        <location filename="../qml/Main.qml" line="2761"/>
         <source>Untereinander teilen</source>
         <translation>Split top and bottom</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="814"/>
         <location filename="../qml/Main.qml" line="2479"/>
-        <location filename="../qml/Main.qml" line="2761"/>
+        <location filename="../qml/Main.qml" line="2762"/>
         <source>Pane schließen</source>
         <translation>Close pane</translation>
     </message>
@@ -2146,37 +2214,37 @@
         <translation type="vanished">Send input to all sessions (broadcast)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2887"/>
+        <location filename="../qml/Main.qml" line="2888"/>
         <source>Verbinden: %1</source>
         <translation>Connect: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2801"/>
+        <location filename="../qml/Main.qml" line="2802"/>
         <source>Auswahl automatisch kopieren</source>
         <translation>Copy on select</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2802"/>
+        <location filename="../qml/Main.qml" line="2803"/>
         <source>Rechtsklick fügt ein</source>
         <translation>Right-click pastes</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2804"/>
+        <location filename="../qml/Main.qml" line="2805"/>
         <source>Vor mehrzeiligem Einfügen warnen</source>
         <translation>Warn before multiline paste</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2834"/>
+        <location filename="../qml/Main.qml" line="2835"/>
         <source>Design: Wie System</source>
         <translation>Theme: Follow System</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2835"/>
+        <location filename="../qml/Main.qml" line="2836"/>
         <source>Design: Hell</source>
         <translation>Theme: Light</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2836"/>
+        <location filename="../qml/Main.qml" line="2837"/>
         <source>Design: Dunkel</source>
         <translation>Theme: Dark</translation>
     </message>
@@ -2205,110 +2273,110 @@
         <translation type="vanished">Delete</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3422"/>
+        <location filename="../qml/Main.qml" line="3423"/>
         <source>Verbindungsprofil</source>
         <translation>Connection Profile</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3482"/>
-        <location filename="../qml/Main.qml" line="3786"/>
+        <location filename="../qml/Main.qml" line="3483"/>
+        <location filename="../qml/Main.qml" line="3787"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3483"/>
+        <location filename="../qml/Main.qml" line="3484"/>
         <source>z. B. Prod-Server</source>
         <translation>e.g. Prod Server</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3484"/>
+        <location filename="../qml/Main.qml" line="3485"/>
         <source>Typ</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3507"/>
+        <location filename="../qml/Main.qml" line="3508"/>
         <source>Passwort (Vault)</source>
         <translation>Password (vault)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3517"/>
+        <location filename="../qml/Main.qml" line="3518"/>
         <source>(keines)</source>
         <translation>(none)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3532"/>
+        <location filename="../qml/Main.qml" line="3533"/>
         <source>Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.</source>
         <translation>Vault locked – unlock before connecting, otherwise no auto-fill.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3545"/>
+        <location filename="../qml/Main.qml" line="3546"/>
         <source>Programm</source>
         <translation>Program</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3546"/>
+        <location filename="../qml/Main.qml" line="3547"/>
         <source>leer = Standard-Shell</source>
         <translation>empty = default shell</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3547"/>
+        <location filename="../qml/Main.qml" line="3548"/>
         <source>Arbeitsverzeichnis</source>
         <translation>Working directory</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3548"/>
+        <location filename="../qml/Main.qml" line="3549"/>
         <source>leer = Home</source>
         <translation>empty = home</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3579"/>
+        <location filename="../qml/Main.qml" line="3580"/>
         <source>Befehle nach Verbindung (eine pro Zeile)</source>
         <translation>Commands after connect (one per line)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3598"/>
+        <location filename="../qml/Main.qml" line="3599"/>
         <source>z. B. cd ~/projekt
 source .venv/bin/activate</source>
         <translation>e.g. cd ~/project
 source .venv/bin/activate</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3604"/>
+        <location filename="../qml/Main.qml" line="3605"/>
         <source>Werden gesendet, sobald die Shell bereit ist (Shell-Integration: am ersten Prompt, sonst kurz nach Verbindungsaufbau). Geeignet für key-/agent-authentifizierte Verbindungen.</source>
         <translation>Sent as soon as the shell is ready (with shell integration: at the first prompt, otherwise shortly after connect). Suited to key/agent-authenticated connections.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3622"/>
+        <location filename="../qml/Main.qml" line="3623"/>
         <source>Zielordner für den Download</source>
         <translation>Download destination folder</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3627"/>
+        <location filename="../qml/Main.qml" line="3628"/>
         <source>Datei zum Hochladen</source>
         <translation>File to upload</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3635"/>
+        <location filename="../qml/Main.qml" line="3636"/>
         <source>SFTP – %1</source>
         <translation>SFTP – %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3650"/>
+        <location filename="../qml/Main.qml" line="3651"/>
         <source>Übergeordnetes Verzeichnis</source>
         <translation>Parent directory</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3670"/>
+        <location filename="../qml/Main.qml" line="3671"/>
         <source>Aktualisieren</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3741"/>
+        <location filename="../qml/Main.qml" line="3742"/>
         <source>Herunterladen</source>
         <translation>Download</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3752"/>
+        <location filename="../qml/Main.qml" line="3753"/>
         <source>Hochladen …</source>
         <translation>Upload …</translation>
     </message>
@@ -2385,48 +2453,48 @@ source .venv/bin/activate</translation>
     <message>
         <location filename="../qml/Main.qml" line="812"/>
         <location filename="../qml/Main.qml" line="2319"/>
-        <location filename="../qml/Main.qml" line="2750"/>
+        <location filename="../qml/Main.qml" line="2751"/>
         <source>Neues Fenster</source>
         <translation>New Window</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="815"/>
         <location filename="../qml/Main.qml" line="2486"/>
-        <location filename="../qml/Main.qml" line="2794"/>
+        <location filename="../qml/Main.qml" line="2795"/>
         <source>Nächstes Pane</source>
         <translation>Next Pane</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="816"/>
         <location filename="../qml/Main.qml" line="2493"/>
-        <location filename="../qml/Main.qml" line="2795"/>
+        <location filename="../qml/Main.qml" line="2796"/>
         <source>Vorheriges Pane</source>
         <translation>Previous Pane</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="817"/>
         <location filename="../qml/Main.qml" line="2500"/>
-        <location filename="../qml/Main.qml" line="2796"/>
+        <location filename="../qml/Main.qml" line="2797"/>
         <source>Pane zoomen</source>
         <translation>Zoom Pane</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="818"/>
         <location filename="../qml/Main.qml" line="2517"/>
-        <location filename="../qml/Main.qml" line="2792"/>
+        <location filename="../qml/Main.qml" line="2793"/>
         <source>Nächste Session</source>
         <translation>Next session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="819"/>
         <location filename="../qml/Main.qml" line="2524"/>
-        <location filename="../qml/Main.qml" line="2793"/>
+        <location filename="../qml/Main.qml" line="2794"/>
         <source>Vorige Session</source>
         <translation>Previous session</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="823"/>
-        <location filename="../qml/Main.qml" line="2791"/>
+        <location filename="../qml/Main.qml" line="2792"/>
         <source>Suchen (Scrollback)</source>
         <translation>Search (Scrollback)</translation>
     </message>
@@ -2448,21 +2516,21 @@ source .venv/bin/activate</translation>
     <message>
         <location filename="../qml/Main.qml" line="831"/>
         <location filename="../qml/Main.qml" line="2412"/>
-        <location filename="../qml/Main.qml" line="2765"/>
+        <location filename="../qml/Main.qml" line="2766"/>
         <source>Bildschirm leeren</source>
         <translation>Clear screen</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="832"/>
         <location filename="../qml/Main.qml" line="2420"/>
-        <location filename="../qml/Main.qml" line="2766"/>
+        <location filename="../qml/Main.qml" line="2767"/>
         <source>Terminal-Eingabe zurücksetzen</source>
         <translation>Reset terminal input</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="834"/>
-        <location filename="../qml/Main.qml" line="4069"/>
-        <location filename="../qml/Main.qml" line="4136"/>
+        <location filename="../qml/Main.qml" line="4070"/>
+        <location filename="../qml/Main.qml" line="4137"/>
         <source>Übersicht</source>
         <translation>Overview</translation>
     </message>
@@ -2473,7 +2541,7 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1053"/>
-        <location filename="../qml/Main.qml" line="4060"/>
+        <location filename="../qml/Main.qml" line="4061"/>
         <source>Keine aktive Session.</source>
         <translation>No active session.</translation>
     </message>
@@ -2564,7 +2632,7 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2402"/>
-        <location filename="../qml/Main.qml" line="2776"/>
+        <location filename="../qml/Main.qml" line="2777"/>
         <source>Statusleiste anzeigen</source>
         <translation>Show status bar</translation>
     </message>
@@ -2574,7 +2642,7 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2500"/>
-        <location filename="../qml/Main.qml" line="2796"/>
+        <location filename="../qml/Main.qml" line="2797"/>
         <source>Pane-Zoom aufheben</source>
         <translation>Unzoom Pane</translation>
     </message>
@@ -2589,19 +2657,19 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2573"/>
-        <location filename="../qml/Main.qml" line="2848"/>
+        <location filename="../qml/Main.qml" line="2849"/>
         <source>Nach Updates suchen …</source>
         <translation>Check for Updates …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2589"/>
-        <location filename="../qml/Main.qml" line="2842"/>
+        <location filename="../qml/Main.qml" line="2843"/>
         <source>Alles auswählen</source>
         <translation>Select all</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2607"/>
-        <location filename="../qml/Main.qml" line="2845"/>
+        <location filename="../qml/Main.qml" line="2846"/>
         <source>Agent-Ereignisse …</source>
         <translation>Agent events …</translation>
     </message>
@@ -2612,13 +2680,13 @@ source .venv/bin/activate</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2622"/>
-        <location filename="../qml/Main.qml" line="2846"/>
+        <location filename="../qml/Main.qml" line="2847"/>
         <source>Dokumentation</source>
         <translation>Documentation</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2628"/>
-        <location filename="../qml/Main.qml" line="2847"/>
+        <location filename="../qml/Main.qml" line="2848"/>
         <source>Tastenkürzel-Übersicht</source>
         <translation>Keyboard shortcuts</translation>
     </message>
@@ -2736,134 +2804,134 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">Click: toggle theme · right-click: appearance</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2752"/>
+        <location filename="../qml/Main.qml" line="2753"/>
         <source>In die Warteschlange einreihen …</source>
         <translation>Add to queue …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2771"/>
+        <location filename="../qml/Main.qml" line="2772"/>
         <source>Seitenleiste ausklappen</source>
         <translation>Expand sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2772"/>
+        <location filename="../qml/Main.qml" line="2773"/>
         <source>Seitenleiste einklappen</source>
         <translation>Collapse sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2775"/>
+        <location filename="../qml/Main.qml" line="2776"/>
         <source>Statusleiste ausblenden</source>
         <translation>Hide status bar</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2785"/>
+        <location filename="../qml/Main.qml" line="2786"/>
         <source>MCP-Netzzugang: eingeschaltet (%1) …</source>
         <translation>MCP network access: on (%1) …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2786"/>
+        <location filename="../qml/Main.qml" line="2787"/>
         <source>MCP im Netzwerk erreichbar machen …</source>
         <translation>Make MCP reachable over the network …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2797"/>
+        <location filename="../qml/Main.qml" line="2798"/>
         <source>Ligaturen umschalten</source>
         <translation>Toggle Ligatures</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2798"/>
+        <location filename="../qml/Main.qml" line="2799"/>
         <source>GPU-Rendering umschalten</source>
         <translation>Toggle GPU Rendering</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2799"/>
+        <location filename="../qml/Main.qml" line="2800"/>
         <source>Hyperlinks der Programme nicht mehr ankündigen</source>
         <translation>Stop announcing hyperlink support to programs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2799"/>
+        <location filename="../qml/Main.qml" line="2800"/>
         <source>Programmen melden, dass QTmux Hyperlinks versteht</source>
         <translation>Tell programs that QTmux understands hyperlinks</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2803"/>
+        <location filename="../qml/Main.qml" line="2804"/>
         <source>Programme dürfen die Zwischenablage füllen</source>
         <translation>Programs may set the clipboard</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2805"/>
+        <location filename="../qml/Main.qml" line="2806"/>
         <source>Mausrad in Vollbild-Anwendungen: nur auf Anforderung</source>
         <translation>Mouse wheel in full-screen applications: only when requested</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2806"/>
+        <location filename="../qml/Main.qml" line="2807"/>
         <source>Mausrad in Vollbild-Anwendungen: immer</source>
         <translation>Mouse wheel in full-screen applications: always</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2808"/>
+        <location filename="../qml/Main.qml" line="2809"/>
         <source>Sessions wiederherstellen: gar nicht</source>
         <translation>Restore sessions: not at all</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2809"/>
+        <location filename="../qml/Main.qml" line="2810"/>
         <source>Sessions wiederherstellen: ohne Verlauf</source>
         <translation>Restore sessions: without history</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2810"/>
+        <location filename="../qml/Main.qml" line="2811"/>
         <source>Sessions wiederherstellen: alles</source>
         <translation>Restore sessions: everything</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2811"/>
+        <location filename="../qml/Main.qml" line="2812"/>
         <source>Ruhezustand wieder zulassen</source>
         <translation>Allow sleep again</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2811"/>
+        <location filename="../qml/Main.qml" line="2812"/>
         <source>Ruhezustand verhindern, solange Agenten arbeiten</source>
         <translation>Prevent sleep while agents are working</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2814"/>
+        <location filename="../qml/Main.qml" line="2815"/>
         <source>Arbeitsverzeichnis öffnen</source>
         <translation>Open working directory</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2815"/>
+        <location filename="../qml/Main.qml" line="2816"/>
         <source>Pfad kopieren</source>
         <translation>Copy path</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2817"/>
+        <location filename="../qml/Main.qml" line="2818"/>
         <source>Diese Session hat kein Arbeitsverzeichnis.</source>
         <translation>This session has no working directory.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2818"/>
-        <location filename="../qml/Main.qml" line="4524"/>
+        <location filename="../qml/Main.qml" line="2819"/>
+        <location filename="../qml/Main.qml" line="4525"/>
         <source>Pfad kopiert: %1</source>
         <translation>Path copied: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2820"/>
+        <location filename="../qml/Main.qml" line="2821"/>
         <source>Seitenleiste mit der Tastatur bedienen</source>
         <translation>Use the sidebar with the keyboard</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2822"/>
+        <location filename="../qml/Main.qml" line="2823"/>
         <source>Wiederherstellungsbericht zeigen</source>
         <translation>Show restore report</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2825"/>
-        <location filename="../qml/Main.qml" line="3072"/>
+        <location filename="../qml/Main.qml" line="2826"/>
+        <location filename="../qml/Main.qml" line="3073"/>
         <source>Familie anlegen …</source>
         <translation>Create family …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2827"/>
+        <location filename="../qml/Main.qml" line="2828"/>
         <source>Agenten beim Start wiederherstellen</source>
         <translation>Restore agents on start</translation>
     </message>
@@ -2872,22 +2940,22 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">Continue agent conversation</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2837"/>
+        <location filename="../qml/Main.qml" line="2838"/>
         <source>Sprache: Deutsch</source>
         <translation>Language: German</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2838"/>
+        <location filename="../qml/Main.qml" line="2839"/>
         <source>Sprache: English</source>
         <translation>Language: English</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2855"/>
+        <location filename="../qml/Main.qml" line="2856"/>
         <source>Quake-Modus umschalten</source>
         <translation>Toggle Quake Mode</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2861"/>
+        <location filename="../qml/Main.qml" line="2862"/>
         <source>Neue Plugin-Session</source>
         <translation>New plugin session</translation>
     </message>
@@ -2908,27 +2976,27 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">Remove session from group</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2916"/>
+        <location filename="../qml/Main.qml" line="2917"/>
         <source>Gruppe umbenennen: %1 …</source>
         <translation>Rename group: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2919"/>
+        <location filename="../qml/Main.qml" line="2920"/>
         <source>Gruppe auflösen: %1</source>
         <translation>Dissolve group: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2983"/>
+        <location filename="../qml/Main.qml" line="2984"/>
         <source>&amp;Datei</source>
         <translation>&amp;File</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3016"/>
+        <location filename="../qml/Main.qml" line="3017"/>
         <source>&amp;Bearbeiten</source>
         <translation>&amp;Edit</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3030"/>
+        <location filename="../qml/Main.qml" line="3031"/>
         <source>&amp;Ansicht</source>
         <translation>&amp;View</translation>
     </message>
@@ -2937,7 +3005,7 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">&amp;Language</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3133"/>
+        <location filename="../qml/Main.qml" line="3134"/>
         <source>A&amp;gent</source>
         <translation>A&amp;gent</translation>
     </message>
@@ -2946,7 +3014,7 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">Agent &amp;Control</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3163"/>
+        <location filename="../qml/Main.qml" line="3164"/>
         <source>&amp;Hilfe</source>
         <translation>&amp;Help</translation>
     </message>
@@ -3023,143 +3091,143 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation type="vanished">Lock</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3774"/>
+        <location filename="../qml/Main.qml" line="3775"/>
         <source>Geheimnis</source>
         <translation>Secret</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3787"/>
+        <location filename="../qml/Main.qml" line="3788"/>
         <source>z. B. ssh/prod</source>
         <translation>e.g. ssh/prod</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3788"/>
+        <location filename="../qml/Main.qml" line="3789"/>
         <source>Wert</source>
         <translation>Value</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3789"/>
+        <location filename="../qml/Main.qml" line="3790"/>
         <source>Passwort / Token / Passphrase</source>
         <translation>Password / token / passphrase</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3791"/>
+        <location filename="../qml/Main.qml" line="3792"/>
         <source>Wert anzeigen</source>
         <translation>Show value</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3799"/>
+        <location filename="../qml/Main.qml" line="3800"/>
         <source>Master-Passwort ändern</source>
         <translation>Change master password</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3806"/>
+        <location filename="../qml/Main.qml" line="3807"/>
         <source>Aktuelles Master-Passwort</source>
         <translation>Current master password</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3807"/>
+        <location filename="../qml/Main.qml" line="3808"/>
         <source>Neues Master-Passwort</source>
         <translation>New master password</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3808"/>
+        <location filename="../qml/Main.qml" line="3809"/>
         <source>Neues Passwort bestätigen</source>
         <translation>Confirm new password</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3811"/>
+        <location filename="../qml/Main.qml" line="3812"/>
         <source>Ändern</source>
         <translation>Change</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3814"/>
+        <location filename="../qml/Main.qml" line="3815"/>
         <source>Bitte ein neues Passwort eingeben.</source>
         <translation>Please enter a new password.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3815"/>
+        <location filename="../qml/Main.qml" line="3816"/>
         <source>Die neuen Passwörter stimmen nicht überein.</source>
         <translation>The new passwords do not match.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3816"/>
+        <location filename="../qml/Main.qml" line="3817"/>
         <source>Das aktuelle Master-Passwort ist falsch.</source>
         <translation>The current master password is wrong.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3839"/>
+        <location filename="../qml/Main.qml" line="3840"/>
         <source>QTmux — plattformübergreifender Multi-KI-Agenten-Terminal.
 Version %1</source>
         <translation>QTmux — cross-platform multi-AI-agent terminal.
 Version %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3875"/>
+        <location filename="../qml/Main.qml" line="3876"/>
         <source>Farbschema importieren</source>
         <translation>Import color scheme</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3876"/>
+        <location filename="../qml/Main.qml" line="3877"/>
         <source>Farbschemata (*.itermcolors *.Xresources *.conf *.txt)</source>
         <translation>Color schemes (*.itermcolors *.Xresources *.conf *.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3877"/>
+        <location filename="../qml/Main.qml" line="3878"/>
         <source>Alle Dateien (*)</source>
         <translation>All files (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3886"/>
+        <location filename="../qml/Main.qml" line="3887"/>
         <source>Import fehlgeschlagen</source>
         <translation>Import failed</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3892"/>
+        <location filename="../qml/Main.qml" line="3893"/>
         <source>Die Datei konnte nicht als Farbschema gelesen werden (unterstützt: iTerm .itermcolors, Xresources, Ghostty).</source>
         <translation>The file could not be read as a color scheme (supported: iTerm .itermcolors, Xresources, Ghostty).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3904"/>
+        <location filename="../qml/Main.qml" line="3905"/>
         <source>Zum Projekt „%1“ hinzugefügt.</source>
         <translation>Added to project “%1”.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3932"/>
+        <location filename="../qml/Main.qml" line="3933"/>
         <source>Die neue Sitzung der Familie „%1“ ist schon wieder geschlossen.</source>
         <translation>The new session of the family “%1” has already been closed again.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3933"/>
+        <location filename="../qml/Main.qml" line="3934"/>
         <source>Meta-Coordinator der Familie „%1“ angelegt.</source>
         <translation>Meta coordinator of the family “%1” created.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4074"/>
+        <location filename="../qml/Main.qml" line="4075"/>
         <source>Projekteinstellungen: %1 …</source>
         <translation>Project settings: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4078"/>
+        <location filename="../qml/Main.qml" line="4079"/>
         <source>Rollensatz für die Familie: %1 …</source>
         <translation>Role set for the family: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4225"/>
+        <location filename="../qml/Main.qml" line="4226"/>
         <source>Mehrzeilig einfügen?</source>
         <translation>Paste multiple lines?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4234"/>
+        <location filename="../qml/Main.qml" line="4235"/>
         <source>Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?</source>
         <translation>The clipboard has %1 lines and may run multiple commands. Paste anyway?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2916"/>
-        <location filename="../qml/Main.qml" line="2919"/>
-        <location filename="../qml/Main.qml" line="2922"/>
-        <location filename="../qml/Main.qml" line="2925"/>
-        <location filename="../qml/Main.qml" line="3089"/>
+        <location filename="../qml/Main.qml" line="2917"/>
+        <location filename="../qml/Main.qml" line="2920"/>
+        <location filename="../qml/Main.qml" line="2923"/>
+        <location filename="../qml/Main.qml" line="2926"/>
+        <location filename="../qml/Main.qml" line="3090"/>
         <source>Gruppe</source>
         <translation>Group</translation>
     </message>
@@ -3176,12 +3244,12 @@ Version %1</translation>
         <translation type="vanished">Group: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3113"/>
+        <location filename="../qml/Main.qml" line="3114"/>
         <source>Neue Gruppe …</source>
         <translation>New group …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2849"/>
+        <location filename="../qml/Main.qml" line="2850"/>
         <source>Beim Start automatisch nach Updates suchen</source>
         <translation>Check for updates automatically at startup</translation>
     </message>
@@ -3190,32 +3258,32 @@ Version %1</translation>
         <translation type="vanished">MCP server: on (%1:%2)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2988"/>
+        <location filename="../qml/Main.qml" line="2989"/>
         <source>Neu</source>
         <translation>New</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3032"/>
+        <location filename="../qml/Main.qml" line="3033"/>
         <source>Teilen</source>
         <translation>Split</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3048"/>
+        <location filename="../qml/Main.qml" line="3049"/>
         <source>Zoom</source>
         <translation>Zoom</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3078"/>
+        <location filename="../qml/Main.qml" line="3079"/>
         <source>&amp;Session</source>
         <translation>&amp;Session</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3118"/>
+        <location filename="../qml/Main.qml" line="3119"/>
         <source>Aus Gruppe entfernen</source>
         <translation>Remove from group</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3158"/>
+        <location filename="../qml/Main.qml" line="3159"/>
         <source>&amp;Fenster</source>
         <translation>&amp;Window</translation>
     </message>
@@ -3244,13 +3312,13 @@ Version %1</translation>
         <translation type="vanished">Can&apos;t be restored exactly</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4066"/>
+        <location filename="../qml/Main.qml" line="4067"/>
         <source>Rolle und Zugehörigkeit …</source>
         <translation>Role and membership …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2330"/>
-        <location filename="../qml/Main.qml" line="4069"/>
+        <location filename="../qml/Main.qml" line="4070"/>
         <source>Übersicht schließen</source>
         <translation>Close overview</translation>
     </message>
@@ -3275,72 +3343,72 @@ Version %1</translation>
         <translation type="vanished">Dissolve group</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4293"/>
+        <location filename="../qml/Main.qml" line="4294"/>
         <source>In die Warteschlange einreihen</source>
         <translation>Add to queue</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4312"/>
+        <location filename="../qml/Main.qml" line="4313"/>
         <source>Der Text wird abgeschickt, sobald die Session frei ist. Arbeitet dort gerade ein Agent, wartet er — so landet er nicht mitten in dessen Ausgabe.</source>
         <translation>The text is sent as soon as the session is free. If an agent is working there, it waits — so it does not end up in the middle of that agent&apos;s output.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4317"/>
+        <location filename="../qml/Main.qml" line="4318"/>
         <source>z. B. Danach bitte die Tests laufen lassen</source>
         <translation>e.g. Afterwards please run the tests</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4334"/>
+        <location filename="../qml/Main.qml" line="4335"/>
         <source>Wartende Nachrichten</source>
         <translation>Waiting messages</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4364"/>
+        <location filename="../qml/Main.qml" line="4365"/>
         <source>Sie haben in Session #%1 getippt und noch nicht abgeschickt. Die Nachrichten warten, bis Sie dort mit Enter abschicken oder mit Strg+C verwerfen — so landet nichts in Ihrem Entwurf.</source>
         <translation>You have typed in session #%1 and not sent it yet. The messages wait until you send with Enter or discard with Ctrl+C there — so nothing ends up in your draft.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4365"/>
+        <location filename="../qml/Main.qml" line="4366"/>
         <source>Die Nachrichten gehen an Session #%1, sobald sie frei ist.</source>
         <translation>The messages go to session #%1 as soon as it is free.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4370"/>
+        <location filename="../qml/Main.qml" line="4371"/>
         <source>Es wartet nichts mehr.</source>
         <translation>Nothing is waiting any more.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4399"/>
+        <location filename="../qml/Main.qml" line="4400"/>
         <source>Von %1</source>
         <translation>From %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4399"/>
+        <location filename="../qml/Main.qml" line="4400"/>
         <source>Absender unbekannt</source>
         <translation>Sender unknown</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4405"/>
+        <location filename="../qml/Main.qml" line="4406"/>
         <source>Entfernen</source>
         <translation>Remove</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4435"/>
+        <location filename="../qml/Main.qml" line="4436"/>
         <source>Meine Eingabezeile ist leer — jetzt zustellen</source>
         <translation>My input line is empty — deliver now</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4451"/>
+        <location filename="../qml/Main.qml" line="4452"/>
         <source>Nur wählen, wenn in der Eingabezeile der Session nichts von Ihnen steht. Sonst wird die Nachricht an Ihren Text angehängt und mit ihm abgeschickt.</source>
         <translation>Only choose this if nothing of yours is in the session’s input line. Otherwise the message is appended to your text and sent along with it.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4461"/>
+        <location filename="../qml/Main.qml" line="4462"/>
         <source>Gruppe umbenennen</source>
         <translation>Rename group</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4461"/>
+        <location filename="../qml/Main.qml" line="4462"/>
         <source>Neue Gruppe</source>
         <translation>New group</translation>
     </message>
@@ -3349,17 +3417,17 @@ Version %1</translation>
         <translation type="vanished">Sessions in a group are listed together in the sidebar and can be collapsed and expanded as one.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4486"/>
+        <location filename="../qml/Main.qml" line="4487"/>
         <source>z. B. Release 1.5</source>
         <translation>e.g. Release 1.5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4585"/>
+        <location filename="../qml/Main.qml" line="4586"/>
         <source>QTmux beenden?</source>
         <translation>Quit QTmux?</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4627"/>
+        <location filename="../qml/Main.qml" line="4628"/>
         <source>… und %1 weitere</source>
         <translation>… and %1 more</translation>
     </message>
@@ -3372,7 +3440,7 @@ Version %1</translation>
         <translation type="vanished">GPU glyph atlas (faster; off = QPainter fallback)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2807"/>
+        <location filename="../qml/Main.qml" line="2808"/>
         <source>Vor dem Beenden nachfragen</source>
         <translation>Ask before quitting</translation>
     </message>
@@ -3447,14 +3515,14 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="835"/>
-        <location filename="../qml/Main.qml" line="2872"/>
+        <location filename="../qml/Main.qml" line="2873"/>
         <source>Einstellungen</source>
         <translation>Settings</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="454"/>
-        <location filename="../qml/Main.qml" line="2861"/>
-        <location filename="../qml/Main.qml" line="2996"/>
+        <location filename="../qml/Main.qml" line="2862"/>
+        <location filename="../qml/Main.qml" line="2997"/>
         <source>%1 (Plugin)</source>
         <translation>%1 (Plugin)</translation>
     </message>
@@ -3465,7 +3533,7 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2553"/>
-        <location filename="../qml/Main.qml" line="2757"/>
+        <location filename="../qml/Main.qml" line="2758"/>
         <source>Secrets-Vault …</source>
         <translation>Secrets Vault …</translation>
     </message>
@@ -3477,7 +3545,7 @@ Version %1</translation>
         </translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4481"/>
+        <location filename="../qml/Main.qml" line="4482"/>
         <source>Fenster einer Gruppe stehen in der Seitenleiste zusammen und lassen sich gemeinsam ein- und ausklappen.</source>
         <translation>Windows in a group are listed together in the sidebar and can be collapsed and expanded as one.</translation>
     </message>
@@ -3503,27 +3571,27 @@ Version %1</translation>
         <translation type="vanished">Close Window</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4552"/>
+        <location filename="../qml/Main.qml" line="4553"/>
         <source>Fenster umbenennen</source>
         <translation>Rename Window</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4567"/>
+        <location filename="../qml/Main.qml" line="4568"/>
         <source>Leer lassen = automatischer Name (Titel des aktiven Panes).</source>
         <translation>Leave empty = automatic name (title of the active pane).</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4572"/>
+        <location filename="../qml/Main.qml" line="4573"/>
         <source>z. B. Build, Server, Logs</source>
         <translation>e.g. Build, Server, Logs</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4597"/>
+        <location filename="../qml/Main.qml" line="4598"/>
         <source>Beim Beenden werden alle offenen Sitzungen samt ihrer laufenden Prozesse und Verbindungen geschlossen.</source>
         <translation>Quitting closes all open sessions along with their running processes and connections.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4600"/>
+        <location filename="../qml/Main.qml" line="4601"/>
         <source>Offene Sitzungen:</source>
         <translation>Open sessions:</translation>
     </message>
@@ -3589,7 +3657,7 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1015"/>
-        <location filename="../qml/Main.qml" line="2933"/>
+        <location filename="../qml/Main.qml" line="2934"/>
         <source>Fenster</source>
         <translation>Window</translation>
     </message>
@@ -3643,13 +3711,13 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="833"/>
-        <location filename="../qml/Main.qml" line="2768"/>
+        <location filename="../qml/Main.qml" line="2769"/>
         <source>Design umschalten</source>
         <translation>Toggle theme</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="829"/>
-        <location filename="../qml/Main.qml" line="2780"/>
+        <location filename="../qml/Main.qml" line="2781"/>
         <source>MCP-Server umschalten</source>
         <translation>Toggle MCP server</translation>
     </message>
@@ -3658,7 +3726,7 @@ Version %1</translation>
         <translation type="vanished">Session %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2933"/>
+        <location filename="../qml/Main.qml" line="2934"/>
         <source>Wechseln zu: %1</source>
         <translation>Switch to: %1</translation>
     </message>
@@ -3676,49 +3744,49 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2539"/>
-        <location filename="../qml/Main.qml" line="2755"/>
+        <location filename="../qml/Main.qml" line="2756"/>
         <source>Neue serielle Verbindung …</source>
         <translation>New Serial Connection …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3377"/>
+        <location filename="../qml/Main.qml" line="3378"/>
         <source>Serielle Verbindung</source>
         <translation>Serial Connection</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3358"/>
-        <location filename="../qml/Main.qml" line="3394"/>
-        <location filename="../qml/Main.qml" line="3503"/>
-        <location filename="../qml/Main.qml" line="3558"/>
+        <location filename="../qml/Main.qml" line="3359"/>
+        <location filename="../qml/Main.qml" line="3395"/>
+        <location filename="../qml/Main.qml" line="3504"/>
+        <location filename="../qml/Main.qml" line="3559"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3400"/>
-        <location filename="../qml/Main.qml" line="3560"/>
+        <location filename="../qml/Main.qml" line="3401"/>
+        <location filename="../qml/Main.qml" line="3561"/>
         <source>Baudrate</source>
         <translation>Baud Rate</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3410"/>
+        <location filename="../qml/Main.qml" line="3411"/>
         <source>Keine seriellen Ports gefunden.</source>
         <translation>No serial ports found.</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="740"/>
-        <location filename="../qml/Main.qml" line="3488"/>
+        <location filename="../qml/Main.qml" line="3489"/>
         <source>Shell</source>
         <translation>Shell</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="740"/>
-        <location filename="../qml/Main.qml" line="3488"/>
+        <location filename="../qml/Main.qml" line="3489"/>
         <source>SSH</source>
         <translation>SSH</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="740"/>
-        <location filename="../qml/Main.qml" line="3488"/>
+        <location filename="../qml/Main.qml" line="3489"/>
         <source>Seriell</source>
         <translation>Serial</translation>
     </message>
@@ -3739,83 +3807,83 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2532"/>
-        <location filename="../qml/Main.qml" line="2754"/>
+        <location filename="../qml/Main.qml" line="2755"/>
         <source>Neue SSH-Verbindung …</source>
         <translation>New SSH Connection …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2546"/>
-        <location filename="../qml/Main.qml" line="2756"/>
+        <location filename="../qml/Main.qml" line="2757"/>
         <source>Verbindungen verwalten …</source>
         <translation>Manage Connections …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2830"/>
+        <location filename="../qml/Main.qml" line="2831"/>
         <source>Unterhaltung fortsetzen: gar nicht</source>
         <translation>Continue conversation: not at all</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2831"/>
+        <location filename="../qml/Main.qml" line="2832"/>
         <source>Unterhaltung fortsetzen: jüngste im Verzeichnis</source>
         <translation>Continue conversation: most recent in directory</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2832"/>
+        <location filename="../qml/Main.qml" line="2833"/>
         <source>Unterhaltung fortsetzen: Auswahl beim Start</source>
         <translation>Continue conversation: pick at startup</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2833"/>
+        <location filename="../qml/Main.qml" line="2834"/>
         <source>Unterhaltung fortsetzen: gemeldete Sitzung</source>
         <translation>Continue conversation: reported session</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2844"/>
+        <location filename="../qml/Main.qml" line="2845"/>
         <source>Fenster umbenennen …</source>
         <translation>Rename window …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2871"/>
+        <location filename="../qml/Main.qml" line="2872"/>
         <source>Standard-Shell: %1</source>
         <translation>Default shell: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2880"/>
+        <location filename="../qml/Main.qml" line="2881"/>
         <source>Einstellungen: %1 …</source>
         <translation>Settings: %1 …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2894"/>
+        <location filename="../qml/Main.qml" line="2895"/>
         <source>SFTP: %1</source>
         <translation>SFTP: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2904"/>
+        <location filename="../qml/Main.qml" line="2905"/>
         <source>Aktives Fenster</source>
         <translation>Active Window</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2905"/>
+        <location filename="../qml/Main.qml" line="2906"/>
         <source>Fenster gruppieren …</source>
         <translation>Group Window …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2909"/>
+        <location filename="../qml/Main.qml" line="2910"/>
         <source>Fenster zu Gruppe: %1</source>
         <translation>Window to Group: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2913"/>
+        <location filename="../qml/Main.qml" line="2914"/>
         <source>Fenster aus Gruppe nehmen</source>
         <translation>Remove Window from Group</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2922"/>
+        <location filename="../qml/Main.qml" line="2923"/>
         <source>Gruppe nach oben: %1</source>
         <translation>Move Group Up: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2925"/>
+        <location filename="../qml/Main.qml" line="2926"/>
         <source>Gruppe nach unten: %1</source>
         <translation>Move Group Down: %1</translation>
     </message>
@@ -3852,36 +3920,36 @@ Version %1</translation>
         <translation type="vanished">Reported session</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3282"/>
+        <location filename="../qml/Main.qml" line="3283"/>
         <source>⟫ Eingabe geht an ALLE Sessions — Strg/Cmd+Umschalt+B zum Beenden</source>
         <translation>⟫ Input goes to ALL sessions — Ctrl/Cmd+Shift+B to stop</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3327"/>
+        <location filename="../qml/Main.qml" line="3328"/>
         <source>SSH-Verbindung</source>
         <translation>SSH Connection</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3354"/>
-        <location filename="../qml/Main.qml" line="3499"/>
+        <location filename="../qml/Main.qml" line="3355"/>
+        <location filename="../qml/Main.qml" line="3500"/>
         <source>Host</source>
         <translation>Host</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3356"/>
-        <location filename="../qml/Main.qml" line="3501"/>
+        <location filename="../qml/Main.qml" line="3357"/>
+        <location filename="../qml/Main.qml" line="3502"/>
         <source>Benutzer</source>
         <translation>User</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3360"/>
-        <location filename="../qml/Main.qml" line="3505"/>
+        <location filename="../qml/Main.qml" line="3361"/>
+        <location filename="../qml/Main.qml" line="3506"/>
         <source>Identity-Datei</source>
         <translation>Identity File</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3364"/>
-        <location filename="../qml/Main.qml" line="3571"/>
+        <location filename="../qml/Main.qml" line="3365"/>
+        <location filename="../qml/Main.qml" line="3572"/>
         <source>Passwort/Schlüssel werden im Terminal abgefragt (System-ssh).</source>
         <translation>Password/key will be requested in the terminal (system ssh).</translation>
     </message>
@@ -3915,13 +3983,13 @@ Version %1</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2440"/>
-        <location filename="../qml/Main.qml" line="2789"/>
+        <location filename="../qml/Main.qml" line="2790"/>
         <source>Kopieren</source>
         <translation>Copy</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2448"/>
-        <location filename="../qml/Main.qml" line="2790"/>
+        <location filename="../qml/Main.qml" line="2791"/>
         <source>Einfügen</source>
         <translation>Paste</translation>
     </message>
@@ -3938,7 +4006,7 @@ Version %1</translation>
         <translation type="vanished">Agent</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3135"/>
+        <location filename="../qml/Main.qml" line="3136"/>
         <source>Neue Agent-Session …</source>
         <translation>New Agent Session …</translation>
     </message>
@@ -3949,8 +4017,8 @@ Version %1</translation>
     <message>
         <location filename="../qml/Main.qml" line="836"/>
         <location filename="../qml/Main.qml" line="2579"/>
-        <location filename="../qml/Main.qml" line="2850"/>
-        <location filename="../qml/Main.qml" line="3827"/>
+        <location filename="../qml/Main.qml" line="2851"/>
+        <location filename="../qml/Main.qml" line="3828"/>
         <source>Über QTmux</source>
         <translation>About QTmux</translation>
     </message>
@@ -3984,44 +4052,44 @@ Qt %1</translation>
         <translation>Project: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2824"/>
-        <location filename="../qml/Main.qml" line="3066"/>
+        <location filename="../qml/Main.qml" line="2825"/>
+        <location filename="../qml/Main.qml" line="3067"/>
         <source>Projekt anlegen …</source>
         <translation>Create project …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2826"/>
-        <location filename="../qml/Main.qml" line="3142"/>
+        <location filename="../qml/Main.qml" line="2827"/>
+        <location filename="../qml/Main.qml" line="3143"/>
         <source>Rollensatz anlegen …</source>
         <translation>Create role set …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3903"/>
+        <location filename="../qml/Main.qml" line="3904"/>
         <source>Projekt „%1“ angelegt.</source>
         <translation>Project “%1” created.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3919"/>
+        <location filename="../qml/Main.qml" line="3920"/>
         <source>Verzeichnis für das Projekt</source>
         <translation>Directory for the project</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3938"/>
+        <location filename="../qml/Main.qml" line="3939"/>
         <source>Rollensatz angelegt: %1 Sitzungen im Projekt „%2“.</source>
         <translation>Role set created: %1 sessions in project “%2”.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3943"/>
+        <location filename="../qml/Main.qml" line="3944"/>
         <source>Verzeichnis für den Rollensatz</source>
         <translation>Directory for the role set</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3936"/>
+        <location filename="../qml/Main.qml" line="3937"/>
         <source>Alle neuen Sitzungen im Projekt „%1“ sind schon wieder geschlossen.</source>
         <translation>All new sessions in project “%1” have already been closed again.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3937"/>
+        <location filename="../qml/Main.qml" line="3938"/>
         <source>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</source>
         <translation>Role set created: 1 session in project “%1”.</translation>
     </message>
@@ -6817,9 +6885,9 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
 <context>
     <name>StatusBar</name>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="271"/>
+        <location filename="../qml/bars/StatusBar.qml" line="268"/>
+        <location filename="../qml/bars/StatusBar.qml" line="273"/>
         <location filename="../qml/bars/StatusBar.qml" line="276"/>
-        <location filename="../qml/bars/StatusBar.qml" line="279"/>
         <source>keine Session</source>
         <translation>no session</translation>
     </message>
@@ -6919,163 +6987,163 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="94"/>
-        <location filename="../qml/bars/StatusBar.qml" line="140"/>
+        <location filename="../qml/bars/StatusBar.qml" line="137"/>
         <source>Vault offen</source>
         <translation>Vault unlocked</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="94"/>
-        <location filename="../qml/bars/StatusBar.qml" line="140"/>
+        <location filename="../qml/bars/StatusBar.qml" line="137"/>
         <source>Vault zu</source>
         <translation>Vault locked</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="125"/>
+        <location filename="../qml/bars/StatusBar.qml" line="122"/>
         <source>1 Sitzung insgesamt</source>
         <translation>1 session in total</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="125"/>
+        <location filename="../qml/bars/StatusBar.qml" line="122"/>
         <source>%1 Sitzungen insgesamt</source>
         <translation>%1 sessions in total</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="126"/>
+        <location filename="../qml/bars/StatusBar.qml" line="123"/>
         <source>1 Entscheidung wartet auf Sie</source>
         <translation>1 decision is waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="126"/>
+        <location filename="../qml/bars/StatusBar.qml" line="123"/>
         <source>%1 Entscheidungen warten auf Sie</source>
         <translation>%1 decisions are waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="127"/>
+        <location filename="../qml/bars/StatusBar.qml" line="124"/>
         <source>1 Sitzung wartet auf Eingabe</source>
         <translation>1 session is waiting for input</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="127"/>
+        <location filename="../qml/bars/StatusBar.qml" line="124"/>
         <source>%1 Sitzungen warten auf Eingabe</source>
         <translation>%1 sessions are waiting for input</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="128"/>
+        <location filename="../qml/bars/StatusBar.qml" line="125"/>
         <source>1 Sitzung meldet einen Fehler</source>
         <translation>1 session reports an error</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="128"/>
+        <location filename="../qml/bars/StatusBar.qml" line="125"/>
         <source>%1 Sitzungen melden einen Fehler</source>
         <translation>%1 sessions report an error</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="129"/>
+        <location filename="../qml/bars/StatusBar.qml" line="126"/>
         <source>1 Sitzung steht still</source>
         <translation>1 session is stalled</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="129"/>
+        <location filename="../qml/bars/StatusBar.qml" line="126"/>
         <source>%1 Sitzungen stehen still</source>
         <translation>%1 sessions are stalled</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="130"/>
+        <location filename="../qml/bars/StatusBar.qml" line="127"/>
         <source>1 Agent ist nicht mit seinem Gespräch zurück</source>
         <translation>1 agent isn’t back with its conversation</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="131"/>
+        <location filename="../qml/bars/StatusBar.qml" line="128"/>
         <source>%1 Agenten sind nicht mit ihrem Gespräch zurück</source>
         <translation>%1 agents aren’t back with their conversation</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="132"/>
+        <location filename="../qml/bars/StatusBar.qml" line="129"/>
         <source>%1 Meldungen</source>
         <translation>%1 messages</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="135"/>
+        <location filename="../qml/bars/StatusBar.qml" line="132"/>
         <source>Terminal %1 Spalten, %2 Zeilen, UTF-8</source>
         <translation>Terminal %1 columns, %2 rows, UTF-8</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="137"/>
+        <location filename="../qml/bars/StatusBar.qml" line="134"/>
         <source>MCP-Server aus</source>
         <translation>MCP server off</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="138"/>
+        <location filename="../qml/bars/StatusBar.qml" line="135"/>
         <source>MCP-Server aus dem Netz erreichbar, Port %1</source>
         <translation>MCP server reachable from the network, port %1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="139"/>
+        <location filename="../qml/bars/StatusBar.qml" line="136"/>
         <source>MCP-Server an, nur dieser Rechner, Port %1</source>
         <translation>MCP server on, this computer only, port %1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="141"/>
+        <location filename="../qml/bars/StatusBar.qml" line="138"/>
         <source>Broadcast an, Eingabe geht an alle Sitzungen</source>
         <translation>Broadcast on, input goes to all sessions</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="141"/>
+        <location filename="../qml/bars/StatusBar.qml" line="138"/>
         <source>Broadcast aus</source>
         <translation>Broadcast off</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="142"/>
+        <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Design %1, Farbschema %2</source>
         <translation>Theme %1, color scheme %2</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="148"/>
+        <location filename="../qml/bars/StatusBar.qml" line="145"/>
         <source>Klick: Übersicht öffnen</source>
         <translation>Click: open the overview</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="149"/>
+        <location filename="../qml/bars/StatusBar.qml" line="146"/>
         <source>Klick: zur nächsten wechseln</source>
         <translation>Click: go to the next one</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="150"/>
+        <location filename="../qml/bars/StatusBar.qml" line="147"/>
         <source>Klick: Liste zeigen</source>
         <translation>Click: show the list</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="151"/>
+        <location filename="../qml/bars/StatusBar.qml" line="148"/>
         <source>Klick: alle zeigen</source>
         <translation>Click: show them all</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="153"/>
+        <location filename="../qml/bars/StatusBar.qml" line="150"/>
         <source>Klick: ein- oder ausschalten · Rechtsklick: Einstellungen</source>
         <translation>Click: turn on or off · Right-click: settings</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="155"/>
+        <location filename="../qml/bars/StatusBar.qml" line="152"/>
         <source>Anfragen an %1:%2 brauchen ein Token.</source>
         <translation>Requests to %1:%2 need a token.</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="157"/>
+        <location filename="../qml/bars/StatusBar.qml" line="154"/>
         <source>Klick: Vault verwalten</source>
         <translation>Click: manage the vault</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="277"/>
+        <location filename="../qml/bars/StatusBar.qml" line="274"/>
         <source>Aktive Sitzung %1, %2, %3, Verzeichnis %4</source>
         <translation>Active session %1, %2, %3, directory %4</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="281"/>
+        <location filename="../qml/bars/StatusBar.qml" line="278"/>
         <source>Klick: Tastatur ins Terminal</source>
         <translation>Click: keyboard to the terminal</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="321"/>
+        <location filename="../qml/bars/StatusBar.qml" line="318"/>
         <source>Alle Anzeigen</source>
         <translation>All indicators</translation>
     </message>
@@ -7090,23 +7158,23 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="96"/>
-        <location filename="../qml/bars/StatusBar.qml" line="142"/>
+        <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Dunkel</source>
         <translation>Dark</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="96"/>
-        <location filename="../qml/bars/StatusBar.qml" line="142"/>
+        <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Hell</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="158"/>
+        <location filename="../qml/bars/StatusBar.qml" line="155"/>
         <source>Klick: ein- oder ausschalten</source>
         <translation>Click: turn on or off</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusBar.qml" line="159"/>
+        <location filename="../qml/bars/StatusBar.qml" line="156"/>
         <source>Klick: Design umschalten · Rechtsklick: Erscheinungsbild</source>
         <translation>Click: toggle theme · Right-click: appearance</translation>
     </message>
@@ -7119,113 +7187,113 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>All indicators</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="139"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="144"/>
         <source>keine Session</source>
         <translation>no session</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="179"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="184"/>
         <source>Wartet auf Sie</source>
         <translation>Waiting for you</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="180"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="185"/>
         <source>Warten auf Eingabe</source>
         <translation>Waiting for input</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="181"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="186"/>
         <source>Mit Fehler</source>
         <translation>With errors</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="182"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="187"/>
         <source>Stehen still</source>
         <translation>Stalled</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="183"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="188"/>
         <source>Nicht exakt zurück</source>
         <translation>Not back exactly</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="184"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="189"/>
         <source>Sitzungen insgesamt</source>
         <translation>Sessions in total</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="186"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="191"/>
         <source>Spalten × Zeilen</source>
         <translation>Columns × rows</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="187"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="192"/>
         <source>Kodierung</source>
         <translation>Encoding</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="191"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="196"/>
         <source>MCP-Server</source>
         <translation>MCP server</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="192"/>
-        <location filename="../qml/bars/StatusMenu.qml" line="209"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="197"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="214"/>
         <source>aus</source>
         <translation>off</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="193"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="198"/>
         <source>im Netz, :%1</source>
         <translation>network, :%1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="193"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="198"/>
         <source>an, :%1</source>
         <translation>on, :%1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="200"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="205"/>
         <source>Vault</source>
         <translation>Vault</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="201"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="206"/>
         <source>offen</source>
         <translation>unlocked</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="201"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="206"/>
         <source>zu</source>
         <translation>locked</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="208"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="213"/>
         <source>Broadcast</source>
         <translation>Broadcast</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="209"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="214"/>
         <source>an</source>
         <translation>on</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="216"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="221"/>
         <source>Design</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="216"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="221"/>
         <source>Dunkel</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="216"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="221"/>
         <source>Hell</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../qml/bars/StatusMenu.qml" line="217"/>
+        <location filename="../qml/bars/StatusMenu.qml" line="222"/>
         <source>Farbschema …</source>
         <translation>Color scheme …</translation>
     </message>
@@ -7880,6 +7948,34 @@ Click: stop MCP server · Right-click: settings</translation>
     <message>
         <source>Schließen</source>
         <translation type="vanished">Close</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateHint</name>
+    <message>
+        <location filename="../qml/Ui/UpdateHint.qml" line="23"/>
+        <source>Update</source>
+        <translation>Update</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/UpdateHint.qml" line="24"/>
+        <source>%1 %</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/UpdateHint.qml" line="25"/>
+        <source>Bereit</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/UpdateHint.qml" line="26"/>
+        <source>Fertig</source>
+        <translation>Done</translation>
+    </message>
+    <message>
+        <location filename="../qml/Ui/UpdateHint.qml" line="27"/>
+        <source>Fehler</source>
+        <translation>Error</translation>
     </message>
 </context>
 <context>

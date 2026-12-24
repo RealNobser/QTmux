@@ -2724,6 +2724,7 @@ ApplicationWindow {
         overviewOpen: window.overviewVisible
         statusBarShown: window.statusBarVisible
         searchShortcutText: window.paletteKeys("actCommandPalette")
+        shortcutOf: function(action) { return window.paletteKeys(action) }
         commandSource: function() { return window.paletteCommands() }
         onNewSessionRequested: window.openNewSession(window.newSessionType)
         onTypeMenuRequested: (anchor) => typeMenu.popup(anchor, 0, anchor.height)
@@ -4128,7 +4129,7 @@ ApplicationWindow {
         active: window.overviewVisible
         stillOpen: function() { return window.overviewVisible }
         overlay: window.Overlay.overlay
-        allowed: [headerBar.searchField, appMenuBar]
+        allowed: [headerBar.searchField, headerBar.moreButton, appMenuBar]
         target: overviewLoader.item
     }
     Action {

@@ -9,14 +9,21 @@ ToolButton {
     id: tb
     property string tip: ""
     property bool active: false        // dauerhaft hervorgehoben (z. B. Server an)
+    property color activeColor: Theme.accent
+    // In einer Leiste über dem Terminal: Ein Klick nimmt ihm die Tastatur nicht. Vorgabe ist die Regel von Qt,
+    // unter Windows und Linux nimmt ein Knopf den Fokus beim Klick (macOS: nur mit Tab).
+    property bool keepsFocus: false
+    Binding { target: tb; property: "focusPolicy"; value: Qt.NoFocus; when: tb.keepsFocus }
     display: AbstractButton.IconOnly
     icon.width: 18
     icon.height: 18
     icon.color: !tb.enabled ? Theme.border
-              : (tb.down || tb.active) ? Theme.accent
+              : tb.active ? tb.activeColor
+              : tb.down ? Theme.accent
               : tb.hovered ? Theme.textBright : Theme.textDim
     implicitWidth: 36
     implicitHeight: 30
+    Accessible.name: tb.tip
     background: Rectangle {
         radius: 6
         color: tb.down ? Theme.sidebarSelected

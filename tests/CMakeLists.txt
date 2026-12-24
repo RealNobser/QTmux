@@ -159,6 +159,11 @@ add_test(NAME test_statusbarqml_wide COMMAND test_statusbarqml)
 set_tests_properties(test_statusbarqml_wide PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
 
+# Die Kopfleiste mit breiten Zeichen: Was gemessen wird, muss auch dann zu dem passen, was dasteht.
+add_test(NAME test_headerbarqml_wide COMMAND test_headerbarqml)
+set_tests_properties(test_headerbarqml_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=12")
+
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
 qt_add_executable(test_roledialogsqml tst_roledialogsqml.cpp)
@@ -719,6 +724,11 @@ set_tests_properties(test_overviewmain_second PROPERTIES TIMEOUT 120
 if(WIN32)
     set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
+# Jeder Fall läuft in genau einem Teil, gemessen an der Liste, die QtTest selbst führt.
+add_test(NAME test_overviewmain_parts COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:test_overviewmain>
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckTestParts.cmake")
+set_tests_properties(test_overviewmain_parts PROPERTIES TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Die Regeln zu Fokus und Tasten auch ohne aktives Fenster, auf jeder Plattform. Der Windows-Runner hat
 # das Fenster mal aktiv, mal nicht (Laeufe 50962039113 und 51003198542): Darauf ist kein Verlass.
 add_test(NAME test_overviewmain_inactive COMMAND test_overviewmain

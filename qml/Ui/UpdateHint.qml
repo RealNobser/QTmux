@@ -11,8 +11,21 @@ import QTmux
 // höchstens 150 ms Einblenden.
 Item {
     id: root
-    readonly property var h: Updates.flow.hint
+    property var h: Updates.flow.hint
     readonly property bool shown: h.visible === true
+    readonly property bool closable: h.dismissable === true
+    // Wie viel davon dasteht, sagt die Kopfleiste (QTMUX-204): „full“, „short“ oder „icon“. Tooltip und
+    // vorgelesener Name bleiben immer der volle Text.
+    property string form: "full"
+    readonly property string fullText: h.text || ""
+    // Die Kurzformen kennt nur QTmux, der Hub liefert den vollen Satz. Unbekannte Art: der volle Satz.
+    readonly property int percent: h.kind === "Loading" ? Math.floor((Updates.flow.view.progressPermille || 0) / 10) : 0
+    readonly property string shortText: h.kind === "Available" ? qsTr("Update")
+        : h.kind === "Loading" ? qsTr("%1 %").arg(percent)
+        : h.kind === "Ready" ? qsTr("Bereit")
+        : h.kind === "Updated" ? qsTr("Fertig")
+        : h.kind === "InstallFailed" ? qsTr("Fehler") : fullText
+    readonly property bool showsClose: closable && form !== "icon"
     implicitWidth: shown ? chip.implicitWidth : 0
     implicitHeight: 28
     visible: shown
@@ -48,9 +61,9 @@ Item {
         height: 22
         radius: 11
         color: root.fillColor(root.h.surfaceRole)
-        implicitWidth: row.implicitWidth + 8 + (root.h.dismissable ? 6 : 10)
+        implicitWidth: root.form === "icon" ? 30 : row.implicitWidth + 8 + (root.closable ? 6 : 10)
         Accessible.role: Accessible.Button
-        Accessible.name: root.h.text || ""
+        Accessible.name: root.fullText
         border.width: root.activeFocus ? 2 : 0
         border.color: Theme.accent
 
@@ -66,20 +79,23 @@ Item {
             }
             Text {
                 textFormat: Text.PlainText
-                text: root.h.text || ""
+                visible: root.form !== "icon"
+                text: root.form === "short" ? root.shortText : root.fullText
                 color: Theme.textBright
                 font.pixelSize: 12
                 font.weight: Font.Medium
                 font.features: { "tnum": 1 }
             }
             Rectangle {
-                visible: root.h.dismissable === true
+                visible: root.showsClose
                 width: 1; height: 12
                 color: Qt.alpha(Theme.textBright, 0.35)
             }
             ToolButton {
                 id: dismiss
-                visible: root.h.dismissable === true
+                objectName: "hintDismiss"
+                focusPolicy: Qt.NoFocus      // ein Klick nimmt dem Terminal die Tastatur nicht
+                visible: root.showsClose
                 implicitWidth: 18
                 implicitHeight: 18
                 padding: 0
@@ -104,12 +120,14 @@ Item {
             anchors.fill: parent
             anchors.topMargin: -3
             anchors.bottomMargin: -3
-            anchors.rightMargin: root.h.dismissable === true ? 24 : 0
+            anchors.rightMargin: root.showsClose ? 24 : 0
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            ToolTip.visible: containsMouse && (root.h.tooltip || "").length > 0
+            // Steht der Satz nicht ganz da, nennt ihn der Tooltip.
+            readonly property string tip: (root.form === "full" ? [] : [root.fullText]).concat(root.h.tooltip || []).join("\n")
+            ToolTip.visible: containsMouse && tip.length > 0
             ToolTip.delay: 600
-            ToolTip.text: root.h.tooltip || ""
+            ToolTip.text: tip
             onClicked: Updates.openFromHint()
         }
     }

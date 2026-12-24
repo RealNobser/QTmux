@@ -399,6 +399,7 @@ set(QTMUX_STATUSBAR_QML
 # Kopfleiste
 set(QTMUX_HEADERBAR_QML
     qml/bars/HeaderBar.qml
+    qml/bars/HeaderMenu.qml
 )
 
 qt_add_qml_module(qtmux_app

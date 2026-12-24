@@ -112,7 +112,7 @@ bool onlyFixedText(const QString &in)
 const QSet<QString> kTexts{"Text", "Label", "ToolTip"};
 // Ihr Label ist ein Standard-Label von Qt (AutoText, „&“ als Marke) ohne Eigenschaft für das Format.
 const QSet<QString> kControls{"Button", "ToolButton", "MenuItem", "AppMenuItem", "ShortcutMenuItem", "CheckBox",
-                              "RadioButton", "Switch", "ItemDelegate", "TabButton", "Action", "IconToolButton"};
+                              "RadioButton", "Switch", "ItemDelegate", "TabButton", "Action", "IconToolButton", "BarButton"};
 
 QList<Finding> findingsIn(const QString &source)
 {
@@ -137,7 +137,7 @@ QList<Finding> findingsIn(const QString &source)
         }
         // Der Hinweis der Werkzeugleiste ist ein angehängter ToolTip (IconToolButton.qml).
         static const QRegularExpression tipProp(QStringLiteral(R"((?<![\w.])tip\s*:(?!:))"));
-        const auto t = (type == QLatin1String("IconToolButton") ? tipProp : textProp).match(own);
+        const auto t = (type == QLatin1String("IconToolButton") || type == QLatin1String("BarButton") ? tipProp : textProp).match(own);
         if (!t.hasMatch() || (text && plain.match(own).hasMatch())) continue;
         const QString expr = expressionAt(body, t.capturedEnd());
         if (onlyFixedText(expr)) continue;
@@ -168,6 +168,10 @@ const Exception kExceptions[] = {
     {"qml/sidebar/Sidebar.qml", "sidebar.compact ? \"\" : sidebar.newTypeLabel", "Art der neuen Sitzung: feste Texte (Main.typeLabel)"},
     {"qml/Ui/IconToolButton.qml", "tip", "Beschriftung der Werkzeugleiste; jede Aufrufstelle (`tip:`) prüft dieser Wächter selbst"},
     {"qml/bars/HeaderBar.qml", "qsTr(\"Neue Session: %1\").arg(bar.newTypeLabel", "Art der neuen Sitzung: feste Texte (Main.typeLabel)"},
+    {"qml/bars/HeaderBar.qml", "bar.buttonName(btn.key)", "feste Namen der Knöpfe (buttonName)"},
+    {"qml/bars/HeaderBar.qml", "moreMenu.visible ? \"\" : fullName", "feste Namen der Knöpfe (buttonName)"},
+    {"qml/bars/HeaderBar.qml", "bar.searchShortcutText.length > 0 ?", "Kürzel aus QKeySequence, keine Auszeichnung möglich"},
+    {"qml/Ui/UpdateHint.qml", "tip", "Satz und Tooltip des Hinweises, beide aus dem Katalog des Updaters"},
     {"qml/Ui/UpdateHint.qml", "root.h.", "feste Texte aus dem Katalog des Updaters (n.dismiss, n.tip.avail)"},
     {"qml/dialogs/UpdateNotes.qml", "root.styled(", "Teilset aus <b>, <a>, <code>; der Hub maskiert alles Übrige (ReleaseNotes.cpp)"},
     {"qml/dialogs/UpdateNotes.qml", "blk.modelData.title", "wie oben: vom Hub maskiert"},
