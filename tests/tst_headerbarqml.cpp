@@ -4,6 +4,8 @@
 #include "ButtonArea.h"
 #include "UiTestEnv.h"
 
+#include <QAccessible>
+
 namespace {
 // Feste Textbreiten aus dem Entwurf: So hängt keine Stufe an einer Schrift.
 const QByteArray kFixed = "textWidth: function(t, form) { return form === \"lan\" ? 24 : t.length > 10 ? 134 : 42 }; ";
@@ -13,8 +15,10 @@ QByteArray header(const QByteArray &props)
 {
     return "property var ran: []\nfunction did(w) { ran = ran.concat([w]) }\n"
            "TextInput { id: pane; objectName: \"terminal\"; focus: true; y: 300; width: 50; height: 20 }\n"
+           "TextInput { id: dialog; objectName: \"dialog\"; y: 330; width: 50; height: 20 }\n"
            "header: HeaderBar { id: bar; hasSession: true; newTypeLabel: \"Shell\"; searchShortcutText: \"⌘K\"; shortcutOf: function(a) { return \"⇧⌘S\" }\n"
-           "  onLeaveRequested: pane.forceActiveFocus()\n"
+           // Wie in Main.qml: Das Terminal bekommt die Tastatur einen Durchlauf später. „Über QTmux“ steht für einen Dialog.
+           "  onLeaveRequested: Qt.callLater(pane.forceActiveFocus)\n  onAboutRequested: dialog.forceActiveFocus()\n"
            "  commandSource: function() { return [{ title: \"Alpha\", sub: \"\", icon: \"plus\", run: function() { win.did(\"a\") } },\n"
            "      { title: \"Beta\", sub: \"\", icon: \"gear\", run: function() { win.did(\"b\") } }] }\n  " + props + " }";
 }
@@ -137,7 +141,7 @@ private slots:
         }
         QCOMPARE(seen, expected);
         const QString name = named(b, QStringLiteral("tbMore"))->property("fullName").toString();
-        QCOMPARE(name, busy ? QStringLiteral("Weitere Knöpfe, darin aktiv: Secrets-Vault …, Eingabe an alle Sessions, MCP-Server") : QStringLiteral("Weitere Knöpfe"));
+        QCOMPARE(name, busy ? QStringLiteral("Weitere Knöpfe, darin aktiv: Secrets-Vault, Eingabe an alle Sessions, MCP-Server") : QStringLiteral("Weitere Knöpfe"));
         // Zurück erst mit Spielraum, am Ende wieder alles.
         b.bar->setWidth(1400);
         QCOMPARE(b.bar->property("step").toInt(), 0);
@@ -236,8 +240,9 @@ private slots:
             QVERIFY(shut(b));
             QStringList got;
             QTRY_VERIFY2((got += told.take()).size() >= 2, qPrintable(key + u'|' + got.join(u' ')));
-            QCOMPARE(got, (QStringList{says, "leave"}));
-            QCOMPARE(focusName(b), QStringLiteral("terminal"));
+            QCOMPARE(got, (QStringList{"leave", says}));      // erst die Tastatur zurück, dann handeln
+            for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+            QCOMPARE(focusName(b), key == u"about" ? QStringLiteral("dialog") : QStringLiteral("terminal"));
         }
         // Was auf ein verdecktes Terminal wirkte, ist bei offener Übersicht auch hier gesperrt.
         b.bar->setProperty("overviewOpen", true);
@@ -358,14 +363,130 @@ private slots:
             for (QQuickItem *i : b.all()) {
                 if (!i->inherits("QQuickAbstractButton")) continue;
                 QCOMPARE(i->property("focusPolicy").toInt(), int(Qt::NoFocus));
-                if (!i->isVisible() || i->objectName() == QLatin1String("tbSearch") || i->objectName() == QLatin1String("tbMore")) continue;
+                if (!i->isVisible() || i->objectName() == QLatin1String("tbSearch") || i->objectName() == QLatin1String("tbMore")
+                    || i->objectName() == QLatin1String("tbAbout")) continue;   // „Dialog“ der Attrappe
                 b.click(i);
                 QVERIFY2(focusName(b) == QLatin1String("terminal"), qPrintable(i->objectName()));
                 ++clicked;
             }
         }
-        QVERIFY2(clicked >= 16, qPrintable(QString::number(clicked)));
+        QVERIFY2(clicked >= 15, qPrintable(QString::number(clicked)));
         QCOMPARE(b.updates->property("told").toString(), QStringLiteral("weg "));
+    }
+
+    // Aufgeklappt liegt das Feld über Knöpfen: Weder Klick noch Überfahren kommt neben dem Text hindurch.
+    void nothingPassesThroughTheOpenField()
+    {
+        for (const int width : {240, 420, 520}) {
+            auto b = m_env.load(header(kFixed), width);
+            QVERIFY(b.bar);
+            if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv; ohne das öffnet das Feld nicht.");
+            auto *field = b.bar->property("searchField").value<QQuickItem *>();
+            BarTestEnv::Told told(b.bar);
+            QVERIFY(QMetaObject::invokeMethod(b.bar, "openPalette"));
+            QTRY_VERIFY(field->isVisible() && b.bar->property("paletteOpen").toBool());
+            b.win->grabWindow();
+            for (qreal x = 2; x < field->width(); x += 6) {
+                const QPoint at = field->mapToScene(QPointF(x, field->height() / 2)).toPoint();
+                QTest::mouseMove(b.win, at);
+                for (QQuickItem *i : b.all())
+                    if (i->inherits("QQuickAbstractButton")) QVERIFY2(!i->property("hovered").toBool(), qPrintable(i->objectName()));
+                QTest::mouseClick(b.win, Qt::LeftButton, {}, at);
+                QCOMPARE(told.take(), QStringList{});
+                QCOMPARE(focusName(b), QStringLiteral("cmdInput"));
+            }
+        }
+    }
+
+    // Liste offen, Klick auf einen Knopf der Leiste: Er wirkt, Liste und Feld sind zu, die Tastatur ist im Terminal, und ein
+    // Enter danach führt nichts aus. Auch sonst läuft nie ein Befehl aus einer Liste, die nicht offen ist.
+    void aClickOnTheBarEndsTheSearch()
+    {
+        for (const int width : {1400, 520}) {
+            auto b = m_env.load(header(kFixed), width);
+            QVERIFY(b.bar);
+            if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv; ohne das öffnet das Feld nicht.");
+            BarTestEnv::Told told(b.bar);
+            QVERIFY(QMetaObject::invokeMethod(b.bar, "openPalette"));
+            QTRY_VERIFY(b.bar->property("paletteOpen").toBool());
+            b.win->grabWindow();
+            b.click(named(b, width == 1400 ? QStringLiteral("tbMcp") : QStringLiteral("tbNew")));   // schmal liegt das Feld über den übrigen
+            QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+            QVERIFY(!b.bar->property("paletteOpen").toBool());
+            QCOMPARE(b.bar->property("searchField").value<QQuickItem *>()->isVisible(), width == 1400);
+            QCOMPARE(told.take(), (QStringList{"leave", width == 1400 ? "mcpToggle" : "newSession"}));
+            QTest::keyClick(b.win, Qt::Key_Return);
+            QTest::qWait(50);
+            QCOMPARE(b.win->property("ran").value<QJSValue>().toVariant().toList(), QVariantList{});
+            QObject *list = b.win->findChild<QObject *>(QStringLiteral("cmdPopup"));
+            QVERIFY(list && QMetaObject::invokeMethod(list, "runCurrent"));
+            QTest::qWait(50);
+            QCOMPARE(b.win->property("ran").value<QJSValue>().toVariant().toList(), QVariantList{});
+            QVERIFY(b.bar->property("paletteOpen").toBool());   // Enter öffnet sie nur
+        }
+    }
+
+    // Die Befehlsliste liegt auch im sehr schmalen Fenster ganz darin.
+    void theListStaysInTheWindow()
+    {
+        for (const int width : {320, 440, 720}) {
+            auto b = m_env.load(header(kFixed), width);
+            QVERIFY(b.bar);
+            if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv; ohne das öffnet das Feld nicht.");
+            QVERIFY(QMetaObject::invokeMethod(b.bar, "openPalette"));
+            QTRY_VERIFY(b.bar->property("paletteOpen").toBool());
+            b.win->grabWindow();
+            auto *box = b.win->findChild<QObject *>(QStringLiteral("cmdPopup"))->property("contentItem").value<QQuickItem *>()->parentItem();
+            const QRectF r = box->mapRectToScene(QRectF(0, 0, box->width(), box->height()));
+            QVERIFY2(r.left() >= 0 && r.right() <= width && r.bottom() <= 500, qPrintable(QStringLiteral("%1–%2 bei %3").arg(r.left()).arg(r.right()).arg(width)));
+            QVERIFY(r.width() >= qMin(400, width - 20));
+        }
+    }
+
+    // Mehr-Menü: Esc und Klick daneben nach der Maus, schmaler werden bei offenem Menü, offene Übersicht; und der
+    // Mehr-Knopf gibt die Tastatur her, wenn er verschwindet oder jemand Esc drückt.
+    void theMenuCloses()
+    {
+        auto b = m_env.load(header(kFixed + "mcpListening: true"));
+        QVERIFY(b.bar);
+        if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        QQuickItem *more = named(b, QStringLiteral("tbMore"));
+        const auto accessible = [](QQuickItem *i) { return QAccessible::queryAccessibleInterface(i)->text(QAccessible::Name); };
+        b.bar->setWidth(520);
+        for (const bool overview : {false, true}) {
+            b.bar->setProperty("overviewOpen", overview);
+            for (const bool esc : {true, false}) {
+                more->forceActiveFocus(Qt::TabFocusReason);   // auch dann gilt ein Mausklick als Maus
+                b.win->grabWindow();
+                QCOMPARE(accessible(more), QStringLiteral("Weitere Knöpfe, zu"));
+                b.click(more);
+                QVERIFY(open(b));
+                QCOMPARE(accessible(more), QStringLiteral("Weitere Knöpfe, offen"));
+                if (esc) QTest::keyClick(b.win, Qt::Key_Escape);
+                else QTest::mouseClick(b.win, Qt::LeftButton, {}, QPoint(1300, 480));
+                QVERIFY(shut(b));
+                QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+            }
+        }
+        b.bar->setProperty("overviewOpen", false);
+        b.click(more);
+        QVERIFY(open(b));
+        const QString before = rows(b);
+        b.bar->setWidth(200);
+        QTRY_VERIFY(rows(b).size() > before.size());
+        QStringList spoken;
+        for (QQuickItem *r : menuItems(b)) if (r->property("key").isValid()) spoken << accessible(r);
+        QCOMPARE(spoken, (QStringList{"Neue SSH-Verbindung …", "Neue serielle Verbindung …", "Verbindungen verwalten …", "Secrets-Vault …, zu",
+                                      "Session schließen", "Nebeneinander teilen", "Untereinander teilen", "Eingabe an alle Sessions, aus", "MCP-Server, an",
+                                      "Design umschalten", "Über QTmux"}));
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QVERIFY(shut(b));
+        more->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QCOMPARE(focusName(b), QStringLiteral("terminal"));
+        more->forceActiveFocus(Qt::TabFocusReason);
+        b.bar->setWidth(1400);
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
     }
 
     // Die Kurzformen des Hinweises; Tooltip und vorgelesener Name bleiben der volle Satz.
@@ -375,7 +496,7 @@ private slots:
         QTest::addColumn<QString>("text");
         QTest::addColumn<QString>("brief");
         QTest::newRow("da") << QByteArray("Available") << "Update 1.12.1 verfügbar" << "Update";
-        QTest::newRow("lädt") << QByteArray("Loading") << "Update wird geladen · 39 %" << "39 %";
+        QTest::newRow("lädt") << QByteArray("Loading") << "Update wird geladen · 39%" << "39%";
         QTest::newRow("bereit") << QByteArray("Ready") << "Update 1.12.1 bereit" << "Bereit";
         QTest::newRow("fertig") << QByteArray("Updated") << "Aktualisiert auf 1.12.1" << "Fertig";
         QTest::newRow("gescheitert") << QByteArray("InstallFailed") << "Installation fehlgeschlagen" << "Fehler";
@@ -389,7 +510,7 @@ private slots:
         auto b = m_env.load(header(kFixed), 1400);
         QVERIFY(b.bar);
         const bool closable = kind != "Loading" && kind != "Ready";
-        hint(b, news(kind, text, closable), 399);
+        hint(b, news(kind, text, closable), 871);   // der Ablauf ist schon weiter als der gedrosselte Satz
         QQuickItem *h = nullptr;
         for (QQuickItem *i : b.all()) if (i->property("shortText").isValid()) h = i;
         QVERIFY(h && h->isVisible());

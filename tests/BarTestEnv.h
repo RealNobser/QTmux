@@ -16,6 +16,7 @@
 #include <QtTest>
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "SmallWindow.h"
@@ -115,30 +116,33 @@ public:
         return b;
     }
 
-    // Zählt jedes eigene Signal „…Requested“ der Leiste; `take()` nennt, was seit dem letzten Mal kam.
-    class Told {
-        std::vector<std::unique_ptr<QSignalSpy>> m_spies;
+    // Notiert jedes eigene Signal „…Requested“ der Leiste in der Reihenfolge, in der es kommt; `take()` nennt, was seit
+    // dem letzten Mal kam. (Ein QSignalSpy je Signal verlöre die Reihenfolge.)
+    class Told : public QObject {
+        QStringList m_log;
+        QList<QMetaMethod> m_signals;
     public:
         explicit Told(QObject *bar)
         {
             const QMetaObject *mo = bar->metaObject();
             for (int i = 0; i < mo->methodCount(); ++i)
-                if (const QMetaMethod m = mo->method(i); m.methodType() == QMetaMethod::Signal && m.name().endsWith("Requested"))
-                    m_spies.push_back(std::make_unique<QSignalSpy>(bar, m));
-        }
-        QStringList take()
-        {
-            QStringList out;
-            for (auto &s : m_spies)
-                while (!s->isEmpty()) {
-                    const QVariantList args = s->takeFirst();
-                    QString t = QString::fromLatin1(s->signal()).section(u'(', 0, 0).chopped(9);   // ohne „Requested“
-                    if (!args.isEmpty() && args.first().typeId() == QMetaType::Int) t += u' ' + args.first().toString();
-                    out << t;
+                if (const QMetaMethod m = mo->method(i); m.methodType() == QMetaMethod::Signal && m.name().endsWith("Requested")) {
+                    QMetaObject::connect(bar, i, this, QObject::staticMetaObject.methodCount() + int(m_signals.size()));
+                    m_signals << m;
                 }
-            return out;
         }
-        int count() const { return int(m_spies.size()); }
+        int qt_metacall(QMetaObject::Call call, int id, void **args) override
+        {
+            id = QObject::qt_metacall(call, id, args);
+            if (id < 0 || call != QMetaObject::InvokeMetaMethod || id >= m_signals.size()) return id;
+            const QMetaMethod &m = m_signals.at(id);
+            QString t = QString::fromLatin1(m.name().chopped(9));   // ohne „Requested“
+            if (m.parameterCount() > 0 && m.parameterMetaType(0).id() == QMetaType::Int) t += u' ' + QString::number(*static_cast<int *>(args[1]));
+            m_log << t;
+            return -1;
+        }
+        QStringList take() { return std::exchange(m_log, {}); }
+        int count() const { return int(m_signals.size()); }
     };
 
     static QString english(const char *context, const char *source)

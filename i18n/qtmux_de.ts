@@ -1919,12 +1919,12 @@ ame</translation>
 <context>
     <name>HeaderBar</name>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="206"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="213"/>
         <source>Neue Session: %1</source>
         <translation>Neue Session: %1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="214"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="221"/>
         <source>Session-Typ wählen</source>
         <translation>Session-Typ wählen</translation>
     </message>
@@ -1936,7 +1936,7 @@ ame</translation>
     <message>
         <location filename="../qml/bars/HeaderBar.qml" line="80"/>
         <location filename="../qml/bars/HeaderBar.qml" line="135"/>
-        <location filename="../qml/bars/HeaderBar.qml" line="278"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="285"/>
         <source>LAN</source>
         <translation>LAN</translation>
     </message>
@@ -1997,74 +1997,94 @@ ame</translation>
         <translation>an</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="176"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="140"/>
+        <source>zu</source>
+        <translation>zu</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="140"/>
+        <source>aus</source>
+        <translation>aus</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="183"/>
         <source>Kopfleiste</source>
         <translation>Kopfleiste</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="241"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="248"/>
         <source>Broadcast-Eingabe: an (an alle Sessions)</source>
         <translation>Broadcast-Eingabe: an (an alle Sessions)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="242"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="249"/>
         <source>Eingabe an alle Sessions (Broadcast)</source>
         <translation>Eingabe an alle Sessions (Broadcast)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="256"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="263"/>
         <source>Befehl suchen … (%1)</source>
         <translation>Befehl suchen … (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="257"/>
-        <location filename="../qml/bars/HeaderBar.qml" line="378"/>
-        <location filename="../qml/bars/HeaderBar.qml" line="379"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="264"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="398"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="399"/>
         <source>Befehl suchen …</source>
         <translation>Befehl suchen …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="303"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="310"/>
         <source>Weitere Knöpfe</source>
         <translation>Weitere Knöpfe</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="304"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="311"/>
         <source>Weitere Knöpfe, darin aktiv: %1</source>
         <translation>Weitere Knöpfe, darin aktiv: %1</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="378"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="313"/>
+        <source>%1, offen</source>
+        <translation>%1, offen</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="313"/>
+        <source>%1, zu</source>
+        <translation>%1, zu</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/HeaderBar.qml" line="398"/>
         <source>Suchen …</source>
         <translation>Suchen …</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="562"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="585"/>
         <source>Keine Treffer</source>
         <translation>Keine Treffer</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="267"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="274"/>
         <source>Helles Design</source>
         <translation>Helles Design</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="267"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="274"/>
         <source>Dunkles Design</source>
         <translation>Dunkles Design</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="275"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="282"/>
         <source>MCP-Server: an (%1:%2)</source>
         <translation>MCP-Server: an (%1:%2)</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="276"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="283"/>
         <source>MCP-Server: aus</source>
         <translation>MCP-Server: aus</translation>
     </message>
     <message>
-        <location filename="../qml/bars/HeaderBar.qml" line="289"/>
+        <location filename="../qml/bars/HeaderBar.qml" line="296"/>
         <source>Einstellungen …</source>
         <translation>Einstellungen …</translation>
     </message>
@@ -7692,27 +7712,26 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>UpdateHint</name>
     <message>
-        <location filename="../qml/Ui/UpdateHint.qml" line="23"/>
+        <location filename="../qml/Ui/UpdateHint.qml" line="22"/>
         <source>Update</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="../qml/Ui/UpdateHint.qml" line="24"/>
         <source>%1 %</source>
-        <translation>%1 %</translation>
+        <translation type="vanished">%1 %</translation>
     </message>
     <message>
-        <location filename="../qml/Ui/UpdateHint.qml" line="25"/>
+        <location filename="../qml/Ui/UpdateHint.qml" line="26"/>
         <source>Bereit</source>
         <translation>Bereit</translation>
     </message>
     <message>
-        <location filename="../qml/Ui/UpdateHint.qml" line="26"/>
+        <location filename="../qml/Ui/UpdateHint.qml" line="27"/>
         <source>Fertig</source>
         <translation>Fertig</translation>
     </message>
     <message>
-        <location filename="../qml/Ui/UpdateHint.qml" line="27"/>
+        <location filename="../qml/Ui/UpdateHint.qml" line="28"/>
         <source>Fehler</source>
         <translation>Fehler</translation>
     </message>

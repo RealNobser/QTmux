@@ -1306,7 +1306,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   🔑 `IconToolButton.keepsFocus`: Unter Windows und Linux nimmt ein Knopf beim Klick den Fokus, dem Terminal also die
   Tastatur; in der Leiste nicht. In den Einstellungen bleibt die Vorgabe von Qt, dort muss Tab wirken.
   🔑 Ausgeblendete Zeilen eines Menüs brauchen `activeFocusOnTab: false`, sonst bleiben die Pfeiltasten auf ihnen stehen.
-  Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz.
+  🔑 Ohne offene Liste behält das Suchfeld die Tastatur nie (`cmdPopup.onClosed`), und `runCurrent` führt aus einer
+  geschlossenen nichts aus: Sonst träfe Enter nach einem Klick auf die Leiste einen Befehl, den niemand sieht.
+  Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz; die Prozentzahl
+  kommt aus diesem Satz, weil nur er gedrosselt ist.
   🔑 **Drei QML-Fallen, jede einzeln erlebt:** (1) `Behavior on Layout.preferredWidth` ist
   **ungültig** — auf einer *attached property* erlaubt QML kein `Behavior`; es braucht eine
   eigene Property (hier `animWidth`). (2) Der **Inhalt eines `Popup` entsteht mit dem

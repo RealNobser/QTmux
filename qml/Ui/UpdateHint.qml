@@ -11,7 +11,7 @@ import QTmux
 // höchstens 150 ms Einblenden.
 Item {
     id: root
-    property var h: Updates.flow.hint
+    readonly property var h: Updates.flow.hint
     readonly property bool shown: h.visible === true
     readonly property bool closable: h.dismissable === true
     // Wie viel davon dasteht, sagt die Kopfleiste (QTMUX-204): „full“, „short“ oder „icon“. Tooltip und
@@ -19,9 +19,10 @@ Item {
     property string form: "full"
     readonly property string fullText: h.text || ""
     // Die Kurzformen kennt nur QTmux, der Hub liefert den vollen Satz. Unbekannte Art: der volle Satz.
-    readonly property int percent: h.kind === "Loading" ? Math.floor((Updates.flow.view.progressPermille || 0) / 10) : 0
     readonly property string shortText: h.kind === "Available" ? qsTr("Update")
-        : h.kind === "Loading" ? qsTr("%1 %").arg(percent)
+        // Die Zahl aus dem Satz selbst: Der Hub ändert ihn höchstens einmal je Sekunde, und so nennen Kurzform,
+        // Tooltip und Name immer dieselbe.
+        : h.kind === "Loading" ? (fullText.match(/\d+\s*%/) || [fullText])[0]
         : h.kind === "Ready" ? qsTr("Bereit")
         : h.kind === "Updated" ? qsTr("Fertig")
         : h.kind === "InstallFailed" ? qsTr("Fehler") : fullText
