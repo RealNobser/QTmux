@@ -2497,7 +2497,8 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   `caret-down` wird „links" bei **+90**, nicht bei −90.
 - **Neues Icon = SVG nach `resources/icons/` + Eintrag in `QTMUX_ICON_FILES`** (Haupt-
   `CMakeLists.txt`, QTMUX-141). Quelle ist `@phosphor-icons/core`, Gewicht **regular**
-  (die Dateien dort byte-identisch übernehmen; MIT, NOTICE deckt das Set ab). Fehlt der
+  (die Dateien dort byte-identisch übernehmen; MIT, NOTICE deckt das Set ab), **bold** nur für
+  Zeichen bis 14 px (QTMUX-204). Fehlt der
   Eintrag, rendert das Menü/der Knopf **still ohne Icon** — einziges Signal ist eine
   `IconImage: Cannot open`-Warnung beim Start (so bei „Im Finder zeigen" von 1.9.6 bis
   QTMUX-141). Der Pfad wird in `icon(name)`/`iconSrc(name)` **zusammengesetzt**, ein

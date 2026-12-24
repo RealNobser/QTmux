@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>1 · Mindestzustand 720 × 620</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.sp p{margin:0 0 6px;font-size:13px;line-height:19px;color:#3B3E4A}
+.cap{font-size:13px;line-height:18px;font-weight:700}
+.tb{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;line-height:18px}.tb th[scope=col]{text-align:left;font-size:12px;color:#5A5D6A;padding:6px 14px 6px 0;border-bottom:1px solid #C7C7C9}.tb td,.tb th[scope=row]{vertical-align:top;text-align:left;font-weight:400;padding:6px 14px 6px 0;border-bottom:1px solid #E6E6E8}.tb th[scope=row]{font-weight:600}
+</style>
+</helmet>
+<div style="width:1568px;box-sizing:border-box;padding:56px 48px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px;max-width:1100px"><h1 style="margin:0;font-size:32px;line-height:40px">Mindestzustand</h1><p style="margin:0;font-size:15px;line-height:23px;color:#3B3E4A">720 × 620. Die Seitenleiste hat sich von selbst eingeklappt, dem Terminal bleiben 81 Spalten.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Ruhig: kurzer Titel, 7 Sitzungen</div><div style="display:flex;gap:32px"><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="ruhig" theme="hell" hint-size="720px,620px"></dc-import><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="ruhig" theme="dunkel" hint-size="720px,620px"></dc-import></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Voll: langer Titel, 12 Sitzungen, alle Meldungen, Update-Hinweis</div><div style="display:flex;gap:32px"><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" theme="hell" hint-size="720px,620px"></dc-import><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" theme="dunkel" hint-size="720px,620px"></dc-import></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Voll, Seitenleiste vom Menschen wieder ausgeklappt (240)</div><div style="display:flex;gap:32px"><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" sb="{{ 240 }}" theme="hell" hint-size="720px,620px"></dc-import><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" sb="{{ 240 }}" theme="dunkel" hint-size="720px,620px"></dc-import></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Voll auf Englisch</div><div style="display:flex;gap:32px"><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" lang="en" theme="hell" hint-size="720px,620px"></dc-import><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" lang="en" theme="dunkel" hint-size="720px,620px"></dc-import></div></div><div style="display:flex;flex-direction:column;gap:10px"><div class="cap">Voll unter Windows und Linux, mit Menüleiste im Fenster</div><div style="display:flex;gap:32px"><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" menuezeile="{{ true }}" theme="hell" hint-size="720px,620px"></dc-import><dc-import name="Fenster" w="{{ 720 }}" h="{{ 620 }}" fall="voll" menuezeile="{{ true }}" theme="dunkel" hint-size="720px,620px"></dc-import></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1568,"height":3560}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

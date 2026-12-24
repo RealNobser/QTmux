@@ -600,6 +600,19 @@ set(QTMUX_ICON_FILES
         resources/icons/key.svg
         resources/icons/eye.svg
         resources/icons/folder.svg
+        # Kleines Fenster (QTMUX-204): „bold“ für Zeichen bis 14 px; restore-inexact und
+        # broadcast-input-bold sind eigene Zeichnungen (docs/design/kleines-fenster/).
+        resources/icons/bell-bold.svg
+        resources/icons/chat-circle-bold.svg
+        resources/icons/x-circle-bold.svg
+        resources/icons/pause-circle-bold.svg
+        resources/icons/broadcast-bold.svg
+        resources/icons/lock-open-bold.svg
+        resources/icons/warning-bold.svg
+        resources/icons/dots-three-bold.svg
+        resources/icons/folder-plus.svg
+        resources/icons/restore-inexact.svg
+        resources/icons/broadcast-input-bold.svg
 )
 list(TRANSFORM QTMUX_ICON_FILES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 qt_add_resources(qtmux_app "icons"
