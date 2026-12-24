@@ -10950,32 +10950,32 @@ Click: stop MCP server · Right-click: settings</translation>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1028"/>
         <source>Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).</source>
-        <translation>It is assigned. Next, the recipient reports that work has begun (in-progress).</translation>
+        <translation>It is assigned (assigned). Next, the recipient reports that work has begun (in-progress).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1030"/>
         <source>Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).</source>
-        <translation>It is in progress. Next, the recipient reports it for review with a commit (in-review).</translation>
+        <translation>It is in progress (in-progress). Next, the recipient reports it for review with a commit (in-review).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1032"/>
         <source>Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).</source>
-        <translation>It is in review. Next, whoever is in turn gives a verdict (task_verdict).</translation>
+        <translation>It is in review (in-review). Next, whoever is in turn gives a verdict (task_verdict).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1034"/>
         <source>Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).</source>
-        <translation>It is in rework. Next, the recipient reports a new commit for review (in-review).</translation>
+        <translation>It is in rework (rework). Next, the recipient reports a new commit for review (in-review).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1036"/>
         <source>Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).</source>
-        <translation>It is approved. Next, the position in charge approves the release (task_release).</translation>
+        <translation>It is approved (approved). Next, the position in charge approves the release (task_release).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1038"/>
         <source>Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).</source>
-        <translation>The release is approved (release-approved). Next, the assigner reports it as released.</translation>
+        <translation>The release is approved (release-approved). Next, the assigner reports it as released (released).</translation>
     </message>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="1041"/>

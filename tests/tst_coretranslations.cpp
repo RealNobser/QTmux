@@ -1,3 +1,5 @@
+#include <QRegularExpression>
+#include <QScopeGuard>
 #include <QtTest>
 #include <QCoreApplication>
 #include <QDir>
@@ -148,6 +150,32 @@ private slots:
         const QString task = bookMessage();
         QVERIFY2(task.startsWith(QStringLiteral("Task A-1 “T”: ")) && !task.contains(QStringLiteral("Arbeit")), qPrintable(task));
         QVERIFY(QCoreApplication::removeTranslator(&m_en));
+    }
+
+    // Die Werte der Werkzeuge stehen in Klammern im Text. Fehlt einer in der Übersetzung, rät ein Agent, welchen
+    // Zustand er melden soll.
+    void theNextStepKeepsTheToolValues()
+    {
+        QVERIFY(m_en.load(QStringLiteral(QTMUX_EN_QM)));
+        QVERIFY(QCoreApplication::installTranslator(&m_en));
+        const auto away = qScopeGuard([this] { QCoreApplication::removeTranslator(&m_en); });
+        const auto keys = [](const QString &text) {
+            QStringList out;
+            for (auto it = QRegularExpression(QStringLiteral("\\([a-z_-]+\\)")).globalMatch(text); it.hasNext();) out << it.next().captured();
+            return out;
+        };
+        for (const char *source : {
+                 "Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).",
+                 "Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).",
+                 "Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).",
+                 "Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).",
+                 "Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).",
+                 "Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released)."}) {
+            const QString german = QString::fromUtf8(source), english = QCoreApplication::translate("qtmux::taskbook", source);
+            QVERIFY2(english != german, source);      // Satz geändert: hier nachziehen
+            QCOMPARE(keys(english), keys(german));
+            QCOMPARE(keys(german).size(), 2);
+        }
     }
 };
 
