@@ -136,12 +136,14 @@ endif()
 # QTMUX-204: Statusleiste und Kopfleiste (qml/bars/) im Attrappen-Modul: Schnittstelle, jeder Klick
 # meldet genau sein Signal, englische Texte der neuen Kontexte.
 foreach(bar statusbar headerbar)
-    qt_add_executable(test_${bar}qml tst_${bar}qml.cpp BarTestEnv.h)
+    qt_add_executable(test_${bar}qml tst_${bar}qml.cpp BarTestEnv.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SmallWindow.cpp)
+    target_include_directories(test_${bar}qml PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
     target_compile_definitions(test_${bar}qml PRIVATE
         QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
         QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
     add_dependencies(test_${bar}qml release_translations)
-    target_link_libraries(test_${bar}qml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+    target_link_libraries(test_${bar}qml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     qt_add_resources(test_${bar}qml "test_${bar}qml_icons" PREFIX "/icons"
         BASE "${CMAKE_SOURCE_DIR}/resources/icons" FILES ${QTMUX_ICON_FILES})
     add_test(NAME test_${bar}qml COMMAND test_${bar}qml)
@@ -1363,7 +1365,12 @@ target_include_directories(test_sessionalert PRIVATE
     ${CMAKE_BINARY_DIR}/generated)
 add_dependencies(test_sessionalert qtmux_buildid)
 target_link_libraries(test_sessionalert PRIVATE Qt6::Qml)
-foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert)
+# Die Brücke dazu: QML ruft, das Ergebnis ist das des Kerns.
+qt_add_executable(test_smallwindow tst_smallwindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SmallWindow.cpp)
+target_include_directories(test_smallwindow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_smallwindow PRIVATE Qt6::Qml)
+foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert test_smallwindow)
     target_link_libraries(${t} PRIVATE qtmux_core Qt6::Test)
     add_test(NAME ${t} COMMAND ${t})
     if(WIN32)

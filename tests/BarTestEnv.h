@@ -17,6 +17,8 @@
 #include <memory>
 #include <vector>
 
+#include "SmallWindow.h"
+
 class BarTestEnv {
     QTemporaryDir m_dir;
     QByteArray m_qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nsingleton App 1.0 App.qml\n";
@@ -36,6 +38,10 @@ public:
     // `ui`: Bausteine aus qml/Ui, die die Leiste benutzt. Aus qml/bars kommt alles, was da ist.
     bool prepare(const QStringList &ui)
     {
+        // Die echten Regeln, wie in der App (src/viewmodels/SmallWindow.h).
+        qmlRegisterType<qtmux::StatusBarPlan>("QTmux", 1, 0, "StatusBarPlan");
+        qmlRegisterType<qtmux::HeaderBarPlan>("QTmux", 1, 0, "HeaderBarPlan");
+        qmlRegisterType<qtmux::RiseAnnouncer>("QTmux", 1, 0, "RiseAnnouncer");
         if (!m_dir.isValid() || !QDir(m_dir.path()).mkpath(QStringLiteral("QTmux"))) return false;
         QStringList files;
         for (const QString &u : ui) files << QStringLiteral(QTMUX_SOURCE_DIR "/qml/Ui/") + u + QStringLiteral(".qml");

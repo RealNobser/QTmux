@@ -558,6 +558,11 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/TaskBoard.h
     src/viewmodels/TaskBoard.cpp
 )
+# QTMUX-204: Brücke zu den Regeln des kleinen Fensters (Leisten, Seitenleiste, Ansagen).
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/SmallWindow.h
+    src/viewmodels/SmallWindow.cpp
+)
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.
 add_dependencies(qtmux_app qtmux_buildid)
