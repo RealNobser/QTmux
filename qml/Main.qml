@@ -581,18 +581,41 @@ ApplicationWindow {
     // Einklappbare Seitenleiste (Design 2a): Breite frei ziehbar in [180, 420];
     // rastet beim Ziehen unter 140 px in den eingeklappten Zustand (52 px) ein.
     // Zwischenwerte werden bewusst nicht gehalten — entweder Icon-Breite oder Liste.
-    readonly property int sidebarMinWidth: 180
-    readonly property int sidebarMaxWidth: 420
+    // Unter 845 Punkten Fensterbreite (bei 240 Punkten Leiste) klappt sie von selbst ein, ab 885 wieder aus
+    // (QTMUX-204, Regel in src/core/SidebarAuto.h).
+    // ⚠️ `sidebarWidth` und `sidebarCollapsed` sind die WAHL DES MENSCHEN und das Einzige, was gespeichert wird. Was zu
+    // sehen ist, steht in `sidebarAuto.collapsed`; Anzeige und Beschriftungen lesen nur das.
     readonly property int sidebarSnapWidth: 140   // darunter rastet es ein
     readonly property int sidebarIconWidth: 52
     property int sidebarWidth: 240
     property bool sidebarCollapsed: false
+    // Andere Werte als die der Regel kommen aus den Einstellungen (Programmstart) oder von außen: Damit beginnt sie neu.
+    onSidebarWidthChanged: if (sidebarWidth !== sidebarAuto.width) startSidebar()
+    onSidebarCollapsedChanged: if (sidebarCollapsed !== sidebarAuto.userCollapsed) startSidebar()
+    onWidthChanged: sidebarByItself(() => sidebarAuto.resized(window.width))
+    SidebarAutoState {
+        id: sidebarAuto
+        onChanged: {
+            window.sidebarWidth = width
+            window.sidebarCollapsed = userCollapsed
+        }
+    }
+    // Was von selbst klappt, springt: Mit der Animation bekäme ein laufendes Programm mehrere Größen nacheinander.
+    property bool sidebarSudden: false
+    function sidebarByItself(step) {
+        window.sidebarSudden = true
+        step()
+        window.sidebarSudden = false
+    }
+    function startSidebar() {
+        sidebarAuto.start(window.width, window.sidebarWidth, window.sidebarCollapsed)
+    }
+    function toggleSidebar() { sidebarAuto.toggle(window.width) }
     // Statusleiste (Design 1a, Teil B) — Vorgabe an, Umschalter in „Ansicht".
     property bool statusBarVisible: true
     // Effektive Breite: EINE Quelle für Layout, Splitter und Animation.
     readonly property int sidebarEffectiveWidth:
-        sidebarCollapsed ? sidebarIconWidth
-                         : Math.max(sidebarMinWidth, Math.min(sidebarMaxWidth, sidebarWidth))
+        sidebarAuto.collapsed ? sidebarIconWidth : sidebarAuto.width
 
     // Ruhezustand verhindern, solange ein Agent arbeitet (QTMUX-89) — Vorgabe AUS.
     // Bewusste Anwender-Entscheidung: Eine App, die ungefragt den Ruhezustand des
@@ -1172,12 +1195,10 @@ ApplicationWindow {
     // Aufklappen nie in einer unbrauchbar schmalen Liste endet.
     function applySidebarDrag(raw) {
         if (raw < window.sidebarSnapWidth) {
-            window.sidebarCollapsed = true
+            if (!sidebarAuto.collapsed) window.toggleSidebar()
             return
         }
-        window.sidebarCollapsed = false
-        window.sidebarWidth = Math.round(Math.max(window.sidebarMinWidth,
-                                        Math.min(window.sidebarMaxWidth, raw)))
+        sidebarAuto.dragged(window.width, Math.round(raw))
     }
     // Verzeichnis für die Anzeige kürzen: Home wird zu `~`. VERGLICHEN wird auf einer
     // normalisierten Kopie (QDir::homePath liefert `/`, die Shell meldet unter Windows `\`),
@@ -2392,9 +2413,9 @@ ApplicationWindow {
         text: qsTr("Seitenleiste")
         shortcut: Hotkeys.bindings["actToggleSidebar"]
         checkable: true
-        checked: !window.sidebarCollapsed
+        checked: !sidebarAuto.collapsed
         enabled: !prefs.capturing
-        onTriggered: window.sidebarCollapsed = !window.sidebarCollapsed
+        onTriggered: window.toggleSidebar()
     }
 
     // Statusleiste ein-/ausblenden (Design 1a, Teil B). Wie die Seitenleiste ein
@@ -2772,10 +2793,10 @@ ApplicationWindow {
             { safe: true, title: qsTr("Design umschalten"),          sub: window.paletteKeys("actToggleTheme"), icon: "moon",            run: function(){ Theme.toggle() } },
             // Ansichtsumschalter auch hier, sonst wäre er nur im Menü und
             // am Splitter erreichbar (Regel aus QTMUX-46).
-            { safe: true, title: window.sidebarCollapsed ? qsTr("Seitenleiste ausklappen")
+            { safe: true, title: sidebarAuto.collapsed ? qsTr("Seitenleiste ausklappen")
                                              : qsTr("Seitenleiste einklappen"),
               sub: window.paletteKeys("actToggleSidebar"), icon: "split-h",
-              run: function(){ window.sidebarCollapsed = !window.sidebarCollapsed } },
+              run: function(){ window.toggleSidebar() } },
             { safe: true, title: window.statusBarVisible ? qsTr("Statusleiste ausblenden")
                                              : qsTr("Statusleiste anzeigen"),
               sub: "", icon: "split-v",
@@ -3186,7 +3207,9 @@ ApplicationWindow {
             dropCheck: function(row, kind, nodeId) {
                 return roleOverview.dropCheck(roleOverview.uidForId(window.memberSidOf(row)), kind, nodeId, "")
             }
-            compact: window.sidebarCollapsed
+            compact: sidebarAuto.collapsed
+            autoCollapsed: sidebarAuto.autoCollapsed
+            sudden: window.sidebarSudden
             targetWidth: window.sidebarEffectiveWidth
             sessionsRevision: window.sessionsRevision
             windowsRevision: window.windowsRevision
@@ -3244,6 +3267,7 @@ ApplicationWindow {
         // NICHT (die SplitViews gehören den Terminal-Panes). Er entsteht daher neu.
         Item {
             id: sidebarSplitter
+            objectName: "sidebarSplitter"
             Layout.preferredWidth: 5
             Layout.fillHeight: true
             // Breite bei Drag-Beginn: `activeTranslation` ist relativ zum Start,

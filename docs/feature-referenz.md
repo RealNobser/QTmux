@@ -1267,6 +1267,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   wie bei QTMUX-100. Eingeklappt zeigt **dieselbe Kachel** einen zweiten Inhalt (Icon +
   Nummer + Statuspunkt) statt eines zweiten Delegates — sonst müsste die
   Rückkopplungsfalle aus QTMUX-100 zweimal richtig vermieden werden.
+  **Von selbst ein und aus (QTMUX-204).** Blieben dem Terminal bei offener Leiste unter 600 Punkte, klappt sie ein, ab 640
+  wieder aus (bei 240 Punkten Leiste unter 845 und ab 885 Fensterbreite). Die Regel steht in `core/SidebarAuto.h`, angebunden
+  über `SidebarAutoState` in `Main.qml`. 🔑 `window.sidebarCollapsed` und `window.sidebarWidth` sind die **Wahl des
+  Menschen** und das Einzige, was gespeichert wird; was zu sehen ist, sagt nur `sidebarAuto.collapsed`. Wer für eine Anzeige
+  `window.sidebarCollapsed` liest, zeigt im schmalen Fenster das Falsche. Klick, Kürzel, Menü und Befehl gehen über
+  `toggleSidebar()`, der Rand über `applySidebarDrag()`. Von selbst springt die Leiste im selben Augenblick wie das Fenster
+  (`sidebarSudden` schaltet die Animation ab), damit ein laufendes Programm genau eine neue Größe bekommt; wartete die Regel
+  250 ms, wären es zwei. Von Hand bleibt die Animation: Jedes ihrer Bilder beginnt die Entprellung des Terminals neu
+  (60 ms nach der letzten Änderung), auch das ergibt eine Größe, solange kein Bild länger braucht. Test `test_sidebarmain` am echten Hauptfenster.
   🔑 **Der Chevron ist in BEIDEN Zuständen sichtbar** (2026-07-31): Er war eingeklappt
   ausgeblendet — Begründung damals „kein Platz, Splitter/Kürzel/Ansicht-Menü bleiben als
   Wege". Das trug nicht (Anwender-Befund): Ohne sichtbaren Knopf findet man den Rückweg
