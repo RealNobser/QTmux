@@ -15,7 +15,7 @@ und eine Mindestgröße (QTMUX-204). Neu ist auch das Handbuch auf Deutsch und E
 Enthält alles aus 1.12.1. Den Rollenbrief beim Gesprächsbeginn liefert `qtmux-agent-session.sh`; wer die Skripte schon
 herausgeschrieben hat, holt die neue Fassung mit `qtmux --install-shell-integration`.
 
-## Release v1.12.1 (Wartung)
+## Release v1.12.1 (2026-12-24, Wartung)
 
 **Inhalt:** Der Terminal-Kern (`third_party/libvterm`, lokale Patches) hält seine Grenzen selbst ein: Parameter, Spalten, Zeilen,
 Textlängen und Zeichen je Zelle haben je eine Obergrenze, und eine neue Größe gilt auch für alles Gemerkte. Beliebige Bytes, beliebig
@@ -29,6 +29,34 @@ Pfade ohne Laufwerk, die nicht mehr am Laufwerk von QTmux hängen (QTMUX-188).
 Die Shell-Integration für bash meldet nur noch an das Terminal, nie in eine umgeleitete Ausgabe, und nennt einen Befehl erst dann
 gestartet, wenn einer eingegeben wurde (QTMUX-207). Wer sie herausgeschrieben hat, holt die neue Fassung mit
 `qtmux --install-shell-integration`; ein Update erneuert die Dateien nicht.
+
+**Commits:** Versions-Commit `e24b627`, Tag `v1.12.1` (annotiert) auf diesem Commit, Build-ID `1.12.1+e24b627`.
+
+**CI:** main-Lauf 51596926505 mit macOS 93, Linux 86, Windows 87. Tag-Lauf 51596992795 grün im dritten Versuch: zweimal war dem
+macOS-Job kein Runner zugeteilt (0 Schritte), kein Testbefund.
+
+**Artefakte** (alle Build-ID `1.12.1+e24b627`):
+
+| Artefakt | Bytes | SHA256 (gekürzt) |
+|---|---|---|
+| `QTmux-1.12.1-macos.dmg` | 61 252 096 | `6db24368…c8bc` |
+| `QTmux-1.12.1-win64.msi` | 34 889 328 | `08d7c5d2…70d3` |
+| `QTmux-1.12.1-win64-portable.zip` | 42 705 363 | `5cffc65b…c2c0` |
+| `QTmux-1.12.1-x86_64.AppImage` | 48 601 592 | `9a003351…2b18` |
+
+**Abnahmen am Paket (je gegen 1.12.0):** Die Zahl der Dateien ist gleich geblieben (DMG 1793, MSI 1428, AppImage 1675), geändert sind
+nur das Programm und die Plugins. DMG: 106 von 106 Mach-O mit der Familien-Signatur. Paket-Nachweis TLS 1.3 an DMG und MSI. ZIP: 1461
+Einträge, gegen das entpackte MSI kein Unterschied an Dateien und Größen. AppImage: sha256 dreifach gleich, GLIBC höchstens 2.38.
+
+**Publish und Abnahme am Server:** Serial 1798123217, Signatur mit zwei Gegentests, Pakete byte-gleich. Pflichtprobe
+„Vorgänger-Client findet und lädt“ mit dem Updater von `v1.12.0`: vor dem Upload „nicht neuer“ (Exit 20), danach 1.12.1 gefunden und das
+DMG byte-gleich geladen (Exit 0), Replay abgelehnt (Exit 11). GitHub-Release veröffentlicht um 15:44, vier Assets zurückgeladen und
+byte-gleich.
+
+**Nicht gemessen:** Windows und Linux zur Laufzeit; installiertes MSI; das Selbst-Ersetzen 1.12.0 → 1.12.1 an einer echten Installation;
+der TLS-Nachweis am entpackten ZIP; die Darstellung der Hinweise im echten Dialog.
+
+**Nebenbefund:** Das Bauskript blieb beim Packen des ZIP stehen; gepackt ist es von Hand mit derselben Befehlszeile (QTMUX-208).
 
 ## Release v1.12.0 (2026-12-20)
 

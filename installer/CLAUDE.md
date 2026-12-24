@@ -144,6 +144,8 @@ daraus: ⚠️ **Fernbau-Falle** — die gehaltene SSH-Session lief als Hintergr
 Limit und wurde mitten im ZIP-Schritt getötet; `Compress-Archive` hing danach verwaist mit
 offenem Handle auf einem 1,5-MB-Rumpf-ZIP (erkannt nur an der Größe). Fernbau-Task-Limit
 **2 h** und `$ProgressPreference="SilentlyContinue"` für Compress-Archive.
+⚠️ Beim Bau von 1.12.1 stand `build-msi.ps1` erneut beim Packen des ZIP, das Entpacken in der Abnahme ebenso: die Variable **vor**
+dem Aufruf setzen, bis das Skript es selbst tut (QTMUX-208).
 Davor: **v1.9.5** — MCP-Anlage ohne Fokuswechsel QTMUX-135 (2026-09-28, `a98df26`, Build-ID
 `1.9.5+a98df26`; Artefakttabelle in der Git-Historie dieser Datei). Dauerhaft daraus:
 **hdiutil-UDZO streut bis ~2 MB** bei byte-identischem Bundle (Kontrollversuch 1.9.4:
