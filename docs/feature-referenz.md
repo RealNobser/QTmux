@@ -719,6 +719,24 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Settings-Bindung zu umgehen.
   🔑 `FileDialog.selectedFile` ist **kein Namensvorschlag**: ein nicht existierender Pfad
   erzeugt „Cannot set … because it doesn't exist". Stattdessen `defaultSuffix` + `currentFolder`.
+- **bash: wann ein Befehl beginnt (QTMUX-207).** Versionen ohne diese Korrektur meldeten auch die Befehle aus dem `PROMPT_COMMAND` des
+  Anwenders als Start; die wartende Shell galt als beschäftigt. Ab bash 4.4 meldet jetzt `PS0`, also nur eine eingegebene
+  Zeile. Davor (macOS: 3.2) vergleicht der DEBUG-Trap mit den einfachen Einträgen in `PROMPT_COMMAND`, als Text; bei
+  verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
+  fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
+  Typ (Text oder Liste) gehören dem Anwender, und was dort hinter uns steht, sieht den Code des Befehls (mit `set -e` immer 0): Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
+  🔴 Alle Meldungen gehen ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` und nach `exec > datei`
+  ist das die Datei des Anwenders. Ohne diese Korrektur standen dort unsere Steuerzeichen (gemessen
+  an 3.2). Ohne steuerndes Terminal (`ssh host bash -i` ohne `-t`) gibt es keine Meldung. Der Trap meldet einmal je
+  Prompt.
+  Einen Start melden vor 4.4 auch: Einträge mit Verzweigung, Pipeline oder Umleitung, eine mit `bind -x` gebundene Taste, mit
+  `set -T` die Vervollständigung mit Tab. Keinen melden vor 4.4: ein getippter Befehl, der wörtlich einem Eintrag gleicht, eine
+  getippte Unter-Shell `( … )`, eine Pipeline nur aus zusammengesetzten Gliedern (beide gelten, solange sie laufen, als
+  wartend) und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Ab 4.4:
+  Überschreibt jemand `PS0`, stellt der nächste Prompt unser Stück wieder voran. Setzt es ein Werkzeug hinter uns bei JEDEM
+  Prompt neu, kommt nie ein Start: Die Shell gilt dann auch während eines Befehls als wartend. ⚠️ Kein DEBUG-Trap als Ersatz:
+  In einer Funktion gesetzt, verdrängt er ab bash 4.4 den des Anwenders (gemessen an 5.2; 3.2 stellt ihn wieder her und
+  täuscht). Vermutlich keinen Start meldet eine im Editor bearbeitete Zeile. `PS0` geht wie der Prompt auf die Fehlerausgabe: Nach `exec 2> datei` steht beides dort. Test `test_bashintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start

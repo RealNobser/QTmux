@@ -43,6 +43,14 @@ static void updatecursor(VTermState *state, VTermPos *oldpos, int cancel_phantom
 
 static void erase(VTermState *state, VTermRect rect, int selective)
 {
+  /* QTMUX: nur, was auf dem Bildschirm liegt */
+  if(rect.start_row < 0) rect.start_row = 0;
+  if(rect.start_col < 0) rect.start_col = 0;
+  if(rect.end_row > state->rows) rect.end_row = state->rows;
+  if(rect.end_col > state->cols) rect.end_col = state->cols;
+  if(rect.end_row <= rect.start_row || rect.end_col <= rect.start_col)
+    return;
+
   if(rect.end_col == state->cols) {
     /* If we're erasing the final cells of any lines, cancel the continuation
      * marker on the subsequent line
@@ -116,6 +124,8 @@ static void scroll(VTermState *state, VTermRect rect, int downward, int rightwar
     return;
 
   int rows = rect.end_row - rect.start_row;
+  if(rows <= 0 || rect.end_col <= rect.start_col)   /* QTMUX: leerer Bereich */
+    return;
   if(downward > rows)
     downward = rows;
   else if(downward < -rows)
@@ -199,18 +209,7 @@ static void linefeed(VTermState *state)
     state->pos.row++;
 }
 
-static void grow_combine_buffer(VTermState *state)
-{
-  size_t    new_size = state->combine_chars_size * 2;
-  uint32_t *new_chars = vterm_allocator_malloc(state->vt, new_size * sizeof(new_chars[0]));
-
-  memcpy(new_chars, state->combine_chars, state->combine_chars_size * sizeof(new_chars[0]));
-
-  vterm_allocator_free(state->vt, state->combine_chars);
-
-  state->combine_chars = new_chars;
-  state->combine_chars_size = new_size;
-}
+/* QTMUX: grow_combine_buffer entfaellt, combine_chars waechst nicht (siehe on_text) */
 
 static void set_col_tabstop(VTermState *state, int col)
 {
@@ -345,17 +344,18 @@ static int on_text(const char bytes[], size_t len, void *user)
 
       /* Find where we need to append these combining chars */
       int saved_i = 0;
-      while(state->combine_chars[saved_i])
+      while(saved_i < VTERM_MAX_CHARS_PER_CELL && state->combine_chars[saved_i])
         saved_i++;
+      int was_full = saved_i >= VTERM_MAX_CHARS_PER_CELL;
 
       /* Add extra ones */
+      /* QTMUX: Eine Zelle traegt hoechstens VTERM_MAX_CHARS_PER_CELL Zeichen, der Rest entfaellt. Der Puffer
+       * (16 Plaetze) waechst darum nie. */
       while(i < npoints && vterm_unicode_is_combining(codepoints[i])) {
-        if(saved_i >= state->combine_chars_size)
-          grow_combine_buffer(state);
-        state->combine_chars[saved_i++] = codepoints[i++];
+        if(saved_i < VTERM_MAX_CHARS_PER_CELL)
+          state->combine_chars[saved_i++] = codepoints[i];
+        i++;
       }
-      if(saved_i >= state->combine_chars_size)
-        grow_combine_buffer(state);
       state->combine_chars[saved_i] = 0;
 
 #ifdef DEBUG_GLYPH_COMBINE
@@ -365,7 +365,8 @@ static int on_text(const char bytes[], size_t len, void *user)
 #endif
 
       /* Now render it */
-      putglyph(state, state->combine_chars, state->combine_width, state->combine_pos);
+      if(!was_full)
+        putglyph(state, state->combine_chars, state->combine_width, state->combine_pos);
     }
     else {
       DEBUG_LOG("libvterm: TODO: Skip over split char+combining\n");
@@ -395,7 +396,8 @@ static int on_text(const char bytes[], size_t len, void *user)
         abort();
       }
 #endif
-      width += this_width;
+      if(this_width > 0)   /* QTMUX: Steuerzeichen melden -1; der Cursor geht nie rueckwaerts */
+        width += this_width;
     }
 
     /* QTMUX: Emoji-Presentation nach Unicode TR#51. Ein Basiszeichen mit Text-Default
@@ -455,13 +457,8 @@ static int on_text(const char bytes[], size_t len, void *user)
       /* End of the buffer. Save the chars in case we have to combine with
        * more on the next call */
       int save_i;
-      for(save_i = 0; chars[save_i]; save_i++) {
-        if(save_i >= state->combine_chars_size)
-          grow_combine_buffer(state);
+      for(save_i = 0; chars[save_i]; save_i++)   /* QTMUX: chars hat hoechstens VTERM_MAX_CHARS_PER_CELL */
         state->combine_chars[save_i] = chars[save_i];
-      }
-      if(save_i >= state->combine_chars_size)
-        grow_combine_buffer(state);
       state->combine_chars[save_i] = 0;
       state->combine_width = width;
       state->combine_pos = state->pos;
@@ -621,6 +618,11 @@ static void savecursor(VTermState *state, int save)
     VTermPos oldpos = state->pos;
 
     state->pos = state->saved.pos;
+    /* QTMUX: Seit dem Sichern kann der Bildschirm kleiner geworden sein. */
+    if(state->pos.row >= state->rows)
+      state->pos.row = state->rows - 1;
+    if(state->pos.col >= state->cols)
+      state->pos.col = state->cols - 1;
 
     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
     settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
@@ -1284,6 +1286,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x62: { // REP - ECMA-48 8.3.103
     const int row_width = THISROWWIDTH(state);
+    if(state->combine_width < 1)   /* QTMUX: nichts, was sich wiederholen liesse */
+      break;
     count = CSI_ARG_COUNT(args[0]);
     col = state->pos.col + count;
     UBOUND(col, row_width);
@@ -1542,8 +1546,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     else
       UBOUND(state->scrollregion_right, state->cols);
 
-    if(state->scrollregion_right > -1 &&
-       state->scrollregion_right <= state->scrollregion_left) {
+    if((state->scrollregion_right > -1 ? state->scrollregion_right : state->cols) <= state->scrollregion_left) {   /* QTMUX: auch ohne rechte Grenze */
       // Invalid
       state->scrollregion_left  = 0;
       state->scrollregion_right = -1;
@@ -1713,7 +1716,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
 
   if(!frag.len) {
     /* Clear selection if we're already finished but didn't do anything */
-    if(frag.final && state->selection.callbacks->set) {
+    if(frag.final && state->tmp.selection.state != SELECTION_INVALID && state->selection.callbacks->set) {
       (*state->selection.callbacks->set)(state->tmp.selection.mask, (VTermStringFragment){
               .str     = NULL,
               .len     = 0,
@@ -1749,6 +1752,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
 
     uint32_t x = 0; /* Current decoding value */
     int n = 0;      /* Number of sextets consumed */
+    bool ended = false; /* QTMUX: Ende gemeldet */
 
     if(state->tmp.selection.recvpartial) {
       n = state->tmp.selection.recvpartial >> 24;
@@ -1773,6 +1777,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
           frag.str++, frag.len--;
 
         n = 0;
+        x = 0;   /* QTMUX: danach beginnt eine neue Gruppe */
       }
       else {
         uint8_t b = unbase64one(frag.str[0]);
@@ -1814,6 +1819,7 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
               .initial = state->tmp.selection.state == SELECTION_SET_INITIAL,
               .final   = frag.final && !frag.len,
             }, state->selection.user);
+          ended = frag.final && !frag.len;
           state->tmp.selection.state = SELECTION_SET;
         }
 
@@ -1822,8 +1828,17 @@ static void osc_selection(VTermState *state, VTermStringFragment frag)
       }
     }
 
-    if(n)
-      state->tmp.selection.recvpartial = (n << 24) | x;
+    /* QTMUX: Das letzte Stueck meldet das Ende, auch wenn es selbst keine Bytes mehr ergibt */
+    if(frag.final && !ended && state->tmp.selection.state != SELECTION_INVALID)
+      (*state->selection.callbacks->set)(state->tmp.selection.mask, (VTermStringFragment){
+          .str     = NULL,
+          .len     = 0,
+          .initial = state->tmp.selection.state == SELECTION_SET_INITIAL,
+          .final   = true,
+        }, state->selection.user);
+
+    if(n)   /* QTMUX: nur die hoechstens 18 Bits, die noch keine Gruppe ergaben */
+      state->tmp.selection.recvpartial = ((uint32_t)n << 24) | (x & 0x03FFFF);
   }
 }
 
@@ -1879,7 +1894,8 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
   if(!frag.final)
     return;
 
-  switch(tmp[0] | tmp[1]<<8 | tmp[2]<<16) {
+  /* QTMUX: ohne Vorzeichen, sonst schoebe ein Byte ab 0x80 negative Werte */
+  switch((unsigned char)tmp[0] | (unsigned char)tmp[1]<<8 | (unsigned char)tmp[2]<<16) {
     case 'm': {
       // Query SGR
       long args[20];
@@ -1924,7 +1940,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
 
     case ' '|('q'<<8): {
       // Query DECSCUSR
-      int reply;
+      int reply = 2;   /* QTMUX: auch fuer eine unbekannte Form */
       switch(state->mode.cursor_shape) {
         case VTERM_PROP_CURSORSHAPE_BLOCK:     reply = 2; break;
         case VTERM_PROP_CURSORSHAPE_UNDERLINE: reply = 4; break;
@@ -2036,6 +2052,15 @@ static int on_resize(int rows, int cols, void *user)
     UBOUND(state->scrollregion_bottom, state->rows);
   if(state->scrollregion_right > -1)
     UBOUND(state->scrollregion_right, state->cols);
+  /* QTMUX: Liegt der Bereich ganz ausserhalb des neuen Bildschirms, gilt wieder der ganze. */
+  if((state->scrollregion_bottom > -1 ? state->scrollregion_bottom : rows) <= state->scrollregion_top) {
+    state->scrollregion_top    = 0;
+    state->scrollregion_bottom = -1;
+  }
+  if((state->scrollregion_right > -1 ? state->scrollregion_right : cols) <= state->scrollregion_left) {
+    state->scrollregion_left  = 0;
+    state->scrollregion_right = -1;
+  }
 
   VTermStateFields fields = {
     .pos       = state->pos,

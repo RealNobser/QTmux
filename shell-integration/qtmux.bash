@@ -15,40 +15,115 @@ _qtmux_urlencode() (
     str="$1"
     while [ -n "$str" ]; do
         safe="${str%%[!a-zA-Z0-9/:_.~-]*}"   # längstes unbedenkliches Stück
-        printf '%s' "$safe"
+        builtin printf '%s' "$safe"
         str="${str#"$safe"}"
         if [ -n "$str" ]; then
             # Erstes Byte des Rests kodieren. Die Maske ist Pflicht: bash liefert für
             # Bytes >= 0x80 eine NEGATIVE Zahl (signed char) und schriebe sonst
             # "%FFFFFFFFFFFFFFC3" statt "%C3" — bei jedem Umlaut im Pfad.
-            byte=$(printf '%d' "'$str")
-            printf '%%%02X' "$((byte & 0xFF))"
+            byte=$(builtin printf '%d' "'$str")
+            builtin printf '%%%02X' "$((byte & 0xFF))"
             str="${str#?}"
         fi
     done
 )
 
+# Meldungen gehen ans Terminal, nie an die Standardausgabe: In `for …; done > datei` und nach `exec > datei` ist das die Datei des
+# Anwenders. Ohne steuerndes Terminal (etwa `ssh host bash -i` ohne `-t`) keine Meldung und kein Fehler: Mit `set -e` endete die Shell
+# sonst am Prompt. `builtin` bei printf und trap, damit dort keine gleichnamige Funktion des Anwenders läuft.
+_qtmux_tell() {
+    { builtin printf "$@" > /dev/tty; } 2> /dev/null || return 0
+}
+
 # OSC 7: die Shell meldet ihr Arbeitsverzeichnis selbst (QTMUX-108). Der einzige Weg,
 # der auch über ssh und in Containern stimmt — dort kennt QTmux den Ort sonst nicht.
 _qtmux_cwd() {
-    printf '\e]7;file://%s%s\a' \
+    _qtmux_tell '\e]7;file://%s%s\a' \
         "${HOSTNAME:-$(hostname 2>/dev/null)}" "$(_qtmux_urlencode "$PWD")"
 }
 
 _qtmux_prompt() {
     local exit=$?
-    printf '\e]133;D;%s\a' "$exit"   # vorheriger Befehl beendet (mit Exit-Code)
-    printf '\e]133;A\a'              # neue Prompt beginnt
-    _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
+    _qtmux_tell '\e]133;D;%s\a' "$exit"  # vorheriger Befehl beendet (mit Exit-Code)
+    _qtmux_tell '\e]133;A\a'              # neue Prompt beginnt
+    _qtmux_cwd                            # Arbeitsverzeichnis melden (OSC 7)
+    _qtmux_ps0                            # hat jemand PS0 neu gesetzt?
+    _qtmux_armed=1                        # der nächste Befehl des Menschen meldet einen Start
+    case $- in *e*) return 0 ;; esac      # mit `set -e` beendete ein anderer Code hier die Shell; was dahinter steht, sieht dann 0
+    return "$exit"                        # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
-# precmd-Äquivalent über PROMPT_COMMAND (bestehendes erhalten):
-PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 
-# Befehlsstart über DEBUG-Trap (feuert vor jedem Kommando):
-trap '_qtmux_in_cmd=1; printf "\e]133;C\a"' DEBUG
+# Befehlsstart ab bash 4.4: PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Unser Stück
+# steht vorne, dahinter bleibt, was der Anwender hat.
+# Hat jemand PS0 überschrieben, steht unser Stück ab dem nächsten Prompt wieder davor.
+# Grenze: Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt neu, kommt nie ein Start, und die Shell gilt auch während eines Befehls
+# als wartend. Ein DEBUG-Trap als Ersatz geht nicht: Er träte an die Stelle eines Traps, den der Anwender schon hat.
+_qtmux_ps0() {
+    ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)) || return 0
+    case "${PS0-}" in
+        *'133;C'*) ;;
+        *) PS0='\e]133;C\a'"${PS0-}" ;;
+    esac
+}
+
+# Befehlsstart davor (macOS: 3.2). Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
+# er den, hielte QTmux die wartende Shell für beschäftigt. Er vergleicht darum mit den Stücken von PROMPT_COMMAND zwischen
+# Semikolon und Zeilenumbruch, als Text; ausgewertet wird davon nichts.
+# Im Zweifel wird gemeldet: Fälschlich beschäftigt ist lästig, aber einer fälschlich wartenden Shell schickt die Warteschlange Text
+# in das laufende Programm. Grenzen:
+#   - Einen Start meldet weiter: Verwickeltes in PROMPT_COMMAND (Verzweigung, Pipeline, Umleitung, Semikolon in einer Zeichenkette),
+#     ein mit `bind -x` an eine Taste gebundener Befehl und, mit `set -T`, die Vervollständigung mit Tab.
+#   - Tippt der Mensch wörtlich ein solches Stück, bleibt die Meldung aus.
+#   - Hat der Anwender schon einen DEBUG-Trap, stellt bash ihn nach dem Lesen dieser Datei wieder her, und es kommt nie eine
+#     Meldung. Ebenso nicht für eine getippte Unter-Shell `( … )` und eine Pipeline nur aus zusammengesetzten Gliedern: Solange
+#     sie laufen, gilt die Shell als wartend.
+_qtmux_preexec() {
+    local nl=$'\n' blank=$' \t' entry piece
+    [ -n "$_qtmux_armed" ] || return 0      # eine Meldung je Prompt genügt
+    ((BASH_SUBSHELL == 0)) || return 0      # $(…) im Prompt ist kein Befehl, und abschalten könnte die Unter-Shell hier nichts
+    if [ "${PROMPT_COMMAND-}" != "$_qtmux_seen" ]; then     # von einer Liste nur der erste Eintrag, mehr führt diese bash nicht aus
+        _qtmux_seen=${PROMPT_COMMAND-}
+        _qtmux_own=$nl
+        entry=${_qtmux_seen//;/$nl}$nl
+        while [ -n "$entry" ]; do
+            piece=${entry%%"$nl"*}
+            entry=${entry#*"$nl"}
+            piece=${piece#"${piece%%[!$blank]*}"}       # Leerraum vorne und hinten weg
+            piece=${piece%"${piece##*[!$blank]}"}
+            _qtmux_own+=$piece$nl
+        done
+    fi
+    case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac
+    # Mit `set -T` oder extdebug läuft der Trap auch in Funktionen: nicht für eine, die PROMPT_COMMAND aufrief.
+    local outer=${FUNCNAME[${#FUNCNAME[@]} - 1]-}
+    if [ -n "$outer" ]; then
+        case "$_qtmux_own" in *"$nl$outer$nl"* | *"$nl$outer "*) return 0 ;; esac
+    fi
+    _qtmux_armed=
+    _qtmux_tell '\e]133;C\a'
+    return 0
+}
+
+# Einrichten, nur in einer interaktiven Shell. Die Helfer unten gibt es überall.
+case $- in
+    *i*)
+        # precmd-Äquivalent über PROMPT_COMMAND, einmal und davor. Bestehendes bleibt, auch sein Typ (Text oder, ab bash 5.1,
+        # Liste), und das Ende bleibt frei: Manche Prompt-Werkzeuge verlangen, dort der Letzte zu sein.
+        case "${PROMPT_COMMAND[*]-}" in
+            *_qtmux_prompt*) ;;
+            *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
+        esac
+        _qtmux_seen= _qtmux_own= _qtmux_armed=
+        if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
+            _qtmux_ps0
+        else
+            builtin trap _qtmux_preexec DEBUG
+        fi
+        ;;
+esac
 
 # Notification aus Skripten/Agenten senden:  qtmux-notify "Text"
-qtmux-notify() { printf '\e]9;%s\a' "$*"; }
+qtmux-notify() { builtin printf '\e]9;%s\a' "$*"; }
 
 # Strukturiertes Agenten-Ereignis für die Inter-Agenten-Benachrichtigung senden:
 #     qtmux-event done|question|error|info "Text"
@@ -59,5 +134,5 @@ qtmux-notify() { printf '\e]9;%s\a' "$*"; }
 qtmux-event() {
     local kind="$1"; shift
     local text="$*"
-    printf '\e]777;qtmux-event;%s;%s\a' "$kind" "${text//;/,}"
+    builtin printf '\e]777;qtmux-event;%s;%s\a' "$kind" "${text//;/,}"
 }

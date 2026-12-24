@@ -22,7 +22,7 @@ Zielplattformen: **macOS, Windows, Linux**. Prio 1: stabile Terminal-Integration
 
 ## Architektur
 
-**Entscheidungen:** Terminal-Kern = `libvterm` (vendored, BSD) + **eigener PTY-Layer**
+**Entscheidungen:** Terminal-Kern = `libvterm` (vendored, MIT) + **eigener PTY-Layer**
 (`forkpty` Unix / ConPTY Windows — kein `ptyqt`, das ist Qt6-inkompatibel) + eigenes
 Rendering (Scene-Graph/GPU-Glyph-Atlas mit `QPainter`-Fallback `gpuRendering=false`).
 UI: Qt Quick/QML. Lizenz: **Apache-2.0** (LICENSE/NOTICE), Qt LGPLv3 dynamisch. Build: CMake + Presets,
@@ -84,7 +84,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/{BarPlan,PathShorten}.{h,cpp}`, `src/core/{SidebarAuto,SessionAlert,AnnounceThrottle}.h` | Gui-frei, kleines Fenster (QTMUX-204): Umschaltregel der Status- und Kopfleiste, Ein-/Ausklappen der Seitenleiste, Meldezustand je Sitzung/Fenster, Pfadkürzung, Ansagen |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
-| `tests/` | **147** ctest-Tests auf macOS (Stand QTMUX-166…204, 2026-12-24; `main` 92). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **148** ctest-Tests auf macOS (Stand QTMUX-166…207, 2026-12-24; `main` 93). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -207,7 +207,7 @@ beiden Themes + MCP-Smoke — Theming-Regressionen sind unit-test-unsichtbar).
 
 ## libvterm (vendored + lokaler Patch)
 
-`third_party/libvterm/` (0.3.3, BSD, neovim-Mirror), mitgebaut — `project(... LANGUAGES
+`third_party/libvterm/` (0.3.3, MIT, neovim-Mirror), mitgebaut — `project(... LANGUAGES
 C CXX)` ist Pflicht (ohne `C` → leere `vterm.lib` → Linkfehler).
 
 > **⚠️ Lokaler Patch — bei einem libvterm-Update NICHT verlieren** (alle Stellen mit
@@ -217,9 +217,9 @@ C CXX)` ist Pflicht (ohne `C` → leere `vterm.lib` → Linkfehler).
 > Durchreichung bis `get_cell`/`attrs_differ`). `VtScreen` → `Cell.faint`;
 > `TerminalItem::effectiveFg()` dimmt 45 % Richtung bg. Tests `trueColorRgb`/`faintAttribute`.
 >
-> **Patches 2–5** (Emoji-Presentation, DECSET 1007, Reflow-Absicherung, Hyperlink-Kennung für
-> OSC 8) mit Dateien, Tests und Mutationsproben: [src/core/CLAUDE.md](src/core/CLAUDE.md),
-> Abschnitt „libvterm: Patches 2–5“. **Vor jedem libvterm-Update dort lesen.**
+> **Patches 2–6** (Emoji-Breite, DECSET 1007, Reflow, Hyperlink-Kennung für OSC 8,
+> Grenzen) mit Dateien, Tests und Mutationsproben: [src/core/CLAUDE.md](src/core/CLAUDE.md),
+> Abschnitt „libvterm: Patches 2–6“. **Vor jedem libvterm-Update dort lesen.**
 
 ## CI (GitHub Actions)
 
@@ -410,7 +410,7 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (`main`, 2026-12-22):** **92** auf macOS, CI-Linux **85**, CI-Windows **86** (ohne
+**Teststände (`main`, 2026-12-24):** **93** auf macOS, CI-Linux **86**, CI-Windows **87** (ohne
 `test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
 lokal nicht gemessen. Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
@@ -874,7 +874,7 @@ aktualisieren), **liest die Datei vorher selbst.**
 |---|---|
 | [installer/CLAUDE.md](installer/CLAUDE.md) | DMG und Signatur · AppImage und linuxdeploy-Pin · Fernsteuern per SSH · Bump-Einzelheiten · Release-Lehren |
 | [.github/CLAUDE.md](.github/CLAUDE.md) | CI: Runner, Release-Asset, Flakes, Rerun gegen Befund, Qt-Version |
-| [src/core/CLAUDE.md](src/core/CLAUDE.md) | ConPTY-Lektionen · libvterm-Patches 2–5 |
+| [src/core/CLAUDE.md](src/core/CLAUDE.md) | ConPTY-Lektionen · libvterm-Patches 2–6 |
 | [src/server/CLAUDE.md](src/server/CLAUDE.md) | Fremde Pfade im MCP-Server, `tools/fuzz_mcp.py` |
 | [tools/CLAUDE.md](tools/CLAUDE.md) | Windows-Bauumgebung · Vendoring-Wächter |
 | [tests/CLAUDE.md](tests/CLAUDE.md) | Liste der Tests, Grenzen der CI als Beleg |

@@ -21,7 +21,8 @@
 
 #define INTERMED_MAX 16
 
-#define CSI_ARGS_MAX 16
+#define CSI_ARGS_MAX 32   /* QTMUX: 16 reichten fuer Schrift, zwei Farben und Unterstreichung in einer Folge nicht */
+#define CSI_ARG_LIMIT 9999999   /* QTMUX: groesster Wert eines Parameters */
 #define CSI_LEADER_MAX 16
 
 #define BUFIDX_PRIMARY   0
@@ -89,7 +90,7 @@ struct VTermState
 
   /* lineinfo will == lineinfos[0] or lineinfos[1], depending on altscreen */
   VTermLineInfo *lineinfo;
-#define ROWWIDTH(state,row) ((state)->lineinfo[(row)].doublewidth ? ((state)->cols / 2) : (state)->cols)
+#define ROWWIDTH(state,row) ((state)->lineinfo[(row)].doublewidth && (state)->cols > 1 ? ((state)->cols / 2) : (state)->cols)   /* QTMUX: nie 0 */
 #define THISROWWIDTH(state) ROWWIDTH(state, (state)->pos.row)
 
   /* Mouse state */

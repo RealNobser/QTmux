@@ -242,6 +242,8 @@ public:
     void cbBell();
     bool cbResize(int rows, int cols);
     void cbSetTitle(const QString &title);
+    /// Ein Titel kann in Stücken ankommen; gesetzt wird er erst ganz.
+    void cbTitlePart(const char *str, int len, bool initial, bool final);
     void cbPushScrollback(std::vector<Cell> &&line, bool continuation);
     void cbOutput(const QByteArray &data);
     void cbSetMouse(int mode);
@@ -261,6 +263,7 @@ private:
     QPoint m_cursor{0, 0};
     bool m_cursorVisible = true;
     QString m_title;
+    QByteArray m_titlePart;
     int m_mouseTracking = 0;   // VTERM_PROP_MOUSE: 0=aus,1=Klick,2=Drag,3=Move
     bool m_altScreen = false;  // VTERM_PROP_ALTSCREEN: Vollbild-TUI aktiv (DECSET 1049)
     bool m_altScroll = false;  // VTERM_PROP_ALTSCROLL: Rad als Cursor-Tasten (DECSET 1007)
@@ -283,6 +286,10 @@ private:
     std::deque<SbLine> m_scrollback;
     qint64 m_scrollbackDropped = 0;
     static constexpr int kMaxScrollback = 10000;
+    /// Zeilen liegen in voller Breite da, auch leere. Bis 1024 Spalten gilt allein die Zahl der Zeilen; darüber werden es
+    /// weniger, damit der Verlauf nicht mit der Breite wächst (rund 0,5 GB ohne den Text, bei 4096 Spalten sonst 2 GB).
+    static constexpr qint64 kMaxScrollbackCells = qint64(kMaxScrollback) * 1024;
+    qint64 m_scrollbackCells = 0;
 
     int m_oscCommand = -1;     // aktuell gesammelte OSC-Nummer
     QByteArray m_oscBuffer;    // akkumulierte OSC-Fragmente bis 'final'

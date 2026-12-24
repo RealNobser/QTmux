@@ -11,8 +11,8 @@ TerminalGrid gridFor(qreal width, qreal height, qreal cellW, qreal cellH) {
     if (!(width > 0) || !(height > 0) || !(cellW > 0) || !(cellH > 0))
         return g;                      // valid bleibt false → Aufrufer resizt nicht
 
-    g.cols = std::max(static_cast<int>(width / cellW), 1);
-    g.rows = std::max(static_cast<int>(height / cellH), 1);
+    g.cols = static_cast<int>(std::clamp(width / cellW, qreal(1), qreal(kMaxCols)));
+    g.rows = static_cast<int>(std::clamp(height / cellH, qreal(1), qreal(kMaxRows)));
     g.valid = true;
     return g;
 }

@@ -1,10 +1,13 @@
 #include "VtScreen.h"
 #include "ColorScheme.h"
 #include "LinkDetector.h"
+#include "TerminalGrid.h"
 
 #include <vterm.h>
 #include <QChar>
+#include <algorithm>
 #include <limits>
+#include <utility>
 #include <QSysInfo>
 #include <QUrl>
 
@@ -33,8 +36,10 @@ void applyColor(VTermScreen *screen, const VTermColor &in, quint32 &out, bool &i
 Cell toCell(VTermScreen *screen, const VTermScreenCell &vc) {
     Cell cell;
     if (vc.chars[0] != 0 && vc.chars[0] != 0xffffffff) {
-        cell.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(vc.chars));
-        // fromUcs4 erwartet null-terminiert; chars[] ist es (VTERM_MAX_CHARS_PER_CELL).
+        // Mit Länge: Ist die Zelle voll belegt, folgt keine Null.
+        qsizetype n = 0;
+        while (n < VTERM_MAX_CHARS_PER_CELL && vc.chars[n] != 0) ++n;
+        cell.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(vc.chars), n);
     }
     cell.width = static_cast<quint8>(vc.width > 0 ? vc.width : 1);
     cell.bold = vc.attrs.bold;
@@ -110,8 +115,8 @@ int cbMoveCursor(VTermPos pos, VTermPos, int visible, void *user) {
 }
 int cbSetTermProp(VTermProp prop, VTermValue *val, void *user) {
     auto *self = static_cast<VtScreen *>(user);
-    if (prop == VTERM_PROP_TITLE && val->string.str) {
-        self->cbSetTitle(QString::fromUtf8(val->string.str, static_cast<int>(val->string.len)));
+    if (prop == VTERM_PROP_TITLE) {
+        self->cbTitlePart(val->string.str, static_cast<int>(val->string.len), val->string.initial, val->string.final);
     } else if (prop == VTERM_PROP_CURSORVISIBLE) {
         self->cbMoveCursor(self->cursor().y(), self->cursor().x(), val->boolean != 0);
     } else if (prop == VTERM_PROP_MOUSE) {
@@ -211,8 +216,8 @@ const VTermScreenCallbacks kScreenCallbacks = {
 } // namespace
 
 VtScreen::VtScreen(int rows, int cols, QObject *parent)
-    : QObject(parent), m_rows(rows), m_cols(cols) {
-    m_vt = vterm_new(rows, cols);
+    : QObject(parent), m_rows(boundedRows(rows)), m_cols(boundedCols(cols)) {
+    m_vt = vterm_new(m_rows, m_cols);
     vterm_set_utf8(m_vt, 1);
     vterm_output_set_callback(m_vt, &qtmux::cbOutput, this);
 
@@ -263,6 +268,10 @@ void VtScreen::setReflow(bool on) {
 }
 
 void VtScreen::setSize(int rows, int cols) {
+    // libvterm lehnt weniger als eine Zeile oder Spalte still ab und prüft nach oben nichts; die gemerkte Größe liefe ihr
+    // sonst davon.
+    rows = boundedRows(rows);
+    cols = boundedCols(cols);
     if (rows == m_rows && cols == m_cols) return;
     m_rows = rows;
     m_cols = cols;
@@ -456,14 +465,23 @@ bool VtScreen::cbResize(int rows, int cols) {
     return true;
 }
 
+void VtScreen::cbTitlePart(const char *str, int len, bool initial, bool final) {
+    constexpr qsizetype kMaxTitleBytes = 4096;
+    if (initial) m_titlePart.clear();
+    if (str && len > 0) m_titlePart.append(str, std::min<qsizetype>(len, kMaxTitleBytes - m_titlePart.size()));
+    if (final) cbSetTitle(QString::fromUtf8(std::exchange(m_titlePart, {})));
+}
+
 void VtScreen::cbSetTitle(const QString &title) {
     m_title = title;
     emit titleChanged(title);
 }
 
 void VtScreen::cbPushScrollback(std::vector<Cell> &&line, bool continuation) {
+    m_scrollbackCells += qint64(line.size());
     m_scrollback.push_back(SbLine{std::move(line), continuation});
-    while (static_cast<int>(m_scrollback.size()) > kMaxScrollback) {
+    while (static_cast<int>(m_scrollback.size()) > kMaxScrollback || m_scrollbackCells > kMaxScrollbackCells) {
+        m_scrollbackCells -= qint64(m_scrollback.front().cells.size());
         m_scrollback.pop_front();
         ++m_scrollbackDropped;
     }

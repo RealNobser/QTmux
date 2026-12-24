@@ -14,7 +14,7 @@
       OSMF-Fee):  dotnet tool install --global wix --version 5.0.2
 
   Aufruf (aus der Repo-Wurzel, in einer Dev-Shell / vcvars):
-    powershell -ExecutionPolicy Bypass -File installer\build-msi.ps1 -Version 1.12.0
+    powershell -ExecutionPolicy Bypass -File installer\build-msi.ps1 -Version 1.12.1
 #>
 param(
     # PFLICHT, bewusst ohne Vorgabewert (2026-08-06). Hier stand "1.2.0" — sechs

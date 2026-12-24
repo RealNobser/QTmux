@@ -190,14 +190,18 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
   if(i < VTERM_MAX_CHARS_PER_CELL)
     cell->chars[i] = 0;
 
-  for(int col = 1; col < info->width; col++)
+  /* QTMUX: Am rechten Rand kann die zweite Zelle fehlen. */
+  int width = info->width;
+  if(width > screen->cols - pos.col)
+    width = screen->cols - pos.col;
+  for(int col = 1; col < width; col++)
     getcell(screen, pos.row, pos.col + col)->chars[0] = (uint32_t)-1;
 
   VTermRect rect = {
     .start_row = pos.row,
     .end_row   = pos.row+1,
     .start_col = pos.col,
-    .end_col   = pos.col+info->width,
+    .end_col   = pos.col+width,
   };
 
   cell->pen.protected_cell = info->protected_cell;
@@ -718,7 +722,7 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
         break;
 
       VTermPos pos = { .row = new_row };
-      for(pos.col = 0; pos.col < old_cols && pos.col < new_cols; pos.col += screen->sb_buffer[pos.col].width) {
+      for(pos.col = 0; pos.col < old_cols && pos.col < new_cols; pos.col += screen->sb_buffer[pos.col].width > 0 ? screen->sb_buffer[pos.col].width : 1) {   /* QTMUX: immer vorwaerts */
         VTermScreenCell *src = &screen->sb_buffer[pos.col];
         ScreenCell *dst = &new_buffer[pos.row * new_cols + pos.col];
 
@@ -825,6 +829,12 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
 
     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
   }
+
+  /* QTMUX: Die Meldungen unten laufen sofort, und wer sie bekommt, darf nach Zeilen fragen. Die alten Angaben sind schon
+   * freigegeben, also gelten ab hier die neuen. */
+  for(int i = BUFIDX_PRIMARY; i <= BUFIDX_ALTSCREEN; i++)
+    screen->state->lineinfos[i] = fields->lineinfos[i];
+  screen->state->lineinfo = fields->lineinfos[altscreen_active ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY];
 
   /* TODO: Maaaaybe we can optimise this if there's no reflow happening */
   damagescreen(screen);

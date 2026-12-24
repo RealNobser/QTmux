@@ -1,5 +1,6 @@
 #include "RestoreReport.h"
 #include "Session.h"
+#include "TerminalGrid.h"
 #include "VtScreen.h"
 #include "PtyBackend.h"
 #include "AgentRegistry.h"
@@ -201,6 +202,8 @@ QString Session::scrollbackText() const {
 }
 
 void Session::attachBackend(ITerminalBackend *backend, Type type, int cols, int rows) {
+    cols = boundedCols(cols);
+    rows = boundedRows(rows);
     const bool typeChanged = (type != m_type);
     m_type = type;
     m_cols = cols;
@@ -553,6 +556,8 @@ void Session::setTitle(const QString &t) {
 }
 
 void Session::start(int cols, int rows) {
+    cols = boundedCols(cols);
+    rows = boundedRows(rows);
     if (!m_backend) return;
     const bool changed = (cols != m_cols || rows != m_rows);
     m_cols = cols;
@@ -1178,6 +1183,9 @@ void Session::flushPendingHistory() {
 }
 
 void Session::resize(int cols, int rows) {
+    cols = boundedCols(cols);   // dieselbe Größe für Bildschirm, Programm und Anzeige
+    rows = boundedRows(rows);
+    m_pendingCols = 0;   // gemessen: Die Breite aus der Verlaufsdatei gilt nur, solange niemand gemessen hat
     if (cols == m_cols && rows == m_rows) {
         // QTMUX-130: Auch eine unveraenderte Groesse ist die ERSTE gemessene. Traefe ein
         // Pane zufaellig genau die Startwerte 80x24, bliebe der Verlauf sonst bis zum

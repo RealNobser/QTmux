@@ -52,6 +52,8 @@ private slots:
     void identicalSizeAlsoReleasesHistory();
     void historyArrivesEvenWithoutResize();
     void safetyNetUsesLastKnownWidth();
+    void measuredWidthBeatsTheOneInTheFile();
+    void headerMeasurementAndLimitsTogether();
     void pendingHistoryIsReportedUntilFlushed();
     void headerRoundTrip();
     void headerlessDumpStaysValid();
@@ -191,6 +193,47 @@ void TestRestoreHistory::safetyNetUsesLastKnownWidth() {
     QCOMPARE(fake->resizeCols, 120);                  // und das Backend weiss davon
 }
 
+// Die Breite aus der Datei gilt nur, solange nichts gemessen ist. Danach richten sich Sitzung, Programm und Bildschirm nach dem
+// Fenster, auch wenn der Verlauf aus einem schmaleren oder breiteren stammt.
+void TestRestoreHistory::measuredWidthBeatsTheOneInTheFile() {
+    const QString line(100, QLatin1Char('X'));
+    for (const int inFile : {110, 200}) {
+        Session sess;
+        auto *fake = new FakeBackend;
+        sess.attachBackend(fake, Session::Type::Shell, 80, 24);
+        sess.setPendingHistory(dumpWithLongLine(line), inFile);
+
+        sess.resize(140, 30);
+
+        QVERIFY(!sess.hasPendingHistory());
+        QCOMPARE(sess.cols(), 140);
+        QCOMPARE(fake->resizeCols, 140);
+        QCOMPARE(sess.screen()->cols(), 140);
+        QCOMPARE(rowText(*sess.screen(), 0), line);
+    }
+}
+
+// Vom Dateikopf bis zum Bildschirm: Der Kopf gilt nur, wenn seine Breite eine ist und das Fenster nie gemessen wurde.
+void TestRestoreHistory::headerMeasurementAndLimitsTogether() {
+    const QString line(100, QLatin1Char('X'));
+    struct Case { int inFile; int measured; int expected; };
+    for (const Case c : {Case{kMaxCols + 1, 0, 80}, Case{kMaxCols + 1, 140, 140}, Case{120, 0, 120}, Case{120, 140, 140}, Case{120, kMaxCols + 1, kMaxCols}}) {
+        QByteArray file = QByteArray(historydump::kHeaderPrefix) + QByteArray::number(c.inFile) + '\n' + dumpWithLongLine(line);
+        const int fromHeader = historydump::takeHeader(file);
+        QCOMPARE(fromHeader, c.inFile > kMaxCols ? 0 : c.inFile);
+        Session sess;
+        auto *fake = new FakeBackend;
+        sess.attachBackend(fake, Session::Type::Shell, 80, 24);
+        sess.setPendingHistory(file, fromHeader);
+        if (c.measured) sess.resize(c.measured, 24);
+        QTRY_VERIFY_WITH_TIMEOUT(!sess.hasPendingHistory(), 5000);
+        QCOMPARE(sess.cols(), c.expected);
+        QCOMPARE(sess.screen()->cols(), c.expected);
+        if (c.expected != 80) QCOMPARE(fake->resizeCols, c.expected);
+        QCOMPARE(rowText(*sess.screen(), 0), line.left(c.expected));
+    }
+}
+
 // ⚠️ Waehrend der Verlauf aussteht, ist der Bildschirm leer. Wer in diesem Zustand
 // speichert, ersetzt den Dump auf der Platte durch nichts — `SessionModel` fragt darum
 // `hasPendingHistory()` ab, und diese Auskunft muss stimmen.
@@ -224,6 +267,14 @@ void TestRestoreHistory::headerRoundTrip() {
     // Unbekannte Breite wird nicht als Zahl behauptet.
     QVERIFY(historydump::header(0).isEmpty());
     QVERIFY(historydump::header(-1).isEmpty());
+    // Eine Breite, die kein Fenster hat, gilt als unbekannt; der Inhalt bleibt.
+    for (const char *cols : {"4097", "0", "x"}) {
+        QByteArray falsch = QByteArray(historydump::kHeaderPrefix) + cols + "\nInhalt";
+        QCOMPARE(historydump::takeHeader(falsch), 0);
+        QCOMPARE(falsch, QByteArray("Inhalt"));
+    }
+    QByteArray breit = historydump::header(4096) + "Inhalt";
+    QCOMPARE(historydump::takeHeader(breit), 4096);
 }
 
 // ⚠️ Dumps aus einer aelteren Fassung haben keine Kopfzeile. Sie muessen unveraendert

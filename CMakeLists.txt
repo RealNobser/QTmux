@@ -22,7 +22,7 @@ if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 project(QTmux
-    VERSION 1.12.0
+    VERSION 1.12.1
     DESCRIPTION "Cross-platform multi-AI-agent terminal manager"
     LANGUAGES C CXX)
 
@@ -50,7 +50,7 @@ endif()
 qt_standard_project_setup(REQUIRES 6.6)
 
 # libvterm (VT-/ANSI-Parser) -------------------------------------------------
-# Vendored unter third_party/libvterm (BSD). libvterm ist aus vcpkg verschwunden;
+# Vendored unter third_party/libvterm (MIT). libvterm ist aus vcpkg verschwunden;
 # das Einbinden in den Baum hält macOS/Windows/Linux identisch und abhängigkeitsfrei.
 # Definiert das Target vterm::vterm.
 add_subdirectory(third_party/libvterm)
