@@ -535,8 +535,8 @@ private slots:
         QVERIFY(rig.sessions.sessionById(hidden));
     }
 
-    /// Ein Fenster im Projekt kommt auch über MCP in keine Gruppe: Fehler mit demselben Satz wie in der
-    /// Oberfläche. Herausnehmen geht.
+    /// Ein Fenster im Projekt kommt auch über MCP in keine Gruppe: Fehler mit festem Satz wie alle
+    /// Fehler dort, in welcher Sprache die Oberfläche auch läuft. Herausnehmen geht.
     void noGroupForAWindowInAProject()
     {
         Rig rig(roleaudit::Mode::Log);
@@ -554,8 +554,8 @@ private slots:
             return win;
         };
         Window *in = window(kW), *out = window(kU);
-        const QString why = bar.groupLock(in);
-        QVERIFY(!why.isEmpty() && bar.groupLock(out).isEmpty());
+        QVERIFY(!bar.groupLock(in).isEmpty() && bar.groupLock(out).isEmpty());
+        const QString why = QStringLiteral("Dieses Window gehört zu einem Projekt oder einer Familie und kann deshalb in keine Gruppe.");
         QCOMPARE(rig.as({}, "set_window_group", {{"windowId", in->id()}, {"group", "Neu"}}), qMakePair(true, why));
         QCOMPARE(rig.as({}, "set_session_group", {{"id", rig.ids.value(kW)}, {"group", "Neu"}}), qMakePair(true, why));
         QVERIFY(in->group().isEmpty());

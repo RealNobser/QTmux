@@ -206,8 +206,10 @@ Danach stehen die Sitzungen unter ihrem Projekt, jede mit ihrer Rolle:
   die Shell den Agenten nicht, steht das im Terminal; Sitzung und Rolle bleiben.
 - **Geht etwas schief,** nimmt QTmux alles zurück, was dieser Rollensatz schon angelegt hat, und nennt den Grund. Ein halber
   Rollensatz bleibt nicht unbemerkt stehen: Ließ sich etwas nicht zurücknehmen, steht es in der Meldung.
-- **Die Namen:** Jedes Fenster heißt nach Projektkürzel und Rolle, im Bild „KI Coordinator“. Der Name bleibt, bis Sie ihn
-  über „Umbenennen …“ ändern, und gilt überall: in der Seitenleiste, in der Übersicht und im Rollen-Dialog.
+- **Die Namen:** Jedes Fenster heißt nach Projektkürzel und Rolle, im Bild „KI Coordinator“. Ohne Kürzel steht dort nur
+  die Rolle, beim Meta-Coordinator der Name der Familie davor. Gibt es den Namen schon, zählt QTmux weiter: „KI Reviewer 2“.
+  Der Name bleibt, bis Sie ihn über „Umbenennen …“ ändern, auch wenn die Sitzung das Projekt verlässt. Seitenleiste,
+  Übersicht und die Dialoge zu Rollen, Projekten und Aufträgen zeigen denselben.
 
 Die Vorlage ändern Sie unter **Einstellungen › „Rollensatz“**: Rolle, Agent, Modell und weitere Optionen je Zeile. Das
 gilt für den nächsten Rollensatz; laufende Sitzungen bleiben, wie sie sind.

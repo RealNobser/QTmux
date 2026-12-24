@@ -199,8 +199,10 @@ The sessions then appear under their project, each with its role:
   either, the terminal says so; session and role stay.
 - **If something goes wrong,** QTmux undoes everything this role set has created so far and tells you why. You are never left
   with half a role set without knowing it: anything that could not be undone is named in the message.
-- **The names:** each window is named after the project's short name and the role, “KI Coordinator” in the picture. The name
-  stays until you change it with “Rename …”, and it applies everywhere: sidebar, overview and role dialog.
+- **The names:** each window is named after the project's short name and the role, “KI Coordinator” in the picture. Without a
+  short name it is just the role; for a meta coordinator the name of the family comes first. If the name is taken, QTmux
+  counts on: “KI Reviewer 2”. The name stays until you change it with “Rename …”, even if the session leaves the project.
+  The sidebar, the overview and the dialogs for roles, projects and tasks all show the same one.
 
 You change the template under **Settings › “Role set”**: role, agent, model and further options for each row. This applies
 to the next role set; running sessions stay as they are.

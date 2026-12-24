@@ -462,6 +462,10 @@ private slots:
         const QVariantMap d = rig.board.closeDetails(node, ref.number);
         QVERIFY(d.value("canReport").toBool() && d.value("shipmentStated").toBool());
         QCOMPARE(d.value("shipment").toString(), taskbook::shipmentText(a.shipment));
+        // Der Empfänger heißt auch hier wie in der Seitenleiste.
+        rig.sessions.setNameRule([](const Session *) { return QStringLiteral("Fenstername"); });
+        QCOMPARE(rig.board.closeDetails(node, ref.number).value("recipient").toString(), QStringLiteral("Fenstername"));
+        rig.sessions.setNameRule({});
         // Eine Änderung danach lässt die Freigabe verfallen; mit neuer Freigabe gilt der alte Schlüssel nicht.
         say(taskbook::Shipment::Kind::Tag, QStringLiteral("b"));
         QVERIFY(!rig.board.closeDetails(node, ref.number).value("canReport").toBool());

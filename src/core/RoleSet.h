@@ -88,6 +88,8 @@ struct Environment {
     std::function<QString()> newRef;
     /// Laufende Sitzungsnummer zu einer Kennung (-1 = läuft nicht), für die Texte.
     std::function<int(const QString &uid)> sessionNumber;
+    /// Namen, die Fenster schon tragen: Ein neues heißt nie wie ein vorhandenes.
+    std::function<QStringList()> windowNames;
     proposal::GitSource git;
     /// Der echte Zugang: Platte, Suchpfad, UUID, Git über `GitSource::disk()`.
     static Environment disk();
@@ -169,6 +171,11 @@ struct Plan {
 QString uncheckedDirText();
 /// Der Plan. Rein; ändert nichts und fasst keinen Netzpfad an.
 Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env);
+
+/// Benennt die Sitzungen des Plans neu: Kürzel (an einer Familie ihr Name) und Rolle, bei Bedarf
+/// hochgezählt („KI Reviewer 2“), bis der Name weder in `env.windowNames` noch im Plan vorkommt.
+/// `plan` tut es selbst; noch einmal nötig, wenn der Mensch das Kürzel geändert hat.
+void nameSessions(Plan *p, const Environment &env);
 
 /// Rollensatz für eine Familie: eine Sitzung, der Meta-Coordinator, in `dir`. Leeres `dir` = der
 /// Vorschlag (`familyDirectory`). Das Heimatverzeichnis und die Wurzel sind hier erlaubt, aber

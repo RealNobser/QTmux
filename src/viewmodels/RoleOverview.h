@@ -144,9 +144,10 @@ private:
     void bump();
     void flush();
     void connectStore();
-    /// Hat sich ein angezeigter Name geändert? Merkt sich den neuen. Immer alle: Mit dem Titel einer
-    /// Sitzung ändert sich auch der Name der übrigen in ihrem Fenster.
-    bool namesChanged();
+    /// Hat sich ein angezeigter Name geändert? Merkt sich den neuen. Mit [first, last] nur diese
+    /// Zeilen und die übrigen Sitzungen ihrer Fenster (auch deren Name folgt einem neuen Titel);
+    /// Titel wechseln oft, alle Sitzungen zu fragen kostete mit vielen davon spürbar.
+    bool namesChanged(int first = -1, int last = -1);
     QList<Session *> liveSessions() const;
     Session *live(const QString &uid) const;
     QVariantMap sessionEntry(const QString &uid, const hierarchy::Membership *m) const;

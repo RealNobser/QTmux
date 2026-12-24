@@ -2254,12 +2254,14 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   eingerückt. Die Gruppe bleibt gespeichert, wirkt im Projekt aber nicht. 🔑 Hinein kommt ein Fenster
   im Projekt oder an einer Familie auf keinem Weg (`SidebarModel::groupLock` als Regel in
   `WindowModel::setWindowGroup`, die den Grund zurückgibt: Menüs gesperrt mit Satz, Palette als Toast,
-  MCP als Fehler); heraus geht immer, und beim Umsortieren vererbt eine ruhende Gruppe sich nicht. Familien und
+  MCP als Fehler mit festem Satz); heraus geht es über MCP, in der Oberfläche ruht sie. `groups()` nennt nur sichtbare Gruppen, und beim Umsortieren vererbt eine ruhende Gruppe sich nicht. Familien und
   Projekte ohne Fenster haben einen Kopf an ihrem Platz (`heads`, hinter der letzten Kachel
   `trailingHeads`), sonst wären sie kein Ziel; ein Knoten, den es nicht gibt, zählt als „ohne Projekt“.
 - **Ein Name je Sitzung** (`SessionModel::displayName`, Regel aus `SidebarModel::nameOf`): der ihres Fensters
-  wie an der Kachel, bei mehreren Panes „Fenster · Titel“. Übersicht, Rollen-Dialog, Projektdialog und
-  „Wartet auf Sie“ lesen ihn dort; MCP nennt weiter `title` und den Fensternamen getrennt.
+  wie an der Kachel, bei mehreren Panes „Fenster · Titel“. Übersicht, Rollen-, Projekt- und Auftragsdialoge und
+  „Wartet auf Sie“ lesen ihn dort. Beim Titel der Sitzung bleiben bewusst die übrigen Panes im Flyout
+  (`details().others`), der Wiederherstellungsbericht und MCP (`title`, der Fenstername steht getrennt).
+  Der Rollensatz zählt gegen vorhandene Fensternamen hoch (`roleset::nameSessions`).
 - **Köpfe** (`SidebarNodeHeader.qml`): Zähler, Einklappen (Einstellung `sidebar/collapsedNodes`),
   „wartet“ (nächster Punkt). Wird ein Fenster darin aktiv, klappt nur sein Weg auf. Umsortieren
   im Knoten merkt sich `sidebar/nodeOrder`. Strg+1…9 und Weiterschalten folgen der Reihenfolge

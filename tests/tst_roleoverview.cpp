@@ -364,6 +364,33 @@ private slots:
         QTRY_COMPARE(rig.view.revision(), before + 3);
         QCOMPARE(spy.count(), 3);
     }
+    /// Der Name kommt vom Fenster: Umbenannt, zählt die Übersicht neu, und nur dann. Ein neuer Titel zieht
+    /// auch die übrigen Sitzungen desselben Fensters nach.
+    void revisionFollowsWindowNames()
+    {
+        Rig rig;
+        QString window = QStringLiteral("Build");
+        auto *s1 = qobject_cast<Session *>(rig.sessions.sessionAt(0)), *s2 = qobject_cast<Session *>(rig.sessions.sessionAt(1));
+        s1->setWindowId(7);
+        s2->setWindowId(7);
+        rig.sessions.setNameRule([&](const Session *s) { return s->windowId() == 7 ? window + s1->title() : s->title(); });
+        QTest::qWait(1);
+        int before = rig.view.revision();
+        emit rig.sessions.displayNamesChanged();
+        QTest::qWait(10);
+        QCOMPARE(rig.view.revision(), before);
+        window = QStringLiteral("Leitung");
+        emit rig.sessions.displayNamesChanged();
+        QTRY_COMPARE(rig.view.revision(), before + 1);
+        QVERIFY(rig.view.session(uid(2)).value("title").toString().startsWith(window));
+        s1->setTitle(QStringLiteral("anderer Titel"));
+        QTRY_COMPARE(rig.view.revision(), before + 2);
+        // Ist der Name von s2 mitgemerkt, gibt es danach nichts mehr zu zählen.
+        emit rig.sessions.displayNamesChanged();
+        QTest::qWait(10);
+        QCOMPARE(rig.view.revision(), before + 2);
+    }
+
     void revisionIgnoresWhatTheOverviewDoesNotShow()
     {
         Rig rig;

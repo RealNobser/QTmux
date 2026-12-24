@@ -1230,9 +1230,9 @@ ApplicationWindow {
     // Eine Quelle für alle Dialoge und die Übersicht: `SessionModel::displayName`.
     function sessionNameOf(sid, title) { return sessions.displayNameOf(sid) || title }
     // Fenster in eine Gruppe legen (leer = heraus). Ein Fenster im Projekt kann in keine (QTMUX-168):
-    // Dann geschieht nichts, und der Mensch liest den Grund.
+    // Dann geschieht nichts, auch nicht mit seiner ruhenden, und der Mensch liest den Grund.
     function groupWindow(row, name) {
-        const why = windows.setWindowGroup(row, name)
+        const why = sidebarModel.groupLock(windows.windowAt(row)) || windows.setWindowGroup(row, name)
         if (why.length > 0) window.notifyToast(why)
     }
     function askGroupName(id) {
@@ -1240,6 +1240,12 @@ ApplicationWindow {
         if (why.length > 0) window.notifyToast(why)
         else groupNameDialog.start(id)
     }
+    // Die sichtbaren Gruppen für die Menüleiste. Als Text, damit sie sich nur meldet, wenn sich wirklich
+    // eine änderte: Welche sichtbar ist, hängt auch am Aufbau, und der meldet sich oft.
+    // 🔑 `windows.groups()` ist eine Funktion, keine Property, und die Zähler müssen in den WERT eingehen: Aus
+    // `(zähler, f())` streicht der QML-Compiler den ungenutzten linken Teil, und die Liste bliebe leer.
+    readonly property string shownGroups: window.groupsRevision >= 0 && sidebarModel.revision >= 0
+                                          ? JSON.stringify(windows.groups()) : "[]"
     readonly property string activeGroupLock: window.windowsRevision >= 0 && sidebarModel.revision >= 0
                                               ? sidebarModel.groupLock(window.activeWindowObj()) : ""
 
@@ -1357,7 +1363,8 @@ ApplicationWindow {
     function activeWindowObj() { return windows.windowById(window.activeWindowId) }
     // Gruppe des aktiven Windows („" = keine). Für das Session-Menü und die Palette.
     function activeWindowGroup() {
-        const w = window.activeWindowObj()
+        // Im Projekt ruht die gespeicherte Gruppe: nichts anhaken, nichts zu entfernen.
+        const w = window.activeGroupLock.length > 0 ? null : window.activeWindowObj()
         return w ? w.group : ""
     }
 
@@ -3003,7 +3010,7 @@ ApplicationWindow {
                          run: (function(n){ return function(){ window.groupWindow(windows.activeRow, n) } })(gs[gi]) })
             }
             c.push({ title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
-                     run: function(){ windows.setWindowGroup(windows.activeRow, "") } })
+                     run: function(){ window.groupWindow(windows.activeRow, "") } })
             for (let gj = 0; gj < gs.length; ++gj) {
                 c.push({ safe: true, title: qsTr("Gruppe umbenennen: %1 …").arg(gs[gj]), sub: qsTr("Gruppe"),
                          icon: "bookmark",
@@ -3188,15 +3195,10 @@ ApplicationWindow {
                     visible: label.length > 0
                     height: visible ? implicitHeight : 0
                 }
-                // `windows.groups()` ist eine Funktion, keine Property → ohne den
-                // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
                 // Kein Repeater: Der reiht Einträge, die nach dem Erzeugen des Menüs dazukommen, an
                 // falscher Stelle ein (wie in WindowContextMenu.qml).
                 Instantiator {
-                    // 🔑 Der Zähler muss in den WERT eingehen: Aus `(zähler, f())` streicht der QML-Compiler
-                    // den ungenutzten linken Teil, sobald er den Ausdruck übersetzen kann, und die Liste
-                    // blieb im gebauten Programm für immer leer.
-                    model: window.groupsRevision >= 0 ? windows.groups() : []
+                    model: JSON.parse(window.shownGroups)
                     onObjectAdded: (index, object) => barGroupMenu.insertItem(index + 1, object)
                     onObjectRemoved: (index, object) => barGroupMenu.removeItem(object)
                     delegate: NameMenuItem {
@@ -3219,8 +3221,8 @@ ApplicationWindow {
                 ShortcutMenuItem {
                     text: qsTr("Aus Gruppe entfernen")
                     icon.source: window.icon("x"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                    enabled: window.groupsRevision >= 0 && window.activeGroupLock.length === 0 && window.activeWindowGroup().length > 0
-                    onTriggered: windows.setWindowGroup(windows.activeRow, "")
+                    enabled: window.groupsRevision >= 0 && window.activeWindowGroup().length > 0
+                    onTriggered: window.groupWindow(windows.activeRow, "")
                 }
             }
             MenuSeparator {}

@@ -1814,13 +1814,15 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Ordnet das WINDOW dieser Session einer Sidebar-Gruppe zu (Window-Modell, "
                       "QTMUX-83) — Windows einer Gruppe stehen zusammen und lassen sich gemeinsam "
                       "einklappen. Leerer/fehlender 'group'-Wert nimmt es aus der Gruppe. "
-                      "(Direkt per Window: set_window_group.)",
+                      "Gehört das Window zu einem Projekt oder einer Familie, wird das Hineinlegen "
+                      "abgelehnt. (Direkt per Window: set_window_group.)",
                       QJsonObject{{"id", intProp("Session-ID")},
                                   {"group", strProp("Gruppenname (leer = ohne Gruppe)")}},
                       QJsonArray{"id"}));
     tools.append(tool("set_window_group",
                       "Ordnet ein Window (Tab) einer Sidebar-Gruppe zu (QTMUX-83). Leerer/"
-                      "fehlender 'group'-Wert nimmt es aus der Gruppe.",
+                      "fehlender 'group'-Wert nimmt es aus der Gruppe. Gehört es zu einem Projekt "
+                      "oder einer Familie, wird das Hineinlegen abgelehnt.",
                       QJsonObject{{"windowId", intProp("Window-ID (siehe list_windows)")},
                                   {"group", strProp("Gruppenname (leer = ohne Gruppe)")}},
                       QJsonArray{"windowId"}));
@@ -2991,15 +2993,20 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
     // Gruppen sind im Window-Modell (QTMUX-83) WINDOW-Gruppen. set_session_group wirkt
     // deshalb auf das Window der genannten Session (Kompatibilität); set_window_group
     // adressiert das Window direkt. rename_group/move_group operieren auf Window-Gruppen.
+    const auto intoGroup = [&](int row) {
+        const QString group = args.value("group").toString();
+        // Dieselbe Regel wie in der Oberfläche; der Satz ist fest wie jeder Fehler hier.
+        isError = !m_windows->setWindowGroup(row, group).isEmpty();
+        text = isError ? QStringLiteral("Dieses Window gehört zu einem Projekt oder einer Familie und kann deshalb in keine Gruppe.")
+                       : QStringLiteral("ok");
+    };
     if (name == "set_session_group") {
         if (!m_windows) { isError = true; text = QStringLiteral("UI nicht verbunden."); return {}; }
         Session *sess = m_sessions->sessionById(id);
         if (!sess) { isError = true; text = idProblem(); return {}; }
         const int wrow = m_windows->rowForId(sess->windowId());
         if (wrow < 0) { isError = true; text = QStringLiteral("Session gehört zu keinem Window."); return {}; }
-        text = m_windows->setWindowGroup(wrow, args.value("group").toString());
-        isError = !text.isEmpty();   // der Grund, in den Worten der Oberfläche
-        if (!isError) text = QStringLiteral("ok");
+        intoGroup(wrow);
         return {};
     }
     if (name == "set_window_group") {
@@ -3007,9 +3014,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
         const int wid = args.value("windowId").toInt(-1);
         const int wrow = m_windows->rowForId(wid);
         if (wrow < 0) { isError = true; text = QStringLiteral("Unbekannte windowId: %1.").arg(wid); return {}; }
-        text = m_windows->setWindowGroup(wrow, args.value("group").toString());
-        isError = !text.isEmpty();
-        if (!isError) text = QStringLiteral("ok");
+        intoGroup(wrow);
         return {};
     }
     if (name == "rename_group") {

@@ -96,9 +96,11 @@ public:
     /// Warum dieses Fenster in keine Gruppe kann; leer = es kann.
     QString groupLock(const Window *w) const { return m_groupLock && w ? m_groupLock(w) : QString(); }
     /// Die Regel dazu (QTMUX-168): Sie kennt den Aufbau und kommt von `SidebarModel`. Eine schon
-    /// gespeicherte Gruppe berührt sie nicht.
+    /// gespeicherte Gruppe berührt sie nicht. ⚠️ Solange keine gesetzt ist, sperrt nichts; verdrahtet
+    /// ist sie über die `SidebarModel`-Instanz in Main.qml.
     void setGroupLock(std::function<QString(const Window *)> rule) { m_groupLock = std::move(rule); }
-    /// Alle vergebenen Gruppennamen in Sidebar-Reihenfolge (ohne Leereintrag).
+    /// Alle SICHTBAREN Gruppennamen in Sidebar-Reihenfolge (ohne Leereintrag). Eine Gruppe, die nur
+    /// noch an Fenstern im Aufbau gespeichert ist, hat keinen Kopf und wird nirgends angeboten.
     Q_INVOKABLE QStringList groups() const;
     /// Zahl der Windows in einer Gruppe (für die Kopfzeile).
     Q_INVOKABLE int groupSize(const QString &name) const;

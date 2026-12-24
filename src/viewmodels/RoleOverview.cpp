@@ -122,10 +122,18 @@ void RoleOverview::setActive(bool on)
     if (on && m_dirty) flush();
 }
 
-bool RoleOverview::namesChanged()
+bool RoleOverview::namesChanged(int first, int last)
 {
     bool any = false;
-    for (const Session *s : liveSessions()) {
+    const QList<Session *> all = liveSessions();
+    QSet<const Session *> rows;
+    QSet<int> windows;
+    for (int r = qMax(0, first); first >= 0 && r <= last && r < all.size(); ++r) {
+        rows.insert(all.at(r));
+        if (all.at(r)->windowId() >= 0) windows.insert(all.at(r)->windowId());
+    }
+    for (const Session *s : all) {
+        if (first >= 0 && !rows.contains(s) && !windows.contains(s->windowId())) continue;
         const QString n = m_sessions->displayName(s);
         auto it = m_names.find(s->uid());
         if (it == m_names.end()) { m_names.insert(s->uid(), n); any = true; continue; }
@@ -152,12 +160,12 @@ void RoleOverview::setSessions(SessionModel *m)
             bump();
         });
         connect(m, &QAbstractItemModel::dataChanged, this,
-                [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                [this](const QModelIndex &tl, const QModelIndex &br, const QList<int> &roles) {
                     // Nur der Name geht in die Übersicht ein (die Nummer ändert sich nie).
                     // SessionModel meldet TitleRole bei JEDEM Zustandswechsel mit; gezählt wird
                     // darum nur ein wirklich anderer Name.
                     if (!roles.isEmpty() && !roles.contains(SessionModel::TitleRole)) return;
-                    if (namesChanged()) bump();
+                    if (namesChanged(tl.row(), br.row())) bump();
                 });
         connect(m, &SessionModel::displayNamesChanged, this, [this] { if (namesChanged()) bump(); });
     }
