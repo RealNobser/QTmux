@@ -9,6 +9,8 @@
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
+#include <cstdio>
+
 #include "PtyBackend.h"
 
 using namespace qtmux;
@@ -57,10 +59,6 @@ class TestBashIntegration : public QObject {
 private slots:
     void initTestCase()
     {
-#ifdef Q_OS_WIN
-        QSKIP("Windows hat keine /bin/bash.");
-#endif
-        if (!QFileInfo::exists(QStringLiteral("/bin/bash"))) QSKIP("/bin/bash fehlt.");
         QVERIFY(m_dir.isValid());
         QProcess v;
         v.start(QStringLiteral("/bin/bash"), {QStringLiteral("-c"), QStringLiteral("echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))")});
@@ -131,8 +129,7 @@ private slots:
     /// Setzt jemand PS0 nach uns neu, stimmt es ab dem nächsten Prompt wieder, und sein Inhalt bleibt.
     void aNewPs0KeepsTheStart()
     {
-        // Kein QSKIP: Der Treffer von „SKIP“ machte in ctest den ganzen Test zu „Skipped“.
-        if (m_version < 404) { qInfo("PS0 gibt es erst ab bash 4.4, hier nichts zu messen."); return; }
+        if (m_version < 404) QSKIP("PS0 gibt es erst ab bash 4.4.");
         const QString out = run("source \"$QTMUX_FILE\"\n", "PS0='[neu]'\necho eins\nexit\n");
         QCOMPARE(order(out), QStringLiteral("D;0 A C D;0 A C eins D;0 A C "));
         QCOMPARE(out.count(QStringLiteral("\033]133;C\007[neu]")), 2);
@@ -267,5 +264,22 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
     }
 };
 
+#define main testMain
 QTEST_GUILESS_MAIN(TestBashIntegration)
+#undef main
+int main(int argc, char **argv)
+{
+    // Als eigener Rückgabewert (SKIP_RETURN_CODE in CMakeLists.txt): Ein Ausdruck über die Ausgabe griff auf dem Windows-Runner
+    // nicht, dort stand „Passed“.
+#ifdef Q_OS_WIN
+    const bool bash = false;        // auch nicht die von Git: Sie hängt an keiner Pseudo-Konsole von QTmux
+#else
+    const bool bash = QFileInfo::exists(QStringLiteral("/bin/bash"));
+#endif
+    if (!bash) {
+        std::printf("Kein /bin/bash, nichts gemessen.\n");
+        return 77;
+    }
+    return testMain(argc, argv);
+}
 #include "tst_bashintegration.moc"
