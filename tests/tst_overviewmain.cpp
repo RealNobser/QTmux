@@ -4945,7 +4945,7 @@ private slots:
                 s->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"));
                 s->setStallThresholdMs(1000);
                 s->setStallMaxGapMs(0);
-                s->screen()->inputWrite("\x1b[2J\x1b[HArbeit (9s, esc to interrupt)");
+                s->screen()->inputWrite("\x1b[2J\x1b[Hesc to interrupt");     // kurz: in einem schmalen Teilfenster bräche es um
                 s->sampleStall(0);
                 s->sampleStall(2000);
                 QVERIFY(s->stalled());
