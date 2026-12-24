@@ -353,7 +353,8 @@ struct Result {
     /// J6: Dabei gab der Auftrag außerdem Verlauf oder Urteile ab (`historyDropped`).
     bool traceDropped = false;
     /// Zusatz zum Grund, soweit der Aufrufer ihn wissen darf (bei `PartsOpen`: Zahl und Titel; bei
-    /// `UnknownGate` und `AmbiguousGate` die Prüfschritte; bei `NotItsTurn` der, auf den gewartet wird).
+    /// `UnknownGate` und `AmbiguousGate` die Prüfschritte; bei `NotItsTurn` der, auf den gewartet wird;
+    /// bei `WrongState` der Zustand und der nächste Schritt).
     QString detail;
     /// Ablehnung als Satz, mit Zusatz.
     QString message() const { return detail.isEmpty() ? reasonText(reason) : reasonText(reason) + QLatin1Char(' ') + detail; }

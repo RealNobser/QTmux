@@ -1016,6 +1016,30 @@ void shortenClosed(Task &t)
 
 namespace {
 
+/// Zusatz zu `WrongState`: wo der Auftrag steht und was von dort als Nächstes geht. Die Schlüssel in
+/// Klammern sind die Werte der Werkzeuge; ohne sie rät ein Agent, welcher Schritt fehlt.
+QString nextStepText(State s)
+{
+    switch (s) {
+    case State::Assigned:
+        return tr("Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).");
+    case State::InProgress:
+        return tr("Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).");
+    case State::InReview:
+        return tr("Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).");
+    case State::Rework:
+        return tr("Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).");
+    case State::Approved:
+        return tr("Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).");
+    case State::ReleaseApproved:
+        return tr("Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).");
+    case State::Released:
+    case State::Withdrawn:
+        return tr("Er ist abgeschlossen; weiter geht es nur mit einem neuen Auftrag.");
+    }
+    return {};
+}
+
 /// „ Vorlage n“ für die Bitte um Prüfung, wenn der Commit allein nicht genügt (E9).
 QString submissionNote(const Task &t)
 {
@@ -1165,7 +1189,12 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
             r.detail = tr("Zur Wahl stehen: %1.").arg(list);
     }
     if (r.reason != Reason::None) return r;
-    if (!stateAllows(op, t.state)) { r.reason = Reason::WrongState; return r; }
+    if (!stateAllows(op, t.state)) {
+        // Wer bis hier kommt, darf den Handgriff und damit den Auftrag sehen (`whoMay`).
+        r.reason = Reason::WrongState;
+        r.detail = nextStepText(t.state);
+        return r;
+    }
     const QString gateId = hierarchy::gateKey(gate), gateName = gate.name;
     const QString turnBefore = turnKey(h, t);
     if (isFamilyTask(t) && (op == Op::Submit || op == Op::ApproveRelease || op == Op::MarkReleased)) {

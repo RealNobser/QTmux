@@ -119,6 +119,22 @@ class TestTaskBook : public QObject {
     }
 
 private slots:
+    /// Aus „vergeben“ gleich zur Prüfung: Die Ablehnung nennt den fehlenden Schritt, und er hilft.
+    void aRefusedReportNamesTheNextStep()
+    {
+        const Hierarchy h = fixture();
+        Book b;
+        const TaskRef ref = toState(b, h, State::Assigned);
+        const Result no = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 1);
+        QCOMPARE(no.reason, Reason::WrongState);
+        QVERIFY2(no.message().contains(QStringLiteral("(in-progress)")), qPrintable(no.message()));
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Start, {}, kT0 + 2).ok);
+        QVERIFY(b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 3).ok);
+        // Wer gar nicht darf, erfährt den Zustand nicht.
+        const Result other = b.apply(h, S("w3"), ref, Op::Submit, commit(B), kT0 + 4);
+        QVERIFY(!other.ok && other.detail.isEmpty());
+    }
+
     // --- Vergeben ------------------------------------------------------------
 
     void assignRules_data()
@@ -296,6 +312,10 @@ private slots:
                         QCOMPARE(b, prepared);   // nichts geändert
                     } else if (!allowedState) {
                         QVERIFY2(!r.ok && r.reason == Reason::WrongState, where.constData());
+                        // Der Zustand steht dabei, außer am Ende (dort genügt „abgeschlossen“).
+                        QVERIFY2(isClosed(s) ? r.detail.contains(QStringLiteral("abgeschlossen"))
+                                             : r.message().contains(QLatin1Char('(') + stateKey(s) + QLatin1Char(')')),
+                                 qPrintable(QString::fromUtf8(where) + QLatin1Char(' ') + r.message()));
                         QCOMPARE(b, prepared);
                     } else {
                         QVERIFY2(r.ok, where.constData());

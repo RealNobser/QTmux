@@ -1230,6 +1230,7 @@ ersetzt das vorige.
 **Ablehnung:** `isError` mit `{"error":"task-denied","reason":"<schlüssel>","message":"<text>"}`;
 `reason` ist sprachfrei (etwa `recipient-only`, `not-a-judge`, `own-task`,
 `release-human-only`, `commit-mismatch`, `wrong-state`), `message` in der Sprache der App.
+Bei `wrong-state` nennt sie den Zustand des Auftrags und den nächsten Schritt.
 Ein falscher Wert eines Arguments gibt `{"error":"bad-argument","message":…}`, ohne Buch
 `{"error":"no-task-book",…}`. Die Regeln des Buchs gelten in jedem Modus der Rechte-Regel.
 

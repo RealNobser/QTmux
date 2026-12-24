@@ -10773,6 +10773,34 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</translation>
     </message>
     <message>
+        <source>Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).</source>
+        <translation>Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).</translation>
+    </message>
+    <message>
+        <source>Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).</source>
+        <translation>Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).</translation>
+    </message>
+    <message>
+        <source>Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).</source>
+        <translation>Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).</translation>
+    </message>
+    <message>
+        <source>Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).</source>
+        <translation>Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).</translation>
+    </message>
+    <message>
+        <source>Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).</source>
+        <translation>Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).</translation>
+    </message>
+    <message>
+        <source>Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).</source>
+        <translation>Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).</translation>
+    </message>
+    <message>
+        <source>Er ist abgeschlossen; weiter geht es nur mit einem neuen Auftrag.</source>
+        <translation>Er ist abgeschlossen; weiter geht es nur mit einem neuen Auftrag.</translation>
+    </message>
+    <message>
         <location filename="../src/core/TaskBook.cpp" line="226"/>
         <source>Diesen Auftrag gibt es nicht.</source>
         <translation>Diesen Auftrag gibt es nicht.</translation>
