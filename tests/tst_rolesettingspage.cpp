@@ -80,6 +80,20 @@ class TestRoleSettingsPage : public QObject {
             field->setProperty("text", text);
             QMetaObject::invokeMethod(field, "editingFinished");
         }
+        /// Liegt die Mitte des Elements im Fenster?
+        bool inView(QQuickItem *it) const
+        {
+            return QRectF(0, 0, win->width(), win->height()).contains(it->mapToScene(QPointF(it->width() / 2, it->height() / 2)));
+        }
+        /// Rollt das Element in den Blick und klickt darauf. Wie hoch die Seite ist, hängt an der Schrift und daran,
+        /// welche Agenten der Rechner hat; ein Klick unter den Fensterrand träfe nichts.
+        void click(QQuickItem *it)
+        {
+            QVERIFY(it);
+            QTRY_VERIFY((inView(it) || QMetaObject::invokeMethod(page(), "scrollTo", Q_ARG(QVariant, QVariant::fromValue(it)))) && inView(it));
+            QTest::mouseClick(win, Qt::LeftButton, {}, it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint());
+        }
+        QQuickItem *page() const { return item("page"); }
     };
     void load(Page &p, const QByteArray &type = "CatRollensatz")
     {
@@ -100,7 +114,7 @@ class TestRoleSettingsPage : public QObject {
                 palette.windowText: Theme.textBright
                 palette.buttonText: Theme.textBright
                 QtObject { id: bridge; property var roleSetup: testSetup; property string pendingSetting: "" }
-                CatRollensatz { anchors.fill: parent; host: bridge }
+                CatRollensatz { objectName: "page"; anchors.fill: parent; host: bridge }
             })qml").replace("CatRollensatz", type).replace("host: bridge }", p.rights ? "host: bridge; rights: testRights }" : "host: bridge }"));
         QVERIFY(!p.engine->rootObjects().isEmpty());
         p.win = qobject_cast<QQuickWindow *>(p.engine->rootObjects().first());
@@ -152,7 +166,7 @@ private slots:
     void init()
     {
         QSettings().clear();
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|is not defined|Unable to assign")));
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|is not defined|Unable to assign|outside target window")));
     }
 
     void everyChangeIsStoredAtOnce()
@@ -267,9 +281,38 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QQuickItem *sw = p.item("hintSwitch");
         QVERIFY(sw && sw->property("checked").toBool());
-        QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint());
+        p.click(sw);
+        if (QTest::currentTestFailed()) return;
         QTRY_COMPARE(p.setup.suggestMode(), QStringLiteral("never"));
         QCOMPARE(QSettings().value(QStringLiteral("roles/suggestMode")).toString(), QStringLiteral("never"));
+    }
+
+    // Kleinstes Einstellungsfenster (820 × 560, die Seite ist 583 breit), lange Seite: Das Mausrad bringt den
+    // untersten Schalter in den Blick, und dort lässt er sich bedienen.
+    void theWheelReachesTheLastSwitch()
+    {
+        Page p;
+        load(p);
+        if (QTest::currentTestFailed()) return;
+        p.win->resize(583, 560);
+        QTRY_COMPARE(p.win->height(), 560);
+        QQuickItem *sw = p.item("hintSwitch");
+        QTRY_VERIFY(p.page()->property("contentHeight").toReal() > p.page()->height());
+        QTRY_VERIFY(!p.inView(sw));
+        const QPointF at(20, 300);          // neben den Feldern
+        for (int i = 0; i < 100 && !p.page()->property("atYEnd").toBool(); ++i) {
+            QTest::wheelEvent(p.win, at, QPoint(0, -120), QPoint(0, -40));
+            QTest::qWait(20);
+        }
+        QTRY_VERIFY(p.page()->property("atYEnd").toBool());
+        QTRY_VERIFY(!p.page()->property("moving").toBool());
+        const QRectF r = sw->mapRectToScene(QRectF(0, 0, sw->width(), sw->height()));
+        QVERIFY2(QRectF(0, 0, 583, 560).contains(r), qPrintable(QStringLiteral("%1 bis %2").arg(r.top()).arg(r.bottom())));
+        const qreal y = p.page()->property("contentY").toReal();
+        p.click(sw);
+        if (QTest::currentTestFailed()) return;
+        QCOMPARE(p.page()->property("contentY").toReal(), y);   // gerollt hat nur das Rad
+        QTRY_COMPARE(p.setup.suggestMode(), QStringLiteral("never"));
     }
 
     void rightsSwitchAndLevelTakeEffectAtOnce()
@@ -280,7 +323,7 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QQuickItem *sw = p.item("enforceSwitch");
         QVERIFY(sw && !sw->property("checked").toBool());
-        const auto click = [&] { QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint()); };
+        const auto click = [&] { p.click(sw); };
         click();
 #ifdef Q_OS_WIN
         QVERIFY(!sw->isEnabled() && r.store->checkMode() != qtmux::roleaudit::Mode::Enforce);   // dort noch gesperrt
@@ -312,7 +355,8 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QQuickItem *sw = p.item("enforceSwitch");
         QVERIFY(!sw->isEnabled());
-        QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint());
+        p.click(sw);
+        if (QTest::currentTestFailed()) return;
         QVERIFY(!sw->property("checked").toBool() && r.store->checkMode() != qtmux::roleaudit::Mode::Enforce);
     }
 
@@ -326,7 +370,8 @@ private slots:
         r.reset();   // kein Aufbau mehr
         QQuickItem *sw = p.item("enforceSwitch");
         if (!sw->isEnabled()) QSKIP("Hier lässt es sich nicht einschalten.");
-        QTest::mouseClick(p.win, Qt::LeftButton, {}, sw->mapToScene(QPointF(sw->width() / 2, sw->height() / 2)).toPoint());
+        p.click(sw);
+        if (QTest::currentTestFailed()) return;
         QTRY_VERIFY(p.item("rightsError")->isVisible());
         QVERIFY(p.item("rightsError")->property("text").toString().contains(QStringLiteral("nicht verfügbar")));
         QVERIFY(!sw->property("checked").toBool());
