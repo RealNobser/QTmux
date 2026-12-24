@@ -35,51 +35,58 @@ _qtmux_cwd() {
         "${HOSTNAME:-$(hostname 2>/dev/null)}" "$(_qtmux_urlencode "$PWD")"
 }
 
-# Bash führt den DEBUG-Trap auch für jeden Befehl in PROMPT_COMMAND aus. Steht dort noch etwas anderes (`history -a`, ein
-# Prompt-Werkzeug), käme nach dem Prompt sofort „Befehl startet“, und QTmux hielte die wartende Shell für beschäftigt. Darum
-# rahmen zwei Befehle den Rest ein: Der erste meldet das Ende des vorigen Befehls, der letzte den Prompt; dazwischen
-# schweigt der Trap.
 _qtmux_prompt() {
     local exit=$?
-    _qtmux_armed=
     printf '\e]133;D;%s\a' "$exit"   # vorheriger Befehl beendet (mit Exit-Code)
-    _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
-    _qtmux_hook                      # hat sich jemand dahinter eingetragen? (wirkt ab dem nächsten Prompt)
-}
-_qtmux_ready() {
     printf '\e]133;A\a'              # neue Prompt beginnt
-    _qtmux_armed=1                   # der nächste Befehl kommt vom Menschen
+    _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
+    return "$exit"                   # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
-# _qtmux_ready ans Ende von PROMPT_COMMAND (ab bash 5.1 darf das eine Liste sein), Bestehendes bleibt.
-_qtmux_hook() {
-    local i last=0
-    # Vor bash 5.1 läuft von einer Liste nur der erste Eintrag.
-    if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 501)); then
-        for i in "${!PROMPT_COMMAND[@]}"; do last=$i; done
-    fi
-    case "${PROMPT_COMMAND[last]}" in *_qtmux_ready) return ;; esac
-    for i in "${!PROMPT_COMMAND[@]}"; do
-        case "${PROMPT_COMMAND[i]}" in
-            *_qtmux_ready*) PROMPT_COMMAND[i]="${PROMPT_COMMAND[i]//_qtmux_ready/:}" ;;
-        esac
-    done
-    PROMPT_COMMAND[last]="${PROMPT_COMMAND[last]}"$'\n''_qtmux_ready'
-}
-# precmd-Äquivalent über PROMPT_COMMAND (bestehendes erhalten):
-_qtmux_armed=
-case "${PROMPT_COMMAND:-}" in
-    _qtmux_prompt*) ;;               # schon eingerichtet, die Datei wurde zweimal gelesen
+# precmd-Äquivalent über PROMPT_COMMAND, einmal und davor. Bestehendes bleibt, auch sein Typ (Text oder, ab bash 5.1, Liste),
+# und das Ende bleibt frei: Manche Prompt-Werkzeuge verlangen, dort der Letzte zu sein.
+case "${PROMPT_COMMAND[*]-}" in
+    *_qtmux_prompt*) ;;
     *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
 esac
-_qtmux_hook
 
-# Befehlsstart über DEBUG-Trap (feuert vor jedem Kommando). Ein einzelnes Wort, weil Prompt-Werkzeuge einen vorhandenen Trap
-# auslesen und weiterreichen.
-_qtmux_preexec() {
-    if [ -n "$_qtmux_armed" ] && [ "$BASH_COMMAND" != _qtmux_prompt ]; then printf '\e]133;C\a'; fi
-    return 0
-}
-trap _qtmux_preexec DEBUG
+# Befehlsstart. Er muss vom Menschen kommen: Meldete ihn auch ein Befehl aus PROMPT_COMMAND, hielte QTmux die wartende Shell für
+# beschäftigt.
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
+    # PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Kein Trap nötig.
+    case "${PS0-}" in
+        *'133;C'*) ;;
+        *) PS0='\e]133;C\a'"${PS0-}" ;;
+    esac
+else
+    # Ältere bash (macOS: 3.2) kennt nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Darum wird
+    # verglichen, gleich wer sich dort wann einträgt. Tippt der Mensch wörtlich denselben Befehl, bleibt die Meldung aus.
+    # Grenze: Ein mit `bind -x` an eine Taste gebundener Befehl meldet unter 3.2 weiter einen Start.
+    _qtmux_preexec() {
+        case $- in *T*) [ -z "${FUNCNAME[1]-}" ] || return 0 ;; esac    # set -T: nicht für jede Zeile einer Funktion
+        [ -z "${READLINE_LINE+x}${COMP_LINE+x}" ] || return 0           # bind -x und Tab, ab bash 4
+        if [ "${PROMPT_COMMAND-}" != "${_qtmux_seen-}" ]; then
+            _qtmux_seen=${PROMPT_COMMAND-}
+            _qtmux_split
+        fi
+        case "$_qtmux_own" in *$'\n'"$BASH_COMMAND"$'\n'*) return 0 ;; esac
+        printf '\e]133;C\a'
+        return 0
+    }
+    # PROMPT_COMMAND in einzelne Befehle zerlegen, je eine Zeile, in derselben Schreibweise wie BASH_COMMAND: Als Rumpf einer
+    # Funktion gelesen (nicht ausgeführt), gibt `declare -f` sie so aus.
+    _qtmux_split() {
+        local text nl=$'\n' word
+        eval "_qtmux_body() { $_qtmux_seen$nl}" 2>/dev/null
+        text=$(declare -f _qtmux_body)
+        unset -f _qtmux_body
+        for word in ' && ' ' || ' ' | ' '; then' '; do' '; ' ';' 'if ' 'elif ' 'while ' 'until ' '! ' '( ' ' )' '    '; do
+            text=${text//"$word"/$nl}
+        done
+        _qtmux_own=$nl$text$nl
+    }
+    _qtmux_seen= _qtmux_own=
+    trap _qtmux_preexec DEBUG
+fi
 
 # Notification aus Skripten/Agenten senden:  qtmux-notify "Text"
 qtmux-notify() { printf '\e]9;%s\a' "$*"; }

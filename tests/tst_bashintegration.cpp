@@ -1,0 +1,218 @@
+// Welche Meldungen (OSC 133) schickt eine echte bash mit unserer Integration, und was merkt die Shell des Anwenders davon?
+// D = Befehl beendet, A = Prompt, C = Befehl startet. Läuft an der /bin/bash dieses Rechners: macOS hat 3.2 (Start über den
+// DEBUG-Trap), Linux 5.x (über PS0). Ohne bash und unter Windows wird der Test übersprungen, sichtbar auch in ctest.
+//
+// Die fremden Werkzeuge hier sind Nachbildungen ihres Mechanismus, nicht die Werkzeuge selbst.
+#include <QtTest>
+#include <QFileInfo>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+
+#include "PtyBackend.h"
+
+using namespace qtmux;
+
+class TestBashIntegration : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+    int m_version = 0;          // 302 für 3.2
+
+    QString writeRc(const QByteArray &text)
+    {
+        const QString rc = m_dir.filePath(QStringLiteral("rc"));
+        QFile f(rc);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return {};
+        f.write("QTMUX_FILE='" QTMUX_SOURCE_DIR "/shell-integration/qtmux.bash'\nHISTFILE=\"" + m_dir.path().toUtf8() + "/verlauf\"\nunset PROMPT_COMMAND\n" + text);
+        return rc;
+    }
+    static QStringList arguments(const QString &rc)
+    {
+        return {QStringLiteral("--noprofile"), QStringLiteral("--rcfile"), rc, QStringLiteral("-i")};
+    }
+    /// Alles, was die Shell zu diesen Eingaben schreibt, Meldungen und Fehler in der Reihenfolge ihrer Ausgabe.
+    QString run(const QByteArray &rcText, const QByteArray &input)
+    {
+        QProcess p;
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start(QStringLiteral("/bin/bash"), arguments(writeRc(rcText)));
+        p.write(input);
+        p.closeWriteChannel();
+        if (!p.waitForFinished(20000)) return QStringLiteral("(lief nicht zu Ende)");
+        return QString::fromUtf8(p.readAll());
+    }
+    /// Nur die Meldungen und die genannten Wörter.
+    static QString order(const QString &out, const QString &words = QStringLiteral("eins|ZWEITER"))
+    {
+        QString o;
+        const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(?:^|(?<=[\\n\007]))(%1)").arg(words), QRegularExpression::MultilineOption);
+        for (auto it = mark.globalMatch(out); it.hasNext();) {
+            const auto m = it.next();
+            o += (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)) + QLatin1Char(' ');
+        }
+        return o;
+    }
+
+private slots:
+    void initTestCase()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows hat keine /bin/bash.");
+#endif
+        if (!QFileInfo::exists(QStringLiteral("/bin/bash"))) QSKIP("/bin/bash fehlt.");
+        QVERIFY(m_dir.isValid());
+        QProcess v;
+        v.start(QStringLiteral("/bin/bash"), {QStringLiteral("-c"), QStringLiteral("echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))")});
+        QVERIFY(v.waitForFinished(20000));
+        m_version = v.readAllStandardOutput().trimmed().toInt();
+        QVERIFY(m_version >= 300);
+        qInfo() << "bash" << m_version;
+    }
+
+    /// Ein Start je eingegebenem Befehl, keiner aus PROMPT_COMMAND und keiner nach einer leeren Zeile, gleich wer sich dort wo und
+    /// wann einträgt.
+    void onlyTypedCommandsStart_data()
+    {
+        QTest::addColumn<QByteArray>("before");     // in der .bashrc vor unserer Datei
+        QTest::addColumn<QByteArray>("after");      // und dahinter
+        const QByteArray none, second("PROMPT_COMMAND=(\"${PROMPT_COMMAND[@]}\" 'printf \"ZWEITER\\n\"')\n");
+        QTest::newRow("nichts") << none << none;
+        QTest::newRow("history -a") << QByteArray("PROMPT_COMMAND='history -a'\n") << none;
+        QTest::newRow("Liste") << QByteArray("PROMPT_COMMAND=('history -a')\n" + second) << none;
+        QTest::newRow("Liste, danach erweitert") << QByteArray("PROMPT_COMMAND=('history -a')\n") << second;
+        QTest::newRow("Funktion") << QByteArray("werkzeug() { local x=1; PS1='P> '; }\nPROMPT_COMMAND=werkzeug\n") << none;
+        QTest::newRow("verzweigt") << QByteArray("PROMPT_COMMAND='if [ -n \"$HOME\" ] && ! test -d /nirgends; then history  -a; fi; ( : ); test 1 -gt 2 || :'\n") << none;
+        QTest::newRow("danach, hinten") << none << QByteArray("PROMPT_COMMAND=\"$PROMPT_COMMAND; history -a\"\n");
+        QTest::newRow("danach, vorne") << none << QByteArray("PROMPT_COMMAND=\"history -a; $PROMPT_COMMAND\"\n");
+        QTest::newRow("zweimal gelesen") << none << QByteArray("source \"$QTMUX_FILE\"\n");
+        QTest::newRow("zweimal, Werkzeug davor") << none << QByteArray("PROMPT_COMMAND=\"history -a; $PROMPT_COMMAND\"\nsource \"$QTMUX_FILE\"\n");
+        QTest::newRow("set -u") << QByteArray("set -u\n") << none;
+        QTest::newRow("set -T") << QByteArray("werkzeug() { local x=1; x=2; }\nPROMPT_COMMAND=werkzeug\n") << QByteArray("set -T\n");
+    }
+    void onlyTypedCommandsStart()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, after);
+        QString o = order(run(before + "source \"$QTMUX_FILE\"\n" + after, "echo eins\nfalse\n\nexit\n"));
+        // Eine Liste führt bash erst ab 5.1 ganz aus, davor nur ihren ersten Eintrag. Läuft der zweite, dann vor jedem Prompt.
+        if (before.contains("ZWEITER") || after.contains("ZWEITER")) {
+            QCOMPARE(o.count(QStringLiteral("ZWEITER ")), m_version >= 501 ? 4 : 0);
+            o.remove(QStringLiteral("ZWEITER "));
+        }
+        // Vor dem ersten Prompt meldet die alte bash noch die Zeilen der .bashrc selbst. Ein Werkzeug vor unserem Eintrag bestimmt
+        // den Code hinter D.
+        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*D;0 A C eins D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
+        if (!after.contains("; $PROMPT_COMMAND")) QVERIFY2(o.contains(QStringLiteral("eins D;0 A C D;1 A D;1 A")), qPrintable(o));
+        if (m_version >= 404) QVERIFY2(o.startsWith(QLatin1Char('D')), qPrintable(o));
+    }
+
+    /// Ein Werkzeug, das Funktionen vor jedem Befehl und vor jedem Prompt aufruft und dafür der letzte Eintrag in PROMPT_COMMAND
+    /// bleiben muss: Es arbeitet weiter, und unsere Meldungen stimmen auch mit ihm.
+    void aPreexecToolKeepsWorking_data()
+    {
+        QTest::addColumn<bool>("toolFirst");
+        QTest::newRow("vor unserer Datei") << true;
+        QTest::newRow("danach") << false;
+    }
+    void aPreexecToolKeepsWorking()
+    {
+        QFETCH(bool, toolFirst);
+        const QByteArray tool = R"BASH(
+bp_before() { printf '[preexec]'; }
+bp_run() {
+    [ -n "$bp_on" ] || return 0
+    case $'\n'"$PROMPT_COMMAND"$'\n' in *$'\n'"$BASH_COMMAND"$'\n'*) bp_on=; return 0 ;; esac
+    bp_on=
+    bp_before
+    [ -z "$bp_old" ] || eval "$bp_old"
+    return 0
+}
+bp_first() { printf '[precmd]'; }
+bp_last() { bp_on=1; }
+bp_install() {
+    bp_old=$(printf '%s\n' "$bp_trap" | sed "s/^trap -- '\(.*\)' DEBUG\$/\1/")
+    trap bp_run DEBUG
+    local rest=${PROMPT_COMMAND//$'bp_trap=$(trap -p DEBUG)\ntrap - DEBUG\nbp_install'/:}
+    PROMPT_COMMAND=$'bp_first\n'"$rest"$'\nbp_last'
+    bp_first; bp_last
+}
+PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBUG)\ntrap - DEBUG\nbp_install'
+)BASH";
+        const QByteArray ours = "source \"$QTMUX_FILE\"\n";
+        const QString out = run(toolFirst ? tool + ours : ours + tool, "echo eins\nfalse\n\nexit\n");
+        QCOMPARE(out.count(QStringLiteral("[preexec]")), 3);
+        QCOMPARE(out.count(QStringLiteral("[precmd]")), 4);
+        QString o = order(out.mid(out.indexOf(QStringLiteral("[preexec]"))), QStringLiteral("eins"));
+        QVERIFY2(QRegularExpression(QStringLiteral("^C (eins )?D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
+    }
+
+    /// PROMPT_COMMAND bleibt, was es war: Text oder Liste. Manche Werkzeuge richten sich nach dem Typ; vor bash 5.1 läuft von einer
+    /// Liste nur der erste Eintrag, wir liefen dann nie.
+    void theTypeStays_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<bool>("list");
+        QTest::newRow("nichts") << QByteArray() << false;
+        QTest::newRow("Text") << QByteArray("PROMPT_COMMAND='history -a'\n") << false;
+        QTest::newRow("Liste") << QByteArray("PROMPT_COMMAND=('history -a' ':')\n") << true;
+    }
+    void theTypeStays()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(bool, list);
+        // TYP'' statt TYP: Ohne Terminal zeigt bash auch die Eingabe.
+        const QByteArray look = "case $(declare -p PROMPT_COMMAND) in 'declare -a'*) echo TYP''=liste ;; *) echo TYP''=text ;; esac\n";
+        const QString out = run(before + "source \"$QTMUX_FILE\"\n" + look, look + ":\n" + look + "exit\n");
+        QCOMPARE(out.count(QStringLiteral("TYP=liste")), list ? 3 : 0);
+        QCOMPARE(out.count(QStringLiteral("TYP=text")), list ? 0 : 3);
+    }
+    /// So wählt es ein solches Werkzeug, eingetragen nach uns und vorne.
+    void aToolThatAsksForTheTypeKeepsUs()
+    {
+        const QByteArray tool = "x() { :; }\ncase $(declare -p PROMPT_COMMAND) in\n'declare -a'*) PROMPT_COMMAND=(x \"${PROMPT_COMMAND[@]}\") ;;\n"
+                                "*) PROMPT_COMMAND=\"x${PROMPT_COMMAND:+;$PROMPT_COMMAND}\" ;;\nesac\n";
+        const QString o = order(run("source \"$QTMUX_FILE\"\n" + tool, "echo eins\n\nexit\n"));
+        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*D;0 A C eins D;0 A D;0 A C $")).match(o).hasMatch(), qPrintable(o));
+    }
+
+    /// Der Anwender sieht den Code seines Befehls, in PROMPT_COMMAND hinter uns und im Prompt.
+    void theExitCodeStaysVisible()
+    {
+        const QString out = run("PROMPT_COMMAND='e=$?; echo \"PC=$e\"'\nsource \"$QTMUX_FILE\"\nPS1='PS=$? '\n", "(exit 7)\nexit 0\n");
+        QVERIFY2(out.contains(QStringLiteral("PC=7")), qPrintable(out));
+        QVERIFY2(out.contains(QStringLiteral("PS=7")), qPrintable(out));
+    }
+
+    /// Während man tippt, beginnt kein Befehl: weder beim Vervollständigen durch eine Funktion noch durch eine Taste, an die ein
+    /// Befehl gebunden ist. Das Zweite lässt sich bis bash 3.2 nicht erkennen.
+    void nothingStartsWhileTyping()
+    {
+        const QString rc = writeRc("source \"$QTMUX_FILE\"\nPS1='P> '\n_qqt() { local x; x=1; COMPREPLY=(ab ac); }\ncomplete -F _qqt qqt\n"
+                                   "taste() { echo TASTE; }\nbind -x '\"\\C-t\": taste'\n");
+        PtyBackend pty;
+        QByteArray out;
+        connect(&pty, &ITerminalBackend::dataReceived, this, [&](const QByteArray &d) { out += d; });
+        pty.setProgram(QStringLiteral("/bin/bash"));
+        pty.setArguments(arguments(rc));
+        pty.start(80, 24);
+        QTRY_VERIFY2_WITH_TIMEOUT(out.contains("133;A") && out.contains("P> "), out.constData(), 20000);
+        out.clear();
+        pty.write("qqt ");
+        for (int tab = 0; tab < 50 && !(out.contains("ab") && out.contains("ac")); ++tab) {
+            pty.write("\t");
+            QTest::qWait(100);
+        }
+        QVERIFY2(out.contains("ab") && out.contains("ac"), out.constData());
+        QCOMPARE(order(QString::fromUtf8(out)), QString());
+        out.clear();
+        pty.write("\x14");
+        QTRY_VERIFY2_WITH_TIMEOUT(out.contains("TASTE"), out.constData(), 20000);
+        QTest::qWait(100);
+        QCOMPARE(order(QString::fromUtf8(out)), m_version >= 400 ? QString() : QStringLiteral("C "));
+        pty.terminate();
+    }
+};
+
+QTEST_GUILESS_MAIN(TestBashIntegration)
+#include "tst_bashintegration.moc"
