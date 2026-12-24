@@ -34,10 +34,10 @@ class TestZshIntegration : public QObject {
 
     /// Wartezeit je Schritt. Nach dem ersten Hänger kurz: So endet der Test mit benannten Fehlern statt an der Grenze von ctest.
     int patience() const { return m_hung ? 1000 : 20000; }
-    void hung(const QByteArray &where)
+    void hung(const QByteArray &where, const QByteArray &out)
     {
         m_hung = true;
-        QTest::qFail(("Die Shell hängt: " + where).constData(), __FILE__, __LINE__);
+        QTest::qFail(("Die Shell hängt: " + where + ", zuletzt: " + out.right(300)).constData(), __FILE__, __LINE__);
     }
 
     /// Die .zshrc in unserem ZDOTDIR.
@@ -64,18 +64,18 @@ class TestZshIntegration : public QObject {
         const auto lines = input.split('\n');
         for (const QByteArray &line : lines.first(lines.size() - 1)) {
             if (!QTest::qWaitFor([&] { return prompts() > 0; }, patience())) {
-                hung("kein Prompt");
+                hung("kein Prompt", out);
                 return QString::fromUtf8(out);
             }
             QTest::qWait(50);
             const auto before = prompts();
             pty.write(line + '\r');
             if (!QTest::qWaitFor([&] { return prompts() > before || pty.state() == BackendState::Closed; }, patience())) {
-                hung("nach „" + line + "“");
+                hung("nach „" + line + "“", out);
                 return QString::fromUtf8(out);
             }
         }
-        if (!QTest::qWaitFor([&] { return pty.state() == BackendState::Closed; }, patience())) hung("lief nicht zu Ende");
+        if (!QTest::qWaitFor([&] { return pty.state() == BackendState::Closed; }, patience())) hung("lief nicht zu Ende", out);
         return QString::fromUtf8(out);
     }
     /// Nur die Meldungen und die genannten Wörter am Anfang einer Zeile oder hinter einer Meldung.
@@ -97,6 +97,11 @@ private slots:
         qputenv("ZDOTDIR", m_dir.path().toUtf8());
         // Von Apples zsh-Einrichtung käme sonst eine zweite Meldung des Verzeichnisses.
         qunsetenv("TERM_PROGRAM");
+        // Zwei Schalter, die Ubuntus /etc/zsh/zshrc dafür vorsieht. Es ruft compinit auf, und das fragt vor dem ersten Prompt nach,
+        // wenn /usr/share/zsh für alle schreibbar ist (so auf den Runnern von GitHub). Und sein Zeileneditor schreibt je Zeile
+        // Steuerzeichen auf die Standardausgabe, nach `exec > datei` also in die Datei.
+        qputenv("skip_global_compinit", "1");
+        qputenv("DEBIAN_PREVENT_KEYBOARD_CHANGES", "1");
         QProcess v;
         v.start(zsh(), {QStringLiteral("--version")});
         QVERIFY(v.waitForFinished(20000));
@@ -194,7 +199,7 @@ private slots:
         p.start(zsh(), {QStringLiteral("-i")});
         p.write("echo eins\necho zwei\nexit 5\n");
         p.closeWriteChannel();
-        if (!p.waitForFinished(patience())) return hung("ohne Terminal");
+        if (!p.waitForFinished(patience())) return hung("ohne Terminal", p.readAll());
         const QString out = QString::fromUtf8(p.readAll());
         QVERIFY2(out.contains(QStringLiteral("zwei")) && !out.contains(QStringLiteral("/dev/tty")), qPrintable(out));
         QCOMPARE(p.exitCode(), 5);
@@ -249,7 +254,7 @@ private slots:
         QProcess p;
         p.setWorkingDirectory(m_dir.path());
         p.start(zsh(), {script});
-        if (!p.waitForFinished(patience())) return hung("Skript");
+        if (!p.waitForFinished(patience())) return hung("Skript", p.readAll());
         QCOMPARE(p.readAllStandardOutput(), QByteArray("[][]\n\033]9;hallo\007"));
         QCOMPARE(order(run(QByteArray(), zsh().toUtf8() + " '" + script.toUtf8() + "'\nexit\n")), QString());
     }

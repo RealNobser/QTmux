@@ -746,7 +746,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   ⚠️ Eine zweite Meldung des Verzeichnisses je Prompt kommt von Apple, nicht von uns: `/etc/zshrc` liest
   `/etc/zshrc_$TERM_PROGRAM`, und `zshrc_Apple_Terminal` trägt `update_terminal_cwd` ein. Das trifft zu, wenn QTmux
   `TERM_PROGRAM=Apple_Terminal` geerbt hat (etwa aus Apples Terminal gestartet). Diese Meldung steht nach `exec > datei` weiter in der
-  Datei. Test `test_zshintegration`.
+  Datei. Ebenso Ubuntu: Dessen `/etc/zsh/zshrc` lässt den Zeileneditor je Zeile Steuerzeichen für die Pfeiltasten auf die
+  Standardausgabe schreiben; abschalten lässt es sich mit `DEBIAN_PREVENT_KEYBOARD_CHANGES`. Test `test_zshintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start
