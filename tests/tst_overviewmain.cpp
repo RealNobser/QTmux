@@ -349,6 +349,14 @@ class TestOverviewMain : public QObject {
                                           && sessionOfWindow(n) && sessionOfWindow(n)->screen(); })) return nullptr;
         return sessionOfWindow(n);
     }
+    // Hält den Takt an, der alle paar Sekunden nach Stillstand sieht: Er misst mit seiner eigenen Uhr und höbe einen
+    // im Test herbeigeführten Stillstand zu jeder Zeit wieder auf.
+    auto pauseStallClock()
+    {
+        const int minutes = m_sessions->stallMinutes();
+        m_sessions->setStallMinutes(0);
+        return qScopeGuard([this, minutes] { m_sessions->setStallMinutes(minutes); });
+    }
     // Eine geschlossene Kachel lebt bis zum nächsten Bild; ein sofort danach angelegtes Fenster
     // ließe sie sonst mit ihrem toten Fenster noch einmal rechnen.
     void dropClosedTiles()
@@ -4582,11 +4590,20 @@ private slots:
                 // Meldet ein Programm Fortschritt, kommt genau ein 2 px hoher Balken dazu; meldet es
                 // das Ende, ist das Bild wieder das alte.
                 qtmux::Session *busy = sessionOfWindow(start + 2);
-                busy->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
-                QTRY_VERIFY(busy->progressActive());
-                const QImage bar = draw(false, compact);
-                busy->screen()->inputWrite(QByteArray("\x1b]9;4;0;0\x07"));
-                QTRY_VERIFY(!busy->progressActive());
+                // Auch hier zählt nur ein Durchgang, in dem sich dazwischen nichts anderes änderte (ein Verzeichnis kommt
+                // im Takt von Sekunden nach). Ein echter Rest bliebe in jedem Durchgang.
+                QImage bar;
+                bool same = false;
+                for (int i = 0; i < 10 && !same; ++i) {
+                    now = draw(false, compact);
+                    busy->screen()->inputWrite(QByteArray("\x1b]9;4;1;60\x07"));
+                    QTRY_VERIFY(busy->progressActive());
+                    bar = draw(false, compact);
+                    busy->screen()->inputWrite(QByteArray("\x1b]9;4;0;0\x07"));
+                    QTRY_VERIFY(!busy->progressActive());
+                    same = draw(false, compact) == now;
+                }
+                QVERIFY2(same, "nach dem Ende bleibt ein Rest");
                 QCOMPARE(bar.size(), now.size());
                 QRect grown;
                 for (int y = 0; y < bar.height(); ++y)
@@ -4596,7 +4613,6 @@ private slots:
                 QVERIFY2(!grown.isEmpty() && grown.height() <= 2 * dpr && grown.width() > (compact ? 10 : 150) * dpr,
                          qPrintable(QStringLiteral("Balken %1,%2 %3x%4 (schmal %5)").arg(grown.x()).arg(grown.y())
                                         .arg(grown.width()).arg(grown.height()).arg(compact)));
-                QVERIFY2(draw(false, compact) == now, "nach dem Ende bleibt ein Rest");
             }
         // Wo die neue Fassung abweicht, und nur dort (QTMUX-204): mit einem Zustand das Zeichen an der Stelle des Punkts,
         // unter 210 Punkten der Text der Kacheln, nie Zeichenspalte oder Rahmen links.
@@ -4942,6 +4958,7 @@ private slots:
     // Reihum auch zwischen den Teilfenstern eines Fensters und für „steht still“ (QTMUX-204).
     void nextSessionAmongPanesAndStalled()
     {
+        const auto clock = pauseStallClock();
         const int before = m_windows->count();
         qtmux::Session *a = addWindow();
         QVERIFY(a);
@@ -5165,8 +5182,13 @@ private slots:
     // Was der Kern meldet, steht an der Kachel und in der Statusleiste, und geht wieder (QTMUX-204).
     void theTileShowsWhatTheCoreReports()
     {
-        qtmux::Session *s = sessionOfWindow(1);
-        QQuickItem *tile = tileOf(m_windows->windows().at(1)->id());
+        // Ein eigenes Fenster: Eines, das ein früherer Fall geteilt zurückließ, pulste für das andere Teilfenster zu Recht.
+        const auto clock = pauseStallClock();
+        const int row = m_windows->count();
+        qtmux::Session *s = addWindow();
+        QVERIFY(s);
+        QTRY_VERIFY(tileOf(m_windows->windows().at(row)->id()));
+        QQuickItem *tile = tileOf(m_windows->windows().at(row)->id());
         QVERIFY(s && tile);
         QCOMPARE(tile->property("alert").toInt(), 0);
         s->screen()->inputWrite(QByteArray("\x1b]133;D;1\x07"));
@@ -5178,8 +5200,11 @@ private slots:
         showWindow(0);
         if (keysArrive()) {
             QTRY_VERIFY(tile->property("pulses").toBool());
-            showWindow(1);
-            QTRY_VERIFY(!tile->property("pulses").toBool());
+            showWindow(row);
+            QTRY_VERIFY2(!tile->property("pulses").toBool(),
+                         qPrintable(QStringLiteral("vorn #%1, Kachel #%2 mit %3 Sitzungen, Aufmerksamkeit %4, Fenster aktiv %5, Übersicht %6, Zeile %7")
+                                        .arg(prop("frontSid").toInt()).arg(s->id()).arg(m_windows->windows().at(row)->sessionIds().size())
+                                        .arg(s->needsAttention()).arg(prop("active").toBool()).arg(prop("overviewVisible").toBool()).arg(m_windows->activeRow())));
             openOverview();
             QTRY_VERIFY(tile->property("pulses").toBool());
             closeOverview();
@@ -5189,21 +5214,21 @@ private slots:
         QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::ErrorAlert));
         s->requestActivity(QStringLiteral("idle"));
         QTRY_COMPARE(tile->property("alert").toInt(), 0);
-        showWindow(1);
+        showWindow(row);
         QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
-        QTRY_COMPARE(m_windows->windows().at(1)->sessionIds().size(), 2);
-        qtmux::Session *second = m_sessions->sessionById(m_windows->windows().at(1)->sessionIds().last());
+        QTRY_COMPARE(m_windows->windows().at(row)->sessionIds().size(), 2);
+        qtmux::Session *second = m_sessions->sessionById(m_windows->windows().at(row)->sessionIds().last());
         // „steht still“ über die Regel des Kerns: Der Agent zeigt „arbeitet“, sein Bildschirm steht.
         second->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"));
         second->setStallThresholdMs(1000);
         second->setStallMaxGapMs(0);
-        second->screen()->inputWrite(QByteArray("\x1b[2J\x1b[HArbeit (9s, esc to interrupt)"));
+        second->screen()->inputWrite(QByteArray("\x1b[2J\x1b[Hesc to interrupt"));
         second->sampleStall(0);
         second->sampleStall(2000);
         QVERIFY(second->stalled());
         QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::StalledAlert));
         call("closePane");
-        QTRY_COMPARE(m_windows->windows().at(1)->sessionIds().size(), 1);
+        QTRY_COMPARE(m_windows->windows().at(row)->sessionIds().size(), 1);
         QTRY_COMPARE(tile->property("alert").toInt(), 0);
         // Eine Verbindung, die nicht zustande kommt, ist ein Fehler, ohne dass sich jemand meldet.
         const int n = m_windows->count();
@@ -5215,6 +5240,9 @@ private slots:
         QTRY_COMPARE(tileOf(m_windows->windows().at(n)->id())->property("alert").toInt(), int(qtmux::SessionModel::ErrorAlert));
         QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n)));
         QTRY_COMPARE(m_windows->count(), n);
+        dropClosedTiles();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, row)));
+        QTRY_COMPARE(m_windows->count(), row);
         dropClosedTiles();
         showWindow(0);
     }

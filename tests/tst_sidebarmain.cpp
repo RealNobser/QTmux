@@ -521,7 +521,7 @@ private slots:
         QTest::addColumn<bool>("dialog");
         QTest::addColumn<bool>("listShut");
         QTest::newRow("Suchfeld") << false << false;
-        QTest::newRow("Suchfeld, Trefferliste zu") << false << true;
+        QTest::newRow("Suchfeld, Trefferliste zu") << false << true;     // dann gehört sie dem Terminal
         QTest::newRow("Dialog") << true << false;
     }
     void typingElsewhereGoesOn()
@@ -542,12 +542,18 @@ private slots:
         }
         QTRY_VERIFY(m_win->activeFocusItem() && m_win->activeFocusItem()->property("cursorPosition").isValid());
         QPointer<QQuickItem> field = m_win->activeFocusItem();
-        const auto leave = qScopeGuard([&] { QTest::keyClick(m_win, Qt::Key_Escape); });
+        const auto leave = qScopeGuard([&] {
+            if (!listShut) QTest::keyClick(m_win, Qt::Key_Escape);
+            else item("cmdInput")->setProperty("text", QString());
+        });
         const QString before = field->property("text").toString();
         QTest::keyClick(m_win, Qt::Key_A);
         QCOMPARE(field->property("text").toString(), before + QLatin1Char('a'));
         if (listShut) QVERIFY(QMetaObject::invokeMethod(m_win->findChild<QObject *>(QStringLiteral("cmdPopup")), "close"));
+        // Ohne offene Liste behält das Suchfeld die Tastatur nie (HeaderBar, QTMUX-204).
+        if (listShut) QTRY_VERIFY(m_win->activeFocusItem() && m_win->activeFocusItem()->inherits("qtmux::TerminalItem"));
         QTest::qWait(50);
+        if (listShut) field = m_win->activeFocusItem();
         QCOMPARE(m_win->activeFocusItem(), field.data());
         // Kein einziger Wechsel: Ein Dialog holt sich die Tastatur zwar zurück, aber sie war kurz fort.
         QSignalSpy moves(m_win, &QQuickWindow::activeFocusItemChanged);
@@ -556,6 +562,7 @@ private slots:
         QTest::qWait(100);                  // focusActivePane wirkt erst im nächsten Durchlauf
         QCOMPARE(m_win->activeFocusItem(), field.data());
         QCOMPARE(moves.count(), 0);
+        if (listShut) return;
         QTest::keyClick(m_win, Qt::Key_B);
         QCOMPARE(field->property("text").toString(), before + QStringLiteral("ab"));
         QVERIFY(!session()->ownerTyping());
