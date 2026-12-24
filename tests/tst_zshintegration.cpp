@@ -30,6 +30,15 @@ class TestZshIntegration : public QObject {
     Q_OBJECT
 
     QTemporaryDir m_dir;
+    bool m_hung = false;
+
+    /// Wartezeit je Schritt. Nach dem ersten Hänger kurz: So endet der Test mit benannten Fehlern statt an der Grenze von ctest.
+    int patience() const { return m_hung ? 1000 : 20000; }
+    void hung(const QByteArray &where)
+    {
+        m_hung = true;
+        QTest::qFail(("Die Shell hängt: " + where).constData(), __FILE__, __LINE__);
+    }
 
     /// Die .zshrc in unserem ZDOTDIR.
     bool writeRc(const QByteArray &text)
@@ -48,18 +57,25 @@ class TestZshIntegration : public QObject {
         connect(&pty, &ITerminalBackend::dataReceived, this, [&](const QByteArray &d) { out += d; });
         pty.setProgram(zsh());
         pty.setArguments({QStringLiteral("-i")});
+        pty.setWorkingDirectory(m_dir.path());      // sonst das Home-Verzeichnis des Anwenders
         pty.start(200, 24);
         // Am Prompt tippen, wenn der Zeileneditor bereit ist: Er zeichnet das P> zuletzt.
         const auto prompts = [&] { return out.count("P> "); };
         const auto lines = input.split('\n');
         for (const QByteArray &line : lines.first(lines.size() - 1)) {
-            if (!QTest::qWaitFor([&] { return prompts() > 0; }, 20000)) break;
+            if (!QTest::qWaitFor([&] { return prompts() > 0; }, patience())) {
+                hung("kein Prompt");
+                return QString::fromUtf8(out);
+            }
             QTest::qWait(50);
             const auto before = prompts();
             pty.write(line + '\r');
-            if (!QTest::qWaitFor([&] { return prompts() > before || pty.state() == BackendState::Closed; }, 20000)) break;
+            if (!QTest::qWaitFor([&] { return prompts() > before || pty.state() == BackendState::Closed; }, patience())) {
+                hung("nach „" + line + "“");
+                return QString::fromUtf8(out);
+            }
         }
-        if (!QTest::qWaitFor([&] { return pty.state() == BackendState::Closed; }, 20000)) return QStringLiteral("(lief nicht zu Ende)") + QString::fromUtf8(out);
+        if (!QTest::qWaitFor([&] { return pty.state() == BackendState::Closed; }, patience())) hung("lief nicht zu Ende");
         return QString::fromUtf8(out);
     }
     /// Nur die Meldungen und die genannten Wörter am Anfang einer Zeile oder hinter einer Meldung.
@@ -174,10 +190,11 @@ private slots:
         p.setChildProcessModifier([] { ::setsid(); });
 #endif
         p.setProcessChannelMode(QProcess::MergedChannels);
+        p.setWorkingDirectory(m_dir.path());
         p.start(zsh(), {QStringLiteral("-i")});
         p.write("echo eins\necho zwei\nexit 5\n");
         p.closeWriteChannel();
-        QVERIFY(p.waitForFinished(20000));
+        if (!p.waitForFinished(patience())) return hung("ohne Terminal");
         const QString out = QString::fromUtf8(p.readAll());
         QVERIFY2(out.contains(QStringLiteral("zwei")) && !out.contains(QStringLiteral("/dev/tty")), qPrintable(out));
         QCOMPARE(p.exitCode(), 5);
@@ -203,6 +220,14 @@ private slots:
         QVERIFY2(QRegularExpression(QStringLiteral("\033\\]7;file://[^/\007]*%1\007").arg(QRegularExpression::escape(path))).match(out).hasMatch(), qPrintable(path + QLatin1Char('\n') + out));
     }
 
+    /// Hat der Anwender printf abgeschaltet, bleiben wir still: keine Meldung, aber auch keine Fehlermeldung am Prompt.
+    void aDisabledPrintfMakesNoNoise()
+    {
+        const QString out = run("source \"$QTMUX_FILE\"\ndisable printf\n", "echo eins\nexit\n");
+        QCOMPARE(order(out), QStringLiteral("eins "));
+        QVERIFY2(!out.contains(QStringLiteral("_qtmux")) && !out.contains(QStringLiteral("builtin")), qPrintable(out));
+    }
+
     /// Einträge des Anwenders vor und nach unseren laufen weiter, in ihrer Reihenfolge, und sehen den Code des Befehls.
     void hooksOfTheUserKeepWorking()
     {
@@ -222,8 +247,9 @@ private slots:
         f.write("source '" QTMUX_SOURCE_DIR "/shell-integration/qtmux.zsh'\necho \"[$precmd_functions][$preexec_functions]\"\nqtmux-notify hallo\n");
         f.close();
         QProcess p;
+        p.setWorkingDirectory(m_dir.path());
         p.start(zsh(), {script});
-        QVERIFY(p.waitForFinished(20000));
+        if (!p.waitForFinished(patience())) return hung("Skript");
         QCOMPARE(p.readAllStandardOutput(), QByteArray("[][]\n\033]9;hallo\007"));
         QCOMPARE(order(run(QByteArray(), zsh().toUtf8() + " '" + script.toUtf8() + "'\nexit\n")), QString());
     }

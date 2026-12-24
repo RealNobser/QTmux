@@ -30,7 +30,7 @@ _qtmux_urlencode() (
 
 # Meldungen gehen ans Terminal, nie an die Standardausgabe: Nach `exec > datei` ist das die Datei des Anwenders. Ohne steuerndes
 # Terminal keine Meldung und kein Fehler: Mit `setopt ERR_EXIT` endete die Shell sonst am Prompt. `builtin`, damit keine
-# gleichnamige Funktion des Anwenders läuft.
+# gleichnamige Funktion des Anwenders läuft. Hat er printf abgeschaltet (`disable printf`), gibt es keine Meldungen, still.
 _qtmux_tell() {
     { builtin printf "$@" > /dev/tty; } 2> /dev/null || return 0
 }
@@ -39,7 +39,7 @@ _qtmux_tell() {
 # der auch über ssh und in Containern stimmt — dort kennt QTmux den Ort sonst nicht.
 _qtmux_cwd() {
     _qtmux_tell '\e]7;file://%s%s\a' \
-        "${HOST:-${HOSTNAME:-$(hostname 2>/dev/null)}}" "$(_qtmux_urlencode "$PWD")"
+        "${HOST:-${HOSTNAME:-$(hostname 2>/dev/null)}}" "$(_qtmux_urlencode "$PWD" 2> /dev/null)"
 }
 
 _qtmux_precmd() {
@@ -65,8 +65,8 @@ qtmux-notify() { builtin printf '\e]9;%s\a' "$*"; }
 
 # Strukturiertes Agenten-Ereignis für die Inter-Agenten-Benachrichtigung senden:
 #     qtmux-event done|question|error|info "Text"
-# Gedacht für Agenten-Hooks (z. B. Claude Codes Stop-Hook -> 'qtmux-event done "…"',
-# Notification-Hook -> 'qtmux-event question "…"'). Ein abonnierender Agent in einer
+# Für die interaktive Shell. In Agenten-Hooks (z. B. Claude Codes Stop-Hook) kommt es nicht an, weil der Agent deren
+# Standardausgabe behält; dafür gibt es qtmux-emit.sh. Ein abonnierender Agent in einer
 # anderen Session wird per MCP (wait_for_events) benachrichtigt und erhält diese
 # Session-ID, um hier weiterzuarbeiten. ';' im Text wird durch ',' ersetzt (Trenner).
 qtmux-event() {

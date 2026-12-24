@@ -740,7 +740,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
 - **zsh: Meldungen ans Terminal (QTMUX-207).** Wie bei bash gehen Befehlsstart, Befehlsende, Prompt und Verzeichnis an `/dev/tty`
   (`_qtmux_tell`), nie auf die Standardausgabe. Ohne diese Korrektur standen sie nach `exec > datei` je Befehl in der Datei des
   Anwenders, samt Rechnername (gemessen an 5.9). Umleitungen einzelner Befehle waren unter zsh immer sauber. Ohne steuerndes
-  Terminal gibt es keine Meldung und keinen Fehler, auch mit `ERR_EXIT`. 🔑 `preexec` läuft in zsh auch in einem Skript, das unsere
+  Terminal gibt es keine Meldung und keinen Fehler, auch mit `ERR_EXIT`; ebenso still nach `disable printf`. 🔑 `preexec` läuft in zsh auch in einem Skript, das unsere
   Datei liest (etwa über `.zshenv`): Eingetragen wird darum nur in einer interaktiven Shell, die Helfer gibt es überall.
   `qtmux-notify` und `qtmux-event` schreiben weiter auf die Standardausgabe, wie bei bash.
   ⚠️ Eine zweite Meldung des Verzeichnisses je Prompt kommt von Apple, nicht von uns: `/etc/zshrc` liest
