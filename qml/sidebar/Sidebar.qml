@@ -212,6 +212,10 @@ Rectangle {
         dropText = r.text || ""
     }
     property bool compact: false
+    // Das zuletzt aus der Leiste geöffnete Menü, wem es auch gehört. Klappt sie, zeigte es auf eine Stelle, die es nicht
+    // mehr gibt; Main.qml schließt es dann (foldSidebar).
+    property var openMenu: null
+    function closeOpenMenu() { if (openMenu && openMenu.visible) openMenu.close(); openMenu = null }
     readonly property bool narrow: !compact && targetWidth < 210     // Zielbreite, sonst flackerte es beim Ausklappen
     property bool autoCollapsed: false  // von selbst eingeklappt, kommt im breiten Fenster zurück (QTMUX-204)
     property bool sudden: false         // die Breite springt, ohne Animation
@@ -381,6 +385,7 @@ Rectangle {
             joins: sidebar.proposalJoins
             onViewRequested: sidebar.proposalViewRequested()
             onDismissRequested: sidebar.proposalDismissRequested()
+            onMenuOpened: (menu) => sidebar.openMenu = menu
         }
 
         ListView {

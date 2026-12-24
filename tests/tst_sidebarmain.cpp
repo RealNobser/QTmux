@@ -6,6 +6,7 @@
 
 #include "AgentEventHub.h"
 #include "AppController.h"
+#include "BarWarnings.h"
 #include "ColorScheme.h"
 #include "ConnectionProfile.h"
 #include "GlobalHotkey.h"
@@ -22,6 +23,8 @@
 #include "TestShell.h"
 #include "Theme.h"
 #include "UpdateBridge.h"
+#include "VtScreen.h"
+#include "WindowModel.h"
 
 #include <QElapsedTimer>
 #include <QGuiApplication>
@@ -196,6 +199,7 @@ public slots:
 private slots:
     void initTestCase()
     {
+        failOnBarWarnings();
         QVERIFY(m_dir.isValid());
         const QString d = m_dir.path();
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -242,6 +246,7 @@ private slots:
     /// Jeder Fall beginnt breit, offen und ohne Merker.
     void init()
     {
+        failOnBarWarnings();
         resizeTo(1100);
         m_win->setProperty("sidebarWidth", kOpen);
         m_win->setProperty("sidebarCollapsed", false);
@@ -532,15 +537,12 @@ private slots:
     void typingElsewhereGoesOn_data()
     {
         QTest::addColumn<bool>("dialog");
-        QTest::addColumn<bool>("listShut");
-        QTest::newRow("Suchfeld") << false << false;
-        QTest::newRow("Suchfeld, Trefferliste zu") << false << true;     // dann gehört sie dem Terminal
-        QTest::newRow("Dialog") << true << false;
+        QTest::newRow("Suchfeld") << false;
+        QTest::newRow("Dialog") << true;
     }
     void typingElsewhereGoesOn()
     {
         QFETCH(bool, dialog);
-        QFETCH(bool, listShut);
         m_win->requestActivate();
         if (!QTest::qWaitFor([&] { return m_win->isActive(); }, 5000))
             QSKIP("Das Fenster ist hier nicht aktiv; ohne aktives Fenster kennt Qt Quick kein Fokuselement.");
@@ -555,18 +557,11 @@ private slots:
         }
         QTRY_VERIFY(m_win->activeFocusItem() && m_win->activeFocusItem()->property("cursorPosition").isValid());
         QPointer<QQuickItem> field = m_win->activeFocusItem();
-        const auto leave = qScopeGuard([&] {
-            if (!listShut) QTest::keyClick(m_win, Qt::Key_Escape);
-            else item("cmdInput")->setProperty("text", QString());
-        });
+        const auto leave = qScopeGuard([&] { QTest::keyClick(m_win, Qt::Key_Escape); });
         const QString before = field->property("text").toString();
         QTest::keyClick(m_win, Qt::Key_A);
         QCOMPARE(field->property("text").toString(), before + QLatin1Char('a'));
-        if (listShut) QVERIFY(QMetaObject::invokeMethod(m_win->findChild<QObject *>(QStringLiteral("cmdPopup")), "close"));
-        // Ohne offene Liste behält das Suchfeld die Tastatur nie (HeaderBar, QTMUX-204).
-        if (listShut) QTRY_VERIFY(m_win->activeFocusItem() && m_win->activeFocusItem()->inherits("qtmux::TerminalItem"));
         QTest::qWait(50);
-        if (listShut) field = m_win->activeFocusItem();
         QCOMPARE(m_win->activeFocusItem(), field.data());
         // Kein einziger Wechsel: Ein Dialog holt sich die Tastatur zwar zurück, aber sie war kurz fort.
         QSignalSpy moves(m_win, &QQuickWindow::activeFocusItemChanged);
@@ -575,10 +570,105 @@ private slots:
         QTest::qWait(100);                  // focusActivePane wirkt erst im nächsten Durchlauf
         QCOMPARE(m_win->activeFocusItem(), field.data());
         QCOMPARE(moves.count(), 0);
-        if (listShut) return;
         QTest::keyClick(m_win, Qt::Key_B);
         QCOMPARE(field->property("text").toString(), before + QStringLiteral("ab"));
         QVERIFY(!session()->ownerTyping());
+    }
+
+    // Schließt die Trefferliste, gehört die Tastatur dem Terminal (HeaderBar); klappt danach die Leiste, bleibt sie dort,
+    // und jede Taste kommt genau einmal an.
+    void typingInTheTerminalGoesOn()
+    {
+        m_win->requestActivate();
+        if (!QTest::qWaitFor([&] { return m_win->isActive(); }, 5000))
+            QSKIP("Das Fenster ist hier nicht aktiv; ohne aktives Fenster kennt Qt Quick kein Fokuselement.");
+        tile()->forceActiveFocus();
+        item("cmdInput")->forceActiveFocus();
+        QTRY_VERIFY(m_win->property("paletteOpen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(m_win->findChild<QObject *>(QStringLiteral("cmdPopup")), "close"));
+        QTRY_COMPARE(m_win->activeFocusItem(), terminal());
+        QTRY_VERIFY(session()->screen()->screenText().contains(QStringLiteral("bereit>")));
+        const auto typed = [this] { return session()->screen()->screenText().count(QLatin1Char('w')); };
+        const auto before = typed();
+        const QString field = item("cmdInput")->property("text").toString();
+        QTest::keyClick(m_win, Qt::Key_W);
+        QTRY_COMPARE(typed(), before + 1);
+        QSignalSpy moves(m_win, &QQuickWindow::activeFocusItemChanged);
+        resizeTo(720);
+        QCOMPARE(shown(), kIcon);
+        QTest::qWait(100);
+        QCOMPARE(m_win->activeFocusItem(), terminal());
+        QCOMPARE(moves.count(), 0);
+        QTest::keyClick(m_win, Qt::Key_W);
+        QTRY_COMPARE(typed(), before + 2);
+        QTest::qWait(100);
+        QCOMPARE(typed(), before + 2);
+        QCOMPARE(item("cmdInput")->property("text").toString(), field);
+        QTest::keyClick(m_win, Qt::Key_Backspace);
+        QTest::keyClick(m_win, Qt::Key_Backspace);
+        m_win->findChild<qtmux::SessionModel *>()->releaseOwnerDraft(0);
+        QTRY_VERIFY(!session()->ownerTyping());
+    }
+
+    // Klappt die Leiste, während der Zeiger ruht: Das Flyout der eingeklappten Kachel schließt, von selbst wie von Hand.
+    void theFlyoutClosesWhenTheBarUnfolds()
+    {
+        for (const bool byItself : {true, false}) {
+            resizeTo(720);
+            if (shown() != kIcon) click();
+            QCOMPARE(shown(), kIcon);
+            QObject *flyout = nullptr;
+            for (QObject *o : tile()->findChildren<QObject *>()) if (o->property("prettyDir").isValid()) flyout = o;
+            QVERIFY(flyout);
+            QTest::mouseMove(m_win, QPoint(500, 400));
+            QTest::mouseMove(m_win, tile()->mapToScene(QPointF(tile()->width() / 2, tile()->height() / 2)).toPoint());
+            QTRY_VERIFY(flyout->property("opened").toBool());
+            if (byItself) resizeTo(1100); else click();
+            QCOMPARE(shown(), kOpen);
+            QTRY_VERIFY(!flyout->property("visible").toBool());
+            QTest::qWait(450);                  // auch der Zeitgeber öffnet es nicht nachträglich
+            QVERIFY(!flyout->property("visible").toBool());
+        }
+        QTest::mouseMove(m_win, QPoint(500, 400));
+    }
+
+    // Klappt die Leiste, schließt das aus ihr geöffnete Menü, von selbst wie von Hand; die Tastatur ist danach im Terminal.
+    void menusOfTheBarCloseWhenItFolds_data()
+    {
+        QTest::addColumn<QString>("which");
+        QTest::addColumn<bool>("byItself");
+        for (const char *m : {"Fenster", "Fenster mit der Tastatur", "Gruppe", "Projekt erkannt", "Art der Sitzung"})
+            for (const bool byItself : {true, false}) QTest::addRow("%s, %s", m, byItself ? "von selbst" : "von Hand") << QString::fromUtf8(m) << byItself;
+    }
+    void menusOfTheBarCloseWhenItFolds()
+    {
+        QFETCH(QString, which);
+        QFETCH(bool, byItself);
+        QQuickItem *bar = splitter()->parentItem()->childItems().first();
+        auto *windows = m_win->findChild<qtmux::WindowModel *>();
+        const bool hint = which == QStringLiteral("Projekt erkannt");
+        const auto tidy = qScopeGuard([&] { windows->setWindowGroup(0, QString()); bar->setProperty("proposalName", QString()); });
+        if (which == QStringLiteral("Gruppe")) windows->setWindowGroup(0, QStringLiteral("Alpha"));
+        if (hint) { bar->setProperty("proposalName", QStringLiteral("messgeraet")); resizeTo(720); if (shown() != kIcon) click(); QCOMPARE(shown(), kIcon); }
+        settle();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "focusActivePane"));
+        const auto center = [](QQuickItem *i) { return i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint(); };
+        if (which == QStringLiteral("Fenster")) QTest::mouseClick(m_win, Qt::RightButton, {}, center(tile()));
+        else if (which == QStringLiteral("Fenster mit der Tastatur")) {
+            QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
+            QVERIFY(QMetaObject::invokeMethod(bar, "navPress", Q_ARG(QVariant, int(Qt::Key_Menu)), Q_ARG(QVariant, 0)));
+        }
+        else if (which == QStringLiteral("Gruppe")) QVERIFY(QMetaObject::invokeMethod(bar, "groupMenuRequested", Q_ARG(QString, QStringLiteral("Alpha"))));
+        else if (hint) QTest::mouseClick(m_win, Qt::RightButton, {}, center(item("projectHint")));
+        else QVERIFY(QMetaObject::invokeMethod(bar, "typeMenuRequested", Q_ARG(QQuickItem *, tile())));
+        QPointer<QObject> menu = bar->property("openMenu").value<QObject *>();
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        if (!byItself) click();
+        else resizeTo(hint ? 1100 : 720);
+        QVERIFY(shown() == (hint ? kOpen : kIcon));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        if (m_win->isActive()) QTRY_COMPARE(m_win->activeFocusItem(), terminal());
     }
 
     // Bilder für den Beleg, nur auf Wunsch.

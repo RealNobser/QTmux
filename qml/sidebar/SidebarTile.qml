@@ -767,6 +767,8 @@ Rectangle {
             else { flyTimer.stop(); flyout.close() }
         }
     }
+    // Klappt die Leiste aus, gleich warum, gilt es nicht mehr; der Zeiger bewegt sich dabei nicht.
+    onCompactChanged: { flyTimer.stop(); flyout.close() }
     SidebarFlyout {
         id: flyout
         x: tile.width + 8
