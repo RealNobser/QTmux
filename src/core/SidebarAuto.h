@@ -15,7 +15,10 @@ namespace qtmux {
 ///
 /// „Schmal“ heißt hier: Dem Terminal bliebe bei offener Leiste weniger als `kExpandRoom`. Der
 /// Streifen zwischen beiden Schwellen gehört dazu, sonst klappte eine dort von Hand geöffnete
-/// Leiste beim nächsten Punkt Verkleinerung wieder zu.
+/// Leiste beim nächsten Punkt Verkleinerung wieder zu. Folge für diesen Streifen: Wer eine Leiste
+/// zuklappt, die seit dem breiten Fenster offen ist, hat sie in jeder Breite zu (seine Wahl); wer sie
+/// dort erst geöffnet hat und wieder zuklappt, bekommt sie im breiten Fenster zurück.
+/// Fensterbreiten <= 0 (noch nicht gelegt) gelten nirgends als schmal.
 struct SidebarAuto {
     static constexpr int kCollapseRoom = 600;   ///< darunter klappt sie ein
     static constexpr int kExpandRoom = 640;     ///< ab hier klappt sie wieder aus
@@ -32,6 +35,7 @@ struct SidebarAuto {
     bool collapsed() const { return userCollapsed || autoCollapsed; }
     /// Punkte fürs Terminal, wäre die Leiste offen.
     int roomIn(int windowWidth) const { return windowWidth - width - kSplitter; }
+    bool isNarrow(int windowWidth) const { return windowWidth > 0 && roomIn(windowWidth) < kExpandRoom; }
     bool operator==(const SidebarAuto &) const = default;
 
     /// Programmstart mit der gespeicherten Wahl.
@@ -65,7 +69,7 @@ struct SidebarAuto {
         if (collapsed()) {
             s.userCollapsed = false;
             s.autoCollapsed = false;
-            s.openedNarrow = roomIn(windowWidth) < kExpandRoom;
+            s.openedNarrow = isNarrow(windowWidth);
         } else if (openedNarrow) {
             s.openedNarrow = false;
             s.autoCollapsed = true;     // zählt wie von selbst: im breiten Fenster kommt sie zurück
@@ -82,7 +86,7 @@ struct SidebarAuto {
         s.width = qBound(kMinWidth, newWidth, kMaxWidth);
         s.userCollapsed = false;
         s.autoCollapsed = false;
-        s.openedNarrow = s.roomIn(windowWidth) < kExpandRoom;
+        s.openedNarrow = s.isNarrow(windowWidth);
         return s;
     }
 };

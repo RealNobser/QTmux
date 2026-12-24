@@ -24,6 +24,8 @@ int chooseStep(const QList<qreal> &needs, qreal width, int previous, qreal slack
 
 qreal fieldWidth(qreal textWidth, bool icon)
 {
+    // Eine kaputte Messung (NaN, unendlich, negativ) darf nicht in die Umwandlung nach int.
+    textWidth = textWidth > 0 ? qMin(textWidth, qreal(100000)) : 0;
     const qreal w = 2 * kFieldPadding + (icon ? kFieldIcon : 0)
                     + (icon && textWidth > 0 ? kFieldIconGap : 0) + textWidth;
     return qMax(kFieldMinWidth, qreal(qCeil(w)));
@@ -144,7 +146,7 @@ HeaderPlan headerAt(int step, const HeaderState &s, const HeaderMetrics &m)
     int items = 4;
     const auto add = [&](int n, qreal each) { sum += n * each; items += n; };
     add((connections || vault) + close + split + broadcast, m.separator);
-    add(p.inBar.count(true) - (mcp ? 1 : 0), m.button);
+    add(int(p.inBar.count(true)) - (mcp ? 1 : 0), m.button);
     if (mcp) add(1, p.mcpLabel ? m.mcpLan : m.button);
     if (p.more) add(1, m.button);
 
@@ -176,7 +178,8 @@ HeaderPlan headerPlan(const HeaderState &s, const HeaderMetrics &m, qreal width,
     }
     HeaderPlan p = all.at(chooseStep(needs, width, previousStep));
     if (!p.searchAsButton) {
-        p.searchWidth = qBound(p.searchWidth, p.searchWidth + width - p.need, m.searchMax);
+        p.searchWidth = qBound(p.searchWidth, p.searchWidth + width - p.need,
+                               qMax(p.searchWidth, m.searchMax));
         p.searchShortText = p.searchWidth < m.searchMin;
     }
     return p;

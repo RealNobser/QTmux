@@ -9,9 +9,12 @@ namespace qtmux {
 /// nur, wenn eine Zahl STEIGT. Rein, ohne Uhr und Timer; die Zeit kommt als Argument (monoton).
 ///
 /// 🔑 Ein Anstieg in der Sperrzeit geht nicht verloren: Er wird nachgeholt, sobald sie um ist
-/// (`retryInMs` sagt wann), sofern die Zahl dann noch höher ist als zuletzt angesagt. Steigen
-/// mehrere, kommen sie nacheinander, die mit dem kleineren Index zuerst; der Aufrufer legt die
-/// Zähler darum in der Reihenfolge ihrer Dringlichkeit hinein.
+/// (`retryInMs` sagt wann), sofern die Zahl dann noch über ihrem Bezug liegt. Bezug ist der zuletzt
+/// angesagte Stand oder, wenn sie seither gesunken ist, der tiefste danach: von 2 auf 1 und wieder
+/// auf 2 ist ein Anstieg. Steigen mehrere, kommen sie nacheinander, die mit dem kleineren Index
+/// zuerst; der Aufrufer legt die Zähler darum in der Reihenfolge ihrer Dringlichkeit hinein. Steigt
+/// der dringlichste alle fünf Sekunden, warten die anderen so lange: Dringlichkeit geht vor.
+/// Springt die Uhr zurück, beginnt die Sperrzeit neu, sie dauert also nie länger als fünf Sekunden.
 class AnnounceThrottle {
 public:
     static constexpr qint64 kIntervalMs = 5000;
@@ -36,6 +39,7 @@ public:
         }
         Result r;
         if (risen.isEmpty()) return r;
+        if (nowMs < m_lastMs) m_lastMs = nowMs;
         const qint64 wait = m_spoken ? m_lastMs + kIntervalMs - nowMs : 0;
         if (wait > 0) {
             r.retryInMs = wait;

@@ -8,6 +8,7 @@
 #include "BarPlan.h"
 #include "PathShorten.h"
 #include "SmallWindow.h"
+#include "TestSpeaks.h"
 
 /// Brücke zum Kern des kleinen Fensters (QTMUX-204): QML bindet und ruft, heraus kommt dasselbe wie
 /// aus dem Kern mit denselben Eingaben. Die Regeln selbst prüfen test_barplan, test_sidebarauto und

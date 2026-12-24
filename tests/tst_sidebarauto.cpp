@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "SidebarAuto.h"
+#include "TestSpeaks.h"
 
 /// Ein- und Ausklappen der Seitenleiste (QTMUX-204): die sieben Zeilen der Tabelle im Entwurf, je
 /// Zeile ein Fall, dazu die Schwellen. Ohne Uhr: Die Regel wirkt sofort.
@@ -65,6 +66,26 @@ private slots:
         QVERIFY(!s.userCollapsed);
         QVERIFY(s.resized(800).collapsed());
         QVERIFY(!s.resized(1100).collapsed());
+    }
+
+    // Zwischen den Schwellen zugeklappt: Es zählt, wo sie geöffnet wurde.
+    void closedBetweenTheThresholds()
+    {
+        const SidebarAuto since = wide().resized(860).toggled(860);     // offen seit dem breiten Fenster
+        QVERIFY(since.collapsed() && since.userCollapsed);
+        QVERIFY(since.resized(2000).collapsed());
+        const SidebarAuto here = wide().resized(844).resized(860).toggled(860).toggled(860);
+        QVERIFY(here.collapsed() && !here.userCollapsed);
+        QVERIFY(!here.resized(2000).collapsed());
+    }
+
+    // Klick oder Ziehen vor dem ersten Layout: Das Fenster ist nicht „schmal“, die Regel gilt danach.
+    void beforeTheFirstLayout()
+    {
+        const SidebarAuto s = SidebarAuto::started(0, 240, true).toggled(0);
+        QVERIFY(!s.collapsed() && !s.openedNarrow);
+        QVERIFY(s.resized(720).collapsed());
+        QVERIFY(!wide().dragged(-1, 200).openedNarrow);
     }
 
     // Zeile 5: im breiten Fenster eingeklappt bleibt eingeklappt, in jeder Breite.

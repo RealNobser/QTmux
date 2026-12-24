@@ -192,6 +192,20 @@ private slots:
         QVERIFY(r.sessions.alertFor({9999}).value(QStringLiteral("sid")).toInt() == -1);
     }
 
+    // Die Zahl kennt alle Sitzungen, der Sprung nur die in Fenstern. Im Programm gibt es den Unterschied nur
+    // für den Augenblick zwischen dem Anlegen einer Sitzung und ihrem Fenster; der Klick tut dann nichts.
+    void aSessionWithoutAWindow()
+    {
+        Rig r;
+        const int homeless = r.add(1), s = r.add(2);
+        r.window({s});
+        r.report(homeless, "error");
+        QCOMPARE(r.sessions.errorCount(), 1);
+        QCOMPARE(r.sidebar.nextSessionWith(SessionModel::ErrorAlert, s), -1);
+        r.window({homeless});
+        QCOMPARE(r.sidebar.nextSessionWith(SessionModel::ErrorAlert, s), homeless);
+    }
+
     // Die Reihenfolge ist die der Seitenleiste, nicht die des Anlegens: Im Projekt steht der
     // Coordinator oben, Fenster ohne Projekt stehen davor.
     void nextFollowsTheSidebar()

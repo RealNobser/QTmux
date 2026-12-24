@@ -38,7 +38,7 @@ enum class Field {
 inline constexpr int kFieldCount = int(Field::Design) + 1;
 
 enum class Form {
-    Absent,   ///< gibt es gerade nicht (Zähler auf 0, keine Sitzung)
+    Absent,   ///< gibt es gerade nicht (Meldung mit 0, kein Raster); „0 Sessions“ steht da
     Full,     ///< ausgeschrieben
     Short,    ///< kürzerer Text: MCP „LAN“, Design ohne Farbschema
     Icon,     ///< nur Zeichen; bei Zählern Zeichen und Zahl

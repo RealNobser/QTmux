@@ -2,6 +2,7 @@
 
 #include "AnnounceThrottle.h"
 #include "PathShorten.h"
+#include "TestSpeaks.h"
 
 /// Zwei kleine reine Regeln der schmalen Leisten (QTMUX-204): Verzeichnis von vorn kürzen und
 /// Ansagen für das Vorleseprogramm drosseln.
@@ -92,6 +93,18 @@ private slots:
         QCOMPARE(r.index, 2);
         QCOMPARE(r.retryInMs, -1);
         QCOMPARE(t.update(20000, {1, 1}).index, -1);          // andere Zähler: neuer Bezug
+    }
+
+    // Springt die Uhr zurück, beginnt die Sperre neu und dauert nicht bis zur alten Zeit.
+    void theClockJumpsBack()
+    {
+        AnnounceThrottle t;
+        t.update(0, {0});
+        QCOMPARE(t.update(1000000, {1}).index, 0);
+        const AnnounceThrottle::Result r = t.update(100, {2});
+        QCOMPARE(r.index, -1);
+        QCOMPARE(r.retryInMs, AnnounceThrottle::kIntervalMs);
+        QCOMPARE(t.update(5100, {2}).index, 0);
     }
 };
 

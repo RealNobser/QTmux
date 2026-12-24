@@ -2,6 +2,7 @@
 #include <QRandomGenerator>
 
 #include "BarPlan.h"
+#include "TestSpeaks.h"
 
 /// Umschaltregel der Leisten (QTMUX-204). Die Zahlen sind die Tabellen „Kleinste Fensterbreite je
 /// Stufe“ des Entwurfs; die Breiten rechnet der Test wie der Entwurf (6,62 je Zeichen), keine
@@ -350,11 +351,11 @@ private slots:
                 const bool counter = f.field >= Field::OwnerWaits && f.field <= Field::Summary;
                 if (!counter && !(f.field == Field::Grid && !s.grid)) QVERIFY(f.form != Form::Absent);
             }
-            const int near = width + int(rnd.bounded(1, int(kSlack)));
+            const int close = width + int(rnd.bounded(1, int(kSlack)));
             const int a = statusPlan(s, m, width, previous).step;
-            const int b = statusPlan(s, m, near, a).step;
+            const int b = statusPlan(s, m, close, a).step;
             const int c = statusPlan(s, m, width, b).step;
-            QCOMPARE(statusPlan(s, m, near, c).step, c);
+            QCOMPARE(statusPlan(s, m, close, c).step, c);
 
             HeaderState h;
             h.mcp = s.mcp;
@@ -378,10 +379,25 @@ private slots:
                 || (h.broadcast && !q.shows(Button::Broadcast))
                 || (h.mcp == McpState::Lan && !q.shows(Button::Mcp));
             QCOMPARE(q.dot != MoreDot::None, activeInMenu);
-            const int d = headerPlan(h, hm, near, q.step).step;
+            const int d = headerPlan(h, hm, close, q.step).step;
             const int e = headerPlan(h, hm, width, d).step;
-            QCOMPARE(headerPlan(h, hm, near, e).step, e);
+            QCOMPARE(headerPlan(h, hm, close, e).step, e);
         }
+    }
+
+    // Kaputte Eingaben ergeben einen Plan, keinen Absturz.
+    void brokenMeasures()
+    {
+        for (const qreal w : {qQNaN(), -5.0, 0.0}) QCOMPARE(fieldWidth(w, false), kFieldMinWidth);
+        for (const qreal w : {qInf(), 1e300}) {
+            const qreal f = fieldWidth(w, true);
+            QVERIFY(f > 1000 && f < 1e6);
+        }
+        HeaderState h;
+        HeaderMetrics m;
+        m.searchMax = 50;                       // kleiner als das Mindestmaß
+        const HeaderPlan p = headerPlan(h, m, 1400);
+        QCOMPARE(p.searchWidth, m.searchMin);
     }
 };
 

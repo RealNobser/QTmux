@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "SmallWindow.h"
+#include "TestSpeaks.h"
 
 class BarTestEnv {
     QTemporaryDir m_dir;
