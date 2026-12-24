@@ -733,9 +733,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `set -T` die Vervollständigung mit Tab. Keinen melden vor 4.4: ein getippter Befehl, der wörtlich einem Eintrag gleicht, eine
   getippte Unter-Shell `( … )`, eine Pipeline nur aus zusammengesetzten Gliedern (beide gelten, solange sie laufen, als
   wartend) und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Ab 4.4:
-  Überschreibt jemand `PS0`, stellt der nächste Prompt unser Stück wieder voran; geschieht das zweimal in Folge, kommt der Trap
-  der alten bash dazu und bleibt, außer der Anwender hat selbst einen DEBUG-Trap (dann nie ein Start). Vermutlich keinen meldet
-  eine im Editor bearbeitete Zeile. `PS0` geht wie der Prompt auf die Fehlerausgabe: Nach `exec 2> datei` steht beides dort. Test `test_bashintegration`.
+  Überschreibt jemand `PS0`, stellt der nächste Prompt unser Stück wieder voran. Setzt es ein Werkzeug hinter uns bei JEDEM
+  Prompt neu, kommt nie ein Start: Die Shell gilt dann auch während eines Befehls als wartend. ⚠️ Kein DEBUG-Trap als Ersatz:
+  In einer Funktion gesetzt, verdrängt er ab bash 4.4 den des Anwenders (gemessen an 5.2; 3.2 stellt ihn wieder her und
+  täuscht). Vermutlich keinen Start meldet eine im Editor bearbeitete Zeile. `PS0` geht wie der Prompt auf die Fehlerausgabe: Nach `exec 2> datei` steht beides dort. Test `test_bashintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start

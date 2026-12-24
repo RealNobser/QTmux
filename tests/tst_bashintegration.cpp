@@ -147,8 +147,8 @@ private slots:
         QCOMPARE(out.count(QStringLiteral("\033]133;C\007[neu]")), 2);
     }
 
-    /// Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt, meldet ab bash 4.4 vom dritten Prompt an der Trap den Start, und dabei
-    /// bleibt es. Nur nicht, wenn der Anwender selbst einen DEBUG-Trap hat: Seiner gilt, und es kommt nie einer (Grenze).
+    /// Grenze: Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt, kommt ab bash 4.4 nie ein Start. Was der Anwender an DEBUG-Traps
+    /// hat oder nicht hat, bleibt dabei unberührt.
     void aToolThatSetsPs0EveryTime_data()
     {
         QTest::addColumn<QByteArray>("entry");
@@ -162,10 +162,10 @@ private slots:
         QFETCH(QByteArray, entry);
         QFETCH(bool, trap);
         const QString out = run("w() { PS0='[neu]'; }\n" + entry + "source \"$QTMUX_FILE\"\n", "echo eins\necho eins\necho eins\n\necho eins\ntrap -p DEBUG\nexit\n");
-        const QString late = trap ? QString() : QStringLiteral("C "), early = m_version >= 404 ? QString() : late;
-        QCOMPARE(order(out), QStringLiteral("D;0 A %1eins D;0 A %1eins D;0 A %2eins D;0 A D;0 A %2eins D;0 A %2D;0 A %2").arg(early, late));
+        const QString start = m_version >= 404 || trap ? QString() : QStringLiteral("C ");
+        QCOMPARE(order(out), QStringLiteral("D;0 A %1eins D;0 A %1eins D;0 A %1eins D;0 A D;0 A %1eins D;0 A %1D;0 A %1").arg(start));
         QCOMPARE(out.contains(QStringLiteral("'t=1' DEBUG")), trap);
-        QCOMPARE(out.contains(QStringLiteral("_qtmux_preexec' DEBUG")), !trap);
+        QCOMPARE(out.contains(QStringLiteral("_qtmux_preexec' DEBUG")), m_version < 404 && !trap);
     }
 
     /// Was ein Befehl in eine Datei schreibt, ist genau seine Ausgabe. Der Trap der alten bash läuft in zusammengesetzten Befehlen erst

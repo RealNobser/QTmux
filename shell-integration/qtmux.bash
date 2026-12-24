@@ -55,20 +55,18 @@ _qtmux_prompt() {
 
 # Befehlsstart ab bash 4.4: PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Unser Stück
 # steht vorne, dahinter bleibt, was der Anwender hat.
-# Setzt ein Werkzeug hinter uns PS0 bei jedem Prompt neu, ist unser Stück jedes Mal wieder fort. Beim zweiten Mal in Folge kommt
-# darum der Trap der alten bash dazu und bleibt. Hat der Anwender selbst einen DEBUG-Trap, stellt bash ihn wieder her, sobald
-# diese Funktion endet: Seiner gilt, und es kommt weiter kein Start.
+# Hat jemand PS0 überschrieben, steht unser Stück ab dem nächsten Prompt wieder davor.
+# Grenze: Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt neu, kommt nie ein Start, und die Shell gilt auch während eines Befehls
+# als wartend. Ein DEBUG-Trap als Ersatz geht nicht: Er träte an die Stelle eines Traps, den der Anwender schon hat.
 _qtmux_ps0() {
     ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)) || return 0
     case "${PS0-}" in
-        *'133;C'*) _qtmux_healed=0; return 0 ;;
+        *'133;C'*) ;;
+        *) PS0='\e]133;C\a'"${PS0-}" ;;
     esac
-    PS0='\e]133;C\a'"${PS0-}"
-    _qtmux_healed=$((_qtmux_healed + 1))
-    if ((_qtmux_healed == 2)); then builtin trap _qtmux_preexec DEBUG; fi
 }
 
-# Befehlsstart davor (macOS: 3.2), und wo PS0 nicht hält. Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
+# Befehlsstart davor (macOS: 3.2). Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
 # er den, hielte QTmux die wartende Shell für beschäftigt. Er vergleicht darum mit den Stücken von PROMPT_COMMAND zwischen
 # Semikolon und Zeilenumbruch, als Text; ausgewertet wird davon nichts.
 # Im Zweifel wird gemeldet: Fälschlich beschäftigt ist lästig, aber einer fälschlich wartenden Shell schickt die Warteschlange Text
@@ -118,10 +116,9 @@ case $- in
             *_qtmux_prompt*) ;;
             *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
         esac
-        _qtmux_seen= _qtmux_own= _qtmux_armed= _qtmux_healed=0
+        _qtmux_seen= _qtmux_own= _qtmux_armed=
         if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
             _qtmux_ps0
-            _qtmux_healed=0
         else
             builtin trap _qtmux_preexec DEBUG
         fi
