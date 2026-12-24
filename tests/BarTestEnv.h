@@ -1,6 +1,7 @@
 #pragma once
 // Attrappen-Modul „QTmux“ für die Leisten in qml/bars/ (QTMUX-204): die echten Dateien, byte-gleich
 // kopiert, dazu Theme, App und ein Update-Hinweis ohne Ablauf dahinter.
+#include <QAccessible>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -146,6 +147,46 @@ public:
         QStringList log() const { return m_log; }          // für QTRY_COMPARE, das zweimal fragt
         int count() const { return int(m_signals.size()); }
     };
+
+    // Was die Tastatur gerade erreicht, in der Reihenfolge der Leiste.
+    static QList<QQuickItem *> stops(const Bar &b)
+    {
+        QList<QQuickItem *> out;
+        for (QQuickItem *i : b.all()) {
+            if (!i->property("acting").isValid()) continue;     // BarStation
+            QVariant r;
+            QMetaObject::invokeMethod(i, "reachable", Q_RETURN_ARG(QVariant, r));
+            for (const QVariant &v : r.toList()) out << v.value<QQuickItem *>();
+        }
+        return out;
+    }
+    // Kein Halt ohne Namen und Rolle, gefragt an der Schnittstelle des Vorleseprogramms. Leer = in Ordnung.
+    static QString silentStops(const Bar &b)
+    {
+        QStringList out;
+        for (QQuickItem *i : stops(b)) {
+            QAccessibleInterface *a = QAccessible::queryAccessibleInterface(i);
+            const QString name = a ? a->text(QAccessible::Name).trimmed() : QString();
+            const QAccessible::Role role = a ? a->role() : QAccessible::NoRole;
+            if (name.isEmpty() || role == QAccessible::NoRole || role == QAccessible::Client)
+                out << QStringLiteral("%1: „%2“ Rolle %3").arg(i->objectName(), name).arg(int(role));
+        }
+        return out.join(u'|');
+    }
+    // Drücken, Ereignisschleife, Loslassen: Wandert der Fokus dazwischen, bekommt das Loslassen ein anderer.
+    static void press(QQuickWindow *w, Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyPress(w, k, m); spin(); }
+    static void release(QQuickWindow *w, Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyRelease(w, k, m); spin(); }
+    static void spin() { for (int i = 0; i < 5; ++i) QCoreApplication::processEvents(); }
+    // Das Fenster verliert die Tastatur an ein anderes, solange das Ergebnis lebt.
+    static std::unique_ptr<QWindow> takeFocusFrom(QQuickWindow *w)
+    {
+        auto other = std::make_unique<QWindow>();
+        other->resize(50, 50);
+        other->show();
+        other->requestActivate();
+        (void)QTest::qWaitFor([&] { return !w->isActive(); }, 3000);
+        return other;
+    }
 
     static QString english(const char *context, const char *source)
     {

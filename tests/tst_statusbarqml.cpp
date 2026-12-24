@@ -516,6 +516,155 @@ private slots:
         }
     }
 
+    // Weicht ein Halt, während ein anderes Fenster aktiv ist, löst Enter danach nichts Unsichtbares aus.
+    void aStopGivesWayBehindAnotherWindow()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        QVERIFY(enter(b));
+        while (focusName(b) != QLatin1String("sfWaiting") && focusName(b) != QLatin1String("sfMore")) QTest::keyClick(b.win, Qt::Key_Right);
+        QCOMPARE(focusName(b), QStringLiteral("sfWaiting"));
+        {
+            const auto other = BarTestEnv::takeFocusFrom(b.win);
+            QVERIFY(!b.win->isActive());
+            b.bar->setProperty("waitingCount", 0);
+            BarTestEnv::spin();
+        }
+        b.win->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(b.win));
+        QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+        QCOMPARE(ringed(b), QStringList{"sfMore"});
+        QCOMPARE(told.take(), QStringList{});
+    }
+
+    // Eine Taste, deren Loslassen woanders landete, ist vergessen; mit Strg oder Alt geschieht nichts, und nichts bleibt
+    // gedrückt. Auch das Zahnrad handelt erst beim Loslassen.
+    void aKeyCountsOnlyWhereItWentDown()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        auto *terminal = b.win->findChild<QQuickItem *>(QStringLiteral("terminal"));
+        QVERIFY(enter(b));
+        for (const Qt::Key away : {Qt::Key_Escape, Qt::Key_Tab}) {
+            BarTestEnv::press(b.win, Qt::Key_Return);
+            QTest::keyClick(b.win, away);
+            terminal->forceActiveFocus();
+            BarTestEnv::release(b.win, Qt::Key_Return);
+            QVERIFY(enter(b));
+            told.take();
+            BarTestEnv::release(b.win, Qt::Key_Return);     // das Enter, mit dem man sie über die Suche betritt
+            QCOMPARE(told.take(), QStringList{});
+        }
+        for (const Qt::KeyboardModifier m : {Qt::ControlModifier, Qt::AltModifier, Qt::MetaModifier})
+            for (const Qt::Key k : {Qt::Key_Space, Qt::Key_Return}) {
+                BarTestEnv::press(b.win, k, m);
+                BarTestEnv::release(b.win, k, m);
+                BarTestEnv::press(b.win, k);
+                BarTestEnv::release(b.win, k, m);
+                QCOMPARE(told.take(), QStringList{});
+            }
+        QTest::keyClick(b.win, Qt::Key_End);
+        QTest::keyClick(b.win, Qt::Key_Return);
+        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+        while (focusName(b) != QLatin1String("row_mcp") && focusName(b) != QLatin1String("row_scheme")) QTest::keyClick(b.win, Qt::Key_Down);
+        QTest::keyClick(b.win, Qt::Key_Right);
+        QCOMPARE(focusName(b), QStringLiteral("mcpGear"));
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            BarTestEnv::press(b.win, k, Qt::ControlModifier);
+            BarTestEnv::release(b.win, k, Qt::ControlModifier);
+            BarTestEnv::press(b.win, k);
+            QTest::keyClick(b.win, Qt::Key_Left);
+            BarTestEnv::release(b.win, k);
+            QTest::keyClick(b.win, Qt::Key_Right);
+            QVERIFY2(menuOf(b)->property("opened").toBool(), qPrintable(QString::number(k)));
+        }
+        QCOMPARE(told.take(), QStringList{});
+        BarTestEnv::press(b.win, Qt::Key_Return);
+        QVERIFY(menuOf(b)->property("opened").toBool());
+        BarTestEnv::release(b.win, Qt::Key_Return);
+        QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
+        QTRY_COMPARE(told.log(), QStringList{"mcpSettings"});
+    }
+
+    // Wird eine Zeile gesperrt oder verschwindet sie, während die Tastatur darauf steht, geht es an der nächsten weiter.
+    void theMenuMovesOnWhenARowGoes()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true));
+        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+        while (focusName(b) != QLatin1String("row_waiting") && focusName(b) != QLatin1String("row_scheme")) QTest::keyClick(b.win, Qt::Key_Down);
+        b.bar->setProperty("waitingCount", 0);
+        QTRY_COMPARE(focusName(b), QStringLiteral("row_errors"));
+        while (focusName(b) != QLatin1String("row_broadcast") && focusName(b) != QLatin1String("row_scheme")) QTest::keyClick(b.win, Qt::Key_Down);
+        b.bar->setProperty("locked", true);
+        QTRY_COMPARE(focusName(b), QStringLiteral("row_design"));
+        QTest::keyClick(b.win, Qt::Key_Up);
+        QCOMPARE(focusName(b), QStringLiteral("row_vault"));
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+    }
+
+    // Was das Vorleseprogramm erfährt: ein Name an jedem Halt, „angehakt“ nur an Schaltern.
+    void everyStopSaysWhatItIs()
+    {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        const auto back = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        for (const bool english : {false, true}) {
+            if (english) QVERIFY(QCoreApplication::installTranslator(&en));
+            for (const QByteArray &props : {kFull, QByteArray("activeSid: -1")})
+                for (const int w : {1600, 300}) {
+                    auto b = m_env.load(footer(kFixed + ";" + props), w);
+                    QVERIFY(b.bar);
+                    QVERIFY(BarTestEnv::stops(b).size() >= 2);
+                    QCOMPARE(BarTestEnv::silentStops(b), QString());
+                }
+        }
+        QCoreApplication::removeTranslator(&en);
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
+        const auto state = [&](const char *name) {
+            const QAccessible::State s = QAccessible::queryAccessibleInterface(named(b, QString::fromLatin1(name)))->state();
+            return QStringLiteral("%1%2").arg(s.checkable ? u"schaltbar " : u"").arg(s.checked ? u"an" : u"aus");
+        };
+        for (const char *f : {"sfSession", "sfWaiting", "sfVault", "sfDesign", "sfMore"}) QCOMPARE(state(f), QStringLiteral("aus"));
+        QCOMPARE(state("sfBroadcast"), QStringLiteral("schaltbar an"));
+        QCOMPARE(state("sfMcp"), QStringLiteral("schaltbar an"));
+        b.bar->setProperty("mcpListening", false);
+        QCOMPARE(state("sfMcp"), QStringLiteral("schaltbar aus"));
+        b.bar->setProperty("locked", true);     // bei offener Übersicht nur Auskunft
+        QCOMPARE(state("sfBroadcast"), QStringLiteral("aus"));
+        const auto session = [&] { return QAccessible::queryAccessibleInterface(named(b, QStringLiteral("sfSession")))->text(QAccessible::Name); };
+        QVERIFY2(session().contains(QLatin1String("Verzeichnis /home/demo")), qPrintable(session()));
+        b.bar->setProperty("activePath", QString());
+        QVERIFY2(!session().contains(QLatin1String("Verzeichnis")) && session().startsWith(QLatin1String("Aktive Sitzung #3, Kalibrierung")), qPrintable(session()));
+    }
+
+    // Die Ansage kommt an der Schnittstelle des Vorleseprogramms an, höflich.
+    void theAnnouncementReachesTheInterface()
+    {
+        static QStringList heard;
+        heard.clear();
+        const bool was = QAccessible::isActive();
+        QAccessible::setActive(true);
+        const auto before = QAccessible::installUpdateHandler([](QAccessibleEvent *e) {
+            if (e->type() != QAccessible::Announcement) return;
+            const auto *a = static_cast<QAccessibleAnnouncementEvent *>(e);
+            heard << (a->politeness() == QAccessible::AnnouncementPoliteness::Polite ? QStringLiteral("höflich: ") : QStringLiteral("dringend: ")) + a->message();
+        });
+        const auto back = qScopeGuard([&] { QAccessible::installUpdateHandler(before); QAccessible::setActive(was); });
+        auto b = m_env.load(footer(kFixed + "; waitingCount: 1; announces: true"), 1600);
+        QVERIFY(b.bar);
+        QCOMPARE(heard, QStringList{});
+        b.bar->setProperty("waitingCount", 2);
+        QCOMPARE(heard, QStringList{"höflich: 2 Sitzungen warten auf Eingabe"});
+    }
+
     // Vorgelesen, wenn eine Zahl steigt: höflich, höchstens alle fünf Sekunden, nicht beim Sinken, nicht beim Start,
     // nicht bei verborgener Leiste.
     void risesAreAnnounced()

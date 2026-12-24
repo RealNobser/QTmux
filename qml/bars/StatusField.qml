@@ -35,15 +35,15 @@ Item {
     function trigger() { if (sf.clickable) sf.clicked() }
     Keys.onPressed: (e) => { e.accepted = sf.station !== null && sf.station.press(sf, e) }
     Keys.onReleased: (e) => { e.accepted = sf.station !== null && sf.station.released(sf, e) }
-    onVisibleChanged: if (!visible && activeFocus && station) station.lost()
+    onVisibleChanged: if (station) station.lost()
 
     implicitWidth: sfRow.implicitWidth + 14
     implicitHeight: 26
 
     Accessible.role: !sf.clickable ? Accessible.StaticText : sf.toggles ? Accessible.CheckBox : Accessible.Button
     Accessible.name: sf.name
-    Accessible.checkable: sf.toggles
-    Accessible.checked: sf.on
+    Accessible.checkable: sf.toggles && sf.clickable
+    Accessible.checked: sf.toggles && sf.clickable && sf.on
     Accessible.focusable: true
     Accessible.onPressAction: sf.trigger()
     Accessible.onToggleAction: if (sf.clickable) sf.clicked()

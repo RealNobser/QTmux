@@ -37,7 +37,12 @@ Item {
     function trigger() { Updates.openFromHint() }
     Keys.onPressed: (e) => { e.accepted = root.station !== null && root.station.press(root, e) }
     Keys.onReleased: (e) => { e.accepted = root.station !== null && root.station.released(root, e) }
-    onVisibleChanged: if (!visible && activeFocus && station) station.lost()
+    onVisibleChanged: if (station) station.lost()
+    // Rolle und Name stehen dort, wo die Tastatur ist; auf dem Rechteck darin hörte man am Halt nichts.
+    Accessible.role: Accessible.Button
+    Accessible.name: root.fullText
+    Accessible.focusable: true
+    Accessible.onPressAction: root.trigger()
     Behavior on opacity { NumberAnimation { duration: App.reduceMotion ? 0 : 150 } }
 
     function roleColor(r) {
@@ -65,8 +70,6 @@ Item {
         radius: 11
         color: root.fillColor(root.h.surfaceRole)
         implicitWidth: root.form === "icon" ? 30 : row.implicitWidth + 8 + (root.closable ? 6 : 10)
-        Accessible.role: Accessible.Button
-        Accessible.name: root.fullText
         border.width: root.activeFocus ? 2 : 0
         border.color: Theme.accent
 
@@ -102,7 +105,7 @@ Item {
                 function trigger() { dismiss.clicked() }
                 Keys.onPressed: (e) => { e.accepted = root.station !== null && root.station.press(dismiss, e) }
                 Keys.onReleased: (e) => { e.accepted = root.station !== null && root.station.released(dismiss, e) }
-                onVisibleChanged: if (!visible && activeFocus && root.station) root.station.lost()
+                onVisibleChanged: if (root.station) root.station.lost()
                 implicitWidth: 18
                 implicitHeight: 18
                 padding: 0
@@ -116,7 +119,7 @@ Item {
                     border.width: dismiss.activeFocus ? 2 : 0
                     border.color: Theme.accent
                 }
-                Accessible.name: root.h.dismissLabel || ""
+                Accessible.name: root.h.dismissLabel || qsTr("Hinweis ausblenden")
                 ToolTip.visible: hovered && (root.h.dismissLabel || "").length > 0
                 ToolTip.delay: 600
                 ToolTip.text: root.h.dismissLabel || ""

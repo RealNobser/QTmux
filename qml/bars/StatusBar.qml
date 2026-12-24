@@ -304,8 +304,9 @@ Rectangle {
         maxDetailWidth: dirRoom + 8
         // Der Zustand nennt eine Dauer: neu gefragt, sobald jemand hinsieht.
         name: bar.activeSid < 0 ? qsTr("keine Session")
-            : qsTr("Aktive Sitzung %1, %2, %3, Verzeichnis %4").arg("#" + bar.activeSid).arg(bar.activeTitle)
-                  .arg(bar.activeStateText(sessionField.hovered || sessionField.activeFocus)).arg(bar.activePath)
+            : (bar.activePath.length > 0 ? qsTr("Aktive Sitzung %1, %2, %3, Verzeichnis %4") : qsTr("Aktive Sitzung %1, %2, %3"))
+                  .replace("%4", () => bar.activePath).replace("%3", () => bar.activeStateText(sessionField.hovered || sessionField.activeFocus))
+                  .replace("%2", () => bar.activeTitle).replace("%1", "#" + bar.activeSid)
         tip: (bar.activeSid < 0 ? qsTr("keine Session")
                                 : bar.activeTitle + "  #" + bar.activeSid + (bar.activePath.length > 0 ? "\n" + bar.activePath : ""))
              + "\n" + qsTr("Klick: Tastatur ins Terminal")

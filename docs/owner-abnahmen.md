@@ -288,7 +288,7 @@ f. Im Terminal `ls ` tippen und Tab drücken. *Erwartet:* Die Shell ergänzt; de
 
 **Nur am echten Fenster zu sehen:** ob das Ziehen flüssig bleibt, ob VoiceOver (⌘F5) die Namen und die Ansage „1 Sitzung wartet auf
 Eingabe“ wirklich spricht, und unter Windows und Linux die Menütaste. Alles andere fahren `test_overviewmain` (Fälle
-`bothBarsGiveWayAndComeBack`, `clicksGoToTheNextSuchSession`, `theBarsByKeyboard`), `test_sidebarmain`, `test_statusbarqml` und
+`bothBarsGiveWayAndComeBack`, `clicksGoToTheNextSuchSession`, `theBarsByKeyboard`, `heldKeysAndTheBars`), `test_sidebarmain`, `test_statusbarqml` und
 `test_headerbarqml` ohne Bildschirm nach.
 
 **Was der Test davon abdeckt:** `test_overviewmain_recipe` geht die Schritte 1 bis 14 in dieser Reihenfolge durch, mit

@@ -2796,6 +2796,8 @@ ApplicationWindow {
         return name === "header" ? headerBar.enterStation()
              : name === "status" ? statusBar.enterStation() : !window.overviewVisible && sidebar.enterNavigation()
     }
+    // Ausdrücklich verlangt (Suche oder Kürzel): Eine ausgeblendete Statusleiste kommt dafür zurück.
+    function showStatusStation() { window.statusBarVisible = true; window.enterStation("status") }
     function nextStation(from, forward) {
         const step = forward ? 1 : -1
         for (let i = window.stations.indexOf(from) + step; i >= 0 && i < window.stations.length; i += step)
@@ -2814,8 +2816,8 @@ ApplicationWindow {
         id: actStatusBarKeys
         text: qsTr("Statusleiste mit der Tastatur bedienen")
         shortcut: Hotkeys.bindings["actStatusBarKeys"]
-        enabled: !prefs.capturing && window.statusBarVisible
-        onTriggered: window.enterStation("status")
+        enabled: !prefs.capturing
+        onTriggered: window.showStatusStation()
     }
     // Erst nach dem Wiederherstellen, einen Durchlauf später: Was dann schon dasteht, ist nicht gestiegen.
     property bool announcesRises: false
@@ -2900,7 +2902,7 @@ ApplicationWindow {
               run: function(){ window.enterStation("header") } },
             { title: qsTr("Seitenleiste mit der Tastatur bedienen"), sub: "", icon: "terminal-window", run: function(){ sidebar.enterNavigation() } },
             { safe: true, title: qsTr("Statusleiste mit der Tastatur bedienen"), sub: window.paletteKeys("actStatusBarKeys"), icon: "terminal-window",
-              run: function(){ if (!window.statusBarVisible) window.statusBarVisible = true; window.enterStation("status") } },
+              run: function(){ window.showStatusStation() } },
             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
             // QTMUX-167/172: dieselben Wege wie im Menü.

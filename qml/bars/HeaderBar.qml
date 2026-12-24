@@ -60,6 +60,7 @@ ToolBar {
     BarStation {
         id: barStation
         host: bar
+        scoped: true
         more: moreBtn
         end: updateHint
         stops: function() {
@@ -197,7 +198,8 @@ ToolBar {
         function trigger() { btn.clicked() }
         Keys.onPressed: (e) => { e.accepted = barStation.press(btn, e) }
         Keys.onReleased: (e) => { e.accepted = barStation.released(btn, e) }
-        onVisibleChanged: if (!visible && activeFocus) barStation.lost()
+        onVisibleChanged: barStation.lost()
+        onEnabledChanged: barStation.lost()
         Rectangle {                         // eingeschaltet: nicht nur an der Farbe zu sehen
             objectName: "activeStroke"
             visible: btn.active

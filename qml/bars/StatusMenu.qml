@@ -193,10 +193,26 @@ BarMenu {
             icon.width: 16; icon.height: 16
             tip: qsTr("Einstellungen zum MCP-Server …")
             onClicked: root.choose("mcpSettings")
+            // Wie ein Halt der Leiste (BarStation.qml): Es wirkt beim Loslassen, wenn es hier gedrückt wurde.
+            property bool pressedHere: false
+            readonly property var acts: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]
+            function plain(e) { return (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0 }
+            onActiveFocusChanged: pressedHere = false
             Keys.onLeftPressed: mcpRow.forceActiveFocus(Qt.TabFocusReason)
             Keys.onRightPressed: {}
-            Keys.onReturnPressed: root.choose("mcpSettings")
-            Keys.onEnterPressed: root.choose("mcpSettings")
+            Keys.onPressed: (e) => {
+                if (acts.indexOf(e.key) < 0) return
+                e.accepted = true
+                if (!e.isAutoRepeat) pressedHere = plain(e)
+            }
+            Keys.onReleased: (e) => {
+                if (acts.indexOf(e.key) < 0) return
+                e.accepted = true
+                if (e.isAutoRepeat) return
+                const now = pressedHere && plain(e)
+                pressedHere = false
+                if (now) root.choose("mcpSettings")
+            }
         }
         label: qsTr("MCP-Server")
         value: root.host.mcpState === "off" ? qsTr("aus")

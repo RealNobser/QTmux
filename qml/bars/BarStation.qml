@@ -9,6 +9,7 @@ Item {
     required property Item host             // die Leiste
     required property Item more             // ihr Mehr-Knopf
     property var stops: function() { return [] }    // alle Halte in der Reihenfolge der Leiste, auch verborgene
+    property bool scoped: false             // die Leiste ist ein eigener Fokusbereich (ToolBar)
     property Item end: null                 // wohin „Ende“ springt, wenn es nicht der letzte Halt ist
     property bool acting: false             // gerade löst eine Taste aus: Ein Menü gibt den Fokus dann dem Knopf zurück
     property Item _pressed: null
@@ -16,7 +17,16 @@ Item {
     signal tabbed(bool forward)             // zur Nachbarstation
 
     function reachable() { return station.stops().filter(i => i.visible && i.enabled) }
-    function go(item) { item.forceActiveFocus(Qt.TabFocusReason) }
+    function go(item) { station._pressed = null; item.forceActiveFocus(Qt.TabFocusReason) }
+    // Der Halt, der die Tastatur hat, auch wenn das Fenster gerade nicht aktiv ist: `focus`, nicht `activeFocus`. Ein
+    // Fokusbereich merkt sich seinen Halt noch, wenn die Tastatur längst im Terminal ist; dann zählt der Bereich.
+    function held() {
+        if (station.scoped && !station.host.focus) return null
+        return station.stops().find(i => i.focus) || null
+    }
+    // Mit Strg, Alt oder ⌘ löst eine Taste nichts aus.
+    function plain(e) { return (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0 }
+    function activates(e) { return e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space }
     // Wahr = betreten. `first`: wo es beginnt.
     function enter(first) {
         const all = station.reachable()
@@ -27,6 +37,14 @@ Item {
     }
     // Wahr = verbraucht.
     function press(item, e) {
+        // 🔑 Ausgelöst wird beim LOSLASSEN, und nur, was hier gedrückt wurde. Beim Drücken bekäme das Loslassen, was
+        // eben aufging: Ein Menü löste damit seine erste Zeile aus. Verbraucht wird die Taste immer, sonst sähe der
+        // Knopf darunter nur das Drücken und bliebe unten.
+        if (station.activates(e)) {
+            if (!station.plain(e)) station._pressed = null
+            else if (!e.isAutoRepeat) station._pressed = item
+            return true
+        }
         if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return false
         const all = station.reachable()
         const at = all.indexOf(item)
@@ -37,11 +55,6 @@ Item {
         case Qt.Key_End:
             if (all.length > 0) station.go(all.indexOf(station.end) >= 0 ? station.end : all[all.length - 1])
             return true
-        // 🔑 Ausgelöst wird beim LOSLASSEN, und nur, was hier gedrückt wurde. Beim Drücken bekäme das Loslassen, was
-        // eben aufging: Ein Menü löste damit seine erste Zeile aus.
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
-            if (!e.isAutoRepeat) station._pressed = item
-            return true
         case Qt.Key_F10:
             if (!(e.modifiers & Qt.ShiftModifier)) return false
             // fallthrough
@@ -49,31 +62,42 @@ Item {
             if (item.rightClicked) item.rightClicked()
             return true
         case Qt.Key_Tab: case Qt.Key_Backtab:
+            station._pressed = null
             station.tabbed(e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier))
             return true
-        case Qt.Key_Escape: station.quit(); return true
+        case Qt.Key_Escape: station._pressed = null; station.quit(); return true
         }
         return false
     }
     function released(item, e) {
-        if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].indexOf(e.key) < 0) return false
+        if (!station.activates(e)) return false
         if (e.isAutoRepeat) return true
         const mine = station._pressed === item
         station._pressed = null
-        if (!mine) return true
+        if (!mine || !station.plain(e) || !item.visible || !item.enabled) return true
         station.acting = true
         item.trigger()
         station.acting = false
         return true
     }
-    // Ein Halt mit Fokus verschwindet: Er ist ins Menü gewandert, also weiter am Mehr-Knopf; gibt es den nicht, ins
-    // Terminal. Einen Durchlauf später: Der Plan blendet mehrere Teile nacheinander um. (Qt lässt den Fokus sonst auf
-    // dem unsichtbaren Teil liegen.)
+    // Ein Halt verschwindet oder wird gesperrt (jeder meldet beides, ob er die Tastatur hat oder nicht). Verschwunden: Er
+    // ist ins Menü gewandert, also weiter am Mehr-Knopf, sonst ins Terminal. Gesperrt: am nächsten Halt. Einen Durchlauf
+    // später: Der Plan blendet mehrere Teile nacheinander um. 🔑 Qt lässt `focus` auf dem unsichtbaren Teil liegen; einem
+    // gesperrten nimmt es nur `activeFocus`, und die Tasten gingen an die Leiste, wo sie niemand nimmt.
     function lost() { Qt.callLater(station._settle) }
     function _settle() {
-        const w = station.host.Window.window, f = w ? w.activeFocusItem : null
-        if (f && f.visible && f !== station.host && f !== w.contentItem) return     // schon woanders
-        if (station.host.visible && station.more.visible) station.go(station.more)
+        const at = station.held()
+        if (!at || (at.visible && at.enabled)) return
+        station._pressed = null
+        if (!station.host.visible) { station.quit(); return }
+        if (!at.visible) {
+            if (station.more.visible) station.go(station.more)
+            else station.quit()
+            return
+        }
+        const all = station.stops(), i = all.indexOf(at), ok = s => s.visible && s.enabled
+        const to = all.slice(i + 1).find(ok) || all.slice(0, i).reverse().find(ok)
+        if (to) station.go(to)
         else station.quit()
     }
 }

@@ -4,8 +4,9 @@
 #include <QTest>
 
 /// Warnungen der Regeln für Leisten und Seitenleiste (viewmodels/SmallWindow.cpp) machen den laufenden Fall rot: fehlende
-/// oder falsche Eingänge, ein Suchfeld ohne den Platz, den der Plan ihm gab. Gilt je Testfunktion, gehört also in `init()`.
+/// oder falsche Eingänge, ein Suchfeld ohne den Platz, den der Plan ihm gab, ein Wurf in einer Datei der Leisten (sonst
+/// bliebe etwa eine Ansage still aus). Gilt je Testfunktion, gehört also in `init()`.
 inline void failOnBarWarnings()
 {
-    QTest::failOnWarning(QRegularExpression(QStringLiteral("SmallWindow:|HeaderBar: Suchfeld")));
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("SmallWindow:|HeaderBar: Suchfeld|(bars|sidebar)/\\w+\\.qml:\\d+.*Error")));
 }

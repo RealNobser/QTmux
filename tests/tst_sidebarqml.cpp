@@ -1217,8 +1217,9 @@ private slots:
         QVERIFY(nav);
         QTRY_VERIFY(visibleText(win, QStringLiteral("T14")));
         auto press = [&](Qt::Key k, Qt::KeyboardModifiers m = {}) {
-            QKeyEvent e(QEvent::KeyPress, k, m);
+            QKeyEvent e(QEvent::KeyPress, k, m), up(QEvent::KeyRelease, k, m);
             QCoreApplication::sendEvent(nav, &e);
+            QCoreApplication::sendEvent(nav, &up);
             return e.isAccepted();
         };
         auto at = [&] { return bar->property("navKey").toString(); };

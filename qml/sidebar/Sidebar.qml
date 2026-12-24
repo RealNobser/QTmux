@@ -48,6 +48,11 @@ Rectangle {
     property string navKey: ""
     // Anker für das nächste Menü, wenn die Tastatur es öffnet; mit der Maus null.
     property Item menuAnchor: null
+    // Wo Enter oder Leertaste gedrückt wurde; ausgelöst wird beim Loslassen (wie in bars/BarStation.qml). Sonst bekäme die
+    // Sitzung, die dabei aufgeht, die Wiederholungen einer gehaltenen Taste als Eingabe.
+    property string navHeld: ""
+    function navActs(key) { return key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space }
+    function navPlain(modifiers) { return (modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0 }
     signal navigationLeft()
     signal stationRequested(bool forward)   // Tab: weiter zur Nachbarleiste
 
@@ -67,6 +72,7 @@ Rectangle {
         return true
     }
     function navTo(stop) {
+        navHeld = ""
         navKey = navKeyOf(stop)
         if (stop.row >= 0) sessionList.positionViewAtIndex(stop.row, ListView.Contain)
         else sessionList.positionViewAtEnd()
@@ -93,7 +99,12 @@ Rectangle {
     }
     // Wahr = verbraucht. Klappt der Knoten unter dem Fokus zu oder verschwindet, geht es am
     // nächsten Haltepunkt weiter.
-    function navPress(key, modifiers) {
+    function navPress(key, modifiers, repeated) {
+        if (navActs(key)) {
+            if (!navPlain(modifiers)) navHeld = ""
+            else if (!repeated) navHeld = navKey
+            return true
+        }
         const stops = navStops()
         let i = stops.findIndex(s => navKeyOf(s) === navKey)
         if (i < 0) i = 0
@@ -106,10 +117,6 @@ Rectangle {
             switch (key) {
             case Qt.Key_Left: navTo(stops.find(o => o.kind === "button")); return true
             case Qt.Key_Right: navTo(stops[stops.length - 1]); return true
-            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
-                if (s.id === "new") newSessionRequested()
-                else typeMenuRequested(caretBtn)
-                return true
             case Qt.Key_Menu: return true
             }
         }
@@ -138,10 +145,6 @@ Rectangle {
             if (head && closed) navToggle(s)
             else if (head) navTo(stops[Math.min(stops.length - 1, i + 1)])
             return true
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
-            if (head) navToggle(s)
-            else windowActivated(sourceRow(s.row))
-            return true
         case Qt.Key_Menu: navMenu(s); return true
         case Qt.Key_F10:
             if (!(modifiers & Qt.ShiftModifier)) return false
@@ -150,6 +153,19 @@ Rectangle {
         case Qt.Key_Escape: navigationLeft(); return true
         }
         return false
+    }
+    function navRelease(key, modifiers, repeated) {
+        if (!navActs(key)) return false
+        if (repeated) return true
+        const held = navHeld
+        navHeld = ""
+        const s = held.length > 0 && held === navKey && navPlain(modifiers) ? navStops().find(o => navKeyOf(o) === held) : undefined
+        if (!s) return true
+        if (s.kind === "window") windowActivated(sourceRow(s.row))
+        else if (s.kind !== "button") navToggle(s)
+        else if (s.id === "new") newSessionRequested()
+        else typeMenuRequested(caretBtn)
+        return true
     }
     component NavFrame: Rectangle {
         property bool shown: false
@@ -166,11 +182,13 @@ Rectangle {
         objectName: "sidebarNavigator"
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Seitenleiste")
-        Keys.onPressed: (e) => { e.accepted = sidebar.navPress(e.key, e.modifiers) }
+        Keys.onPressed: (e) => { e.accepted = sidebar.navPress(e.key, e.modifiers, e.isAutoRepeat) }
+        Keys.onReleased: (e) => { e.accepted = sidebar.navRelease(e.key, e.modifiers, e.isAutoRepeat) }
         // Ein Menü nimmt den Fokus und gibt ihn beim Schließen zurück: Dann geht es an derselben
         // Zeile weiter. `focus`, nicht `activeFocus`, damit es auch im inaktiven Fenster stimmt.
         property string lastKey: ""
         onFocusChanged: {
+            sidebar.navHeld = ""
             if (!focus) lastKey = sidebar.navKey
             sidebar.navKey = focus ? lastKey : ""
         }
@@ -212,10 +230,11 @@ Rectangle {
         dropText = r.text || ""
     }
     property bool compact: false
-    // Das zuletzt aus der Leiste geöffnete Menü, wem es auch gehört. Klappt sie, zeigte es auf eine Stelle, die es nicht
+    // Das gerade aus der Leiste offene Menü, wem es auch gehört (dasselbe Menü öffnet auch die Kopfleiste). Klappt sie, zeigte es auf eine Stelle, die es nicht
     // mehr gibt; Main.qml schließt es dann (foldSidebar).
     property var openMenu: null
     function closeOpenMenu() { if (openMenu && openMenu.visible) openMenu.close(); openMenu = null }
+    Connections { target: sidebar.openMenu; function onClosed() { sidebar.openMenu = null } }
     readonly property bool narrow: !compact && targetWidth < 210     // Zielbreite, sonst flackerte es beim Ausklappen
     property bool autoCollapsed: false  // von selbst eingeklappt, kommt im breiten Fenster zurück (QTMUX-204)
     property bool sudden: false         // die Breite springt, ohne Animation
@@ -602,6 +621,7 @@ Rectangle {
 
             Button {
                 id: caretBtn
+                objectName: "sidebarTypeButton"
                 focusPolicy: Qt.NoFocus
                 visible: !sidebar.compact   // kein Platz auf 52 px
                 Layout.preferredWidth: 32

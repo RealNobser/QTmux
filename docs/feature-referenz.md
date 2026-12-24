@@ -1333,13 +1333,22 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Kopfleiste, Seitenleiste, Statusleiste, Terminal kennt allein `nextStation` in `Main.qml`; bei offener Übersicht steht sie
   an der Stelle des Terminals, und die Seitenleiste entfällt. In der Seitenleiste sind auch Neu-Knopf und Pfeil Haltepunkte.
   🔑 Ausgelöst wird beim LOSLASSEN: Beim Drücken bekäme das Loslassen, was eben aufging, und ein Menü löste seine erste
-  Zeile aus. 🔑 Ein unsichtbar gewordenes Element behält in Qt den Fokus; `BarStation.lost` gibt ihn dem Mehr-Knopf, sonst
-  dem Terminal, einen Durchlauf später, weil der Plan mehrere Teile nacheinander umblendet.
+  Zeile aus; eine Sitzung, die beim Drücken entstünde, bekäme die Wiederholungen der gehaltenen Taste als Eingabe. Das gilt
+  für jeden Halt, auch in der Seitenleiste (`navPress`/`navRelease`) und am Zahnrad der MCP-Zeile. Gedrückt zählt nur, was am
+  selben Halt losgelassen wird; Betreten, Verlassen und Weichen vergessen es. Mit Strg, Alt oder ⌘ geschieht nichts.
+  🔑 Ein unsichtbar gewordenes Element behält in Qt den Fokus, ein gesperrtes verliert nur `activeFocus`, und die Tasten
+  gehen dann an die Leiste, wo sie niemand nimmt. `BarStation.lost` gibt sie weiter: verschwunden an den Mehr-Knopf, gesperrt
+  an den nächsten Halt, sonst ans Terminal; einen Durchlauf später, weil der Plan mehrere Teile nacheinander umblendet. In
+  einem offenen Mehr-Menü geht es an der nächsten Zeile weiter (`BarMenu._moveOn`).
+  🔑 Gefragt wird `focus`, nicht `activeFocus`: Das gibt es nur im aktiven Fenster, und ein Zähler fällt auch dahinter auf 0.
+  Die Kopfleiste ist ein Fokusbereich und merkt sich ihren Halt, wenn die Tastatur im Terminal ist (`BarStation.scoped`).
+  Das Element mit der Tastatur trägt Rolle und Namen, nicht ein Kind darin; je Leiste prüft `everyStopSaysWhatItIs` jeden Halt.
   Beide Mehr-Menüs sind `BarMenu.qml`. 🔑 Es geht seine Zeilen selbst durch: Die Pfeiltasten von Qt überspringen, was keinen
   Tab-Fokus nimmt (Auskünfte, die vorgelesen werden sollen), aber nicht, was unsichtbar ist.
   **Vorlesen:** Steigt eine Zahl, sagt `Accessible.announce` den Namen der Anzeige, höchstens alle fünf Sekunden
   (`RiseAnnouncer`, Regel in `core/AnnounceThrottle.h`); nicht vor `announcesRises` (Ende des Wiederherstellens) und nicht bei
-  ausgeblendeter Statusleiste.
+  ausgeblendeter Statusleiste. Kommt ein Zähler erst kurz nach dem Start an, wird er angesagt. Beides ist so gewollt, bis der
+  Owner anders entscheidet.
   🔑 Ohne offene Liste behält das Suchfeld die Tastatur nie (`cmdPopup.onClosed`), und `runCurrent` führt aus einer
   geschlossenen nichts aus: Sonst träfe Enter nach einem Klick auf die Leiste einen Befehl, den niemand sieht.
   Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz; die Prozentzahl

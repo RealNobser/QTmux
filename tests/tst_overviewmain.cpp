@@ -1530,7 +1530,7 @@ private slots:
         auto *nav = m_win->findChild<QQuickItem *>(QStringLiteral("sidebarNavigator"));
         QVERIFY(nav);
         QQuickItem *leiste = nav->parentItem();
-        auto key = [&](Qt::Key k) { QKeyEvent e(QEvent::KeyPress, k, Qt::NoModifier); QCoreApplication::sendEvent(nav, &e); };
+        auto key = [&](Qt::Key k) { sendKey(k, {}, nav); };
         QVERIFY(QMetaObject::invokeMethod(leiste, "enterNavigation"));
         QVERIFY(nav->hasFocus());
         QCOMPARE(leiste->property("navKey").toString(), QStringLiteral("w:%1").arg(order[0]));
@@ -5146,9 +5146,9 @@ private slots:
                 QVERIFY2(types->property("opened").toBool() && m_sessions->count() == sessions, station);
                 QTest::keyClick(m_win, Qt::Key_Escape);
                 QTRY_VERIFY(!types->property("visible").toBool());
+                QTest::keyClick(m_win, Qt::Key_Escape);                   // eine Ebene je Esc
+                QTRY_VERIFY(terminalHasFocus());
             }
-        call("focusActivePane");
-        QTRY_VERIFY(terminalHasFocus());
 
         // Ein eigenes Kürzel; ab Werk gibt es keins.
         auto *keys = qtmux::HotkeyRegistry::instance();
@@ -5199,6 +5199,179 @@ private slots:
         QTRY_COMPARE(at(), QStringLiteral("sfSession"));
         QVERIFY(prop("statusBarVisible").toBool());
         QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
+    // Wo der Fokus zwischen Drücken und Loslassen wandert (QTMUX-204): mit Ereignisschleife dazwischen und gehaltener Taste.
+    void barStation(const char *name, const QString &at)   // betreten und bis `at` gehen
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_win, "enterStation", Q_ARG(QVariant, QString::fromLatin1(name))));
+        QObject *side = byId(QStringLiteral("sidebar"));
+        const bool bar = qstrcmp(name, "sidebar") != 0;
+        const auto here = [&] { return bar ? (m_win->activeFocusItem() ? m_win->activeFocusItem()->objectName() : QString()) : side->property("navKey").toString(); };
+        QTest::keyClick(m_win, Qt::Key_Home);
+        for (int i = 0; i < 40 && here() != at; ++i) QTest::keyClick(m_win, bar || here() == u"b:new" ? Qt::Key_Right : Qt::Key_Down);
+        QCOMPARE(here(), at);
+    }
+    void holdKey(Qt::Key k, int repeats)
+    {
+        const auto spin = [] { for (int i = 0; i < 3; ++i) QCoreApplication::processEvents(); };
+        QTest::keyPress(m_win, k);
+        spin();
+        for (int i = 0; i < repeats; ++i) {
+            QKeyEvent up(QEvent::KeyRelease, k, {}, QStringLiteral("\r"), true), down(QEvent::KeyPress, k, {}, QStringLiteral("\r"), true);
+            QCoreApplication::sendEvent(m_win, &up);
+            QCoreApplication::sendEvent(m_win, &down);
+            spin();
+        }
+        QTest::keyRelease(m_win, k);
+        spin();
+    }
+    void heldKeysAndTheBars_data()
+    {
+        QTest::addColumn<QString>("what");
+        for (const char *w : {"Suche", "Neu oben", "Neu links", "Kachel", "Typ-Menü", "Übersicht", "Klappen", "Kürzel"}) QTest::newRow(w) << QString::fromUtf8(w);
+    }
+    void heldKeysAndTheBars()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, what);
+        showWindow(0);
+        afterEcho();                        // focusActivePane wartet einen Durchlauf und nähme der Leiste sonst die Tastatur
+        QTRY_VERIFY(terminalHasFocus());
+        const auto at = [&] { return m_win->activeFocusItem() ? m_win->activeFocusItem()->objectName() : QString(); };
+        QObject *side = byId(QStringLiteral("sidebar")), *types = byId(QStringLiteral("typeMenu"));
+        const int windows = m_windows->count();
+        const auto prompts = [](qtmux::Session *s) { return s->screen()->screenText().count(QStringLiteral("bereit>")); };
+
+        if (what == u"Suche") {             // Enter in der Suche, gehalten; das Loslassen landet in der Leiste
+            for (const auto &[words, first] : std::initializer_list<std::pair<const char *, const char *>>{
+                     {"Kopfleiste mit", "tbNew"}, {"Statusleiste mit", "sfSession"}, {"Seitenleiste mit", "sidebarNavigator"}}) {
+                QVERIFY(QMetaObject::invokeMethod(byId(QStringLiteral("headerBar")), "openPalette"));
+                typeText(m_win, QString::fromLatin1(words));
+                holdKey(Qt::Key_Return, 3);
+                QTRY_COMPARE(at(), QString::fromLatin1(first));
+                afterEcho();
+                QCOMPARE(at(), QString::fromLatin1(first));
+                QCOMPARE(m_windows->count(), windows);
+            }
+            // Hängengeblieben: Enter auf „Neue Session“ gedrückt, mit Esc fort, im Terminal losgelassen.
+            barStation("header", QStringLiteral("tbNew"));
+            if (QTest::currentTestFailed()) return;
+            QTest::keyPress(m_win, Qt::Key_Return);
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(terminalHasFocus());
+            QTest::keyRelease(m_win, Qt::Key_Return);
+            QVERIFY(QMetaObject::invokeMethod(byId(QStringLiteral("headerBar")), "openPalette"));
+            typeText(m_win, QStringLiteral("Kopfleiste mit"));
+            holdKey(Qt::Key_Return, 0);
+            afterEcho();
+            QCOMPARE(at(), QStringLiteral("tbNew"));
+            QCOMPARE(m_windows->count(), windows);
+        } else if (what.startsWith(u"Neu")) {   // gehaltenes Enter: genau eine Sitzung, und in ihr kommt nichts an
+            for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+                const int n = m_windows->count();
+                if (what == u"Neu oben") barStation("header", QStringLiteral("tbNew"));
+                else barStation("sidebar", QStringLiteral("b:new"));
+                if (QTest::currentTestFailed()) return;
+                holdKey(k, 5);
+                QTRY_COMPARE(m_windows->count(), n + 1);
+                qtmux::Session *fresh = sessionOfWindow(n);
+                QTRY_VERIFY(fresh && prompts(fresh) > 0);
+                QTRY_VERIFY(terminalHasFocus());
+                afterEcho();
+                QCOMPARE(m_windows->count(), n + 1);
+                QCOMPARE(prompts(fresh), 1);
+                QVERIFY(!fresh->ownerTyping());
+                QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n)));
+                QTRY_COMPARE(m_windows->count(), n);
+                dropClosedTiles();
+                showWindow(0);
+                afterEcho();
+                QTRY_VERIFY(terminalHasFocus());
+            }
+        } else if (what == u"Kachel") {
+            qtmux::Session *s = m_sessions->sessionById(activePaneSid());
+            const auto before = prompts(s);
+            barStation("sidebar", QStringLiteral("w:%1").arg(m_windows->windows().at(0)->id()));
+            if (QTest::currentTestFailed()) return;
+            holdKey(Qt::Key_Return, 5);
+            QTRY_VERIFY(terminalHasFocus());
+            afterEcho();
+            QCOMPARE(prompts(s), before);
+        } else if (what == u"Typ-Menü") {   // Esc schließt genau eine Ebene
+            for (const char *station : {"header", "sidebar"}) {
+                const bool top = qstrcmp(station, "header") == 0;
+                for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+                    barStation(station, top ? QStringLiteral("tbType") : QStringLiteral("b:type"));
+                    if (QTest::currentTestFailed()) return;
+                    holdKey(k, 2);
+                    QTRY_VERIFY2(types->property("opened").toBool(), station);
+                    QTest::keyClick(m_win, Qt::Key_Escape);
+                    QTRY_VERIFY(!types->property("visible").toBool());
+                    afterEcho();
+                    QCOMPARE(at(), top ? QStringLiteral("tbType") : QStringLiteral("sidebarNavigator"));
+                    if (!top) QCOMPARE(side->property("navKey").toString(), QStringLiteral("b:type"));
+                    QTest::keyClick(m_win, Qt::Key_Escape);
+                    QTRY_VERIFY(terminalHasFocus());
+                }
+            }
+            // Mit der Maus geöffnet: danach das Terminal.
+            for (QQuickItem *b : {child("tbType"), child("sidebarTypeButton")}) {
+                QVERIFY(b);
+                QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(b));
+                QTRY_VERIFY(types->property("opened").toBool());
+                QTest::keyClick(m_win, Qt::Key_Escape);
+                QTRY_VERIFY(!types->property("visible").toBool());
+                QTRY_VERIFY(terminalHasFocus());
+            }
+        } else if (what == u"Übersicht") {  // der Halt wird mit dem Öffnen gesperrt
+            for (const char *stop : {"tbSplitH", "tbBroadcast", "tbCloseSession"}) {
+                barStation("header", QString::fromLatin1(stop));
+                if (QTest::currentTestFailed()) return;
+                const QString before = snapshot();
+                QTest::keySequence(m_win, binding(QStringLiteral("actOverview")));
+                QTRY_VERIFY(overviewItem());
+                afterEcho();
+                qInfo().noquote() << "Tastatur nach dem Öffnen:" << stop << "→" << (overviewHasFocus() ? QStringLiteral("Übersicht") : at());
+                QVERIFY2(overviewHasFocus() || at().startsWith(QLatin1String("tb")), qPrintable(at()));
+                QTest::keyClick(m_win, Qt::Key_Left);
+                QVERIFY2(overviewHasFocus() || at().startsWith(QLatin1String("tb")), qPrintable(at()));
+                if (!overviewHasFocus()) QTest::keyClick(m_win, Qt::Key_Escape);
+                QTRY_VERIFY(overviewHasFocus());
+                afterEcho();
+                QCOMPARE(snapshot(), before);
+                closeOverview();
+                afterEcho();
+                QTRY_VERIFY(terminalHasFocus());
+            }
+        } else if (what == u"Klappen") {    // `openMenu` nennt nur ein Menü, das gerade aus der Seitenleiste offen ist
+            barStation("sidebar", QStringLiteral("b:type"));
+            if (QTest::currentTestFailed()) return;
+            QTest::keyClick(m_win, Qt::Key_Return);
+            QTRY_VERIFY(types->property("opened").toBool());
+            QVERIFY(side->property("openMenu").value<QObject *>() == types);
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(!types->property("visible").toBool());
+            QVERIFY(!side->property("openMenu").value<QObject *>());
+            barStation("header", QStringLiteral("tbType"));
+            if (QTest::currentTestFailed()) return;
+            QTest::keyClick(m_win, Qt::Key_Return);
+            QTRY_VERIFY(types->property("opened").toBool());
+            for (int i = 0; i < 2; ++i) { call("toggleSidebar"); afterEcho(); QVERIFY(types->property("opened").toBool()); }
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(!types->property("visible").toBool());
+        } else {                            // auch das Kürzel blendet die Statusleiste ein
+            auto *keys = qtmux::HotkeyRegistry::instance();
+            const QString id = QStringLiteral("actStatusBarKeys");
+            keys->setBinding(id, QStringLiteral("Ctrl+Alt+Shift+K"));
+            const auto off = qScopeGuard([&] { keys->setBinding(id, QString()); m_win->setProperty("statusBarVisible", true); });
+            m_win->setProperty("statusBarVisible", false);
+            QTest::keySequence(m_win, binding(id));
+            QTRY_COMPARE(at(), QStringLiteral("sfSession"));
+            QVERIFY(prop("statusBarVisible").toBool());
+        }
+        call("focusActivePane");
         QTRY_VERIFY(terminalHasFocus());
     }
 

@@ -9,6 +9,7 @@ ThemedMenu {
     required property var host          // die Leiste, mit `act(key)`; `var`, sonst wäre es ein Zyklus der Typen
     required property Item more         // der Mehr-Knopf
     property bool byKeyboard: false     // so geöffnet: dann geht der Fokus auf den Knopf zurück
+    property Item _row: null            // Zeile, auf der die Pfeiltasten stehen
     property string _chosen             // gewählte Zeile, ausgeführt erst nach dem Schließen
     signal leaving()                    // die Tastatur gehört wieder dem Terminal
 
@@ -30,9 +31,23 @@ ThemedMenu {
             const row = root.itemAt(i)
             if (!row || row.key === undefined || !row.visible || !row.enabled) continue
             root.currentIndex = i
+            root._row = row
             row.forceActiveFocus(Qt.TabFocusReason)
-            return
+            return true
         }
+        return false
+    }
+    // Die Zeile unter der Tastatur wird gesperrt oder verschwindet (ein Zähler fällt auf 0): weiter an der nächsten.
+    Connections {
+        target: root._row
+        function onVisibleChanged() { Qt.callLater(root._moveOn) }
+        function onEnabledChanged() { Qt.callLater(root._moveOn) }
+    }
+    function _moveOn() {
+        const row = root._row, i = root.currentIndex
+        if (!root.opened || !row || (row.visible && row.enabled) || (i >= 0 && root.itemAt(i) !== row)) return
+        for (let k = 0; k < root.count; ++k)
+            if (root.itemAt(k) === row) { if (!root.step(k + 1, 1)) root.step(k - 1, -1); return }
     }
     onOpened: {
         if (root.byKeyboard) root.step(0, 1)
@@ -43,6 +58,7 @@ ThemedMenu {
     onClosed: {
         const key = root._chosen
         root._chosen = ""
+        root._row = null
         if (root.byKeyboard && root.more.visible) root.more.forceActiveFocus(Qt.TabFocusReason)
         else root.leaving()
         // Erst nach dem Zurückgeben, das selbst einen Durchlauf wartet: Der Dialog bekommt die Tastatur als Letzter.

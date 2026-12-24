@@ -656,7 +656,7 @@ private slots:
         if (which == QStringLiteral("Fenster")) QTest::mouseClick(m_win, Qt::RightButton, {}, center(tile()));
         else if (which == QStringLiteral("Fenster mit der Tastatur")) {
             QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
-            QVERIFY(QMetaObject::invokeMethod(bar, "navPress", Q_ARG(QVariant, int(Qt::Key_Menu)), Q_ARG(QVariant, 0)));
+            QVERIFY(QMetaObject::invokeMethod(bar, "navPress", Q_ARG(QVariant, int(Qt::Key_Menu)), Q_ARG(QVariant, 0), Q_ARG(QVariant, false)));
         }
         else if (which == QStringLiteral("Gruppe")) QVERIFY(QMetaObject::invokeMethod(bar, "groupMenuRequested", Q_ARG(QString, QStringLiteral("Alpha"))));
         else if (hint) QTest::mouseClick(m_win, Qt::RightButton, {}, center(item("projectHint")));

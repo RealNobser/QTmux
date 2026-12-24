@@ -375,6 +375,101 @@ private slots:
         QCOMPARE(way, (QStringList{"tbNew", "tbType", "tbSsh", "tbSerial", "tbConnections", "tbVault", "tbDesign", "tbMcp", "tbSettings", "tbAbout"}));
     }
 
+    // Wird der Halt mit der Tastatur gesperrt, geht es am nächsten weiter; sie steht nie auf der Leiste selbst.
+    void aLockedStopHandsOn_data()
+    {
+        QTest::addColumn<QString>("from");
+        QTest::addColumn<QByteArray>("what");
+        QTest::addColumn<QString>("to");
+        QTest::newRow("teilen") << "tbSplitH" << QByteArray("overviewOpen") << "tbDesign";
+        QTest::newRow("Broadcast") << "tbBroadcast" << QByteArray("overviewOpen") << "tbDesign";
+        QTest::newRow("schließen, Übersicht") << "tbCloseSession" << QByteArray("overviewOpen") << "tbDesign";
+        QTest::newRow("schließen, keine Sitzung") << "tbCloseSession" << QByteArray("hasSession") << "tbSplitH";
+    }
+    void aLockedStopHandsOn()
+    {
+        QFETCH(QString, from);
+        QFETCH(QByteArray, what);
+        QFETCH(QString, to);
+        for (const bool behind : {false, true}) {       // auch, während ein anderes Fenster aktiv ist
+            auto b = m_env.load(header(kFixed), 1400);
+            QVERIFY(b.bar);
+            if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
+            BarTestEnv::Told told(b.bar);
+            QMetaObject::invokeMethod(b.bar, "enterStation");
+            while (focusName(b) != from && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
+            QCOMPARE(focusName(b), from);
+            std::unique_ptr<QWindow> other;
+            if (behind) { other = BarTestEnv::takeFocusFrom(b.win); QVERIFY(!b.win->isActive()); }
+            b.bar->setProperty(what.constData(), what == "overviewOpen");
+            BarTestEnv::spin();
+            if (behind) { other.reset(); QVERIFY(active(b)); }
+            QTRY_COMPARE(focusName(b), to);
+            QCOMPARE(told.take(), QStringList{});
+            QTest::keyClick(b.win, Qt::Key_Home);
+            QCOMPARE(focusName(b), QStringLiteral("tbNew"));
+            QTest::keyClick(b.win, Qt::Key_Escape);
+            QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        }
+    }
+    // Wandert ein Knopf ins Menü, während ein anderes Fenster aktiv ist, löst Enter ihn danach nicht unsichtbar aus. Hat das
+    // Terminal die Tastatur, holt das Weichen sie nicht in die Leiste.
+    void aStopGivesWayBehindAnotherWindow()
+    {
+        auto b = m_env.load(header(kFixed), 1400);
+        QVERIFY(b.bar);
+        if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        QMetaObject::invokeMethod(b.bar, "enterStation");
+        while (focusName(b) != QLatin1String("tbSsh") && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
+        const auto narrow = [&](int w) {
+            const auto other = BarTestEnv::takeFocusFrom(b.win);
+            b.bar->setWidth(w);
+            BarTestEnv::spin();
+        };
+        narrow(300);
+        QVERIFY(active(b));
+        QTRY_COMPARE(focusName(b), QStringLiteral("tbMore"));
+        QCOMPARE(told.take(), QStringList{});
+        b.bar->setWidth(1400);
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        QMetaObject::invokeMethod(b.bar, "enterStation");
+        while (focusName(b) != QLatin1String("tbSsh") && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
+        b.win->findChild<QQuickItem *>(QStringLiteral("terminal"))->forceActiveFocus();
+        told.take();
+        narrow(300);
+        QVERIFY(active(b));
+        BarTestEnv::spin();
+        QCOMPARE(focusName(b), QStringLiteral("terminal"));
+        QCOMPARE(told.take(), QStringList{});
+    }
+    // Jeder Halt sagt, was er ist, auch der Hinweis und sein ×, in jeder Form und beiden Sprachen.
+    void everyStopSaysWhatItIs()
+    {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        const auto back = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        for (const bool english : {false, true}) {
+            if (english) QVERIFY(QCoreApplication::installTranslator(&en));
+            for (const int w : {1400, 700, 300})
+                for (const bool labelled : {true, false}) {
+                    auto b = m_env.load(header(kFixed + kBusy), w);
+                    QVERIFY(b.bar);
+                    QVariantMap h = news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true);
+                    if (!labelled) h.remove(QStringLiteral("dismissLabel"));
+                    hint(b, h);
+                    b.win->grabWindow();
+                    QStringList names;
+                    for (QQuickItem *i : BarTestEnv::stops(b)) names << i->objectName();
+                    QVERIFY2(names.contains(QStringLiteral("updateHint")) && (w < 1400 || names.contains(QStringLiteral("hintDismiss"))), qPrintable(names.join(u' ')));
+                    QCOMPARE(BarTestEnv::silentStops(b), QString());
+                    QAccessibleInterface *a = QAccessible::queryAccessibleInterface(named(b, QStringLiteral("updateHint")));
+                    QCOMPARE(a->text(QAccessible::Name), QStringLiteral("Update 1.12.1 verfügbar"));
+                    QCOMPARE(a->role(), QAccessible::Button);
+                }
+        }
+    }
+
     // Die Befehlssuche in jeder Stufe: öffnen, tippen, Enter; danach Liste zu, Feld leer, Tastatur im Terminal.
     void theSearchWorksInEveryStep_data()
     {
