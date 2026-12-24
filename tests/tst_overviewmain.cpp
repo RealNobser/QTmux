@@ -5139,6 +5139,24 @@ int main(int argc, char **argv)
     // Die Sprache des Rechners nachstellen, auf dem die CI läuft.
     if (const QString l = qEnvironmentVariable("QTMUX_TEST_SYSTEM_LOCALE"); !l.isEmpty()) QLocale::setDefault(QLocale(l));
     TestOverviewMain t;
-    return QTest::qExec(&t, argc, argv);
+    // In ctest zwei Teile: 1 bis vor `kSecondPart`, 2 ab dort. Nicht abwechselnd wie in tst_roleui: Manche Fälle
+    // brauchen, was frühere hinterlassen (gemessen: abwechselnd fallen dreizehn). Ein neuer Fall landet so in genau
+    // einem Teil; ohne die Variable läuft alles.
+    constexpr const char *kSecondPart = "everyModalDialogIsInTheList()";
+    const int part = qEnvironmentVariableIntValue("QTMUX_TEST_PART");
+    QStringList args = app.arguments();
+    if (part == 1 || part == 2) {
+        const QByteArrayList frame{"initTestCase", "cleanupTestCase", "init", "cleanup"};
+        const QMetaObject *mo = t.metaObject();
+        const int cut = mo->indexOfMethod(kSecondPart);
+        if (cut < 0) qFatal("Testfunktion %s gibt es nicht mehr", kSecondPart);
+        for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
+            const QMetaMethod m = mo->method(i);
+            if (m.methodType() != QMetaMethod::Slot || m.returnMetaType().id() != QMetaType::Void || m.parameterCount() > 0
+                || m.name().endsWith("_data") || frame.contains(m.name())) continue;
+            if ((i >= cut) == (part == 2)) args << QString::fromLatin1(m.name());
+        }
+    }
+    return QTest::qExec(&t, args);
 }
 #include "tst_overviewmain.moc"

@@ -709,9 +709,13 @@ qt_add_executable(test_overviewmain tst_overviewmain.cpp)
 target_link_libraries(test_overviewmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 target_compile_definitions(test_overviewmain PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm"
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+# Zwei Teile (Trennstelle in tst_overviewmain.cpp, main): Am Stück brauchte er am Mac 72 bis 89 s.
 add_test(NAME test_overviewmain COMMAND test_overviewmain)
-set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_test(NAME test_overviewmain_second COMMAND test_overviewmain)
+set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_PART=1")
+set_tests_properties(test_overviewmain_second PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_PART=2")
 if(WIN32)
     set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
