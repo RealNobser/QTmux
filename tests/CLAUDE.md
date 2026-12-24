@@ -23,7 +23,9 @@ der Schritt „Dialog-Tests laut (Windows)“ zeigt die Ausgabe auch bei Erfolg,
 
 Alle Windows-Testschritte laufen über [tools/ci-windows-tests.ps1](../tools/ci-windows-tests.ps1): je Test ein eigener
 Prozess mit Frist, die Ausgaben im Artefakt `windows-testberichte`. Ein Test, der ein Programm aus dem Bauordner
-zurücklässt, ist rot („Left behind“, Exit 4).
+zurücklässt, ist rot („Left behind“, Exit 4). Startet Windows ein Testprogramm gar nicht (`0xc0000142`), bekommt es genau
+einen zweiten Versuch; besteht es dann, steht `RETRIED AFTER 0xc0000142` im Log und in der Schlusszeile. Beim ersten
+solchen Ende druckt das Skript einmal die Prozesse der Sitzung. Ausprobieren: `QTMUX_CI_PROBE_START_FAILURE`, siehe dort.
 
 ## Grenzen der CI als Beleg
 
