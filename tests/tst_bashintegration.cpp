@@ -10,6 +10,9 @@
 #include <QTemporaryDir>
 
 #include <cstdio>
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
 
 #include "PtyBackend.h"
 
@@ -214,6 +217,46 @@ private slots:
         QVERIFY(f.open(QIODevice::ReadOnly));
         QCOMPARE(f.read(4096), QByteArray("eins\na\nb\n"));
         QCOMPARE(o, QStringLiteral("D;0 A C D;0 A C D;0 A C D;0 A C "));
+    }
+
+    /// Ohne steuerndes Terminal (hier: Pipes und eine eigene Sitzung) keine Meldung und kein Fehler, auch mit `set -e`.
+    void withoutATerminalTheShellGoesOn_data()
+    {
+        QTest::addColumn<QByteArray>("options");
+        QTest::newRow("gewoehnlich") << QByteArray();
+        QTest::newRow("set -e") << QByteArray("set -e\n");
+    }
+    void withoutATerminalTheShellGoesOn()
+    {
+        QFETCH(QByteArray, options);
+        QProcess p;
+#ifndef Q_OS_WIN
+        p.setChildProcessModifier([] { ::setsid(); });
+#endif
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start(QStringLiteral("/bin/bash"), arguments(writeRc("source \"$QTMUX_FILE\"\nPS1='P> '\n" + options)));
+        p.write("echo eins\necho zwei\nexit 5\n");
+        p.closeWriteChannel();
+        QVERIFY(p.waitForFinished(20000));
+        const QString out = QString::fromUtf8(p.readAll());
+        QVERIFY2(out.contains(QStringLiteral("zwei")) && !out.contains(QStringLiteral("/dev/tty")), qPrintable(out));
+        QCOMPARE(p.exitCode(), 5);
+        QVERIFY2(!out.contains(QStringLiteral("133;A")) && !out.contains(QStringLiteral("133;D")), qPrintable(out));
+    }
+
+    /// Mit `set -e` am Terminal: Ein Code ungleich 0, der die Shell nicht beendet, beendet sie auch durch uns nicht.
+    void errexitDoesNotEndTheShellThroughUs()
+    {
+        const QString o = order(run("source \"$QTMUX_FILE\"\nset -e\n", "! true\nfalse && true\necho eins\nexit\n"));
+        QCOMPARE(o, QStringLiteral("D;0 A C D;1 A C D;1 A C eins D;0 A C "));
+    }
+
+    /// Funktionen des Anwenders mit den Namen eingebauter Befehle laufen durch uns nicht.
+    void functionsOfTheUserStayUnused()
+    {
+        const QString o = order(run("printf() { echo FREMD; }\ntrap() { echo FREMD; }\nread() { echo FREMD; }\nPROMPT_COMMAND='history -a'\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n"),
+                                QStringLiteral("eins|FREMD"));
+        QCOMPARE(o, QStringLiteral("D;0 A C eins D;0 A C "));
     }
 
     /// Ein leeres Stück in PROMPT_COMMAND trifft keinen Befehl, auch wenn die Shell FUNCNAME nicht mehr kennt.

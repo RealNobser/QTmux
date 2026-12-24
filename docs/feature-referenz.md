@@ -719,18 +719,20 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Settings-Bindung zu umgehen.
   🔑 `FileDialog.selectedFile` ist **kein Namensvorschlag**: ein nicht existierender Pfad
   erzeugt „Cannot set … because it doesn't exist". Stattdessen `defaultSuffix` + `currentFolder`.
-- **bash: wann ein Befehl beginnt (QTMUX-207).** Bis 1.12.1 meldete `qtmux.bash` auch die Befehle aus dem `PROMPT_COMMAND` des
+- **bash: wann ein Befehl beginnt (QTMUX-207).** Versionen ohne diese Korrektur meldeten auch die Befehle aus dem `PROMPT_COMMAND` des
   Anwenders als Start; die wartende Shell galt als beschäftigt. Ab bash 4.4 meldet jetzt `PS0`, also nur eine eingegebene
   Zeile. Davor (macOS: 3.2) vergleicht der DEBUG-Trap mit den einfachen Einträgen in `PROMPT_COMMAND`, als Text; bei
   verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
   fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
   Typ (Text oder Liste) gehören dem Anwender: Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
   🔴 Alle Meldungen gehen ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` und nach `exec > datei`
-  ist das die Datei des Anwenders. Bis 1.12.1 standen dort unsere Steuerzeichen (gemessen an 3.2). Der Trap meldet einmal je
+  ist das die Datei des Anwenders. Ohne diese Korrektur standen dort unsere Steuerzeichen (gemessen
+  an 3.2). Ohne steuerndes Terminal (`ssh host bash -i` ohne `-t`) gibt es keine Meldung. Der Trap meldet einmal je
   Prompt.
   Einen Start melden vor 4.4 auch: Einträge mit Verzweigung, Pipeline oder Umleitung, eine mit `bind -x` gebundene Taste, mit
   `set -T` die Vervollständigung mit Tab. Keinen melden vor 4.4: ein getippter Befehl, der wörtlich einem Eintrag gleicht, eine
-  getippte Unter-Shell `( … )` und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Ab 4.4:
+  getippte Unter-Shell `( … )`, eine Pipeline nur aus zusammengesetzten Gliedern (beide gelten, solange sie laufen, als
+  wartend) und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Ab 4.4:
   Überschreibt jemand `PS0`, stellt der nächste Prompt unser Stück wieder voran; geschieht das zweimal in Folge, kommt der Trap
   der alten bash dazu und bleibt, außer der Anwender hat selbst einen DEBUG-Trap (dann nie ein Start). Vermutlich keinen meldet
   eine im Editor bearbeitete Zeile. `PS0` geht wie der Prompt auf die Fehlerausgabe: Nach `exec 2> datei` steht beides dort. Test `test_bashintegration`.

@@ -15,23 +15,24 @@ _qtmux_urlencode() (
     str="$1"
     while [ -n "$str" ]; do
         safe="${str%%[!a-zA-Z0-9/:_.~-]*}"   # längstes unbedenkliches Stück
-        printf '%s' "$safe"
+        builtin printf '%s' "$safe"
         str="${str#"$safe"}"
         if [ -n "$str" ]; then
             # Erstes Byte des Rests kodieren. Die Maske ist Pflicht: bash liefert für
             # Bytes >= 0x80 eine NEGATIVE Zahl (signed char) und schriebe sonst
             # "%FFFFFFFFFFFFFFC3" statt "%C3" — bei jedem Umlaut im Pfad.
-            byte=$(printf '%d' "'$str")
-            printf '%%%02X' "$((byte & 0xFF))"
+            byte=$(builtin printf '%d' "'$str")
+            builtin printf '%%%02X' "$((byte & 0xFF))"
             str="${str#?}"
         fi
     done
 )
 
 # Meldungen gehen ans Terminal, nie an die Standardausgabe: In `for …; done > datei` und nach `exec > datei` ist das die Datei des
-# Anwenders. Ohne Terminal keine Meldung.
+# Anwenders. Ohne steuerndes Terminal (etwa `ssh host bash -i` ohne `-t`) keine Meldung und kein Fehler: Mit `set -e` endete die Shell
+# sonst am Prompt. `builtin`, damit nie eine gleichnamige Funktion des Anwenders läuft.
 _qtmux_tell() {
-    { printf "$@" > /dev/tty; } 2> /dev/null
+    { builtin printf "$@" > /dev/tty; } 2> /dev/null || return 0
 }
 
 # OSC 7: die Shell meldet ihr Arbeitsverzeichnis selbst (QTMUX-108). Der einzige Weg,
@@ -48,6 +49,7 @@ _qtmux_prompt() {
     _qtmux_cwd                            # Arbeitsverzeichnis melden (OSC 7)
     _qtmux_ps0                            # hat jemand PS0 neu gesetzt?
     _qtmux_armed=1                        # der nächste Befehl des Menschen meldet einen Start
+    case $- in *e*) return 0 ;; esac      # mit `set -e` beendete ein Code ungleich 0 hier die Shell
     return "$exit"                        # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
 
@@ -63,7 +65,7 @@ _qtmux_ps0() {
     esac
     PS0='\e]133;C\a'"${PS0-}"
     _qtmux_healed=$((_qtmux_healed + 1))
-    if ((_qtmux_healed == 2)); then trap _qtmux_preexec DEBUG; fi
+    if ((_qtmux_healed == 2)); then builtin trap _qtmux_preexec DEBUG; fi
 }
 
 # Befehlsstart davor (macOS: 3.2), und wo PS0 nicht hält. Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
@@ -75,16 +77,25 @@ _qtmux_ps0() {
 #     ein mit `bind -x` an eine Taste gebundener Befehl und, mit `set -T`, die Vervollständigung mit Tab.
 #   - Tippt der Mensch wörtlich ein solches Stück, bleibt die Meldung aus.
 #   - Hat der Anwender schon einen DEBUG-Trap, stellt bash ihn nach dem Lesen dieser Datei wieder her, und es kommt nie eine
-#     Meldung. Ebenso nicht für eine getippte Unter-Shell `( … )`.
+#     Meldung. Ebenso nicht für eine getippte Unter-Shell `( … )` und eine Pipeline nur aus zusammengesetzten Gliedern: Solange
+#     sie laufen, gilt die Shell als wartend.
 _qtmux_preexec() {
-    local nl=$'\n' entry piece
+    local nl=$'\n' blank=$' \t' entry piece
+    local IFS=$nl                           # so trennt "${PROMPT_COMMAND[*]}" die Einträge einer Liste
     [ -n "$_qtmux_armed" ] || return 0      # eine Meldung je Prompt genügt
     ((BASH_SUBSHELL == 0)) || return 0      # $(…) im Prompt ist kein Befehl, und abschalten könnte die Unter-Shell hier nichts
     if [ "${PROMPT_COMMAND[*]-}" != "$_qtmux_seen" ]; then
         _qtmux_seen=${PROMPT_COMMAND[*]-}
         _qtmux_own=$nl
         for entry in ${PROMPT_COMMAND[@]+"${PROMPT_COMMAND[@]}"}; do
-            while IFS=$' \t' read -r piece; do _qtmux_own+=$piece$nl; done <<< "${entry//;/$nl}"
+            entry=${entry//;/$nl}$nl
+            while [ -n "$entry" ]; do
+                piece=${entry%%"$nl"*}
+                entry=${entry#*"$nl"}
+                piece=${piece#"${piece%%[!$blank]*}"}       # Leerraum vorne und hinten weg
+                piece=${piece%"${piece##*[!$blank]}"}
+                _qtmux_own+=$piece$nl
+            done
         done
     fi
     case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac
@@ -112,13 +123,13 @@ case $- in
             _qtmux_ps0
             _qtmux_healed=0
         else
-            trap _qtmux_preexec DEBUG
+            builtin trap _qtmux_preexec DEBUG
         fi
         ;;
 esac
 
 # Notification aus Skripten/Agenten senden:  qtmux-notify "Text"
-qtmux-notify() { printf '\e]9;%s\a' "$*"; }
+qtmux-notify() { builtin printf '\e]9;%s\a' "$*"; }
 
 # Strukturiertes Agenten-Ereignis für die Inter-Agenten-Benachrichtigung senden:
 #     qtmux-event done|question|error|info "Text"
@@ -129,5 +140,5 @@ qtmux-notify() { printf '\e]9;%s\a' "$*"; }
 qtmux-event() {
     local kind="$1"; shift
     local text="$*"
-    printf '\e]777;qtmux-event;%s;%s\a' "$kind" "${text//;/,}"
+    builtin printf '\e]777;qtmux-event;%s;%s\a' "$kind" "${text//;/,}"
 }
