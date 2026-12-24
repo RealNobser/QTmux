@@ -381,6 +381,18 @@ set(QT_QML_GENERATE_QMLLS_INI ON)
 # (LNK1168, s. Windows-Kasten in CLAUDE.md). Der Editor soll lesen, nicht bauen.
 set(QT_QML_GENERATE_QMLLS_INI_NO_CMAKE_CALLS ON)
 
+# Status- und Kopfleiste (QTMUX-204), je Leiste eine eigene Liste: Neue Teile (Mehr-Menüs usw.) kommen
+# in die Liste ihrer Leiste, so treffen sich zwei Zweige hier nicht.
+set(QTMUX_STATUSBAR_QML
+    qml/bars/StatusBar.qml
+    qml/bars/StatusField.qml
+)
+
+# Kopfleiste
+set(QTMUX_HEADERBAR_QML
+    qml/bars/HeaderBar.qml
+)
+
 qt_add_qml_module(qtmux_app
     URI QTmux
     CLASS_NAME QTmuxPlugin
@@ -409,6 +421,8 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/SidebarFlyout.qml
         qml/sidebar/Sidebar.qml
         qml/sidebar/ProjectHint.qml
+        ${QTMUX_STATUSBAR_QML}
+        ${QTMUX_HEADERBAR_QML}
         qml/Ui/UpdateButton.qml
         qml/Ui/DialogField.qml
         qml/Ui/DialogTextArea.qml

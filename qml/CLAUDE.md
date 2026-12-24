@@ -12,6 +12,9 @@ der Wächter `test_statuscolors` lehnt Farbliterale in `qml/` ab), jede neue Zei
 `Main.qml` zu; Grenze, Schnittstelle und Fallen in der Feature-Referenz („Seitenleiste in eigenen
 Dateien“). Eine neue Datei dort braucht einen `QML_FILES`-Eintrag und gehört in
 `test_sidebarqml` (Liste `expected`).
+**Status- und Kopfleiste:** `qml/bars/` (QTMUX-204), gleiche Grenze: Sie zeigen nur und melden, `Main.qml` hat je Leiste
+EINEN Block mit allen Ein- und Ausgängen. Die Befehlsliste baut `paletteCommands()` in `Main.qml`. Neue Dateien in die Liste
+der Leiste in `CMakeLists.txt` (`QTMUX_STATUSBAR_QML`, `QTMUX_HEADERBAR_QML`); Tests `test_statusbarqml`, `test_headerbarqml`.
 **Texte von außen** (Sitzungstitel, Pfade, Branch, Nachrichten, Namen aus MCP, Dateinamen eines
 Servers) sind überall reiner Text, sonst liest Qt sie als Rich Text (`<img src=…>` lädt eine
 Adresse). Regel: Jedes `Text`/`Label`, dessen Text nicht nur aus `qsTr`-Literalen besteht, trägt

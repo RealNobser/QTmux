@@ -63,6 +63,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTranslator>
@@ -497,7 +498,8 @@ private slots:
         // MCP nie auf dem Port der Instanz des Anwenders.
         QTcpServer probe;
         QVERIFY(probe.listen(QHostAddress::LocalHost, 0));
-        qputenv("QTMUX_MCP_PORT", QByteArray::number(probe.serverPort()));
+        if (!qEnvironmentVariableIsSet("QTMUX_BAR_SHOT_DIR"))   // dort steht der Port im Bild
+            qputenv("QTMUX_MCP_PORT", QByteArray::number(probe.serverPort()));
         probe.close();
 
         QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -3319,7 +3321,12 @@ private slots:
                 QStringLiteral("projectSettingsDialog"), QStringLiteral("decisionDialog"), QStringLiteral("taskCloseDialog"),
                 QStringLiteral("projectDeleteDialog")};
     }
-    QObject *byId(const QString &id) const { return qmlContext(m_win)->objectForName(id); }
+    // Kennung in Main.qml; was in eigenen Dateien steht (qml/bars/), trägt denselben Namen als objectName.
+    QObject *byId(const QString &id) const
+    {
+        QObject *o = qmlContext(m_win)->objectForName(id);
+        return o ? o : m_win->findChild<QObject *>(id);
+    }
     void everyModalDialogIsInTheList()
     {
         QSet<QObject *> listed;
@@ -4545,6 +4552,194 @@ private slots:
         }
         for (const QString &x : u + QStringList{second}) m_store->clearMembership(x);
         m_store->removeProject(a.id); m_store->removeProject(b.id); m_store->removeFamily(QStringLiteral("fam"));
+    }
+
+    // Ein Klick auf eine Leiste und die Tastatur (QTMUX-204): Die Felder unten nehmen dem Terminal den Fokus
+    // nie, die Knöpfe oben genau dann, wenn ihre Fokusregel es sagt (die ist je System verschieden), das
+    // Befehlsfeld immer, und Esc gibt ihn zurück.
+    void clicksOnTheBarsAndTheKeyboard()
+    {
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        const auto label = [](QQuickItem *i) { return i->property("label").toString(); };
+        QList<QQuickItem *> all, fields;
+        allItems(child("sfBroadcast")->parentItem(), all);
+        for (QQuickItem *i : std::as_const(all))
+            if (i->property("clickable").isValid() && i->isVisible()) fields << i;
+        QStringList names;
+        for (QQuickItem *f : std::as_const(fields)) names << label(f);
+        QVERIFY2(fields.size() >= 8, qPrintable(names.join(u'|')));   // Bericht und Raster kommen und gehen
+        for (QQuickItem *f : std::as_const(fields)) {
+            if (label(f).startsWith(QLatin1String("Vault"))) continue;   // öffnet das Einstellungsfenster
+            for (int twice = 0; twice < 2; ++twice) {   // Schalter stehen danach wieder wie vorher
+                QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(f));
+                QVERIFY2(terminalHasFocus(), qPrintable(label(f)));
+            }
+        }
+        QVERIFY(!prop("broadcastInput").toBool());
+        QQuickItem *button = child("tbBroadcast");
+        const bool takes = button->property("focusPolicy").toInt() & Qt::ClickFocus;
+        for (const bool on : {true, false}) {
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(button));
+            QCOMPARE(prop("broadcastInput").toBool(), on);
+            QCOMPARE(terminalHasFocus(), !takes);
+        }
+        call("focusActivePane");
+        QTRY_VERIFY(terminalHasFocus());
+        auto *input = qobject_cast<QQuickItem *>(byId(QStringLiteral("cmdInput")));
+        QObject *palette = byId(QStringLiteral("cmdPopup"));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(input));
+        QVERIFY(isInside(focusTarget(), input));
+        if (keysArrive()) QTRY_VERIFY(palette->property("opened").toBool());
+        sendKey(Qt::Key_Escape);
+        QTRY_VERIFY(!palette->property("visible").toBool());
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
+    // Jede Meldung der beiden Leisten tut in Main.qml das Ihre (QTMUX-204). Schalter kommen zweimal.
+    void barsAreWired()
+    {
+        QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar")), *prefs = byId(QStringLiteral("prefs")),
+                *mcp = byId(QStringLiteral("mcp"));
+        QVERIFY(foot && head && prefs && mcp);
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        const auto mode = theme->mode();
+        const auto restore = qScopeGuard([&] {
+            theme->setMode(mode);
+            m_win->setProperty("restoreReport", QVariantMap{});
+            call("dismissRestoreNotice");
+        });
+        const auto say = [](QObject *bar, const char *signal) { return QMetaObject::invokeMethod(bar, signal); };
+
+        for (QObject *bar : {foot, head}) {
+            const bool dark = theme->dark(), on = mcp->property("listening").toBool();
+            for (const bool back : {false, true}) {
+                QVERIFY(say(bar, "themeToggleRequested") && say(bar, "broadcastToggleRequested") && say(bar, "mcpToggleRequested"));
+                QCOMPARE(theme->dark(), back ? dark : !dark);
+                QCOMPARE(prop("broadcastInput").toBool(), !back);
+                QCOMPARE(foot->property("broadcastOn").toBool() && head->property("broadcastOn").toBool(), !back);
+                QTRY_COMPARE(mcp->property("listening").toBool(), back ? on : !on);
+                QCOMPARE(foot->property("mcpListening").toBool(), head->property("mcpListening").toBool());
+            }
+        }
+        for (const auto &[signal, id] : std::initializer_list<std::pair<const char *, const char *>>{
+                 {"sshRequested", "sshDialog"}, {"serialRequested", "serialDialog"}, {"aboutRequested", "aboutDialog"}}) {
+            QObject *dlg = byId(QString::fromLatin1(id));
+            QVERIFY(say(head, signal));
+            QTRY_VERIFY2(dlg->property("opened").toBool(), id);
+            QVERIFY(QMetaObject::invokeMethod(dlg, "close"));
+            QTRY_VERIFY(!dlg->property("visible").toBool());
+        }
+        QObject *types = byId(QStringLiteral("typeMenu"));
+        auto *anchor = child("tbSplitH");
+        QVERIFY(QMetaObject::invokeMethod(head, "typeMenuRequested", Q_ARG(QQuickItem *, anchor)));
+        QTRY_VERIFY(types->property("opened").toBool());
+        QCOMPARE(types->property("parent").value<QQuickItem *>(), anchor);
+        QVERIFY(QMetaObject::invokeMethod(types, "close"));
+        QTRY_VERIFY(!types->property("visible").toBool());
+
+        m_win->setProperty("restoreReport", QVariantMap{{QStringLiteral("notExact"), 1}});
+        QCOMPARE(foot->property("notExactCount").toInt(), 1);
+        QVERIFY(!prop("restoreNoticeShown").toBool());
+        QVERIFY(say(foot, "restoreReportRequested"));
+        QVERIFY(prop("restoreNoticeShown").toBool());
+        QTRY_VERIFY(!terminalHasFocus());   // die Liste ist offen und hat die Tastatur; Esc schließt sie
+        sendKey(Qt::Key_Escape);
+        QTRY_VERIFY(terminalHasFocus());
+
+        const int windows = m_windows->count(), active = m_windows->activeRow();
+        QVERIFY(say(head, "newSessionRequested"));
+        QTRY_COMPARE(m_windows->count(), windows + 1);
+        for (const int o : {int(Qt::Horizontal), int(Qt::Vertical)}) {
+            const int panes = prop("paneCount").toInt();
+            QVERIFY(QMetaObject::invokeMethod(head, "splitRequested", Q_ARG(int, o)));
+            QTRY_COMPARE(prop("paneCount").toInt(), panes + 1);
+        }
+        QVariant layout = prop("layout");
+        if (layout.metaType() == QMetaType::fromType<QJSValue>()) layout = layout.value<QJSValue>().toVariant();
+        QCOMPARE(layout.toMap().value(QStringLiteral("orientation")).toInt(), int(Qt::Horizontal));
+        QCOMPARE(foot->property("activeSid").toInt(), activePaneSid());
+        while (m_windows->count() > windows) {
+            const int sessions = m_sessions->count();
+            QVERIFY(say(head, "closeRequested"));
+            QTRY_VERIFY(m_sessions->count() < sessions);
+        }
+        dropClosedTiles();
+        showWindow(active);
+
+        QVERIFY(QMetaObject::invokeMethod(anchor, "forceActiveFocus"));
+        QVERIFY(!terminalHasFocus());
+        QVERIFY(say(head, "leaveRequested"));
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(QMetaObject::invokeMethod(anchor, "forceActiveFocus"));
+        QVERIFY(say(foot, "sessionRequested"));
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(say(foot, "overviewRequested"));
+        QVERIFY(overviewOpen() && foot->property("locked").toBool() && head->property("overviewOpen").toBool());
+        closeOverview();
+
+        // Zuletzt: Das zweite Fenster nimmt dem Hauptfenster offscreen den Fokus.
+        for (const auto &[bar, signal, page] : std::initializer_list<std::tuple<QObject *, const char *, const char *>>{
+                 {foot, "mcpSettingsRequested", "agenten"}, {foot, "vaultRequested", "vault"}, {foot, "appearanceRequested", "erscheinungsbild"},
+                 {head, "connectionsRequested", "verbindungen"}, {head, "vaultRequested", "vault"}, {head, "settingsRequested", "vault"}}) {
+            QVERIFY(say(bar, signal));
+            QVERIFY2(prefs->property("visible").toBool(), signal);
+            QCOMPARE(prefs->property("category").toString(), QLatin1String(page));   // ohne Seite: die letzte
+            QVERIFY(QMetaObject::invokeMethod(prefs, "close"));
+        }
+    }
+
+    // Bilder der Kopf- und der Statusleiste für den Vergleich zweier Stände, nur mit QTMUX_BAR_SHOT_DIR.
+    void barPictures()
+    {
+        const QString dir = qEnvironmentVariable("QTMUX_BAR_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("nur mit QTMUX_BAR_SHOT_DIR");
+        QVERIFY(QDir().mkpath(dir));
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        const auto mode = theme->mode();
+        QQuickItem *hint = nullptr;
+        QList<QQuickItem *> all;
+        allItems(m_win->contentItem(), all);
+        for (QQuickItem *i : std::as_const(all))
+            if (QLatin1String(i->metaObject()->className()).startsWith(QLatin1String("UpdateHint"))) hint = i;
+        QVERIFY(hint);
+        hint->setProperty("implicitWidth", 180);   // nur der Platz; den echten Hinweis zeigt das Bildziel
+        hint->setProperty("opacity", 1);
+        auto *mcp = byId(QStringLiteral("mcp"));
+        QMetaObject::invokeMethod(mcp, "stop");
+        // Der Tresor liegt neben den Einstellungen des Programms, nicht im Temp-Ordner: danach wieder weg.
+        const QString vault = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/vault.json");
+        QVERIFY2(!QFile::exists(vault), qPrintable(vault));
+        const auto tidy = qScopeGuard([&] { QFile::remove(vault); QDir().rmdir(QFileInfo(vault).path()); });
+        for (const char *state : {"ruhig", "voll", "uebersicht"}) {
+            if (qstrcmp(state, "voll") == 0) {
+                m_windows->windows().at(0)->setName(QStringLiteral("Messdaten der Kalibrierung vom Prüfstand auswerten und vergleichen"));
+                m_win->setProperty("broadcastInput", true);
+                m_win->setProperty("restoreReport", QVariantMap{{QStringLiteral("notExact"), 2}});
+                QVERIFY(QMetaObject::invokeMethod(mcp, "start"));
+                QTRY_VERIFY(mcp->property("listening").toBool());
+                QVERIFY(qtmux::SecretsVault::instance()->create(QStringLiteral("nur im Test")));
+                m_sessions->sessionById(m_windows->windows().at(1)->sessionIds().first())->screen()->inputWrite(QByteArray("\x1b]133;D;1\x07"));
+                QTRY_COMPARE(m_sessions->errorCount(), 1);
+            }
+            if (qstrcmp(state, "uebersicht") == 0) openOverview();
+            for (const int width : {720, 1100, 1400})
+                for (const bool dark : {false, true})
+                    for (const bool collapsed : {false, true})
+                        for (const bool update : {false, true}) {
+                            m_win->resize(width, 720);
+                            theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+                            m_win->setProperty("sidebarCollapsed", collapsed);
+                            hint->setProperty("visible", update);
+                            QTest::qWait(150);   // die neue Größe erreicht die Sitzung nach 60 ms
+                            QVERIFY(sceneStill(m_win));
+                            const QImage img = m_win->grabWindow();
+                            QCOMPARE(img.width(), int(width * img.devicePixelRatio()));
+                            QVERIFY(img.save(QStringLiteral("%1/%2-%3-%4-%5-%6.png").arg(dir, QLatin1String(state)).arg(width)
+                                .arg(QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(collapsed ? "zu" : "auf"), QLatin1String(update ? "hinweis" : "ohne"))));
+                        }
+        }
+        theme->setMode(mode);
     }
 
     void manualPictures();   // Bilder für das Handbuch, s. manualpictures.inc
