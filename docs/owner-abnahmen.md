@@ -82,7 +82,7 @@ betroffene Sessions neu starten.
 6. **Zurück:** den Schalter ausschalten; dann am Projektkopf „Projekt löschen …“. Sitzungen laufen ohne Rolle weiter, offene
    Aufträge nennt die Rückfrage vorher.
 7. **Einen gelungenen Rollensatz** nimmt kein Knopf zurück (von selbst geschieht das nur, wenn das Anlegen scheitert): seine
-   Sitzungen schließen, dann das Projekt löschen.
+   Sitzungen schließen (oder ihnen die Rolle nehmen), dann das Projekt löschen.
 
 ## Rollen-Dialoge (QTMUX-167, QTMUX-172): Durchklick unter macOS
 
