@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QSignalSpy>
 #include <QSettings>
+#include <QTemporaryDir>
 #include "SessionModel.h"
 #include "Session.h"
 #include "ITerminalBackend.h"
@@ -33,6 +34,8 @@ private slots:
     void restoreReportCountsAgentsAndFollowsTheSessions();
 
 private:
+    QTemporaryDir m_settings;
+
     /// Gruppen aller Zeilen in Sidebar-Reihenfolge — das ist die Größe, auf die
     /// es ankommt (Reihenfolge + Zuordnung in einem).
     static QStringList layout(const SessionModel &m) {
@@ -49,8 +52,11 @@ private:
 };
 
 void TestSessionGroups::initTestCase() {
-    // Eigene Settings-Domain: der Persistenztest darf keine echte Sitzungsliste
-    // überschreiben (die App speichert unter "QTmux").
+    // Eigene Einstellungen je Prozess: Der Persistenztest darf keine echte Sitzungsliste
+    // überschreiben, und zwei Suiten zugleich nicht die der anderen (gemessen: 14 von 25 rot).
+    QVERIFY(m_settings.isValid());
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
     QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
     QCoreApplication::setApplicationName(QStringLiteral("QTmuxGroupsTest"));
 }
