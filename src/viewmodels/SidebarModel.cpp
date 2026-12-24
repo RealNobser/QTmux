@@ -395,6 +395,18 @@ int SidebarModel::rowForSource(int sourceRow) const
     return indexOfWindow(m_windows->windows().at(sourceRow));
 }
 
+int SidebarModel::nextSessionWith(int alert, int fromSid) const
+{
+    if (!m_sessions) return -1;
+    QList<SessionAlertEntry> ordered;
+    for (const Row &r : m_rows) {
+        if (!r.window) continue;
+        for (int sid : r.window->sessionIds())
+            ordered.append({sid, SessionModel::alertsOf(m_sessions->sessionById(sid))});
+    }
+    return nextWithAlert(ordered, SessionAlert(alert), fromSid);
+}
+
 QVariantMap SidebarModel::place(int row) const
 {
     if (row < 0 || row >= m_rows.size()) return {};

@@ -131,6 +131,13 @@ add_library(qtmux_core STATIC
     src/core/OwnerDraft.cpp
     src/core/PromptQueue.h
     src/core/PromptQueue.cpp
+    src/core/BarPlan.h
+    src/core/BarPlan.cpp
+    src/core/SidebarAuto.h
+    src/core/SessionAlert.h
+    src/core/PathShorten.h
+    src/core/PathShorten.cpp
+    src/core/AnnounceThrottle.h
     src/core/StallDetector.h
     src/core/StallDetector.cpp
     src/core/SafeFileRead.h

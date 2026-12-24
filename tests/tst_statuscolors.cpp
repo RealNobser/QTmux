@@ -12,7 +12,8 @@
 //   Text >= 4,5:1: warn gegen bgMain (Einstellungen), bgSidebar + sidebarHover
 //     (MCP-Feld der Statusleiste, auch gehovert), bgElevated (Dialoge);
 //     danger gegen bgElevated (Dialoge); danger und muted gegen bgMain (Mittelteil der
-//     „Projekteinstellungen“, QTMUX-187); textBright auf der 14-%-danger-Tönung
+//     „Projekteinstellungen“, QTMUX-187); muted auf der Statusleiste (QTMUX-204) mit der
+//     gewollten Ausnahme im dunklen Design, s. quietStatusText; textBright auf der 14-%-danger-Tönung
 //     des Downgrade-Kastens (UpdateDialog).
 // Teil 2 (oldLiteralsFailContract): eingebaute Gegenprobe — dieselbe Prüfung mit den
 // alten Literalen muss im hellen Design scheitern. Ohne sie bewiese ein grüner
@@ -121,6 +122,7 @@ private slots:
     void initTestCase();
     void contract_data();
     void contract();
+    void quietStatusText();
     void oldLiteralsFailContract();
     void patternPositiveControl();
     void noColorLiteralsInQml();
@@ -163,6 +165,32 @@ void tst_statuscolors::contract()
     const QStringList v = violations(t, themeRoles(t));
     if (!v.isEmpty())
         QFAIL(qPrintable(v.join(QLatin1Char('\n'))));
+}
+
+// QTMUX-204: Ruhige Texte der Statusleiste (Verzeichnis, Zahl der Sitzungen, „MCP aus“ …).
+// 🔴 Die Ausnahme im dunklen Design ist GEWOLLT (Owner-Entscheid 2026-12-23, wie im Entwurf):
+// 4,33:1 statt 4,5:1, weil eine hellere Rolle `muted` überall wirkte. Die Grenze 4,3 hält fest,
+// dass es nicht schlechter wird; steigt der Wert über 4,5, ist die Ausnahme überholt und fällt.
+void tst_statuscolors::quietStatusText()
+{
+    Theme light;
+    light.setMode(Theme::Light);
+    QVERIFY(!light.statusDark());
+    QVERIFY(contrast(light.muted(), light.bgSidebar()) >= 4.5);   // rund 5,85
+    QVERIFY(contrast(light.muted(), light.sidebarHover()) >= 4.5);
+    // Darum muted: textDim hält den Vertrag im hellen Design nicht.
+    QVERIFY(contrast(light.textDim(), light.bgSidebar()) < 4.5);
+
+    Theme dark;
+    dark.setMode(Theme::Dark);
+    QVERIFY(dark.statusDark());
+    const double onDark = contrast(dark.muted(), dark.bgSidebar());
+    QVERIFY2(onDark >= 4.3, qPrintable(QString::number(onDark, 'f', 2)));
+    QVERIFY2(onDark < 4.5, "Ausnahme überholt: Grenze im dunklen Design auf 4,5 heben");
+    // Überfahren trägt muted dort nicht; textBright schon.
+    QVERIFY(contrast(dark.muted(), dark.sidebarHover()) < 3.5);
+    QVERIFY(contrast(dark.textBright(), dark.sidebarHover()) >= 4.5);
+    QVERIFY(contrast(light.textBright(), light.sidebarHover()) >= 4.5);
 }
 
 void tst_statuscolors::oldLiteralsFailContract()

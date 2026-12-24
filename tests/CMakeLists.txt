@@ -1327,6 +1327,31 @@ qt_add_executable(test_typedline tst_typedline.cpp)
 target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_typedline COMMAND test_typedline)
 
+# QTMUX-204: Kleines Fenster ohne Informationsverlust, der Kern: Umschaltregel der Leisten, Ein-
+# und Ausklappen der Seitenleiste, Kürzung und Ansagen, Meldezustand je Sitzung und Fenster.
+qt_add_executable(test_barplan tst_barplan.cpp)
+qt_add_executable(test_sidebarauto tst_sidebarauto.cpp)
+qt_add_executable(test_shorttexts tst_shorttexts.cpp)
+qt_add_executable(test_sessionalert tst_sessionalert.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SidebarModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_sessionalert PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_sessionalert qtmux_buildid)
+target_link_libraries(test_sessionalert PRIVATE Qt6::Qml)
+foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert)
+    target_link_libraries(${t} PRIVATE qtmux_core Qt6::Test)
+    add_test(NAME ${t} COMMAND ${t})
+    if(WIN32)
+        set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
+    endif()
+endforeach()
+
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
 if(WIN32)

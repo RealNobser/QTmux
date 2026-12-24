@@ -94,6 +94,11 @@ public:
     /// Zeile in `WindowModel` zur Zeile der Leiste und zurück (-1 = keine).
     Q_INVOKABLE int sourceRow(int row) const;
     Q_INVOKABLE int rowForSource(int sourceRow) const;
+    /// Nummer der nächsten Sitzung mit diesem Zustand (`SessionModel::Alert`) hinter `fromSid`, für
+    /// den Klick auf „wartet“, „Fehler“, „steht still“ (QTMUX-204): Fenster in der Reihenfolge der
+    /// Leiste, darin die Teilfenster der Reihe nach, mit Umlauf; -1 = es gibt keine. Sitzungen in
+    /// eingeklappten Abschnitten zählen mit, denn auch die Zahl zählt sie.
+    Q_INVOKABLE int nextSessionWith(int alert, int fromSid) const;
     /// Platz einer Zeile für die Kachel: {inHierarchy, nested, collapsed, role, nodeKind, nodeId,
     /// uid, sid}. Leer bei ungültiger Zeile. QML bindet mit `revision`.
     Q_INVOKABLE QVariantMap place(int row) const;

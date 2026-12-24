@@ -85,8 +85,13 @@ public:
     // als Punkt/Rand/Fläche >= 3:1 gegen bgSidebar, sidebarHover, sidebarSelected und
     // bgElevated; warn zusätzlich als TEXT >= 4,5:1 gegen bgMain, bgSidebar,
     // sidebarHover und bgElevated, danger als TEXT >= 4,5:1 gegen bgElevated.
-    // ok/muted sind nur als Punkt geprüft — wer sie als Text einsetzt, erweitert
-    // zuerst den Vertrag im Test.
+    // danger und muted als TEXT >= 4,5:1 gegen bgMain.
+    // 🔑 Ruhige Texte der Statusleiste (QTMUX-204) nehmen muted, nicht textDim: hell >= 4,5:1
+    // auf bgSidebar und sidebarHover. Dunkel sind es 4,33:1 auf bgSidebar, BEWUSST unter 4,5
+    // (Owner-Entscheid 2026-12-23: wie im Entwurf; die Rolle aufzuhellen wirkte überall).
+    // Dunkel überfahren bleibt muted unter 3,5:1; dort gehört der Text auf textBright.
+    // ok ist nur als Punkt geprüft — wer es als Text einsetzt, erweitert zuerst den Vertrag
+    // im Test.
     QColor ok() const;
     QColor warn() const;
     QColor danger() const;

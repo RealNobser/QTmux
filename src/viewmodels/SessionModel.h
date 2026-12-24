@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <qqmlintegration.h>
 
+#include "SessionAlert.h"
 #include "SleepInhibitor.h"   // Mitglied, daher vollständige Definition nötig
 
 QT_BEGIN_NAMESPACE
@@ -33,7 +34,8 @@ class SessionModel : public QAbstractListModel {
     // Eingabe bzw. melden einen Fehler. Bewusst HIER und nicht in WindowModel — die
     // Sessions liegen in diesem Model, und so bleiben die Zähler ohne Umweg testbar.
     // Gezählt wird die selbst gemeldete Activity (OSC 133 / MCP `set_activity`), also
-    // dieselbe Quelle wie der Zustandstext des Flyouts.
+    // dieselbe Quelle wie der Zustandstext des Flyouts; ein Fehler ist seit QTMUX-204 auch
+    // eine fehlgeschlagene Verbindung (`BackendState::Error`). Regel: `alertsOf`.
     Q_PROPERTY(int waitingCount READ waitingCount NOTIFY countersChanged)
     Q_PROPERTY(int errorCount READ errorCount NOTIFY countersChanged)
     // Stillstand-Erkennung (QTMUX-139): Schwelle in Minuten, 0 = aus. Persistiert als
@@ -75,6 +77,18 @@ public:
 
     int waitingCount() const;
     int errorCount() const;
+
+    // --- Meldezustand je Sitzung und Fenster (QTMUX-204), Regel in core/SessionAlert.h ---
+    /// Für QML: dieselben Werte wie `qtmux::SessionAlert`.
+    enum Alert { NoAlert = 0, StalledAlert = 1, WaitingAlert = 2, ErrorAlert = 3 };
+    Q_ENUM(Alert)
+    /// Was auf diese Sitzung zutrifft. Die drei Zähler der Statusleiste zählen genau das.
+    static SessionAlerts alertsOf(const Session *s);
+    /// Zustand eines Fensters über alle seine Teilfenster: {alert (der dringlichste, `Alert`),
+    /// sid (die erste Sitzung, die ihn trägt, -1 = keine), errors, waiting, stalled (Zahl der
+    /// Sitzungen)}. Unbekannte Nummern zählen nicht. QML bindet mit einem der Zähler, sie melden
+    /// sich über `countersChanged` bei JEDER Änderung, auch wenn die Summe gleich bleibt.
+    Q_INVOKABLE QVariantMap alertFor(const QList<int> &sessionIds) const;
 
     /// Erzeugt eine lokale Shell-Session und gibt die Zeile zurück.
     /// `workingDir` leer = Home; `program` leer = plattformübliche Standard-Shell.
