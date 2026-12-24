@@ -9,7 +9,7 @@ ThemedMenu {
     required property var host          // die Leiste, mit `act(key)`; `var`, sonst wäre es ein Zyklus der Typen
     required property Item more         // der Mehr-Knopf
     property bool byKeyboard: false     // so geöffnet: dann geht der Fokus auf den Knopf zurück
-    property Item _row: null            // Zeile, auf der die Pfeiltasten stehen
+    property Item _row: null            // Zeile mit der Tastatur; die Pfeiltasten setzen sie und die Maus beim Überfahren
     property string _chosen             // gewählte Zeile, ausgeführt erst nach dem Schließen
     signal leaving()                    // die Tastatur gehört wieder dem Terminal
 
@@ -31,11 +31,15 @@ ThemedMenu {
             const row = root.itemAt(i)
             if (!row || row.key === undefined || !row.visible || !row.enabled) continue
             root.currentIndex = i
-            root._row = row
+            root._row = row             // auch bei gleichem Index: `onClosed` hat sie vergessen
             row.forceActiveFocus(Qt.TabFocusReason)
             return true
         }
         return false
+    }
+    onCurrentIndexChanged: {
+        const row = root.currentIndex >= 0 ? root.itemAt(root.currentIndex) : null
+        if (row && row.key !== undefined) root._row = row
     }
     // Die Zeile unter der Tastatur wird gesperrt oder verschwindet (ein Zähler fällt auf 0): weiter an der nächsten.
     Connections {

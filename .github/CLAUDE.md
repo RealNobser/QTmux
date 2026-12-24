@@ -190,3 +190,5 @@ ctest druckt bestandene Programme nicht, und ein Fall ohne aktives Fenster endet
 ob die Tastatur-Fälle der Leisten liefen. Der Schritt „Tastatur-Fälle gelaufen?“ (`tools/ci/keyboard_cases.py`) liest die volle
 Ausgabe (macOS und Linux: `build/Testing/Temporary/LastTest.log`) und druckt je Fall eine Zeile. Unter macOS und Linux macht
 „nie bestanden“ ihn rot, unter Windows ist es eine Warnung; ein Fall, der gar nicht vorkommt, ist überall rot.
+Ein neuer Tastatur-Fall der Leisten gehört in die Liste `CASES` des Skripts, sonst fehlt er dort unbemerkt. Bei einem Fall mit
+mehreren Reihen genügt eine bestandene Reihe; die Zeile nennt aber, wie viele übersprungen wurden.

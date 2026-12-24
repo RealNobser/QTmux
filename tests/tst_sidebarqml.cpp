@@ -10,6 +10,7 @@
 //      als Kontext, und der Test fragt sie mit der GEBAUTEN qtmux_en.qm ab.
 // Ob die Datei auch in QML_FILES steht, prüft er nicht (das Modul hier ist ein eigenes); das
 // tut test_updatequit, der die echte App mit dem echten Main.qml startet.
+#include "BarWarnings.h"
 #include "UiTestEnv.h"
 
 #include <QAccessible>
@@ -286,6 +287,7 @@ private slots:
 
     void init() {
         // Ein stiller Bindungsfehler zeigt sich nur als Warnung; hier wird er rot.
+        failOnBarWarnings();
         QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|"
                                                                "is not defined|Cannot read property")));
     }

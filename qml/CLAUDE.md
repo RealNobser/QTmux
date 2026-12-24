@@ -14,7 +14,7 @@ Dateien“). Eine neue Datei dort braucht einen `QML_FILES`-Eintrag und gehört 
 `test_sidebarqml` (Liste `expected`).
 **Status- und Kopfleiste:** `qml/bars/` (QTMUX-204), gleiche Grenze: Sie zeigen nur und melden, `Main.qml` hat je Leiste
 EINEN Block mit allen Ein- und Ausgängen. Die Befehlsliste baut `paletteCommands()` in `Main.qml`. Tasten in
-`BarStation.qml`, Mehr-Menüs in `BarMenu.qml`; jeder neue Halt reicht Drücken UND Loslassen an die Station, meldet Verschwinden und Sperren mit `lost()` und trägt selbst Rolle und Namen. Neue Dateien in die Liste
+`BarStation.qml`, Mehr-Menüs in `BarMenu.qml`; jeder neue Halt reicht Drücken UND Loslassen an die Station, meldet mit `lost()`, wenn er verschwindet und, falls er gesperrt werden kann, auch das (nur die Knöpfe der Kopfleiste; eine gesperrte Anzeige wird Auskunft und bleibt Halt) und trägt selbst Rolle und Namen. Neue Dateien in die Liste
 der Leiste in `CMakeLists.txt` (`QTMUX_STATUSBAR_QML`, `QTMUX_HEADERBAR_QML`); Tests `test_statusbarqml`, `test_headerbarqml` (mit `_wide`).
 **Texte von außen** (Sitzungstitel, Pfade, Branch, Nachrichten, Namen aus MCP, Dateinamen eines
 Servers) sind überall reiner Text, sonst liest Qt sie als Rich Text (`<img src=…>` lädt eine

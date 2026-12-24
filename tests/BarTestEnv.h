@@ -177,7 +177,10 @@ public:
     static void press(QQuickWindow *w, Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyPress(w, k, m); spin(); }
     static void release(QQuickWindow *w, Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyRelease(w, k, m); spin(); }
     static void spin() { for (int i = 0; i < 5; ++i) QCoreApplication::processEvents(); }
-    // Das Fenster verliert die Tastatur an ein anderes, solange das Ergebnis lebt.
+    // Das Fenster verliert die Tastatur an ein anderes, solange das Ergebnis lebt. Ob es gelang, sagt danach
+    // `isActive()`; wo ein Rechner Fenster nicht verlässlich aktiviert, wird übersprungen (kStays, kNotBack).
+    static constexpr const char *kStays = "Das Fenster gibt die Tastatur hier nicht an ein anderes ab.";
+    static constexpr const char *kNotBack = "Das Fenster bekommt die Tastatur hier nicht zurück.";
     static std::unique_ptr<QWindow> takeFocusFrom(QQuickWindow *w)
     {
         auto other = std::make_unique<QWindow>();

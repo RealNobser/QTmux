@@ -5227,10 +5227,70 @@ private slots:
         QTest::keyRelease(m_win, k);
         spin();
     }
+    // Weicht ein Halt, während ein Dialog oder Menü offen ist, bleibt die Tastatur dort, ohne Umweg. Ist er zu, steht sie
+    // an einem sichtbaren Ort (QTMUX-204).
+    void aStopGivesWayBehindADialog_data()
+    {
+        QTest::addColumn<QString>("station");
+        QTest::addColumn<QString>("stop");
+        QTest::addColumn<int>("key");
+        QTest::newRow("Dialog, oben") << "header" << "tbSsh" << int(Qt::Key_Return);
+        QTest::newRow("Dialog, unten") << "status" << "sfMcp" << 0;          // 0 = von anderswo geöffnet
+        QTest::newRow("Menü, oben") << "header" << "tbSplitH" << 1;
+        QTest::newRow("Menü, unten") << "status" << "sfMcp" << 1;             // 1 = ein Menü, von anderswo geöffnet
+    }
+    void aStopGivesWayBehindADialog()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, station);
+        QFETCH(QString, stop);
+        QFETCH(int, key);
+        const QSize was = m_win->size();
+        const auto back = qScopeGuard([&] { m_win->resize(was); });
+        m_win->resize(1600, 800);
+        showWindow(0);
+        afterEcho();
+        QTRY_VERIFY(terminalHasFocus());
+        barStation(station.toLatin1().constData(), stop);
+        if (QTest::currentTestFailed()) return;
+        QQuickItem *it = m_win->activeFocusItem();
+        QObject *popup = byId(key == 1 ? QStringLiteral("typeMenu") : QStringLiteral("sshDialog"));
+        if (key > 1) QTest::keyClick(m_win, Qt::Key(key));
+        else QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        const auto inPopup = [&] {
+            for (QQuickItem *i = m_win->activeFocusItem(); i; i = i->parentItem()) if (i->inherits("QQuickPopupItem")) return true;
+            return false;
+        };
+        QTRY_VERIFY(inPopup());
+        afterEcho();
+        QPointer<QQuickItem> held = m_win->activeFocusItem();
+        QStringList way;
+        const auto listen = connect(m_win, &QQuickWindow::activeFocusItemChanged, this, [&] {
+            QQuickItem *f = m_win->activeFocusItem();
+            way << (f ? QLatin1String(f->metaObject()->className()) + u':' + f->objectName() : QStringLiteral("nichts"));
+        });
+        m_win->resize(420, 800);
+        QTRY_VERIFY(!it->isVisible());
+        afterEcho();
+        disconnect(listen);
+        QCOMPARE(way, QStringList{});
+        QVERIFY(inPopup() && m_win->activeFocusItem() == held);
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!inPopup());
+        afterEcho();
+        QQuickItem *now = m_win->activeFocusItem();
+        qInfo().noquote() << "Nach dem Schließen:" << (now ? QLatin1String(now->metaObject()->className()) + u':' + now->objectName() : QStringLiteral("nichts"));
+        QVERIFY2(terminalHasFocus() || (now && now->isVisible() && now->isEnabled()
+                 && QStringList({"tbMore", "sfMore"}).contains(now->objectName())), qPrintable(now ? now->objectName() : QString()));
+        call("focusActivePane");
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
     void heldKeysAndTheBars_data()
     {
         QTest::addColumn<QString>("what");
-        for (const char *w : {"Suche", "Neu oben", "Neu links", "Kachel", "Typ-Menü", "Übersicht", "Klappen", "Kürzel"}) QTest::newRow(w) << QString::fromUtf8(w);
+        for (const char *w : {"Suche", "Neu oben", "Neu links", "Kachel", "Kachel, Fenster", "Typ-Menü", "Übersicht", "Klappen", "Kürzel"}) QTest::newRow(w) << QString::fromUtf8(w);
     }
     void heldKeysAndTheBars()
     {
@@ -5299,6 +5359,32 @@ private slots:
             QTRY_VERIFY(terminalHasFocus());
             afterEcho();
             QCOMPARE(prompts(s), before);
+        } else if (what == u"Kachel, Fenster") {     // gedrückt, ein anderes Fenster und zurück: Das Loslassen gehört nicht dazu
+            QVERIFY(QMetaObject::invokeMethod(m_win, "openWindowWithSession", Q_ARG(QVariant, m_sessions->createShellSession({}, m_shell)),
+                                              Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, false)));
+            QTRY_COMPARE(m_windows->count(), windows + 1);
+            showWindow(0);
+            afterEcho();
+            QTRY_VERIFY(terminalHasFocus());
+            barStation("sidebar", QStringLiteral("w:%1").arg(m_windows->windows().at(windows)->id()));
+            if (QTest::currentTestFailed()) return;
+            QTest::keyPress(m_win, Qt::Key_Return);
+            {
+                QWindow other;
+                other.resize(50, 50);
+                other.show();
+                other.requestActivate();
+                if (!QTest::qWaitFor([&] { return !m_win->isActive(); }, 3000)) QSKIP("Das Fenster gibt die Tastatur hier nicht ab.");
+            }
+            focusMainWindow();
+            NEEDS_ACTIVE_WINDOW();
+            QTRY_COMPARE(at(), QStringLiteral("sidebarNavigator"));
+            QTest::keyRelease(m_win, Qt::Key_Return);
+            afterEcho();
+            QCOMPARE(m_windows->activeRow(), 0);
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, windows)));
+            QTRY_COMPARE(m_windows->count(), windows);
+            dropClosedTiles();
         } else if (what == u"Typ-Menü") {   // Esc schließt genau eine Ebene
             for (const char *station : {"header", "sidebar"}) {
                 const bool top = qstrcmp(station, "header") == 0;

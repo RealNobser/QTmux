@@ -1,6 +1,7 @@
 // QTMUX-204: die Kopfleiste (qml/bars/HeaderBar.qml) allein, mit festen Eingängen. Dass Main.qml sie richtig
 // verdrahtet, prüft test_overviewmain (barsAreWired).
 #include "BarTestEnv.h"
+#include "BarWarnings.h"
 #include "ButtonArea.h"
 #include "UiTestEnv.h"
 
@@ -400,10 +401,10 @@ private slots:
             while (focusName(b) != from && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
             QCOMPARE(focusName(b), from);
             std::unique_ptr<QWindow> other;
-            if (behind) { other = BarTestEnv::takeFocusFrom(b.win); QVERIFY(!b.win->isActive()); }
+            if (behind) { other = BarTestEnv::takeFocusFrom(b.win); if (b.win->isActive()) QSKIP(BarTestEnv::kStays); }
             b.bar->setProperty(what.constData(), what == "overviewOpen");
             BarTestEnv::spin();
-            if (behind) { other.reset(); QVERIFY(active(b)); }
+            if (behind) { other.reset(); if (!active(b)) QSKIP(BarTestEnv::kNotBack); }
             QTRY_COMPARE(focusName(b), to);
             QCOMPARE(told.take(), QStringList{});
             QTest::keyClick(b.win, Qt::Key_Home);
@@ -424,11 +425,13 @@ private slots:
         while (focusName(b) != QLatin1String("tbSsh") && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
         const auto narrow = [&](int w) {
             const auto other = BarTestEnv::takeFocusFrom(b.win);
+            const bool gone = !b.win->isActive();
             b.bar->setWidth(w);
             BarTestEnv::spin();
+            return gone;
         };
-        narrow(300);
-        QVERIFY(active(b));
+        if (!narrow(300)) QSKIP(BarTestEnv::kStays);
+        if (!active(b)) QSKIP(BarTestEnv::kNotBack);
         QTRY_COMPARE(focusName(b), QStringLiteral("tbMore"));
         QCOMPARE(told.take(), QStringList{});
         b.bar->setWidth(1400);
@@ -437,11 +440,27 @@ private slots:
         while (focusName(b) != QLatin1String("tbSsh") && focusName(b) != QLatin1String("tbAbout")) QTest::keyClick(b.win, Qt::Key_Right);
         b.win->findChild<QQuickItem *>(QStringLiteral("terminal"))->forceActiveFocus();
         told.take();
-        narrow(300);
-        QVERIFY(active(b));
+        if (!narrow(300)) QSKIP(BarTestEnv::kStays);
+        if (!active(b)) QSKIP(BarTestEnv::kNotBack);
         BarTestEnv::spin();
         QCOMPARE(focusName(b), QStringLiteral("terminal"));
         QCOMPARE(told.take(), QStringList{});
+    }
+    // Gedrückt, dann ein Dialog und zurück: Das Loslassen gehört nicht mehr dazu.
+    void aKeyIsForgottenBehindADialog()
+    {
+        auto b = m_env.load(header(kFixed), 1400);
+        QVERIFY(b.bar);
+        if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        QMetaObject::invokeMethod(b.bar, "enterStation");
+        BarTestEnv::press(b.win, Qt::Key_Return);
+        b.win->findChild<QQuickItem *>(QStringLiteral("dialog"))->forceActiveFocus();
+        named(b, QStringLiteral("tbNew"))->forceActiveFocus();      // wie ein Popup, das zugeht: ohne die Station
+        BarTestEnv::release(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{});
+        QTest::keyClick(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{"newSession"});
     }
     // Jeder Halt sagt, was er ist, auch der Hinweis und sein ×, in jeder Form und beiden Sprachen.
     void everyStopSaysWhatItIs()
@@ -791,7 +810,7 @@ private slots:
         return nullptr;
     }
 
-    void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
+    void init() { failOnBarWarnings(); QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
 
     void everyClickSaysItsOwn()
     {

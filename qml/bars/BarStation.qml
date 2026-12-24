@@ -17,7 +17,7 @@ Item {
     signal tabbed(bool forward)             // zur Nachbarstation
 
     function reachable() { return station.stops().filter(i => i.visible && i.enabled) }
-    function go(item) { station._pressed = null; item.forceActiveFocus(Qt.TabFocusReason) }
+    function go(item) { item.forceActiveFocus(Qt.TabFocusReason) }
     // Der Halt, der die Tastatur hat, auch wenn das Fenster gerade nicht aktiv ist: `focus`, nicht `activeFocus`. Ein
     // Fokusbereich merkt sich seinen Halt noch, wenn die Tastatur längst im Terminal ist; dann zählt der Bereich.
     function held() {
@@ -62,10 +62,9 @@ Item {
             if (item.rightClicked) item.rightClicked()
             return true
         case Qt.Key_Tab: case Qt.Key_Backtab:
-            station._pressed = null
             station.tabbed(e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier))
             return true
-        case Qt.Key_Escape: station._pressed = null; station.quit(); return true
+        case Qt.Key_Escape: station.quit(); return true
         }
         return false
     }
@@ -80,6 +79,15 @@ Item {
         station.acting = false
         return true
     }
+    // Die Tastatur wandert, auch ohne die Station: Klick, Dialog, Menü, anderes Fenster. Was gedrückt war, ist vergessen.
+    // 🔑 Ein Popup gibt sie beim Schließen dorthin zurück, wo sie war, auch auf einen Halt, der inzwischen verborgen ist.
+    Connections {
+        target: station.Window.window
+        function onActiveFocusItemChanged() {
+            station._pressed = null
+            station.lost()
+        }
+    }
     // Ein Halt verschwindet oder wird gesperrt (jeder meldet beides, ob er die Tastatur hat oder nicht). Verschwunden: Er
     // ist ins Menü gewandert, also weiter am Mehr-Knopf, sonst ins Terminal. Gesperrt: am nächsten Halt. Einen Durchlauf
     // später: Der Plan blendet mehrere Teile nacheinander um. 🔑 Qt lässt `focus` auf dem unsichtbaren Teil liegen; einem
@@ -88,7 +96,6 @@ Item {
     function _settle() {
         const at = station.held()
         if (!at || (at.visible && at.enabled)) return
-        station._pressed = null
         if (!station.host.visible) { station.quit(); return }
         if (!at.visible) {
             if (station.more.visible) station.go(station.more)

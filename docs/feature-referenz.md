@@ -1335,11 +1335,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   🔑 Ausgelöst wird beim LOSLASSEN: Beim Drücken bekäme das Loslassen, was eben aufging, und ein Menü löste seine erste
   Zeile aus; eine Sitzung, die beim Drücken entstünde, bekäme die Wiederholungen der gehaltenen Taste als Eingabe. Das gilt
   für jeden Halt, auch in der Seitenleiste (`navPress`/`navRelease`) und am Zahnrad der MCP-Zeile. Gedrückt zählt nur, was am
-  selben Halt losgelassen wird; Betreten, Verlassen und Weichen vergessen es. Mit Strg, Alt oder ⌘ geschieht nichts.
+  selben Halt losgelassen wird; sobald die Tastatur woanders hingeht (nächster Halt, Klick, Dialog, anderes Fenster), ist es
+  vergessen. Mit Strg, Alt oder ⌘ geschieht nichts.
   🔑 Ein unsichtbar gewordenes Element behält in Qt den Fokus, ein gesperrtes verliert nur `activeFocus`, und die Tasten
   gehen dann an die Leiste, wo sie niemand nimmt. `BarStation.lost` gibt sie weiter: verschwunden an den Mehr-Knopf, gesperrt
   an den nächsten Halt, sonst ans Terminal; einen Durchlauf später, weil der Plan mehrere Teile nacheinander umblendet. In
   einem offenen Mehr-Menü geht es an der nächsten Zeile weiter (`BarMenu._moveOn`).
+  🔑 Ein Popup gibt die Tastatur beim Schließen dorthin zurück, wo sie war, auch auf einen inzwischen verborgenen Halt:
+  `BarStation` sieht darum bei jedem Wechsel von `activeFocusItem` nach. Solange ein Dialog oder Menü offen ist, hat kein Halt
+  `focus`, und das Weichen fasst die Tastatur nicht an.
   🔑 Gefragt wird `focus`, nicht `activeFocus`: Das gibt es nur im aktiven Fenster, und ein Zähler fällt auch dahinter auf 0.
   Die Kopfleiste ist ein Fokusbereich und merkt sich ihren Halt, wenn die Tastatur im Terminal ist (`BarStation.scoped`).
   Das Element mit der Tastatur trägt Rolle und Namen, nicht ein Kind darin; je Leiste prüft `everyStopSaysWhatItIs` jeden Halt.

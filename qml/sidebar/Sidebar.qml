@@ -183,12 +183,12 @@ Rectangle {
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Seitenleiste")
         Keys.onPressed: (e) => { e.accepted = sidebar.navPress(e.key, e.modifiers, e.isAutoRepeat) }
+        onActiveFocusChanged: sidebar.navHeld = ""      // auch hinter einem anderen Fenster vergessen
         Keys.onReleased: (e) => { e.accepted = sidebar.navRelease(e.key, e.modifiers, e.isAutoRepeat) }
         // Ein Menü nimmt den Fokus und gibt ihn beim Schließen zurück: Dann geht es an derselben
         // Zeile weiter. `focus`, nicht `activeFocus`, damit es auch im inaktiven Fenster stimmt.
         property string lastKey: ""
         onFocusChanged: {
-            sidebar.navHeld = ""
             if (!focus) lastKey = sidebar.navKey
             sidebar.navKey = focus ? lastKey : ""
         }

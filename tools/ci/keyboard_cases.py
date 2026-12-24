@@ -14,9 +14,11 @@ import sys
 
 CASES = {
     "tst_statusbarqml": ["theBarByKeyboard", "theMenuByKeyboard", "aStopGivesWayBehindAnotherWindow",
-                         "aKeyCountsOnlyWhereItWentDown", "theMenuMovesOnWhenARowGoes"],
-    "tst_headerbarqml": ["theBarByKeyboard", "theMenuByKeyboard", "aLockedStopHandsOn", "aStopGivesWayBehindAnotherWindow"],
-    "TestOverviewMain": ["theBarsByKeyboard", "heldKeysAndTheBars"],
+                         "aKeyCountsOnlyWhereItWentDown", "theMenuMovesOnWhenARowGoes",
+                         "aKeyIsForgottenBehindAnotherWindow", "theMenuMovesOnFromAHoveredRow"],
+    "tst_headerbarqml": ["theBarByKeyboard", "theMenuByKeyboard", "aLockedStopHandsOn", "aStopGivesWayBehindAnotherWindow",
+                         "aKeyIsForgottenBehindADialog"],
+    "TestOverviewMain": ["theBarsByKeyboard", "heldKeysAndTheBars", "aStopGivesWayBehindADialog"],
 }
 LINE = re.compile(r"^(?:\d+: )?(PASS|SKIP|FAIL!|BPASS|BFAIL)\s*: (\w+)::(\w+)\(", re.M)
 

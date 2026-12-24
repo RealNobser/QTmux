@@ -1,6 +1,7 @@
 // QTMUX-204: die Statusleiste (qml/bars/StatusBar.qml) allein, mit festen Eingängen. Dass Main.qml sie richtig
 // verdrahtet, prüft test_overviewmain (barsAreWired, clicksGoToTheNextSuchSession).
 #include "BarTestEnv.h"
+#include "BarWarnings.h"
 #include "UiTestEnv.h"
 #include "BarPlan.h"
 #include "ButtonArea.h"
@@ -95,7 +96,7 @@ private slots:
         QVERIFY(m_env.prepare({QStringLiteral("AppToolTip"), QStringLiteral("AppPopupBg"), QStringLiteral("ThemedMenu"),
                                QStringLiteral("DialogFocusGuard"), QStringLiteral("IconToolButton")}));
     }
-    void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
+    void init() { failOnBarWarnings(); QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
 
     void showsWhatItIsGiven()
     {
@@ -528,12 +529,12 @@ private slots:
         QCOMPARE(focusName(b), QStringLiteral("sfWaiting"));
         {
             const auto other = BarTestEnv::takeFocusFrom(b.win);
-            QVERIFY(!b.win->isActive());
+            if (b.win->isActive()) QSKIP(BarTestEnv::kStays);
             b.bar->setProperty("waitingCount", 0);
             BarTestEnv::spin();
         }
         b.win->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(b.win));
+        if (!QTest::qWaitForWindowActive(b.win)) QSKIP(BarTestEnv::kNotBack);
         QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
         QCOMPARE(ringed(b), QStringList{"sfMore"});
         QCOMPARE(told.take(), QStringList{});
@@ -596,6 +597,49 @@ private slots:
         BarTestEnv::release(b.win, Qt::Key_Return);
         QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
         QTRY_COMPARE(told.log(), QStringList{"mcpSettings"});
+    }
+
+    // Gedrückt, dann ein anderes Fenster und zurück: Das Loslassen gehört nicht mehr dazu.
+    void aKeyIsForgottenBehindAnotherWindow()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        QVERIFY(enter(b));
+        const QString stop = focusName(b);
+        BarTestEnv::press(b.win, Qt::Key_Return);
+        { const auto other = BarTestEnv::takeFocusFrom(b.win); if (b.win->isActive()) QSKIP(BarTestEnv::kStays); }
+        b.win->requestActivate();
+        if (!QTest::qWaitForWindowActive(b.win)) QSKIP(BarTestEnv::kNotBack);
+        QTRY_COMPARE(focusName(b), stop);
+        BarTestEnv::release(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{});
+        QTest::keyClick(b.win, Qt::Key_Return);
+        QCOMPARE(told.take().size(), 1);
+    }
+
+    // Die Maus setzt die Zeile beim Überfahren: Auch von dort geht es weiter.
+    void theMenuMovesOnFromAHoveredRow()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true));
+        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+        settle(b);
+        QQuickItem *r = row(b, QStringLiteral("broadcast"));
+        QVERIFY(r);
+        r->setProperty("hoverEnabled", true);       // unter macOS offscreen sonst aus
+        const QPoint at = r->mapToScene(QPointF(r->width() / 2, r->height() / 2)).toPoint();
+        QTest::mouseMove(b.win, at - QPoint(3, 0));
+        QTest::mouseMove(b.win, at);
+        QTRY_COMPARE(focusName(b), QStringLiteral("row_broadcast"));
+        b.bar->setProperty("locked", true);
+        QTRY_COMPARE(focusName(b), QStringLiteral("row_design"));
+        QTest::mouseMove(b.win, QPoint(2, 2));
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
     }
 
     // Wird eine Zeile gesperrt oder verschwindet sie, während die Tastatur darauf steht, geht es an der nächsten weiter.
