@@ -186,8 +186,8 @@ ThemedMenu {
     CountRow { key: "errors"; label: qsTr("Mit Fehler"); count: root.host.errorCount }
     CountRow { key: "stalled"; label: qsTr("Stehen still"); count: root.host.stalledCount }
     CountRow { key: "inexact"; label: qsTr("Nicht exakt zurück"); count: root.host.notExactCount }
-    InfoRow { key: "sessions"; label: qsTr("Sitzungen insgesamt"); value: String(root.host.sessionCount) }
-    MenuSeparator {}
+    InfoRow { key: "sessions"; visible: root.host.sessionCount > 0; label: qsTr("Sitzungen insgesamt"); value: String(root.host.sessionCount) }
+    MenuSeparator { visible: root.host.sessionCount + root.host.messageCount > 0; height: visible ? implicitHeight : 0 }
     InfoRow { key: "grid"; visible: root.host.gridText.length > 0; label: qsTr("Spalten × Zeilen"); value: root.host.gridText }
     InfoRow { key: "encoding"; label: qsTr("Kodierung"); value: "UTF-8" }
     MenuSeparator {}

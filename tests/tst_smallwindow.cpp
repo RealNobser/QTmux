@@ -151,6 +151,19 @@ private slots:
                       vaultOpen: true, broadcast: true, widths: { sessions: {full: 9}, mcp: {full: 9}, vault: {full: 9},
                       broadcast: {full: 9}, design: {full: 9, short: 9} } }) })");
         QVERIFY(s);
+        // Falscher Typ: gälte sonst still als 0 oder falsch.
+        QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hint\" ist kein Ja/Nein-Wert");
+        QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hintTextFull\" ist keine Zahl");
+        const auto t = make("HeaderBarPlan { available: 900; input: ({ mcp: \"off\", vaultOpen: false, broadcast: false,"
+                            " statusBarHidden: false, hint: \"ja\", hintClosable: true, hintTextFull: undefined, hintTextShort: 4.5 }) }");
+        QVERIFY(t);
+        QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"waiting\" ist keine Zahl");
+        QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Breite \"mcp.short\" ist keine Zahl");
+        const auto u = make(R"(StatusBarPlan { available: 5000
+            input: ({ sessions: 1, ownerWaits: 0, waiting: "viele", errors: 0, stalled: 0, inexact: 0, grid: false, mcp: "lan",
+                      vaultOpen: true, broadcast: true, widths: { sessions: {full: 9}, mcp: {full: 9, short: "9"}, vault: {full: 9},
+                      broadcast: {full: 9}, design: {full: 9, short: 9} } }) })");
+        QVERIFY(u);
     }
 
     void headerBarEqualsTheCore()

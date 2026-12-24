@@ -126,7 +126,7 @@ Rectangle {
         case "stalled":    return n === 1 ? qsTr("1 Sitzung steht still") : qsTr("%1 Sitzungen stehen still").arg(n)
         case "inexact":    return n === 1 ? qsTr("1 Agent ist nicht mit seinem Gespräch zurück")
                                           : qsTr("%1 Agenten sind nicht mit ihrem Gespräch zurück").arg(n)
-        case "summary":    return qsTr("%1 Meldungen").arg(n)
+        case "summary":    return n === 1 ? qsTr("1 Meldung") : qsTr("%1 Meldungen").arg(n)
         case "grid": {
             const size = bar.gridText.split("×")
             return size.length === 2 ? qsTr("Terminal %1 Spalten, %2 Zeilen, UTF-8").arg(size[0]).arg(size[1]) : ""
@@ -136,7 +136,7 @@ Rectangle {
                                                          : qsTr("MCP-Server an, nur dieser Rechner, Port %1").arg(bar.mcpPort)
         case "vault":      return bar.vaultUnlocked ? qsTr("Vault offen") : qsTr("Vault zu")
         case "broadcast":  return bar.broadcastOn ? qsTr("Broadcast an, Eingabe geht an alle Sitzungen") : qsTr("Broadcast aus")
-        case "design":     return qsTr("Design %1, Farbschema %2").arg(Theme.dark ? qsTr("Dunkel") : qsTr("Hell")).arg(bar.schemeName)
+        case "design":     return qsTr("Design %1, Farbschema %2").arg(Theme.dark ? qsTr("Dunkel", "mitten im Satz") : qsTr("Hell", "mitten im Satz")).arg(bar.schemeName)
         }
         return ""
     }

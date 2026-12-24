@@ -2657,11 +2657,11 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+9"; enabled: !prefs.capturing; onActivated: if (windows.count > 8) { window.leaveOverview(); window.loadWindowRow(sidebarModel.sourceRow(8)) } }
 
     // Klick auf „wartet“, „Fehler“, „steht still“ (QTMUX-204): die nächste solche Sitzung hinter der aktiven,
-    // in der Reihenfolge der Seitenleiste, mit Umlauf. Ist die aktive die einzige, geschieht nichts, außer dass
-    // eine offene Übersicht den Blick auf sie freigibt.
+    // in der Reihenfolge der Seitenleiste, mit Umlauf. Ist die aktive die einzige, gibt eine offene Übersicht den
+    // Blick auf sie frei; sonst geschieht nichts, die Tastatur gehört danach aber in jedem Fall dem Terminal.
     function openNextSessionWith(alert) {
         const sid = sidebarModel.nextSessionWith(alert, statusBar.activeSid)
-        if (sid < 0 || (sid === statusBar.activeSid && !window.overviewVisible)) return
+        if (sid < 0 || (sid === statusBar.activeSid && !window.overviewVisible)) { window.focusActivePane(); return }
         window.leaveOverview()
         window.openSessionById(sid)
     }

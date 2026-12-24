@@ -334,6 +334,8 @@ private slots:
         b.bar->setProperty("activeSid", -1);
         QCOMPARE(rows(b), (QStringList{"session=", "sessions=12", "encoding=UTF-8", "mcp=an, :7345", "vault=zu", "broadcast=aus", "design=Hell",
                                        "scheme=QTmux Hell"}));
+        b.bar->setProperty("sessionCount", 0);
+        QCOMPARE(rows(b), (QStringList{"session=", "encoding=UTF-8", "mcp=an, :7345", "vault=zu", "broadcast=aus", "design=Hell", "scheme=QTmux Hell"}));
         QTest::keyClick(b.win, Qt::Key_Escape);
         QVERIFY(gone());
 
@@ -393,6 +395,19 @@ private slots:
         QVERIFY(content->property("contentHeight").toReal() > content->height());
         QVERIFY(content->property("interactive").toBool());
         QVERIFY(content->mapToScene({}).y() >= 0 && content->mapToScene(QPointF(0, content->height())).y() <= 214);
+        // Die markierte Zeile rollt mit.
+        const auto shown = [&] {
+            QQuickItem *r = row(b, menuOf(b)->property("currentIndex").toInt());
+            const QRectF at = r ? r->mapRectToItem(content, QRectF(0, 0, r->width(), r->height())) : QRectF(0, -99, 1, 1);
+            return at.top() >= -0.5 && at.bottom() <= content->height() + 0.5;
+        };
+        QTest::keyClick(b.win, Qt::Key_Down);
+        for (const auto key : {Qt::Key_Down, Qt::Key_Up})
+            for (int i = 0; i < 12; ++i) {
+                QTest::keyClick(b.win, key);
+                settle(b);
+                QTRY_VERIFY(shown());
+            }
     }
 
     void namesAndTooltips()
@@ -481,6 +496,29 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(menuOf(b), "close"));
             QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
         }
+    }
+
+    // Ein Sprachwechsel misst neu: derselbe Plan wie in einer Leiste, die gleich in der Sprache entstand.
+    void anotherLanguageMeasuresAgain()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 900);
+        QVERIFY(b.bar);
+        const QVariantMap german = b.bar->property("plan").toMap();
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        QCoreApplication::installTranslator(&en);
+        const auto off = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        b.engine->retranslate();
+        auto fresh = m_env.load(footer(kFixed + ";" + kFull), 900);
+        QVERIFY(fresh.bar);
+        QCOMPARE(b.bar->property("plan").toMap(), fresh.bar->property("plan").toMap());
+        QVERIFY(b.bar->property("plan").toMap() != german);
+        QVERIFY(named(b, QStringLiteral("sfDesign"))->property("name").toString().startsWith(QStringLiteral("Theme light, ")));
+        for (const char *k : {"decisionCount", "waitingCount", "errorCount", "stalledCount", "notExactCount"}) b.bar->setProperty(k, 0);
+        b.bar->setProperty("errorCount", 1);
+        QCOMPARE(named(b, QStringLiteral("sfSummary"))->property("name").toString(), QStringLiteral("1 message"));
+        b.bar->setProperty("errorCount", 2);
+        QCOMPARE(named(b, QStringLiteral("sfSummary"))->property("name").toString(), QStringLiteral("2 messages"));
     }
 
     void englishTexts()

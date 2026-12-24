@@ -421,8 +421,13 @@ class TestOverviewMain : public QObject {
         while (QQuickItem *n = i->scopedFocusItem()) i = n;
         return i;
     }
-    // Die Kette allein sieht auch dann heil aus, wenn im aktiven Fenster gar nichts mehr Tasten bekommt.
-    bool terminalHasFocus() const { return isInside(focusTarget(), child("paneTreeLoader")) && (!m_win->isActive() || m_win->activeFocusItem()); }
+    // Im aktiven Fenster zählt, was die Tasten wirklich bekommt; die Kette allein sieht auch dann heil aus, wenn
+    // es nichts oder etwas anderes ist.
+    bool terminalHasFocus() const
+    {
+        QQuickItem *i = m_win->isActive() ? m_win->activeFocusItem() : focusTarget();
+        return i && isInside(i, child("paneTreeLoader"));
+    }
     bool overviewHasFocus() const { return isInside(focusTarget(), overviewItem()); }
     // Kommen Tasten und Fokus hier an? Ohne aktives Fenster entfällt die Prüfung dahinter, und die Ausgabe sagt
     // es, je Fall einmal: Ein grüner Fall soll nicht verschweigen, was er ausließ.
@@ -4917,6 +4922,178 @@ private slots:
             QCOMPARE(prefs->property("category").toString(), QLatin1String(page));   // ohne Seite: die letzte
             QVERIFY(QMetaObject::invokeMethod(prefs, "close"));
         }
+    }
+
+    // Reihum auch zwischen den Teilfenstern eines Fensters und für „steht still“ (QTMUX-204).
+    void nextSessionAmongPanesAndStalled()
+    {
+        const int before = m_windows->count();
+        qtmux::Session *a = addWindow();
+        QVERIFY(a);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        const auto panes = [&] { return m_windows->windows().at(before)->sessionIds(); };
+        QTRY_COMPARE(panes().size(), 2);
+        qtmux::Session *b = m_sessions->sessionById(panes().first() == a->id() ? panes().last() : panes().first());
+        QTRY_VERIFY(b && b->screen());
+        QObject *foot = byId(QStringLiteral("statusBar"));
+        const auto active = [&] { return foot->property("activeSid").toInt(); };
+        for (const char *field : {"sfWaiting", "sfStalled"}) {
+            const bool stall = qstrcmp(field, "sfStalled") == 0;
+            for (qtmux::Session *s : {a, b}) {
+                if (!stall) { s->requestActivity(QStringLiteral("waiting")); continue; }
+                s->requestActivity(QStringLiteral("idle"));
+                s->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"));
+                s->setStallThresholdMs(1000);
+                s->setStallMaxGapMs(0);
+                s->screen()->inputWrite("\x1b[2J\x1b[HArbeit (9s, esc to interrupt)");
+                s->sampleStall(0);
+                s->sampleStall(2000);
+                QVERIFY(s->stalled());
+            }
+            QTRY_VERIFY2(barField(field)->isVisible(), field);
+            for (int i = 0; i < 3; ++i) {
+                const int from = active();
+                QVERIFY(sceneStill(m_win));
+                QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(barField(field)));
+                QTRY_COMPARE(active(), from == a->id() ? b->id() : a->id());
+                QTRY_VERIFY(terminalHasFocus());
+            }
+        }
+        QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, before)));
+        QTRY_COMPARE(m_windows->count(), before);
+        showWindow(0);
+    }
+
+    // Wohin die Tastatur nach dem Mehr-Menü geht: ins Terminal, es sei denn, der Mensch klickte daneben auf etwas,
+    // das sie selbst nimmt (QTMUX-204).
+    void theKeyboardAfterTheMoreMenus()
+    {
+        // Tasten über das Fenster, nicht an ein Element: Im Menü steigen sie von der Liste zum Popup auf.
+        NEEDS_ACTIVE_WINDOW();
+        const QSize was = m_win->size();
+        const auto back = qScopeGuard([&] { m_win->resize(was); });
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar"));
+        QQuickItem *input = child("cmdInput");
+        // Eine Breite, in der beides dasteht: der Mehr-Knopf der Kopfleiste und das Suchfeld als Feld.
+        for (int w = 1100; w > 600 && !child("tbMore")->isVisible(); w -= 20) {
+            m_win->resize(w, 620);
+            QTRY_COMPARE(head->property("width").toInt(), w);
+            QVERIFY(sceneStill(m_win));
+        }
+        QVERIFY(child("tbMore")->isVisible() && !child("tbSearch")->isVisible());
+        const auto shot = [&](QQuickItem *i) { QVERIFY(sceneStill(m_win)); QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(i)); };
+        for (QObject *bar : {foot, head}) {
+            QQuickItem *more = bar == foot ? barField("sfMore") : child("tbMore");
+            QObject *menu = bar->property("menu").value<QObject *>();
+            shot(more);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            shot(input);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            typeText(m_win, QStringLiteral("lig"));
+            QCOMPARE(input->property("text").toString(), QStringLiteral("lig"));
+            afterEcho();
+            QVERIFY(isInside(m_win->activeFocusItem(), input));
+            input->setProperty("text", QString());
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(terminalHasFocus());
+            // Esc und ein zweiter Klick auf den Knopf: ins Terminal.
+            shot(more);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QTRY_VERIFY(terminalHasFocus());
+            shot(more);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            shot(more);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            afterEcho();
+            QVERIFY(terminalHasFocus());
+        }
+
+        // Eine Zeile, die nichts bewirkt: Die aktive Sitzung ist die einzige wartende.
+        qtmux::Session *only = sessionOfWindow(0);
+        only->requestActivity(QStringLiteral("waiting"));
+        QObject *menu = foot->property("menu").value<QObject *>();
+        QTRY_COMPARE(foot->property("waitingCount").toInt(), 1);
+        for (const bool keyboard : {false, true}) {
+            QTest::mouseMove(m_win, QPoint(m_win->width() / 2, m_win->height() / 3));   // ein Zeiger über einer Zeile markierte sie
+            QVERIFY(QMetaObject::invokeMethod(menu, "toggle", Q_ARG(QVariant, keyboard)));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QVERIFY(sceneStill(m_win));
+            QQuickItem *row = nullptr;
+            for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                QQuickItem *r = nullptr;
+                QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, r), Q_ARG(int, i));
+                if (r && r->objectName() == QLatin1String("row_waiting")) row = r;
+            }
+            QVERIFY(row && row->isVisible());
+            if (keyboard) {
+                QTest::keyClick(m_win, Qt::Key_Down);       // die Zeile unter der Sitzung
+                QTRY_VERIFY(row->property("highlighted").toBool());
+                QTest::keyClick(m_win, Qt::Key_Return);
+            } else {
+                shot(row);
+            }
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QTRY_VERIFY2(terminalHasFocus(), keyboard ? "Tasten" : "Maus");
+            afterEcho();
+            QVERIFY(terminalHasFocus());
+            QCOMPARE(foot->property("activeSid").toInt(), only->id());
+        }
+        // Zwischen Anzeige und Klick wird die Zahl 0.
+        only->requestActivity(QStringLiteral("idle"));
+        QTRY_COMPARE(foot->property("waitingCount").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(foot, "nextWaitingRequested"));
+        afterEcho();
+        QCOMPARE(foot->property("activeSid").toInt(), only->id());
+        QVERIFY(terminalHasFocus());
+    }
+
+    // Der Durchgang von breit nach schmal und zurück: Beide Leisten weichen und kommen wieder (QTMUX-204).
+    void bothBarsGiveWayAndComeBack()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        const QSize was = m_win->size(), least = m_win->minimumSize();
+        const auto back = qScopeGuard([&] { m_win->setMinimumSize(least); m_win->resize(was); });
+        m_win->setMinimumSize(QSize(400, 400));     // so schmal wird es sonst nur auf einem kleinen Bildschirm
+        showWindow(0);
+        QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar"));
+        const auto look = [&](int width) {
+            m_win->resize(width, 620);
+            (void)QTest::qWaitFor([&] { return foot->property("width").toInt() == width && head->property("width").toInt() == width; });
+            (void)sceneStill(m_win);
+            QStringList out;
+            QList<QQuickItem *> all;
+            allItems(qobject_cast<QQuickItem *>(foot), all);
+            allItems(qobject_cast<QQuickItem *>(head), all);
+            for (QQuickItem *i : std::as_const(all)) {
+                const QString n = i->objectName();
+                if (!i->isVisible() || i->width() <= 0 || !(n.startsWith(u"sf") || n.startsWith(u"tb"))) continue;
+                out << n;
+                const QRectF r = i->mapRectToScene(QRectF(0, 0, i->width(), i->height()));
+                if (r.left() < -0.5 || r.right() > width + 0.5) out << QStringLiteral("RAGT HINAUS: %1 bei %2").arg(n).arg(width);
+            }
+            return out;
+        };
+        const QStringList wide = look(1400);
+        QVERIFY(wide.contains(QStringLiteral("sfDesign")) && !wide.contains(QStringLiteral("tbMore")));
+        for (const int w : {1100, 900, 720, 560, 440, 560, 720, 900, 1100}) {
+            const QStringList now = look(w);
+            QVERIFY2(now.filter(QStringLiteral("RAGT")).isEmpty(), qPrintable(now.filter(QStringLiteral("RAGT")).join(u' ')));
+            if (w > 440) continue;
+            QVERIFY(now.contains(QStringLiteral("tbMore")) && now.contains(QStringLiteral("sfMore")) && !now.contains(QStringLiteral("sfDesign")));
+            for (QObject *bar : {foot, head}) {
+                QObject *menu = bar->property("menu").value<QObject *>();
+                QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(bar == foot ? barField("sfMore") : child("tbMore")));
+                QTRY_VERIFY(menu->property("opened").toBool());
+                QTest::keyClick(m_win, Qt::Key_Escape);
+                QTRY_VERIFY(!menu->property("visible").toBool());
+                QTRY_VERIFY(terminalHasFocus());
+            }
+        }
+        QCOMPARE(look(1400), wide);
     }
 
     // Bildreihe der Kopfleiste für die Abnahme, nur mit QTMUX_HEADER_SHOT_DIR: vier Breiten, beide Sprachen, beide

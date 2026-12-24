@@ -41,11 +41,28 @@ public:
         if (required) qWarning("SmallWindow: Eingang \"%s\" fehlt", name);
         return {};
     }
-    int number(const char *n) { return get(n).toInt(); }
-    bool flag(const char *n) { return get(n).toBool(); }
+    static bool isNumber(const QVariant &v)
+    {
+        const int t = v.typeId();
+        return t == QMetaType::Int || t == QMetaType::Double || t == QMetaType::UInt || t == QMetaType::LongLong;
+    }
+    // Ein falscher Typ gälte sonst still als 0 oder falsch. Fehlt der Schlüssel ganz, hat `get` das schon gesagt.
+    QVariant typed(const char *n, bool ok(const QVariant &), const char *what, bool required = true)
+    {
+        const QVariant v = get(n, required);
+        if (m_in.contains(key(n)) && !ok(v)) qWarning("SmallWindow: Eingang \"%s\" ist %s", n, what);
+        return v;
+    }
+    int number(const char *n) { return typed(n, isNumber, "keine Zahl").toInt(); }
+    qreal width(const char *n, bool required) { return typed(n, isNumber, "keine Zahl", required).toReal(); }
+    bool flag(const char *n)
+    {
+        return typed(n, [](const QVariant &v) { return v.typeId() == QMetaType::Bool; }, "kein Ja/Nein-Wert").toBool();
+    }
     void metric(const char *n, qreal &value)
     {
-        if (const QVariant v = get(n, false); v.isValid()) value = v.toReal();
+        if (m_in.contains(key(n))) value = width(n, false);
+        else get(n, false);
     }
     McpState mcp()
     {
@@ -117,9 +134,9 @@ QVariantMap StatusBarPlan::compute(int previousStep) const
     const TextWidth text = [&](Field f, Form form) {
         const QVariant v = widths.value(key(kFields[int(f)])).toMap().value(key(kForms[int(form)]));
         const QString name = key(kFields[int(f)]) + QLatin1Char('.') + key(kForms[int(form)]);
-        if (!v.isValid() && !missing.contains(name)) {
+        if (!Reader::isNumber(v) && !missing.contains(name)) {
             missing << name;
-            qWarning("SmallWindow: Breite \"%s\" fehlt", qPrintable(name));
+            qWarning("SmallWindow: Breite \"%s\" %s", qPrintable(name), v.isValid() ? "ist keine Zahl" : "fehlt");
         }
         return v.toReal();
     };
@@ -146,8 +163,8 @@ QVariantMap HeaderBarPlan::compute(int previousStep) const
     s.hint = r.flag("hint");
     s.hintClosable = r.flag("hintClosable");
     HeaderMetrics m;
-    m.hintTextFull = r.get("hintTextFull", s.hint).toReal();
-    m.hintTextShort = r.get("hintTextShort", s.hint).toReal();
+    m.hintTextFull = r.width("hintTextFull", s.hint);
+    m.hintTextShort = r.width("hintTextShort", s.hint);
     r.metric("button", m.button);
     r.metric("caret", m.caret);
     r.metric("separator", m.separator);

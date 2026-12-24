@@ -7088,6 +7088,11 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>%1 Meldungen</translation>
     </message>
     <message>
+        <location filename="../qml/bars/StatusBar.qml" line="129"/>
+        <source>1 Meldung</source>
+        <translation>1 Meldung</translation>
+    </message>
+    <message>
         <location filename="../qml/bars/StatusBar.qml" line="132"/>
         <source>Terminal %1 Spalten, %2 Zeilen, UTF-8</source>
         <translation>Terminal %1 Spalten, %2 Zeilen, UTF-8</translation>
@@ -7121,6 +7126,18 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Design %1, Farbschema %2</source>
         <translation>Design %1, Farbschema %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/StatusBar.qml" line="139"/>
+        <source>Dunkel</source>
+        <comment>mitten im Satz</comment>
+        <translation>Dunkel</translation>
+    </message>
+    <message>
+        <location filename="../qml/bars/StatusBar.qml" line="139"/>
+        <source>Hell</source>
+        <comment>mitten im Satz</comment>
+        <translation>Hell</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="145"/>
@@ -7183,13 +7200,11 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="96"/>
-        <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Dunkel</source>
         <translation>Dunkel</translation>
     </message>
     <message>
         <location filename="../qml/bars/StatusBar.qml" line="96"/>
-        <location filename="../qml/bars/StatusBar.qml" line="139"/>
         <source>Hell</source>
         <translation>Hell</translation>
     </message>
