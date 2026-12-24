@@ -123,4 +123,16 @@ Item {
     Accessible.onPressAction: hint.viewRequested()
     HoverHandler { id: hintHover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: hint.viewRequested() }
+    // Eingeklappt fehlt das „×“; dasselbe bietet dort der Rechtsklick.
+    TapHandler {
+        enabled: hint.compact
+        acceptedButtons: Qt.RightButton
+        onTapped: hintMenu.popup()
+    }
+    ThemedMenu {
+        id: hintMenu
+        objectName: "hintMenu"
+        AppMenuItem { text: qsTr("Ansehen …"); icon.source: "qrc:/icons/folder-plus.svg"; onTriggered: hint.viewRequested() }
+        AppMenuItem { text: qsTr("Bis zum nächsten Start ausblenden"); icon.source: "qrc:/icons/x.svg"; onTriggered: hint.dismissRequested() }
+    }
 }

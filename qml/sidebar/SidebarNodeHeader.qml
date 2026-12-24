@@ -230,7 +230,7 @@ Item {
             text: hr.kindLabel + "  (" + hr.count + ")" + hr.waitText
         }
         Accessible.role: Accessible.Button
-        Accessible.name: hr.kindLabel + hr.waitText
+        Accessible.name: hr.kindLabel + (hr.waiting > 0 ? ", " + qsTr("%1 wartet").arg(hr.waiting) : "") + hr.waitText
         Accessible.onPressAction: nh.toggleRequested(hr.kind, hr.nodeId)
     }
 

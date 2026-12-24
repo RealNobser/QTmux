@@ -19,6 +19,13 @@ namespace qtmux_test {
 
 inline void applyWideFontIfAsked()
 {
+    // Kästen ohne Sperrung: jedes Zeichen etwa so breit wie die Schrift hoch ist, wie im gewöhnlichen Lauf des Runners.
+    if (qEnvironmentVariableIsSet("QTMUX_TEST_BOX_FONT")) {
+        QFont f = QGuiApplication::font();
+        f.setFamily(QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
+        f.setStretch(166);
+        QGuiApplication::setFont(f);
+    }
     if (!qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return;
     QFont f = QGuiApplication::font();
     const int px = qEnvironmentVariableIntValue("QTMUX_TEST_WIDE_FONT");
@@ -29,7 +36,7 @@ inline void applyWideFontIfAsked()
 /// Gibt es Schriften mit unterschiedlich breiten Zeichen? Ohne sie sagen Breiten nichts.
 inline bool realFonts()
 {
-    if (QFontDatabase::families().isEmpty() || qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return false;
+    if (QFontDatabase::families().isEmpty() || qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT") || qEnvironmentVariableIsSet("QTMUX_TEST_BOX_FONT")) return false;
     const QFontMetricsF fm(QGuiApplication::font());
     return fm.horizontalAdvance(QStringLiteral("iiiiiiii")) < fm.horizontalAdvance(QStringLiteral("WWWWWWWW")) * 0.8;
 }

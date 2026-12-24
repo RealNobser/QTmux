@@ -376,6 +376,8 @@ private slots:
                 ++clicked;
             }
         }
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("HeaderBar")));   // mit der echten Schrift stimmt der Plan
+        QTest::qWait(300);
         QVERIFY2(clicked >= 10, qPrintable(QString::number(clicked)));
         QCOMPARE(b.updates->property("told").toString(), QStringLiteral("weg "));
     }
@@ -449,6 +451,42 @@ private slots:
         }
     }
 
+    // In einem inaktiven Fenster hat das Feld den Fokus nur vorgemerkt; ein Befehl gibt ihn trotzdem dem Terminal.
+    void theSearchInAnInactiveWindow()
+    {
+        auto b = m_env.load(header(kFixed), 1400);
+        QVERIFY(b.bar);
+        QWindow other;
+        other.resize(50, 50);
+        other.show();
+        other.requestActivate();
+        QTRY_VERIFY(!b.win->isActive());
+        BarTestEnv::Told told(b.bar);
+        QVERIFY(QMetaObject::invokeMethod(b.bar, "openPalette"));
+        QTRY_VERIFY(b.bar->property("paletteOpen").toBool());
+        QObject *list = b.win->findChild<QObject *>(QStringLiteral("cmdPopup"));
+        QVERIFY(QMetaObject::invokeMethod(list, "runCurrent"));
+        QTRY_COMPARE(b.win->property("ran").value<QJSValue>().toVariant().toList(), QVariantList{"a"});
+        QCOMPARE(told.take(), QStringList{"leave"});
+        QVERIFY(!b.bar->property("paletteOpen").toBool());
+    }
+
+    // Stimmt ein Maß nicht, wird das Feld zum Knopf, statt ohne Platz dazustehen, und der Debug-Bau sagt es.
+    void aWrongMeasureGivesTheButton()
+    {
+#ifdef QT_DEBUG
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("HeaderBar: Suchfeld \\d+ geplant, Platz \\d+")));
+#endif
+        auto b = m_env.load(header("textWidth: function(t, form) { return 1 }"), 860);
+        QVERIFY(b.bar);
+        hint(b, news("Available", QString(QStringLiteral("Update 1.12.1 verfügbar")).repeated(qtmux_test::realFonts() ? 2 : 1), true));
+        b.win->grabWindow();
+        QVERIFY(!plan(b).value("searchAsButton").toBool());
+        QTRY_VERIFY(b.bar->property("searchAsButton").toBool());
+        QVERIFY(named(b, QStringLiteral("tbSearch"))->isVisible() && !b.bar->property("searchField").value<QQuickItem *>()->isVisible());
+        QTest::qWait(300);
+    }
+
     // Mehr-Menü: Esc und Klick daneben nach der Maus, schmaler werden bei offenem Menü, offene Übersicht; und der
     // Mehr-Knopf gibt die Tastatur her, wenn er verschwindet oder jemand Esc drückt.
     void theMenuCloses()
@@ -457,6 +495,7 @@ private slots:
         QVERIFY(b.bar);
         if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
         QQuickItem *more = named(b, QStringLiteral("tbMore"));
+        if (qtmux_test::realFonts()) hint(b, news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true));   // auch mit Hinweis daneben
         const auto accessible = [](QQuickItem *i) { return QAccessible::queryAccessibleInterface(i)->text(QAccessible::Name); };
         b.bar->setWidth(520);
         for (const bool overview : {false, true}) {
@@ -503,6 +542,7 @@ private slots:
         QTest::addColumn<QString>("brief");
         QTest::newRow("da") << QByteArray("Available") << "Update 1.12.1 verfügbar" << "Update";
         QTest::newRow("lädt") << QByteArray("Loading") << "Update wird geladen · 39%" << "39%";
+        QTest::newRow("lädt, deutsch") << QByteArray("Loading") << QStringLiteral("Update wird geladen · 39 %") << QStringLiteral("39 %");
         QTest::newRow("bereit") << QByteArray("Ready") << "Update 1.12.1 bereit" << "Bereit";
         QTest::newRow("fertig") << QByteArray("Updated") << "Aktualisiert auf 1.12.1" << "Fertig";
         QTest::newRow("gescheitert") << QByteArray("InstallFailed") << "Installation fehlgeschlagen" << "Fehler";

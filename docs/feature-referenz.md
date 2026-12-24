@@ -1334,10 +1334,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   kommt aus diesem Satz, weil nur er gedrosselt ist.
   **Kleines Fenster: Kachel und Seitenleiste (QTMUX-204).** Den Zustand an der Kachel zeichnet `SidebarStateSign.qml` an allen
   drei Stellen (Kachel, eingeklappt, Flyout): „Fehler“, „wartet“, „steht still“ als Zeichen der Statusleiste, sonst der Punkt.
-  Welcher gilt, sagt allein `SessionModel::alertFor` über alle Panes; `describeWindow` liest davor einen Zähler, damit die
-  Kachel jeder Änderung folgt. 🔑 Das Zeichen geht dem blauen Punkt vor und pulst nur, solange jemand Aufmerksamkeit fordert:
-  Der Fehler eines Befehls bleibt an einer Shell bis zum nächsten Befehl stehen, sie pulste sonst dauernd.
-  Unter 210 Punkten LEISTE (`Sidebar.narrow`, `SidebarTile.barWidth`, nicht die Breite der Kachel) weichen Pane-Zahl, Verzeichnis
+  Welcher gilt, sagt allein `SessionModel::alertFor` über alle Panes. 🔑 Das Zeichen geht dem blauen Punkt vor.
+  Ob es pulst, sagt `alertPulses` (core/SessionAlert.h): „wartet“ und „steht still“ immer, außer an der Sitzung, die der Mensch
+  vor sich hat (`window.frontSid`), „Fehler“ nur, solange jemand Aufmerksamkeit fordert; er bleibt an einer Shell bis zum
+  nächsten Befehl stehen, sie pulste sonst dauernd.
+  Unter 210 Punkten ZIELBREITE der Leiste (`Sidebar.narrow`, `SidebarTile.barWidth`; an der animierten Breite flackerte es) weichen Pane-Zahl, Verzeichnis
   neben dem Branch und das × ohne Zeiger; der Projektkopf zeigt Glocke und Zahl. Alles steht weiter im ToolTip bzw. Flyout.
   Der vorgelesene Name (`spokenName`) ist in jeder Breite gleich. Das Broadcast-Band ist `BroadcastBand.qml`.
   🔑 **Drei QML-Fallen, jede einzeln erlebt:** (1) `Behavior on Layout.preferredWidth` ist
