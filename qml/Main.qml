@@ -3324,15 +3324,16 @@ ApplicationWindow {
                         if (!visible) open()
                     }
 
-                    // Markierten Befehl ausführen: erst schließen + Feld leeren, dann
+                    // Markierten Befehl ausführen: erst Feld leeren + schließen, dann
                     // via Qt.callLater ausführen (damit Folge-Dialoge nicht verdeckt werden).
                     function runCurrent() {
                         if (cmdList.currentIndex < 0 || cmdList.currentIndex >= filtered.length) return
                         var cmd = filtered[cmdList.currentIndex]
                         // Stammt die Liste noch aus der Zeit vor der Übersicht, gilt sie nicht.
                         if (window.overviewVisible && !cmd.forOverview) { openFor(); return }
-                        close()
+                        // In dieser Reihenfolge: Bei geschlossener Liste öffnet jede Textänderung sie neu.
                         cmdInput.text = ""
+                        close()
                         // Fokus zurück ins Terminal → Feld-Status ist sauber „unfokussiert",
                         // sodass das nächste Cmd+K / der nächste Klick zuverlässig öffnet.
                         window.focusActivePane()

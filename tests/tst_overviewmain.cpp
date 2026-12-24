@@ -3762,6 +3762,69 @@ private slots:
         QTRY_VERIFY(terminalHasFocus());
     }
 
+    // Nach dem Befehl ist die Liste zu und die Tastatur im Terminal, auch wenn vorher etwas im Feld stand.
+    void theKeyboardReturnsAfterThePalette_data()
+    {
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<int>("key");   // 0: Klick auf den Eintrag
+        QTest::newRow("tippen, Enter") << QStringLiteral("ligaturen") << int(Qt::Key_Return);
+        QTest::newRow("tippen, Klick") << QStringLiteral("ligaturen") << 0;
+        QTest::newRow("leeres Feld, Enter") << QString() << int(Qt::Key_Return);
+        QTest::newRow("tippen, Esc") << QStringLiteral("ligaturen") << int(Qt::Key_Escape);
+        QTest::newRow("leeres Feld, Esc") << QString() << int(Qt::Key_Escape);
+    }
+    void theKeyboardReturnsAfterThePalette()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, typed);
+        QFETCH(int, key);
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        auto *input = qobject_cast<QQuickItem *>(byId(QStringLiteral("cmdInput")));
+        QObject *palette = byId(QStringLiteral("cmdPopup"));
+        const QVariant ligatures = prop("terminalLigatures");
+        const auto tidy = qScopeGuard([&] {
+            m_win->setProperty("terminalLigatures", ligatures);
+            input->setProperty("text", QString());
+            QMetaObject::invokeMethod(palette, "close");
+        });
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(input));
+        QTRY_VERIFY(palette->property("opened").toBool());
+        typeText(m_win, typed);
+        QCOMPARE(input->property("text").toString(), typed);
+        // Immer derselbe harmlose Eintrag, auch in der ungefilterten Liste.
+        const QVariantList shown = palette->property("filtered").value<QJSValue>().toVariant().toList();
+        const QString title = QStringLiteral("Ligaturen umschalten");
+        int at = 0;
+        while (at < shown.size() && shown.at(at).toMap().value(QStringLiteral("title")).toString() != title) ++at;
+        QVERIFY(at < shown.size());
+        for (int i = 0; i < at; ++i) QTest::keyClick(m_win, Qt::Key_Down);
+        if (key) {
+            QTest::keyClick(m_win, Qt::Key(key));
+        } else {
+            QList<QQuickItem *> all;
+            allItems(palette->property("contentItem").value<QQuickItem *>(), all);
+            QQuickItem *hit = nullptr;
+            for (QQuickItem *i : std::as_const(all)) if (i->isVisible() && i->property("text").toString() == title) hit = i;
+            QVERIFY(hit && sceneStill(m_win));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(hit));
+        }
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(!palette->property("visible").toBool());
+        const bool ran = key != Qt::Key_Escape;
+        QTRY_COMPARE(prop("terminalLigatures") != ligatures, ran);
+        const QString left = ran ? QString() : typed;   // Esc lässt den Text stehen
+        QCOMPARE(input->property("text").toString(), left);
+        // Das nächste Zeichen kommt im Terminal an.
+        const auto count = [this] { return screens().count(QLatin1Char('q')); };
+        const auto before = count();
+        QTest::keyClick(m_win, Qt::Key_Q);
+        QTRY_COMPARE(count(), before + 1);
+        QCOMPARE(input->property("text").toString(), left);
+        QVERIFY(!palette->property("visible").toBool());
+        QTest::keyClick(m_win, Qt::Key_Backspace);
+    }
+
     // Menüleiste, Session ▸ Gruppe: Gruppen, die nach dem Start entstehen, stehen vor „Neue Gruppe …“.
     // „Session ▸ Gruppe“: Das Häkchen folgt der Gruppe auch, nachdem es schon einmal angeklickt wurde, und
     // „Aus Gruppe entfernen“ ist nur frei, wenn es etwas zu entfernen gibt.
