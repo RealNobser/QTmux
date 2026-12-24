@@ -82,9 +82,10 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/StallDetector.{h,cpp}` | Gui-frei: Stillstand-Erkennung (QTMUX-139) — Agent zeigt „arbeitet" (Merkmal `AgentInfo::workingMarkers`), Bildschirm steht seit N min still → `needsAttention`; Mechanik in der Feature-Referenz |
 | `src/core/AgentPresence.{h,cpp}` | Gui-frei: Darf eine eingegebene Zeile als Start eines Agenten gelten, und läuft der vermerkte Agent noch? Reine Regeln über die Vordergrund-Prozessgruppe des PTY (QTMUX-166); Messung und Folgen in `Session` (`foreground`, `refreshAgentPresence`), Mechanik und Grenzen in der Feature-Referenz |
 | `src/core/{BarPlan,PathShorten}.{h,cpp}`, `src/core/{SidebarAuto,SessionAlert,AnnounceThrottle}.h` | Gui-frei, kleines Fenster (QTMUX-204): Umschaltregel der Status- und Kopfleiste, Ein-/Ausklappen der Seitenleiste, Meldezustand je Sitzung/Fenster, Pfadkürzung, Ansagen |
+| `qml/{bars,sidebar,overview}/` | Oberfläche von kleinem Fenster und Rollen: Kopf- und Statusleiste · Seitenleiste mit Kacheln, Köpfen und Flyout · Übersicht mit Projektkarten und Auftragsliste |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
-| `tests/` | **148** ctest-Tests auf macOS (Stand QTMUX-166…207, 2026-12-24; `main` 93). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **148** ctest-Tests auf macOS (1.13.0, 2026-12-24). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -391,9 +392,8 @@ Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fall
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
 > [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
 
-**Version im Baum: 1.13.0** (Rollen, Übersicht, Auftragsbuch, kleines Fenster, Handbuch;
-QTMUX-167…170, 172, 187, 204). Ob sie schon ausgeliefert ist, sagen die Befehle unten. **Ausgeliefert: v1.12.1**
-(2026-12-24, Grenzen des Terminal-Kerns), davor v1.12.0 (exakte Wiederherstellung der Agenten, QTMUX-166).
+**Ausgeliefert: v1.13.0** (2026-12-24: Rollen und Projekte, Übersicht, Auftragsbuch, kleines Fenster, Handbuch;
+QTMUX-167…170, 172, 187, 204), davor v1.12.1 (Grenzen des Terminal-Kerns) und v1.12.0 (exakte Wiederherstellung, QTMUX-166).
 Artefakte mit Größen und SHA256, CI-Läufe, Abnahme am Live-Manifest und die Release-Kette bis
 v1.9.0 stehen in [docs/HISTORY.md](docs/HISTORY.md). Den Stand nicht von hier ablesen, sondern
 messen (die Windows-Session pusht ebenfalls):
@@ -410,9 +410,8 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (2026-12-24):** 1.13.0 **148** auf macOS; 1.12.1 **93** auf macOS, CI-Linux **86**, CI-Windows **87** (ohne
-`test_pty`; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md)); im Linux-Container und auf Windows
-lokal nicht gemessen. Der
+**Teststände (1.13.0, am Release-Commit `4d5fdf3` gemessen):** macOS **148**, CI-Windows **142** (ohne `test_pty`), CI-Linux
+**141**; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md). Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
 Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
 lässt `test_pty` mitlaufen; Linux (Container des Bau-Servers) und Windows nehmen ihn per `-E` aus
@@ -473,45 +472,17 @@ Zustand statt Kette. Die Absätze, aus denen diese Liste entstand, stehen wörtl
 `MELDUNG QTMUX [FERTIG|FRAGE|ABBRUCH]: …` auf dem Weg, den der Auftrag nennt. Arbeit kommt per
 Owner-Zuruf (Individual-Entwicklung).
 
-**Laufendes Vorhaben (Owner 2026-12-19): Rollen, Hierarchie und exakte Wiederherstellung.**
+**Vorhaben „Rollen und Hierarchie“ (Owner 2026-12-19): Stufen 1 bis 5 sind ausgeliefert.** Stufe 1 (exakte
+Wiederherstellung, QTMUX-166) mit 1.12.0; die Stufen 2 bis 5 (QTMUX-167…170, Rollensatz QTMUX-172), die
+Projekteinstellungen (QTMUX-187), das kleine Fenster (QTMUX-204) und das Handbuch ([docs/manual/](docs/manual/)) mit 1.13.0.
+**Offen:** Stufe 6 „Komfort“ (QTMUX-171: Bildvorschau, Einfügen, Ziehen, Inline-Grafik), der Steckbrief mit Name und
+Farbe (verschoben) und ein nur lesender Beobachter (laut Zielbild später). „Rechte durchsetzen“ geht unter Windows
+noch nicht, und der Weg mit echtem Claude Code ist nur unter macOS gemessen.
 Zielbild mit allen Owner-Entscheiden: [docs/design/rollen-hierarchie/Zielbild.md](docs/design/rollen-hierarchie/Zielbild.md);
-Messbericht Stufe 0: [messrunde-wiederherstellung.md](docs/design/rollen-hierarchie/messrunde-wiederherstellung.md).
-Jira QTMUX-165 (Stufe 0, erledigt) bis QTMUX-171 (Stufe 6), dazu QTMUX-172 (Rollensatz). Die Designanfrage liegt
-außerhalb des Repos (Pfad in `CLAUDE.local.md`). **Der Entwurf des Designers liegt seit
-2026-12-20 vor:** [docs/design/rollen-hierarchie/README.md](docs/design/rollen-hierarchie/README.md)
-(Maße, Farbrollen, Verhalten, alle Texte DE/EN), Quellen der Tafeln in `referenz/*.dc.html`
-(Daten in den `<script>`-Blöcken; `support.js` fehlt, die Dateien sind Quelltext und laufen
-nicht im Browser). Der Wiederherstellungsbericht (Tafel 6) gehört zu QTMUX-166, der Rest zu
-QTMUX-167…170. Der Abgleich mit dem Zielbild ist entschieden (Owner 2026-12-20, 21 Punkte):
-Zielbild, Abschnitt „Entscheide zum Entwurf“. **Wo Entwurf und diese Tabelle sich
-widersprechen, gilt die Tabelle** (u. a. Kürzel der Übersicht, Zählweise und Fußzeile des
-Berichts, „Fähigkeit fehlt“, Leistenbreite).
-**Stufe 1 (QTMUX-166) läuft seit dem Owner-Wort vom 2026-12-20.** Erste Tranche (Gruppen
-bleiben beisammen · bereinigte Startzeile und von QTmux vorgegebene Kennung · Erkennung nur am
-Prompt der Shell, Ende des Agenten, Starts über `program` und Startskript): Mechanik in der
-Feature-Referenz („Exakte Wiederherstellung, erste Tranche“), Nachmessung im Messbericht. Ob
-sie committet und gepusht ist, misst `git status --short` und `git log --oneline origin/main..HEAD`;
-Windows und Linux sind damit weder gebaut noch gemessen. Zweite Tranche: Hook-Skript
-`shell-integration/qtmux-agent-session.sh` meldet Kennung und Modell über `set_agent_session`
-(am echten Claude Code 2.1.353 gemessen, auch über `/clear` hinweg); der Eintrag in die
-Einstellungen des Owners kommt erst mit dem Release (Entscheid 4). Dritte Tranche: Vorgabe
-„gemeldete Sitzung“ mit einmaliger Umstellung und Übergangsregel, ein frischer Start nach
-gescheitertem Fortsetzen (`AgentRegistry::restorePlan`, auch für Programm-Agenten), dazu
-die MCP-Identität (`mcpaccess::resolveCaller`: erkannte Sitzung schlägt `sessionId`) und die
-dauerhafte Sitzungskennung (`Session::uid`, `QTMUX_SESSION_UID`). Vierte Tranche: laufend
-speichern mit Versionsfeld und einmaliger Sicherung (`autosaveWindows`, `persistsContinuously`)
-und der Wiederherstellungsbericht (`core/RestoreReport.h`, `restoreOutcome` in
-`list_sessions`, Oberfläche `qml/Ui/RestoreNotice.qml`; am Bild belegt, am echten Fenster
-nicht bedient).
-**Stufe 1 ist im Code fertig:** Bedienung am echten Fenster unter macOS und die Texte des
-Berichts sind am 2026-12-20 abgenommen (docs/owner-abnahmen.md, Punkt 166). Ausgeliefert mit 1.12.0
-(Umstiegs-Skript `shell-integration/qtmux-migrate-sessions.sh`, Leitfaden
-[docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md)).
-**Stufen 2 bis 5 (QTMUX-167…170, QTMUX-172) sind Inhalt von 1.13.0**, samt Oberfläche: Datenmodell und
-Projektvorschlag, Rechte-Regel (`roles/checkMode`; Vorgabe mitschreiben, Durchsetzen schaltet der Mensch ein, unter
-Windows noch nicht möglich), Rollenbrief, Rollensatz, Auftragsbuch, Familien-Ebene. Ohne Projekt ändert sich kein
-Aufruf. Entscheide (F1 bis F24, offen nur F1) und Annahmen: Zielbild. Mit echtem Claude Code ist der Weg nur unter
-macOS gemessen. Steckbrief (Name, Farbe) auf Owner-Wort verschoben.
+Entwurf des Designers (Maße, Farbrollen, Texte): [README.md](docs/design/rollen-hierarchie/README.md) daneben. **Wo Entwurf und
+Zielbild (Abschnitt „Entscheide zum Entwurf“) sich widersprechen, gilt das Zielbild.** Mechanik: Feature-Referenz;
+Messbericht Stufe 0: [messrunde-wiederherstellung.md](docs/design/rollen-hierarchie/messrunde-wiederherstellung.md);
+Umstieg: [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederherstellung.md); Release: docs/HISTORY.md.
 **Jede Code-Stufe beginnt erst auf eigenes Owner-Wort.** Messungen nur
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
 verbindet es sich mit dem MCP-Server der Produktivinstanz.

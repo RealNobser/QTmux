@@ -175,6 +175,22 @@ nicht gemessen: ein überlebender Kindprozess irgendeines Tests. Seither endet u
 Kindprozess mit seinem Testprogramm und erbt dessen Ausgabe nicht (`tests/WinTestChildren.cpp`, in alle
 Testprogramme gebunden), jede Testfunktion hat 90 s, `run_detached.ps1` 110 s.
 
+⚠️ **Der Testschritt kann unter Windows weiter über seine Grenze hinaus hängen (QTMUX-200).** main-Lauf `51628874260`
+(1.13.0): 17 min erlaubt, beendet hat den Job erst die Jobgrenze nach 75 min, ohne Log und ohne Artefakt. Derselbe Commit war in
+zwei anderen Läufen unter Windows grün. Ursache unbelegt.
+
+## Ein Testprogramm startet nicht (`0xc0000142`)
+
+Unter Windows fährt `tools/ci-windows-tests.ps1` jeden Test einzeln und wiederholt ein Programm, das Windows gar nicht gestartet hat
+(`0xc0000142`), genau einmal. Besteht es dann, zählt es als bestanden und steht als `RETRIED AFTER 0xc0000142` im Log; ein zweites
+solches Ende bleibt rot. Der Rat „erst wiederholen“ oben gilt also nur noch nach zwei Fehlstarts.
+
+## macOS-Job ohne Runner
+
+Ist kein macOS-Runner frei, bricht GitHub den Job nach 15 min Warten ab: `cancelled`, 0 Schritte. Das ist kein Testbefund. Dann nur
+diesen Job neu anstoßen (`gh run rerun --job <id>`, oder `--failed`, wenn sonst nichts rot ist). Beim Tag-Lauf zu 1.13.0 geschah das
+fünfmal hintereinander. Der AppImage-Job hängt über `needs: build` an allen drei Matrix-Jobs: Ohne den macOS-Job gibt es kein AppImage.
+
 ## Workflow-Eintrag `Trigger-Test`
 
 Aus „Zustand, der nicht aus Code/Git hervorgeht“ der Wurzel-`CLAUDE.md`:

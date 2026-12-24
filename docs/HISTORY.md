@@ -5,7 +5,7 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
-## Release v1.13.0 (Rollen)
+## Release v1.13.0 (2026-12-24, Rollen)
 
 **Inhalt:** Rollen und Hierarchie, Stufen 2 bis 5 (QTMUX-167 bis QTMUX-170, QTMUX-172, QTMUX-187): Projekte und Familien, fünf
 Rollen, Übersicht, Projekteinstellungen mit Prüfschritten und Prüfprofilen, Auftragsbuch mit sechs MCP-Werkzeugen, Rollensatz und
@@ -14,6 +14,45 @@ einschaltet. Dazu das kleine Fenster: Leisten mit Platzregeln und Tastaturbedien
 und eine Mindestgröße (QTMUX-204). Neu ist auch das Handbuch auf Deutsch und Englisch.
 Enthält alles aus 1.12.1. Den Rollenbrief beim Gesprächsbeginn liefert `qtmux-agent-session.sh`; wer die Skripte schon
 herausgeschrieben hat, holt die neue Fassung mit `qtmux --install-shell-integration`.
+
+**Commits:** Versions-Commit `4d5fdf3`, Tag `v1.13.0` (annotiert) auf diesem Commit, Build-ID `1.13.0+4d5fdf3`. Es war der vierte
+Kandidat: Nach neuen Commits war der Versionssprung nicht mehr der letzte, danach waren zwei Tests unter Windows rot, beide wegen
+einer Annahme im Test (Klick unter den Fensterrand; Inhalt der Eingabezeile), nicht wegen des Programms.
+
+**CI am Versions-Commit** (macOS 148, Windows 142, Linux 141, je Job gelesen):
+- Messlauf 51615239449 grün im zweiten Versuch; im ersten war dem macOS-Job kein Runner zugeteilt.
+- Tag-Lauf 51628852163 grün im sechsten Versuch. Windows: im ersten Versuch 141 von 142, `test_sessiongroups` endete nach 90 s am
+  Zeitwächter der Testfunktion (`tests/WinTestChildren.cpp`), ohne Ausgabe; im zweiten 142 von 142. macOS: fünfmal kein Runner
+  (je 15 min gewartet, 0 Schritte), erst im sechsten Versuch gelaufen. Erst danach entstand das AppImage.
+- main-Lauf 51628874260: macOS und Linux grün, Windows hing bis zur Jobgrenze und wurde nach 75 min abgebrochen, ohne Log. Die
+  Grenze des Testschritts (17 min) griff nicht. Der Lauf steht als „cancelled“.
+- Die Ursache von Zeitwächter und Hänger unter Windows ist nicht belegt (QTMUX-200).
+
+**Artefakte** (alle Build-ID `1.13.0+4d5fdf3`; Größen und Prüfsummen gegen das GitHub-Release gehalten):
+
+| Artefakt | Bytes | SHA256 |
+|---|---|---|
+| `QTmux-1.13.0-macos.dmg` | 63 811 584 | `bca9ae8e876dfee31a5b9ea7326a831985a6af7f2b76c2b4dade8fb4c07d2dd7` |
+| `QTmux-1.13.0-win64.msi` | 36 585 072 | `ed4136be490cf1041df5abcf8811093275488105da9699354c009f2143a8be4a` |
+| `QTmux-1.13.0-win64-portable.zip` | 44 796 582 | `9b6e897b5b3d45e391e2da2fcbf8b491dad2d71b2eb13a6ee9641623162d4bd8` |
+| `QTmux-1.13.0-x86_64.AppImage` | 51 046 904 | `858b2c3b21d7422b447c5c029961f9f6f658cc9d3c4cf90144cf99a8e7a99b48` |
+
+**Abnahmen am Paket (je gegen 1.12.1):** Die Zahl der Dateien ist gleich geblieben (DMG 1793, MSI 1428, ZIP 1427, AppImage 1675),
+geändert sind nur das Programm und die Plugins. Der Zuwachs kommt vor allem aus den neuen QML-Dateien, die vorübersetzt im Programm
+stecken. DMG: 106 von 106 Mach-O mit der Familien-Signatur, Designated Requirement unverändert. Paket-Nachweis TLS 1.3 an DMG, MSI und
+entpacktem ZIP. MSI: 10 Laufzeit-DLLs wie bisher. AppImage: GLIBC höchstens 2.38.
+
+**Publish und Abnahme am Server:** Serial 1798144052, live seit 21:28, Signatur mit zwei Gegentests, Pakete byte-gleich.
+Pflichtprobe „Vorgänger-Client findet und lädt“ mit dem Updater von `v1.12.1`: vor dem Upload „nicht neuer“ (Exit 20), danach 1.13.0
+gefunden und das DMG byte-gleich geladen (Exit 0), Replay abgelehnt (Exit 11). GitHub-Release veröffentlicht um 21:30, vier Assets
+zurückgeladen und byte-gleich.
+
+**Nicht gemessen:** Windows und Linux zur Laufzeit an einem echten Fenster; installiertes MSI; das Selbst-Ersetzen 1.12.1 → 1.13.0 an
+einer echten Installation; „Rechte durchsetzen“ unter Windows (dort nicht einschaltbar); andere Agenten als Claude Code; VoiceOver;
+die Darstellung der Hinweise im echten Dialog am Endstand. Die Testsuite lief auf dem Windows-Bau-Rechner (142 von 142) und im
+Linux-Container (140 von 140, ohne `test_pty`) nur am Vorstand `5b83b2b`: gleiches Programm, ein Testfall anders.
+
+**Fürs nächste Mal:** Das ZIP packte ohne Hänger, weil die Fortschrittsanzeige der PowerShell vorher ausgeschaltet war (QTMUX-208).
 
 ## Release v1.12.1 (2026-12-24, Wartung)
 
