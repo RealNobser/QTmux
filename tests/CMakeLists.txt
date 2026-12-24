@@ -159,7 +159,7 @@ endforeach()
 # Dasselbe mit breiten Zeichen: Was gemessen wird, muss auch dann zu dem passen, was dasteht.
 add_test(NAME test_statusbarqml_wide COMMAND test_statusbarqml)
 set_tests_properties(test_statusbarqml_wide PROPERTIES TIMEOUT 120
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=12")
 
 # Die Kopfleiste mit breiten Zeichen: Was gemessen wird, muss auch dann zu dem passen, was dasteht.
 add_test(NAME test_headerbarqml_wide COMMAND test_headerbarqml)

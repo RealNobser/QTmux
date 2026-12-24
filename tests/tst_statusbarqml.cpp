@@ -1,6 +1,7 @@
 // QTMUX-204: die Statusleiste (qml/bars/StatusBar.qml) allein, mit festen Eingängen. Dass Main.qml sie richtig
 // verdrahtet, prüft test_overviewmain (barsAreWired, clicksGoToTheNextSuchSession).
 #include "BarTestEnv.h"
+#include "UiTestEnv.h"
 #include "BarPlan.h"
 #include "ButtonArea.h"
 
@@ -190,8 +191,14 @@ private slots:
         }
         QCOMPARE(plan.count(), 0);
         QCOMPARE(b.root->property("asked").toInt(), asked);
-        // Erst weicht das Verzeichnis, von vorn; der ganze Pfad bleibt im Tooltip.
-        QVERIFY(s->property("detail").toString().startsWith(u'…'));
+        // Erst weicht das Verzeichnis, von vorn; unter zehn Zeichen Platz ganz. Der ganze Pfad bleibt im Tooltip.
+        // Ein kurzer Titel: Seine Breite misst die echte Schrift, und mit deren breitesten Zeichen ließe schon „Notizen“
+        // dem Verzeichnis nichts.
+        b.bar->setProperty("activeTitle", QStringLiteral("x"));
+        const QString dir = s->property("detail").toString();
+        QVERIFY2(dir.startsWith(u'…'), qPrintable(QStringLiteral("„%1“, Platz %2").arg(dir).arg(s->property("dirRoom").toReal())));
+        b.bar->setProperty("activeTitle", QString(300, u'W'));
+        QCOMPARE(s->property("detail").toString(), QString());
         QVERIFY(s->property("tip").toString().contains(b.bar->property("activePath").toString()));
         b.bar->setProperty("waitingCount", 3);
         QVERIFY(b.root->property("asked").toInt() > asked);      // Positivprobe
@@ -534,11 +541,7 @@ int main(int argc, char **argv)
 {
     QTEST_SET_MAIN_SOURCE_PATH
     QGuiApplication app(argc, argv);
-    if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {   // breite Zeichen wie auf einem Rechner ohne Schriften
-        QFont f = QGuiApplication::font();
-        f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
-        QGuiApplication::setFont(f);
-    }
+    qtmux_test::applyWideFontIfAsked();
     tst_statusbarqml t;
     return QTest::qExec(&t, argc, argv);
 }
