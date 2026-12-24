@@ -181,6 +181,7 @@ Rectangle {
         dropText = r.text || ""
     }
     property bool compact: false
+    readonly property bool narrow: !compact && width < 210     // Entwurf „Kleines Fenster“
     property real targetWidth: 240
     property int sessionsRevision: 0
     property int windowsRevision: 0
@@ -336,10 +337,11 @@ Rectangle {
             }
         }
 
-        // Eingeklappt (52 px) ist kein Platz für den Satz; der Weg bleibt über Menü und Palette.
+        // Eingeklappt (52 px) ist kein Platz für den Satz: dann ein Knopf an derselben Stelle.
         ProjectHint {
             objectName: "projectHint"
-            visible: !sidebar.compact && sidebar.proposalName.length > 0
+            visible: sidebar.proposalName.length > 0
+            compact: sidebar.compact
             Layout.bottomMargin: -2     // 6 px bis zur Liste wie im Entwurf (Abstand der Spalte 8)
             name: sidebar.proposalName
             joins: sidebar.proposalJoins
@@ -388,6 +390,7 @@ Rectangle {
                         width: parent.width
                         heads: sec.heads
                         compact: sidebar.compact
+                        narrow: sidebar.narrow
                         dropKey: sidebar.dropKey
                         dropAllowed: sidebar.dropAllowed
                         navKey: sidebar.navKey
@@ -451,6 +454,7 @@ Rectangle {
                 topPadding: heads.length > 0 ? sessionList.spacing : 0
                 heads: sidebar.hasNodes && sidebar.orderRevision >= 0 ? sidebar.orderModel.trailingHeads() : []
                 compact: sidebar.compact
+                narrow: sidebar.narrow
                 dropKey: sidebar.dropKey
                 dropAllowed: sidebar.dropAllowed
                 navKey: sidebar.navKey
@@ -468,6 +472,7 @@ Rectangle {
                 place: sidebar.orderModel && sidebar.orderRevision >= 0 ? sidebar.orderModel.place(tile.index) : ({})
                 groupCollapsed: sidebar.isGroupCollapsed(tile.group)
                 compact: sidebar.compact
+                barWidth: sidebar.width
                 groupColor: sidebar.groupColor(tile.group)
                 monoFamily: sidebar.monoFamily
                 stateText: function(sid) { return sidebar.stateText(sid) }
@@ -521,6 +526,7 @@ Rectangle {
 
             Button {
                 id: newBtn
+                focusPolicy: Qt.NoFocus     // ein Klick nimmt dem Terminal die Tastatur nicht (Windows, Linux)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // Eingeklappt bleibt nur das „+" (Design 2a): gleiche Aktion,
@@ -555,6 +561,7 @@ Rectangle {
 
             Button {
                 id: caretBtn
+                focusPolicy: Qt.NoFocus
                 visible: !sidebar.compact   // kein Platz auf 52 px
                 Layout.preferredWidth: 32
                 Layout.fillHeight: true

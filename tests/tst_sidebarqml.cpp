@@ -33,6 +33,7 @@
 #include <QtTest>
 
 #include "SceneStill.h"
+#include "SessionAlert.h"
 
 class tst_sidebarqml : public QObject {
     Q_OBJECT
@@ -232,7 +233,9 @@ private slots:
                                        QStringLiteral("ProjectHint.qml"),
                                        QStringLiteral("SidebarNodeHeader.qml"),
                                        QStringLiteral("SidebarNodeHeads.qml"),
-                                       QStringLiteral("NodeContextMenu.qml")};
+                                       QStringLiteral("NodeContextMenu.qml"),
+                                       QStringLiteral("SidebarStateSign.qml"),
+                                       QStringLiteral("BroadcastBand.qml")};
         QStringList found;
         for (QDirIterator it(QStringLiteral(QTMUX_SOURCE_DIR "/qml/sidebar"), {QStringLiteral("*.qml")},
                              QDir::Files); it.hasNext();) {
@@ -1603,6 +1606,241 @@ private slots:
         QVERIFY(!visibleText(win, QStringLiteral("▦ 2")));
         tile->setWidth(240);
         QTRY_VERIFY(visibleText(win, QStringLiteral("▦ 2")));
+    }
+
+    // --- Kleines Fenster (QTMUX-204) ---------------------------------------------------------
+
+    // Leiste mit einem Projekt (dessen Kopf auf den Menschen wartet) und einer Kachel, die alles zu sagen hat.
+    // `focus`: ein Feld, das für das Terminal steht.
+    QObject *fullBar(QQmlEngine &engine, int width) {
+        engine.addImportPath(m_dir.path());
+        return create(engine,
+            "Window { id: root; width: 700; height: 420; visible: true\n"
+            "  property alias bar: sb\n  property var log: []\n  function add(s) { log = log.concat([s]) }\n"
+            "  property var alerts: ({})\n  property bool attention: false\n  property string branch: \"kalibrierung-temperaturfuehler\"\n  property bool alone: false\n  property bool crowded: true\n"
+            "  TextInput { objectName: \"terminal\"; focus: true; x: 500; width: 50; height: 20 }\n"
+            "  ListModel { id: lm\n    property int revision: 0\n    property bool hasStructure: !root.alone\n    property bool hasNodes: !root.alone\n"
+            "    function heads(s) { return [{ hierarchy: true, familyId: \"\", firstOfFamily: false, projectId: \"p\", projectName: \"Messgerät mit langem Namen\", projectShort: \"MG\", projectCount: 5 }] }\n"
+            "    function trailingHeads() { return [] }\n    function stops() { return [] }\n    function sourceRow(r) { return r }\n    function rowForSource(r) { return r }\n"
+            "    function place(r) { return root.alone ? {} : { inHierarchy: true, nested: true, collapsed: false, role: \"worker\", nodeKind: \"project\", nodeId: \"p\" } }\n"
+            "    function waiting(k, i) { return { count: 2, loose: 1, attention: 0, text: \"#7 B-2: Ausnahme\" } }\n    function groupSize(s) { return 1 }\n"
+            "    ListElement { windowId: 11; group: \"\"; section: \"_p\"; windowObject: 11 } }\n"
+            "  Sidebar { id: sb; width: " + QByteArray::number(width) + "; compact: width === 52; height: 420; windowModel: lm; orderModel: lm; activeRow: 0\n"
+            "    monoFamily: \"Menlo\"; newTypeLabel: \"Shell\"; toggleShortcutText: \"Ctrl+B\"; proposalName: \"Kalibrierstand\"\n"
+            "    describeWindow: function(w) { return { title: \"Kalibrierung Temperaturfühler\", dir: \"/w/messgeraet/firmware\", prettyDir: \"~/w/messgeraet/firmware\",\n"
+            "      branch: root.branch, detached: false, queuedN: root.crowded ? 2 : 0, queueNote: \"\", queueSid: 3, paneN: root.crowded ? 2 : 1, runState: 1, attention: root.attention, controller: false,\n"
+            "      activeSid: 12, typingSid: -1, icon: \"robot\", projectLine: \"Projekt: Messgerät · Worker\", alerts: root.alerts } }\n"
+            "    onProposalViewRequested: root.add(\"ansehen\")\n    onWindowCloseRequested: (r) => root.add(\"zu\")\n    onWindowActivated: (r) => root.add(\"auf\")\n"
+            "    onNewSessionRequested: root.add(\"neu\")\n    onTypeMenuRequested: (a) => root.add(\"art\") } }\n");
+    }
+    // Angaben wie aus SessionModel::alertFor; den dringlichsten bestimmt die Regel des Kerns.
+    static QVariantMap alertsOf(bool error, bool waiting, bool stalled) {
+        qtmux::SessionAlerts a;
+        a.error = error; a.waiting = waiting; a.stalled = stalled;
+        return {{"alert", int(a.worst())}, {"errors", int(error)}, {"waiting", int(waiting)}, {"stalled", int(stalled)}};
+    }
+
+    // Zeichen je Zustand, breit und eingeklappt; es geht dem blauen Punkt vor.
+    void stateSignAtTheTile() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        for (const int width : {240, 52}) {
+            QScopedPointer<QObject> obj(fullBar(engine, width));
+            QVERIFY(obj);
+            auto *win = qobject_cast<QQuickWindow *>(obj.data());
+            QVERIFY(QTest::qWaitForWindowExposed(win));
+            const char *where = width == 52 ? "compactState" : "tileState";
+            QTRY_VERIFY(named(win->contentItem(), where));
+            QQuickItem *sign = named(win->contentItem(), where);
+            const QPointF title = width == 52 ? QPointF() : named(win->contentItem(), "tileTitle")->mapToScene({});
+            for (int bits = 0; bits < 8; ++bits)
+                for (const bool attention : {false, true}) {
+                    const bool e = bits & 4, w = bits & 2, s = bits & 1;
+                    obj->setProperty("alerts", alertsOf(e, w, s));
+                    obj->setProperty("attention", attention);
+                    const QByteArray at = QByteArray::number(width) + (e ? " Fehler" : "") + (w ? " wartet" : "") + (s ? " still" : "") + (attention ? " Aufmerksamkeit" : "");
+                    const QString icon = QString::fromLatin1(e ? "x-circle-bold" : w ? "chat-circle-bold" : s ? "pause-circle-bold" : "");
+                    QVERIFY2(sign->property("iconName").toString() == icon, at);
+                    QVERIFY2((named(sign, "stateIcon") != nullptr) == (bits != 0), at);
+                    QQuickItem *dot = named(sign, "stateDot");
+                    QVERIFY2((dot != nullptr) == (bits == 0), at);
+                    if (dot) QVERIFY2(dot->property("color").value<QColor>() == QColor(attention ? "#2266dd" : "#22aa44"), at);
+                    else QVERIFY2(named(sign, "stateIcon")->property("color").value<QColor>() == QColor(e ? "#cc2222" : "#cc8800"), at);
+                    QCOMPARE(sign->opacity(), 1.0);   // weniger Bewegung: kein Puls
+                    QVERIFY(sceneStill(win));
+                    if (width != 52) QCOMPARE(named(win->contentItem(), "tileTitle")->mapToScene({}), title);   // der Name rückt nicht
+                }
+            const QRectF r = sign->mapRectToScene(QRectF(0, 0, sign->width(), sign->height()));
+            if (width == 52) QVERIFY(r.right() <= 52 - 6 && r.top() > 0);
+        }
+    }
+
+    // Gepulst wird, solange jemand Aufmerksamkeit fordert, auch das Zeichen; ohne sie steht es.
+    void theSignPulsesWithTheAttention() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(create(engine, "Window { id: root; width: 100; height: 100; visible: true\n  property alias sign: s\n"
+            "  Component.onCompleted: App.reduceMotion = false\n  Component.onDestruction: App.reduceMotion = true\n"
+            "  SidebarStateSign { id: s; width: 12; height: 12; alert: 2 } }\n"));
+        QVERIFY(obj);
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow *>(obj.data())));
+        auto *sign = obj->property("sign").value<QQuickItem *>();
+        QTest::qWait(200);
+        QCOMPARE(sign->opacity(), 1.0);
+        sign->setProperty("attention", true);
+        QTRY_VERIFY(sign->opacity() < 0.9);
+        sign->setProperty("attention", false);
+        QTRY_COMPARE(sign->opacity(), 1.0);
+    }
+
+    // Was in welcher Breite an der Kachel steht. Der vorgelesene Name ist in jeder gleich.
+    void widthDecidesWhatStands_data() {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<bool>("alone");
+        for (const int w : {52, 180, 200, 209, 210, 240})
+            for (const bool alone : {false, true}) QTest::addRow("%d %s", w, alone ? "ohne Aufbau" : "im Aufbau") << w << alone;
+    }
+    void widthDecidesWhatStands() {
+        QFETCH(int, width);
+        QFETCH(bool, alone);
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(fullBar(engine, width));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        obj->setProperty("alone", alone);
+        obj->setProperty("alerts", alertsOf(false, true, false));
+        QQuickItem *all = win->contentItem();
+        QTest::mouseMove(win, QPoint(600, 400));
+        QVERIFY(sceneStill(win));
+        const bool open = width != 52, wide = width >= 210;
+        const auto stands = [&](const char *n) { return named(all, n) != nullptr; };
+        QCOMPARE(stands("tileTitle"), open);
+        QCOMPARE(stands("tileBranch"), open);
+        QCOMPARE(stands("tileDir"), wide);
+        QCOMPARE(visibleText(win, QStringLiteral("▦ 2")) != nullptr, width >= 240);   // neben der Warteschlange erst ab 240
+        QCOMPARE(visibleText(win, QStringLiteral("⏱ 2")) != nullptr, open);
+        QCOMPARE(visibleText(win, QStringLiteral("#12")) != nullptr, open);
+        QCOMPARE(stands("tileClose"), wide);                         // gewählt: breit immer, schmal nur unter dem Zeiger
+        QCOMPARE(stands(open ? "tileState" : "compactState"), true);
+        if (!alone) {
+            QCOMPARE(stands("nodeWaitingBell"), open && !wide);
+            QCOMPARE(visibleText(win, QStringLiteral("2 wartet")) != nullptr, wide);
+            QCOMPARE(stands("nodeWaitingMark"), !open);
+        }
+        QQuickItem *tile = named(all, open ? "tileState" : "compactState");
+        while (tile && !tile->property("spokenName").isValid()) tile = tile->parentItem();
+        QVERIFY(tile);
+        QCOMPARE(tile->property("spokenName").toString(), QStringLiteral("#12 Kalibrierung Temperaturfühler, 1 Sitzung wartet auf Eingabe, Projekt: Messgerät · Worker"));
+        if (open) {
+            // Ohne Branch steht auch schmal das Verzeichnis.
+            obj->setProperty("branch", QString());
+            QTRY_VERIFY(stands("tileDir") && !stands("tileBranch"));
+            obj->setProperty("crowded", false);
+            QVERIFY(sceneStill(win));
+            QTest::mouseMove(win, centerOf(tile));
+            QTRY_VERIFY(stands("tileClose"));
+            QVERIFY(sceneStill(win));
+            QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(named(all, "tileClose")));
+            QTRY_VERIFY(obj->property("log").toStringList().contains(QStringLiteral("zu")));
+        }
+    }
+
+    // Nichts ragt hinaus, nichts liegt aufeinander, der Name behält Platz.
+    void nothingLeavesTheSidebar_data() {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<bool>("english");
+        for (const int w : {52, 180, 209, 210, 240, 420})
+            for (const bool en : {false, true}) QTest::addRow("%d %s", w, en ? "en" : "de") << w << en;
+    }
+    void nothingLeavesTheSidebar() {
+        QFETCH(int, width);
+        QFETCH(bool, english);
+        QTranslator en;
+        if (english) QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)) && QCoreApplication::installTranslator(&en));
+        const auto back = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> obj(fullBar(engine, width));
+        QVERIFY(obj);
+        auto *win = qobject_cast<QQuickWindow *>(obj.data());
+        QVERIFY(QTest::qWaitForWindowExposed(win));
+        obj->setProperty("alerts", alertsOf(true, true, true));
+        // Mit Zeichen, die alle 12 und mehr breit sind, passt eine Kachel mit allen Kennzeichen in keine schmale Leiste.
+        obj->setProperty("crowded", qtmux_test::realFonts());
+        QTest::mouseMove(win, QPoint(600, 400));
+        QVERIFY(sceneStill(win));
+        auto *bar = obj->property("bar").value<QQuickItem *>();
+        QList<QQuickItem *> texts;
+        collectAllTexts(bar, texts);
+        const auto shown = [](QQuickItem *i) { for (; i; i = i->parentItem()) if (!i->isVisible()) return false; return true; };
+        QList<QPair<QRectF, QString>> boxes;
+        for (QQuickItem *t : std::as_const(texts)) {
+            if (!shown(t) || t->width() <= 0 || t->property("text").toString().isEmpty()) continue;
+            const QRectF r = t->mapRectToItem(bar, QRectF(0, 0, t->width(), t->height()));
+            QVERIFY2(r.left() >= 0 && r.right() <= width, qPrintable(t->property("text").toString() + QStringLiteral(" %1–%2").arg(r.left()).arg(r.right())));
+            for (const auto &[o, name] : std::as_const(boxes))
+                QVERIFY2(!r.adjusted(0.5, 2, -0.5, -2).intersects(o), qPrintable(t->property("text").toString() + u'|' + name));
+            boxes << qMakePair(r, t->property("text").toString());
+        }
+        QVERIFY(boxes.size() >= (width == 52 ? 2 : 6));
+        if (width != 52) QVERIFY2(named(bar, "tileTitle")->width() >= 24, qPrintable(QString::number(named(bar, "tileTitle")->width())));
+    }
+
+    // „Projekt erkannt“ als Knopf in der schmalen Leiste; kein Klick in der Leiste nimmt dem Terminal die Tastatur. Unter
+    // Windows und Linux nähme ein Knopf sie (StrongFocus), darum zählt hier die Regel des Knopfs, nicht nur dieses System.
+    void clicksInTheNarrowSidebar() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        for (const int width : {52, 240}) {
+            QScopedPointer<QObject> obj(fullBar(engine, width));
+            QVERIFY(obj);
+            auto *win = qobject_cast<QQuickWindow *>(obj.data());
+            QVERIFY(QTest::qWaitForWindowExposed(win));
+            win->requestActivate();
+            const bool active = QTest::qWaitForWindowActive(win);
+            QVERIFY(sceneStill(win));
+            QQuickItem *hint = named(win->contentItem(), "projectHint");
+            QVERIFY(hint);
+            QCOMPARE(hint->width(), width == 52 ? 40.0 : 216.0);
+            QCOMPARE(hint->height(), width == 52 ? 36.0 : 24.0);
+            QCOMPARE(named(hint, "hintIcon") != nullptr, width == 52);
+            QCOMPARE(named(hint, "hintName") != nullptr, width != 52);
+            QCOMPARE(hint->property("spokenName").toString(), QStringLiteral("Projekt erkannt: Kalibrierstand. Klick: ansehen"));
+            QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(hint));
+            QTRY_COMPARE(obj->property("log").toStringList(), QStringList{QStringLiteral("ansehen")});
+            QList<QQuickItem *> parts{win->contentItem()};
+            int buttons = 0;
+            for (qsizetype i = 0; i < parts.size(); ++i) {
+                parts << parts.at(i)->childItems();
+                if (!parts.at(i)->inherits("QQuickAbstractButton")) continue;
+                QCOMPARE(parts.at(i)->property("focusPolicy").toInt(), int(Qt::NoFocus));
+                ++buttons;
+                if (parts.at(i)->isVisible()) QTest::mouseClick(win, Qt::LeftButton, {}, centerOf(parts.at(i)));
+            }
+            QCOMPARE(buttons, 2);
+            QVERIFY(obj->property("log").toStringList().contains(QStringLiteral("neu")));
+            if (active) QCOMPARE(win->activeFocusItem()->objectName(), QStringLiteral("terminal"));
+        }
+    }
+
+    // Das Band über dem Terminal: unter 480 der kurze Satz, immer mit dem Kürzel, das gerade gilt.
+    void broadcastBand() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> band(create(engine, "BroadcastBand { width: 480; shortcutText: \"⇧⌘B\" }\n"));
+        QVERIFY(band);
+        QQuickItem *text = named(qobject_cast<QQuickItem *>(band.data()), "bandText");
+        const auto says = [&] { return text->property("text").toString(); };
+        QCOMPARE(says(), QStringLiteral("⟫ Eingabe geht an ALLE Sessions — ⇧⌘B zum Beenden"));
+        band->setProperty("width", 479);
+        QCOMPARE(says(), QStringLiteral("⟫ Eingabe an ALLE Sessions · ⇧⌘B beendet"));
+        band->setProperty("shortcutText", QString());
+        QCOMPARE(says(), QStringLiteral("⟫ Eingabe an ALLE Sessions"));
+        band->setProperty("width", 900);
+        QCOMPARE(says(), QStringLiteral("⟫ Eingabe geht an ALLE Sessions"));
+        QVERIFY(text->x() >= 8 && text->x() + text->width() <= 900 - 8);
     }
 
     // Kopf für Familie und Projekt: Zähler, „wartet“ nur eingeklappt, Klick und Rechtsklick je

@@ -15,6 +15,8 @@ Popup {
     property string prettyDir: ""
     property bool attention: false
     property int aggState: 0
+    property int alert: 0               // SessionModel.Alert
+    property string alertText: ""       // Meldezustände aller Panes
     property int activeSid: -1
     property int paneN: 0
     property string group: ""
@@ -50,16 +52,15 @@ Popup {
         spacing: 4
         RowLayout {
             spacing: 6
-            Rectangle {
-                // s. statusRing: im Layout zählen die implicit-Werte.
-                implicitWidth: 8; implicitHeight: 8; radius: 4
+            SidebarStateSign {
+                // Im Layout zählen die implicit-Werte.
+                implicitWidth: flyout.alert > 0 ? 12 : 8; implicitHeight: implicitWidth
                 Layout.alignment: Qt.AlignVCenter
-                color: flyout.attention ? Theme.accent
-                     : flyout.aggState === 1 ? Theme.ok
-                     : flyout.aggState === 2 ? Theme.warn
-                     : flyout.aggState === 3 ? Theme.danger
-                     : flyout.aggState === 4 ? Theme.muted
-                     : Theme.textDim
+                dotSize: 8
+                pulses: false
+                alert: flyout.alert
+                attention: flyout.attention
+                aggState: flyout.aggState
             }
             Text {
                 textFormat: Text.PlainText
@@ -94,6 +95,15 @@ Popup {
             // `flyout.tick` ist der Anker, der die Dauer weiterzählt.
             text: flyout.tick >= 0 ? flyout.stateText(flyout.activeSid) : ""
             color: Theme.textDim
+            font.pixelSize: 11
+            Layout.fillWidth: true
+        }
+        Text {
+            objectName: "flyoutAlerts"
+            textFormat: Text.PlainText
+            visible: text.length > 0
+            text: flyout.alertText
+            color: flyout.alert === 3 ? Theme.danger : Theme.warn
             font.pixelSize: 11
             Layout.fillWidth: true
         }

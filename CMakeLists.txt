@@ -429,6 +429,8 @@ qt_add_qml_module(qtmux_app
         qml/sidebar/SidebarFlyout.qml
         qml/sidebar/Sidebar.qml
         qml/sidebar/ProjectHint.qml
+        qml/sidebar/SidebarStateSign.qml
+        qml/sidebar/BroadcastBand.qml
         ${QTMUX_STATUSBAR_QML}
         ${QTMUX_HEADERBAR_QML}
         qml/Ui/UpdateButton.qml

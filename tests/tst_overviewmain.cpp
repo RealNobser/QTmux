@@ -4662,6 +4662,12 @@ private slots:
         const QString second = m_sessions->sessionById(m_windows->windows().at(7)->sessionIds().last())->uid();
         QVERIFY(m_store->setMembership({second, {NodeKind::Project, a.id}, Role::Worker, {}}));
         const QVariant width = prop("sidebarWidth"), collapsed = prop("sidebarCollapsed");
+        // Meldezustände (QTMUX-204): Fehler und wartet; „steht still“ braucht Minuten und fehlt hier.
+        sessionOfWindow(5)->screen()->inputWrite(QByteArray("\x1b]133;D;1\x07"));
+        sessionOfWindow(4)->requestActivity(QStringLiteral("waiting"));
+        QTRY_COMPARE(m_sessions->errorCount() + m_sessions->waitingCount(), 2);
+        for (QObject *o : m_win->findChildren<QObject *>())
+            if (o->metaObject()->indexOfSignal("nodeDropRefused(QString)") >= 0) o->setProperty("proposalName", QStringLiteral("Kalibrierstand"));
         // main.cpp tauscht den Übersetzer beim Wechsel der Sprache; hier geschieht es von Hand.
         QTranslator en;
         QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
@@ -4703,7 +4709,7 @@ private slots:
         for (const bool dark : {false, true}) {
             const QString suffix = dark ? QStringLiteral("-dunkel") : QStringLiteral("-hell");
             theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
-            for (int w : {180, 420}) {
+            for (int w : {180, 209, 210, 240, 420}) {
                 m_win->setProperty("sidebarWidth", w);
                 shoot(QStringLiteral("breite-%1").arg(w) + suffix);
             }
@@ -4926,6 +4932,22 @@ private slots:
                         QTRY_VERIFY(!prop("paletteOpen").toBool());
                     }
                 }
+    }
+
+    // Was der Kern meldet, steht an der Kachel und in der Statusleiste, und geht wieder (QTMUX-204).
+    void theTileShowsWhatTheCoreReports()
+    {
+        qtmux::Session *s = sessionOfWindow(1);
+        QQuickItem *tile = tileOf(m_windows->windows().at(1)->id());
+        QVERIFY(s && tile);
+        QCOMPARE(tile->property("alert").toInt(), 0);
+        s->screen()->inputWrite(QByteArray("\x1b]133;D;1\x07"));
+        QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::ErrorAlert));
+        QCOMPARE(byId(QStringLiteral("statusBar"))->property("errorCount").toInt(), 1);
+        s->requestActivity(QStringLiteral("waiting"));
+        QTRY_COMPARE(tile->property("alert").toInt(), int(qtmux::SessionModel::WaitingAlert));
+        s->requestActivity(QStringLiteral("idle"));
+        QTRY_COMPARE(tile->property("alert").toInt(), 0);
     }
 
     // Bei offener Übersicht sind auch im schmalen Fenster Mehr-Knopf und Suchfeld zu betreten; Esc führt zurück (QTMUX-204).
