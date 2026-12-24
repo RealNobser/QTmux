@@ -2,6 +2,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 
 #include "SecretsVault.h"
 
@@ -21,7 +22,8 @@ private slots:
     void initTestCase() {
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxVaultTest"));
+        // Eigener Name je Prozess: Zwei Suiten zugleich schrieben sonst dieselbe Datei.
+        QCoreApplication::setApplicationName(QStringLiteral("QTmuxVaultTest-%1").arg(QCoreApplication::applicationPid()));
         QFile::remove(vaultFile());   // sauberer Start
     }
 
@@ -94,6 +96,12 @@ private slots:
         data[idx + 8] = (data[idx + 8] == 'A') ? 'B' : 'A';
         f.seek(0); f.write(data); f.resize(data.size()); f.close();
         QVERIFY(!v->unlock(QStringLiteral("neu-pw")));
+    }
+
+    void cleanupTestCase() {
+        // Nur der eigene Ordner; `rmdir` lässt einen nicht leeren stehen.
+        QFile::remove(vaultFile());
+        QDir().rmdir(QFileInfo(vaultFile()).path());
     }
 };
 
