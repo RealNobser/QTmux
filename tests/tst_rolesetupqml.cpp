@@ -468,6 +468,39 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
     }
 
+    /// Start aus dem Dock: QTmux findet den Agenten im eigenen PATH nicht, die Shell der Sitzung vielleicht schon.
+    /// Der Dialog weist darauf hin und legt an. Mehr als „angelegt“ behauptet er nicht: Findet auch die Shell
+    /// nichts, bleiben die Sitzungen mit ihrer Rolle stehen (dass dann kein Agent gilt: tst_agentpresence).
+    void agentOutsideOwnPathIsOnlyAHint()
+    {
+        Rig rig(m_dir.path());
+        rig.setup.m_envForTest = [] {
+            roleset::Environment e = fakeEnv();
+            e.isInstalled = [](const QString &) { return false; };
+            return e;
+        };
+        QVERIFY(rig.open("RoleSetDialog"));
+        QSignalSpy created(rig.dlg, SIGNAL(roleSetCreated(QString,int)));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QTRY_COMPARE(all(rig.dlg, "slotNote").size(), 3);   // die Liste baut ihre Zeilen nach und nach
+        const auto notes = all(rig.dlg, "slotNote");
+        for (QQuickItem *n : notes) {
+            const QString text = n->property("text").toString();
+            QVERIFY2(n->isVisible() && text.startsWith(QStringLiteral("QTmux findet „claude“ nicht selbst.")), qPrintable(text));
+        }
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_COMPARE(rig.sessions.count(), 3);
+        for (Session *s : rig.sessions.sessions()) rig.addWindowFor(s);
+        QTRY_COMPARE(created.count(), 1);
+        QCOMPARE(created.first(), (QVariantList{QStringLiteral("alpha"), 3}));
+        for (Session *s : rig.sessions.sessions()) {
+            const auto m = rig.store.hierarchy().membershipOf(s->uid());
+            QVERIFY(m && m->role != hierarchy::Role::None);
+            QVERIFY(s->agentId().isEmpty());
+        }
+    }
+
     /// Q3/Q8: Kein Fenster kommt, der Kern nimmt zurück. Der Dialog zeigt den Satz des Kerns, bleibt
     /// offen, und getippter Name und Kürzel stehen noch da.
     void roleSetRollbackIsShown()

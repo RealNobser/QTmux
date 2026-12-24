@@ -224,14 +224,24 @@ private slots:
         QVERIFY(plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(3), env()).executable());
     }
 
-    void missingAgentSkipsAndCanBlock()
+    /// Aus dem Dock gestartet findet QTmux den Agenten nicht, die Shell der Sitzung schon: nur ein Hinweis.
+    void agentOutsideOwnPathStillStarts()
     {
+        const Plan found = plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env());
+        QVERIFY(!has(found, Problem::AgentNotInstalled));
         installed.clear();
         const Plan p = plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env());
-        QVERIFY(has(p, Problem::AgentNotInstalled, 1));
-        QVERIFY(has(p, Problem::NothingToCreate));
-        QVERIFY(!p.executable());
+        for (int slot : {0, 1, 2}) QVERIFY(has(p, Problem::AgentNotInstalled, slot));
+        for (const Issue &i : p.issues) QVERIFY2(!i.blocking, qPrintable(issueText(i)));
+        QVERIFY(p.executable());
+        QCOMPARE(p.createCount(), 3);
+        for (const PlannedSession &s : p.sessions)
+            QVERIFY2(!s.skipped && s.startLine.startsWith(QStringLiteral("claude ")), qPrintable(s.startLine));
         installed << QStringLiteral("claude");
+    }
+
+    void unknownAgentSkipsAndCanBlock()
+    {
         Template t = defaultTemplate();
         t.entries[2].agentId = QStringLiteral("gibtsnicht");
         const Plan q = plan(QStringLiteral("/w/alpha"), t, Hierarchy{}, env());

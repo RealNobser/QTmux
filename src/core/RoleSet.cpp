@@ -226,7 +226,9 @@ QString issueText(const Issue &i)
         return i.detail.isEmpty() ? tr("Projekt hat schon einen Coordinator.")
                                   : tr("Projekt hat schon einen (#%1)").arg(i.detail);
     case Problem::AgentUnknown: return tr("QTmux kennt den Agenten „%1“ nicht.").arg(i.detail);
-    case Problem::AgentNotInstalled: return tr("„%1“ ist auf diesem Rechner nicht aufrufbar.").arg(i.detail);
+    case Problem::AgentNotInstalled:
+        return tr("QTmux findet „%1“ nicht selbst. Die Sitzung startet trotzdem; findet Ihre Shell es auch nicht, "
+                  "steht das im Terminal.").arg(i.detail);
     case Problem::BadModel: return tr("Das Modell darf nicht in eine Startzeile.");
     case Problem::BadExtraArgs: return tr("Die Zusatzoptionen dürfen nicht in eine Startzeile.");
     case Problem::ModelNotSettable:
@@ -302,8 +304,6 @@ void fillStart(Plan &p, const Slot &slot, const Environment &env, PlannedSession
     };
     const AgentInfo *agent = AgentRegistry::byId(slot.agentId);
     if (!s->skipped && !agent) skip(Problem::AgentUnknown, slot.agentId);
-    if (!s->skipped && agent && env.isInstalled && !env.isInstalled(agent->command))
-        skip(Problem::AgentNotInstalled, agent->command);
     if (!s->skipped && !slot.model.isEmpty() && !AgentRegistry::isSafeModelName(slot.model))
         skip(Problem::BadModel);
     if (!s->skipped && !isSafeExtraArgs(slot.extraArgs)) skip(Problem::BadExtraArgs);
@@ -323,6 +323,10 @@ void fillStart(Plan &p, const Slot &slot, const Environment &env, PlannedSession
         }
         s->baseLine = line;
         if (!s->skipped) {
+            // Kein Grund zum Überspringen: Gestartet wird in der Shell der Sitzung, und deren PATH kennt QTmux
+            // nicht. Aus Dock oder Finder gestartet hat die App nur den knappen von macOS, ohne ~/.local/bin.
+            if (env.isInstalled && !env.isInstalled(agent->command))
+                p.issues << Issue{Problem::AgentNotInstalled, s->slot, agent->command, false};
             if (AgentRegistry::supportsStartId(line) && env.newRef) {
                 s->ref = env.newRef();
                 if (!AgentRegistry::isSafeSessionRef(s->ref)) s->ref.clear();

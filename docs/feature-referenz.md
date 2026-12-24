@@ -1692,7 +1692,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Startzeile aus den Registry-Vorlagen `modelArgs` und `startIdArgs` mit vorgegebener Kennung.
   Blockierend: kein Verzeichnis, Heimatverzeichnis oder Wurzel, leere Vorlage, Höchstzahl
   überschritten, nichts anzulegen. Nur die Zeile überspringend: Coordinator schon da, Agent
-  unbekannt oder nicht aufrufbar, Modell oder Optionen ungültig. Der Abdruck (`fingerprint`)
+  unbekannt, Modell oder Optionen ungültig. Findet QTmux das Kommando nicht, ist das nur ein Hinweis
+  (`AgentNotInstalled`): Es startet in der Shell der Sitzung, und die hat einen eigenen `PATH`; aus Dock
+  oder Finder gestartet kennt die App `~/.local/bin` nicht. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
 - **Rollensatz für eine Familie** (`roleset::planFamily`, `RoleSetup::planFamilySet` und
   `executeFamilySet`): eine Sitzung, der Meta-Coordinator, mit Agent und Modell aus der Zeile `family`

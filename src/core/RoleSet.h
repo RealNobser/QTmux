@@ -102,7 +102,7 @@ enum class Problem {
     NothingToCreate,     ///< jede Zeile ist übersprungen
     CoordinatorExists,   ///< das Projekt hat schon einen Coordinator (Zeile übersprungen)
     AgentUnknown,        ///< die Registry kennt den Agenten nicht (Zeile übersprungen)
-    AgentNotInstalled,   ///< das Kommando ist nicht aufrufbar (Zeile übersprungen)
+    AgentNotInstalled,   ///< QTmux findet das Kommando nicht im eigenen PATH (nur Hinweis, die Zeile startet)
     BadModel,            ///< das Modell darf nicht in eine Startzeile (Zeile übersprungen)
     BadExtraArgs,        ///< die Zusatzoptionen dürfen nicht in eine Startzeile (Zeile übersprungen)
     ModelNotSettable,    ///< der Agent belegt keine Modellangabe: startet mit seinem eigenen Modell

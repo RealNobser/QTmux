@@ -39,7 +39,7 @@ CatPage {
         const out = []
         if (!a) out.push(qsTr("QTmux kennt diesen Agenten nicht. Die Zeile wird übersprungen."))
         else {
-            if (!a.installed) out.push(qsTr("„%1“ ist auf diesem Rechner nicht aufrufbar. Die Zeile wird übersprungen.").arg(a.command))
+            if (!a.installed) out.push(qsTr("QTmux findet „%1“ nicht selbst. Die Sitzung startet trotzdem; findet Ihre Shell es auch nicht, steht das im Terminal.").arg(a.command))
             if (!a.takesModel && slot.model.length > 0)
                 out.push(qsTr("Diesem Agenten kann QTmux kein Modell vorgeben. Er startet mit seinem eigenen."))
         }
