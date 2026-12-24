@@ -430,6 +430,16 @@ if(WIN32)
     set_target_properties(test_bashintegration PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# Dasselbe für die zsh-Integration. Ohne zsh (Linux ohne das Paket, Windows) „Skipped“.
+qt_add_executable(test_zshintegration tst_zshintegration.cpp)
+target_link_libraries(test_zshintegration PRIVATE qtmux_core Qt6::Test)
+target_compile_definitions(test_zshintegration PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(NAME test_zshintegration COMMAND test_zshintegration)
+set_tests_properties(test_zshintegration PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
+if(WIN32)
+    set_target_properties(test_zshintegration PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 qt_add_executable(test_profiles tst_profiles.cpp)
 target_link_libraries(test_profiles PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_profiles COMMAND test_profiles)

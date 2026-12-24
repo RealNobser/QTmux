@@ -737,6 +737,16 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Prompt neu, kommt nie ein Start: Die Shell gilt dann auch während eines Befehls als wartend. ⚠️ Kein DEBUG-Trap als Ersatz:
   In einer Funktion gesetzt, verdrängt er ab bash 4.4 den des Anwenders (gemessen an 5.2; 3.2 stellt ihn wieder her und
   täuscht). Vermutlich keinen Start meldet eine im Editor bearbeitete Zeile. `PS0` geht wie der Prompt auf die Fehlerausgabe: Nach `exec 2> datei` steht beides dort. Test `test_bashintegration`.
+- **zsh: Meldungen ans Terminal (QTMUX-207).** Wie bei bash gehen Befehlsstart, Befehlsende, Prompt und Verzeichnis an `/dev/tty`
+  (`_qtmux_tell`), nie auf die Standardausgabe. Ohne diese Korrektur standen sie nach `exec > datei` je Befehl in der Datei des
+  Anwenders, samt Rechnername (gemessen an 5.9). Umleitungen einzelner Befehle waren unter zsh immer sauber. Ohne steuerndes
+  Terminal gibt es keine Meldung und keinen Fehler, auch mit `ERR_EXIT`. 🔑 `preexec` läuft in zsh auch in einem Skript, das unsere
+  Datei liest (etwa über `.zshenv`): Eingetragen wird darum nur in einer interaktiven Shell, die Helfer gibt es überall.
+  `qtmux-notify` und `qtmux-event` schreiben weiter auf die Standardausgabe, wie bei bash.
+  ⚠️ Eine zweite Meldung des Verzeichnisses je Prompt kommt von Apple, nicht von uns: `/etc/zshrc` liest
+  `/etc/zshrc_$TERM_PROGRAM`, und `zshrc_Apple_Terminal` trägt `update_terminal_cwd` ein. Das trifft zu, wenn QTmux
+  `TERM_PROGRAM=Apple_Terminal` geerbt hat (etwa aus Apples Terminal gestartet). Diese Meldung steht nach `exec > datei` weiter in der
+  Datei. Test `test_zshintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start
